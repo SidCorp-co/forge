@@ -218,6 +218,50 @@ describe('a steward job prepared twice (ISS-972)', () => {
     expect(await works(token)).toBe(false);
   });
 
+  // ISS-1470 (FB-869): the steward account is one account for the whole project, so a token of one
+  // job must not ride on another job's end. A second job queued for the same run (a retry, a second
+  // dispatch) that ends first takes only its own tokens, never the working job's.
+  it("keeps a working job's token live when a second job of the same run ends", async () => {
+    const { runId, jobId } = await stewardJob();
+    const first = await prepare(jobId);
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    const firstToken = briefToken(first.body);
+    const started = await call(boxPat, 'POST', '/api/devices/me/pool/start', { jobId, sessionId });
+    expect(started.status, JSON.stringify(started.body)).toBe(200);
+
+    const { enqueueStewardJob } = await import('../../src/steward/job.js');
+    const { stewardRuns } = await import('../../src/db/schema-steward-runs.js');
+    const { finalizeJobDone } = await import('../../src/jobs/index.js');
+    const { jobs } = await import('../../src/db/schema.js');
+    const { eq } = await import('drizzle-orm');
+    const [run] = await db.select().from(stewardRuns).where(eq(stewardRuns.id, runId));
+    if (!run) throw new Error('the steward run row was not written');
+    const second = await enqueueStewardJob(run, ['release_followthrough']);
+    if (!second.ok) throw new Error(second.failure);
+    const secondPrepared = await prepare(second.jobId);
+    expect(secondPrepared.status, JSON.stringify(secondPrepared.body)).toBe(200);
+    const secondToken = briefToken(secondPrepared.body);
+    const secondStarted = await call(boxPat, 'POST', '/api/devices/me/pool/start', {
+      jobId: second.jobId,
+      sessionId,
+    });
+    expect(secondStarted.status, JSON.stringify(secondStarted.body)).toBe(200);
+
+    const [secondRow] = await db.select().from(jobs).where(eq(jobs.id, second.jobId));
+    if (!secondRow) throw new Error('the second job row was not written');
+    expect(await finalizeJobDone(secondRow, 'test_second_job_ends')).toBe(true);
+    await settleOutbox();
+
+    expect(await works(secondToken)).toBe(false);
+    expect(await liveNamed(second.jobId)).toBe(0);
+    expect(await works(firstToken)).toBe(true);
+    expect(await liveNamed(jobId)).toBe(1);
+    const [after] = await rows<{ state: string }>(
+      sql`SELECT state FROM steward_runs WHERE id = ${runId}`,
+    );
+    expect(after?.state).toBe('running');
+  });
+
   it('refuses by name a prepare whose steward cannot act on the project, and mints nothing', async () => {
     const { jobId } = await stewardJob();
     const { stewardAccountOf } = await import('../../src/steward/account.js');
