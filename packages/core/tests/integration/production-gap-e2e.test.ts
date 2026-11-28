@@ -9,6 +9,7 @@ import { seedDeployBinding, seedProjectDocument } from '../helpers/release-world
 // @direct-test-of packages/core/src/project-config/production-gap.ts
 // @direct-test-of packages/core/src/project-config/service.ts
 // @direct-test-of packages/core/src/project-status/read.ts
+// @direct-test-of packages/core/src/project-status/deploy-gap.ts
 
 type Held = { revision: number; document: Record<string, unknown> };
 type Warning = { code: string; path: string; detail: string };
