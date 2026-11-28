@@ -57,7 +57,7 @@ describe('BC-13: the nine owner defaults ship as Forge agreements', () => {
     'Progressive disclosure':
       'show by default what the current task and decision need, open detail on demand, and keep what changes a decision or why something is blocked visible at once.',
     'Single source of truth':
-      'each decision has one authoritative source; a change updates it and what depends on it, and marks what is retired.',
+      'each decision has one authoritative source; a change updates it and what depends on it, and marks what is retired. A rewrite carries every earlier point.',
     'Evidence-backed state':
       'state reflects its evidence and tells fixed, verified, released and confirmed on the target environment apart.',
     'Continuous improvement':
@@ -87,6 +87,18 @@ describe('BC-13: the nine owner defaults ship as Forge agreements', () => {
     expect(detail).toContain(
       'a component render test is written only to pin a rule a person cannot see',
     );
+  });
+
+  it('single source of truth: a rewrite of a governing text lists each earlier point and where it is carried (ISS-1491)', () => {
+    const one = FORGE_AGREEMENTS.find((f) => f.slug === 'single-source-of-truth') as ForgeAgreement;
+    const now = currentRevision(one);
+    expect(now.revision).toBe(2);
+    expect(now.rule).toContain('A rewrite carries every earlier point.');
+    for (const said of [
+      "list each point of the owner's words and of every earlier version of the text, and beside each name where the new text carries it",
+      'Never append a new rule beside an old one',
+    ])
+      expect(now.detail).toContain(said);
   });
 
   it('shows every default on a project that changed nothing: the page never ships empty', () => {

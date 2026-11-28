@@ -146,6 +146,15 @@ export const FORGE_AGREEMENTS: readonly ForgeAgreement[] = [
         detail:
           'A working agreement is written once, into the place it governs: the gates for a gate profile, the project document for its content language, a ruling for who agrees to an act, the agreement itself otherwise. Never append a new rule beside an old one: rewrite or retire the old text in the same change.',
       },
+      {
+        revision: 2,
+        at: '2026-11-29',
+        reason:
+          'ISS-1491 (FB-882): three rewrites of one governing text each dropped a point the one before carried, and only a judge reading the live commit found it.',
+        rule: 'Each decision has one authoritative source; a change updates it and what depends on it, and marks what is retired. A rewrite carries every earlier point.',
+        detail:
+          "A working agreement is written once, into the place it governs: the gates for a gate profile, the project document for its content language, a ruling for who agrees to an act, the agreement itself otherwise. Never append a new rule beside an old one: rewrite or retire the old text in the same change. Rewriting a governing text (VISION, a project rule, CLAUDE.md, a guide) drops nothing by default: before it lands, list each point of the owner's words and of every earlier version of the text, and beside each name where the new text carries it. A point with no place is carried, or moved out with its reason on the record; it is never dropped by being left unlisted. Read the earlier versions from history, not from the last one alone: a text rewritten twice has lost whatever the second rewrite did not copy.",
+      },
     ],
   },
   {
