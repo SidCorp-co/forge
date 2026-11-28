@@ -49141,6 +49141,10 @@
                     },
                     "type": "object"
                   },
+                  "exclusive": {
+                    "description": "true reserves this box for work that declares what it needs (an issue labelled needs:macos, needs:linux or needs:windows): it is offered no master, chat turn or other work that declares nothing; false lifts it. Merged into the capabilities the binding holds, so no capabilities JSON is written by hand",
+                    "type": "boolean"
+                  },
                   "labels": {
                     "items": {
                       "maxLength": 60,
