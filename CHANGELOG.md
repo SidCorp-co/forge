@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.868] - 2026-11-28
+
+A deploy binding with no production environment is named, never accepted silently
+
+### Changed
+
+- **A project that deploys through a binding with no production environment is now named.** The config write warns and the project status says what to declare; the write still succeeds.
+
 ## [0.4.0-dev.867] - 2026-11-28
 
 Route jobs to a platform's device, and let the owner's room word change project settings
