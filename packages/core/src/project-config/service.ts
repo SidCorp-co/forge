@@ -20,7 +20,7 @@ import {
   testingProfileSchema,
 } from './policy-schema.js';
 import { projectConfigPorts } from './ports.js';
-import { productionGapOf, productionWarningsOf } from './production-gap.js';
+import { type ConfigWarning, productionGapOf, productionWarningsOf } from './production-gap.js';
 import { checkPolicy, checkProjectConfig, type ProjectConfigContext } from './rules.js';
 import { type ProjectDocument, projectDocumentSchema } from './schema.js';
 import { type CasResult, drizzleConfigStore, type StoredDocument } from './store.js';
@@ -35,7 +35,6 @@ export interface Held<T> {
 }
 
 /** What a write took but names (`{ code, path, detail }`, the refusal shape): a warning never refuses. */
-export type ConfigWarning = ApiRefusal;
 
 export type WriteOutcome<T> =
   | { ok: true; held: Held<T>; created: boolean; warnings?: ConfigWarning[] }

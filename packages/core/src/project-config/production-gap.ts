@@ -6,9 +6,15 @@
 // declared for the project. One predicate, read by both.
 
 import { type Said, say, sayEn } from '@forge/contracts/said';
-import type { ApiRefusal } from './documents.js';
 import { productionOf } from './promotion-path.js';
 import type { ProjectDocument } from './schema.js';
+
+/** A warning in the refusal shape, with a code of its own: a warning never joins the refusal vocabulary. */
+export interface ConfigWarning {
+  code: typeof PRODUCTION_ENVIRONMENT_NOT_DECLARED;
+  path: string;
+  detail: string;
+}
 
 export const PRODUCTION_ENVIRONMENT_NOT_DECLARED = 'PRODUCTION_ENVIRONMENT_NOT_DECLARED';
 
@@ -32,7 +38,7 @@ export function productionGapOf(
 export function productionWarningsOf(
   document: ProjectDocument,
   activeBindings: readonly { role: string }[],
-): ApiRefusal[] {
+): ConfigWarning[] {
   const gap = productionGapOf(document, activeBindings);
   return gap ? [{ code: gap.code, path: '/environments', detail: gap.detail }] : [];
 }
