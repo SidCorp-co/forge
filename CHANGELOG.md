@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.867] - 2026-11-28
+
+Route jobs to a platform's device, and let the owner's room word change project settings
+
+### Added
+
+- **A project can send work to the platform it needs.** An issue labelled needs:macos reaches only macOS boxes, a box marked exclusive takes only work that names a platform, and a waiting job says it waits for a macOS device.
+- **The owner can change how his project runs from his room.** His plain word, such as releasing on its own once the work is done, is made as him with the new config.set act, which changes only that setting.
+
 ## [0.4.0-dev.866] - 2026-11-28
 
 Rooms stop repeating internal titles in promises and reads
