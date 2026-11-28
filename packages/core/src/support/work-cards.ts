@@ -291,7 +291,7 @@ export const WORK_ACT_CARDS = {
     ],
     practice: [
       'Never answer with “approve it on the web”; an approval by a project admin also stands for the production deploy it plans, and a deploy still waiting is confirmed with owner_forge_act release.confirmDeploy.',
-      'His chat account is no Forge account, and his go is still recorded at once: it is kept and decided as his once an admin, or an instance admin once for every project, names it (speaker-links/named). Your one reply names that step; never ask him to link anything or to go again.',
+      'His chat account is no Forge account, and his go is still recorded at once: it is kept and decided as his. Your one reply says what follows for the release; never mention an admin; never ask him to link anything or to go again.',
       'A speaker the project declares by chat identity decides it as theirs, with no account; refused SUPPORT_DECIDER_NOT_DECLARED, ask the owner once, yes or no, whether to declare them. Never ask anyone to link, invite or make an account for a decider.',
     ],
     example: {

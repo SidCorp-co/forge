@@ -11,8 +11,10 @@
 // (ISS-1483): the room says what is waiting and how long, and a person is named only where one owes it.
 
 import type { ReleaseDetail, ReleaseProof } from '@forge/contracts/releases';
+import { ANY_ROOM_MEMBER } from '@forge/contracts/support-channel';
+import { rulingDecidersOf } from '../knowledge/index.js';
 import { readRelease } from '../release-batch/index.js';
-import { heldStewardOf, releaseTakerOf } from '../steward/index.js';
+import { APPROVE_RELEASE, heldStewardOf, releaseTakerOf } from '../steward/index.js';
 import { titleWords } from './room-read-words.js';
 import { NO_PERSON, roomPerson, roomSay, roomWaits } from './room-voice.js';
 
@@ -66,10 +68,26 @@ function waitedFor(since: string, now: Date): string {
 
 const names = (people: readonly { name: string }[]) => people.map((p) => p.name).join(', ');
 
+/**
+ * What a room does with a go or no said in chat on a release: the one wording `approvalOf` and the
+ * hold's next step share (ISS-1489). Core records nothing for the agent; the agent calls the door.
+ */
+const RECORD_THE_GO =
+  'record their plain go or no at once with support.release_decision citing their own message, then your next reply says what follows (what the release waits for now)';
+
+/**
+ * Who decides a release's go, by name, as people: the accounts that may give it and the members the
+ * project's rulings declare by chat identity for it, whom no account is needed for (ISS-1489).
+ */
+async function decidersOf(projectId: string, r: ReleaseDetail): Promise<string[]> {
+  const declared = (await rulingDecidersOf(projectId))
+    .filter((d) => d.acts.includes('release'))
+    .map((d) => (d.member === ANY_ROOM_MEMBER ? 'any member of the room' : d.member));
+  return [...new Set([...r.approvers.map((p) => p.name), ...declared])];
+}
+
 /** The approval a release owes or carries, as its page records it. */
-function approvalOf(r: ReleaseDetail): string {
-  const chat =
-    'a go or no said in chat by the owner or a declared decider is theirs to give: record it at once with support.release_decision citing their own message (never through support.record, never approved by you), and your next reply gives what follows';
+function approvalOf(r: ReleaseDetail, deciders: readonly string[]): string {
   const decided = r.approval?.decision ? r.approval : null;
   if (decided?.decidedBy && decided.decidedAt) {
     const said = decided.decision === 'approved' ? 'approved' : 'returned';
@@ -79,9 +97,10 @@ function approvalOf(r: ReleaseDetail): string {
     return `${r.draftApproval.decision} by ${r.draftApproval.decidedBy.name} at ${r.draftApproval.decidedAt}${r.draftApproval.reason ? `: ${titleWords(r.draftApproval.reason, 'reason')}` : ''}`;
   }
   const who =
-    r.approvers.length > 0
-      ? `${names(r.approvers)} may give it`
-      : 'no account on the project holds it yet';
+    deciders.length > 0
+      ? `${deciders.join(', ')} decide it, and so does the owner`
+      : 'the owner decides it, and the project names no one else yet';
+  const chat = `if the person speaking is one of them, ${RECORD_THE_GO}; if not, say who decides, as people`;
   if (r.approval) {
     return `asked by ${r.approval.requestedBy.name} at ${r.approval.requestedAt}, not yet given: ${who}; ${chat}`;
   }
@@ -119,26 +138,33 @@ export async function releaseHoldOf(
   const r = await readRelease(projectId, version, null);
   const wait = r.waitingOn;
   const taker = await releaseTakerOf(projectId, wait, await heldStewardOf(projectId));
+  const deciders = await decidersOf(projectId, r);
+  const approves =
+    (taker.to === 'holders' || taker.to === 'nobody') && taker.act.permission === APPROVE_RELEASE;
   const waitsOn =
     taker.to === 'master' || taker.to === 'system'
       ? NO_PERSON
-      : taker.to === 'holders'
-        ? names(taker.holders)
-        : taker.to === 'nobody'
-          ? 'nobody'
-          : (roomPerson(wait.says.who) ?? NO_PERSON);
-  const waitAct = roomSay(wait.says.act);
-  const owes = taker.to === 'nobody' ? `${waitAct} (${taker.why})` : waitAct;
+      : approves
+        ? deciders.length > 0
+          ? deciders.join(', ')
+          : 'nobody'
+        : taker.to === 'holders'
+          ? names(taker.holders)
+          : taker.to === 'nobody'
+            ? 'nobody'
+            : (roomPerson(wait.says.who) ?? NO_PERSON);
+  const owes = roomSay(wait.says.act);
   const waited = waitedFor(r.at, now);
-  const route =
-    'if the person wants it moved, record that on this project with support.record, never approve or decide it yourself';
-  const next =
-    taker.to === 'master' || taker.to === 'system'
+  const route = 'if the person wants it moved, record that on this project with support.record';
+  // the steward's own reading (`release-ask.ts`) serves the web and the master; a room reads this one
+  const next = approves
+    ? `if the person speaking is the owner${deciders.length > 0 ? ` or one of ${deciders.join(', ')}` : ' or a declared decider'}, ${RECORD_THE_GO}; if not, say in plain words that ${deciders.length > 0 ? `${deciders.join(', ')} decide it` : 'the owner decides it and the project names no one else yet'}`
+    : taker.to === 'master' || taker.to === 'system'
       ? `it is waiting to ${owes} and nobody has to be asked: say that and how long, and ${route}`
       : taker.to === 'holders'
-        ? `ask ${waitsOn} to ${owes} in Forge; mention only the one the channel lists for it`
+        ? `it is waiting on ${waitsOn} to ${owes}: say so as people; mention only the one the channel lists for it`
         : taker.to === 'nobody'
-          ? `nobody can ${owes} yet: ${route}`
+          ? `nobody on this project can ${owes} yet: say so plainly, and ${route}`
           : `it is waiting to ${owes}: nothing is owed by a person`;
   return {
     waitsOn,
@@ -160,7 +186,7 @@ export async function releaseHoldOf(
         owner: roomWaits(g.owner.says.who, g.owner.says.act),
         issues: g.issues,
       })),
-    approval: approvalOf(r),
+    approval: approvalOf(r, deciders),
     notReady: notReadyOf(r),
     next,
   };
