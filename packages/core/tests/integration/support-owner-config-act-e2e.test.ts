@@ -7,7 +7,12 @@ vi.hoisted(() => {
 });
 
 import { db } from '../../src/db/client.js';
-import { readProjectDocument, writeProjectConfig } from '../../src/project-config/index.js';
+import {
+  readConfigChanges,
+  readProjectDocument,
+  writeProjectConfig,
+} from '../../src/project-config/index.js';
+import { setProjectConfigAsOwner } from '../../src/support/owner-config-act.js';
 import { addProjectMember, createTestUser, rows } from '../helpers/factories.js';
 import { AgentWorld } from '../helpers/support-agent-world.js';
 import { code } from '../helpers/support-channel.js';
@@ -15,6 +20,8 @@ import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 
 // @direct-test-of packages/core/src/support/owner-forge-act.ts
 // @direct-test-of packages/core/src/support/owner-config-act.ts
+// @direct-test-of packages/core/src/db/schema-config-changes.ts
+// @direct-test-of packages/core/src/project-config/service.ts
 // @direct-test-of packages/core/src/support/acts.ts
 // @direct-test-of packages/core/src/support/tool.ts
 // @direct-test-of packages/contracts/src/support-channel.ts
@@ -186,10 +193,53 @@ describe("ISS-1487: the owner's word about how his project runs is made as him",
     expect(told).not.toContain(his.message);
     expect(told).not.toMatch(/\d/);
     expect(his.out.changed).toEqual([{ path: 'release.approval.required', was: true, now: false }]);
+    // the revision it wrote is kept with his words, quoted, and who asked (ISS-1487 round 2, criterion 1)
+    const [change] = await readConfigChanges(w.projectId);
+    expect(change?.configRevision).toBe(after.revision);
+    expect(change?.actorUserId).toBe(chuong);
+    expect(change?.paths).toEqual(['release.approval.required']);
+    expect(change?.reason).toContain(
+      '"Cho lên đi nhé, à cái project này set cho tự động release khi làm xong luôn nha"',
+    );
     // the same word again changes nothing and says so
     const again = await askBy(chat.alice, 'tự động release nhé', RELEASE_ON_ITS_OWN);
     expect(code(again.out), JSON.stringify(again.out)).toBeUndefined();
     expect(String(again.out.recorded)).toContain('nothing changed');
     expect((await held()).revision).toBe(after.revision);
+  });
+
+  it('tells every other setting in plain words too, never "one other setting"', async () => {
+    const before = await held();
+    const plan = await askBy(chat.alice, 'kế hoạch phải được duyệt trước khi làm nhé', {
+      act: 'config.set',
+      item: slug,
+      set: [{ path: 'plan.approval.required', value: true }],
+    });
+    expect(code(plan.out), JSON.stringify(plan.out)).toBeUndefined();
+    const told = String(plan.out.recorded);
+    expect(told).toContain('a plan now needs approval');
+    expect(told).not.toMatch(/other setting|plan\.approval|required|revision|\d/i);
+    expect((await held()).revision).toBe(before.revision + 1);
+    const [change] = await readConfigChanges(w.projectId);
+    expect(change?.paths).toEqual(['plan.approval.required']);
+    expect(change?.reason).toContain('kế hoạch phải được duyệt trước khi làm nhé');
+  });
+
+  it('refuses a change that cites no words to quote by name, and writes nothing', async () => {
+    const before = await held();
+    const changes = (await readConfigChanges(w.projectId)).length;
+    const real = await setProjectConfigAsOwner(
+      {
+        act: 'config.set',
+        item: slug,
+        set: [{ path: 'plan.approval.required', value: false }],
+      } as never,
+      { projectId: w.projectId, userId: chuong },
+      '  ',
+    );
+    expect(real.ok).toBe(false);
+    expect(!real.ok && real.refusals[0]?.code).toBe('SUPPORT_FORGE_ACT_SHAPE');
+    expect((await held()).revision).toBe(before.revision);
+    expect((await readConfigChanges(w.projectId)).length).toBe(changes);
   });
 });

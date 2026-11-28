@@ -95,9 +95,12 @@ export { type ProjectSecretRead, readProjectSecrets } from './secret-read.js';
 export { rewriteSecretAsCore, writeSecret } from './secret-write.js';
 /** The policy layer of the effective config, on its own: dispatch reads it before any project document. */
 export {
+  type ConfigChangeRecord,
+  type ConfigChangeView,
   deleteSecret,
   listSecretNames,
   listTestingProfiles,
+  readConfigChanges,
   readPolicy as readEffectivePolicy,
   readProductionGap,
   readProjectDocument,

@@ -23,6 +23,7 @@ import {
   deleteTestingProfile,
   type Held,
   listTestingProfiles,
+  readConfigChanges,
   readPolicy,
   readProjectConfig,
   readTestingProfile,
@@ -88,6 +89,11 @@ projectConfigRoutes.get('/:id/config', paramOf(idParam), READ, noQuery, async (c
   const { id } = c.req.valid('param');
   const held = await readProjectConfig(id);
   return c.json(held ? serialise(held) : UNDECLARED);
+});
+
+projectConfigRoutes.get('/:id/config/changes', paramOf(idParam), READ, noQuery, async (c) => {
+  const changes = await readConfigChanges(c.req.valid('param').id, 200);
+  return c.json({ changes, returned: changes.length });
 });
 
 projectConfigRoutes.put(

@@ -69,7 +69,6 @@ const NO_REASON = new Set<string>([
   'workflow.propose',
   'release.cut',
   'config.write',
-  'config.set',
   'binding.write',
   'membership.invite',
   'membership.accept',
@@ -350,6 +349,14 @@ async function act(room: RoomRow, input: SupportForgeActRequest): Promise<OpsOut
   const project = await projectInScope(room, input.project);
   if (!project.ok) return project;
   const { asker, said } = him.value;
+  // a config change is recorded with his words: a message that holds none to quote is refused by name
+  if (input.act === 'config.set' && quoted(said.text) === '') {
+    return no(
+      'SUPPORT_FORGE_ACT_SHAPE',
+      '/message',
+      `${input.message} holds no words to quote (a picture or file with no text): a change to the project document is recorded with his message quoted, so cite the message in which he says it in words. Nothing was done`,
+    );
+  }
   const reason = reasonOf(room, input, said);
   const cited = { message: input.message, thread: input.thread, rid: room.rid };
   const at = { projectId: project.value.id, userId: asker.userId };
@@ -371,7 +378,7 @@ async function act(room: RoomRow, input: SupportForgeActRequest): Promise<OpsOut
                   : input.act === 'project.archive'
                     ? archiveProjectAsOwner(input, { ...at, projectSlug: project.value.slug })
                     : input.act === 'config.set'
-                      ? setProjectConfigAsOwner(input, at)
+                      ? setProjectConfigAsOwner(input, at, reason)
                       : writeDocument(input, at),
   );
   if (!made.ok) return made;

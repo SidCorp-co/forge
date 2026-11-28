@@ -341,7 +341,7 @@ export const WORK_ACT_CARDS = {
         when: 'the owner says how his project runs, such as releasing on its own once the work is done',
         do: 'change it with support.owner_forge_act { act: config.set, item: the project’s slug, set: [{ path: release.approval.required, value: false }] }: core reads the document itself',
         watch:
-          'it takes project.admin on his own account (else PERMISSION_FORBIDDEN); the document’s own refusal comes by its code, nothing written; tell him in plain words what now holds, never a setting’s name, a revision or a message id',
+          'it takes project.admin on his own account (else PERMISSION_FORBIDDEN) and keeps his message, quoted, with the change; the document’s own refusal comes by its name and text, nothing written, so tell him what could not change and why, in plain words from that name and text; when it is done, tell him what now holds, never a setting’s key, a revision or a message id',
       },
       {
         when: 'someone other than the owner accepts a requirement revision in the room, in any words',

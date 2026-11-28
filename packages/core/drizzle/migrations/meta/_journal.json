@@ -4418,6 +4418,13 @@
       "when": 1842912000000,
       "tag": "0694_an_ask_of_a_master_can_open_a_new_case_in_its_thread",
       "breakpoints": true
+    },
+    {
+      "idx": 695,
+      "version": "7",
+      "when": 1842998400000,
+      "tag": "0695_a_project_config_change_is_recorded_with_the_words_it_was_made_on",
+      "breakpoints": true
     }
   ]
 }

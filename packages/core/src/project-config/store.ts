@@ -1,8 +1,9 @@
 import { parseSecretRef, secretRefOf } from '@forge/contracts/project-config';
-import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import type { BindingRole } from '../db/release-axes.js';
 import { integrationBindings, projects, runners } from '../db/schema.js';
+import { projectConfigChanges } from '../db/schema-config-changes.js';
 import {
   projectConfigDocuments,
   projectPolicies,
@@ -63,6 +64,35 @@ interface CasInput {
 interface ProjectCasInput extends Omit<CasInput, 'userId'> {
   userId: string | null;
   also?: (tx: Tx, stored: StoredDocument) => Promise<void>;
+}
+
+/** One row for the revision a reasoned write made, in that write's own transaction (ISS-1487). */
+export async function recordConfigChange(
+  tx: Tx,
+  input: {
+    projectId: string;
+    userId: string | null;
+    stored: StoredDocument;
+    change: { reason: string; paths: readonly string[] };
+  },
+): Promise<void> {
+  await tx.insert(projectConfigChanges).values({
+    projectId: input.projectId,
+    configRevision: input.stored.revision,
+    actorUserId: input.userId,
+    paths: [...input.change.paths],
+    reason: input.change.reason,
+  });
+}
+
+/** The reasoned changes of a project's document, newest first. */
+export async function readConfigChangeRows(projectId: string, limit: number) {
+  return db
+    .select()
+    .from(projectConfigChanges)
+    .where(eq(projectConfigChanges.projectId, projectId))
+    .orderBy(desc(projectConfigChanges.createdAt))
+    .limit(limit);
 }
 
 const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);

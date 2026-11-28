@@ -23,7 +23,13 @@ import { projectConfigPorts } from './ports.js';
 import { type ConfigWarning, productionGapOf, productionWarningsOf } from './production-gap.js';
 import { checkPolicy, checkProjectConfig, type ProjectConfigContext } from './rules.js';
 import { type ProjectDocument, projectDocumentSchema } from './schema.js';
-import { type CasResult, drizzleConfigStore, type StoredDocument } from './store.js';
+import {
+  type CasResult,
+  drizzleConfigStore,
+  readConfigChangeRows,
+  recordConfigChange,
+  type StoredDocument,
+} from './store.js';
 import { insertEvents, keysHeld } from './variables-store.js';
 
 export interface Held<T> {
@@ -198,8 +204,40 @@ export function writeProjectConfig(input: {
   userId: string;
   baseRevision: number | null;
   raw: unknown;
+  /** Why it is written, with the places it changes: kept with the revision it writes (ISS-1487). */
+  change?: ConfigChangeRecord;
 }): Promise<WriteOutcome<ProjectDocument>> {
   return writeProjectDocument(input);
+}
+
+/** A reasoned change of the project document, as the history reads it. */
+export interface ConfigChangeView {
+  at: string;
+  configRevision: number;
+  actorUserId: string | null;
+  paths: string[];
+  reason: string;
+}
+
+/** The project document's reasoned changes, newest first: who, which settings and the words they rested on. */
+export async function readConfigChanges(
+  projectId: string,
+  limit = 50,
+): Promise<ConfigChangeView[]> {
+  const rows = await readConfigChangeRows(projectId, limit);
+  return rows.map((r) => ({
+    at: r.createdAt.toISOString(),
+    configRevision: r.configRevision,
+    actorUserId: r.actorUserId,
+    paths: r.paths,
+    reason: r.reason,
+  }));
+}
+
+/** The reason a document write rests on and the places of the settings it changes. */
+export interface ConfigChangeRecord {
+  reason: string;
+  paths: readonly string[];
 }
 
 /**
@@ -222,8 +260,14 @@ export async function writeProjectDocument(input: {
   baseRevision: number | null;
   raw: unknown;
   gates?: { also: (tx: Tx, stored: StoredDocument) => Promise<void> };
+  change?: ConfigChangeRecord;
 }): Promise<WriteOutcome<ProjectDocument>> {
-  const { projectId, userId, baseRevision, raw } = input;
+  const { projectId, userId, baseRevision, raw, change } = input;
+  if (change && change.reason.trim().length === 0) {
+    throw new Error(
+      'project-config: a change recorded with a reason takes a reason that says something',
+    );
+  }
   const claimedId = isRecord(raw) && isRecord(raw.project) ? raw.project.id : undefined;
   const current = await drizzleConfigStore.readProject(projectId);
   return writeDocument({
@@ -278,7 +322,14 @@ export async function writeProjectDocument(input: {
         baseRevision,
         document,
         userId,
-        ...(input.gates ? { also: input.gates.also } : {}),
+        ...(input.gates || change
+          ? {
+              also: async (tx: Tx, stored: StoredDocument) => {
+                await input.gates?.also(tx, stored);
+                if (change) await recordConfigChange(tx, { projectId, userId, stored, change });
+              },
+            }
+          : {}),
       }),
   });
 }
