@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.870] - 2026-11-28
+
+A release decider's plain go in chat is recorded at once
+
+### Changed
+
+- **A release decider's plain go in chat is recorded at once.** The room agent's guide, releases card and release hold now say so, so it no longer asks again or waits on an admin; its next reply says what follows.
+
 ## [0.4.0-dev.869] - 2026-11-28
 
 Owner setting changes keep his words; the exclusive device mark holds everywhere
