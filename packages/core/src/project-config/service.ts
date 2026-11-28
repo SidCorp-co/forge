@@ -6,6 +6,7 @@ import { perProjectRead } from '../db/read-memo.js';
 import { VARIABLE_SECRET_SCOPE } from '../db/schema-project-variables.js';
 import { getAdapter, providerCanDeploy } from '../integrations/index.js';
 import { stableStringify } from '../lib/canonical-json.js';
+import type { ConfigChangeRecord } from './config-change.js';
 import {
   type ApiRefusal,
   isRecord,
@@ -26,11 +27,16 @@ import { type ProjectDocument, projectDocumentSchema } from './schema.js';
 import {
   type CasResult,
   drizzleConfigStore,
-  readConfigChangeRows,
   recordConfigChange,
   type StoredDocument,
 } from './store.js';
 import { insertEvents, keysHeld } from './variables-store.js';
+
+export {
+  type ConfigChangeRecord,
+  type ConfigChangeView,
+  readConfigChanges,
+} from './config-change.js';
 
 export interface Held<T> {
   revision: number;
@@ -208,36 +214,6 @@ export function writeProjectConfig(input: {
   change?: ConfigChangeRecord;
 }): Promise<WriteOutcome<ProjectDocument>> {
   return writeProjectDocument(input);
-}
-
-/** A reasoned change of the project document, as the history reads it. */
-export interface ConfigChangeView {
-  at: string;
-  configRevision: number;
-  actorUserId: string | null;
-  paths: string[];
-  reason: string;
-}
-
-/** The project document's reasoned changes, newest first: who, which settings and the words they rested on. */
-export async function readConfigChanges(
-  projectId: string,
-  limit = 50,
-): Promise<ConfigChangeView[]> {
-  const rows = await readConfigChangeRows(projectId, limit);
-  return rows.map((r) => ({
-    at: r.createdAt.toISOString(),
-    configRevision: r.configRevision,
-    actorUserId: r.actorUserId,
-    paths: r.paths,
-    reason: r.reason,
-  }));
-}
-
-/** The reason a document write rests on and the places of the settings it changes. */
-export interface ConfigChangeRecord {
-  reason: string;
-  paths: readonly string[];
 }
 
 /**
