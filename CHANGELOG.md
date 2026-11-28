@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.869] - 2026-11-28
+
+Owner setting changes keep his words; the exclusive device mark holds everywhere
+
+### Changed
+
+- **An owner's settings change from his room keeps his own words.** The project document's history shows his quoted message and which settings changed; every setting reaches the agent in plain words, and a refusal says what could not change.
+- **A box marked exclusive now takes no master, chat turn or preview, and a platform wait reads in plain words.** A job that lost its box says what device it waits for; the starved alert skips it.
+
 ## [0.4.0-dev.868] - 2026-11-28
 
 A deploy binding with no production environment is named, never accepted silently
