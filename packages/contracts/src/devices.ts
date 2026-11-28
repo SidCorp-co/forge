@@ -18,6 +18,8 @@ export const POOL_CLAIM_REFUSAL_CODES = [
 	"POOL_RUNNER_UNBOUND",
 	"POOL_TOKEN_CANNOT_REACH",
 	"POOL_RELEASE_LABEL_MISSING",
+	/** The job declares a platform or tooling this box lacks, or declares none and the box is bound only for work that does (ISS-1486). */
+	"POOL_CAPABILITY_UNMET",
 	"POOL_NO_PROMPT",
 	"POOL_POLICY_REFUSED",
 	"POOL_CHECKOUT_UNBOUND",

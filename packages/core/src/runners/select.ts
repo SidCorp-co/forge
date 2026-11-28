@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { idList } from '../db/raw-sql.js';
 import { rowsPerProject } from '../db/read-memo.js';
+import { runnerMeetsSql } from './capabilities.js';
 import { CLAIM_CAPABLE_DEVICE } from './device-cap.js';
 import {
   deviceNotDisabled,
@@ -49,7 +50,7 @@ export async function onlineCapableDeviceIds(
       FROM runners
       WHERE project_id IN (${idList(ids)})
         AND device_id IS NOT NULL
-        AND capabilities @> ${required}::jsonb
+        AND ${runnerMeetsSql('runners', sql`${required}::jsonb`)}
         AND ${runnerFresh('runners', livenessSeconds())}
         ${limitClause}
         AND ${runnerWorkspaceReady('runners')}

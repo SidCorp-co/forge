@@ -124,6 +124,7 @@ export const RUN_GATES = [
 	"slot_full",
 	"runner_stale",
 	"runner_too_old",
+	"capability_unmet",
 ] as const;
 export type RunGate = (typeof RUN_GATES)[number];
 

@@ -7,7 +7,7 @@ import { db } from '../db/client.js';
 import { buildBarrierFragments } from '../jobs/index.js';
 import type { AdminThresholds } from '../lib/admin-thresholds.js';
 import { dispatchLivenessMs } from '../lib/dispatch-liveness.js';
-import { runnerMayTakeJob } from '../runners/index.js';
+import { requiredOfJobSql, runnerMayTakeJob, runnerMeetsSql } from '../runners/index.js';
 import { type AlertReading, ENTITY_LIMIT, oldestIso, type PgTimestamp } from './alert-reading.js';
 import {
   CRIT_STARVED_PROJECTS,
@@ -144,7 +144,7 @@ export async function alertRunnerStarved(starvedGraceSeconds: number): Promise<A
           JOIN runners rr ON rr.id = fcr.id
           WHERE fcr.claim_capable
             AND ${runnerMayTakeJob(sql`rr.labels`)}
-            AND rr.capabilities @> coalesce(nullif(j.payload -> 'requiredCapabilities', 'null'::jsonb), '{}'::jsonb)
+            AND ${runnerMeetsSql('rr', requiredOfJobSql('j'))}
         )
     `);
     const row = rows[0];

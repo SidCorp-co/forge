@@ -10,6 +10,7 @@ import { badRequest, notFound } from '../middleware/route-errors.js';
 import { noQuery, zValidator } from '../middleware/zod-validator.js';
 import { requireDeclared, requiresOnParam, requiresOnResolved } from '../permissions/index.js';
 import { openIssueRun, openOneShotRun } from '../pipeline/index.js';
+import { requiredCapabilitiesFault } from '../runners/index.js';
 import { readJob } from './job-queries.js';
 import { noPromptMessage, poolPrompt } from './pool-served.js';
 import { issueProjectId, jobDeviceSummary, listProjectJobs } from './read.js';
@@ -177,6 +178,9 @@ jobRoutes.patch(
     if (job.status !== 'queued') {
       throw refuseJob('JOB_NOT_QUEUED', 'jobs can only be patched while queued');
     }
+
+    const needsFault = requiredCapabilitiesFault(patch.payload?.requiredCapabilities);
+    if (needsFault) throw refuseJob('JOB_REFUSED', needsFault, '/payload/requiredCapabilities');
 
     const updated = await patchJob(id, {
       ...(patch.payload !== undefined ? { payload: patch.payload } : {}),

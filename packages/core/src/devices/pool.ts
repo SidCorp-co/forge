@@ -8,7 +8,7 @@
 import { type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
-import { runnerMayTakeJob } from '../runners/index.js';
+import { requiredOfJobSql, runnerMayTakeJob, runnerMeetsSql } from '../runners/index.js';
 import { ADMITTED_RUNNER, boxReachSql } from './pool-admission.js';
 
 export type PoolRelation = {
@@ -85,6 +85,7 @@ export async function readPool(args: {
     WHERE j.status = 'queued'
       AND ${ADMITTED_RUNNER}
       AND ${runnerMayTakeJob()}
+      AND ${runnerMeetsSql('r', requiredOfJobSql('j'))}
       AND ${await boxReachSql(args.deviceId)}
       AND pr.status = 'running'
       AND j.held_by IS NULL

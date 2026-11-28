@@ -92,6 +92,8 @@ export interface RunFacts {
     heldBy: string | null;
     heldAt: Date | null;
     hold: HoldState | null;
+    /** What the job declares it needs of a box (`payload.requiredCapabilities`); empty where it declares none. */
+    required: Record<string, unknown>;
     retryAfterAt: Date | null;
     failureReason: string | null;
     queuedAt: Date;

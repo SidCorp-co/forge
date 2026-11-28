@@ -134,6 +134,7 @@ function jobFacts(j: Row | undefined): RunFacts['job'] {
     heldBy: str(j.held_by),
     heldAt: date(j.held_at),
     hold: j.hold ? readHoldState({ __hold: j.hold }) : null,
+    required: (j.required as Record<string, unknown> | null) ?? {},
     retryAfterAt: date(j.retry_after_at),
     failureReason: str(j.failure_reason),
     queuedAt: must(j.queued_at),

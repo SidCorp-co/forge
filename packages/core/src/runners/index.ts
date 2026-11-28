@@ -10,6 +10,24 @@ export {
   runHostCommand,
   runOpsRead,
 } from './box-acts.js';
+export {
+  capsMeetSql,
+  effectiveCapabilitiesSql,
+  exclusiveSql,
+  isPlatform,
+  NEEDS_LABEL_PREFIX,
+  needsLabelFault,
+  PLATFORM_WORDS,
+  requiredCapabilitiesFault,
+  requiredCapabilitiesOfLabels,
+  requiredDeviceWords,
+  requiredOfJobSql,
+  requiredOfPayload,
+  runnerCapabilitiesFault,
+  runnerCapabilitiesInput,
+  runnerMeetsSql,
+} from './capabilities.js';
+export { capabilityRefusalFor } from './capability-claim.js';
 export { RUNNER_REST_CARDS } from './cards.js';
 export {
   ANCESTRY_PAIRS_MAX,

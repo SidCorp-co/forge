@@ -55,6 +55,13 @@ function gateWho(w: RunGateWait): WaitingOn {
       rule,
     });
   }
+  if (w.gate === 'capability_unmet') {
+    return waitingOn('machine', {
+      who: say('standing.who.runnerOwner'),
+      act: say('overview.hold.act.openCapableDevice'),
+      rule,
+    });
+  }
   if (w.gate === 'token_cannot_reach') {
     return waitingOn('admins', {
       who: say('standing.who.projectAdmin'),

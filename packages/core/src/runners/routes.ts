@@ -15,6 +15,7 @@ import {
   requiresOnResolved,
 } from '../permissions/index.js';
 import { resolvedWindowDaysFor } from '../pipeline/index.js';
+import { runnerCapabilitiesInput } from './capabilities.js';
 import { ownedDeviceForBind } from './project-binding.js';
 import {
   activeRunnersOf,
@@ -68,7 +69,7 @@ const createBody = z
     name: z.string().min(1).max(120),
     deviceId: z.uuid(),
     labels: z.array(z.string()).optional(),
-    capabilities: z.record(z.string(), z.unknown()).optional(),
+    capabilities: runnerCapabilitiesInput.optional(),
     config: z.record(z.string(), z.unknown()).default({}),
   })
   .strict();
@@ -77,7 +78,7 @@ const patchBody = z
   .object({
     name: z.string().min(1).max(120).optional(),
     labels: z.array(z.string()).optional(),
-    capabilities: z.record(z.string(), z.unknown()).optional(),
+    capabilities: runnerCapabilitiesInput.optional(),
     config: z.record(z.string(), z.unknown()).optional(),
     status: z.enum(['draining', 'disabled', 'offline', 'online']).optional(),
   })

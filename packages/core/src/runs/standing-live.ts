@@ -3,6 +3,7 @@ import { type Said, say, verbatim } from '@forge/contracts/said';
 import { holdersWho, nobodyHoldsAct } from '@forge/contracts/standing';
 import { holdReleasesItself } from '../jobs/index.js';
 import { describePause } from '../pipeline/index.js';
+import { isPlatform, PLATFORM_WORDS } from '../runners/index.js';
 import {
   type Derived,
   gateWait,
@@ -244,6 +245,19 @@ const DISPATCH_GATES: Record<string, Said> = {
   token_cannot_reach: say('runs.gate.tokenCannotReach'),
 };
 
+/** What a job waits for when no live box offers what it declares: the platform, said as a person names it. */
+function capabilityWhy(
+  barrier: string,
+  required: Record<string, unknown> | undefined,
+): Said | undefined {
+  if (barrier !== 'capability_unmet') return undefined;
+  const os = required?.os;
+  if (isPlatform(os)) return say('runs.gate.needsPlatform', { platform: PLATFORM_WORDS[os] });
+  return Object.keys(required ?? {}).length > 0
+    ? say('runs.gate.needsCapabilities')
+    : say('runs.gate.onlyReservedBoxes');
+}
+
 function gateWaitOf(f: RunFacts, ctx: StandingContext): Derived | null {
   const job = f.job;
   if (job?.status === 'held' && job.hold && holdReleasesItself(job.hold)) {
@@ -270,7 +284,9 @@ function gateWaitOf(f: RunFacts, ctx: StandingContext): Derived | null {
     });
   }
   const barrier = job?.status === 'queued' ? ctx.queuedGates.get(job.id) : undefined;
-  const why = barrier ? DISPATCH_GATES[barrier] : undefined;
+  const why = barrier
+    ? (DISPATCH_GATES[barrier] ?? capabilityWhy(barrier, job?.required))
+    : undefined;
   if (job && barrier && why) {
     return gate({
       gate: barrier,

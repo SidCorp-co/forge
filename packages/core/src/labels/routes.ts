@@ -11,6 +11,7 @@ import { idParamSchema, notFound } from '../middleware/route-errors.js';
 import { noQuery, zValidator } from '../middleware/zod-validator.js';
 import { requireDeclared, requiresOnParam, requiresOnResolved } from '../permissions/index.js';
 import { recordReached } from '../run-context/index.js';
+import { needsLabelFault } from '../runners/index.js';
 import { moduleDetailOf } from './module-detail-read.js';
 import { knowledgeReadIn } from './module-map-reach.js';
 import { readModulePillar, readModuleTree } from './module-map-read.js';
@@ -29,9 +30,20 @@ import { labelUniqueConflict } from './unique-conflicts.js';
 
 const colorRegex = /^#[0-9a-f]{6}$/i;
 
+// the `needs:` namespace names the platform an issue's work needs (ISS-1486): refused by name where it names none
+const labelNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .superRefine((name, ctx) => {
+    const fault = needsLabelFault(name);
+    if (fault) ctx.addIssue({ code: 'custom', message: fault });
+  });
+
 const labelCreateSchema = z
   .object({
-    name: z.string().trim().min(1).max(64),
+    name: labelNameSchema,
     color: z.string().regex(colorRegex, 'color must be #rrggbb hex').optional(),
     kind: z.enum(labelKinds).optional(),
     parentId: z.uuid().nullable().optional(),
@@ -46,7 +58,7 @@ const labelCreateSchema = z
 
 const labelPatchSchema = z
   .object({
-    name: z.string().trim().min(1).max(64).optional(),
+    name: labelNameSchema.optional(),
     color: z.string().regex(colorRegex).optional(),
     kind: z.enum(labelKinds).optional(),
     parentId: z.uuid().nullable().optional(),

@@ -71,6 +71,7 @@ const GATE: Readonly<Record<string, SaidPlainKey>> = {
   slot_full: 'overview.hold.cause.gate.slotFull',
   runner_stale: 'overview.hold.cause.gate.runnerStale',
   runner_too_old: 'overview.hold.cause.gate.runnerTooOld',
+  capability_unmet: 'overview.hold.cause.gate.capabilityUnmet',
 };
 
 const STUCK: Readonly<Record<RunStuckRule, SaidPlainKey>> = {

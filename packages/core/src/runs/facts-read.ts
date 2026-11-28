@@ -194,7 +194,9 @@ function runRows(projectIds: string[], ids: string[]) {
        ORDER BY s.pipeline_run_id, s.created_at DESC`),
     q(sql`
       SELECT DISTINCT ON (j.pipeline_run_id) j.id, j.pipeline_run_id, j.type, j.status, j.held_by,
-             j.held_at, j.payload -> '__hold' AS hold, j.retry_after_at, j.failure_reason, j.queued_at,
+             j.held_at, j.payload -> '__hold' AS hold,
+             COALESCE(CASE WHEN jsonb_typeof(j.payload -> 'requiredCapabilities') = 'object'
+                  THEN j.payload -> 'requiredCapabilities' END, '{}'::jsonb) AS required, j.retry_after_at, j.failure_reason, j.queued_at,
              j.dispatched_at, j.acked_at, j.finished_at, j.device_id, d.name AS device_name,
              j.agent_session_id, s.last_heartbeat_at AS session_beat,
              s.failure_reason AS session_failure_reason, s.failure_detail AS session_failure_detail,

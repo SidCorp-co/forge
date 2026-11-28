@@ -2,6 +2,7 @@ import { LIVE_JOB_STATUSES } from '@forge/contracts/job-machine';
 import type { Tx } from '../db/client.js';
 import { jobs } from '../db/schema.js';
 import { assertRunAcceptsWork } from '../pipeline/index.js';
+import { payloadWithNeeds } from './needs.js';
 
 /**
  * The one insert into `jobs`, inside the caller's transaction. A unique violation on the active
@@ -15,7 +16,11 @@ export async function insertJobRow(
   if (LIVE_JOB_STATUSES.includes(values.status ?? 'queued')) {
     await assertRunAcceptsWork(tx, values.pipelineRunId);
   }
-  const [row] = await tx.insert(jobs).values(values).returning({ id: jobs.id });
+  const payload = await payloadWithNeeds(tx, values);
+  const [row] = await tx
+    .insert(jobs)
+    .values({ ...values, payload })
+    .returning({ id: jobs.id });
   if (!row) throw new Error('jobs: insert returned no row');
   return row;
 }

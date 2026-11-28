@@ -5,6 +5,7 @@ import { gatedRoutes } from '../middleware/gated-routes.js';
 import { idParamSchema } from '../middleware/route-errors.js';
 import { noQuery, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
+import { runnerCapabilitiesInput } from './capabilities.js';
 import { clearRunnerFaultFlags } from './clear-fault-flags.js';
 import { runnersPorts } from './ports.js';
 import {
@@ -23,7 +24,7 @@ import { deleteProjectRunner, patchProjectRunner } from './writes.js';
 const createRunnerBodySchema = z
   .object({
     deviceId: z.uuid(),
-    capabilities: z.record(z.string(), z.unknown()).optional(),
+    capabilities: runnerCapabilitiesInput.optional(),
     // ISS-271 — per (device × project) repo checkout. Optional at bind time:
     // a web bind may leave them null until the operator sets the path later.
     repoPath: z.string().trim().max(500).nullable().optional(),
@@ -97,7 +98,7 @@ const patchRunnerBodySchema = z
   .object({
     repoPath: z.string().trim().max(500).nullable().optional(),
     branch: z.string().trim().max(100).nullable().optional(),
-    capabilities: z.record(z.string(), z.unknown()).optional(),
+    capabilities: runnerCapabilitiesInput.optional(),
     labels: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
   })
   .strict();

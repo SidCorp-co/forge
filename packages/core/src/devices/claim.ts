@@ -46,7 +46,7 @@ import {
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { logger } from '../lib/logger.js';
 import { type RefusalError, refusalCodeOf } from '../lib/refusal.js';
-import { releaseLabelAllows } from '../runners/index.js';
+import { capabilityRefusalFor, releaseLabelAllows } from '../runners/index.js';
 import { masterSessionOnDevice } from './master-session.js';
 import { runnerAdmission } from './pool-admission.js';
 import { devicesPorts } from './ports.js';
@@ -158,6 +158,9 @@ export async function prepareJobForMaster(args: {
       `job ${args.jobId} needs a release label this box's runner does not carry`,
     );
   }
+
+  const unmet = await capabilityRefusalFor(args);
+  if (unmet) throw refusePool('POOL_CAPABILITY_UNMET', unmet);
 
   const [job] = await db.select().from(jobs).where(eq(jobs.id, args.jobId)).limit(1);
   if (!job) throw refusePool('POOL_NOT_FOUND', `no job ${args.jobId}`);

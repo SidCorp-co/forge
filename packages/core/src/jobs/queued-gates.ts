@@ -8,8 +8,12 @@ import { contractWaitUnsettledSql } from '../db/schema-contract-waits.js';
 import { patternReviewPendingSql } from '../db/schema-issue-patterns.js';
 import { dispatchLivenessMs } from '../lib/dispatch-liveness.js';
 import {
+  capsMeetSql,
   claimCapableSql,
   deviceNotDisabled,
+  effectiveCapabilitiesSql,
+  exclusiveSql,
+  requiredOfJobSql,
   runnerFresh,
   runnerMayTakeJob,
   runnerUnlimited,
@@ -24,6 +28,7 @@ type GateSkipReason =
   | 'issue_busy'
   | 'runner_too_old'
   | 'runner_stale'
+  | 'capability_unmet'
   | 'release_label_missing'
   | 'contract_wait_unsettled'
   | 'pattern_review_pending'
@@ -62,6 +67,8 @@ export function buildBarrierFragments(args: {
              -- runners, which reads as "a usable box exists" for a project that has none.
              r.project_id,
              r.labels,
+             ${effectiveCapabilitiesSql('r')} AS caps,
+             ${exclusiveSql('r')} AS exclusive,
              ${claimCapableSql('d')} AS claim_capable,
              -- claim refuses a binding that names no checkout (POOL_CHECKOUT_UNBOUND)
              COALESCE(btrim(r.repo_path), '') <> '' AS has_checkout
@@ -130,6 +137,14 @@ function buildGateReasonCase(
           SELECT 1 FROM fresh_capable_runners WHERE project_id = j.project_id AND claim_capable
         )
           THEN 'runner_too_old'
+        -- ISS-1486 — boxes are up and new enough, but none offers the platform or tooling the job
+        -- declares, or every one is bound only for work that declares something and this declares
+        -- nothing. The job waits for a matching box to come online, and says so.
+        WHEN NOT EXISTS (
+          SELECT 1 FROM fresh_capable_runners
+          WHERE project_id = j.project_id AND claim_capable
+            AND ${capsMeetSql(sql`caps`, sql`exclusive`, requiredOfJobSql('j'))}
+        ) THEN 'capability_unmet'
         -- every box that could take it is bound to the project with no checkout, so each claim is
         -- refused POOL_CHECKOUT_UNBOUND and the job stays queued until a person binds one.
         WHEN NOT EXISTS (

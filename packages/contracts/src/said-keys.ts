@@ -1494,6 +1494,16 @@ export const SAID = {
 	"runs.gate.runnerTooOld": {
 		en: "no box serving this project runs a build that can take it",
 	},
+	"runs.gate.needsPlatform": {
+		en: "waits for a {platform} device to come online",
+		vars: { platform: "name" },
+	},
+	"runs.gate.needsCapabilities": {
+		en: "waits for a device that offers what the job declares to come online",
+	},
+	"runs.gate.onlyReservedBoxes": {
+		en: "waits for a device not reserved for platform-only work to come online",
+	},
 	"runs.gate.tokenCannotReach": {
 		en: "no box's credential reaches this project: dispatch takes it once one does",
 	},
@@ -2621,6 +2631,7 @@ export const SAID = {
 	"overview.hold.act.nextPass": { en: "decide what follows on its next pass" },
 	"overview.hold.act.reviveRunner": { en: "bring a runner online" },
 	"overview.hold.act.updateRunner": { en: "update the runner" },
+	"overview.hold.act.openCapableDevice": { en: "bring a matching device online" },
 	"overview.hold.act.grantToken": { en: "let its token reach this project" },
 	"overview.hold.act.settleContract": { en: "settle the contract" },
 	"overview.hold.act.reviewPattern": { en: "review the new pattern" },
@@ -2789,6 +2800,9 @@ export const SAID = {
 	"overview.hold.cause.gate.slotFull": { en: "Its project uses every slot" },
 	"overview.hold.cause.gate.runnerStale": {
 		en: "The runners have not checked in recently",
+	},
+	"overview.hold.cause.gate.capabilityUnmet": {
+		en: "Waiting for a device with the platform its work needs",
 	},
 	"overview.hold.cause.gate.runnerTooOld": {
 		en: "The runner is too old for this job",

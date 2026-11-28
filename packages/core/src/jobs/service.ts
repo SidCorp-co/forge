@@ -7,6 +7,7 @@ import { lockXact } from '../lib/advisory-lock.js';
 import { transition } from '../lifecycle/index.js';
 import { assertRunAcceptsWork } from '../pipeline/index.js';
 import type { JobGateRow } from './job-queries.js';
+import { payloadWithNeeds } from './needs.js';
 import { jobsPorts } from './ports.js';
 
 /**
@@ -18,9 +19,10 @@ export async function createQueuedJob(
 ): Promise<typeof jobs.$inferSelect> {
   const [inserted] = await db.transaction(async (tx) => {
     await assertRunAcceptsWork(tx, values.pipelineRunId);
+    const payload = await payloadWithNeeds(tx, values);
     return tx
       .insert(jobs)
-      .values({ ...values, status: 'queued' })
+      .values({ ...values, payload, status: 'queued' })
       .returning();
   });
   if (!inserted) throw new Error('jobs: insert returned no row');
