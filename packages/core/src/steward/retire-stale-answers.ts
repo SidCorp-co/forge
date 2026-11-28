@@ -15,7 +15,7 @@ import { logger } from '../lib/logger.js';
 import { RefusalError } from '../lib/refusal.js';
 import { recordAnswerResume } from '../questions/index.js';
 import { stewardRequirementActIn } from '../requirements/index.js';
-import { mergePlanOf } from './decision-merge.js';
+import { foldedReason, mergePlanOf } from './decision-merge.js';
 
 /** The option every stale-draft question offered, as its jsonb mark. */
 export const STALE_DRAFT_ASKED_MARK = JSON.stringify([{ id: 'stale_draft.drop' }]);
@@ -134,9 +134,7 @@ async function carry(a: Unacted): Promise<{ code: string; detail: string } | nul
           said,
         )
       : null;
-  const why = plan
-    ? `Merged into ${plan.targetKey} on ${said}: its text is a comment there.`
-    : `Dropped on ${said}: ${reason}`;
+  const why = plan ? foldedReason(plan.targetKey, said) : `Dropped on ${said}: ${reason}`;
   await transitionIssueStatus(
     {
       id: issue.id,

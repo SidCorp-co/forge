@@ -28,7 +28,7 @@ import type { StewardDecisionAnswer } from '../questions/index.js';
 import { recordAct } from './acts-store.js';
 import { fingerprintOf } from './decision-ask.js';
 import { linkDraftIn, proposeItsPlacement, startRequirementIn } from './decision-draft.js';
-import { mergePlanOf } from './decision-merge.js';
+import { foldedReason, mergePlanOf } from './decision-merge.js';
 import { carryFeedbackDecision, carryRequirementDecision } from './decision-subjects.js';
 import { openStandings } from './ports.js';
 
@@ -43,7 +43,10 @@ const REASON_FOR: Partial<Record<StewardDecision, string>> = {
 };
 
 /** The decisions each kind of item takes; any other is no decision of it. */
-const TAKES: Record<StewardDecisionAnswer['subject']['kind'], readonly StewardDecision[]> = {
+export const STEWARD_DECISIONS_TAKEN: Record<
+  StewardDecisionAnswer['subject']['kind'],
+  readonly StewardDecision[]
+> = {
   issue: ['open', 'keep', 'drop', 'link', 'requirement', 'merge'],
   requirement: ['merge', 'drop', 'keep', 'withdraw'],
   feedback: ['keep', 'drop', 'verify', 'reopen'],
@@ -84,7 +87,7 @@ export async function carryStewardDecision<R>(
   d: StewardDecisionAnswer,
   answerIn: (tx: Tx) => Promise<R>,
 ): Promise<R> {
-  if (!TAKES[d.subject.kind].includes(d.decision)) {
+  if (!STEWARD_DECISIONS_TAKEN[d.subject.kind].includes(d.decision)) {
     throw refuse(
       'STEWARD_DECISION_OPTIONS_UNKNOWN',
       `${d.decision} is no decision a ${d.subject.kind} takes; void the question (POST /api/questions/${d.questionId}/void)`,
@@ -216,7 +219,7 @@ export async function carryStewardDecision<R>(
     d.decision === 'open'
       ? `Opened on ${said}.`
       : merge
-        ? `Merged into ${merge.targetKey} on ${said}: its text is a comment there.`
+        ? foldedReason(merge.targetKey, said)
         : `Dropped on ${said}: ${d.note}`;
   let answered: R | undefined;
   await transitionIssueStatus(

@@ -270,13 +270,14 @@ describe('a draft issue that repeats a live issue is asked merge', () => {
     ok(await answer(q?.id ?? '', { optionId: stewardMergeOptionId(twin.key) }));
     const move = await lastMove('issue', draft.id);
     expect(move?.to_status).toBe('dropped');
-    expect(move?.reason).toContain(`Merged into ${twin.key}`);
+    expect(move?.reason).toContain(`Folded into ${twin.key}`);
     const [comment] = await rows<{ body: string }>(
       sql`SELECT body FROM comments WHERE issue_id = ${twin.id} ORDER BY created_at DESC LIMIT 1`,
     );
-    expect(comment?.body).toContain(`Merged from ${draft.key} "Export calls from the list"`);
+    expect(comment?.body).toContain(`Folded in from ${draft.key} on`);
+    expect(comment?.body).toContain('> Export calls from the list');
     expect(comment?.body).toContain(
-      "What Export calls from the list means, in the reporter's words.",
+      "> What Export calls from the list means, in the reporter's words.",
     );
   });
 

@@ -23,6 +23,14 @@ export interface MergePlan {
   write(tx: Tx): Promise<void>;
 }
 
+/**
+ * The reason the draft is dropped with, and the same words on its move. It names the live issue the
+ * text went to without saying it is "merged": an answer by an agent is screened as the agent's own
+ * words, and "merged" beside an issue key reads as a claim about that issue's merge mark (ISS-1490).
+ */
+export const foldedReason = (targetKey: string, said: string) =>
+  `Folded into ${targetKey} on ${said}: its text is a comment there.`;
+
 /** Where the draft's merge goes and what it carries, or a refusal naming the rule it breaks. */
 export async function mergePlanOf(
   d: StewardDecisionAnswer,
@@ -59,10 +67,21 @@ export async function mergePlanOf(
       '/optionId',
     );
   }
+  // The comment is the answerer's words to the screen, and "merged" said beside the draft's key reads
+  // as a claim about the draft's status, which is draft until this very answer drops it (ISS-1490).
+  // So it says what the decision is (folded in, dropped) and carries the draft's own words as a
+  // quote, which the screen reads as quoted, never as said.
   const description = issue.description?.trim();
+  const quoted = (text: string) =>
+    text
+      .split('\n')
+      .map((line) => `> ${line}`.trimEnd())
+      .join('\n');
   const body = [
-    `Merged from ${key} "${issue.title}" on ${said}; ${key} is dropped.`,
-    ...(description ? ['', description] : []),
+    `Folded in from ${key} on ${said}; ${key} is dropped. Its text follows.`,
+    '',
+    quoted(issue.title),
+    ...(description ? ['>', quoted(description)] : []),
   ].join('\n');
   return {
     targetId: target.id,
