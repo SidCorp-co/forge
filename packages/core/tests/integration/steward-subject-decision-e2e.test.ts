@@ -203,7 +203,9 @@ describe('a feedback item waiting on the master: the master records why it waits
     expect(text).toContain(
       `on a feedback item (${fb.key}), \`forge-runner api projects/<projectId>/feedback/<key>/comments -X POST\` with \`intent: decision\``,
     );
-    expect(text).not.toContain('issues/<id>/events');
+    // The direct-mode prompt's own mark rules name the issue door for an unrun criterion; the standing's
+    // instruction, from the item's key on, must name the feedback door only.
+    expect(text.slice(text.indexOf(fb.key))).not.toContain('issues/<id>/events');
   });
 
   // REQ-79 r6 BC-11 (owner ruling 2026-10-31): outside strict the master triages its project's
