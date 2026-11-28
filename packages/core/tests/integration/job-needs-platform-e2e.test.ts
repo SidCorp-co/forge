@@ -12,6 +12,7 @@
  *   macOS device to come online, and the wait ends when that box heartbeats.
  *
  * @direct-test-of packages/core/src/runners/capabilities.ts
+ * @direct-test-of packages/core/src/lib/needs-label.ts
  * @direct-test-of packages/core/src/runners/capability-claim.ts
  * @direct-test-of packages/core/src/jobs/needs.ts
  * @direct-test-of packages/core/src/jobs/queued-gates.ts

@@ -4,14 +4,14 @@ import { type Context, Hono } from 'hono';
 import { z } from 'zod';
 import { labelKinds } from '../db/schema.js';
 import { loadProjectAccess } from '../lib/authz.js';
+import { needsLabelFault } from '../lib/needs-label.js';
 import { type RefusalError, refuser } from '../lib/refusal.js';
 import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/auth.js';
 import { gatedRoutes } from '../middleware/gated-routes.js';
-import { idParamSchema, notFound } from '../middleware/route-errors.js';
+import { badRequest, idParamSchema, notFound } from '../middleware/route-errors.js';
 import { noQuery, zValidator } from '../middleware/zod-validator.js';
 import { requireDeclared, requiresOnParam, requiresOnResolved } from '../permissions/index.js';
 import { recordReached } from '../run-context/index.js';
-import { needsLabelFault } from '../runners/index.js';
 import { moduleDetailOf } from './module-detail-read.js';
 import { knowledgeReadIn } from './module-map-reach.js';
 import { readModulePillar, readModuleTree } from './module-map-read.js';
@@ -28,22 +28,18 @@ import { labelAttachmentCount, labelHead, listProjectLabels } from './read.js';
 import { createLabel, deleteLabel, updateLabel } from './service.js';
 import { labelUniqueConflict } from './unique-conflicts.js';
 
-const colorRegex = /^#[0-9a-f]{6}$/i;
+// the `needs:` namespace names the platform an issue's work needs (ISS-1486): refused by name where it names none.
+// A handler's check, never a schema refinement, so the served contract's shape stays what it was.
+function assertLabelName(name: string | undefined): void {
+  const fault = name === undefined ? null : needsLabelFault(name);
+  if (fault) throw badRequest({ name: fault });
+}
 
-// the `needs:` namespace names the platform an issue's work needs (ISS-1486): refused by name where it names none
-const labelNameSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(64)
-  .superRefine((name, ctx) => {
-    const fault = needsLabelFault(name);
-    if (fault) ctx.addIssue({ code: 'custom', message: fault });
-  });
+const colorRegex = /^#[0-9a-f]{6}$/i;
 
 const labelCreateSchema = z
   .object({
-    name: labelNameSchema,
+    name: z.string().trim().min(1).max(64),
     color: z.string().regex(colorRegex, 'color must be #rrggbb hex').optional(),
     kind: z.enum(labelKinds).optional(),
     parentId: z.uuid().nullable().optional(),
@@ -58,7 +54,7 @@ const labelCreateSchema = z
 
 const labelPatchSchema = z
   .object({
-    name: labelNameSchema.optional(),
+    name: z.string().trim().min(1).max(64).optional(),
     color: z.string().regex(colorRegex).optional(),
     kind: z.enum(labelKinds).optional(),
     parentId: z.uuid().nullable().optional(),
@@ -99,6 +95,7 @@ labelProjectRoutes.post(
   async (c) => {
     const { id: projectId } = c.req.valid('param');
     const { name, color, kind, parentId, knowledgeEntryId, description } = c.req.valid('json');
+    assertLabelName(name);
 
     const isModule = (kind ?? 'label') === 'module';
     if (parentId) {
@@ -215,6 +212,7 @@ labelRoutes.patch(
   async (c) => {
     const { id } = c.req.valid('param');
     const patch = c.req.valid('json');
+    assertLabelName(patch.name);
     const userId = c.get('userId');
 
     const label = await loadLabel(id);

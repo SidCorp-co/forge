@@ -7,11 +7,16 @@
  */
 
 import { type SQL, sql } from 'drizzle-orm';
-import { z } from 'zod';
-import { type DevicePlatform, devicePlatforms } from '../db/device-vocabulary.js';
+import type { DevicePlatform } from '../db/device-vocabulary.js';
+import {
+  isPlatform,
+  NEEDS_LABEL_PREFIX,
+  needsLabelFault,
+  VALID_PLATFORMS,
+} from '../lib/needs-label.js';
+import { badRequest } from '../middleware/route-errors.js';
 
-/** The label an issue carries to say its work needs a platform: `needs:macos`. */
-export const NEEDS_LABEL_PREFIX = 'needs:';
+export { isPlatform, NEEDS_LABEL_PREFIX, needsLabelFault };
 
 /** A platform as a person reads it. */
 export const PLATFORM_WORDS: Readonly<Record<DevicePlatform, string>> = {
@@ -19,11 +24,6 @@ export const PLATFORM_WORDS: Readonly<Record<DevicePlatform, string>> = {
   linux: 'Linux',
   windows: 'Windows',
 };
-
-const VALID_PLATFORMS = devicePlatforms.join(', ');
-
-export const isPlatform = (value: unknown): value is DevicePlatform =>
-  typeof value === 'string' && (devicePlatforms as readonly string[]).includes(value);
 
 /**
  * Why `value` is not a requirement a job may declare, or null. `os` is one of the device
@@ -65,14 +65,6 @@ export function runnerCapabilitiesFault(value: Record<string, unknown> | undefin
     return 'capabilities.exclusive must be true or false: true makes this box take only jobs that declare what they need';
   }
   return null;
-}
-
-/** The label names that are in the `needs:` namespace but name no platform, by name. */
-export function needsLabelFault(name: string): string | null {
-  if (!name.startsWith(NEEDS_LABEL_PREFIX)) return null;
-  const platform = name.slice(NEEDS_LABEL_PREFIX.length);
-  if (isPlatform(platform)) return null;
-  return `the "${NEEDS_LABEL_PREFIX}" label namespace names the platform an issue's work needs, one of ${VALID_PLATFORMS} (for example "needs:macos"), not "${platform}"`;
 }
 
 /**
@@ -146,10 +138,12 @@ export function capsMeetSql(caps: SQL, exclusive: SQL, required: SQL): SQL {
   return sql`(${caps} @> ${required} AND (NOT ${exclusive} OR ${required} <> '{}'::jsonb))`;
 }
 
-/** A binding's `capabilities` body field, refused by name where `os` is written or `exclusive` is not a boolean. */
-export const runnerCapabilitiesInput = z
-  .record(z.string(), z.unknown())
-  .superRefine((value, ctx) => {
-    const fault = runnerCapabilitiesFault(value);
-    if (fault) ctx.addIssue({ code: 'custom', message: fault });
-  });
+/**
+ * Refuses by name, as a 400 naming what is valid, a binding's `capabilities` that writes `os` or
+ * marks `exclusive` with a non-boolean. A handler's check, never a schema refinement: the served
+ * contract keeps the body's shape and a caller's version does not move with this rule.
+ */
+export function assertRunnerCapabilities(value: Record<string, unknown> | undefined): void {
+  const fault = runnerCapabilitiesFault(value);
+  if (fault) throw badRequest({ capabilities: fault });
+}

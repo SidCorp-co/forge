@@ -11,6 +11,7 @@ export {
   runOpsRead,
 } from './box-acts.js';
 export {
+  assertRunnerCapabilities,
   capsMeetSql,
   effectiveCapabilitiesSql,
   exclusiveSql,
@@ -24,7 +25,6 @@ export {
   requiredOfJobSql,
   requiredOfPayload,
   runnerCapabilitiesFault,
-  runnerCapabilitiesInput,
   runnerMeetsSql,
 } from './capabilities.js';
 export { capabilityRefusalFor } from './capability-claim.js';

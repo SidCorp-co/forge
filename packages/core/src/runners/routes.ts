@@ -15,7 +15,7 @@ import {
   requiresOnResolved,
 } from '../permissions/index.js';
 import { resolvedWindowDaysFor } from '../pipeline/index.js';
-import { runnerCapabilitiesInput } from './capabilities.js';
+import { assertRunnerCapabilities } from './capabilities.js';
 import { ownedDeviceForBind } from './project-binding.js';
 import {
   activeRunnersOf,
@@ -69,7 +69,7 @@ const createBody = z
     name: z.string().min(1).max(120),
     deviceId: z.uuid(),
     labels: z.array(z.string()).optional(),
-    capabilities: runnerCapabilitiesInput.optional(),
+    capabilities: z.record(z.string(), z.unknown()).optional(),
     config: z.record(z.string(), z.unknown()).default({}),
   })
   .strict();
@@ -78,7 +78,7 @@ const patchBody = z
   .object({
     name: z.string().min(1).max(120).optional(),
     labels: z.array(z.string()).optional(),
-    capabilities: runnerCapabilitiesInput.optional(),
+    capabilities: z.record(z.string(), z.unknown()).optional(),
     config: z.record(z.string(), z.unknown()).optional(),
     status: z.enum(['draining', 'disabled', 'offline', 'online']).optional(),
   })
@@ -202,6 +202,7 @@ runnerRoutes.post(
   async (c) => {
     const userId = c.get('userId');
     const input = c.req.valid('json');
+    assertRunnerCapabilities(input.capabilities);
     requireDeclared(await loadProjectAccess(input.projectId, userId));
     await ownedDeviceForBind(input.deviceId, userId);
 
@@ -247,6 +248,7 @@ runnerRoutes.patch(
     const userId = c.get('userId');
     const { id } = c.req.valid('param');
     const input = c.req.valid('json');
+    assertRunnerCapabilities(input.capabilities);
     const existing = await runnerRow(id);
     if (!existing) throw notFound();
     requireDeclared(await loadProjectAccess(existing.projectId, userId));

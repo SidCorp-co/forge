@@ -1499,7 +1499,7 @@ export const SAID = {
 		vars: { platform: "name" },
 	},
 	"runs.gate.needsCapabilities": {
-		en: "waits for a device that offers what the job declares to come online",
+		en: "waits for a device with the declared capabilities to come online",
 	},
 	"runs.gate.onlyReservedBoxes": {
 		en: "waits for a device not reserved for platform-only work to come online",
