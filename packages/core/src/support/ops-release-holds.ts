@@ -69,7 +69,7 @@ const names = (people: readonly { name: string }[]) => people.map((p) => p.name)
 /** The approval a release owes or carries, as its page records it. */
 function approvalOf(r: ReleaseDetail): string {
   const chat =
-    "a go or no a person says in chat is recorded on the release at once with support.release_decision citing their own message (the owner's is kept until his account is named), never through support.record, and never approved by you";
+    'a go or no said in chat by the owner or a declared decider is theirs to give: record it at once with support.release_decision citing their own message (never through support.record, never approved by you), and your next reply gives what follows';
   const decided = r.approval?.decision ? r.approval : null;
   if (decided?.decidedBy && decided.decidedAt) {
     const said = decided.decision === 'approved' ? 'approved' : 'returned';
@@ -81,7 +81,7 @@ function approvalOf(r: ReleaseDetail): string {
   const who =
     r.approvers.length > 0
       ? `${names(r.approvers)} may give it`
-      : 'nobody on the project may give it yet: a project admin grants it';
+      : 'no account on the project holds it yet';
   if (r.approval) {
     return `asked by ${r.approval.requestedBy.name} at ${r.approval.requestedAt}, not yet given: ${who}; ${chat}`;
   }

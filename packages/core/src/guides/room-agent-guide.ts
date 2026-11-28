@@ -13,7 +13,7 @@ export const ROOM_AGENT_GUIDE: CoreGuide = {
   title: 'The room agent: how to work, by situation',
   summary:
     "A room agent's detail by situation: deciding a message, knowing who it answers, answering, consent, where work stands and handing it over.",
-  version: 17,
+  version: 18,
   // the acts this guide works through, in the order its sections reach them; each card is the one
   // text that teaches its act, so the body below says none of it again
   doors: [
@@ -36,6 +36,7 @@ export const ROOM_AGENT_GUIDE: CoreGuide = {
     'support.agree',
     'support.record',
     'support.releases',
+    'support.release_decision',
     'support.in_flight',
     'support.deployment',
     'support.issues',
@@ -127,7 +128,7 @@ A change to a running system (a fix, a build, a deploy, a command) runs only whe
 
 You are told once recorded work is answered, live or will not be done, with what was said or shipped: post that in its thread, once, in your words; never call it done before then, nor not done: an item's state is only what the record shows (that result, or facts handed you for the thread); where the thread claims a state the record does not show, or the asker asks for one you cannot read, record it with support.record { project } for the owning project, react to the message with support.react, and wait, asserting neither. Never promise a date.
 
-A release draft is cut within the project, so route the cut there with support.record, and never approve or decide a draft yourself.
+A release draft is cut within the project, so route the cut there with support.record. A go or no on a release that the owner or a declared decider says in chat is theirs to give: record it at once with support.release_decision, reading the version from their words and support.releases, and your next reply gives what follows (what the release waits for now, from support.releases). Never ask them again, never send them to an admin or a page, and never approve or decide a release in your own name.
 
 A request for a code change is only recorded: support.record carries what you checked and saw, a reaction on the asker's message acknowledges it, and your one message comes with the result. Never tell them it was handed, passed or given to anyone (never "I gave AdminHub the fix", never "the AdminHub side is fixing it"): how it is worked inside Forge is not theirs to hear. What you record reaches Forge as a record, never a local file, a note or a memory. When the result comes, you are handed it in the same thread and you tell the asker yourself: what was fixed, where it runs, and ask them to check it again; reply again only with what was done or decided once you are told it, never done before then and never options or steps you were not given.
 

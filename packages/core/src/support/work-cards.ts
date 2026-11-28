@@ -168,6 +168,7 @@ export const WORK_ACT_CARDS = {
     ],
     practice: [
       'Quote the version it returns; a claim of what is live with no read in the same turn is refused.',
+      'A go or no a person says on a release is recorded at once with support.release_decision, never asked for again; this read gives what follows for that reply.',
     ],
     example: { project: 'adminhub-api' },
     // ISS-1123 and ISS-1189: a release said live, or said missing, from memory with no read in the
@@ -285,12 +286,12 @@ export const WORK_ACT_CARDS = {
     situations: [
       {
         when: 'a person says go, or no with why, on a named release, in any words',
-        do: 'record it at once with support.release_decision { thread, message, project, version, decision }, reading the version from their words and support.releases',
+        do: 'record it at once with support.release_decision { thread, message, project, version, decision }, reading the version from their words and support.releases, then your next reply gives what follows: what the release waits for now, read from support.releases',
       },
     ],
     practice: [
       'Never answer with “approve it on the web”; an approval by a project admin also stands for the production deploy it plans, and a deploy still waiting is confirmed with owner_forge_act release.confirmDeploy.',
-      'His chat account is no Forge account: his go is kept, decided as his once an admin, or an instance admin once for every project, names it (speaker-links/named). React, post nothing; speak once when it takes effect, or once to him naming that step. Never ask him to link anything.',
+      'His chat account is no Forge account, and his go is still recorded at once: it is kept and decided as his once an admin, or an instance admin once for every project, names it (speaker-links/named). Your one reply names that step; never ask him to link anything or to go again.',
       'A speaker the project declares by chat identity decides it as theirs, with no account; refused SUPPORT_DECIDER_NOT_DECLARED, ask the owner once, yes or no, whether to declare them. Never ask anyone to link, invite or make an account for a decider.',
     ],
     example: {
@@ -303,7 +304,7 @@ export const WORK_ACT_CARDS = {
     // ISS-1206: on 10/11 adminhub-api 0.19.0 asked the owner a third time after he approved it in
     // his room ("is it making more work for me, when I already approved?")
     redFlag:
-      'Asking the owner again, or to click, after he said go: adminhub-api 0.19.0 asked him three times on 10/11.',
+      'Asking the owner or a decider again, or to click, or saying an admin must give it, after they said go: adminhub-api 0.19.0 asked him three times on 10/11.',
     family: 'room.live',
     audience: ['bot'],
     scenarios: [

@@ -334,3 +334,27 @@ describe('a screen is proven by its builder using it in a box, never by a render
     expect(await served('forge-master')).toContain('each is a screen nobody showed in a box');
   });
 });
+
+describe('a release decider’s plain go in chat is recorded at once, never asked for again (ISS-1489)', () => {
+  it('the room-agent guide and the release_decision card say record it, then tell what follows', async () => {
+    const guide = await served('room-agent');
+    for (const said of [
+      'A go or no on a release that the owner or a declared decider says in chat is theirs to give: record it at once with support.release_decision',
+      'your next reply gives what follows',
+      'Never ask them again, never send them to an admin or a page',
+    ])
+      expect(guide).toContain(said);
+    expect(guide).not.toContain('never approve or decide a draft yourself');
+    expect(guide).toContain('support.release_decision');
+    expect(guide).toContain(
+      'then your next reply gives what follows: what the release waits for now, read from support.releases',
+    );
+  });
+
+  it('the support.releases card the agent reads while acting carries the same rule', async () => {
+    const guide = await served('room-agent');
+    expect(guide).toContain(
+      'A go or no a person says on a release is recorded at once with support.release_decision, never asked for again',
+    );
+  });
+});
