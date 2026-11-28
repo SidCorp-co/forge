@@ -3593,6 +3593,9 @@ export const SAID = {
 		en: "{what} was due by {date}.",
 		vars: { what: "said", date: "date" },
 	},
+	"standing.config.noProductionEnvironment": {
+		en: "Deploy binding held, no production environment: declare one so releases ship.",
+	},
 	"standing.stuck.via": {
 		en: "{key}: {reason}",
 		vars: { key: "key", reason: "said" },

@@ -99,6 +99,7 @@ export {
   listSecretNames,
   listTestingProfiles,
   readPolicy as readEffectivePolicy,
+  readProductionGap,
   readProjectDocument,
   SECRET_VALUE_MAX,
   writeProjectConfig,

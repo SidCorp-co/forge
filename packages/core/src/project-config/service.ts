@@ -20,6 +20,7 @@ import {
   testingProfileSchema,
 } from './policy-schema.js';
 import { projectConfigPorts } from './ports.js';
+import { productionGapOf, productionWarningsOf } from './production-gap.js';
 import { checkPolicy, checkProjectConfig, type ProjectConfigContext } from './rules.js';
 import { type ProjectDocument, projectDocumentSchema } from './schema.js';
 import { type CasResult, drizzleConfigStore, type StoredDocument } from './store.js';
@@ -33,8 +34,11 @@ export interface Held<T> {
   updatedAt: Date;
 }
 
+/** What a write took but names (`{ code, path, detail }`, the refusal shape): a warning never refuses. */
+export type ConfigWarning = ApiRefusal;
+
 export type WriteOutcome<T> =
-  | { ok: true; held: Held<T>; created: boolean }
+  | { ok: true; held: Held<T>; created: boolean; warnings?: ConfigWarning[] }
   | { ok: false; refusals: ApiRefusal[] };
 
 function reread<T>(
@@ -69,6 +73,8 @@ async function writeDocument<T>(input: {
   before?: ApiRefusal[];
   check(document: T): Promise<ApiRefusal[]> | ApiRefusal[];
   cas(document: T): Promise<CasResult>;
+  /** Named once the write has landed; never a refusal. */
+  warn?(document: T): Promise<ConfigWarning[]> | ConfigWarning[];
 }): Promise<WriteOutcome<T>> {
   const { baseRevision } = input;
   const storedRevision = input.current?.revision ?? null;
@@ -88,7 +94,13 @@ async function writeDocument<T>(input: {
       'refusal' in result ? result.refusal : staleBase(baseRevision, result.storedRevision);
     return { ok: false, refusals: [refusal] };
   }
-  return { ok: true, held: toHeld(result.stored, document), created: result.created };
+  const warnings = (await input.warn?.(document)) ?? [];
+  return {
+    ok: true,
+    held: toHeld(result.stored, document),
+    created: result.created,
+    ...(warnings.length > 0 ? { warnings } : {}),
+  };
 }
 
 export async function readProjectDocument(
@@ -108,6 +120,18 @@ export function readProjectConfig(projectId: string): Promise<Held<ProjectDocume
     ([stored]) =>
       stored ? reread(projectDocumentSchema, stored, `project document of ${projectId}`) : null,
   );
+}
+
+/**
+ * The deploy-without-production gap of a project as it stands (ISS-1488), for the status read: the
+ * stored document and the active bindings, through the one predicate the write's warning uses.
+ */
+export async function readProductionGap(projectId: string) {
+  const [held, bindings] = await Promise.all([
+    readProjectConfig(projectId),
+    drizzleConfigStore.listActiveBindings(projectId),
+  ]);
+  return productionGapOf(held?.document ?? null, bindings);
 }
 
 export function readPolicy(projectId: string): Promise<Held<PolicyDocument> | null> {
@@ -247,6 +271,8 @@ export async function writeProjectDocument(input: {
       refusals.push(...checkProjectConfig(document, await buildProjectConfigContext(projectId)));
       return refusals;
     },
+    warn: async (document) =>
+      productionWarningsOf(document, await drizzleConfigStore.listActiveBindings(projectId)),
     cas: (document) =>
       drizzleConfigStore.casProject({
         projectId,

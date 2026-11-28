@@ -74,7 +74,11 @@ const serialise = <T>(held: Held<T>) => ({
 
 function answer<T>(c: Context, outcome: WriteOutcome<T>) {
   if (!outcome.ok) return refused(c, outcome.refusals, 'CONFIG_REFUSED');
-  return c.json({ ...serialise(outcome.held), created: outcome.created });
+  return c.json({
+    ...serialise(outcome.held),
+    created: outcome.created,
+    ...(outcome.warnings ? { warnings: outcome.warnings } : {}),
+  });
 }
 
 const READ = requiresOnParam('project.read', 'id');

@@ -267,6 +267,16 @@ export interface StatusRoadmap extends Stamped {
 	later: RoadmapItem[];
 }
 
+/**
+ * A deploy binding the project holds with no production environment declared (ISS-1488): its
+ * releases cannot read shipped until one is. `detail` says what to declare, `says` the same by key.
+ */
+export interface StatusDeployGap extends Stamped {
+	code: "PRODUCTION_ENVIRONMENT_NOT_DECLARED";
+	detail: string;
+	says: { detail: Said };
+}
+
 export interface ProjectStatus {
 	projectId: string;
 	slug: string;
@@ -278,6 +288,8 @@ export interface ProjectStatus {
 	/** What is stuck, and what the viewer owes: the two the report leads with (REQ-48). Absent on a report stored before them. */
 	stuck?: StatusStuck;
 	needsYou?: StatusNeedsYou;
+	/** Present only while the project holds a deploy binding and declares no production environment. */
+	deployGap?: StatusDeployGap;
 	shipped: StatusShipped;
 	inFlight: StatusInFlight;
 	waits: StatusWaits;

@@ -246,7 +246,11 @@ async function config(ctx: McpContext, args: Record<string, unknown>) {
     raw: document,
   });
   if (!outcome.ok) throw refused(outcome.refusals);
-  return { ...serialise(outcome.held), created: outcome.created };
+  return {
+    ...serialise(outcome.held),
+    created: outcome.created,
+    ...(outcome.warnings ? { warnings: outcome.warnings } : {}),
+  };
 }
 
 async function bindings(ctx: McpContext, args: Record<string, unknown>) {

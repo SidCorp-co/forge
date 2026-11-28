@@ -25,6 +25,8 @@ type Section = Exclude<
 const EMPTY: { [K in Section]: (s: NonNullable<ProjectStatus[K]>) => boolean } = {
   stuck: (s) => s.count === 0,
   needsYou: (s) => s.total === 0,
+  // present only while the gap stands: a section that is there is the finding (ISS-1488)
+  deployGap: () => false,
   // what production serves is something to say even in a window that shipped nothing (ISS-1189)
   shipped: (s) => s.releaseCount === 0 && s.issueCount === 0 && !s.live,
   inFlight: (s) => s.open === 0 && s.runningCount === 0,
