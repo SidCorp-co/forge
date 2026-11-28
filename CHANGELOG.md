@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.871] - 2026-11-28
+
+A rewrite of a governing text keeps every point the earlier text carried
+
+### Changed
+
+- **A rewrite of a governing text now carries every earlier point.** The single-source-of-truth agreement says to list each point of the owner's words and earlier versions, and where the new text carries it, before it lands.
+
 ## [0.4.0-dev.870] - 2026-11-28
 
 A release decider's plain go in chat is recorded at once
