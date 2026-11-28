@@ -473,5 +473,10 @@
     "file": "support/keep-cards.ts",
     "text": "the kept note handed in a turn",
     "why": "names the kept note a turn is handed; speaks to no one"
+  },
+  {
+    "file": "support/work-cards.ts",
+    "text": "so tell him what could not change and why",
+    "why": "a refusal's next step: the config door's own refusal has already come by name, so this speaks after the result exists"
   }
 ]
