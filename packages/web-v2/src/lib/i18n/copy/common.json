@@ -332,6 +332,7 @@
     "common.runExpirySource.deploy_lock": "Deploy lock",
     "common.runExpirySource.silence_reap": "Silence reap",
     "common.runGate.all_devices_exhausted": "All devices busy",
+    "common.runGate.capability_unmet": "Waiting for a device",
     "common.runGate.blocked_on_machine": "Blocked on a machine",
     "common.runGate.blocked_on_master_or_peer": "Blocked on another agent",
     "common.runGate.blocked_on_nobody": "Blocked on nobody",

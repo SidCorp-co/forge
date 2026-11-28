@@ -57,6 +57,8 @@ export function judged(facts: MasterFacts, work: JudgedWork & { digest: string }
  */
 export interface MasterRecord {
   runnerStatus: string;
+  /** The runner's `exclusive` mark: a box reserved for work that declares what it needs takes no master (ISS-1494). */
+  exclusive: boolean;
   passOpen: boolean;
   archivedAt: string | null;
 }
@@ -121,6 +123,13 @@ function withheld(facts: MasterJudged, record: MasterRecord): MasterVerdict | nu
       act: 'withhold',
       reason: 'runner_not_accepting',
       ...because(say('masters.verdict.runnerNotAccepting', { status: record.runnerStatus })),
+    };
+  }
+  if (record.exclusive) {
+    return {
+      act: 'withhold',
+      reason: 'runner_exclusive',
+      ...because(say('masters.verdict.runnerExclusive')),
     };
   }
   if (facts.standing === 'stood_down') {

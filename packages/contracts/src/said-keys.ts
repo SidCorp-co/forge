@@ -1522,6 +1522,18 @@ export const SAID = {
 		en: "pipeline health reads {gate}: {why}, which has no deadline",
 		vars: { gate: "code", why: "said" },
 	},
+	"runs.rule.deviceWait": {
+		en: "{why}; it starts by itself once one does",
+		vars: { why: "said" },
+	},
+	"runs.ref.jobHeldDevice": {
+		en: "job held: {why}",
+		vars: { why: "said" },
+	},
+	"runs.rule.jobHeldDevice": {
+		en: "held, and {why}; resume it once one is up",
+		vars: { why: "said" },
+	},
 	"runs.rule.paren": { en: " ({text})", vars: { text: "text" } },
 	"runs.rule.declarationRefused": {
 		en: "the box declared this run and core refuses to admit it ({code}, {attempts} attempt(s), last {at}): {detail}",
@@ -2631,7 +2643,9 @@ export const SAID = {
 	"overview.hold.act.nextPass": { en: "decide what follows on its next pass" },
 	"overview.hold.act.reviveRunner": { en: "bring a runner online" },
 	"overview.hold.act.updateRunner": { en: "update the runner" },
-	"overview.hold.act.openCapableDevice": { en: "bring a matching device online" },
+	"overview.hold.act.openCapableDevice": {
+		en: "bring a matching device online",
+	},
 	"overview.hold.act.grantToken": { en: "let its token reach this project" },
 	"overview.hold.act.settleContract": { en: "settle the contract" },
 	"overview.hold.act.reviewPattern": { en: "review the new pattern" },
@@ -2894,6 +2908,9 @@ export const SAID = {
 	"masters.verdict.runnerNotAccepting": {
 		en: "this box's runner is {status}: no new work, no master",
 		vars: { status: "code" },
+	},
+	"masters.verdict.runnerExclusive": {
+		en: "this box is reserved for platform work: no master",
 	},
 	"masters.verdict.stoodDown": { en: "its owner stood this master down" },
 	"masters.verdict.noTerminal": {

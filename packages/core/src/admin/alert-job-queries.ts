@@ -139,6 +139,10 @@ export async function alertRunnerStarved(starvedGraceSeconds: number): Promise<A
         AND NOT (${predicates.issueBusySession})
         AND NOT (${predicates.issueBusyJob})
         AND j.held_by IS NULL
+        -- a job that declares a platform or tooling and finds no box online for it waits for that
+        -- device, which an owner opens on demand: it says so itself (gate capability_unmet), and a
+        -- closed Mac is not a starved project (ISS-1494)
+        AND ${requiredOfJobSql('j')} = '{}'::jsonb
         AND NOT EXISTS (
           SELECT 1 FROM fresh_capable_runners fcr
           JOIN runners rr ON rr.id = fcr.id

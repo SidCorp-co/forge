@@ -152,7 +152,7 @@ function judged(liveChecks: number, over: Partial<MasterJudged> = {}): MasterJud
   };
 }
 
-const online = { runnerStatus: 'online', passOpen: false, archivedAt: null };
+const online = { runnerStatus: 'online', exclusive: false, passOpen: false, archivedAt: null };
 const WAITS = 'owed live verdict(s) wait on a pane to judge them';
 
 describe('a verdict that leaves no pane to declare the judge names the wait', () => {

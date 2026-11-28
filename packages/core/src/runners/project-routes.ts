@@ -2,7 +2,7 @@ import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../middleware/auth.js';
 import { gatedRoutes } from '../middleware/gated-routes.js';
-import { idParamSchema } from '../middleware/route-errors.js';
+import { badRequest, idParamSchema } from '../middleware/route-errors.js';
 import { noQuery, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
 import { assertRunnerCapabilities } from './capabilities.js';
@@ -100,6 +100,12 @@ const patchRunnerBodySchema = z
     repoPath: z.string().trim().max(500).nullable().optional(),
     branch: z.string().trim().max(100).nullable().optional(),
     capabilities: z.record(z.string(), z.unknown()).optional(),
+    exclusive: z
+      .boolean()
+      .describe(
+        'true reserves this box for work that declares what it needs (an issue labelled needs:macos, needs:linux or needs:windows): it is offered no master, chat turn or other work that declares nothing; false lifts it. Merged into the capabilities the binding holds, so no capabilities JSON is written by hand',
+      )
+      .optional(),
     labels: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
   })
   .strict();
@@ -111,13 +117,25 @@ projectRunnerRoutes.patch(
   zValidator('json', patchRunnerBodySchema),
   async (c) => {
     const { id, runnerId } = c.req.valid('param');
-    const { repoPath, branch, capabilities, labels } = c.req.valid('json');
+    const { repoPath, branch, capabilities, exclusive, labels } = c.req.valid('json');
     assertRunnerCapabilities(capabilities);
+    // a handler's check, never a schema refinement: the two ways to say it must agree, or neither wins
+    if (
+      exclusive !== undefined &&
+      capabilities !== undefined &&
+      'exclusive' in capabilities &&
+      capabilities.exclusive !== exclusive
+    ) {
+      throw badRequest({
+        exclusive: `exclusive is ${exclusive} but capabilities.exclusive is ${JSON.stringify(capabilities.exclusive)}; send one of them, or make them agree`,
+      });
+    }
 
     const runner = await patchProjectRunner(id, runnerId, {
       repoPath,
       branch,
       capabilities,
+      exclusive,
       labels,
     });
 

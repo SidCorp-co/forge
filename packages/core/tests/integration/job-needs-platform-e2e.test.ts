@@ -11,6 +11,10 @@
  * - A job whose matching box is not online reads, where the owner reads it, that it waits for a
  *   macOS device to come online, and the wait ends when that box heartbeats.
  *
+ * ISS-1494: the rule holds on every path that places work (the chat and preview device pick as well
+ * as the pool and the claim), a job that started and lost its box reads the same wait in plain
+ * words with no hold code, and a job waiting on a closed Mac raises no starved-job alert.
+ *
  * @direct-test-of packages/core/src/runners/capabilities.ts
  * @direct-test-of packages/core/src/lib/needs-label.ts
  * @direct-test-of packages/core/src/runners/capability-claim.ts
@@ -18,6 +22,10 @@
  * @direct-test-of packages/core/src/jobs/queued-gates.ts
  * @direct-test-of packages/core/src/devices/pool.ts
  * @direct-test-of packages/core/src/runs/standing-live.ts
+ * @direct-test-of packages/core/src/lib/device-pool.ts
+ * @direct-test-of packages/core/src/admin/alert-job-queries.ts
+ * @direct-test-of packages/core/src/runners/writes.ts
+ * @direct-test-of packages/core/src/runners/project-routes.ts
  */
 
 import { randomUUID } from 'node:crypto';
@@ -107,9 +115,9 @@ async function offered(box: Box, jobId: string): Promise<boolean> {
 }
 
 /** The project's label of that name, attached to the issue. */
-async function attachLabel(issueId: string, name: string): Promise<void> {
+async function attachLabel(issueId: string, name: string, inProject = projectId): Promise<void> {
   const [label] = await db.execute<{ id: string }>(sql`
-    INSERT INTO labels (project_id, name, color) VALUES (${projectId}, ${name}, '#888888')
+    INSERT INTO labels (project_id, name, color) VALUES (${inProject}, ${name}, '#888888')
     ON CONFLICT (project_id, name) DO UPDATE SET name = EXCLUDED.name RETURNING id`);
   await db.execute(
     sql`INSERT INTO issue_labels (issue_id, label_id) VALUES (${issueId}, ${label?.id})`,
@@ -274,5 +282,137 @@ describe('a job waiting for a device that is not online says so', () => {
     const { gateReasonsForQueuedJobsIn } = await import('../../src/jobs/queued-gates.js');
     await online('mac');
     expect((await gateReasonsForQueuedJobsIn([projectId])).get(jobId)).toBe('capability_unmet');
+  });
+});
+
+describe('an exclusive box takes no work that declares nothing, on every path that places it (ISS-1494)', () => {
+  it('is never the box a chat turn, a session or a preview is placed on', async () => {
+    const { findAvailableDeviceForProject, findChatCapableDeviceForProject } = await import(
+      '../../src/lib/device-pool.js'
+    );
+    await online('mac');
+    await markExclusive('mac', true);
+    expect(await findAvailableDeviceForProject(projectId)).toBeNull();
+    expect(await findChatCapableDeviceForProject(projectId, boxes.mac.device)).toBeNull();
+
+    await online('linux', 'mac');
+    expect(await findAvailableDeviceForProject(projectId)).toBe(boxes.linux.device);
+
+    await markExclusive('mac', false);
+    await online('mac');
+    expect(await findAvailableDeviceForProject(projectId)).toBe(boxes.mac.device);
+    expect(await findChatCapableDeviceForProject(projectId, boxes.mac.device)).toBe(
+      boxes.mac.device,
+    );
+    await markExclusive('mac', true);
+  });
+});
+
+describe('a job held for want of a device says what it waits for, in plain words (ISS-1494)', () => {
+  async function standingOf(runId: string): Promise<Doc | undefined> {
+    const standing = await api(person, 'GET', `/api/projects/${projectId}/runs/standing`);
+    expect(standing.status).toBe(200);
+    return ((standing.body as Doc).items as Doc[]).find((i) => i.runId === runId || i.id === runId);
+  }
+
+  it('reads a held successor of a job that lost its box as it reads a never-started one', async () => {
+    const { jobId } = await mintJob(['needs:macos']);
+    const { withKernelMarker } = await import('../../src/db/kernel-marker.js');
+    const { holdJobForReason } = await import('../../src/jobs/hold.js');
+    const { gateReasonsForQueuedJobsIn } = await import('../../src/jobs/queued-gates.js');
+    await withKernelMarker(db, (tx) =>
+      tx.execute(sql`UPDATE jobs SET status = 'failed', finished_at = now() WHERE id = ${jobId}`),
+    );
+    const { jobs } = await import('../../src/db/schema.js');
+    const { eq } = await import('drizzle-orm');
+    const [row] = await db.select().from(jobs).where(eq(jobs.id, jobId));
+    if (!row) throw new Error(`job ${jobId} is gone`);
+    const held = await holdJobForReason(row, 'all_devices_exhausted');
+    if (held === null || typeof held !== 'object') throw new Error(`not held: ${String(held)}`);
+
+    await online('linux');
+    expect((await gateReasonsForQueuedJobsIn([projectId])).get(held.heldId)).toBe(
+      'capability_unmet',
+    );
+    const item = await standingOf(row.pipelineRunId);
+    expect(item?.waitingOn.kind).toBe('gate');
+    expect(item?.waitingOn.gate).toBe('capability_unmet');
+    const said = sayEn(item?.waitingOn.says.rule);
+    expect(said).toContain('waits for a macOS device to come online');
+    expect(said).not.toContain('all_devices_exhausted');
+    expect(JSON.stringify(item?.waitingOn)).not.toContain('all_devices_exhausted');
+    expect(said).not.toContain('retry_after_at');
+
+    // the Mac up, the wait is over: nothing says it waits for a device
+    await online('linux', 'mac');
+    expect((await gateReasonsForQueuedJobsIn([projectId])).get(held.heldId)).toBeUndefined();
+  });
+});
+
+describe('a job waiting on a closed Mac raises no starved-job alert (ISS-1494)', () => {
+  it('lists a project whose undeclared job no box can take, and not one whose platform job waits for its device', async () => {
+    const { alertRunnerStarved } = await import('../../src/admin/alert-job-queries.js');
+    const macOnly = (await createTestProject(adminId)).id;
+    const linuxOnly = (await createTestProject(adminId)).id;
+    for (const [pid, platform] of [
+      [macOnly, 'macos'],
+      [linuxOnly, 'linux'],
+    ] as const) {
+      await addProjectMember(pid, adminId, 'admin');
+      const device = await createTestDevice(adminId);
+      await db.execute(sql`UPDATE devices SET platform = ${platform} WHERE id = ${device}`);
+      await bindTestRunner(pid, device); // never heartbeats: no box of either project is online
+    }
+    const mint = async (pid: string, labelNames: string[]) => {
+      const issue = await createTestIssue(pid, adminId, seq++, {
+        status: 'in_progress',
+        createdAt: new Date(),
+      });
+      for (const name of labelNames) await attachLabel(issue.id, name, pid);
+      const res = await api(person, 'POST', `/api/projects/${pid}/jobs`, {
+        type: 'custom',
+        issueId: issue.id,
+        payload: { promptString: 'build it' },
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+    };
+    await mint(macOnly, ['needs:macos']);
+    await mint(linuxOnly, []);
+
+    const reading = await alertRunnerStarved(0);
+    const listed = (reading.entities ?? []).map((e) => e.ref);
+    expect(listed).toContain(linuxOnly);
+    expect(listed).not.toContain(macOnly);
+  });
+});
+
+describe('the exclusive mark is set without hand-written capabilities JSON (ISS-1494)', () => {
+  const capabilitiesOf = async (box: Box) =>
+    (
+      await db.execute<{ capabilities: Record<string, unknown> }>(
+        sql`SELECT capabilities FROM runners WHERE id = ${boxes[box].runner}`,
+      )
+    )[0]?.capabilities;
+  const patch = (box: Box, body: Doc) =>
+    api(person, 'PATCH', `/api/projects/${projectId}/runners/${boxes[box].runner}`, body);
+
+  it('sets and lifts it beside the capabilities the binding holds, and refuses two answers that disagree', async () => {
+    await db.execute(
+      sql`UPDATE runners SET capabilities = '{"gpu": true}'::jsonb WHERE id = ${boxes.mac.runner}`,
+    );
+    expect((await patch('mac', { exclusive: true })).status).toBe(200);
+    expect(await capabilitiesOf('mac')).toEqual({ gpu: true, exclusive: true });
+    expect((await patch('mac', { exclusive: false })).status).toBe(200);
+    expect(await capabilitiesOf('mac')).toEqual({ gpu: true });
+
+    const split = await patch('mac', { exclusive: true, capabilities: { exclusive: false } });
+    expect(split.status).toBe(400);
+    expect(JSON.stringify(split.body)).toContain('send one of them, or make them agree');
+    const notBoolean = await patch('mac', { exclusive: 'yes' });
+    expect(notBoolean.status).toBe(400);
+    expect(await capabilitiesOf('mac')).toEqual({ gpu: true });
+
+    await markExclusive('mac', true);
+    expect(await capabilitiesOf('mac')).toEqual({ exclusive: true });
   });
 });

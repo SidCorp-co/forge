@@ -1,3 +1,4 @@
+import { HOLD_PAYLOAD_KEY } from '@forge/contracts/jobs';
 import { type SQL, sql } from 'drizzle-orm';
 import { deviceReach, fenceReaches } from '../credentials/token-fence.js';
 import { db } from '../db/client.js';
@@ -99,6 +100,43 @@ export function buildBarrierFragments(args: {
   return { ctes, predicates };
 }
 
+/** No fresh box of the job's project offers what the job declares (or, declaring nothing, is not reserved). Expects `j` and `fresh_capable_runners` in scope. */
+const NO_BOX_OFFERS_IT: SQL = sql`NOT EXISTS (
+          SELECT 1 FROM fresh_capable_runners
+          WHERE project_id = j.project_id AND claim_capable
+            AND ${capsMeetSql(sql`caps`, sql`exclusive`, requiredOfJobSql('j'))}
+        )`;
+
+/**
+ * The arms that say no box can take a queued job, in the order they apply: none beating, none new
+ * enough, none offering what the job declares. Each correlates on the job's own project:
+ * uncorrelated, a project with no box of its own reads as served the moment ANY project in the set
+ * has one, which is the deadlock these arms exist to name, inverted.
+ */
+const BOX_ARMS: SQL = sql`
+        WHEN NOT EXISTS (
+          SELECT 1 FROM fresh_capable_runners WHERE project_id = j.project_id
+        ) THEN 'runner_stale'
+        WHEN NOT EXISTS (
+          SELECT 1 FROM fresh_capable_runners WHERE project_id = j.project_id AND claim_capable
+        )
+          THEN 'runner_too_old'
+        -- ISS-1486 — boxes are up and new enough, but none offers the platform or tooling the job
+        -- declares, or every one is bound only for work that declares something and this declares
+        -- nothing. The job waits for a matching box to come online, and says so.
+        WHEN ${NO_BOX_OFFERS_IT} THEN 'capability_unmet'`;
+
+/**
+ * What a job held for want of a device (`all_devices_exhausted`) reads: where it declares a
+ * platform or tooling that no box offers, the same `capability_unmet` a never-started job reads, so
+ * a job that started and lost its box says what it waits for (ISS-1494). A hold for any other cause
+ * reads nothing here.
+ */
+const HELD_ARM: SQL = sql`CASE
+          WHEN ${requiredOfJobSql('j')} <> '{}'::jsonb AND ${NO_BOX_OFFERS_IT} THEN 'capability_unmet'
+          ELSE NULL
+        END`;
+
 /**
  * The gate-precedence CASE {@link gateReasonsForQueuedJobsIn} reads; the arms run in precedence
  * order, so a job's reason is the most specific one. Expects `j`, `r` and
@@ -117,6 +155,7 @@ function buildGateReasonCase(
         )})`;
   return sql`
       CASE
+        WHEN j.status = 'held' THEN ${HELD_ARM}
         WHEN j.status <> 'queued' THEN 'not_queued'
         WHEN r.status <> 'running' THEN 'pipeline_run_not_running'
         WHEN j.retry_after_at IS NOT NULL AND j.retry_after_at > now() THEN 'retry_cooldown'
@@ -128,23 +167,7 @@ function buildGateReasonCase(
         WHEN j.issue_id IS NOT NULL AND ${gateEnforcedSql(sql`j.project_id`, 'patterns')}
           AND ${patternReviewPendingSql(sql`j.issue_id`)}
           THEN 'pattern_review_pending'
-        -- must too: uncorrelated, a project with no box of its own reads as served the moment ANY
-        -- project in the set has one, which is the deadlock these arms exist to name, inverted.
-        WHEN NOT EXISTS (
-          SELECT 1 FROM fresh_capable_runners WHERE project_id = j.project_id
-        ) THEN 'runner_stale'
-        WHEN NOT EXISTS (
-          SELECT 1 FROM fresh_capable_runners WHERE project_id = j.project_id AND claim_capable
-        )
-          THEN 'runner_too_old'
-        -- ISS-1486 — boxes are up and new enough, but none offers the platform or tooling the job
-        -- declares, or every one is bound only for work that declares something and this declares
-        -- nothing. The job waits for a matching box to come online, and says so.
-        WHEN NOT EXISTS (
-          SELECT 1 FROM fresh_capable_runners
-          WHERE project_id = j.project_id AND claim_capable
-            AND ${capsMeetSql(sql`caps`, sql`exclusive`, requiredOfJobSql('j'))}
-        ) THEN 'capability_unmet'
+        ${BOX_ARMS}
         -- every box that could take it is bound to the project with no checkout, so each claim is
         -- refused POOL_CHECKOUT_UNBOUND and the job stays queued until a person binds one.
         WHEN NOT EXISTS (
@@ -215,6 +238,13 @@ async function runnersWhoseBoxReaches(projectIds: readonly string[]): Promise<st
   return rows.filter((r) => fenceReaches(reachOf(r.device_id), r.project_id)).map((r) => r.id);
 }
 
+/** A job held because no capable box was free (`jobs/hold.ts`): the one hold this read also names a gate for. */
+const heldForWantOfDevice = sql`(j.status = 'held' AND j.payload -> ${sql.raw(`'${HOLD_PAYLOAD_KEY}'`)} ->> 'reason' = 'all_devices_exhausted')`;
+
+/**
+ * Why dispatch skips each queued job of these projects, by job id, and what a job held for want of
+ * a device waits on: the same box gates, so the owner reads both alike.
+ */
 export async function gateReasonsForQueuedJobsIn(
   projectIds: readonly string[],
 ): Promise<Map<string, GateSkipReason>> {
@@ -246,7 +276,7 @@ async function gateReasonsRead(
       ids.map((id) => sql`${id}`),
       sql`, `,
     )})
-      AND j.status = 'queued'
+      AND (j.status = 'queued' OR ${heldForWantOfDevice})
   `);
 
   for (const row of rows) {

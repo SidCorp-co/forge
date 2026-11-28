@@ -6,7 +6,6 @@
  * needs in `payload.requiredCapabilities`, stamped from the issue's `needs:<platform>` label.
  */
 
-import { type SQL, sql } from 'drizzle-orm';
 import type { DevicePlatform } from '../db/device-vocabulary.js';
 import {
   isPlatform,
@@ -14,9 +13,31 @@ import {
   needsLabelFault,
   VALID_PLATFORMS,
 } from '../lib/needs-label.js';
+import {
+  capsMeetSql,
+  effectiveCapabilitiesSql,
+  exclusiveSql,
+  isExclusive,
+  requiredOfJobSql,
+  runnerMeetsSql,
+  runnerTakesUndeclaredWorkSql,
+  UNDECLARED_WORK,
+} from '../lib/runner-capability.js';
 import { badRequest } from '../middleware/route-errors.js';
 
-export { isPlatform, NEEDS_LABEL_PREFIX, needsLabelFault };
+export {
+  capsMeetSql,
+  effectiveCapabilitiesSql,
+  exclusiveSql,
+  isExclusive,
+  isPlatform,
+  NEEDS_LABEL_PREFIX,
+  needsLabelFault,
+  requiredOfJobSql,
+  runnerMeetsSql,
+  runnerTakesUndeclaredWorkSql,
+  UNDECLARED_WORK,
+};
 
 /** A platform as a person reads it. */
 export const PLATFORM_WORDS: Readonly<Record<DevicePlatform, string>> = {
@@ -103,39 +124,6 @@ export function requiredDeviceWords(required: Record<string, unknown>): string {
   const os = required.os;
   if (isPlatform(os)) return `a ${PLATFORM_WORDS[os]} device`;
   return 'a device with the capabilities it declares';
-}
-
-/**
- * The capabilities a runner row offers: what its binding wrote, with `os` the platform of its
- * device. The derived `os` is on the right so a hand-written one can never win.
- */
-export function effectiveCapabilitiesSql(runner: string): SQL {
-  const r = sql.raw(runner);
-  return sql`(COALESCE(${r}.capabilities, '{}'::jsonb) || jsonb_build_object('os', (SELECT cap_d.platform FROM devices cap_d WHERE cap_d.id = ${r}.device_id)))`;
-}
-
-/** A job's declared requirement as an object, `{}` where it declares none. */
-export function requiredOfJobSql(job: string): SQL {
-  const j = sql.raw(job);
-  return sql`(CASE WHEN jsonb_typeof(${j}.payload -> 'requiredCapabilities') = 'object' THEN ${j}.payload -> 'requiredCapabilities' ELSE '{}'::jsonb END)`;
-}
-
-/**
- * Whether a runner may take work declaring `required`: it offers every capability named, and an
- * `exclusive` box takes only work that names something, so undeclared work never lands on a box
- * bound for one platform.
- */
-export function runnerMeetsSql(runner: string, required: SQL): SQL {
-  return capsMeetSql(effectiveCapabilitiesSql(runner), exclusiveSql(runner), required);
-}
-
-/** The `exclusive` mark of a runner row. */
-export const exclusiveSql = (runner: string): SQL =>
-  sql`(COALESCE(${sql.raw(runner)}.capabilities, '{}'::jsonb) @> '{"exclusive": true}'::jsonb)`;
-
-/** {@link runnerMeetsSql} over columns a CTE already carries: its effective capabilities and its mark. */
-export function capsMeetSql(caps: SQL, exclusive: SQL, required: SQL): SQL {
-  return sql`(${caps} @> ${required} AND (NOT ${exclusive} OR ${required} <> '{}'::jsonb))`;
 }
 
 /**

@@ -15,7 +15,8 @@ export const MASTER_NUDGE_REFRESH_SECONDS = 5 * 60;
  * How old, either way, a refusal in a master's conversation may be and still speak for the account
  * (twice the limited master's poll and its nudge refresh).
  */
-export const MASTER_LIMIT_FRESH_SECONDS = 2 * (5 * 60 + MASTER_NUDGE_REFRESH_SECONDS);
+export const MASTER_LIMIT_FRESH_SECONDS =
+	2 * (5 * 60 + MASTER_NUDGE_REFRESH_SECONDS);
 
 const AGE_MAX = 10 * 365 * 24 * 60 * 60;
 const COUNT_MAX = 100_000;
@@ -62,7 +63,10 @@ const MASTER_INPUTS_MAX = 32;
 
 /** What a pane is handed that a rebuild can change, by name, each with its digest. */
 export const masterInputsSchema = z
-	.record(z.string().regex(/^[a-z][a-z_]{0,31}$/), z.string().trim().min(1).max(128))
+	.record(
+		z.string().regex(/^[a-z][a-z_]{0,31}$/),
+		z.string().trim().min(1).max(128),
+	)
 	.refine((inputs) => Object.keys(inputs).length <= MASTER_INPUTS_MAX, {
 		message: `at most ${MASTER_INPUTS_MAX} inputs`,
 	});
@@ -190,6 +194,7 @@ export const MASTER_WITHHOLD_REASONS = [
 	"standing_unreadable",
 	"restarting",
 	"runner_not_accepting",
+	"runner_exclusive",
 	"stood_down",
 	"no_terminal",
 	"nothing_owed",
@@ -200,11 +205,19 @@ export const MASTER_WITHHOLD_REASONS = [
 export type MasterWithholdReason = (typeof MASTER_WITHHOLD_REASONS)[number];
 
 /** Why a standing pane is left running and not driven. An outdated pane is never left: it is kept and driven, draining. */
-export const MASTER_LEAVE_REASONS = ["stood_down", "deaf", "dead_on_arrival"] as const;
+export const MASTER_LEAVE_REASONS = [
+	"stood_down",
+	"deaf",
+	"dead_on_arrival",
+] as const;
 export type MasterLeaveReason = (typeof MASTER_LEAVE_REASONS)[number];
 
 /** Why a standing pane is ended and a successor placed in the same sweep. */
-export const MASTER_REPLACE_REASONS = ["deaf", "outdated", "dead_on_arrival"] as const;
+export const MASTER_REPLACE_REASONS = [
+	"deaf",
+	"outdated",
+	"dead_on_arrival",
+] as const;
 export type MasterReplaceReason = (typeof MASTER_REPLACE_REASONS)[number];
 
 /**
@@ -265,7 +278,12 @@ export const masterLimitRecordSchema = z.discriminatedUnion("kind", [
 		agoSeconds: z.number().int().min(-AGE_MAX).max(AGE_MAX),
 		reason: z.enum(MASTER_ACCOUNT_REFUSALS),
 		/** Seconds until the account is expected back; null for `auth` and for a quota window the record gives no reset for. */
-		resetsInSeconds: z.number().int().min(0).max(7 * 24 * 60 * 60).nullable(),
+		resetsInSeconds: z
+			.number()
+			.int()
+			.min(0)
+			.max(7 * 24 * 60 * 60)
+			.nullable(),
 		detail: z.string().trim().min(1).max(200),
 	}),
 	z.strictObject({

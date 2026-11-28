@@ -2,6 +2,7 @@ import { and, eq, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { runners } from '../db/schema.js';
 import { dispatchLivenessMs } from './dispatch-liveness.js';
+import { runnerTakesUndeclaredWorkSql } from './runner-capability.js';
 
 export async function findAvailableDeviceForProject(
   projectId: string,
@@ -37,6 +38,7 @@ export async function findAvailableDeviceForProject(
       AND NOT EXISTS (
         SELECT 1 FROM devices d WHERE d.id = r.device_id AND d.disabled_at IS NOT NULL
       )
+      AND ${runnerTakesUndeclaredWorkSql('r')}
       ${excludeClause}
       ${capable(sql`r.device_id`)}
     ORDER BY
@@ -74,6 +76,7 @@ export async function findChatCapableDeviceForProject(
       AND NOT EXISTS (
         SELECT 1 FROM devices d WHERE d.id = r.device_id AND d.disabled_at IS NOT NULL
       )
+      AND ${runnerTakesUndeclaredWorkSql('r')}
       ${healthClause}
       ${capableClause}
     LIMIT 1

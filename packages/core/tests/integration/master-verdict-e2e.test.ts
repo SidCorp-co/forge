@@ -1,5 +1,7 @@
 import { saidDisagreements } from '@forge/contracts/said';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { db } from '../../src/db/client.js';
 import {
   closeWorld,
   type Doc,
@@ -133,6 +135,22 @@ describe('POST /api/devices/me/master-session/verdict', () => {
       facts: facts(),
     });
     expect(v).toMatchObject({ act: 'withhold', reason: 'runner_not_accepting' });
+  });
+
+  it('places no master on a box its binding marks exclusive, work owed or not, and places one again once unmarked (ISS-1494)', async () => {
+    const mark = (on: boolean) =>
+      db.execute(
+        sql`UPDATE runners SET capabilities = ${on ? '{"exclusive": true}' : '{}'}::jsonb WHERE id = ${runnerId}`,
+      );
+    await mark(true);
+    try {
+      const v = await judged({ projectId, runnerId, facts: facts() });
+      expect(v).toMatchObject({ act: 'withhold', reason: 'runner_exclusive' });
+      expect(v.because).toContain('reserved for platform work');
+    } finally {
+      await mark(false);
+    }
+    expect(await judged({ projectId, runnerId, facts: facts() })).toMatchObject({ act: 'place' });
   });
 
   it("holds a changed digest behind the master's open pass, from core's own pass record", async () => {

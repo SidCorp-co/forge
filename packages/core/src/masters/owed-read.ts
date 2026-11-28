@@ -12,6 +12,7 @@ import type { MasterOwedRead } from '@forge/contracts/master-standing';
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { refuser } from '../lib/refusal.js';
+import { runnerTakesUndeclaredWorkSql } from '../runners/index.js';
 import { liveMaster } from './live-master.js';
 import { readMasterWork } from './owed.js';
 
@@ -27,6 +28,7 @@ async function runnerBox(projectId: string): Promise<Box | null> {
       SELECT r.device_id AS id, d.name
         FROM runners r LEFT JOIN devices d ON d.id = r.device_id
        WHERE r.project_id = ${projectId}::uuid
+         AND ${runnerTakesUndeclaredWorkSql('r')}
        ORDER BY r.last_seen_at DESC NULLS LAST, r.created_at DESC
        LIMIT 1`)) as unknown as Iterable<Box>),
   ];

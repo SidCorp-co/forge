@@ -44,7 +44,7 @@ function alive(over: Partial<MasterJudged> = {}): MasterJudged {
   };
 }
 
-const online = { runnerStatus: 'online', passOpen: false, archivedAt: null };
+const online = { runnerStatus: 'online', exclusive: false, passOpen: false, archivedAt: null };
 // ISS-859: a pane placed and never heard from.
 describe('dead on arrival: a placed pane that never reported', () => {
   const unheard = (over: Partial<NonNullable<MasterJudged['arrival']>> = {}) =>

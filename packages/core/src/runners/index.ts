@@ -15,6 +15,7 @@ export {
   capsMeetSql,
   effectiveCapabilitiesSql,
   exclusiveSql,
+  isExclusive,
   isPlatform,
   NEEDS_LABEL_PREFIX,
   needsLabelFault,
@@ -26,6 +27,8 @@ export {
   requiredOfPayload,
   runnerCapabilitiesFault,
   runnerMeetsSql,
+  runnerTakesUndeclaredWorkSql,
+  UNDECLARED_WORK,
 } from './capabilities.js';
 export { capabilityRefusalFor } from './capability-claim.js';
 export { RUNNER_REST_CARDS } from './cards.js';

@@ -85,12 +85,36 @@ export async function patchDeviceRunnerCheckout(
   return row ?? null;
 }
 
-/** A project admin's edit of a runner's checkout, capabilities and labels; null when not found. */
+/**
+ * The capabilities a patch writes: the ones it sends, else the ones the row holds, with the
+ * `exclusive` mark set (`true`) or removed (`false`) where the patch says so. Nothing where it names
+ * neither, so a checkout edit leaves them alone.
+ */
+function capabilitiesSet(patch: {
+  capabilities?: Record<string, unknown> | undefined;
+  exclusive?: boolean | undefined;
+}): { capabilities?: SQL } {
+  if (patch.capabilities === undefined && patch.exclusive === undefined) return {};
+  const base =
+    patch.capabilities === undefined
+      ? sql`COALESCE(${runners.capabilities}, '{}'::jsonb)`
+      : sql`${JSON.stringify(patch.capabilities)}::jsonb`;
+  if (patch.exclusive === undefined) return { capabilities: base };
+  return {
+    capabilities: patch.exclusive
+      ? sql`${base} || '{"exclusive": true}'::jsonb`
+      : sql`${base} - 'exclusive'`,
+  };
+}
+
+/** A project admin's edit of a runner's checkout, capabilities, exclusive mark and labels; null when not found. */
 export async function patchProjectRunner(
   projectId: string,
   runnerId: string,
   patch: RunnerCheckout & {
     capabilities?: Record<string, unknown> | undefined;
+    /** The `exclusive` mark, set or cleared on the capabilities the binding holds (or the ones sent). */
+    exclusive?: boolean | undefined;
     labels?: string[] | undefined;
   },
 ) {
@@ -98,7 +122,7 @@ export async function patchProjectRunner(
     .update(runners)
     .set({
       ...checkoutSet(patch),
-      ...(patch.capabilities ? { capabilities: patch.capabilities } : {}),
+      ...capabilitiesSet(patch),
       ...(patch.labels !== undefined ? { labels: patch.labels } : {}),
     })
     .where(and(eq(runners.id, runnerId), eq(runners.projectId, projectId)))

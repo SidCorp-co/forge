@@ -180,7 +180,13 @@ function liveCause(kind: OverviewHoldKind, run: RunStanding): { cause: Said; cod
     if (s.source !== 'stuck') return { cause: stuckCause(null), code: null };
     return { cause: stuckCause(s.rule), code: s.disagreement ?? s.rule };
   }
-  if (isGate(w)) return { cause: gateCause(w.gate), code: w.gate };
+  // a wait for a device is said in plain words (what it needs, and that it starts once one is up), so
+  // no code stands beside it for an owner to read (ISS-1494)
+  if (isGate(w))
+    return { cause: gateCause(w.gate), code: w.gate === 'capability_unmet' ? null : w.gate };
+  if (run.says.rule.key === 'runs.rule.jobHeldDevice') {
+    return { cause: gateCause('capability_unmet'), code: null };
+  }
   const reason = jobHoldReason(run);
   return reason ? { cause: gateCause(reason), code: reason } : { cause: personCause(), code: null };
 }

@@ -168,12 +168,17 @@ function personWaitOf(f: RunFacts, ctx: StandingContext): Derived | null {
   }
   const job = f.job;
   if (job?.status === 'held' && job.hold && !holdReleasesItself(job.hold)) {
+    const device = heldDeviceWhy(f, ctx);
     return person(ctx, {
       need: 'write',
       act: say('runs.act.resumeJob'),
-      ref: say('runs.ref.jobHeld', { reason: job.hold.reason }),
+      ref: device
+        ? say('runs.ref.jobHeldDevice', { why: device })
+        : say('runs.ref.jobHeld', { reason: job.hold.reason }),
       since: new Date(job.hold.heldAt),
-      rule: say('runs.rule.jobHeld', { reason: job.hold.reason }),
+      rule: device
+        ? say('runs.rule.jobHeldDevice', { why: device })
+        : say('runs.rule.jobHeld', { reason: job.hold.reason }),
     });
   }
   if (job?.status === 'queued' && ctx.queuedGates.get(job.id) === 'checkout_unbound') {
@@ -258,8 +263,28 @@ function capabilityWhy(
     : say('runs.gate.onlyReservedBoxes');
 }
 
+/**
+ * What a job held for want of a device waits for, said as a person names it: the platform or tooling
+ * it declares. Null where it is held for another reason, or core reads no box missing (a job that
+ * started and lost its box reads as a never-started one does, ISS-1494).
+ */
+function heldDeviceWhy(f: RunFacts, ctx: StandingContext): Said | null {
+  const job = f.job;
+  if (job?.status !== 'held' || job.hold?.reason !== 'all_devices_exhausted') return null;
+  return capabilityWhy(ctx.queuedGates.get(job.id) ?? '', job.required) ?? null;
+}
+
 function gateWaitOf(f: RunFacts, ctx: StandingContext): Derived | null {
   const job = f.job;
+  const device = heldDeviceWhy(f, ctx);
+  if (job && device) {
+    return gate({
+      gate: 'capability_unmet',
+      resumesAt: null,
+      since: job.hold ? new Date(job.hold.heldAt) : job.queuedAt,
+      rule: say('runs.rule.deviceWait', { why: device }),
+    });
+  }
   if (job?.status === 'held' && job.hold && holdReleasesItself(job.hold)) {
     const heldAt = new Date(job.hold.heldAt);
     return gate({
@@ -292,7 +317,10 @@ function gateWaitOf(f: RunFacts, ctx: StandingContext): Derived | null {
       gate: barrier,
       resumesAt: null,
       since: job.queuedAt,
-      rule: say('runs.rule.dispatchGate', { gate: barrier, why }),
+      rule:
+        barrier === 'capability_unmet'
+          ? say('runs.rule.deviceWait', { why })
+          : say('runs.rule.dispatchGate', { gate: barrier, why }),
     });
   }
   const refusal = lockAheadOf(f);

@@ -35,6 +35,7 @@ import {
   setMaxSubagents,
 } from '../devices/index.js';
 import { lockXact } from '../lib/advisory-lock.js';
+import { isExclusive } from '../runners/index.js';
 import { readMasterWork } from './owed.js';
 import { passEnd } from './pass-end.js';
 import { openPassOf, PASS_COLUMNS, readClosedPass, readOpenPass, storedOutdated } from './read.js';
@@ -314,7 +315,11 @@ export async function judgeMaster(args: {
 }): Promise<MasterVerdictAnswer> {
   await assertDeviceBoundToProject(args.deviceId, args.projectId);
   const [runner] = await db
-    .select({ status: runners.status, archivedAt: projects.archivedAt })
+    .select({
+      status: runners.status,
+      capabilities: runners.capabilities,
+      archivedAt: projects.archivedAt,
+    })
     .from(runners)
     .innerJoin(projects, eq(projects.id, runners.projectId))
     .where(
@@ -353,6 +358,7 @@ export async function judgeMaster(args: {
   const facts = judged(args.facts, { ...work, waits });
   const verdict = masterVerdict(facts, {
     runnerStatus: runner.status,
+    exclusive: isExclusive(runner.capabilities),
     passOpen,
     archivedAt: runner.archivedAt?.toISOString() ?? null,
   });

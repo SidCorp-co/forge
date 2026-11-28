@@ -178,7 +178,7 @@ Upload the file from disk instead of inlining base64 bytes into a request: a mul
     title: 'Start here: the loop, and the guide for your role',
     summary:
       'Start here: the Product → Delivery → Release → Audit loop, which guide each role reads first (product owner, BA or project manager; master; builder; judge; auditor; chat assistant), and, in a Forge-managed repo, the recall-first rule, draft vs open and what is worth watching.',
-    version: 6,
+    version: 7,
     body: `## Start here
 
 Forge runs one loop for a project: **Product → Delivery → Release → Audit → Product**. The Product
@@ -215,7 +215,7 @@ against live code or git before you rely on it.
 |---|---|
 | Issues, status, tasks | \`/api/issues/:id\`, \`/api/issues/:id/comments\`, \`/api/projects/:id/issues\`. A chat session files no issue: it records Feedback or a Requirement draft or revision, and an issue it files is refused with CHAT_FILES_FEEDBACK_NOT_ISSUES, unless the project's gate profile turns \`chat_files_issue\` off (yolo) |
 | Ordering between issues | \`relations\` on the create (\`POST /api/projects/:id/issues\`), or \`POST /api/issues/:id/dependencies\` once both exist; another project's work is a contract wait on its version, \`POST /api/issues/:id/contract-waits { contract, minVersion }\`, never an edge to its issue |
-| Repo path, branches, preview URLs, test credentials | \`GET /api/projects/:id\` and \`GET /api/projects/:id/config\` |
+| Repo path, branches, preview URLs, test credentials; which box takes which work | \`GET /api/projects/:id\` and \`GET /api/projects/:id/config\`; an issue labelled \`needs:macos\`, \`needs:linux\` or \`needs:windows\` runs only on a box of that platform and waits for one to come online, and \`PATCH /api/projects/:id/runners/:runnerId { "exclusive": true }\` reserves a box for such work, so it takes no master, chat turn or unlabelled job |
 | Gates and policy | \`GET /api/projects/:id/gates\`, \`GET /api/projects/:id/policy\` |
 | The project's own prose | \`/api/projects/:id/knowledge\` |
 | A decision, learning or convention worth keeping | \`POST /api/memory\` |

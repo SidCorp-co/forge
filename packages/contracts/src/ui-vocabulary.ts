@@ -507,6 +507,7 @@ export const ENUM_LABELS = {
 		slot_full: "Slots full",
 		runner_stale: "Runner stale",
 		runner_too_old: "Runner too old",
+		capability_unmet: "Waiting for a device",
 		blocked_on_machine: "Blocked on a machine",
 		blocked_on_master_or_peer: "Blocked on another agent",
 		blocked_on_nobody: "Blocked on nobody",
