@@ -333,6 +333,8 @@ export const SUPPORT_FORGE_ACTS = [
 	"project.archive",
 	"issue.merge",
 	"config.write",
+	// one or a few settings of the project document changed as he said, the rest of it kept as it stands (ISS-1487)
+	"config.set",
 	"binding.write",
 	// a project rule he rules in the room, written or amended in his name (ISS-1357)
 	"rule.write",
@@ -380,7 +382,7 @@ export const supportForgeActRequestSchema = z.strictObject({
 		.min(1)
 		.max(200)
 		.describe(
-			"the item: REQ-n, FB-n, a workflow's flow such as chat-turn, a release version such as 0.19.0, an issue ISS-n, the project's own slug for project.archive, a suggestion's id, a mockup's key, a binding's id, the project's slug for config.write, the rule's slug for rule.write, or the ecosystem's slug for membership.* (project is then the member project)",
+			"the item: REQ-n, FB-n, a workflow's flow such as chat-turn, a release version such as 0.19.0, an issue ISS-n, the project's own slug for project.archive, a suggestion's id, a mockup's key, a binding's id, the project's slug for config.write and config.set, the rule's slug for rule.write, or the ecosystem's slug for membership.* (project is then the member project)",
 		),
 	reason: z
 		.string()
@@ -420,13 +422,35 @@ export const supportForgeActRequestSchema = z.strictObject({
 		.nullable()
 		.optional()
 		.describe(
-			"config.write and binding.write: the revision of the document you read and changed, null where none is declared yet",
+			"config.write and binding.write: the revision of the document you read and changed, null where none is declared yet; config.set takes it only to refuse a change made on a document that has moved since you read it (it reads the document itself otherwise)",
 		),
 	document: z
 		.record(z.string(), z.unknown())
 		.optional()
 		.describe(
 			"config.write and binding.write: the whole document as it is to stand, the one you read with his change made",
+		),
+	set: z
+		.array(
+			z.strictObject({
+				path: z
+					.string()
+					.trim()
+					.min(1)
+					.max(200)
+					.describe(
+						"the setting's place in the project document, dotted, as the document reads it (release.approval.required)",
+					),
+				value: z
+					.unknown()
+					.describe("what the setting is to stand as: a boolean, number, text or object"),
+			}),
+		)
+		.min(1)
+		.max(20)
+		.optional()
+		.describe(
+			"config.set only: the settings he asked to change, [{ path, value }]; core reads the document as it stands, changes exactly these and writes it through the document's own door as him, so nothing else in it moves and a secret is never read back into it. His own account needs project.admin: one without it is refused PERMISSION_FORBIDDEN, nothing written",
 		),
 	rule: z
 		.strictObject({

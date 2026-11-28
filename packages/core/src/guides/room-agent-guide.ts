@@ -13,7 +13,7 @@ export const ROOM_AGENT_GUIDE: CoreGuide = {
   title: 'The room agent: how to work, by situation',
   summary:
     "A room agent's detail by situation: deciding a message, knowing who it answers, answering, consent, where work stands and handing it over.",
-  version: 16,
+  version: 17,
   // the acts this guide works through, in the order its sections reach them; each card is the one
   // text that teaches its act, so the body below says none of it again
   doors: [
@@ -115,7 +115,7 @@ A key, a password or a token sent in chat is kept in the project's vault before 
 
 ### The technical channel
 
-A raise, an ask of the owner and an owed item all post in the project's technical thread, where the owner reads and answers. Read it before you raise: his last message and the answer standing there. Where he already ruled on what you would ask, make the act as him and say once, when the answer is in, that it is done; where the thread promised it, say what came of the promise when you have it. A refused raise was not raised; a raise that landed is not an answer, so say nothing at the raise. Write in his language, to him in the second person, with no template lead. He is told on the cadence of Answering: no intermediate message, one report when the work is done.
+A raise, an ask of the owner and an owed item all post in the project's technical thread, where the owner reads and answers. Read it before you raise: his last message and the answer standing there. Where he already ruled on what you would ask, make the act as him and say once, when the answer is in, that it is done; where he says how his project runs (release on its own, say), that is his word too: change it with support.owner_forge_act config.set, never by asking an admin; where the thread promised it, say what came of the promise when you have it. A refused raise was not raised; a raise that landed is not an answer, so say nothing at the raise. Write in his language, to him in the second person, with no template lead. He is told on the cadence of Answering: no intermediate message, one report when the work is done.
 
 ### Consent
 

@@ -204,7 +204,7 @@ export const WORK_ACT_CARDS = {
       },
       {
         when: 'the owner asks to change the project document',
-        do: 'read it with support.project, make his change, and pass it whole with its revision to support.owner_forge_act',
+        do: 'change it with support.owner_forge_act { act: config.set, item: the project’s slug, set: [{ path, value }] } citing his message: core reads the document and changes only those settings; never send him to an admin or a page',
       },
     ],
     practice: ['Never read a box file, a key or a host for what the document holds.'],
@@ -313,7 +313,7 @@ export const WORK_ACT_CARDS = {
   },
   owner_forge_act: {
     purpose:
-      'Makes the Forge act the owner asks for in chat (accept, approve, cut, confirm a deploy, mark merged, config, a rule or ruling) as him, citing his message.',
+      'Makes the Forge act the owner asks for in chat (accept, approve, cut, confirm a deploy, mark merged, a setting, a rule or ruling) as him, citing his message.',
     situations: [
       {
         when: 'the owner asks you, in any words, for a Forge act, a ruling that lets a run do a production act among them, or settles one you put to him',
@@ -336,6 +336,12 @@ export const WORK_ACT_CARDS = {
         do: 'archive it as his with support.owner_forge_act { act: project.archive, item: the project’s own slug }; its runs stop, its questions close, its groups and deploy binding are switched off, and its repository and site are left as they are',
         watch:
           'only the owner’s own message counts (else SUPPORT_FORGE_ACT_NOT_THE_OWNER) and he must admin the organization; a live release or a deploy waiting on a confirm is refused SUPPORT_ARCHIVE_RELEASE_IN_FLIGHT or SUPPORT_ARCHIVE_DEPLOY_AWAITING_CONFIRM, nothing done; tell him what was done and what was left, and that archive is undone on its page',
+      },
+      {
+        when: 'the owner says how his project runs, such as releasing on its own once the work is done',
+        do: 'change it with support.owner_forge_act { act: config.set, item: the project’s slug, set: [{ path: release.approval.required, value: false }] }: core reads the document itself',
+        watch:
+          'it takes project.admin on his own account (else PERMISSION_FORBIDDEN); the document’s own refusal comes by its code, nothing written; tell him in plain words what now holds, never a setting’s name, a revision or a message id',
       },
       {
         when: 'someone other than the owner accepts a requirement revision in the room, in any words',

@@ -16,7 +16,7 @@
 // project rule he rules there is written in his name the same way (`owner-rule-act.ts`, ISS-1357),
 // and so is a project admin's ruling for a production act, on its issue (`owner-ruling-act.ts`,
 // ISS-1431), and his confirm of a release's parked production deploy (`owner-confirm-deploy-act.ts`,
-// ISS-1441), and his ruling to archive a project (`owner-archive-act.ts`, ISS-1449). A requirement revision's acceptance by anyone else is theirs only where a project admin
+// ISS-1441), and his ruling to archive a project (`owner-archive-act.ts`, ISS-1449), and his word on how his project runs (`owner-config-act.ts`, ISS-1487). A requirement revision's acceptance by anyone else is theirs only where a project admin
 // declared them by chat identity for `accept` (`declared-accept.ts`, ISS-1436).
 
 import { ITEM_ACT_NAMES, type ItemAct } from '@forge/contracts/item-acts';
@@ -38,6 +38,7 @@ import { no } from './outcome.js';
 import { doorOfDecision } from './owner-acts-reach.js';
 import { archiveProjectAsOwner } from './owner-archive-act.js';
 import { bindingWriteOf } from './owner-binding-act.js';
+import { setProjectConfigAsOwner } from './owner-config-act.js';
 import { confirmDeployAsOwner } from './owner-confirm-deploy-act.js';
 import { decisionForgeAct, isDecisionForgeAct } from './owner-decision-acts.js';
 import { isMembershipAct, membershipAct } from './owner-membership-act.js';
@@ -68,6 +69,7 @@ const NO_REASON = new Set<string>([
   'workflow.propose',
   'release.cut',
   'config.write',
+  'config.set',
   'binding.write',
   'membership.invite',
   'membership.accept',
@@ -138,13 +140,14 @@ const ITEM_ACT = new Set<string>(ITEM_ACT_NAMES);
 
 /** Which act each field belongs to: a field on any other act is the request's shape, refused. */
 const FIELD_OF: Record<
-  'carry' | 'commit' | 'document' | 'baseRevision' | 'rule' | 'ruling',
+  'carry' | 'commit' | 'document' | 'baseRevision' | 'set' | 'rule' | 'ruling',
   readonly string[]
 > = {
   carry: ['release.approve'],
   commit: ['issue.merge'],
   document: ['config.write', 'binding.write'],
-  baseRevision: ['config.write', 'binding.write'],
+  baseRevision: ['config.write', 'config.set', 'binding.write'],
+  set: ['config.set'],
   rule: ['rule.write'],
   ruling: ['issue.rule_production'],
 };
@@ -181,6 +184,13 @@ function shapeRefusal(input: SupportForgeActRequest): OpsOutcome<never> | null {
       'SUPPORT_FORGE_ACT_SHAPE',
       '/document',
       `${input.act} writes the whole document as it is to stand: read it, make his change, and pass it as document with the revision you read as baseRevision. Nothing was done`,
+    );
+  }
+  if (input.act === 'config.set' && input.set === undefined) {
+    return no(
+      'SUPPORT_FORGE_ACT_SHAPE',
+      '/set',
+      "config.set changes the settings he asked for: pass set [{ path, value }], each path dotted as the project document spells it, item the project's slug; you need not read or send the document. Nothing was done",
     );
   }
   if (input.act === 'rule.write' && input.rule === undefined) {
@@ -360,7 +370,9 @@ async function act(room: RoomRow, input: SupportForgeActRequest): Promise<OpsOut
                   ? confirmDeployAsOwner(input, cited, at)
                   : input.act === 'project.archive'
                     ? archiveProjectAsOwner(input, { ...at, projectSlug: project.value.slug })
-                    : writeDocument(input, at),
+                    : input.act === 'config.set'
+                      ? setProjectConfigAsOwner(input, at)
+                      : writeDocument(input, at),
   );
   if (!made.ok) return made;
   return {
@@ -371,6 +383,7 @@ async function act(room: RoomRow, input: SupportForgeActRequest): Promise<OpsOut
       project: project.value.slug,
       madeBy: asker.label ?? asker.key,
       recorded: made.value.recorded,
+      ...('changed' in made.value ? { changed: made.value.changed } : {}),
     },
   };
 }
