@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.873] - 2026-11-29
+
+Room agents record a decider's plain release go at once instead of asking again
+
+### Changed
+
+- **A room's release read names who decides and how a go is recorded.** A declared decider's or the owner's plain go goes in at once with support.release_decision, never to an admin to grant; the release_decision card drops the admin step.
+
 ## [0.4.0-dev.872] - 2026-11-29
 
 Steward merge questions on draft issues can be answered with the option they offer
