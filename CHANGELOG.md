@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.874] - 2026-11-29
+
+An owner's release go with no linked account is kept and told truthfully
+
+### Changed
+
+- **An unlinked owner's release go is kept, never told as counted.** The release_decision card and room-agent guide now agree with the door: nothing is decided yet, and the one setup step goes to him alone, once.
+
 ## [0.4.0-dev.873] - 2026-11-29
 
 Room agents record a decider's plain release go at once instead of asking again
