@@ -41,6 +41,7 @@ import {
   type RoomName,
 } from '../helpers/ops-chat-server.js';
 import { BABO, opsModel, SY } from '../helpers/ops-session-model.js';
+import { issueWithOpenQuestion } from '../helpers/park-with-question.js';
 import { boxToken, type Served, serveCore } from '../helpers/preview-world.js';
 import { SessionBox } from '../helpers/support-world.js';
 
@@ -488,4 +489,12 @@ describe('ISS-1432: a speaker declared by chat identity has an issue moved at th
     expect(moved?.reason).toContain('knowledge:catalog-moves');
     expect(moved?.actor_agency).toBe('agent');
   });
+});
+it('ISS-1497: the room’s move takes the voidQuestions its own refusal advises', async () => {
+  await issueWithOpenQuestion(home.catalog, ids.alice, 7);
+  const drop = { ...move(7), to: 'dropped' };
+  const first = await ask('alice', 'ops', drop);
+  expect(refusal(first)?.code, JSON.stringify(first)).toBe('OPEN_QUESTIONS');
+  const out = await ask('alice', 'ops', { ...drop, voidQuestions: 'the work was dropped' });
+  expect(out, JSON.stringify(out)).toMatchObject({ issue: 'ISS-7', to: 'dropped' });
 });

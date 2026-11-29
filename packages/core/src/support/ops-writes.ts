@@ -147,7 +147,11 @@ export async function move(room: RoomRow, input: MoveInput): Promise<OpsOutcome<
         },
         input.to,
         { type: 'user', id: asker.value.userId, agency: 'agent' },
-        { reason: input.reason, transitionReason: input.reason },
+        {
+          reason: input.reason,
+          transitionReason: input.reason,
+          ...(input.voidQuestions !== undefined ? { voidQuestions: input.voidQuestions } : {}),
+        },
       );
       return {
         ok: true as const,
@@ -183,7 +187,11 @@ async function moveAsDeclared(
       { id: issue.id, projectId: project.id, status: issue.status, reopenCount: issue.reopenCount },
       input.to,
       { type: 'user', id: sessionUserId, agency: 'agent' },
-      { reason: why, transitionReason: why },
+      {
+        reason: why,
+        transitionReason: why,
+        ...(input.voidQuestions !== undefined ? { voidQuestions: input.voidQuestions } : {}),
+      },
     );
     return {
       ok: true as const,

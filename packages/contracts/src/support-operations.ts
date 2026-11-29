@@ -172,6 +172,8 @@ export const operationsMoveRequestSchema = z.strictObject({
 	project: projectRef.optional(),
 	to: z.enum(ISSUE_STATUSES),
 	reason: z.string().trim().min(1).max(REASON_PARAGRAPH_MAX).optional(),
+	/** The sentence each open question on the issue is voided with, in the same write as the move. */
+	voidQuestions: z.string().max(2000).optional(),
 });
 export const operationsDraftRequirementRequestSchema = z.strictObject({
 	thread: threadId,

@@ -1380,6 +1380,13 @@ export const supportMoveIssueRequestSchema = z.strictObject({
 		.describe("an issue of this room's project, e.g. ISS-12"),
 	to: z.enum(ISSUE_STATUSES).describe("the status to move it to"),
 	reason: z.string().trim().min(1).max(REASON_PARAGRAPH_MAX).optional(),
+	voidQuestions: z
+		.string()
+		.max(2000)
+		.optional()
+		.describe(
+			"send it again with this where the move was refused OPEN_QUESTIONS: why the issue's open questions died with the work",
+		),
 });
 /**
  * A promise to tell a person, in their thread, when an issue of a project the room follows reaches

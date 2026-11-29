@@ -26,6 +26,7 @@ export type OperationsActInput =
       project?: string | undefined;
       to: IssueStatus;
       reason?: string | undefined;
+      voidQuestions?: string | undefined;
     }
   | {
       action: 'draft_requirement';
