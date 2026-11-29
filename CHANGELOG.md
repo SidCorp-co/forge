@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.876] - 2026-11-29
+
+A decider outside a thread is messaged; the owner amends org rules from the room
+
+### Fixed
+
+- **A morning wait reminder reaches an owner outside its thread where they read.** The agent sends them a direct message, no post is refused for an @-mention, and the note says when the member list was unreadable.
+- **An owner's ruling on an organization rule in his room now amends that rule.** It is written whole as him for every project of the org, never as a project copy; an account that is no org admin is refused.
+
 ## [0.4.0-dev.875] - 2026-11-29
 
 Room move voids open questions; wait reminders reach owners outside the thread
