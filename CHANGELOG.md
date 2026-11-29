@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.875] - 2026-11-29
+
+Room move voids open questions; wait reminders reach owners outside the thread
+
+### Fixed
+
+- **A morning wait reminder no longer @-mentions someone who cannot read its thread.** An owner outside the operations room is named plainly, and their wait reaches their own bell.
+
 ## [0.4.0-dev.874] - 2026-11-29
 
 An owner's release go with no linked account is kept and told truthfully
