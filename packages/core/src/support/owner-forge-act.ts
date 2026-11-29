@@ -43,7 +43,7 @@ import { confirmDeployAsOwner } from './owner-confirm-deploy-act.js';
 import { decisionForgeAct, isDecisionForgeAct } from './owner-decision-acts.js';
 import { isMembershipAct, membershipAct } from './owner-membership-act.js';
 import { writeOwnerRule } from './owner-rule-act.js';
-import { recordProductionRuling } from './owner-ruling-act.js';
+import { recordIssueRuling, recordProductionRuling } from './owner-ruling-act.js';
 import { insertAction, type RoomRow } from './store.js';
 
 /** How much of his message the act's reason quotes. */
@@ -148,7 +148,7 @@ const FIELD_OF: Record<
   baseRevision: ['config.write', 'config.set', 'binding.write'],
   set: ['config.set'],
   rule: ['rule.write'],
-  ruling: ['issue.rule_production'],
+  ruling: ['issue.rule_production', 'issue.rule'],
 };
 
 const FORGE_ACT = new Set<string>(SUPPORT_FORGE_ACTS);
@@ -204,6 +204,13 @@ function shapeRefusal(input: SupportForgeActRequest): OpsOutcome<never> | null {
       'SUPPORT_FORGE_ACT_SHAPE',
       '/ruling',
       'issue.rule_production records his ruling as he gave it: pass ruling { act, environment }, the act the run is to do in his words and the production-tier environment it is done on, item the issue. Nothing was done',
+    );
+  }
+  if (input.act === 'issue.rule' && input.ruling === undefined) {
+    return no(
+      'SUPPORT_FORGE_ACT_SHAPE',
+      '/ruling',
+      'issue.rule records his ruling as he gave it: pass ruling { act, environment }, the act to be done in his words and the non-production environment it is done on, item the issue. Nothing was done',
     );
   }
   return null;
@@ -373,13 +380,15 @@ async function act(room: RoomRow, input: SupportForgeActRequest): Promise<OpsOut
               ? writeOwnerRule(input, { source: reason ?? '', ruledBy: ruledBy(asker, input) }, at)
               : input.act === 'issue.rule_production'
                 ? recordProductionRuling(input, reason, at)
-                : input.act === 'release.confirmDeploy'
-                  ? confirmDeployAsOwner(input, cited, at)
-                  : input.act === 'project.archive'
-                    ? archiveProjectAsOwner(input, { ...at, projectSlug: project.value.slug })
-                    : input.act === 'config.set'
-                      ? setProjectConfigAsOwner(input, at, reason)
-                      : writeDocument(input, at),
+                : input.act === 'issue.rule'
+                  ? recordIssueRuling(input, reason, at)
+                  : input.act === 'release.confirmDeploy'
+                    ? confirmDeployAsOwner(input, cited, at)
+                    : input.act === 'project.archive'
+                      ? archiveProjectAsOwner(input, { ...at, projectSlug: project.value.slug })
+                      : input.act === 'config.set'
+                        ? setProjectConfigAsOwner(input, at, reason)
+                        : writeDocument(input, at),
   );
   if (!made.ok) return made;
   return {

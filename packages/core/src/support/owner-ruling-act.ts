@@ -102,3 +102,95 @@ export async function recordProductionRuling(
     },
   };
 }
+
+/**
+ * His ruling for an act on a NON-production environment, recorded on the issue as his decision
+ * (ISS-1503, REQ-109 BC-1, FB-886): the owner's plain word in a room to run a real sync on staging
+ * had no act, so it reached the master only as a room agent's relay, which a master rightly does not
+ * take as his word. The record is the same `decision` `recordProductionRuling` writes, by him as a
+ * person with his message quoted in `why`, but it names the environment inside the decision text and
+ * never in the `production` field, which a run's read of protected variables counts as a ruling. A
+ * production-tier environment is refused by name, issue.rule_production being the door for it.
+ */
+export async function recordIssueRuling(
+  input: SupportForgeActRequest,
+  why: string | undefined,
+  at: { projectId: string; userId: string },
+): Promise<OpsOutcome<{ key: string; recorded: string }>> {
+  const ruling = input.ruling;
+  if (!ruling) throw new Error('owner-ruling-act: issue.rule reached its write with no ruling');
+  const refused = await permissionRefusalFor(
+    actorFor(at.userId),
+    'project.write',
+    projectResource(at.projectId),
+    'giving a ruling on an issue',
+  );
+  if (refused) {
+    return {
+      ok: false,
+      refusals: [{ code: refused.code, path: '/act', detail: refused.detail }],
+    };
+  }
+  const environments = await declaredEnvironments(at.projectId);
+  const named = environments.find((e) => e.name === ruling.environment);
+  if (named?.tier === 'production') {
+    return no(
+      'SUPPORT_RULING_ENVIRONMENT_IS_PRODUCTION',
+      '/ruling/environment',
+      `\`${ruling.environment}\` is a production-tier environment of this project, and issue.rule records a ruling for an act on one that is not: use act issue.rule_production for a production act. Nothing was recorded`,
+    );
+  }
+  if (!named) {
+    const declared = environments.map((e) => `\`${e.name}\``).join(', ');
+    return no(
+      'SUPPORT_RULING_ENVIRONMENT_UNKNOWN',
+      '/ruling/environment',
+      `\`${ruling.environment}\` is no environment this project declares${declared ? `; name one of ${declared}` : ''}. Nothing was recorded`,
+    );
+  }
+  const listed = await listIssues(
+    at.projectId,
+    { key: input.item },
+    { sort: 'updatedAt:desc', limit: 1, offset: 0 },
+  );
+  if (!listed.ok) {
+    return no(
+      'OPS_ISSUE_UNKNOWN',
+      '/item',
+      `${listed.message.replace(/\.?$/, '.')} Nothing was recorded`,
+    );
+  }
+  const issue = listed.rows[0];
+  if (!issue) {
+    return no(
+      'OPS_ISSUE_UNKNOWN',
+      '/item',
+      `this project holds no issue ${input.item}. Nothing was recorded`,
+    );
+  }
+  if ((ISSUE_TERMINAL_STATUSES as readonly string[]).includes(issue.status)) {
+    return no(
+      'SUPPORT_RULING_ISSUE_CLOSED',
+      '/item',
+      `${input.item} is ${issue.status}, and a ruling holds only while its issue is open: rule on the open issue the work is on. Nothing was recorded`,
+    );
+  }
+  const event = await writeScreenedRecordEvent({
+    projectId: at.projectId,
+    issueId: issue.id,
+    actor: { type: 'user', id: at.userId, agency: 'human' },
+    kind: 'decision',
+    contract: 1,
+    fields: [
+      { key: 'decision', value: `${ruling.act} (on ${named.name})` },
+      ...(why ? [{ key: 'why', value: why }] : []),
+    ],
+  });
+  return {
+    ok: true,
+    value: {
+      key: input.item,
+      recorded: `his ruling for ${named.name} on ${input.item}, decision ${event.id}: it stands on the issue as his own word`,
+    },
+  };
+}

@@ -325,10 +325,10 @@ export const WORK_ACT_CARDS = {
         do: 'make it at once with support.owner_forge_act { thread, message, project, act, item } as him; never answer with a page to open or a button to press',
       },
       {
-        when: 'a project admin says a run may do a production act, such as setting a supplier key on production',
-        do: 'record it as theirs with support.owner_forge_act { act: issue.rule_production, item: the issue the run works, ruling: { act, environment } } citing their message; the run then reads that environment’s protected key, and the key stays protected',
+        when: 'a project admin says a run may do a production act (set a supplier key on production), or the owner says an act on an environment that is not production may be done (a real sync for one PO on stg before a release)',
+        do: 'record it as theirs with support.owner_forge_act { act: issue.rule_production for production, issue.rule for any other environment, item: the issue, ruling: { act, environment } } citing their message (his, for issue.rule: citing his message); a production ruling lets the run read that environment’s protected key (it stays protected), and an issue.rule one stands on the issue as the owner’s own word, which stands as his own word, never as your relay',
         watch:
-          'it takes project.admin on their own account (else PERMISSION_FORBIDDEN, nothing recorded), a production-tier environment and an open issue, and is withdrawn on the issue’s page; never ask anyone to turn a key’s protection off',
+          'issue.rule_production takes project.admin on their own account, a production-tier environment and an open issue, and is withdrawn on the issue’s page; never ask anyone to turn a key’s protection off. issue.rule takes the owner’s own message (else SUPPORT_FORGE_ACT_NOT_THE_OWNER); a production-tier environment is refused SUPPORT_RULING_ENVIRONMENT_IS_PRODUCTION',
       },
       {
         when: 'a release’s production deploy waits on a confirm and the owner says go, in any words',
@@ -378,6 +378,7 @@ export const WORK_ACT_CARDS = {
     scenarios: [
       'a question the owner owes sent to him to click, after the work settled it',
       'the owner’s order to configure a protected production key, with no ruling to record it',
+      'the owner’s word to run a real sync on staging, with no act to record it',
     ],
   },
 } satisfies Partial<Record<SupportAction, CapabilityCardBody>>;

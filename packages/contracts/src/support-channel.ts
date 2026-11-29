@@ -340,6 +340,8 @@ export const SUPPORT_FORGE_ACTS = [
 	"rule.write",
 	// a project admin's ruling for a production act, recorded on the issue as his (REQ-80 BC-11, ISS-1431)
 	"issue.rule_production",
+	// the owner's ruling for an act on a non-production environment, recorded on the issue as his decision (ISS-1503, REQ-109 BC-1)
+	"issue.rule",
 	// the steward's invite into an ecosystem and the member project's answer or leave (ISS-1299)
 	"membership.invite",
 	"membership.accept",
@@ -474,7 +476,7 @@ export const supportForgeActRequestSchema = z.strictObject({
 		})
 		.optional()
 		.describe(
-			"issue.rule_production only, item the issue: his ruling for a production act, { act: what the run is to do there, in his words; environment: the project's production-tier environment it is done on }. It is recorded on the issue as his decision, and a run working that open issue then reads that environment's protected variables. His own account needs project.admin: one without it is refused PERMISSION_FORBIDDEN, nothing recorded",
+			"issue.rule, item the issue: his ruling for an act on an environment that is NOT production-tier, { act: what is to be done, in his words; environment: the project's environment it is done on }; recorded on the issue as his decision, for the master to read as his word. A production-tier environment is refused SUPPORT_RULING_ENVIRONMENT_IS_PRODUCTION: issue.rule_production is the door for it. His own account needs project.write. issue.rule_production, item the issue: his ruling for a production act, { act: what the run is to do there, in his words; environment: the project's production-tier environment it is done on }. It is recorded on the issue as his decision, and a run working that open issue then reads that environment's protected variables. His own account needs project.admin: one without it is refused PERMISSION_FORBIDDEN, nothing recorded",
 		),
 });
 export type SupportForgeActRequest = z.infer<

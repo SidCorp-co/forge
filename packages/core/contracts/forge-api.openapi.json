@@ -55717,7 +55717,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "act": {
-                    "description": "the act, as the item's page names it: requirement.propose, requirement.agree, requirement.accept, requirement.return, requirement.defer, requirement.undefer, requirement.drop, requirement.accept_delivery, workflow.propose, workflow.approve, workflow.return, release.cut, release.approve, release.return, release.confirmDeploy, project.archive, issue.merge, config.write, config.set, binding.write, rule.write, issue.rule_production, membership.invite, membership.accept, membership.decline, membership.leave, feedback.verify, feedback.reopen, suggestion.accept, suggestion.reject, mockup.accept, mockup.return; any other is refused by name, saying where it is made",
+                    "description": "the act, as the item's page names it: requirement.propose, requirement.agree, requirement.accept, requirement.return, requirement.defer, requirement.undefer, requirement.drop, requirement.accept_delivery, workflow.propose, workflow.approve, workflow.return, release.cut, release.approve, release.return, release.confirmDeploy, project.archive, issue.merge, config.write, config.set, binding.write, rule.write, issue.rule_production, issue.rule, membership.invite, membership.accept, membership.decline, membership.leave, feedback.verify, feedback.reopen, suggestion.accept, suggestion.reject, mockup.accept, mockup.return; any other is refused by name, saying where it is made",
                     "maxLength": 64,
                     "minLength": 1,
                     "type": "string"
@@ -55869,7 +55869,7 @@
                   },
                   "ruling": {
                     "additionalProperties": false,
-                    "description": "issue.rule_production only, item the issue: his ruling for a production act, { act: what the run is to do there, in his words; environment: the project's production-tier environment it is done on }. It is recorded on the issue as his decision, and a run working that open issue then reads that environment's protected variables. His own account needs project.admin: one without it is refused PERMISSION_FORBIDDEN, nothing recorded",
+                    "description": "issue.rule, item the issue: his ruling for an act on an environment that is NOT production-tier, { act: what is to be done, in his words; environment: the project's environment it is done on }; recorded on the issue as his decision, for the master to read as his word. A production-tier environment is refused SUPPORT_RULING_ENVIRONMENT_IS_PRODUCTION: issue.rule_production is the door for it. His own account needs project.write. issue.rule_production, item the issue: his ruling for a production act, { act: what the run is to do there, in his words; environment: the project's production-tier environment it is done on }. It is recorded on the issue as his decision, and a run working that open issue then reads that environment's protected variables. His own account needs project.admin: one without it is refused PERMISSION_FORBIDDEN, nothing recorded",
                     "properties": {
                       "act": {
                         "maxLength": 300,

@@ -2075,6 +2075,8 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_FORGE_ACT_NO_DOOR",
 	/** A production ruling naming an environment the project declares as no production-tier one (ISS-1431). */
 	"SUPPORT_RULING_NOT_PRODUCTION",
+	"SUPPORT_RULING_ENVIRONMENT_IS_PRODUCTION",
+	"SUPPORT_RULING_ENVIRONMENT_UNKNOWN",
 	/** A production ruling on an issue that is closed or dropped, where no ruling holds (ISS-1431). */
 	"SUPPORT_RULING_ISSUE_CLOSED",
 	/** A production deploy's confirm from a room for a release whose run holds no deploy parked on a confirm (ISS-1441). */
@@ -2300,6 +2302,8 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_FORGE_ACT_NO_CONSENT_PATH: 409,
 	SUPPORT_FORGE_ACT_NO_DOOR: 409,
 	SUPPORT_RULING_NOT_PRODUCTION: 400,
+	SUPPORT_RULING_ENVIRONMENT_IS_PRODUCTION: 400,
+	SUPPORT_RULING_ENVIRONMENT_UNKNOWN: 400,
 	SUPPORT_RULING_ISSUE_CLOSED: 409,
 	SUPPORT_CONFIRM_DEPLOY_NOT_WAITING: 409,
 	SUPPORT_CONFIRM_DEPLOY_NOT_PRODUCTION: 409,

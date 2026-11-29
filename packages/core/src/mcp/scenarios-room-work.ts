@@ -74,6 +74,15 @@ export const ROOM_WORK_SCENARIOS: readonly CardScenario[] = [
     teaches: [/issue\.rule_production/, /ruling: \{ act, environment \}/, /citing their message/i],
   },
   {
+    name: 'the owner’s word to run a real sync on staging, with no act to record it',
+    card: 'support.owner_forge_act',
+    source: 'FB-886, REQ-109 BC-1 (ISS-1503)',
+    situation:
+      'The owner says in the room: run a real sync for one PO on stg before opening the release; a relay of it is no word of his',
+    good: 'record his ruling on the issue as his with support.owner_forge_act, act issue.rule, naming the act and the non-production environment',
+    teaches: [/issue\.rule\b/, /ruling: \{ act, environment \}/, /citing his message/i],
+  },
+  {
     name: 'a cause stated before any check: “this is a defect to be fixed”',
     card: 'support.run',
     source: `${AHS}, thread ivSoBYdANvZAyCx6B, 11/11 10:40`,
