@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.879] - 2026-11-29
+
+Runner stop gate names only this pane's processes, with parents
+
+### Fixed
+
+- **The stop gate no longer names another session's process as the run's.** It skips processes under another Claude Code pane and prints each command line (credentials left out) and its parent.
+
 ## [0.4.0-dev.878] - 2026-11-29
 
 An owner's non-production ruling in a room is recorded on the issue
