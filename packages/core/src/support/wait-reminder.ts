@@ -29,6 +29,7 @@ import { checkThreadOf } from './rules.js';
 import { insertAction, type RoomRow, roomsOfProject } from './store.js';
 import { technicalChannelOf } from './technical-channel.js';
 import { roomAuth } from './thread.js';
+import { roomReaders, tellOutsiders, withReach } from './wait-reminder-reach.js';
 import {
   ageOf,
   dueWaits,
@@ -112,7 +113,15 @@ export async function reminderRouteOf(projectId: string): Promise<Outcome<Remind
 
 /** One wait as the agent is handed it: the record's facts, by name, never its words for him. */
 function waitLine(w: Wait, n: number, now: Date): string {
-  const owes = w.owes.map((o) => (o.mention ? `@${o.mention}` : o.name)).join(', ');
+  const owes = w.owes
+    .map((o) =>
+      o.inThread === false
+        ? `${o.mention ?? o.name} (not in this thread: never @-mention them, name them plainly; their own bell holds it)`
+        : o.mention
+          ? `@${o.mention}`
+          : o.name,
+    )
+    .join(', ');
   const parts = [
     `${n}. waited ${ageOf(w.since, now)}`,
     `owed by: ${owes || 'nobody named'}`,
@@ -141,7 +150,7 @@ export function reminderNote(
   return [
     `Morning reminder for ${titleWords(project.name, 'project')} (${project.slug}): ${waits.length} waits on a person have stood 12 hours or more.`,
     `Answer it with support.check_result { check: "${thread}", finding }: one post, in ${where}, once this morning; finding null when nothing is left to remind, and nothing is posted.`,
-    `First re-read each with support.issues, support.requirements and support.releases { project: "${project.slug}" }, and leave out what the record already settles; settle it with the act that fits where you can. In the reader's language and your own words, each wait oldest first: how long it waited, its ask in one line, the recommended option, @-mention whoever owes it, and its link behind your own words, [what it is](link), never the bare address or an id.`,
+    `First re-read each with support.issues, support.requirements and support.releases { project: "${project.slug}" }, and leave out what the record already settles; settle it with the act that fits where you can. In the reader's language and your own words, each wait oldest first: how long it waited, its ask in one line, the recommended option, @-mention whoever owes it who reads this thread (one marked as not in it never reads it here: name them plainly, never with @; their own bell already holds the wait), and its link behind your own words, [what it is](link), never the bare address or an id.`,
     'A reply to it in the thread is the answer of whoever wrote it: take it as them, citing their message, with the act that fits.',
     'Waits:',
     ...waits.map((w, i) => waitLine(w, i + 1, now)),
@@ -210,8 +219,12 @@ async function fireProject(
   const route = await reminderRouteOf(project.id);
   if (route.ok && (await fired(route.value.room, thread))) return false;
   const namespace = route.ok ? (await roomAuth(route.value.room)).namespace : null;
-  const waits = dueWaits(await projectWaits(project.id, project.slug, namespace, now), now);
-  if (waits.length === 0) return false;
+  const due = dueWaits(await projectWaits(project.id, project.slug, namespace, now), now);
+  if (due.length === 0) return false;
+  // a thread's readers are the room's members: an owner outside it is told on their own bell and
+  // never @-mentioned there (ISS-1498); a direct message is the owner's own
+  const reaches = route.ok && route.value.kind === 'thread';
+  const waits = reaches && route.ok ? withReach(due, await roomReaders(route.value.room)) : due;
   if (!webBaseUrl()) {
     // every wait is handed with its page's link: with no web address they would open nowhere
     await tellUnreached(project, day, waits, NO_WEB);
@@ -223,6 +236,7 @@ async function fireProject(
     return false;
   }
   const { room, kind } = route.value;
+  if (reaches) await tellOutsiders(project, day, waits);
   const firing: ReminderFiring = {
     projectId: project.id,
     slug: project.slug,

@@ -24,6 +24,7 @@ import {
   bindTestRunner,
   createTestIssue,
   createTestProject,
+  createTestUser,
   rows,
 } from '../helpers/factories.js';
 import { AgentWorld, OWNER_ID } from '../helpers/support-agent-world.js';
@@ -459,5 +460,50 @@ describe('ISS-1343: the morning result, taken once its post went out', () => {
       );
       expect((await answer(contract)).status).toBe(200);
     }
+  });
+});
+
+// ISS-1498 (FB-885): a wait owed by a person who is not a member of the thread's room reaches them
+// where they read, never only in a thread they cannot read, and is never @-mentioned there.
+describe('ISS-1498: a wait owed by someone outside the thread', () => {
+  it('is named plainly, brought to their own bell, and refused where it @-mentions them in the thread', async () => {
+    const decider = await createTestUser({ verified: true });
+    await addProjectMember(w.projectId, decider.id, 'admin');
+    await db.execute(sql`
+      INSERT INTO assistant_speaker_links (source, external_namespace, external_id, external_label, user_id, confirmed_via)
+      VALUES ('rocketchat', ${namespaceFromServerUrl(w.stand.serverUrl)}, 'u-tuyen', 'tuyen', ${decider.id}, 'channel_email_match')`);
+    const open = await ask(
+      'Cut the 0.40.0 release?',
+      new Date(morning.getTime() + 216 * HOUR - 40 * HOUR),
+    );
+    const day = new Date(morning.getTime() + 216 * HOUR);
+    const { handed, outs } = await runMorning(day, async (note) => {
+      const link = linkOf(note.text, 1);
+      // the old behaviour: mentioning the decider the thread's room does not hold
+      return { finding: `@tuyen [cắt bản 0.40.0](${link}) đang chờ chị.` };
+    });
+    const note = handed[0]?.text ?? '';
+    expect(note).toContain('tuyen (not in this thread');
+    expect(note).toContain('@alice');
+    expect(note).not.toContain('@tuyen');
+    expect(code(outs[0]), JSON.stringify(outs[0])).toBe('SUPPORT_REMINDER_MENTION_UNREAD');
+    const thread = await projectThread();
+    expect(w.threadLines(ops, thread).some((l) => l.text.includes('cắt bản 0.40.0'))).toBe(false);
+    // her own bell holds the wait, with its page
+    const bell = await rows<{ title: string; body: string }>(sql`
+      SELECT n.title, n.body FROM notifications n
+        JOIN notification_delivery_members m ON m.notification_id = n.id
+        JOIN notification_deliveries d ON d.id = m.delivery_id
+       WHERE d.user_id = ${decider.id}::uuid AND n.project_id = ${w.projectId}::uuid AND n.type = 'ops_alert'`);
+    expect(bell).toHaveLength(1);
+    expect(bell[0]?.body).toContain('Cut the 0.40.0 release?');
+    expect(bell[0]?.body).toContain(`/projects/${slug}/issues/${issueId}`);
+    // named plainly the next morning, the post goes out: the refusal took nothing
+    const next = await runMorning(new Date(day.getTime() + 24 * HOUR), async (n) => ({
+      finding: `Chị tuyen còn một việc chờ: [cắt bản 0.40.0](${linkOf(n.text, 1)}).`,
+    }));
+    expect(next.outs.map(code), JSON.stringify(next.outs)).toEqual([undefined]);
+    expect(w.threadLines(ops, thread).some((l) => l.text.includes('cắt bản 0.40.0'))).toBe(true);
+    expect((await answer(open)).status).toBe(200);
   });
 });

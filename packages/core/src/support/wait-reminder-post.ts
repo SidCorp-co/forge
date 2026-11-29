@@ -18,6 +18,7 @@ import { insertAction, type RoomRow } from './store.js';
 import { destinationOf, postTo, technicalLine } from './technical-channel.js';
 import { postInThread, roomAuth, scrubbedForRoom } from './thread.js';
 import type { ReminderFiring } from './wait-reminder.js';
+import { unreadMention } from './wait-reminder-reach.js';
 import { projectWaits, type Wait } from './wait-reminder-waits.js';
 
 const TOOL = 'check_result';
@@ -179,6 +180,14 @@ export async function reminderResult(
       '/finding',
       `nothing was posted: the record settled ${settled.map((w) => JSON.stringify(w.ask)).join(', ')} since this reminder was handed, so it waits on nobody; leave it out and post the rest, or finding null when nothing is left`,
     );
+  }
+  if (firing.route === 'thread') {
+    const unread = await unreadMention<{ posted: string | null }>(
+      room,
+      firing.waits,
+      admitted.value.text,
+    );
+    if (unread) return unread;
   }
   return post(room, firing, check, admitted.value);
 }

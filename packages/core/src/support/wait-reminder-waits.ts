@@ -28,6 +28,8 @@ export interface Ower {
   userId: string;
   name: string;
   mention: string | null;
+  /** Whether they read the thread the reminder is posted in; unset where that is not known (ISS-1498). */
+  inThread?: boolean;
 }
 
 /** One wait as the reminder lists it. */
