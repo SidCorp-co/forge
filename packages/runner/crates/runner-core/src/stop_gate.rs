@@ -329,7 +329,12 @@ fn standing_line(tree: &Path, run_id: &str, standing: &[Standing]) -> String {
             } else {
                 ""
             };
-            format!("pid {} ({}){mark}", s.pid, s.command)
+            let parent = if s.ppid > 0 {
+                format!(", parent pid {} ({})", s.ppid, s.parent)
+            } else {
+                String::new()
+            };
+            format!("pid {} ({}{parent}){mark}", s.pid, s.command)
         })
         .collect::<Vec<_>>()
         .join(", ");
@@ -340,12 +345,14 @@ fn standing_line(tree: &Path, run_id: &str, standing: &[Standing]) -> String {
         .join(" ");
     format!(
         "{} started since this run was declared still {} in {}: {each}.\n  Clear it: wait for it \
-         to finish, or, only if you started it, stop it (`kill {pids}`). A process is yours if \
-         you launched it from your own shell in this run, or its environment carries {}={run_id} \
-         (`tr '\\0' '\\n' < /proc/<pid>/environ | grep {}`); the box leaves out only a process \
-         that carries another run's or session's mark, or no session's, so one listed here may still be \
-         someone else's: if you cannot show you started it, leave it running and tell your \
-         master.",
+         to finish. Before you stop anything, compare each command line and parent above with \
+         your own tool calls in this run: a process is yours only if you can point to the call \
+         that launched it, or its environment carries {}={run_id} \
+         (`tr '\\0' '\\n' < /proc/<pid>/environ | grep {}`). The box leaves out a process that \
+         carries another run's or session's mark, or sits under another Claude Code pane, but \
+         one listed here may still be someone else's (a shared tree has other sessions' gates): \
+         never stop one you cannot show you started, leave it running and tell your master. \
+         Only if you can show it is yours and it must go: `kill {pids}`.",
         if standing.len() == 1 {
             "A process".to_string()
         } else {
@@ -376,6 +383,9 @@ fn runs_own(f: &Facts<'_>, standing: &[Standing]) -> (Vec<Standing>, usize) {
     let (its, others): (Vec<&Standing>, Vec<&Standing>) =
         standing.iter().partition(|s| match (&f.tree_held, &s.run) {
             (_, Some(run)) => run == f.run_id,
+            // Started under another Claude Code pane than the stopping run's
+            // (ISS-1504): another session's, wherever it stands.
+            (_, None) if s.other_pane => false,
             (TreeHeld::Own, None) => match (&s.session, f.session) {
                 (Some(theirs), Some(ours)) => theirs == ours,
                 // No session in its environment: no Claude Code session

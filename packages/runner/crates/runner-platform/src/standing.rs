@@ -6,9 +6,10 @@
 //! cannot say which run started what; a worktree of the run's own can, and so
 //! can the run's id in a process's environment ([`RUN_VAR`]), which is all a
 //! checkout the run shares with its master leaves to go on (ISS-1374). Descent
-//! from the host is not asked: a process backgrounded with `&` or `nohup` is
+//! from the host is not required: a process backgrounded with `&` or `nohup` is
 //! re-parented to init the moment its shell exits, and is exactly the one left
-//! standing.
+//! standing. What is asked is the reverse: a process with another Claude Code
+//! pane among its ancestors was started by that session (ISS-1504).
 //!
 //! Every read is of a `/proc`-shaped tree rooted where the caller says, so a
 //! test plants one. Off Linux there is no such tree and every reading answers
@@ -41,6 +42,16 @@ pub struct Standing {
     /// process a session starts carries its id, so one that names another
     /// session than the stopping run's was started by that session.
     pub session: Option<String>,
+    /// Its parent's pid (0 where unread), and the parent's command as
+    /// [`command_of`] shows it, so a reader can compare both with its own tool
+    /// calls (ISS-1504).
+    pub ppid: u32,
+    pub parent: String,
+    /// Whether an ancestor of it is a Claude Code process other than the
+    /// stopping run's own: another session's pane started it, whatever its
+    /// working directory (ISS-1504). A process re-parented to init has no such
+    /// ancestor, so it is never read as another pane's.
+    pub other_pane: bool,
 }
 
 /// The variable Claude Code sets to its session's id in every process it starts.
@@ -105,21 +116,90 @@ fn boot_secs(root: &Path) -> Option<i64> {
         .find_map(|l| l.strip_prefix("btime ")?.trim().parse().ok())
 }
 
+/// Whether a command line is a Claude Code process: the pane a run lives in.
+fn is_claude(line: &str) -> bool {
+    line.split_whitespace()
+        .take(2)
+        .any(|w| w.rsplit('/').next().is_some_and(|b| b == "claude"))
+}
+
+/// A word that may carry a credential: a `key=value` whose key names one, a
+/// bearer or `ey...` token, or a long opaque run. Job panes carry their token
+/// in argv, so such a word is never printed (ISS-1504).
+fn secret_word(w: &str) -> bool {
+    let lower = w.to_ascii_lowercase();
+    if let Some((k, _)) = lower.split_once('=') {
+        if [
+            "token", "secret", "password", "passwd", "key", "auth", "bearer", "pat",
+        ]
+        .iter()
+        .any(|n| k.contains(n))
+        {
+            return true;
+        }
+    }
+    if lower.starts_with("bearer") || lower.starts_with("ey") && w.len() > 20 {
+        return true;
+    }
+    w.len() >= 32
+        && !w.contains('/')
+        && !w.contains(' ')
+        && w.chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-_.+=".contains(c))
+}
+
+/// A process's command as shown to a reader: its own words with the value of
+/// a token-ish flag (`--token X`, `-H Authorization`) and any word that may
+/// carry a credential left out, clipped to [`COMMAND_CHARS`].
 fn command_of(root: &Path, pid: u32) -> String {
-    let line = read_cmdline(root, pid).unwrap_or_default().join(" ");
-    let line = if line.is_empty() {
+    let argv = read_cmdline(root, pid).unwrap_or_default();
+    let line = if argv.is_empty() {
         std::fs::read_to_string(root.join(pid.to_string()).join("comm"))
             .unwrap_or_default()
             .trim()
             .to_string()
     } else {
-        line
+        let mut out = Vec::new();
+        let mut skip = false;
+        for w in &argv {
+            if skip {
+                skip = false;
+                out.push("<redacted>".to_string());
+                continue;
+            }
+            let lw = w.to_ascii_lowercase();
+            let flag_with_secret = lw.starts_with('-')
+                && !lw.contains('=')
+                && [
+                    "token",
+                    "secret",
+                    "password",
+                    "bearer",
+                    "authorization",
+                    "api-key",
+                ]
+                .iter()
+                .any(|n| lw.contains(n));
+            if flag_with_secret || lw == "-h" || lw == "--header" {
+                skip = true;
+                out.push(w.clone());
+            } else if secret_word(w) {
+                out.push("<redacted>".to_string());
+            } else {
+                out.push(w.clone());
+            }
+        }
+        out.join(" ")
     };
     if line.chars().count() > COMMAND_CHARS {
         format!("{}…", line.chars().take(COMMAND_CHARS).collect::<String>())
     } else {
         line
     }
+}
+
+fn raw_command(root: &Path, pid: u32) -> String {
+    read_cmdline(root, pid).unwrap_or_default().join(" ")
 }
 
 /// The live processes under `root` whose working directory is `tree` or below
@@ -144,6 +224,11 @@ pub fn standing_in(root: &Path, tree: &Path, since: i64, exclude: &[u32]) -> Rea
         }
     };
     let tree = std::fs::canonicalize(tree).unwrap_or_else(|_| tree.to_path_buf());
+    // The stopping run's own pane: the Claude Code process above the asker.
+    let own_pane = exclude
+        .iter()
+        .copied()
+        .find(|p| is_claude(&raw_command(root, *p)));
     let mut found = Vec::new();
     for entry in entries.flatten() {
         let Some(pid) = entry
@@ -177,8 +262,20 @@ pub fn standing_in(root: &Path, tree: &Path, since: i64, exclude: &[u32]) -> Rea
         if started_at < since {
             continue;
         }
+        let other_pane = own_pane.is_some()
+            && chain_at(root, pid)
+                .iter()
+                .skip(1)
+                .any(|a| Some(*a) != own_pane && is_claude(&raw_command(root, *a)));
         found.push(Standing {
             pid,
+            ppid: s.ppid,
+            parent: if s.ppid > 0 {
+                command_of(root, s.ppid)
+            } else {
+                String::new()
+            },
+            other_pane,
             command: command_of(root, pid),
             started_at,
             run: run_of(root, pid),
@@ -294,6 +391,65 @@ mod tests {
         // ISS-1459: so is the Claude Code session it was started in.
         assert_eq!(found[0].session, None);
         assert_eq!(found[1].session.as_deref(), Some("sess-9"));
+    }
+
+    #[test]
+    fn a_process_under_another_claude_pane_is_marked_and_the_own_pane_and_orphans_are_not() {
+        let t = Table::new("panes");
+        let tree = tree(&t);
+        let since = BOOT + 500;
+        // the stopping run's pane: claude (10) > hook shell (11) > hook (12)
+        t.proc(10, 'S', 1, 100, &tree, "claude --resume");
+        t.proc(11, 'S', 10, 600, &tree, "bash");
+        t.proc(12, 'S', 11, 601, &tree, "forge-runner hook stop");
+        // its own build, under its own pane
+        t.proc(13, 'S', 11, 602, &tree, "pnpm dev");
+        // another session's pane and its gate in the same tree
+        t.proc(20, 'S', 1, 100, &tree, "claude --resume");
+        t.proc(
+            21,
+            'S',
+            20,
+            600,
+            &tree,
+            "bash -lc cd x && node scripts/test.mjs",
+        );
+        t.proc(22, 'S', 21, 601, &tree, "node scripts/test.mjs");
+        // an orphan re-parented to init
+        t.proc(30, 'S', 1, 603, &tree, "node server.js");
+        let own = chain_at(&t.root, 12);
+        let Reading::Read(found) = standing_in(&t.root, &tree, since, &own) else {
+            panic!("unreadable");
+        };
+        let mark = |pid: u32| found.iter().find(|s| s.pid == pid).unwrap().other_pane;
+        assert!(!mark(13) && !mark(30), "{found:?}");
+        assert!(mark(21) && mark(22), "{found:?}");
+        let p13 = found.iter().find(|s| s.pid == 13).unwrap();
+        assert_eq!((p13.ppid, p13.parent.as_str()), (11, "bash"));
+    }
+
+    #[test]
+    fn a_command_line_is_shown_without_what_may_be_a_credential() {
+        let t = Table::new("redact");
+        let tree = tree(&t);
+        t.proc(
+            40,
+            'S',
+            1,
+            600,
+            &tree,
+            "forge-runner api --token abcdef FORGE_PAT=zzz node scripts/test.mjs \
+             0123456789abcdef0123456789abcdef0123",
+        );
+        let c = command_of(&t.root, 40);
+        assert!(
+            c.contains("node scripts/test.mjs") && c.contains("--token <redacted>"),
+            "{c}"
+        );
+        assert!(
+            !c.contains("abcdef ") && !c.contains("zzz") && !c.contains("0123456789abcdef"),
+            "{c}"
+        );
     }
 
     #[test]

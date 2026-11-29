@@ -81,6 +81,9 @@ fn standing(pid: u32, command: &str) -> Standing {
         started_at: 0,
         run: None,
         session: None,
+        ppid: 0,
+        parent: String::new(),
+        other_pane: false,
     }
 }
 
@@ -391,7 +394,7 @@ fn a_refusal_teaches_telling_the_runs_processes_from_others_and_never_orders_a_b
     f.standing = Ok(vec![standing(4242, "node server.js")]);
     let r = refused(&decide(&f)).to_string();
     assert!(
-        r.contains("only if you started it") && r.contains("FORGE_RUN"),
+        r.contains("never stop one you cannot show you started") && r.contains("FORGE_RUN"),
         "{r}"
     );
     assert!(r.contains("tell your master"), "{r}");
@@ -639,4 +642,40 @@ fn a_plain_path_is_left_bare_and_any_other_is_one_shell_word() {
     assert_eq!(sh_quote("/r/a b"), "'/r/a b'");
     assert_eq!(sh_quote("it's"), r#"'it'\''s'"#);
     assert_eq!(sh_quote(""), "''");
+}
+
+/// ISS-1504 / FB-889: a `node scripts/test.mjs` another session's pane started
+/// stood in the run's own tree and was named as the run's; the master followed
+/// "Clear it" and killed it.
+#[test]
+fn another_panes_process_in_the_tree_is_not_named_and_the_run_own_is_with_its_parent() {
+    let tree = PathBuf::from("/r/.claude/worktrees/iss1504a");
+    let mut f = facts(&tree, vec![]);
+    f.standing = Ok(vec![
+        Standing {
+            ppid: 809_000,
+            parent: "bash -lc cd /r/.claude/worktrees/iss1504a && node scripts/test.mjs".into(),
+            other_pane: true,
+            ..standing(809_304, "node scripts/test.mjs")
+        },
+        Standing {
+            ppid: 700,
+            parent: "bash".into(),
+            ..standing(810_001, "pnpm dev --port 5199")
+        },
+    ]);
+    let v = decide(&f);
+    let r = refused(&v);
+    assert!(
+        r.contains("pid 810001 (pnpm dev --port 5199, parent pid 700 (bash))"),
+        "{r}"
+    );
+    assert!(!r.contains("809304"), "{r}");
+    assert!(r.contains("`kill 810001`"), "{r}");
+    assert!(r.contains("compare each command line and parent"), "{r}");
+    assert!(
+        r.contains("never stop one you cannot show you started"),
+        "{r}"
+    );
+    assert!(v.unread.join("\n").is_empty() || !v.unread.join("\n").contains("809304"));
 }
