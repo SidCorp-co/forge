@@ -380,7 +380,7 @@ describe('ISS-1498, ISS-1499: a wait owed by someone outside the thread', () => 
       return {
         // the old behaviour: @-mentioning the decider the thread's room does not hold, which core
         // once refused; it is the agent's word now, so it goes out, and the note is what teaches
-        finding: `@alice cắt bản 0.40.0 đang chờ chị tuyen, [việc này](${link}).`,
+        finding: `@alice @tuyen cắt bản 0.40.0 đang chờ chị, [việc này](${link}).`,
         direct: [{ to: 'tuyen', text: `Chị ơi, [cắt bản 0.40.0](${link}) đang chờ chị quyết.` }],
       };
     });
@@ -393,7 +393,7 @@ describe('ISS-1498, ISS-1499: a wait owed by someone outside the thread', () => 
     expect(outs[0], JSON.stringify(outs[0])).toMatchObject({ posted: expect.any(String) });
     expect(outs[0]).toMatchObject({ told: ['tuyen'] });
     const thread = await projectThread();
-    expect(w.threadLines(ops, thread).some((l) => l.text.includes('chờ chị tuyen'))).toBe(true);
+    expect(w.threadLines(ops, thread).some((l) => l.text.includes('@tuyen'))).toBe(true);
     const dm = w.stand.linesIn('D-tuyen').filter((l) => l.text.includes('cắt bản 0.40.0'));
     expect(dm).toHaveLength(1);
     expect(dm[0]?.text).toContain(`/projects/${slug}/issues/${issueId}`);
