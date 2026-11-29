@@ -32,7 +32,12 @@ export {
   setKnowledgeModule,
   writeKnowledgeRelation,
 } from './module-fields.js';
-export { orgKnowledgeCreatedAt, orgOnDemandSlugsOf } from './org-knowledge.js';
+export {
+  orgEntryForProject,
+  orgKnowledgeCreatedAt,
+  orgOnDemandSlugsOf,
+  writeOrgKnowledge,
+} from './org-knowledge.js';
 export { orgKnowledgeRoutes } from './org-knowledge-routes.js';
 export { keywordOrgRecall, type OrgRecallHit, semanticOrgRecall } from './org-recall.js';
 export {

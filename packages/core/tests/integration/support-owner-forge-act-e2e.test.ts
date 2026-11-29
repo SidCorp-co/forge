@@ -428,3 +428,68 @@ describe('ISS-1357: the owner rules a project rule in the room, and it is writte
     expect(kept?.kind).toBe('guide');
   });
 });
+
+// ISS-1500 (FB-883): a slug that names an ORG rule was read as a new project rule and refused for no
+// title, and a project entry beside it would be the twin the rule forbids. It now amends the org's
+// entry whole, as him, where his own account is an org admin.
+describe('ISS-1500: the owner rules on an organization rule in the room', () => {
+  const ORG_RULE = 'prompt-is-a-map';
+  let orgId = '';
+  const orgRows = async () =>
+    rows<{
+      title: string;
+      body: string;
+      injection: string;
+      scope: string;
+      source: string | null;
+    }>(sql`
+      SELECT title, body, injection, scope, source FROM org_knowledge_entries
+       WHERE org_id = ${orgId} AND slug = ${ORG_RULE}`);
+  const projectTwins = async () =>
+    rows<{ slug: string }>(sql`
+      SELECT slug FROM knowledge_entries WHERE project_id = ${w.projectId} AND slug = ${ORG_RULE}`);
+  const amend = (body: string) => ({ act: 'rule.write', item: ORG_RULE, rule: { body } });
+
+  beforeAll(async () => {
+    const [p] = await rows<{ org_id: string }>(
+      sql`SELECT org_id FROM projects WHERE id = ${w.projectId}`,
+    );
+    orgId = String(p?.org_id);
+    await db.execute(sql`
+      INSERT INTO org_knowledge_entries (org_id, slug, title, body, injection, source, scope, recheck_when)
+      VALUES (${orgId}, ${ORG_RULE}, 'The prompt is a map', 'Old body.', 'always',
+              'owner 2026-11-01', 'every Forge feature', 'the owner changes direction')`);
+  });
+
+  it('refuses an account that is no admin of the org, writing nothing anywhere', async () => {
+    await db.execute(
+      sql`DELETE FROM organization_members WHERE org_id = ${orgId} AND user_id = ${chuong}`,
+    );
+    const no = await askBy(chat.alice, 'sửa rule prompt-is-a-map', amend('New body.'));
+    expect(code(no.out), JSON.stringify(no.out)).toBe('PERMISSION_FORBIDDEN');
+    expect((await orgRows())[0]?.body).toBe('Old body.');
+    expect(await projectTwins()).toEqual([]);
+  });
+
+  it('amends the org entry whole as him, keeps the fields he left out and seeds no project twin', async () => {
+    await db.execute(sql`
+      INSERT INTO organization_members (org_id, user_id, role) VALUES (${orgId}, ${chuong}, 'admin')
+      ON CONFLICT (org_id, user_id) DO UPDATE SET role = 'admin'`);
+    const his = await askBy(
+      chat.alice,
+      'Agents are made proactive, never forced: ghi lại rule prompt-is-a-map',
+      amend('Agents are made proactive, never forced.'),
+    );
+    expect(code(his.out), JSON.stringify(his.out)).toBeUndefined();
+    expect(his.out).toMatchObject({ act: 'rule.write', key: ORG_RULE });
+    const [row] = await orgRows();
+    expect(row).toMatchObject({
+      title: 'The prompt is a map',
+      body: 'Agents are made proactive, never forced.',
+      injection: 'always',
+      scope: 'every Forge feature',
+    });
+    expect(row?.source).toContain(his.id);
+    expect(await projectTwins()).toEqual([]);
+  });
+});

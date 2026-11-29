@@ -98,7 +98,7 @@
   "info": {
     "description": "Every route packages/core/src/index.ts mounts, generated from the running app. A request part is described where a zod validator holds it, and `x-forge-validated` on each operation lists which parts those are. The generator refuses a route whose handlers read a body or a query no validator declares, so a part missing from that list is one the route does not read: a path parameter with no validator is any string, a body declared with rawBody() is not JSON and carries its media type and description only, and `x-forge-input: none` marks an operation that reads no input at all. `x-forge-query-closed` marks a read whose query refuses a key it does not take; every GET carries it, or carries `x-forge-query-open` naming why a third party chooses its keys. `x-forge-refinements` on a schema names each refine() by the message it refuses with; the predicate itself is not described. `x-forge-auth` lists, in the order they run, the gate middlewares mounted on the route, each defined under `x-forge-auth-gates`; an empty list means no gate middleware, and a handler may still check a credential of its own. Every 4XX and 5XX answers `application/problem+json` (`components.responses.Problem`). A success response is undeclared, but where an operation declares one under its status: that answer names the credential it is given under, and its schema is anyOf that body and the answer to every other caller, which stays undeclared: Undeclared. forge-core holds no response schema for this route, so this contract does not describe what it answers.",
     "title": "forge-api",
-    "version": "30.14.1",
+    "version": "30.14.2",
     "x-forge-generator": "packages/core/src/contracts-generate.ts"
   },
   "openapi": "3.1.0",
@@ -55800,7 +55800,7 @@
                   },
                   "rule": {
                     "additionalProperties": false,
-                    "description": "rule.write only: the rule as he ruled it, { title, body, module?, injection?, scope?, recheckWhen? }; an amend keeps each field you leave out, a new rule needs title, scope and recheckWhen. His own account writes it under project.write: one that may not write the project is refused PERMISSION_FORBIDDEN, nothing written",
+                    "description": "rule.write only: the rule as he ruled it, { title, body, module?, injection?, scope?, recheckWhen? }; an amend keeps each field you leave out, a new rule needs title, scope and recheckWhen. His own account writes it under project.write: one that may not write the project is refused PERMISSION_FORBIDDEN, nothing written. A slug that is a rule of the project's ORGANIZATION (the project holds no entry under it) amends that org rule whole, for every project of the org, and needs his account to be an org admin, else PERMISSION_FORBIDDEN and nothing written; it never writes a project twin",
                     "properties": {
                       "body": {
                         "maxLength": 100000,

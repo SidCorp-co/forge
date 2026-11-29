@@ -9,10 +9,18 @@
 import type { SupportForgeActRequest } from '@forge/contracts/support-channel';
 import {
   getKnowledgeEntry,
+  orgEntryForProject,
   upsertKnowledgeEntry,
   upsertKnowledgeInputSchema,
+  writeOrgKnowledge,
 } from '../knowledge/index.js';
-import { actorFor, permissionRefusalFor, projectResource } from '../permissions/index.js';
+import {
+  actorFor,
+  can,
+  orgResource,
+  permissionRefusalFor,
+  projectResource,
+} from '../permissions/index.js';
 import type { OpsOutcome } from './ops-types.js';
 import { no } from './outcome.js';
 
@@ -46,6 +54,59 @@ export async function writeOwnerRule(
   const rule = input.rule;
   if (!rule) throw new Error('owner-rule-act: rule.write reached its write with no rule');
   const held = await getKnowledgeEntry(at.projectId, input.item);
+  // a slug the project holds no entry under but its org does names the ORG's rule (ISS-1500): amend
+  // that one, never seed a project twin beside it
+  const orgRule = held ? null : await orgEntryForProject(at.projectId, input.item);
+  if (orgRule) {
+    if (rule.module) {
+      return no(
+        'SUPPORT_FORGE_ACT_SHAPE',
+        '/rule/module',
+        `${input.item} is a rule of the organization, which files no entry under a module: leave module out. Nothing was done`,
+      );
+    }
+    if (rule.injection === 'none') {
+      return no(
+        'SUPPORT_FORGE_ACT_SHAPE',
+        '/rule/injection',
+        `${input.item} is a rule of the organization, whose entries are always or on_demand, never none. Nothing was done`,
+      );
+    }
+    // the org door's own gate (PUT /api/orgs/:orgId/knowledge/:slug): an admin of the org, on his own account
+    if (!(await can(actorFor(at.userId), 'org.admin', orgResource(orgRule.orgId)))) {
+      return {
+        ok: false,
+        refusals: [
+          {
+            code: 'PERMISSION_FORBIDDEN',
+            path: '/act',
+            detail: `${input.item} is a rule of the organization, and amending it needs org.admin on the organization, which his account does not hold (the rule is the organization's, not this project's). Nothing was written`,
+          },
+        ],
+      };
+    }
+    const written = await writeOrgKnowledge(
+      orgRule.orgId,
+      input.item,
+      {
+        title: rule.title ?? orgRule.title,
+        body: rule.body,
+        injection: rule.injection ?? orgRule.injection,
+        orderIndex: orgRule.orderIndex,
+        source: cite.source,
+        scope: rule.scope ?? orgRule.scope,
+        recheckWhen: rule.recheckWhen ?? orgRule.recheckWhen,
+      },
+      at.userId,
+    );
+    return {
+      ok: true,
+      value: {
+        key: written.slug,
+        recorded: `org rule ${written.slug} amended as his, for every project of the org`,
+      },
+    };
+  }
   if (held && held.kind !== 'rule') {
     return no(
       'SUPPORT_FORGE_ACT_SHAPE',
