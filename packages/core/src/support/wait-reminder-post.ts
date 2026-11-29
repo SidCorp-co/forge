@@ -10,15 +10,15 @@ import { eq } from 'drizzle-orm';
 import { outsideTokenScope } from '../credentials/pat-scope.js';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
+import { openDirectRoom } from '../integrations/rocketchat/index.js';
 import { findProjectSlugs, projectName } from '../projects/index.js';
 import { no, type Outcome } from './outcome.js';
 import { projectThreadFor } from './project-thread.js';
 import { screenForThread } from './screen.js';
 import { insertAction, type RoomRow } from './store.js';
-import { destinationOf, postTo, technicalLine } from './technical-channel.js';
+import { type Destination, destinationOf, postTo, technicalLine } from './technical-channel.js';
 import { postInThread, roomAuth, scrubbedForRoom } from './thread.js';
 import type { ReminderFiring } from './wait-reminder.js';
-import { unreadMention } from './wait-reminder-reach.js';
 import { projectWaits, type Wait } from './wait-reminder-waits.js';
 
 const TOOL = 'check_result';
@@ -142,7 +142,7 @@ async function post(
  * channel, screened, or null and nothing posted. Refused by name, nothing posted, where it links a
  * wait the record settled since the reminder was handed.
  */
-export async function reminderResult(
+async function threadResult(
   room: RoomRow,
   check: string,
   firing: ReminderFiring,
@@ -181,13 +181,128 @@ export async function reminderResult(
       `nothing was posted: the record settled ${settled.map((w) => JSON.stringify(w.ask)).join(', ')} since this reminder was handed, so it waits on nobody; leave it out and post the rest, or finding null when nothing is left`,
     );
   }
-  if (firing.route === 'thread') {
-    const unread = await unreadMention<{ posted: string | null }>(
-      room,
-      firing.waits,
-      admitted.value.text,
-    );
-    if (unread) return unread;
-  }
   return post(room, firing, check, admitted.value);
+}
+
+/** One direct message the agent wrote to an owner outside the thread, by their chat name. */
+export interface ReminderDirect {
+  to: string;
+  text: string;
+}
+
+/** A direct message ready to send: its room opened and its line screened. */
+interface Opened {
+  to: string;
+  dest: Destination;
+  text: string;
+}
+
+/**
+ * The agent's direct messages to owners the reminder marked as outside its thread, resolved before
+ * anything is posted: each addressee must be one the reminder marked (refused by name otherwise, so a
+ * reminder never writes to a person it does not owe), their room opened, and the line screened as every
+ * direct line is (named by the project first). Nothing is claimed or posted here.
+ */
+async function openDirects(
+  room: RoomRow,
+  check: string,
+  firing: ReminderFiring,
+  name: string,
+  direct: readonly ReminderDirect[],
+): Promise<Outcome<Opened[]>> {
+  const outside = new Set<string>();
+  for (const w of firing.waits) {
+    for (const o of w.owes) {
+      if (o.inThread === false && o.mention) {
+        outside.add(o.mention.toLowerCase());
+      }
+    }
+  }
+  const opened: Opened[] = [];
+  for (const d of direct) {
+    if (!outside.has(d.to.toLowerCase())) {
+      const marked = [...outside].join(', ') || 'nobody';
+      return no(
+        'SUPPORT_REMINDER_DIRECT_NOT_OWED',
+        '/direct',
+        `@${d.to} is not marked in this reminder as an owner outside its thread (marked: ${marked}), so a direct message to them is not taken and nothing was posted; an owner who reads the thread is @-mentioned in it`,
+      );
+    }
+    const { auth } = await roomAuth(room);
+    const at = await openDirectRoom(auth, d.to);
+    if (!at.ok) {
+      return no(
+        'SUPPORT_TECHNICAL_CHANNEL_UNREACHABLE',
+        '/direct',
+        `${at.reason}, so nothing was posted to @${d.to}; leave them out and answer again`,
+      );
+    }
+    const words = await scrubbedForRoom(room, d.text);
+    const screened = await screenForThread(
+      room,
+      null,
+      check,
+      technicalLine(name, words),
+      'operations-reply',
+      TOOL,
+    );
+    if (!screened.ok) return screened;
+    opened.push({
+      to: d.to,
+      dest: { kind: 'dm', rid: at.rid, user: d.to },
+      text: screened.value.text,
+    });
+  }
+  return { ok: true, value: opened };
+}
+
+/**
+ * The agent's result for a morning reminder: its words in the project's technical channel (or none),
+ * and any direct messages to owners outside that thread. Every destination and line is resolved and
+ * screened before the morning's one result is claimed, so a refusal leaves the reminder to answer
+ * again; a direct message that then fails to send is named in `untold`, never retried by core.
+ */
+export async function reminderResult(
+  room: RoomRow,
+  check: string,
+  firing: ReminderFiring,
+  finding: string | null,
+  direct: readonly ReminderDirect[] = [],
+): Promise<Outcome<{ posted: string | null; told?: string[]; untold?: string[] }>> {
+  let opened: Opened[] = [];
+  if (direct.length > 0) {
+    const name =
+      (await projectName(firing.projectId)) ??
+      (await findProjectSlugs([firing.projectId])).get(firing.projectId) ??
+      firing.slug;
+    const resolved = await openDirects(room, check, firing, name, direct);
+    if (!resolved.ok) return resolved;
+    opened = resolved.value;
+  }
+  const result = await threadResult(room, check, firing, finding);
+  if (!result.ok || opened.length === 0) return result;
+  const told: string[] = [];
+  const untold: string[] = [];
+  for (const o of opened) {
+    try {
+      const sent = await postTo(room, o.dest, o.text);
+      (sent.ok ? told : untold).push(o.to);
+      if (sent.ok) {
+        await insertAction({
+          roomId: room.id,
+          projectId: room.projectId,
+          conversationId: null,
+          thread: check,
+          kind: 'check_posted',
+          actorKind: 'core',
+          input: { text: o.text, reminder: firing.projectId },
+          output: { route: 'dm', rid: sent.value.rid, thread: null },
+          externalId: sent.value.messageId,
+        });
+      }
+    } catch {
+      untold.push(o.to);
+    }
+  }
+  return { ok: true, value: { ...result.value, told, ...(untold.length ? { untold } : {}) } };
 }

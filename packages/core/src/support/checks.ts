@@ -22,7 +22,7 @@ import { screenForThread } from './screen.js';
 import { insertAction, type RoomRow } from './store.js';
 import { postInThread, scrubbedForRoom, topLevelThreadOf } from './thread.js';
 import type { ReminderFiring } from './wait-reminder.js';
-import { reminderResult } from './wait-reminder-post.js';
+import { type ReminderDirect, reminderResult } from './wait-reminder-post.js';
 
 /** `YYYY-MM-DD` and `HH:MM` of `now` in UTC. */
 function utcParts(now: Date): { day: string; time: string } {
@@ -167,8 +167,8 @@ async function recordUnposted(
  */
 export async function checkResult(
   room: RoomRow,
-  input: { check: string; finding: string | null },
-): Promise<Outcome<{ posted: string | null }>> {
+  input: { check: string; finding: string | null; direct?: ReminderDirect[] },
+): Promise<Outcome<{ posted: string | null; told?: string[]; untold?: string[] }>> {
   const firing = await firingInput(room, input.check);
   if (!firing) {
     return no(
@@ -178,7 +178,15 @@ export async function checkResult(
     );
   }
   // a morning reminder posts in its project's technical channel (ISS-1343)
-  if (firing.reminder) return reminderResult(room, input.check, firing.reminder, input.finding);
+  if (firing.reminder)
+    return reminderResult(room, input.check, firing.reminder, input.finding, input.direct ?? []);
+  if (input.direct) {
+    return no(
+      'SUPPORT_REMINDER_DIRECT_NOT_OWED',
+      '/direct',
+      'a direct message is taken by a morning reminder only, to an owner it marks as not in the thread; this check takes a finding alone, and nothing was posted',
+    );
+  }
   const config = await supportConfigOf(room);
   const finding = input.finding === null ? null : await scrubbedForRoom(room, input.finding);
   // screened before the firing's one result is taken, so a finding the screen refuses can be rewritten

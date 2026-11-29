@@ -141,6 +141,10 @@ export const WORK_ACT_CARDS = {
         when: 'you are handed a scheduled check (its thread is the check)',
         do: 'support.check_result { check, finding }: one finding in your words, or null when nothing needs saying',
       },
+      {
+        when: 'a morning reminder marks an owner as not in its thread',
+        do: 'support.check_result { check, finding, direct: [{ to, text }] }: a direct message to each owner marked outside, in your words, where they read; leave them out of the thread post',
+      },
     ],
     practice: ['One result per check; it never posts at the top level.'],
     example: {

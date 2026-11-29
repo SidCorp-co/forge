@@ -54869,6 +54869,32 @@
                     "pattern": "^check:[a-z0-9][a-z0-9-]{1,39}:\\d{4}-\\d{2}-\\d{2}$",
                     "type": "string"
                   },
+                  "direct": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "text": {
+                          "description": "your words to them, in their language, in the second person: the wait, how long it waited, the recommended option, and its link behind your own words",
+                          "maxLength": 1500,
+                          "minLength": 3,
+                          "type": "string"
+                        },
+                        "to": {
+                          "description": "the owner's chat name, as the reminder marked them not in this thread",
+                          "pattern": "^[A-Za-z0-9._-]{1,64}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "to",
+                        "text"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 10,
+                    "minItems": 1,
+                    "type": "array"
+                  },
                   "finding": {
                     "anyOf": [
                       {

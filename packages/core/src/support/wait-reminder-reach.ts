@@ -1,14 +1,14 @@
-// Who can read where a morning reminder is posted (ISS-1498, FB-885). The reminder lands in the
-// project's thread of the shared operations room, and a person owed a wait who is not a member of
-// that room never sees it, whatever it @-mentions (`VISION`'s notify-only-to-act: a wait owed by a
-// person reaches them where they can read it). Core reads the room's members from the chat server,
-// teaches the agent who cannot read the thread, brings those waits to their own bell, and refuses a
-// post that @-mentions one of them, naming who and what to do (`mention-reach.ts` is the same read).
+// Who can read where a morning reminder is posted (ISS-1498, ISS-1499, FB-885). The reminder lands
+// in the project's thread of the shared operations room, and a person owed a wait who is not a member
+// of that room never sees it, whatever it @-mentions (`VISION`'s notify-only-to-act: a wait owed by a
+// person reaches them where they read). Core reads the room's members from the chat server and
+// marks, in the note the agent reads, who cannot read the thread (or that the list could not be
+// read); it brings those waits to their own bell, once a morning, and it never writes or blocks the
+// agent's words (prompt-is-a-map): the agent reaches such an owner in a direct message with the
+// `direct` of `support.check_result`, which core opens and screens as it does every line it posts.
 
 import { fetchRoomMembers } from '../integrations/rocketchat/index.js';
 import { emitNotification } from '../notifications/index.js';
-import { mentionsIn } from './channel.js';
-import { no, type Outcome } from './outcome.js';
 import { plainWords } from './room-read-words.js';
 import type { RoomRow } from './store.js';
 import { roomAuth } from './thread.js';
@@ -71,34 +71,4 @@ export async function tellOutsiders(
       resolutionKey: `wait-reminder-reach:${project.id}:${userId}`,
     });
   }
-}
-
-/**
- * Refused by name where a post to the thread @-mentions an owner who cannot read it: the mention
- * reaches nobody. Null where every mentioned owner reads the room, or the room's members are unknown.
- */
-export async function unreadMention<T>(
-  room: RoomRow,
-  waits: readonly Wait[],
-  text: string,
-): Promise<Outcome<T> | null> {
-  const named = new Set(mentionsIn(text).map((m) => m.toLowerCase()));
-  if (named.size === 0) return null;
-  const readers = await roomReaders(room);
-  if (readers === null) return null;
-  const outsiders = new Map<string, string>();
-  for (const w of waits) {
-    for (const o of w.owes) {
-      if (o.mention && named.has(o.mention.toLowerCase()) && !readsRoom(readers, o.mention)) {
-        outsiders.set(o.mention, o.name);
-      }
-    }
-  }
-  if (outsiders.size === 0) return null;
-  const who = [...outsiders.keys()].map((m) => `@${m}`).join(', ');
-  return no<T>(
-    'SUPPORT_REMINDER_MENTION_UNREAD',
-    '/finding',
-    `${who} is not a member of the room this reminder is posted in, so the mention reaches nobody and the post is never read by them; nothing was posted. Name them plainly without the @ (their name, the wait, its link), for the team to carry; their own bell already holds the wait. Post again`,
-  );
 }

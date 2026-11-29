@@ -19,7 +19,7 @@ const IM_CREATE_TIMEOUT_MS = 10_000;
 /**
  * Open (or find) the direct room between this bot and one account.
  */
-async function openDirectRoom(
+export async function openDirectRoom(
   auth: RocketChatRestAuth,
   username: string,
 ): Promise<DirectRoomResult> {

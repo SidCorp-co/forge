@@ -361,7 +361,7 @@ const SIGNATURES = [
   'announce { text }',
   'ask_owner { thread, question, record?, forgeQuestion? }',
   'answer_question { thread, forgeQuestion?, source | message, option? | answer? }',
-  'check_result { check, finding: string | null }',
+  'check_result { check, finding: string | null, direct?: [{ to, text }] }',
   'agree { thread, proposal, message, decision?: agree | decline }',
   'link { thread, member }',
   'read { name, args?, thread?, check? }',

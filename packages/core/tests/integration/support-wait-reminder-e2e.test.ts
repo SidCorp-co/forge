@@ -12,25 +12,33 @@ vi.mock('../../src/lib/web-base-url.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../src/lib/web-base-url.js')>();
   return { webBaseUrl: () => (web.unset ? undefined : real.webBaseUrl()) };
 });
+// a chat server that lists no members just then: `fetchRoomMembers` answers null as it does on any failure
+const members = vi.hoisted(() => ({ down: false }));
+vi.mock('../../src/integrations/rocketchat/rest-client.js', async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import('../../src/integrations/rocketchat/rest-client.js')>();
+  return {
+    ...real,
+    fetchRoomMembers: (...a: Parameters<typeof real.fetchRoomMembers>) =>
+      members.down ? null : real.fetchRoomMembers(...a),
+  };
+});
 
 import { db } from '../../src/db/client.js';
 import { namespaceFromServerUrl } from '../../src/integrations/rocketchat/namespace.js';
 import { fireWaitReminders, forgetSettledMornings } from '../../src/support/wait-reminder.js';
-import { warmRoomsOfDevice } from '../../src/support/warm.js';
 import { api } from '../helpers/api.js';
-import { settleOutbox } from '../helpers/ecosystem-world.js';
 import {
   addProjectMember,
-  bindTestRunner,
   createTestIssue,
   createTestProject,
   createTestUser,
   rows,
 } from '../helpers/factories.js';
-import { AgentWorld, OWNER_ID } from '../helpers/support-agent-world.js';
+import { AgentWorld } from '../helpers/support-agent-world.js';
 import { code } from '../helpers/support-channel.js';
-import type { Turn } from '../helpers/support-world.js';
 import { inUntrustedFrame } from '../helpers/untrusted-frame.js';
+import { HOUR, linkOf, reminderWorld } from '../helpers/wait-reminder-world.js';
 
 // @direct-test-of packages/core/src/support/wait-reminder.ts
 // @direct-test-of packages/core/src/support/wait-reminder-waits.ts
@@ -49,13 +57,7 @@ import { inUntrustedFrame } from '../helpers/untrusted-frame.js';
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
 
-const BABO = {
-  name: 'babo',
-  persona: 'You are Babo. You coordinate Forge and delivery for the team.',
-  grants: ['read'],
-};
 const DM = 'D-alice';
-const HOUR = 3_600_000;
 
 const w = new AgentWorld();
 let ops = '';
@@ -65,129 +67,12 @@ let issueId = '';
 /** 08:00 in Ho Chi Minh City (01:00 UTC) on the latest morning already past. */
 let morning = new Date();
 
-const ask = async (prompt: string, at: Date): Promise<string> => {
-  const asked = await api(w.owner, 'POST', '/api/questions', {
-    issueId,
-    prompt,
-    options: [
-      { id: 'yes', label: 'Ship it', authority: 'writer', bindsTo: 'project', executedBy: 'agent' },
-      { id: 'no', label: 'Hold it', authority: 'writer', bindsTo: 'project', executedBy: 'agent' },
-    ],
-    recommendedOptionId: 'yes',
-  });
-  expect(asked.status, JSON.stringify(asked.body)).toBe(201);
-  const id = String(asked.body.id);
-  // asked at `at`: its round and its row carry the time the Needs you read ages it by
-  await db.execute(sql`
-    UPDATE agent_questions
-       SET created_at = ${at.toISOString()}::timestamptz,
-           steps = (SELECT jsonb_agg(CASE WHEN s ? 'askedAt'
-                      THEN jsonb_set(s, '{askedAt}', to_jsonb(${at.toISOString()}::text)) ELSE s END)
-                      FROM jsonb_array_elements(steps) s)
-     WHERE id = ${id}::uuid`);
-  return id;
-};
-
-const answer = (id: string) =>
-  api(w.owner, 'POST', `/api/questions/${id}/answer`, { round: 1, optionId: 'yes' });
-
-type Handed = { thread: string; text: string };
-
-/** Run one morning: the agent answers each reminder handed with `write(note)`, its outcomes kept. */
-async function runMorning(
-  at: Date,
-  write: (note: Handed, turn: Turn) => Promise<Record<string, unknown> | null>,
-): Promise<{ handed: Handed[]; outs: Record<string, unknown>[] }> {
-  await w.settleWarm();
-  const handed: Handed[] = [];
-  const outs: Record<string, unknown>[] = [];
-  let done = 0;
-  w.box.model = async (turn, act) => {
-    for (const m of turn.messages) {
-      if (m.from !== 'forge' || !m.thread.startsWith('check:waits-')) continue;
-      handed.push({ thread: m.thread, text: m.text });
-      const finding = await write({ thread: m.thread, text: m.text }, turn);
-      if (finding) outs.push(await act({ action: 'check_result', check: m.thread, ...finding }));
-      done += 1;
-    }
-  };
-  forgetSettledMornings();
-  const fired = await fireWaitReminders(at);
-  await expect.poll(() => done, { timeout: 20_000 }).toBe(fired);
-  return { handed, outs };
-}
-
-/** The thread the shared room's binding records for the project. */
-async function projectThread(): Promise<string> {
-  const [row] = await rows<{ thread: string | null }>(sql`
-    SELECT config #>> ${`{operations,threads,${ops},${slug}}`}::text[] AS thread
-      FROM integration_bindings WHERE id = ${opsBinding}::uuid`);
-  return String(row?.thread);
-}
-
-const linkOf = (note: string, n: number) =>
-  note
-    .split('\n')
-    .find((l) => l.startsWith(`${n}. `))
-    ?.match(/link: (\S+)/)?.[1] ?? '';
+const rw = reminderWorld(w);
+const { state, ask, answer, runMorning, projectThread } = rw;
 
 beforeAll(async () => {
-  await w.openAgent();
-  ops = w.stand.rid3;
-  [{ slug } = { slug: '' }] = await rows<{ slug: string }>(
-    sql`SELECT slug FROM projects WHERE id = ${w.projectId}::uuid`,
-  );
-  const [home] = await rows<{ org_id: string }>(
-    sql`SELECT org_id FROM projects WHERE id = ${w.projectId}::uuid`,
-  );
-  // the organization's shared operations room, bound by a sibling as forge binds Forge-Communicate
-  const sibling = await createTestProject(w.ownerId, { orgId: String(home?.org_id) });
-  await addProjectMember(sibling.id, w.ownerId, 'owner');
-  // the sibling's room session runs on the world's box, as forge's Forge-Communicate session does
-  const [device] = await rows<{ device_id: string }>(
-    sql`SELECT device_id FROM runners WHERE project_id = ${w.projectId}::uuid LIMIT 1`,
-  );
-  const deviceId = String(device?.device_id);
-  await bindTestRunner(sibling.id, deviceId);
-  await db.execute(sql`UPDATE runners SET last_seen_at = now() WHERE device_id = ${deviceId}`);
-  const rc = await api(w.owner, 'POST', '/api/integration-connections', {
-    provider: 'rocketchat',
-    displayName: 'Babo',
-    config: { serverUrl: w.stand.serverUrl, role: BABO },
-    secrets: { authToken: w.stand.bot.authToken, userId: w.stand.bot.userId },
-    bindings: [
-      {
-        projectId: sibling.id,
-        role: 'service',
-        target: { provider: 'rocketchat', rids: [ops], operations: { scope: 'forge' } },
-      },
-    ],
-  });
-  expect(rc.status, JSON.stringify(rc.body)).toBe(201);
-  const connection = String((rc.body.connection as { id: string }).id);
-  const [b] = await rows<{ id: string }>(
-    sql`SELECT id FROM integration_bindings WHERE connection_id = ${connection}::uuid`,
-  );
-  opsBinding = String(b?.id);
-  await settleOutbox();
-  await warmRoomsOfDevice(deviceId);
-  await w.settleWarm();
-  await db.execute(
-    sql`UPDATE project_config_documents SET document = document - 'technicalChannel', revision = revision + 1 WHERE project_id = ${w.projectId}`,
-  );
-  // the project's owner is alice on the chat server, by a confirmed link: the reminder mentions her
-  await db.execute(sql`
-    INSERT INTO assistant_speaker_links (source, external_namespace, external_id, external_label, user_id, confirmed_via)
-    VALUES ('rocketchat', ${namespaceFromServerUrl(w.stand.serverUrl)}, ${OWNER_ID}, 'alice', ${w.ownerId}, 'channel_email_match')`);
-  const now = new Date();
-  morning = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 1));
-  if (morning > now) morning = new Date(morning.getTime() - 24 * HOUR);
-  issueId = (
-    await createTestIssue(w.projectId, w.ownerId, 7901, {
-      status: 'in_progress',
-      createdAt: new Date(morning.getTime() - 48 * HOUR),
-    })
-  ).id;
+  await rw.open();
+  ({ ops, opsBinding, slug, issueId, morning } = state);
 }, 120_000);
 
 afterAll(() => w.stop());
@@ -463,15 +348,28 @@ describe('ISS-1343: the morning result, taken once its post went out', () => {
   });
 });
 
-// ISS-1498 (FB-885): a wait owed by a person who is not a member of the thread's room reaches them
-// where they read, never only in a thread they cannot read, and is never @-mentioned there.
-describe('ISS-1498: a wait owed by someone outside the thread', () => {
-  it('is named plainly, brought to their own bell, and refused where it @-mentions them in the thread', async () => {
-    const decider = await createTestUser({ verified: true });
-    await addProjectMember(w.projectId, decider.id, 'admin');
+// ISS-1498 (FB-885), ISS-1499: a wait owed by a person who is not a member of the thread's room is
+// marked in the note, held on their own bell, and reached by the agent where they read, in a direct
+// message it writes with `direct`; core never refuses the agent's thread post for an @-mention.
+describe('ISS-1498, ISS-1499: a wait owed by someone outside the thread', () => {
+  let decider = '';
+  const outsiderBell = (userId: string) =>
+    rows<{ title: string; body: string }>(sql`
+      SELECT n.title, n.body FROM notifications n
+        JOIN notification_delivery_members m ON m.notification_id = n.id
+        JOIN notification_deliveries d ON d.id = m.delivery_id
+       WHERE d.user_id = ${userId}::uuid AND n.project_id = ${w.projectId}::uuid AND n.type = 'ops_alert'`);
+
+  beforeAll(async () => {
+    const user = await createTestUser({ verified: true });
+    decider = user.id;
+    await addProjectMember(w.projectId, decider, 'admin');
     await db.execute(sql`
       INSERT INTO assistant_speaker_links (source, external_namespace, external_id, external_label, user_id, confirmed_via)
-      VALUES ('rocketchat', ${namespaceFromServerUrl(w.stand.serverUrl)}, 'u-tuyen', 'tuyen', ${decider.id}, 'channel_email_match')`);
+      VALUES ('rocketchat', ${namespaceFromServerUrl(w.stand.serverUrl)}, 'u-tuyen', 'tuyen', ${decider}, 'channel_email_match')`);
+  });
+
+  it('is marked in the note, held on their bell, and told in a direct message the agent writes, the thread post taken as written', async () => {
     const open = await ask(
       'Cut the 0.40.0 release?',
       new Date(morning.getTime() + 216 * HOUR - 40 * HOUR),
@@ -479,31 +377,75 @@ describe('ISS-1498: a wait owed by someone outside the thread', () => {
     const day = new Date(morning.getTime() + 216 * HOUR);
     const { handed, outs } = await runMorning(day, async (note) => {
       const link = linkOf(note.text, 1);
-      // the old behaviour: mentioning the decider the thread's room does not hold
-      return { finding: `@tuyen [cắt bản 0.40.0](${link}) đang chờ chị.` };
+      return {
+        // the old behaviour: @-mentioning the decider the thread's room does not hold, which core
+        // once refused; it is the agent's word now, so it goes out, and the note is what teaches
+        finding: `@alice cắt bản 0.40.0 đang chờ chị tuyen, [việc này](${link}).`,
+        direct: [{ to: 'tuyen', text: `Chị ơi, [cắt bản 0.40.0](${link}) đang chờ chị quyết.` }],
+      };
     });
     const note = handed[0]?.text ?? '';
     expect(note).toContain('tuyen (not in this thread');
     expect(note).toContain('@alice');
     expect(note).not.toContain('@tuyen');
-    expect(code(outs[0]), JSON.stringify(outs[0])).toBe('SUPPORT_REMINDER_MENTION_UNREAD');
+    expect(note).toContain('direct: [{ to: <their chat name>, text }]');
+    expect(note).not.toContain('could not be read');
+    expect(outs[0], JSON.stringify(outs[0])).toMatchObject({ posted: expect.any(String) });
+    expect(outs[0]).toMatchObject({ told: ['tuyen'] });
     const thread = await projectThread();
-    expect(w.threadLines(ops, thread).some((l) => l.text.includes('cắt bản 0.40.0'))).toBe(false);
-    // her own bell holds the wait, with its page
-    const bell = await rows<{ title: string; body: string }>(sql`
-      SELECT n.title, n.body FROM notifications n
-        JOIN notification_delivery_members m ON m.notification_id = n.id
-        JOIN notification_deliveries d ON d.id = m.delivery_id
-       WHERE d.user_id = ${decider.id}::uuid AND n.project_id = ${w.projectId}::uuid AND n.type = 'ops_alert'`);
+    expect(w.threadLines(ops, thread).some((l) => l.text.includes('chờ chị tuyen'))).toBe(true);
+    const dm = w.stand.linesIn('D-tuyen').filter((l) => l.text.includes('cắt bản 0.40.0'));
+    expect(dm).toHaveLength(1);
+    expect(dm[0]?.text).toContain(`/projects/${slug}/issues/${issueId}`);
+    // her own bell holds the wait too, with its page, as the backstop
+    const bell = await outsiderBell(decider);
     expect(bell).toHaveLength(1);
     expect(bell[0]?.body).toContain('Cut the 0.40.0 release?');
     expect(bell[0]?.body).toContain(`/projects/${slug}/issues/${issueId}`);
-    // named plainly the next morning, the post goes out: the refusal took nothing
-    const next = await runMorning(new Date(day.getTime() + 24 * HOUR), async (n) => ({
-      finding: `Chị tuyen còn một việc chờ: [cắt bản 0.40.0](${linkOf(n.text, 1)}).`,
-    }));
-    expect(next.outs.map(code), JSON.stringify(next.outs)).toEqual([undefined]);
-    expect(w.threadLines(ops, thread).some((l) => l.text.includes('cắt bản 0.40.0'))).toBe(true);
+    expect((await answer(open)).status).toBe(200);
+  });
+
+  it('refuses by name a direct message to anyone the reminder does not mark as outside, and posts nothing', async () => {
+    const open = await ask(
+      'Cut the 0.41.0 release?',
+      new Date(morning.getTime() + 240 * HOUR - 40 * HOUR),
+    );
+    const day = new Date(morning.getTime() + 240 * HOUR);
+    const before = w.stand.linesIn('D-alice').length;
+    const { outs } = await runMorning(day, async (note) => {
+      const link = linkOf(note.text, 1);
+      return {
+        finding: `Chị tuyen còn một việc chờ: [cắt bản 0.41.0](${link}).`,
+        // alice reads the thread: a direct message to her is not a wait's reach
+        direct: [{ to: 'alice', text: `Anh ơi, [cắt bản 0.41.0](${link}) đang chờ.` }],
+      };
+    });
+    expect(code(outs[0]), JSON.stringify(outs[0])).toBe('SUPPORT_REMINDER_DIRECT_NOT_OWED');
+    expect(JSON.stringify(outs[0])).toContain('@alice');
+    expect(w.stand.linesIn('D-alice')).toHaveLength(before);
+    const thread = await projectThread();
+    expect(w.threadLines(ops, thread).some((l) => l.text.includes('cắt bản 0.41.0'))).toBe(false);
+    expect((await answer(open)).status).toBe(200);
+  });
+
+  it('says in the note that the room members could not be read, and marks no owner as inside or outside', async () => {
+    const open = await ask(
+      'Cut the 0.42.0 release?',
+      new Date(morning.getTime() + 264 * HOUR - 40 * HOUR),
+    );
+    const day = new Date(morning.getTime() + 264 * HOUR);
+    members.down = true;
+    try {
+      const { handed } = await runMorning(day, async () => ({ finding: null }));
+      const note = handed[0]?.text ?? '';
+      // the old behaviour: an unreadable list read every owner as inside, silently
+      expect(note).toContain('member list could not be read');
+      expect(note).not.toContain('not in this thread');
+      expect(note).toContain('@tuyen');
+      expect(note).not.toContain('direct: [{ to:');
+    } finally {
+      members.down = false;
+    }
     expect((await answer(open)).status).toBe(200);
   });
 });

@@ -116,7 +116,7 @@ function waitLine(w: Wait, n: number, now: Date): string {
   const owes = w.owes
     .map((o) =>
       o.inThread === false
-        ? `${o.mention ?? o.name} (not in this thread: never @-mention them, name them plainly; their own bell holds it)`
+        ? `${o.mention ?? o.name} (not in this thread: they cannot read it, so an @-mention here reaches nobody)`
         : o.mention
           ? `@${o.mention}`
           : o.name,
@@ -135,6 +135,33 @@ function waitLine(w: Wait, n: number, now: Date): string {
   return `${parts.join(' · ')}\n${markUntrusted(words, { source: 'the wait as its writer put it' })}`;
 }
 
+/**
+ * What teaches the agent to reach an owner the thread does not reach (ISS-1499): who is outside, what
+ * to do for them, and, where the chat server's member list could not be read, that nobody can be told
+ * apart as inside. Their own Forge bell already holds the wait as a backstop; the chat is where they read.
+ */
+function reachLines(
+  route: ReminderRoute['kind'],
+  waits: readonly Wait[],
+  membersRead: boolean,
+): string[] {
+  if (route !== 'thread') return [];
+  if (!membersRead) {
+    return [
+      "This room's member list could not be read, so you cannot tell who reads this thread: an @-mention may reach nobody. Name each owner plainly in your post as well as @-mentioning them, and say so if you think someone is not reading it.",
+    ];
+  }
+  const outside = [
+    ...new Set(
+      waits.flatMap((w) => w.owes.filter((o) => o.inThread === false).map((o) => o.mention)),
+    ),
+  ].filter((m): m is string => m !== null);
+  if (outside.length === 0) return [];
+  return [
+    `An owner marked "not in this thread" never sees this thread, so a post here, an @-mention included, does not reach them: do not @-mention them in the thread. Reach each where they read with the same answer, support.check_result { check, finding, direct: [{ to: <their chat name>, text }] }: one direct message to each (${outside.join(', ')}), in their language and your own words, with the wait, how long it waited, the recommended option and its link; core opens the room and posts it as it does your post. Leave them out of the thread post, or name them plainly there, and finding null when the thread has nothing left for anyone who reads it. Their Forge bell holds the wait too, as a backstop; the chat is where they read.`,
+  ];
+}
+
 /** What the agent is handed: what to do, then the waits as the record holds them, oldest first. */
 export function reminderNote(
   thread: string,
@@ -142,6 +169,7 @@ export function reminderNote(
   route: ReminderRoute['kind'],
   waits: readonly Wait[],
   now: Date,
+  membersRead = true,
 ): string {
   const where =
     route === 'thread'
@@ -150,7 +178,8 @@ export function reminderNote(
   return [
     `Morning reminder for ${titleWords(project.name, 'project')} (${project.slug}): ${waits.length} waits on a person have stood 12 hours or more.`,
     `Answer it with support.check_result { check: "${thread}", finding }: one post, in ${where}, once this morning; finding null when nothing is left to remind, and nothing is posted.`,
-    `First re-read each with support.issues, support.requirements and support.releases { project: "${project.slug}" }, and leave out what the record already settles; settle it with the act that fits where you can. In the reader's language and your own words, each wait oldest first: how long it waited, its ask in one line, the recommended option, @-mention whoever owes it who reads this thread (one marked as not in it never reads it here: name them plainly, never with @; their own bell already holds the wait), and its link behind your own words, [what it is](link), never the bare address or an id.`,
+    `First re-read each with support.issues, support.requirements and support.releases { project: "${project.slug}" }, and leave out what the record already settles; settle it with the act that fits where you can. In the reader's language and your own words, each wait oldest first: how long it waited, its ask in one line, the recommended option, @-mention whoever owes it who reads this thread, and its link behind your own words, [what it is](link), never the bare address or an id.`,
+    ...reachLines(route, waits, membersRead),
     'A reply to it in the thread is the answer of whoever wrote it: take it as them, citing their message, with the act that fits.',
     'Waits:',
     ...waits.map((w, i) => waitLine(w, i + 1, now)),
@@ -221,10 +250,12 @@ async function fireProject(
   const namespace = route.ok ? (await roomAuth(route.value.room)).namespace : null;
   const due = dueWaits(await projectWaits(project.id, project.slug, namespace, now), now);
   if (due.length === 0) return false;
-  // a thread's readers are the room's members: an owner outside it is told on their own bell and
-  // never @-mentioned there (ISS-1498); a direct message is the owner's own
+  // a thread's readers are the room's members: an owner outside it is marked in the note, told
+  // on their own bell, and reached by the agent in a direct message (ISS-1498, ISS-1499); a direct
+  // message route is the owner's own
   const reaches = route.ok && route.value.kind === 'thread';
-  const waits = reaches && route.ok ? withReach(due, await roomReaders(route.value.room)) : due;
+  const readers = reaches && route.ok ? await roomReaders(route.value.room) : null;
+  const waits = reaches ? withReach(due, readers) : due;
   if (!webBaseUrl()) {
     // every wait is handed with its page's link: with no web address they would open nowhere
     await tellUnreached(project, day, waits, NO_WEB);
@@ -251,7 +282,7 @@ async function fireProject(
     kind: 'message_in',
     actorKind: 'core',
     input: {
-      note: reminderNote(thread, project, kind, waits, now),
+      note: reminderNote(thread, project, kind, waits, now, !reaches || readers !== null),
       check: reminderCheckOf(project.slug),
       reminder: firing,
     },

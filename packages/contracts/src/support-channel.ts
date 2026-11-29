@@ -443,7 +443,9 @@ export const supportForgeActRequestSchema = z.strictObject({
 					),
 				value: z
 					.unknown()
-					.describe("what the setting is to stand as: a boolean, number, text or object"),
+					.describe(
+						"what the setting is to stand as: a boolean, number, text or object",
+					),
 			}),
 		)
 		.min(1)
@@ -833,6 +835,31 @@ export const supportCheckResultRequestSchema = z.strictObject({
 			"the check as it was handed: check:<name>:<YYYY-MM-DD>",
 		),
 	finding: z.string().trim().min(3).max(1500).nullable(),
+	/**
+	 * A morning reminder only (ISS-1499): a direct message to an owner who is not in the thread the
+	 * reminder is posted in, by the chat name the note marked them with, where they read. Core opens the
+	 * room and screens the line as every line it posts; one sent to anyone the reminder does not mark
+	 * as outside the thread is refused by name, nothing posted.
+	 */
+	direct: z
+		.array(
+			z.strictObject({
+				to: chatUsernameSchema.describe(
+					"the owner's chat name, as the reminder marked them not in this thread",
+				),
+				text: z
+					.string()
+					.trim()
+					.min(3)
+					.max(1500)
+					.describe(
+						"your words to them, in their language, in the second person: the wait, how long it waited, the recommended option, and its link behind your own words",
+					),
+			}),
+		)
+		.min(1)
+		.max(10)
+		.optional(),
 });
 
 /**

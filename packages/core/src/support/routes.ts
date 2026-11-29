@@ -145,7 +145,7 @@ const SHAPES = {
   announce: '{ text }',
   askOwner: '{ thread, question, record?, forgeQuestion? }',
   answerQuestion: '{ thread, forgeQuestion?, source | message, option? | answer? }',
-  checkResult: '{ check, finding: string | null }',
+  checkResult: '{ check, finding: string | null, direct?: [{ to, text }] }',
   gitCredential: '{ host, path }',
   image: '{ message, n?, thread? }',
 } as const;

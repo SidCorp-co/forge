@@ -21,7 +21,7 @@ export {
   stopRocketChatManager,
 } from './connection-manager.js';
 export type { RocketChatDdpClient, RocketChatIncomingMessage } from './ddp-client.js';
-export { directRoomFor } from './direct-room.js';
+export { directRoomFor, openDirectRoom } from './direct-room.js';
 export { decideSkip } from './inbound-gate.js';
 export { type LiveConnection, liveConnectionFor } from './live-connections.js';
 export { fetchRoomMessagesSince } from './missed-messages.js';

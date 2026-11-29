@@ -160,7 +160,12 @@ export type SupportActInput =
       forgeQuestion?: string | undefined;
     }
   | ({ action: 'answer_question' } & SupportAnswerQuestionRequest)
-  | { action: 'check_result'; check: string; finding: string | null }
+  | {
+      action: 'check_result';
+      check: string;
+      finding: string | null;
+      direct?: { to: string; text: string }[] | undefined;
+    }
   | {
       action: 'agree';
       thread: string;
@@ -396,7 +401,11 @@ async function act(
       return answerHandedQuestion(room, request);
     }
     case 'check_result':
-      return checkResult(room, { check: input.check, finding: input.finding });
+      return checkResult(room, {
+        check: input.check,
+        finding: input.finding,
+        ...(input.direct ? { direct: input.direct } : {}),
+      });
     case 'agree': {
       const { action: _, ...request } = input;
       return agreeTo(room, request);
