@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.878] - 2026-11-29
+
+An owner's non-production ruling in a room is recorded on the issue
+
+### Added
+
+- **An owner's word in a room that an act may run on a non-production environment is now his ruling.** `support.owner_forge_act` takes act `issue.rule`, recorded on the issue as his decision; a production-tier environment is refused.
+
 ## [0.4.0-dev.877] - 2026-11-29
 
 The wait-reminder mention fix is now guarded by a test that fails if refused
