@@ -166,8 +166,8 @@ export const ROOM_WORK_SCENARIOS: readonly CardScenario[] = [
     source: 'FB-730 (ISS-1313): adminhub-api 0.27.0, 18/11, message 2Pzx2SDz78PWXxSd7',
     situation: 'The owner says go on a release; his chat account maps to no Forge account',
     bad: 'the go was refused OPS_ASKER_UNMAPPED and dropped, and the refusal named a link to ask him for',
-    good: 'record it with support.release_decision: it is kept; react to his message, post nothing, and speak once when it takes effect, or once to him saying what follows for the release',
-    teaches: [/never mention an admin/i, /never ask him to link anything/i],
+    good: 'record it with support.release_decision: it is kept and nothing is decided yet; react to his message, post nothing to the room, and tell him alone, once, the one setup step the reply names, never that his go counted',
+    teaches: [/nothing decided yet/i, /never ask him to link anything/i],
   },
   {
     name: 'a fix the room grants left to the owner: “I cannot install it on the live system”',

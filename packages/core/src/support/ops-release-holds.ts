@@ -73,7 +73,7 @@ const names = (people: readonly { name: string }[]) => people.map((p) => p.name)
  * hold's next step share (ISS-1489). Core records nothing for the agent; the agent calls the door.
  */
 const RECORD_THE_GO =
-  'record their plain go or no at once with support.release_decision citing their own message, then your next reply says what follows (what the release waits for now)';
+  'record their plain go or no at once with support.release_decision citing their own message, then your next reply says what the door answered: what follows where it was decided, or that it is kept with nothing decided yet where it says so (an owner whose chat account is linked to no Forge account), never that it counted';
 
 /**
  * Who decides a release's go, by name, as people: the accounts that may give it and the members the
@@ -147,7 +147,7 @@ export async function releaseHoldOf(
       : approves
         ? deciders.length > 0
           ? deciders.join(', ')
-          : 'nobody'
+          : 'the owner'
         : taker.to === 'holders'
           ? names(taker.holders)
           : taker.to === 'nobody'

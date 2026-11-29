@@ -344,6 +344,9 @@ describe('a release decider’s plain go in chat is recorded at once, never aske
       'Never ask them again, never send them to an admin or a page',
     ])
       expect(guide).toContain(said);
+    // round 3: where the owner's chat account is linked to no Forge account the reply says nothing was decided
+    expect(guide).toContain('kept and nothing was decided yet');
+    expect(guide).toContain('never that it counted');
     expect(guide).not.toContain('never approve or decide a draft yourself');
     expect(guide).toContain('support.release_decision');
     expect(guide).toContain(

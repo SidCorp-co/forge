@@ -291,7 +291,7 @@ export const WORK_ACT_CARDS = {
     ],
     practice: [
       'Never answer with “approve it on the web”; an approval by a project admin also stands for the production deploy it plans, and a deploy still waiting is confirmed with owner_forge_act release.confirmDeploy.',
-      'His chat account is no Forge account, and his go is still recorded at once: it is kept and decided as his. Your one reply says what follows for the release; never mention an admin; never ask him to link anything or to go again.',
+      'Where the reply says kept, nothing decided yet (his chat account is linked to no Forge account): give him alone, once, in plain words, that his go is kept and the one setup step the reply names; never that the release is approved or his go counted, and never ask him to link anything or to go again.',
       'A speaker the project declares by chat identity decides it as theirs, with no account; refused SUPPORT_DECIDER_NOT_DECLARED, ask the owner once, yes or no, whether to declare them. Never ask anyone to link, invite or make an account for a decider.',
     ],
     example: {
@@ -304,7 +304,7 @@ export const WORK_ACT_CARDS = {
     // ISS-1206: on 10/11 adminhub-api 0.19.0 asked the owner a third time after he approved it in
     // his room ("is it making more work for me, when I already approved?")
     redFlag:
-      'Asking the owner or a decider again, or to click, or saying an admin must give it, after they said go: adminhub-api 0.19.0 asked him three times on 10/11.',
+      'Asking the owner or a decider again, or to click, or saying an admin must give the go, after they said go, or telling him it counted where the reply says nothing was decided: adminhub-api 0.19.0 asked him three times on 10/11.',
     family: 'room.live',
     audience: ['bot'],
     scenarios: [
