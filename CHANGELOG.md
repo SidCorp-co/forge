@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.872] - 2026-11-29
+
+Steward merge questions on draft issues can be answered with the option they offer
+
+### Changed
+
+- **A steward merge answered by an agent on a draft issue is now recorded.** The comment and the move say the draft was folded into the live issue, not merged, so no status claim refuses the answer.
+
 ## [0.4.0-dev.871] - 2026-11-28
 
 A rewrite of a governing text keeps every point the earlier text carried
