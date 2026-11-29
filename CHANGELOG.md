@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.877] - 2026-11-29
+
+The wait-reminder mention fix is now guarded by a test that fails if refused
+
+### Changed
+
+- **The reminder test now guards the mention core once refused.** The end-to-end check that a wait reminder may @-mention an owner outside its thread fails again if core refuses that post.
+
 ## [0.4.0-dev.876] - 2026-11-29
 
 A decider outside a thread is messaged; the owner amends org rules from the room
