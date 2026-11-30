@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.885] - 2026-11-30
+
+Room assistant guide tells a requested act as asked, in one rule
+
+### Fixed
+
+- **The room assistant's guide now tells a requested act as asked, in one rule.** A deploy or sync it was asked for reads as asked, not running, until it has just read that it is.
+
 ## [0.4.0-dev.884] - 2026-11-30
 
 Room assistant's cards and opening tell a requested act as asked
