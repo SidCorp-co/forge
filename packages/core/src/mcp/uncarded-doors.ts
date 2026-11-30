@@ -12,7 +12,8 @@ export const UNCARDED_WHY = {
     "a person's own door: on forge (2026-10-17..11-16) only a person's credential called it, and no text an agent reads teaches it",
   machine:
     "called by code, never by a model: the runner daemon on a paired box, a host's webhook, Prometheus, or an MCP client's transport and sign-in",
-  retired: 'retired: it answers AGENT_REPORT_RETIRED, naming the door that replaced it',
+  retired:
+    'retired or only a refusal: it answers a refusal naming the door that replaces it (AGENT_REPORT_RETIRED; a guessed source-door merge, ISS-1505)',
   gateway:
     "posted by core's own code around an agent's session (the steward gateway's decisions, the room box's git helper), never by the model",
 } as const;
@@ -286,6 +287,7 @@ export const UNCARDED_DOORS: Readonly<Record<keyof typeof UNCARDED_WHY, readonly
     'POST /api/agent-reports',
     'POST /api/agent-reports/:id/triage',
     'POST /api/agent-reports/triage',
+    'POST /api/projects/:projectId/integrations/source/change-requests/:number/merge',
   ],
   gateway: [
     'POST /api/projects/:id/steward-runs/:runId/decisions',

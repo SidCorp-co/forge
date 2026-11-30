@@ -42,7 +42,7 @@ describe('the room agent never tells an act asked for as an act running (ISS-150
   it('support.releases card: done/live is said from a read, an asked act as asked', () => {
     const when = WORK_ACT_CARDS.releases.situations[0];
     expect(when?.do).toContain('is said as asked, never running');
-    expect(when?.do).not.toContain('only once it is live');
+    expect(when?.do).toContain('an act only asked for');
   });
 
   it('opening line: an act only asked for is told as asked, never as running', () => {
@@ -52,8 +52,8 @@ describe('the room agent never tells an act asked for as an act running (ISS-150
       channels: ['g1'],
       ownerMode: false,
     }).join('\n');
-    expect(opening).toContain('or an act only asked for (a deploy requested)');
-    expect(opening).toContain('never as “is deploying” or “is live”');
+    expect(opening).toContain('or an act only asked for, is said plainly');
+    expect(opening).toContain('never “is deploying” or “is live”');
     expect(opening).not.toContain('What none of these reached, say plainly is not confirmed now.');
   });
 });
