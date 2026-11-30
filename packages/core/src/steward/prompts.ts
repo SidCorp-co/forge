@@ -50,7 +50,8 @@ const VERDICT_IDENTITY_PLACEHOLDER = '{{verdict identity}}';
  * `VERDICT_IDENTITY_NOT_COUNTED` (ISS-1507, FB-892); with one, a runtime verdict at the build it serves.
  */
 function verdictIdentityLine(judgedOn: string | null): string {
-  const where = 'Judge each on the build judged-build names and record its verdict once (`POST /api/issues/<id>/verdicts`)';
+  const where =
+    'Judge each on the build judged-build names and record its verdict once (`POST /api/issues/<id>/verdicts`)';
   const version =
     'where it names a release `version` and no sha, `{ kind: "release", version }`. A version is never a runtime (`VERDICT_RUNTIME_NOT_FULL`). Where it names no build holding the work, judge nothing and say why.';
   if (judgedOn === null) {
@@ -128,7 +129,11 @@ const FOLLOWTHROUGH_UNOBSERVED = [
  * production environment its releases deploy to); only there does a follow-through judge one.
  * `judgedOn` is `delivery.judgedOn`: where null, a verdict is sent at a commit identity, never a runtime.
  */
-export function actPrompt(act: StewardAct, observed = true, judgedOn: string | null = null): string {
+export function actPrompt(
+  act: StewardAct,
+  observed = true,
+  judgedOn: string | null = null,
+): string {
   const how = STEWARD_ACT_RUNTIME[act] === 'gateway_turn' ? GATEWAY : RUNNER;
   const method =
     act === 'release_followthrough' && !observed
