@@ -25,10 +25,14 @@ const NEVER_CARD = 'never “is deploying” or “is live”';
 
 describe('the room agent never tells an act asked for as an act running (ISS-1502, L-189)', () => {
   it('guide: an act asked for is said as asked until a read of this turn or the act answer says so', () => {
-    expect(prose).toContain('An act asked for is not an act running');
     expect(prose).toContain(
-      `is said as asked, ${NEVER}, until a read of this turn or the act's own answer says so`,
+      'or an act only asked for (a deploy requested or agreed, a sync sent to stg)',
     );
+    expect(prose).toContain(
+      `is said plainly as not confirmed now or as asked, ${NEVER}, until a read of this turn or the act's own answer says so`,
+    );
+    // one sentence: the old "say plainly you have not confirmed now" is no longer a sentence of its own
+    expect(prose).not.toContain('say plainly you have not confirmed now');
     expect(prose).not.toContain('running, deployed or on production is said only from');
   });
 
