@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.882] - 2026-11-30
+
+Verdict guidance names the commit identity the door accepts
+
+### Fixed
+
+- **Verdict guidance now matches the project's identity rule.** Where a project names no testing environment, the release follow-through tells the judge to record each verdict at a commit identity, with the accepted body shape, not a runtime identity.
+
 ## [0.4.0-dev.881] - 2026-11-30
 
 A guessed source-door merge call now names the merge door
