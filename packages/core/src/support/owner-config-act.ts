@@ -111,6 +111,9 @@ export const CONFIG_GROUP_WORDS: Record<string, string> = {
   execution: 'which plugin version runs the project\u2019s work',
 };
 
+/** Groups whose wording is a plural noun, so the plain line says "were changed". */
+const PLURAL_GROUPS: ReadonlySet<string> = new Set(['project', 'environments', 'workflows']);
+
 /** The keys of the document no setting of his changes: its schema, its version, and the gates, which only their own door writes. */
 export const CONFIG_GROUPS_NOT_SET = ['$schema', 'version', 'gates'] as const;
 
@@ -125,7 +128,7 @@ export function wordsOfSetting(path: string, now: unknown): string {
       `owner-config-act: ${path} has no plain wording: add its group "${group}" to CONFIG_GROUP_WORDS`,
     );
   }
-  return `${words} was changed`;
+  return `${words} ${PLURAL_GROUPS.has(group) ? 'were' : 'was'} changed`;
 }
 
 /** What to tell him of what changed: each setting in its plain wording, said once; nothing changed says so. */

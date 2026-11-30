@@ -181,7 +181,7 @@ async function moveAsDeclared(
   const turn = currentPatScope();
   if (!turn?.userId) throw new Error('support: a declared move ran with no session to make it');
   const sessionUserId = turn.userId;
-  const why = `At ${mover.who}'s word (message ${input.message} in thread ${input.thread}), whom the project declares by chat identity to decide ${actsWords(['reopen'])} [knowledge:${mover.declaration.ruling}]: ${input.reason}`;
+  const why = `At ${mover.who}'s word (message ${input.message} in thread ${input.thread}), whom the project declares by chat identity to decide ${actsWords(['reopen'])} [knowledge:${mover.declaration.ruling}]${input.reason ? `: ${input.reason}` : ''}`;
   return refusalsOf(async () => {
     const moved = await transitionIssueStatus(
       { id: issue.id, projectId: project.id, status: issue.status, reopenCount: issue.reopenCount },
