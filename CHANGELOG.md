@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.880] - 2026-11-30
+
+A production deploy now waits for the release approval the project requires
+
+### Fixed
+
+- **A production deploy with no release run behind it is refused where release approval is required.** The deploy door answers RELEASE_APPROVAL_REQUIRED, naming the approval and the admin who gives it, before anything is sent.
+
 ## [0.4.0-dev.879] - 2026-11-29
 
 Runner stop gate names only this pane's processes, with parents
