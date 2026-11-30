@@ -453,6 +453,26 @@ async function refuseIncompleteApproval(
   return judged.carried;
 }
 
+/**
+ * The refusal of a production act no approval allows, one text for every door that holds it: the
+ * finish and the release run's deploy (`assertApprovalAllowsAttempt`, a run with none) and the
+ * deploy door's run-less and issue deploys (`runId` null: no release run behind them to approve).
+ * It names the approval needed and who gives it (ISS-1506).
+ */
+export function refuseApprovalRequired(
+  projectId: string,
+  runId: string | null,
+  gate: Parameters<typeof gateSays>[0],
+): RefusalError {
+  const ask = `POST /api/projects/${projectId}/release-batches`;
+  return refuseRelease(
+    'RELEASE_APPROVAL_REQUIRED',
+    runId
+      ? `project ${projectId} requires release approval, and release run ${runId} has none: ask with ${ask}/${runId}/approvals and wait for an admin to approve it. ${gateSays(gate)}`
+      : `project ${projectId} requires release approval, so a production deploy with no approved release run behind it is refused before anything is sent: cut a release batch with ${ask}, ask its approval with ${ask}/<runId>/approvals, wait for an admin to approve it, then deploy it by its pipelineRunId. ${gateSays(gate)}`,
+  );
+}
+
 // an attempt on a run whose latest request is pending or returned is refused: the attempts of a release run are its production acts, and approval is what lets the master make them
 // on a project whose document sets `release.approval.required`, a run with no approval is refused too, so the rule holds whether or not the master asked; who approved was gated by releases.approve when it was decided
 // where the gate is not enforced, a pending request holds nothing; a returned one is a person's no and still holds
@@ -469,10 +489,7 @@ export async function assertApprovalAllowsAttempt(runId: string, projectId: stri
   const gate = await gateOf(projectId, 'release_approval');
   if (!latest) {
     if (gate.mode !== 'enforce') return recordUnapproved(runId, gate.mode);
-    throw refuseRelease(
-      'RELEASE_APPROVAL_REQUIRED',
-      `project ${projectId} requires release approval, and release run ${runId} has none: ask with POST /api/projects/${projectId}/release-batches/${runId}/approvals and wait for an admin to approve it. ${gateSays(gate)}`,
-    );
+    throw refuseApprovalRequired(projectId, runId, gate);
   }
   if (latest.decision === 'approved') return;
   // where gate release_approval is not enforced nobody's approval is owed, so a request the master

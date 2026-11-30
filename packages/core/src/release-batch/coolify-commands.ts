@@ -10,7 +10,6 @@
  * Nothing here checks membership.
  */
 
-import { gateSays } from '@forge/contracts/gate-profiles';
 import type { CoolifyRefusalCode } from '@forge/contracts/integrations';
 import { and, desc, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -25,7 +24,7 @@ import {
 } from '../integrations/index.js';
 import { refuser } from '../lib/refusal.js';
 import { gateOf, readDeployMap } from '../project-config/index.js';
-import { assertApprovalAllowsAttempt } from './approvals.js';
+import { assertApprovalAllowsAttempt, refuseApprovalRequired } from './approvals.js';
 import { assertDeclaredGate, gateAtProduction } from './declared-gate.js';
 import type { DeployCaller } from './deploy-once.js';
 import { resolveReleaseDeclaration } from './gate.js';
@@ -33,6 +32,7 @@ import { readRunMethod } from './method.js';
 import { isOpenReleaseBatchRun } from './queries.js';
 import { refuseRelease } from './refuse.js';
 import {
+  bindingReachesProduction,
   type DispatchOutcome,
   dispatchCoolifyDeployDirect,
   tryDispatchCoolifyRelease,
@@ -215,12 +215,7 @@ export async function runCoolifyDeploy(input: {
     }
     const allowLive = await isIssueAtReleaseStage(input.issueId);
     const gate = allowLive ? await gateOf(projectId, 'release_approval') : null;
-    if (gate?.mode === 'enforce') {
-      throw refuseRelease(
-        'RELEASE_APPROVAL_REQUIRED',
-        `project ${projectId} requires release approval, so an issue at its release stage reaches production only through a release batch an admin approved — cut one with POST /api/projects/${projectId}/release-batches and deploy it by its pipelineRunId. ${gateSays(gate)}`,
-      );
-    }
+    if (gate?.mode === 'enforce') throw refuseApprovalRequired(projectId, null, gate);
     return shape(
       await tryDispatchCoolifyRelease({
         projectId,
@@ -242,6 +237,13 @@ export async function runCoolifyDeploy(input: {
       integrationIds: [],
       reason: 'no-integration',
     };
+  }
+  // a binding reaching production is a production act whether or not production deploys on land: with
+  // no release run behind this call there is no approval it could hold, so a project that requires
+  // one refuses it here, by the rule the finish holds (ISS-1506)
+  if (await bindingReachesProduction(projectId, row)) {
+    const gate = await gateOf(projectId, 'release_approval');
+    if (gate.mode === 'enforce') throw refuseApprovalRequired(projectId, null, gate);
   }
   return shape(
     await dispatchCoolifyDeployDirect({

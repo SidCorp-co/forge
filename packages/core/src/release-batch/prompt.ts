@@ -125,7 +125,7 @@ If the first call is refused, STOP before you touch any branch, tag or deploymen
 
 A deploy that answers \`pendingHumanConfirm\` waits on a person's confirm, named in its \`waitsOn\`; they are told in Needs you, and this run stays open for them. Hold it: never abort a release for that wait. Once they confirm, the deploy goes out on this run and you carry it on to \`finish\`.
 
-A production act refused \`RELEASE_AWAITING_APPROVAL\` waits on the approval this run asked for: the run is parked on it, holding its version and roster, and Forge refuses its abort by an agent. End your turn there. The decision reaches this run, in this session or as a new release job on it: an approval carries the release on under the same version; a return names why, and then you answer it and ask again, or abort with that reason.
+A production act, the deploy door's \`POST /api/projects/:id/integrations/coolify/deploy\` included, is refused \`RELEASE_APPROVAL_REQUIRED\` when no admin approval is asked for this run (ask with \`${path}/approvals\`; an admin gives it) and \`RELEASE_AWAITING_APPROVAL\` while the one you asked waits; a deploy naming no run (only an integrationId) is refused the same where approval is required, so always deploy with this run's \`pipelineRunId\`. A production act refused \`RELEASE_AWAITING_APPROVAL\` waits on the approval this run asked for: the run is parked on it, holding its version and roster, and Forge refuses its abort by an agent. End your turn there. The decision reaches this run, in this session or as a new release job on it: an approval carries the release on under the same version; a return names why, and then you answer it and ask again, or abort with that reason.
 `;
 }
 
