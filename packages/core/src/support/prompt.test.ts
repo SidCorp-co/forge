@@ -376,7 +376,7 @@ describe('every room agent brief carries the room conduct', () => {
     expect(opening).toContain(
       'A check handed you this turn is the case’s fact: say it dated, as what was checked, never who made it.',
     );
-    expect(opening).toContain('What none of these reached, say plainly is not confirmed now.');
+    expect(opening).toContain('What none of these reached, or an act only asked for');
   });
 
   // ISS-1430 (FB-831, L-167): the turn's opening line offered no way but restating an earlier read of

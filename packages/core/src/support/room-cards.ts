@@ -328,7 +328,7 @@ export const ROOM_ACT_CARDS = {
       'message is the messageId reply answered you; failed is [] where every line holds.',
       'Name in missed each capability the reply should have reached for, by its forge_find name; one_voice fails a reply that breaks the room’s one voice, or posts words handed to it as written.',
       // ISS-1430: the code half failed a dated earlier read the agent's own reading let pass
-      'A live state (setting, served version, behaviour, record status) stated with no read of that thing this turn fails accurate, dated or not; a check handed you this turn, said dated, or “not confirmed now”, does not.',
+      'A live state (setting, version, behaviour, record status) stated with no read of it this turn fails accurate, dated or not, as does an act only asked for told as running; a check handed you this turn, said dated, or “not confirmed now”, does not.',
     ],
     example: {
       thread: THREAD,

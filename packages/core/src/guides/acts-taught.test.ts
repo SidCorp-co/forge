@@ -391,7 +391,7 @@ describe('a room agent states a live setting from a read of its own turn, and na
 
   it("support.reply's card, served beneath the guide, carries the same line", () => {
     expect(prose).toContain(
-      'A live setting, served version, behaviour (“it works”) or issue or release status is stated from a read of it this turn, or a check you were given this turn (dated), or said plainly not confirmed now. An issue is closed only once its release has deployed. Each step names who does it, never “em”',
+      'A live setting, behaviour or issue or release status is said from a read this turn or a check you were given, else not confirmed now; an act only asked for (a deploy requested) is said as asked, never “is deploying” or “is live”. An issue is closed once released. Each step names who, never “em”',
     );
   });
 
@@ -403,7 +403,7 @@ describe('a room agent states a live setting from a read of its own turn, and na
       'Where you cannot read it again, say plainly that you have not checked it now, and never restate the earlier value, dated or not.',
     );
     expect(prose).toContain(
-      'A live state (setting, served version, behaviour, record status) stated with no read of that thing this turn fails accurate, dated or not; a check handed you this turn, said dated, or “not confirmed now”, does not.',
+      'A live state (setting, version, behaviour, record status) stated with no read of it this turn fails accurate, dated or not, as does an act only asked for told as running; a check handed you this turn, said dated, or “not confirmed now”, does not.',
     );
   });
 

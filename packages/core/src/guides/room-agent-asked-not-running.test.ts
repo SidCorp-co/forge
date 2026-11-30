@@ -1,24 +1,59 @@
 // @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/src/support/reply-card.ts
+// @direct-test-of packages/core/src/support/work-cards.ts
+// @direct-test-of packages/core/src/support/prompt.ts
 // ISS-1502 (FB-887, L-189): three room replies failed audit by telling an act asked for ("the master
-// is deploying", a sync "running") as an act running. The room agent's guide, Answering section, says
-// a request is told as asked, and running or deployed only from a read of this turn.
+// is deploying", a sync "running") as an act running. The guide's Answering section, the support.reply
+// and support.releases cards and the opening line the agent reads as it writes say a request is told
+// as asked, and running or deployed only from a read of this turn or the act's own answer.
 
 import { describe, expect, it } from 'vitest';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
+import { agentOpening } from '../support/prompt.js';
+import { REPLY_CARD } from '../support/reply-card.js';
+import { WORK_ACT_CARDS } from '../support/work-cards.js';
 import { getGuide } from './registry.js';
 import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 const guide = getGuide('room-agent');
-const prose = (guide ? servedGuideBody(guide) : '').split(/\s+/).join(' ');
+const flat = (text: string) => text.split(/\s+/).join(' ');
+const prose = flat(guide ? servedGuideBody(guide) : '');
+const NEVER = 'never as "is deploying", "is running" or "is live"';
+const NEVER_CARD = 'never “is deploying” or “is live”';
 
 describe('the room agent never tells an act asked for as an act running (ISS-1502, L-189)', () => {
-  it('holds a requested deploy, sync or run to "asked" until a read of this turn says running', () => {
+  it('guide: an act asked for is said as asked until a read of this turn or the act answer says so', () => {
     expect(prose).toContain('An act asked for is not an act running');
-    expect(prose).toContain('is said as asked, never as "is deploying", "is running" or "is live"');
     expect(prose).toContain(
-      "running, deployed or on production is said only from a read of this turn or the act's own answer",
+      `is said as asked, ${NEVER}, until a read of this turn or the act's own answer says so`,
     );
+    expect(prose).not.toContain('running, deployed or on production is said only from');
+  });
+
+  it('support.reply card: the live-state line carries the asked-act rule in one sentence', () => {
+    const line = flat(REPLY_CARD.practice.join(' '));
+    expect(line).toContain(`is said as asked, ${NEVER_CARD}`);
+    expect(line).toContain('else not confirmed now; an act only asked for');
+    expect(line).not.toContain('or said plainly not confirmed now');
+  });
+
+  it('support.releases card: done/live is said from a read, an asked act as asked', () => {
+    const when = WORK_ACT_CARDS.releases.situations[0];
+    expect(when?.do).toContain('is said as asked, never running');
+    expect(when?.do).not.toContain('only once it is live');
+  });
+
+  it('opening line: an act only asked for is told as asked, never as running', () => {
+    const opening = agentOpening({
+      projectName: 'P',
+      product: null,
+      channels: ['g1'],
+      ownerMode: false,
+    }).join('\n');
+    expect(opening).toContain('or an act only asked for (a deploy requested)');
+    expect(opening).toContain('never as “is deploying” or “is live”');
+    expect(opening).not.toContain('What none of these reached, say plainly is not confirmed now.');
   });
 });
