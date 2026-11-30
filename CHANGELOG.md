@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.881] - 2026-11-30
+
+A guessed source-door merge call now names the merge door
+
+### Fixed
+
+- **A guessed merge on the source door is refused by name.** `POST …/change-requests/:number/merge` answers CHANGE_REQUEST_MERGE_NOT_HERE naming the merge door and the approved release, and the host hints say so too.
+
 ## [0.4.0-dev.880] - 2026-11-30
 
 A production deploy now waits for the release approval the project requires
