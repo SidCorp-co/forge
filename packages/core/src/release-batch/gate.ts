@@ -1,3 +1,4 @@
+import { judgedOnOf } from '@forge/contracts/delivery-policy';
 import { releaseThroughChangeRequests } from '@forge/contracts/releases';
 import { inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -10,6 +11,7 @@ import {
   type NamedEnvironment,
   promotedBranch,
   type ReleasePath,
+  readProjectDocument,
   readReleasePath,
   sitesOf,
 } from '../project-config/index.js';
@@ -210,6 +212,15 @@ async function declarationOf(projectId: string): Promise<ReleaseDeclaration> {
  */
 export async function runningBuildObserved(projectId: string): Promise<boolean> {
   return (await resolveReleaseDeclaration(projectId))?.kind === 'gated';
+}
+
+/**
+ * The environment the project judges its releases on (`delivery.judgedOn`, REQ-36 BC-18), or null
+ * where it names none or its document cannot be read: only there is a `runtime` verdict counted, and
+ * where it is null a release counts a commit verdict alone (`release-page.ts:judgedOnReleaseBuild`).
+ */
+export async function judgedOnOfProject(projectId: string): Promise<string | null> {
+  return judgedOnOf((await readProjectDocument(projectId))?.document.delivery);
 }
 
 /**

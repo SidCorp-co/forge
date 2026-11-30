@@ -62,12 +62,13 @@ export const jobDoneStep = (run: RunRow) =>
  * release otherwise (adminhub-fe ISS-36: a follow-through told nothing judged a runtime nothing runs).
  */
 async function brief(run: RunRow, acts: readonly StewardAct[]): Promise<string> {
-  const [observed, facts] = await Promise.all([
+  const [observed, judgedOn, facts] = await Promise.all([
     stewardPorts().runningBuildObserved(run.projectId),
+    stewardPorts().judgedOn(run.projectId),
     run.subjectKind === 'issue' ? stewardPorts().releaseFacts(run.projectId, run.subjectId) : null,
   ]);
   return [
-    ...acts.map((a) => actPrompt(a, observed)),
+    ...acts.map((a) => actPrompt(a, observed, judgedOn)),
     actContext(run, null, facts),
     `Project id: ${run.projectId}. Steward run: ${run.id}.`,
     jobDoneStep(run),

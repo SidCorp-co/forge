@@ -71,3 +71,31 @@ describe('the release follow-through reads before it judges', () => {
     expect(said).toContain('record its verdict once');
   });
 });
+
+// ISS-1507 (FB-892): told "runtime at its sha" on a project with no `delivery.judgedOn`, the
+// follow-through wrote runtime verdicts the door refuses `VERDICT_IDENTITY_NOT_COUNTED`; the identity
+// it is taught is the one the project's release counts
+describe('the release follow-through records the identity the project counts', () => {
+  const said = (judgedOn: string | null) =>
+    actPrompt('release_followthrough', true, judgedOn).replace(/\s+/g, ' ');
+
+  it('where the project names no judgedOn, teaches a commit identity and its body, never a runtime', () => {
+    const text = said(null);
+    expect(text).toContain('names no testing environment');
+    expect(text).toContain('`VERDICT_IDENTITY_NOT_COUNTED`');
+    expect(text).toContain('"identity": { "kind": "commit", "sha":');
+    expect(text).toContain('"criterion": <its number>');
+    expect(text).toContain('the reason carries the observation, and file names are never evidence');
+    expect(text).not.toContain('kind: "runtime"');
+    expect(text).not.toContain('`runtime` at its `sha`');
+    expect(text).toContain('A version is never a runtime (`VERDICT_RUNTIME_NOT_FULL`)');
+  });
+
+  it('where the project names judgedOn, keeps the runtime identity and names the environment', () => {
+    const text = said('staging');
+    expect(text).toContain('`{ kind: "runtime", ref: <its sha, written whole> }`');
+    expect(text).toContain('judged on `staging` (`delivery.judgedOn`)');
+    expect(text).not.toContain('"kind": "commit"');
+    expect(text).not.toContain('names no testing environment');
+  });
+});

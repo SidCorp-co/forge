@@ -40,6 +40,25 @@ const DELIVERY_CHECK = [
   "Never move the requirement: its delivery waits on your questions' answers, which the project's master gives, and the master moves it.",
 ];
 
+/** Where the follow-through's verdict identity line stands in its method; `actPrompt` fills it. */
+const VERDICT_IDENTITY_PLACEHOLDER = '{{verdict identity}}';
+
+/**
+ * How the follow-through records a verdict, by whether the project names the environment its
+ * releases are judged on (`delivery.judgedOn`, REQ-36 BC-18). Without one, the verdict door counts a
+ * commit identity alone (`release-page.ts:judgedOnReleaseBuild`) and a runtime one is refused
+ * `VERDICT_IDENTITY_NOT_COUNTED` (ISS-1507, FB-892); with one, a runtime verdict at the build it serves.
+ */
+function verdictIdentityLine(judgedOn: string | null): string {
+  const where = 'Judge each on the build judged-build names and record its verdict once (`POST /api/issues/<id>/verdicts`)';
+  const version =
+    'where it names a release `version` and no sha, `{ kind: "release", version }`. A version is never a runtime (`VERDICT_RUNTIME_NOT_FULL`). Where it names no build holding the work, judge nothing and say why.';
+  if (judgedOn === null) {
+    return `${where}. This project names no testing environment (\`delivery.judgedOn\`), so the door counts a commit identity only and refuses a runtime one (\`VERDICT_IDENTITY_NOT_COUNTED\`). The body is \`{ "criterion": <its number>, "verdict": "pass" | "short" | "fail" | "skipped", "identity": { "kind": "commit", "sha": <the whole 40-character sha judged-build names> }, "reason": <what you observed, in words> }\`: the reason carries the observation, and file names are never evidence; ${version}`;
+  }
+  return `${where}, at the identity it answers: \`{ kind: "runtime", ref: <its sha, written whole> }\`, because this project's releases are judged on \`${judgedOn}\` (\`delivery.judgedOn\`); ${version}`;
+}
+
 const METHODS: Record<StewardAct, string> = {
   note: [
     "Act: note (BC-7). The item's standing moved off its note. Read the standing and rewrite the note so it agrees with it. Write nothing else.",
@@ -86,7 +105,7 @@ const METHODS: Record<StewardAct, string> = {
     'Act: release follow-through (BC-10). The issue shipped.',
     'Read before your first verdict, in this order: its criteria (`GET /api/issues/<id>/criteria`), each with its `class`, the `judge` it routes to, its `latest` verdict and its `weighing`; then the build a verdict on it is judged on (`GET /api/issues/<id>/judged-build`). A verdict written before these reads is one the door refuses for what they showed.',
     'An empty criteria record holds nothing to judge: record no verdict and say so in your note. A criterion its `weighing` reads earned needs none. One whose `judge` is the review (class `code_property`) is judged against the diff, never by you on the running build (`VERDICT_JUDGED_BY_REVIEW`). Judge only the rest.',
-    'Judge each on the build judged-build names and record its verdict once (`POST /api/issues/<id>/verdicts`), at the identity it answers: `runtime` at its `sha`, written whole; where it names a release `version` and no sha, `{ kind: "release", version }`. A version is never a runtime (`VERDICT_RUNTIME_NOT_FULL`). Where it names no build holding the work, judge nothing and say why.',
+    VERDICT_IDENTITY_PLACEHOLDER,
     'A criterion that no longer holds because a later landed issue changed it on purpose is no regression: record it `skipped`, naming that issue and its criterion, never `fail`, and wake the master to supersede it.',
     "Tell each requirement it delivers what shipped, in BA words (`POST /api/projects/<project>/requirements/<key>/comments`). Each feedback item routed to it asks its reporter to confirm by itself when the release ships, with the verdicts you record; tell an item's reporter (`POST …/feedback/<key>/tell-shipped`) only where its standing still waits on that relay.",
   ].join('\n'),
@@ -107,11 +126,14 @@ const FOLLOWTHROUGH_UNOBSERVED = [
 /**
  * What the act is told. `observed` is whether the project has a running build Forge observes (a
  * production environment its releases deploy to); only there does a follow-through judge one.
+ * `judgedOn` is `delivery.judgedOn`: where null, a verdict is sent at a commit identity, never a runtime.
  */
-export function actPrompt(act: StewardAct, observed = true): string {
+export function actPrompt(act: StewardAct, observed = true, judgedOn: string | null = null): string {
   const how = STEWARD_ACT_RUNTIME[act] === 'gateway_turn' ? GATEWAY : RUNNER;
   const method =
-    act === 'release_followthrough' && !observed ? FOLLOWTHROUGH_UNOBSERVED : METHODS[act];
+    act === 'release_followthrough' && !observed
+      ? FOLLOWTHROUGH_UNOBSERVED
+      : METHODS[act].replace(VERDICT_IDENTITY_PLACEHOLDER, verdictIdentityLine(judgedOn));
   return `${COMMON}\n${how}\n\n${method}`;
 }
 

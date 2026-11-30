@@ -53,7 +53,7 @@ export { registerDeployWorker } from './deploy-worker.js';
 export { nextDraftVersion } from './draft-version.js';
 export { readEndedRunHolds } from './ended-claims.js';
 export { registerReleaseBatchFinish, resumeStrandedFinishes } from './finish-job.js';
-export { runningBuildObserved } from './gate.js';
+export { judgedOnOfProject, runningBuildObserved } from './gate.js';
 export { heldFromUnattendedCut, releaseHoldsOf } from './hold.js';
 export { judgedBuildOf, liveBuildHolds, unobservedBuildOf } from './judged-build.js';
 export { deliveryHeadsOf, landedBuildsOf } from './landed-build.js';

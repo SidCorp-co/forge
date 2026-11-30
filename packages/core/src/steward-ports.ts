@@ -11,6 +11,7 @@ import { masterAccountsOf } from './master-accounts.js';
 import { readPileEntries, readPiles } from './metrics/index.js';
 import {
   holdingReleaseOf,
+  judgedOnOfProject,
   masterTakesReleaseAct,
   releaseHoldingActOf,
   runningBuildObserved,
@@ -30,6 +31,7 @@ export function provideStewardDomainPorts(
     wakeMasters: wakeMastersForSteward,
     releaseFacts: stewardReleaseFacts,
     runningBuildObserved,
+    judgedOn: judgedOnOfProject,
     masterAccounts: masterAccountsOf,
     // a release act by the one rule read with what the release carries, any other by Needs you's (ISS-1058)
     masterTakes: async (projectId, act) =>

@@ -36,6 +36,12 @@ interface StewardPorts {
    */
   runningBuildObserved(projectId: string): Promise<boolean>;
   /**
+   * The environment the project judges its releases on (`delivery.judgedOn`), or null where it names
+   * none: only there is a verdict at identity `runtime` counted (the release module's
+   * `gate.ts:judgedOnOfProject`).
+   */
+  judgedOn(projectId: string): Promise<string | null>;
+  /**
    * The accounts the project's master acts as, whose permissions decide what an ask of the master can
    * be answered with (ISS-607): for each box serving the project, the holder of the credential its
    * checkout carries, which every write of its pane goes out under (the devices module's
