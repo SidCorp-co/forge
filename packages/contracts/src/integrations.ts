@@ -470,6 +470,8 @@ export const INTEGRATION_REFUSAL_CODES = [
 	"WEBHOOK_ROUTE_REMOVED",
 	/** A binding write sent to a route that no longer writes one; the binding door does. */
 	"BINDING_WRITE_MOVED",
+	/** A merge sent to the source door, which merges nothing: the merge is a step of an approved release, at `POST /api/issues/:id/merge-pull-request` (ISS-1505). */
+	"CHANGE_REQUEST_MERGE_NOT_HERE",
 ] as const;
 
 export type IntegrationRefusalCode = (typeof INTEGRATION_REFUSAL_CODES)[number];
@@ -496,6 +498,7 @@ export const INTEGRATION_REFUSAL_STATUSES = {
 	CHANGE_REQUEST_ISSUE_NOT_UNLINKED: 409,
 	WEBHOOK_ROUTE_REMOVED: 404,
 	BINDING_WRITE_MOVED: 400,
+	CHANGE_REQUEST_MERGE_NOT_HERE: 400,
 	...SENTRY_REFUSAL_STATUSES,
 } as const satisfies RefusalStatuses<
 	IntegrationRefusalCode | SentryRefusalCode

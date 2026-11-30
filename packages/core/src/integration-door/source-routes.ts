@@ -31,7 +31,7 @@ import {
 } from '../integrations/source-host/index.js';
 import { logger } from '../lib/logger.js';
 import { noQuery, zValidator } from '../middleware/zod-validator.js';
-import { can, onHost, type Routes } from './source-door.js';
+import { can, onHost, type Routes, refuse } from './source-door.js';
 import { registerChangeRequestLinks } from './source-link-routes.js';
 import { registerSourceProjectionRoutes } from './source-projection-routes.js';
 import {
@@ -44,6 +44,10 @@ import {
   reviewBodySchema,
   reviewersBodySchema,
 } from './source-schemas.js';
+
+/** The sentence every place that says "nothing here merges" carries, so the refusal and the hint agree. */
+export const MERGE_NOT_HERE =
+  'The source door merges nothing. A change request merges as a step of a release cut naming its issues and approved: `POST /api/issues/:id/merge-pull-request { pullRequest }`, which merges it and records the landing.';
 
 export function registerSourceRoutes(routes: Routes): void {
   registerSourceReads(routes);
@@ -118,6 +122,15 @@ function registerSourceWrites(routes: Routes): void {
       return c.json(
         await onHost(c.req.param('projectId'), (host) => host.comment({ number, body })),
       );
+    },
+  );
+  // No merge here, and the guessed path is answered by name rather than a bare 404 (ISS-1505).
+  routes.post(
+    '/:projectId/integrations/source/change-requests/:number/merge',
+    can('project.write'),
+    zValidator('param', numberParamSchema),
+    async () => {
+      throw refuse('CHANGE_REQUEST_MERGE_NOT_HERE', MERGE_NOT_HERE);
     },
   );
   routes.post(

@@ -269,11 +269,12 @@ describe('the source door', () => {
     expect(JSON.stringify(body)).toContain('not_granted');
   });
 
-  it('serves no merge or branch delete', async () => {
+  it('serves no merge (refused by name, ISS-1505) or branch delete', async () => {
     const base = `/${P}/integrations/source/change-requests/3`;
-    for (const verb of ['merge', 'delete-branch']) {
-      expect((await post(`${base}/${verb}`, {})).status).toBe(404);
-    }
+    const merge = await post(`${base}/merge`, {});
+    expect(merge.status).toBe(400);
+    expect(JSON.stringify(await merge.json())).toContain('CHANGE_REQUEST_MERGE_NOT_HERE');
+    expect((await post(`${base}/delete-branch`, {})).status).toBe(404);
   });
 });
 
