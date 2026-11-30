@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.883] - 2026-11-30
+
+Room agent tells a requested deploy or sync as asked, not running
+
+### Fixed
+
+- **Room agent no longer reports a requested act as running.** The room assistant now says a deploy or sync was asked for, not that it is running, unless it has just read that it is.
+
 ## [0.4.0-dev.882] - 2026-11-30
 
 Verdict guidance names the commit identity the door accepts
