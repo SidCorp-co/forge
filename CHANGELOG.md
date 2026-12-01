@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.887] - 2026-12-01
+
+Room assistant says untested technical claims are expected, naming the test
+
+### Fixed
+
+- **The room assistant's guide now tells an untested technical claim as expected.** What a change will do, how an outside product behaves or what it can do reads as expected, naming the confirming test, until one shows it.
+
 ## [0.4.0-dev.886] - 2026-12-01
 
 Room agents see every chat upload and can attach one to an issue

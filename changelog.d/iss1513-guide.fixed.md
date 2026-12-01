@@ -1,1 +1,0 @@
-**The room assistant's guide now tells an untested technical claim as expected.** What a change will do, how an outside product behaves or what it can do reads as expected, naming the confirming test, until one shows it.
