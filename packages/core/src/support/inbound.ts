@@ -20,6 +20,7 @@ import { logger } from '../lib/logger.js';
 import { isRefusal } from '../lib/refusal.js';
 import { deliverWaiting } from './dispatch.js';
 import { answersOfConfig } from './grants.js';
+import { recordedFilesOf } from './files.js';
 import { recordedImagesOf } from './images.js';
 import { tellLastResort } from './last-resort.js';
 import { settleOwnerAnswer } from './owner-answer.js';
@@ -83,6 +84,7 @@ function ownerReplyOf(m: RocketChatIncomingMessage) {
       text: m.text,
       replyTo: m.replyToId ?? null,
       ...recordedImagesOf(m.images ?? []),
+      ...recordedFilesOf(m.files),
     },
     author: { key: m.userId, label: m.username ?? null },
   };
@@ -345,6 +347,8 @@ async function recordInbound(
           ...(opts.addressed ? { addressed: opts.addressed } : {}),
           // the pictures it carries, which the session reads through support.image (ISS-1010)
           ...recordedImagesOf(m.images),
+          // and every other upload, which attach_file carries to an item (ISS-1512)
+          ...recordedFilesOf(m.files),
         },
         externalId: m.id,
         deliveredAt: opts.deliver ? null : new Date(),

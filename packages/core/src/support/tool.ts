@@ -73,6 +73,7 @@ import {
   operationsRequirementsRequestSchema,
   operationsResearchRequestSchema,
 } from '@forge/contracts/support-operations';
+import { supportAttachFileRequestSchema } from '@forge/contracts/support-file';
 import { supportReactRequestSchema } from '@forge/contracts/support-react';
 import {
   supportReferenceAddRequestSchema,
@@ -195,6 +196,7 @@ export const SUPPORT_ACT_REQUESTS = {
   secret_link: supportSecretLinkRequestSchema,
   look: supportLookRequestSchema,
   react: supportReactRequestSchema,
+  attach_file: supportAttachFileRequestSchema,
 } as const satisfies Record<(typeof ACTIONS)[number], z.ZodType>;
 
 /** Each action's request as `forge_describe` answers it, its entry below naming exactly these (ISS-1033). */
@@ -297,6 +299,7 @@ const inputSchema = z.strictObject({
   // the one secret door's slot, its environment and key widened to what other acts take too
   ...SECRET_LINK_TOOL_FIELDS,
   emoji: supportReactRequestSchema.shape.emoji.optional(),
+  attachTo: supportAttachFileRequestSchema.shape.attachTo.optional(),
   // a look at a screen (ISS-1356): the fields its act takes beside the ones above
   ...supportLookRequestSchema
     .pick({ path: true, viewport: true, as: true, box: true, step: true, close: true })
@@ -387,6 +390,7 @@ const SIGNATURES = [
   'keep { thread, topic, concerns: project | problem | user, title, learned, scope, recheckWhen, project? }',
   'look { thread, environment?, path?, viewport?: desktop | phone, as?, box?, step?, close? } (a first look names environment; a look again names box)',
   'react { thread, message, emoji: eyes | hourglass_flowing_sand | white_check_mark | thumbsup }',
+  'attach_file { message, n?, attachTo: ISS-n | FB-n, project? }',
   'secret_link { thread, why, project?, kind: variable, environment (null: every environment), key | kind: testing, profile, actor | service | kind: integration, provider; shape?: value | file | mailbox | signin | { fields }, example?, presign? }',
 ];
 

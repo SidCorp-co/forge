@@ -959,6 +959,8 @@ export const SUPPORT_ACTIONS = [
 	"look",
 	// a reaction on a message of the agent's own thread, in place of a line saying it is on it (ISS-1475)
 	"react",
+	// a chat upload of any type, attached to an issue or feedback the room reaches (ISS-1512)
+	"attach_file",
 ] as const;
 
 /** The kinds of slot the one secret door opens (ISS-1348). */
@@ -1984,6 +1986,22 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_REACT_MESSAGE_UNKNOWN",
 	/** The chat server took no reaction (ISS-1475). */
 	"SUPPORT_REACT_UNPOSTED",
+	/** The message carries no upload at that place (ISS-1512). */
+	"SUPPORT_FILE_UNKNOWN",
+	/** The upload is larger than an attachment is kept at (ISS-1512). */
+	"SUPPORT_FILE_TOO_LARGE",
+	/** The chat server holds the upload no longer (ISS-1512). */
+	"SUPPORT_FILE_GONE",
+	/** The chat server refused the bot's credential for the upload (ISS-1512). */
+	"SUPPORT_FILE_REFUSED",
+	/** The upload is named on another host than the room's chat server (ISS-1512). */
+	"SUPPORT_FILE_OFF_SERVER",
+	/** The chat server did not hand the upload over (ISS-1512). */
+	"SUPPORT_FILE_UNREACHABLE",
+	/** The item to attach to names no issue or feedback of a project the room reaches (ISS-1512). */
+	"SUPPORT_FILE_TARGET_UNKNOWN",
+	/** The item refused the file, its own code and reason carried (ISS-1512). */
+	"SUPPORT_FILE_NOT_ATTACHED",
 	/** A look names an actor its environment's testing profile does not declare (ISS-1386). */
 	"SUPPORT_LOOK_ACTOR_UNKNOWN",
 	/** A reply names a shot no look of this room took in its thread (ISS-1386). */
@@ -2258,6 +2276,14 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_LOOK_BOX_REFUSED: 409,
 	SUPPORT_REACT_MESSAGE_UNKNOWN: 404,
 	SUPPORT_REACT_UNPOSTED: 503,
+	SUPPORT_FILE_UNKNOWN: 404,
+	SUPPORT_FILE_TOO_LARGE: 409,
+	SUPPORT_FILE_GONE: 404,
+	SUPPORT_FILE_REFUSED: 503,
+	SUPPORT_FILE_OFF_SERVER: 409,
+	SUPPORT_FILE_UNREACHABLE: 503,
+	SUPPORT_FILE_TARGET_UNKNOWN: 404,
+	SUPPORT_FILE_NOT_ATTACHED: 409,
 	SUPPORT_LOOK_ACTOR_UNKNOWN: 404,
 	SUPPORT_REPLY_SHOT_UNKNOWN: 404,
 	SUPPORT_REMINDER_NO_WEB: 503,

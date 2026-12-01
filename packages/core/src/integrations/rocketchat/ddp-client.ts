@@ -14,8 +14,10 @@
 import { randomUUID } from 'node:crypto';
 import { WebSocket } from 'ws';
 import {
+  extractMessageFiles,
   extractMessageImages,
   extractMessageText,
+  type RocketChatFileRef,
   type RocketChatImageRef,
 } from './rest-client.js';
 
@@ -34,6 +36,8 @@ export interface RocketChatIncomingMessage {
   tmid?: string | undefined;
   /** Images uploaded with the message, as absolute credentialed refs. */
   images: RocketChatImageRef[];
+  /** Every other upload of the message (ISS-1512), as absolute credentialed refs. */
+  files?: RocketChatFileRef[] | undefined;
   /**
    * What this message replies to: the quoted message's id where it quotes one,
    * else the thread parent, else undefined (ISS-1087).
@@ -128,6 +132,7 @@ export function parseStreamMessage(arg: unknown, serverUrl = ''): RocketChatInco
     isEdited: m.editedAt != null,
     tmid: typeof m.tmid === 'string' ? m.tmid : undefined,
     images: extractMessageImages(m as Parameters<typeof extractMessageImages>[0], serverUrl),
+    files: extractMessageFiles(m as Parameters<typeof extractMessageFiles>[0], serverUrl),
     replyToId: replyTargetOf(m),
     mentions: mentionsOf((m as { mentions?: unknown }).mentions),
     ...(m.bot != null && m.bot !== false ? { isBot: true } : {}),

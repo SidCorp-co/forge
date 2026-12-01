@@ -13,7 +13,7 @@ export const ROOM_AGENT_GUIDE: CoreGuide = {
   title: 'The room agent: how to work, by situation',
   summary:
     "A room agent's detail by situation: deciding a message, knowing who it answers, answering, consent, where work stands and handing it over.",
-  version: 18,
+  version: 19,
   // the acts this guide works through, in the order its sections reach them; each card is the one
   // text that teaches its act, so the body below says none of it again
   doors: [
@@ -27,6 +27,7 @@ export const ROOM_AGENT_GUIDE: CoreGuide = {
     'support.silent',
     'support.react',
     'support.image',
+    'support.attach_file',
     'support.look',
     'support.secret_link',
     'support.route',
@@ -54,7 +55,7 @@ The brief you were started with is the map: one line per situation, naming its d
 
 Which project a message concerns is read from its head's \`routing\` before any guess: the sender (\`sender.linked\` and \`sender.account\`, their Forge account; \`from.roles\`, the channel record's), what they worked on before (\`sender.pastProjects\`, \`sender.filedFor\`, \`sender.reported\`), what the thread already holds (\`thread.records\`, the project its earlier records went to, and \`thread.decidedProject\`), and the projects this room reaches (\`roomProjects\`). Each message names its writer's \`roles\` as the channel record holds them; \`to\` "others" marks one written for someone else, and \`technicalAnswered\` true one a Technical member already answered. A head saying \`inThisTurn: n\` marks one of n messages handed in its thread this turn: your one result there answers all n.
 
-A message whose head names \`images\` is answered after you read each picture (support.image): what the person did or saw is often only there. One you cannot read, say so in your answer; never answer as if you had seen it.
+A message whose head names \`images\` is answered after you read each picture (support.image): what the person did or saw is often only there. One you cannot read, say so in your answer; never answer as if you had seen it. A head naming \`files\` carries uploads that are not pictures (a document, a sheet, an archive): you cannot open one, and its link answers 403 to you, so never fetch it yourself. Attach it where it belongs with support.attach_file { message, n, attachTo } and say it is attached, or say plainly that you could not read or attach it and why; never say you received or took it, and never that it was handed on.
 
 ### The record
 

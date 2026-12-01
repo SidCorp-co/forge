@@ -43,6 +43,7 @@ import { checkResult } from './checks.js';
 import { settleLatency } from './delivery.js';
 import { agreeTo } from './fixes.js';
 import { abilityRefusal, grantsOf, supportConfigOf } from './grants.js';
+import { type AttachFileActInput, attachFile } from './files.js';
 import { readImage } from './images.js';
 import { type KeepActInput, keepAct } from './keep-act.js';
 import { endLastResortWait } from './last-resort.js';
@@ -194,6 +195,7 @@ export type SupportActInput =
   | KeepActInput
   | LookActInput
   | ReactActInput
+  | AttachFileActInput
   | {
       action: 'read';
       name: string;
@@ -293,6 +295,8 @@ const SHARED = new Set<SupportActInput['action']>([
   'look',
   // and reacts to a message of its thread instead of posting that it is on it (ISS-1475)
   'react',
+  // and attaches a chat upload of any type to an issue or feedback it reaches (ISS-1512)
+  'attach_file',
 ]);
 
 const OPERATION_ACTIONS: readonly string[] = OPERATIONS_ACTIONS;
@@ -479,6 +483,8 @@ async function act(
       return lookAct(room, input);
     case 'react':
       return reactAct(room, input);
+    case 'attach_file':
+      return attachFile(room, input);
     case 'owner_sign_in':
       return startOwnerSignIn(room, {
         thread: input.thread,

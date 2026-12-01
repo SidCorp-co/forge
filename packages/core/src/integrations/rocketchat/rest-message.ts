@@ -19,6 +19,7 @@ interface RawRestFile {
   _id?: string;
   name?: string;
   type?: string;
+  size?: number;
 }
 
 export interface RawRestMessage {
@@ -48,6 +49,15 @@ export interface RocketChatImageRef {
   mime: string;
   /** `<serverUrl>/file-upload/<id>/<name>` — reachable only with the bot's
    *  `X-Auth-Token`/`X-User-Id`, and only by following one redirect. */
+  ref: string;
+}
+
+/** Any other upload of a message (a document, an archive, a picture of a type not read), by the same credentialed ref. */
+export interface RocketChatFileRef {
+  name: string;
+  mime: string;
+  /** The server's declared size in bytes, where it said one. */
+  size?: number | undefined;
   ref: string;
 }
 
@@ -125,6 +135,29 @@ export function extractMessageImages(
     if (out.has(key) || thumbs.has(key)) continue;
     const name = a.title ?? ref.split('/').pop() ?? 'image';
     out.set(key, { name, mime: normalizeMime(a.image_type as string), ref });
+  }
+  return [...out.values()];
+}
+
+/**
+ * One ref per upload that is not a picture core reads (ISS-1512): a docx, a pdf, a sheet, a zip, or a
+ * picture of a type outside the read set. Each is keyed by its upload id, so the `file` and `files`
+ * copies of one upload read as one.
+ */
+export function extractMessageFiles(
+  raw: Pick<RawRestMessage, 'file' | 'files'>,
+  baseUrl: string,
+): RocketChatFileRef[] {
+  const out = new Map<string, RocketChatFileRef>();
+  for (const f of [raw.file, ...(raw.files ?? [])]) {
+    if (!f?._id || typeof f.name !== 'string' || IMAGE_MIME_RE.test(f.type ?? '')) continue;
+    if (out.has(f._id)) continue;
+    out.set(f._id, {
+      name: f.name,
+      mime: (f.type || 'application/octet-stream').toLowerCase(),
+      ...(typeof f.size === 'number' ? { size: f.size } : {}),
+      ref: absolutize(`/file-upload/${f._id}/${encodeURIComponent(f.name)}`, baseUrl),
+    });
   }
   return [...out.values()];
 }

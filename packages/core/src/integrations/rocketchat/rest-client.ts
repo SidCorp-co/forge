@@ -13,9 +13,11 @@ import {
 } from './rest-message.js';
 
 export {
+  extractMessageFiles,
   extractMessageImages,
   extractMessageText,
   ROCKETCHAT_IMAGE_CAPS,
+  type RocketChatFileRef,
   type RocketChatImageRef,
   type RocketChatRestMessage,
 } from './rest-message.js';

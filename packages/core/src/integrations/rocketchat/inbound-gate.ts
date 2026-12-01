@@ -12,7 +12,7 @@ export function decideSkip(
   if (msg.userId === botUserId) return 'own-message';
   if (msg.isSystem) return 'system';
   if (msg.isEdited) return 'edited';
-  if (!msg.text.trim() && msg.images.length === 0) return 'empty';
+  if (!msg.text.trim() && msg.images.length === 0 && !msg.files?.length) return 'empty';
   return null;
 }
 

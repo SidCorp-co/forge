@@ -57,6 +57,7 @@ const SUPPORT_SESSION_ROUTES = {
   secret_link: 'secret-links',
   look: 'looks',
   react: 'reactions',
+  attach_file: 'file-attachments',
   decide: 'decisions',
   approve: 'approvals',
   feedback: 'feedback',

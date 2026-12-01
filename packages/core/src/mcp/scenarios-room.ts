@@ -96,6 +96,16 @@ export const ROOM_SCENARIOS: readonly CardScenario[] = [
     teaches: [/support\.image/, /describe a screenshot/i],
   },
   {
+    name: 'a docx posted in a room, told it was received and passed on to nobody',
+    card: 'support.attach_file',
+    source:
+      'SidCRM room, sid-growth, 2026-12-01 07:49Z: four uploads by one member, answered as received while no act carried them (ISS-1512, FB-894)',
+    situation: 'a member posts a docx and a pdf and asks that they be given to the project',
+    bad: 'đã nhận được 4 file, em sẽ chuyển cho team', // i18n-allow: a recorded room turn
+    good: 'attach each with support.attach_file { message, n, attachTo } and say they are attached, or say plainly which could not be read or attached and why',
+    teaches: [/support\.attach_file/, /never say.*received/i],
+  },
+  {
     name: 'the owner told to set ePOD’s language in Forge’s settings himself',
     card: 'support.ask_master',
     source: `${FC}, 16/11 02:22 (ISS-1250)`,

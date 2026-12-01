@@ -18,6 +18,7 @@ import { mapLine, type SupportAction } from './act-cards.js';
 import { writerRoles } from './channel-read.js';
 import type { FollowedCheckout } from './dispatch.js';
 import { grantsOf, supportConfigOf } from './grants.js';
+import { filesHeadOf } from './files.js';
 import { imagesHeadOf } from './images.js';
 import { paramTakes } from './ops-read-args.js';
 import { answersOf } from './owner-answer.js';
@@ -304,6 +305,8 @@ export function turnMessages(
           },
           // the pictures it carries, which the session reads through Forge (ISS-1010)
           ...imagesHeadOf(r.input, r.externalId),
+          // and every other upload, named with the act that attaches it (ISS-1512)
+          ...filesHeadOf(r.input, r.externalId),
           ...((perThread.get(r.thread) ?? 0) > 1 ? { inThisTurn: perThread.get(r.thread) } : {}),
           ...handedAgainOf(r.output),
           // what core holds on who wrote it and where the thread went, to route it by (ISS-1243)

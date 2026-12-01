@@ -1549,6 +1549,11 @@
     "on": "2026-11-16",
     "by": "ISS-1251"
   },
+  "support.attach_file": {
+    "hash": "9318a8ebd5282d2f",
+    "on": "2026-12-01",
+    "by": "ISS-1512"
+  },
   "support.audit": {
     "hash": "08a42ce08d2524c0",
     "on": "2026-11-30",

@@ -49,6 +49,7 @@ export {
   kickFromGroup,
   ROCKETCHAT_IMAGE_CAPS,
   type RocketChatButtonAttachment,
+  type RocketChatFileRef,
   type RocketChatImageRef,
   type RocketChatRestAuth,
   type RocketChatRestMessage,
