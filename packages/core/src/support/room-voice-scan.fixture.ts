@@ -35,6 +35,18 @@ export interface Allowed {
 
 export const ALLOWED: readonly Allowed[] = [
   {
+    file: 'support/file-cards.ts',
+    phrase: 'never said to be received, taken or handed on',
+    reason:
+      'the rule itself, taught to the agent: a file it did not attach is never said to be received',
+  },
+  {
+    file: 'guides/room-agent-guide.ts',
+    phrase: 'and never that it was handed on',
+    reason:
+      'the rule itself, taught to the agent: a file it did not attach is never said to be passed on',
+  },
+  {
     phrase: 'never name a master, a team or a hand-off',
     reason: 'the rule itself, taught to the agent; it is an instruction, never a sentence to say',
   },

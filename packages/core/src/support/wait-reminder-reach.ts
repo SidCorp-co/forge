@@ -9,7 +9,7 @@
 
 import { fetchRoomMembers } from '../integrations/rocketchat/index.js';
 import { emitNotification } from '../notifications/index.js';
-import { plainWords } from './room-read-words.js';
+import { plainWords, titleWords } from './room-read-words.js';
 import type { RoomRow } from './store.js';
 import { roomAuth } from './thread.js';
 import type { Wait } from './wait-reminder-waits.js';
@@ -65,7 +65,7 @@ export async function tellOutsiders(
       projectId: project.id,
       type: 'ops_alert',
       severity: 'warning',
-      title: `${project.name}: ${held.waits.length} waiting on you`,
+      title: `${titleWords(project.name, 'project')}: ${held.waits.length} waiting on you`,
       body: asks.join('; '),
       dedupeKey: `wait-reminder-reach:${project.id}:${userId}:${day}`,
       resolutionKey: `wait-reminder-reach:${project.id}:${userId}`,

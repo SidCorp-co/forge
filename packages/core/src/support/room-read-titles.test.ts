@@ -121,6 +121,16 @@ function rawReads(file: string, source: string): Raw[] {
 /** Reads reviewed as safe: `at` is a fragment of the line, `why` is what makes it not an agent's words about a record. */
 const RAW_READS: { file: string; at: string; why: string }[] = [
   {
+    file: 'file-text.ts',
+    at: 'file.name',
+    why: "an uploaded file's name, read by its own room agent as data inside the untrusted frame",
+  },
+  {
+    file: 'files.ts',
+    at: 'file.name',
+    why: "an uploaded file's name, written onto the issue or feedback item it is attached to, never said to a room",
+  },
+  {
     file: 'ability-acts.ts',
     at: 'bound.binding.label',
     why: 'the argument of a titleWords call that opens on the line above',
