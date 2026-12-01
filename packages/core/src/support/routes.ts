@@ -58,11 +58,11 @@ import { mountTurnRecordRoutes } from './turn-record.js';
 
 export { ownerSignInCallbackRoutes } from './owner-routes.js';
 
+import { mountFileSessionRoutes } from './file-routes.js';
 import { mountKeepSessionRoutes } from './keep-routes.js';
 import { mountLookSessionRoutes } from './look-routes.js';
 import { mountMasterAskRoutes } from './master-ask-routes.js';
 import { mountPromiseRoutes } from './promise-routes.js';
-import { mountFileSessionRoutes } from './file-routes.js';
 import { mountReactSessionRoutes } from './react-routes.js';
 import { supportRoomsOf } from './read.js';
 import { mountReferenceSessionRoutes } from './reference-routes.js';
@@ -494,7 +494,6 @@ mountSecretPageRoutes(supportRoutes);
 mountRoutingRoutes(supportRoutes);
 mountOwnerRoutes(supportRoutes);
 mountReplyVerdictRoutes(supportRoutes);
-
 const SUPPORT_READ = requiresOnParam('project.read', 'id');
 
 supportRoutes.get('/:id/support/rooms', projectParam, SUPPORT_READ, noQuery, async (c) => {

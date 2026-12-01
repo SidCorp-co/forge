@@ -54,6 +54,7 @@ import {
   supportRouteRequestSchema,
   supportRuleRequestSchema,
 } from '@forge/contracts/support-channel';
+import { supportAttachFileRequestSchema } from '@forge/contracts/support-file';
 import { supportKeepRequestSchema } from '@forge/contracts/support-keep';
 import { supportLookRequestSchema } from '@forge/contracts/support-look';
 import {
@@ -73,7 +74,6 @@ import {
   operationsRequirementsRequestSchema,
   operationsResearchRequestSchema,
 } from '@forge/contracts/support-operations';
-import { supportAttachFileRequestSchema } from '@forge/contracts/support-file';
 import { supportReactRequestSchema } from '@forge/contracts/support-react';
 import {
   supportReferenceAddRequestSchema,

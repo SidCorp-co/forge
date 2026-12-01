@@ -7,22 +7,22 @@
 
 import { FEEDBACK_LIMITS } from '@forge/contracts/feedback';
 import type { SupportRefusalCode } from '@forge/contracts/support';
-import type { SupportAttachFileRequest } from '@forge/contracts/support-file';
 import { ROOM_IMAGE_CAPS } from '@forge/contracts/support';
+import type { SupportAttachFileRequest } from '@forge/contracts/support-file';
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { attachToFiled, rowIn } from '../feedback/index.js';
-import { issueIdOfKey, persistIssueAttachment } from '../issues/index.js';
 import {
   type AttachmentFetchFailure,
   fetchAttachment,
   type RocketChatFileRef,
 } from '../integrations/rocketchat/index.js';
+import { issueIdOfKey, persistIssueAttachment } from '../issues/index.js';
 import { env } from '../lib/env.js';
 import { isRefusal } from '../lib/refusal.js';
+import { namedProject, projectOfKey } from './ops-scope.js';
 import { no, type Outcome } from './outcome.js';
-import { projectOfKey, namedProject } from './ops-scope.js';
 import type { RoomRow } from './store.js';
 import { citableRoomOf, technicalThreadOf } from './technical-thread-room.js';
 import { roomAuth } from './thread.js';

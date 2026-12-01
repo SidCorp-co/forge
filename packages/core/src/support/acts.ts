@@ -41,9 +41,9 @@ import { announce, inferMember, noteCommonIssue, routeNeed, ruleFromMessage } fr
 import { sessionChannelView } from './channel-read.js';
 import { checkResult } from './checks.js';
 import { settleLatency } from './delivery.js';
+import { type AttachFileActInput, attachFile } from './files.js';
 import { agreeTo } from './fixes.js';
 import { abilityRefusal, grantsOf, supportConfigOf } from './grants.js';
-import { type AttachFileActInput, attachFile } from './files.js';
 import { readImage } from './images.js';
 import { type KeepActInput, keepAct } from './keep-act.js';
 import { endLastResortWait } from './last-resort.js';
@@ -331,16 +331,14 @@ async function act(
     }
     case 'run':
       return runDiagnose(room, { thread: input.thread, tool: input.tool, args: input.args ?? {} });
-    case 'propose_fix': {
-      const out = await proposeFix({
+    case 'propose_fix':
+      return proposeFix({
         room,
         thread: input.thread,
         tool: input.tool,
         args: input.args ?? {},
         asker: input.asker,
       });
-      return out;
-    }
     case 'record': {
       const refused = await abilityRefusal(
         room,
