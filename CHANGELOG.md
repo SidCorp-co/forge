@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.889] - 2026-12-01
+
+The mockups guide sends a behaviour no criterion states to the requirement first
+
+### Changed
+
+- **A mockup's extra behaviour goes to the requirement first.** The mockups guide now says a behaviour a mockup draws that no requirement criterion states is not yet agreed: revise the requirement, build once agreed.
+
 ## [0.4.0-dev.888] - 2026-12-01
 
 Room agents read the text of uploaded Word, PDF and text files
