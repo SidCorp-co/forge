@@ -17,7 +17,19 @@ describe('a behaviour a mockup draws and no criterion states is not yet agreed (
   // built as agreed when no requirement criterion stated them
   it('the mockups guide sends it to the requirement as a revision first, built to once agreed', () => {
     expect(prose('mockups')).toContain(
-      'so the person agrees on it, not on code; a behaviour it draws that no requirement criterion states is not yet agreed, so it goes to the requirement as a revision first and is built to only once agreed.',
+      'so the person tries it, not code. What they accept is what a requirement criterion states: a behaviour the mockup draws that no criterion states is not yet agreed, so it goes to the requirement as a revision first and is built to only once agreed.',
+    );
+  });
+
+  it('the mockups guide no longer says the person agrees on the mockup', () => {
+    expect(prose('mockups')).not.toContain('so the person agrees on it');
+  });
+
+  it('the issue-writing guide takes a design element no criterion states to the requirement first', async () => {
+    const guide = getGuide('writing-an-issue');
+    const body = (guide ? servedGuideBody(guide) : '').split(/\s+/).join(' ');
+    expect(body).toContain(
+      'takes to the requirement first any element no requirement criterion states',
     );
   });
 });
