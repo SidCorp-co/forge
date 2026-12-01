@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.886] - 2026-12-01
+
+Room agents see every chat upload and can attach one to an issue
+
+### Added
+
+- **A room agent can attach any chat upload.** A message's head now names every non-picture upload, and support.attach_file stores one as an issue's or feedback's attachment; a file it cannot attach is refused by name, never called received.
+
 ## [0.4.0-dev.885] - 2026-11-30
 
 Room assistant guide tells a requested act as asked, in one rule
