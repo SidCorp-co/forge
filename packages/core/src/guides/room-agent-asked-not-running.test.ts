@@ -2,6 +2,7 @@
 // @direct-test-of packages/core/src/support/reply-card.ts
 // @direct-test-of packages/core/src/support/work-cards.ts
 // @direct-test-of packages/core/src/support/prompt.ts
+// @direct-test-of packages/core/src/support/room-cards.ts
 // ISS-1502 (FB-887, L-189): three room replies failed audit by telling an act asked for ("the master
 // is deploying", a sync "running") as an act running. The guide's Answering section, the support.reply
 // and support.releases cards and the opening line the agent reads as it writes say a request is told
@@ -12,6 +13,7 @@ import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { agentOpening } from '../support/prompt.js';
 import { REPLY_CARD } from '../support/reply-card.js';
+import { ROOM_ACT_CARDS } from '../support/room-cards.js';
 import { WORK_ACT_CARDS } from '../support/work-cards.js';
 import { getGuide } from './registry.js';
 import { servedGuideBody } from './served.js';
@@ -59,5 +61,22 @@ describe('the room agent never tells an act asked for as an act running (ISS-150
     expect(opening).toContain('or an act only asked for, is said plainly');
     expect(opening).toContain('never “is deploying” or “is live”');
     expect(opening).not.toContain('What none of these reached, say plainly is not confirmed now.');
+  });
+});
+
+// ISS-1513 (FB-895, L-9): a technical claim no read or test reached was said as fact; the guide and the
+// audit's accurate card now name those claims and the way to say them
+describe('the room agent tells an untested technical claim as expected, not as fact (ISS-1513, L-9)', () => {
+  it('guide: such a claim is said as expected and not yet tested, naming the confirming test', () => {
+    expect(prose).toContain(
+      'A technical claim no read or test of this turn reached (what a change will do, how an outside product behaves, what you can or cannot do) is said as expected and not yet tested, naming the test that would confirm it, until a test of this turn shows it.',
+    );
+  });
+
+  it("reply audit's accurate card names the same kinds of claim", () => {
+    const audit = flat(ROOM_ACT_CARDS.audit.practice.join(' '));
+    expect(audit).toContain(
+      'or a claim no read or test reached (a change’s effect, an outside product, what you can do) told as fact',
+    );
   });
 });

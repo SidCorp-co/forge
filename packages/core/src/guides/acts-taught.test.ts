@@ -403,7 +403,7 @@ describe('a room agent states a live setting from a read of its own turn, and na
       'Where you cannot read it again, say plainly that you have not checked it now, and never restate the earlier value, dated or not.',
     );
     expect(prose).toContain(
-      'A live state (setting, version, behaviour, record status) stated with no read of it this turn fails accurate, dated or not, as does an act only asked for told as running; a check handed you this turn, said dated, or “not confirmed now”, does not.',
+      'A live state (setting, version, behaviour, status) with no read of it this turn fails accurate, dated or not, as does an act only asked for told as running, or a claim no read or test reached (a change’s effect, an outside product, what you can do) told as fact; a check handed you, dated, does not.',
     );
   });
 
