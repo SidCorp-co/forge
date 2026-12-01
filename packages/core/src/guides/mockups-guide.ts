@@ -24,7 +24,9 @@ next revision. The door is \`/api/projects/:id/mockups\`, the MCP actions
 ### When to make one
 - A requirement, a feedback item or an issue is about a screen, and words or the revision's picture
   will not settle what it looks like or how it behaves. Propose the mockup **before** the screen is
-  built, so the person agrees on it, not on code.
+  built, so the person agrees on it, not on code. A behaviour a mockup draws that no requirement
+  criterion states is not yet agreed: it goes to the requirement as a revision first, and is built
+  to only once agreed.
 - **Never build it as a local file, paste it as code in a chat, or publish it elsewhere.** A mockup
   outside Forge is one nobody can find, comment on or pin: the reason this guide exists is a screen
   built that way.
