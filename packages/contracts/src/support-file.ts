@@ -5,6 +5,7 @@
 // which the session never holds, and store it as the item's own attachment.
 
 import { z } from "zod";
+import { supportThreadIdSchema } from "./support.js";
 
 /** `attach_file`: one upload of a member's message, attached to an issue or feedback the room reaches. */
 export const supportAttachFileRequestSchema = z.strictObject({
@@ -25,6 +26,10 @@ export const supportAttachFileRequestSchema = z.strictObject({
 		.describe(
 			"which of its uploads, 1 to the `files.count` you were handed; 1 when omitted",
 		),
+	// ISS-1361: the room-ambiguous refusal tells the session to name the thread it was handed
+	thread: supportThreadIdSchema
+		.optional()
+		.describe("the thread the message is in, where your room is ambiguous"),
 	attachTo: z
 		.string()
 		.min(1)
@@ -44,4 +49,4 @@ export type SupportAttachFileRequest = z.infer<
 >;
 
 export const SUPPORT_ATTACH_FILE_SHAPE =
-	"{ message, n?, attachTo: ISS-n | FB-n, project? }";
+	"{ message, n?, thread?, attachTo: ISS-n | FB-n, project? }";

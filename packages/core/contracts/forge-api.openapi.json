@@ -55654,6 +55654,13 @@
                     "maxLength": 100,
                     "minLength": 1,
                     "type": "string"
+                  },
+                  "thread": {
+                    "description": "the thread the message is in, where your room is ambiguous",
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[A-Za-z0-9_-]+$",
+                    "type": "string"
                   }
                 },
                 "required": [

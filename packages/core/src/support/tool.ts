@@ -390,7 +390,7 @@ const SIGNATURES = [
   'keep { thread, topic, concerns: project | problem | user, title, learned, scope, recheckWhen, project? }',
   'look { thread, environment?, path?, viewport?: desktop | phone, as?, box?, step?, close? } (a first look names environment; a look again names box)',
   'react { thread, message, emoji: eyes | hourglass_flowing_sand | white_check_mark | thumbsup }',
-  'attach_file { message, n?, attachTo: ISS-n | FB-n, project? }',
+  'attach_file { message, n?, thread?, attachTo: ISS-n | FB-n, project? }',
   'secret_link { thread, why, project?, kind: variable, environment (null: every environment), key | kind: testing, profile, actor | service | kind: integration, provider; shape?: value | file | mailbox | signin | { fields }, example?, presign? }',
 ];
 
