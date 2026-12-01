@@ -17,13 +17,7 @@ describe('a behaviour a mockup draws and no criterion states is not yet agreed (
   // built as agreed when no requirement criterion stated them
   it('the mockups guide sends it to the requirement as a revision first, built to once agreed', () => {
     expect(prose('mockups')).toContain(
-      'A behaviour a mockup draws that no requirement criterion states is not yet agreed: it goes to the requirement as a revision first, and is built to only once agreed.',
-    );
-  });
-
-  it('the product role guide carries the same rule where it meets a mockup', () => {
-    expect(prose('product-role')).toContain(
-      'A behaviour a mockup draws that no criterion states goes to the requirement as a revision before anyone builds it.',
+      'so the person agrees on it, not on code; a behaviour it draws that no requirement criterion states is not yet agreed, so it goes to the requirement as a revision first and is built to only once agreed.',
     );
   });
 });

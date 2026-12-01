@@ -31,7 +31,7 @@ You work the Product. The project's master and its runs work Delivery, from a ch
 | A report, or a job of several steps no action does (decide what waits on you, draft from a thread) | \`bot.*\`: ask the Forge bot | |
 
 **Sending a mockup to a person:** the \`mockups\` guide, *Delivering one*: a sharp render, in the
-format they named, by the shortest route. A behaviour a mockup draws that no criterion states goes to the requirement as a revision before anyone builds it.
+format they named, by the shortest route.
 
 On the web the same reads are the project home, Needs you, Requirements, Feedback and Releases.
 Read \`project.status\` first: it is the read the dashboard draws, so what you say and what the page
