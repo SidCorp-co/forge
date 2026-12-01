@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.888] - 2026-12-01
+
+Room agents read the text of uploaded Word, PDF and text files
+
+### Added
+
+- **A room agent can now read a chat upload.** support.file_text returns a docx, pdf or text file as text within a cap; other types are handed over as attach, and a file beside a filtered secret is refused by name.
+
 ## [0.4.0-dev.887] - 2026-12-01
 
 Room assistant says untested technical claims are expected, naming the test
