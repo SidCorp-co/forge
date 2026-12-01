@@ -58,6 +58,7 @@ const SUPPORT_SESSION_ROUTES = {
   look: 'looks',
   react: 'reactions',
   attach_file: 'file-attachments',
+  file_text: 'file-texts',
   decide: 'decisions',
   approve: 'approvals',
   feedback: 'feedback',

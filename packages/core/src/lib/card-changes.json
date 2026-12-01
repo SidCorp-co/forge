@@ -1550,9 +1550,9 @@
     "by": "ISS-1251"
   },
   "support.attach_file": {
-    "hash": "9318a8ebd5282d2f",
+    "hash": "dddb24bde0552cbc",
     "on": "2026-12-01",
-    "by": "ISS-1512"
+    "by": "ISS-1514"
   },
   "support.audit": {
     "hash": "afd0cddd6c469870",
@@ -1613,6 +1613,11 @@
     "hash": "e2d2d96657ac3948",
     "on": "2026-11-28",
     "by": "ISS-1483"
+  },
+  "support.file_text": {
+    "hash": "a65d925c5a1fbbdf",
+    "on": "2026-12-01",
+    "by": "ISS-1514"
   },
   "support.guide": {
     "hash": "e9f8115d2ff31ab8",

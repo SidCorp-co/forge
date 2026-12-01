@@ -961,6 +961,8 @@ export const SUPPORT_ACTIONS = [
 	"react",
 	// a chat upload of any type, attached to an issue or feedback the room reaches (ISS-1512)
 	"attach_file",
+	// the text of a chat upload, read before answering about it (ISS-1514)
+	"file_text",
 ] as const;
 
 /** The kinds of slot the one secret door opens (ISS-1348). */
@@ -2002,6 +2004,12 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_FILE_TARGET_UNKNOWN",
 	/** The item refused the file, its own code and reason carried (ISS-1512). */
 	"SUPPORT_FILE_NOT_ATTACHED",
+	/** The upload is of a type that has no text to read here: attach it (ISS-1514). */
+	"SUPPORT_FILE_UNSUPPORTED",
+	/** The upload's message had a secret filtered, so none of its files is read or attached (ISS-1514). */
+	"SUPPORT_FILE_HELD_SECRET",
+	/** The document holds no text its reader could open (blank, password-protected, damaged) (ISS-1514). */
+	"SUPPORT_FILE_UNREADABLE",
 	/** A look names an actor its environment's testing profile does not declare (ISS-1386). */
 	"SUPPORT_LOOK_ACTOR_UNKNOWN",
 	/** A reply names a shot no look of this room took in its thread (ISS-1386). */
@@ -2284,6 +2292,9 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_FILE_UNREACHABLE: 503,
 	SUPPORT_FILE_TARGET_UNKNOWN: 404,
 	SUPPORT_FILE_NOT_ATTACHED: 409,
+	SUPPORT_FILE_UNSUPPORTED: 409,
+	SUPPORT_FILE_HELD_SECRET: 409,
+	SUPPORT_FILE_UNREADABLE: 409,
 	SUPPORT_LOOK_ACTOR_UNKNOWN: 404,
 	SUPPORT_REPLY_SHOT_UNKNOWN: 404,
 	SUPPORT_REMINDER_NO_WEB: 503,

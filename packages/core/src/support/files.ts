@@ -23,6 +23,7 @@ import { env } from '../lib/env.js';
 import { isRefusal } from '../lib/refusal.js';
 import { namedProject, projectOfKey } from './ops-scope.js';
 import { no, type Outcome } from './outcome.js';
+import { secretMessages } from './record-pictures.js';
 import type { RoomRow } from './store.js';
 import { citableRoomOf, technicalThreadOf } from './technical-thread-room.js';
 import { roomAuth } from './thread.js';
@@ -90,12 +91,24 @@ export function filesHeadOf(input: unknown, messageId: string | null): Record<st
         mime: f.mime,
         ...(typeof f.size === 'number' ? { size: f.size } : {}),
       })),
+      read: `support.file_text { message: "${messageId}", n } with n 1..${files.length}: a docx, pdf or text file as its text`,
       attach: `support.attach_file { message: "${messageId}", n, attachTo: "ISS-n" | "FB-n" } with n 1..${files.length}`,
       notOpenable:
-        'its link answers 403 to you, so never fetch it; you cannot read it here, so say so and never that you received it; attach it with the act and say it is attached, or that the act was refused and why',
+        'its link answers 403 to you, so never fetch it; read it with the read act or attach it with the attach act, and say what the act returned or why it was refused; never that you received a file you did not read',
       ...(typeof omitted === 'number' && omitted > 0 ? { omitted } : {}),
     },
   };
+}
+
+/** The refusal for an `n` past the uploads a message carries. */
+export function noFileAt(count: number, message: string): Outcome<never> {
+  return no(
+    'SUPPORT_FILE_UNKNOWN',
+    '/n',
+    count === 0
+      ? `message ${message} carries no file besides pictures; a picture is read with support.image`
+      : `message ${message} carries ${count} file(s); n is 1..${count}`,
+  );
 }
 
 const FAILURE: Record<AttachmentFetchFailure, { code: SupportRefusalCode; why: string }> = {
@@ -113,10 +126,10 @@ const FAILURE: Record<AttachmentFetchFailure, { code: SupportRefusalCode; why: s
 };
 
 /** A member's message of this room (or its project's technical thread) and the uploads its row recorded. */
-async function messageFiles(
+export async function messageFiles(
   room: RoomRow,
   message: string,
-): Promise<{ files: RecordedFile[]; from: RoomRow } | null> {
+): Promise<{ files: RecordedFile[]; from: RoomRow; at: RoomRow } | null> {
   const where = await citableRoomOf(room, message);
   if (!where.ok) return null;
   const [row] = await db
@@ -135,7 +148,24 @@ async function messageFiles(
   const channel = (row.input as { technicalChannel?: unknown } | null)?.technicalChannel;
   const technical = typeof channel === 'string' ? await technicalThreadOf(room) : null;
   const from = technical && technical.shared.rid === channel ? technical.shared : where.at;
-  return { files: filesOfInput(row.input), from };
+  return { files: filesOfInput(row.input), from, at: where.at };
+}
+
+/**
+ * The refusal for a message whose text had a secret filtered (ISS-1327's rule for pictures, ISS-1514
+ * for files): none of its uploads is read or attached, named or not, since a file beside a secret may
+ * hold it. Null where the message held none.
+ */
+export async function heldSecretRefusal(
+  at: RoomRow,
+  message: string,
+): Promise<Outcome<never> | null> {
+  if (!(await secretMessages(at.id, [message])).has(message)) return null;
+  return no(
+    'SUPPORT_FILE_HELD_SECRET',
+    '/message',
+    `message ${message} held a secret Forge filtered, so none of its files is read or attached: a file beside a secret may hold it. Tell the person in your own words, and ask them to post the file again without the secret.`,
+  );
 }
 
 /** The item `attachTo` names in a project the room reaches: an issue by its key or a feedback by FB-n. */
@@ -179,16 +209,10 @@ export async function attachFile(
       `neither this room nor this project's technical thread received a member message ${input.message}; name a message you were handed (\`message\`)`,
     );
   }
+  const held = await heldSecretRefusal(found.at, input.message);
+  if (held) return held;
   const file = found.files[n - 1];
-  if (!file) {
-    return no(
-      'SUPPORT_FILE_UNKNOWN',
-      '/n',
-      found.files.length === 0
-        ? `message ${input.message} carries no file besides pictures; a picture is read with support.image`
-        : `message ${input.message} carries ${found.files.length} file(s); n is 1..${found.files.length}`,
-    );
-  }
+  if (!file) return noFileAt(found.files.length, input.message);
   const target = await targetOf(room, input.attachTo, input.project);
   if (!target.ok) return { ok: false, refusals: target.refusals };
   const item = target.value;

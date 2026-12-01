@@ -54,7 +54,10 @@ import {
   supportRouteRequestSchema,
   supportRuleRequestSchema,
 } from '@forge/contracts/support-channel';
-import { supportAttachFileRequestSchema } from '@forge/contracts/support-file';
+import {
+  supportAttachFileRequestSchema,
+  supportFileTextRequestSchema,
+} from '@forge/contracts/support-file';
 import { supportKeepRequestSchema } from '@forge/contracts/support-keep';
 import { supportLookRequestSchema } from '@forge/contracts/support-look';
 import {
@@ -197,6 +200,7 @@ export const SUPPORT_ACT_REQUESTS = {
   look: supportLookRequestSchema,
   react: supportReactRequestSchema,
   attach_file: supportAttachFileRequestSchema,
+  file_text: supportFileTextRequestSchema,
 } as const satisfies Record<(typeof ACTIONS)[number], z.ZodType>;
 
 /** Each action's request as `forge_describe` answers it, its entry below naming exactly these (ISS-1033). */
@@ -391,6 +395,7 @@ const SIGNATURES = [
   'look { thread, environment?, path?, viewport?: desktop | phone, as?, box?, step?, close? } (a first look names environment; a look again names box)',
   'react { thread, message, emoji: eyes | hourglass_flowing_sand | white_check_mark | thumbsup }',
   'attach_file { message, n?, thread?, attachTo: ISS-n | FB-n, project? }',
+  'file_text { message, n?, thread? }',
   'secret_link { thread, why, project?, kind: variable, environment (null: every environment), key | kind: testing, profile, actor | service | kind: integration, provider; shape?: value | file | mailbox | signin | { fields }, example?, presign? }',
 ];
 

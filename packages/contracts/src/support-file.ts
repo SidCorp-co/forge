@@ -50,3 +50,16 @@ export type SupportAttachFileRequest = z.infer<
 
 export const SUPPORT_ATTACH_FILE_SHAPE =
 	"{ message, n?, thread?, attachTo: ISS-n | FB-n, project? }";
+
+/** What `file_text` reads of an upload: fetched up to `bytes`, handed back cut to `chars` of text (ISS-1514). */
+export const SUPPORT_FILE_TEXT_CAPS = { bytes: 10_000_000, chars: 20_000 } as const;
+
+/** `file_text`: the text of one upload of a member's message, which the session reads before it answers about it. */
+export const supportFileTextRequestSchema = z.strictObject({
+	message: supportAttachFileRequestSchema.shape.message,
+	n: supportAttachFileRequestSchema.shape.n,
+	thread: supportAttachFileRequestSchema.shape.thread,
+});
+export type SupportFileTextRequest = z.infer<typeof supportFileTextRequestSchema>;
+
+export const SUPPORT_FILE_TEXT_SHAPE = "{ message, n?, thread? }";

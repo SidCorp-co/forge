@@ -41,7 +41,8 @@ import { announce, inferMember, noteCommonIssue, routeNeed, ruleFromMessage } fr
 import { sessionChannelView } from './channel-read.js';
 import { checkResult } from './checks.js';
 import { settleLatency } from './delivery.js';
-import { type AttachFileActInput, attachFile } from './files.js';
+import { type FileTextActInput, fileAct } from './file-text.js';
+import type { AttachFileActInput } from './files.js';
 import { agreeTo } from './fixes.js';
 import { abilityRefusal, grantsOf, supportConfigOf } from './grants.js';
 import { readImage } from './images.js';
@@ -196,6 +197,7 @@ export type SupportActInput =
   | LookActInput
   | ReactActInput
   | AttachFileActInput
+  | FileTextActInput
   | {
       action: 'read';
       name: string;
@@ -295,13 +297,20 @@ const SHARED = new Set<SupportActInput['action']>([
   'look',
   // and reacts to a message of its thread instead of posting that it is on it (ISS-1475)
   'react',
-  // and attaches a chat upload of any type to an issue or feedback it reaches (ISS-1512)
+  // and attaches a chat upload to an issue or feedback it reaches (ISS-1512), or reads its text (ISS-1514)
   'attach_file',
+  'file_text',
 ]);
 
 const OPERATION_ACTIONS: readonly string[] = OPERATIONS_ACTIONS;
 const isOperation = (input: SupportActInput): input is OperationsActInput =>
   OPERATION_ACTIONS.includes(input.action);
+
+const ownerSignIn = (room: RoomRow, input: { thread: string; product?: string | undefined }) =>
+  startOwnerSignIn(room, {
+    thread: input.thread,
+    ...(input.product !== undefined ? { product: input.product } : {}),
+  });
 
 type SupportOnlyInput = Exclude<SupportActInput, OperationsActInput>;
 
@@ -482,11 +491,9 @@ async function act(
     case 'react':
       return reactAct(room, input);
     case 'attach_file':
-      return attachFile(room, input);
+    case 'file_text':
+      return fileAct(room, input);
     case 'owner_sign_in':
-      return startOwnerSignIn(room, {
-        thread: input.thread,
-        ...(input.product !== undefined ? { product: input.product } : {}),
-      });
+      return ownerSignIn(room, input);
   }
 }

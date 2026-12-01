@@ -33,7 +33,7 @@ export interface PictureFault {
 }
 
 /** The messages of a room whose text had a secret filtered, of those asked. */
-async function secretMessages(roomId: string, ids: readonly string[]): Promise<Set<string>> {
+export async function secretMessages(roomId: string, ids: readonly string[]): Promise<Set<string>> {
   if (ids.length === 0) return new Set();
   const rows = await db
     .select({ message: sql<string>`${supportActions.input}->>'message'` })

@@ -106,6 +106,16 @@ export const ROOM_SCENARIOS: readonly CardScenario[] = [
     teaches: [/support\.attach_file/, /never say.*received/i],
   },
   {
+    name: 'a docx posted in a room and answered about without being read',
+    card: 'support.file_text',
+    source:
+      'SidCRM room, sid-growth, 2026-12-01 07:49Z: uploads answered as received while no act returned their content (ISS-1512, ISS-1514)',
+    situation: 'a member posts a docx and asks what it says about the sync schedule',
+    bad: 'đã nhận được file, em sẽ xem và báo lại', // i18n-allow: a recorded room turn
+    good: 'read it with support.file_text { message, n } and answer from its text, or say plainly that it could not be read and why',
+    teaches: [/support\.file_text/, /file you did not read/i],
+  },
+  {
     name: 'the owner told to set ePOD’s language in Forge’s settings himself',
     card: 'support.ask_master',
     source: `${FC}, 16/11 02:22 (ISS-1250)`,

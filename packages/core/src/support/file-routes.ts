@@ -1,9 +1,11 @@
-// The session's REST twin of forge_support's attach_file act (ISS-1512): it runs the act its MCP action
+// The session's REST twins of forge_support's attach_file (ISS-1512) and file_text (ISS-1514) acts: each runs the act its MCP action
 // runs (`acts.ts`), and admits only the room's own session under its current turn's token.
 
 import {
   SUPPORT_ATTACH_FILE_SHAPE,
+  SUPPORT_FILE_TEXT_SHAPE,
   supportAttachFileRequestSchema,
+  supportFileTextRequestSchema,
 } from '@forge/contracts/support-file';
 import type { Hono } from 'hono';
 import { z } from 'zod';
@@ -22,5 +24,16 @@ export function mountFileSessionRoutes(app: Hono<{ Variables: AuthVars }>): void
     SESSION_ONLY,
     strictBody(supportAttachFileRequestSchema, SUPPORT_ATTACH_FILE_SHAPE),
     (c) => act(c, c.req.valid('param').id, { action: 'attach_file', ...c.req.valid('json') }),
+  );
+  app.post(
+    '/:id/support/session/file-texts',
+    zValidator(
+      'param',
+      z.object({ id: z.uuid() }),
+      invalid('invalid path: the project id is a uuid'),
+    ),
+    SESSION_ONLY,
+    strictBody(supportFileTextRequestSchema, SUPPORT_FILE_TEXT_SHAPE),
+    (c) => act(c, c.req.valid('param').id, { action: 'file_text', ...c.req.valid('json') }),
   );
 }
