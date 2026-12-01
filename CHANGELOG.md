@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.890] - 2026-12-01
+
+The mockups guide no longer says a person agrees on a mockup
+
+### Fixed
+
+- **The mockups guide no longer says a person agrees on a mockup.** They try it and accept only what a requirement criterion states; the issue guide takes a design element no criterion states to the requirement first.
+
 ## [0.4.0-dev.889] - 2026-12-01
 
 The mockups guide sends a behaviour no criterion states to the requirement first
