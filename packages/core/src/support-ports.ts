@@ -2,8 +2,9 @@
 // are the runs domain's and the wake of a project's masters is the ws domain's, so each is handed in
 // from its owner's face (ISS-1516).
 
+import { reopenOnCheckFail } from './issues/index.js';
 import { listRunStanding } from './runs/index.js';
-import { provideSupportLivePorts } from './support/index.js';
+import { provideSupportLivePorts, provideSupportReplayPorts } from './support/index.js';
 import { wakeMastersForProject } from './ws/index.js';
 
 export function provideSupportPorts(): void {
@@ -13,4 +14,5 @@ export function provideSupportPorts(): void {
     wakeProjectMasters: (projectId) =>
       wakeMastersForProject({ projectId, issueId: null, status: 'open' }),
   });
+  provideSupportReplayPorts({ reopenOnCheckFail });
 }

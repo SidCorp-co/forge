@@ -53,6 +53,7 @@ import {
   followSupportResults,
   recoverLostTurns,
   recoverSupportRooms,
+  replayExport,
   warmColdRooms,
 } from './support/index.js';
 import { drainWidgetConversationWindows } from './widget/index.js';
@@ -334,6 +335,7 @@ export function coreTimers(): Timer[] {
       cron: '0 3 * * *',
       run: logged('retention: sweep complete', retentionTick),
     },
+    { kind: 'cluster', name: 'support-replay-export', cron: '20 3 * * *', run: replayExport },
     {
       kind: 'cluster',
       name: 'outbox-retention',

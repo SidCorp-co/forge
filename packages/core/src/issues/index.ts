@@ -124,7 +124,7 @@ export {
 } from './display-ids.js';
 export { draftMissingReleaseNotes } from './draft-release-notes.js';
 export { registerIssueMoveReactions } from './drop-unblock.js';
-export { registerFailReopen } from './fail-reopen.js';
+export { registerFailReopen, reopenOnCheckFail } from './fail-reopen.js';
 export {
   type FailReturnAsk,
   provideFailReturnPort,

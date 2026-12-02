@@ -1,0 +1,141 @@
+// Core's storage for the replay of the room agent's replies (ISS-1528): the redacted fixtures the
+// export step keeps and the conclusion kept on each release run. Written by the export step and the
+// release check alone, read by the release check alone, inside core's process: no route, tool or
+// door reads a row out, so the access grant over them is core's own.
+
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { knowledgeEntries } from '../db/schema-knowledge.js';
+import { supportActions, supportRooms } from '../db/schema-support.js';
+import { supportReplayChecks, supportReplayFixtures } from '../db/schema-support-replay.js';
+import type { ReleaseReplayReport } from './reply-release-check.js';
+import type { RoomRow } from './store.js';
+import type { ThreadFixture } from './thread-fixture.js';
+
+/** What the export and the check need from storage; a test hands its own where no database is wanted. */
+export interface ReplayStore {
+  /** The rooms that hold `thread`: one where it is found, none where it never was. */
+  roomsOfThread(thread: string): Promise<RoomRow[]>;
+  /** The project's own terms: its glossary entries' titles and aliases. */
+  termsOf(projectId: string): Promise<string[]>;
+  saveFixture(input: {
+    projectId: string;
+    roomId: string;
+    name: string;
+    fixture: ThreadFixture;
+  }): Promise<void>;
+  /** Every stored fixture, by configured name. */
+  fixtures(): Promise<{ name: string; fixture: ThreadFixture }[]>;
+  /** Whether a conclusion is already kept on the release run (an outbox redelivery finds it and runs nothing). */
+  checkedRun(runId: string): Promise<boolean>;
+  saveCheck(input: {
+    projectId: string;
+    runId: string;
+    version: string;
+    report: ReleaseReplayReport;
+    reopened: string[];
+  }): Promise<void>;
+}
+
+export const dbReplayStore: ReplayStore = {
+  async roomsOfThread(thread) {
+    const ids = await db
+      .selectDistinct({ roomId: supportActions.roomId })
+      .from(supportActions)
+      .where(eq(supportActions.thread, thread))
+      .limit(3);
+    if (ids.length === 0) return [];
+    return db
+      .select()
+      .from(supportRooms)
+      .where(
+        inArray(
+          supportRooms.id,
+          ids.map((i) => i.roomId),
+        ),
+      );
+  },
+
+  async termsOf(projectId) {
+    const rows = await db
+      .select({ title: knowledgeEntries.title, term: knowledgeEntries.term })
+      .from(knowledgeEntries)
+      .where(and(eq(knowledgeEntries.projectId, projectId), eq(knowledgeEntries.kind, 'glossary')));
+    return rows.flatMap((r) => {
+      const aliases = (r.term as { aliases?: Record<string, unknown> } | null)?.aliases ?? {};
+      const listed = Object.values(aliases).flatMap((v) =>
+        Array.isArray(v) ? v.filter((a): a is string => typeof a === 'string') : [],
+      );
+      return [r.title, ...listed];
+    });
+  },
+
+  async saveFixture(input) {
+    await db
+      .insert(supportReplayFixtures)
+      .values({ ...input, exportedAt: new Date() })
+      .onConflictDoUpdate({
+        target: supportReplayFixtures.name,
+        set: {
+          projectId: input.projectId,
+          roomId: input.roomId,
+          fixture: input.fixture,
+          exportedAt: sql`now()`,
+        },
+      });
+  },
+
+  async fixtures() {
+    const rows = await db
+      .select({ name: supportReplayFixtures.name, fixture: supportReplayFixtures.fixture })
+      .from(supportReplayFixtures)
+      .orderBy(supportReplayFixtures.name);
+    return rows.map((r) => ({ name: r.name, fixture: r.fixture as ThreadFixture }));
+  },
+
+  async checkedRun(runId) {
+    return (await replayCheckOfRun(runId)) !== null;
+  },
+
+  async saveCheck({ projectId, runId, version, report, reopened }) {
+    if (report.verdict === 'not_required') return;
+    await db
+      .insert(supportReplayChecks)
+      .values({
+        projectId,
+        runId,
+        version,
+        verdict: report.verdict,
+        reason: report.reason,
+        touched: report.touched,
+        threads: report.threads,
+        replies: report.replies,
+        findings: report.findings,
+        reopened,
+      })
+      .onConflictDoUpdate({
+        target: supportReplayChecks.runId,
+        set: {
+          verdict: report.verdict,
+          reason: report.reason,
+          touched: report.touched,
+          threads: report.threads,
+          replies: report.replies,
+          findings: report.findings,
+          reopened,
+          checkedAt: sql`now()`,
+        },
+      });
+  },
+};
+
+/** The conclusion last kept on a release run, or null where none was. Read by core's own tests and checks. */
+export async function replayCheckOfRun(runId: string) {
+  const [row] = await db
+    .select()
+    .from(supportReplayChecks)
+    .where(eq(supportReplayChecks.runId, runId))
+    .orderBy(desc(supportReplayChecks.checkedAt))
+    .limit(1);
+  return row ?? null;
+}

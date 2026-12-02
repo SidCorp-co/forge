@@ -1,0 +1,132 @@
+// Core runs the per-release replay of the room agent's replies itself (ISS-1528, orchestrator ruling
+// 2026-12-02): when a release run ships, the issues it carries are read for the files they changed
+// (`issues.merged_paths`); a release that touched a room agent file re-exports the configured real
+// threads into core's storage (`thread-fixture-export.ts`), regenerates their replies with the current
+// prompt over the stored fixtures, has the reply audit judge them (`reply-release-check.ts`), and keeps
+// pass, fail or not_run on the release run (`support_replay_checks`). A fail sends the room-agent issues
+// of the release back to `reopen` through the fail-reopen path (`reply-replay-ports.ts`), naming thread and rule.
+// Nothing here reads a stored message outside the export, holds a credential or blocks a room: core
+// names the failure and a person or a master corrects it where the issue stands again.
+
+import type { OutboxEventPayload } from '@forge/contracts/outbox-events';
+import { inArray } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { issues } from '../db/schema.js';
+import { logger } from '../lib/logger.js';
+import { consume } from '../outbox/index.js';
+import {
+  deploymentModel,
+  type ReleaseReplayReport,
+  type ReplayModel,
+  releaseReplayCheck,
+  roomAgentTouched,
+} from './reply-release-check.js';
+import { supportReplay } from './reply-replay-ports.js';
+import { dbReplayStore, type ReplayStore } from './reply-replay-store.js';
+import { REPLAY_THREADS, type ReplayThread } from './reply-replay-threads.js';
+import {
+  exportConfiguredThreads,
+  type ThreadExportReport,
+  type ThreadReader,
+} from './thread-fixture-export.js';
+
+export interface ReplayDeps {
+  store?: ReplayStore;
+  read?: ThreadReader;
+  model?: ReplayModel;
+  threads?: readonly ReplayThread[];
+  /** The issues' changed paths; read from `issues.merged_paths` where not given. */
+  pathsOf?: (issueIds: readonly string[]) => Promise<Map<string, string[]>>;
+  reopen?: (input: { issueId: string; what: string }) => Promise<'reopened' | 'stays' | 'unknown'>;
+  system?: string;
+}
+
+/** The paths each issue's landing changed, as the box read them at its merge. */
+async function mergedPathsOf(issueIds: readonly string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (issueIds.length === 0) return out;
+  const rows = await db
+    .select({ id: issues.id, paths: issues.mergedPaths })
+    .from(issues)
+    .where(inArray(issues.id, [...issueIds]));
+  for (const r of rows) out.set(r.id, r.paths?.changes.map((c) => c.path) ?? []);
+  return out;
+}
+
+/** The step the daily timer and a release both run: every configured thread read, masked and kept. */
+export async function exportReplayThreads(deps: ReplayDeps = {}): Promise<ThreadExportReport[]> {
+  return exportConfiguredThreads({
+    ...(deps.store ? { store: deps.store } : {}),
+    ...(deps.read ? { read: deps.read } : {}),
+    ...(deps.threads ? { threads: deps.threads } : {}),
+  });
+}
+
+/** The daily timer's run (`timer-registry.ts`): real room threads kept as redacted replay fixtures in core's storage. */
+export async function replayExport(): Promise<void> {
+  await exportReplayThreads();
+}
+
+export interface ReplayOutcome {
+  report: ReleaseReplayReport;
+  /** The issues the release carried that touched a room agent file: what a fail names. */
+  named: string[];
+  reopened: string[];
+  exported: ThreadExportReport[];
+}
+
+/**
+ * The replay of one shipped release run. Nothing for a release that touched no room agent file; else
+ * the export, the check over the stored fixtures, the fail's reopen and the conclusion kept on the run.
+ * A run already concluded is answered as it was and nothing runs twice.
+ */
+export async function replayOnShip(
+  p: { projectId: string; runId: string; version: string; issueIds: readonly string[] },
+  deps: ReplayDeps = {},
+): Promise<ReplayOutcome | null> {
+  const store = deps.store ?? dbReplayStore;
+  const paths = await (deps.pathsOf ?? mergedPathsOf)(p.issueIds);
+  const byIssue = [...paths].map(([id, files]) => ({ id, touched: roomAgentTouched(files) }));
+  const named = byIssue.filter((i) => i.touched.length > 0).map((i) => i.id);
+  if (named.length === 0) return null;
+  if (await store.checkedRun(p.runId)) return null;
+  const threads = deps.threads ?? REPLAY_THREADS;
+  const exported = await exportReplayThreads(deps);
+  const report = await releaseReplayCheck({
+    changedFiles: [...paths.values()].flat(),
+    fixtures: await store.fixtures(),
+    model: deps.model ?? deploymentModel,
+    expected: threads.map((t) => t.name),
+    ...(deps.system ? { system: deps.system } : {}),
+  });
+  const reopened: string[] = [];
+  if (report.verdict === 'fail') {
+    const reopen = deps.reopen ?? supportReplay().reopenOnCheckFail;
+    const what = `the replay of the room agent's replies on release ${p.version} failed (${report.reason})`;
+    for (const issueId of named) {
+      if ((await reopen({ issueId, what })) === 'reopened') reopened.push(issueId);
+    }
+  }
+  await store.saveCheck({
+    projectId: p.projectId,
+    runId: p.runId,
+    version: p.version,
+    report,
+    reopened,
+  });
+  logger.info(
+    { runId: p.runId, version: p.version, verdict: report.verdict, reopened: reopened.length },
+    'support: the room agent replay of a release concluded',
+  );
+  return { report, named, reopened, exported };
+}
+
+/** A release run's ship is the replay's trigger: core runs it, as a step of its own, no one asks. */
+export function registerSupportReplay(): void {
+  consume('release.shipped', {
+    name: 'support-release-replay',
+    handle: async (p: OutboxEventPayload<'release.shipped'>) => {
+      await replayOnShip(p);
+    },
+  });
+}

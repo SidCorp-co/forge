@@ -1,25 +1,23 @@
-// The one place stored room messages are read for a replay fixture (ISS-1524): inside core, from the
-// room's own rows, through `threadFixtureOf`'s masking. A master or a builder never runs this and never
-// reads what it reads; core's operator side runs it at deploy:
-//   pnpm --filter @forge/core support:export-thread <room id> <thread> <label...>
-// and the fixture it prints on stdout is the redacted one (nothing else is printed there).
+// The one place stored room messages are read for a replay fixture (ISS-1524, ISS-1528): inside core,
+// from the room's own rows, through `threadFixtureOf`'s masking, by a step core runs itself: at a
+// release that touches the room agent (`reply-replay-release.ts`) and once a day (`support.replay-export`).
+// A master or a builder never runs it and never reads what it reads. The fixtures it writes live in
+// core's storage (`reply-replay-store.ts`), never in git, and the threads it reads are the configuration
+// list (`reply-replay-threads.ts`). The command runs the same step by hand and prints a report that names
+// no message:
+//   pnpm --filter @forge/core support:export-thread
 
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
-import { no, type Outcome } from './outcome.js';
-import { type RoomRow, roomById } from './store.js';
-import { type ThreadFixture, threadFixtureOf } from './thread-fixture.js';
+import { logger } from '../lib/logger.js';
+import { dbReplayStore, type ReplayStore } from './reply-replay-store.js';
+import { REPLAY_THREADS, type ReplayThread } from './reply-replay-threads.js';
+import type { RoomRow } from './store.js';
+import { type ThreadRow, threadFixtureOf } from './thread-fixture.js';
 
-/**
- * Export one thread of a room from its stored rows: the only place stored messages are read for a
- * fixture, so it runs inside core (`thread-fixture-export.ts`), never through a master or a builder.
- */
-export async function exportThreadFixture(
-  room: RoomRow,
-  thread: string,
-  label: string,
-): Promise<ThreadFixture> {
+/** A room's stored rows of one thread, looks included: the only read of stored messages for a fixture. */
+export async function readThreadRows(room: RoomRow, thread: string): Promise<ThreadRow[]> {
   const rows = await db
     .select({
       kind: supportActions.kind,
@@ -67,43 +65,124 @@ export async function exportThreadFixture(
               inArray(supportActions.turnId, turns),
             ),
           );
-  return threadFixtureOf({
-    rows: [...rows, ...looks],
-    roomKind: room.kind,
-    label,
-    synthetic: false,
-  });
+  return [...rows, ...looks];
 }
 
-/** The room's thread as a fixture, or the refusal naming the room that is not there. */
-export async function exportRoomThread(
-  roomId: string,
-  thread: string,
-  label: string,
-): Promise<Outcome<ThreadFixture>> {
-  const room = await roomById(roomId);
-  if (!room) return no('SUPPORT_ROOM_UNKNOWN', '/room', `${roomId} is no room`);
-  return { ok: true, value: await exportThreadFixture(room, thread, label) };
+export type ThreadReader = typeof readThreadRows;
+
+export type ThreadExportStatus =
+  | 'exported'
+  | 'thread_not_found'
+  | 'thread_in_several_rooms'
+  | 'refused';
+
+/** What one configured thread's export did, naming no message. */
+export interface ThreadExportReport {
+  name: string;
+  status: ThreadExportStatus;
+  messages: number;
+  replies: number;
+  redactions: Record<string, number>;
+  /** Why it was not exported, by name. */
+  detail: string | null;
 }
 
-/** The command: `<room id> <thread> <label...>`; a refusal is printed as its envelope and exits 1. */
-async function main(argv: readonly string[]): Promise<number> {
-  const [roomId, thread, ...label] = argv;
-  if (!roomId || !thread || label.length === 0) {
-    console.error('usage: support:export-thread <room id> <thread> <label...>');
-    return 2;
+const nothing = (
+  t: ReplayThread,
+  status: ThreadExportStatus,
+  detail: string,
+): ThreadExportReport => ({
+  name: t.name,
+  status,
+  messages: 0,
+  replies: 0,
+  redactions: {},
+  detail,
+});
+
+/**
+ * Export every configured thread into core's storage, each read and masked inside this call. A thread
+ * a room does not hold, or two rooms hold, or whose masking left a secret shape, is reported by its
+ * configured name and writes nothing; the others are still exported.
+ */
+export async function exportConfiguredThreads(
+  deps: { store?: ReplayStore; read?: ThreadReader; threads?: readonly ReplayThread[] } = {},
+): Promise<ThreadExportReport[]> {
+  const store = deps.store ?? dbReplayStore;
+  const read = deps.read ?? readThreadRows;
+  const out: ThreadExportReport[] = [];
+  for (const t of deps.threads ?? REPLAY_THREADS) {
+    try {
+      const rooms = await store.roomsOfThread(t.thread);
+      const room = rooms[0];
+      if (!room) {
+        out.push(nothing(t, 'thread_not_found', `no room holds the configured thread ${t.name}`));
+        continue;
+      }
+      if (rooms.length > 1) {
+        out.push(
+          nothing(
+            t,
+            'thread_in_several_rooms',
+            `${rooms.length} rooms hold the configured thread ${t.name}; it names one`,
+          ),
+        );
+        continue;
+      }
+      const fixture = threadFixtureOf({
+        rows: await read(room, t.thread),
+        roomKind: room.kind,
+        label: t.label,
+        synthetic: false,
+        terms: await store.termsOf(room.projectId),
+      });
+      if (fixture.replies.length === 0) {
+        out.push(
+          nothing(
+            t,
+            'thread_not_found',
+            `the configured thread ${t.name} holds no reply of the agent`,
+          ),
+        );
+        continue;
+      }
+      await store.saveFixture({
+        projectId: room.projectId,
+        roomId: room.id,
+        name: t.name,
+        fixture,
+      });
+      out.push({
+        name: t.name,
+        status: 'exported',
+        messages: fixture.messages.length,
+        replies: fixture.replies.length,
+        redactions: fixture.masking.redactions,
+        detail: null,
+      });
+    } catch (err) {
+      out.push(nothing(t, 'refused', err instanceof Error ? err.message : String(err)));
+    }
   }
-  const out = await exportRoomThread(roomId, thread, label.join(' '));
-  if (!out.ok) {
-    console.error(JSON.stringify({ refusals: out.refusals }));
-    return 1;
+  const failed = out.filter((r) => r.status !== 'exported');
+  if (failed.length > 0) {
+    logger.warn(
+      { threads: failed.map((r) => ({ name: r.name, status: r.status })) },
+      'support: a configured replay thread was not exported',
+    );
   }
-  process.stdout.write(`${JSON.stringify(out.value, null, 2)}\n`);
-  return 0;
+  return out;
+}
+
+/** The command: the step core runs, by hand; the report names each configured thread and no message. */
+async function main(): Promise<number> {
+  const report = await exportConfiguredThreads();
+  process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+  return report.every((r) => r.status === 'exported') ? 0 : 1;
 }
 
 if (process.argv[1]?.endsWith('thread-fixture-export.ts')) {
-  main(process.argv.slice(2)).then(
+  main().then(
     (code) => process.exit(code),
     (err) => {
       console.error(err instanceof Error ? err.message : err);

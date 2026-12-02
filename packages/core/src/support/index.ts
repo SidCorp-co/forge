@@ -34,6 +34,7 @@ import {
   noteReleaseShipped,
   registerSupportReleaseNotes,
 } from './release-notes.js';
+import { registerSupportReplay } from './reply-replay-release.js';
 import { registerSupportResults, tellAllResults } from './result.js';
 import { roomAccountGrant } from './room-grant.js';
 import { SUPPORT_SESSION_MARKER } from './rooms.js';
@@ -55,6 +56,8 @@ export { masterAsksOf } from './master-ask.js';
 export { roomWriterUserId } from './ops-asker.js';
 export { judgeSelfAudit, keepSelfAudit } from './reply-audit/self-audit.js';
 export { replyMetricsLineOf } from './reply-metrics.js';
+export { provideSupportReplayPorts } from './reply-replay-ports.js';
+export { replayExport } from './reply-replay-release.js';
 export { SUPPORT_REST_CARDS } from './rest-cards.js';
 export { roomConductLines } from './room-conduct.js';
 export { unhandledMessagesOf } from './room-reads.js';
@@ -143,6 +146,8 @@ export function registerSupportConsumers(): void {
   registerSupportResults();
   // a release reaching production, handed to each opted-in room's agent (ISS-854)
   registerSupportReleaseNotes();
+  // a release that touched a room agent file replays its replies over the stored fixtures (ISS-1528)
+  registerSupportReplay();
   // a secret a thread asked for, told there once its slot holds a value (ISS-1348)
   consume('secret.slotFilled', { name: 'support-secret-receipts', handle: tellSlotFilled });
   consume('integration.changed', {

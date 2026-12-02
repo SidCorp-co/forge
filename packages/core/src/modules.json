@@ -1366,6 +1366,8 @@
         "supportMasterAsks",
         "supportSecretAsks",
         "supportReplyVerdicts",
+        "supportReplayFixtures",
+        "supportReplayChecks",
         "supportOwnerConsents",
         "supportOwnerSignIns",
         "supportChannels",

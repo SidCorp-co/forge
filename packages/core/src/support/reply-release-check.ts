@@ -3,10 +3,11 @@
 // fixture the export made (`thread-fixture-export.ts`, redacted), a model writes the reply it would
 // post, and the same audit the gate uses (`thread-replay.ts`) judges it. It runs per release, never per
 // change, because a model's output is not deterministic; the gate over the rules is the other half
-// (`reply-gate.ts`). A fail names the thread and the rule; the release's judge records it as a failing
-// verdict on the room-agent issues' criteria (`POST /api/issues/:id/criteria/:n/verdicts`), which
-// reopens an issue that read done (`issues/fail-reopen.ts`). A check that could not run is `not_run`,
-// never a pass: a skipped check is no pass. It blocks nothing in a room and rewrites no reply.
+// (`reply-gate.ts`). Core runs it itself when a release is shipped (`reply-replay-release.ts`), over the
+// fixtures its own export step keeps in its storage (`reply-replay-store.ts`); a fail names the thread and
+// the rule and sends the room-agent issues of the release back through `issues/fail-reopen.ts`. A check
+// that could not run is `not_run`, never a pass: a skipped check is no pass. It blocks nothing in a
+// room and rewrites no reply. The command below runs the same check by hand, over core's storage:
 //   pnpm --filter @forge/core support:release-check --from <last release> --to <this release>
 
 import { execFileSync } from 'node:child_process';
@@ -15,6 +16,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { completeOnce } from '../integrations/llm/index.js';
 import { supportBrief } from './prompt.js';
+import { dbReplayStore } from './reply-replay-store.js';
+import { REPLAY_THREADS } from './reply-replay-threads.js';
 import { shippedRoomGuideBody } from './room-guide.js';
 import type { ThreadFixture } from './thread-fixture.js';
 import { type ReplayFinding, replayFindings, replayLine } from './thread-replay.js';
@@ -106,6 +109,8 @@ export async function releaseReplayCheck(input: {
   model: ReplayModel;
   allowSynthetic?: boolean;
   system?: string;
+  /** The configured threads' names: one with no stored fixture is named where the check did not cover it. */
+  expected?: readonly string[];
 }): Promise<ReleaseReplayReport> {
   const touched = roomAgentTouched(input.changedFiles);
   const none = { touched, threads: 0, replies: 0, findings: [] as ReplayFinding[] };
@@ -117,12 +122,13 @@ export async function releaseReplayCheck(input: {
     };
   }
   const fixtures = input.fixtures.filter((f) => input.allowSynthetic || !f.fixture.synthetic);
+  const missing = (input.expected ?? []).filter((n) => !fixtures.some((f) => f.name === n));
+  const missingWords = `no stored fixture for configured thread${missing.length > 1 ? 's' : ''} ${missing.join(', ')}`;
   if (fixtures.length === 0) {
     return {
       ...none,
       verdict: 'not_run',
-      reason:
-        'not run: no real-thread fixture has been exported yet (support:export-thread, run by core); a check that did not run is no pass',
+      reason: `not run: ${missing.length > 0 ? missingWords : 'no real-thread fixture is stored'} (core's export step keeps them); a check that did not run is no pass`,
     };
   }
   const system = input.system ?? currentSystemPrompt();
@@ -149,11 +155,22 @@ export async function releaseReplayCheck(input: {
     }
     findings.push(...replayFindings(name, regenerated));
   }
+  const uncovered = missing.length > 0 ? ` (and ${missingWords}, so it did not cover them)` : '';
+  if (findings.length === 0 && missing.length > 0) {
+    return {
+      touched,
+      threads: fixtures.length,
+      replies,
+      findings,
+      verdict: 'not_run',
+      reason: `not run in full: ${missingWords}; the ${replies} replies over ${fixtures.length} stored thread(s) drew no finding, and a check that did not cover every configured thread is no pass`,
+    };
+  }
   const reason =
     findings.length === 0
       ? `the room agent's current prompt answered ${replies} replies over ${fixtures.length} real thread(s), and the reply audit named none`
       : clip(
-          `${findings.length} reply finding(s) on the current room agent prompt: ${findings.map(replayLine).join('; ')}`,
+          `${findings.length} reply finding(s) on the current room agent prompt${uncovered}: ${findings.map(replayLine).join('; ')}`,
         );
   return {
     touched,
@@ -167,7 +184,7 @@ export async function releaseReplayCheck(input: {
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), '../../tests/fixtures/room-threads');
 
-/** Every fixture file of a directory, by file name. */
+/** Every fixture file of a directory, by file name: the synthetic one the tests keep, never a real thread. */
 export function readFixtures(dir: string = FIXTURES): { name: string; fixture: ThreadFixture }[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
@@ -184,14 +201,14 @@ const arg = (argv: readonly string[], flag: string): string | undefined => {
   return i >= 0 ? argv[i + 1] : undefined;
 };
 
-/** `--from <ref> --to <ref>` (or `--files a,b`) [--dir <fixtures>] [--synthetic]; exit 0 pass, 1 fail, 3 not run. */
+/** `--from <ref> --to <ref>` (or `--files a,b`) [--synthetic]; fixtures come from core's storage, the synthetic one from the repo's tests with `--synthetic`; exit 0 pass, 1 fail, 3 not run. */
 async function main(argv: readonly string[]): Promise<number> {
   const from = arg(argv, '--from');
   const to = arg(argv, '--to');
   const files = arg(argv, '--files');
   if (!files && !(from && to)) {
     console.error(
-      'usage: support:release-check --from <ref> --to <ref> | --files a,b [--dir d] [--synthetic]',
+      'usage: support:release-check --from <ref> --to <ref> | --files a,b [--synthetic]',
     );
     return 2;
   }
@@ -202,9 +219,10 @@ async function main(argv: readonly string[]): Promise<number> {
         .filter(Boolean);
   const report = await releaseReplayCheck({
     changedFiles,
-    fixtures: readFixtures(arg(argv, '--dir')),
+    fixtures: argv.includes('--synthetic') ? readFixtures() : await dbReplayStore.fixtures(),
     model: deploymentModel,
     allowSynthetic: argv.includes('--synthetic'),
+    expected: REPLAY_THREADS.map((t) => t.name),
   });
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   return report.verdict === 'fail' ? 1 : report.verdict === 'not_run' ? 3 : 0;

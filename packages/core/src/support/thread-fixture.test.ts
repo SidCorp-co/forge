@@ -202,3 +202,52 @@ describe('a rule break goes red naming the thread and the rule', () => {
     expect(() => replayFindings('x', f)).toThrow(THREAD_FIXTURE_SCHEMA);
   });
 });
+
+describe('the export keeps the project’s own terms unmasked (ISS-1528)', () => {
+  const row = (text: string): ThreadRow => ({
+    kind: 'message_in',
+    actorKind: 'member',
+    actorKey: 'acct-planted-3',
+    tool: null,
+    input: { text },
+    externalId: 'chat-msg-planted-3',
+    turnId: null,
+    createdAt: new Date(Date.UTC(2026, 0, 1, 9, 0, 0)),
+  });
+  const textOf = (text: string, terms?: string[]) =>
+    threadFixtureOf({
+      rows: [row(text)],
+      roomKind: 'support',
+      label: 'x',
+      synthetic: true,
+      ...(terms ? { terms } : {}),
+    }).messages[0]?.text ?? '';
+  const said = 'Open the Run Slots page of Mowment Portal, then ask Aroha Ngata.';
+
+  it('planted red: with no term list a product and a place name are masked, the grader reads [name] [name]', () => {
+    expect(textOf(said)).toBe('Open the [name] page of [name], then ask [name].');
+  });
+
+  it('keeps a listed term and a listed alias, and still masks the person beside them', () => {
+    expect(textOf(said, ['Run Slots', 'chia slot', 'Mowment Portal'])).toBe(
+      'Open the Run Slots page of Mowment Portal, then ask [name].',
+    );
+    // a term's alias is a term too; a person's name next to a term is masked on its own
+    expect(textOf('Run Slots Aroha Ngata fixed it', ['Run Slots'])).toBe(
+      'Run Slots [name] fixed it',
+    );
+  });
+
+  it('leaves a name no term lists masked, and counts it', () => {
+    const f = threadFixtureOf({
+      rows: [row('Please ask Aroha Ngata about Run Slots.')],
+      roomKind: 'support',
+      label: 'x',
+      synthetic: true,
+      terms: ['Run Slots'],
+    });
+    expect(f.messages[0]?.text).toBe('Please ask [name] about Run Slots.');
+    expect(f.masking.redactions.name).toBe(1);
+    expect(f.masking.text).toContain('support.term');
+  });
+});

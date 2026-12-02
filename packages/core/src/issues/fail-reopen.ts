@@ -65,23 +65,84 @@ export async function reopenOnFail(p: Failed): Promise<void> {
   }
   if (!PAST_BUILD.has(row.status)) return;
   const actor = await actorOf(p, row.createdById);
+  await sendBack(
+    row,
+    actor,
+    failedWhat(p),
+    'A failing verdict reopens the issue that owns the work',
+  );
+}
+
+type ReopenRow = Pick<typeof issues.$inferSelect, 'id' | 'projectId' | 'status' | 'reopenCount'>;
+
+/** Move a resolved issue to `reopen` for `what`, or say on it by name why the machine refused. */
+async function sendBack(
+  row: ReopenRow,
+  actor: TransitionActor,
+  what: string,
+  rule: string,
+): Promise<'reopened' | 'refused'> {
   try {
     await transitionIssueStatus(row, 'reopen', actor, {
-      transitionReason: `${failedWhat(p)}. A failing verdict reopens the issue that owns the work: correct it here, not in a new issue.`,
+      transitionReason: `${what}. ${rule}: correct it here, not in a new issue.`,
       // the reopen is a defect stall on the issue, ended by its next merge mark (REQ-67 BC-6)
       beforeStatusWrite: (tx) =>
         startStall(tx, { projectId: row.projectId, cause: 'defect', issueId: row.id }),
     });
+    return 'reopened';
   } catch (err) {
     if (!(err instanceof RefusalError)) throw err;
     const [refusal] = err.refusals;
-    logger.warn({ issueId: p.issueId, code: refusal?.code }, 'a failing verdict could not reopen');
+    logger.warn({ issueId: row.id, code: refusal?.code }, 'a failing check could not reopen');
     await postIssueNotice({
-      issueId: p.issueId,
+      issueId: row.id,
       authorId: actor.type === 'user' ? actor.id : actor.ownerId,
-      body: `${failedWhat(p)}, and it stays at \`${row.status}\`: the move to \`reopen\` was refused (${refusal?.code ?? err.fallbackCode}: ${refusal?.detail ?? err.message}).`,
+      body: `${what}, and it stays at \`${row.status}\`: the move to \`reopen\` was refused (${refusal?.code ?? err.fallbackCode}: ${refusal?.detail ?? err.message}).`,
     });
+    return 'refused';
   }
+}
+
+/**
+ * A check core runs on a release (the replay of the room agent's replies, ISS-1528) failed on work
+ * this issue carries: it goes back to `reopen` where it is past its build, as a failing verdict sends
+ * it (`reopenOnFail`), and where it is not, the failure is said on it. Core authors the move: no
+ * verdict row stands for it (a verdict names an account or a box, and core is neither), so the actor
+ * is the one a fail naming no author falls back to, the issue's own author, and the reason names
+ * the check. Answers whether the issue moved.
+ */
+export async function reopenOnCheckFail(p: {
+  issueId: string;
+  what: string;
+}): Promise<'reopened' | 'stays' | 'unknown'> {
+  const [row] = await db
+    .select({
+      id: issues.id,
+      projectId: issues.projectId,
+      status: issues.status,
+      reopenCount: issues.reopenCount,
+      createdById: issues.createdById,
+    })
+    .from(issues)
+    .where(eq(issues.id, p.issueId))
+    .limit(1);
+  if (!row) return 'unknown';
+  const actor: TransitionActor = { type: 'user', id: row.createdById, agency: 'agent' };
+  if (!PAST_BUILD.has(row.status)) {
+    await postIssueNotice({
+      issueId: row.id,
+      authorId: row.createdById,
+      body: `${p.what}. It stays at \`${row.status}\`, which is still being built: fix it here.`,
+    });
+    return 'stays';
+  }
+  const moved = await sendBack(
+    row,
+    actor,
+    p.what,
+    'A failing release check reopens the issue that owns the work',
+  );
+  return moved === 'reopened' ? 'reopened' : 'stays';
 }
 
 export function registerFailReopen(): void {
