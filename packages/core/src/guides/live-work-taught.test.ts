@@ -1,0 +1,100 @@
+// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/src/support/system-cards.ts
+// @direct-test-of packages/core/src/support/keep-moving.ts
+// @direct-test-of packages/core/src/support/stall.ts
+// @direct-test-of packages/contracts/src/support-system.ts
+// ISS-1516 (owner ruling 2026-12-02, SidCRM room): a room agent that could read only the issue record
+// told two people "no step is running" while a finished build waited 18 hours on a decision. The guide
+// and the two cards teach it to read the live work, act first and report once as one team, and the act
+// refuses by name what must stay behind a decider: no deploy, no spend, no credential.
+import {
+  SUPPORT_KEEP_MOVING_DOS,
+  supportKeepMovingRequestSchema,
+  supportSystemRequestSchema,
+} from '@forge/contracts/support-system';
+import { describe, expect, it } from 'vitest';
+import { provideDoorCatalog } from '../lib/door-catalog.js';
+import { servedDoorCatalog } from '../mcp/door-catalog.js';
+import { NOT_A_GO } from '../support/keep-moving.js';
+import { STALL_FIRST, STALL_KINDS } from '../support/stall.js';
+import { SYSTEM_ACT_CARDS } from '../support/system-cards.js';
+import { getGuide } from './registry.js';
+import { servedGuideBody } from './served.js';
+
+provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
+const guide = getGuide('room-agent');
+const prose = (guide ? servedGuideBody(guide) : '').split(/\s+/).join(' ');
+
+describe('the room agent is taught to read the live work, act first and speak as one team (ISS-1516)', () => {
+  it('guide: reads support.system, acts with support.keep_moving, asks the decider, and says state, act and next result', () => {
+    for (const said of [
+      'what support.system reads of the live work this turn',
+      'act first with support.keep_moving',
+      "put what only a person can settle to the project's decider with support.raise_owed as a short choice with your recommendation",
+      'then say once the state of the work, what you did and when the next result comes',
+      'never name a master, a team or a hand-off, and never a run, a tool or anyone as the cause or as late',
+      'say sorry once at most',
+      '### `support.system`',
+      '### `support.keep_moving`',
+    ]) {
+      expect(prose, said).toContain(said);
+    }
+  });
+
+  it('cards: system names unread parts and the stall; keep_moving names its refusals and its boundary', () => {
+    const system = JSON.stringify(SYSTEM_ACT_CARDS.system);
+    expect(system).toContain('a part named in `unread` was not read');
+    expect(system).toContain('never answer it from an earlier turn');
+    expect(system).toContain('`stalls`');
+    const move = JSON.stringify(SYSTEM_ACT_CARDS.keep_moving);
+    for (const said of [
+      'SUPPORT_MOVE_CREDENTIAL',
+      'SUPPORT_MOVE_MASTER_SERVES',
+      'SUPPORT_MOVE_NOTHING_ADMISSIBLE',
+      'SUPPORT_MOVE_NO_BOX',
+      'SUPPORT_MOVE_JOB_NOT_HELD',
+      'never the decider’s go for a production deploy, an irreversible act or money',
+      'support.raise_owed or support.ask_owner',
+    ]) {
+      expect(move, said).toContain(said);
+    }
+  });
+
+  it('every kind of stall names the first act to make', () => {
+    for (const kind of STALL_KINDS) expect(STALL_FIRST[kind].length, kind).toBeGreaterThan(20);
+  });
+});
+
+describe('the keep_moving act reaches nothing a decider holds (ISS-1516, criterion 6)', () => {
+  it('takes four acts and no deploy, spend or irreversible one; any other is refused by name', () => {
+    expect([...SUPPORT_KEEP_MOVING_DOS]).toEqual([
+      'nudge',
+      'decision',
+      'replace_master',
+      'redispatch',
+    ]);
+    const base = { thread: 'w2NZNL75fXT83G3WB', text: 'ship it', message: 'pX4cQe9TnB2wLs7Rk' };
+    for (const bad of ['deploy', 'deploy_production', 'spend', 'delete', 'reset_password']) {
+      expect(supportKeepMovingRequestSchema.safeParse({ ...base, do: bad }).success, bad).toBe(
+        false,
+      );
+    }
+  });
+
+  it('refuses a decision with no deciding message, a redispatch with no job, and a nudge with no words', () => {
+    const t = { thread: 'w2NZNL75fXT83G3WB' };
+    const refused = (v: object) => supportKeepMovingRequestSchema.safeParse({ ...t, ...v });
+    expect(refused({ do: 'decision', text: 'land it' }).success).toBe(false);
+    expect(refused({ do: 'redispatch', message: 'pX4cQe9TnB2wLs7Rk' }).success).toBe(false);
+    expect(refused({ do: 'nudge' }).success).toBe(false);
+    expect(refused({ do: 'replace_master' }).success).toBe(true);
+    expect(supportSystemRequestSchema.safeParse({ thread: 'x' }).success).toBe(false);
+  });
+
+  it('every decision it hands on says it is not the decider’s go and carries no credential', () => {
+    expect(NOT_A_GO).toContain(
+      'not the decider’s go for a production deploy, an irreversible act or any spend',
+    );
+    expect(NOT_A_GO).toContain('holds no credential');
+  });
+});
