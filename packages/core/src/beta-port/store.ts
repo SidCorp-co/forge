@@ -2,6 +2,7 @@
 // and the dev side it reads: the twin projects by slug, and the issues a pair or a first line names.
 // Nothing beta answers is stored here but the pair's own bookkeeping.
 
+import type { LandingArtifact, ReadPaths } from '@forge/contracts/landing-artifacts';
 import { and, asc, eq, inArray, isNull, like, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { betaPortPairs, issues, projects } from '../db/schema.js';
@@ -36,6 +37,10 @@ export interface MirroredDevIssue extends DevIssue {
   mergedCommitSha: string | null;
   mergedAt: Date | null;
   releaseNotes: DevReleaseNote | null;
+  /** What the tracker holds on whether it delivers or records (`markers.ts:deliveryClassOf`). */
+  category: string | null;
+  mergedPaths: ReadPaths | null;
+  mergedArtifacts: LandingArtifact[] | null;
 }
 
 /** The release that shipped a dev issue: the version it shipped as, and its commit where it names one. */
@@ -61,6 +66,8 @@ export interface Pair {
   betaReached: string | null;
   /** The refusal a close by release met that was commented on beta, so it is commented once; null before. */
   closeRefused: string | null;
+  /** Why a Feedback pair's follow is held, as commented on beta; null where it is not held. */
+  followHeld: string | null;
 }
 
 /** The slug of the org knowledge entry holding the owner's ruling: its creation is the cutoff. */
@@ -123,6 +130,9 @@ export async function devIssuesById(
       mergedCommitSha: issues.mergedCommitSha,
       mergedAt: issues.mergedAt,
       releaseNotes: issues.releaseNotes,
+      category: issues.category,
+      mergedPaths: issues.mergedPaths,
+      mergedArtifacts: issues.mergedArtifacts,
     })
     .from(issues)
     .where(inArray(issues.id, [...ids]));
@@ -145,6 +155,7 @@ export async function pairsOf(betaIssueIds: readonly string[]): Promise<Map<stri
       lastTriedStatus: betaPortPairs.lastTriedStatus,
       betaReached: betaPortPairs.betaReached,
       closeRefused: betaPortPairs.closeRefused,
+      followHeld: betaPortPairs.followHeld,
     })
     .from(betaPortPairs)
     .where(inArray(betaPortPairs.betaIssueId, [...betaIssueIds]));
@@ -309,5 +320,31 @@ export async function recordBackfill(betaIssueId: string, fireId: string): Promi
   await db
     .update(betaPortPairs)
     .set({ bodyBackfilledAt: new Date(), bodyBackfillFireId: fireId, at: new Date() })
+    .where(eq(betaPortPairs.betaIssueId, betaIssueId));
+}
+
+/** Record why a Feedback pair's follow is held and commented on beta; null clears it once it is not. */
+export async function recordHeld(betaIssueId: string, why: string | null): Promise<void> {
+  await db
+    .update(betaPortPairs)
+    .set({ followHeld: why, at: new Date() })
+    .where(eq(betaPortPairs.betaIssueId, betaIssueId));
+}
+
+/**
+ * Record that a move the port made on a record-only dev issue was taken back: beta stands at
+ * `reached`, which is also the status last tried and mirrored, so the delivering issue's own status
+ * is tried afresh when it comes (`markers.ts:owesTry` reads a dev status other than this as owed).
+ */
+export async function recordCorrection(betaIssueId: string, reached: string): Promise<void> {
+  await db
+    .update(betaPortPairs)
+    .set({
+      lastTriedStatus: `corrected:${reached}`,
+      lastMirroredStatus: null,
+      betaReached: reached,
+      closeRefused: null,
+      at: new Date(),
+    })
     .where(eq(betaPortPairs.betaIssueId, betaIssueId));
 }

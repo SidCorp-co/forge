@@ -17,6 +17,8 @@ export interface PortedTriage {
   status: FeedbackStatus;
   route: FeedbackRoute | null;
   answer: string | null;
+  /** The item a duplicate route folds this one into (ISS-1520); null on any other route. */
+  duplicateOfId: string | null;
   /** The issues an issue route names, oldest first. */
   issueIds: string[];
 }

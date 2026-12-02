@@ -47,6 +47,8 @@ export interface TriageOutcome {
   status: FeedbackStatus;
   route: FeedbackRoute | null;
   answer: string | null;
+  /** The item a duplicate route folds this one into; null on any other route. */
+  duplicateOfId: string | null;
   /** The issues an issue route names, oldest first; empty for any other route. */
   issueIds: string[];
 }
@@ -64,6 +66,7 @@ export async function triageOutcomesOf(
       status: feedback.status,
       route: feedback.route,
       answer: feedback.answer,
+      duplicateOfId: feedback.duplicateOf,
     })
     .from(feedback)
     .where(inArray(feedback.id, [...feedbackIds]));
@@ -76,6 +79,7 @@ export async function triageOutcomesOf(
         status: r.status,
         route: r.route,
         answer: r.answer,
+        duplicateOfId: r.duplicateOfId,
         issueIds: issueIds.get(r.id) ?? [],
       },
     ]),

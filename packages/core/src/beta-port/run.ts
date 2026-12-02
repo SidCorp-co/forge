@@ -407,6 +407,7 @@ async function adopt(
     lastTriedStatus: null,
     betaReached: null,
     closeRefused: null,
+    followHeld: null,
   };
   await recordPair({ ...pair, betaProjectSlug: twin.slug });
   return pair;
@@ -472,6 +473,7 @@ async function portOne(ctx: FireContext, beta: PeerIssue, twin: DevTwin): Promis
     lastTriedStatus: null,
     betaReached: beta.status,
     closeRefused: null,
+    followHeld: null,
     betaProjectSlug: twin.slug,
   });
   const again = filed.created === false ? ' (already filed under its dedup key)' : '';

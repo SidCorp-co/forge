@@ -4425,6 +4425,13 @@
       "when": 1842998400000,
       "tag": "0695_a_project_config_change_is_recorded_with_the_words_it_was_made_on",
       "breakpoints": true
+    },
+    {
+      "idx": 696,
+      "version": "7",
+      "when": 1843084800000,
+      "tag": "0696_a_beta_pair_records_why_its_follow_is_held",
+      "breakpoints": true
     }
   ]
 }

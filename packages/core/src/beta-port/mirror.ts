@@ -18,10 +18,15 @@ import {
   transitionPeerIssue,
 } from '../integrations/peer-forge/index.js';
 import {
+  correctionComment,
+  correctionTarget,
+  deliveryClassOf,
   type FeedbackTold,
   feedbackMirroredComment,
   feedbackToldComment,
   hasLanded,
+  heldUnclassifiedComment,
+  heldUnclassifiedWhy,
   mirrorReason,
   mirrorRefusedComment,
   mirrorTarget,
@@ -45,6 +50,8 @@ import {
   devReleaseOf,
   type MirroredDevIssue,
   type Pair,
+  recordCorrection,
+  recordHeld,
   recordTold,
   recordTry,
 } from './store.js';
@@ -182,11 +189,50 @@ function toldOf(triage: PortedTriage): FeedbackTold | null {
   return null;
 }
 
+/** The longest chain of duplicate folds the follower walks to a surviving item. */
+const MAX_FOLD_HOPS = 5;
+
+/**
+ * The surviving item of each Feedback item folded as a duplicate (ISS-1520): the chain of folds walked
+ * to the first item not folded itself, read from each item's own record. An item whose chain loops or
+ * runs past `MAX_FOLD_HOPS` has no survivor, which the follower names and does not guess.
+ */
+async function survivorsOf(
+  triages: ReadonlyMap<string, PortedTriage>,
+): Promise<Map<string, PortedTriage | null>> {
+  const known = new Map(triages);
+  for (let hop = 0; hop < MAX_FOLD_HOPS; hop += 1) {
+    const missing = [...known.values()]
+      .map((t) => (t.route === 'duplicate' ? t.duplicateOfId : null))
+      .filter((id): id is string => id !== null && !known.has(id));
+    if (missing.length === 0) break;
+    for (const [id, t] of await triageOutcomesOf([...new Set(missing)])) known.set(id, t);
+  }
+  const out = new Map<string, PortedTriage | null>();
+  for (const [id, first] of triages) {
+    let at: PortedTriage | undefined = first;
+    const seen = new Set<string>([id]);
+    for (let hop = 0; at?.route === 'duplicate' && hop <= MAX_FOLD_HOPS; hop += 1) {
+      const next: string | null = at.duplicateOfId;
+      if (next === null || seen.has(next)) {
+        at = undefined;
+        break;
+      }
+      seen.add(next);
+      at = known.get(next);
+    }
+    out.set(id, at && at.route !== 'duplicate' ? at : null);
+  }
+  return out;
+}
+
 /**
  * The pairs ported as Feedback (ISS-982), mirrored from what each item's triage made of it, read
- * from the item's own record. An issue route mirrors once the issues it names have landed, from the
- * least advanced of them, with one log comment naming them; a requirement route, an answer, a
- * decline or a duplicate is commented on beta once, and moves no status.
+ * from the item's own record. An issue route mirrors once the issues it names that DELIVER the work
+ * have landed, from the least advanced of them, with one log comment naming them; a record-only
+ * issue never counts (ISS-1520). An item folded as a duplicate is told once and then followed through
+ * its survivor. A requirement route, an answer or a decline is commented on beta once, and moves no
+ * status.
  */
 async function mirrorFeedbackPairs(
   ctx: MirrorContext,
@@ -197,10 +243,14 @@ async function mirrorFeedbackPairs(
 ): Promise<void> {
   if (pairs.length === 0) return;
   const triages = await triageOutcomesOf(pairs.map((p) => p.devFeedbackId as string));
-  const devs = await devIssuesById(
-    project.twin,
-    [...triages.values()].flatMap((t) => t.issueIds),
-  );
+  const survivors = await survivorsOf(triages);
+  const devs = await devIssuesById(project.twin, [
+    ...new Set(
+      [...triages.values(), ...[...survivors.values()].filter((t) => t !== null)].flatMap(
+        (t) => t.issueIds,
+      ),
+    ),
+  ]);
   for (const pair of pairs) {
     const beta = betaById.get(pair.betaIssueId) as PeerIssue;
     const triage = triages.get(pair.devFeedbackId as string);
@@ -211,12 +261,13 @@ async function mirrorFeedbackPairs(
         );
         return;
       }
-      await mirrorFeedbackPair(ctx, project, { pair, beta, triage, devs });
+      const survivor = survivors.get(pair.devFeedbackId as string) ?? null;
+      await mirrorFeedbackPair(ctx, project, { pair, beta, triage, survivor, devs });
     });
   }
 }
 
-/** One Feedback pair, mirrored from its triage: told once, or following the issue it routed to. */
+/** One Feedback pair, mirrored from its triage: told once, or following the issues it routed to. */
 async function mirrorFeedbackPair(
   ctx: MirrorContext,
   project: MirrorProject,
@@ -224,29 +275,61 @@ async function mirrorFeedbackPair(
     pair: Pair;
     beta: PeerIssue;
     triage: PortedTriage;
+    survivor: PortedTriage | null;
     devs: ReadonlyMap<string, MirroredDevIssue>;
   },
 ): Promise<void> {
   const { pair, beta, triage, devs } = at;
   const told = toldOf(triage);
+  let routedBy = triage;
   if (told !== null) {
     if (pair.feedbackTold !== told) await tellOnce(ctx, project, pair, beta, triage, told);
-    return;
+    if (told !== 'duplicate') return;
+    if (at.survivor === null) {
+      ctx.report.refused.push(
+        `${project.twin.slug}: beta ${beta.key}: BETA_PORT_NO_SURVIVOR: ${triage.key} is folded as a duplicate and its chain of folds ends at no item (a loop, or more than ${MAX_FOLD_HOPS} folds), so it is not followed`,
+      );
+      return;
+    }
+    // a duplicate's work is followed where it went: the surviving item's route, unless it moves no status
+    if (toldOf(at.survivor) !== null) return;
+    routedBy = at.survivor;
   }
-  const routed = triage.issueIds
+  const routed = routedBy.issueIds
     .map((id) => devs.get(id))
     .filter((d): d is MirroredDevIssue => d !== undefined);
-  const lead = routed.reduce<MirroredDevIssue | null>(
+  const classOf = (d: MirroredDevIssue) => deliveryClassOf(d);
+  const unclassified = routed.filter((d) => classOf(d) === 'unclassified');
+  if (unclassified.length > 0) {
+    await holdFollow(ctx, project, pair, beta, routedBy.key, unclassified);
+    return;
+  }
+  if (pair.followHeld !== null) await recordHeld(pair.betaIssueId, null);
+  const records = routed.filter((d) => classOf(d) === 'record');
+  const delivering = routed.filter((d) => classOf(d) === 'delivery');
+  const lead = delivering.reduce<MirroredDevIssue | null>(
     (least, d) => (least === null || progressOf(d.status) < progressOf(least.status) ? d : least),
     null,
   );
+  if (
+    await correctWrongMove(ctx, project, {
+      pair,
+      beta,
+      lead,
+      records,
+      delivering,
+      key: routedBy.key,
+    })
+  ) {
+    return;
+  }
   if (lead === null || !hasLanded(lead.status)) return;
-  const keys = routed.map((d) => d.key);
+  const keys = delivering.map((d) => d.key);
   await mirrorPair(ctx, project, pair, beta, lead, async () => {
     const said = await postPeerComment(
       ctx.peer,
       beta.id,
-      feedbackMirroredComment(keys, triage.key, lead.status),
+      feedbackMirroredComment(keys, routedBy.key, lead.status),
     );
     if (!said.ok) {
       ctx.report.refused.push(
@@ -254,6 +337,113 @@ async function mirrorFeedbackPair(
       );
     }
   });
+}
+
+/**
+ * A routed dev issue the tracker holds no delivery signal on holds the whole follow: beta stays where
+ * it is, the refusal is named in the report at every fire, and beta is told once per distinct reason
+ * (ISS-1520: refuse by name, never guess which of the issues is the work).
+ */
+async function holdFollow(
+  ctx: MirrorContext,
+  project: MirrorProject,
+  pair: Pair,
+  beta: PeerIssue,
+  feedbackKey: string,
+  unclassified: readonly MirroredDevIssue[],
+): Promise<void> {
+  const why = heldUnclassifiedWhy(
+    feedbackKey,
+    unclassified.map((d) => d.key),
+  );
+  ctx.report.refused.push(`${project.twin.slug}: beta ${beta.key}: ${why}`);
+  if (pair.followHeld === why) return;
+  const told = await postPeerComment(ctx.peer, beta.id, heldUnclassifiedComment(why));
+  if (!told.ok) {
+    ctx.report.refused.push(
+      `${project.twin.slug}: beta ${beta.key} hold comment: ${told.refusal.code}`,
+    );
+    return;
+  }
+  await recordHeld(pair.betaIssueId, why);
+}
+
+/**
+ * A move this port made onto a beta issue that the delivery does not bear out (ISS-1520: it closed on
+ * a record-only dev issue), taken back by the follower itself. It reads only what the port left: beta
+ * still stands where the port's last try left it, at landed or later, and further along than the
+ * delivering issues have come; a beta issue a person moved since is never touched. Beta is moved to
+ * `reopen` from closed, else to where delivery stands, with one comment saying why; a refusal is named
+ * and commented once. True where it acted or tried, so the pair mirrors nothing else this fire.
+ */
+async function correctWrongMove(
+  ctx: MirrorContext,
+  project: MirrorProject,
+  at: {
+    pair: Pair;
+    beta: PeerIssue;
+    lead: MirroredDevIssue | null;
+    records: readonly MirroredDevIssue[];
+    delivering: readonly MirroredDevIssue[];
+    key: string;
+  },
+): Promise<boolean> {
+  const { pair, beta, lead, records, delivering } = at;
+  if (records.length === 0 || pair.lastMirroredStatus === null) return false;
+  if (beta.status !== pair.betaReached || progressOf(beta.status) < progressOf('developed')) {
+    return false;
+  }
+  const standing = lead ? mirrorTarget(lead.status) : null;
+  if (progressOf(standing ?? '') >= progressOf(beta.status)) return false;
+  const target = correctionTarget(beta.status, standing);
+  if (ctx.budget.mirrors <= 0) {
+    ctx.report.waiting += 1;
+    return true;
+  }
+  ctx.budget.mirrors -= 1;
+  const recordKeys = records.map((d) => d.key);
+  const moved = await transitionPeerIssue(
+    ctx.peer,
+    beta.id,
+    target,
+    `Correction: ${beta.status} was mirrored from forge-dev ${recordKeys.join(', ')}, which only records the work.`,
+  );
+  const stored = moved.ok ? (moved.value.stored ?? target) : null;
+  if (stored === null || progressOf(stored) >= progressOf(beta.status)) {
+    const code = moved.ok ? `stored as ${stored}` : moved.refusal.code;
+    const why = `BETA_PORT_CORRECTION_REFUSED: moving ${beta.status} back to ${target}: ${code}`;
+    ctx.report.refused.push(`${project.twin.slug}: beta ${beta.key}: ${why}`);
+    if (pair.followHeld !== why) {
+      const told = await postPeerComment(
+        ctx.peer,
+        beta.id,
+        `${why}. This issue closed or advanced on forge-dev ${recordKeys.join(', ')}, which only records the work.`,
+      );
+      if (told.ok) await recordHeld(pair.betaIssueId, why);
+    }
+    return true;
+  }
+  const said = await postPeerComment(
+    ctx.peer,
+    beta.id,
+    correctionComment(
+      at.key,
+      recordKeys,
+      beta.status,
+      stored,
+      delivering.map((d) => d.key),
+    ),
+  );
+  if (!said.ok) {
+    ctx.report.refused.push(
+      `${project.twin.slug}: beta ${beta.key} log comment: ${said.refusal.code}`,
+    );
+  }
+  await recordCorrection(pair.betaIssueId, stored);
+  ctx.report.mirrored.push(
+    `${project.twin.slug}: beta ${beta.key}: ${beta.status} → ${stored}, taken back: ${recordKeys.join(', ')} only records the work`,
+  );
+  return true;
 }
 
 /** A triage outcome commented on beta once; recorded only once beta took the comment. */

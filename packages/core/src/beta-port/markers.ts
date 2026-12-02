@@ -3,6 +3,11 @@
 // to, and the one order of progress both vocabularies are read in, which no mirror moves back along.
 
 import type { IssueStatus } from '@forge/contracts/issue-machine';
+import {
+  type LandingArtifact,
+  type ReadPaths,
+  SHIPS_NOTHING,
+} from '@forge/contracts/landing-artifacts';
 import type {
   PeerLanding,
   PeerMergeMark,
@@ -427,4 +432,71 @@ export function betaReleaseNote(dev: {
   const note = dev.releaseNotes;
   if (!note) return null;
   return { section: note.section, userFacing: note.userFacing, technical: note.technical ?? null };
+}
+
+/**
+ * The categories (`issues.category`, free text: `contracts/src/issue-vocabulary.ts:ISSUE_CATEGORY_LABELS`)
+ * whose outcome is a record, a write-up or a judgement and builds nothing a beta issue asked for
+ * (ISS-1520). Every other named category (bug, feature, chore, refactor, ...) delivers.
+ */
+export const RECORD_CATEGORIES: ReadonlySet<string> = new Set([
+  'docs',
+  'documentation',
+  'research',
+  'spike',
+  'review',
+]);
+
+/** What a dev issue is to the beta issue that follows it: the work itself, a record, or not told. */
+export type DeliveryClass = 'delivery' | 'record' | 'unclassified';
+
+/**
+ * Whether a dev issue DELIVERS what a beta issue asked for, from what the tracker already holds on it
+ * and never from its title (ISS-1520): a record category is a record; any other named category
+ * delivers; with no category, a merge mark that names a surface a release deploys, or paths a box read
+ * off a commit, says code landed and it delivers; with none of these the tracker holds no signal and
+ * the issue is `unclassified`, which the follower refuses by name instead of guessing.
+ */
+export function deliveryClassOf(dev: {
+  category: string | null;
+  mergedPaths: ReadPaths | null;
+  mergedArtifacts: LandingArtifact[] | null;
+}): DeliveryClass {
+  const category = dev.category?.trim().toLowerCase() ?? '';
+  if (category !== '') return RECORD_CATEGORIES.has(category) ? 'record' : 'delivery';
+  if ((dev.mergedPaths?.changes.length ?? 0) > 0) return 'delivery';
+  if ((dev.mergedArtifacts ?? []).some((a) => !SHIPS_NOTHING.includes(a.surface)))
+    return 'delivery';
+  return 'unclassified';
+}
+
+/** The beta status a correction moves a wrongly-closed beta issue to: `reopen` from closed, else where delivery stands. */
+export function correctionTarget(betaStatus: string, deliveryTarget: string | null): string {
+  if (betaStatus === 'closed' || deliveryTarget === null) return 'reopen';
+  return deliveryTarget;
+}
+
+/** The comment a beta issue gets when a move the port made on a record-only issue is taken back. */
+export function correctionComment(
+  feedbackKey: string,
+  recordKeys: readonly string[],
+  wasAt: string,
+  to: string,
+  deliveryKeys: readonly string[],
+): string {
+  const delivery =
+    deliveryKeys.length > 0
+      ? `its delivery, ${deliveryKeys.join(', ')}, has not shipped`
+      : `no forge-dev issue that delivers it is routed yet`;
+  return `Correction: this issue was moved to ${wasAt} on forge-dev ${recordKeys.join(', ')} (from ${feedbackKey}), which only records or documents the work and delivers nothing; ${delivery}. It is moved back to ${to}.`;
+}
+
+/** What a hold names: the routed dev issues the tracker holds no delivery signal on. */
+export function heldUnclassifiedWhy(feedbackKey: string, devKeys: readonly string[]): string {
+  return `BETA_PORT_DELIVERY_UNCLASSIFIED: ${devKeys.join(', ')} (from ${feedbackKey}) hold no category and no landing that says whether they deliver this issue or only record it`;
+}
+
+/** The one comment a beta issue gets while its follow is held for want of that signal. */
+export function heldUnclassifiedComment(why: string): string {
+  return `${why}. This issue's status is not moved until each is given a category (docs for a record, anything else for the work); the beta port reads it again at every fire.`;
 }

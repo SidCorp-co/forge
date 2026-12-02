@@ -56,6 +56,11 @@ export const betaPortPairs = pgTable(
      * where none was. The close stays owed and is tried at every fire until beta stands closed.
      */
     closeRefused: text('close_refused'),
+    /**
+     * Why a Feedback pair's follow is held (ISS-1520: a routed dev issue holds no signal on whether it
+     * delivers or records), commented on the beta issue once per distinct reason; null where none is.
+     */
+    followHeld: text('follow_held'),
     /** The fire that made that backfill. */
     bodyBackfillFireId: uuid('body_backfill_fire_id').references(() => scheduleRuns.id, {
       onDelete: 'set null',
