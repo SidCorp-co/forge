@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.898] - 2026-12-02
+
+Core runs the room thread export and the per-release replay of room-agent replies
+
+### Added
+
+- **Core replays the room agent's replies on each release itself.** It keeps redacted real-thread fixtures in its own storage, never git, records pass, fail or not_run on the release, and a fail reopens the room-agent issues.
+
 ## [0.4.0-dev.897] - 2026-12-02
 
 Room agent reply rules gated per change, with a release model replay
