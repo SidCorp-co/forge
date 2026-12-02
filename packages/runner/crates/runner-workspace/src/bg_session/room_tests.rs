@@ -198,3 +198,43 @@ fn attach_opens_the_session_named_for_the_room() {
     let e = attach_target(&roster, "other").unwrap_err();
     assert!(e.starts_with("[CHAT_ROOM_NO_SESSION]"), "{e}");
 }
+
+/// ISS-1525: the box's Claude Code refreshes its login by renaming a new file over the old one. A
+/// room's copy is brought current in place, so the session reads the new login, and nothing but
+/// the one file is copied.
+#[test]
+fn a_login_renamed_over_on_the_box_reaches_the_room_and_only_that_file_does() {
+    let rooms = scratch("login");
+    let host_dir = rooms.join("host-claude");
+    std::fs::create_dir_all(&host_dir).unwrap();
+    std::fs::write(host_dir.join("sessions.json"), "OTHER-HOST-FILE").unwrap();
+    let host = host_dir.join(".credentials.json");
+    std::fs::write(&host, "PLANTED-LOGIN-ONE").unwrap();
+    let dirs = RoomDirs::under(&rooms.join("rooms"), "p");
+    let repo = rooms.join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    dirs.make(&repo).unwrap();
+    let mine = dirs.claude.join(".credentials.json");
+
+    assert!(dirs.sync_login(&host).unwrap());
+    assert_eq!(std::fs::read_to_string(&mine).unwrap(), "PLANTED-LOGIN-ONE");
+    assert!(
+        !dirs.sync_login(&host).unwrap(),
+        "an unchanged login is no write"
+    );
+
+    // a session already holds the room's file open, as a resident one does
+    let held = std::fs::File::open(&mine).unwrap();
+    let fresh = host_dir.join(".credentials.json.tmp");
+    std::fs::write(&fresh, "PLANTED-LOGIN-TWO").unwrap();
+    std::fs::rename(&fresh, &host).unwrap();
+    assert!(dirs.sync_login(&host).unwrap());
+    assert_eq!(std::fs::read_to_string(&mine).unwrap(), "PLANTED-LOGIN-TWO");
+    drop(held);
+    assert!(!dirs.claude.join("sessions.json").exists());
+
+    // no login on the box leaves the room's file as it was
+    std::fs::remove_file(&host).unwrap();
+    assert!(!dirs.sync_login(&host).unwrap());
+    assert_eq!(std::fs::read_to_string(&mine).unwrap(), "PLANTED-LOGIN-TWO");
+}

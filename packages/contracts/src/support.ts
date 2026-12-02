@@ -1656,7 +1656,7 @@ export const SUPPORT_LATENCY_WINDOW = 200;
  * off, or no longer names the room's group; the chat server refuses the bot or does not answer; the
  * bot is not a member of the group; no core process holds the bot's live connection; no online box
  * of the project can run the session, or it lacks what the room's grants need; the session is not
- * resident on its box.
+ * resident on its box; the box's Claude login ran out, so its last turn ended asking for one (ISS-1525).
  */
 export const SUPPORT_HEALTH_CAUSES = [
 	"BINDING_OFF",
@@ -1668,6 +1668,7 @@ export const SUPPORT_HEALTH_CAUSES = [
 	"NO_BOX",
 	"BOX_TOO_OLD",
 	"SESSION_NOT_LISTENING",
+	"LOGIN_EXPIRED",
 ] as const;
 export type SupportHealthCause = (typeof SUPPORT_HEALTH_CAUSES)[number];
 

@@ -249,6 +249,43 @@ describe('REQ-75 r5: a room that cannot answer says why (BC-26)', () => {
     );
     expect(await warmSupportRoom(roomId, 'online')).not.toBe('unbound');
   });
+
+  // ISS-1525: the room's box login expired and every turn ended `Login expired · Please run /login`
+  // while the room read healthy and nobody was told
+  it('reads a room whose last turn ended on a login failure unhealthy, names it, and raises it once', async () => {
+    const [{ session_id: sessionId } = { session_id: '' }] = await rows<{ session_id: string }>(
+      sql`SELECT session_id FROM support_rooms WHERE id = ${roomId}::uuid`,
+    );
+    const say = async (text: string) => {
+      await db.execute(sql`
+        INSERT INTO agent_session_turns (agent_session_id, turn_index, role, content)
+        SELECT ${sessionId}::uuid, coalesce(max(turn_index), -1) + 1, 'assistant',
+               ${JSON.stringify({ value: { type: 'assistant', message: { content: [{ type: 'text', text }] } } })}::jsonb
+          FROM agent_session_turns WHERE agent_session_id = ${sessionId}::uuid`);
+    };
+    const raises = async () =>
+      rows<{ output: { raised?: boolean } }>(sql`
+        SELECT output FROM support_actions
+         WHERE room_id = ${roomId}::uuid AND tool = 'login_failed'`);
+    const { sessionRowById } = await import('../../src/agent-sessions/index.js');
+    const { onSupportTurnEnded } = await import('../../src/support/dispatch.js');
+
+    await say('Login expired · Please run /login');
+    const [sick] = await w.rooms();
+    expect(sick?.health).toMatchObject({
+      healthy: false,
+      causes: expect.arrayContaining([expect.objectContaining({ code: 'LOGIN_EXPIRED' })]),
+    });
+    const row = await sessionRowById(sessionId);
+    await onSupportTurnEnded(row as NonNullable<typeof row>);
+    await onSupportTurnEnded(row as NonNullable<typeof row>);
+    expect(await raises(), 'raised once, and recorded whether it reached the channel').toHaveLength(
+      1,
+    );
+
+    await say('Back: the login was renewed and I can answer.');
+    expect((await w.rooms())[0]?.health).toMatchObject({ healthy: true });
+  });
 });
 
 describe('REQ-75 r5: a room answering only mentions hands the session only those', () => {

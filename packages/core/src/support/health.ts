@@ -17,6 +17,7 @@ import {
   fetchBotMembership,
 } from '../integrations/rocketchat/index.js';
 import { grantsOf, supportConfigOf } from './grants.js';
+import { LOGIN_EXPIRED_DETAIL, lastTurnFailedLogin } from './login-failed.js';
 import { agentProjectSlugs } from './ops-scope.js';
 import { titleWords } from './room-read-words.js';
 import { bindingNamesRoom } from './rooms.js';
@@ -146,6 +147,7 @@ export async function roomHealth(
       `the session is not resident on its box (it is ${session.status}${session.failureReason ? `: ${session.failureReason}` : ''}); the warm-up sweep brings it back within a minute`,
     );
   }
+  if (await lastTurnFailedLogin(session.id)) add('LOGIN_EXPIRED', LOGIN_EXPIRED_DETAIL);
   return { health: done(causes), name };
 }
 

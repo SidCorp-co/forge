@@ -45,6 +45,7 @@ import { leftToBoxProcess } from './hand-off.js';
 import { injectWaiting, settleInjects } from './inject.js';
 import { keptCasesNote } from './kept-cases.js';
 import { endRoomLastResortWait, OFFLINE_GRACE_MS, tellLastResort } from './last-resort.js';
+import { raiseLoginFailure } from './login-failed.js';
 import { answeredSince } from './one-voice.js';
 import { projectsInScope } from './ops-scope.js';
 import { ownViewOf } from './owner-git.js';
@@ -399,6 +400,13 @@ export async function onSupportTurnEnded(row: SessionRow): Promise<void> {
     ? (await roomsOfSession(row.id)).map((r) => r.id)
     : [marker.roomId];
   for (const roomId of served) {
+    // a turn that ended asking for a login is told once, in the technical channel (ISS-1525)
+    const asked = await roomById(roomId);
+    if (asked) {
+      await raiseLoginFailure(asked, row.id).catch((err) =>
+        logger.error({ err, roomId }, 'support: a login failure could not be raised'),
+      );
+    }
     if (!COMPLETED.has(row.status)) await retryFailedTurn(roomId, row);
     else {
       // a completed turn shows the fault cleared: what waited out a back-off goes with the next

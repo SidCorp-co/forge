@@ -100,6 +100,31 @@ impl RoomDirs {
         crate::trust::pre_trust_in(&self.claude, repo).map(drop)
     }
 
+    /// Bring the room's copy of the box's Claude login up to `host`'s, in place. The box's Claude
+    /// Code refreshes its token by renaming a new file over the old one, so a single-file bind
+    /// keeps the old inode and a resident room reads a deleted login until it expires (ISS-1525).
+    /// The room's own file is a plain file in its writable config dir: written in place, the
+    /// running session reads the new one. Only that one file is copied, and only the runner reads
+    /// the box's. `Ok(true)` when the room's copy changed; `Ok(false)` when it already matched or
+    /// the box has no login.
+    pub fn sync_login(&self, host: &Path) -> Result<bool, String> {
+        let failed =
+            |p: &Path, e: std::io::Error| format!("[CHAT_ROOM_LOGIN] {}: {e}", p.display());
+        let live = match std::fs::read(host) {
+            Ok(b) if !b.is_empty() => b,
+            Ok(_) => return Ok(false),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            Err(e) => return Err(failed(host, e)),
+        };
+        let mine = self.claude.join(".credentials.json");
+        if std::fs::read(&mine).is_ok_and(|b| b == live) {
+            return Ok(false);
+        }
+        std::fs::write(&mine, &live).map_err(|e| failed(&mine, e))?;
+        owner_only(&mine, 0o600).map_err(|e| failed(&mine, e))?;
+        Ok(true)
+    }
+
     /// Where the session named `name` appends its hook events: in the room's config dir, which
     /// the sandbox already writes.
     pub fn events(&self, name: &str) -> PathBuf {

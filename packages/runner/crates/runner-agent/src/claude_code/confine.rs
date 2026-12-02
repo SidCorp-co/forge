@@ -244,7 +244,7 @@ pub(crate) fn chat_sandbox(view: &BoxView, handed: &Handed<'_>) -> Result<Sandbo
         }
     }
     match handed.room {
-        Some(room) => mounts.extend(room_mounts(view, room)),
+        Some(room) => mounts.extend(room_mounts(room)),
         None => mounts.extend(claude_mounts(view, handed)),
     }
     if let Some(shim) = handed.gh_shim_dir.filter(|d| d.is_dir()) {
@@ -285,13 +285,14 @@ fn claude_mounts(view: &BoxView, handed: &Handed<'_>) -> Vec<Mount> {
 }
 
 /// A room's own directories in place of the box's Claude Code config (ISS-1268 BR): its root
-/// writable, its `tmp` as `/tmp`, and the box's Claude login alone bound into its config dir. The
+/// writable, its `tmp` as `/tmp`, and the box's Claude login alone copied into its config dir
+/// ([`sync_room_login`]) — not bound, since a refresh renames a new file over the old and a bind keeps the old inode (ISS-1525). The
 /// box's config dir, where every master's session records, keys and transcripts are, is not in
 /// view, and neither is the box's runtime dir, where their peer sockets are. `/tmp` is bound before
 /// the root, so a root under `/tmp` (a runner directory there, or a CI runner's temp dir) stays in
 /// view: bound after it, the room's `/tmp` covered its own root, and a GitHub runner release check
 /// failed on it (ISS-1358's first dev build).
-fn room_mounts(view: &BoxView, room: &runner_workspace::bg_session::room::RoomDirs) -> Vec<Mount> {
+fn room_mounts(room: &runner_workspace::bg_session::room::RoomDirs) -> Vec<Mount> {
     let mut mounts = vec![
         Mount::Bind {
             source: room.tmp.clone(),
@@ -302,14 +303,25 @@ fn room_mounts(view: &BoxView, room: &runner_workspace::bg_session::room::RoomDi
     if room.settings.is_file() {
         mounts.push(Mount::Read(room.settings.clone()));
     }
-    let login = claude_dir(view).join(".credentials.json");
-    if login.is_file() {
-        mounts.push(Mount::Bind {
-            source: login,
-            target: room.claude.join(".credentials.json"),
-        });
-    }
     mounts
+}
+
+/// The box's Claude login, as the runner reads it to copy into a room: `$CLAUDE_CONFIG_DIR`, else
+/// `~/.claude`, the `.credentials.json` in it.
+pub(crate) fn host_login() -> Option<PathBuf> {
+    let dir = std::env::var_os("CLAUDE_CONFIG_DIR")
+        .filter(|d| !d.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| dirs_home().ok().map(|h| h.join(".claude")))?;
+    Some(dir.join(".credentials.json"))
+}
+
+/// Keep `room`'s copy of the box's Claude login current: before a room opens and before each turn.
+pub(crate) fn sync_room_login(room: &runner_workspace::bg_session::room::RoomDirs) -> Result<()> {
+    match host_login() {
+        Some(host) => room.sync_login(&host).map(drop).map_err(Error::Other),
+        None => Ok(()),
+    }
 }
 
 /// Claude Code's config directory as the session sees it: `$CLAUDE_CONFIG_DIR`, else `~/.claude`.

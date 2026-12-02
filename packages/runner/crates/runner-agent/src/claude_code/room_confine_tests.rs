@@ -159,3 +159,57 @@ async fn a_room_agent_cannot_reach_a_master_and_its_confinement_holds() {
     );
     drop(egress);
 }
+
+/// ISS-1525: a login renamed over on the box mid-session is the one a running room reads. The
+/// sandbox's shell polls the room's login while the box's is replaced and synced, the way a
+/// refresh and the next turn do; a bind of the file would keep it on the old inode forever.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_room_reads_the_login_the_box_renamed_over_mid_session() {
+    if !bwrap_or_skip("a_room_reads_the_login_the_box_renamed_over_mid_session") {
+        return;
+    }
+    let p = plant();
+    let dirs = RoomDirs::under(&p.root.join("rooms"), "p");
+    dirs.make(&p.repo).unwrap();
+    let host = p.home.join(".claude/.credentials.json");
+    write(&host, "PLANTED-LOGIN-ONE");
+    dirs.sync_login(&host).unwrap();
+    let box_view = view(&p);
+    let script = format!(
+        "echo STARTED; for i in $(seq 1 100); do \
+         if [ \"$(cat '{login}')\" = PLANTED-LOGIN-TWO ]; then echo SAW-TWO; exit 0; fi; \
+         sleep 0.1; done; echo \"STILL=$(cat '{login}')\"",
+        login = dirs.claude.join(".credentials.json").display(),
+    );
+    let args = vec!["-c".to_string(), script];
+    let (mut cmd, egress) = SessionCommand {
+        spec: &spec(&p, true),
+        program: std::ffi::OsStr::new("/bin/sh"),
+        args: &args,
+        repo: &p.repo.to_string_lossy(),
+        credential: TURN,
+        mcp_path: &p.mcp,
+        bearer_dir: None,
+        core_url: "https://core.example",
+    }
+    .build_with(Some(box_view), Some(&dirs))
+    .await
+    .expect("the room's sandbox command is built");
+    let child = cmd
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .expect("the room's sandbox ran");
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    let fresh = p.home.join(".claude/.credentials.json.new");
+    write(&fresh, "PLANTED-LOGIN-TWO");
+    std::fs::rename(&fresh, &host).unwrap();
+    assert!(dirs.sync_login(&host).unwrap());
+    let out = child.wait_with_output().await.unwrap();
+    let seen = String::from_utf8_lossy(&out.stdout).into_owned();
+    assert!(
+        seen.contains("SAW-TWO"),
+        "the room kept the old login:\n{seen}"
+    );
+    drop(egress);
+}
