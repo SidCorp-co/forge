@@ -9,6 +9,18 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.895] - 2026-12-02
+
+Room replay check and reply metrics; rooms survive a Claude login refresh
+
+### Added
+
+- **Redacted room threads and a reply metrics line.** Core exports a room thread as a masked replay fixture, a replay check names the thread and rule a reply breaks, and the daily review carries one reply metrics line.
+
+### Fixed
+
+- **A room keeps answering after the box's Claude login refreshes.** Its sandbox gets the login copied before each turn, and a room whose last turn ended on a login failure reads unhealthy and is raised once.
+
 ## [0.4.0-dev.894] - 2026-12-02
 
 Room agent answers short, marks screenshots, and replies once per message
