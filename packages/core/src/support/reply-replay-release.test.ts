@@ -186,7 +186,9 @@ describe('the release replay runs as core’s own step on a shipped release', ()
     unseen.push('9.9.9');
     const warned: unknown[] = [];
     const { logger } = await import('../lib/logger.js');
-    const spy = vi.spyOn(logger, 'warn').mockImplementation(((o: unknown) => void warned.push(o)) as never);
+    const spy = vi
+      .spyOn(logger, 'warn')
+      .mockImplementation(((o: unknown) => void warned.push(o)) as never);
     await exportAndNameUnseen({ store, read: readPlanted, threads: THREADS });
     spy.mockRestore();
     expect(JSON.stringify(warned)).toContain('9.9.9');
