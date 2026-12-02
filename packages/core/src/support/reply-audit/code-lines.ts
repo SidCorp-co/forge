@@ -315,8 +315,7 @@ const LIST_ITEM = /^\s*(?:[-*\u2022]|\d+[.)])\s/u;
 
 /**
  * Why a reply is not short (ISS-1522, owner 2026-12-02: the agent is far too wordy): a prose
- * paragraph past about 3 lines, or more than one question. A list item is not prose, and a link's
- * own `?` is no question. Null where it is short. It teaches the agent's next reply; it blocks none.
+ * paragraph past about 3 lines. A list item is not prose. Null where it is short. It teaches the agent's next reply; it blocks none.
  */
 export function longWindedIn(text: string): string | null {
   for (const block of text.split(/\n\s*\n/)) {
@@ -328,8 +327,5 @@ export function longWindedIn(text: string): string | null {
       return `a paragraph runs ${prose.length} characters over ${proseLines.length} line(s): past about 3 lines, split it into bullets or numbered steps`;
     }
   }
-  const questions = text.replace(/https?:\/\/\S+/g, '').match(/\?(?=\s|$)/g)?.length ?? 0;
-  return questions > 1
-    ? `it asks ${questions} questions: ask one, as options with your recommendation`
-    : null;
+  return null;
 }

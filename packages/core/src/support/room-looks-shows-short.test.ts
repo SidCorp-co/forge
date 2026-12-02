@@ -61,14 +61,10 @@ describe('the room agent looks first, shows the marked spot and reads every pict
 
   it('the guide, the cards and the brief line say a reply is short', () => {
     expect(guide).toContain(
-      'Short is the rule: a confirmation is one line, an explanation is bullets, a process is numbered steps or a small A → B → C flow, no paragraph runs past 3 lines, and a reply asks at most one question, as options with your recommendation',
+      'Short is the rule: a confirmation is one line, an explanation is bullets, a process is numbered steps or a small A → B → C flow, no paragraph runs past 3 lines, and a question you must ask comes as options with your recommendation',
     );
-    expect(situations('reply')).toContain(
-      'short (a line, bullets or numbered steps; one question)',
-    );
-    expect(practice('audit')).toContain(
-      'short fails a paragraph past 3 lines or a second question',
-    );
+    expect(situations('reply')).toContain('short (a line, bullets or numbered steps)');
+    expect(practice('audit')).toContain('short fails a paragraph past 3 lines');
     expect(SHOW_HOW).toContain(
       'look first (support.look), post the marked picture, then numbered steps',
     );
@@ -121,16 +117,6 @@ describe('a reply that is not short is named by the audit, never blocked (ISS-15
       ),
     ).toBeNull();
     expect(longWindedIn('1. Open Suppliers\n2. Switch the flag on\n3. Save')).toBeNull();
-  });
-
-  it('names a second question, but not the query string of a link', () => {
-    expect(longWindedIn('Is it staging? Or production?')).toBe(
-      'it asks 2 questions: ask one, as options with your recommendation',
-    );
-    expect(longWindedIn('Is it staging or production?')).toBeNull();
-    expect(
-      longWindedIn('See https://a.example/x?tab=2 and https://a.example/y?z=1 for it.'),
-    ).toBeNull();
   });
 
   it('records it as the rubric’s short line, found by code, with why', () => {

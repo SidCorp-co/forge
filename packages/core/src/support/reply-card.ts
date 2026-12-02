@@ -12,7 +12,7 @@ export const REPLY_CARD = {
   situations: [
     {
       when: 'a message asks you something or reports a problem',
-      do: "post one result in the asker's thread with support.reply { thread, text, shots?, why }, in the language they wrote in, short (a line, bullets or numbered steps; one question), mentioning at most one person, by username",
+      do: "post one result in the asker's thread with support.reply { thread, text, shots?, why }, in the language they wrote in, short (a line, bullets or numbered steps), mentioning at most one person, by username",
       watch:
         'In a group the product’s users read, a Forge issue key, MR number, variable name, sha or credential word is refused SUPPORT_INTERNAL_CODE.',
     },

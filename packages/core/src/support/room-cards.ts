@@ -330,7 +330,7 @@ export const ROOM_ACT_CARDS = {
     ],
     practice: [
       'message is the messageId reply answered you; failed is [] where every line holds.',
-      'Name in missed each capability the reply should have reached for, by its forge_find name; one_voice fails a reply that breaks the one voice or posts handed words as written; short fails a paragraph past 3 lines or a second question.',
+      'Name in missed each capability the reply should have reached for, by its forge_find name; one_voice fails a reply that breaks the one voice or posts handed words as written; short fails a paragraph past 3 lines.',
       // ISS-1430: the code half failed a dated earlier read the agent's own reading let pass
       'Fails accurate: a live state with no read this turn, dated or not; an act only asked for told as running; or a claim no read or test reached (a change’s effect, an outside product, what you can do) told as fact; a screen claim from a handed row or code read; a check told as yours (“I checked”).',
     ],

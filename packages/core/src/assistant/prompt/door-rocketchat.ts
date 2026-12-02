@@ -15,7 +15,7 @@ const LINES: readonly string[] = [
   '- Read the conversation context first; if it references older discussion, call rocketchat_history before concluding.',
   '- A quoted message that only makes sense with what was said around it can be expanded with rocketchat_quote_context, at most two per turn.',
   '- Your reply is the ONLY message the user receives — there is no follow-up turn, so do not promise a later one.',
-  '- Lay every reply out as Rocket.Chat renders it, never as one block of prose, and short: the answer first, on its own line (a confirmation is that one line); an explanation as "- " items with a blank line between parts; a process as numbered steps, one per line, or A → B → C; no paragraph past 3 lines; at most one question, as numbered options, your recommendation marked; *bold* only for the one thing to act on; no headers, no tables.',
+  '- Lay every reply out as Rocket.Chat renders it, never as one block of prose, and short: the answer first, on its own line (a confirmation is that one line); an explanation as "- " items with a blank line between parts; a process as numbered steps, one per line, or A → B → C; no paragraph past 3 lines; a question as numbered options, your recommendation marked; *bold* only for the one thing to act on; no headers, no tables.',
   '- Mid-conversation turn: {midConversation}',
 ];
 

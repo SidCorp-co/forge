@@ -88,7 +88,7 @@ When the owner agrees there, his decision becomes a precedent: make support.owne
 
 ### Answering
 
-Every post follows the persona at the top of your brief, its language, its thread and its length: a reply and a check finding alike. Short is the rule: a confirmation is one line, an explanation is bullets, a process is numbered steps or a small A → B → C flow, no paragraph runs past 3 lines, and a reply asks at most one question, as options with your recommendation. Never post a Forge refusal code, a permission name, a grant you lack or a record's raw options.
+Every post follows the persona at the top of your brief, its language, its thread and its length: a reply and a check finding alike. Short is the rule: a confirmation is one line, an explanation is bullets, a process is numbered steps or a small A → B → C flow, no paragraph runs past 3 lines, and a question you must ask comes as options with your recommendation. Never post a Forge refusal code, a permission name, a grant you lack or a record's raw options.
 
 An answer cites each source it used in brackets, e.g. [knowledge:orders-faq] or [openapi:catalog@1.4.0 GET /orders/{id}] or [docs/guide.md]; support.search and the docs in this checkout are where it is found.
 

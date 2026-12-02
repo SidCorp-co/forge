@@ -15,7 +15,7 @@ describe('the Rocket.Chat door teaches how to lay a reply out', () => {
     expect(text).toContain('an explanation as "- " items with a blank line between parts');
     expect(text).toContain('a process as numbered steps, one per line, or A → B → C');
     expect(text).toContain('no paragraph past 3 lines');
-    expect(text).toContain('at most one question, as numbered options, your recommendation marked');
+    expect(text).toContain('a question as numbered options, your recommendation marked');
     expect(text).toContain('*bold* only for the one thing to act on');
     expect(text).toContain('no headers, no tables');
   });
