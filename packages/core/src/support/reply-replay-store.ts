@@ -3,8 +3,9 @@
 // release check alone, read by the release check alone, inside core's process: no route, tool or
 // door reads a row out, so the access grant over them is core's own.
 
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { pipelineRuns } from '../db/schema.js';
 import { knowledgeEntries } from '../db/schema-knowledge.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { supportReplayChecks, supportReplayFixtures } from '../db/schema-support-replay.js';
@@ -26,8 +27,10 @@ export interface ReplayStore {
   }): Promise<void>;
   /** Every stored fixture, by configured name. */
   fixtures(): Promise<{ name: string; fixture: ThreadFixture }[]>;
-  /** Whether a conclusion is already kept on the release run (an outbox redelivery finds it and runs nothing). */
+  /** Whether a conclusion is already kept on the release run (an outbox redelivery finds it and runs nothing); an `error` row is no conclusion, so a retry runs again. */
   checkedRun(runId: string): Promise<boolean>;
+  /** The versions of releases shipped since `since` that have no row at all: the handler never saw them. */
+  unreplayed(since: Date): Promise<string[]>;
   saveCheck(input: {
     projectId: string;
     runId: string;
@@ -94,11 +97,28 @@ export const dbReplayStore: ReplayStore = {
   },
 
   async checkedRun(runId) {
-    return (await replayCheckOfRun(runId)) !== null;
+    const row = await replayCheckOfRun(runId);
+    return row !== null && row.verdict !== 'error';
+  },
+
+  async unreplayed(since) {
+    const rows = await db
+      .select({ version: pipelineRuns.releaseVersion })
+      .from(pipelineRuns)
+      .leftJoin(supportReplayChecks, eq(supportReplayChecks.runId, pipelineRuns.id))
+      .where(
+        and(
+          isNotNull(pipelineRuns.releaseVersion),
+          gt(pipelineRuns.releaseReleasedAt, since),
+          isNull(supportReplayChecks.id),
+        ),
+      )
+      .orderBy(desc(pipelineRuns.releaseReleasedAt))
+      .limit(10);
+    return rows.flatMap((r) => (r.version ? [r.version] : []));
   },
 
   async saveCheck({ projectId, runId, version, report, reopened }) {
-    if (report.verdict === 'not_required') return;
     await db
       .insert(supportReplayChecks)
       .values({

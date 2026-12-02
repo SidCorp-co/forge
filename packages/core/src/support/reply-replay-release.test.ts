@@ -5,8 +5,8 @@
 // Proven over planted, synthetic data with a stubbed model and a stubbed thread reader: no stored
 // message is read. Each break is planted and seen red: a fixture read from storage (not disk), a fail
 // reopening the issues the release named, a missing fixture giving not_run by its configured name.
-import { describe, expect, it } from 'vitest';
-import { type ReplayDeps, replayOnShip } from './reply-replay-release.js';
+import { describe, expect, it, vi } from 'vitest';
+import { exportAndNameUnseen, type ReplayDeps, replayOnShip } from './reply-replay-release.js';
 import type { ReplayStore } from './reply-replay-store.js';
 import type { ReplayThread } from './reply-replay-threads.js';
 import type { RoomRow } from './store.js';
@@ -25,12 +25,14 @@ const ROOM_FILE = 'packages/core/src/guides/room-agent-guide.ts';
 function memoryStore(rooms: Record<string, RoomRow[]>, terms: string[] = []) {
   const fixtures = new Map<string, ThreadFixture>();
   const checks = new Map<string, { verdict: string; reason: string; reopened: string[] }>();
+  const unseen: string[] = [];
   const store: ReplayStore = {
     roomsOfThread: async (t) => rooms[t] ?? [],
     termsOf: async () => terms,
     saveFixture: async (i) => void fixtures.set(i.name, i.fixture),
     fixtures: async () => [...fixtures].map(([name, fixture]) => ({ name, fixture })),
-    checkedRun: async (r) => checks.has(r),
+    checkedRun: async (r) => checks.has(r) && checks.get(r)?.verdict !== 'error',
+    unreplayed: async () => unseen,
     saveCheck: async (i) =>
       void checks.set(i.runId, {
         verdict: i.report.verdict,
@@ -38,7 +40,7 @@ function memoryStore(rooms: Record<string, RoomRow[]>, terms: string[] = []) {
         reopened: i.reopened,
       }),
   };
-  return { store, fixtures, checks };
+  return { store, fixtures, checks, unseen };
 }
 
 const readPlanted = async (): Promise<ThreadRow[]> => SYNTHETIC_ROWS;
@@ -137,12 +139,57 @@ describe('core exports the configured threads into its own storage', () => {
 describe('the release replay runs as core’s own step on a shipped release', () => {
   const both = { 'planted-thread-id-1': [ROOM], 'planted-thread-id-2': [ROOM] };
 
-  it('a release touching no room agent file runs nothing and keeps nothing', async () => {
+  it('planted red: a release touching no room agent file runs nothing but leaves a not_required row saying why', async () => {
     const { store, checks, fixtures } = memoryStore(both);
     const out = await run({ store }, { 'issue-b': ['packages/web-v2/src/app.tsx'] });
-    expect(out.outcome).toBeNull();
+    expect(out.outcome?.report.verdict).toBe('not_required');
     expect(out.modelCalls).toEqual([]);
-    expect(checks.size + fixtures.size).toBe(0);
+    expect(fixtures.size).toBe(0);
+    expect(checks.get('run-1')).toMatchObject({ verdict: 'not_required' });
+    expect(checks.get('run-1')?.reason).toContain('touches no room agent file');
+  });
+
+  it('planted red: a release whose issues have no changed paths recorded leaves a not_required row saying so, never nothing', async () => {
+    const { store, checks } = memoryStore(both);
+    await run({ store }, { 'issue-a': [] });
+    expect(checks.get('run-1')?.verdict).toBe('not_required');
+    expect(checks.get('run-1')?.reason).toContain('none has changed paths recorded');
+  });
+
+  it('planted red: a handler failure keeps an error row with the error text, throws, and a retry runs again', async () => {
+    const { store, checks } = memoryStore(both);
+    await expect(
+      run({
+        store,
+        model: async () => {
+          throw new Error('model exploded');
+        },
+      }),
+    ).rejects.toThrow('model exploded');
+    expect(checks.get('run-1')).toMatchObject({ verdict: 'error' });
+    expect(checks.get('run-1')?.reason).toContain('model exploded');
+    const retry = await run({ store });
+    expect(retry.outcome?.report.verdict).toBe('pass');
+    expect(checks.get('run-1')?.verdict).toBe('pass');
+  });
+
+  it('planted red: a configured thread that matches no stored thread is named in a not_run, over a pass of the others', async () => {
+    const { store, checks } = memoryStore({ 'planted-thread-id-1': [ROOM] });
+    await run({ store });
+    expect(checks.get('run-1')?.verdict).toBe('not_run');
+    expect(checks.get('run-1')?.reason).toContain('planted-two');
+    expect(checks.get('run-1')?.reason).toContain('thread_not_found');
+  });
+
+  it('the daily export names the shipped releases no row covers', async () => {
+    const { store, unseen } = memoryStore(both);
+    unseen.push('9.9.9');
+    const warned: unknown[] = [];
+    const { logger } = await import('../lib/logger.js');
+    const spy = vi.spyOn(logger, 'warn').mockImplementation(((o: unknown) => void warned.push(o)) as never);
+    await exportAndNameUnseen({ store, read: readPlanted, threads: THREADS });
+    spy.mockRestore();
+    expect(JSON.stringify(warned)).toContain('9.9.9');
   });
 
   it('reads the fixtures from storage after core exported them, and keeps a pass on the run', async () => {

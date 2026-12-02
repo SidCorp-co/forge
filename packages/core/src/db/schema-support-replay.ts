@@ -19,8 +19,11 @@ import {
 import { projects } from './schema-projects.js';
 import { supportRooms } from './schema-support.js';
 
-/** What a release's replay concluded: `not_required` is never stored (a release touching no room agent file has no row). */
-export const REPLAY_CHECK_VERDICTS = ['pass', 'fail', 'not_run'] as const;
+/**
+ * What a release's replay concluded. Every release the handler is given leaves one row: `not_required`
+ * (no room agent file touched, `reason` says why) and `error` (the handler failed, `reason` is the error).
+ */
+export const REPLAY_CHECK_VERDICTS = ['pass', 'fail', 'not_run', 'not_required', 'error'] as const;
 
 /**
  * One redacted thread fixture per configured thread (`support/reply-replay-threads.ts`): the export step
@@ -50,7 +53,7 @@ export const supportReplayFixtures = pgTable(
 );
 
 /**
- * The replay's conclusion on one release run: pass, fail or not_run, naming the thread and rule of
+ * The replay's conclusion on one release run: pass, fail, not_run, not_required or error, naming the thread and rule of
  * each finding or why nothing ran. `reopened` holds the room-agent issues a fail sent back.
  */
 export const supportReplayChecks = pgTable(
@@ -77,7 +80,7 @@ export const supportReplayChecks = pgTable(
     projectIdx: index('support_replay_checks_project_idx').on(t.projectId, t.checkedAt),
     verdictChk: check(
       'support_replay_checks_verdict_chk',
-      sql`${t.verdict} IN ('pass', 'fail', 'not_run')`,
+      sql`${t.verdict} IN ('pass', 'fail', 'not_run', 'not_required', 'error')`,
     ),
   }),
 );

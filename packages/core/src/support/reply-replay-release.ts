@@ -3,7 +3,7 @@
 // (`issues.merged_paths`); a release that touched a room agent file re-exports the configured real
 // threads into core's storage (`thread-fixture-export.ts`), regenerates their replies with the current
 // prompt over the stored fixtures, has the reply audit judge them (`reply-release-check.ts`), and keeps
-// pass, fail or not_run on the release run (`support_replay_checks`). A fail sends the room-agent issues
+// pass, fail, not_run, not_required or error on the release run (`support_replay_checks`). A fail sends the room-agent issues
 // of the release back to `reopen` through the fail-reopen path (`reply-replay-ports.ts`), naming thread and rule.
 // Nothing here reads a stored message outside the export, holds a credential or blocks a room: core
 // names the failure and a person or a master corrects it where the issue stands again.
@@ -62,10 +62,33 @@ export async function exportReplayThreads(deps: ReplayDeps = {}): Promise<Thread
   });
 }
 
-/** The daily timer's run (`timer-registry.ts`): real room threads kept as redacted replay fixtures in core's storage. */
+/**
+ * The daily timer's run (`timer-registry.ts`): real room threads kept as redacted replay fixtures in
+ * core's storage, and the releases shipped in the last three days that no replay row names, said in the
+ * log: a release the handler never saw is a silence this makes visible.
+ */
 export async function replayExport(): Promise<void> {
-  await exportReplayThreads();
+  await exportAndNameUnseen();
 }
+
+/** `replayExport` with its deps handed in, for a test. */
+export async function exportAndNameUnseen(deps: ReplayDeps = {}): Promise<void> {
+  const report = await exportReplayThreads(deps);
+  const store = deps.store ?? dbReplayStore;
+  const unseen = await store.unreplayed(new Date(Date.now() - UNSEEN_WINDOW_MS));
+  if (unseen.length > 0) {
+    logger.warn(
+      { versions: unseen, latest: unseen[0] },
+      'support: a shipped release has no replay row, so the replay handler never saw it',
+    );
+  }
+  logger.info(
+    { threads: report.map((r) => ({ name: r.name, status: r.status })), unseen: unseen.length },
+    'support: the replay export ran',
+  );
+}
+
+const UNSEEN_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 
 export interface ReplayOutcome {
   report: ReleaseReplayReport;
@@ -75,50 +98,121 @@ export interface ReplayOutcome {
   exported: ThreadExportReport[];
 }
 
+/** Why a release needed no replay, in the words the row keeps. */
+function notRequiredWhy(
+  issueIds: readonly string[],
+  paths: Map<string, string[]>,
+  version: string,
+): string {
+  if (issueIds.length === 0) return `release ${version} carried no issue, so no changed file is known`;
+  const known = [...paths.values()].filter((f) => f.length > 0).length;
+  if (known === 0) {
+    return `release ${version} carried ${issueIds.length} issue(s) and none has changed paths recorded (no box sent them at the merge), so no room agent file can be seen touched`;
+  }
+  return `release ${version} touches no room agent file over ${known} issue(s) with changed paths, so there is nothing to regenerate`;
+}
+
 /**
- * The replay of one shipped release run. Nothing for a release that touched no room agent file; else
- * the export, the check over the stored fixtures, the fail's reopen and the conclusion kept on the run.
- * A run already concluded is answered as it was and nothing runs twice.
+ * The replay of one shipped release run. Every release it is given leaves a row and a log line: not_required
+ * (why), pass, fail, not_run, or error (the handler's own failure, kept and then thrown so the delivery
+ * retries). A run already concluded is answered as it was and nothing runs twice.
  */
 export async function replayOnShip(
   p: { projectId: string; runId: string; version: string; issueIds: readonly string[] },
   deps: ReplayDeps = {},
 ): Promise<ReplayOutcome | null> {
   const store = deps.store ?? dbReplayStore;
-  const paths = await (deps.pathsOf ?? mergedPathsOf)(p.issueIds);
-  const byIssue = [...paths].map(([id, files]) => ({ id, touched: roomAgentTouched(files) }));
-  const named = byIssue.filter((i) => i.touched.length > 0).map((i) => i.id);
-  if (named.length === 0) return null;
-  if (await store.checkedRun(p.runId)) return null;
-  const threads = deps.threads ?? REPLAY_THREADS;
-  const exported = await exportReplayThreads(deps);
-  const report = await releaseReplayCheck({
-    changedFiles: [...paths.values()].flat(),
-    fixtures: await store.fixtures(),
-    model: deps.model ?? deploymentModel,
-    expected: threads.map((t) => t.name),
-    ...(deps.system ? { system: deps.system } : {}),
-  });
-  const reopened: string[] = [];
-  if (report.verdict === 'fail') {
-    const reopen = deps.reopen ?? supportReplay().reopenOnCheckFail;
-    const what = `the replay of the room agent's replies on release ${p.version} failed (${report.reason})`;
-    for (const issueId of named) {
-      if ((await reopen({ issueId, what })) === 'reopened') reopened.push(issueId);
+  const keep = async (report: ReleaseReplayReport, reopened: string[]) => {
+    await store.saveCheck({
+      projectId: p.projectId,
+      runId: p.runId,
+      version: p.version,
+      report,
+      reopened,
+    });
+    logger.info(
+      { runId: p.runId, version: p.version, verdict: report.verdict, reopened: reopened.length },
+      `support: the room agent replay of a release concluded: ${report.verdict}`,
+    );
+  };
+  try {
+    if (await store.checkedRun(p.runId)) return null;
+    const paths = await (deps.pathsOf ?? mergedPathsOf)(p.issueIds);
+    const byIssue = [...paths].map(([id, files]) => ({ id, touched: roomAgentTouched(files) }));
+    const named = byIssue.filter((i) => i.touched.length > 0).map((i) => i.id);
+    if (named.length === 0) {
+      const report: ReleaseReplayReport = {
+        verdict: 'not_required',
+        touched: [],
+        threads: 0,
+        replies: 0,
+        findings: [],
+        reason: notRequiredWhy(p.issueIds, paths, p.version),
+      };
+      await keep(report, []);
+      return { report, named, reopened: [], exported: [] };
     }
+    const threads = deps.threads ?? REPLAY_THREADS;
+    const exported = await exportReplayThreads(deps);
+    const checked = await releaseReplayCheck({
+      changedFiles: [...paths.values()].flat(),
+      fixtures: await store.fixtures(),
+      model: deps.model ?? deploymentModel,
+      expected: threads.map((t) => t.name),
+      ...(deps.system ? { system: deps.system } : {}),
+    });
+    const report = withUnexported(checked, exported);
+    const reopened: string[] = [];
+    if (report.verdict === 'fail') {
+      const reopen = deps.reopen ?? supportReplay().reopenOnCheckFail;
+      const what = `the replay of the room agent's replies on release ${p.version} failed (${report.reason})`;
+      for (const issueId of named) {
+        if ((await reopen({ issueId, what })) === 'reopened') reopened.push(issueId);
+      }
+    }
+    await keep(report, reopened);
+    return { report, named, reopened, exported };
+  } catch (err) {
+    const text = err instanceof Error ? err.message : String(err);
+    logger.error({ err, runId: p.runId, version: p.version }, 'support: the room agent replay of a release failed');
+    try {
+      await store.saveCheck({
+        projectId: p.projectId,
+        runId: p.runId,
+        version: p.version,
+        report: {
+          verdict: 'error',
+          touched: [],
+          threads: 0,
+          replies: 0,
+          findings: [],
+          reason: `the replay handler failed on release ${p.version}: ${text}`.slice(0, 900),
+        },
+        reopened: [],
+      });
+    } catch (saveErr) {
+      logger.error({ err: saveErr, runId: p.runId }, 'support: the replay error could not be kept');
+    }
+    throw err;
   }
-  await store.saveCheck({
-    projectId: p.projectId,
-    runId: p.runId,
-    version: p.version,
-    report,
-    reopened,
-  });
-  logger.info(
-    { runId: p.runId, version: p.version, verdict: report.verdict, reopened: reopened.length },
-    'support: the room agent replay of a release concluded',
-  );
-  return { report, named, reopened, exported };
+}
+
+/**
+ * A configured thread the export did not keep (no room holds its id, two do, or it was refused) is named
+ * by its configured name: a pass over the others becomes not_run, a fail says it besides.
+ */
+function withUnexported(report: ReleaseReplayReport, exported: ThreadExportReport[]): ReleaseReplayReport {
+  const lost = exported.filter((e) => e.status !== 'exported');
+  if (lost.length === 0) return report;
+  const words = lost.map((e) => `${e.name} (${e.status}: ${e.detail ?? 'no detail'})`).join('; ');
+  if (report.verdict === 'pass' || report.verdict === 'not_run') {
+    return {
+      ...report,
+      verdict: 'not_run',
+      reason: `not run in full: configured thread not exported: ${words}; ${report.reason}`.slice(0, 900),
+    };
+  }
+  return { ...report, reason: `${report.reason}; configured thread not exported: ${words}`.slice(0, 900) };
 }
 
 /** A release run's ship is the replay's trigger: core runs it, as a step of its own, no one asks. */

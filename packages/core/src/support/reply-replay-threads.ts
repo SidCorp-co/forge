@@ -21,7 +21,7 @@ export const REPLAY_THREADS: readonly ReplayThread[] = [
   },
   {
     name: 'sidcrm-group',
-    thread: 'Wa9bXf',
+    thread: 'Wa9bXfPdey4M8qz8b',
     label: 'a group thread of a CRM project room',
   },
 ];

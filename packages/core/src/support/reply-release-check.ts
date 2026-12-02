@@ -82,7 +82,7 @@ export function replayUserMessage(fixture: ThreadFixture, replyId: string): stri
   ].join('\n');
 }
 
-export type ReleaseReplayVerdict = 'pass' | 'fail' | 'not_run' | 'not_required';
+export type ReleaseReplayVerdict = 'pass' | 'fail' | 'not_run' | 'not_required' | 'error';
 
 export interface ReleaseReplayReport {
   verdict: ReleaseReplayVerdict;

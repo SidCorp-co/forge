@@ -4439,6 +4439,13 @@
       "when": 1843171200000,
       "tag": "0697_core_runs_the_room_agent_replay_over_redacted_fixtures_it_keeps",
       "breakpoints": true
+    },
+    {
+      "idx": 698,
+      "version": "7",
+      "when": 1843257600000,
+      "tag": "0698_every_release_the_replay_is_given_leaves_a_row_even_a_refused_one",
+      "breakpoints": true
     }
   ]
 }
