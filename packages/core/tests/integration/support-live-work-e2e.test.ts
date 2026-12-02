@@ -10,6 +10,9 @@
  * @direct-test-of packages/core/src/support/keep-moving.ts
  * @direct-test-of packages/core/src/support/live-work-act.ts
  * @direct-test-of packages/core/src/support/stall.ts
+ * @direct-test-of packages/core/src/support/live-ports.ts
+ * @direct-test-of packages/core/src/support-ports.ts
+ * @direct-test-of packages/core/src/runs/snapshot-read.ts
  * @direct-test-of packages/core/src/support/prompt.ts
  * @direct-test-of packages/core/src/support/master-ask-routes.ts
  * @direct-test-of packages/core/src/jobs/held-read.ts
