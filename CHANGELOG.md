@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.892] - 2026-12-02
+
+Room assistant tells handed checks honestly and says the one-team rule once
+
+### Changed
+
+- **A room agent no longer tells a stored row or code read as what a screen shows.** A check handed into its turn is said dated, as what was checked, never as its own; the one-team rule is worded once.
+
 ## [0.4.0-dev.891] - 2026-12-02
 
 Room agent reads live project state and speaks as one team
