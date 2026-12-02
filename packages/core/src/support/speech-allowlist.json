@@ -553,5 +553,25 @@
     "file": "mcp/scenarios-room.ts",
     "text": "told it was received and passed on to nobody",
     "why": "teaches the agent the rule that a file it did not attach is never said to be received; speaks to no one"
+  },
+  {
+    "file": "support/reply-gate.ts",
+    "text": "The master handed it over to the team and the builder placed it again.",
+    "why": "an example of a reply the gate refuses, quoted in agent-facing teaching; not said to a person"
+  },
+  {
+    "file": "support/reply-release-check.ts",
+    "text": "Facts handed to you for this thread:",
+    "why": "heading of the facts block a turn is handed; speaks to no one"
+  },
+  {
+    "file": "support/thread-fixture.ts",
+    "text": "every message, handed-in fact and reply text goes through scrubPersonalData",
+    "why": "a code comment on what the fixture export scrubs; speaks to no one"
+  },
+  {
+    "file": "support/thread-fixture.ts",
+    "text": "handed-in fact ",
+    "why": "label of a fixture field holding facts the turn was handed; speaks to no one"
   }
 ]
