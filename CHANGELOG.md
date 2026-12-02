@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.893] - 2026-12-02
+
+A beta issue closes only when the dev work that delivers it ships
+
+### Fixed
+
+- **A beta issue closes only when the forge-dev work that delivers it ships.** A record issue never closes it, a duplicate fold follows its surviving item, and a close made on a record is taken back with a comment.
+
 ## [0.4.0-dev.892] - 2026-12-02
 
 Room assistant tells handed checks honestly and says the one-team rule once
