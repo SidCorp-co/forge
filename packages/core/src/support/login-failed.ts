@@ -9,20 +9,19 @@ import { db } from '../db/client.js';
 import { agentSessionTurns } from '../db/schema.js';
 import { supportActions } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
+import { loginFailedIn } from './login-failure-text.js';
 import { insertAction, type RoomRow } from './store.js';
 import { postTechnical, technicalChannelOf } from './technical-channel.js';
 import { TOP_LEVEL } from './thread.js';
-
-/** What Claude Code says in place of an answer when the login it reads is no longer good. */
-const LOGIN_FAILED = /login expired|please run \/login/i;
 
 /** The tool a raised login failure is recorded under, and what holds a second raise back. */
 export const LOGIN_FAILED_TOOL = 'login_failed';
 const RAISE_AGAIN_AFTER_MS = 6 * 60 * 60_000;
 
 /**
- * Whether the session's last assistant entry is the login failure: the last one only, so a session
- * that answered after the login was renewed reads clear while the failure stays in its history.
+ * Whether the session's last assistant entry is the login failure (`login-failure-text.ts`): the
+ * last one only, and the failure itself, never a reply that mentions /login, so a session that
+ * answered after the login was renewed reads clear while the failure stays in its history.
  */
 export async function lastTurnFailedLogin(sessionId: string): Promise<boolean> {
   const [last] = await db
@@ -33,7 +32,7 @@ export async function lastTurnFailedLogin(sessionId: string): Promise<boolean> {
     )
     .orderBy(desc(agentSessionTurns.turnIndex))
     .limit(1);
-  return last ? LOGIN_FAILED.test(JSON.stringify(last.content)) : false;
+  return last ? loginFailedIn(last.content) : false;
 }
 
 export const LOGIN_EXPIRED_DETAIL =

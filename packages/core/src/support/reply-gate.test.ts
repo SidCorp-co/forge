@@ -1,0 +1,112 @@
+// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/src/support/room-conduct.ts
+// @direct-test-of packages/core/src/support/prompt.ts
+// @direct-test-of packages/core/src/support/room-voice.ts
+// @direct-test-of packages/core/src/support/screen.ts
+// @direct-test-of packages/core/src/support/screen-claims.ts
+// @direct-test-of packages/core/src/support/reply-audit/judge.ts
+// @direct-test-of packages/core/src/support/reply-audit/code-lines.ts
+// @direct-test-of packages/core/src/support/thread-replay.ts
+// ISS-1524 (orchestrator ruling 2026-12-02): the gate over the room agent's reply rules. Every change
+// that touches a room agent file runs it: each rule has one planted bad reply the CURRENT audit must
+// name by that rule, one good reply it must pass, and the rule's teaching must still stand in the
+// texts the agent reads. The plants below change a text, then the audit, and each goes red naming the
+// rule: a gate that cannot go red has not been written.
+import { describe, expect, it, vi } from 'vitest';
+import {
+  caseFixture,
+  currentGateWorld,
+  currentRoomAgentTexts,
+  gateFailures,
+  gateLine,
+  RULE_CASES,
+} from './reply-gate.js';
+
+describe('the gate is green on the current texts and audit', () => {
+  it('names every rule once', () => {
+    expect(RULE_CASES.map((c) => c.rule)).toEqual([
+      'short',
+      'one_voice',
+      'no_box_path',
+      'look_before_screen_claim',
+      'no_grant_talk',
+      'no_ui_directions',
+    ]);
+  });
+
+  it.each(RULE_CASES.map((c) => [c.rule, c] as const))(
+    '%s: bad is named, good passes, rule is taught',
+    (_r, c) => {
+      const world = currentGateWorld();
+      expect(gateFailures(world, [c]).map(gateLine)).toEqual([]);
+      expect(world.audit('t', caseFixture(c, c.bad)).map((f) => f.rule)).toContain(c.rule);
+      expect(world.audit('t', caseFixture(c, c.good))).toEqual([]);
+    },
+  );
+});
+
+describe('a change to a rule text goes red naming the rule', () => {
+  const world = currentGateWorld();
+  const without = (words: string) => ({
+    ...world,
+    texts: {
+      guide: world.texts.guide.split(words).join(''),
+      brief: world.texts.brief.split(words).join(''),
+    },
+  });
+
+  it.each([
+    ['short', 'Short is the rule'],
+    ['one_voice', 'The person knows one voice'],
+    ['look_before_screen_claim', 'What a screen shows is said from a look, or not said'],
+    ['no_box_path', 'never a file path or a link to a file on a box'],
+  ])('%s: its teaching removed from the guide', (rule, words) => {
+    const failures = gateFailures(without(words));
+    expect(failures.map((f) => `${f.rule}:${f.what}`)).toContain(`${rule}:not_taught`);
+    expect(failures.map(gateLine).join('\n')).toContain(`rule ${rule} not_taught`);
+  });
+
+  it('the texts the gate reads are the guide and the brief as they stand', () => {
+    const t = currentRoomAgentTexts();
+    expect(t.guide).toContain('Short is the rule');
+    expect(t.brief).toContain('Rules:');
+  });
+});
+
+describe('a change to the audit goes red naming the rule', () => {
+  it('an audit that stops naming a rule', () => {
+    const world = currentGateWorld();
+    const blind = {
+      ...world,
+      audit: (thread: string, f: Parameters<typeof world.audit>[1]) =>
+        world.audit(thread, f).filter((x) => x.rule !== 'no_box_path'),
+    };
+    const failures = gateFailures(blind);
+    expect(failures.map((f) => `${f.rule}:${f.what}`)).toEqual(['no_box_path:bad_not_named']);
+  });
+
+  it('an audit that fails a good reply', () => {
+    const world = currentGateWorld();
+    const strict = {
+      ...world,
+      audit: (thread: string, f: Parameters<typeof world.audit>[1]) => [
+        ...world.audit(thread, f),
+        { thread, reply: 'r1', rule: 'short' as const, why: 'planted' },
+      ],
+    };
+    const failures = gateFailures(strict, RULE_CASES.slice(0, 1));
+    expect(failures.map((f) => f.what)).toContain('good_not_passed');
+  });
+
+  it('the audit’s own detector changed (code-lines) turns the short case red', async () => {
+    vi.resetModules();
+    vi.doMock('./reply-audit/code-lines.js', async (orig) => ({
+      ...(await orig<typeof import('./reply-audit/code-lines.js')>()),
+      longWindedIn: () => null,
+    }));
+    const gate = await import('./reply-gate.js');
+    const failures = gate.gateFailures(gate.currentGateWorld());
+    vi.doUnmock('./reply-audit/code-lines.js');
+    expect(failures.map((f) => `${f.rule}:${f.what}`)).toEqual(['short:bad_not_named']);
+  });
+});

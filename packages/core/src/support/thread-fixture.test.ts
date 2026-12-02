@@ -11,7 +11,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { PLANTED, SYNTHETIC_ROWS } from './thread-fixture.fixture.js';
-import { THREAD_FIXTURE_SCHEMA, type ThreadFixture, threadFixtureOf } from './thread-fixture.js';
+import {
+  THREAD_FIXTURE_SCHEMA,
+  type ThreadFixture,
+  type ThreadRow,
+  threadFixtureOf,
+} from './thread-fixture.js';
 import { boxPathIn, replayFindings, replayLine } from './thread-replay.js';
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), '../../tests/fixtures/room-threads');
@@ -79,6 +84,52 @@ describe('the export masks (criterion 4)', () => {
       }),
     ).toThrow(/^the thread fixture's m1 text still holds a secret shape/);
     vi.doUnmock('@forge/observability');
+  });
+});
+
+describe('the export masks a name that carries no label (ISS-1524)', () => {
+  // planted names: a surname scrubPersonalData does not list, a given name alone, an English name
+  const plantedNames = ['Khương Thị Mai', 'Tuấn', 'John Smith', 'Aroha Ngata']; // i18n-allow: planted Vietnamese and English names, to prove they are masked
+  const row = (text: string): ThreadRow => ({
+    kind: 'message_in',
+    actorKind: 'member',
+    actorKey: 'acct-planted-2',
+    tool: null,
+    input: { text },
+    externalId: 'chat-msg-planted-2',
+    turnId: null,
+    createdAt: new Date(Date.UTC(2026, 0, 1, 9, 0, 0)),
+  });
+  const textsOf = (text: string) =>
+    threadFixtureOf({ rows: [row(text)], roomKind: 'support', label: 'x', synthetic: true })
+      .messages[0]?.text ?? '';
+
+  it.each([
+    'Cảm ơn Khương Thị Mai đã giúp em.', // i18n-allow: planted
+    'Please ask John Smith and Aroha Ngata about the order.',
+    'Chào em, gửi anh Tuấn giúp em nhé.', // i18n-allow: planted
+  ])('masks every planted name in: %s', (text) => {
+    const out = textsOf(text);
+    for (const name of plantedNames) {
+      for (const word of name.split(' ')) expect(out).not.toContain(word);
+    }
+  });
+
+  it('keeps what is no name: a sentence opening, an acronym, a product term, a camel-case word', () => {
+    expect(textsOf('The API of AdminHub on Forge rejects my sign-in. Please look.')).toBe(
+      'The API of AdminHub on Forge rejects my sign-in. Please look.',
+    );
+  });
+
+  it('counts the names it masked in the fixture’s own redactions', () => {
+    const f = threadFixtureOf({
+      rows: [row('Ask John Smith about it.')],
+      roomKind: 'support',
+      label: 'x',
+      synthetic: true,
+    });
+    expect(f.masking.redactions.name).toBe(1);
+    expect(f.masking.text).toContain('capitalised');
   });
 });
 

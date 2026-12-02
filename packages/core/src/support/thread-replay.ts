@@ -1,14 +1,27 @@
 // The replay check over redacted room threads (ISS-1524): each reply a fixture records is read against
 // the rules the reply audit already names (`reply-audit/judge.ts`): short, one voice, nothing shown
-// as a place on a box, and a look at a screen before a claim of what it shows. It names the thread
+// as a place on a box, a look at a screen before a claim of what it shows, and the lines code tells
+// of a reply on its own (grant talk, a direction to press something). It names the thread
 // and the rule it broke, so a change to the room agent that would make a recorded reply a failure
 // shows in the gate. It teaches; it blocks no reply and rewrites none.
 
-import { longWindedIn, screenClaimIn } from './reply-audit/code-lines.js';
+import {
+  grantTalkIn,
+  longWindedIn,
+  screenClaimIn,
+  uiDirectionIn,
+  workaroundIn,
+} from './reply-audit/code-lines.js';
 import { NAMES_THE_HAND } from './room-voice.js';
 import { THREAD_FIXTURE_SCHEMA, type ThreadFixture } from './thread-fixture.js';
 
-export type ReplayRule = 'short' | 'one_voice' | 'no_box_path' | 'look_before_screen_claim';
+export type ReplayRule =
+  | 'short'
+  | 'one_voice'
+  | 'no_box_path'
+  | 'look_before_screen_claim'
+  | 'no_grant_talk'
+  | 'no_ui_directions';
 
 export interface ReplayFinding {
   /** The fixture's name: its file, the thread the replay names. */
@@ -44,6 +57,11 @@ export function replayFindings(thread: string, fixture: ThreadFixture): ReplayFi
     if (hand) add('one_voice', `it names "${hand}": the person knows one voice, the agent's`);
     const path = boxPathIn(r.text);
     if (path) add('no_box_path', `it shows "${path}", a place on a box no person can open`);
+    const grant = grantTalkIn(r.text);
+    if (grant) add('no_grant_talk', `it says "${grant}": the room never hears of its grants`);
+    const direction =
+      uiDirectionIn(r.text, fixture.roomKind === 'operations') ?? workaroundIn(r.text);
+    if (direction) add('no_ui_directions', `it sends a person to "${direction}" on a screen`);
     const claim = screenClaimIn(r.text);
     if (claim && r.looks === 0) {
       add(

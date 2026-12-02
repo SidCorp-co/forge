@@ -15,7 +15,7 @@ export const THREAD_FIXTURE_SCHEMA = 'forge.room-thread-fixture/1';
 
 /** How each field of a fixture was masked, stated in every fixture so a reader needs no other record. */
 export const THREAD_FIXTURE_MASKING = {
-  text: 'every message, handed-in fact and reply text goes through scrubPersonalData (@forge/observability): secret shapes, email addresses, phone/id/card numbers and names are replaced by placeholders ([Filtered], [email], [number], [name])',
+  text: 'every message, handed-in fact and reply text goes through scrubPersonalData (@forge/observability): secret shapes, email addresses, phone/id/card numbers and names are replaced by placeholders ([Filtered], [email], [number], [name]); then every run of two or more capitalised words, and every capitalised word inside a sentence, that is not a known product term is replaced by [name] (a name with no label or listed surname leaks nowhere; it also masks a capitalised product or place name and a heading, and leaves unmasked only a single name that opens a sentence)',
   members:
     'a member account id and display name are replaced by member-N, numbered by first message in the thread',
   ids: 'chat message ids, thread and turn ids are replaced by aliases (m1.., turn-1..); the room, its rid and every project id are dropped',
@@ -81,6 +81,69 @@ export interface ThreadRow {
   createdAt: Date;
 }
 
+// terms that are no person: the product's own names, browsers and weekdays/months a message may carry
+const KNOWN_TERMS: ReadonlySet<string> = new Set([
+  'Forge',
+  'Claude',
+  'Code',
+  'Chrome',
+  'Firefox',
+  'Safari',
+  'Edge',
+  'Google',
+  'GitHub',
+  'GitLab',
+  'Slack',
+  'Zalo',
+  'Facebook',
+  'Shopify',
+  'WordPress',
+  'Cloudflare',
+  'Coolify',
+  'Docker',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+  'January',
+  'February',
+  'March',
+  'April',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+]);
+
+const CAP_WORD = "(?<![\\p{L}\\p{M}\\d_'’-])\\p{Lu}[\\p{Ll}\\p{M}]+(?![\\p{L}\\p{M}\\d_:=])";
+const CAP_RUN = new RegExp(`${CAP_WORD}(?:[^\\S\\n]+${CAP_WORD})*`, 'gu');
+const OPENS_SENTENCE = /(?:^|[.!?…:\n])[\s"'“”‘’([«*•-]*(?:\d+[.)]\s*)?$/u;
+
+/**
+ * Masks what scrubPersonalData cannot know: a person's name with no label and no listed surname
+ * (a Vietnamese or English one alike). Every run of two or more capitalised words is a name, and so
+ * is a single capitalised word inside a sentence; a known product term, an acronym and a camel-case
+ * word are not. The trade, chosen: it over-masks a capitalised product, place or heading; it leaves
+ * only a single name opening a sentence, which no rule tells from the sentence's first word.
+ */
+export function maskNames(text: string, onName: () => void): string {
+  return text.replace(CAP_RUN, (run: string, at: number) => {
+    const words = run.split(/[^\S\n]+/u);
+    if (words.every((w) => KNOWN_TERMS.has(w))) return run;
+    // an earlier placeholder, `[Filtered]`, is already masked
+    if (text[at - 1] === '[' && text[at + run.length] === ']') return run;
+    if (words.length === 1 && OPENS_SENTENCE.test(text.slice(0, at))) return run;
+    onName();
+    return '[name]';
+  });
+}
+
 const textOf = (input: unknown, key: string): string => {
   const v = (input as Record<string, unknown> | null)?.[key];
   return typeof v === 'string' ? v : '';
@@ -106,6 +169,9 @@ export function threadFixtureOf(input: {
       redactions[k] =
         (redactions[k] ?? 0) + (out.redactions[k as keyof typeof out.redactions] ?? 0);
     }
+    out.text = maskNames(out.text, () => {
+      redactions.name = (redactions.name ?? 0) + 1;
+    });
     if (containsSecret(out.text)) {
       throw new Error(
         `the thread fixture's ${where} still holds a secret shape after the scrub; nothing was written. Add its shape to @forge/observability's secret patterns, then export again.`,

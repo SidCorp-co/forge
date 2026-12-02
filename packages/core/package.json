@@ -40,6 +40,7 @@
     "contracts:generate": "tsx src/contracts-generate.ts",
     "cards:stamp": "tsx src/mcp/card-stamp.ts",
     "support:export-thread": "tsx --env-file-if-exists=.env src/support/thread-fixture-export.ts",
+    "support:release-check": "tsx --env-file-if-exists=.env src/support/reply-release-check.ts",
     "storage:migrate-uploads": "node --env-file-if-exists=.env dist/integrations/storage/migrate-uploads.js",
     "oasdiff:fetch": "tsx src/ecosystem/contract/oasdiff-fetch.ts node_modules/.cache/oasdiff",
     "db:generate": "drizzle-kit generate",

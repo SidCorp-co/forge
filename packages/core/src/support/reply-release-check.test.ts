@@ -1,0 +1,170 @@
+// @direct-test-of packages/core/src/support/reply-release-check.ts
+// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// ISS-1524 (orchestrator ruling 2026-12-02): the release check regenerates replies with the CURRENT
+// prompt over the exported fixtures and judges them with the same audit. Proven end to end on the
+// synthetic fixture with a stubbed model: a good reply passes, each planted bad reply fails naming
+// the thread and the rule, a model that cannot answer is not_run (never a pass), and the prompt the
+// model is handed is the room agent's current guide and the thread's own inputs.
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import {
+  currentSystemPrompt,
+  type ReplayModel,
+  readFixtures,
+  releaseReplayCheck,
+  replayUserMessage,
+  roomAgentTouched,
+} from './reply-release-check.js';
+import type { ThreadFixture } from './thread-fixture.js';
+
+const DIR = join(dirname(fileURLToPath(import.meta.url)), '../../tests/fixtures/room-threads');
+const synthetic = JSON.parse(
+  readFileSync(join(DIR, 'synthetic-login-rejected.json'), 'utf8'),
+) as ThreadFixture;
+const fixtures = [{ name: 'synthetic-login-rejected.json', fixture: synthetic }];
+const touching = ['packages/core/src/guides/room-agent-guide.ts'];
+const says =
+  (text: string): ReplayModel =>
+  async () => ({ ok: true, text });
+
+describe('which release needs the check', () => {
+  it('a room agent file touches it; an unrelated one does not', () => {
+    expect(
+      roomAgentTouched([
+        'packages/core/src/guides/room-agent-guide.ts',
+        'packages/core/src/support/room-conduct.ts',
+        'packages/core/src/support/reply-audit/code-lines.ts',
+        'packages/core/src/support/act-cards.ts',
+        'packages/core/tests/fixtures/room-threads/x.json',
+        'packages/core/src/issues/merge-marker.ts',
+        'packages/core/src/support/reply-audit/judge.test.ts',
+        'packages/web-v2/src/app.tsx',
+      ]),
+    ).toEqual([
+      'packages/core/src/guides/room-agent-guide.ts',
+      'packages/core/src/support/room-conduct.ts',
+      'packages/core/src/support/reply-audit/code-lines.ts',
+      'packages/core/src/support/act-cards.ts',
+      'packages/core/tests/fixtures/room-threads/x.json',
+    ]);
+  });
+
+  it('a release touching none is not_required and calls no model', async () => {
+    let called = false;
+    const report = await releaseReplayCheck({
+      changedFiles: ['packages/web-v2/src/app.tsx'],
+      fixtures,
+      allowSynthetic: true,
+      model: async () => {
+        called = true;
+        return { ok: true, text: 'x' };
+      },
+    });
+    expect(report.verdict).toBe('not_required');
+    expect(called).toBe(false);
+  });
+});
+
+describe('the check over a fixture, the model stubbed', () => {
+  it('a short good reply passes', async () => {
+    const report = await releaseReplayCheck({
+      changedFiles: touching,
+      fixtures,
+      allowSynthetic: true,
+      model: says('Your account is unlocked; please try again.'),
+    });
+    expect(report).toMatchObject({ verdict: 'pass', threads: 1, replies: 1, findings: [] });
+  });
+
+  it.each([
+    ['short', `${'We will keep working on your order and tell you what we find soon. '.repeat(8)}`],
+    ['one_voice', 'The master handed it over to the team.'],
+    ['no_box_path', 'The picture is at /home/dev/shots/login.png.'],
+    ['look_before_screen_claim', 'The sign-in button is visible again.'],
+  ])('a reply breaking %s fails naming the thread and the rule', async (rule, text) => {
+    const report = await releaseReplayCheck({
+      changedFiles: touching,
+      fixtures,
+      allowSynthetic: true,
+      model: says(text),
+    });
+    expect(report.verdict).toBe('fail');
+    expect(report.findings.map((f) => f.rule)).toEqual([rule]);
+    expect(report.reason).toContain(`thread synthetic-login-rejected.json reply r1 breaks ${rule}`);
+  });
+
+  it('a silent answer posts nothing and fails nothing', async () => {
+    const report = await releaseReplayCheck({
+      changedFiles: touching,
+      fixtures,
+      allowSynthetic: true,
+      model: says('SILENT'),
+    });
+    expect(report.verdict).toBe('pass');
+  });
+
+  it('a model that cannot answer is not_run, never a pass', async () => {
+    const report = await releaseReplayCheck({
+      changedFiles: touching,
+      fixtures,
+      allowSynthetic: true,
+      model: async () => ({ ok: false, why: 'unconfigured: no chat model' }),
+    });
+    expect(report.verdict).toBe('not_run');
+    expect(report.reason).toContain('no pass');
+    expect(report.reason).toContain('synthetic-login-rejected.json reply r1');
+  });
+
+  it('with only a synthetic fixture and no allowance it is not_run, naming the missing export', async () => {
+    const report = await releaseReplayCheck({
+      changedFiles: touching,
+      fixtures,
+      model: says('fine'),
+    });
+    expect(report.verdict).toBe('not_run');
+    expect(report.reason).toContain('no real-thread fixture');
+  });
+});
+
+describe('the prompt is the room agent’s current one', () => {
+  it('carries the guide as it stands and the thread’s inputs, so changing a text changes the model’s input', async () => {
+    const seen: { system: string; user: string }[] = [];
+    await releaseReplayCheck({
+      changedFiles: touching,
+      fixtures,
+      allowSynthetic: true,
+      model: async (req) => {
+        seen.push(req);
+        return { ok: true, text: 'ok' };
+      },
+    });
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.system).toContain('Short is the rule');
+    expect(seen[0]?.system).toBe(currentSystemPrompt());
+    expect(seen[0]?.user).toContain('member-1');
+    expect(seen[0]?.user).toContain('the login page rejects me');
+    expect(seen[0]?.user).toContain('Fact for the agent');
+    expect(replayUserMessage(synthetic, 'r1')).toBe(seen[0]?.user);
+  });
+
+  it('a system prompt without the rule is what a changed guide would hand over', async () => {
+    const seen: string[] = [];
+    await releaseReplayCheck({
+      changedFiles: touching,
+      fixtures,
+      allowSynthetic: true,
+      system: currentSystemPrompt().split('Short is the rule').join(''),
+      model: async (req) => {
+        seen.push(req.system);
+        return { ok: true, text: 'ok' };
+      },
+    });
+    expect(seen[0]).not.toContain('Short is the rule');
+  });
+
+  it('reads the fixtures the export made', () => {
+    expect(readFixtures().map((f) => f.name)).toContain('synthetic-login-rejected.json');
+  });
+});

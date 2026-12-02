@@ -4,7 +4,7 @@
   "label": "SYNTHETIC: a planted login thread, made by the export over invented data",
   "roomKind": "support",
   "masking": {
-    "text": "every message, handed-in fact and reply text goes through scrubPersonalData (@forge/observability): secret shapes, email addresses, phone/id/card numbers and names are replaced by placeholders ([Filtered], [email], [number], [name])",
+    "text": "every message, handed-in fact and reply text goes through scrubPersonalData (@forge/observability): secret shapes, email addresses, phone/id/card numbers and names are replaced by placeholders ([Filtered], [email], [number], [name]); then every run of two or more capitalised words, and every capitalised word inside a sentence, that is not a known product term is replaced by [name] (a name with no label or listed surname leaks nowhere; it also masks a capitalised product or place name and a heading, and leaves unmasked only a single name that opens a sentence)",
     "members": "a member account id and display name are replaced by member-N, numbered by first message in the thread",
     "ids": "chat message ids, thread and turn ids are replaced by aliases (m1.., turn-1..); the room, its rid and every project id are dropped",
     "times": "absolute times are dropped; each item carries seconds since the thread opened (offsetSeconds)",
