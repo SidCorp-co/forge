@@ -31,9 +31,8 @@ describe('the room agent is taught to read the live work, act first and speak as
       'what support.system reads of the live work this turn',
       'act first with support.keep_moving',
       "put what only a person can settle to the project's decider with support.raise_owed as a short choice with your recommendation",
-      'then say once the state of the work, what you did and when the next result comes',
-      'never name a master, a team or a hand-off, and never a run, a tool or anyone as the cause or as late',
-      'say sorry once at most',
+      'then say once the state of the work, what you did and when the next result comes, in the one voice above',
+      'speak as one team: never name a master, a run, a tool or a hand-off as the cause or as who is late, never blame, apologise once at most',
       '### `support.system`',
       '### `support.keep_moving`',
     ]) {

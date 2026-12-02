@@ -190,8 +190,8 @@ describe('ISS-1516: work that stands still is handed to the agent before anyone 
     expect(note, JSON.stringify(stalled.notes)).toBeDefined();
     expect(note).toContain('work is held and waits to be put back');
     expect(note).toContain('support.keep_moving { do: redispatch, job, message }');
-    expect(note).toContain('never name a master, a team or a hand-off');
-    expect(note).toContain('sorry once at most');
+    expect(note).toContain('speak as one team: never name a master, a run, a tool or a hand-off');
+    expect(note).toContain('apologise once at most');
   });
 });
 

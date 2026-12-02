@@ -1535,9 +1535,9 @@
     "by": "ISS-1251"
   },
   "support.ask_master": {
-    "hash": "dad371ed9c593b2a",
-    "on": "2026-11-28",
-    "by": "ISS-1483"
+    "hash": "3aee85c604b62004",
+    "on": "2026-12-02",
+    "by": "ISS-1516"
   },
   "support.ask_owner": {
     "hash": "422bb134510c6fe0",
@@ -1810,7 +1810,7 @@
     "by": "ISS-1251"
   },
   "support.system": {
-    "hash": "c0694e963acbd36f",
+    "hash": "cb05e05fcdb27094",
     "on": "2026-12-02",
     "by": "ISS-1516"
   },
