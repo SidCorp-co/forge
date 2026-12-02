@@ -435,7 +435,7 @@ describe('the one-team voice the room agent follows (ISS-1516)', () => {
 
   it('is the rule the guide teaches, with the authority to keep work moving, and no old line stands beside it', () => {
     expect(guide).toContain(NEVER_NAME_THE_HAND);
-    expect(guide).toMatch(/wake or nudge its team, hand over a decision the room made/);
+    expect(guide).toMatch(/wake or nudge what has stalled, carry a decision the room made into the work/);
     expect(guide).toContain('as a short choice with your recommendation');
     expect(guide).not.toContain('never name a master, a team or a hand-off');
     expect(guide.split('never name a master').length).toBe(2);
