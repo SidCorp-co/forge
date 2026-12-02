@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.899] - 2026-12-02
+
+Every release now leaves a room-agent replay record
+
+### Fixed
+
+- **Every release the replay is handed now leaves a row.** One touching no room agent file records why, a failure records its error, an unmatched configured thread is named, and the daily export names releases with no row.
+
 ## [0.4.0-dev.898] - 2026-12-02
 
 Core runs the room thread export and the per-release replay of room-agent replies
