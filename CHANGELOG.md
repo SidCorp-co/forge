@@ -9,6 +9,22 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.891] - 2026-12-02
+
+Room agent reads live project state and speaks as one team
+
+### Added
+
+- **A room agent can now read its project's live work and keep it moving.** support.system reads it fresh, naming what it could not read; support.keep_moving wakes, hands on a decision, places or puts held work back.
+
+### Changed
+
+- **A room agent speaks as one team and lays replies out in lines.** The voice rule and VISION say it once, the Rocket.Chat door teaches a layout, and a turn ending on a question with no park is told it.
+
+### Fixed
+
+- **The morning wait reminder's bell title no longer carries a raw project name.** It goes through the room word rule like every other title a room reads.
+
 ## [0.4.0-dev.890] - 2026-12-01
 
 The mockups guide no longer says a person agrees on a mockup
