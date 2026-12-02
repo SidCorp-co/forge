@@ -47,7 +47,7 @@ export const linksOnWeb = (web: string): string =>
  * map names the situation once, so the agent reaches for it.
  */
 export const SHOW_HOW =
-  '- When you tell someone how to do something or what a feature looks like: look first (support.look), say only what you saw, in words; never promise a file or guide.';
+  '- When you tell someone how to do something or what a feature looks like: look first (support.look), post the marked picture, then numbered steps; promise no file.';
 
 /**
  * A dead Forge tool set is told apart from a dead core (ISS-1480): Claude Code never reconnects a

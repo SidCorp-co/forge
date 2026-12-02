@@ -12,7 +12,7 @@ export const REPLY_CARD = {
   situations: [
     {
       when: 'a message asks you something or reports a problem',
-      do: "post one result in the asker's thread with support.reply { thread, text, why }, in the language they wrote in, short, mentioning at most one person, by username",
+      do: "post one result in the asker's thread with support.reply { thread, text, shots?, why }, in the language they wrote in, short (a line, bullets or numbered steps; one question), mentioning at most one person, by username",
       watch:
         'In a group the product’s users read, a Forge issue key, MR number, variable name, sha or credential word is refused SUPPORT_INTERNAL_CODE.',
     },
@@ -25,7 +25,7 @@ export const REPLY_CARD = {
     'A message is acknowledged by a reaction (support.react), never by a line saying you are checking; a matter asking nothing of the person stays silent until done, then ONE message: cause, what was done, what they must do.',
     // ISS-1354 (FB-763): three failed audits after ISS-1329 taught reading first, at a line the agent did not read as it wrote
     // ISS-1356 (owner 2026-11-19): a menu item confirmed to a PGPrints user from a master's post, not a look
-    'What a screen shows (a button, menu item, field, page) is said only from a look this turn (support.look), its picture posted with shots; where you cannot look, say so once with what you need from the person, never a progress line, never the thing anyway.',
+    'What a screen shows (a button, menu item, field, page) is said only from a look this turn (support.look), its picture, the exact spot marked, posted with shots; where you cannot look, say so in one line naming what is missing, never the thing anyway.',
     // ISS-1416 (FB-824): "not enabled yet" and "still off" stated from reads a turn old, which "or said to be from an earlier read and when" let stand
     // ISS-1430 (FB-831, L-167): "as of 11:02 UTC" restated an earlier read, which the audit fails dated or not
     'A live setting, behaviour or issue or release status is said from a read this turn or a check you were given, else not confirmed now; an act only asked for (a deploy requested) is said as asked, never “is deploying” or “is live”. An issue is closed once released. Each step names who, never “em”.',

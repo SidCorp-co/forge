@@ -315,7 +315,7 @@ const inputSchema = z.strictObject({
   job: supportKeepMovingRequestSchema.shape.job,
   // a look at a screen (ISS-1356): the fields its act takes beside the ones above
   ...supportLookRequestSchema
-    .pick({ path: true, viewport: true, as: true, box: true, step: true, close: true })
+    .pick({ path: true, viewport: true, as: true, box: true, step: true, close: true, mark: true })
     .partial().shape,
   shots: supportReplyRequestSchema.shape.shots, // a look's pictures, posted after a reply's text (ISS-1386)
   // a field two acts' requests both take, each judged by its own act's request: a record's or a
@@ -381,7 +381,7 @@ const SIGNATURES = [
   'agree { thread, proposal, message, decision?: agree | decline }',
   'link { thread, member }',
   'read { name, args?, thread?, check? }',
-  'image { message, n?, thread? }',
+  'image { message?, n?, thread? }',
   'promise { thread, issue, environment, asker?, project? }',
   'owner_consent { thread, message, decision: give | withdraw, product? }',
   'owner_act { thread, message, tool, args?, agreement? }',
@@ -401,7 +401,7 @@ const SIGNATURES = [
   'reference_propose { kind, url, why, areas, evidence, title?, priority?, followReleases?, project? }',
   'term { thread, message, slug, title, means, module, quote, aliases?, anchor?, project? }',
   'keep { thread, topic, concerns: project | problem | user, title, learned, scope, recheckWhen, project? }',
-  'look { thread, environment?, path?, viewport?: desktop | phone, as?, box?, step?, close? } (a first look names environment; a look again names box)',
+  'look { thread, environment?, path?, viewport?: desktop | phone, as?, box?, step?, mark?, close? } (a first look names environment; a look again names box)',
   'react { thread, message, emoji: eyes | hourglass_flowing_sand | white_check_mark | thumbsup }',
   'attach_file { message, n?, thread?, attachTo: ISS-n | FB-n, project? }',
   'file_text { message, n?, thread? }',
@@ -481,6 +481,8 @@ export const forgeSupportTool: ContextScopedMcpToolFactory = (ctx) => ({
       { rid },
     );
     if (!out.ok) return refusedAnswer(out.refusals, 'SUPPORT_REFUSED');
-    return action === 'image' ? imageAnswer(out.value as ImageRead) : out.value;
+    return action === 'image' && 'dataBase64' in (out.value as object)
+      ? imageAnswer(out.value as ImageRead)
+      : out.value;
   },
 });

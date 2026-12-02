@@ -27,6 +27,7 @@ import {
   readProjectDocument,
   sitesOf,
 } from '../project-config/index.js';
+import { markNamesSpot, markResultOf, markScript, unmarkScript } from './look-mark.js';
 import { keepShot, signInBox } from './look-session.js';
 import { namedProject } from './ops-scope.js';
 import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
@@ -36,6 +37,9 @@ export type LookActInput = { action: 'look' } & SupportLookRequest;
 
 /** How much of a snapshot a look answers; the rest is cut and says so. */
 const SNAPSHOT_SHOWN = 12_000;
+
+/** How long a marked look waits for the browser to paint its overlay before the picture is taken. */
+const MARK_SETTLE_MS = 1_200;
 
 /** Each environment of the project with an address, by name, and every origin its sites serve. */
 async function environmentsWithAddress(
@@ -232,10 +236,34 @@ export async function lookAct(
     const done = await boxStep('/box', () => agentAct(actor, boxId, command));
     return done.ok && done.value.act.state === 'done' ? (done.value.act.stdout ?? '') : null;
   };
+  // a mark (ISS-1522) is drawn in the box's browser before the picture is taken and taken off after
+  let marked: { blurred: number } | null = null;
+  if (input.mark) {
+    if (!markNamesSpot(input.mark) && (input.mark.blur ?? []).length === 0) {
+      return no(
+        'SUPPORT_LOOK_MARK_MISSED',
+        '/mark',
+        'a mark names its spot by `selector` or by `at` { x, y, width, height }, or what to hide with `blur`. Nothing was marked.',
+      );
+    }
+    const drawn = markResultOf(await read(['eval', markScript(input.mark)]));
+    if (!drawn || (markNamesSpot(input.mark) && !drawn.marked)) {
+      await read(['eval', unmarkScript()]);
+      return no(
+        'SUPPORT_LOOK_MARK_MISSED',
+        '/mark',
+        `${drawn?.why ?? 'the box did not answer the mark'}: read the snapshot, name an element that is on the screen, and look again. No picture was kept.`,
+      );
+    }
+    marked = { blurred: drawn.blurred };
+    // the stream hands the newest frame, which may predate the overlay
+    await new Promise((resolve) => setTimeout(resolve, MARK_SETTLE_MS));
+  }
   const at = (await read(['get', 'url']))?.trim() || null;
   const snapshot = await read(['snapshot']);
   const shot = (await read(['screenshot']))?.trim() || null;
   const picture = await keepShot(room, boxId);
+  if (marked) await read(['eval', unmarkScript()]);
   const closed =
     input.close === true && (await boxStep('/close', () => closeBox(boxId, actor))).ok === true;
   await insertAction({
@@ -250,6 +278,7 @@ export async function lookAct(
       box: boxId,
       ...(environment ? { environment } : {}),
       ...(input.step ? { step: input.step } : {}),
+      ...(marked ? { mark: input.mark?.kind ?? 'box', blurred: marked.blurred } : {}),
       ...(signedIn ? { as: signedIn.actor } : {}),
     },
     // the actor's name and whether it signed in, never its session (ISS-1386)
@@ -271,6 +300,7 @@ export async function lookAct(
       snapshot: snapshot === null ? null : cut(snapshot, SNAPSHOT_SHOWN),
       shot,
       picture,
+      ...(marked ? { marked: { kind: input.mark?.kind ?? 'box', blurred: marked.blurred } } : {}),
       signIn: signedIn,
       watch,
       closed,

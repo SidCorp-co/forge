@@ -10,14 +10,12 @@ describe('the Rocket.Chat door teaches how to lay a reply out', () => {
   const text = ROCKETCHAT_DOOR_LAYER.text;
 
   it('puts the answer first, breaks a long reply into lines, and names the choice and bold forms', () => {
-    expect(text).toContain('never as one block of prose');
-    expect(text).toContain('the answer first, on its own line');
-    expect(text).toContain(
-      'past about two sentences, short lines or "- " items with a blank line between parts',
-    );
-    expect(text).toContain(
-      'a choice as numbered options, one per line, your recommendation marked',
-    );
+    expect(text).toContain('never as one block of prose, and short');
+    expect(text).toContain('the answer first, on its own line (a confirmation is that one line)');
+    expect(text).toContain('an explanation as "- " items with a blank line between parts');
+    expect(text).toContain('a process as numbered steps, one per line, or A → B → C');
+    expect(text).toContain('no paragraph past 3 lines');
+    expect(text).toContain('at most one question, as numbered options, your recommendation marked');
     expect(text).toContain('*bold* only for the one thing to act on');
     expect(text).toContain('no headers, no tables');
   });

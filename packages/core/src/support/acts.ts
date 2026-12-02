@@ -45,7 +45,7 @@ import { type FileTextActInput, fileAct } from './file-text.js';
 import type { AttachFileActInput } from './files.js';
 import { agreeTo } from './fixes.js';
 import { abilityRefusal, grantsOf, supportConfigOf } from './grants.js';
-import { readImage } from './images.js';
+import { readOrListImages } from './images.js';
 import { type KeepActInput, keepAct } from './keep-act.js';
 import type { KeepMovingActInput } from './keep-moving.js';
 import { endLastResortWait } from './last-resort.js';
@@ -179,7 +179,12 @@ export type SupportActInput =
       decision?: 'agree' | 'decline' | undefined;
     }
   | { action: 'link'; thread: string; member: string }
-  | { action: 'image'; message: string; n?: number | undefined; thread?: string | undefined }
+  | {
+      action: 'image';
+      message?: string | undefined;
+      n?: number | undefined;
+      thread?: string | undefined;
+    }
   | ({ action: 'secret_link' } & SupportSecretLinkRequest)
   | ({ action: 'promise' } & SupportPromiseRequest)
   | ({ action: 'owner_consent' } & SupportOwnerConsentRequest)
@@ -383,7 +388,7 @@ async function act(
       return runRead(room, request);
     }
     case 'image':
-      return readImage(room, { message: input.message, n: input.n });
+      return readOrListImages(room, input);
     case 'secret_link': {
       const { action: _, ...request } = input;
       return secretLink(room, request);

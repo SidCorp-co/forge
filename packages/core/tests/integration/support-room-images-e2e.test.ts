@@ -350,3 +350,51 @@ describe('ISS-1327: a record carries only the pictures it names', () => {
     expect(attached.map((a) => a.name)).toEqual(['four.png', 'two.png']);
   });
 });
+
+// ISS-1522 (owner 2026-12-02, AdminHub-Support, PGPrints mapping): a message's head names only its own
+// pictures, so two screenshots posted earlier in the thread were read by nobody and the answer came
+// from code. `support.image { thread }` lists every picture the thread holds, each with its read.
+describe("ISS-1522: the thread's earlier pictures are listed to the session by a tool it can call", () => {
+  it('lists every picture of the thread, an earlier message’s included, and refuses a call naming neither message nor thread', async () => {
+    await w.settleWarm();
+    const opened = await chat.sayWithImages(w.chat.alice, 'Mapping đang trống', [
+      { name: 'empty-mapping.png', mime: 'image/png', bytes: PNG_BYTES },
+    ]);
+    await w.settleWarm();
+    let listed: Answer | null = null;
+    let neither: Answer | null = null;
+    let bare: Answer | null = null;
+    w.box.model = async (turn, act) => {
+      for (const m of turn.messages) {
+        if (m.from === 'forge' || !m.text.includes('tab đâu rồi')) continue;
+        listed = (await act({ action: 'image', thread: m.thread })) as Answer;
+        neither = (await act({ action: 'image' })) as Answer;
+      }
+      bare = listed;
+    };
+    // a later message of the thread carries no picture of its own
+    await w.chat.say(w.chat.bob, 'tab đâu rồi?', opened.id);
+    await expect.poll(() => neither, { timeout: 20_000 }).not.toBeNull();
+    const got = listed as unknown as Answer;
+    expect(bare).not.toBeNull();
+    expect(got.isError, JSON.stringify(got)).toBeFalsy();
+    expect(got, JSON.stringify(got)).toMatchObject({
+      thread: opened.id,
+      count: 1,
+      pictures: [
+        {
+          message: opened.id,
+          n: 1,
+          mime: 'image/png',
+          read: `support.image { message: "${opened.id}", n: 1 }`,
+        },
+      ],
+    });
+    // the writer's file name rides nowhere in the list
+    expect(JSON.stringify(got)).not.toContain('empty-mapping.png');
+    expect(refusalCodes(neither as unknown as Answer), JSON.stringify(neither)).toEqual([
+      'SUPPORT_IMAGE_UNKNOWN',
+    ]);
+    expect(JSON.stringify(neither)).toContain('or only the `thread`');
+  });
+});

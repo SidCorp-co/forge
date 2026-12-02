@@ -200,6 +200,76 @@ async function readableMessage(
   return { ok: true, value: { ...found, from } };
 }
 
+/** One picture of a thread as its list names it: who posted it and when, and the read that opens it. */
+export interface ThreadPicture {
+  message: string;
+  n: number;
+  from: string;
+  at: string;
+  mime: string;
+  read: string;
+}
+
+/** Every picture the thread holds (ISS-1522): the list a turn's own heads leave out for the earlier messages. */
+export interface ThreadPictures {
+  thread: string;
+  count: number;
+  pictures: ThreadPicture[];
+  note: string;
+}
+
+/**
+ * The pictures of every member message of a thread, oldest first, each with its read. A message handed
+ * in an earlier turn names its pictures nowhere else, so a screenshot a person posted before the
+ * message being answered is found here. A name is the writer's and stays out of the list.
+ */
+export async function listThreadPictures(
+  room: RoomRow,
+  thread: string,
+): Promise<Outcome<ThreadPictures>> {
+  const rows = await db
+    .select({
+      externalId: supportActions.externalId,
+      input: supportActions.input,
+      label: supportActions.actorLabel,
+      at: supportActions.createdAt,
+    })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.roomId, room.id),
+        eq(supportActions.thread, thread),
+        eq(supportActions.kind, 'message_in'),
+        eq(supportActions.actorKind, 'member'),
+      ),
+    )
+    .orderBy(asc(supportActions.createdAt));
+  const pictures = rows.flatMap((r) =>
+    r.externalId
+      ? imagesOfInput(r.input).map((image, i) => ({
+          message: r.externalId as string,
+          n: i + 1,
+          from: r.label ?? 'a member',
+          at: r.at.toISOString(),
+          mime: image.mime,
+          read: `support.image { message: "${r.externalId}", n: ${i + 1} }`,
+        }))
+      : [],
+  );
+  return {
+    ok: true,
+    value: {
+      thread,
+      count: pictures.length,
+      pictures,
+      note:
+        pictures.length === 0
+          ? 'no member message of this thread carries a picture'
+          : 'read each with its `read` before you answer: a person’s screenshot is evidence and comes before anything you read in code',
+    },
+  };
+}
+
 /** The session reads picture `n` of a member's message in its room or its technical thread (ISS-1010, ISS-1359). */
 export async function readImage(
   room: RoomRow,
@@ -239,4 +309,18 @@ export async function readImage(
       dataBase64: got.bytes.toString('base64'),
     },
   };
+}
+
+/** `image`: a message's picture read, or with only a thread, every picture that thread holds listed (ISS-1522). */
+export async function readOrListImages(
+  room: RoomRow,
+  input: { message?: string | undefined; n?: number | undefined; thread?: string | undefined },
+): Promise<Outcome<ImageRead | ThreadPictures>> {
+  if (input.message) return readImage(room, { message: input.message, n: input.n });
+  if (input.thread) return listThreadPictures(room, input.thread);
+  return no(
+    'SUPPORT_IMAGE_UNKNOWN',
+    '/message',
+    'name the `message` whose picture to read, or only the `thread` to list every picture it holds',
+  );
 }

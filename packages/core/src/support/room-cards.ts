@@ -59,7 +59,7 @@ export const ROOM_ACT_CARDS = {
     ],
     practice: [
       'Keep the roles it suggests with support.member where the record holds none.',
-      'Answer with the deliverable asked for (a curl, an API, a number, a file), short; steps only when they asked for a guide, all in one post.',
+      'Answer with the deliverable asked for (a curl, an API, a number, a file), short; a process as numbered steps, all in one post.',
     ],
     example: { thread: THREAD, message: MESSAGE },
     // ISS-1250, 16/11 02:21: the owner's "language per the setting, English by default" answered the
@@ -196,6 +196,10 @@ export const ROOM_ACT_CARDS = {
         when: 'a message carries pictures (`images` on its head)',
         do: 'read each with support.image { message, n } before you answer; say so of one you cannot read',
       },
+      {
+        when: 'you answer in a thread, whatever the message in front of you carries',
+        do: 'list every picture the thread holds with support.image { thread } and read each before you answer: a person’s screenshot is evidence and comes before code',
+      },
     ],
     practice: ['A record carries only the pictures you name; leave out one showing a secret.'],
     example: { message: MESSAGE, n: 1 },
@@ -326,7 +330,7 @@ export const ROOM_ACT_CARDS = {
     ],
     practice: [
       'message is the messageId reply answered you; failed is [] where every line holds.',
-      'Name in missed each capability the reply should have reached for, by its forge_find name; one_voice fails a reply that breaks the room’s one voice, or posts words handed to it as written.',
+      'Name in missed each capability the reply should have reached for, by its forge_find name; one_voice fails a reply that breaks the one voice or posts handed words as written; short fails a paragraph past 3 lines or a second question.',
       // ISS-1430: the code half failed a dated earlier read the agent's own reading let pass
       'Fails accurate: a live state with no read this turn, dated or not; an act only asked for told as running; or a claim no read or test reached (a change’s effect, an outside product, what you can do) told as fact; a screen claim from a handed row or code read; a check told as yours (“I checked”).',
     ],

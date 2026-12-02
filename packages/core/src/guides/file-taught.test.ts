@@ -21,7 +21,7 @@ describe('a room agent is taught what to do with an upload it cannot read or att
       'Read a docx, pdf or text file with support.file_text { message, n } before you answer about it',
       'attach it where it belongs with support.attach_file { message, n, attachTo }',
       'never say you received or took it, never answer about a file you did not read, and never that it was handed on',
-      "You cannot post a file or a guide with pictures into a users' room",
+      "You cannot post a PDF or a guide file into a users' room",
       '### `support.file_text`',
       '### `support.attach_file`',
       '(support.file_text reads it)',

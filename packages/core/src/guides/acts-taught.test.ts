@@ -440,7 +440,7 @@ describe('a room agent says what a screen shows only from a look at it (ISS-1356
     expect(answering).toContain('look at it with support.look on that environment');
     expect(answering).toContain('an earlier turn or a check handed you this turn');
     expect(answering).toContain(
-      'Look first and answer once from what the look showed. Where you cannot look (a sign-in you lack, a box that will not open), say so once with what you need from the person (the sign-in or detail only they hold), never a progress line and never the thing anyway',
+      'Look first and answer once from what the look showed. Where you cannot look (no testing profile for that environment, a sign-in you lack, a box that will not open), say so in one line naming what is missing, never a progress line and never the thing anyway; code you read is never told as if you had seen the screen',
     );
   });
 

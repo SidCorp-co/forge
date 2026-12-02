@@ -15,7 +15,7 @@ export const LOOK_ACT_CARDS = {
         when: 'you would tell someone a button, menu item, field or page exists, appears or behaves a certain way',
         do: 'look first with support.look { thread, environment, path }, and say only what the look showed',
         watch:
-          'only your own project’s environments; where you cannot look, say so once with what you need from the person, never a progress line, never the thing anyway',
+          'only your own project’s environments; where you cannot look (no testing profile for that environment, a sign-in you lack), say so in one line naming what is missing, never the thing anyway and never code read as if seen',
       },
       {
         when: 'you walk a person through a screen',
@@ -26,7 +26,7 @@ export const LOOK_ACT_CARDS = {
     ],
     practice: [
       'A first look signs in as a testing-profile actor, the least privileged unless you name as: <actor>, the one closest to who asked; where its signIn says it could not, say the screen is behind a sign-in, never what it holds.',
-      'Show what you saw: support.reply { thread, text, shots: [<the look’s picture>] } in the thread the look was taken for, and no other.',
+      'Show the spot: look again with mark { selector | at, kind: box | arrow | highlight, label?, blur? } and post support.reply { thread, text, shots: [<its picture>] } in its thread; blur names every other customer’s data and token on it.',
       'Close the box with close: true once you have looked; one left open closes itself only after an hour idle.',
     ],
     example: { thread: '86aGqsokzYezYNdvF', environment: 'staging', path: '/settings/suppliers' },

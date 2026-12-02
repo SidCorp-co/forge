@@ -1101,8 +1101,9 @@ export const supportImageRequestSchema = z.strictObject({
 		.min(1)
 		.max(64)
 		.regex(/^[A-Za-z0-9_-]+$/, "a Rocket.Chat message id")
+		.optional()
 		.describe(
-			"the message carrying the picture, as you were handed it (`message`)",
+			"the message carrying the picture, as you were handed it (`message`); omit it, naming `thread`, to list every picture the thread holds",
 		),
 	n: z
 		.number()
@@ -1987,6 +1988,8 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_LOOK_OUTSIDE_PROJECT",
 	/** The box door refused a look's open or command, its own code and words carried (ISS-1356). */
 	"SUPPORT_LOOK_BOX_REFUSED",
+	/** A look's mark names a spot the screen does not hold, so no picture was kept (ISS-1522). */
+	"SUPPORT_LOOK_MARK_MISSED",
 	/** A reaction naming a message no member wrote in that thread of this group (ISS-1475). */
 	"SUPPORT_REACT_MESSAGE_UNKNOWN",
 	/** The chat server took no reaction (ISS-1475). */
@@ -2297,6 +2300,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_LOOK_ENVIRONMENT_UNKNOWN: 400,
 	SUPPORT_LOOK_OUTSIDE_PROJECT: 403,
 	SUPPORT_LOOK_BOX_REFUSED: 409,
+	SUPPORT_LOOK_MARK_MISSED: 409,
 	SUPPORT_REACT_MESSAGE_UNKNOWN: 404,
 	SUPPORT_REACT_UNPOSTED: 503,
 	SUPPORT_FILE_UNKNOWN: 404,

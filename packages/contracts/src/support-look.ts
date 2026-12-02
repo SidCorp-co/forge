@@ -19,6 +19,52 @@ export const SUPPORT_LOOK_VIEWPORTS = {
 /** How long a look waits for a box it opened to answer before it says it is still opening. */
 export const SUPPORT_LOOK_READY_SECONDS = 30;
 
+/** The most elements a mark blurs, and the longest selector or label it takes. */
+export const SUPPORT_LOOK_MARK_LIMITS = { blur: 12, selector: 200, label: 60 } as const;
+
+const markSelector = z
+	.string()
+	.trim()
+	.min(1)
+	.max(SUPPORT_LOOK_MARK_LIMITS.selector)
+	.describe("a CSS selector of the element on the page");
+
+/**
+ * The spot a look's picture marks (ISS-1522): the element named by a CSS selector, or a rectangle
+ * in the viewport's pixels (`at`), as a box, an arrow or a highlight, with a short label. `blur`
+ * names elements (another customer's name, a token) whose text the picture hides; a password
+ * field and an element marked `data-secret` are hidden whether named or not.
+ */
+export const supportLookMarkSchema = z.strictObject({
+	selector: markSelector.optional(),
+	at: z
+		.strictObject({
+			x: z.number().min(0).max(5000),
+			y: z.number().min(0).max(5000),
+			width: z.number().min(1).max(5000),
+			height: z.number().min(1).max(5000),
+		})
+		.optional()
+		.describe("a rectangle in the viewport's pixels, where no selector names the spot"),
+	kind: z
+		.enum(["box", "arrow", "highlight"])
+		.optional()
+		.describe("how the spot is marked: a red box (the default), an arrow pointing at it, or a highlight over it"),
+	label: z
+		.string()
+		.trim()
+		.min(1)
+		.max(SUPPORT_LOOK_MARK_LIMITS.label)
+		.optional()
+		.describe("a few words beside the mark, in the person's language"),
+	blur: z
+		.array(markSelector)
+		.max(SUPPORT_LOOK_MARK_LIMITS.blur)
+		.optional()
+		.describe("elements whose text the picture hides: another customer's personal data, a token"),
+});
+export type SupportLookMark = z.infer<typeof supportLookMarkSchema>;
+
 /**
  * `look`: open a box on one of the project's environments and look (`environment`, `path`), or look
  * again on the box an earlier look opened (`box`), after one browser command (`step`), closing it
@@ -70,11 +116,16 @@ export const supportLookRequestSchema = z.strictObject({
 		.boolean()
 		.optional()
 		.describe("a look again: close the box once this look is taken"),
+	mark: supportLookMarkSchema
+		.optional()
+		.describe(
+			"a look again: mark the exact spot in the picture this look keeps (a box, an arrow or a highlight, by selector or rectangle), then post that picture with support.reply { shots }",
+		),
 });
 export type SupportLookRequest = z.infer<typeof supportLookRequestSchema>;
 
 export const SUPPORT_LOOK_SHAPE =
-	"{ thread, environment, path?, viewport?, as? } for a first look, or { thread, box, step?, close? } to look again";
+	"{ thread, environment, path?, viewport?, as? } for a first look, or { thread, box, step?, mark?, close? } to look again";
 
 /** What a look answers: what the screen showed, and where a person watches the box. */
 export interface SupportLookView {
@@ -98,6 +149,8 @@ export interface SupportLookView {
 	 * profile, or on a look again, which keeps the box's session.
 	 */
 	signIn: { actor: string; signedIn: boolean; why: string | null } | null;
+	/** Present where the picture carries a mark (ISS-1522): how it is marked and how many elements it hides. */
+	marked?: { kind: string; blurred: number };
 	/** Where a person watches the box, or takes it over, on Forge's web app. */
 	watch: string;
 	closed: boolean;

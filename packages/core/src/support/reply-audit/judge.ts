@@ -18,6 +18,7 @@ import {
   assertedStateClaimIn,
   behaviourClaimIn,
   grantTalkIn,
+  longWindedIn,
   screenClaimIn,
   servedClaimIn,
   uiDirectionIn,
@@ -82,6 +83,8 @@ export function codeFindings(reply: AuditedReply): ReplyFinding[] {
   if (unseen) found.push({ line: 'accurate', why: unseen, by: 'code' });
   const unlanded = unlandedActClaim(reply);
   if (unlanded) found.push({ line: 'accurate', why: unlanded, by: 'code' });
+  const wordy = longWindedIn(reply.text);
+  if (wordy) found.push({ line: 'short', why: wordy, by: 'code' });
   const workaround = workaroundIn(reply.text);
   if (workaround) {
     found.push({
