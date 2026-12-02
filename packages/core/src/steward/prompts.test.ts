@@ -40,7 +40,9 @@ describe('a steward act is told a goal, not a script', () => {
   // ISS-1527: 'the original' read as the nearest hit, which can itself be a duplicate (FEEDBACK_DUPLICATE_CHAIN)
   it('points a duplicate at the root of the nearest hit, never the hit', () => {
     const triage = actPrompt('triage_draft');
-    expect(triage).toContain("the root of the nearest hit: the hit's own `duplicateOf` when the hit is itself a duplicate, never the hit");
+    expect(triage).toContain(
+      "the root of the nearest hit: the hit's own `duplicateOf` when the hit is itself a duplicate, never the hit",
+    );
     expect(triage).not.toContain('`duplicateOf` the original');
   });
 
