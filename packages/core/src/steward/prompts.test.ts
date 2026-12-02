@@ -37,6 +37,13 @@ describe('a steward act is told a goal, not a script', () => {
     expect(triage).not.toContain("a decline is a person's decision");
   });
 
+  // ISS-1527: 'the original' read as the nearest hit, which can itself be a duplicate (FEEDBACK_DUPLICATE_CHAIN)
+  it('points a duplicate at the root of the nearest hit, never the hit', () => {
+    const triage = actPrompt('triage_draft');
+    expect(triage).toContain("the root of the nearest hit: the hit's own `duplicateOf` when the hit is itself a duplicate, never the hit");
+    expect(triage).not.toContain('`duplicateOf` the original');
+  });
+
   // ISS-1006 (owner 2026-11-05): every door that asks is taught the plain text, the ask door too
   it('teaches the plain text on every door that asks', () => {
     for (const act of ['intake_check', 'breakdown_check'] as const) {
