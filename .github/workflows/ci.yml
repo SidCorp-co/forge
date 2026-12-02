@@ -496,6 +496,8 @@ jobs:
               - 'packages/runner/crates/forge-runner/src/cmd/judge_login/session.rs'
               - 'packages/runner/crates/forge-runner/src/cmd/judge_login/session/described.rs'
               - 'packages/runner/crates/forge-runner/src/cmd/judge_login/session/storage.rs'
+              # The constitution a core test reads by path to hold the room's one voice (ISS-1516).
+              - 'docs/VISION.md'
               # Real Claude Code turns the subagent fold is held on (ISS-1268).
               - 'packages/runner/crates/runner-agent/fixtures/stream-json/agent.jsonl'
               - 'packages/runner/crates/runner-agent/fixtures/stream-json/interrupt.jsonl'

@@ -9,7 +9,7 @@ import { SUPPORT_STALL_MINUTES } from '@forge/contracts/support-system';
 import { listHeldJobs } from '../jobs/index.js';
 import { logger } from '../lib/logger.js';
 import { readMasterOwedNow, readMasterStanding } from '../masters/index.js';
-import { listRunStanding } from '../runs/index.js';
+import { supportLive } from './live-ports.js';
 import { masterAsksOf } from './master-ask.js';
 import { NEVER_NAME_THE_HAND } from './room-voice.js';
 import type { ActionRow, RoomRow } from './store.js';
@@ -95,7 +95,7 @@ export async function stallsOf(projectId: string, now: Date = new Date()): Promi
     );
   });
   await part('runs', async () => {
-    const list = await listRunStanding(projectId, { scope: 'live', limit: 50, offset: 0 }, null);
+    const list = await supportLive().listLiveRuns(projectId, 50);
     return list.items.flatMap((r) =>
       r.stuck.source === 'stuck'
         ? standing(

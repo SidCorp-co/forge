@@ -14,7 +14,7 @@ import { projectOfJob, resumeHeldJob } from '../jobs/index.js';
 import { isRefusal } from '../lib/refusal.js';
 import { readMasterOwedNow, readMasterStanding } from '../masters/index.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
-import { wakeMastersForProject } from '../ws/index.js';
+import { supportLive } from './live-ports.js';
 import { askMaster } from './master-ask.js';
 import { type Asker, askerOf } from './ops-asker.js';
 import { namedProject } from './ops-scope.js';
@@ -81,11 +81,7 @@ async function replaceDriver(project: { id: string; slug: string }): Promise<Ops
       `${project.slug} has no work ready to take and none owed an act, so nothing is placed. Nothing was done`,
     );
   }
-  const woke = await wakeMastersForProject({
-    projectId: project.id,
-    issueId: null,
-    status: 'open',
-  });
+  const woke = await supportLive().wakeProjectMasters(project.id);
   if (woke.delivered === 0) {
     return no(
       'SUPPORT_MOVE_NO_BOX',

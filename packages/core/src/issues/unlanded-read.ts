@@ -31,7 +31,8 @@ export interface UnlandedWork {
   updatedAt: string;
 }
 
-const BUILT_STATUSES = ['in_progress', 'approved'] as const;
+/** The statuses a built, not yet landed issue stands in; the runs snapshot reads the same answer. */
+export const BUILT_STATUSES = ['in_progress', 'approved'] as const;
 
 /** The project's built, unlanded work, longest-standing first. */
 export async function listUnlandedWork(projectId: string): Promise<UnlandedWork[]> {

@@ -8,11 +8,9 @@ import { UNHELD_LIVE_JOB_STATUSES } from '@forge/contracts/job-machine';
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { issues, jobs } from '../db/schema.js';
-import { activeIssuePrefix } from '../issues/index.js';
+import { activeIssuePrefix, BUILT_STATUSES } from '../issues/index.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { readRunnerLoad } from '../runners/index.js';
-
-const ACTIVE_PIPELINE_STATUSES = ['approved', 'in_progress'] as const;
 
 const FAILURE_REASON_TRUNC = 200;
 
@@ -55,7 +53,7 @@ export async function readPmSnapshot(projectId: string) {
     .where(
       and(
         eq(issues.projectId, projectId),
-        inArray(issues.status, [...ACTIVE_PIPELINE_STATUSES]),
+        inArray(issues.status, [...BUILT_STATUSES]),
         sql`NOT EXISTS (
           SELECT 1 FROM ${jobs} j
           WHERE j.issue_id = ${issues.id}

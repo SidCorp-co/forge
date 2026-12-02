@@ -343,7 +343,12 @@ export {
   recordRunSecretResolve,
   runSecretRefsOfSession,
 } from './testing-secret-audit.js';
-export { type HeadGate, listUnlandedWork, type UnlandedWork } from './unlanded-read.js';
+export {
+  BUILT_STATUSES,
+  type HeadGate,
+  listUnlandedWork,
+  type UnlandedWork,
+} from './unlanded-read.js';
 export { emitIssueFieldUpdate } from './update-hook.js';
 export { updateIssueFields } from './update-service.js';
 export {

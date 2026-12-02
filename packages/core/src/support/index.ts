@@ -50,6 +50,7 @@ export { projectReadBox, runOpsCall, secretEnvOf, withoutSecrets } from './decla
 export { mountSupportDoors } from './doors.js';
 export { droppedUnansweredOf } from './dropped-unanswered.js';
 export { forgetMemberships } from './health.js';
+export { provideSupportLivePorts } from './live-ports.js';
 export { masterAsksOf } from './master-ask.js';
 export { roomWriterUserId } from './ops-asker.js';
 export { judgeSelfAudit, keepSelfAudit } from './reply-audit/self-audit.js';

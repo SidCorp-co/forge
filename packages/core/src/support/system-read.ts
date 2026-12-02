@@ -14,9 +14,9 @@ import { listUnlandedWork } from '../issues/index.js';
 import { listHeldJobs } from '../jobs/index.js';
 import { isRefusal } from '../lib/refusal.js';
 import { readMasterOwedNow, readMasterStanding } from '../masters/index.js';
-import { listRunStanding } from '../runs/index.js';
 import { readDeployment } from './ability-acts.js';
 import { grantsOf, supportConfigOf } from './grants.js';
+import { supportLive } from './live-ports.js';
 import { masterAsksOf } from './master-ask.js';
 import { keyOf, releasesRead } from './ops-reads.js';
 import { namedProject, type ScopedProject } from './ops-scope.js';
@@ -92,7 +92,7 @@ async function driverPart(projectId: string, now: Date) {
 }
 
 async function runsPart(project: ScopedProject, now: Date) {
-  const list = await listRunStanding(project.id, { scope: 'live', limit: MOST, offset: 0 }, null);
+  const list = await supportLive().listLiveRuns(project.id, MOST);
   return {
     live: list.counts.live,
     runs: list.items.map((r) => ({

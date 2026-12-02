@@ -1,0 +1,16 @@
+// The support domain's live-work ports, filled once at boot by the process entry: the runs standing
+// are the runs domain's and the wake of a project's masters is the ws domain's, so each is handed in
+// from its owner's face (ISS-1516).
+
+import { listRunStanding } from './runs/index.js';
+import { provideSupportLivePorts } from './support/index.js';
+import { wakeMastersForProject } from './ws/index.js';
+
+export function provideSupportPorts(): void {
+  provideSupportLivePorts({
+    listLiveRuns: (projectId, limit) =>
+      listRunStanding(projectId, { scope: 'live', limit, offset: 0 }, null),
+    wakeProjectMasters: (projectId) =>
+      wakeMastersForProject({ projectId, issueId: null, status: 'open' }),
+  });
+}
