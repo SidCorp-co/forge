@@ -1,0 +1,199 @@
+// A room thread as a redacted replay fixture (ISS-1524; orchestrator ruling 2026-12-02: fixtures are
+// exported by core from real threads, never written by hand). A room's stored messages may hold a
+// credential or a person's details, so the export reads them only here, inside core, and what it
+// writes holds neither: every text goes through the shared secret and personal-data scrubber
+// (`@forge/observability:scrubPersonalData`), members and message ids become aliases, times become
+// offsets, and a picture is a reference by alias, never its bytes. The fixture states how each field
+// was masked, and an export where a secret shape survives the scrub is refused by name, never written.
+// The replay check (`thread-replay.ts`) reads these; nothing here blocks or rewrites a reply.
+
+import { containsSecret, scrubPersonalData } from '@forge/observability';
+import { imagesOfInput } from './images.js';
+
+/** The fixture's shape version: the replay check refuses a file that names another. */
+export const THREAD_FIXTURE_SCHEMA = 'forge.room-thread-fixture/1';
+
+/** How each field of a fixture was masked, stated in every fixture so a reader needs no other record. */
+export const THREAD_FIXTURE_MASKING = {
+  text: 'every message, handed-in fact and reply text goes through scrubPersonalData (@forge/observability): secret shapes, email addresses, phone/id/card numbers and names are replaced by placeholders ([Filtered], [email], [number], [name])',
+  members:
+    'a member account id and display name are replaced by member-N, numbered by first message in the thread',
+  ids: 'chat message ids, thread and turn ids are replaced by aliases (m1.., turn-1..); the room, its rid and every project id are dropped',
+  times:
+    'absolute times are dropped; each item carries seconds since the thread opened (offsetSeconds)',
+  images:
+    'a picture is its alias, type and a scrubbed file name; the upload reference and the bytes are dropped',
+  looks: 'a look at a screen is a count per reply (looks): the box it looked at is dropped',
+} as const;
+
+export interface FixtureImage {
+  alias: string;
+  mime: string;
+  name: string;
+}
+
+export interface FixtureMessage {
+  id: string;
+  offsetSeconds: number;
+  from: string;
+  text: string;
+  images: FixtureImage[];
+}
+
+export interface FixtureHandedIn {
+  offsetSeconds: number;
+  text: string;
+}
+
+export interface FixtureReply {
+  id: string;
+  offsetSeconds: number;
+  /** The message it answered, by alias, where the row names one. */
+  to: string | null;
+  turn: string | null;
+  text: string;
+  /** The looks at a screen its turn took. */
+  looks: number;
+}
+
+export interface ThreadFixture {
+  schema: typeof THREAD_FIXTURE_SCHEMA;
+  /** True for a fixture made over planted data in a test; real ones come from the export alone. */
+  synthetic: boolean;
+  /** What the fixture is, in the exporter's words (masked like any text). */
+  label: string;
+  roomKind: string;
+  masking: typeof THREAD_FIXTURE_MASKING & { redactions: Record<string, number> };
+  messages: FixtureMessage[];
+  handedIn: FixtureHandedIn[];
+  replies: FixtureReply[];
+}
+
+/** One stored action of the thread, as the export needs it. */
+export interface ThreadRow {
+  kind: string;
+  actorKind: string;
+  actorKey: string | null;
+  tool: string | null;
+  input: unknown;
+  externalId: string | null;
+  turnId: string | null;
+  createdAt: Date;
+}
+
+/** A fixture that would still hold a secret shape after the scrub, refused by name. */
+export class ThreadFixtureUnmasked extends Error {
+  readonly code = 'THREAD_FIXTURE_UNMASKED';
+  constructor(where: string) {
+    super(
+      `THREAD_FIXTURE_UNMASKED: ${where} still holds a secret shape after the scrub; nothing was written. Add its shape to @forge/observability's secret patterns, then export again.`,
+    );
+  }
+}
+
+const textOf = (input: unknown, key: string): string => {
+  const v = (input as Record<string, unknown> | null)?.[key];
+  return typeof v === 'string' ? v : '';
+};
+
+/**
+ * The fixture of a thread's rows: messages members wrote in order, what core handed in as notes, and
+ * the replies the agent posted, each masked. Pure: the rows are read elsewhere.
+ */
+export function threadFixtureOf(input: {
+  rows: readonly ThreadRow[];
+  roomKind: string;
+  label: string;
+  synthetic: boolean;
+}): ThreadFixture {
+  const rows = [...input.rows].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  const start = rows[0]?.createdAt.getTime() ?? 0;
+  const offset = (r: ThreadRow) => Math.round((r.createdAt.getTime() - start) / 1000);
+  const redactions: Record<string, number> = { email: 0, number: 0, name: 0, secret: 0 };
+  const mask = (text: string, where: string): string => {
+    const out = scrubPersonalData(text);
+    for (const k of Object.keys(redactions)) {
+      redactions[k] =
+        (redactions[k] ?? 0) + (out.redactions[k as keyof typeof out.redactions] ?? 0);
+    }
+    if (containsSecret(out.text)) throw new ThreadFixtureUnmasked(where);
+    return out.text;
+  };
+
+  const members = new Map<string, string>();
+  const memberOf = (key: string) => {
+    let alias = members.get(key);
+    if (!alias) {
+      alias = `member-${members.size + 1}`;
+      members.set(key, alias);
+    }
+    return alias;
+  };
+  const messageIds = new Map<string, string>();
+  const turns = new Map<string, string>();
+  const looksByTurn = new Map<string, number>();
+  for (const r of rows) {
+    if (r.kind === 'operation' && r.tool === 'look' && r.turnId) {
+      looksByTurn.set(r.turnId, (looksByTurn.get(r.turnId) ?? 0) + 1);
+    }
+  }
+  let images = 0;
+  const messages: FixtureMessage[] = [];
+  const handedIn: FixtureHandedIn[] = [];
+  const replies: FixtureReply[] = [];
+  for (const r of rows) {
+    if (r.kind === 'message_in' && r.actorKind === 'member') {
+      const id = `m${messageIds.size + 1}`;
+      if (r.externalId) messageIds.set(r.externalId, id);
+      messages.push({
+        id,
+        offsetSeconds: offset(r),
+        from: memberOf(r.actorKey ?? 'unknown'),
+        text: mask(textOf(r.input, 'text'), `${id} text`),
+        images: imagesOfInput(r.input).map((i) => {
+          images += 1;
+          return {
+            alias: `image-${images}`,
+            mime: i.mime,
+            name: mask(i.name, `image-${images} name`),
+          };
+        }),
+      });
+    } else if (r.kind === 'message_in' && r.actorKind === 'core') {
+      const note = textOf(r.input, 'note');
+      if (note) {
+        handedIn.push({
+          offsetSeconds: offset(r),
+          text: mask(note, `handed-in fact ${handedIn.length + 1}`),
+        });
+      }
+    } else if (r.kind === 'reply') {
+      const id = `r${replies.length + 1}`;
+      const request = (r.input as { request?: { message?: unknown } } | null)?.request?.message;
+      const replyTo = typeof request === 'string' ? request : null;
+      let turn: string | null = null;
+      if (r.turnId) {
+        turn = turns.get(r.turnId) ?? `turn-${turns.size + 1}`;
+        turns.set(r.turnId, turn);
+      }
+      replies.push({
+        id,
+        offsetSeconds: offset(r),
+        to: replyTo ? (messageIds.get(replyTo) ?? null) : null,
+        turn,
+        text: mask(textOf(r.input, 'text'), `${id} text`),
+        looks: r.turnId ? (looksByTurn.get(r.turnId) ?? 0) : 0,
+      });
+    }
+  }
+  return {
+    schema: THREAD_FIXTURE_SCHEMA,
+    synthetic: input.synthetic,
+    label: mask(input.label, 'label'),
+    roomKind: input.roomKind,
+    masking: { ...THREAD_FIXTURE_MASKING, redactions },
+    messages,
+    handedIn,
+    replies,
+  };
+}

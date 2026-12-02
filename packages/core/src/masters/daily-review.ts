@@ -28,7 +28,7 @@ export type DailyReviewDelivery =
   | { kind: 'missed'; code: DailyReviewFireRefusal; detail: string };
 
 /** The window a review covers: the day before the fire. */
-const WINDOW_MS = 24 * 60 * 60 * 1000;
+export const DAILY_REVIEW_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 interface MasterRow {
   id: string;
@@ -75,6 +75,8 @@ export function dailyReviewBrief(args: {
   threads: readonly ProjectThreadRef[];
   /** The Sentry read's target labels (`sentryReadTargets`): null with no binding, empty for one bare read. */
   sentryTargets: readonly string[] | null;
+  /** The day's reply metrics line (`support/reply-metrics.ts:replyMetricsLine`), carried in the review (ISS-1524). */
+  replyMetrics?: string | undefined;
 }): string {
   const at = (path: string) => `/api/projects/${args.projectId}${path}`;
   const facts = [
@@ -96,6 +98,11 @@ export function dailyReviewBrief(args: {
     `Facts: ${facts.join(' · ')}.`,
     `Learning (ISS-867): say what the day taught, the lessons approved and the approved lessons whose mistake was made again, from ${at(`/lessons/learned?since=${args.since.toISOString()}&until=${args.until.toISOString()}`)}; read a lesson by its slug at ${at('/knowledge/<slug>')}. A repeat is a lesson an agent did not apply: find why (not read, unclear, wrongly scoped) and fix that, or report a confusion on it.`,
     `Module map (ISS-1256): read ${at('/modules/map')}. For each module the day's work touched that gained no term or rule, write what that work named (${guideRef('issue-flow')}, Land, mark, move, step 5); place each Unplaced record whose home you know by what it is about (PUT ${at('/modules/placements')} { type, ref, module }), and leave one you are unsure of.`,
+    ...(args.replyMetrics
+      ? [
+          `Reply metrics (ISS-1524, counted from the reply and audit records, no message read): ${args.replyMetrics}. Carry it as one line in the report, in your own words; a rule that fails often, or replies that run long, is a finding for the room agent's guide, fixed in the text it reads.`,
+        ]
+      : []),
     postLine(at('/support/master-posts'), args.slug, args.threads),
   ].join('\n');
 }
@@ -121,6 +128,8 @@ export async function deliverDailyReview(args: {
   at: Date;
   threads: readonly ProjectThreadRef[];
   sentryTargets: readonly string[] | null;
+  /** The reply metrics line the fire computed for the window (`DAILY_REVIEW_WINDOW_MS` before `at`). */
+  replyMetrics?: string | undefined;
 }): Promise<DailyReviewDelivery> {
   const masters = await liveMasters(args.projectId);
   const master = masters[0];
@@ -147,10 +156,11 @@ export async function deliverDailyReview(args: {
     body: dailyReviewBrief({
       projectId: args.projectId,
       slug: args.slug,
-      since: new Date(args.at.getTime() - WINDOW_MS),
+      since: new Date(args.at.getTime() - DAILY_REVIEW_WINDOW_MS),
       until: args.at,
       threads: args.threads,
       sentryTargets: args.sentryTargets,
+      replyMetrics: args.replyMetrics,
     }),
   });
   return { kind: 'delivered', sessionId: master.id, published };

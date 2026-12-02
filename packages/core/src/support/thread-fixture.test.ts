@@ -1,0 +1,152 @@
+// @direct-test-of packages/core/src/support/thread-fixture-export.ts
+// @direct-test-of packages/core/tests/fixtures/room-threads/
+// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/src/support/room-conduct.ts
+// ISS-1524 criteria 1, 2 and 4: the export masks a planted credential and personal details (and refuses
+// a secret shape it cannot mask), the committed synthetic fixtures are what the export makes of the
+// planted thread, and the replay over them is green; a rule break planted in a fixture is red naming
+// the thread and the rule.
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it, vi } from 'vitest';
+import { PLANTED, SYNTHETIC_ROWS } from './thread-fixture.fixture.js';
+import { THREAD_FIXTURE_SCHEMA, type ThreadFixture, threadFixtureOf } from './thread-fixture.js';
+import { boxPathIn, replayFindings, replayLine } from './thread-replay.js';
+
+const DIR = join(dirname(fileURLToPath(import.meta.url)), '../../tests/fixtures/room-threads');
+const FILE = 'synthetic-login-rejected.json';
+
+const exported = () =>
+  threadFixtureOf({
+    rows: SYNTHETIC_ROWS,
+    roomKind: 'support',
+    label: 'SYNTHETIC: a planted login thread, made by the export over invented data',
+    synthetic: true,
+  });
+
+describe('the export masks (criterion 4)', () => {
+  const json = JSON.stringify(exported());
+
+  it('masks a planted credential', () => {
+    expect(json).not.toContain(PLANTED.credential);
+    expect(json).not.toContain('ghp_aB3d');
+  });
+
+  it('masks a planted email, phone number and name, in messages, handed-in facts and image names', () => {
+    for (const planted of [PLANTED.email, PLANTED.phone, '0912', 'Planted', 'Nguyễn']) { // i18n-allow: a planted Vietnamese surname, to prove it is masked
+      // i18n-allow: a planted Vietnamese name and label, to prove they are masked
+      expect(json).not.toContain(planted);
+    }
+    expect(json).not.toContain('acct-planted-1');
+    expect(json).not.toContain('chat-msg-planted-1');
+    expect(json).not.toContain('planted-id');
+  });
+
+  it('keeps what a replay needs: order, aliases, the picture as a reference, the reply and its look', () => {
+    const f = exported();
+    expect(f.messages).toHaveLength(1);
+    expect(f.messages[0]).toMatchObject({ id: 'm1', from: 'member-1', offsetSeconds: 0 });
+    expect(f.messages[0]?.images).toEqual([
+      { alias: 'image-1', mime: 'image/png', name: expect.any(String) },
+    ]);
+    expect(f.handedIn).toHaveLength(1);
+    expect(f.replies[0]).toMatchObject({ id: 'r1', to: 'm1', turn: 'turn-1', looks: 1 });
+    expect(f.masking.redactions.secret).toBeGreaterThan(0);
+    expect(f.masking.redactions.email).toBeGreaterThan(0);
+    expect(f.masking.redactions.number).toBeGreaterThan(0);
+    expect(f.masking.redactions.name).toBeGreaterThan(0);
+    expect(f.masking.text).toContain('scrubPersonalData');
+  });
+
+  it('refuses by name a thread whose secret survives the scrub, writing nothing', async () => {
+    vi.resetModules();
+    vi.doMock('@forge/observability', async (orig) => ({
+      ...(await orig<typeof import('@forge/observability')>()),
+      scrubPersonalData: (text: string) => ({
+        text,
+        redactions: { email: 0, number: 0, name: 0, secret: 0 },
+      }),
+    }));
+    const unmasked = await import('./thread-fixture.js');
+    expect(() =>
+      unmasked.threadFixtureOf({
+        rows: SYNTHETIC_ROWS,
+        roomKind: 'support',
+        label: 'x',
+        synthetic: true,
+      }),
+    ).toThrow(/^THREAD_FIXTURE_UNMASKED: m1 text/);
+    vi.doUnmock('@forge/observability');
+  });
+});
+
+describe('the synthetic fixtures (criterion 2)', () => {
+  // regenerate with WRITE_ROOM_THREAD_FIXTURES=1; otherwise the committed file must be the export's output
+  if (process.env.WRITE_ROOM_THREAD_FIXTURES === '1') {
+    mkdirSync(DIR, { recursive: true });
+    writeFileSync(join(DIR, FILE), `${JSON.stringify(exported(), null, 2)}\n`);
+  }
+
+  it('the committed file is what the export makes of the planted thread', () => {
+    expect(JSON.parse(readFileSync(join(DIR, FILE), 'utf8'))).toEqual(exported());
+  });
+
+  const files = existsSync(DIR) ? readdirSync(DIR).filter((f) => f.endsWith('.json')) : [];
+  it('has fixtures to replay', () => {
+    expect(files.length).toBeGreaterThan(0);
+  });
+
+  it.each(files)('%s: every recorded reply keeps the rules', (file) => {
+    const fixture = JSON.parse(readFileSync(join(DIR, file), 'utf8')) as ThreadFixture;
+    const found = replayFindings(file, fixture);
+    expect(found.map(replayLine)).toEqual([]);
+  });
+});
+
+describe('a rule break goes red naming the thread and the rule', () => {
+  const broken = (text: string, looks = 1): ThreadFixture => {
+    const f = exported();
+    return {
+      ...f,
+      replies: [{ ...(f.replies[0] as ThreadFixture['replies'][number]), text, looks }],
+    };
+  };
+  const rulesOf = (f: ThreadFixture) => replayFindings('thread-under-test', f).map((x) => x.rule);
+
+  it('short', () => {
+    const long = `${'The page loads and the form is there and we are looking at it. '.repeat(8)}`;
+    expect(rulesOf(broken(long))).toEqual(['short']);
+  });
+
+  it('one voice', () => {
+    expect(rulesOf(broken('I handed it over to the master and the team will answer.'))).toEqual([
+      'one_voice',
+    ]);
+  });
+
+  it('no path on the box', () => {
+    expect(rulesOf(broken('The picture is at /home/dev/shots/login.png.'))).toEqual([
+      'no_box_path',
+    ]);
+    expect(boxPathIn('see https://app.example.com/home/dev')).toBeNull();
+  });
+
+  it('a look before a screen claim', () => {
+    expect(rulesOf(broken('The sign-in button is visible again.', 0))).toEqual([
+      'look_before_screen_claim',
+    ]);
+    const [finding] = replayFindings(
+      'thread-under-test',
+      broken('The sign-in button is visible.', 0),
+    );
+    expect(replayLine(finding as NonNullable<typeof finding>)).toMatch(
+      /^thread thread-under-test reply r1 breaks look_before_screen_claim: /,
+    );
+  });
+
+  it('refuses a file that is no fixture of this shape', () => {
+    const f = { ...exported(), schema: 'other/1' } as unknown as ThreadFixture;
+    expect(() => replayFindings('x', f)).toThrow(THREAD_FIXTURE_SCHEMA);
+  });
+});

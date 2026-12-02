@@ -1,0 +1,60 @@
+// The replay check over redacted room threads (ISS-1524): each reply a fixture records is read against
+// the rules the reply audit already names (`reply-audit/judge.ts`): short, one voice, nothing shown
+// as a place on a box, and a look at a screen before a claim of what it shows. It names the thread
+// and the rule it broke, so a change to the room agent that would make a recorded reply a failure
+// shows in the gate. It teaches; it blocks no reply and rewrites none.
+
+import { longWindedIn, screenClaimIn } from './reply-audit/code-lines.js';
+import { NAMES_THE_HAND } from './room-voice.js';
+import { THREAD_FIXTURE_SCHEMA, type ThreadFixture } from './thread-fixture.js';
+
+export type ReplayRule = 'short' | 'one_voice' | 'no_box_path' | 'look_before_screen_claim';
+
+export interface ReplayFinding {
+  /** The fixture's name: its file, the thread the replay names. */
+  thread: string;
+  reply: string;
+  rule: ReplayRule;
+  why: string;
+}
+
+// a place on a box: an absolute path under a system or home directory, a home-relative one, or a
+// drive path; a web link is no path
+const BOX_PATH =
+  /(?<![\p{L}\p{N}:/.])(?:~\/[\w.-]+|\/(?:home|tmp|var|root|Users|opt|srv|mnt|etc|usr)\/[\w.-]+|[A-Z]:\\[\w.-]+)/u;
+
+/** The place on a box a reply shows a person, or null. */
+export function boxPathIn(text: string): string | null {
+  return BOX_PATH.exec(text)?.[0] ?? null;
+}
+
+/** Every rule a fixture's replies break, each naming the thread. */
+export function replayFindings(thread: string, fixture: ThreadFixture): ReplayFinding[] {
+  if (fixture.schema !== THREAD_FIXTURE_SCHEMA) {
+    throw new Error(
+      `${thread}: schema ${String(fixture.schema)} is no replay fixture shape; ${THREAD_FIXTURE_SCHEMA} is the one this check reads`,
+    );
+  }
+  const found: ReplayFinding[] = [];
+  for (const r of fixture.replies) {
+    const add = (rule: ReplayRule, why: string) => found.push({ thread, reply: r.id, rule, why });
+    const wordy = longWindedIn(r.text);
+    if (wordy) add('short', wordy);
+    const hand = NAMES_THE_HAND.exec(r.text)?.[0];
+    if (hand) add('one_voice', `it names "${hand}": the person knows one voice, the agent's`);
+    const path = boxPathIn(r.text);
+    if (path) add('no_box_path', `it shows "${path}", a place on a box no person can open`);
+    const claim = screenClaimIn(r.text);
+    if (claim && r.looks === 0) {
+      add(
+        'look_before_screen_claim',
+        `it says what a screen shows ("${claim}") and its turn took no look`,
+      );
+    }
+  }
+  return found;
+}
+
+/** The finding as the gate prints it: the thread, then the rule, then why. */
+export const replayLine = (f: ReplayFinding): string =>
+  `thread ${f.thread} reply ${f.reply} breaks ${f.rule}: ${f.why}`;

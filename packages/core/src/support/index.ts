@@ -54,6 +54,7 @@ export { provideSupportLivePorts } from './live-ports.js';
 export { masterAsksOf } from './master-ask.js';
 export { roomWriterUserId } from './ops-asker.js';
 export { judgeSelfAudit, keepSelfAudit } from './reply-audit/self-audit.js';
+export { readReplyMetrics, replyMetricsLine } from './reply-metrics.js';
 export { SUPPORT_REST_CARDS } from './rest-cards.js';
 export { roomConductLines } from './room-conduct.js';
 export { unhandledMessagesOf } from './room-reads.js';

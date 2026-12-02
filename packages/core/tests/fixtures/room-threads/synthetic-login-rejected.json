@@ -1,0 +1,51 @@
+{
+  "schema": "forge.room-thread-fixture/1",
+  "synthetic": true,
+  "label": "SYNTHETIC: a planted login thread, made by the export over invented data",
+  "roomKind": "support",
+  "masking": {
+    "text": "every message, handed-in fact and reply text goes through scrubPersonalData (@forge/observability): secret shapes, email addresses, phone/id/card numbers and names are replaced by placeholders ([Filtered], [email], [number], [name])",
+    "members": "a member account id and display name are replaced by member-N, numbered by first message in the thread",
+    "ids": "chat message ids, thread and turn ids are replaced by aliases (m1.., turn-1..); the room, its rid and every project id are dropped",
+    "times": "absolute times are dropped; each item carries seconds since the thread opened (offsetSeconds)",
+    "images": "a picture is its alias, type and a scrubbed file name; the upload reference and the bytes are dropped",
+    "looks": "a look at a screen is a count per reply (looks): the box it looked at is dropped",
+    "redactions": {
+      "email": 2,
+      "number": 1,
+      "name": 2,
+      "secret": 1
+    }
+  },
+  "messages": [
+    {
+      "id": "m1",
+      "offsetSeconds": 0,
+      "from": "member-1",
+      "text": "Hi, the login page rejects me. My token is [Filtered]. Tên: [name], mail [email], gọi [number].",
+      "images": [
+        {
+          "alias": "image-1",
+          "mime": "image/png",
+          "name": "screenshot-of-[name].png"
+        }
+      ]
+    }
+  ],
+  "handedIn": [
+    {
+      "offsetSeconds": 20,
+      "text": "Fact for the agent: the account of [email] is locked since 08:50."
+    }
+  ],
+  "replies": [
+    {
+      "id": "r1",
+      "offsetSeconds": 45,
+      "to": "m1",
+      "turn": "turn-1",
+      "text": "Your account is unlocked. The sign-in button is visible again.",
+      "looks": 1
+    }
+  ]
+}
