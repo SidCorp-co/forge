@@ -104,7 +104,8 @@ function notRequiredWhy(
   paths: Map<string, string[]>,
   version: string,
 ): string {
-  if (issueIds.length === 0) return `release ${version} carried no issue, so no changed file is known`;
+  if (issueIds.length === 0)
+    return `release ${version} carried no issue, so no changed file is known`;
   const known = [...paths.values()].filter((f) => f.length > 0).length;
   if (known === 0) {
     return `release ${version} carried ${issueIds.length} issue(s) and none has changed paths recorded (no box sent them at the merge), so no room agent file can be seen touched`;
@@ -174,7 +175,10 @@ export async function replayOnShip(
     return { report, named, reopened, exported };
   } catch (err) {
     const text = err instanceof Error ? err.message : String(err);
-    logger.error({ err, runId: p.runId, version: p.version }, 'support: the room agent replay of a release failed');
+    logger.error(
+      { err, runId: p.runId, version: p.version },
+      'support: the room agent replay of a release failed',
+    );
     try {
       await store.saveCheck({
         projectId: p.projectId,
@@ -201,7 +205,10 @@ export async function replayOnShip(
  * A configured thread the export did not keep (no room holds its id, two do, or it was refused) is named
  * by its configured name: a pass over the others becomes not_run, a fail says it besides.
  */
-function withUnexported(report: ReleaseReplayReport, exported: ThreadExportReport[]): ReleaseReplayReport {
+function withUnexported(
+  report: ReleaseReplayReport,
+  exported: ThreadExportReport[],
+): ReleaseReplayReport {
   const lost = exported.filter((e) => e.status !== 'exported');
   if (lost.length === 0) return report;
   const words = lost.map((e) => `${e.name} (${e.status}: ${e.detail ?? 'no detail'})`).join('; ');
@@ -209,10 +216,16 @@ function withUnexported(report: ReleaseReplayReport, exported: ThreadExportRepor
     return {
       ...report,
       verdict: 'not_run',
-      reason: `not run in full: configured thread not exported: ${words}; ${report.reason}`.slice(0, 900),
+      reason: `not run in full: configured thread not exported: ${words}; ${report.reason}`.slice(
+        0,
+        900,
+      ),
     };
   }
-  return { ...report, reason: `${report.reason}; configured thread not exported: ${words}`.slice(0, 900) };
+  return {
+    ...report,
+    reason: `${report.reason}; configured thread not exported: ${words}`.slice(0, 900),
+  };
 }
 
 /** A release run's ship is the replay's trigger: core runs it, as a step of its own, no one asks. */
