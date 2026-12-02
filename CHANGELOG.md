@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.897] - 2026-12-02
+
+Room agent reply rules gated per change, with a release model replay
+
+### Added
+
+- **Room agent replies are gated and checked per release.** A gate runs the audit over planted bad and good replies on every room-agent change; a release check has a model regenerate real-thread replies. A /login mention is no failure.
+
 ## [0.4.0-dev.896] - 2026-12-02
 
 The steward points a duplicate at the root of the hit it matched
