@@ -13,6 +13,7 @@ import { db } from '../db/client.js';
 import { terminalAgentSessionStatuses } from '../db/schema.js';
 import { masterSilentSql } from '../devices/index.js';
 import { guideRef } from '../guides/index.js';
+import { mastersPorts } from './ports.js';
 
 const rowsOf = <T>(r: unknown) => [...(r as Iterable<T>)];
 
@@ -28,7 +29,7 @@ export type DailyReviewDelivery =
   | { kind: 'missed'; code: DailyReviewFireRefusal; detail: string };
 
 /** The window a review covers: the day before the fire. */
-export const DAILY_REVIEW_WINDOW_MS = 24 * 60 * 60 * 1000;
+const DAILY_REVIEW_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 interface MasterRow {
   id: string;
@@ -128,8 +129,6 @@ export async function deliverDailyReview(args: {
   at: Date;
   threads: readonly ProjectThreadRef[];
   sentryTargets: readonly string[] | null;
-  /** The reply metrics line the fire computed for the window (`DAILY_REVIEW_WINDOW_MS` before `at`). */
-  replyMetrics?: string | undefined;
 }): Promise<DailyReviewDelivery> {
   const masters = await liveMasters(args.projectId);
   const master = masters[0];
@@ -160,7 +159,11 @@ export async function deliverDailyReview(args: {
       until: args.at,
       threads: args.threads,
       sentryTargets: args.sentryTargets,
-      replyMetrics: args.replyMetrics,
+      replyMetrics: await mastersPorts().replyMetricsLine(
+        args.projectId,
+        new Date(args.at.getTime() - DAILY_REVIEW_WINDOW_MS),
+        args.at,
+      ),
     }),
   });
   return { kind: 'delivered', sessionId: master.id, published };

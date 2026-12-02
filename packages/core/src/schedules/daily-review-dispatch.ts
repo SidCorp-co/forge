@@ -7,9 +7,8 @@ import { db } from '../db/client.js';
 import { projects } from '../db/schema.js';
 import { projectThreadsOf } from '../integrations/rocketchat/index.js';
 import { sentryReadTargets } from '../integrations/sentry/index.js';
-import { DAILY_REVIEW_WINDOW_MS, deliverDailyReview } from '../masters/index.js';
+import { deliverDailyReview } from '../masters/index.js';
 import { orgSiblingProjects } from '../projects/index.js';
-import { readReplyMetrics, replyMetricsLine } from '../support/index.js';
 import type { DispatchScheduleInput, RoutedFire } from './dispatch-types.js';
 
 export async function routeScheduleDailyReviewFire(
@@ -28,16 +27,11 @@ export async function routeScheduleDailyReviewFire(
       settle: { status: 'skipped', reason: 'project-not-found' },
     };
   }
-  const at = new Date();
   const delivery = await deliverDailyReview({
     projectId,
     slug: project.slug,
     fireId,
-    at,
-    // the day's reply metrics line (ISS-1524): counted from reply and audit rows, no message read
-    replyMetrics: replyMetricsLine(
-      await readReplyMetrics(projectId, new Date(at.getTime() - DAILY_REVIEW_WINDOW_MS), at),
-    ),
+    at: new Date(),
     // the project's own Forge-Communicate thread the review is posted in (ISS-934), recorded on its
     // own binding or on a sibling's binding of a room the whole organization shares (ISS-1242)
     threads: await projectThreadsOf(

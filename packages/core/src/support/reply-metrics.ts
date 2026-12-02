@@ -113,3 +113,7 @@ export async function readReplyMetrics(
     );
   return replyMetricsOf({ messages, replies, verdicts });
 }
+
+/** The line itself for a project's window: what the daily review's port hands on. */
+export const replyMetricsLineOf = async (projectId: string, since: Date, until: Date) =>
+  replyMetricsLine(await readReplyMetrics(projectId, since, until));

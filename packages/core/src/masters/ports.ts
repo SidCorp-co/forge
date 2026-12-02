@@ -338,6 +338,11 @@ interface MastersPorts {
    * (`release-batch/ended-claims.ts:readEndedRunHolds`, ISS-961).
    */
   endedRunHolds(projectId: string): Promise<ReleaseEndedRunHold[]>;
+  /**
+   * The project's reply metrics line over `[since, until)` (`support/reply-metrics.ts`, ISS-1524),
+   * counted from reply and audit rows: the daily review carries it.
+   */
+  replyMetricsLine(projectId: string, since: Date, until: Date): Promise<string>;
 }
 
 const slot = portSlot<MastersPorts>('masters', 'provideMastersPorts');

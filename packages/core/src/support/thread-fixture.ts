@@ -81,16 +81,6 @@ export interface ThreadRow {
   createdAt: Date;
 }
 
-/** A fixture that would still hold a secret shape after the scrub, refused by name. */
-export class ThreadFixtureUnmasked extends Error {
-  readonly code = 'THREAD_FIXTURE_UNMASKED';
-  constructor(where: string) {
-    super(
-      `THREAD_FIXTURE_UNMASKED: ${where} still holds a secret shape after the scrub; nothing was written. Add its shape to @forge/observability's secret patterns, then export again.`,
-    );
-  }
-}
-
 const textOf = (input: unknown, key: string): string => {
   const v = (input as Record<string, unknown> | null)?.[key];
   return typeof v === 'string' ? v : '';
@@ -116,7 +106,11 @@ export function threadFixtureOf(input: {
       redactions[k] =
         (redactions[k] ?? 0) + (out.redactions[k as keyof typeof out.redactions] ?? 0);
     }
-    if (containsSecret(out.text)) throw new ThreadFixtureUnmasked(where);
+    if (containsSecret(out.text)) {
+      throw new Error(
+        `the thread fixture's ${where} still holds a secret shape after the scrub; nothing was written. Add its shape to @forge/observability's secret patterns, then export again.`,
+      );
+    }
     return out.text;
   };
 

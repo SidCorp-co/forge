@@ -77,7 +77,7 @@ describe('the export masks (criterion 4)', () => {
         label: 'x',
         synthetic: true,
       }),
-    ).toThrow(/^THREAD_FIXTURE_UNMASKED: m1 text/);
+    ).toThrow(/^the thread fixture's m1 text still holds a secret shape/);
     vi.doUnmock('@forge/observability');
   });
 });

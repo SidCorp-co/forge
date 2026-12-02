@@ -7,6 +7,7 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
+import { no, type Outcome } from './outcome.js';
 import { type RoomRow, roomById } from './store.js';
 import { type ThreadFixture, threadFixtureOf } from './thread-fixture.js';
 
@@ -74,22 +75,36 @@ export async function exportThreadFixture(
   });
 }
 
-/** The command: `<room id> <thread> <label...>`; a room that is not there is refused by name. */
-async function main(argv: readonly string[]): Promise<void> {
+/** The room's thread as a fixture, or the refusal naming the room that is not there. */
+export async function exportRoomThread(
+  roomId: string,
+  thread: string,
+  label: string,
+): Promise<Outcome<ThreadFixture>> {
+  const room = await roomById(roomId);
+  if (!room) return no('SUPPORT_ROOM_UNKNOWN', '/room', `${roomId} is no room`);
+  return { ok: true, value: await exportThreadFixture(room, thread, label) };
+}
+
+/** The command: `<room id> <thread> <label...>`; a refusal is printed as its envelope and exits 1. */
+async function main(argv: readonly string[]): Promise<number> {
   const [roomId, thread, ...label] = argv;
   if (!roomId || !thread || label.length === 0) {
-    throw new Error('usage: support:export-thread <room id> <thread> <label...>');
+    console.error('usage: support:export-thread <room id> <thread> <label...>');
+    return 2;
   }
-  const room = await roomById(roomId);
-  if (!room) throw new Error(`SUPPORT_ROOM_UNKNOWN: ${roomId} is no room`);
-  process.stdout.write(
-    `${JSON.stringify(await exportThreadFixture(room, thread, label.join(' ')), null, 2)}\n`,
-  );
+  const out = await exportRoomThread(roomId, thread, label.join(' '));
+  if (!out.ok) {
+    console.error(JSON.stringify({ refusals: out.refusals }));
+    return 1;
+  }
+  process.stdout.write(`${JSON.stringify(out.value, null, 2)}\n`);
+  return 0;
 }
 
 if (process.argv[1]?.endsWith('thread-fixture-export.ts')) {
   main(process.argv.slice(2)).then(
-    () => process.exit(0),
+    (code) => process.exit(code),
     (err) => {
       console.error(err instanceof Error ? err.message : err);
       process.exit(1);
