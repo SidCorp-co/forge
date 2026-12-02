@@ -54,8 +54,13 @@ describe('the note on a secret a member sent', () => {
   it('hands the agent no sentence naming a master, a team or a hand-off to say', () => {
     const usable = { ...ENTRY, state: 'usable' as const };
     for (const said of [note([usable], DOOR), note([ENTRY], DOOR)]) {
-      expect(said).toContain('never name a master, a team or a hand-off');
-      const told = said.replace('never name a master, a team or a hand-off', '');
+      expect(said).toContain(
+        'speak as one team: never name a master, a run, a tool or a hand-off as the cause or as who is late, never blame, apologise once at most',
+      );
+      const told = said.replace(
+        'speak as one team: never name a master, a run, a tool or a hand-off as the cause or as who is late, never blame, apologise once at most',
+        '',
+      );
       expect(told).not.toMatch(/master and its runs|master reads|team|hand-?off/i);
     }
   });

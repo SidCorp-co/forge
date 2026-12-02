@@ -4,6 +4,7 @@
 // knows one voice. Three rounds fixed the strings a judge named and each missed the next, because the
 // guard was a list someone kept. This one reads the source: every literal of the files a room reads
 // is checked, so a new sentence is caught with no one remembering to list it.
+import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Forecast } from '@forge/contracts/forecast';
@@ -17,12 +18,14 @@ import {
   verbatim,
 } from '@forge/contracts/said';
 import { describe, expect, it } from 'vitest';
+import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.js';
 import { notReadyOf } from './ops-release-holds.js';
 import { INTERNAL_RECORD, withoutReferences } from './room-read-words.js';
 import {
   INTERNAL_WORDS,
   isInternalHand,
   NAMES_THE_HAND,
+  NEVER_NAME_THE_HAND,
   NEUTRAL_WAIT,
   NO_PERSON,
   ROOM_PLAIN,
@@ -414,5 +417,40 @@ describe('what a room read hands the agent (ISS-1483)', () => {
     const [row] = notReadyOf(detail);
     expect(row?.why).toBe(roomSay(gate.says.sentence));
     expect(row?.why).not.toMatch(NAMES_THE_HAND);
+  });
+});
+
+// ISS-1516 (owner 2026-12-02): a reply that blamed a part ("it is with the master") broke the rule; the room's agent speaks as one team
+describe('the one-team voice the room agent follows (ISS-1516)', () => {
+  const guide = ROOM_AGENT_GUIDE.body.split(/\s+/).join(' ');
+
+  it('states one rule, in one place: no part named as the cause, no blame, one apology at most', () => {
+    expect(NEVER_NAME_THE_HAND).toMatch(/one team/);
+    expect(NEVER_NAME_THE_HAND).toMatch(/never name a master, a run, a tool/);
+    expect(NEVER_NAME_THE_HAND).toMatch(/as the cause or as who is late/);
+    expect(NEVER_NAME_THE_HAND).toMatch(/never blame/);
+    expect(NEVER_NAME_THE_HAND).toMatch(/apologise once at most/);
+    expect(NEVER_NAME_THE_HAND).not.toMatch(/a team or a hand-off/);
+  });
+
+  it('is the rule the guide teaches, with the authority to keep work moving, and no old line stands beside it', () => {
+    expect(guide).toContain(NEVER_NAME_THE_HAND);
+    expect(guide).toMatch(/wake or nudge its team, hand over a decision the room made/);
+    expect(guide).toContain('as a short choice with your recommendation');
+    expect(guide).not.toContain('never name a master, a team or a hand-off');
+    expect(guide.split('never name a master').length).toBe(2);
+  });
+
+  it('is the principle the constitution states, rewritten in place', () => {
+    const vision = readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), '../../../../docs/VISION.md'),
+      'utf8',
+    )
+      .split(/\s+/)
+      .join(' ');
+    expect(vision).toContain('speaks for one team');
+    expect(vision).toContain("wakes or nudges the project's team");
+    expect(vision).toContain('an apology once at most');
+    expect(vision.split('**one-voice-owns-the-case**').length).toBe(2);
   });
 });

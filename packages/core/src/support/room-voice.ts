@@ -29,8 +29,9 @@ export const isDeliveryWork = isInternalHand;
 /** Stands in the owner's place where the act is delivery work: nobody a person has to ask. */
 export const NO_PERSON = 'nobody needs to be asked';
 
-/** The rule, as it is taught to the agent: the one place it is worded, so a card, a note and a guide say it alike (ISS-1483). */
-export const NEVER_NAME_THE_HAND = 'never name a master, a team or a hand-off';
+/** The one-team voice rule, as it is taught to the agent: the one place it is worded, so a card, a note and a guide say it alike (ISS-1483, ISS-1516). */
+export const NEVER_NAME_THE_HAND =
+  'speak as one team: never name a master, a run, a tool or a hand-off as the cause or as who is late, never blame, apologise once at most';
 
 /** The phrases a relayed string may hold: the act an agent makes, and the rule it is taught. */
 export const TAUGHT_NOT_SAID: readonly string[] = [NEVER_NAME_THE_HAND, 'support.ask_master'];

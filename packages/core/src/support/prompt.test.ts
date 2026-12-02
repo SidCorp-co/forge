@@ -330,7 +330,7 @@ describe('every room agent brief carries the room conduct', () => {
     expect(note).toContain('a refused act was not made');
     expect(note).not.toContain('say it is done');
     expect(note).toContain(
-      'say what the check showed and when ("at 02:05 the flag was off"), as what you checked; never name a master, a team or a hand-off',
+      'say what the check showed and when ("at 02:05 the flag was off"), as what you checked; speak as one team: never name a master, a run, a tool or a hand-off as the cause or as who is late, never blame, apologise once at most',
     );
     expect(note).toContain('does the case now name the problem and a solution');
   });

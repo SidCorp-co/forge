@@ -47,7 +47,8 @@ export const ALLOWED: readonly Allowed[] = [
       'the rule itself, taught to the agent: a file it did not attach is never said to be passed on',
   },
   {
-    phrase: 'never name a master, a team or a hand-off',
+    phrase:
+      'speak as one team: never name a master, a run, a tool or a hand-off as the cause or as who is late, never blame, apologise once at most',
     reason: 'the rule itself, taught to the agent; it is an instruction, never a sentence to say',
   },
   {

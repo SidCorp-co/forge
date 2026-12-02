@@ -23,6 +23,10 @@
 //! leaves a process it started standing in it. A refused stop did not happen,
 //! so it is not reported to the daemon as one.
 //!
+//! A session's own `Stop` is taught once when its turn ends on a question to a person while an
+//! issue it holds records no wait (`hook/park.rs`, `runner_core::park_hint`, ISS-1516): the stop is
+//! continued once with the missing park named, and the stop after it is let through.
+//!
 //! `UserPromptSubmit` also carries what the session's own account was answered on feedback it
 //! filed to Forge, which none of its sessions has been told (`answers`, REQ-47 BC-11).
 //!
@@ -41,6 +45,7 @@ use runner_platform::config::{config_dir, Config};
 use super::gate::{tokenless_here, Tokenless};
 use super::Ctx;
 
+mod park;
 mod relay;
 mod stop;
 
@@ -208,6 +213,9 @@ pub async fn run(ctx: Ctx, args: Args) {
     let names = named_in(&payload);
     let refusal = if args.event == Event::SubagentStopped.wire() {
         stop::gate(&ctx, names.agent_id.as_deref()).await
+    } else if args.event == Event::Stopped.wire() && names.agent_id.is_none() {
+        // a session's own turn ended: taught once, never refused for good (ISS-1516)
+        park::taught(&ctx, &payload).await
     } else {
         None
     };

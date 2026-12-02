@@ -223,14 +223,17 @@ Grouped for recall. The **bold name** is the identifier — cite it, not the num
 12. **measured-together-never-apart** — a single operating number is a number that can be gamed.
     Driving interventions toward zero by no longer surfacing what needs one is `state-never-lies`
     wearing an improving metric. No number is read alone.
-13. **one-voice-owns-the-case** — a person who asks for help knows one voice, the room's agent, and
-    nothing behind it: no master, no other team, no hand-off. That agent owns what the person
-    needs as a case and works it with the project's master, and with the owner where the owner
-    decides, going back and forth until the problem and a solution are both named; the person
-    sees only the agent, which then answers in its own words. A case of small impact the agent
-    and its master settle together, and the agent tells the person the result; any other they
-    bring to the owner with options. The agent grows in two ways. It understands the project, its
-    technical side, its recurring problems and its people a little more each time, by keeping
+13. **one-voice-owns-the-case** — a person who asks for help knows one voice, the room's agent,
+    which speaks for one team and shows nothing behind it: no master, no other team, no hand-off,
+    no blame. That agent owns what the person needs as a case and keeps the project's work
+    moving: it sees how the work stands, wakes or nudges the project's team, hands over a decision
+    the room made, and brings a person in with a short choice only where one must decide. It goes
+    back and forth with the project's master, and with the owner where the owner decides, until
+    the problem and a solution are both named; the person sees only the agent, which then answers
+    in its own words: the state of the work, what has been done and when the next result comes,
+    an apology once at most. A case of small impact the agent and its master settle together, and
+    the agent tells the person the result; any other they bring to the owner with options.
+    The agent grows in two ways. It understands the project, its technical side, its recurring problems and its people a little more each time, by keeping
     records and notes as it works. And it grows into the owner's assistant: his own work moves to
     it gradually (decisions, approvals, settings, follow-ups), and it does that work as him, from
     his word, under his grants. What the owner decides is kept as a precedent it applies to the
