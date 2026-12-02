@@ -9,6 +9,16 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.894] - 2026-12-02
+
+Room agent answers short, marks screenshots, and replies once per message
+
+### Added
+
+- **A room agent answers short by default and keeps how a person wants to be answered.** One brief line sets the length, the guide records the ask for later sessions, and a how-to names the screen or command.
+- **A room agent shows the marked spot, not a paragraph.** It marks a look's screenshot (box, arrow, highlight; secrets blurred), lists every picture a thread holds, and is taught to look first, say what stops it, and stay short.
+- **A message already answered gets one reply.** A master's answer or facts reach the room agent as facts for it: only what changed, or silence, never a path on a box; the audit names a second answer.
+
 ## [0.4.0-dev.893] - 2026-12-02
 
 A beta issue closes only when the dev work that delivers it ships
