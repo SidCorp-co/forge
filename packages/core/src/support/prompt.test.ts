@@ -342,7 +342,7 @@ describe('every room agent brief carries the room conduct', () => {
       'What a deployment serves (the version, which sites run it) is read in this turn with support.releases or support.deployment; how the product behaves ("it works", a count) with support.look, support.read or a run: an issue read tells neither.',
     );
     expect(prose).toContain(
-      'A check handed you this turn is the case\'s fact: say it dated ("at 02:05 the flag was off"), as what was checked, never who made it',
+      'A check handed you this turn is said dated ("at 02:05 the flag was off"), as what was checked, never who made it and never as your own check ("I checked")',
     );
     expect(prose).toContain('a release as shipped is neither');
   });
@@ -374,7 +374,7 @@ describe('every room agent brief carries the room conduct', () => {
       'how the product behaves now, from a look, a read or a run of the same turn',
     );
     expect(opening).toContain(
-      'A check handed you this turn is the case’s fact: say it dated, as what was checked, never who made it.',
+      'A check handed you this turn is said dated, as what was checked, never as your own check',
     );
     expect(opening).toContain('What none of these reached, or an act only asked for');
   });
@@ -402,7 +402,7 @@ describe('every room agent brief carries the room conduct', () => {
       new Date('2026-11-23T07:59:26Z'),
     );
     expect(opening).toContain('that a deploy is running or done, which version a site serves');
-    expect(opening).toContain('A check handed to you in this turn is yours to state');
+    expect(opening).toContain('A check handed to you in this turn is said dated');
   });
 
   // ISS-1425: the ask and the answer sat in core's own sentence, so a member line the ask quoted read

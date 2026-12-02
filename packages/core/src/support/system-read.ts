@@ -234,7 +234,7 @@ export async function systemRead(
       stalls: stalls ?? [],
       stallAfterMinutes: SUPPORT_STALL_MINUTES,
       unread,
-      say: `Say the state of the work, what you did and when the next result comes; ${NEVER_NAME_THE_HAND}, and never a run, a tool or who is late as the cause. A part named in unread was not read: say you could not read it, never answer it from an earlier turn.`,
+      say: `Say the state of the work, what you did and when the next result comes; ${NEVER_NAME_THE_HAND}. A part named in unread was not read: say you could not read it, never answer it from an earlier turn.`,
     },
   };
 }

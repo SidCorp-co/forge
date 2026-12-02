@@ -403,7 +403,7 @@ describe('a room agent states a live setting from a read of its own turn, and na
       'Where you cannot read it again, say plainly that you have not checked it now, and never restate the earlier value, dated or not.',
     );
     expect(prose).toContain(
-      'A live state (setting, version, behaviour, status) with no read of it this turn fails accurate, dated or not, as does an act only asked for told as running, or a claim no read or test reached (a change’s effect, an outside product, what you can do) told as fact; a check handed you, dated, does not.',
+      'Fails accurate: a live state with no read this turn, dated or not; an act only asked for told as running; or a claim no read or test reached (a change’s effect, an outside product, what you can do) told as fact; a screen claim from a handed row or code read; a check told as yours (“I checked”).',
     );
   });
 
@@ -438,7 +438,7 @@ describe('a room agent says what a screen shows only from a look at it (ISS-1356
   it('the Answering section makes a screen claim from a look, or asks the person for what the look needs', () => {
     expect(answering).toContain('What a screen shows is said from a look, or not said.');
     expect(answering).toContain('look at it with support.look on that environment');
-    expect(answering).toContain('a post, a release note or an earlier turn is no look');
+    expect(answering).toContain('an earlier turn or a check handed you this turn');
     expect(answering).toContain(
       'Look first and answer once from what the look showed. Where you cannot look (a sign-in you lack, a box that will not open), say so once with what you need from the person (the sign-in or detail only they hold), never a progress line and never the thing anyway',
     );

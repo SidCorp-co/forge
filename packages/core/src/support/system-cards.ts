@@ -19,7 +19,7 @@ export const SYSTEM_ACT_CARDS = {
       {
         when: 'someone asks where work stands, why nothing moved, or whether something is running',
         do: 'read support.system first and answer from it; a part named in `unread` was not read, so say you could not read it, never answer it from an earlier turn',
-        watch: `say the state of the work, what you did and when the next result comes; ${NEVER_NAME_THE_HAND}, and never a run, a tool or who is late as the cause`,
+        watch: `say the state of the work, what you did and when the next result comes; ${NEVER_NAME_THE_HAND}`,
       },
       {
         when: 'a head or note hands you `stalls`: work that made no progress past the threshold',
@@ -52,11 +52,11 @@ export const SYSTEM_ACT_CARDS = {
         when: 'nothing drives the work while work waits, or a held job stands',
         do: 'support.keep_moving { do: replace_master } where support.system reads it gone, or { do: redispatch, job, message } with a held job it lists',
         watch:
-          'refused by name where unsafe: SUPPORT_MOVE_MASTER_SERVES, SUPPORT_MOVE_NOTHING_ADMISSIBLE, SUPPORT_MOVE_NO_BOX, SUPPORT_MOVE_JOB_NOT_HELD; a refusal means nothing was done, so say so',
+          'refused by name where unsafe: SUPPORT_MOVE_MASTER_SERVES, SUPPORT_MOVE_NOTHING_ADMISSIBLE, SUPPORT_MOVE_NO_BOX, SUPPORT_MOVE_JOB_UNKNOWN, SUPPORT_MOVE_JOB_NOT_HELD; a refusal means nothing was done, so say so',
       },
     ],
     practice: [
-      'Act first, then report once in your own voice: the state of the work, what you did, when the next result comes; say sorry once at most and blame no one.',
+      `Act first, then report once in your own voice: the state of the work, what you did, when the next result comes; ${NEVER_NAME_THE_HAND}.`,
       'A question only a person can settle goes to the project’s decider as a short choice with your recommendation (support.raise_owed or support.ask_owner), never left unasked.',
     ],
     example: {
