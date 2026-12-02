@@ -34,7 +34,25 @@ export const NEVER_NAME_THE_HAND =
   'speak as one team: never name a master, a run, a tool or a hand-off as the cause or as who is late, never blame, apologise once at most';
 
 /** The phrases a relayed string may hold: the act an agent makes, and the rule it is taught. */
-export const TAUGHT_NOT_SAID: readonly string[] = [NEVER_NAME_THE_HAND, 'support.ask_master'];
+/**
+ * What a master's answer or facts are to the room's agent once it has already answered the message
+ * (ISS-1523; owner 2026-12-02, AdminHub: each message got two replies, the second the master's facts
+ * in the master's words): facts for the agent, never a second answer. One sentence, so the turn notes,
+ * the guide and the cards agree.
+ */
+export const ALREADY_ANSWERED =
+  'A message you already answered in this thread stays answered: this is facts for you, never a second answer; say in one short follow-up only what it changes, never your earlier reply again or a contradiction of it, and where it changes nothing, stay silent with support.silent.';
+
+/** Nothing handed to a person is a place on a box (ISS-1523): the evidence was a master's local file path given to the owner. */
+export const OPENABLE_IN_CHAT =
+  'Show a person only what they can open in the chat (a picture you post), never a file path or a link to a file on a box.';
+
+export const TAUGHT_NOT_SAID: readonly string[] = [
+  NEVER_NAME_THE_HAND,
+  ALREADY_ANSWERED,
+  OPENABLE_IN_CHAT,
+  'support.ask_master',
+];
 
 /** What a key no room wording covers reads as: no actor, no device, no pane, no dialog, no text anyone wrote. */
 export const NEUTRAL_WAIT = 'it is waiting on something outside this thread';

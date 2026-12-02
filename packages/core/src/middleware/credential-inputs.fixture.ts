@@ -226,7 +226,7 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:salvage field:json:scope field:json:screen field:json:script field:json:semantic
     field:json:session field:json:sessionContext field:json:skill field:json:skillNames
     field:json:skillsRanWith field:json:snapshot field:json:source field:json:spec
-    field:json:standing field:json:step field:json:steps field:json:stillWaits
+    field:json:standing field:json:step field:json:steps field:json:stillWaits field:json:mark
     field:json:subject field:json:target field:json:targetPhase field:json:targets field:json:ties field:json:to
     field:json:opens
     field:json:touched field:json:turnError field:json:type field:json:uiSnapshot

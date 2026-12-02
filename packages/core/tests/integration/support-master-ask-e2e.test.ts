@@ -145,7 +145,7 @@ describe('ISS-1243: a room agent asks its master in its turn', () => {
     const handed = notes.find((n) => n.thread === thread && n.text.includes(answer));
     expect(inUntrustedFrame(handed?.text ?? '', answer)).toBe(true);
     // ISS-1457: the reply to the answer says only what it adds to the holding line already posted
-    expect(handed?.text).toContain('say only what this adds or changes');
+    expect(handed?.text).toContain('say in one short follow-up only what it changes');
     expect(handed?.text).toContain('support.silent');
     expect(await w.linesIn(thread)).toEqual([]);
     expect((await asksOf()).body).toMatchObject({ waiting: 0, breached: 0 });

@@ -41,6 +41,8 @@ export interface TurnReads {
   looked: boolean;
   handedOn: boolean;
   masterAnswered?: boolean;
+  /** A master's answer landed after the room's agent had already replied to the last message (ISS-1523). */
+  answeredBefore?: boolean;
   /**
    * Whether its turn read what a deployment serves (a release or deployment read, or a note core
    * handed in after reading one), and whether it read the product itself (a look, a read or a run)
@@ -83,6 +85,13 @@ export function codeFindings(reply: AuditedReply): ReplyFinding[] {
   if (unseen) found.push({ line: 'accurate', why: unseen, by: 'code' });
   const unlanded = unlandedActClaim(reply);
   if (unlanded) found.push({ line: 'accurate', why: unlanded, by: 'code' });
+  if (reply.reads?.masterAnswered && reply.reads.answeredBefore) {
+    found.push({
+      line: 'one_voice',
+      why: 'it posts again on a message it already answered in this thread, after a further answer reached it: say only what that changes, in one short follow-up, or stay silent; never the earlier answer again or a contradiction of it',
+      by: 'code',
+    });
+  }
   const wordy = longWindedIn(reply.text);
   if (wordy) found.push({ line: 'short', why: wordy, by: 'code' });
   const workaround = workaroundIn(reply.text);

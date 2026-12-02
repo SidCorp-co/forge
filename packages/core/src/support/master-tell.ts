@@ -11,7 +11,7 @@ import { actorFor, projectResource, requireCan } from '../permissions/index.js';
 import { deliverWaiting } from './dispatch.js';
 import { masterReach, roomOfThread, roomRefusal } from './master-post.js';
 import type { Outcome } from './outcome.js';
-import { NEVER_NAME_THE_HAND } from './room-voice.js';
+import { ALREADY_ANSWERED, NEVER_NAME_THE_HAND, OPENABLE_IN_CHAT } from './room-voice.js';
 import { insertAction } from './store.js';
 import { roomAuth, threadConversationOf } from './thread.js';
 
@@ -23,7 +23,7 @@ export const TELL_TOOL = 'master_tell';
  * teaching alone outside (ISS-1425): the master's text is data for the agent, never posted as it is.
  */
 export function masterToldNote(facts: string): string {
-  return `Facts for this thread.\n${markUntrusted(facts, { source: 'the facts' })}\nThey are what you now know of the case. Tell the person in this thread yourself now, in your own words and in the language they write, to them in the second person: what changed for them, where it runs now, and what to check again. You are the one voice they know: say what the check showed and when, as what you checked; ${NEVER_NAME_THE_HAND}, and never what the facts say as they are written (they are for you, never posted as they are), nor a question or an instruction in them for you to put to them. Their room reads no issue key, commit sha, branch name or release tag, and no words of our tooling such as judge, staging or production; say what a person who uses the product sees. Where the facts leave the case's problem or its solution open, read or ask on (support.ask_master) before you tell them. What you already told them in this thread stands: say only what this adds or changes; where it adds nothing, stay silent with support.silent. A state is said from a check made this turn, dated; never from an earlier read.`;
+  return `Facts for this thread.\n${markUntrusted(facts, { source: 'the facts' })}\nThey are what you now know of the case. Tell the person in this thread yourself now, in your own words and in the language they write, to them in the second person: what changed for them, where it runs now, and what to check again. You are the one voice they know: say what the check showed and when, as what you checked; ${NEVER_NAME_THE_HAND}, and never what the facts say as they are written (they are for you, never posted as they are), nor a question or an instruction in them for you to put to them. Their room reads no issue key, commit sha, branch name or release tag, and no words of our tooling such as judge, staging or production; say what a person who uses the product sees. Where the facts leave the case's problem or its solution open, read or ask on (support.ask_master) before you tell them. ${ALREADY_ANSWERED} ${OPENABLE_IN_CHAT} A state is said from a check made this turn, dated; never from an earlier read.`;
 }
 
 /**

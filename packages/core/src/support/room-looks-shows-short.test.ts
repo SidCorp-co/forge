@@ -65,9 +65,7 @@ describe('the room agent looks first, shows the marked spot and reads every pict
     );
     expect(situations('reply')).toContain('short (a line, bullets or numbered steps)');
     expect(practice('audit')).toContain('short fails a paragraph past 3 lines');
-    expect(SHOW_HOW).toContain(
-      'look first (support.look), post the marked picture, then numbered steps',
-    );
+    expect(SHOW_HOW).toContain('look first (support.look), post the marked picture, then steps');
   });
 
   it('the look card teaches the mark and the one-line “cannot look”; the image card the thread’s list', () => {

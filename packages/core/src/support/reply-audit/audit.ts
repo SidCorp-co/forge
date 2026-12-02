@@ -12,7 +12,7 @@ import type {
   SupportAuditRequest,
   SupportAuditView,
 } from '@forge/contracts/support-reply-audit';
-import { and, eq, inArray, lte, ne, or, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { conversations } from '../../db/schema-conversations.js';
 import { supportActions } from '../../db/schema-support.js';
@@ -156,6 +156,7 @@ async function readsAround(room: RoomRow, posted: Posted): Promise<TurnReads | u
     reads.some((r) => r.tool !== null && RELEASE_READS.has(r.tool)) ||
     (await releaseReadInTurn(room, posted.turnId));
   const masterAnswered = await masterAnsweredInTurn(roomId, posted, posted.turnId);
+  const answeredBefore = masterAnswered && (await repliedSinceLastMember(roomId, posted));
   const [earlier] =
     reads.length > 0
       ? []
@@ -179,8 +180,40 @@ async function readsAround(room: RoomRow, posted: Posted): Promise<TurnReads | u
     acted,
     servedRead,
     masterAnswered,
+    answeredBefore,
     earlierAt: earlier?.at ?? null,
   });
+}
+
+/**
+ * Whether the room's agent already replied in the reply's thread since the last message a member
+ * wrote there (ISS-1523): a master's answer then reached a message that was already answered, so this
+ * reply is a second one. Named in the audit, never refused.
+ */
+async function repliedSinceLastMember(roomId: string, posted: Posted): Promise<boolean> {
+  const inThread = and(
+    eq(supportActions.roomId, roomId),
+    eq(supportActions.thread, posted.thread),
+    lt(supportActions.createdAt, posted.at),
+  );
+  const [last] = await db
+    .select({ at: sql<Date | null>`max(${supportActions.createdAt})` })
+    .from(supportActions)
+    .where(
+      and(inThread, eq(supportActions.kind, 'message_in'), eq(supportActions.actorKind, 'member')),
+    );
+  const [reply] = await db
+    .select({ id: supportActions.id })
+    .from(supportActions)
+    .where(
+      and(
+        inThread,
+        eq(supportActions.kind, 'reply'),
+        last?.at ? gt(supportActions.createdAt, new Date(last.at)) : undefined,
+      ),
+    )
+    .limit(1);
+  return reply !== undefined;
 }
 
 /**
@@ -194,6 +227,7 @@ export function turnReadsOf(input: {
   acted: boolean;
   servedRead: boolean;
   masterAnswered: boolean;
+  answeredBefore?: boolean;
   earlierAt: Date | null;
 }): TurnReads {
   const { reads, acted, servedRead, masterAnswered } = input;
@@ -204,6 +238,7 @@ export function turnReadsOf(input: {
     looked: reads.some((r) => r.tool === 'look'),
     handedOn: acted,
     masterAnswered,
+    answeredBefore: input.answeredBefore ?? false,
     servedRead,
     behaviourRead: reads.some((r) => r.kind === 'diagnose' || r.tool === 'look'),
   };

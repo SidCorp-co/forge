@@ -457,10 +457,10 @@ describe('the room brief is a map of situations', () => {
       reach: [],
     });
     for (const text of [brief, operations]) {
-      const lines = text.split('\n').filter((l) => l.includes('how to do something'));
+      const lines = text.split('\n').filter((l) => l.includes('a how-to'));
       expect(lines).toEqual([SHOW_HOW]);
     }
-    expect(SHOW_HOW).toContain('what a feature looks like');
+    expect(SHOW_HOW).toContain('a how-to: look first');
     expect(ROOM_AGENT_GUIDE.body).toContain('show them the screen as they see it');
     expect(ROOM_AGENT_GUIDE.body).not.toContain('guide will follow');
     expect(ROOM_AGENT_GUIDE.body).toContain('a PDF or more pictures will follow');
