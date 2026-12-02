@@ -36,6 +36,14 @@ export async function roomGuideOf(
   return guide;
 }
 
+/** The body of the guide Forge ships, without a project's own entry or the act cards: what a replay reads. */
+export function shippedRoomGuideBody(): string {
+  const shipped = getGuide(SHIPPED_ROOM_GUIDE);
+  if (!shipped)
+    throw new Error(`support: the shipped guide ${SHIPPED_ROOM_GUIDE} is not registered`);
+  return shipped.body;
+}
+
 async function guideOf(room: Pick<RoomRow, 'projectId'>): Promise<{ ok: true; value: RoomGuide }> {
   const shipped = getGuide(SHIPPED_ROOM_GUIDE);
   if (!shipped)

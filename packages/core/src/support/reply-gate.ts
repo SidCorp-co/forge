@@ -7,8 +7,8 @@
 // room agent (the @direct-test-of lines of `reply-gate.test.ts`); the model's own replies are the
 // release check's (`reply-release-check.ts`). It teaches: nothing here blocks or rewrites a reply.
 
-import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.js';
 import { supportBrief } from './prompt.js';
+import { shippedRoomGuideBody } from './room-guide.js';
 import {
   THREAD_FIXTURE_MASKING,
   THREAD_FIXTURE_SCHEMA,
@@ -27,7 +27,7 @@ const flat = (s: string): string => s.split(/\s+/).join(' ');
 /** The texts as they stand now. */
 export function currentRoomAgentTexts(): RoomAgentTexts {
   return {
-    guide: flat(ROOM_AGENT_GUIDE.body),
+    guide: flat(shippedRoomGuideBody()),
     brief: flat(supportBrief({ projectName: 'the project', product: null, tools: [] })),
   };
 }

@@ -13,9 +13,9 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.js';
 import { completeOnce } from '../integrations/llm/index.js';
 import { supportBrief } from './prompt.js';
+import { shippedRoomGuideBody } from './room-guide.js';
 import type { ThreadFixture } from './thread-fixture.js';
 import { type ReplayFinding, replayFindings, replayLine } from './thread-replay.js';
 
@@ -54,7 +54,7 @@ export const deploymentModel: ReplayModel = async ({ system, user }) => {
 /** The prompt the room agent reads now: its guide, then its brief's map. */
 export const currentSystemPrompt = (): string =>
   [
-    ROOM_AGENT_GUIDE.body,
+    shippedRoomGuideBody(),
     supportBrief({ projectName: 'the project', product: null, tools: [] }),
     'This is a replay of a past thread: no tool runs, so you can read nothing and look at nothing beyond what is below.',
   ].join('\n\n');
