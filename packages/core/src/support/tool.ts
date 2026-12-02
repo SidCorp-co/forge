@@ -85,6 +85,10 @@ import {
   supportReferencesRequestSchema,
 } from '@forge/contracts/support-references';
 import { supportAuditRequestSchema } from '@forge/contracts/support-reply-audit';
+import {
+  supportKeepMovingRequestSchema,
+  supportSystemRequestSchema,
+} from '@forge/contracts/support-system';
 import { supportTechnicalRequestSchema } from '@forge/contracts/support-technical';
 import { supportTermRequestSchema } from '@forge/contracts/support-terms';
 import { z } from 'zod';
@@ -105,7 +109,6 @@ import {
   sourceOf,
   zodToMcpSchema,
 } from '../lib/tool.js';
-import { permissionless } from '../permissions/index.js';
 import { SUPPORT_ACT_CARDS } from './act-cards.js';
 import { type SupportActInput, supportAct } from './acts.js';
 import type { ImageRead } from './images.js';
@@ -113,6 +116,7 @@ import { refusalOf } from './refusals.js';
 import { SECRET_LINK_TOOL_FIELDS } from './secret-tool-fields.js';
 import { imageAnswer, withoutAction } from './tool-answers.js';
 import { supportActEntries, supportToolDescription } from './tool-description.js';
+import { sessionPermission } from './tool-permission.js';
 
 /** The actions that write nothing: the rest post in a thread, file an item, or act or record for a member. */
 export const SUPPORT_TOOL_READS: readonly string[] = [
@@ -201,6 +205,8 @@ export const SUPPORT_ACT_REQUESTS = {
   react: supportReactRequestSchema,
   attach_file: supportAttachFileRequestSchema,
   file_text: supportFileTextRequestSchema,
+  system: supportSystemRequestSchema,
+  keep_moving: supportKeepMovingRequestSchema,
 } as const satisfies Record<(typeof ACTIONS)[number], z.ZodType>;
 
 /** Each action's request as `forge_describe` answers it, its entry below naming exactly these (ISS-1033). */
@@ -304,6 +310,9 @@ const inputSchema = z.strictObject({
   ...SECRET_LINK_TOOL_FIELDS,
   emoji: supportReactRequestSchema.shape.emoji.optional(),
   attachTo: supportAttachFileRequestSchema.shape.attachTo.optional(),
+  // what keeps a project's work moving (ISS-1516): the act it makes and the held job it puts back
+  do: supportKeepMovingRequestSchema.shape.do.optional(),
+  job: supportKeepMovingRequestSchema.shape.job,
   // a look at a screen (ISS-1356): the fields its act takes beside the ones above
   ...supportLookRequestSchema
     .pick({ path: true, viewport: true, as: true, box: true, step: true, close: true })
@@ -396,6 +405,8 @@ const SIGNATURES = [
   'react { thread, message, emoji: eyes | hourglass_flowing_sand | white_check_mark | thumbsup }',
   'attach_file { message, n?, thread?, attachTo: ISS-n | FB-n, project? }',
   'file_text { message, n?, thread? }',
+  'system { project? }',
+  'keep_moving { thread, do: nudge | decision | replace_master | redispatch, text?, message?, job?, project? }',
   'secret_link { thread, why, project?, kind: variable, environment (null: every environment), key | kind: testing, profile, actor | service | kind: integration, provider; shape?: value | file | mailbox | signin | { fields }, example?, presign? }',
 ];
 
@@ -411,26 +422,7 @@ const SHAPE = [...SIGNATURES, ...NOTES].join('; ');
 const ENTRIES = supportActEntries(ACTIONS, SIGNATURES);
 const DESCRIPTION = supportToolDescription(ENTRIES, NOTES);
 
-// what each action's REST twin under /api/projects/:id/support/session declares: no permission, its
-// door admitting only the room's own session under its current turn's token (support/access.ts
-// sessionCaller), which every act runs before it reads or writes anything
-const SESSION_ONLY = permissionless(
-  'credential',
-  "only the room's own session, under its current turn's token, is admitted (support/access.ts)",
-);
-const PERMISSION = {
-  byAction: {
-    ...Object.fromEntries(ACTIONS.map((a) => [a, SESSION_ONLY])),
-    read: permissionless(
-      'credential',
-      "only the room's own session, under its current turn's token, is admitted (support/access.ts), and the room's grant gates the read",
-    ),
-    answer_question: permissionless(
-      'credential',
-      "only the room's own session, under its current turn's token, is admitted (support/access.ts), and only a question handed to that room is answered",
-    ),
-  },
-} as const;
+const PERMISSION = sessionPermission(ACTIONS);
 
 /** The one project a support session's token is fenced to. */
 function projectOf(principal: {

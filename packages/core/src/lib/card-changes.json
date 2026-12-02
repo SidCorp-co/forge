@@ -1644,6 +1644,11 @@
     "on": "2026-11-28",
     "by": "ISS-1483"
   },
+  "support.keep_moving": {
+    "hash": "e191aa4049f08859",
+    "on": "2026-12-02",
+    "by": "ISS-1516"
+  },
   "support.link": {
     "hash": "d3fcf711c0b0ffae",
     "on": "2026-11-23",
@@ -1803,6 +1808,11 @@
     "hash": "d2c11967a9624ef6",
     "on": "2026-11-16",
     "by": "ISS-1251"
+  },
+  "support.system": {
+    "hash": "c0694e963acbd36f",
+    "on": "2026-12-02",
+    "by": "ISS-1516"
   },
   "support.technical": {
     "hash": "15e7440756237c8e",

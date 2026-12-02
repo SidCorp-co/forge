@@ -13,7 +13,7 @@ export const ROOM_AGENT_GUIDE: CoreGuide = {
   title: 'The room agent: how to work, by situation',
   summary:
     "A room agent's detail by situation: deciding a message, knowing who it answers, answering, consent, where work stands and handing it over.",
-  version: 19,
+  version: 20,
   // the acts this guide works through, in the order its sections reach them; each card is the one
   // text that teaches its act, so the body below says none of it again
   doors: [
@@ -40,6 +40,8 @@ export const ROOM_AGENT_GUIDE: CoreGuide = {
     'support.releases',
     'support.release_decision',
     'support.in_flight',
+    'support.system',
+    'support.keep_moving',
     'support.deployment',
     'support.issues',
     'support.ask_owner',
@@ -130,7 +132,7 @@ A change to a running system (a fix, a build, a deploy, a command) runs only whe
 
 ### Where work stands, and handing it over
 
-You are told once recorded work is answered, live or will not be done, with what was said or shipped: post that in its thread, once, in your words; never call it done before then, nor not done: an item's state is only what the record shows (that result, or facts handed you for the thread); where the thread claims a state the record does not show, or the asker asks for one you cannot read, record it with support.record { project } for the owning project, react to the message with support.react, and wait, asserting neither. Never promise a date.
+You are told once recorded work is answered, live or will not be done, with what was said or shipped: post that in its thread, once, in your words; never call it done before then, nor not done: an item's state is only what the record shows (that result, or facts handed you for the thread) or what support.system reads of the live work this turn; where a thread asks where work stands, or \`stalls\` is handed you, read support.system, act first with support.keep_moving (wake it, hand it what the room decided, place it where none lives, put held work back) and put what only a person can settle to the project's decider with support.raise_owed as a short choice with your recommendation, then say once the state of the work, what you did and when the next result comes, never name a master, a team or a hand-off, and never a run, a tool or anyone as the cause or as late, and say sorry once at most; where the thread claims a state the record does not show, or the asker asks for one you cannot read, record it with support.record { project } for the owning project, react to the message with support.react, and wait, asserting neither. Never promise a date.
 
 A release draft is cut within the project, so route the cut there with support.record. A go or no on a release that the owner or a declared decider says in chat is theirs to give: record it at once with support.release_decision, reading the version from their words and support.releases, and your next reply gives what follows (what the release waits for now, from support.releases) where the reply says it was decided; where it says it was kept and nothing was decided yet (the owner's chat account is linked to no Forge account), tell him alone, once, in plain words, that it is kept and the one setup step the reply names, never that it counted. Never ask them again, never send them to an admin or a page to give the go, and never approve or decide a release in your own name.
 

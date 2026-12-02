@@ -47,8 +47,10 @@ import { agreeTo } from './fixes.js';
 import { abilityRefusal, grantsOf, supportConfigOf } from './grants.js';
 import { readImage } from './images.js';
 import { type KeepActInput, keepAct } from './keep-act.js';
+import type { KeepMovingActInput } from './keep-moving.js';
 import { endLastResortWait } from './last-resort.js';
 import { noteReleaseRead, unreadLiveClaim } from './live-claims.js';
+import { liveWorkAct, type SystemActInput } from './live-work-act.js';
 import { type LookActInput, lookAct } from './look-act.js';
 import { askMaster } from './master-ask.js';
 import { recordNotGranted } from './not-granted.js';
@@ -67,7 +69,7 @@ import { makePromise } from './promise.js';
 import { proposeFix, proposeRecord } from './propose.js';
 import { answerHandedQuestion } from './question-task.js';
 import { type ReactActInput, reactAct } from './react-act.js';
-import { REFERENCE_ACTS, type ReferenceActInput, referenceAct } from './reference-acts.js';
+import { type ReferenceActInput, referenceAct } from './reference-acts.js';
 import { decideReleaseFromMessage } from './release-decision.js';
 import { auditReply } from './reply-audit/audit.js';
 import { roomGuideOf } from './room-guide.js';
@@ -75,6 +77,7 @@ import { decideRouting } from './routing.js';
 import { search } from './search.js';
 import { secretLink } from './secret-link.js';
 import { listTools, readThread, reply, runDiagnose, staySilent } from './service.js';
+import { SHARED_ACTS } from './shared-acts.js';
 import { inFlightOf } from './shared-picture.js';
 import { linkMember } from './speaker-link.js';
 import type { RoomRow } from './store.js';
@@ -198,6 +201,8 @@ export type SupportActInput =
   | ReactActInput
   | AttachFileActInput
   | FileTextActInput
+  | KeepMovingActInput
+  | SystemActInput
   | {
       action: 'read';
       name: string;
@@ -225,7 +230,7 @@ export async function supportAct(
   if (denied) return denied;
   const out = isOperation(input)
     ? await operationsAct(room, input)
-    : room.kind === 'support' || room.kind === 'agent' || SHARED.has(input.action)
+    : room.kind === 'support' || room.kind === 'agent' || SHARED_ACTS.has(input.action)
       ? await act(room, input, turnId)
       : no(
           'SUPPORT_NOT_A_SUPPORT_ROOM',
@@ -251,56 +256,6 @@ export async function supportAct(
 
 /** The acts that post in the thread they name: each posts the session's own words. */
 const POSTS = new Set<SupportActInput['action']>(['reply', 'route', 'ask_owner']);
-
-/** The acts both kinds of room take: every bound channel keeps its record (REQ-75 r6). */
-const SHARED = new Set<SupportActInput['action']>([
-  'reply',
-  'silent',
-  // every room's agent records which project a message concerns and what it does with it (ISS-1243)
-  'decide',
-  'thread',
-  'channel',
-  'member',
-  'rule',
-  'common_issue',
-  'route',
-  'announce',
-  'ask_owner',
-  // a member's picture reads the same in an operations room as in a support group (ISS-1010)
-  'image',
-  // any room's agent asks a master, and reads what the masters hold for its thread (ISS-1243)
-  'ask_master',
-  'in_flight',
-  // what waits on the owner, raised in the technical channel and reminded each morning (ISS-1343)
-  'raise_owed',
-  // and his answer there to a question he owes, recorded as his by the room he wrote it in (ISS-1347)
-  'answer_question',
-  'check_result',
-  // every room agent raises what it needs in its project's technical channel (ISS-1243)
-  'technical',
-  // and makes the Forge act a person asks for as them, from their own message (ISS-1299)
-  'owner_forge_act',
-  // every room agent audits its own reply right after posting it (ISS-1250)
-  'audit',
-  // and reads who wrote a message and the thread around it (ISS-1250), and its guide (ISS-1251)
-  'asker',
-  'guide',
-  // and reads a project's reference sources first, cites a use, and adds or proposes one (ISS-1252)
-  ...REFERENCE_ACTS,
-  // and writes a term a person names into the project's glossary (ISS-1256)
-  'term',
-  // and keeps what it learned of the project, a recurring problem or a user (ISS-1485)
-  'keep',
-  // and gives a person the link where they enter a credential, never in chat (ISS-1328)
-  'secret_link',
-  // and looks at a screen of its project's environment before saying what it shows (ISS-1356)
-  'look',
-  // and reacts to a message of its thread instead of posting that it is on it (ISS-1475)
-  'react',
-  // and attaches a chat upload to an issue or feedback it reaches (ISS-1512), or reads its text (ISS-1514)
-  'attach_file',
-  'file_text',
-]);
 
 const OPERATION_ACTIONS: readonly string[] = OPERATIONS_ACTIONS;
 const isOperation = (input: SupportActInput): input is OperationsActInput =>
@@ -441,14 +396,10 @@ async function act(
       const { action: _, ...request } = input;
       return ownerConsent(room, request);
     }
-    case 'owner_act':
-      return ownerAct(room, {
-        thread: input.thread,
-        message: input.message,
-        tool: input.tool,
-        args: input.args,
-        agreement: input.agreement,
-      });
+    case 'owner_act': {
+      const { action: _, ...request } = input;
+      return ownerAct(room, request);
+    }
     case 'release_decision': {
       const { action: _, ...request } = input;
       return decideReleaseFromMessage(room, request);
@@ -493,6 +444,9 @@ async function act(
     case 'attach_file':
     case 'file_text':
       return fileAct(room, input);
+    case 'system':
+    case 'keep_moving':
+      return liveWorkAct(room, input, turn);
     case 'owner_sign_in':
       return ownerSignIn(room, input);
   }

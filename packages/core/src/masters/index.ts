@@ -4,6 +4,7 @@ export {
   type ProjectThreadRef,
 } from './daily-review.js';
 export { liveChecksOf } from './owed-live-checks.js';
+export { readMasterOwedNow } from './owed-read.js';
 export { provideMastersPorts } from './ports.js';
 export {
   liveMasterSessions,
@@ -11,4 +12,5 @@ export {
   masterServingOf,
   readMasterGlances,
   readMasterStanding,
+  readMasterStandingWithSlots,
 } from './read.js';

@@ -116,6 +116,26 @@ export const ROOM_SCENARIOS: readonly CardScenario[] = [
     teaches: [/support\.file_text/, /file you did not read/i],
   },
   {
+    name: 'work waiting 18 hours on a decision, answered “no step is running”',
+    card: 'support.system',
+    source:
+      'SidCRM room, sid-growth, 2026-12-02 02:43Z and 02:45Z: the decider and the owner asked; the agent read only the issue record (ISS-1516)',
+    situation: 'the decider asks where the finished work is and why nothing moved',
+    bad: 'chưa thấy bước nào đang chạy', // i18n-allow: a recorded room turn
+    good: 'read support.system, find the work stands still, wake it with support.keep_moving, then say the state of the work, what was done and when the next result comes',
+    teaches: [/support\.system/, /never answer it from an earlier turn/i],
+  },
+  {
+    name: 'a finished build waiting on a decision nobody carried to it',
+    card: 'support.keep_moving',
+    source:
+      'SidCRM room, sid-growth, 2026-12-01 08:46Z to 2026-12-02: a finished build asked land or hold only as a cross-session reply and sat 18 hours (ISS-1516)',
+    situation: 'the room decides to land the finished work, and the work waits on that decision',
+    bad: 'em chưa thể làm gì, bên làm chưa phản hồi', // i18n-allow: a recorded room turn
+    good: 'hand the decision with support.keep_moving { do: decision, text, message }, or ask the decider as a short choice with a recommendation, then report the state and the next result',
+    teaches: [/support\.keep_moving/, /never the decider’s go|never left unasked/i],
+  },
+  {
     name: 'the owner told to set ePOD’s language in Forge’s settings himself',
     card: 'support.ask_master',
     source: `${FC}, 16/11 02:22 (ISS-1250)`,

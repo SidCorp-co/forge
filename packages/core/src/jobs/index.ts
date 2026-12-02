@@ -2,6 +2,7 @@ export { type PipelineCaller, resolvePipelineContext } from './active-job-contex
 export { broadcastSessionEvent, syncAgentSessionLifecycle } from './agent-session-link.js';
 export { JOB_REST_CARDS } from './cards.js';
 export { finalizeJobDone } from './finalize-done.js';
+export { type HeldJobRead, listHeldJobs, projectOfJob } from './held-read.js';
 export { type HoldState, holdReleasesItself, readHoldState, releaseHeldJobs } from './hold.js';
 export { countInFlightByRunner } from './in-flight.js';
 export { insertInterventionEvent } from './intervention-event.js';
@@ -64,6 +65,7 @@ export {
 } from './queued-gates.js';
 export { NOT_PARKED } from './resident-session.js';
 export { resolveSessionMcpServers } from './resolve-job-mcp-servers.js';
+export { resumeHeldJob } from './resume-job.js';
 export { jobEventsRetention } from './retention.js';
 export { heartbeatBeatSql, heartbeatReapedSql } from './session-kinds.js';
 export { runStaleSweep } from './stale-detector.js';

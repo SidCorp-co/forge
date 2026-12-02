@@ -1,0 +1,179 @@
+// Work that stands still (ISS-1516, owner ruling 2026-12-02): a room agent is handed it before anyone
+// asks, acts on it first and reports in the thread after. Core computes no second detector: it reads
+// what it already holds, each by its own rule: what the project's driver owes against the state it is
+// in (`masters/read.ts`, `masters/owed-read.ts`), a run its own standing calls stuck (`runs/read.ts`),
+// an ask put to the driver that waited past a bound (`master-ask.ts`) and a held job nobody put back
+// (`jobs/held-read.ts`). A work state is a standing only where it is older than `SUPPORT_STALL_MINUTES`.
+
+import { SUPPORT_STALL_MINUTES } from '@forge/contracts/support-system';
+import { listHeldJobs } from '../jobs/index.js';
+import { logger } from '../lib/logger.js';
+import { readMasterOwedNow, readMasterStanding } from '../masters/index.js';
+import { listRunStanding } from '../runs/index.js';
+import { masterAsksOf } from './master-ask.js';
+import { NEVER_NAME_THE_HAND } from './room-voice.js';
+import type { ActionRow, RoomRow } from './store.js';
+
+export const STALL_KINDS = [
+  'driver_idle',
+  'driver_blocked',
+  'driver_gone',
+  'run_stuck',
+  'ask_unanswered',
+  'job_held',
+] as const;
+export type StallKind = (typeof STALL_KINDS)[number];
+
+/** The act to make first for each kind, as the room agent is taught it. */
+export const STALL_FIRST: Readonly<Record<StallKind, string>> = {
+  driver_idle:
+    'support.keep_moving { do: nudge, text } naming what is owed, as `system` lists it under owes',
+  driver_blocked:
+    'what it waits on is a person: put a short choice with your recommendation to the project’s decider (support.raise_owed or support.ask_owner), never leave it unasked',
+  driver_gone:
+    'support.keep_moving { do: replace_master } while work waits; it refuses by name where none does',
+  run_stuck: 'support.keep_moving { do: nudge, text } naming the work that stands still',
+  ask_unanswered: 'support.keep_moving { do: nudge, text } repeating what is still needed',
+  job_held: 'support.keep_moving { do: redispatch, job, message } with the job `system` lists',
+};
+
+export interface Stall {
+  kind: StallKind;
+  /** When it began to stand still. */
+  since: string;
+  minutes: number;
+  /** What stands, in plain words and never whose it is. */
+  what: string;
+  first: string;
+}
+
+const minutesSince = (iso: string, now: Date) =>
+  Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000);
+
+/** A stall of `kind` standing since `since`, or none while it has stood less than the threshold. */
+function standing(kind: StallKind, since: string | null, what: string, now: Date): Stall[] {
+  if (!since) return [];
+  const minutes = minutesSince(since, now);
+  return minutes >= SUPPORT_STALL_MINUTES
+    ? [{ kind, since, minutes, what, first: STALL_FIRST[kind] }]
+    : [];
+}
+
+const driverKind = {
+  idle: 'driver_idle',
+  waiting_person: 'driver_blocked',
+  silent: 'driver_gone',
+  none: 'driver_gone',
+} as const;
+
+/**
+ * What stands still on the project now, longest first. Each part is read on its own: one that cannot
+ * be read is logged and left out, since a stall check never fails the turn it rides on, and the
+ * `system` read names every part it could not make.
+ */
+export async function stallsOf(projectId: string, now: Date = new Date()): Promise<Stall[]> {
+  const out: Stall[] = [];
+  const part = async (name: string, read: () => Promise<Stall[]>) => {
+    try {
+      out.push(...(await read()));
+    } catch (err) {
+      logger.warn({ err, projectId, part: name }, 'support: a stall check could not be read');
+    }
+  };
+  await part('driver', async () => {
+    const standingNow = await readMasterStanding(projectId);
+    const kind = driverKind[standingNow.state as keyof typeof driverKind];
+    if (!kind) return [];
+    // work waits on a driver only where core counts some admissible or owed to it
+    const { work } = await readMasterOwedNow(projectId);
+    if (work.admissible + work.owed === 0) return [];
+    return standing(
+      kind,
+      standingNow.since ?? standingNow.lastPass?.endedAt ?? null,
+      `${work.admissible} items ready to take and ${work.owed} owed an act`,
+      now,
+    );
+  });
+  await part('runs', async () => {
+    const list = await listRunStanding(projectId, { scope: 'live', limit: 50, offset: 0 }, null);
+    return list.items.flatMap((r) =>
+      r.stuck.source === 'stuck'
+        ? standing(
+            'run_stuck',
+            r.stuck.since,
+            `${r.issue?.key ?? 'a build'} makes no progress`,
+            now,
+          )
+        : [],
+    );
+  });
+  await part('asks', async () => {
+    const { asks } = await masterAsksOf(projectId, 'open', now);
+    const oldest = asks
+      .filter((a) => a.answeredAt === null)
+      .sort((a, b) => b.waitedMs - a.waitedMs)[0];
+    return oldest
+      ? standing(
+          'ask_unanswered',
+          oldest.askedAt,
+          'an ask made for the work is still unanswered',
+          now,
+        )
+      : [];
+  });
+  await part('held', async () =>
+    (await listHeldJobs(projectId))
+      .filter((j) => !j.releasesItself)
+      .flatMap((j) => standing('job_held', j.since, 'work is held and waits to be put back', now)),
+  );
+  return out.sort((a, b) => b.minutes - a.minutes);
+}
+
+/** How long a read of the stalls stands before a turn asks for it again, in the background. */
+const FRESH_MS = 2 * 60_000;
+const known = new Map<string, { at: number; stalls: Stall[] }>();
+const refreshing = new Set<string>();
+
+/** Read the project's stalls now and keep them for the turns that follow. */
+export async function refreshStalls(projectId: string, now: Date = new Date()): Promise<Stall[]> {
+  const stalls = await stallsOf(projectId, now);
+  known.set(projectId, { at: now.getTime(), stalls });
+  return stalls;
+}
+
+/** Forget what is kept: a test's fresh start. */
+export function forgetStalls(): void {
+  known.clear();
+}
+
+/**
+ * The stalls last read for the project, at once: a turn never waits on the read, which takes a few
+ * hundred milliseconds and moves where a message lands in a running turn. One older than `FRESH_MS`,
+ * or none, is read again in the background, so the turn after it is handed what stands now.
+ */
+export function knownStalls(projectId: string, now: number = Date.now()): Stall[] {
+  const held = known.get(projectId);
+  if ((!held || now - held.at > FRESH_MS) && !refreshing.has(projectId)) {
+    refreshing.add(projectId);
+    void refreshStalls(projectId)
+      .catch((err) => logger.warn({ err, projectId }, 'support: the stalls could not be read'))
+      .finally(() => refreshing.delete(projectId));
+  }
+  return held?.stalls ?? [];
+}
+
+/** The note a turn is handed beside a member's message while work stands still, or null while none does. */
+export function stallNoteOf(
+  room: Pick<RoomRow, 'projectId'>,
+  rows: readonly Pick<ActionRow, 'actorKind' | 'thread'>[],
+): { thread: string; note: string } | null {
+  const last = rows.filter((r) => r.actorKind === 'member').at(-1);
+  if (!last) return null;
+  const stalls = knownStalls(room.projectId);
+  if (stalls.length === 0) return null;
+  const lines = stalls.map((s, i) => `${i + 1}. ${s.what}, ${s.minutes} minutes: ${s.first}`);
+  return {
+    thread: last.thread,
+    note: `Work on this project has made no progress for ${SUPPORT_STALL_MINUTES} minutes or more.\n${lines.join('\n')}\nAct first with what each line names, read support.system again, then tell the thread once, in your own voice: the state of the work, what you did and when the next result comes; ${NEVER_NAME_THE_HAND}, and never a run, a tool or who is late as the cause; say sorry once at most and blame no one.`,
+  };
+}

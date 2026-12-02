@@ -390,7 +390,7 @@
     "why": "states what a turn was handed or what was not handed on; speaks to no one"
   },
   {
-    "file": "support/tool.ts",
+    "file": "support/tool-permission.ts",
     "text": "handed to that room is answe",
     "why": "states what a turn was handed or what was not handed on; speaks to no one"
   },
@@ -478,5 +478,20 @@
     "file": "support/work-cards.ts",
     "text": "so tell him what could not change and why",
     "why": "a refusal's next step: the config door's own refusal has already come by name, so this speaks after the result exists"
+  },
+  {
+    "file": "support/keep-moving.ts",
+    "text": "Tell the thread, in your own voice, the state the work is in",
+    "why": "outcome: told after the act is made and read again, once: the state, what was done and when the next result comes"
+  },
+  {
+    "file": "support/stall.ts",
+    "text": "then tell the thread once, in your own voice",
+    "why": "outcome: told after the agent has acted and read again, once; the note speaks to the agent, never before the result exists"
+  },
+  {
+    "file": "support/system-cards.ts",
+    "text": "then tell the thread once what state it is in",
+    "why": "outcome: told after the act is made and read again, once"
   }
 ]

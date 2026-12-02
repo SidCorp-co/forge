@@ -15,6 +15,12 @@ import {
   supportMasterTellRequestSchema,
   supportRaiseOwedRequestSchema,
 } from '@forge/contracts/support-master-ask';
+import {
+  SUPPORT_KEEP_MOVING_SHAPE,
+  SUPPORT_SYSTEM_SHAPE,
+  supportKeepMovingRequestSchema,
+  supportSystemRequestSchema,
+} from '@forge/contracts/support-system';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { refused } from '../lib/refusal.js';
@@ -77,6 +83,22 @@ export function mountMasterAskRoutes(app: Hono<{ Variables: AuthVars }>): void {
     SESSION_ONLY,
     strictBody(supportInFlightRequestSchema, '{ thread }'),
     (c) => act(c, c.req.valid('param').id, { action: 'in_flight', ...c.req.valid('json') }),
+  );
+
+  // the live state of the project's work, read fresh, and the acts that keep it moving (ISS-1516)
+  app.post(
+    '/:id/support/session/systems',
+    projectParam,
+    SESSION_ONLY,
+    strictBody(supportSystemRequestSchema, SUPPORT_SYSTEM_SHAPE),
+    (c) => act(c, c.req.valid('param').id, { action: 'system', ...c.req.valid('json') }),
+  );
+  app.post(
+    '/:id/support/session/keep-moving',
+    projectParam,
+    SESSION_ONLY,
+    strictBody(supportKeepMovingRequestSchema, SUPPORT_KEEP_MOVING_SHAPE),
+    (c) => act(c, c.req.valid('param').id, { action: 'keep_moving', ...c.req.valid('json') }),
   );
 
   // the asks a room agent put to this project's master, each with its wait and whether it breached

@@ -27,6 +27,7 @@ import { OWNER_MAP_ACTS, roomConductLines } from './room-conduct.js';
 import { titleWords } from './room-read-words.js';
 import { NEVER_NAME_THE_HAND } from './room-voice.js';
 import { type RoutingSignals, routingSignalsOf } from './routing-signals.js';
+import { stallNoteOf } from './stall.js';
 import type { ActionRow, RoomRow } from './store.js';
 import { recentThreads, threadWritings } from './store.js';
 import { SUPPORT_MEMBER_SOURCE, THREAD_BOT_SOURCE } from './thread-context.js';
@@ -328,11 +329,23 @@ export function turnMessages(
     .join('\n\n');
 }
 
+/**
+ * The messages with, beside them, the stall the project's work stands in (ISS-1516), so the agent acts
+ * on it first and reports in the thread after; what is not yet read adds nothing and never delays the turn.
+ */
+function withStall(room: RoomRow, rows: readonly ActionRow[], messages: string): string {
+  const stalled = stallNoteOf(room, rows);
+  if (!stalled) return messages;
+  return `${messages}\n\n${JSON.stringify({ thread: stalled.thread, from: 'forge' })}\n${stalled.note}`;
+}
+
 /** A room's messages as its session reads them: a channel agent's with their group and what core read of them. */
 export async function roomMessages(room: RoomRow, rows: readonly ActionRow[]): Promise<string> {
   const roles = await writerRoles(room.projectId, room.rid);
   const routing = await routingSignalsOf(room, rows);
-  if (room.kind !== 'agent') return turnMessages(rows, roles, null, routing);
+  if (room.kind !== 'agent') {
+    return withStall(room, rows, turnMessages(rows, roles, null, routing));
+  }
   const grants = grantsOf(await supportConfigOf(room));
   const messages = turnMessages(
     rows,
@@ -349,8 +362,11 @@ export async function roomMessages(room: RoomRow, rows: readonly ActionRow[]): P
   const owners = rows.filter((r) => r.actorKind === 'member' && r.actorKey === grants.owner);
   const last = grants.owner ? owners.at(-1) : undefined;
   const owed = last ? await ownerOwedNote(room) : null;
-  if (!last || !owed) return messages;
-  return `${messages}\n\n${JSON.stringify({ thread: last.thread, channel: room.rid, from: 'forge' })}\n${owed}`;
+  const withOwed =
+    last && owed
+      ? `${messages}\n\n${JSON.stringify({ thread: last.thread, channel: room.rid, from: 'forge' })}\n${owed}`
+      : messages;
+  return withStall(room, rows, withOwed);
 }
 
 /**
