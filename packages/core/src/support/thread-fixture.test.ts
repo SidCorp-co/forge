@@ -34,8 +34,9 @@ describe('the export masks (criterion 4)', () => {
   });
 
   it('masks a planted email, phone number and name, in messages, handed-in facts and image names', () => {
-    for (const planted of [PLANTED.email, PLANTED.phone, '0912', 'Planted', 'Nguyễn']) { // i18n-allow: a planted Vietnamese surname, to prove it is masked
-      // i18n-allow: a planted Vietnamese name and label, to prove they are masked
+    // the planted name's own words, and the first group of the planted number
+    const spans = [PLANTED.email, PLANTED.phone, '0912', ...PLANTED.name.split(' ')];
+    for (const planted of spans) {
       expect(json).not.toContain(planted);
     }
     expect(json).not.toContain('acct-planted-1');
