@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.896] - 2026-12-02
+
+The steward points a duplicate at the root of the hit it matched
+
+### Fixed
+
+- **The steward no longer points a duplicate at another duplicate.** Its triage-draft text now says a duplicate names the root of the nearest hit, not "the original".
+
 ## [0.4.0-dev.895] - 2026-12-02
 
 Room replay check and reply metrics; rooms survive a Claude login refresh
