@@ -39,7 +39,9 @@ describe('product debt over the real records', () => {
 
   it('planted: an unlinked feedback item, an unlinked issue and a draft requirement raise the debt', async () => {
     await createTestFeedback(projectId, userId, 9001);
-    issueId = (await createTestIssue(projectId, userId, 9001, { status: 'open', createdAt: new Date() })).id;
+    issueId = (
+      await createTestIssue(projectId, userId, 9001, { status: 'open', createdAt: new Date() })
+    ).id;
     const req = await createTestRequirement(projectId, 9001, 'A draft');
     requirementId = req.id;
     const d = await readProductDebt(projectId);
@@ -88,7 +90,9 @@ describe('product debt over the real records', () => {
     await db.execute(sql`INSERT INTO workflow_builds (issue_id, workflow_id, project_id, linked_by_user)
       VALUES (${issueId}::uuid, ${wf}::uuid, ${projectId}::uuid, ${userId}::uuid)`);
     expect(await readProductDebt(projectId)).toMatchObject({ workflowsNotUpdated: 1, total: 3 });
-    await db.execute(sql`UPDATE project_workflows SET updated_at = now() + interval '1 minute' WHERE id = ${wf}::uuid`);
+    await db.execute(
+      sql`UPDATE project_workflows SET updated_at = now() + interval '1 minute' WHERE id = ${wf}::uuid`,
+    );
     expect((await readProductDebt(projectId)).workflowsNotUpdated).toBe(0);
   });
 });

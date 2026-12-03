@@ -20,14 +20,14 @@ import { issues } from '../db/schema.js';
 import { supportRooms } from '../db/schema-support.js';
 import { supportReplayChecks, supportReplyBarDays } from '../db/schema-support-replay.js';
 import { logger } from '../lib/logger.js';
+import { type ProductDebt, productDebtBreach } from './product-debt.js';
+import { readProductDebt } from './product-debt-read.js';
 import {
   type BarBreach,
   barBreaches,
   type RoomReplyMetrics,
   readRoomReplyMetrics,
 } from './reply-metrics.js';
-import { type ProductDebt, productDebtBreach } from './product-debt.js';
-import { readProductDebt } from './product-debt-read.js';
 import { roomAgentTouched } from './reply-release-check.js';
 import { supportReplay } from './reply-replay-ports.js';
 

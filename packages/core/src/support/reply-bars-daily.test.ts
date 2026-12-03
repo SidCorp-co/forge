@@ -4,13 +4,13 @@
 // breach is recorded, a repeat reopens, and the same day run twice does nothing the second time.
 import { describe, expect, it } from 'vitest';
 import { type CaseLogMessage, caseQuestionFactsOf } from '../cases/question-counts.js';
+import { productDebtOf } from './product-debt.js';
 import {
   type BarDayStore,
   caseBreaches,
   type DailyBarsDeps,
   runDailyBars,
 } from './reply-bars-daily.js';
-import { productDebtOf } from './product-debt.js';
 import type { RoomReplyMetrics } from './reply-metrics.js';
 
 const NO_DEBT = {

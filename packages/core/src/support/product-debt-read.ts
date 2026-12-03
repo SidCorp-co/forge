@@ -37,15 +37,27 @@ export async function readProductDebtFacts(projectId: string): Promise<ProductDe
         ),
     ),
     n(db.select({ c: count() }).from(issues).where(openIssues)),
-    n(db.select({ c: count() }).from(issues).where(and(openIssues, isNull(issues.requirementId)))),
+    n(
+      db
+        .select({ c: count() })
+        .from(issues)
+        .where(and(openIssues, isNull(issues.requirementId))),
+    ),
   ]);
   const byStatus = await db
     .select({ status: requirements.status, c: count() })
     .from(requirements)
-    .where(and(eq(requirements.projectId, projectId), notInArray(requirements.status, ['dropped', 'deferred', 'refused'])))
+    .where(
+      and(
+        eq(requirements.projectId, projectId),
+        notInArray(requirements.status, ['dropped', 'deferred', 'refused']),
+      ),
+    )
     .groupBy(requirements.status);
   const requirementsDraft = byStatus.find((r) => r.status === 'draft')?.c ?? 0;
-  const requirementsAgreed = byStatus.filter((r) => r.status !== 'draft').reduce((a, r) => a + r.c, 0);
+  const requirementsAgreed = byStatus
+    .filter((r) => r.status !== 'draft')
+    .reduce((a, r) => a + r.c, 0);
   // touched: an open issue was linked to build the workflow after the design's last update
   const workflowsNotUpdated = await n(
     db
