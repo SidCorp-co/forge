@@ -1658,6 +1658,9 @@
     "session": {
       "serves": ["REQ-15", "personal-data-flow#ds-transcripts"]
     },
+    "cases": {
+      "serves": ["REQ-110"]
+    },
     "sessions": {
       "serves": ["REQ-15"]
     },
