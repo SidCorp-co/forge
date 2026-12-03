@@ -86,12 +86,6 @@ import { raiseTechnical } from './technical-channel.js';
 import { TOP_LEVEL } from './thread.js';
 import { noteSessionAct } from './turn-acts.js';
 import { turnOfRequest } from './turn-of-act.js';
-import {
-  type WorkflowActInput,
-  type WorkflowEditActInput,
-  workflowAct,
-  workflowEditAct,
-} from './workflow-act.js';
 
 export interface SupportCaller {
   userId: string;
@@ -207,8 +201,6 @@ export type SupportActInput =
   | ({ action: 'owner_forge_act' } & SupportForgeActRequest)
   | ReferenceActInput
   | OwnActInput
-  | WorkflowActInput
-  | WorkflowEditActInput
   | LookActInput
   | ReactActInput
   | RenderActInput
@@ -282,6 +274,12 @@ const ownerSignIn = (room: RoomRow, input: { thread: string; product?: string | 
 
 type SupportOnlyInput = Exclude<SupportActInput, OperationsActInput>;
 
+/** An act's request: its input without the `action` that routed it. */
+function requestOf<T extends { action: string }>(input: T): Omit<T, 'action'> {
+  const { action: _, ...request } = input;
+  return request;
+}
+
 async function act(
   room: RoomRow,
   input: SupportOnlyInput,
@@ -327,14 +325,10 @@ async function act(
       // nothing is filed yet: the session asks, and `agree` files it on the asker's plain yes
       return proposeRecord(room, request);
     }
-    case 'move_issue': {
-      const { action: _, ...request } = input;
-      return moveIssue(room, request);
-    }
-    case 'build': {
-      const { action: _, ...request } = input;
-      return proposeBuild(room, request);
-    }
+    case 'move_issue':
+      return moveIssue(room, requestOf(input));
+    case 'build':
+      return proposeBuild(room, requestOf(input));
     case 'deploy':
       return proposeDeploy(room, { thread: input.thread, target: input.target });
     case 'deployment':
@@ -449,11 +443,9 @@ async function act(
     case 'term':
     case 'keep':
     case 'edit':
-      return ownAct(room, input);
     case 'workflow':
-      return workflowAct(room, input);
     case 'workflow_edit':
-      return workflowEditAct(room, input);
+      return ownAct(room, input);
     case 'look':
       return lookAct(room, input);
     case 'react':
@@ -465,10 +457,6 @@ async function act(
       return fileAct(room, input);
     case 'system':
     case 'keep_moving':
-    case 'term':
-    case 'keep':
-    case 'workflow':
-    case 'workflow_edit':
       return liveWorkAct(room, input, turn);
     case 'owner_sign_in':
       return ownerSignIn(room, input);
