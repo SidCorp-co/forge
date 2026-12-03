@@ -47,6 +47,9 @@ export const INVENTORY = [
   { route: `${P}/boxes`, component: "BoxesScreen", feature: "boxes", files: ["features/boxes/components/boxes-screen.tsx"] },
   // drawn whole by its own witness, witness/box-screen.witness.tsx, which logs its first view's words (ISS-1325)
   { route: `${P}/boxes/$boxId`, component: "BoxAlone", feature: "boxes", files: ["features/boxes/components/box-alone.tsx", "features/boxes/components/box-screen.tsx"] },
+  // drawn whole by its own witness, witness/cases-page.witness.tsx, which logs each view's words (ISS-1536)
+  { route: `${P}/cases`, component: "CasesScreen", feature: "cases", files: ["features/cases/components/cases-screen.tsx"] },
+  { route: `${P}/cases/$caseId`, component: "CaseScreen", feature: "cases", files: ["features/cases/components/case-screen.tsx"] },
   { route: `${P}/automation/schedules/$scheduleId`, component: "ScheduleItemScreen", feature: "automation", drawn: "schedule-detail" },
   { route: `${P}/automation/fires/$fireId`, component: "FireItemScreen", feature: "automation", drawn: "fire-detail" },
   { route: `${P}/approvals`, component: "ApprovalsScreen", feature: "approvals", drawn: "approvals" },

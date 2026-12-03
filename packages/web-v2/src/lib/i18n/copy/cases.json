@@ -1,0 +1,31 @@
+{
+  "en": {
+    "cases.title": "Cases",
+    "cases.band": "Cases overview",
+    "cases.loadFailed": "Cases did not load",
+    "cases.none": "No cases yet.",
+    "cases.back": "Cases",
+    "cases.group.you": "Waiting on you",
+    "cases.group.waiting": "Waiting",
+    "cases.group.open": "Open",
+    "cases.group.resolved": "Resolved",
+    "cases.figure.open": "In play",
+    "cases.state.you": "Waiting on you",
+    "cases.state.on": "Waiting on {seat}",
+    "cases.state.open": "Open",
+    "cases.state.resolved": "Resolved",
+    "cases.seat.asker": "Person",
+    "cases.seat.room_agent": "Room agent",
+    "cases.seat.master": "Master",
+    "cases.seat.owner": "You",
+    "cases.seat.peer_master": "Other master",
+    "cases.latest": "Latest",
+    "cases.earlier": "Earlier rounds",
+    "cases.recommended": "Recommended",
+    "cases.answer": "Your answer",
+    "cases.send": "Send",
+    "cases.resolve": "Resolve",
+    "cases.outcome": "Outcome",
+    "cases.sayFailed": "Not sent"
+  }
+}

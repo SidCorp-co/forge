@@ -53,6 +53,7 @@ import { Route as WorkspaceProjectsSlugAgreementsIndexRouteImport } from './rout
 import { Route as WorkspaceProjectsSlugApprovalsIndexRouteImport } from './routes/_workspace/projects/$slug/approvals/index'
 import { Route as WorkspaceProjectsSlugAutomationIndexRouteImport } from './routes/_workspace/projects/$slug/automation/index'
 import { Route as WorkspaceProjectsSlugBoxesIndexRouteImport } from './routes/_workspace/projects/$slug/boxes/index'
+import { Route as WorkspaceProjectsSlugCasesIndexRouteImport } from './routes/_workspace/projects/$slug/cases/index'
 import { Route as WorkspaceProjectsSlugChannelsIndexRouteImport } from './routes/_workspace/projects/$slug/channels/index'
 import { Route as WorkspaceProjectsSlugContractsIndexRouteImport } from './routes/_workspace/projects/$slug/contracts/index'
 import { Route as WorkspaceProjectsSlugDecisionsIndexRouteImport } from './routes/_workspace/projects/$slug/decisions/index'
@@ -74,6 +75,7 @@ import { Route as WorkspaceProjectsSlugAgentsSessionIdIndexRouteImport } from '.
 import { Route as WorkspaceProjectsSlugAgentsMasterIndexRouteImport } from './routes/_workspace/projects/$slug/agents/master/index'
 import { Route as WorkspaceProjectsSlugAgentsRunsIndexRouteImport } from './routes/_workspace/projects/$slug/agents/runs/index'
 import { Route as WorkspaceProjectsSlugBoxesBoxIdIndexRouteImport } from './routes/_workspace/projects/$slug/boxes/$boxId/index'
+import { Route as WorkspaceProjectsSlugCasesCaseIdIndexRouteImport } from './routes/_workspace/projects/$slug/cases/$caseId/index'
 import { Route as WorkspaceProjectsSlugChannelsChannelIndexRouteImport } from './routes/_workspace/projects/$slug/channels/$channel/index'
 import { Route as WorkspaceProjectsSlugEcosystemApiIndexRouteImport } from './routes/_workspace/projects/$slug/ecosystem/api/index'
 import { Route as WorkspaceProjectsSlugFeedbackFeedbackIndexRouteImport } from './routes/_workspace/projects/$slug/feedback/$feedback/index'
@@ -322,6 +324,12 @@ const WorkspaceProjectsSlugBoxesIndexRoute =
     path: '/boxes/',
     getParentRoute: () => WorkspaceProjectsSlugRouteRoute,
   } as any)
+const WorkspaceProjectsSlugCasesIndexRoute =
+  WorkspaceProjectsSlugCasesIndexRouteImport.update({
+    id: '/cases/',
+    path: '/cases/',
+    getParentRoute: () => WorkspaceProjectsSlugRouteRoute,
+  } as any)
 const WorkspaceProjectsSlugChannelsIndexRoute =
   WorkspaceProjectsSlugChannelsIndexRouteImport.update({
     id: '/channels/',
@@ -446,6 +454,12 @@ const WorkspaceProjectsSlugBoxesBoxIdIndexRoute =
   WorkspaceProjectsSlugBoxesBoxIdIndexRouteImport.update({
     id: '/boxes/$boxId/',
     path: '/boxes/$boxId/',
+    getParentRoute: () => WorkspaceProjectsSlugRouteRoute,
+  } as any)
+const WorkspaceProjectsSlugCasesCaseIdIndexRoute =
+  WorkspaceProjectsSlugCasesCaseIdIndexRouteImport.update({
+    id: '/cases/$caseId/',
+    path: '/cases/$caseId/',
     getParentRoute: () => WorkspaceProjectsSlugRouteRoute,
   } as any)
 const WorkspaceProjectsSlugChannelsChannelIndexRoute =
@@ -582,6 +596,7 @@ export interface FileRoutesByFullPath {
   '/projects/$slug/approvals/': typeof WorkspaceProjectsSlugApprovalsIndexRoute
   '/projects/$slug/automation/': typeof WorkspaceProjectsSlugAutomationIndexRoute
   '/projects/$slug/boxes/': typeof WorkspaceProjectsSlugBoxesIndexRoute
+  '/projects/$slug/cases/': typeof WorkspaceProjectsSlugCasesIndexRoute
   '/projects/$slug/channels/': typeof WorkspaceProjectsSlugChannelsIndexRoute
   '/projects/$slug/contracts/': typeof WorkspaceProjectsSlugContractsIndexRoute
   '/projects/$slug/decisions/': typeof WorkspaceProjectsSlugDecisionsIndexRoute
@@ -603,6 +618,7 @@ export interface FileRoutesByFullPath {
   '/projects/$slug/agents/master/': typeof WorkspaceProjectsSlugAgentsMasterIndexRoute
   '/projects/$slug/agents/runs/': typeof WorkspaceProjectsSlugAgentsRunsIndexRoute
   '/projects/$slug/boxes/$boxId/': typeof WorkspaceProjectsSlugBoxesBoxIdIndexRoute
+  '/projects/$slug/cases/$caseId/': typeof WorkspaceProjectsSlugCasesCaseIdIndexRoute
   '/projects/$slug/channels/$channel/': typeof WorkspaceProjectsSlugChannelsChannelIndexRoute
   '/projects/$slug/ecosystem/api/': typeof WorkspaceProjectsSlugEcosystemApiIndexRoute
   '/projects/$slug/feedback/$feedback/': typeof WorkspaceProjectsSlugFeedbackFeedbackIndexRoute
@@ -660,6 +676,7 @@ export interface FileRoutesByTo {
   '/projects/$slug/approvals': typeof WorkspaceProjectsSlugApprovalsIndexRoute
   '/projects/$slug/automation': typeof WorkspaceProjectsSlugAutomationIndexRoute
   '/projects/$slug/boxes': typeof WorkspaceProjectsSlugBoxesIndexRoute
+  '/projects/$slug/cases': typeof WorkspaceProjectsSlugCasesIndexRoute
   '/projects/$slug/channels': typeof WorkspaceProjectsSlugChannelsIndexRoute
   '/projects/$slug/contracts': typeof WorkspaceProjectsSlugContractsIndexRoute
   '/projects/$slug/decisions': typeof WorkspaceProjectsSlugDecisionsIndexRoute
@@ -681,6 +698,7 @@ export interface FileRoutesByTo {
   '/projects/$slug/agents/master': typeof WorkspaceProjectsSlugAgentsMasterIndexRoute
   '/projects/$slug/agents/runs': typeof WorkspaceProjectsSlugAgentsRunsIndexRoute
   '/projects/$slug/boxes/$boxId': typeof WorkspaceProjectsSlugBoxesBoxIdIndexRoute
+  '/projects/$slug/cases/$caseId': typeof WorkspaceProjectsSlugCasesCaseIdIndexRoute
   '/projects/$slug/channels/$channel': typeof WorkspaceProjectsSlugChannelsChannelIndexRoute
   '/projects/$slug/ecosystem/api': typeof WorkspaceProjectsSlugEcosystemApiIndexRoute
   '/projects/$slug/feedback/$feedback': typeof WorkspaceProjectsSlugFeedbackFeedbackIndexRoute
@@ -743,6 +761,7 @@ export interface FileRoutesById {
   '/_workspace/projects/$slug/approvals/': typeof WorkspaceProjectsSlugApprovalsIndexRoute
   '/_workspace/projects/$slug/automation/': typeof WorkspaceProjectsSlugAutomationIndexRoute
   '/_workspace/projects/$slug/boxes/': typeof WorkspaceProjectsSlugBoxesIndexRoute
+  '/_workspace/projects/$slug/cases/': typeof WorkspaceProjectsSlugCasesIndexRoute
   '/_workspace/projects/$slug/channels/': typeof WorkspaceProjectsSlugChannelsIndexRoute
   '/_workspace/projects/$slug/contracts/': typeof WorkspaceProjectsSlugContractsIndexRoute
   '/_workspace/projects/$slug/decisions/': typeof WorkspaceProjectsSlugDecisionsIndexRoute
@@ -764,6 +783,7 @@ export interface FileRoutesById {
   '/_workspace/projects/$slug/agents/master/': typeof WorkspaceProjectsSlugAgentsMasterIndexRoute
   '/_workspace/projects/$slug/agents/runs/': typeof WorkspaceProjectsSlugAgentsRunsIndexRoute
   '/_workspace/projects/$slug/boxes/$boxId/': typeof WorkspaceProjectsSlugBoxesBoxIdIndexRoute
+  '/_workspace/projects/$slug/cases/$caseId/': typeof WorkspaceProjectsSlugCasesCaseIdIndexRoute
   '/_workspace/projects/$slug/channels/$channel/': typeof WorkspaceProjectsSlugChannelsChannelIndexRoute
   '/_workspace/projects/$slug/ecosystem/api/': typeof WorkspaceProjectsSlugEcosystemApiIndexRoute
   '/_workspace/projects/$slug/feedback/$feedback/': typeof WorkspaceProjectsSlugFeedbackFeedbackIndexRoute
@@ -825,6 +845,7 @@ export interface FileRouteTypes {
     | '/projects/$slug/approvals/'
     | '/projects/$slug/automation/'
     | '/projects/$slug/boxes/'
+    | '/projects/$slug/cases/'
     | '/projects/$slug/channels/'
     | '/projects/$slug/contracts/'
     | '/projects/$slug/decisions/'
@@ -846,6 +867,7 @@ export interface FileRouteTypes {
     | '/projects/$slug/agents/master/'
     | '/projects/$slug/agents/runs/'
     | '/projects/$slug/boxes/$boxId/'
+    | '/projects/$slug/cases/$caseId/'
     | '/projects/$slug/channels/$channel/'
     | '/projects/$slug/ecosystem/api/'
     | '/projects/$slug/feedback/$feedback/'
@@ -903,6 +925,7 @@ export interface FileRouteTypes {
     | '/projects/$slug/approvals'
     | '/projects/$slug/automation'
     | '/projects/$slug/boxes'
+    | '/projects/$slug/cases'
     | '/projects/$slug/channels'
     | '/projects/$slug/contracts'
     | '/projects/$slug/decisions'
@@ -924,6 +947,7 @@ export interface FileRouteTypes {
     | '/projects/$slug/agents/master'
     | '/projects/$slug/agents/runs'
     | '/projects/$slug/boxes/$boxId'
+    | '/projects/$slug/cases/$caseId'
     | '/projects/$slug/channels/$channel'
     | '/projects/$slug/ecosystem/api'
     | '/projects/$slug/feedback/$feedback'
@@ -985,6 +1009,7 @@ export interface FileRouteTypes {
     | '/_workspace/projects/$slug/approvals/'
     | '/_workspace/projects/$slug/automation/'
     | '/_workspace/projects/$slug/boxes/'
+    | '/_workspace/projects/$slug/cases/'
     | '/_workspace/projects/$slug/channels/'
     | '/_workspace/projects/$slug/contracts/'
     | '/_workspace/projects/$slug/decisions/'
@@ -1006,6 +1031,7 @@ export interface FileRouteTypes {
     | '/_workspace/projects/$slug/agents/master/'
     | '/_workspace/projects/$slug/agents/runs/'
     | '/_workspace/projects/$slug/boxes/$boxId/'
+    | '/_workspace/projects/$slug/cases/$caseId/'
     | '/_workspace/projects/$slug/channels/$channel/'
     | '/_workspace/projects/$slug/ecosystem/api/'
     | '/_workspace/projects/$slug/feedback/$feedback/'
@@ -1347,6 +1373,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceProjectsSlugBoxesIndexRouteImport
       parentRoute: typeof WorkspaceProjectsSlugRouteRoute
     }
+    '/_workspace/projects/$slug/cases/': {
+      id: '/_workspace/projects/$slug/cases/'
+      path: '/cases'
+      fullPath: '/projects/$slug/cases/'
+      preLoaderRoute: typeof WorkspaceProjectsSlugCasesIndexRouteImport
+      parentRoute: typeof WorkspaceProjectsSlugRouteRoute
+    }
     '/_workspace/projects/$slug/channels/': {
       id: '/_workspace/projects/$slug/channels/'
       path: '/channels'
@@ -1494,6 +1527,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceProjectsSlugBoxesBoxIdIndexRouteImport
       parentRoute: typeof WorkspaceProjectsSlugRouteRoute
     }
+    '/_workspace/projects/$slug/cases/$caseId/': {
+      id: '/_workspace/projects/$slug/cases/$caseId/'
+      path: '/cases/$caseId'
+      fullPath: '/projects/$slug/cases/$caseId/'
+      preLoaderRoute: typeof WorkspaceProjectsSlugCasesCaseIdIndexRouteImport
+      parentRoute: typeof WorkspaceProjectsSlugRouteRoute
+    }
     '/_workspace/projects/$slug/channels/$channel/': {
       id: '/_workspace/projects/$slug/channels/$channel/'
       path: '/channels/$channel'
@@ -1623,6 +1663,7 @@ interface WorkspaceProjectsSlugRouteRouteChildren {
   WorkspaceProjectsSlugApprovalsIndexRoute: typeof WorkspaceProjectsSlugApprovalsIndexRoute
   WorkspaceProjectsSlugAutomationIndexRoute: typeof WorkspaceProjectsSlugAutomationIndexRoute
   WorkspaceProjectsSlugBoxesIndexRoute: typeof WorkspaceProjectsSlugBoxesIndexRoute
+  WorkspaceProjectsSlugCasesIndexRoute: typeof WorkspaceProjectsSlugCasesIndexRoute
   WorkspaceProjectsSlugChannelsIndexRoute: typeof WorkspaceProjectsSlugChannelsIndexRoute
   WorkspaceProjectsSlugContractsIndexRoute: typeof WorkspaceProjectsSlugContractsIndexRoute
   WorkspaceProjectsSlugDecisionsIndexRoute: typeof WorkspaceProjectsSlugDecisionsIndexRoute
@@ -1644,6 +1685,7 @@ interface WorkspaceProjectsSlugRouteRouteChildren {
   WorkspaceProjectsSlugAgentsMasterIndexRoute: typeof WorkspaceProjectsSlugAgentsMasterIndexRoute
   WorkspaceProjectsSlugAgentsRunsIndexRoute: typeof WorkspaceProjectsSlugAgentsRunsIndexRoute
   WorkspaceProjectsSlugBoxesBoxIdIndexRoute: typeof WorkspaceProjectsSlugBoxesBoxIdIndexRoute
+  WorkspaceProjectsSlugCasesCaseIdIndexRoute: typeof WorkspaceProjectsSlugCasesCaseIdIndexRoute
   WorkspaceProjectsSlugChannelsChannelIndexRoute: typeof WorkspaceProjectsSlugChannelsChannelIndexRoute
   WorkspaceProjectsSlugEcosystemApiIndexRoute: typeof WorkspaceProjectsSlugEcosystemApiIndexRoute
   WorkspaceProjectsSlugFeedbackFeedbackIndexRoute: typeof WorkspaceProjectsSlugFeedbackFeedbackIndexRoute
@@ -1673,6 +1715,7 @@ const WorkspaceProjectsSlugRouteRouteChildren: WorkspaceProjectsSlugRouteRouteCh
     WorkspaceProjectsSlugAutomationIndexRoute:
       WorkspaceProjectsSlugAutomationIndexRoute,
     WorkspaceProjectsSlugBoxesIndexRoute: WorkspaceProjectsSlugBoxesIndexRoute,
+    WorkspaceProjectsSlugCasesIndexRoute: WorkspaceProjectsSlugCasesIndexRoute,
     WorkspaceProjectsSlugChannelsIndexRoute:
       WorkspaceProjectsSlugChannelsIndexRoute,
     WorkspaceProjectsSlugContractsIndexRoute:
@@ -1715,6 +1758,8 @@ const WorkspaceProjectsSlugRouteRouteChildren: WorkspaceProjectsSlugRouteRouteCh
       WorkspaceProjectsSlugAgentsRunsIndexRoute,
     WorkspaceProjectsSlugBoxesBoxIdIndexRoute:
       WorkspaceProjectsSlugBoxesBoxIdIndexRoute,
+    WorkspaceProjectsSlugCasesCaseIdIndexRoute:
+      WorkspaceProjectsSlugCasesCaseIdIndexRoute,
     WorkspaceProjectsSlugChannelsChannelIndexRoute:
       WorkspaceProjectsSlugChannelsChannelIndexRoute,
     WorkspaceProjectsSlugEcosystemApiIndexRoute:
