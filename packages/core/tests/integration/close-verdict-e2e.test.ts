@@ -23,6 +23,7 @@ import {
 } from '../helpers/ecosystem-world.js';
 import {
   addProjectMember,
+  classAsCodeProperty,
   completeIssueReadyRecord,
   createTestDevice,
   createTestProject,
@@ -134,6 +135,7 @@ describe("a close is its builder's verdict where the project judges its own work
     await rows(sql`
       INSERT INTO issue_criteria (issue_id, n, statement, position)
       VALUES (${id}, 2, 'its own outcome', 1)`);
+    await classAsCodeProperty(projectId, ownerId, id);
     await lease(id);
     const r = await close(id);
     expect(r.status, JSON.stringify(r.json)).toBe(200);
@@ -161,6 +163,7 @@ describe("a close is its builder's verdict where the project judges its own work
       INSERT INTO activity_log (issue_id, actor_type, actor_id, actor_agency, action, payload)
       VALUES (${id}, 'user', ${ownerId}, 'agent', 'issue.mergeMarked',
               ${JSON.stringify({ commit: claimed, stamped: true })}::jsonb)`);
+    await classAsCodeProperty(projectId, ownerId, id);
     await lease(id);
     const r = await close(id);
     expect(r.status, JSON.stringify(r.json)).toBe(200);
@@ -253,6 +256,7 @@ describe("a close is its builder's verdict where the project judges its own work
     await declareControls(projectId, ownerId, { gates: { profile: 'strict' } });
     const { id } = await landed([]);
     await completeIssueReadyRecord(projectId, ownerId, id, seq);
+    await classAsCodeProperty(projectId, ownerId, id);
     await lease(id);
     const r = await close(id);
     expect(r.status, JSON.stringify(r.json)).toBe(200);

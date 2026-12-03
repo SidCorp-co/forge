@@ -39,6 +39,7 @@ import {
 } from '../helpers/ecosystem-world.js';
 import {
   addProjectMember,
+  classAsCodeProperty,
   createTestDevice,
   createTestProject,
   createTestUser,
@@ -446,6 +447,7 @@ describe('a criteria text holding words and no numbered line (ISS-1380)', () => 
     // this test issue serves no requirement, so the add carries the words without their trace
     ok(await put(id, ['The timesheet totals the week.', 'A manager approves it.']));
     expect(await liveStatements(id)).toHaveLength(2);
+    await classAsCodeProperty(projectId, ownerId, id);
     const closed = await close();
     expect(closed.status, JSON.stringify(closed.json)).toBe(200);
     expect(await statusOf()).toBe('closed');

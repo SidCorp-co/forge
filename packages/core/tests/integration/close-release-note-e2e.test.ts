@@ -32,6 +32,7 @@ import {
 } from '../helpers/ecosystem-world.js';
 import {
   addProjectMember,
+  classAsCodeProperty,
   createTestDevice,
   createTestProject,
   createTestUser,
@@ -87,6 +88,7 @@ async function landedHeld(): Promise<string> {
   await rows(sql`
     INSERT INTO issue_criteria (issue_id, n, statement, position)
     VALUES (${id}, 1, 'the timesheet totals the week', 0)`);
+  await classAsCodeProperty(projectId, ownerId, id);
   ok(
     await call('holder', 'PATCH', `/api/issues/${id}`, {
       sessionContext: {

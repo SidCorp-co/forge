@@ -20,7 +20,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { replaceCriteria } from '../../src/issues/criteria/service.js';
 import { api } from '../helpers/api.js';
-import { createTestUser, seedIssueStatus } from '../helpers/factories.js';
+import { classAsCodeProperty, createTestUser, seedIssueStatus } from '../helpers/factories.js';
 import {
   BRANCH,
   ok,
@@ -125,6 +125,7 @@ async function landed(seq: number, landing: string, n = 3): Promise<string> {
     id,
     Array.from({ length: n }, (_, i) => ({ n: i + 1, statement: `criterion ${i + 1} holds` })),
   );
+  await classAsCodeProperty(world.projectId, world.ownerId, id);
   await seedIssueStatus(id, 'awaiting_release');
   return id;
 }

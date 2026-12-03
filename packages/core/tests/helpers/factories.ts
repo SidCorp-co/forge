@@ -348,6 +348,27 @@ export async function createTestFeedback(
 }
 
 /**
+ * Records every live criterion of `issueId` that has no design class as `code_property`, the
+ * review's against the diff, so a close needs no verdict on a running build (ISS-1549: a criterion
+ * with no class is read as live). For a test whose subject is the close, not the live judging.
+ */
+export async function classAsCodeProperty(
+  projectId: string,
+  recordedBy: string,
+  issueId: string,
+): Promise<void> {
+  await db.execute(sql`
+    INSERT INTO issue_designs (issue_id, project_id, revision, modules, contracts, recorded_by)
+    VALUES (${issueId}, ${projectId}, 1, '{}', '{}', ${recordedBy})
+    ON CONFLICT (issue_id) DO NOTHING`);
+  await db.execute(sql`
+    INSERT INTO issue_design_criteria (criterion_id, issue_id, criterion_class, proof)
+    SELECT id, issue_id, 'code_property', 'read in the diff' FROM issue_criteria
+     WHERE issue_id = ${issueId} AND retired_at IS NULL
+    ON CONFLICT (criterion_id) DO NOTHING`);
+}
+
+/**
  * Completes what issue `issueId`'s own record answers to the issue-ready checklist (Issue lifecycle
  * r12 ready-check): a new requirement `REQ-<reqSeq>` agreed at revision 1 with BC-1, the issue
  * planned against it, and one criterion of the issue traced to BC-1.

@@ -16,6 +16,7 @@ import {
 } from './ecosystem-world.js';
 import {
   addProjectMember,
+  classAsCodeProperty,
   createTestDevice,
   createTestProject,
   createTestUser,
@@ -91,6 +92,7 @@ export async function landed(
       INSERT INTO issue_criteria (issue_id, n, statement, position)
       VALUES (${id}, ${i + 1}, ${statement}, ${i})`);
   }
+  await classAsCodeProperty(projectId, ownerId, id);
   return { id, key: `ISS-${seq}` };
 }
 

@@ -26,7 +26,7 @@ import {
   startQueue,
   testEnv,
 } from '../helpers/ecosystem-world.js';
-import { createTestProject, createTestUser, rows } from '../helpers/factories.js';
+import { classAsCodeProperty, createTestProject, createTestUser, rows } from '../helpers/factories.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 
 const LIVE = {
@@ -73,6 +73,7 @@ async function landed(criteria: string[]): Promise<string> {
       INSERT INTO issue_criteria (issue_id, n, statement, position)
       VALUES (${id}, ${i + 1}, ${statement}, ${i})`);
   }
+  await classAsCodeProperty(projectId, ownerId, id);
   return id;
 }
 

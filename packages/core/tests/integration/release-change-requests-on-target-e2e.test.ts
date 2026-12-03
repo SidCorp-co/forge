@@ -21,6 +21,7 @@ import { api, userToken } from '../helpers/api.js';
 import { closeWorld, settleOutbox, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import {
   addProjectMember,
+  classAsCodeProperty,
   createTestProject,
   createTestUser,
   rows,
@@ -120,6 +121,7 @@ async function marked(seq: number, commit: string): Promise<string> {
     { n: 1, statement: 'An ePOD site passes the platform gate' },
     { n: 2, statement: 'A refused key fails the payload with ePOD’s words' },
   ]);
+  await classAsCodeProperty(world.projectId, world.ownerId, id);
   await seedIssueStatus(id, 'awaiting_release');
   await db.execute(sql`
     UPDATE issues

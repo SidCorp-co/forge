@@ -59,7 +59,7 @@ import {
   useCloseScopeWorld,
 } from '../helpers/close-scope-world.js';
 import { ok } from '../helpers/ecosystem-world.js';
-import { completeIssueReadyRecord, rows } from '../helpers/factories.js';
+import { classAsCodeProperty, completeIssueReadyRecord, rows } from '../helpers/factories.js';
 import { TRIAGE_ANSWERS } from '../helpers/triage-answers.js';
 
 useCloseScopeWorld();
@@ -134,6 +134,7 @@ describe('an issue closes when met in scope (ISS-1062)', () => {
     await rows(sql`
       INSERT INTO issue_criteria (issue_id, n, statement, position)
       VALUES (${id}, 2, 'the field is listed', 1), (${id}, 3, 'the field is sortable', 2)`);
+    await classAsCodeProperty(projectId, ownerId, id);
     const next = await landed(['the next batch keeps its own'], 'open');
     await failVerdict(id, 3);
     await lease(id);
@@ -275,6 +276,7 @@ describe('whether the work is live is read from the release record, never from c
     const { id } = await landed([]);
     const reqSeq = seq;
     await completeIssueReadyRecord(projectId, ownerId, id, reqSeq);
+    await classAsCodeProperty(projectId, ownerId, id);
     const before = await looseShipped();
     await lease(id);
     ok(await close(id));
