@@ -27,6 +27,7 @@ import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { supportReplyVerdicts } from '../db/schema-support-verdicts.js';
 import { teamOnlyRoom } from './grants.js';
+import { readUninvestigatedOutcomes } from './reply-investigation.js';
 
 export interface ReplyMetrics {
   /** Messages members wrote, and replies the room agents posted, in the window. */
@@ -251,6 +252,8 @@ export interface RoomReplyMetrics {
   askOverLimit: number;
   /** A master's words posted into this room, which the users read (ISS-1535): none is allowed. */
   coordinationPosts: number;
+  /** Outcome posts with no tool-backed investigation in their turn (ISS-1535, `reply-investigation.ts`). */
+  uninvestigatedOutcomes: number;
 }
 
 /** The p-th percentile (nearest rank) of the lengths; zero with none. */
@@ -276,6 +279,7 @@ export function maxInWindow(times: readonly Date[], minutes: number): number {
 export function roomReplyMetricsOf(
   rows: readonly ReplyRow[],
   coordination: ReadonlyMap<string, number> = new Map(),
+  uninvestigated: ReadonlyMap<string, number> = new Map(),
 ): RoomReplyMetrics[] {
   const byRoom = new Map<string, ReplyRow[]>();
   for (const r of rows) byRoom.set(r.room, [...(byRoom.get(r.room) ?? []), r]);
@@ -310,6 +314,7 @@ export function roomReplyMetricsOf(
         correctionPosts: rs.filter((r) => r.correction).length,
         askOverLimit: rs.filter((r) => r.decisions > REPLY_BARS.askDecisions).length,
         coordinationPosts,
+        uninvestigatedOutcomes: uninvestigated.get(room) ?? 0,
       };
     });
 }
@@ -325,7 +330,8 @@ export interface BarBreach {
     | 'over_budget'
     | 'correction_post'
     | 'ask_decisions'
-    | 'coordination_post';
+    | 'coordination_post'
+    | 'no_investigation';
   detail: string;
 }
 
@@ -388,6 +394,13 @@ export function barBreaches(rooms: readonly RoomReplyMetrics[]): BarBreach[] {
         room: m.room,
         rule: 'coordination_post',
         detail: `${m.coordinationPosts} post(s) of coordination talk in a room the users read, which takes none: coordination goes through the case door`,
+      });
+    }
+    if (m.uninvestigatedOutcomes > 0) {
+      out.push({
+        room: m.room,
+        rule: 'no_investigation',
+        detail: `${m.uninvestigatedOutcomes} of ${m.replies} outcome posts stood with no look, read, ask of a master or master answer in their turn, the bar is none`,
       });
     }
   }
@@ -510,5 +523,6 @@ export async function readRoomReplyMetrics(
   return roomReplyMetricsOf(
     await readReplyRows(since, until, projectId),
     await readCoordinationPosts(since, until, projectId),
+    await readUninvestigatedOutcomes(since, until, projectId, DECISION_PATTERN),
   );
 }

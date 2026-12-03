@@ -10,6 +10,7 @@ import { recentIssueNotes } from '../comments/index.js';
 import { externalItemResults, feedbackKeysOf } from '../feedback/index.js';
 import { logger } from '../lib/logger.js';
 import { consume } from '../outbox/index.js';
+import { recordCaseEvent } from './case-events.js';
 import { handOnRooms } from './dispatch.js';
 import { tellProjectPromises } from './promise-watch.js';
 import { resultNote } from './rules.js';
@@ -73,7 +74,7 @@ export async function tellProjectResults(projectId: string, handOn?: Set<string>
     if (!(await advanceLink(link.feedbackId, link.lastPhase, now.phase, true))) continue;
     if (!room) continue;
     const conversationId = await threadConversation(room.id, link.thread);
-    await insertAction({
+    await recordCaseEvent({
       roomId: room.id,
       projectId: room.projectId,
       conversationId,

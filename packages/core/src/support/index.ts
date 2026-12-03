@@ -19,6 +19,7 @@ import { onBoxListening } from '../lib/ws-listening.js';
 import { consume } from '../outbox/index.js';
 import { agentProjectsGate } from './agent-projects.js';
 import { briefGrantRefusals } from './brief-grant.js';
+import { timeOutAsks } from './case-events.js';
 import { fireDueChecks } from './checks.js';
 import { sendDirectTurn } from './direct-turn.js';
 import { deliverWaiting, drainSupportRooms, onSupportTurnEnded } from './dispatch.js';
@@ -103,6 +104,7 @@ export {
  */
 export async function recoverSupportRooms(): Promise<void> {
   for (const roomId of await settleInjects()) await deliverWaiting(roomId);
+  await timeOutAsks();
   await drainSupportRooms();
 }
 

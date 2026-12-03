@@ -8,11 +8,11 @@
 import type { SupportMasterTellRequest } from '@forge/contracts/support-master-ask';
 import { markUntrusted } from '../lib/untrusted-text.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
+import { recordCaseEvent } from './case-events.js';
 import { deliverWaiting } from './dispatch.js';
 import { masterReach, roomOfThread, roomRefusal } from './master-post.js';
 import type { Outcome } from './outcome.js';
 import { ALREADY_ANSWERED, NEVER_NAME_THE_HAND, OPENABLE_IN_CHAT } from './room-voice.js';
-import { insertAction } from './store.js';
 import { roomAuth, threadConversationOf } from './thread.js';
 
 /** The tool a master's hand-over is recorded under. */
@@ -50,7 +50,7 @@ export async function tellRoomAgent(
   const conversationId =
     found.value.conversationId ??
     (await threadConversationOf(at.room, (await roomAuth(at.room)).namespace, input.thread)).id;
-  await insertAction({
+  await recordCaseEvent({
     roomId: at.room.id,
     projectId: at.room.projectId,
     conversationId,

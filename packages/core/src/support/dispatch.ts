@@ -28,6 +28,7 @@ import { logger } from '../lib/logger.js';
 import { RefusalError } from '../lib/refusal.js';
 import { briefNews, coldBrief } from './brief-told.js';
 import { buildBaseOf, buildKeyOf } from './build.js';
+import { onlySettling } from './case-events.js';
 import { channelNews } from './channel-read.js';
 import { earlierReadNote } from './dated-reads.js';
 import {
@@ -256,6 +257,7 @@ export type DeliverOutcome =
   | 'turn-running'
   | 'injected'
   | 'backing-off'
+  | 'settling'
   | 'no-box'
   | 'elsewhere'
   | 'dispatched'
@@ -299,7 +301,11 @@ async function handOn(found: RoomRow): Promise<DeliverOutcome> {
   await dropHeldTooLong(room);
   if (held) return holdWaiting(room, held);
   if (!session) return 'nothing-waiting';
-  if (session.status === 'running') return injectWaiting(room, session);
+  if (session.status === 'running') {
+    // events of a case wait out their settle window, written into no turn meanwhile (ISS-1535)
+    if (await onlySettling(room.id)) return 'settling';
+    return injectWaiting(room, session);
+  }
   if (!(await hasReady(room.id))) return 'backing-off';
 
   const client = await turnCredentialChatDevice(session);

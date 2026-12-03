@@ -23,6 +23,7 @@ import { supportMasterAsks } from '../db/schema-support-asks.js';
 import { markUntrusted } from '../lib/untrusted-text.js';
 import { emitEvent } from '../outbox/index.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
+import { recordCaseEvent } from './case-events.js';
 import { deliverWaiting } from './dispatch.js';
 import { namedProject } from './ops-scope.js';
 import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
@@ -335,7 +336,8 @@ export async function answerMasterAsk(
   if (!waited) throw new Error(`support: ask ${askId} has no view`);
   // its `ask` marks it a master's answer: a turn that completes with it ends its hand-over, posted
   // or not, and it is never handed again (ISS-1301, `turn-retry.ts:isMasterAnswer`)
-  await insertAction({
+  // an event of the case: held for the settle window, so a burst of answers is one turn (ISS-1535)
+  await recordCaseEvent({
     roomId: room.id,
     projectId: room.projectId,
     conversationId: await knownThread(room, answered.thread),

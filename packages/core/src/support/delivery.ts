@@ -6,6 +6,7 @@ import type { SupportDeliveryPath } from '@forge/contracts/support';
 import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
+import { SETTLING } from './case-events.js';
 import type { ActionRow } from './store.js';
 
 /**
@@ -226,8 +227,8 @@ export async function giveBackFailed(
 }
 
 /** A waiting message no back-off holds: one never tried, or one whose `retryAt` has come. */
-const READY = sql`(NOT (COALESCE(${supportActions.output}, '{}'::jsonb) ? 'retryAt')
-  OR (${supportActions.output}->>'retryAt')::timestamptz <= now())`;
+const READY = sql`((NOT (COALESCE(${supportActions.output}, '{}'::jsonb) ? 'retryAt')
+  OR (${supportActions.output}->>'retryAt')::timestamptz <= now()) AND NOT ${SETTLING})`;
 
 /**
  * The room's session completed a turn: whatever was backing off from a failed try goes now, since

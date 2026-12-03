@@ -21,6 +21,8 @@ export default defineConfig({
   test: {
     include: ['tests/integration/**/*.test.ts'],
     environment: 'node',
+    // a file that is not about the case settle window reads a master's answer at once (ISS-1535)
+    env: { SUPPORT_CASE_SETTLE_SECONDS: '0' },
     fsModuleCache: true,
     globalSetup: ['./tests/helpers/global-setup.ts'],
     // The guard fails a test that lists the repository root without declaring it (ISS-1314); the

@@ -235,10 +235,14 @@ const triesOf = (m: Pick<ActionRow, 'output'>) =>
  * reached the room agent three times, each saying answer the person now (FB-723).
  */
 export function isMasterAnswer(m: Pick<ActionRow, 'actorKind' | 'input'>): boolean {
-  const input = m.input as { ask?: unknown; tell?: unknown } | null;
+  const input = m.input as { ask?: unknown; tell?: unknown; askTimeout?: unknown } | null;
   // a master's facts handed unasked (`master-tell.ts`) are told once the same way (ISS-1466)
+  // and so is an ask left unanswered past its bound, handed back as a fact of the case (ISS-1535)
   return (
-    m.actorKind === 'core' && (typeof input?.ask === 'string' || typeof input?.tell === 'string')
+    m.actorKind === 'core' &&
+    (typeof input?.ask === 'string' ||
+      typeof input?.tell === 'string' ||
+      typeof input?.askTimeout === 'string')
   );
 }
 
