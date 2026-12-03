@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.906] - 2026-12-03
+
+Forge keeps one case record per conversation, with seats, state and log
+
+### Added
+
+- **A need can now be worked as one case inside Forge.** A case holds its seats, an ordered log, a state (open, waiting on one seat, resolved) and a follow-up time, over REST under /api/cases; nothing reads it yet.
+
 ## [0.4.0-dev.905] - 2026-12-03
 
 Room assistant replies open on the outcome, short, and their length is measured
