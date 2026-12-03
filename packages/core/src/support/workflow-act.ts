@@ -7,11 +7,7 @@ import type {
   SupportWorkflowEditRequest,
   SupportWorkflowRequest,
 } from '@forge/contracts/support-workflow';
-import {
-  editDesignForAgent,
-  listDesignsForAgent,
-  readDesignForAgent,
-} from '../workflows/index.js';
+import { editDesignForAgent, listDesignsForAgent, readDesignForAgent } from '../workflows/index.js';
 import { namedProject } from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
 import { refusalsOf } from './ops-writes.js';
@@ -41,7 +37,10 @@ export async function workflowAct(
     asRoomAgent(room, id, async () => {
       const actor = { userId: room.principalUserId, agency: 'agent' as const };
       if (!input.flow) {
-        return { ok: true as const, value: { project: slug, designs: await listDesignsForAgent(actor, id) } };
+        return {
+          ok: true as const,
+          value: { project: slug, designs: await listDesignsForAgent(actor, id) },
+        };
       }
       const design = await readDesignForAgent(actor, id, input.flow);
       return design

@@ -1,3 +1,4 @@
+export { editDesignForAgent, listDesignsForAgent, readDesignForAgent } from './agent-door.js';
 export {
   assertDesignApprovedForIssue,
   assertDesignsApprovedForSeqs,
@@ -5,7 +6,6 @@ export {
   designHoldsOf,
   designUnapprovedSql,
 } from './build-gate.js';
-export { editDesignForAgent, listDesignsForAgent, readDesignForAgent } from './agent-door.js';
 export { WORKFLOW_REST_CARDS } from './cards.js';
 export { workflowFlowsByIds, workflowFlowsOf } from './cited-workflows.js';
 export { DESIGN_DECISIONS } from './design.js';

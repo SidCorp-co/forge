@@ -92,6 +92,7 @@ import {
 import { TOP_LEVEL } from './thread.js';
 import { noteSessionAct } from './turn-acts.js';
 import { turnOfRequest } from './turn-of-act.js';
+import type { WorkflowActInput, WorkflowEditActInput } from './workflow-act.js';
 
 export interface SupportCaller {
   userId: string;
@@ -465,6 +466,10 @@ async function act(
       return fileAct(room, input);
     case 'system':
     case 'keep_moving':
+    case 'term':
+    case 'keep':
+    case 'workflow':
+    case 'workflow_edit':
       return liveWorkAct(room, input, turn);
     case 'owner_sign_in':
       return ownerSignIn(room, input);

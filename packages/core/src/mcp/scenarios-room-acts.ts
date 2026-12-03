@@ -109,12 +109,12 @@ export const ROOM_ACT_SCENARIOS: readonly CardScenario[] = [
     teaches: [/support\.workflow \{ flow \}/, /log you read this turn|never from an earlier turn/i],
   },
   {
-    name: 'a flow’s logic changed in the room and left for the master to draw',
+    name: 'a flow’s logic changed in the room and left undrawn',
     card: 'support.workflow_edit',
     source:
-      'REQ-116 BC-1 and BC-2 (ISS-1545): the room agent had no tool to edit a design, so a change to a flow’s logic waited for the master to redraw it and propose it',
+      'REQ-116 BC-1 and BC-2 (ISS-1545): the room agent had no tool to edit a design, so a change to a flow’s logic waited for someone to redraw it and propose it',
     situation: 'the case decides a step of a flow changes, and the design is the project’s to edit',
-    bad: 'told the room the master will redraw the design and propose it, and wrote nothing',
+    bad: 'told the room someone else will redraw the design and propose it, and wrote nothing',
     good: 'read the design, write the whole change with support.workflow_edit { thread, flow, baseRevision, document, why }, then say it is made and waits on its approver',
     teaches: [/support\.workflow_edit \{ thread, flow, baseRevision/, /you call no propose/i],
   },

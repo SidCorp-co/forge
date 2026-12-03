@@ -10,6 +10,7 @@ import { rows } from '../helpers/factories.js';
 import { AgentWorld } from '../helpers/support-agent-world.js';
 import { code } from '../helpers/support-channel.js';
 
+// @direct-test-of packages/core/src/db/schema-workflows.ts
 // @direct-test-of packages/core/src/support/workflow-act.ts
 // @direct-test-of packages/core/src/support/workflow-cards.ts
 // @direct-test-of packages/core/src/support/workflow-routes.ts
@@ -24,6 +25,7 @@ import { code } from '../helpers/support-channel.js';
 
 const w = new AgentWorld();
 const FLOW = 'post-discharge';
+// biome-ignore lint/suspicious/noExplicitAny: a reply document read by path
 type Doc = Record<string, any>;
 
 const design = (): Doc => {
@@ -41,8 +43,13 @@ const design = (): Doc => {
 beforeAll(async () => {
   await w.openAgent();
   const { createWorkflow, proposeDesign } = await import('../../src/workflows/index.js');
-  const writer = { userId: w.ownerId, agency: 'user' as const };
-  const made = await createWorkflow({ projectId: w.projectId, writer, baseRevision: null, raw: design() });
+  const writer = { userId: w.ownerId, agency: 'human' as const };
+  const made = await createWorkflow({
+    projectId: w.projectId,
+    writer,
+    baseRevision: null,
+    raw: design(),
+  });
   if (!made.ok) throw new Error(`seeding the design: ${JSON.stringify(made.refusals)}`);
   const proposed = await proposeDesign({
     projectId: w.projectId,
@@ -70,8 +77,8 @@ describe('a room agent reads and edits a workflow design, and the edit is in the
       () => w.stand.say(w.stand.alice, '@babo how does the post-discharge flow work?'),
       async (_t, act, message) => {
         const { thread } = message();
-        list = await act({ action: 'workflow' });
-        one = await act({ action: 'workflow', flow: FLOW });
+        list = await act({ action: 'workflow', rid: w.stand.rid });
+        one = await act({ action: 'workflow', flow: FLOW, rid: w.stand.rid });
         await act({ action: 'silent', thread, message: message().message, reason: 'test' });
       },
     );
@@ -88,10 +95,13 @@ describe('a room agent reads and edits a workflow design, and the edit is in the
     let log: Doc = {};
     await w.hear(
       () =>
-        w.stand.say(w.stand.alice, '@babo a high-risk discharge needs follow-up within 24 hours, not 48'),
+        w.stand.say(
+          w.stand.alice,
+          '@babo a high-risk discharge needs follow-up within 24 hours, not 48',
+        ),
       async (_t, act, message) => {
         const { thread } = message();
-        const read = await act({ action: 'workflow', flow: FLOW });
+        const read = await act({ action: 'workflow', flow: FLOW, rid: w.stand.rid });
         const document = structuredClone(read.document as Doc);
         const step = document.steps.find((s: Doc) => s.id === 'followup-rule');
         step.does = 'A high-risk discharge needs follow-up within 24 hours.';
@@ -103,7 +113,7 @@ describe('a room agent reads and edits a workflow design, and the edit is in the
           document,
           why: 'The room decided a high-risk discharge is followed up in 24 hours.',
         });
-        log = await act({ action: 'workflow', flow: FLOW });
+        log = await act({ action: 'workflow', flow: FLOW, rid: w.stand.rid });
         await act({ action: 'silent', thread, message: message().message, reason: 'test' });
       },
     );
@@ -140,7 +150,7 @@ describe('a room agent reads and edits a workflow design, and the edit is in the
       () => w.stand.say(w.stand.alice, '@babo and one more change to that flow'),
       async (_t, act, message) => {
         const { thread } = message();
-        const read = await act({ action: 'workflow', flow: FLOW });
+        const read = await act({ action: 'workflow', flow: FLOW, rid: w.stand.rid });
         out = await act({
           action: 'workflow_edit',
           thread,
@@ -183,7 +193,7 @@ describe('a room agent reads and edits a workflow design, and the edit is in the
       () => w.stand.say(w.stand.alice, '@babo write that same flow again'),
       async (_t, act, message) => {
         const { thread } = message();
-        const read = await act({ action: 'workflow', flow: FLOW });
+        const read = await act({ action: 'workflow', flow: FLOW, rid: w.stand.rid });
         out = await act({
           action: 'workflow_edit',
           thread,

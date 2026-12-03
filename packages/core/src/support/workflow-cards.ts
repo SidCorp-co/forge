@@ -57,9 +57,9 @@ export const WORKFLOW_ACT_CARDS = {
       why: 'A discharge with no follow-up date now books a nurse call within 48 hours.',
     },
     redFlag:
-      'Handing a change to a flow to the master, or leaving it for a propose step, where the room’s case already decided it and the design is yours to edit.',
+      'Leaving a change to a flow for someone else to draw and propose, where the room’s case already decided it and the design is yours to edit.',
     family: 'design',
     audience: ['bot'],
-    scenarios: ['a flow’s logic changed in the room and left for the master to draw'],
+    scenarios: ['a flow’s logic changed in the room and left undrawn'],
   },
 } satisfies Partial<Record<SupportAction, CapabilityCardBody>>;

@@ -31,6 +31,7 @@ import { answerMasterAsk, masterAsksOf } from './master-ask.js';
 import { tellRoomAgent } from './master-tell.js';
 import { act, SESSION_ONLY } from './session-door.js';
 import { agentThreadsOf } from './shared-picture.js';
+import { mountWorkflowSessionRoutes } from './workflow-routes.js';
 
 const projectParam = zValidator(
   'param',
@@ -100,6 +101,8 @@ export function mountMasterAskRoutes(app: Hono<{ Variables: AuthVars }>): void {
     strictBody(supportKeepMovingRequestSchema, SUPPORT_KEEP_MOVING_SHAPE),
     (c) => act(c, c.req.valid('param').id, { action: 'keep_moving', ...c.req.valid('json') }),
   );
+
+  mountWorkflowSessionRoutes(app);
 
   // the asks a room agent put to this project's master, each with its wait and whether it breached
   app.get(

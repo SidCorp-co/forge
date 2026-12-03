@@ -6,7 +6,12 @@
 import { peopleOf } from '../lib/people.js';
 import { canonicalJson } from './design.js';
 import { edgeKey } from './design-diff.js';
-import { readStoredWorkflow, type WorkflowEdge, type WorkflowStepV2, type WorkflowWrite } from './schema.js';
+import {
+  readStoredWorkflow,
+  type WorkflowEdge,
+  type WorkflowStepV2,
+  type WorkflowWrite,
+} from './schema.js';
 import type { StoredDesign } from './store.js';
 
 /** One field of the design that changed, as it read before and as it reads now. */
@@ -49,7 +54,15 @@ const same = (a: unknown, b: unknown) => canonicalJson(a ?? null) === canonicalJ
 
 const stepName = (s: WorkflowStepV2) => s.node?.label ?? s.title ?? s.id;
 
-const HEADER_FIELDS = ['kind', 'title', 'summary', 'template', 'lanes', 'personas', 'basedOn'] as const;
+const HEADER_FIELDS = [
+  'kind',
+  'title',
+  'summary',
+  'template',
+  'lanes',
+  'personas',
+  'basedOn',
+] as const;
 const STEP_FIELDS = ['title', 'does', 'after', 'node'] as const;
 
 function fieldChanges<T extends object>(

@@ -13,7 +13,7 @@ import { supportProjectSlugSchema, supportThreadIdSchema } from "./support.js";
 export const SUPPORT_WORKFLOW_WHY_MAX = 500;
 
 /** `workflow`: the project's workflow designs, or one by its flow with the log of its revisions. */
-export const supportWorkflowRequestSchema = z.strictObject({
+export const supportWorkflowSchema = z.strictObject({
 	project: supportProjectSlugSchema
 		.optional()
 		.describe(
@@ -30,7 +30,7 @@ export const supportWorkflowRequestSchema = z.strictObject({
 		),
 });
 export type SupportWorkflowRequest = z.infer<
-	typeof supportWorkflowRequestSchema
+	typeof supportWorkflowSchema
 >;
 
 /**
@@ -38,7 +38,7 @@ export type SupportWorkflowRequest = z.infer<
  * to the flow's logic is proposed in the same write; the revision it draws is kept in the log with who
  * wrote it, when, and the `why`.
  */
-export const supportWorkflowEditRequestSchema = z.strictObject({
+export const supportWorkflowEditSchema = z.strictObject({
 	thread: supportThreadIdSchema.describe(
 		"the case the change comes from: the edit is made in it",
 	),
@@ -80,5 +80,5 @@ export const supportWorkflowEditRequestSchema = z.strictObject({
 		),
 });
 export type SupportWorkflowEditRequest = z.infer<
-	typeof supportWorkflowEditRequestSchema
+	typeof supportWorkflowEditSchema
 >;

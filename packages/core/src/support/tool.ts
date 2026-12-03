@@ -60,10 +60,6 @@ import {
   supportFileTextRequestSchema,
 } from '@forge/contracts/support-file';
 import { supportKeepRequestSchema } from '@forge/contracts/support-keep';
-import {
-  supportWorkflowEditRequestSchema,
-  supportWorkflowRequestSchema,
-} from '@forge/contracts/support-workflow';
 import { supportLookRequestSchema } from '@forge/contracts/support-look';
 import {
   supportAskMasterRequestSchema,
@@ -97,6 +93,7 @@ import {
 } from '@forge/contracts/support-system';
 import { supportTechnicalRequestSchema } from '@forge/contracts/support-technical';
 import { supportTermRequestSchema } from '@forge/contracts/support-terms';
+import * as workflowActs from '@forge/contracts/support-workflow';
 import { z } from 'zod';
 
 /** A Rocket.Chat group id, as a channel agent's brief and each message it is handed name it. */
@@ -215,8 +212,8 @@ export const SUPPORT_ACT_REQUESTS = {
   file_text: supportFileTextRequestSchema,
   system: supportSystemRequestSchema,
   keep_moving: supportKeepMovingRequestSchema,
-  workflow: supportWorkflowRequestSchema,
-  workflow_edit: supportWorkflowEditRequestSchema,
+  workflow: workflowActs.supportWorkflowSchema,
+  workflow_edit: workflowActs.supportWorkflowEditSchema,
 } as const satisfies Record<(typeof ACTIONS)[number], z.ZodType>;
 
 /** Each action's request as `forge_describe` answers it, its entry below naming exactly these (ISS-1033). */
@@ -316,8 +313,7 @@ const inputSchema = z.strictObject({
   learned: supportKeepRequestSchema.shape.learned.optional(),
   scope: supportKeepRequestSchema.shape.scope.optional(),
   recheckWhen: supportKeepRequestSchema.shape.recheckWhen.optional(),
-  // the design a room agent reads and edits (ISS-1545): the field its acts take beside the ones above
-  flow: supportWorkflowRequestSchema.shape.flow,
+  flow: workflowActs.supportWorkflowSchema.shape.flow,
   // the one secret door's slot, its environment and key widened to what other acts take too
   ...SECRET_LINK_TOOL_FIELDS,
   emoji: supportReactRequestSchema.shape.emoji.optional(),
@@ -424,8 +420,8 @@ const SIGNATURES = [
   'file_text { message, n?, thread? }',
   'system { project? }',
   'keep_moving { thread, do: nudge | decision | replace_master | redispatch, text?, message?, job?, project? }',
-  'workflow { flow?, project? } (the designs, or one with its document and the log of its revisions: who, when, why, what from what to what)',
-  'workflow_edit { thread, flow, baseRevision, document, why, issue?, project? } (a change to one design, proposed in the same write and kept in its log)',
+  'workflow { flow?, project? }',
+  'workflow_edit { thread, flow, baseRevision, document, why, issue?, project? }',
   'secret_link { thread, why, project?, kind: variable, environment (null: every environment), key | kind: testing, profile, actor | service | kind: integration, provider; shape?: value | file | mailbox | signin | { fields }, example?, presign? }',
 ];
 

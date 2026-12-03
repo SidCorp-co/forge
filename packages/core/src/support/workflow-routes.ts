@@ -2,8 +2,8 @@
 // runs (`acts.ts`), and admits only the room's own session under its current turn's token.
 
 import {
-  supportWorkflowEditRequestSchema,
-  supportWorkflowRequestSchema,
+  supportWorkflowEditSchema,
+  supportWorkflowSchema,
 } from '@forge/contracts/support-workflow';
 import type { Hono } from 'hono';
 import { z } from 'zod';
@@ -21,7 +21,7 @@ export function mountWorkflowSessionRoutes(app: Hono<{ Variables: AuthVars }>): 
     '/:id/support/session/workflows',
     projectParam,
     SESSION_ONLY,
-    strictBody(supportWorkflowRequestSchema, '{ flow?, project? }'),
+    strictBody(supportWorkflowSchema, '{ flow?, project? }'),
     (c) => act(c, c.req.valid('param').id, { action: 'workflow', ...c.req.valid('json') }),
   );
   app.post(
@@ -29,7 +29,7 @@ export function mountWorkflowSessionRoutes(app: Hono<{ Variables: AuthVars }>): 
     projectParam,
     SESSION_ONLY,
     strictBody(
-      supportWorkflowEditRequestSchema,
+      supportWorkflowEditSchema,
       '{ thread, flow, baseRevision, document, why, issue?, project? }',
     ),
     (c) => act(c, c.req.valid('param').id, { action: 'workflow_edit', ...c.req.valid('json') }),
