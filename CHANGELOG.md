@@ -9,6 +9,19 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.909] - 2026-12-03
+
+Close guard holds unproven issues, slot lending, room agent edits, loud embeddings refusal
+
+### Changed
+
+- **The room agent can now edit its own post.** Each turn shows its posting budget, and posts over budget, corrections posted anew, asks over three decisions and master words in a users' room are counted per room and named.
+
+### Fixed
+
+- **A close no longer slips past a pending decision.** A decision with a pending `until` now holds every unjudged criterion, and a criterion with no recorded class is read as live.
+- **A busy project is no longer held to a fixed share of its box.** Slots a project leaves unused go to projects with work waiting; one with waiting work and a free slot shows as a fault on its standing.
+
 ## [0.4.0-dev.908] - 2026-12-03
 
 A refused embeddings model is reported loudly, and a re-embed step is ready
