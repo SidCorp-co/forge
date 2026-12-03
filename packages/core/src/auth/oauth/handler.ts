@@ -22,8 +22,8 @@ import {
   oidcProvider,
   type ProviderConfig,
   type ProviderId,
+  providerRefusalCode,
 } from '../../integrations/identity/index.js';
-import { providerRefusalCode } from '../../integrations/identity/oidc.js';
 import { env } from '../../lib/env.js';
 import { logger } from '../../lib/logger.js';
 import { invalid } from '../../middleware/zod-validator.js';

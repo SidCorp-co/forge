@@ -1,7 +1,6 @@
 import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { oidcProvider } from '../../integrations/identity/index.js';
-import { providerRefusal } from '../../integrations/identity/oidc.js';
+import { oidcProvider, providerRefusal } from '../../integrations/identity/index.js';
 import { handleCallback } from './handler.js';
 import { signState } from './state.js';
 
