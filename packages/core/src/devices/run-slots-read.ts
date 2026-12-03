@@ -38,6 +38,7 @@ import {
   type BoxPlan,
   type Lend,
   lendFor,
+  lendIdleSlots,
   type SlotDemand,
   slotsFor,
   URGENT_PRIORITIES,
@@ -53,8 +54,10 @@ export interface ProjectSlots {
   projectId: string;
   /** What the rule was asked for: its runs in use and the work waiting for one, a steward job's included. */
   wants: number;
-  /** What `slotsFor` gives the project on this box now. */
+  /** What it may run on this box now: its share (`slotsFor`) and what is lent it (`lendIdleSlots`). */
   slots: number;
+  /** Of `slots`, those lent from other projects' unused shares (ISS-1552). */
+  lent: number;
   /** Its run sessions holding a subagent on this box now. */
   inUse: number;
   /** Its admissible issues nobody has started. */
@@ -133,12 +136,29 @@ export async function readBoxSlots(
   });
   const capacity = device?.maxSubagents ?? null;
   const slots = slotsFor(demands, capacity ?? 0);
+  const shares = await Promise.all(
+    demands.map(async (d) => {
+      const share = slots.get(d.projectId) ?? 0;
+      const used = inUse.get(d.projectId) ?? 0;
+      return {
+        projectId: d.projectId,
+        slots: share,
+        inUse: used,
+        wants: d.wants,
+        urgent: d.urgent,
+        // only a project under its share can be owed the next free run
+        owed: share > used && (await slotOwedTo(deviceId, d.projectId)) !== null,
+      };
+    }),
+  );
+  const lent = lendIdleSlots(shares, capacity ?? 0);
   return {
     capacity,
     projects: demands.map((d) => ({
       projectId: d.projectId,
       wants: d.wants,
-      slots: slots.get(d.projectId) ?? 0,
+      slots: (slots.get(d.projectId) ?? 0) + (lent.get(d.projectId) ?? 0),
+      lent: lent.get(d.projectId) ?? 0,
       inUse: inUse.get(d.projectId) ?? 0,
       waiting: waiting.get(d.projectId)?.n ?? 0,
       urgent: d.urgent,
@@ -152,11 +172,20 @@ export async function readBoxSlots(
  */
 export function subagentSlotsOf(box: BoxSlots, projectId: string): MasterSubagentSlots {
   const mine = box.projects.find((p) => p.projectId === projectId);
+  const held = mine?.slots ?? 0;
+  const inUse = mine?.inUse ?? 0;
+  const waiting = Math.max(0, (mine?.wants ?? 0) - inUse);
   return {
-    held: mine?.slots ?? 0,
-    inUse: mine?.inUse ?? 0,
-    waiting: Math.max(0, (mine?.wants ?? 0) - (mine?.inUse ?? 0)),
+    held,
+    lent: mine?.lent ?? 0,
+    inUse,
+    waiting,
     capacity: box.capacity,
+    // waiting work with a free slot is a fault of the master, never an idle project (ISS-1552)
+    fault:
+      waiting > 0 && inUse < held
+        ? `${waiting} admissible run(s) wait while ${held - inUse} of its ${held} slot(s) are free: declare them now`
+        : null,
   };
 }
 
@@ -235,16 +264,16 @@ function slotRefusal(projectId: string, box: BoxSlots, mine: ProjectSlots, lend:
   const capacity =
     box.capacity === null
       ? 'this box declares no `max_subagents` (`[runner]` in its runner config), so each project with work holds its floor of 1 alone'
-      : `the box runs ${box.capacity} subagent(s) at once, shared by ${withWork} project(s) with work`;
+      : `the box runs ${box.capacity} subagent(s) at once, and ${withWork} project(s) have work: a slot a project does not use is lent to one with work waiting, and the box's ${box.capacity} is the cap`;
   // a declaration over issues is told whether one more run was lent, and why not (ISS-1420)
   const lent = lend
     ? ` A critical or high issue is lent one run past them while the box has room; ${lend.why}.`
     : '';
   return refuseDevice(
     'RUN_SLOT_UNAVAILABLE',
-    `project ${projectId} holds ${mine.slots} subagent slot(s) on this box and ${mine.inUse} are in use, ` +
-      `so no run is opened: ${capacity}.${lent} One frees when a run of this project closes ` +
-      '(`forge-runner run close`); nothing running is stopped. Declare this run again then.',
+    `project ${projectId} may run ${mine.slots} subagent(s) on this box (${mine.lent} of them lent from slots other projects leave unused) and ${mine.inUse} are in use, ` +
+      `so no run is opened: ${capacity}.${lent} The next free run on the box goes to the project owed one; ` +
+      'declare this run again when a run closes (`forge-runner run close`). Nothing running is stopped, and a lent slot is given back only at a free run.',
     '/projectId',
   );
 }

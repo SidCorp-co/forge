@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { LENT_RUN_CEILING, lendFor, type SlotDemand, slotsFor } from './run-slots.js';
+import {
+  LENT_RUN_CEILING,
+  lendFor,
+  lendIdleSlots,
+  type ShareNow,
+  type SlotDemand,
+  slotsFor,
+} from './run-slots.js';
 
 const p = (projectId: string, wants: number, urgent = false): SlotDemand => ({
   projectId,
@@ -82,5 +89,54 @@ describe('lendFor', () => {
     expect(lendFor(ask(1, 1, 'medium')).why).toContain(
       'none of the declared issues is critical or high',
     );
+  });
+});
+
+// ISS-1552: a slot a project's share holds but its runs do not use is lent to a project with more work
+describe('lendIdleSlots', () => {
+  const share = (projectId: string, slots: number, inUse: number, wants: number, extra = {}) => ({
+    projectId,
+    slots,
+    inUse,
+    wants,
+    urgent: false,
+    owed: false,
+    ...extra,
+  });
+  const lentTo = (shares: ShareNow[], capacity: number) =>
+    Object.fromEntries(lendIdleSlots(shares, capacity));
+
+  it('lends the idle projects slots to the one busy project, up to the box capacity', () => {
+    // the 2026-12-03 box: capacity 14, forge holds 2 and runs 3 with 23 waiting, the rest use little
+    const box = [
+      share('forge', 2, 2, 26),
+      share('gwork', 2, 1, 2),
+      share('orvio', 2, 1, 2),
+      share('sidpeak', 2, 0, 1),
+      share('sid-growth', 1, 1, 1),
+    ];
+    // free = 14 - 5 open = 9, all of it lent to the only project with more work than slots
+    expect(lentTo(box, 14)).toMatchObject({ forge: 9, gwork: 0, orvio: 0, sidpeak: 0 });
+    // the cap is the box: a small box lends what is free and no more
+    expect(lentTo(box, 7)).toMatchObject({ forge: 2 });
+    expect(lentTo(box, 5)).toMatchObject({ forge: 0 });
+  });
+
+  it('serves the urgent project first, then round-robin', () => {
+    const box = [share('a', 1, 1, 9), share('b', 1, 1, 9, { urgent: true }), share('c', 1, 1, 9)];
+    expect(lentTo(box, 5)).toEqual({ a: 0, b: 2, c: 0 });
+    expect(lentTo([share('a', 1, 1, 9), share('c', 1, 1, 9)], 5)).toEqual({ a: 2, c: 1 });
+  });
+
+  it('holds out of the lend what a project waiting for its next free run is owed', () => {
+    const box = [share('a', 1, 1, 9), share('b', 3, 1, 3, { owed: true })];
+    // free = 6 - 2 open - 2 owed to b = 2
+    expect(lentTo(box, 6)).toEqual({ a: 2, b: 0 });
+    expect(lentTo([share('a', 1, 1, 9), share('b', 3, 1, 3)], 6)).toEqual({ a: 4, b: 0 });
+  });
+
+  it('lends nothing on a box with no declared capacity or no free slot', () => {
+    expect(lentTo([share('a', 1, 1, 9)], 0)).toEqual({ a: 0 });
+    expect(lentTo([share('a', 2, 2, 9), share('b', 2, 2, 9)], 4)).toEqual({ a: 0, b: 0 });
   });
 });

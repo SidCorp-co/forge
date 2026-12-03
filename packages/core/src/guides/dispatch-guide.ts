@@ -307,8 +307,11 @@ It works in batches, as §4 splits them:
    Dispatch the new builder first, or close the waiting run (\`forge-runner run close\`) and
    declare again once you need it. A dispatch the model API refuses for its model is sent again naming a model
    the box's account allows. Core opens a run only while the
-   project has a slot free, and refuses \`RUN_SLOT_UNAVAILABLE\` naming its slots, how many are in use
-   and that one frees when a run closes; parts of one issue each declare it in their own tree, and
+   project may run another: its share of the box's subagents, and any slot other projects leave
+   unused, lent to the projects with work waiting (the box's capacity is the cap), so a project with
+   waiting work and a free slot is a master that has not declared, never an idle one. It refuses
+   \`RUN_SLOT_UNAVAILABLE\` naming what the project may run, how many are in use and that the next
+   free run goes to the project owed one; a lent slot is given back at a free run, and no run is ended for it; parts of one issue each declare it in their own tree, and
    each run is closed as its builder ends. With every slot held, an urgent or small fix is still
    dispatched, never built here: declare it, and a critical or high issue is lent one run past the
    slots while the box has room (a fix the owner asked for ahead of the rest is high: set it first).

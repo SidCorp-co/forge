@@ -166,8 +166,8 @@ describe('subagent slots at run declare', () => {
     const refused = await preflight('box', a, 'ISS-3');
     expect(refused.status).toBe(422);
     expect(codes(refused)).toEqual(['RUN_SLOT_UNAVAILABLE']);
-    expect(detail(refused)).toContain('holds 2 subagent slot(s) on this box and 2 are in use');
-    expect(detail(refused)).toContain('One frees when a run of this project closes');
+    expect(detail(refused)).toContain('may run 2 subagent(s) on this box (0 of them lent from slots other projects leave unused) and 2 are in use');
+    expect(detail(refused)).toContain('The next free run on the box goes to the project owed one');
   });
 
   it('queues an open refused for a slot behind slot_full, holding none', async () => {
@@ -234,7 +234,7 @@ describe('subagent slots at run declare', () => {
     expect((await close(sessions['ISS-1'] as string)).status).toBe(200);
     // a now holds 1 slot beside b's floor, and uses 1: still none free
     const still = await preflight('box', a, 'ISS-3');
-    expect(detail(still)).toContain('holds 1 subagent slot(s) on this box and 1 are in use');
+    expect(detail(still)).toContain('may run 1 subagent(s) on this box (0 of them lent from slots other projects leave unused) and 1 are in use');
     expect((await close(sessions['ISS-2'] as string)).status).toBe(200);
     expect((await preflight('box', a, 'ISS-3')).status).toBe(200);
   });
@@ -329,7 +329,7 @@ describe('subagent slots at run declare', () => {
     // refused only for a slot: the same answer by name, no queued row, and the master's wait kept
     const refused = await preflight('waitBox', c, 'ISS-2');
     expect(codes(refused)).toEqual(['RUN_SLOT_UNAVAILABLE']);
-    expect(detail(refused)).toContain('holds 1 subagent slot(s) on this box and 1 are in use');
+    expect(detail(refused)).toContain('may run 1 subagent(s) on this box (0 of them lent from slots other projects leave unused) and 1 are in use');
     const queued = (await db.execute(sql`
       SELECT count(*)::int AS n FROM agent_sessions
        WHERE device_id = ${waitBox} AND status = 'queued'`)) as unknown as Array<{ n: number }>;

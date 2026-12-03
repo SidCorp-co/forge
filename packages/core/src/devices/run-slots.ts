@@ -12,8 +12,11 @@
  *   (a ready critical or high issue) all served before the rest;
  * - a project never holds more than it can use.
  *
- * Give-back needs no code: when another project gets work the next answer gives it its floor, a
- * project then over its share is refused its next start at the door, and nothing running stops.
+ * Slots a project's share holds but its runs do not use are lent (ISS-1552, `lendIdleSlots`) to
+ * projects with more work than slots, the urgent first, the box's capacity the cap. Give-back needs
+ * no code: when another project gets work the next answer gives it its floor, a project then over
+ * its share is refused its next start at the door, the next free run goes to the one owed it, and
+ * nothing running stops.
  *
  * One run past the slots is lent (ISS-1420, `lendFor`) to a declaration over a critical or high issue
  * while the box's last health measurement has room: a master whose slots a long build holds then
@@ -138,6 +141,53 @@ export function slotsFor(
   }
   const boxes = room ? placeBoxes(projects, room) : { start: [], warm: [], wait: new Map() };
   return Object.assign(slots, { boxes });
+}
+
+/** One project's standing on a box, as `lendIdleSlots` reads it. */
+export interface ShareNow {
+  projectId: string;
+  /** What `slotsFor` gives it (its own share). */
+  slots: number;
+  /** Its runs open now. */
+  inUse: number;
+  /** What it could run at once (`SlotDemand.wants`). */
+  wants: number;
+  urgent: boolean;
+  /** Its master has a declaration waiting for a slot, so the next free run is owed to it. */
+  owed: boolean;
+}
+
+/**
+ * The slots each project is lent past its share (ISS-1552). A slot a project's share holds but its
+ * runs do not use is free box capacity, and it goes, one at a time, to the projects with more work
+ * than their slots, the urgent first, then round-robin by project id; the box's `capacity` is the cap.
+ * Free capacity is counted from the runs open now, never from the shares, so a lent slot is given
+ * back the way every slot is: nothing running is ended, and the next free run goes to a project owed
+ * one, because capacity a waiting owner is entitled to (its share less its runs) is held out of the
+ * lend.
+ */
+export function lendIdleSlots(shares: readonly ShareNow[], capacity: number): Map<string, number> {
+  wholeCount(capacity, 'capacity');
+  const lent = new Map<string, number>(shares.map((s) => [s.projectId, 0]));
+  const open = shares.reduce((n, s) => n + s.inUse, 0);
+  const reserved = shares.reduce((n, s) => n + (s.owed ? Math.max(0, s.slots - s.inUse) : 0), 0);
+  let free = capacity - open - reserved;
+  const byId = (a: ShareNow, b: ShareNow) => (a.projectId < b.projectId ? -1 : 1);
+  const hungry = (s: ShareNow) => s.wants > s.slots + (lent.get(s.projectId) ?? 0);
+  for (const tier of [shares.filter((s) => s.urgent), shares.filter((s) => !s.urgent)]) {
+    const order = tier.filter((s) => s.inUse >= s.slots).sort(byId);
+    let gave = true;
+    while (free > 0 && gave) {
+      gave = false;
+      for (const s of order) {
+        if (free === 0 || !hungry(s)) continue;
+        lent.set(s.projectId, (lent.get(s.projectId) ?? 0) + 1);
+        free -= 1;
+        gave = true;
+      }
+    }
+  }
+  return lent;
 }
 
 const gb = (mb: number) => `${(mb / 1024).toFixed(1)} GB`;

@@ -319,8 +319,10 @@ export interface MasterSessionResponse {
 
 /** This project's subagent slots on its master's box (ISS-1245): a live slot is an open run session or a steward job. */
 export interface MasterSubagentSlots {
-	/** What the box's one slot rule (core `devices/run-slots.ts:slotsFor`) gives the project now. */
+	/** What the project may run on the box now: its share (core `devices/run-slots.ts:slotsFor`) and `lent`. */
 	held: number;
+	/** Of `held`, the slots lent from other projects' unused shares (`run-slots.ts:lendIdleSlots`, ISS-1552). */
+	lent: number;
 	/** Its run sessions holding a subagent on the box now. */
 	inUse: number;
 	/** The work waiting for one of its slots: admissible issues nobody has started, and steward runs
@@ -328,6 +330,8 @@ export interface MasterSubagentSlots {
 	waiting: number;
 	/** The box's declared `max_subagents`; null where its runner has not declared one. */
 	capacity: number | null;
+	/** Set where work waits and a slot is free: the master is not idle, it has not declared. */
+	fault: string | null;
 }
 
 export interface MasterSlots {
