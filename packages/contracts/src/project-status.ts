@@ -277,6 +277,19 @@ export interface StatusDeployGap extends Stamped {
 	says: { detail: Said };
 }
 
+/**
+ * The rules no harness holds (ISS-1539, REQ-117 BC-1): rules recorded on the project with no spec card,
+ * so only a prompt line or a memory holds them. Present only while one stands; `rules` names each (the
+ * first `PROJECT_STATUS_ROWS`), `count` is every one. Observed, never refused.
+ */
+export interface StatusUnheldRules extends Stamped {
+	count: number;
+	/** Every rule of the project, held or not, for the share. */
+	total: number;
+	rules: { slug: string; title: string }[];
+	detail: string;
+}
+
 export interface ProjectStatus {
 	projectId: string;
 	slug: string;
@@ -290,6 +303,8 @@ export interface ProjectStatus {
 	needsYou?: StatusNeedsYou;
 	/** Present only while the project holds a deploy binding and declares no production environment. */
 	deployGap?: StatusDeployGap;
+	/** Present only while a rule holds no spec card. */
+	unheldRules?: StatusUnheldRules;
 	shipped: StatusShipped;
 	inFlight: StatusInFlight;
 	waits: StatusWaits;

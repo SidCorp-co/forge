@@ -98,6 +98,14 @@ export const upsertKnowledgeInputSchema = z.object({
   module: z.string().trim().min(1).max(128).nullable().optional(),
   term: z.unknown().optional(),
   anchor: z.string().trim().min(1).max(600).optional(),
+  /**
+   * A rule's spec card (ISS-1539, REQ-117 BC-1): what a violation is, the sensor, the enforcement
+   * level, the threshold, the red test and the owner. Kept on the entry beside a log of its changes;
+   * a rule written with none is listed as unheld, never refused. Judged by `rule-ledger.ts`, so a
+   * wrong shape is refused by name; `ruleCardWhy` says why the card was set or changed.
+   */
+  ruleCard: z.unknown().optional(),
+  ruleCardWhy: z.string().trim().min(1).max(500).optional(),
 });
 
 export type UpsertKnowledgeInput = z.infer<typeof upsertKnowledgeInputSchema>;

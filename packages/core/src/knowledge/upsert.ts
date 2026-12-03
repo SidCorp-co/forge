@@ -18,6 +18,7 @@ import { knowledgePort } from './ports.js';
 import { entryProvenanceRefusal, owesProvenance, provenanceOf } from './provenance.js';
 import { parseReadWhen, type ReadWhenCondition, readWhenRefusal } from './read-when.js';
 import { flagKnowledgeForChange, ruleChange } from './recheck.js';
+import { metadataKeepingCard, metadataWithCard, ruleCardRefusal } from './rule-ledger.js';
 import { declarationRefusal, rulingDecidersRefusal } from './ruling-deciders.js';
 import { retireReplaced, subjectHeldRefusal } from './subject-held.js';
 
@@ -105,7 +106,8 @@ const baseSet = (degraded: boolean) => ({
   embedding: degraded
     ? sql`CASE WHEN ${knowledgeEntries.body} = excluded.body AND ${knowledgeEntries.title} = excluded.title THEN ${knowledgeEntries.embedding} ELSE excluded.embedding END`
     : sql`excluded.embedding`,
-  metadata: sql`excluded.metadata`,
+  // a rewrite sending no spec card keeps the card and the log its rule held (ISS-1539)
+  metadata: metadataKeepingCard,
   // a term's aliases are a glossary entry's: a rewrite to another kind drops them (ISS-1256)
   term: sql`CASE WHEN excluded.kind = 'glossary' THEN ${knowledgeEntries.term} ELSE NULL END`,
   source: sql`excluded.source`,
@@ -180,24 +182,35 @@ export async function upsertKnowledgeEntries(
   writer?: MapWriter,
 ): Promise<UpsertKnowledgeResult[]> {
   if (inputs.length === 0) return [];
-  const entries = lastPerKey(inputs);
+  const judged = lastPerKey(inputs);
   // a ruling naming who decides an act is read by every room of the project (ISS-1042)
-  for (const entry of entries) {
+  for (const entry of judged) {
     const deciders = rulingDecidersRefusal(entry) ?? (await declarationRefusal(entry, writer));
     if (deciders) throw deciders;
   }
-  for (const projectId of new Set(entries.map((e) => e.projectId))) {
+  for (const projectId of new Set(judged.map((e) => e.projectId))) {
     const owned = await lessonOwnedRefusal(
       projectId,
-      entries.filter((e) => e.projectId === projectId),
+      judged.filter((e) => e.projectId === projectId),
     );
     if (owned) throw owned;
   }
   // past the lessons' own refusal, so a write the lessons module owns is refused as theirs (ISS-1064)
-  for (const entry of entries) {
+  for (const entry of judged) {
     const unsourced = entryProvenanceRefusal(entry);
     if (unsourced) throw unsourced;
   }
+  // a rule's spec card is judged whole before any write; a missing one is never refused (ISS-1539)
+  for (const entry of judged) {
+    const badCard = ruleCardRefusal(entry);
+    if (badCard) throw badCard;
+  }
+  const entries = await Promise.all(
+    judged.map(async (e) => {
+      const metadata = await metadataWithCard(e, writer);
+      return metadata === e.metadata ? e : { ...e, metadata };
+    }),
+  );
   const mapFields = new Map<string, Awaited<ReturnType<typeof judgeEntryMapFields>>>();
   for (const entry of entries) {
     mapFields.set(entryKey(entry), await judgeEntryMapFields(entry.projectId, entry.kind, entry));

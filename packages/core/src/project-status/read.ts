@@ -60,8 +60,8 @@ import { holds } from '../permissions/index.js';
 import { projectOrgHead } from '../projects/index.js';
 import { deferralOf } from '../requirements/index.js';
 import { openStandings } from '../standing/index.js';
-import { deployGapOf } from './deploy-gap.js';
 import { needsYouOf, stuckOf } from './lead.js';
+import { optionalSectionsOf } from './optional-sections.js';
 
 const DAY_MS = 86_400_000;
 
@@ -470,14 +470,14 @@ export async function readProjectStatus(
   now: Date = new Date(),
 ): Promise<ProjectStatus> {
   const since = new Date(now.getTime() - days * DAY_MS);
-  const [head, attention, line, feedback, people, standings, gap] = await Promise.all([
+  const [head, attention, line, feedback, people, standings, optional] = await Promise.all([
     projectOrgHead(projectId),
     stamped(readAttention(projectId, viewer, now)),
     readForecastLine(projectId, viewer, now),
     readFeedbackForecasts({ userId: viewer.userId, agency: viewer.agency }, projectId, viewer, now),
     peopleOf([viewer.userId]),
     stamped(openStandings(projectId)),
-    deployGapOf(projectId, now),
+    optionalSectionsOf(projectId, now),
   ]);
   if (!head) throw new Error(`project status: project ${projectId} has no head row`);
   const { value: read, at } = attention;
@@ -497,7 +497,7 @@ export async function readProjectStatus(
     // lists last, for the reader a cap cuts short
     stuck: stuckOf(standings.value, head.slug, standings.at),
     needsYou: needsYouOf(decisions, head.slug, at),
-    ...(gap ? { deployGap: gap } : {}),
+    ...optional,
     nextRelease: nextReleaseOf(read.releases, line.coming.draft, line.coming.asOf),
     inFlight: inFlightOf(read.issues, at),
     late: lateOf(line.coming, feedback, {
