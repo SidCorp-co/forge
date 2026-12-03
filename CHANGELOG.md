@@ -9,6 +9,26 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.910] - 2026-12-03
+
+Close guards hold on pending decisions; room agent edits workflows; product debt counted
+
+### Added
+
+- **A rule with no spec card is listed as unheld on the project status.** A rule's card (violation, sensor, level, threshold, red test, owner) is written as `ruleCard`; a missing card is listed, never refused.
+- **Records and the owner thread are checked daily.** A record write quoting a person at length, and an owner idea with no requirement or feedback after one working day, are recorded and owed to the agent. Nothing is refused.
+- **Each project's product debt is counted daily and handed to its room agent as owed work.** Feedback and issues with no requirement, draft requirements and workflows touched but not updated are counted; nothing is refused.
+- **A room agent reads and edits its project's workflow designs, and every edit is logged.** support.workflow and support.workflow_edit keep who, when, why and the change; no propose step is needed, and approval stays the project's.
+
+### Changed
+
+- **A room hears from a case once, not once per event.** Master answers, handed facts and results wait out a settle window and go as one turn; an unanswered ask returns as a fact; outcome posts without investigation are counted.
+
+### Fixed
+
+- **A criterion judged short now holds an issue at its close, and the release page names each issue its cut left behind.** The refusal points at the real verdict door, and a reopen voids an older short.
+- **A refused embeddings model is now named where an operator reads and writes.** A memory or knowledge write answers the model and the gateway's refusal beside degraded, and GET /api/projects/health/embeddings reads them behind a credential.
+
 ## [0.4.0-dev.909] - 2026-12-03
 
 Close guard holds unproven issues, slot lending, room agent edits, loud embeddings refusal
