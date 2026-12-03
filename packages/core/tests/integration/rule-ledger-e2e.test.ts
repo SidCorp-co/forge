@@ -8,12 +8,15 @@
  * @direct-test-of packages/core/src/knowledge/upsert.ts
  * @direct-test-of packages/core/src/project-status/unheld-rules.ts
  * @direct-test-of packages/core/src/project-status/optional-sections.ts
+ * @direct-test-of packages/core/src/support/rule-findings.ts
  */
 
 import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
-import { readLedgerRules } from '../../src/knowledge/index.js';
+import { readLedgerRules, readRuleLedgerCheck } from '../../src/knowledge/index.js';
+import { runDailyBars } from '../../src/support/reply-bars-daily.js';
+import { ruleFindingsOwed } from '../../src/support/index.js';
 import { api, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser } from '../helpers/factories.js';
 
@@ -262,5 +265,86 @@ describe('the rules ledger log', () => {
       edited?.log.filter((e) => e.change === 'text changed').every((e) => e.by === 'unknown'),
     ).toBe(true);
     expect(edited?.logNote).toContain('never kept');
+  });
+});
+
+describe('the daily check over the ledger (ISS-1539 criterion 2)', () => {
+  const checked = async () =>
+    (await status()).unheldRules as unknown as {
+      checked: {
+        check: string;
+        lastFoundAt: string | null;
+        red: { slug: string; firstSeen: string | null }[];
+      };
+    };
+  const daily = () =>
+    runDailyBars({
+      now: () => new Date(Date.UTC(2026, 11, 3, 12)),
+      projects: async () => [w.projectId],
+      rooms: async () => [],
+      cases: async () => ({ perCase: [], questions: 0, readable: 0, readableCases: [] }),
+      records: async () => [],
+      ideas: async () => [],
+      handIdeas: async () => 0,
+      debt: async () => ({
+        feedbackOpen: 0,
+        feedbackUnlinked: 0,
+        issuesOpen: 0,
+        issuesUnlinked: 0,
+        requirementsDraft: 0,
+        requirementsAgreed: 0,
+        workflowsNotUpdated: 0,
+        total: 0,
+        sharePercent: 100,
+      }),
+    });
+  const mine = (b: { projectId: string; room: string; rule: string }) =>
+    b.projectId === w.projectId && b.rule === 'rule_without_card' && b.room === 'zz-daily-planted';
+
+  it('a planted rule with no card is red naming its slug, first seen once the daily run records it, once a day', async () => {
+    const put = await api(w.admin, 'PUT', own('zz-daily-planted'), {
+      kind: 'rule',
+      title: 'Daily planted',
+      body: 'No card.',
+      ...SOURCED,
+    });
+    expect(put.status, JSON.stringify(put.body)).toBe(200);
+    expect((await checked()).checked.red).toContainEqual({
+      slug: 'zz-daily-planted',
+      firstSeen: null,
+    });
+    expect((await readRuleLedgerCheck(w.projectId)).ok).toBe(false);
+    expect(await ruleFindingsOwed(w.projectId, await readRuleLedgerCheck(w.projectId))).toEqual([]);
+
+    const first = await daily();
+    expect(first.breaches.filter(mine)).toEqual([
+      expect.objectContaining({ stage: 'observed', reopened: [] }),
+    ]);
+    const read = await checked();
+    expect(read.checked.check).toBe('rule_without_card');
+    expect(read.checked.lastFoundAt).not.toBeNull();
+    expect(read.checked.red).toContainEqual({ slug: 'zz-daily-planted', firstSeen: '2026-12-03' });
+    expect(
+      await ruleFindingsOwed(w.projectId, await readRuleLedgerCheck(w.projectId)),
+    ).toContainEqual({ slug: 'zz-daily-planted', firstSeen: '2026-12-03' });
+
+    expect((await daily()).breaches.filter(mine)).toEqual([]);
+  });
+
+  it('a card written takes the rule off the red list and out of what the master is owed', async () => {
+    const put = await api(w.admin, 'PUT', own('zz-daily-planted'), {
+      kind: 'rule',
+      title: 'Daily planted',
+      body: 'No card.',
+      ...SOURCED,
+      ruleCard: CARD,
+    });
+    expect(put.status, JSON.stringify(put.body)).toBe(200);
+    expect((await checked()).checked.red.map((r) => r.slug)).not.toContain('zz-daily-planted');
+    expect(
+      (await ruleFindingsOwed(w.projectId, await readRuleLedgerCheck(w.projectId))).map(
+        (r) => r.slug,
+      ),
+    ).not.toContain('zz-daily-planted');
   });
 });

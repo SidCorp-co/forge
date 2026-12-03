@@ -41,6 +41,12 @@ export interface CaseOwed {
   sinceMs: number;
 }
 
+/** A rule the daily run found with no spec card, still standing (ISS-1539, `masters/owed-rules.ts`). */
+export interface RuleFindingOwed {
+  slug: string;
+  firstSeen: string;
+}
+
 /** The next merge an accepted change-request release waits on (`release-batch/merges-owed.ts`). */
 export interface ReleaseMergeOwed {
   runId: string;
@@ -325,6 +331,8 @@ export interface MastersPorts {
   /** A room agent's asks of this master still unanswered, oldest first (ISS-1243). */
   agentAsksOwed?(projectId: string): Promise<AgentAskOwed[]>;
   casesOwed?(projectId: string): Promise<CaseOwed[]>;
+  /** The rules the daily run found with no spec card and that still hold none (ISS-1539). */
+  ruleFindingsOwed?(projectId: string): Promise<RuleFindingOwed[]>;
   /**
    * The reviews the project's independent judge owes, which only the master declares (ISS-870): none
    * where its gate profile declares no independent judge.

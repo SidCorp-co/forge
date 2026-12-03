@@ -4,9 +4,12 @@
 
 import { casesOwedMaster } from './cases/index.js';
 import type { MastersPorts } from './masters/index.js';
-import { masterAsksOf } from './support/index.js';
+import { readRuleLedgerCheck } from './knowledge/index.js';
+import { masterAsksOf, ruleFindingsOwed } from './support/index.js';
 
-export const asksOwedPorts: Pick<MastersPorts, 'agentAsksOwed' | 'casesOwed'> = {
+export const asksOwedPorts: Pick<MastersPorts, 'agentAsksOwed' | 'casesOwed' | 'ruleFindingsOwed'> = {
   agentAsksOwed: async (projectId) => (await masterAsksOf(projectId, 'open')).asks,
   casesOwed: (projectId) => casesOwedMaster(projectId),
+  ruleFindingsOwed: async (projectId) =>
+    ruleFindingsOwed(projectId, await readRuleLedgerCheck(projectId)),
 };

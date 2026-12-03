@@ -1,6 +1,7 @@
 import type { StatusUnheldRules } from '@forge/contracts/project-status';
-import { unheldRules } from '@forge/contracts/rule-card';
+import { ruleLedgerCheck, unheldRules } from '@forge/contracts/rule-card';
 import { readLedgerRules } from '../knowledge/index.js';
+import { ruleCheckOf } from '../support/index.js';
 
 /** The rules of a project with no spec card (ISS-1539, REQ-117 BC-1), as the status says them, every one named (ISS-1539: a count with no way to the rest is the defect); undefined where every rule holds one. */
 export async function unheldRulesOf(
@@ -12,6 +13,7 @@ export async function unheldRulesOf(
   if (unheld.length === 0) return undefined;
   return {
     asOf: now.toISOString(),
+    checked: await ruleCheckOf(projectId, ruleLedgerCheck(rules)),
     count: unheld.length,
     total: rules.length,
     rules: unheld,

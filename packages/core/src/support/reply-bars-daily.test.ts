@@ -4,6 +4,7 @@
 // breach is recorded, a repeat reopens, and the same day run twice does nothing the second time.
 import { describe, expect, it } from 'vitest';
 import { type CaseLogMessage, caseQuestionFactsOf } from '../cases/question-counts.js';
+import { ruleLedgerCheck } from '@forge/contracts/rule-card';
 import type { UnlinkedIdea } from './owner-ideas.js';
 import { productDebtOf } from './product-debt.js';
 import {
@@ -142,6 +143,7 @@ const run = (
     records: async () => [],
     ideas: async () => [],
     handIdeas: async () => 0,
+    ruleCheck: async () => ruleLedgerCheck([]),
     store: m.store,
     debt: async () => productDebtOf(NO_DEBT),
     owners: async () => ['issue-a'],
@@ -284,6 +286,62 @@ describe('the record bars in the daily run', () => {
   it('holds when nothing is quoted and no idea waits', async () => {
     const m = memory();
     const { outcome } = await run(m, 3, []);
+    expect(outcome.breaches).toEqual([]);
+  });
+});
+
+describe('the rule ledger check in the daily run', () => {
+  const rule = (slug: string, card: unknown = null) => ({
+    slug,
+    title: slug,
+    card,
+    origin: 'project' as const,
+  });
+  const CARD = {
+    violation: 'v',
+    sensor: 's',
+    level: 'refuse',
+    threshold: 't',
+    redTest: 'x-e2e',
+    owner: 'delivery master',
+  };
+
+  it('planted: a rule with no card goes red naming its slug, observed, and a carded rule does not', async () => {
+    const m = memory();
+    const { outcome, reopened } = await run(m, 3, [], {
+      ruleCheck: async () => ruleLedgerCheck([rule('zz-planted', null), rule('zz-held', CARD)]),
+    });
+    expect(outcome.breaches).toEqual([
+      {
+        projectId: 'p1',
+        room: 'zz-planted',
+        rule: 'rule_without_card',
+        stage: 'observed',
+        reopened: [],
+      },
+    ]);
+    expect(m.rows[0]?.detail).toContain('zz-planted');
+    expect(reopened).toEqual([]);
+  });
+
+  it('records a rule once a day, and a repeat the next day reopens nothing', async () => {
+    const m = memory();
+    const deps = { ruleCheck: async () => ruleLedgerCheck([rule('zz-planted')]) };
+    await run(m, 3, [], deps);
+    const again = await run(m, 3, [], deps);
+    expect(again.outcome.breaches).toEqual([]);
+    expect(again.outcome.skipped).toBe(1);
+    const next = await run(m, 4, [], deps);
+    expect(next.outcome.breaches.map((b) => b.stage)).toEqual(['observed']);
+    expect(next.reopened).toEqual([]);
+    expect(m.rows).toHaveLength(2);
+  });
+
+  it('holds when every rule holds a card', async () => {
+    const m = memory();
+    const { outcome } = await run(m, 3, [], {
+      ruleCheck: async () => ruleLedgerCheck([rule('zz-held', CARD)]),
+    });
     expect(outcome.breaches).toEqual([]);
   });
 });

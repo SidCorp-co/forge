@@ -19,6 +19,7 @@ import { db } from '../db/client.js';
 import { issues } from '../db/schema.js';
 import { supportRooms } from '../db/schema-support.js';
 import { supportReplayChecks, supportReplyBarDays } from '../db/schema-support-replay.js';
+import { readRuleLedgerCheck } from '../knowledge/index.js';
 import { logger } from '../lib/logger.js';
 import {
   handIdeasOwed,
@@ -45,6 +46,7 @@ import {
 } from './reply-metrics.js';
 import { roomAgentTouched } from './reply-release-check.js';
 import { supportReplay } from './reply-replay-ports.js';
+import { RULE_CARD_RULE, ruleCardFindings } from './rule-findings.js';
 
 /** The case counts' bars, ours: a case asks at most this many questions a day, and none was readable. */
 export const CASE_BARS = { questionsPerCase: 3 } as const;
@@ -60,7 +62,8 @@ export type DailyRule =
   | 'readable_question'
   | 'product_debt'
   | typeof QUOTE_RULE
-  | typeof IDEA_RULE;
+  | typeof IDEA_RULE
+  | typeof RULE_CARD_RULE;
 /**
  * The rules that observe and warn and never send an issue back, a repeat included (ISS-1541): product
  * debt is owed work the room agent is handed (ISS-1544), not a reply bar.
@@ -69,6 +72,7 @@ const OBSERVE_ONLY: ReadonlySet<DailyRule> = new Set<DailyRule>([
   'quoted_utterance',
   'owner_idea_unlinked',
   'product_debt',
+  RULE_CARD_RULE,
 ]);
 export interface DailyBreach {
   room: string;
@@ -125,6 +129,8 @@ export interface DailyBarsDeps {
   /** Hands the agent each owed idea in its thread. */
   handIdeas?: (ideas: readonly UnlinkedIdea[]) => Promise<number>;
   store?: BarDayStore;
+  /** The project's rules with no spec card (ISS-1539): one finding each, observed, never a refusal. */
+  ruleCheck?: typeof readRuleLedgerCheck;
   /** The project's product debt (ISS-1544): recorded each day it is above zero, never a reopen. */
   debt?: (projectId: string) => Promise<ProductDebt>;
   /** The issues that own the room agent's work in this project: what a repeat sends back. */
@@ -252,6 +258,7 @@ export async function runDailyBars(deps: DailyBarsDeps = {}): Promise<DailyBarsO
         ...(debt ? [debt] : []),
         ...(quoted ? [quoted] : []),
         ...ideaFindings(ideas),
+        ...ruleCardFindings(await (deps.ruleCheck ?? readRuleLedgerCheck)(projectId)),
       ];
       if (ideas.length > 0) await (deps.handIdeas ?? handIdeasOwed)(ideas);
       for (const b of found) {

@@ -15,6 +15,7 @@ import { lastFinishedPassStart } from './last-pass.js';
 import { agentAsksLine } from './owed-agent-asks.js';
 import { type AnswerOwed, answersLine } from './owed-answers.js';
 import { casesLine } from './owed-cases.js';
+import { ruleFindingsLine } from './owed-rules.js';
 import { confirmsLine } from './owed-confirms.js';
 import { approvalsLine, returnedLine } from './owed-designs.js';
 import {
@@ -40,6 +41,7 @@ import {
   type AgentAskOwed,
   type AgentConfirmOwed,
   type CaseOwed,
+  type RuleFindingOwed,
   type DesignApprovalOwed,
   type FilingOwed,
   type FilingRecordOwed,
@@ -128,6 +130,7 @@ interface Owed {
   unhandledRoomMessages?: UnhandledRoomMessages[];
   agentAsks?: AgentAskOwed[];
   cases?: CaseOwed[];
+  ruleFindings?: RuleFindingOwed[];
   reviews: ReviewOwed[];
   /** Issues the latest shipped release closed, each owing its live verdict (ISS-1200). */
   liveChecks: LiveCheckOwed[];
@@ -197,6 +200,7 @@ export function owedLine(owed: Owed): string {
   let line =
     agentAsksLine(owed.agentAsks) +
     casesLine(owed.cases) +
+    ruleFindingsLine(owed.ruleFindings) +
     returnedLine(owed) +
     approvalsLine(owed.designApprovals) +
     answersLine(owed.answers) +
@@ -298,6 +302,7 @@ function workLines(admissible: Admissible[], owed: Owed, slotWait: boolean): str
     ...(owed.unhandledRoomMessages ?? []).map((u) => `room-unhandled:${u.rid}|${u.code}`),
     ...(owed.agentAsks ?? []).map((a) => `agent-ask:${a.id}|${a.breached}`),
     ...(owed.cases ?? []).map((c) => `case:${c.id}|${c.why}|${c.messages}`),
+    ...(owed.ruleFindings ?? []).map((r) => `rule-card:${r.slug}`),
     ...owed.reviews.map((r) => `review:${r.issueId}|${r.status}|${r.criteria.join(',')}`),
     ...owed.liveChecks.map((c) => `live-check:${c.version}|${c.issueId}`),
     ...owed.releaseHolds.map((h) => `release-hold:${h.issueId}|${h.code}`),
@@ -474,6 +479,7 @@ export async function readMasterWork(deviceId: string, projectId: string): Promi
       unhandledRoomMessages,
       agentAsks: (await ports.agentAsksOwed?.(projectId)) ?? [],
       cases: (await ports.casesOwed?.(projectId)) ?? [],
+      ruleFindings: (await ports.ruleFindingsOwed?.(projectId)) ?? [],
       reviews,
       ...liveChecks,
       releaseHolds,

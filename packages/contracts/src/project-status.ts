@@ -284,7 +284,20 @@ export interface StatusDeployGap extends Stamped {
  * one, by slug (no cap: a count with no way to the rest is the defect, ISS-1539), so `rules.length`
  * equals `count`. Observed, never refused.
  */
+/**
+ * The check behind the list (ISS-1539 criterion 2): `rule_without_card`, red naming each rule that holds
+ * no card now. `firstSeen` is the day the daily run first recorded the rule (null until a run has);
+ * `lastFoundAt` is when it last recorded one (null before its first).
+ */
+export interface StatusRuleCheck {
+	check: "rule_without_card";
+	lastFoundAt: string | null;
+	red: { slug: string; firstSeen: string | null }[];
+}
+
 export interface StatusUnheldRules extends Stamped {
+	/** The check the daily run keeps over these rules, readable on the running build (ISS-1539 criterion 2). */
+	checked: StatusRuleCheck;
 	count: number;
 	/** Every rule of the project, held or not, for the share. */
 	total: number;
