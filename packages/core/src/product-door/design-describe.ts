@@ -50,7 +50,7 @@ export function designDescribe(): Record<string, ActionDescribe> {
       documentSchema: schema,
       fields: {
         workflowId: 'the design to write the next revision of',
-        body: `{ baseRevision, document, issue? }: the whole document, as design_get { view: full } read it, with the revision you read as baseRevision; ${document}. Its id, createdAt and updatedAt are the server's, dropped and listed in the answer's ignored; issue names the issue the revision is drawn under`,
+        body: `{ baseRevision, document, issue?, why? }: the whole document, as design_get { view: full } read it, with the revision you read as baseRevision; ${document}. Its id, createdAt and updatedAt are the server's, dropped and listed in the answer's ignored; issue names the issue the revision is drawn under; why is one line saying why the design changes, kept on the revision beside who and when`,
       },
       example: {
         projectId: '<project uuid>',
@@ -95,7 +95,7 @@ Workflow designs:
 - design_get { projectId, workflowId, view?: summary | steps | full, revision?, stepFrom?, stepTo? }: one design, whom it waits on, and \`progress\`: each issue building it, whether an agent works on it now, and when it is likely done. It reads the design as it stands, a draft never proposed included: \`current\` is the working document at its revision (full carries it whole), and steps reads it unless revision names a proposed one.
 - template_list { projectId }: the diagram templates a design may be drawn in, the built-ins and the project's own: each one's id, version, what it is for, its node types and its edge kinds.
 - design_create { projectId, body: { baseRevision: null, document } }: a new workflow design at revision 1, as a draft; its document is workflow-v2, drawn in a template template_list names.
-- design_revise { projectId, workflowId, body: { baseRevision, document, issue? } }: the next revision of a design, written whole on the revision you read.
+- design_revise { projectId, workflowId, body: { baseRevision, document, issue?, why? } }: the next revision of a design, written whole on the revision you read.
 - design_propose { projectId, workflowId, revision, issue? }: propose a revision for approval.
 - design_decide { projectId, workflowId, revision, decision: ${DESIGN_DECISIONS.join(' | ')}, reason? }: a return says why.
 - design_withdraw { projectId, workflowId, reason? }: take back a design no revision of which was approved; it leaves the list and Needs you. An approved design is refused DESIGN_WITHDRAW_APPROVED, one another live design names in basedOn DESIGN_WITHDRAW_PINNED.

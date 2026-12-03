@@ -175,6 +175,7 @@ workflowRoutes.put('/:id/workflows/:workflow', workflowParam, DESIGN, envelope, 
       baseRevision: body.baseRevision,
       raw: body.document,
       issue: body.issue,
+      why: body.why,
     }),
     body.ignored,
   );

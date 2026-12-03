@@ -63,6 +63,8 @@ function revisionSummaryOf(r: DesignView['revisions'][number]): DesignRevisionSu
     decidedAt: r.decidedAt,
     reason: r.reason,
     why: r.why,
+    fromRevision: r.fromRevision,
+    change: r.change,
     says: r.says,
     state: r.state,
     stepCount: listIn(r.document, 'steps').length,

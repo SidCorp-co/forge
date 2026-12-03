@@ -1,3 +1,4 @@
+import { SUPPORT_WORKFLOW_WHY_MAX } from '@forge/contracts/support-workflow';
 import { HTTPException } from 'hono/http-exception';
 import { envelopeOf } from '../lib/write-envelope.js';
 import { isRecord } from '../project-config/index.js';
@@ -16,6 +17,8 @@ type ReadBack =
       ignored: IgnoredField[];
       /** The issue a write that proposes the design again is drawn under, by key or uuid. */
       issue?: string;
+      /** Why the writer changed the design, kept on the revision beside who and when; absent, none is kept. */
+      why?: string;
     }
   | { ok: false; refusals: WorkflowRefusal[] };
 
@@ -62,7 +65,7 @@ export function createBodyOf(raw: unknown): {
 }
 
 /**
- * A PUT body is `{ baseRevision, document, issue? }`, and what GET returned is accepted as it stands: the
+ * A PUT body is `{ baseRevision, document, issue?, why? }`, and what GET returned is accepted as it stands: the
  * fields the server owns are dropped and reported, and `revision` is the base when no
  * `baseRevision` is sent.
  */
@@ -99,6 +102,20 @@ export function readBackOf(raw: unknown, workflowId: string): ReadBack {
     issue = body.issue.trim();
     delete body.issue;
   }
+  let why: string | undefined;
+  if ('why' in body) {
+    if (
+      typeof body.why !== 'string' ||
+      !body.why.trim() ||
+      body.why.trim().length > SUPPORT_WORKFLOW_WHY_MAX
+    ) {
+      throw shapeError(
+        `why must be one line saying why the design changes, a non-empty string of at most ${SUPPORT_WORKFLOW_WHY_MAX} characters; leave it out to say none`,
+      );
+    }
+    why = body.why.trim();
+    delete body.why;
+  }
   const document = body.document;
   if (isRecord(document)) {
     const stripped: Record<string, unknown> = { ...document };
@@ -124,5 +141,11 @@ export function readBackOf(raw: unknown, workflowId: string): ReadBack {
     }
     body.document = stripped;
   }
-  return { ok: true, ...envelopeOf(body), ignored, ...(issue ? { issue } : {}) };
+  return {
+    ok: true,
+    ...envelopeOf(body),
+    ignored,
+    ...(issue ? { issue } : {}),
+    ...(why ? { why } : {}),
+  };
 }

@@ -26,6 +26,7 @@ import {
 } from './design-bases.js';
 import { revisionChangesOf } from './design-changes.js';
 import { type DesignIssueOutcome, handBack, redrawWaitingDesign } from './design-issue.js';
+import { workflowLogOf } from './design-log.js';
 import { recordDecision, recordWithdrawal } from './design-record.js';
 import { pinOnlyOf } from './design-repin.js';
 import { designRequirementsOf, matchingRequirementOf } from './design-requirements.js';
@@ -112,6 +113,8 @@ export async function designView(
     ...designs.map((d) => d.decidedByUser),
   ]);
   const name = (id: string | null) => (id === null ? null : (names.get(id) ?? id));
+  // the from-to diff of each revision is the room agent's log read (`design-log.ts`), not a second diff
+  const log = await workflowLogOf(designs);
   const awaiting = row.designStatus === 'proposed' ? (designs[0]?.revision ?? null) : null;
   const head = {
     status: row.designStatus,
@@ -181,7 +184,10 @@ export async function designView(
       decidedAt: d.decidedAt?.toISOString() ?? null,
       reason: d.reason,
       // why the writer changed the design, kept beside who and when (REQ-116 BC-3)
+      // null on a revision written before the reason was kept, and never backfilled
       why: d.changeReason,
+      fromRevision: log[at]?.from ?? null,
+      change: log[at]?.change ?? null,
       // Forge's own sentence by key; a decider's words as they wrote them
       says: { reason: d.reasonSays ?? (d.reason ? verbatim(d.reason) : null) },
       state: revisionStateOf(d, head),

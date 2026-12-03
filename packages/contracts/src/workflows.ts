@@ -222,6 +222,28 @@ export interface RevisionChanges {
 	edges: { added: number; removed: number; changed: number };
 }
 
+/** One field of a design that changed, as it read before and as it reads now. */
+export interface DesignFieldChange {
+	field: string;
+	from: unknown;
+	to: unknown;
+}
+
+/** What a revision changes against the one before it, line by line, from what to what (ISS-1545; the same read the room agent's workflow log carries). */
+export interface DesignRevisionChange {
+	header: DesignFieldChange[];
+	steps: {
+		added: { id: string; title: string }[];
+		removed: { id: string; title: string }[];
+		changed: { id: string; title: string; fields: DesignFieldChange[] }[];
+	};
+	edges: {
+		added: string[];
+		removed: string[];
+		changed: { edge: string; from: unknown; to: unknown }[];
+	};
+}
+
 /** What a kernel decision shows as its decider. */
 export const KERNEL_DECIDER_NAME = "Forge (pin-only)";
 
@@ -240,6 +262,10 @@ export interface DesignRevisionSummary {
 	reason: string | null;
 	/** Why the writer changed the design (REQ-116 BC-3); null on a revision written without one. */
 	why?: string | null;
+	/** The revision `change` is read against; null on the first. */
+	fromRevision?: number | null;
+	/** What this revision changes, from what to what, against `fromRevision`; null where either document no longer reads as a design. */
+	change?: DesignRevisionChange | null;
 	/** `reason` as said (`said.ts`): Forge's own sentence by key, a decider's words verbatim; null where none was given. */
 	says: { reason: Said | null };
 	state: DesignRevisionState;

@@ -220,6 +220,7 @@ async function design_revise(ctx: McpContext, i: Input) {
     baseRevision: read.baseRevision,
     raw: read.document,
     issue: read.issue,
+    why: read.why,
   });
   return {
     ...(await writtenWorkflow(outcome)),
