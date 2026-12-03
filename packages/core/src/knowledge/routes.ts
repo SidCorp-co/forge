@@ -19,6 +19,7 @@ import {
   upsertKnowledgeInputSchema,
 } from './entry-input.js';
 import { knowledgePort } from './ports.js';
+import { readRuleLedger } from './rule-ledger.js';
 import { deleteKnowledgeEntry, listKnowledgeEntries, readKnowledgeEntry } from './service.js';
 import { upsertKnowledgeEntry } from './upsert.js';
 
@@ -96,6 +97,24 @@ knowledgeRoutes.get(
       ...result,
       maxAlwaysInjectChars: ALWAYS_INJECT_MAX_CHARS,
       alwaysInjectGuarantee: ALWAYS_INJECT_GUARANTEE_NOTE,
+    });
+  },
+);
+
+/** The rules ledger (ISS-1539, REQ-117 BC-1): every rule applied to the project with where it is held, its enforcement level (`none` with no card), its owner and its audit log. */
+knowledgeRoutes.get(
+  '/:id/rule-ledger',
+  zValidator('param', idParamSchema, invalid('invalid project id')),
+  noQuery,
+  READ,
+  async (c) => {
+    const { id } = c.req.valid('param');
+    const rules = await readRuleLedger(id);
+    return c.json({
+      asOf: new Date().toISOString(),
+      total: rules.length,
+      unheld: rules.filter((r) => r.level === 'none').length,
+      rules,
     });
   },
 );

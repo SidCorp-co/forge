@@ -4474,6 +4474,13 @@
       "when": 1843603200000,
       "tag": "0702_no_design_approval_gate_holds_a_dispatch",
       "breakpoints": true
+    },
+    {
+      "idx": 704,
+      "version": "7",
+      "when": 1843776000000,
+      "tag": "0704_an_org_rule_keeps_the_text_each_edit_replaced",
+      "breakpoints": true
     }
   ]
 }

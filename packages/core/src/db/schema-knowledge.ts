@@ -246,3 +246,33 @@ export const orgKnowledgeEntries = pgTable(
     ),
   }),
 );
+
+/**
+ * The text each edit of an org entry replaced (ISS-1539, REQ-117 BC-1): kept by the
+ * `org_knowledge_entries_record_replacement` trigger (migration 0704) whenever a title or body
+ * changes, with who wrote the new text. Edits before the trigger are not kept and not invented. The
+ * rules ledger reads it as an org ruling's audit log (`knowledge/rule-ledger.ts:readLedgerRules`).
+ */
+export const orgKnowledgeEntryRevisions = pgTable(
+  'org_knowledge_entry_revisions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    entryId: uuid('entry_id')
+      .notNull()
+      .references(() => orgKnowledgeEntries.id, { onDelete: 'cascade' }),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    slug: text('slug').notNull(),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    replacedBy: uuid('replaced_by').references(() => users.id, { onDelete: 'set null' }),
+    replacedAt: timestamp('replaced_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    entryReplacedIdx: index('org_knowledge_entry_revisions_entry_replaced_idx').on(
+      t.entryId,
+      t.replacedAt,
+    ),
+  }),
+);

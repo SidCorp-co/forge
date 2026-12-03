@@ -4,22 +4,26 @@
 // UNHELD: listed and counted where the owner reads (`project-status` `unheldRules`), never refused. A
 // card sent malformed is refused by name; a rewrite that sends none keeps the card the rule held
 // (`knowledge/upsert.ts:baseSet`). The entry's own text changes are kept by `knowledge_entry_revisions`
-// (the old text and when), which holds neither who nor why: the card's log does.
+// (the old text and when), which holds neither who nor why: the card's log does. An org ruling holds
+// no card, so its log is `org_knowledge_entry_revisions` (who and when each edit replaced the text),
+// kept since migration 0704: the edits before it were never kept, and the log says so.
 
 import type { KnowledgeRefusalCode } from '@forge/contracts/knowledge';
 import {
   heldCardOf,
   type LedgerRule,
+  ledgerEntryOf,
   parseRuleCard,
   RULE_CARD_LOG_MAX,
   type RuleCard,
   type RuleCardLogEntry,
   type RuleLedgerCheck,
+  type RuleLedgerEntry,
   ruleLedgerCheck,
 } from '@forge/contracts/rule-card';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { knowledgeEntries } from '../db/schema.js';
+import { knowledgeEntries, orgKnowledgeEntryRevisions } from '../db/schema.js';
 import { type RefusalError, refuser } from '../lib/refusal.js';
 import type { MapWriter } from './module-fields.js';
 import { orgAlwaysInjectOf } from './org-knowledge.js';
@@ -103,6 +107,37 @@ export async function metadataWithCard(
 /** The SQL a rewrite's metadata takes: what it sends, and the card and log the stored entry holds where it sends none. */
 export const metadataKeepingCard = sql`excluded.metadata || CASE WHEN excluded.metadata ? 'ruleCard' THEN '{}'::jsonb ELSE coalesce(jsonb_strip_nulls(jsonb_build_object('ruleCard', ${knowledgeEntries.metadata}->'ruleCard', 'ruleCardLog', ${knowledgeEntries.metadata}->'ruleCardLog')), '{}'::jsonb) END`;
 
+/** Said beside every org ruling's log: what it cannot hold. */
+export const ORG_LOG_NOTE =
+  'Edits of an org ruling are logged from the day its log began; earlier edits were never kept and are not listed.';
+
+/** Each org entry's log, oldest first: one entry per edit that replaced its text, by whoever wrote the new text. */
+async function orgLogOf(entryIds: string[]): Promise<Map<string, RuleCardLogEntry[]>> {
+  const out = new Map<string, RuleCardLogEntry[]>();
+  if (entryIds.length === 0) return out;
+  const rows = await db
+    .select({
+      entryId: orgKnowledgeEntryRevisions.entryId,
+      by: orgKnowledgeEntryRevisions.replacedBy,
+      at: orgKnowledgeEntryRevisions.replacedAt,
+    })
+    .from(orgKnowledgeEntryRevisions)
+    .where(inArray(orgKnowledgeEntryRevisions.entryId, entryIds))
+    .orderBy(asc(orgKnowledgeEntryRevisions.replacedAt));
+  for (const r of rows) {
+    const list = out.get(r.entryId) ?? [];
+    list.push({
+      at: r.at.toISOString(),
+      by: r.by ?? 'unknown',
+      agency: 'human',
+      change: 'text changed',
+      why: null,
+    });
+    out.set(r.entryId, list);
+  }
+  return out;
+}
+
 /**
  * Every rule applied to the project: its own live rules with the card, owner and log each holds, and
  * the org's always-injected rulings (`org-knowledge.ts:orgAlwaysInjectOf`, the read the prompt's rules
@@ -142,6 +177,7 @@ export async function readLedgerRules(projectId: string): Promise<LedgerRule[]> 
     owner: heldCardOf(r)?.owner ?? null,
     log: Array.isArray(r.log) ? (r.log as RuleCardLogEntry[]) : [],
   }));
+  const kept = await orgLogOf(org.map((r) => r.id));
   const ofOrg: LedgerRule[] = org
     .filter((r) => !taken.has(r.slug))
     .map((r) => ({
@@ -150,9 +186,17 @@ export async function readLedgerRules(projectId: string): Promise<LedgerRule[]> 
       card: null,
       origin: 'org',
       owner: 'the org',
-      log: [],
+      log: kept.get(r.id) ?? [],
+      logNote: ORG_LOG_NOTE,
     }));
   return [...own, ...ofOrg];
+}
+
+/** The ledger as it is served: every rule with where it is held, its level (`none` without a card), its owner and its log. */
+export async function readRuleLedger(projectId: string): Promise<RuleLedgerEntry[]> {
+  return (await readLedgerRules(projectId))
+    .map(ledgerEntryOf)
+    .sort((a, b) => a.slug.localeCompare(b.slug));
 }
 
 /** The ledger check over a project: red, naming each rule, while any holds no card. */

@@ -21,6 +21,7 @@ import type {
 	ReleaseVerified,
 } from "./releases.js";
 import type { RequirementState } from "./requirements.js";
+import type { RuleLedgerRef } from "./rule-card.js";
 import type { Said } from "./said.js";
 import type { WaitingKind, WaitingOn } from "./standing.js";
 import type { StandingSubjectKind, StuckCode } from "./steward.js";
@@ -287,8 +288,8 @@ export interface StatusUnheldRules extends Stamped {
 	count: number;
 	/** Every rule of the project, held or not, for the share. */
 	total: number;
-	/** Each with where it is held: `org` for a ruling of the project's org injected into every prompt. */
-	rules: { slug: string; title: string; origin?: "project" | "org" }[];
+	/** Each with where it is held (`org` for a ruling of the project's org injected into every prompt), its level (`none`) and its owner. */
+	rules: RuleLedgerRef[];
 	detail: string;
 }
 

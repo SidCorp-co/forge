@@ -35,7 +35,9 @@ const CARD = {
 const status = async () => {
   const res = await api(w.admin, 'GET', `/api/projects/${w.projectId}/status?days=7`);
   expect(res.status, JSON.stringify(res.body)).toBe(200);
-  return res.body as { unheldRules?: { count: number; rules: { slug: string }[] } };
+  return res.body as {
+    unheldRules?: { count: number; rules: { slug: string; level: string; owner: string }[] };
+  };
 };
 const metadata = async (slug: string) => {
   const rows = (await db.execute(
@@ -178,6 +180,56 @@ describe('the rules ledger', () => {
     expect(ledger.find((r) => r.slug === 'zz-org-carded')).toMatchObject({
       origin: 'project',
       owner: 'delivery master',
+    });
+  });
+
+  it('serves the ledger with the level, owner and log: no card reads level none, an org ruling edited twice logs two edits (ISS-1539 c3)', async () => {
+    await db.execute(sql`
+      INSERT INTO org_knowledge_entries (org_id, slug, title, body, injection)
+      SELECT org_id, 'zz-org-edited', 'Org edited', 'First text.', 'always'
+        FROM projects WHERE projects.id = ${w.projectId}::uuid`);
+    await db.execute(
+      sql`UPDATE org_knowledge_entries SET body = 'Second text.' WHERE slug = 'zz-org-edited'`,
+    );
+    await db.execute(
+      sql`UPDATE org_knowledge_entries SET body = 'Third text.' WHERE slug = 'zz-org-edited'`,
+    );
+
+    const res = await api(w.admin, 'GET', `/api/projects/${w.projectId}/rule-ledger`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const read = res.body as {
+      total: number;
+      unheld: number;
+      rules: {
+        slug: string;
+        origin: string;
+        level: string;
+        owner: string;
+        log: unknown[];
+        logNote: string | null;
+      }[];
+    };
+    const bySlug = (slug: string) => read.rules.find((r) => r.slug === slug);
+    // a rule with no card: level named `none`, an owner, never omitted
+    expect(bySlug('zz-many-00')).toMatchObject({
+      origin: 'project',
+      level: 'none',
+      owner: 'the project',
+      logNote: null,
+    });
+    // a carded rule: the card's own level and owner
+    expect(bySlug('zz-org-carded')).toMatchObject({ level: 'refuse', owner: 'delivery master' });
+    // an org ruling edited twice: two log entries, and the log says what it does not hold
+    const edited = bySlug('zz-org-edited');
+    expect(edited).toMatchObject({ origin: 'org', level: 'none', owner: 'the org' });
+    expect(edited?.log).toHaveLength(2);
+    expect(edited?.logNote).toContain('never kept');
+    expect(read.unheld).toBe(read.rules.filter((r) => r.level === 'none').length);
+    // the unheld list on the status names level and owner too
+    const unheld = (await status()).unheldRules?.rules ?? [];
+    expect(unheld.find((r) => r.slug === 'zz-many-00')).toMatchObject({
+      level: 'none',
+      owner: 'the project',
     });
   });
 });

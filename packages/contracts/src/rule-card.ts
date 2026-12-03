@@ -41,7 +41,7 @@ export interface RuleCardLogEntry {
 	at: string;
 	by: string;
 	agency: "human" | "agent";
-	change: "card set" | "card changed" | "card removed";
+	change: "card set" | "card changed" | "card removed" | "text changed";
 	why: string | null;
 }
 
@@ -101,8 +101,55 @@ export interface LedgerRule {
 	origin?: "project" | "org";
 	/** Who answers for it: the card's owner, `the org` for an org ruling that holds none, null otherwise. */
 	owner?: string | null;
-	/** The card's audit log (who, when, what, why); an org ruling keeps none. */
+	/** The rule's audit log (who, when, what, why): a project rule's card changes, an org ruling's text changes since its log began. */
 	log?: RuleCardLogEntry[];
+	/** What the log does not hold, said where it is read: an org ruling's edits before its log began. */
+	logNote?: string | null;
+}
+
+/** The level of a rule that holds no card: named, never omitted. */
+export const RULE_LEVEL_NONE = "none" as const;
+export type RuleLedgerLevel = RuleEnforcementLevel | typeof RULE_LEVEL_NONE;
+
+/** One rule as every served read of the ledger names it: where it is held, how hard, who answers for it. */
+export interface RuleLedgerRef {
+	slug: string;
+	title: string;
+	origin: "project" | "org";
+	/** The card's level; `none` for a rule with no card. */
+	level: RuleLedgerLevel;
+	/** The card's owner, else whoever holds the layer the rule sits in: `the org` or `the project`. */
+	owner: string;
+}
+
+/** A rule with its audit log, as the ledger read serves it. */
+export interface RuleLedgerEntry extends RuleLedgerRef {
+	log: RuleCardLogEntry[];
+	logNote: string | null;
+}
+
+/** A rule as a served read names it (level and owner never omitted). */
+export function ledgerRefOf(rule: LedgerRule): RuleLedgerRef {
+	const origin = rule.origin ?? "project";
+	const card = heldCardOf(rule);
+	return {
+		slug: rule.slug,
+		title: rule.title,
+		origin,
+		level: card ? card.level : RULE_LEVEL_NONE,
+		owner:
+			card?.owner ??
+			rule.owner ??
+			(origin === "org" ? "the org" : "the project"),
+	};
+}
+
+export function ledgerEntryOf(rule: LedgerRule): RuleLedgerEntry {
+	return {
+		...ledgerRefOf(rule),
+		log: rule.log ?? [],
+		logNote: rule.logNote ?? null,
+	};
 }
 
 /** The card a rule holds, or null where it holds none or a stored one no longer parses. */
@@ -113,16 +160,10 @@ export function heldCardOf(rule: Pick<LedgerRule, "card">): RuleCard | null {
 }
 
 /** The rules with no card, by slug: the UNHELD list. */
-export function unheldRules(
-	rules: readonly LedgerRule[],
-): { slug: string; title: string; origin?: "project" | "org" }[] {
+export function unheldRules(rules: readonly LedgerRule[]): RuleLedgerRef[] {
 	return rules
 		.filter((r) => heldCardOf(r) === null)
-		.map((r) => ({
-			slug: r.slug,
-			title: r.title,
-			...(r.origin ? { origin: r.origin } : {}),
-		}))
+		.map(ledgerRefOf)
 		.sort((a, b) => a.slug.localeCompare(b.slug));
 }
 
@@ -131,7 +172,7 @@ export interface RuleLedgerCheck {
 	ok: boolean;
 	total: number;
 	held: number;
-	unheld: { slug: string; title: string; origin?: "project" | "org" }[];
+	unheld: RuleLedgerRef[];
 	/** The one line a reader gets: green, or red naming the rules (the first few). */
 	says: string;
 }
