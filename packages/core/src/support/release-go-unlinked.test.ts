@@ -41,3 +41,16 @@ describe('an unlinked owner’s go: the reply says nothing was decided, and no t
     expect(old).toMatch(CLAIMS_DECIDED);
   });
 });
+
+describe('a go leaves the production deploy confirm told as no one’s to ask again (ISS-1489)', () => {
+  it('both door replies say the go is recorded and never that an admin’s press is owed by the decider', async () => {
+    const { LINKED_GO_DEPLOY_WAITS, DECLARED_GO_DEPLOY_WAITS } = await import(
+      './release-decide-as.js'
+    );
+    for (const said of [LINKED_GO_DEPLOY_WAITS, DECLARED_GO_DEPLOY_WAITS]) {
+      expect(said).toContain('recorded');
+      expect(said).toContain('never asked');
+      expect(said).not.toMatch(/does not stand for it|waits on a project admin/);
+    }
+  });
+});

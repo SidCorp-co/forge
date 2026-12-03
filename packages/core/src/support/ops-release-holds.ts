@@ -86,6 +86,28 @@ async function decidersOf(projectId: string, r: ReleaseDetail): Promise<string[]
   return [...new Set([...r.approvers.map((p) => p.name), ...declared])];
 }
 
+/**
+ * What follows a go when the release's only wait left is its production deploy's confirm: the go is
+ * given and recorded, and the confirm is its own act on a project admin's account, never a second go
+ * asked of the person who gave it (ISS-1489). Core confirms nothing for them; the owner's word is
+ * made with `owner_forge_act`.
+ */
+const DEPLOY_CONFIRM_NEXT =
+  'the release was approved, so nobody is asked for a go again: say plainly that their go is recorded and that the release goes on to production once its deploy is confirmed, which is the owner’s or a project admin’s own act, not theirs; where the owner says go on that deploy, confirm it as his with owner_forge_act { act: release.confirmDeploy, item: the version }';
+
+/** Whether a release's wait is the production deploy's confirm, read through `nobody holds it` and `and N more`. */
+function waitsOnDeployConfirm(act: ReleaseDetail['waitingOn']['says']['act']): boolean {
+  const inner = act.vars?.act;
+  if (act.key === 'standing.act.confirmProdDeploy') return true;
+  return (
+    (act.key === 'standing.act.noHolder' || act.key === 'standing.act.andMore') &&
+    !!inner &&
+    typeof inner === 'object' &&
+    'key' in inner &&
+    waitsOnDeployConfirm(inner as ReleaseDetail['waitingOn']['says']['act'])
+  );
+}
+
 /** The approval a release owes or carries, as its page records it. */
 function approvalOf(r: ReleaseDetail, deciders: readonly string[]): string {
   const decided = r.approval?.decision ? r.approval : null;
@@ -157,15 +179,17 @@ export async function releaseHoldOf(
   const waited = waitedFor(r.at, now);
   const route = 'if the person wants it moved, record that on this project with support.record';
   // the steward's own reading (`release-ask.ts`) serves the web and the master; a room reads this one
-  const next = approves
-    ? `if the person speaking is the owner${deciders.length > 0 ? ` or one of ${deciders.join(', ')}` : ' or a declared decider'}, ${RECORD_THE_GO}; if not, say in plain words that ${deciders.length > 0 ? `${deciders.join(', ')} decide it` : 'the owner decides it and the project names no one else yet'}`
-    : taker.to === 'master' || taker.to === 'system'
-      ? `it is waiting to ${owes} and nobody has to be asked: say that and how long, and ${route}`
-      : taker.to === 'holders'
-        ? `it is waiting on ${waitsOn} to ${owes}: say so as people; mention only the one the channel lists for it`
-        : taker.to === 'nobody'
-          ? `nobody on this project can ${owes} yet: say so plainly, and ${route}`
-          : `it is waiting to ${owes}: nothing is owed by a person`;
+  const next = waitsOnDeployConfirm(wait.says.act)
+    ? DEPLOY_CONFIRM_NEXT
+    : approves
+      ? `if the person speaking is the owner${deciders.length > 0 ? ` or one of ${deciders.join(', ')}` : ' or a declared decider'}, ${RECORD_THE_GO}; if not, say in plain words that ${deciders.length > 0 ? `${deciders.join(', ')} decide it` : 'the owner decides it and the project names no one else yet'}`
+      : taker.to === 'master' || taker.to === 'system'
+        ? `it is waiting to ${owes} and nobody has to be asked: say that and how long, and ${route}`
+        : taker.to === 'holders'
+          ? `it is waiting on ${waitsOn} to ${owes}: say so as people; mention only the one the channel lists for it`
+          : taker.to === 'nobody'
+            ? `nobody on this project can ${owes} yet: say so plainly, and ${route}`
+            : `it is waiting to ${owes}: nothing is owed by a person`;
   return {
     waitsOn,
     owes,

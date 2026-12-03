@@ -136,4 +136,36 @@ describe("a room's release hold teaches the go, never an admin's grant (ISS-1489
     expect(holds.approval).toBe('approved by Lan at 2026-11-28T09:00:00.000Z');
     for (const text of all) expect(text).not.toMatch(DEAD_END);
   });
+
+  it('only the production deploy confirm left: the go was given, nobody is asked again', async () => {
+    world.rulings = [{ member: 'Tuyen', acts: ['release'] }];
+    world.release = page({
+      approval: {
+        decision: 'approved',
+        decidedBy: { name: 'Tuyen' },
+        decidedAt: '2026-11-28T09:00:00.000Z',
+      },
+      waitingOn: {
+        kind: 'person',
+        says: {
+          who: said('standing.who.admins'),
+          act: { key: 'standing.act.confirmProdDeploy', vars: { v: '0.22.0' } },
+          rule: said('standing.rule.confirm'),
+        },
+      },
+    });
+    world.taker = {
+      to: 'holders',
+      act: { permission: 'project.admin', what: 'release setup', door: 'NOTIFY' },
+      holders: [{ name: 'Lan' }],
+      unread: [],
+    };
+    const { holds, all } = await hold();
+    expect(holds.next).toContain('nobody is asked for a go again');
+    expect(holds.next).toContain('their go is recorded');
+    expect(holds.next).toContain('owner_forge_act');
+    expect(holds.next).not.toContain('say so as people');
+    expect(holds.next).not.toContain('support.record');
+    for (const text of all) expect(text).not.toMatch(DEAD_END);
+  });
 });

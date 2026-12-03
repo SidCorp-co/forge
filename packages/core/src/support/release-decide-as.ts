@@ -70,6 +70,12 @@ function reasonOf(room: RoomRow, input: SupportReleaseDecisionRequest, said: Sai
   return input.reason ? `${input.reason.trim()}. ${cite}` : cite;
 }
 
+/** What a go leaves for the deploy's confirm, told to the agent: the go is theirs and done, the confirm is not asked of them (ISS-1489). */
+export const LINKED_GO_DEPLOY_WAITS =
+  "his approval is recorded and is his whole part; the production deploy's confirm is a project admin's own act, never asked of him again: tell him his go is recorded and the release goes on once that deploy is confirmed";
+export const DECLARED_GO_DEPLOY_WAITS =
+  "the decider's approval is recorded and is their whole part; the production deploy's confirm is the owner's or a project admin's own act, never asked of them: tell them their go is recorded and the release goes on once that deploy is confirmed";
+
 /**
  * His approval's go to production, standing for the deploy the release plans where he may press its
  * confirm (project.admin, the confirm door's permission), so nobody asks him again; where he may not,
@@ -95,8 +101,7 @@ async function goToProduction(
   if (notAdmin) {
     return {
       standsFor: null,
-      waitsOn:
-        "a production deploy that waits on a confirm waits on a project admin's press; his approval does not stand for it",
+      waitsOn: LINKED_GO_DEPLOY_WAITS,
     };
   }
   return giveProdGoWithApproval({
@@ -215,8 +220,7 @@ export async function decideAsDeclared(
     input.decision === 'approve' && (await runCutAs(project.id, input.version))
       ? {
           standsFor: null,
-          waitsOn:
-            "a production deploy that waits on a confirm waits on a project admin's press; a declared decider's approval does not stand for it",
+          waitsOn: DECLARED_GO_DEPLOY_WAITS,
         }
       : null;
   return {

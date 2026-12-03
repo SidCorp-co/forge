@@ -15,6 +15,7 @@ import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { renderFact } from '../prompt/facts/registry.js';
 import { releaseBatchStatePrompt } from '../prompt/state-prompts/release-batch.js';
 import { RELEASE_REST_CARDS } from '../release-batch/cards.js';
+import { WORK_ACT_CARDS } from '../support/work-cards.js';
 import { provideAssistantMethod } from './assistant-method-guide.js';
 import type { GuideSlug } from './guide-ref.js';
 import { listGuides } from './registry.js';
@@ -352,6 +353,16 @@ describe('a release decider’s plain go in chat is recorded at once, never aske
     expect(guide).toContain(
       'then your next reply gives what follows: what the release waits for now, read from support.releases',
     );
+  });
+
+  it('after a go, the deploy confirm is never taught as owed by the one who gave it', async () => {
+    const guide = await served('room-agent');
+    expect(guide).toContain(
+      "where the reply says the production deploy's confirm still waits, say their go is recorded and the release goes on once it is confirmed, never that they owe it",
+    );
+    const card = JSON.stringify(WORK_ACT_CARDS.release_decision);
+    expect(card).toContain('never a second go asked of them');
+    expect(card).not.toContain('a deploy still waiting is confirmed with owner_forge_act');
   });
 
   it('the support.releases card the agent reads while acting carries the same rule', async () => {
