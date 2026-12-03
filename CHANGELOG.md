@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.904] - 2026-12-03
+
+Room assistant posts a rendered diagram image for long processes
+
+### Added
+
+- **A room agent shows a process, chart or marked drawing as a picture in the thread.** `support.render` draws mermaid, Chart.js or SVG in a box's browser; a marked look says when its overlay may be missing.
+
 ## [0.4.0-dev.903] - 2026-12-03
 
 SSO sign-in and quiet room error notices
