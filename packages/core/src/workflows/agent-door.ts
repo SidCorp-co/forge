@@ -7,7 +7,6 @@
 
 import { db } from '../db/client.js';
 import { RefusalError } from '../lib/refusal.js';
-import { requireDeclaredOn } from '../permissions/index.js';
 import { type WorkflowLogEntry, workflowLogOf } from './design-log.js';
 import { readBackOf } from './read-back.js';
 import { storedWorkflow, updateWorkflow, type WorkflowWriter } from './service.js';
@@ -37,21 +36,15 @@ const liveDesign = async (projectId: string, flow: string) =>
   (await workflowsOf(db, projectId)).find((w) => w.flow === flow) ?? null;
 
 /** The project's live designs. */
-export async function listDesignsForAgent(
-  actor: WorkflowWriter,
-  projectId: string,
-): Promise<AgentDesignRow[]> {
-  await requireDeclaredOn(projectId, actor.userId, 'project.read');
+export async function listDesignsForAgent(projectId: string): Promise<AgentDesignRow[]> {
   return (await workflowsOf(db, projectId)).map(rowOf);
 }
 
 /** One design with its working document and the log of its revisions, newest first; null where the project draws no such flow. */
 export async function readDesignForAgent(
-  actor: WorkflowWriter,
   projectId: string,
   flow: string,
 ): Promise<(AgentDesignRow & { document: unknown; log: WorkflowLogEntry[] }) | null> {
-  await requireDeclaredOn(projectId, actor.userId, 'project.read');
   const row = await liveDesign(projectId, flow);
   if (!row) return null;
   return {
@@ -95,6 +88,7 @@ export async function editDesignForAgent(input: {
     baseRevision: input.baseRevision,
     raw: body.document,
     why: input.why,
+    viaRoom: true,
     ...(input.issue ? { issue: input.issue } : {}),
   });
   if (!out.ok) throw new RefusalError(out.refusals, 'WORKFLOW_REFUSED');

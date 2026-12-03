@@ -44,8 +44,10 @@ describe("forge_support's description is rendered from the room acts' cards (ISS
   it('is a map of the acts, under half the hand-written 27 KB it replaced', () => {
     // ISS-1526 traded 300 characters of this ceiling (14_000 to 14_300) for the render act's entry, a
     // signature and one purpose line, because the map stood at its cap; it ends when an entry the
-    // cards cover is trimmed back so the map fits 14_000 again
-    expect(tool.description.length).toBeLessThan(14_300);
+    // cards cover is trimmed back so the map fits 14_000 again. ISS-1545 trades 100 more (to 14_400)
+    // for the two workflow acts' entries, each a signature and a one-line purpose; the cost is a map
+    // 3% longer on every turn; it ends with the same trim
+    expect(tool.description.length).toBeLessThan(14_400);
   });
 });
 

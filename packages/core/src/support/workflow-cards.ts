@@ -10,8 +10,7 @@ const THREAD = 'w2NZNL75fXT83G3WB';
 
 export const WORKFLOW_ACT_CARDS = {
   workflow: {
-    purpose:
-      'Reads your project’s workflow designs, or one with its document and the log of its revisions: who changed it, when, why, and what from what to what.',
+    purpose: 'Reads your workflow designs and the log of their revisions.',
     situations: [
       {
         when: 'a person asks how a flow works, or what changed in it and why',
@@ -35,8 +34,7 @@ export const WORKFLOW_ACT_CARDS = {
     scenarios: ['a flow’s change asked about in the room and answered without its log'],
   },
   workflow_edit: {
-    purpose:
-      'Changes one of your project’s workflow designs when a case changes its logic: proposed in the same write, kept in the log with who, when and why.',
+    purpose: 'Edits a workflow design in the case; the log keeps who, when, why.',
     situations: [
       {
         when: 'a case changes what a flow does: a step, its order, a rule or a line between steps',

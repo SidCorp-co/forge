@@ -35,14 +35,13 @@ export async function workflowAct(
   const { id, slug } = project.value;
   return refusalsOf(() =>
     asRoomAgent(room, id, async () => {
-      const actor = { userId: room.principalUserId, agency: 'agent' as const };
       if (!input.flow) {
         return {
           ok: true as const,
-          value: { project: slug, designs: await listDesignsForAgent(actor, id) },
+          value: { project: slug, designs: await listDesignsForAgent(id) },
         };
       }
-      const design = await readDesignForAgent(actor, id, input.flow);
+      const design = await readDesignForAgent(id, input.flow);
       return design
         ? { ok: true as const, value: { project: slug, ...design } }
         : unknownFlow(input.flow);

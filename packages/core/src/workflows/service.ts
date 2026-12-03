@@ -226,9 +226,11 @@ export async function updateWorkflow(input: {
   issue?: string | undefined;
   /** Why the design changed, kept on the revision this write draws (`design-log.ts`); absent, none is kept. */
   why?: string | undefined;
+  /** The write is a room agent's own act on its project (`agent-door.ts`): its room's door admits it, no role does. */
+  viaRoom?: true;
 }): Promise<WorkflowOutcome> {
   const { projectId, id, writer, baseRevision, raw } = input;
-  await assertWriter(writer, projectId);
+  if (!input.viaRoom) await assertWriter(writer, projectId);
   const designIssueId = input.issue
     ? await issueOfProject(projectId, input.issue, writer.userId)
     : undefined;
