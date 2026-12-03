@@ -178,7 +178,7 @@ describe('a room agent shows a process as a rendered picture in the thread (ISS-
     const lines = await w.untilLines((ls) => ls.some((l) => l.tmid === thread && l.file));
     const posted = lines.find((l) => l.tmid === thread && l.file);
     expect(posted?.file?.mime).toBe('image/png');
-    expect(lines.filter((l) => l.tmid === thread).map((l) => l.msg ?? '')).not.toContain(
+    expect(lines.filter((l) => l.tmid === thread).map((l) => l.text)).not.toContain(
       expect.stringMatching(/\/tmp|\/home/),
     );
     // the renderer was handed the agent's spec as data, in a blank page it opened and closed itself

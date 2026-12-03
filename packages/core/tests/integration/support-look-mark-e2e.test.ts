@@ -277,7 +277,9 @@ describe('a look marks the spot in the picture its reply posts (ISS-1522)', () =
     });
     expect(out.said).toContain('SUPPORT_LOOK_MARK_MISSED');
     expect(out.said).toContain('no element matches #delete-everything');
-    expect(fake.shots.length).toBe(out.shotsBefore);
+    // only the frame read before the overlay was drawn (nothing is kept): no picture was taken after it
+    expect(fake.shots.length).toBe(out.shotsBefore + 1);
+    expect(out.said).not.toContain('"picture"');
     expect(fake.pages.get(String(out.first.box))?.blurred()).toEqual([]);
   });
 

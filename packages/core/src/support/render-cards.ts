@@ -7,8 +7,7 @@ import type { SupportAction } from './act-cards.js';
 
 export const RENDER_ACT_CARDS = {
   render: {
-    purpose:
-      'Draws a diagram, a chart or a marked drawing as a picture, which you post in the thread with support.reply { shots }.',
+    purpose: 'Draws a diagram, chart or drawing as a picture for a reply’s shots.',
     situations: [
       {
         when: 'you explain a process past 3 steps, how logic or a workflow runs, numbers or a trend, or a sketch that marks up a screen',
