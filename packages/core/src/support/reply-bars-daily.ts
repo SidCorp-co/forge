@@ -20,8 +20,6 @@ import { issues } from '../db/schema.js';
 import { supportRooms } from '../db/schema-support.js';
 import { supportReplayChecks, supportReplyBarDays } from '../db/schema-support-replay.js';
 import { logger } from '../lib/logger.js';
-import { type ProductDebt, productDebtBreach } from './product-debt.js';
-import { readProductDebt } from './product-debt-read.js';
 import {
   handIdeasOwed,
   IDEA_LOOKBACK_DAYS,
@@ -31,6 +29,8 @@ import {
   type UnlinkedIdea,
   workingDayCutoff,
 } from './owner-ideas.js';
+import { type ProductDebt, productDebtBreach } from './product-debt.js';
+import { readProductDebt } from './product-debt-read.js';
 import {
   type QUOTE_RULE,
   type QuotedRecord,
