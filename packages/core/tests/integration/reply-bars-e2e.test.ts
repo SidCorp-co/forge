@@ -1,0 +1,109 @@
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+vi.hoisted(() => {
+  // the bot's token is sealed in the integration vault
+  process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
+});
+
+import { db } from '../../src/db/client.js';
+import { barBreaches, readRoomReplyMetrics } from '../../src/support/reply-metrics.js';
+import { AgentWorld } from '../helpers/support-agent-world.js';
+
+// @direct-test-of packages/core/src/support/reply-metrics.ts
+//
+// ISS-1534 (owner 2026-12-03): the per-room reply figures are counted in the database from the reply
+// rows, and only numbers come back. Over the real support_actions table and the real regex, the planted
+// rows a room agent's bad day leaves: one person answered four times in four minutes, a reply opening on
+// the ledger, a hedge, a picture-less screen answer, a long reply, and a row outside the window.
+
+const w = new AgentWorld();
+let roomId = '';
+let rid = '';
+const T0 = new Date('2026-12-03T06:00:00Z');
+const at = (min: number) => new Date(T0.getTime() + min * 60_000);
+
+beforeAll(async () => {
+  await w.openAgent();
+  const room = (await w.rooms()).find((r) => r.rid === w.rid);
+  roomId = String(room?.id);
+  rid = String(room?.rid);
+  const put = (
+    thread: string,
+    kind: 'message_in' | 'reply',
+    when: Date,
+    actor: { kind: 'member' | 'session'; key?: string },
+    input: Record<string, unknown>,
+    output: Record<string, unknown> | null = null,
+  ) =>
+    db.execute(sql`INSERT INTO support_actions
+      (room_id, project_id, thread, kind, actor_kind, actor_key, input, output, created_at)
+      VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${thread}, ${kind}, ${actor.kind},
+        ${actor.key ?? null}, ${JSON.stringify(input)}::jsonb,
+        ${output ? JSON.stringify(output) : null}::jsonb, ${when.toISOString()}::timestamptz)`);
+  await put('t1', 'message_in', at(0), { kind: 'member', key: 'person-1' }, { text: 'hi' });
+  // four replies to person-1 in four minutes
+  await put(
+    't1',
+    'reply',
+    at(1),
+    { kind: 'session' },
+    { text: 'Theo bản ghi em đọc lúc này, bản 0.14.0 đã lên.' },
+  ); // i18n-allow: planted ledger phrasing
+  await put(
+    't1',
+    'reply',
+    at(2),
+    { kind: 'session' },
+    { text: 'Em chưa xem được màn hình đó.', shots: ['look-1'] },
+    { screen: { claim: 'a button', looks: [] } },
+  ); // i18n-allow: planted hedge phrasing
+  await put(
+    't1',
+    'reply',
+    at(3),
+    { kind: 'session' },
+    { text: 'Done.' },
+    { screen: { claim: 'a menu', looks: [] } },
+  );
+  await put('t1', 'reply', at(4), { kind: 'session' }, { text: 'x'.repeat(700) });
+  await put('t2', 'message_in', at(10), { kind: 'member', key: 'person-2' }, { text: 'hi' });
+  await put('t2', 'reply', at(11), { kind: 'session' }, { text: 'Bản in đã lên.' }); // i18n-allow: planted outcome
+  // outside the window
+  await put('t2', 'reply', at(24 * 60 * 3), { kind: 'session' }, { text: 'x'.repeat(900) });
+}, 120_000);
+
+afterAll(() => w.stop());
+
+describe('the per-room reply figures are counted in the database (ISS-1534)', () => {
+  it('counts length, pictures, screen answers, hedge and ledger replies and the burst, over the window', async () => {
+    const rooms = await readRoomReplyMetrics(at(-1), at(60), w.projectId);
+    const m = rooms.find((r) => r.room === rid);
+    expect(m).toMatchObject({
+      replies: 5,
+      overLong: 1,
+      p90Length: 700,
+      images: 1,
+      screenAnswers: 2,
+      screenAnswersWithImage: 1,
+      hedged: 1,
+      ledgered: 1,
+      maxBurst: 4,
+    });
+  });
+
+  it('names the room and the rules the planted day breaks, and reads no reply back', async () => {
+    const rooms = await readRoomReplyMetrics(at(-1), at(60), w.projectId);
+    expect(
+      barBreaches(rooms)
+        .filter((b) => b.room === rid)
+        .map((b) => b.rule),
+    ).toEqual(['over_long', 'ledger_text', 'burst']);
+    expect(JSON.stringify(rooms)).not.toContain('Done.');
+    expect(JSON.stringify(rooms)).not.toContain('0.14.0');
+  });
+
+  it('leaves out a window that holds none', async () => {
+    expect(await readRoomReplyMetrics(at(-600), at(-500), w.projectId)).toEqual([]);
+  });
+});

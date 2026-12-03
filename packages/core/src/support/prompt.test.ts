@@ -336,13 +336,13 @@ describe('every room agent brief carries the room conduct', () => {
   });
 
   // ISS-1440: the guide and the cards served beneath it carry the same teaching as the opening
-  it('teaches in the guide what the brief and the audit say: read the thing, a handed check dated and never whose, else not confirmed', () => {
+  it('teaches in the guide what the brief and the audit say: read the thing, a handed check as what was checked and never whose, else not confirmed', () => {
     const prose = GUIDE.split(/\s+/).join(' ');
     expect(prose).toContain(
-      'What a deployment serves (the version, which sites run it) is read in this turn with support.releases or support.deployment; how the product behaves ("it works", a count) with support.look, support.read or a run: an issue read tells neither.',
+      'What a deployment serves (the version, which sites run it) is read in this turn with support.releases or support.deployment, and told to a person only as live, not live yet, or when, never its version number; how the product behaves ("it works", a count) with support.look, support.read or a run: an issue read tells neither.',
     );
     expect(prose).toContain(
-      'A check handed you this turn is said dated ("at 02:05 the flag was off"), as what was checked, never who made it and never as your own check ("I checked")',
+      'A check handed you this turn is said as what was checked ("the flag was off"), with no clock time to a person, never who made it and never as your own check ("I checked")',
     );
     expect(prose).toContain('a release as shipped is neither');
   });
@@ -360,7 +360,7 @@ describe('every room agent brief carries the room conduct', () => {
   });
 
   // ISS-1440 (FB-837, L-185): the channel agent's opening says what the guide, the cards and the audit say
-  it('says a served version is read, behaviour looked at, a handed check dated and never whose, else not confirmed now', () => {
+  it('says a served version is read, behaviour looked at, a handed check as what was checked and never whose, else not confirmed now', () => {
     const opening = agentOpening({
       projectName: 'P',
       product: null,
@@ -374,7 +374,7 @@ describe('every room agent brief carries the room conduct', () => {
       'how the product behaves now, from a look, a read or a run of the same turn',
     );
     expect(opening).toContain(
-      'A check handed you this turn is said dated, as what was checked, never as your own check',
+      'A check handed you this turn is said as what was checked, never as your own check',
     );
     expect(opening).toContain('What none of these reached, or an act only asked for');
   });
@@ -402,7 +402,7 @@ describe('every room agent brief carries the room conduct', () => {
       new Date('2026-11-23T07:59:26Z'),
     );
     expect(opening).toContain('that a deploy is running or done, which version a site serves');
-    expect(opening).toContain('A check handed to you in this turn is said dated');
+    expect(opening).toContain('A check handed to you in this turn is said as what was checked');
   });
 
   // ISS-1425: the ask and the answer sat in core's own sentence, so a member line the ask quoted read
@@ -440,9 +440,9 @@ describe('the room brief is a map of situations', () => {
     for (const line of [...SUPPORT_MAP_ACTS.map(mapLine), ...roomConductLines('http://w')]) {
       expect(line).toMatch(/^- When [^:]+: /);
     }
-    // 5,000 until ISS-1328 c5 (FB-742) added the show-how line and a link exception: 5,153; 5,200
-    // until ISS-1480's dead-tools line; 5,550 until ISS-1508 gave back "not done" (12 characters)
-    expect(brief.length).toBeLessThan(5_560);
+    // 5,000 until ISS-1328 c5's show-how line; 5,200 until ISS-1480's dead-tools line; 5,550 until
+    // ISS-1508's "not done"; 5,600 for ISS-1534's outcome-first answer line (about 30 characters)
+    expect(brief.length).toBeLessThan(5_600);
     expect(ROOM_AGENT_GUIDE.body).toContain('### Reading a message');
   });
 

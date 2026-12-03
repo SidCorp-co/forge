@@ -5,6 +5,9 @@
 // prompt over the stored fixtures, has the reply audit judge them (`reply-release-check.ts`), and keeps
 // pass, fail, not_run, not_required or error on the release run (`support_replay_checks`). A fail sends the room-agent issues
 // of the release back to `reopen` through the fail-reopen path (`reply-replay-ports.ts`), naming thread and rule.
+// A release that touched a room agent file also counts the last week of REAL replies per user room
+// (`reply-metrics.ts`, ISS-1534) against the owner's bars and names each room and rule it breaks in the
+// row's reason; those replies were written under the release before, so a breach is named, never a fail.
 // Nothing here reads a stored message outside the export, holds a credential or blocks a room: core
 // names the failure and a person or a master corrects it where the issue stands again.
 
@@ -14,6 +17,12 @@ import { db } from '../db/client.js';
 import { issues } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
 import { consume } from '../outbox/index.js';
+import {
+  barBreaches,
+  breachLine,
+  type RoomReplyMetrics,
+  readRoomReplyMetrics,
+} from './reply-metrics.js';
 import {
   deploymentModel,
   type ReleaseReplayReport,
@@ -39,6 +48,47 @@ export interface ReplayDeps {
   pathsOf?: (issueIds: readonly string[]) => Promise<Map<string, string[]>>;
   reopen?: (input: { issueId: string; what: string }) => Promise<'reopened' | 'stays' | 'unknown'>;
   system?: string;
+  /** The user rooms' reply metrics over `[since, until)`; read from the reply rows where not given. */
+  rooms?: (since: Date, until: Date) => Promise<RoomReplyMetrics[]>;
+  now?: () => Date;
+}
+
+/** How far back the real replies a release's bars are counted over reach. */
+const BARS_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * The last week of real replies against the bars, in the words a release row keeps: a breach names each
+ * room and rule and leads the reason; held or unread says so after it. It only names, and a read that
+ * failed is said, never skipped.
+ */
+async function withBars(
+  report: ReleaseReplayReport,
+  deps: ReplayDeps,
+): Promise<ReleaseReplayReport> {
+  const until = (deps.now ?? (() => new Date()))();
+  const since = new Date(until.getTime() - BARS_WINDOW_MS);
+  let note: { lead?: string; tail?: string };
+  try {
+    const rooms = await (deps.rooms ?? readRoomReplyMetrics)(since, until);
+    const breaches = barBreaches(rooms);
+    note =
+      breaches.length > 0
+        ? {
+            lead: `reply bars breached over the last 7 days of real replies: ${breachLine(breaches)}`,
+          }
+        : { tail: `reply bars held over ${rooms.length} user room(s) in the last 7 days` };
+    if (breaches.length > 0) {
+      logger.warn(
+        { breaches },
+        'support: a user room breaks a reply bar the release replay counted',
+      );
+    }
+  } catch (err) {
+    logger.error({ err }, 'support: the reply bars could not be counted for a release');
+    note = { tail: `reply bars not counted: ${err instanceof Error ? err.message : String(err)}` };
+  }
+  const reason = [note.lead, report.reason, note.tail].filter(Boolean).join('; ');
+  return { ...report, reason: reason.length > 900 ? `${reason.slice(0, 899)}…` : reason };
 }
 
 /** The paths each issue's landing changed, as the box read them at its merge. */
@@ -162,7 +212,7 @@ export async function replayOnShip(
       expected: threads.map((t) => t.name),
       ...(deps.system ? { system: deps.system } : {}),
     });
-    const report = withUnexported(checked, exported);
+    const report = await withBars(withUnexported(checked, exported), deps);
     const reopened: string[] = [];
     if (report.verdict === 'fail') {
       const reopen = deps.reopen ?? supportReplay().reopenOnCheckFail;

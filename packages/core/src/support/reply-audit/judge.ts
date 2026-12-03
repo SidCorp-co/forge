@@ -116,7 +116,7 @@ const readOf = (reads: TurnReads, kind: 'served' | 'behaviour'): boolean =>
   (kind === 'served' ? reads.servedRead : reads.behaviourRead) ?? reads.thisTurn;
 
 const SERVED_READ =
-  ': what a deployment serves is read in this turn with support.releases or support.deployment, quoting the version it returns, or said plainly not confirmed now';
+  ': what a deployment serves is read in this turn with support.releases or support.deployment and told as live, not live yet or when, or said plainly not confirmed now';
 const BEHAVIOUR_READ =
   ': how the product behaves is read in this turn (support.look, support.read or a run), or said plainly not confirmed now';
 

@@ -104,7 +104,7 @@ export const ROOM_ACT_CARDS = {
     situations: [
       {
         when: 'a confirmed team member or the owner says how this channel is to be answered',
-        do: "keep it with support.rule { thread, message, text } in their words; a ruling naming who decides an act also goes with support.record to the project, since the project's rulings hold that",
+        do: "keep it with support.rule { thread, message, text }, the instruction understood and written as the logic it means (entities, rules, states, who acts), never a quote, asking them to confirm where the mapping is unsure, the source who and when; a ruling naming who decides an act also goes with support.record to the project, since the project's rulings hold that",
       },
     ],
     practice: [
@@ -174,7 +174,7 @@ export const ROOM_ACT_CARDS = {
     situations: [
       {
         when: 'someone asks how the product works or what an API takes',
-        do: "support.search { query, project } and answer from the hits, putting each hit's `cite` in brackets after what it supports",
+        do: "support.search { query, project } and answer from the hits in your own words, keeping each hit's `cite` in the post's `why`; a room read by the project's own people gets it in brackets",
       },
     ],
     practice: [
@@ -330,7 +330,7 @@ export const ROOM_ACT_CARDS = {
     ],
     practice: [
       'message is the messageId reply answered you; failed is [] where every line holds.',
-      'Name in missed each capability the reply should have reached for, by its forge_find name; one_voice fails a reply that breaks the one voice or posts handed words as written; short fails a paragraph past 3 lines.',
+      'Name in missed each capability the reply should have reached for, by its forge_find name; one_voice fails a reply that breaks the one voice or posts handed words as written; short fails a paragraph past 3 lines, a reply past five, or one opening on what you read or which version before the outcome.',
       // ISS-1430: the code half failed a dated earlier read the agent's own reading let pass
       'Fails accurate: a live state with no read this turn, dated or not; an act only asked for told as running; or a claim no read or test reached (a change’s effect, an outside product, what you can do) told as fact; a screen claim from a handed row or code read; a check told as yours (“I checked”).',
     ],

@@ -101,7 +101,6 @@ const ASKED_NOT_RUNNING: RevisedRule = {
       surface: 'card support.reply',
       requirements: [
         'served version',
-        '(dated)',
         'else not confirmed now',
         'an act only asked for (a deploy requested) is said as asked',
         'never “is deploying” or “is live”',

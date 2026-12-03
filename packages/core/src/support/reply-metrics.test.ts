@@ -5,7 +5,16 @@ vi.mock('../db/client.js', () => ({ db: {} }));
 vi.mock('../agent-sessions/index.js', () => ({ requestSessionSend: vi.fn() }));
 vi.mock('../devices/index.js', () => ({ masterSilentSql: vi.fn() }));
 
-const { replyMetricsLine, replyMetricsOf } = await import('./reply-metrics.js');
+const {
+  barBreaches,
+  breachLine,
+  HEDGE_PATTERN,
+  LEDGER_PATTERN,
+  maxInWindow,
+  replyMetricsLine,
+  replyMetricsOf,
+  roomReplyMetricsOf,
+} = await import('./reply-metrics.js');
 const { dailyReviewBrief } = await import('../masters/daily-review.js');
 
 const metrics = replyMetricsOf({
@@ -59,5 +68,142 @@ describe('the reply metrics line', () => {
     expect(brief).toContain('Reply metrics (ISS-1524');
     expect(brief).toContain('0.75 replies per message');
     expect(dailyReviewBrief(args)).not.toContain('Reply metrics');
+  });
+});
+
+// ISS-1534 (owner 2026-12-03): per-room figures and the bars, from counted rows alone.
+const at = (min: number) => new Date(Date.UTC(2026, 11, 3, 6, min));
+const row = (o: Partial<import('./reply-metrics.js').ReplyRow> = {}) => ({
+  room: 'room-a',
+  asker: 'u1',
+  at: at(0),
+  length: 200,
+  images: 0,
+  screen: false,
+  hedge: false,
+  ledger: false,
+  ...o,
+});
+
+describe('per-room reply metrics and the owner bars (ISS-1534)', () => {
+  it('counts a room’s median, p90, share over 600, screen answers with a picture, hedges and ledger replies', () => {
+    const lengths = [100, 120, 200, 250, 300, 350, 400, 500, 650, 1200];
+    const [m] = roomReplyMetricsOf(
+      lengths.map((length, i) =>
+        row({
+          length,
+          at: at(i * 20),
+          screen: i < 4,
+          images: i === 0 ? 1 : 0,
+          hedge: i === 2,
+          ledger: i === 5,
+        }),
+      ),
+    );
+    expect(m).toMatchObject({
+      room: 'room-a',
+      replies: 10,
+      medianLength: 325,
+      p90Length: 650,
+      overLong: 2,
+      shareOverLong: 0.2,
+      screenAnswers: 4,
+      screenAnswersWithImage: 1,
+      images: 1,
+      hedged: 1,
+      ledgered: 1,
+      maxBurst: 1,
+    });
+  });
+
+  it('counts replies per person in any fifteen minutes, and two people are two counts', () => {
+    expect(maxInWindow([at(0), at(7), at(14)], 15)).toBe(3);
+    expect(maxInWindow([at(0), at(7), at(16)], 15)).toBe(2);
+    const [m] = roomReplyMetricsOf([
+      row({ asker: 'u1', at: at(0) }),
+      row({ asker: 'u2', at: at(1) }),
+      row({ asker: 'u1', at: at(2) }),
+      row({ asker: 'u2', at: at(3) }),
+    ]);
+    expect(m?.maxBurst).toBe(2);
+    const [b] = roomReplyMetricsOf([0, 4, 9, 13, 22].map((min) => row({ at: at(min) })));
+    expect(b?.maxBurst).toBe(4);
+  });
+
+  const breaches = (rows: ReturnType<typeof row>[]) => barBreaches(roomReplyMetricsOf(rows));
+  const five = (o: Partial<ReturnType<typeof row>> = {}) =>
+    [0, 20, 40, 60, 80].map((min) => row({ at: at(min), ...o }));
+
+  it('names the room and the rule of each bar broken, and nothing for a room within them', () => {
+    expect(breaches(five({ length: 250 }))).toEqual([]);
+    expect(breaches(five({ length: 251 })).map((b) => [b.room, b.rule])).toEqual([
+      ['room-a', 'median_length'],
+    ]);
+    const long = five({ length: 100 });
+    long[4] = row({ at: at(80), length: 601 });
+    // one of five over 600 is 20%: over the 5% bar; the median stays 100
+    expect(breaches(long).map((b) => b.rule)).toEqual(['over_long']);
+    expect(breaches(five({ ledger: true })).map((b) => b.rule)).toEqual(['ledger_text']);
+    const burst = [0, 5, 10].map((min) => row({ room: 'room-b', at: at(min) }));
+    expect(breaches(burst).map((b) => [b.room, b.rule])).toEqual([['room-b', 'burst']]);
+    expect(breachLine(breaches(burst))).toBe(
+      'room room-b, rule burst: 3 replies to one person in 15 minutes, the bar is 2',
+    );
+  });
+
+  it('puts the share bar at 5%: exactly one in twenty is within it, one in nineteen is not', () => {
+    const rows = (n: number) =>
+      Array.from({ length: n }, (_, i) =>
+        row({ at: at(i * 30), asker: `u${i}`, length: i === 0 ? 700 : 100 }),
+      );
+    expect(breaches(rows(20))).toEqual([]);
+    expect(breaches(rows(19)).map((b) => b.rule)).toEqual(['over_long']);
+  });
+
+  it('leaves a room of fewer than five replies to the ledger and burst bars alone', () => {
+    expect(breaches([row({ length: 900 }), row({ at: at(30), length: 900 })])).toEqual([]);
+    expect(breaches([row({ ledger: true })]).map((b) => b.rule)).toEqual(['ledger_text']);
+  });
+
+  it('matches the ledger and hedge phrases the 109 replies carried, and not a plain outcome', () => {
+    const ledger = new RegExp(LEDGER_PATTERN, 'i');
+    const hedge = new RegExp(HEDGE_PATTERN, 'i');
+    for (const text of [
+      'Theo bản ghi em đọc lúc này, bản in đã lên.', // i18n-allow: a recorded phrasing, planted
+      'Em đã ghi nhận yêu cầu của anh.', // i18n-allow: a recorded phrasing, planted
+      'Bản in khớp mẫu Word (0.14.0) sắp lên.', // i18n-allow: a recorded phrasing, planted
+      'The release ledger lists v2.3.',
+      'As of 06:13 the flag was off.',
+    ]) {
+      expect(ledger.test(text), text).toBe(true);
+    }
+    for (const text of [
+      'Em chưa kiểm được màn hình này.', // i18n-allow: a recorded phrasing, planted
+      'Em chưa xem ảnh anh gửi.', // i18n-allow: a recorded phrasing, planted
+      'I have not checked it now.',
+      'It is not confirmed yet.',
+    ]) {
+      expect(hedge.test(text), text).toBe(true);
+    }
+    for (const text of [
+      '@tungdd Bản in khớp mẫu Word sắp lên, lên xong em báo.', // i18n-allow: the owner’s approved rewrite
+      'Cần anh chọn 2 điểm: 1. Dòng ngày 2. Độ đè dấu 45%', // i18n-allow: the owner’s approved rewrite
+    ]) {
+      expect(ledger.test(text), text).toBe(false);
+      expect(hedge.test(text), text).toBe(false);
+    }
+  });
+
+  it('adds the bars to the daily line only where rooms were counted, naming a breach by room and rule', () => {
+    const base = { messages: 1, replies: [], verdicts: [] };
+    expect(replyMetricsLine(replyMetricsOf(base))).not.toContain('reply bars');
+    const held = roomReplyMetricsOf(five({ length: 100 }));
+    expect(replyMetricsLine(replyMetricsOf({ ...base, rooms: held }))).toContain(
+      'reply bars over 1 user room(s): held',
+    );
+    const broken = roomReplyMetricsOf(five({ length: 400 }));
+    expect(replyMetricsLine(replyMetricsOf({ ...base, rooms: broken }))).toContain(
+      'room room-a, rule median_length',
+    );
   });
 });

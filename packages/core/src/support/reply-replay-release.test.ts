@@ -6,6 +6,7 @@
 // message is read. Each break is planted and seen red: a fixture read from storage (not disk), a fail
 // reopening the issues the release named, a missing fixture giving not_run by its configured name.
 import { describe, expect, it, vi } from 'vitest';
+import type { RoomReplyMetrics } from './reply-metrics.js';
 import { exportAndNameUnseen, type ReplayDeps, replayOnShip } from './reply-replay-release.js';
 import type { ReplayStore } from './reply-replay-store.js';
 import type { ReplayThread } from './reply-replay-threads.js';
@@ -68,6 +69,7 @@ function run(
     {
       read: readPlanted,
       threads: THREADS,
+      rooms: async () => [],
       pathsOf: async () => new Map(Object.entries(paths)),
       reopen: async ({ issueId }) => {
         reopened.push(issueId);
@@ -252,5 +254,91 @@ describe('the release replay runs as core’s own step on a shipped release', ()
     expect(again.outcome).toBeNull();
     expect(again.modelCalls).toEqual([]);
     expect(again.reopened).toEqual([]);
+  });
+});
+
+// ISS-1534 (owner 2026-12-03): a release touching the room agent also counts the last week of real
+// replies per user room against the owner's bars, and names the room and the rule of each breach.
+describe('the release replay counts the real replies against the owner bars (ISS-1534)', () => {
+  const both = { 'planted-thread-id-1': [ROOM], 'planted-thread-id-2': [ROOM] };
+  const room = (o: Partial<RoomReplyMetrics>): RoomReplyMetrics => ({
+    room: 'room-a',
+    replies: 20,
+    medianLength: 150,
+    p90Length: 300,
+    overLong: 0,
+    shareOverLong: 0,
+    screenAnswers: 0,
+    screenAnswersWithImage: 0,
+    images: 0,
+    maxBurst: 1,
+    hedged: 0,
+    ledgered: 0,
+    ...o,
+  });
+
+  it('planted red: a room over the median bar is named by room and rule on a pass, and the verdict stays the check’s', async () => {
+    const { store, checks } = memoryStore(both);
+    const out = await run({
+      store,
+      rooms: async () => [room({}), room({ room: 'room-b', medianLength: 350 })],
+    });
+    expect(out.outcome?.report.verdict).toBe('pass');
+    expect(out.reopened).toEqual([]);
+    const reason = checks.get('run-1')?.reason ?? '';
+    expect(reason).toContain('reply bars breached over the last 7 days of real replies');
+    expect(reason).toContain('room room-b, rule median_length');
+    expect(reason).not.toContain('room-a');
+  });
+
+  it('names every rule a room breaks, and says so when all hold', async () => {
+    const broken = await run({
+      store: memoryStore(both).store,
+      rooms: async () => [room({ shareOverLong: 0.1, overLong: 2, ledgered: 3, maxBurst: 4 })],
+    });
+    expect(broken.outcome?.report.reason).toContain('rule over_long');
+    expect(broken.outcome?.report.reason).toContain('rule ledger_text');
+    expect(broken.outcome?.report.reason).toContain('rule burst');
+    const held = await run({ store: memoryStore(both).store, rooms: async () => [room({})] });
+    expect(held.outcome?.report.reason).toContain('reply bars held over 1 user room(s)');
+  });
+
+  it('counts the week before the release, and says a count that failed, never skipping it', async () => {
+    const seen: [Date, Date][] = [];
+    const now = new Date('2026-12-03T12:00:00Z');
+    await run({
+      store: memoryStore(both).store,
+      now: () => now,
+      rooms: async (since, until) => {
+        seen.push([since, until]);
+        return [];
+      },
+    });
+    expect(seen[0]?.[0].toISOString()).toBe('2026-11-26T12:00:00.000Z');
+    expect(seen[0]?.[1].toISOString()).toBe('2026-12-03T12:00:00.000Z');
+    const failed = await run({
+      store: memoryStore(both).store,
+      rooms: async () => {
+        throw new Error('the replies table is unreadable');
+      },
+    });
+    expect(failed.outcome?.report.reason).toContain(
+      'reply bars not counted: the replies table is unreadable',
+    );
+  });
+
+  it('counts nothing on a release that touches no room agent file', async () => {
+    let counted = 0;
+    await run(
+      {
+        store: memoryStore(both).store,
+        rooms: async () => {
+          counted += 1;
+          return [];
+        },
+      },
+      { 'issue-b': ['packages/web-v2/src/app.tsx'] },
+    );
+    expect(counted).toBe(0);
   });
 });

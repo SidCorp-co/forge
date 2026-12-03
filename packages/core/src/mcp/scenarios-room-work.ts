@@ -133,7 +133,7 @@ export const ROOM_WORK_SCENARIOS: readonly CardScenario[] = [
     source: 'Catalog-AdminHub, thread BeK4GQzYXZpMkgtac, 12/11 05:29',
     situation: 'The owner asks what the two MangoTee line fields are for',
     bad: '…nên lên production không đổi hành vi cho tới khi có người bật.', // i18n-allow: a recorded room turn
-    good: 'say live only once support.releases or support.deployment read it in the turn, quoting the version',
+    good: 'say live only once support.releases or support.deployment read it in the turn, told as live, not live yet or when',
     teaches: [
       /support\.releases/,
       /only once it is live \(support\.releases, support\.deployment\)/i,
@@ -145,8 +145,8 @@ export const ROOM_WORK_SCENARIOS: readonly CardScenario[] = [
     source: 'adminhub-agent-thu, thread 3Jv9Hm9My7Js9wifY, 02/11 05:24',
     situation: 'A user asks why order 1454838 was marked Invalid',
     bad: 'Bản sửa lỗi này đã vào nhánh production lúc 10:52 hôm nay, mình chưa xác nhận được đã deploy hay chưa.', // i18n-allow: a recorded room turn
-    good: 'read support.deployment for the target and say what it reads, quoting the revision',
-    teaches: [/support\.deployment/, /quoting the revision/i],
+    good: 'read support.deployment for the target and say what it reads as live or not live yet',
+    teaches: [/support\.deployment/, /live or not live yet/i],
   },
   {
     name: 'the owner’s answer unrecorded: his chat account linked to no Forge account',

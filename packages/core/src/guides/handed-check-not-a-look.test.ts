@@ -43,7 +43,7 @@ describe('a handed check is no look, and is never the agent’s own check (ISS-1
 
   it('guide: a handed check is told dated as what was checked, never as your own check', () => {
     const said =
-      'as what was checked, never who made it and never as your own check ("I checked"), and it reaches only what its reader read (a stored row, code on a named branch), never what a screen lists or allows';
+      'as what was checked ("the flag was off"), with no clock time to a person, never who made it and never as your own check ("I checked"), and it reaches only what its reader read (a stored row, code on a named branch), never what a screen lists or allows';
     expect(prose).toContain(said);
     expect(prose).not.toMatch(/is the case.s fact/);
   });
@@ -54,7 +54,7 @@ describe('a handed check is no look, and is never the agent’s own check (ISS-1
       new Date('2026-12-02T08:10:00Z'),
     );
     expect(line).toContain(
-      'A check handed to you in this turn is said dated, as what was checked, never as your own check; it reaches only what its reader read',
+      'A check handed to you in this turn is said as what was checked, with no clock time to a person, never as your own check; it reaches only what its reader read',
     );
     expect(line).toContain('never what a screen shows');
     expect(line).not.toContain('yours to state');
@@ -68,7 +68,7 @@ describe('a handed check is no look, and is never the agent’s own check (ISS-1
       ownerMode: false,
     }).join('\n');
     expect(opening).toContain(
-      'A check handed you this turn is said dated, as what was checked, never as your own check, and it tells what its reader read',
+      'A check handed you this turn is said as what was checked, never as your own check, and it tells what its reader read',
     );
     expect(opening).not.toContain('is the case’s fact');
   });

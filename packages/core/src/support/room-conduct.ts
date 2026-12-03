@@ -47,7 +47,7 @@ export const linksOnWeb = (web: string): string =>
  * map names the situation once, so the agent reaches for it.
  */
 export const SHOW_HOW =
-  '- When you answer: a few lines on what was asked, more only if asked; a how-to: look first (support.look), post the marked picture, then steps naming the screen or command.';
+  '- When you answer: the outcome first, five lines at most; no version, source or read time; a how-to: look first (support.look), post the marked picture, then numbered steps naming the screen or command.';
 
 /**
  * A dead Forge tool set is told apart from a dead core (ISS-1480): Claude Code never reconnects a

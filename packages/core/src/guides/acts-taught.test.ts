@@ -370,9 +370,9 @@ describe('a room agent states a live setting from a read of its own turn, and na
     expect(answering).toContain(
       'never from a release plan, release note, an earlier post or a read already in your context',
     );
-    // ISS-1430, ISS-1483: a check the master handed in this turn is the case's fact, said dated and never whose
+    // ISS-1430, ISS-1483: a check the master handed in this turn is the case's fact, said as what was checked and never whose
     expect(answering).toContain(
-      'from a check handed you in this turn, said dated and never whose (it covers a deployment or product claim even when you also read something else this turn)',
+      'from a check handed you in this turn, said as what was checked and never whose (it covers a deployment or product claim even when you also read something else this turn)',
     );
   });
 
@@ -391,7 +391,7 @@ describe('a room agent states a live setting from a read of its own turn, and na
 
   it("support.reply's card, served beneath the guide, carries the same line", () => {
     expect(prose).toContain(
-      'A live setting, served version, behaviour or issue or release status is said from a read this turn or a check you were given (dated), else not confirmed now; an act only asked for (a deploy requested) is said as asked, never “is deploying” or “is live”. An issue is closed once released',
+      'A live setting, served version, behaviour or issue or release status is said from a read this turn or a check you were given, else not confirmed now; an act only asked for (a deploy requested) is said as asked, never “is deploying” or “is live”. Never its version, source or read time',
     );
   });
 
@@ -456,7 +456,7 @@ describe('a room agent says what a screen shows only from a look at it (ISS-1356
     for (const said of [
       'acknowledged by a reaction on it (support.react with hourglass_flowing_sand: core already set eyes on the incoming message), never by a message saying you are checking',
       'stays silent until it is DONE, then ONE message: the cause, what was done, what they must do',
-      'One answer is one message, never split in two.',
+      'One answer is one message, never split in two, and a later thought is folded into your next answer',
       'never made from numbers an earlier read gave',
       'told on the same cadence: a reaction, no intermediate message, one report when done',
     ]) {

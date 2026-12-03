@@ -63,9 +63,13 @@ describe('the room agent looks first, shows the marked spot and reads every pict
     expect(guide).toContain(
       'Short is the rule: a confirmation is one line, an explanation is bullets, a process is numbered steps or a small A → B → C flow, no paragraph runs past 3 lines, and a question you must ask comes as options with your recommendation',
     );
-    expect(situations('reply')).toContain('short (a line, bullets or numbered steps)');
-    expect(practice('audit')).toContain('short fails a paragraph past 3 lines');
-    expect(SHOW_HOW).toContain('look first (support.look), post the marked picture, then steps');
+    expect(situations('reply')).toContain(
+      'outcome first, five lines at most (a line, bullets or numbered steps)',
+    );
+    expect(practice('audit')).toContain('short fails a paragraph past 3 lines, a reply past five');
+    expect(SHOW_HOW).toContain(
+      'look first (support.look), post the marked picture, then numbered steps',
+    );
   });
 
   it('the look card teaches the mark and the one-line “cannot look”; the image card the thread’s list', () => {

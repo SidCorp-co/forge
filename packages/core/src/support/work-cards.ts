@@ -171,7 +171,7 @@ export const WORK_ACT_CARDS = {
       },
     ],
     practice: [
-      'Quote the version it returns; a claim of what is live with no read in the same turn is refused.',
+      'Read the version for yourself; to a person say only live, not live yet, or when, never its number. A claim of what is live with no read in the same turn is refused.',
       'A go or no a person says on a release is recorded at once with support.release_decision, never asked for again; this read gives what follows for that reply.',
     ],
     example: { project: 'adminhub-api' },
@@ -188,13 +188,12 @@ export const WORK_ACT_CARDS = {
     situations: [
       {
         when: 'a merge or a deploy should have reached a target your grant names',
-        do: 'read support.deployment { target } and say what it reads, quoting the revision',
+        do: 'read support.deployment { target } and say what it reads as live or not live yet, never its revision to a room of the product’s users',
       },
     ],
     practice: ['Name the target as your grant lists it.'],
     example: { target: '6f1c2a0e-5b7d-4c1e-9a3f-2d8e4b6c7a10' },
-    redFlag:
-      'Saying a merge reached a target without quoting the revision its latest deployment reads.',
+    redFlag: 'Saying a merge reached a target without a read of what its latest deployment runs.',
     family: 'room.live',
     audience: ['bot'],
     scenarios: ['a fix on the production branch, its deploy unread'],

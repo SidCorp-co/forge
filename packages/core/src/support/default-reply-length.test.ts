@@ -19,9 +19,9 @@ describe('a room agent answers short by default, keeps how a person wants to be 
   it('the brief map carries one line for the default length and the how-to, and the persona rules no longer say it a second time', () => {
     expect(roomConductLines('http://w')).toContain(SHOW_HOW);
     expect(SHOW_HOW).toContain(
-      '- When you answer: a few lines on what was asked, more only if asked; a how-to: look first (support.look)',
+      '- When you answer: the outcome first, five lines at most; no version, source or read time; a how-to: look first (support.look)',
     );
-    expect(SHOW_HOW).toContain('steps naming the screen or command');
+    expect(SHOW_HOW).toContain('numbered steps naming the screen or command');
     expect(brief).toContain(SHOW_HOW);
     expect(brief).not.toContain('be short;');
   });
