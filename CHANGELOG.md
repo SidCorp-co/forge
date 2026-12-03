@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.908] - 2026-12-03
+
+A refused embeddings model is reported loudly, and a re-embed step is ready
+
+### Fixed
+
+- **A refused embeddings model is now named.** Health and every search say which model the gateway refused and why, instead of answering an empty list; a re-embed step waits on its configured model and dimension.
+
 ## [0.4.0-dev.907] - 2026-12-03
 
 A release no longer closes unproven issues; room reply bars checked daily
