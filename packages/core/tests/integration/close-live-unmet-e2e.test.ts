@@ -15,6 +15,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DEFAULT_POLICY } from '../../src/project-config/default-policy.js';
 import { userToken } from '../helpers/api.js';
 import {
   closeWorld,
@@ -25,7 +26,6 @@ import {
   testEnv,
 } from '../helpers/ecosystem-world.js';
 import { createTestProject, createTestUser, rows } from '../helpers/factories.js';
-import { DEFAULT_POLICY } from '../../src/project-config/default-policy.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 
 const LIVE = {

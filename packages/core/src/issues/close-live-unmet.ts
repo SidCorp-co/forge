@@ -19,7 +19,6 @@ import { criterionRoutesOf } from './design-record.js';
 import { reasonedDecisionsOn } from './record-events/decision-read.js';
 import type { GuardContext, GuardFault } from './transition-guards.js';
 
-
 const NAMES = /criteri(?:on|a)\s+((?:\d+\s*(?:,|and|&|to|-|–)?\s*)+)/giu;
 
 /** The criterion numbers a decision's words name: `criterion 3`, `criteria 1, 2 and 4`, `criteria 1 to 4`. */
@@ -71,14 +70,17 @@ export async function liveUnmetFault(
     for (const c of unjudged) if (named.has(c.n) && !held.has(c.n)) held.set(c.n, d.why);
   }
   const unmet = new Map<number, string>();
-  for (const c of unmetByVerdict) unmet.set(c.n, 'no verdict stands on it, and it can only be judged on the running build');
+  for (const c of unmetByVerdict)
+    unmet.set(c.n, 'no verdict stands on it, and it can only be judged on the running build');
   for (const [n, why] of held) {
     unmet.set(n, `a decision with a pending \`until\` holds it unrun (${why.slice(0, 120)})`);
   }
   if (unmet.size === 0) return null;
   const list = [...unmet].sort((a, b) => a[0] - b[0]);
   const each = list.map(([n, why]) => `criterion ${n}: ${why}`).join('; ');
-  const who = byRelease ? 'this release does not close it, and it waits at `awaiting_release`' : 'this close is refused';
+  const who = byRelease
+    ? 'this release does not close it, and it waits at `awaiting_release`'
+    : 'this close is refused';
   return {
     code: 'CLOSE_LIVE_CRITERION_UNMET',
     detail: `an issue closes when its live criteria are met in scope, and ${list.length === 1 ? 'one' : `${list.length}`} still stand${list.length === 1 ? 's' : ''} unmet (${each}): ${who}, from every actor. The way on: record each one's verdict on the live build (\`POST /api/issues/${ctx.issue.id}/criteria/<n>/verdicts\`, judged on the running build, and the release record against its version closes it there), or move it out on the record by closing from \`awaiting_release\` as the run holding it (or a holder of \`releases.approve\` or \`project.admin\`) with \`unmet\` naming where it goes: an issue the next batch works (\`{"criterion":<n>,"to":{"issue":"<its key>"}}\`), a new issue filed for it first, or the requirement it serves (\`{"criterion":<n>,"to":"requirement"}\`).`,
