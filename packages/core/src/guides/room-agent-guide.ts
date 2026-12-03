@@ -30,6 +30,7 @@ export const ROOM_AGENT_GUIDE: CoreGuide = {
     'support.file_text',
     'support.attach_file',
     'support.look',
+    'support.render',
     'support.secret_link',
     'support.route',
     'support.run',

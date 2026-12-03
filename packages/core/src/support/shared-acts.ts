@@ -48,6 +48,8 @@ export const SHARED_ACTS = new Set<SupportActInput['action']>([
   'look',
   // and reacts to a message of its thread instead of posting that it is on it (ISS-1475)
   'react',
+  // and shows a process, numbers or a marked drawing as a rendered picture (ISS-1526)
+  'render',
   // and attaches a chat upload to an issue or feedback it reaches (ISS-1512), or reads its text (ISS-1514)
   'attach_file',
   'file_text',

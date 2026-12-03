@@ -959,6 +959,8 @@ export const SUPPORT_ACTIONS = [
 	"look",
 	// a reaction on a message of the agent's own thread, in place of a line saying it is on it (ISS-1475)
 	"react",
+	// a diagram, chart or marked drawing rendered to a picture the reply posts (ISS-1526)
+	"render",
 	// a chat upload of any type, attached to an issue or feedback the room reaches (ISS-1512)
 	"attach_file",
 	// the text of a chat upload, read before answering about it (ISS-1514)
@@ -1158,7 +1160,7 @@ export const supportReplyRequestSchema = z.strictObject({
 		.max(ROOM_IMAGE_CAPS.perMessage)
 		.optional()
 		.describe(
-			"the `picture` of each look you took in this thread, posted after your text so the person sees what you saw (ISS-1386)",
+			"the `picture` of each look or render you took in this thread, posted after your text so the person sees what you saw (ISS-1386)",
 		),
 });
 /**
@@ -1991,6 +1993,12 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_LOOK_BOX_REFUSED",
 	/** A look's mark names a spot the screen does not hold, so no picture was kept (ISS-1522). */
 	"SUPPORT_LOOK_MARK_MISSED",
+	/** A render's spec is no diagram, chart or drawing its renderer can draw, its own words carried (ISS-1526). */
+	"SUPPORT_RENDER_SPEC_BAD",
+	/** The box door refused a render's open or command, its own code and words carried (ISS-1526). */
+	"SUPPORT_RENDER_BOX_REFUSED",
+	/** The renderer drew nothing in time, or the box sent no picture of it (ISS-1526). */
+	"SUPPORT_RENDER_NOT_DRAWN",
 	/** A reaction naming a message no member wrote in that thread of this group (ISS-1475). */
 	"SUPPORT_REACT_MESSAGE_UNKNOWN",
 	/** The chat server took no reaction (ISS-1475). */
@@ -2302,6 +2310,9 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_LOOK_OUTSIDE_PROJECT: 403,
 	SUPPORT_LOOK_BOX_REFUSED: 409,
 	SUPPORT_LOOK_MARK_MISSED: 409,
+	SUPPORT_RENDER_SPEC_BAD: 400,
+	SUPPORT_RENDER_BOX_REFUSED: 409,
+	SUPPORT_RENDER_NOT_DRAWN: 503,
 	SUPPORT_REACT_MESSAGE_UNKNOWN: 404,
 	SUPPORT_REACT_UNPOSTED: 503,
 	SUPPORT_FILE_UNKNOWN: 404,

@@ -84,6 +84,7 @@ import {
   supportReferenceProposeRequestSchema,
   supportReferencesRequestSchema,
 } from '@forge/contracts/support-references';
+import { supportRenderRequestSchema } from '@forge/contracts/support-render';
 import { supportAuditRequestSchema } from '@forge/contracts/support-reply-audit';
 import {
   supportKeepMovingRequestSchema,
@@ -203,6 +204,7 @@ export const SUPPORT_ACT_REQUESTS = {
   secret_link: supportSecretLinkRequestSchema,
   look: supportLookRequestSchema,
   react: supportReactRequestSchema,
+  render: supportRenderRequestSchema,
   attach_file: supportAttachFileRequestSchema,
   file_text: supportFileTextRequestSchema,
   system: supportSystemRequestSchema,
@@ -317,7 +319,10 @@ const inputSchema = z.strictObject({
   ...supportLookRequestSchema
     .pick({ path: true, viewport: true, as: true, box: true, step: true, close: true, mark: true })
     .partial().shape,
-  shots: supportReplyRequestSchema.shape.shots, // a look's pictures, posted after a reply's text (ISS-1386)
+  // a diagram, chart or drawing rendered to a picture (ISS-1526): the fields its act takes beside the ones above
+  form: supportRenderRequestSchema.shape.form.optional(),
+  spec: supportRenderRequestSchema.shape.spec.optional(),
+  shots: supportReplyRequestSchema.shape.shots, // a look's or a render's pictures, posted after a reply's text (ISS-1386)
   // a field two acts' requests both take, each judged by its own act's request: a record's or a
   // draft's kind, or a reference source's; a page's or a source's address; a one-line why, or what a
   // source teaches
@@ -347,7 +352,7 @@ const SIGNATURES = [
   'search { query, project? }',
   'thread { thread }',
   'tools {}',
-  'reply { thread, text, why?, request?: { thread, message }, shots?: [<a look picture>] }',
+  'reply { thread, text, why?, request?: { thread, message }, shots?: [<a look or render picture>] }',
   'silent { thread, message?, reason }',
   `decide { thread, message?, decision: ${SUPPORT_ROUTING_DECISIONS.join(' | ')}, project?, signals: (${SUPPORT_ROUTING_SIGNALS.join(' | ')})[], confidence: ${SUPPORT_ROUTING_CONFIDENCES.join(' | ')}, why }`,
   'run { thread, tool, args? }',
@@ -403,6 +408,7 @@ const SIGNATURES = [
   'keep { thread, topic, concerns: project | problem | user, title, learned, scope, recheckWhen, project? }',
   'look { thread, environment?, path?, viewport?: desktop | phone, as?, box?, step?, mark?, close? } (a first look names environment; a look again names box)',
   'react { thread, message, emoji: eyes | hourglass_flowing_sand | white_check_mark | thumbsup }',
+  'render { thread, form: diagram | chart | drawing, spec } (answers a picture to post with reply shots)',
   'attach_file { message, n?, thread?, attachTo: ISS-n | FB-n, project? }',
   'file_text { message, n?, thread? }',
   'system { project? }',

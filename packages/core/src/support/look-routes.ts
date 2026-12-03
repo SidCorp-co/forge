@@ -6,9 +6,12 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import type { AuthVars } from '../middleware/auth.js';
 import { invalid, strictBody, zValidator } from '../middleware/zod-validator.js';
+import { mountRenderSessionRoutes } from './render-routes.js';
 import { act, SESSION_ONLY } from './session-door.js';
 
 export function mountLookSessionRoutes(app: Hono<{ Variables: AuthVars }>): void {
+  // what a room agent shows beside a look at a screen: a drawn picture (ISS-1526)
+  mountRenderSessionRoutes(app);
   app.post(
     '/:id/support/session/looks',
     zValidator(

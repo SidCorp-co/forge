@@ -71,6 +71,7 @@ import { answerHandedQuestion } from './question-task.js';
 import { type ReactActInput, reactAct } from './react-act.js';
 import { type ReferenceActInput, referenceAct } from './reference-acts.js';
 import { decideReleaseFromMessage } from './release-decision.js';
+import { type RenderActInput, renderAct } from './render-act.js';
 import { auditReply } from './reply-audit/audit.js';
 import { roomGuideOf } from './room-guide.js';
 import { decideRouting } from './routing.js';
@@ -204,6 +205,7 @@ export type SupportActInput =
   | KeepActInput
   | LookActInput
   | ReactActInput
+  | RenderActInput
   | AttachFileActInput
   | FileTextActInput
   | KeepMovingActInput
@@ -446,6 +448,8 @@ async function act(
       return lookAct(room, input);
     case 'react':
       return reactAct(room, input);
+    case 'render':
+      return renderAct(room, input);
     case 'attach_file':
     case 'file_text':
       return fileAct(room, input);

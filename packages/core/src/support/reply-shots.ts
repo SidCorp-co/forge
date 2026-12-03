@@ -18,7 +18,7 @@ import type { Outcome } from './outcome.js';
 import { refusalOf } from './refusals.js';
 import type { RoomRow } from './store.js';
 
-/** The pictures among `shots` a look of `room` took in `thread`. */
+/** The pictures among `shots` a look or a render of `room` took in `thread` (ISS-1526). */
 async function lookPictures(room: RoomRow, thread: string, shots: readonly string[]) {
   const picture = sql<string>`${supportActions.output}->>'picture'`;
   const rows = await db
@@ -28,7 +28,7 @@ async function lookPictures(room: RoomRow, thread: string, shots: readonly strin
       and(
         eq(supportActions.roomId, room.id),
         eq(supportActions.thread, thread),
-        eq(supportActions.tool, 'look'),
+        inArray(supportActions.tool, ['look', 'render']),
         inArray(picture, [...shots]),
       ),
     );
@@ -61,7 +61,7 @@ export async function stageReplyShots(
           refusalOf(
             'SUPPORT_REPLY_SHOT_UNKNOWN',
             `/shots/${i}`,
-            `${id} is no picture a look of this room took in thread ${thread}: name the \`picture\` a support.look in this thread answered. Nothing was posted`,
+            `${id} is no picture a look or a render of this room took in thread ${thread}: name the \`picture\` a support.look or support.render in this thread answered. Nothing was posted`,
           ),
         ],
   );

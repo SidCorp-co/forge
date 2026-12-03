@@ -42,6 +42,8 @@ const HAND_ON = [
   'look',
   // a reaction in place of a line saying it is on it (ISS-1475)
   'react',
+  // a diagram, chart or drawing shown as a picture (ISS-1526)
+  'render',
 ] as const;
 
 /** The operations brief's map: the support brief's line for a message's decision, then the owner's acts. */

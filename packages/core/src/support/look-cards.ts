@@ -27,7 +27,7 @@ export const LOOK_ACT_CARDS = {
     practice: [
       'A first look signs in as a testing-profile actor, the least privileged unless you name as: <actor>, the one closest to who asked; where its signIn says it could not, say the screen is behind a sign-in, never what it holds.',
       'Show the spot: look again with mark { selector | at, kind: box | arrow | highlight, label?, blur? } and post support.reply { thread, text, shots: [<its picture>] } in its thread; blur names every other customer’s data and token on it.',
-      'Close the box with close: true once you have looked; one left open closes itself only after an hour idle.',
+      'Close the box with close: true once you have looked (one left open closes itself after an hour idle); marked.shown: false means the overlay may be missing: look again before you post its picture.',
     ],
     example: { thread: '86aGqsokzYezYNdvF', environment: 'staging', path: '/settings/suppliers' },
     // ISS-1356, AdminHub-Support 19/11 05:53 and 06:38: "the Product Type Mapping item now shows in the

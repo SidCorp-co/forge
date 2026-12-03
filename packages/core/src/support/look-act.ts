@@ -28,7 +28,7 @@ import {
   sitesOf,
 } from '../project-config/index.js';
 import { markNamesSpot, markResultOf, markScript, unmarkScript } from './look-mark.js';
-import { keepShot, signInBox } from './look-session.js';
+import { frameOf, keepShot, keepShotAfter, signInBox } from './look-session.js';
 import { namedProject } from './ops-scope.js';
 import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
 import { insertAction, type RoomRow } from './store.js';
@@ -103,7 +103,7 @@ const boxSaid = (err: unknown): string | null =>
   err instanceof RefusalError ? err.refusals.map((r) => `${r.code}: ${r.detail}`).join('; ') : null;
 
 /** Run `step`, answering a box refusal as the look's own, carrying the box's code and words. */
-async function boxStep<T>(path: string, step: () => Promise<T>): Promise<Outcome<T>> {
+export async function boxStep<T>(path: string, step: () => Promise<T>): Promise<Outcome<T>> {
   try {
     return { ok: true, value: await step() };
   } catch (err) {
@@ -114,7 +114,7 @@ async function boxStep<T>(path: string, step: () => Promise<T>): Promise<Outcome
 }
 
 /** The box once it answers, or as it stands when the wait runs out. */
-async function untilReady(id: string): Promise<{ state: string }> {
+export async function untilReady(id: string): Promise<{ state: string }> {
   const deadline = Date.now() + SUPPORT_LOOK_READY_SECONDS * 1000;
   for (;;) {
     const row = await boxById(id);
@@ -126,7 +126,7 @@ async function untilReady(id: string): Promise<{ state: string }> {
 }
 
 /** The device the room's session runs on, so the screenshot lands where the agent reads it. */
-async function sessionDevice(room: RoomRow): Promise<string | null> {
+export async function sessionDevice(room: RoomRow): Promise<string | null> {
   return room.sessionId ? ((await sessionRowById(room.sessionId))?.deviceId ?? null) : null;
 }
 
@@ -238,6 +238,7 @@ export async function lookAct(
   };
   // a mark (ISS-1522) is drawn in the box's browser before the picture is taken and taken off after
   let marked: { blurred: number } | null = null;
+  let before: Buffer | null = null;
   if (input.mark) {
     if (!markNamesSpot(input.mark) && (input.mark.blur ?? []).length === 0) {
       return no(
@@ -246,6 +247,8 @@ export async function lookAct(
         'a mark names its spot by `selector` or by `at` { x, y, width, height }, or what to hide with `blur`. Nothing was marked.',
       );
     }
+    // the frame the stream holds before the overlay exists: the kept one must differ from it (ISS-1526)
+    before = await frameOf(boxId);
     const drawn = markResultOf(await read(['eval', markScript(input.mark)]));
     if (!drawn || (markNamesSpot(input.mark) && !drawn.marked)) {
       await read(['eval', unmarkScript()]);
@@ -262,7 +265,15 @@ export async function lookAct(
   const at = (await read(['get', 'url']))?.trim() || null;
   const snapshot = await read(['snapshot']);
   const shot = (await read(['screenshot']))?.trim() || null;
-  const picture = await keepShot(room, boxId);
+  let shown = true;
+  let picture: string | null;
+  if (marked) {
+    const kept = await keepShotAfter(room, boxId, before);
+    picture = kept.picture;
+    shown = kept.changed;
+  } else {
+    picture = await keepShot(room, boxId);
+  }
   if (marked) await read(['eval', unmarkScript()]);
   const closed =
     input.close === true && (await boxStep('/close', () => closeBox(boxId, actor))).ok === true;
@@ -278,7 +289,7 @@ export async function lookAct(
       box: boxId,
       ...(environment ? { environment } : {}),
       ...(input.step ? { step: input.step } : {}),
-      ...(marked ? { mark: input.mark?.kind ?? 'box', blurred: marked.blurred } : {}),
+      ...(marked ? { mark: input.mark?.kind ?? 'box', blurred: marked.blurred, shown } : {}),
       ...(signedIn ? { as: signedIn.actor } : {}),
     },
     // the actor's name and whether it signed in, never its session (ISS-1386)
@@ -300,7 +311,9 @@ export async function lookAct(
       snapshot: snapshot === null ? null : cut(snapshot, SNAPSHOT_SHOWN),
       shot,
       picture,
-      ...(marked ? { marked: { kind: input.mark?.kind ?? 'box', blurred: marked.blurred } } : {}),
+      ...(marked
+        ? { marked: { kind: input.mark?.kind ?? 'box', blurred: marked.blurred, shown } }
+        : {}),
       signIn: signedIn,
       watch,
       closed,

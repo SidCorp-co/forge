@@ -20,7 +20,11 @@ export const SUPPORT_LOOK_VIEWPORTS = {
 export const SUPPORT_LOOK_READY_SECONDS = 30;
 
 /** The most elements a mark blurs, and the longest selector or label it takes. */
-export const SUPPORT_LOOK_MARK_LIMITS = { blur: 12, selector: 200, label: 60 } as const;
+export const SUPPORT_LOOK_MARK_LIMITS = {
+	blur: 12,
+	selector: 200,
+	label: 60,
+} as const;
 
 const markSelector = z
 	.string()
@@ -45,11 +49,15 @@ export const supportLookMarkSchema = z.strictObject({
 			height: z.number().min(1).max(5000),
 		})
 		.optional()
-		.describe("a rectangle in the viewport's pixels, where no selector names the spot"),
+		.describe(
+			"a rectangle in the viewport's pixels, where no selector names the spot",
+		),
 	kind: z
 		.enum(["box", "arrow", "highlight"])
 		.optional()
-		.describe("how the spot is marked: a red box (the default), an arrow pointing at it, or a highlight over it"),
+		.describe(
+			"how the spot is marked: a red box (the default), an arrow pointing at it, or a highlight over it",
+		),
 	label: z
 		.string()
 		.trim()
@@ -61,7 +69,9 @@ export const supportLookMarkSchema = z.strictObject({
 		.array(markSelector)
 		.max(SUPPORT_LOOK_MARK_LIMITS.blur)
 		.optional()
-		.describe("elements whose text the picture hides: another customer's personal data, a token"),
+		.describe(
+			"elements whose text the picture hides: another customer's personal data, a token",
+		),
 });
 export type SupportLookMark = z.infer<typeof supportLookMarkSchema>;
 
@@ -149,8 +159,12 @@ export interface SupportLookView {
 	 * profile, or on a look again, which keeps the box's session.
 	 */
 	signIn: { actor: string; signedIn: boolean; why: string | null } | null;
-	/** Present where the picture carries a mark (ISS-1522): how it is marked and how many elements it hides. */
-	marked?: { kind: string; blurred: number };
+	/**
+	 * Present where the picture carries a mark (ISS-1522): how it is marked, how many elements it hides,
+	 * and whether the kept frame differs from the one before the mark was drawn (ISS-1526). `shown:
+	 * false` means the box's stream handed no newer frame, so the overlay may be missing: look again.
+	 */
+	marked?: { kind: string; blurred: number; shown: boolean };
 	/** Where a person watches the box, or takes it over, on Forge's web app. */
 	watch: string;
 	closed: boolean;

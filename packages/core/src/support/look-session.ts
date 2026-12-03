@@ -98,18 +98,24 @@ export async function signInBox(
   return { actor: signIn.actor, signedIn: why === null, why };
 }
 
-/**
- * The screen's picture kept on the room's session, by its upload id; null where the room runs no
- * session or the box sent no picture. It is the room's alone: a reply names it only in its thread.
- */
-export async function keepShot(room: RoomRow, boxId: string): Promise<string | null> {
+/** How many frames a mark waits for the stream to send one that differs, and the pause between. */
+const FRESH_TRIES = 6;
+const FRESH_PAUSE_MS = 500;
+
+type Frame = Extract<Awaited<ReturnType<typeof boxShot>>, { ok: true }>;
+
+/** Keep `shot` on the room's session by its upload id; null where the room runs no session. */
+async function persistShot(
+  room: RoomRow,
+  boxId: string,
+  shot: Frame,
+  prefix: string,
+): Promise<string | null> {
   if (!room.sessionId) return null;
-  const shot = await boxShot(boxId);
-  if (!shot.ok) return null;
   try {
     const kept = await persistSessionAttachment({
       sessionId: room.sessionId,
-      name: `look-${boxId.slice(0, 8)}.${shot.mime === 'image/png' ? 'png' : 'jpg'}`,
+      name: `${prefix}-${boxId.slice(0, 8)}.${shot.mime === 'image/png' ? 'png' : 'jpg'}`,
       mime: shot.mime,
       bytes: shot.bytes,
       uploaderId: room.principalUserId,
@@ -120,4 +126,51 @@ export async function keepShot(room: RoomRow, boxId: string): Promise<string | n
     if (err instanceof RefusalError) return null;
     throw err;
   }
+}
+
+/**
+ * The screen's picture kept on the room's session, by its upload id; null where the room runs no
+ * session or the box sent no picture. It is the room's alone: a reply names it only in its thread.
+ */
+export async function keepShot(
+  room: RoomRow,
+  boxId: string,
+  prefix = 'look',
+): Promise<string | null> {
+  if (!room.sessionId) return null;
+  const shot = await boxShot(boxId);
+  return shot.ok ? persistShot(room, boxId, shot, prefix) : null;
+}
+
+/** The box's newest frame as it stands, to read a later one against; null where it sends none. */
+export async function frameOf(boxId: string): Promise<Buffer | null> {
+  const shot = await boxShot(boxId);
+  return shot.ok ? shot.bytes : null;
+}
+
+/**
+ * The picture kept once the stream hands a frame that differs from `before` (ISS-1526): the stream
+ * answers its newest frame, which can predate a change the page just made (a mark's overlay, a
+ * rendered diagram), so one that never differs is kept as the last frame with `changed: false` and
+ * the caller says so. A box that sends no frame keeps none.
+ */
+export async function keepShotAfter(
+  room: RoomRow,
+  boxId: string,
+  before: Buffer | null,
+  prefix = 'look',
+): Promise<{ picture: string | null; changed: boolean }> {
+  if (!room.sessionId) return { picture: null, changed: false };
+  let last: Frame | null = null;
+  for (let i = 0; i < FRESH_TRIES; i++) {
+    const shot = await boxShot(boxId);
+    if (shot.ok) {
+      last = shot;
+      if (!before || !shot.bytes.equals(before)) {
+        return { picture: await persistShot(room, boxId, shot, prefix), changed: true };
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, FRESH_PAUSE_MS));
+  }
+  return { picture: last ? await persistShot(room, boxId, last, prefix) : null, changed: false };
 }

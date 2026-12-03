@@ -18,6 +18,8 @@ const fake = vi.hoisted(() => ({
     { overlay(): string | null; blurred(): string[]; run(script: string): string }
   >(),
   shots: [] as { boxId: string; overlay: string | null; blurred: string[] }[],
+  /** The stream hands only the frame it held before the mark (ISS-1526), however long it is asked. */
+  stale: false,
 }));
 
 vi.mock('../../src/boxes/index.js', async (importOriginal) => {
@@ -54,8 +56,11 @@ vi.mock('../../src/boxes/index.js', async (importOriginal) => {
     closeBox: async () => ({}),
     boxShot: async (boxId: string) => {
       const page = fake.pages.get(boxId);
-      fake.shots.push({ boxId, overlay: page?.overlay() ?? null, blurred: page?.blurred() ?? [] });
-      return { ok: true, bytes: PNG, mime: 'image/png' };
+      const overlay = page?.overlay() ?? null;
+      fake.shots.push({ boxId, overlay, blurred: page?.blurred() ?? [] });
+      // a frame differs from another when the page it shows does: the overlay is in its bytes
+      const bytes = fake.stale ? PNG : Buffer.concat([PNG, Buffer.from(overlay ?? '')]);
+      return { ok: true, bytes, mime: 'image/png' };
     },
   };
 });
@@ -211,15 +216,16 @@ describe('a look marks the spot in the picture its reply posts (ISS-1522)', () =
       },
     );
     expect(marked, JSON.stringify(marked)).toMatchObject({
-      marked: { kind: 'box', blurred: 2 },
+      marked: { kind: 'box', blurred: 2, shown: true },
       picture: expect.stringMatching(/^[0-9a-f-]{36}$/),
     });
     // the unmarked first look's picture shows no overlay; the marked one shows it, and both hidden elements blurred
-    const [plain, withMark] = fake.shots.filter((s) => s.boxId === first.box) as [
-      (typeof fake.shots)[number],
-      (typeof fake.shots)[number],
-    ];
+    const ofBox = fake.shots.filter((s) => s.boxId === first.box);
+    const plain = ofBox[0] as (typeof fake.shots)[number];
+    const withMark = ofBox[ofBox.length - 1] as (typeof fake.shots)[number];
     expect(plain.overlay).toBeNull();
+    // the frame held before the overlay was drawn is read first, so the kept one is known to differ from it
+    expect(ofBox[1]?.overlay).toBeNull();
     expect(withMark.overlay).toContain('Create');
     expect(withMark.overlay).toContain('left:397px;top:217px;width:126px;height:38px');
     expect(withMark.blurred.sort()).toEqual(['.customer-email', 'input[type=password]']);
@@ -231,6 +237,28 @@ describe('a look marks the spot in the picture its reply posts (ISS-1522)', () =
     const lines = await w.untilLines((ls) => ls.some((l) => l.tmid === thread && l.file));
     expect(lines.find((l) => l.tmid === thread && l.file)?.file?.mime).toBe('image/png');
     expect(await roomRows()).toContain('"blurred":2');
+  });
+
+  // ISS-1526: the stream hands its newest frame, which can predate the overlay; a frame that never
+  // differs from the unmarked one is kept but said not shown, so the agent looks again
+  it('says the mark is not shown where the stream never hands a frame that differs from the unmarked one', async () => {
+    fake.stale = true;
+    try {
+      const out = await inTurn('Where is the stale button?', async (act, thread) => {
+        const first = await act({ action: 'look', thread, environment: 'staging' });
+        const marked = await act({
+          action: 'look',
+          thread,
+          box: first.box,
+          mark: { selector: '#create-option-set' },
+        });
+        await act({ action: 'silent', thread, reason: 'test' });
+        return marked;
+      });
+      expect(out, JSON.stringify(out)).toMatchObject({ marked: { kind: 'box', shown: false } });
+    } finally {
+      fake.stale = false;
+    }
   });
 
   it('refuses a mark on a spot the screen does not hold, names it, keeps no picture and leaves the page as it was', async () => {
