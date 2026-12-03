@@ -9,6 +9,25 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.912] - 2026-12-03
+
+Room cases settle per turn, workflow edits go live, product debt measured
+
+### Added
+
+- **A case is reachable from every face.** The room agent says, reads and waits in a case with `support.case_say`, `case_read` and `case_wait`; masters, the owner and MCP clients use `forge_cases`. Tokens minted now reach the case REST doors.
+- **A waiting case now wakes its master, and a follow-up time wakes its holder once.** The master pane is nudged naming each case waiting on it; the owner reads a case and answers in it on the web.
+
+### Fixed
+
+- **The rules ledger now holds the org's rulings too.** The rules an org injects into every prompt appear in the ledger, owned by the org, and on the status unheld list until a card is written for them.
+- **Every rule in the rules ledger now reads its level, owner and change log.** A rule with no card reads level `none`; `GET /api/projects/:id/rule-ledger` serves them all; org rulings log their edits from now on.
+- **A room agent's workflow edit is live at once.** It is approved in its own write, so builds and requirements pin it, and the log names who, when and why; a person's edit still goes to review.
+
+### Removed
+
+- **No work is held back for want of a design approval.** The dispatch gate and its refusal code are removed: a claim or run over an issue building an unapproved design goes through, and a review may follow without blocking.
+
 ## [0.4.0-dev.911] - 2026-12-03
 
 Room turns settle per case, product debt shows, voided verdicts no longer close issues
