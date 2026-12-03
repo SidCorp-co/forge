@@ -173,9 +173,12 @@ describe('REQ-75 r5: a room that cannot answer says why (BC-26)', () => {
     expect(notices()).toHaveLength(1);
     expect(notices()[0]?.text).toContain(w.chat.rid);
     expect(await offlineLinesIn(thread)).toEqual([]);
-    expect((w.chat as StandInRocketChat).linesIn(w.chat.rid), 'a notice reached the room').toEqual(
-      [],
-    );
+    expect(
+      (w.chat as StandInRocketChat)
+        .linesIn(w.chat.rid)
+        .filter((l) => l.text === 'Assistant reports' || l.text.startsWith('The assistant has')),
+      'a notice reached the room',
+    ).toEqual([]);
     expect(seen).toEqual([]);
     await boxIs('online');
     // what the box coming online runs (`support/index.ts:registerSupportConsumers`)

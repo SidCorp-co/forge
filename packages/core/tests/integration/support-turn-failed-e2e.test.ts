@@ -108,8 +108,16 @@ const setUpChannel = () =>
 /** Core's one failed-turn notice in the technical channel, each time the room's break was told. */
 const notices = () => (w.chat as StandInRocketChat).linesIn(channel());
 
-/** Every line of the bot in the user's room: a failure puts none there. */
-const roomLinesAll = () => (w.chat as StandInRocketChat).linesIn(w.chat.rid);
+/** Core's error notices in the user's room (the agent's replies and the rate-limit line are not): none. */
+const roomLinesAll = () =>
+  (w.chat as StandInRocketChat)
+    .linesIn(w.chat.rid)
+    .filter(
+      (l) =>
+        failedLine(l) ||
+        l.text === LAST_RESORT_LINES.offline ||
+        l.text.startsWith('The assistant has a problem'),
+    );
 
 /** The room's core records of `tool` in `thread`. */
 const recorded = async (tool: string, thread: string) =>

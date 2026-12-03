@@ -135,7 +135,7 @@ describe('ISS-1105: a held message has an age bound, and a broken session is tol
     const notices = () => (w.chat as StandInRocketChat).linesIn(direct);
     await expect.poll(() => notices().length, { timeout: 60_000 }).toBe(1);
     await new Promise((r) => setTimeout(r, 5_000));
-    const lines = await w.chat.botLines();
+    const lines = (w.chat as StandInRocketChat).linesIn(w.chat.rid);
     // nothing in the room: no top level line, no report thread, no line in any thread
     expect(lines.filter((l) => l.tmid && asks.includes(l.tmid))).toEqual([]);
     expect(lines.filter((l) => !l.tmid)).toEqual([]);
