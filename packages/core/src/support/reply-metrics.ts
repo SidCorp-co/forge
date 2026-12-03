@@ -387,7 +387,7 @@ export function barBreaches(rooms: readonly RoomReplyMetrics[]): BarBreach[] {
       out.push({
         room: m.room,
         rule: 'coordination_post',
-        detail: `${m.coordinationPosts} post(s) of a master's words in a room the users read, which takes none: the master talks to the room agent through the case door`,
+        detail: `${m.coordinationPosts} post(s) of coordination talk in a room the users read, which takes none: coordination goes through the case door`,
       });
     }
   }
