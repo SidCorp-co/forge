@@ -34,6 +34,7 @@ describe("the owner's acts from chat (ISS-1299)", () => {
   it('names the page for the decisions no door from chat makes yet, and nothing for a non-decision', () => {
     const pages = DECISION_ACT_NAMES.filter((a) => CHAT_DOOR_OF_DECISION[a].tool === null);
     expect(pages.sort()).toEqual([
+      'case.answer',
       'contract.decide',
       'design.repin',
       'preview.approve',

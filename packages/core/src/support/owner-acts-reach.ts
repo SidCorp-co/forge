@@ -20,6 +20,7 @@ const page = (where: string): ChatDoor => ({ tool: null, page: where });
 /** Each Needs-you decision act, and how a room makes it on the owner's word. */
 export const CHAT_DOOR_OF_DECISION: Readonly<Record<DecisionAct, ChatDoor>> = {
   'question.answer': { tool: 'answer_question' },
+  'case.answer': page("the case's page, or his reply to its one ask in the technical channel"),
   'revision.accept': owner('requirement.accept'),
   'revision.return': owner('requirement.return'),
   'requirement.agree': owner('requirement.agree'),

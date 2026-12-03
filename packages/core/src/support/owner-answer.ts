@@ -19,6 +19,7 @@ import { grantsOf, supportConfigOf } from './grants.js';
 import type { RecordedImage } from './images.js';
 import { keepOwnerAnswer, ownerRoleGap, ownerSetupStep } from './kept-answers.js';
 import { ASK, type AskedAt, type AskInput } from './owner-ask.js';
+import { answerCase, answeredInForge } from './owner-ask-case.js';
 import { threadLink } from './record.js';
 import { type ActionRow, insertAction, type RoomRow, roomById } from './store.js';
 import { roomAuth, scrubbedForRoom } from './thread.js';
@@ -75,8 +76,12 @@ async function openAsksAt(rid: string): Promise<ActionRow[]> {
       .filter((r) => r.tool === 'answer_question')
       .map((r) => `${r.roomId}:${(r.input as { forgeQuestion?: string }).forgeQuestion}`),
   );
+  const inForge = await answeredInForge(asks);
   return asks.filter(
-    (a) => !answered.has(a.id) && !settled.has(`${a.roomId}:${(a.input as AskInput).questionId}`),
+    (a) =>
+      !answered.has(a.id) &&
+      !inForge.has(a.id) &&
+      !settled.has(`${a.roomId}:${(a.input as AskInput).questionId}`),
   );
 }
 
@@ -264,6 +269,7 @@ async function answerAsk(
     return true;
   });
   if (!taken) return;
+  if (asked.caseId) await answerCase(room, ask, asked.caseId, message, author.key);
   if (asked.questionId) {
     await answerForgeQuestion(room, thread, ask, asked.questionId, message, author.key);
   }

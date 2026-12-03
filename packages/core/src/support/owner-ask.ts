@@ -17,6 +17,7 @@ import { granters, grantsOf, supportConfigOf } from './grants.js';
 import { secondRaise } from './one-raise.js';
 import { projectsInScope } from './ops-scope.js';
 import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
+import { type CaseAsked, caseToAsk } from './owner-ask-case.js';
 import { issueInReach, questionRefusal } from './owner-ask-targets.js';
 import { ownerUsername } from './owner-consent.js';
 import { handedAsk } from './question-task.js';
@@ -37,6 +38,9 @@ export interface AskInput {
   questionId?: string | null;
   /** The parked question's thread it was handed in (ISS-873), where it was asked from it. */
   handedIn?: string;
+  /** The escalated case this ask puts to him, and the wait it was made for (ISS-1536): his reply is written into it. */
+  caseId?: string;
+  caseSeq?: number;
 }
 
 /** Where an ask went in the technical channel, as its `routed` action's output keeps it. */
@@ -75,6 +79,7 @@ export async function askOwner(
     question: string;
     record?: string | undefined;
     forgeQuestion?: string | undefined;
+    case?: string | undefined;
   },
 ): Promise<
   Outcome<{
@@ -120,6 +125,11 @@ export async function askOwner(
       )
     : null;
   if (again) return again;
+  // an escalated case is put to him once per wait, and his reply is written into it (ISS-1536)
+  const escalated: Outcome<CaseAsked> | null = request.case
+    ? await caseToAsk(room, request.case)
+    : null;
+  if (escalated && !escalated.ok) return escalated;
   const conversationId = handed ? null : await knownThread(room, input.thread);
   // the issue and the question may be any project's the agent follows (ISS-874)
   const reach = await projectsInScope(room);
@@ -166,6 +176,7 @@ export async function askOwner(
     issueId: issue?.id ?? null,
     questionId: input.forgeQuestion ?? null,
     ...(handed ? { handedIn: request.thread } : {}),
+    ...(escalated?.ok ? escalated.value : {}),
   };
   const at: AskedAt = { owner, mentioned: username !== null, ...posted.value };
   await insertAction({

@@ -163,6 +163,7 @@ export type SupportActInput =
       question: string;
       record?: string | undefined;
       forgeQuestion?: string | undefined;
+      case?: string | undefined;
     }
   | ({ action: 'answer_question' } & SupportAnswerQuestionRequest)
   | {

@@ -129,6 +129,7 @@ export async function openCase(
       recommendation: req.recommendation ?? null,
     });
     if (move.waitingOn) await emitSeatWoken(tx, row.id, projectId, move.waitingOn, 'waiting');
+    if (move.waitingOn?.role === 'owner') await emitOwnerWaitMoved(tx, row.id, projectId);
     return row.id;
   });
   const row = await caseRowOf(id);
@@ -150,6 +151,14 @@ export const emitSeatWoken = (
     seat: { role: seat.role, projectId: seat.projectId },
     why,
   });
+
+/**
+ * His Needs-you list changed: a case began to wait on the owner, or stopped (his answer, a resolve, a
+ * hand to another seat). It is the event every other settled act reports, so the workspace's Activity
+ * and the project's open pages read the list again (`activity/settle-events.ts`, act `case.answer`).
+ */
+const emitOwnerWaitMoved = (tx: Tx, caseId: string, projectId: string) =>
+  emitEvent(tx, 'decision.settled', { projectId, act: 'case.answer', subject: caseId });
 
 /** What the opening message does to a new case: a plain say, or the wait it names, judged as a later say is. */
 function openingMove(
@@ -275,6 +284,11 @@ export async function sayInCase(
     const was = locked.facts.waitingOn;
     if (move.waitingOn && !(was && sameSeat(was, move.waitingOn))) {
       await emitSeatWoken(tx, caseId, locked.facts.projectId, move.waitingOn, 'waiting');
+    }
+    // his list reads again when a wait on him begins or ends
+    const wasOwner = was?.role === 'owner';
+    if (wasOwner !== (move.waitingOn?.role === 'owner')) {
+      await emitOwnerWaitMoved(tx, caseId, locked.facts.projectId);
     }
     return null;
   });

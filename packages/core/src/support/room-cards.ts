@@ -377,6 +377,12 @@ export const ROOM_ACT_CARDS = {
         when: 'only the owner can answer a question',
         do: 'support.ask_owner { thread, question } from the thread it arose in, once, in plain words with no issue key or sha; when it answers an open Forge question, name it as forgeQuestion',
       },
+      {
+        when: 'a case waits on the owner and the decision is worth asking him in the technical channel as well as in his Forge list',
+        do: 'support.ask_owner { thread, question, case } once for that wait: the options and your recommendation in your own words; his reply there is written into the case, as is his answer in Forge',
+        watch:
+          'a second ask for the same wait is refused naming the first; the case is never copied into the channel, only your one question',
+      },
     ],
     practice: [
       'Give the options and your recommendation, and say he can answer right there; a question for him is the only message to him before the work is done.',

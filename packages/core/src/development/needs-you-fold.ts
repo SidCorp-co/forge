@@ -36,6 +36,7 @@ import { holds } from '../permissions/index.js';
 import { type ApprovablePreview, approvablePreviewsOf } from '../previews/read.js';
 import { type WaitingSuggestion, waitingSuggestionsFor } from '../suggestions/waiting-read.js';
 import type { Attention, NeedsYouViewer } from './needs-you.js';
+import { caseDecisionsOf } from './needs-you-cases.js';
 import { clip, type DecisionBody, filled, prefilledReason } from './needs-you-decision-builders.js';
 import { NameOf, nameOf } from './needs-you-named.js';
 import { issueItemsOf, type Placement, placeOn } from './needs-you-on-item.js';
@@ -400,17 +401,19 @@ export async function foldedDecisions(
   access: ProjectAccess,
   attention: Attention,
 ): Promise<Folded> {
-  const [suggestions, mockups, previews] = await Promise.all([
+  const [suggestions, mockups, previews, cases] = await Promise.all([
     waitingSuggestionsFor(projectId, (p) => holds(access, p)),
     waitingMockupsAs(projectId, { userId: viewer.userId, agency: viewer.agency }),
     holds(access, 'previews.approve') ? approvablePreviewsOf(projectId) : [],
+    caseDecisionsOf(projectId, access),
   ]);
   const items = await triagedItemsOf(
     suggestions.filter((s) => s.kind === 'feedback_triage').map((s) => s.target.id),
   );
   const reqs = brokenDownOf(attention);
   const itemOf = issueItemsOf(attention);
-  const out: Folded = { decisions: [], unreadable: [] };
+  // a case the owner's seat waits on is decided here as any other approval is (ISS-1536 phase 4)
+  const out: Folded = { decisions: [...cases], unreadable: [] };
   for (const s of suggestions) {
     const place = placeOn(s.target, itemOf);
     if (!place) continue;

@@ -649,6 +649,16 @@ export const supportAskOwnerRequestSchema = z.strictObject({
 		.describe(
 			"a master's open Forge question of this project, by id: the owner's answer is recorded on it",
 		),
+	/**
+	 * A case of this project that waits on the owner seat (ISS-1536): put to him once for that wait, and
+	 * his reply here is written into the case as his say, as an answer on its page or in his list is.
+	 */
+	case: z
+		.uuid()
+		.optional()
+		.describe(
+			"a case of this project that waits on the owner, by id: asked once for that wait, his reply is written into the case",
+		),
 });
 
 /**

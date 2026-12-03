@@ -46,7 +46,7 @@ export const SIGNATURES = [
   'common_issue { threads, question, answer, feedback? }',
   `route { thread, to: ${CHANNEL_ROUTES.join(' | ')}, member? (technical, product), title? (forge), text }`,
   'announce { text }',
-  'ask_owner { thread, question, record?, forgeQuestion? }',
+  'ask_owner { thread, question, record?, forgeQuestion?, case? }',
   'answer_question { thread, forgeQuestion?, source | message, option? | answer? }',
   'check_result { check, finding: string | null, direct?: [{ to, text }] }',
   'agree { thread, proposal, message, decision?: agree | decline }',

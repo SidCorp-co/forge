@@ -1,0 +1,80 @@
+// The cases waiting on the owner (ISS-1536 phase 4): what his Needs-you list reads to put a case in it
+// beside every other decision (`development/needs-you-cases.ts`). A case waits on him only through a
+// wait that carried options and a recommendation (`rules.ts:CASE_ESCALATION_NEEDS_OPTIONS`), so the
+// latest wait message is the question he decides from. It writes nothing.
+
+import type { CaseOption } from '@forge/contracts/cases';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { memoizedPerId } from '../db/read-memo.js';
+import { caseMessages, cases } from '../db/schema-cases.js';
+
+export interface CaseWaitingOnOwner {
+  id: string;
+  title: string;
+  /** What the escalating seat wrote: the question in its own words. */
+  body: string;
+  options: CaseOption[];
+  recommendation: string | null;
+  since: Date;
+}
+
+/**
+ * A project's cases that wait on its owner seat, with the wait that put each there; oldest first. Read
+ * per project through the request's memo, so a person's twelve projects send two statements, not
+ * twenty-four (`db/read-memo.ts:memoizedPerId`).
+ */
+export async function casesWaitingOnOwner(projectId: string): Promise<CaseWaitingOnOwner[]> {
+  const held = await memoizedPerId('casesWaitingOnOwner', [projectId], waitingOnOwnerRead);
+  return held.get(projectId) ?? [];
+}
+
+async function waitingOnOwnerRead(
+  projectIds: readonly string[],
+): Promise<Map<string, CaseWaitingOnOwner[]>> {
+  const out = new Map<string, CaseWaitingOnOwner[]>(projectIds.map((id) => [id, []]));
+  const rows = await db
+    .select()
+    .from(cases)
+    .where(
+      and(
+        inArray(cases.projectId, [...projectIds]),
+        eq(cases.state, 'waiting'),
+        eq(cases.waitingOnRole, 'owner'),
+      ),
+    )
+    .orderBy(asc(cases.updatedAt), asc(cases.id));
+  if (rows.length === 0) return out;
+  const waits = await db
+    .select()
+    .from(caseMessages)
+    .where(
+      and(
+        inArray(
+          caseMessages.caseId,
+          rows.map((r) => r.id),
+        ),
+        eq(caseMessages.move, 'wait'),
+      ),
+    )
+    .orderBy(desc(caseMessages.seq));
+  for (const r of rows) {
+    const wait = waits.find((w) => w.caseId === r.id);
+    // a wait on him without options cannot be written (`CASE_ESCALATION_NEEDS_OPTIONS`): one found is
+    // a broken record, named, never listed as a guess or left out
+    if (!wait?.options) {
+      throw new Error(
+        `cases: case ${r.id} waits on the owner but its latest wait carries no options; the record breaks CASE_ESCALATION_NEEDS_OPTIONS`,
+      );
+    }
+    out.get(r.projectId)?.push({
+      id: r.id,
+      title: r.title,
+      body: wait.body,
+      options: wait.options,
+      recommendation: wait.recommendation,
+      since: wait.createdAt,
+    });
+  }
+  return out;
+}

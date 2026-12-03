@@ -10,6 +10,8 @@ import type { OutboxEventType } from '@forge/contracts/outbox-events';
 export const SETTLED_BY: Readonly<Record<DecisionAct, OutboxEventType>> = {
   // the answer's own event, which carries what was said (`questions/answer-record.ts`, ISS-1181)
   'question.answer': 'question.answered',
+  // the owner's say that ends his wait on a case reports itself (`cases/service.ts:emitOwnerWaitMoved`)
+  'case.answer': 'decision.settled',
   // an accept that re-baselines is its `requirement.agreed`; one that does not reports itself
   'revision.accept': 'decision.settled',
   'revision.return': 'requirement.returned',

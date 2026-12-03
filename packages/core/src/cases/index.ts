@@ -1,6 +1,7 @@
 export type { CaseActor } from './access.js';
 export { wakeDueFollowUps } from './follow-up.js';
 export { type CaseOwedRow, casesOwedMaster } from './owed.js';
+export { type CaseWaitingOnOwner, casesWaitingOnOwner } from './owner-wait.js';
 export {
   type CaseQuestionFacts,
   projectsWithCases,

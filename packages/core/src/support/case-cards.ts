@@ -25,7 +25,9 @@ export const CASE_ACT_CARDS = {
       },
       {
         when: 'only the owner can decide it',
-        do: 'support.case_say { case, body, waitOn: { role: owner }, options, recommendation }: two options or more, each a label, and the one you recommend',
+        do: 'support.case_say { case, body, waitOn: { role: owner }, options, recommendation }: two options or more, each a label, and the one you recommend; it then waits in his Waiting-on-you list in Forge, where he answers it',
+        watch:
+          'asking him in the technical channel too is support.ask_owner { thread, question, case }, once for that wait; a clarify round with your master is never put to him or to the room',
       },
       {
         when: 'the case is settled',

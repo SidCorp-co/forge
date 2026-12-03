@@ -99,6 +99,11 @@ export const OWED_ACTS: Readonly<Record<OwedActKind, OwedActRule>> = {
 		because: "asked",
 		why: "a question reaches a person only where its asker judged it serious or a project rule names the person's act; the ask door refuses any other (`questions/owed.ts`, REQ-79 BC-14)",
 	},
+	"case.answer": {
+		serious: true,
+		because: "asked",
+		why: "a case reaches the owner only where its seat escalated it: a wait on him carries options and a recommendation, refused by name without them (`cases/rules.ts`, ISS-1536)",
+	},
 	"revision.accept": {
 		serious: false,
 		why: ROUTINE_REQUIREMENT,

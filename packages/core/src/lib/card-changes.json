@@ -1570,9 +1570,9 @@
     "by": "ISS-1522"
   },
   "support.ask_owner": {
-    "hash": "422bb134510c6fe0",
-    "on": "2026-11-28",
-    "by": "ISS-1483"
+    "hash": "4008fae243f93c97",
+    "on": "2026-12-03",
+    "by": "ISS-1536"
   },
   "support.asker": {
     "hash": "eae4fe3b3f7465c8",
@@ -1600,7 +1600,7 @@
     "by": "ISS-1536"
   },
   "support.case_say": {
-    "hash": "661e83ca65af47d3",
+    "hash": "73cc1a721ef02c56",
     "on": "2026-12-03",
     "by": "ISS-1536"
   },

@@ -78,6 +78,12 @@ export const DECISION_ACTS = {
 		path: "/api/questions/:questionId/answer",
 		reason: false,
 	},
+	// the owner's say in a case that waits on him (ISS-1536): the case's own door, its body names the
+	// option chosen, and the case goes on from his word
+	"case.answer": {
+		path: "/api/cases/:caseId/messages",
+		reason: false,
+	},
 	"revision.accept": {
 		path: "/api/projects/:projectId/requirements/:key/revisions/:n/accept",
 		// every sign-off records who signed and why (REQ-4 BC-16, ADR 0007)

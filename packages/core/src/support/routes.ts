@@ -144,7 +144,7 @@ const SHAPES = {
   commonIssue: '{ threads, question, answer, feedback? }',
   route: '{ thread, to: forge | technical | product, member?, title?, text }',
   announce: '{ text }',
-  askOwner: '{ thread, question, record?, forgeQuestion? }',
+  askOwner: '{ thread, question, record?, forgeQuestion?, case? }',
   answerQuestion: '{ thread, forgeQuestion?, source | message, option? | answer? }',
   checkResult: '{ check, finding: string | null, direct?: [{ to, text }] }',
   gitCredential: '{ host, path }',
