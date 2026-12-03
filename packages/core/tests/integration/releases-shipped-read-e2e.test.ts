@@ -14,7 +14,7 @@
 import { RELEASES_SHIPPED_MAX } from '@forge/contracts/releases';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { api } from '../helpers/api.js';
-import { BRANCH, F4, landedIssue, ok, seedLandedWorld, world } from '../helpers/landed-world.js';
+import { BRANCH, closableIssue, F4, ok, seedLandedWorld, world } from '../helpers/landed-world.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 
 const ACCOUNT = 'the deploy shipped the tag to production; /healthz reports the version.';
@@ -26,7 +26,7 @@ let seq = 0;
 
 async function recordRelease(version: string): Promise<void> {
   const res = await onProject('POST', '/release-records', {
-    issueIds: [await landedIssue(++seq, F4)],
+    issueIds: [await closableIssue(++seq, F4)],
     version,
     account: ACCOUNT,
   });

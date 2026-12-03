@@ -31,8 +31,8 @@ import { api } from '../helpers/api.js';
 import { seedIssueStatus } from '../helpers/factories.js';
 import {
   BRANCH,
+  closableIssue,
   F4,
-  landedIssue,
   refusalsOf,
   seedLandedWorld,
   statusOf,
@@ -111,7 +111,7 @@ describe('a production deployed outside Forge by a door it names (ISS-851)', () 
 
   it('holds its issues at the gate, and a cut is refused naming the record door', async () => {
     await production({ mode: 'external', target: 'forge-ops' });
-    const issue = await landedIssue(1, F4);
+    const issue = await closableIssue(1, F4);
     const refused = await cut([issue]);
     expect(refused.status, JSON.stringify(refused.body)).toBe(422);
     expect(codes(refused.body)).toContain('RELEASE_DEPLOYED_OUTSIDE');
@@ -121,8 +121,8 @@ describe('a production deployed outside Forge by a door it names (ISS-851)', () 
 
   it('records v1.31.1 on the agent word, with no probe and no sha, and closes the roster', async () => {
     await production({ mode: 'external', target: 'forge-ops' });
-    const a = await landedIssue(1, F4);
-    const b = await landedIssue(2, F4);
+    const a = await closableIssue(1, F4);
+    const b = await closableIssue(2, F4);
     const res = await record([a, b], { version: 'v1.31.1' });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     expect(res.body).toMatchObject({
@@ -163,7 +163,7 @@ describe('a production deployed outside Forge by a door it names (ISS-851)', () 
 
   it('keeps a sha as evidence and never compares it, even where a source probe is declared', async () => {
     await production({ mode: 'external', target: 'forge-ops' }, true);
-    const issue = await landedIssue(1, F4);
+    const issue = await closableIssue(1, F4);
     const sha = 'ab'.repeat(20);
     const res = await record([issue], { version: '1.31.1', commit: sha });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
@@ -173,7 +173,7 @@ describe('a production deployed outside Forge by a door it names (ISS-851)', () 
 
   it('refuses by name a missing or misshapen version, and moves nothing', async () => {
     await production({ mode: 'external', target: 'forge-ops' });
-    const issue = await landedIssue(1, F4);
+    const issue = await closableIssue(1, F4);
     const missing = await record([issue]);
     expect(missing.status, JSON.stringify(missing.body)).toBe(422);
     expect(codes(missing.body)).toEqual(['RELEASE_VERSION_MISSING']);
@@ -187,8 +187,8 @@ describe('a production deployed outside Forge by a door it names (ISS-851)', () 
 
   it('refuses an issue not at awaiting_release, or of another project, and closes none', async () => {
     await production({ mode: 'external', target: 'forge-ops' });
-    const ready = await landedIssue(1, F4);
-    const early = await landedIssue(2, F4);
+    const ready = await closableIssue(1, F4);
+    const early = await closableIssue(2, F4);
     await seedIssueStatus(early, 'in_progress');
     const res = await record([ready, early], { version: 'v1.31.1' });
     expect(res.status, JSON.stringify(res.body)).toBe(409);
@@ -204,8 +204,8 @@ describe('a production deployed outside Forge by a door it names (ISS-851)', () 
 
   it('closes only the issues named, and refuses a version already on record', async () => {
     await production({ mode: 'external', target: 'forge-ops' });
-    const named = await landedIssue(1, F4);
-    const other = await landedIssue(2, F4);
+    const named = await closableIssue(1, F4);
+    const other = await closableIssue(2, F4);
     const first = await record([named], { version: 'v1.31.1' });
     expect(first.status, JSON.stringify(first.body)).toBe(201);
     expect(await statusOf(other)).toBe('awaiting_release');
@@ -220,7 +220,7 @@ describe('a production deployed outside Forge by a door it names (ISS-851)', () 
 
   it('refuses a landing branch on a production record by name', async () => {
     await production({ mode: 'external', target: 'forge-ops' });
-    const issue = await landedIssue(1, F4);
+    const issue = await closableIssue(1, F4);
     const res = await record([issue], { version: 'v1.31.1', branch: BRANCH });
     expect(res.status).toBe(422);
     expect(codes(res.body)).toEqual(['RELEASE_RECORD_BRANCH_UNUSED']);
@@ -260,8 +260,8 @@ async function withdrawnAndClosed(issue: string, version: string): Promise<void>
 describe('a draft asks a record only over issues one still takes (ISS-1296)', () => {
   it('asks none once records took its roster, and a cut naming them is told they shipped', async () => {
     await production({ mode: 'external', target: 'forge-ops' });
-    const a = await landedIssue(1, F4);
-    const b = await landedIssue(2, F4);
+    const a = await closableIssue(1, F4);
+    const b = await closableIssue(2, F4);
     expect((await record([a], { version: 'v1.49.41' })).status).toBe(201);
     expect((await record([b], { version: 'v1.49.42' })).status).toBe(201);
     expect(await drafts()).toEqual([]);
@@ -274,7 +274,7 @@ describe('a draft asks a record only over issues one still takes (ISS-1296)', ()
 
   it('still asks it while an issue waits at awaiting_release', async () => {
     await production({ mode: 'external', target: 'forge-ops' });
-    await landedIssue(1, F4);
+    await closableIssue(1, F4);
     const [draft] = await drafts();
     expect(draft?.waitingOn.says.act.key).toBe('standing.act.recordExternalDeploy');
     expect(await releaseActsOwed(world.projectId)).toEqual([
@@ -288,7 +288,7 @@ describe('a draft asks a record only over issues one still takes (ISS-1296)', ()
 
   it('names each closed issue it carries with the record that took it, and the record takes it', async () => {
     await production({ mode: 'external', target: 'forge-ops' });
-    const a = await landedIssue(1, F4);
+    const a = await closableIssue(1, F4);
     await withdrawnAndClosed(a, 'v1.49.41');
     const [draft] = await drafts();
     expect(draft?.waitingOn.says.act.key).toBe('standing.act.recordExternalDeploy');

@@ -185,3 +185,13 @@ export async function shipUnjudged<T>(
   }
   return done;
 }
+
+/**
+ * A landed issue whose criteria are `code_property`: a release closes it, where a live criterion
+ * with no verdict is held at `awaiting_release` (ISS-1549). For tests whose subject is the release.
+ */
+export async function closableIssue(...args: Parameters<typeof landedIssue>): Promise<string> {
+  const id = await landedIssue(...args);
+  await classAsCodeProperty(world.projectId, world.ownerId, id);
+  return id;
+}

@@ -27,9 +27,9 @@ import { agreedRequirement, traced } from '../helpers/landed-requirement.js';
 import {
   BRANCH,
   C1,
+  closableIssue,
   F4,
   judgedAll,
-  landedIssue,
   ok,
   seedLandedWorld,
   world,
@@ -60,7 +60,7 @@ let seq = 0;
 
 /** Record `version` as shipped, carrying a fresh landed issue unless `issueIds` names some. */
 async function recordRelease(version: string, issueIds?: string[]): Promise<void> {
-  const ids = issueIds ?? [await landedIssue(++seq, F4)];
+  const ids = issueIds ?? [await closableIssue(++seq, F4)];
   const res = await onProject('POST', '/release-records', {
     issueIds: ids,
     version,
@@ -98,7 +98,7 @@ describe('the serving release is the highest version shipped, not the record wri
     await recordRelease('1.34.0');
     await expectServing('1.34.0');
 
-    await recordRelease('1.21.0', [await landedIssue(++seq, F4), await landedIssue(++seq, F4)]);
+    await recordRelease('1.21.0', [await closableIssue(++seq, F4), await closableIssue(++seq, F4)]);
     await expectServing('1.34.0');
     const { current } = await listed();
     expect(current).not.toContain('1.21.0');
@@ -106,7 +106,7 @@ describe('the serving release is the highest version shipped, not the record wri
 
   it("asks the requirement's judge for verdicts on 1.34.0, never on the backfilled 1.21.0", async () => {
     const req = await agreedRequirement(['A buyer pays for an order']);
-    const issue = await landedIssue(++seq, F4);
+    const issue = await closableIssue(++seq, F4);
     await traced(req, issue, seq, { 1: 'BC-1' });
     // the issue's own passes at a commit that is not its landing: nothing on this project places
     // them (a pass at the landing F4 counts there, ISS-957)
