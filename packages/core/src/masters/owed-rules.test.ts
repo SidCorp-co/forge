@@ -8,7 +8,9 @@ describe('ruleFindingsLine (ISS-1539)', () => {
       { slug: 'zz-planted', firstSeen: '2026-12-03' },
       { slug: 'zz-other', firstSeen: '2026-12-04' },
     ]);
-    expect(line).toContain('2 rules with no spec card (zz-planted since 2026-12-03; zz-other since 2026-12-04)');
+    expect(line).toContain(
+      '2 rules with no spec card (zz-planted since 2026-12-03; zz-other since 2026-12-04)',
+    );
     expect(line).toContain('stays in force');
   });
 

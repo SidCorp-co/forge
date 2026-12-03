@@ -15,7 +15,6 @@ import { lastFinishedPassStart } from './last-pass.js';
 import { agentAsksLine } from './owed-agent-asks.js';
 import { type AnswerOwed, answersLine } from './owed-answers.js';
 import { casesLine } from './owed-cases.js';
-import { ruleFindingsLine } from './owed-rules.js';
 import { confirmsLine } from './owed-confirms.js';
 import { approvalsLine, returnedLine } from './owed-designs.js';
 import {
@@ -33,6 +32,7 @@ import {
   releasesTheMasterNames,
 } from './owed-release-gate.js';
 import { reviewsLine } from './owed-reviews.js';
+import { ruleFindingsLine } from './owed-rules.js';
 import { standingActsDue, standingActsLine, standingActsWork } from './owed-standings.js';
 import { stewardAsksLine } from './owed-steward-asks.js';
 import { type TriageOwed, triagesLine, triagesTheMasterTakes } from './owed-triages.js';
@@ -41,7 +41,6 @@ import {
   type AgentAskOwed,
   type AgentConfirmOwed,
   type CaseOwed,
-  type RuleFindingOwed,
   type DesignApprovalOwed,
   type FilingOwed,
   type FilingRecordOwed,
@@ -53,6 +52,7 @@ import {
   type ReleaseHoldOwed,
   type ReleaseMergeOwed,
   type ReviewOwed,
+  type RuleFindingOwed,
   type StandingActOwed,
   type StewardAsk,
   type UnhandledRoomMessages,

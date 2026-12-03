@@ -2,9 +2,10 @@
 // @direct-test-of packages/core/src/cases/question-counts.ts
 // ISS-1540 (REQ-117 BC-3): each rule's breach is planted and seen red naming its room and rule; the first
 // breach is recorded, a repeat reopens, and the same day run twice does nothing the second time.
+
+import { ruleLedgerCheck } from '@forge/contracts/rule-card';
 import { describe, expect, it } from 'vitest';
 import { type CaseLogMessage, caseQuestionFactsOf } from '../cases/question-counts.js';
-import { ruleLedgerCheck } from '@forge/contracts/rule-card';
 import type { UnlinkedIdea } from './owner-ideas.js';
 import { productDebtOf } from './product-debt.js';
 import {
@@ -117,7 +118,14 @@ const ROOM = (over: Partial<RoomReplyMetrics> = {}): RoomReplyMetrics => ({
 });
 
 function memory() {
-  const rows: { room: string; rule: string; day: string; stage: string; reopened: string[] }[] = [];
+  const rows: {
+    room: string;
+    rule: string;
+    day: string;
+    detail: string;
+    stage: string;
+    reopened: string[];
+  }[] = [];
   const store: BarDayStore = {
     exists: async (p) =>
       rows.some((r) => r.room === p.room && r.rule === p.rule && r.day === p.day),

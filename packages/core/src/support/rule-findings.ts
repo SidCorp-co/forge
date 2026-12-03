@@ -5,9 +5,9 @@
 // never a reopen. The master is owed each finding still standing (`masters/owed.ts`), and the project
 // status reads them back beside its unheld rules (`project-status/unheld-rules.ts`).
 
-import type { RuleLedgerCheck } from '@forge/contracts/rule-card';
 import type { StatusRuleCheck } from '@forge/contracts/project-status';
-import { and, eq, min, max } from 'drizzle-orm';
+import type { RuleLedgerCheck } from '@forge/contracts/rule-card';
+import { and, eq, max, min } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportReplyBarDays } from '../db/schema-support-replay.js';
 
@@ -47,7 +47,9 @@ export async function readRuleCheckRecords(
   return {
     firstSeen: new Map(rows.flatMap((r) => (r.first ? [[r.slug, r.first] as const] : []))),
     lastFoundAt:
-      lasts.length === 0 ? null : new Date(Math.max(...lasts.map((d) => d.getTime()))).toISOString(),
+      lasts.length === 0
+        ? null
+        : new Date(Math.max(...lasts.map((d) => d.getTime()))).toISOString(),
   };
 }
 
@@ -55,7 +57,10 @@ export async function readRuleCheckRecords(
  * The check as a read serves it: red, naming each rule with no card now, with the day the daily run
  * first recorded it (null until a run has). `lastFoundAt` is when the run last recorded one.
  */
-export async function ruleCheckOf(projectId: string, check: RuleLedgerCheck): Promise<StatusRuleCheck> {
+export async function ruleCheckOf(
+  projectId: string,
+  check: RuleLedgerCheck,
+): Promise<StatusRuleCheck> {
   const { firstSeen, lastFoundAt } = await readRuleCheckRecords(projectId);
   return {
     check: RULE_CARD_RULE,

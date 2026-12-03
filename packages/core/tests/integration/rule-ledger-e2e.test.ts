@@ -15,8 +15,8 @@ import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { readLedgerRules, readRuleLedgerCheck } from '../../src/knowledge/index.js';
-import { runDailyBars } from '../../src/support/reply-bars-daily.js';
 import { ruleFindingsOwed } from '../../src/support/index.js';
+import { runDailyBars } from '../../src/support/reply-bars-daily.js';
 import { api, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser } from '../helpers/factories.js';
 
