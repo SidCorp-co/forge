@@ -19,6 +19,7 @@ import type { Tx } from '../db/client.js';
 import { issues } from '../db/schema.js';
 import { issueCriteria } from '../db/schema-issue-criteria.js';
 import { readAdoptionDelivery } from './adoption-delivery.js';
+import { liveUnmetFault } from './close-live-unmet.js';
 import { closeNoteFault } from './close-note-guard.js';
 import { NUMBERED_TRACE_FORM, renderCriteriaText } from './criteria/criteria-text.js';
 import { listCriteria } from './criteria/store.js';
@@ -373,7 +374,8 @@ export async function inScopeGuard(
     return (
       (await criteriaTextUnread(ctx)) ??
       unmetUnread(ctx, 'a release claimed it') ??
-      (await releaseCloseFailing(ctx, UNMET_DESTINATIONS))
+      (await releaseCloseFailing(ctx, UNMET_DESTINATIONS)) ??
+      (await liveUnmetFault(ctx, new Set(), true))
     );
   }
   // an adoption-only issue ships nothing either: the record it adopted is what landed (REQ-5 BC-17)
@@ -414,6 +416,8 @@ export async function inScopeGuard(
       },
     };
   }
+  const live = await liveUnmetFault(ctx, new Set(scope.moves.map((m) => m.n)), false);
+  if (live) return live;
   if (moved) moved.moves = scope.moves;
   return null;
 }

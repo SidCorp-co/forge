@@ -1,0 +1,167 @@
+/**
+ * No close passes over a live criterion nobody judged (ISS-1538, REQ-117 BC-2). Planted from release
+ * 0.4.0-dev.905, which closed ISS-1534 with criteria 1 to 4 unmet. Under `qa: independent`:
+ *
+ * - a release record over such an issue leaves it at `awaiting_release`, named in the record's
+ *   `failed` as CLOSE_LIVE_CRITERION_UNMET with the criterion and the way on, and the rest closes;
+ * - a direct close refuses the same, and goes through once the criterion is moved out in `unmet`;
+ * - an owner's decision with a pending `until` naming a criterion holds the close, a judged
+ *   criterion does not, and a code-property criterion owes no running build.
+ *
+ * @direct-test-of packages/core/src/issues/close-live-unmet.ts
+ * @direct-test-of packages/core/src/issues/close-in-scope.ts
+ */
+
+import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { userToken } from '../helpers/api.js';
+import {
+  closeWorld,
+  ok,
+  type Reply,
+  requester,
+  startQueue,
+  testEnv,
+} from '../helpers/ecosystem-world.js';
+import { createTestProject, createTestUser, rows } from '../helpers/factories.js';
+import { DEFAULT_POLICY } from '../../src/project-config/default-policy.js';
+import { seedProjectDocument } from '../helpers/release-world.js';
+
+const LIVE = {
+  live: {
+    tier: 'production' as const,
+    deployment: { mode: 'external' as const, target: 'adminhub-deploy' },
+  },
+};
+const SHA = 'cd34'.repeat(10);
+const NOTE = JSON.stringify({
+  section: 'Changed',
+  title: 'Orders list the store',
+  userFacing: 'Orders now list the store they came from.',
+});
+
+let projectId = '';
+let ownerId = '';
+let call: (who: string, method: string, path: string, body?: unknown) => Promise<Reply>;
+
+beforeAll(async () => {
+  testEnv();
+  const { app } = await import('../../src/index.js');
+  await startQueue();
+  ownerId = (await createTestUser({ verified: true })).id;
+  projectId = (
+    await createTestProject(ownerId, { policy: { ...DEFAULT_POLICY, qa: 'independent' } })
+  ).id;
+  await seedProjectDocument(projectId, ownerId, { environments: LIVE, defaultBranch: 'main' });
+  call = requester(app, { owner: await userToken(ownerId) });
+}, 120_000);
+
+afterAll(async () => {
+  await closeWorld();
+});
+
+let seq = 450;
+async function landed(
+  criteria: string[],
+  klass: 'observable' | 'code_property' = 'observable',
+): Promise<string> {
+  seq += 1;
+  const id = randomUUID();
+  await rows(sql`
+    INSERT INTO issues (id, project_id, iss_seq, title, status, created_by_id, merged_at, merged_commit_sha, release_notes)
+    VALUES (${id}, ${projectId}, ${seq}, ${`work ${seq}`}, 'awaiting_release', ${ownerId}, now(), ${SHA}, ${NOTE}::jsonb)`);
+  for (const [i, statement] of criteria.entries()) {
+    await rows(sql`
+      INSERT INTO issue_criteria (issue_id, n, statement, position)
+      VALUES (${id}, ${i + 1}, ${statement}, ${i})`);
+  }
+  await rows(sql`
+    INSERT INTO issue_designs (issue_id, project_id, revision, modules, contracts, recorded_by)
+    VALUES (${id}, ${projectId}, 1, '{}', '{}', ${ownerId})`);
+  await rows(sql`
+    INSERT INTO issue_design_criteria (criterion_id, issue_id, criterion_class, proof)
+    SELECT id, issue_id, ${klass}, 'seen on the running build' FROM issue_criteria WHERE issue_id = ${id}`);
+  return id;
+}
+
+async function passed(issueId: string, n: number): Promise<void> {
+  await rows(sql`
+    INSERT INTO criterion_verdicts (criterion_id, issue_id, verdict, reason, author_agency, identity_kind, commit_sha)
+    SELECT id, issue_id, 'pass', 'pass on the build', 'agent', 'commit', ${SHA}
+      FROM issue_criteria WHERE issue_id = ${issueId} AND n = ${n} AND retired_at IS NULL`);
+}
+
+const statusOf = async (id: string) =>
+  (await rows<{ status: string }>(sql`SELECT status FROM issues WHERE id = ${id}`))[0]?.status;
+
+const close = (id: string, extra: object = {}) =>
+  call('owner', 'POST', `/api/issues/${id}/transition`, { toStatus: 'closed', ...extra });
+
+const recordRelease = async (issueIds: string[], version: string) =>
+  ok(
+    await call('owner', 'POST', `/api/projects/${projectId}/release-records`, {
+      issueIds,
+      version,
+      account: `${version} deployed by its own pipeline; read live at /health.`,
+    }),
+    201,
+  ) as { closed: string[]; failed: Array<{ id: string; reason: string }> };
+
+describe('no close passes over a live criterion nobody judged (ISS-1538)', () => {
+  it('a release leaves it at awaiting_release, names it, and closes the rest of the batch', async () => {
+    const unjudged = await landed(['orders list the store', 'orders sort by store']);
+    await passed(unjudged, 1);
+    const met = await landed(['stores list their orders']);
+    await passed(met, 1);
+
+    const r = await recordRelease([unjudged, met], '0.41.0');
+
+    expect(r.closed).toEqual([met]);
+    expect(r.failed.map((f) => f.id)).toEqual([unjudged]);
+    expect(r.failed[0]?.reason).toContain('criterion 2');
+    expect(r.failed[0]?.reason).toContain('`unmet`');
+    expect(await statusOf(unjudged)).toBe('awaiting_release');
+    expect(await statusOf(met)).toBe('closed');
+  });
+
+  it('a direct close is refused by name, and goes through once the criterion is moved out', async () => {
+    const id = await landed(['orders list the store', 'orders sort by store']);
+    await passed(id, 1);
+
+    const refused = await close(id);
+    expect(refused.status).toBe(422);
+    expect(JSON.stringify(refused.json)).toContain('CLOSE_LIVE_CRITERION_UNMET');
+    expect(JSON.stringify(refused.json)).toContain('criterion 2');
+    expect(await statusOf(id)).toBe('awaiting_release');
+
+    const moved = await close(id, { unmet: [{ criterion: 2, to: 'requirement' }] });
+    expect(JSON.stringify(moved.json)).not.toContain('CLOSE_LIVE_CRITERION_UNMET');
+  });
+
+  it('a pending decision naming a criterion holds the close while it has no verdict', async () => {
+    const id = await landed(['orders list the store']);
+    ok(
+      await call('owner', 'POST', `/api/issues/${id}/events`, {
+        kind: 'decision',
+        contract: 1,
+        fields: [
+          { key: 'decision', value: 'hold criterion 1 for a run on the live build' },
+          { key: 'why', value: 'the owner wants it seen live' },
+          { key: 'until', value: 'criterion 1 is judged on the running build' },
+        ],
+      }),
+      201,
+    );
+    const refused = await close(id);
+    expect(refused.status).toBe(422);
+    expect(JSON.stringify(refused.json)).toContain('CLOSE_LIVE_CRITERION_UNMET');
+    expect(JSON.stringify(refused.json)).toContain('pending');
+  });
+
+  it('a code-property criterion owes no running build, so its close is not held', async () => {
+    const id = await landed(['the helper is shared'], 'code_property');
+    const r = await recordRelease([id], '0.42.0');
+    expect(r.closed).toEqual([id]);
+  });
+});

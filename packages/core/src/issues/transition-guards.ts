@@ -46,6 +46,8 @@
  *                      close answers its own criteria hold, but closes none
  *                      whose newest verdict fails this round
  *                      (`release-close-failing.ts`)
+ *                      a live criterion no verdict stands on, or one a pending      CLOSE_LIVE_CRITERION_UNMET
+ *                      decision holds unrun, from every actor (`close-live-unmet.ts`)
  *                      criteria text holding words, no live criterion read    CLOSE_CRITERIA_TEXT_UNREAD
  *                      from it: the holder adds them once first
  *                      the holder's close: a release note recorded, `Skip`       CLOSE_RELEASE_NOTE_MISSING
