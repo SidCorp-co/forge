@@ -13,8 +13,8 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
-import { db } from '../../src/db/client.js';
 import { SUPPORT_MASTER_ASK_BOUND_MINUTES } from '@forge/contracts/support-master-ask';
+import { db } from '../../src/db/client.js';
 import { timeOutAsks } from '../../src/support/case-events.js';
 import { deliverWaiting } from '../../src/support/dispatch.js';
 import { barBreaches, readRoomReplyMetrics } from '../../src/support/reply-metrics.js';

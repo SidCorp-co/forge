@@ -278,6 +278,7 @@ describe('the release replay counts the real replies against the owner bars (ISS
     correctionPosts: 0,
     askOverLimit: 0,
     coordinationPosts: 0,
+    uninvestigatedOutcomes: 0,
     ...o,
   });
 

@@ -400,7 +400,7 @@ export function barBreaches(rooms: readonly RoomReplyMetrics[]): BarBreach[] {
       out.push({
         room: m.room,
         rule: 'no_investigation',
-        detail: `${m.uninvestigatedOutcomes} of ${m.replies} outcome posts stood with no look, read, ask of a master or master answer in their turn, the bar is none`,
+        detail: `${m.uninvestigatedOutcomes} of ${m.replies} outcome posts stood with no look, read, ask or answer behind them in their turn, the bar is none`,
       });
     }
   }
