@@ -8,6 +8,7 @@ vi.hoisted(() => {
 
 import { readMasterWork } from '../../src/masters/owed.js';
 import { addProjectMember, createTestUser, rows } from '../helpers/factories.js';
+import { seedProjectDocument } from '../helpers/release-world.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
@@ -31,10 +32,14 @@ beforeAll(async () => {
 afterAll(() => w.stop());
 
 describe('ISS-1046: a member message the room cannot take is never lost silently', () => {
-  it('records it with its code, tells the person in their thread, and names it once on the master’s nudge', async () => {
+  it('records it with its code, tells the technical channel, and names it once on the master’s nudge', async () => {
     const bare = await createTestUser({ kind: 'agent' });
     await addProjectMember(w.projectId, bare.id, 'member');
     await w.settleWarm();
+    await seedProjectDocument(w.projectId, w.ownerId, {
+      environments: {},
+      extra: { technicalChannel: { kind: 'dm', user: w.chat.alice.userId } },
+    });
     const first = await w.chat.say(w.chat.alice, 'The payslip export is blank');
     const second = await w.chat.say(w.chat.alice, 'Still blank today');
     const unhandled = () =>
@@ -47,16 +52,12 @@ describe('ISS-1046: a member message the room cannot take is never lost silently
       { thread: first, code: 'HANDLE_HAS_NO_NAME', message: first },
       { thread: second, code: 'HANDLE_HAS_NO_NAME', message: second },
     ]);
-    // the person is told in the thread that the message is kept, never asked to send it again
+    // the person is told nothing; the technical channel is told once for both messages (ISS-1531)
+    const channel = `D-${w.chat.alice.username}`;
     await expect
-      .poll(
-        () =>
-          (w.chat as StandInRocketChat).linesIn(w.chat.rid).filter((l) => l.tmid === first).length,
-        {
-          timeout: 15_000,
-        },
-      )
+      .poll(() => (w.chat as StandInRocketChat).linesIn(channel).length, { timeout: 15_000 })
       .toBe(1);
+    expect((w.chat as StandInRocketChat).linesIn(w.chat.rid)).toEqual([]);
     const [runner] = await rows<{ device_id: string }>(
       sql`SELECT device_id FROM runners WHERE project_id = ${w.projectId}::uuid LIMIT 1`,
     );

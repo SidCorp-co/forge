@@ -124,7 +124,7 @@ describe('ISS-1105: a held message has an age bound, and a broken session is tol
     // the project's technical channel, set up on Forge (ISS-1531); no direct message is a fallback
     await seedProjectDocument(w.projectId, w.ownerId, {
       environments: {},
-      extra: { technicalChannel: { kind: 'dm', user: w.chat.alice.username } },
+      extra: { technicalChannel: { kind: 'dm', user: w.chat.alice.userId } },
     });
     const direct = `D-${w.chat.alice.username}`;
     const asks = [

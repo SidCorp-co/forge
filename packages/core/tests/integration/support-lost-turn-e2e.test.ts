@@ -11,7 +11,7 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
-import { ROOM_STILL_QUEUED_LINES, STILL_QUEUED_LINE } from '../../src/conversations/last-resort.js';
+import { STILL_QUEUED_LINE } from '../../src/conversations/last-resort.js';
 import { db } from '../../src/db/client.js';
 import { HAND_OFF_WAIT_MS } from '../../src/support/hand-off.js';
 import { recoverSupportRooms } from '../../src/support/index.js';
@@ -97,23 +97,23 @@ async function boxReconnects(): Promise<void> {
 }
 
 const failedLine = (l: { text: string }) =>
-  l.text === STILL_QUEUED_LINE || Object.values(ROOM_STILL_QUEUED_LINES).includes(l.text);
+  l.text === STILL_QUEUED_LINE || l.text === 'Assistant reports';
 
-/** Core's failed-turn lines inside `thread`: none since ISS-1105, which tells the room once instead. */
+/** Core's failed-turn lines inside `thread`: none, the technical channel is told instead (ISS-1531). */
 async function toldInThread(thread: string): Promise<number> {
   return (await w.chat.botLines()).filter((l) => l.tmid === thread && failedLine(l)).length;
 }
 
-/**
- * Core's failed-turn lines told the room (ISS-1105): inside the thread a top-level line of the bot
- * opened, its report thread (ISS-1224), and never at the top level itself.
- */
+/** Core's failed-turn lines anywhere in the room, its top level and report thread included: none (ISS-1531). */
 async function toldTheRoom(): Promise<number> {
-  const lines = await w.chat.botLines();
-  if (lines.some((l) => !l.tmid && failedLine(l))) return -1;
-  const anchors = lines.filter((l) => !l.tmid).map((l) => l.id);
-  return lines.filter((l) => l.tmid && anchors.includes(l.tmid) && failedLine(l)).length;
+  return (await w.chat.botLines()).filter(failedLine).length;
 }
+
+/** The thread's `turn_failed` records: core decided what to say once the tries ran out. */
+const failedRecords = async (thread: string) =>
+  (await w.actions(roomId)).filter(
+    (a) => a.kind === 'refused' && a.tool === 'turn_failed' && a.thread === thread,
+  );
 
 describe('ISS-850: a turn core lost to its restart', () => {
   it('hands the message to the session again when core starts, and not once it was answered', async () => {
@@ -164,8 +164,11 @@ describe('ISS-850: a turn core lost to its restart', () => {
     answers = true;
     w.box.finishTurns = true;
     await boxReconnects();
-    // the room is told once, in its report thread, and the thread itself nothing (ISS-1105, ISS-1224)
-    await expect.poll(() => toldTheRoom(), { timeout: 15_000 }).toBe(1);
+    // the failure is recorded once and the room is told nothing; no technical channel is set up here (ISS-1531)
+    await expect
+      .poll(async () => (await failedRecords(thread)).length, { timeout: 15_000 })
+      .toBe(1);
+    expect(await toldTheRoom()).toBe(0);
     const [spent] = await rows<{ tries: number }>(sql`
       SELECT (output->>'tries')::int AS tries FROM support_actions
        WHERE room_id = ${roomId}::uuid AND kind = 'message_in' AND input->>'text' = ${text}`);
@@ -180,7 +183,7 @@ describe('ISS-850: a turn core lost to its restart', () => {
       (t) => t.warmUp && t.sessionId === fourth?.sessionId && t.at <= Number(fourth?.at),
     );
     expect(warmed, 'the fourth hand-over follows a completed warm-up of its session').toBeTruthy();
-    expect(await toldTheRoom()).toBe(1);
+    expect(await toldTheRoom()).toBe(0);
     expect(await toldInThread(thread)).toBe(0);
     const told = (await w.actions(roomId)).filter(
       (a) => a.kind === 'refused' && a.tool === 'turn_failed' && a.thread === thread,

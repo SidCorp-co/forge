@@ -156,7 +156,7 @@ describe('REQ-75 r5: a room that cannot answer says why (BC-26)', () => {
     await w.settleWarm();
     await seedProjectDocument(w.projectId, w.ownerId, {
       environments: {},
-      extra: { technicalChannel: { kind: 'dm', user: w.chat.alice.username } },
+      extra: { technicalChannel: { kind: 'dm', user: w.chat.alice.userId } },
     });
     const seen: string[] = [];
     w.box.model = async (turn) => {

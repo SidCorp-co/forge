@@ -102,7 +102,7 @@ const channel = () => `D-${w.chat.alice.username}`;
 const setUpChannel = () =>
   seedProjectDocument(w.projectId, w.ownerId, {
     environments: {},
-    extra: { technicalChannel: { kind: 'dm', user: w.chat.alice.username } },
+    extra: { technicalChannel: { kind: 'dm', user: w.chat.alice.userId } },
   });
 
 /** Core's one failed-turn notice in the technical channel, each time the room's break was told. */

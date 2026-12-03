@@ -50,7 +50,7 @@ function failEveryTurn() {
 
 /** The room's `turn_failed` records, once core has decided what to say about a failure. */
 const failureRecords = () =>
-  rows<{ output: { posted: boolean; roomLine: string | null; roomLineWhy: string | null } }>(sql`
+  rows<{ output: { posted: boolean; noticeSent: boolean; noticeWhy: string | null } }>(sql`
     SELECT output FROM support_actions
      WHERE room_id = ${roomId}::uuid AND kind = 'refused' AND tool = 'turn_failed'`);
 
@@ -65,8 +65,8 @@ describe('ISS-1531: a failing room turn', () => {
     expect(stand().linesIn(`D-${w.chat.alice.username}`)).toEqual([]);
     expect((await failureRecords())[0]?.output).toMatchObject({
       posted: false,
-      roomLine: null,
-      roomLineWhy: 'no-channel',
+      noticeSent: false,
+      noticeWhy: 'no-channel',
     });
     const [report] = await rows<{ thread: string | null }>(
       sql`SELECT report_thread AS thread FROM support_rooms WHERE id = ${roomId}::uuid`,
@@ -82,7 +82,7 @@ describe('ISS-1531: a failing room turn', () => {
     await endRoomLastResortWait(room);
     await seedProjectDocument(w.projectId, w.ownerId, {
       environments: {},
-      extra: { technicalChannel: { kind: 'dm', user: w.chat.alice.username } },
+      extra: { technicalChannel: { kind: 'dm', user: w.chat.alice.userId } },
     });
     const thread = await w.chat.say(w.chat.bob, 'Where is my invoice?');
     const direct = `D-${w.chat.alice.username}`;
