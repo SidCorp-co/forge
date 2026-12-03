@@ -120,12 +120,14 @@ export const ALLOWED: readonly Allowed[] = [
   {
     file: 'support/reply-gate.ts',
     phrase: 'never name a master',
-    reason: 'the rule the gate teaches the agent, quoted as the one it checks; not said to a person',
+    reason:
+      'the rule the gate teaches the agent, quoted as the one it checks; not said to a person',
   },
   {
     file: 'support/reply-gate.ts',
     phrase: 'The master handed it over to the team and the builder placed it again.',
-    reason: 'an example of a reply the gate refuses, kept in the gate to test it; not said to a person',
+    reason:
+      'an example of a reply the gate refuses, kept in the gate to test it; not said to a person',
   },
 ];
 
