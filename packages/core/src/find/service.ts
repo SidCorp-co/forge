@@ -9,6 +9,7 @@ import type { MemoryAuthoredSource } from '@forge/contracts/memory';
 import { inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { projects } from '../db/schema.js';
+import { embeddingsUnavailableText } from '../integrations/llm/index.js';
 import { queryVectorOf } from '../knowledge/index.js';
 import type { ProjectReader } from '../lib/authz.js';
 import { logger } from '../lib/logger.js';
@@ -82,7 +83,11 @@ const armDepth = (limit: number) => Math.max(limit * 2, 20);
 /** The query's vector, or null where no embedding could be made: the dense arms then sit out. */
 async function vectorOf(projectId: string, q: string): Promise<number[] | null> {
   const vec = await queryVectorOf(q);
-  if (!vec) logger.warn({ projectId }, 'find: embeddings unavailable, the dense arms sit out');
+  if (!vec)
+    logger.warn(
+      { projectId, why: embeddingsUnavailableText() },
+      'find: embeddings unavailable, the dense arms sit out',
+    );
   return vec;
 }
 
@@ -260,6 +265,7 @@ export async function runFind(input: FindInput): Promise<FindOutcome> {
     projectSlugs,
     openPath: (id) => openPathOf(projectId, id),
   });
+  const degraded = vec === null && DENSE_ARMS.some(runs);
   const gap = fused.length === 0;
   if (gap && input.recordsGap !== false && !input.filterOnly) {
     recordFindMiss({
@@ -275,7 +281,8 @@ export async function runFind(input: FindInput): Promise<FindOutcome> {
       query: query.q,
       expanded: named.map((n) => n.expansion),
       ...shaped,
-      degraded: vec === null && DENSE_ARMS.some(runs),
+      degraded,
+      ...(degraded ? { unavailable: embeddingsUnavailableText() } : {}),
       gap,
     },
     fused,

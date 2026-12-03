@@ -5,6 +5,7 @@ import {
   EmbeddingsClient,
   EmbeddingUnavailableError,
 } from './embeddings-client.js';
+import { recordEmbeddingsRefusal } from './embeddings-status.js';
 
 /** What `embed` needs of a client; the real one and a test's stand-in both fit. */
 interface EmbeddingsPort {
@@ -19,6 +20,10 @@ let singleton: EmbeddingsPort | null = null;
 function get(): EmbeddingsPort {
   if (!singleton) {
     if (!env.EMBEDDINGS_BASE_URL || !env.EMBEDDINGS_API_KEY) {
+      recordEmbeddingsRefusal(
+        env.EMBEDDINGS_MODEL,
+        'EMBEDDINGS_BASE_URL and EMBEDDINGS_API_KEY are not set',
+      );
       throw new EmbeddingUnavailableError('EMBEDDINGS_BASE_URL and EMBEDDINGS_API_KEY must be set');
     }
     singleton = new EmbeddingsClient({
@@ -103,3 +108,8 @@ export async function embedBatch(scope: EgressScope, texts: string[]): Promise<n
 }
 
 export { EMBEDDING_UNAVAILABLE, EmbeddingUnavailableError } from './embeddings-client.js';
+export {
+  embeddingsRefusal,
+  embeddingsUnavailableText,
+  recordEmbeddingsRefusal,
+} from './embeddings-status.js';

@@ -171,6 +171,8 @@ export interface FindResult {
 	total: number;
 	/** The vector arms did not run (no embeddings), so ranks are keyword only. */
 	degraded: boolean;
+	/** Where `degraded`: which model the service refused, in its words, so an empty answer reads as that and never as no match. */
+	unavailable?: string;
 	/** True when nothing matched, and the miss was recorded as a gap. */
 	gap: boolean;
 }

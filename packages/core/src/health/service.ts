@@ -7,7 +7,9 @@ import { inArray, sql } from 'drizzle-orm';
 import pkg from '../../package.json' with { type: 'json' };
 import { db } from '../db/client.js';
 import { agentSessions, projects, runners } from '../db/schema.js';
+import { embeddingsConfigured, embeddingsRefusal } from '../integrations/llm/index.js';
 import { countInFlightByRunner } from '../jobs/index.js';
+import { env } from '../lib/env.js';
 import { isWsListening } from '../lib/ws-listening.js';
 import { isBossStarted } from '../queue/boss.js';
 
@@ -31,6 +33,29 @@ export async function readLiveness(): Promise<LivenessSnapshot> {
   const queueOk = isBossStarted();
   const wsOk = isWsListening();
   return { ok: dbOk && queueOk && wsOk, dbOk, queueOk, wsOk };
+}
+
+/**
+ * Whether the embeddings provider answers the configured model (ISS-1548). A refused model names
+ * itself and the refusal here; it does not flip the liveness probe, which a deploy reads and a
+ * restart would not mend.
+ */
+export function readEmbeddingsHealth(): {
+  status: 'ok' | 'unavailable' | 'not_configured';
+  model: string;
+  refusal?: string;
+  since?: string;
+} {
+  const refused = embeddingsRefusal();
+  if (refused) {
+    return {
+      status: 'unavailable',
+      model: refused.model,
+      refusal: refused.refusal,
+      since: refused.at,
+    };
+  }
+  return { status: embeddingsConfigured() ? 'ok' : 'not_configured', model: env.EMBEDDINGS_MODEL };
 }
 
 type OpsRunner = {
@@ -74,6 +99,7 @@ export async function readOpsHealth(visibleProjectIds: string[], staleJobThresho
     db: dbOk ? 'ok' : 'down',
     queue: isBossStarted() ? 'ok' : 'down',
     ws: isWsListening() ? 'ok' : 'down',
+    embeddings: readEmbeddingsHealth(),
     runners: runnersOut,
     projects: projectsOut,
     stuckJobs,

@@ -4,6 +4,7 @@ import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
+import { EmbeddingsClient } from '../integrations/llm/embeddings-client.js';
 import { flushReports, isErrorTrackingEnabled, reportCondition } from '../lib/error-tracking.js';
 import { RefusalError } from '../lib/refusal.js';
 import {
@@ -12,6 +13,7 @@ import {
   partitionUnrecorded,
   unrecordedSentryEvent,
 } from './migration-audit.js';
+import { type ReembedTarget, reembedStoredVectors, reembedTargetOf } from './reembed-vectors.js';
 
 export const SHIPPED_MIGRATIONS_FOLDER = new URL('../../drizzle/migrations', import.meta.url)
   .pathname;
@@ -31,7 +33,8 @@ export type MigrateStage =
   | 'reading-recorded'
   | 'applying'
   | 'auditing'
-  | 'checking-event-types';
+  | 'checking-event-types'
+  | 'reembedding';
 
 export interface MigrateFailure {
   stage: MigrateStage;
@@ -159,6 +162,33 @@ async function reportDrift(unrecorded: JournalEntry[]): Promise<void> {
   }
 }
 
+/** The embedder the re-embed step calls: the configured gateway at the target model and dimension. */
+function migrateEmbedder(target: ReembedTarget) {
+  const baseUrl = process.env.EMBEDDINGS_BASE_URL;
+  const apiKey = process.env.EMBEDDINGS_API_KEY;
+  if (!baseUrl || !apiKey) {
+    throw new RefusalError(
+      [
+        {
+          code: 'EMBEDDINGS_REEMBED_CONFIG',
+          path: '',
+          detail:
+            'EMBEDDINGS_REEMBED_MODEL is set but EMBEDDINGS_BASE_URL or EMBEDDINGS_API_KEY is not: the re-embed has no gateway to call',
+        },
+      ],
+      'EMBEDDINGS_REEMBED_CONFIG',
+    );
+  }
+  const client = new EmbeddingsClient({
+    baseUrl,
+    apiKey,
+    model: target.model,
+    timeoutMs: Number(process.env.EMBEDDINGS_TIMEOUT_MS) || 30_000,
+    expectedDim: target.dim,
+  });
+  return (texts: string[]) => client.embedBatch(texts);
+}
+
 /** The registry's event types `outbox_event_types` lacks: an emit of any of them would fail the
  *  outbox's foreign key, so the boot refuses before the app serves one. */
 export function outboxTypesUnseeded(seeded: readonly string[]): string[] {
@@ -237,6 +267,13 @@ export async function migrateAtBoot(
         ],
         'OUTBOX_TYPE_UNSEEDED',
       );
+    }
+
+    stage = 'reembedding';
+    const reembed = reembedTargetOf(process.env);
+    if (reembed) {
+      const embedder = migrateEmbedder(reembed);
+      await reembedStoredVectors(sql, reembed, embedder, (line) => console.log(line));
     }
 
     console.log(

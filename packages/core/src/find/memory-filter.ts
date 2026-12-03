@@ -5,6 +5,7 @@
 // value. No strategy is taken, and core's issue copies are the door's issue type, never a memory hit.
 
 import type { MemoryAuthoredSource } from '@forge/contracts/memory';
+import { embeddingsUnavailableText } from '../integrations/llm/index.js';
 import type { ProjectReader } from '../lib/authz.js';
 import { env } from '../lib/env.js';
 import { clampTopK } from '../lib/search-fusion.js';
@@ -28,6 +29,8 @@ export interface MemoryFilterResult {
   took_ms: number;
   /** True when no embedding could be made, so only the keyword arm read. */
   degraded?: true;
+  /** Where `degraded`: the model the service refused and what it said, so an empty list is never read as no match. */
+  unavailable?: string;
   /** How many entries memory's reads withheld because a change took them out of service. */
   withheldForRecheck?: number;
   /** How many entries memory's reads folded into the entry answering their subject. */
@@ -55,7 +58,9 @@ export async function memoryThroughFind(input: MemoryFilterInput): Promise<Memor
     hits: kept.map((c) => ({ ...(c.native as MemoryFound), score: c.score })),
     model: env.EMBEDDINGS_MODEL,
     took_ms: Date.now() - startedAt,
-    ...(result.degraded ? { degraded: true as const } : {}),
+    ...(result.degraded
+      ? { degraded: true as const, unavailable: result.unavailable ?? embeddingsUnavailableText() }
+      : {}),
     ...(withheld > 0 ? { withheldForRecheck: withheld } : {}),
     ...(folded > 0 ? { duplicatesFolded: folded } : {}),
   };

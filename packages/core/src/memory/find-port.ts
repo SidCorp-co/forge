@@ -36,6 +36,7 @@ export interface MemoryFindResult {
   model: string;
   took_ms: number;
   degraded?: true;
+  unavailable?: string;
   withheldForRecheck?: number;
   duplicatesFolded?: number;
 }

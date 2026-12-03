@@ -12,6 +12,8 @@ export {
   embed,
   embedBatch,
   embeddingsConfigured,
+  embeddingsRefusal,
+  embeddingsUnavailableText,
   embedQuery,
   embedWithModel,
 } from './embeddings.js';

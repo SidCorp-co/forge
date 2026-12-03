@@ -4,6 +4,7 @@
 // strategy is taken: the door ranks every search one way, its keyword and dense arms fused by rank.
 
 import type { FindType } from '@forge/contracts/find';
+import { embeddingsUnavailableText } from '../integrations/llm/index.js';
 import type { ProjectReader } from '../lib/authz.js';
 import { clampTopK } from '../lib/search-fusion.js';
 import type { KnowledgeRecallHit } from './arms-knowledge.js';
@@ -50,6 +51,8 @@ export interface FindRecall {
   knowledge: KnowledgeRecalled[];
   memory: MemoryRecalled[];
   degraded?: boolean;
+  /** Where `degraded`: the model the service refused and what it said. */
+  unavailable?: string;
 }
 
 /**
@@ -99,6 +102,6 @@ export async function recallThroughFind(input: FindRecallInput): Promise<FindRec
         origin: 'memory' as const,
         score: c.score,
       })) ?? [],
-    ...(degraded ? { degraded: true } : {}),
+    ...(degraded ? { degraded: true, unavailable: embeddingsUnavailableText() } : {}),
   };
 }

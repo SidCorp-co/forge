@@ -45,9 +45,20 @@ import {
 import { pairTestBox } from '../helpers/paired-box.js';
 import { modelLikeVector, vectorAt } from '../helpers/word-vector.js';
 
+// the gateway's refusal of the configured model (ISS-1548): `embed` throws what the client throws
+const gateway = vi.hoisted(() => ({ refuses: false }));
+
 vi.mock('../../src/integrations/llm/index.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  embed: async (_s: unknown, text: string) => modelLikeVector(text),
+  embed: async (_s: unknown, text: string) => {
+    if (gateway.refuses) {
+      const { EmbeddingUnavailableError } = await import(
+        '../../src/integrations/llm/embeddings-client.js'
+      );
+      throw new EmbeddingUnavailableError('refused');
+    }
+    return modelLikeVector(text);
+  },
   embedQuery: async (_s: unknown, text: string) => modelLikeVector(text),
   embedBatch: async (_s: unknown, texts: string[]) => texts.map(modelLikeVector),
 }));
@@ -356,6 +367,32 @@ describe('criterion 4: a hit reads as the map reads it', () => {
     expect((res.body as unknown as FindOpened).hit.title).toBe(
       'Keep empty states to one or two words.',
     );
+  });
+});
+
+describe('ISS-1548: a refused embeddings model is named, never an empty answer', () => {
+  it('answers a find, and the memory search, degraded and naming the model and its refusal', async () => {
+    const { recordEmbeddingsRefusal, resetEmbeddingsStatus } = await import(
+      '../../src/integrations/llm/embeddings-status.js'
+    );
+    gateway.refuses = true;
+    recordEmbeddingsRefusal('gm/gemini-embedding-001', '400: no_credentials');
+    try {
+      const found = await find({ q: 'qzxv wbrlt plimbo' });
+      expect(found.degraded).toBe(true);
+      expect(found.unavailable).toContain('gm/gemini-embedding-001');
+      expect(found.unavailable).toContain('no_credentials');
+      const mem = await api(w.token, 'POST', '/api/memory/search', {
+        projectId: w.projectId,
+        query: 'qzxv wbrlt plimbo',
+      });
+      expect(mem.status, JSON.stringify(mem.body)).toBe(200);
+      expect(mem.body).toMatchObject({ degraded: true });
+      expect(String(mem.body.unavailable)).toContain('no_credentials');
+    } finally {
+      gateway.refuses = false;
+      resetEmbeddingsStatus();
+    }
   });
 });
 

@@ -2,6 +2,7 @@ import { createOpenAICompatible, type OpenAICompatibleProvider } from '@ai-sdk/o
 import { APICallError, embedMany, RetryError } from 'ai';
 import { logger } from '../../lib/logger.js';
 import { openAiCompatBaseUrl } from '../../lib/openai-compat-url.js';
+import { recordEmbeddingsOk, recordEmbeddingsRefusal } from './embeddings-status.js';
 
 /**
  * OpenAI-compatible embeddings client (`POST {base}/v1/embeddings`) over the AI SDK, which owns the
@@ -165,7 +166,11 @@ export class EmbeddingsClient {
           : {}),
       }));
     } catch (err) {
-      throw classify(err);
+      const failure = classify(err, model);
+      if (failure instanceof EmbeddingUnavailableError) {
+        recordEmbeddingsRefusal(model, failure.message);
+      }
+      throw failure;
     }
     if (vectors.some((v) => !Array.isArray(v) || v.length === 0)) {
       throw new Error('embeddings: malformed response (missing embedding[])');
@@ -179,12 +184,13 @@ export class EmbeddingsClient {
         }
       }
     }
+    recordEmbeddingsOk();
     this.recordSuccess();
     return vectors;
   }
 }
 
-function classify(err: unknown): Error {
+function classify(err: unknown, model: string): Error {
   const exhausted = RetryError.isInstance(err) && err.reason === 'maxRetriesExceeded';
   const cause = RetryError.isInstance(err) ? err.lastError : err;
   const call = APICallError.isInstance(cause) ? cause : null;
@@ -201,6 +207,13 @@ function classify(err: unknown): Error {
   if (exhausted || call?.isRetryable) {
     return new EmbeddingUnavailableError(
       `embeddings service unavailable after ${MAX_RETRIES + 1} attempts: ${call?.statusCode ?? ''} ${body || message}`.trim(),
+    );
+  }
+  // the service answered and refused this model (`no_credentials`, an unknown id): that is the
+  // model's unavailability, named, never a bare failure a caller would read as a bug of its own
+  if (call?.statusCode !== undefined && call.statusCode >= 400 && call.statusCode < 500) {
+    return new EmbeddingUnavailableError(
+      `embeddings model ${model} refused by the service (${call.statusCode}): ${body}`,
     );
   }
   if (call?.statusCode !== undefined) return new Error(`embeddings ${call.statusCode}: ${body}`);
