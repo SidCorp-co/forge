@@ -28,7 +28,7 @@ export const REPLY_CARD = {
     'What a screen shows (a button, menu item, field, page) is said only from a look this turn (support.look), its picture, the exact spot marked, posted with shots; where you cannot look, say so in one line naming what is missing, never the thing anyway.',
     // ISS-1416 (FB-824): "not enabled yet" and "still off" stated from reads a turn old, which "or said to be from an earlier read and when" let stand
     // ISS-1430 (FB-831, L-167): "as of 11:02 UTC" restated an earlier read, which the audit fails dated or not
-    'A live setting, behaviour or issue or release status is said from a read this turn or a check you were given, else not confirmed now; an act only asked for (a deploy requested) is said as asked, never “is deploying” or “is live”. An issue is closed once released. Each step names who, never “em”.',
+    'A live setting, served version, behaviour or issue or release status is said from a read this turn or a check you were given (dated), else not confirmed now; an act only asked for (a deploy requested) is said as asked, never “is deploying” or “is live”. An issue is closed once released. Each step names who, never “em”.',
   ],
   example: {
     thread: THREAD,

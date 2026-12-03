@@ -163,7 +163,7 @@ export const WORK_ACT_CARDS = {
     situations: [
       {
         when: 'you would say done, fixed, live or released',
-        do: 'say it only once it is live (support.releases, support.deployment) and each thing asked works (a look, read or run this turn; a release as shipped is neither); an act only asked for is said as asked, never running; name each not confirmed',
+        do: 'say it only once it is live (support.releases, support.deployment) and each thing asked works (a look, read or run this turn; a release as shipped is neither); an act only asked for is said as asked, never running; name each not done or not confirmed',
       },
       {
         when: 'someone asks why a release has not shipped',
