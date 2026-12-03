@@ -106,6 +106,8 @@ export interface UpsertKnowledgeResult {
   id: string;
   slug: string;
   degraded: boolean;
+  /** Where `degraded`: the model the service refused and what it said; the write still succeeded. */
+  unavailable?: string;
   truncated: boolean;
   /** The entry this write retired as superseded, by its slug; present only where `replaces` named one. */
   replaced?: string;

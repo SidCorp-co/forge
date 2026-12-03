@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { knowledgeEntries } from '../db/schema.js';
 import { EmbeddingUnavailableError, embedBatch } from '../integrations/llm/index.js';
+import { embeddingsWriteUnavailableText } from '../lib/embeddings-status.js';
 import { logger } from '../lib/logger.js';
 import {
   knowledgeEmbedInput,
@@ -226,6 +227,7 @@ export async function upsertKnowledgeEntries(
       id,
       slug: input.slug,
       degraded: embedded.degraded,
+      ...(embedded.degraded ? { unavailable: embeddingsWriteUnavailableText() } : {}),
       truncated: embedText.length > MAX_EMBED_CHARS,
       ...(retired ? { replaced: retired } : {}),
       ...(warnings.length > 0 ? { warnings } : {}),

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { fencedProjectIds } from '../credentials/pat-scope.js';
 import { db } from '../db/client.js';
 import { memories, memorySources } from '../db/schema.js';
+import { embeddingsWriteUnavailableText } from '../lib/embeddings-status.js';
 import { refuser } from '../lib/refusal.js';
 import { codeBlockWarning } from './code-block.js';
 import { curationOf, isCuratedSource, memoryCurationInputSchema } from './curation.js';
@@ -124,6 +125,8 @@ export interface MemoryLandedOn {
 
 /** What a write answers: the row, where it landed when that is not the ref it named, that it replaced one, and each curation answer it owes. */
 export type MemoryWriteResult = IndexResult & {
+  /** Where `degraded`: the model the service refused and what it said; the write still succeeded. */
+  unavailable?: string;
   landedAs?: LandedAs;
   landedOn?: MemoryLandedOn;
   replaced?: MemoryReplaced;
@@ -283,6 +286,7 @@ export async function runMemoryWrite(
     : undefined;
   return {
     ...written,
+    ...(written.degraded ? { unavailable: embeddingsWriteUnavailableText() } : {}),
     ...(mirrored.landedAs ? { landedAs: mirrored.landedAs } : {}),
     ...(landedOn ? { landedOn } : {}),
     ...(replaced ? { replaced } : {}),

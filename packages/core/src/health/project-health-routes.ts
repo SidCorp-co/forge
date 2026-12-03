@@ -13,6 +13,7 @@ import { noQuery } from '../middleware/zod-validator.js';
 import { requiresSelf } from '../permissions/index.js';
 import { listProjectHeads } from '../projects/index.js';
 import { type BlockerRow, readHealthAggregates } from './project-health.js';
+import { readEmbeddingsHealth } from './service.js';
 
 interface ProjectHealthRow {
   /** Project UUID — needed by web-v2 to join the `GET /api/projects` list rows
@@ -55,6 +56,7 @@ const PER_PROJECT_BLOCKER_CAP = 5;
 
 export const projectHealthRoutes = new Hono<{ Variables: AuthVars }>();
 projectHealthRoutes.use('/health', requireAuth(), assertEmailVerified());
+projectHealthRoutes.use('/health/embeddings', requireAuth(), assertEmailVerified());
 
 function groupBlockers(rows: BlockerRow[]): Map<string, ProjectHealthRow['blockers']> {
   const byProject = new Map<string, ProjectHealthRow['blockers']>();
@@ -157,4 +159,16 @@ projectHealthRoutes.get(
 
     return c.json(result);
   },
+);
+
+// ISS-1548: the instance's embeddings model, and the gateway's refusal where it refuses it. It sits
+// behind a credential, not on the public liveness read, because the refusal is the provider's own
+// words; a refused model does not flip liveness, which a deploy reads and a restart would not mend.
+projectHealthRoutes.get(
+  '/health/embeddings',
+  requiresSelf(
+    'the instance embeddings model and its last refusal, the same for every caller; it names no project and no row',
+  ),
+  noQuery,
+  (c) => c.json(readEmbeddingsHealth()),
 );

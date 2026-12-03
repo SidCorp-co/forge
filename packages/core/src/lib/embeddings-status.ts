@@ -34,10 +34,18 @@ export function embeddingsRefusal(): EmbeddingsRefusal | null {
  * the teaching: keyword hits only, an empty list is not a miss, and the owner is told.
  */
 export function embeddingsUnavailableText(): string {
-  const what = last
+  return `${embeddingsRefusedClause()}; only keyword matches were searched, so an empty answer is not proof nothing is held. Say so to the owner (POST /api/forge/feedback/doors) rather than retrying.`;
+}
+
+/** What a write says where its row went in without a vector: the same model and refusal words a search uses. */
+export function embeddingsWriteUnavailableText(): string {
+  return `${embeddingsRefusedClause()}; the write succeeded and the row is stored without a vector, found by keyword only until the model answers. Say so to the owner (POST /api/forge/feedback/doors) rather than retrying.`;
+}
+
+function embeddingsRefusedClause(): string {
+  return last
     ? `embeddings unavailable: model ${last.model} refused (${last.refusal})`
     : 'embeddings unavailable';
-  return `${what}; only keyword matches were searched, so an empty answer is not proof nothing is held. Say so to the owner (POST /api/forge/feedback/doors) rather than retrying.`;
 }
 
 /** Test-only. */

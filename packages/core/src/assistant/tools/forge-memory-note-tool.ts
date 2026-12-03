@@ -83,6 +83,7 @@ export const forgeMemoryNoteTool: ContextScopedMcpToolFactory = (ctx) => ({
       id: result.id,
       sourceRef,
       degraded: result.degraded,
+      ...(result.unavailable ? { unavailable: result.unavailable } : {}),
       landedOn: result.landedOn ?? null,
     };
   },
