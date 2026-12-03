@@ -134,14 +134,27 @@ const verdictOf = async (b: { token: string; runnerId: string }, over: Doc = {})
     }),
   )) as { verdict: Doc & { because: string }; work: Doc & { nudge: string } };
 
-const recordRelease = (issueIds: string[], version: string) =>
-  ok(
+/** Drops the design class `landedIssue` records, so the criteria read live again once the release shipped. */
+const unclassed = (issueId: string) =>
+  db.execute(sql`DELETE FROM issue_design_criteria WHERE issue_id = ${issueId}`);
+
+/**
+ * Records `version` over `issueIds`, then reads their criteria as live: the release closes an issue
+ * whose criteria are classed `code_property`, which owes no running build, and no class after is
+ * the shipped release reading them open (ISS-1549: a live criterion no verdict stands on is held at
+ * `awaiting_release` and never closes, so the closed-and-open state this file reads is seeded).
+ */
+const recordRelease = async (issueIds: string[], version: string) => {
+  const recorded = await ok(
     api(world.token, 'POST', `/api/projects/${world.projectId}/release-records`, {
       issueIds,
       version,
       account: ACCOUNT,
     }),
   );
+  for (const id of issueIds) await unclassed(id);
+  return recorded;
+};
 
 const judgedOn = (issueId: string, version: string) =>
   ok(
@@ -332,6 +345,7 @@ describe("ISS-1223: a criterion an owner's decision accepts on a named proof owe
         account: ACCOUNT,
       }),
     );
+    await unclassed(shipped);
     await laterLanding(LATER);
     return { b, shipped };
   }

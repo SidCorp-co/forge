@@ -13,6 +13,7 @@ import { replaceCriteria } from '../../src/issues/criteria/service.js';
 import { api, userToken } from './api.js';
 import {
   addProjectMember,
+  classAsCodeProperty,
   createTestProject,
   createTestUser,
   seedIssueStatus,
@@ -85,6 +86,7 @@ export async function landedIssue(
     id,
     statements.map((statement, i) => ({ n: i + 1, statement })),
   );
+  await classAsCodeProperty(world.projectId, world.ownerId, id);
   await ok(
     api(world.token, 'POST', `/api/issues/${id}/merge`, {
       target: BRANCH,
