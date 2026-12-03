@@ -9,6 +9,18 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.907] - 2026-12-03
+
+A release no longer closes unproven issues; room reply bars checked daily
+
+### Added
+
+- **Room reply rules are now counted every day.** Reply bars and case questions, including ones already answerable from the agent's sources, are checked daily: a first breach is recorded, a repeat reopens the owning issue.
+
+### Fixed
+
+- **A close can no longer pass over a live criterion nobody has judged.** The issue stays at awaiting release, whoever closes it, the release cut included, until its verdict is recorded on the running build or it is moved out.
+
 ## [0.4.0-dev.906] - 2026-12-03
 
 Forge keeps one case record per conversation, with seats, state and log
