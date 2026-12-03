@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.902] - 2026-12-03
+
+SSO code exchange accepts client ids with underscores
+
+### Fixed
+
+- **A support room's error notices go only to the project's technical channel.** The broken-room, failed-turn and offline lines and the Assistant-reports thread are never posted in a user room, and nothing is posted where no channel is set up.
+- **A failed OIDC code exchange no longer answers a 500.** client_secret_basic sends the client id with underscores intact, and a token-endpoint refusal redirects to sign-in naming the provider error code.
+
 ## [0.4.0-dev.901] - 2026-12-03
 
 SSO with basic-auth-only issuers, and room sandboxes stop logging the box out
