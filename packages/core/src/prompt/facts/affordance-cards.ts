@@ -347,8 +347,7 @@ export const AFFORDANCE_CARDS: readonly CapabilityCard[] = [
       'A design resting on another one is approved only once its base is approved at the revision it names.',
     ],
     example: { workflowId: '3d2b8c4e-1a5f-4e7d-9b6c-0f1e2d3c4b5a', revision: 3, issue: 'ISS-640' },
-    redFlag:
-      'Filing the build of a design before any revision of it is proposed.',
+    redFlag: 'Filing the build of a design before any revision of it is proposed.',
     family: 'design',
     audience: ['master', 'run', 'person'],
     scenarios: ['a finished draft design proposed for approval before its build'],

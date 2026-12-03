@@ -20,6 +20,7 @@ import {
   withdrawnDetail,
 } from './design.js';
 import { baseRefusals, standingBaseRefusal } from './design-bases.js';
+import { recordDecision } from './design-record.js';
 import { requirementKeysOf } from './design-requirements.js';
 import { designListReadingOf } from './design-standing.js';
 import { readMasterDecidesDesigns } from './owed-designs.js';
@@ -48,7 +49,6 @@ import {
   workflowHolding,
   workflowsOf,
 } from './store.js';
-import { recordDecision } from './design-record.js';
 import { type ProjectDesign, type ProjectDesigns, projectDesignOf } from './template-check.js';
 
 export interface WorkflowWriter {
@@ -353,7 +353,9 @@ export async function updateWorkflow(input: {
         designIssueId: drawnUnder,
         revision: next.revision,
         decision: 'approve',
-        reason: input.why?.trim() || 'the room agent edited this design; it is live at once, with no approver',
+        reason:
+          input.why?.trim() ||
+          'the room agent edited this design; it is live at once, with no approver',
         decider: writer,
       });
     }

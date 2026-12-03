@@ -225,8 +225,10 @@ describe('a room agent reads and edits a workflow design, and the edit is in the
     expect(String(out.unlogged)).toContain('nothing was written');
     expect((await revisions()).map((r) => r.revision)).toEqual([1, 2]);
   });
+});
 
-  it('hands a build run the room agent\'s edit at once, and a person\'s edit still goes to review', async () => {
+describe("a room agent's edit is live, a person's is reviewed", () => {
+  it("hands a build run the room agent's edit at once, and a person's edit still goes to review", async () => {
     const { linkBuild } = await import('../../src/workflows/store.js');
     const { givenAtDispatch } = await import('../../src/issues/dispatch-given.js');
     const { updateWorkflow, readDesignForAgent } = await import('../../src/workflows/index.js');
