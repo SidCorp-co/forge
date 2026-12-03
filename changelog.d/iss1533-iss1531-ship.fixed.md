@@ -1,1 +1,0 @@
-**The sign-in and room notice fixes folded under the unreleased 0.4.0-dev.902 now ship.** Single sign-on keeps underscores in the client id and names a provider refusal on the sign-in page; a room's error notices go only to the technical channel.

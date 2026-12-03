@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.903] - 2026-12-03
+
+SSO sign-in and quiet room error notices
+
+### Fixed
+
+- **The sign-in and room notice fixes folded under the unreleased 0.4.0-dev.902 now ship.** Single sign-on keeps underscores in the client id and names a provider refusal on the sign-in page; a room's error notices go only to the technical channel.
+
 ## [0.4.0-dev.902] - 2026-12-03
 
 SSO code exchange accepts client ids with underscores
