@@ -26,7 +26,12 @@ import {
   startQueue,
   testEnv,
 } from '../helpers/ecosystem-world.js';
-import { classAsCodeProperty, createTestProject, createTestUser, rows } from '../helpers/factories.js';
+import {
+  classAsCodeProperty,
+  createTestProject,
+  createTestUser,
+  rows,
+} from '../helpers/factories.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 
 const LIVE = {

@@ -43,6 +43,7 @@ import {
   ok,
   refusalsOf,
   seedLandedWorld,
+  shipUnjudged,
   statusOf,
   verdict,
   world,
@@ -100,11 +101,13 @@ async function agenfold(probe = false, promoted = false): Promise<void> {
 }
 
 const recordRelease = async (issueIds: string[], version: string) => {
-  const res = await api(world.token, 'POST', `/api/projects/${world.projectId}/release-records`, {
-    issueIds,
-    version,
-    account: ACCOUNT,
-  });
+  const res = await shipUnjudged(issueIds, () =>
+    api(world.token, 'POST', `/api/projects/${world.projectId}/release-records`, {
+      issueIds,
+      version,
+      account: ACCOUNT,
+    }),
+  );
   expect(res.status, JSON.stringify(res.body)).toBe(201);
 };
 

@@ -33,7 +33,15 @@ import { reopenOnFail } from '../../src/issues/fail-reopen.js';
 import { api } from '../helpers/api.js';
 import { rows, seedIssueStatus } from '../helpers/factories.js';
 import { agreedRequirement, bcOf, traced } from '../helpers/landed-requirement.js';
-import { F4, landedIssue, ok, seedLandedWorld, statusOf, world } from '../helpers/landed-world.js';
+import {
+  F4,
+  landedIssue,
+  ok,
+  seedLandedWorld,
+  shipUnjudged,
+  statusOf,
+  world,
+} from '../helpers/landed-world.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 
 const reads = vi.hoisted(() => ({ n: 0 }));
@@ -65,12 +73,14 @@ async function agenfold(): Promise<void> {
 }
 
 const recordRelease = (issueIds: string[], version: string) =>
-  ok(
-    api(world.token, 'POST', `/api/projects/${world.projectId}/release-records`, {
-      issueIds,
-      version,
-      account: ACCOUNT,
-    }),
+  shipUnjudged(issueIds, () =>
+    ok(
+      api(world.token, 'POST', `/api/projects/${world.projectId}/release-records`, {
+        issueIds,
+        version,
+        account: ACCOUNT,
+      }),
+    ),
   );
 
 type Verified = { level: string; proven: number; total: number };

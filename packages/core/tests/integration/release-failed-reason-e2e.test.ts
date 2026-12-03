@@ -29,6 +29,7 @@ import {
 import { api, userToken } from '../helpers/api.js';
 import {
   addProjectMember,
+  classAsCodeProperty,
   createTestDevice,
   createTestProject,
   createTestUser,
@@ -80,6 +81,16 @@ async function ownCut(token: string, projectId: string, version: string) {
   return { state: page.state, cut, why: cut.refusal ?? cut.abort ?? cut.failure ?? null };
 }
 
+/**
+ * A landed issue whose criteria are `code_property`: a release closes it, where a live criterion with
+ * no verdict is held at `awaiting_release` (ISS-1549).
+ */
+async function closable(...args: Parameters<typeof landedIssue>): Promise<string> {
+  const id = await landedIssue(...args);
+  await classAsCodeProperty(world.projectId, world.ownerId, id);
+  return id;
+}
+
 const runStatus = async (runId: string) => {
   const [row] = (await db.execute(
     sql`SELECT status FROM pipeline_runs WHERE id = ${runId}`,
@@ -123,8 +134,8 @@ describe('a recorded release none of whose issues will close (catalog-api 0.4.0,
   });
 
   async function failedRecord(): Promise<{ runId: string; done: string; stuck: string }> {
-    const done = await landedIssue(1, F4);
-    const stuck = await landedIssue(2, F4);
+    const done = await closable(1, F4);
+    const stuck = await closable(2, F4);
     await judgedAll(done, F4);
     await judgedAll(stuck, F4);
     await plantRefusedClose(done, stuck);
@@ -267,8 +278,8 @@ describe('a landing repaired by the earlier act, asked again (catalog-api ISS-34
   });
 
   it('settles its roster on the repeat: 200, repeated, the issue closed into 0.4.0', async () => {
-    const done = await landedIssue(1, F4);
-    const stuck = await landedIssue(2, F4);
+    const done = await closable(1, F4);
+    const stuck = await closable(2, F4);
     // closing none, the landing ends failed as 0.4.0 did; one closing any would ship (ISS-928)
     await plantRefusedClose(done, stuck);
     const res = await record([done, stuck], F4, { version: '0.4.0' });

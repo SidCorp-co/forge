@@ -28,7 +28,7 @@ import { sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { api } from '../helpers/api.js';
-import { bindTestRunner, createTestDevice } from '../helpers/factories.js';
+import { bindTestRunner, classAsCodeProperty, createTestDevice } from '../helpers/factories.js';
 import { agreedRequirement, traced } from '../helpers/landed-requirement.js';
 import {
   BRANCH,
@@ -44,6 +44,16 @@ import {
 } from '../helpers/landed-world.js';
 import { plantLiveBuild } from '../helpers/live-build.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
+
+/**
+ * A landed issue whose criteria are `code_property`: a release closes it, where a live criterion with
+ * no verdict is held at `awaiting_release` (ISS-1549).
+ */
+async function closable(...args: Parameters<typeof landedIssue>): Promise<string> {
+  const id = await landedIssue(...args);
+  await classAsCodeProperty(world.projectId, world.ownerId, id);
+  return id;
+}
 
 const reads = vi.hoisted(() => ({ n: 0 }));
 
@@ -129,7 +139,7 @@ const readOf = async (req: string) =>
 /** agenfold's REQ-11 at its first release: ISS-1 traces BC-1..3 and shipped in 0.76.0. */
 async function shippedAt076(): Promise<string> {
   const req = await agreedRequirement(BCS);
-  const issue = await landedIssue(1, F4);
+  const issue = await closable(1, F4);
   await traced(req, issue, 1, { 1: 'BC-1', 2: 'BC-2', 3: 'BC-3' });
   // the issue's own passes, at a commit that is not its landing: nothing on this project places
   // them (a pass at the landing F4 counts there, ISS-957)
@@ -213,13 +223,13 @@ describe('a project whose production names no commit counts verdicts on the rele
     const req = await shippedAt076();
     await ok(judge(req, 'BC-1', { kind: 'release', version: '0.76.0' }));
 
-    await recordRelease([await landedIssue(2, F4)], '0.77.0');
+    await recordRelease([await closable(2, F4)], '0.77.0');
     let [bc1] = (await readOf(req)).standing.coverage;
     expect(bc1?.verdict).toBe('passing');
     expect(bc1?.verdicts[0]?.identity).toBe('release 0.76.0, carried by live release 0.77.0');
 
     // a backfill recorded after it at a lower version: 0.77.0 stays live and still carries 0.76.0
-    await recordRelease([await landedIssue(3, F4)], '0.75.1');
+    await recordRelease([await closable(3, F4)], '0.75.1');
     [bc1] = (await readOf(req)).standing.coverage;
     expect(bc1?.verdict).toBe('passing');
     expect(bc1?.verdicts[0]?.identity).toBe('release 0.76.0, carried by live release 0.77.0');
@@ -333,13 +343,13 @@ describe('a traced issue criterion passed on the live release counts toward its 
     it(`counts three release passes on 1.46.1 where the issue shipped in ${shippedIn}, and asks no judge`, async () => {
       await agenfold();
       const req = await agreedRequirement([...BCS, 'A folded workspace reopens where it was']);
-      const issue = await landedIssue(28, F4);
+      const issue = await closable(28, F4);
       await traced(req, issue, 28, { 1: 'BC-1', 2: 'BC-2', 3: 'BC-4' });
       if (shippedIn === '1.46.0') {
         await recordRelease([issue], '1.46.0');
-        await recordRelease([await landedIssue(29, F4)], '1.46.1');
+        await recordRelease([await closable(29, F4)], '1.46.1');
       } else {
-        await recordRelease([await landedIssue(29, F4)], '1.46.0');
+        await recordRelease([await closable(29, F4)], '1.46.0');
         await recordRelease([issue], '1.46.1');
       }
       for (const n of [1, 2, 3]) await passOnRelease(issue, n, '1.46.1');

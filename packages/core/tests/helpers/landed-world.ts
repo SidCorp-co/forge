@@ -86,7 +86,6 @@ export async function landedIssue(
     id,
     statements.map((statement, i) => ({ n: i + 1, statement })),
   );
-  await classAsCodeProperty(world.projectId, world.ownerId, id);
   await ok(
     api(world.token, 'POST', `/api/issues/${id}/merge`, {
       target: BRANCH,
@@ -115,12 +114,14 @@ export async function judgedAll(issueId: string, commit: string) {
 }
 
 export const record = (issueIds: string[], commit: string, extra: Record<string, unknown> = {}) =>
-  api(world.token, 'POST', `/api/projects/${world.projectId}/release-records`, {
-    issueIds,
-    commit,
-    account: ACCOUNT,
-    ...extra,
-  });
+  shipUnjudged(issueIds, () =>
+    api(world.token, 'POST', `/api/projects/${world.projectId}/release-records`, {
+      issueIds,
+      commit,
+      account: ACCOUNT,
+      ...extra,
+    }),
+  );
 
 /** The record's readings, as the ledger keeps them and `GET …/release-records/:runId` answers. */
 export const readingsOf = (body: Record<string, unknown>) => (body.readings ?? []) as string[];
@@ -147,4 +148,40 @@ export async function laterLanding(commit: string, seq = 900): Promise<void> {
     VALUES (${randomUUID()}, ${world.projectId}, ${seq}, ${`issue ${seq}`}, 'closed', ${world.ownerId},
             now() + interval '1 minute', ${commit}, ${BRANCH})
   `);
+}
+
+/**
+ * Runs `ship` (a release record over `issueIds`) with every live criterion of them classed
+ * `code_property`, then puts each class back as it was (none, or what the test designed): a release
+ * closes no issue over a live criterion no verdict stands on (ISS-1549), so a test that reads the
+ * shipped-and-open state seeds it here.
+ */
+export async function shipUnjudged<T>(
+  issueIds: readonly string[],
+  ship: () => Promise<T>,
+): Promise<T> {
+  const kept: Array<{ id: string; designed: boolean; classes: Array<Record<string, unknown>> }> =
+    [];
+  for (const id of issueIds) {
+    const designs = (await db.execute(
+      sql`SELECT 1 AS x FROM issue_designs WHERE issue_id = ${id}`,
+    )) as unknown as unknown[];
+    const classes = (await db.execute(
+      sql`SELECT criterion_id, issue_id, criterion_class, pattern, proof FROM issue_design_criteria WHERE issue_id = ${id}`,
+    )) as unknown as Array<Record<string, unknown>>;
+    kept.push({ id, designed: designs.length > 0, classes });
+    await db.execute(sql`DELETE FROM issue_design_criteria WHERE issue_id = ${id}`);
+    await classAsCodeProperty(world.projectId, world.ownerId, id);
+  }
+  const done = await ship();
+  for (const { id, designed, classes } of kept) {
+    await db.execute(sql`DELETE FROM issue_design_criteria WHERE issue_id = ${id}`);
+    if (!designed) await db.execute(sql`DELETE FROM issue_designs WHERE issue_id = ${id}`);
+    for (const c of classes)
+      await db.execute(sql`
+        INSERT INTO issue_design_criteria (criterion_id, issue_id, criterion_class, pattern, proof)
+        VALUES (${c.criterion_id as string}, ${c.issue_id as string}, ${c.criterion_class as string},
+                ${(c.pattern as string | null) ?? null}, ${c.proof as string})`);
+  }
+  return done;
 }

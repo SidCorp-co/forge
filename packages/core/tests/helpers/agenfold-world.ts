@@ -10,7 +10,7 @@ import { sql } from 'drizzle-orm';
 import { expect } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { api } from './api.js';
-import { BRANCH, world } from './landed-world.js';
+import { BRANCH, shipUnjudged, world } from './landed-world.js';
 import { seedProjectDocument } from './release-world.js';
 
 /**
@@ -38,11 +38,13 @@ export async function agenfold(deployment: 'external' | 'onLand'): Promise<void>
 /** Records `version` shipped carrying `issueIds`, as agenfold's agent does, and arms the sweep. */
 export async function shipped(issueIds: string[], version: string): Promise<void> {
   await agenfold('external');
-  const res = await api(world.token, 'POST', `/api/projects/${world.projectId}/release-records`, {
-    issueIds,
-    version,
-    account: `agenfold-deploy shipped ${version}; /healthz reports ${version}.`,
-  });
+  const res = await shipUnjudged(issueIds, () =>
+    api(world.token, 'POST', `/api/projects/${world.projectId}/release-records`, {
+      issueIds,
+      version,
+      account: `agenfold-deploy shipped ${version}; /healthz reports ${version}.`,
+    }),
+  );
   expect(res.status, JSON.stringify(res.body)).toBe(201);
   await agenfold('onLand');
 }
