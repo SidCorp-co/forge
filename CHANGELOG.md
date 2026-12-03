@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.901] - 2026-12-03
+
+SSO with basic-auth-only issuers, and room sandboxes stop logging the box out
+
+### Fixed
+
+- **SSO sign-in works with an issuer that offers only client_secret_basic.** The token request now authenticates by the method discovery offers, basic first, and an issuer offering neither is refused by name.
+- **A room sandbox never refreshes the box login.** Its copy carries the access token only, a turn near expiry waits for the host to refresh, and its claude starts at the launcher's resolved path instead of failing under nsenter.
+
 ## [0.4.0-dev.900] - 2026-12-03
 
 A revised rule is served whole, and a decider's go is not asked again
