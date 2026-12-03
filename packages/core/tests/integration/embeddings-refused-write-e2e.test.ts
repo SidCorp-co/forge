@@ -56,7 +56,12 @@ async function refused<T>(run: () => Promise<T>): Promise<T> {
 describe('ISS-1548: a write the refused model could not embed names the model and the refusal', () => {
   it('answers a memory write degraded with the model and the refusal, and the row is stored', async () => {
     const res = await refused(() =>
-      write({ ...CURATED, source: 'note', sourceRef: 'iss1548/refused', textContent: 'a note qzx' }),
+      write({
+        ...CURATED,
+        source: 'note',
+        sourceRef: 'iss1548/refused',
+        textContent: 'a note qzx',
+      }),
     );
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     expect(res.body.degraded).toBe(true);
