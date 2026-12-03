@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { type CaseLogMessage, caseQuestionFactsOf } from '../cases/question-counts.js';
 import { productDebtOf } from './product-debt.js';
+import type { UnlinkedIdea } from './owner-ideas.js';
 import {
   type BarDayStore,
   caseBreaches,
@@ -137,6 +138,9 @@ const run = (
     projects: async () => ['p1'],
     rooms: async () => rooms,
     cases: async () => ({ perCase: [], questions: 0, readable: 0, readableCases: [] }),
+    records: async () => [],
+    ideas: async () => [],
+    handIdeas: async () => 0,
     store: m.store,
     debt: async () => productDebtOf(NO_DEBT),
     owners: async () => ['issue-a'],
@@ -221,5 +225,64 @@ describe('the daily run', () => {
       }),
     ).rejects.toThrow('planted read failure');
     expect(m.rows).toHaveLength(1);
+  });
+});
+
+// ISS-1541 (REQ-117 BC-5, BC-6): observe, then warn; neither rule sends an issue back, a repeat included.
+describe('the record bars in the daily run', () => {
+  const idea = (thread: string): UnlinkedIdea => ({
+    projectId: 'p1',
+    roomId: 'r1',
+    rid: 'owner-room',
+    conversationId: null,
+    thread,
+    messageId: `m-${thread}`,
+    at: new Date(Date.UTC(2026, 11, 1, 10)),
+  });
+
+  it('planted: a long quote in a record write goes red naming its rule and the record, and a repeat reopens nothing', async () => {
+    const m = memory();
+    const records: DailyBarsDeps['records'] = async () => [
+      { ref: 'REQ-9 BC-2', writer: 'author u1' },
+    ];
+    const first = await run(m, 3, [], { records });
+    expect(first.outcome.breaches.map((b) => [b.room, b.rule, b.stage])).toEqual([
+      ['records', 'quoted_utterance', 'observed'],
+    ]);
+    expect(m.rows).toHaveLength(1);
+    const second = await run(m, 4, [], { records });
+    expect(second.outcome.breaches.map((b) => b.stage)).toEqual(['observed']);
+    expect(second.reopened).toEqual([]);
+  });
+
+  it('planted: an owner idea with no record goes red naming its rule, hands the agent the owed idea, and reopens nothing', async () => {
+    const m = memory();
+    const handed: UnlinkedIdea[][] = [];
+    const asked: Date[] = [];
+    const deps: Partial<DailyBarsDeps> = {
+      ideas: async (_p, _from, before) => {
+        asked.push(before);
+        return [idea('t1'), idea('t2')];
+      },
+      handIdeas: async (list) => {
+        handed.push([...list]);
+        return list.length;
+      },
+    };
+    const first = await run(m, 3, [], deps);
+    expect(first.outcome.breaches.map((b) => [b.room, b.rule, b.stage])).toEqual([
+      ['owner-room', 'owner_idea_unlinked', 'observed'],
+    ]);
+    expect(handed[0]?.map((i) => i.thread)).toEqual(['t1', 't2']);
+    // Thursday 3 December at noon: one working day back is Wednesday noon
+    expect(asked[0]?.toISOString()).toBe('2026-12-02T12:00:00.000Z');
+    const second = await run(m, 4, [], deps);
+    expect(second.reopened).toEqual([]);
+  });
+
+  it('holds when nothing is quoted and no idea waits', async () => {
+    const m = memory();
+    const { outcome } = await run(m, 3, []);
+    expect(outcome.breaches).toEqual([]);
   });
 });

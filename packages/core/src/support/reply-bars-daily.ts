@@ -23,6 +23,21 @@ import { logger } from '../lib/logger.js';
 import { type ProductDebt, productDebtBreach } from './product-debt.js';
 import { readProductDebt } from './product-debt-read.js';
 import {
+  handIdeasOwed,
+  IDEA_LOOKBACK_DAYS,
+  type IDEA_RULE,
+  ideaFindings,
+  readUnlinkedIdeas,
+  type UnlinkedIdea,
+  workingDayCutoff,
+} from './owner-ideas.js';
+import {
+  type QUOTE_RULE,
+  type QuotedRecord,
+  quoteFinding,
+  readQuotedRecords,
+} from './record-bars.js';
+import {
   type BarBreach,
   barBreaches,
   type RoomReplyMetrics,
@@ -43,7 +58,18 @@ export type DailyRule =
   | BarBreach['rule']
   | 'questions_per_case'
   | 'readable_question'
-  | 'product_debt';
+  | 'product_debt'
+  | typeof QUOTE_RULE
+  | typeof IDEA_RULE;
+/**
+ * The rules that observe and warn and never send an issue back, a repeat included (ISS-1541): product
+ * debt is owed work the room agent is handed (ISS-1544), not a reply bar.
+ */
+const OBSERVE_ONLY: ReadonlySet<DailyRule> = new Set<DailyRule>([
+  'quoted_utterance',
+  'owner_idea_unlinked',
+  'product_debt',
+]);
 export interface DailyBreach {
   room: string;
   rule: DailyRule;
@@ -92,6 +118,12 @@ export interface DailyBarsDeps {
   projects?: (since: Date, until: Date) => Promise<string[]>;
   rooms?: (projectId: string, since: Date, until: Date) => Promise<RoomReplyMetrics[]>;
   cases?: (projectId: string, since: Date, until: Date) => Promise<CaseQuestionFacts>;
+  /** The record writes of the day carrying a long quote (`record-bars.ts`). */
+  records?: (projectId: string, since: Date, until: Date) => Promise<QuotedRecord[]>;
+  /** The owner messages a working day old with no record (`owner-ideas.ts`). */
+  ideas?: (projectId: string, from: Date, before: Date) => Promise<UnlinkedIdea[]>;
+  /** Hands the agent each owed idea in its thread. */
+  handIdeas?: (ideas: readonly UnlinkedIdea[]) => Promise<number>;
   store?: BarDayStore;
   /** The project's product debt (ISS-1544): recorded each day it is above zero, never a reopen. */
   debt?: (projectId: string) => Promise<ProductDebt>;
@@ -206,19 +238,29 @@ export async function runDailyBars(deps: DailyBarsDeps = {}): Promise<DailyBarsO
       );
       const facts = await (deps.cases ?? readCaseQuestionFacts)(projectId, since, until);
       const debt = productDebtBreach(await (deps.debt ?? readProductDebt)(projectId));
+      const quoted = quoteFinding(
+        await (deps.records ?? readQuotedRecords)(projectId, since, until),
+      );
+      const ideas = await (deps.ideas ?? readUnlinkedIdeas)(
+        projectId,
+        new Date(until.getTime() - IDEA_LOOKBACK_DAYS * DAY_MS),
+        workingDayCutoff(until),
+      );
       const found: DailyBreach[] = [
         ...barBreaches(rooms),
         ...caseBreaches(facts),
         ...(debt ? [debt] : []),
+        ...(quoted ? [quoted] : []),
+        ...ideaFindings(ideas),
       ];
+      if (ideas.length > 0) await (deps.handIdeas ?? handIdeasOwed)(ideas);
       for (const b of found) {
         const key = { projectId, room: b.room, rule: b.rule, day };
         if (await store.exists(key)) {
           out.skipped += 1;
           continue;
         }
-        // product debt is owed work the room agent is handed, not a reply bar: it never reopens an issue
-        const repeat = b.rule === 'product_debt' ? false : await store.brokeBefore(key);
+        const repeat = !OBSERVE_ONLY.has(b.rule) && (await store.brokeBefore(key));
         const reopened: string[] = [];
         if (repeat) {
           const reopen = deps.reopen ?? supportReplay().reopenOnCheckFail;

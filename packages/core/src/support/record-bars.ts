@@ -1,0 +1,141 @@
+// A long quoted utterance of a person in a record write is a finding (ISS-1541, REQ-117 BC-5,
+// REQ-113: no verbatim quotes of a person in records). A requirement criterion, a knowledge entry or a
+// memory holds LOGIC: what is wanted, the rule, the fact. When a write carries what a person said
+// word for word, the input was kept in place of the logic it states, and the writer is owed a rewrite.
+// Observe, then warn: the daily run (`reply-bars-daily.ts`) records the finding by its rule and the
+// records, and logs it; no write is refused or held, and a repeat sends no issue back (the quote bar
+// is `observeOnly`). Counts and record keys only: the finding never carries the quote.
+
+import { and, eq, gte, isNull, lt } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { knowledgeEntries } from '../db/schema-knowledge.js';
+import { memories } from '../db/schema-memory.js';
+import {
+  requirementCriteria,
+  requirementRevisions,
+  requirements,
+} from '../db/schema-requirements.js';
+
+/**
+ * A quoted span is LONG past this many words. The short quotes records keep on purpose (a term's name
+ * and who said it, a rule's key phrase) run a few words; twenty is a whole sentence, which is what a
+ * person says and a record states in its own words.
+ */
+export const LONG_QUOTE_WORDS = 20;
+/** The rule a long quote is named under, and the room the daily rows file records under. */
+export const QUOTE_RULE = 'quoted_utterance';
+export const RECORDS_ROOM = 'records';
+/** How many record keys a finding names before it counts the rest. */
+const NAMED = 5;
+
+const words = (s: string): number => s.split(/\s+/).filter(Boolean).length;
+
+/**
+ * Whether `text` carries a span in double quotes (straight, curly or guillemets) or a markdown
+ * blockquote of more than `LONG_QUOTE_WORDS` words. Code (fenced or inline) is no quote.
+ */
+export function hasLongQuote(text: string): boolean {
+  const plain = text.replace(/```[\s\S]*?```/g, ' ').replace(/`[^`\n]*`/g, ' ');
+  for (const m of plain.matchAll(/"([^"]+)"|“([^”]+)”|«([^»]+)»/g)) {
+    if (words(m[1] ?? m[2] ?? m[3] ?? '') > LONG_QUOTE_WORDS) return true;
+  }
+  let run = 0;
+  for (const line of plain.split('\n')) {
+    run = /^\s*>/.test(line) ? run + words(line.replace(/^\s*>+/, '')) : 0;
+    if (run > LONG_QUOTE_WORDS) return true;
+  }
+  return false;
+}
+
+/** One record write holding a long quote: what it is, and who wrote it where the record says. */
+export interface QuotedRecord {
+  ref: string;
+  writer: string | null;
+}
+
+/** The record writes of `projectId` in `[since, until)` that carry a long quote. */
+export async function readQuotedRecords(
+  projectId: string,
+  since: Date,
+  until: Date,
+): Promise<QuotedRecord[]> {
+  const out: QuotedRecord[] = [];
+  const criteria = await db
+    .select({
+      seq: requirements.reqSeq,
+      code: requirementCriteria.code,
+      body: requirementCriteria.body,
+      author: requirementRevisions.authorId,
+    })
+    .from(requirementCriteria)
+    .innerJoin(requirements, eq(requirements.id, requirementCriteria.requirementId))
+    .leftJoin(
+      requirementRevisions,
+      and(
+        eq(requirementRevisions.requirementId, requirementCriteria.requirementId),
+        eq(requirementRevisions.revision, requirementCriteria.sinceRevision),
+      ),
+    )
+    .where(
+      and(
+        eq(requirements.projectId, projectId),
+        gte(requirementCriteria.createdAt, since),
+        lt(requirementCriteria.createdAt, until),
+      ),
+    );
+  for (const c of criteria) {
+    if (hasLongQuote(c.body)) {
+      out.push({ ref: `REQ-${c.seq} ${c.code}`, writer: c.author ? `author ${c.author}` : null });
+    }
+  }
+  const entries = await db
+    .select({
+      slug: knowledgeEntries.slug,
+      body: knowledgeEntries.body,
+      by: knowledgeEntries.authoredBy,
+    })
+    .from(knowledgeEntries)
+    .where(
+      and(
+        eq(knowledgeEntries.projectId, projectId),
+        isNull(knowledgeEntries.archivedAt),
+        gte(knowledgeEntries.updatedAt, since),
+        lt(knowledgeEntries.updatedAt, until),
+      ),
+    );
+  for (const e of entries) {
+    if (hasLongQuote(e.body)) out.push({ ref: `knowledge ${e.slug}`, writer: e.by });
+  }
+  const notes = await db
+    .select({ source: memories.source, ref: memories.sourceRef, text: memories.textContent })
+    .from(memories)
+    .where(
+      and(
+        eq(memories.projectId, projectId),
+        isNull(memories.archivedAt),
+        gte(memories.updatedAt, since),
+        lt(memories.updatedAt, until),
+      ),
+    );
+  for (const n of notes) {
+    if (hasLongQuote(n.text)) out.push({ ref: `memory ${n.source}:${n.ref}`, writer: null });
+  }
+  return out;
+}
+
+/** The finding for a day's quoted records, or null where none carries one. */
+export function quoteFinding(
+  records: readonly QuotedRecord[],
+): { room: string; rule: typeof QUOTE_RULE; detail: string } | null {
+  if (records.length === 0) return null;
+  const named = records
+    .slice(0, NAMED)
+    .map((r) => (r.writer ? `${r.ref} (${r.writer})` : r.ref))
+    .join(', ');
+  const more = records.length > NAMED ? ` and ${records.length - NAMED} more` : '';
+  return {
+    room: RECORDS_ROOM,
+    rule: QUOTE_RULE,
+    detail: `${records.length} record write(s) carry a quoted span over ${LONG_QUOTE_WORDS} words, the bar is none; each is owed a rewrite as logic in the writer's own words: ${named}${more}`,
+  };
+}
