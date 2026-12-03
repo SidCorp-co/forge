@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.900] - 2026-12-03
+
+A revised rule is served whole, and a decider's go is not asked again
+
+### Changed
+
+- **A release go already given is not asked for again.** After a decider's or the owner's go, the door reply, release hold and cards say it is recorded and the release goes on once its deploy is confirmed.
+- **A revised rule must now be served whole.** A test reads the room guide, cards and opening, failing when old wording stays or a requirement is lost; the reply and releases cards regain "served version", "(dated)" and "not done".
+
 ## [0.4.0-dev.899] - 2026-12-02
 
 Every release now leaves a room-agent replay record
