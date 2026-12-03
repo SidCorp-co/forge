@@ -20,11 +20,12 @@ export const KEEP_ACT_CARDS = {
       },
       {
         when: 'the kept note handed in a turn names a case like this one',
-        do: 'read it against what the person says now, and answer from it where it covers the case under its scope; where it no longer holds, keep the corrected one under the same topic',
+        do: 'answer from it in your own words where it covers the case under its scope, reasoning anew only where none does; where it no longer holds, keep the corrected one under the same topic',
       },
     ],
     practice: [
       'One topic is one summary: the same topic rewrites it, so correct rather than add a twin.',
+      'A summary is an answer only once the person confirmed the result or a live read showed it: send confirmedBy person with their message id as confirmation, or live_read with what it showed; without, it stays a lead.',
       'Never keep a secret, a person’s private data or a guess: a fact you checked, its scope and when to check it again.',
     ],
     example: {

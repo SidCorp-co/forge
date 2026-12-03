@@ -19,6 +19,59 @@ export const SUPPORT_KEPT_PREFIX = "case-";
 export const SUPPORT_KEPT_NOTE_MAX_ENTRIES = 3;
 export const SUPPORT_KEPT_NOTE_MAX_CHARS = 3000;
 
+/**
+ * What makes a summary reusable (ISS-1535, validate before remembering): a person confirmed the
+ * result in the thread, or a live read showed it. Core writes this mark as the body's last line only
+ * where the claim holds; the agent's own text never carries it (`learned` is refused one).
+ */
+export const SUPPORT_REUSABLE_MARK = "[reusable:";
+export const SUPPORT_CONFIRMED_BY = ["person", "live_read"] as const;
+
+/** The mark line a confirmed summary ends with, naming who confirmed it, on what and when. */
+export function reusableMarkLine(
+	by: (typeof SUPPORT_CONFIRMED_BY)[number],
+	evidence: string,
+	day: string,
+): string {
+	return `${SUPPORT_REUSABLE_MARK} confirmed by ${by === "person" ? "the person" : "a live read"} (${evidence}), ${day}]`;
+}
+
+/**
+ * Why a keep request's confirmation cannot stand, by name, or null where it is whole: the pair is sent
+ * together, and `learned` never carries core's own mark. Read by the keep act, which refuses it.
+ */
+export function keepConfirmationFault(v: {
+	learned: string;
+	confirmedBy?: string | undefined;
+	confirmation?: string | undefined;
+}): { path: string; detail: string } | null {
+	if (v.confirmedBy && !v.confirmation) {
+		return {
+			path: "/confirmation",
+			detail:
+				"confirmedBy names its confirmation: their confirming message id, or what the live read showed",
+		};
+	}
+	if (v.confirmation && !v.confirmedBy) {
+		return {
+			path: "/confirmedBy",
+			detail:
+				"confirmation says what confirmed it: send confirmedBy person or live_read",
+		};
+	}
+	if (v.learned.includes(SUPPORT_REUSABLE_MARK)) {
+		return {
+			path: "/learned",
+			detail: `${SUPPORT_REUSABLE_MARK} is core's mark of a confirmed summary: leave it out and send confirmedBy with its confirmation`,
+		};
+	}
+	return null;
+}
+
+/** Whether a kept summary's body carries core's mark: reusable, not a lead. */
+export const isReusableSummary = (body: string): boolean =>
+	body.split("\n").some((l) => l.startsWith(SUPPORT_REUSABLE_MARK));
+
 /** What a summary is about: the project, a recurring technical problem, or a user. */
 export const SUPPORT_KEEP_ABOUT = ["project", "problem", "user"] as const;
 
@@ -62,5 +115,20 @@ export const supportKeepRequestSchema = z.strictObject({
 		.min(1)
 		.max(KNOWLEDGE_RECHECK_WHEN_MAX)
 		.describe("the change that means it needs checking again"),
+	confirmedBy: z
+		.enum(SUPPORT_CONFIRMED_BY)
+		.optional()
+		.describe(
+			"person: they confirmed the result in this thread; live_read: a read this turn showed it. Without it the summary is a lead, never handed as an answer",
+		),
+	confirmation: z
+		.string()
+		.trim()
+		.min(1)
+		.max(200)
+		.optional()
+		.describe(
+			"with person, the id of their confirming message; with live_read, what the read showed",
+		),
 });
 export type SupportKeepRequest = z.infer<typeof supportKeepRequestSchema>;

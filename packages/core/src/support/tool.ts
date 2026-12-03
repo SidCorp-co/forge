@@ -317,6 +317,8 @@ const inputSchema = z.strictObject({
   ...supportCaseSayRequestSchema.omit({ project: true, title: true, body: true }).partial().shape,
   after: supportCaseWaitRequestSchema.shape.after.optional(),
   body: supportCaseSayRequestSchema.shape.body.optional(),
+  confirmedBy: supportKeepRequestSchema.shape.confirmedBy,
+  confirmation: supportKeepRequestSchema.shape.confirmation,
   // the one secret door's slot, its environment and key widened to what other acts take too
   ...SECRET_LINK_TOOL_FIELDS,
   emoji: supportReactRequestSchema.shape.emoji.optional(),

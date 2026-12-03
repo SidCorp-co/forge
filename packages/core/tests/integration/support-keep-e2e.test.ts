@@ -5,6 +5,7 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
+import { reuseHitsPerCase } from '../../src/support/case-reuse.js';
 import { rows } from '../helpers/factories.js';
 import { AgentWorld } from '../helpers/support-agent-world.js';
 import { code } from '../helpers/support-channel.js';
@@ -15,6 +16,7 @@ import { code } from '../helpers/support-channel.js';
 // @direct-test-of packages/core/src/support/kept-cases.ts
 // @direct-test-of packages/core/src/support/dispatch.ts
 // @direct-test-of packages/contracts/src/support-keep.ts
+// @direct-test-of packages/core/src/support/case-reuse.ts
 //
 // ISS-1485 (REQ-107 BC-5; owner ruling 2026-11-28): the room agent's own reads fell from 8 a day to 0
 // or 1 on AdminHub because what it learned was kept nowhere it read again. It now keeps a summary
@@ -81,6 +83,43 @@ describe('a room agent keeps what it learned and is handed it when a later turn 
       w.stand.say(w.stand.bob, '@babo how do I change my shop opening hours?'),
     );
     expect(unrelated.turn.text).not.toContain('case-export-size-column');
+  });
+
+  it('offers the summary as a lead while no one confirmed it, and as the answer once one did (ISS-1535 C)', async () => {
+    // planted: the summary kept above carries no confirmation, so it is a lead, never settled
+    const lead = await w.hear(() =>
+      w.stand.say(w.stand.bob, '@babo the CSV export drops the size column once more'),
+    );
+    expect(lead.turn.text).toContain('Unconfirmed leads');
+    let wrong: Record<string, unknown> = {};
+    let right: Record<string, unknown> = {};
+    await w.hear(
+      () => w.stand.say(w.stand.alice, '@babo yes the export is fixed, thank you'),
+      async (_t, act, message) => {
+        const { thread, message: said } = message();
+        wrong = await act({
+          ...keep(thread),
+          confirmedBy: 'person',
+          confirmation: 'nosuchmessage',
+        });
+        right = await act({ ...keep(thread), confirmedBy: 'person', confirmation: said });
+        await act({ action: 'silent', thread, message: said, reason: 'test' });
+      },
+    );
+    expect(wrong).toMatchObject({ reusable: false });
+    expect(right).toMatchObject({ reusable: true });
+    const settled = await w.hear(() =>
+      w.stand.say(w.stand.bob, '@babo the CSV export drops the size column yet again'),
+    );
+    expect(settled.turn.text).toContain('reuse before reasoning');
+    expect(settled.turn.text).not.toContain('Unconfirmed leads');
+    expect(settled.turn.text).toContain('[reusable: confirmed by the person');
+    const hits = await reuseHitsPerCase(w.projectId, new Date(Date.now() - 3_600_000));
+    expect(hits).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ record: 'case-export-size-column', source: 'case', hits: 1 }),
+      ]),
+    );
   });
 
   it('never rewrites an entry a person wrote, naming why (negative)', async () => {

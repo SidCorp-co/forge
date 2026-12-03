@@ -19,7 +19,7 @@ export function mountKeepSessionRoutes(app: Hono<{ Variables: AuthVars }>): void
     SESSION_ONLY,
     strictBody(
       supportKeepRequestSchema,
-      '{ thread, topic, concerns, title, learned, scope, recheckWhen, project? }',
+      '{ thread, topic, concerns, title, learned, scope, recheckWhen, confirmedBy?, confirmation?, project? }',
     ),
     (c) => act(c, c.req.valid('param').id, { action: 'keep', ...c.req.valid('json') }),
   );
