@@ -9,6 +9,16 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.911] - 2026-12-03
+
+Room turns settle per case, product debt shows, voided verdicts no longer close issues
+
+### Fixed
+
+- **A release no longer closes an issue over verdicts its reopen voided.** A pass, short or fail recorded before the issue's last reopen now counts as no verdict, so unjudged criteria and a pending decision hold the close.
+- **The project status names every unheld rule and shows product debt.** The unheld list no longer stops at 25; a `productDebt` section gives the share of work linked to a requirement and its counts while debt stands.
+- **A workflow design read shows why and the from-to change of every revision.** A person's design write takes an optional why, kept beside who and when; revisions written before it keep none.
+
 ## [0.4.0-dev.910] - 2026-12-03
 
 Close guards hold on pending decisions; room agent edits workflows; product debt counted
