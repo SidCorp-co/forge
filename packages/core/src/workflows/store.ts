@@ -197,6 +197,8 @@ export interface StoredDesign {
   /** `reason` as said where Forge composed it; null where the decider wrote it. */
   reasonSays: Said | null;
   designIssueId: string | null;
+  /** Why the writer changed the design; null on a revision written before it was kept. */
+  changeReason: string | null;
 }
 
 export const designColumns = {
@@ -212,6 +214,7 @@ export const designColumns = {
   reason: projectWorkflowDesigns.reason,
   reasonSays: projectWorkflowDesigns.reasonSays,
   designIssueId: projectWorkflowDesigns.designIssueId,
+  changeReason: projectWorkflowDesigns.changeReason,
 };
 
 /**
@@ -315,6 +318,8 @@ export async function insertDesign(
     userId: string;
     /** The issue the design is drawn under, named or inherited by the caller (`designIssueToInherit`). */
     designIssueId: string | null;
+    /** Why the writer changed the design, where it said. */
+    why?: string | null;
   },
 ): Promise<void> {
   await tx.insert(projectWorkflowDesigns).values({
@@ -323,6 +328,7 @@ export async function insertDesign(
     document: input.document,
     proposedByUser: input.userId,
     designIssueId: input.designIssueId,
+    changeReason: input.why ?? null,
   });
 }
 

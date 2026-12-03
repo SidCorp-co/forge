@@ -1844,6 +1844,16 @@
     "on": "2026-11-16",
     "by": "ISS-1251"
   },
+  "support.workflow": {
+    "hash": "fcbc1908a3ef45cd",
+    "on": "2026-12-03",
+    "by": "ISS-1545"
+  },
+  "support.workflow_edit": {
+    "hash": "6f7a8b3c1fff9e52",
+    "on": "2026-12-03",
+    "by": "ISS-1545"
+  },
   "uploads.fetch": {
     "hash": "0622c27cd0f46a4f",
     "on": "2026-11-16",

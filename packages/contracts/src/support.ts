@@ -970,6 +970,9 @@ export const SUPPORT_ACTIONS = [
 	// the live state of the project's work, read fresh, and the acts that keep it moving (ISS-1516)
 	"system",
 	"keep_moving",
+	// the project's workflow designs read with the log of their revisions, and a change written with why (ISS-1545)
+	"workflow",
+	"workflow_edit",
 ] as const;
 
 /** The kinds of slot the one secret door opens (ISS-1348). */

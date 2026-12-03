@@ -73,6 +73,7 @@ import { mountSecretPageRoutes } from './secret-page-routes.js';
 import { mountRedactRoute } from './secret-redact.js';
 import { act, SESSION_ONLY } from './session-door.js';
 import { mountTermSessionRoutes } from './term-routes.js';
+import { mountWorkflowSessionRoutes } from './workflow-routes.js';
 import { supportTurnsOf } from './turns.js';
 
 /**
@@ -486,6 +487,7 @@ mountMasterAskRoutes(supportRoutes);
 mountReferenceSessionRoutes(supportRoutes);
 mountTermSessionRoutes(supportRoutes);
 mountKeepSessionRoutes(supportRoutes);
+mountWorkflowSessionRoutes(supportRoutes);
 mountLookSessionRoutes(supportRoutes);
 mountReactSessionRoutes(supportRoutes);
 mountFileSessionRoutes(supportRoutes);

@@ -180,6 +180,8 @@ export async function designView(
       decidedByName: d.decidedKind === 'kernel' ? KERNEL_DECIDER_NAME : name(d.decidedByUser),
       decidedAt: d.decidedAt?.toISOString() ?? null,
       reason: d.reason,
+      // why the writer changed the design, kept beside who and when (REQ-116 BC-3)
+      why: d.changeReason,
       // Forge's own sentence by key; a decider's words as they wrote them
       says: { reason: d.reasonSays ?? (d.reason ? verbatim(d.reason) : null) },
       state: revisionStateOf(d, head),

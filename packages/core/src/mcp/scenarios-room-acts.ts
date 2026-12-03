@@ -99,6 +99,26 @@ export const ROOM_ACT_SCENARIOS: readonly CardScenario[] = [
     teaches: [/support\.keep \{ thread, topic/i, /One topic is one summary/i],
   },
   {
+    name: 'a flow’s change asked about in the room and answered without its log',
+    card: 'support.workflow',
+    source:
+      'REQ-116 BC-1 and BC-3 (ISS-1545): a design’s edits were kept as no log a room agent could read, so what changed and why could only be answered from memory',
+    situation: 'a person asks what changed in a flow, who changed it and why',
+    bad: 'answered from memory of how the flow used to work, with no read of the design or its log',
+    good: 'read support.workflow { flow } this turn and answer from its log: who, when, why, and what the entry changed',
+    teaches: [/support\.workflow \{ flow \}/, /log you read this turn|never from an earlier turn/i],
+  },
+  {
+    name: 'a flow’s logic changed in the room and left for the master to draw',
+    card: 'support.workflow_edit',
+    source:
+      'REQ-116 BC-1 and BC-2 (ISS-1545): the room agent had no tool to edit a design, so a change to a flow’s logic waited for the master to redraw it and propose it',
+    situation: 'the case decides a step of a flow changes, and the design is the project’s to edit',
+    bad: 'told the room the master will redraw the design and propose it, and wrote nothing',
+    good: 'read the design, write the whole change with support.workflow_edit { thread, flow, baseRevision, document, why }, then say it is made and waits on its approver',
+    teaches: [/support\.workflow_edit \{ thread, flow, baseRevision/, /you call no propose/i],
+  },
+  {
     name: 'a user cannot find the menu item the agent said appears',
     card: 'support.look',
     source:

@@ -224,6 +224,8 @@ export async function updateWorkflow(input: {
   /** The issue a write that proposes the design again is drawn under; absent, it is inherited while
    *  that issue is still work, and the write is refused where it is closed or dropped. */
   issue?: string | undefined;
+  /** Why the design changed, kept on the revision this write draws (`design-log.ts`); absent, none is kept. */
+  why?: string | undefined;
 }): Promise<WorkflowOutcome> {
   const { projectId, id, writer, baseRevision, raw } = input;
   await assertWriter(writer, projectId);
@@ -323,6 +325,7 @@ export async function updateWorkflow(input: {
         document: doc,
         userId: writer.userId,
         designIssueId: drawing.issueId,
+        why: input.why?.trim() || null,
       });
     }
     if (waiting !== null) {

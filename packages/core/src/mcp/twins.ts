@@ -63,6 +63,8 @@ const SUPPORT_SESSION_ROUTES = {
   file_text: 'file-texts',
   system: 'systems',
   keep_moving: 'keep-moving',
+  workflow: 'workflows',
+  workflow_edit: 'workflow-edits',
   decide: 'decisions',
   approve: 'approvals',
   feedback: 'feedback',

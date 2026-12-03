@@ -82,6 +82,9 @@ export const projectWorkflowDesigns = pgTable(
     // the issue the design is drawn under, named by its proposer: a return reopens it so its
     // master revises the design, and it is never a build link, which would make it wait on itself
     designIssueId: uuid('design_issue_id').references(() => issues.id, { onDelete: 'set null' }),
+    // why the writer changed the design (REQ-116 BC-3), beside `proposedBy`, `proposedAt` and the document:
+    // null on a revision written before it was kept
+    changeReason: text('change_reason'),
   },
   (t) => ({
     pk: primaryKey({ columns: [t.workflowId, t.revision] }),

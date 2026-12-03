@@ -58,4 +58,7 @@ export const SHARED_ACTS = new Set<SupportActInput['action']>([
   // and reads the live state of its project's work, and keeps that work moving (ISS-1516)
   'system',
   'keep_moving',
+  // and reads its project's workflow designs with the log of their revisions, and edits one with why (ISS-1545)
+  'workflow',
+  'workflow_edit',
 ]);

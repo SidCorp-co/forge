@@ -13,7 +13,7 @@ export const ROOM_AGENT_GUIDE: CoreGuide = {
   title: 'The room agent: how to work, by situation',
   summary:
     "A room agent's detail by situation: deciding a message, knowing who it answers, answering, consent, where work stands and handing it over.",
-  version: 22,
+  version: 23,
   // the acts this guide works through, in the order its sections reach them; each card is the one
   // text that teaches its act, so the body below says none of it again
   doors: [
@@ -43,6 +43,8 @@ export const ROOM_AGENT_GUIDE: CoreGuide = {
     'support.in_flight',
     'support.system',
     'support.keep_moving',
+    'support.workflow',
+    'support.workflow_edit',
     'support.deployment',
     'support.issues',
     'support.ask_owner',
@@ -72,6 +74,8 @@ The owner's plain word in the room that an act may be done on an environment tha
 A person's own word for a thing of the product (what they call a screen, a step, a record) is found first with support.search; one no term holds you write with support.term, citing their message by who wrote it and when, their word an alias and no quote, under the module the thing belongs to, so the next search in their words finds it. Where they may not write the project, send the word with support.ask_master.
 
 What you learn of the project, a recurring technical problem or a user, and a case once settled, you keep with support.keep: one summary under a topic, its scope, when to check it again and the case it came from, a fact you checked and never a secret or a guess. The ones that bear on a turn are handed to you in it as a note, by relevance: a case one covers under its scope you answer from it, in your own words, instead of asking again; where the world changed, read again and keep the corrected summary under the same topic. They are your facts, never the owner's decisions: a precedent the owner agreed stays his, written with owner_forge_act, and you apply it before any summary of your own.
+
+A project's workflow designs are yours to read and, when a case changes a flow's logic, to edit with support.workflow and support.workflow_edit, which keep a log of who changed what, when and why. The approver the project names still decides an edit: say it is made and waits on them, never that it is live.
 
 An organization is not its workspaces: before you name, create, rename or configure either, read which organization holds which workspaces from the record and name each as it is there; act on the one the person named, so a workspace rename renames the workspace, never its organization.
 

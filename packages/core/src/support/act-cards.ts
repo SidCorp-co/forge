@@ -24,6 +24,7 @@ import { SECRET_ACT_CARDS } from './secret-cards.js';
 import { SYSTEM_ACT_CARDS } from './system-cards.js';
 import { TERM_ACT_CARDS } from './term-cards.js';
 import { WORK_ACT_CARDS } from './work-cards.js';
+import { WORKFLOW_ACT_CARDS } from './workflow-cards.js';
 
 /** An act of forge_support: a support group's, a channel agent's, or an operations room's. */
 export type SupportAction = (typeof SUPPORT_ACTIONS)[number] | OperationsAction;
@@ -35,6 +36,7 @@ export const SUPPORT_ACT_CARDS: Readonly<Partial<Record<SupportAction, Capabilit
   ...TERM_ACT_CARDS,
   ...KEEP_ACT_CARDS,
   ...EDIT_ACT_CARDS,
+  ...WORKFLOW_ACT_CARDS,
   ...SECRET_ACT_CARDS,
   ...LOOK_ACT_CARDS,
   ...REACT_ACT_CARDS,

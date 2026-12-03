@@ -83,6 +83,12 @@ import { inFlightOf } from './shared-picture.js';
 import { linkMember } from './speaker-link.js';
 import type { RoomRow } from './store.js';
 import { raiseTechnical } from './technical-channel.js';
+import {
+  type WorkflowActInput,
+  type WorkflowEditActInput,
+  workflowAct,
+  workflowEditAct,
+} from './workflow-act.js';
 import { TOP_LEVEL } from './thread.js';
 import { noteSessionAct } from './turn-acts.js';
 import { turnOfRequest } from './turn-of-act.js';
@@ -201,6 +207,8 @@ export type SupportActInput =
   | ({ action: 'owner_forge_act' } & SupportForgeActRequest)
   | ReferenceActInput
   | OwnActInput
+  | WorkflowActInput
+  | WorkflowEditActInput
   | LookActInput
   | ReactActInput
   | RenderActInput
@@ -442,6 +450,10 @@ async function act(
     case 'keep':
     case 'edit':
       return ownAct(room, input);
+    case 'workflow':
+      return workflowAct(room, input);
+    case 'workflow_edit':
+      return workflowEditAct(room, input);
     case 'look':
       return lookAct(room, input);
     case 'react':
