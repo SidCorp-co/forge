@@ -1,8 +1,8 @@
 import { createOpenAICompatible, type OpenAICompatibleProvider } from '@ai-sdk/openai-compatible';
 import { APICallError, embedMany, RetryError } from 'ai';
+import { recordEmbeddingsOk, recordEmbeddingsRefusal } from '../../lib/embeddings-status.js';
 import { logger } from '../../lib/logger.js';
 import { openAiCompatBaseUrl } from '../../lib/openai-compat-url.js';
-import { recordEmbeddingsOk, recordEmbeddingsRefusal } from './embeddings-status.js';
 
 /**
  * OpenAI-compatible embeddings client (`POST {base}/v1/embeddings`) over the AI SDK, which owns the

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { EmbeddingsClient, EmbeddingUnavailableError } from './embeddings-client.js';
 import {
   embeddingsRefusal,
   embeddingsUnavailableText,
   resetEmbeddingsStatus,
-} from './embeddings-status.js';
+} from '../../lib/embeddings-status.js';
+import { EmbeddingsClient, EmbeddingUnavailableError } from './embeddings-client.js';
 
 const gateway = (status: number, body: unknown): typeof fetch =>
   (async () =>

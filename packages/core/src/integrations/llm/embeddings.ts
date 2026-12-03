@@ -1,11 +1,11 @@
 import { type EgressScope, egressRefused, egressScoped } from '../../lib/data-egress.js';
+import { recordEmbeddingsRefusal } from '../../lib/embeddings-status.js';
 import { env } from '../../lib/env.js';
 import {
   type EmbedDetailed,
   EmbeddingsClient,
   EmbeddingUnavailableError,
 } from './embeddings-client.js';
-import { recordEmbeddingsRefusal } from './embeddings-status.js';
 
 /** What `embed` needs of a client; the real one and a test's stand-in both fit. */
 interface EmbeddingsPort {
@@ -108,8 +108,3 @@ export async function embedBatch(scope: EgressScope, texts: string[]): Promise<n
 }
 
 export { EMBEDDING_UNAVAILABLE, EmbeddingUnavailableError } from './embeddings-client.js';
-export {
-  embeddingsRefusal,
-  embeddingsUnavailableText,
-  recordEmbeddingsRefusal,
-} from './embeddings-status.js';

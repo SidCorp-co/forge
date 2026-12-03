@@ -1,5 +1,7 @@
+import { sql } from 'drizzle-orm';
 import type postgres from 'postgres';
 import { RefusalError } from '../lib/refusal.js';
+import { db } from './client.js';
 
 /**
  * Re-embeds the stored vectors at a new model's dimension (ISS-1548), as a step of the migrate
@@ -225,4 +227,12 @@ async function markItemsForRewrite(sql: postgres.Sql, target: ReembedTarget): Pr
       `ALTER TABLE item_embeddings ALTER COLUMN embedding TYPE vector(${target.dim}) USING NULL`,
     );
   });
+}
+
+/** The dimension of the column the boot checks `EMBEDDINGS_DIM` against: `memories.embedding`, read where it lives. */
+export async function storedEmbeddingDim(): Promise<number | null> {
+  const [row] = await db.execute<{ typmod: number }>(
+    sql`SELECT atttypmod AS typmod FROM pg_attribute WHERE attrelid = to_regclass('public.memories') AND attname = 'embedding' AND NOT attisdropped`,
+  );
+  return row ? Number(row.typmod) : null;
 }

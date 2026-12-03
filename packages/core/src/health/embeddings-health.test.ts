@@ -7,7 +7,7 @@ vi.mock('../lib/ws-listening.js', () => ({ isWsListening: () => true }));
 
 const { readEmbeddingsHealth } = await import('./service.js');
 const { recordEmbeddingsRefusal, resetEmbeddingsStatus } = await import(
-  '../integrations/llm/embeddings-status.js'
+  '../lib/embeddings-status.js'
 );
 
 describe('ISS-1548: health names a refused embeddings model', () => {

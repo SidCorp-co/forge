@@ -3,7 +3,6 @@
 import './error-tracking-init.js';
 import { createServer, type Server as HttpServer } from 'node:http';
 import { serve } from '@hono/node-server';
-import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import pkg from '../package.json' with { type: 'json' };
 import { provideAgreementsPorts } from './agreements/index.js';
@@ -30,6 +29,7 @@ import { logUnprovenPatPeppers } from './credentials/pat.js';
 import { recordTokenPluginVersion } from './credentials/pat-plugin-version.js';
 import { provideCredentialsPorts } from './credentials/ports.js';
 import { closeDb, db } from './db/client.js';
+import { storedEmbeddingDim } from './db/reembed-vectors.js';
 import { needsYouViewerOf, readNeedsYouDecisions } from './development/index.js';
 import { recordDevicePluginVersion } from './devices/index.js';
 import {
@@ -413,10 +413,7 @@ if (isMain) {
 
   // the column's own width, read where it lives: the re-embed step of the migrate process
   // (`db/reembed-vectors.ts`) changes it, so a compile-time constant would refuse the result
-  const [stored] = await db.execute<{ typmod: number }>(
-    sql`SELECT atttypmod AS typmod FROM pg_attribute WHERE attrelid = to_regclass('public.memories') AND attname = 'embedding' AND NOT attisdropped`,
-  );
-  const storedDim = stored ? Number(stored.typmod) : null;
+  const storedDim = await storedEmbeddingDim();
   if (storedDim !== env.EMBEDDINGS_DIM) {
     throw new Error(
       `EMBEDDINGS_DIM=${env.EMBEDDINGS_DIM} does not match the memories.embedding column dimension (${storedDim}). Changing the embedding dimension takes EMBEDDINGS_REEMBED_MODEL and EMBEDDINGS_REEMBED_DIM on the migrate step, which re-embeds every stored vector.`,

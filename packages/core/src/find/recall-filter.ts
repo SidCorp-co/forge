@@ -4,8 +4,8 @@
 // strategy is taken: the door ranks every search one way, its keyword and dense arms fused by rank.
 
 import type { FindType } from '@forge/contracts/find';
-import { embeddingsUnavailableText } from '../integrations/llm/index.js';
 import type { ProjectReader } from '../lib/authz.js';
+import { embeddingsUnavailableText } from '../lib/embeddings-status.js';
 import { clampTopK } from '../lib/search-fusion.js';
 import type { KnowledgeRecallHit } from './arms-knowledge.js';
 import type { MemoryFound } from './arms-memory.js';

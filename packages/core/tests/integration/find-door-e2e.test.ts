@@ -373,7 +373,7 @@ describe('criterion 4: a hit reads as the map reads it', () => {
 describe('ISS-1548: a refused embeddings model is named, never an empty answer', () => {
   it('answers a find, and the memory search, degraded and naming the model and its refusal', async () => {
     const { recordEmbeddingsRefusal, resetEmbeddingsStatus } = await import(
-      '../../src/integrations/llm/embeddings-status.js'
+      '../../src/lib/embeddings-status.js'
     );
     gateway.refuses = true;
     recordEmbeddingsRefusal('gm/gemini-embedding-001', '400: no_credentials');

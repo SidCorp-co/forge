@@ -7,8 +7,8 @@ import { inArray, sql } from 'drizzle-orm';
 import pkg from '../../package.json' with { type: 'json' };
 import { db } from '../db/client.js';
 import { agentSessions, projects, runners } from '../db/schema.js';
-import { embeddingsConfigured, embeddingsRefusal } from '../integrations/llm/index.js';
 import { countInFlightByRunner } from '../jobs/index.js';
+import { embeddingsRefusal } from '../lib/embeddings-status.js';
 import { env } from '../lib/env.js';
 import { isWsListening } from '../lib/ws-listening.js';
 import { isBossStarted } from '../queue/boss.js';
@@ -55,7 +55,10 @@ export function readEmbeddingsHealth(): {
       since: refused.at,
     };
   }
-  return { status: embeddingsConfigured() ? 'ok' : 'not_configured', model: env.EMBEDDINGS_MODEL };
+  return {
+    status: env.EMBEDDINGS_BASE_URL && env.EMBEDDINGS_API_KEY ? 'ok' : 'not_configured',
+    model: env.EMBEDDINGS_MODEL,
+  };
 }
 
 type OpsRunner = {

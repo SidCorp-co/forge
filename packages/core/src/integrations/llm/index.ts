@@ -12,8 +12,6 @@ export {
   embed,
   embedBatch,
   embeddingsConfigured,
-  embeddingsRefusal,
-  embeddingsUnavailableText,
   embedQuery,
   embedWithModel,
 } from './embeddings.js';
@@ -24,6 +22,7 @@ export {
   fastModelConfigured,
   fastModelName,
 } from './fast-model.js';
+export { reembedEmbedder } from './reembed-embedder.js';
 export type {
   ChatContentPart,
   ChatMessage,

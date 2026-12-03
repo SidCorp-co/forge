@@ -5,8 +5,8 @@
 // value. No strategy is taken, and core's issue copies are the door's issue type, never a memory hit.
 
 import type { MemoryAuthoredSource } from '@forge/contracts/memory';
-import { embeddingsUnavailableText } from '../integrations/llm/index.js';
 import type { ProjectReader } from '../lib/authz.js';
+import { embeddingsUnavailableText } from '../lib/embeddings-status.js';
 import { env } from '../lib/env.js';
 import { clampTopK } from '../lib/search-fusion.js';
 import type { MemoryFound } from './arms-memory.js';
