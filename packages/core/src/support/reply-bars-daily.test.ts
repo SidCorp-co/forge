@@ -1,0 +1,209 @@
+// @direct-test-of packages/core/src/support/reply-bars-daily.ts
+// @direct-test-of packages/core/src/cases/question-counts.ts
+// ISS-1540 (REQ-117 BC-3): each rule's breach is planted and seen red naming its room and rule; the first
+// breach is recorded, a repeat reopens, and the same day run twice does nothing the second time.
+import { describe, expect, it } from 'vitest';
+import { type CaseLogMessage, caseQuestionFactsOf } from '../cases/question-counts.js';
+import {
+  type BarDayStore,
+  caseBreaches,
+  type DailyBarsDeps,
+  runDailyBars,
+} from './reply-bars-daily.js';
+import type { RoomReplyMetrics } from './reply-metrics.js';
+
+const T = (h: number) => new Date(Date.UTC(2026, 11, 3, h));
+const msg = (seq: number, role: string, move: string, body: string, h = 5): CaseLogMessage => ({
+  seq,
+  role,
+  move,
+  body,
+  at: T(h),
+});
+const WINDOW: [Date, Date] = [
+  new Date(Date.UTC(2026, 11, 2, 12)),
+  new Date(Date.UTC(2026, 11, 3, 12)),
+];
+
+describe('the case counts', () => {
+  it('counts questions per case and none for a say', () => {
+    const logs = new Map([
+      [
+        'c1',
+        [
+          msg(1, 'room_agent', 'wait', 'Which one?'),
+          msg(2, 'master', 'say', 'This one.'),
+          msg(3, 'room_agent', 'wait', 'And then?'),
+        ],
+      ],
+      ['c2', [msg(1, 'room_agent', 'say', 'No question mark here')]],
+    ]);
+    const f = caseQuestionFactsOf(logs, ...WINDOW, new Set());
+    expect(f.perCase).toEqual([{ caseId: 'c1', questions: 2 }]);
+    expect(f.readable).toBe(0);
+  });
+
+  it('a question whose every key an earlier message already states is readable; one with a key nobody stated, or none, is not', () => {
+    const logs = new Map([
+      [
+        'c1',
+        [
+          msg(1, 'master', 'say', 'ISS-1500 shipped in 0.14.0.', 4),
+          msg(2, 'room_agent', 'wait', 'Did ISS-1500 ship in 0.14.0?'),
+          msg(3, 'room_agent', 'wait', 'Did ISS-1501 ship?'),
+          msg(4, 'room_agent', 'wait', 'Is it done?'),
+        ],
+      ],
+    ]);
+    const f = caseQuestionFactsOf(logs, ...WINDOW, new Set());
+    expect(f).toMatchObject({ questions: 3, readable: 1, readableCases: ['c1'] });
+    const withKnowledge = caseQuestionFactsOf(logs, ...WINDOW, new Set(['iss-1501']));
+    expect(withKnowledge.readable).toBe(2);
+  });
+
+  it('planted: each case rule goes red naming its rule', () => {
+    const logs = new Map([
+      ['c1', [1, 2, 3, 4].map((i) => msg(i, 'room_agent', 'wait', `Question ${i}?`))],
+    ]);
+    const rules = caseBreaches(caseQuestionFactsOf(logs, ...WINDOW, new Set())).map((b) => b.rule);
+    expect(rules).toEqual(['questions_per_case']);
+    const readable = new Map([
+      [
+        'c1',
+        [
+          msg(1, 'master', 'say', 'REQ-9 is approved', 4),
+          msg(2, 'room_agent', 'wait', 'Is REQ-9 approved?'),
+        ],
+      ],
+    ]);
+    expect(
+      caseBreaches(caseQuestionFactsOf(readable, ...WINDOW, new Set())).map((b) => b.rule),
+    ).toEqual(['readable_question']);
+  });
+});
+
+const ROOM = (over: Partial<RoomReplyMetrics> = {}): RoomReplyMetrics => ({
+  room: 'room-a',
+  replies: 10,
+  medianLength: 100,
+  p90Length: 200,
+  overLong: 0,
+  shareOverLong: 0,
+  screenAnswers: 0,
+  screenAnswersWithImage: 0,
+  images: 0,
+  maxBurst: 1,
+  hedged: 0,
+  ledgered: 0,
+  ...over,
+});
+
+function memory() {
+  const rows: { room: string; rule: string; day: string; stage: string; reopened: string[] }[] = [];
+  const store: BarDayStore = {
+    exists: async (p) =>
+      rows.some((r) => r.room === p.room && r.rule === p.rule && r.day === p.day),
+    brokeBefore: async (p) =>
+      rows.some((r) => r.room === p.room && r.rule === p.rule && r.day < p.day),
+    save: async (p) => void rows.push(p),
+  };
+  return { rows, store };
+}
+
+const run = (
+  m: ReturnType<typeof memory>,
+  day: number,
+  rooms: RoomReplyMetrics[],
+  extra: Partial<DailyBarsDeps> = {},
+) => {
+  const reopened: string[] = [];
+  return runDailyBars({
+    now: () => new Date(Date.UTC(2026, 11, day, 12)),
+    projects: async () => ['p1'],
+    rooms: async () => rooms,
+    cases: async () => ({ perCase: [], questions: 0, readable: 0, readableCases: [] }),
+    store: m.store,
+    owners: async () => ['issue-a'],
+    reopen: async ({ issueId }) => {
+      reopened.push(issueId);
+      return 'reopened';
+    },
+    ...extra,
+  }).then((outcome) => ({ outcome, reopened }));
+};
+
+describe('the daily run', () => {
+  it('a room that holds its bars is recorded nowhere', async () => {
+    const m = memory();
+    const { outcome, reopened } = await run(m, 3, [ROOM()]);
+    expect(outcome.breaches).toEqual([]);
+    expect(m.rows).toEqual([]);
+    expect(reopened).toEqual([]);
+  });
+
+  it('planted: each reply bar goes red naming its room and rule, observed the first day', async () => {
+    const m = memory();
+    const { outcome, reopened } = await run(m, 3, [
+      ROOM({ medianLength: 400, shareOverLong: 0.5, overLong: 5, ledgered: 2, maxBurst: 3 }),
+    ]);
+    expect(outcome.breaches.map((b) => [b.room, b.rule, b.stage]).sort()).toEqual([
+      ['room-a', 'burst', 'observed'],
+      ['room-a', 'ledger_text', 'observed'],
+      ['room-a', 'median_length', 'observed'],
+      ['room-a', 'over_long', 'observed'],
+    ]);
+    expect(reopened).toEqual([]);
+  });
+
+  it('a repeat reopens the owning issue; the same day run again does nothing', async () => {
+    const m = memory();
+    await run(m, 3, [ROOM({ ledgered: 1 })]);
+    const second = await run(m, 4, [ROOM({ ledgered: 1 })]);
+    expect(second.outcome.breaches).toEqual([
+      {
+        projectId: 'p1',
+        room: 'room-a',
+        rule: 'ledger_text',
+        stage: 'reopened',
+        reopened: ['issue-a'],
+      },
+    ]);
+    expect(second.reopened).toEqual(['issue-a']);
+    const again = await run(m, 4, [ROOM({ ledgered: 1 })]);
+    expect(again.outcome.breaches).toEqual([]);
+    expect(again.outcome.skipped).toBe(1);
+    expect(again.reopened).toEqual([]);
+    expect(m.rows).toHaveLength(2);
+  });
+
+  it('a case count breach goes through the same ladder under the cases room', async () => {
+    const m = memory();
+    const cases: DailyBarsDeps['cases'] = async () => ({
+      perCase: [{ caseId: 'c1', questions: 5 }],
+      questions: 5,
+      readable: 1,
+      readableCases: ['c1'],
+    });
+    const first = await run(m, 3, [], { cases });
+    expect(first.outcome.breaches.map((b) => [b.room, b.rule, b.stage])).toEqual([
+      ['cases', 'questions_per_case', 'observed'],
+      ['cases', 'readable_question', 'observed'],
+    ]);
+    const second = await run(m, 5, [], { cases });
+    expect(second.reopened).toEqual(['issue-a', 'issue-a']);
+  });
+
+  it('a project that cannot be read is logged and the error thrown after the rest ran', async () => {
+    const m = memory();
+    await expect(
+      run(m, 3, [ROOM({ ledgered: 1 })], {
+        projects: async () => ['bad', 'p1'],
+        rooms: async (p) => {
+          if (p === 'bad') throw new Error('planted read failure');
+          return [ROOM({ ledgered: 1 })];
+        },
+      }),
+    ).rejects.toThrow('planted read failure');
+    expect(m.rows).toHaveLength(1);
+  });
+});

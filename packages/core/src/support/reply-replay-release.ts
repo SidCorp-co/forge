@@ -17,6 +17,7 @@ import { db } from '../db/client.js';
 import { issues } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
 import { consume } from '../outbox/index.js';
+import { runDailyBars } from './reply-bars-daily.js';
 import {
   barBreaches,
   breachLine,
@@ -115,10 +116,16 @@ export async function exportReplayThreads(deps: ReplayDeps = {}): Promise<Thread
 /**
  * The daily timer's run (`timer-registry.ts`): real room threads kept as redacted replay fixtures in
  * core's storage, and the releases shipped in the last three days that no replay row names, said in the
- * log: a release the handler never saw is a silence this makes visible.
+ * log: a release the handler never saw is a silence this makes visible. It then counts the reply bars
+ * and the case counts of the last day per room (`reply-bars-daily.ts`, ISS-1540).
  */
 export async function replayExport(): Promise<void> {
   await exportAndNameUnseen();
+  const bars = await runDailyBars();
+  logger.info(
+    { day: bars.day, breaches: bars.breaches.length, skipped: bars.skipped },
+    'support: the daily reply bars ran',
+  );
 }
 
 /** `replayExport` with its deps handed in, for a test. */

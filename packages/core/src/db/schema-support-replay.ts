@@ -7,6 +7,7 @@
 import { sql } from 'drizzle-orm';
 import {
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -81,6 +82,38 @@ export const supportReplayChecks = pgTable(
     verdictChk: check(
       'support_replay_checks_verdict_chk',
       sql`${t.verdict} IN ('pass', 'fail', 'not_run', 'not_required', 'error')`,
+    ),
+  }),
+);
+
+/** What a daily breach did: recorded and shown, or (a repeat) sent the owning issues back. */
+export const REPLY_BAR_STAGES = ['observed', 'reopened'] as const;
+
+/**
+ * One reply bar or case count a room broke on one day (ISS-1540): the first is `observed`, a repeat inside
+ * fourteen days is `reopened` with the issues it sent back. One row per project, room, rule and day, so a
+ * rerun of the same day writes nothing. Holds counts and the rule's words, never a message.
+ */
+export const supportReplyBarDays = pgTable(
+  'support_reply_bar_days',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    room: text('room').notNull(),
+    rule: text('rule').notNull(),
+    day: date('day').notNull(),
+    detail: text('detail').notNull(),
+    stage: text('stage', { enum: REPLY_BAR_STAGES }).notNull(),
+    reopened: uuid('reopened').array().notNull().default(sql`'{}'::uuid[]`),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    dayUq: uniqueIndex('support_reply_bar_days_day_uq').on(t.projectId, t.room, t.rule, t.day),
+    stageChk: check(
+      'support_reply_bar_days_stage_chk',
+      sql`${t.stage} IN ('observed', 'reopened')`,
     ),
   }),
 );
