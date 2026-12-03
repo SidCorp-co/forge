@@ -17,6 +17,20 @@ function insecureAllowed(issuer: URL): boolean {
   return issuer.protocol === 'http:' && (env.NODE_ENV === 'development' || env.NODE_ENV === 'test');
 }
 
+/**
+ * The token endpoint's client authentication, read from discovery: basic when offered or when the
+ * issuer lists nothing (the OIDC default), else post; an issuer offering neither is refused by name.
+ */
+function clientAuthFor(cfg: ProviderConfig, offered: string[] | undefined): client.ClientAuth {
+  if (!offered || offered.includes('client_secret_basic')) {
+    return client.ClientSecretBasic(cfg.clientSecret);
+  }
+  if (offered.includes('client_secret_post')) return client.ClientSecretPost(cfg.clientSecret);
+  throw new Error(
+    `oidc: provider ${cfg.id} offers token_endpoint_auth_methods_supported [${offered.join(', ')}]; Forge authenticates with client_secret_basic or client_secret_post`,
+  );
+}
+
 /** Discovery, held for an hour per provider; a failed discovery is not held. */
 function configFor(cfg: ProviderConfig): Promise<client.Configuration> {
   if (!cfg.issuerUrl) {
@@ -27,13 +41,16 @@ function configFor(cfg: ProviderConfig): Promise<client.Configuration> {
   if (hit && Date.now() - hit.fetchedAt < DISCOVERY_TTL_MS) return hit.config;
 
   const issuer = new URL(cfg.issuerUrl);
-  const config = client.discovery(
-    issuer,
-    cfg.clientId,
-    undefined,
-    client.ClientSecretPost(cfg.clientSecret),
-    insecureAllowed(issuer) ? { execute: [client.allowInsecureRequests] } : undefined,
-  );
+  const options = insecureAllowed(issuer) ? { execute: [client.allowInsecureRequests] } : undefined;
+  const config = client
+    .discovery(issuer, cfg.clientId, undefined, client.None(), options)
+    .then((found) => {
+      const metadata = found.serverMetadata();
+      const auth = clientAuthFor(cfg, metadata.token_endpoint_auth_methods_supported);
+      const configured = new client.Configuration(metadata, cfg.clientId, undefined, auth);
+      if (options) client.allowInsecureRequests(configured);
+      return configured;
+    });
   configs.set(key, { config, fetchedAt: Date.now() });
   config.catch(() => configs.delete(key));
   return config;
