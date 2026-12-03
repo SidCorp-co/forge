@@ -280,7 +280,7 @@ function rulesOf(entries: UpsertKnowledgeInput[]): { projectId: string; slug: st
  */
 function typeWarnings(input: UpsertKnowledgeInput): CurationWarning[] {
   if (!owesProvenance(input.kind)) return [];
-  return [...anchorWarnings(input), ...typeOwed(input)];
+  return [...typeOwed(input), ...anchorWarnings(input)];
 }
 
 /**

@@ -16,7 +16,8 @@ import { addProjectMember, createTestProject, createTestUser } from '../helpers/
 const w = { projectId: '', admin: '' };
 const own = (slug: string) => `/api/projects/${w.projectId}/knowledge/${slug}`;
 const fresh = async () =>
-  (await api(w.admin, 'GET', `/api/projects/${w.projectId}/source-freshness`)).body as SourceFreshness;
+  (await api(w.admin, 'GET', `/api/projects/${w.projectId}/source-freshness`))
+    .body as unknown as SourceFreshness;
 const ANCHORED = {
   kind: 'reference',
   title: 'Anchored',

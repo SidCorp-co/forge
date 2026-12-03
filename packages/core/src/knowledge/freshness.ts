@@ -139,7 +139,9 @@ export function freshnessOf(
     oldestStaleDays: ages.length > 0 ? Math.max(...ages) : null,
     withoutAnchor: items.filter((i) => i.rule === SOURCE_ANCHOR_RULE).length,
     unverified,
-    items: items.sort((a, b) => (b.ageDays ?? -1) - (a.ageDays ?? -1) || a.ref.localeCompare(b.ref)),
+    items: items.sort(
+      (a, b) => (b.ageDays ?? -1) - (a.ageDays ?? -1) || a.ref.localeCompare(b.ref),
+    ),
   };
 }
 

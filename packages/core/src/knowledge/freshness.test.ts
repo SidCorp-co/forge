@@ -41,14 +41,25 @@ describe('freshnessOf', () => {
     expect(f.servedWhileStale).toBe(1);
     expect(f.oldestStaleDays).toBe(10);
     expect(f.unverified).toBe(1);
-    expect(f.items[0]).toMatchObject({ rule: 'stale_source_owes_recheck', by: 'ISS-9', ageDays: 10 });
+    expect(f.items[0]).toMatchObject({
+      rule: 'stale_source_owes_recheck',
+      by: 'ISS-9',
+      ageDays: 10,
+    });
   });
 
   it('names a source with no anchor and a lesson with none, without counting them stale', () => {
     const f = freshnessOf(
       [entry({ source: 'the owner said so', recheckWhen: 'when things change' })],
       [
-        { number: 4, status: 'approved', anchor: null, invalidAt: null, invalidBy: null, approvedAt: null },
+        {
+          number: 4,
+          status: 'approved',
+          anchor: null,
+          invalidAt: null,
+          invalidBy: null,
+          approvedAt: null,
+        },
         {
           number: 5,
           status: 'held',
