@@ -1760,14 +1760,14 @@
     "by": "ISS-1489"
   },
   "support.releases": {
-    "hash": "f78ed7936cbf3ca1",
-    "on": "2026-11-30",
-    "by": "ISS-1502"
+    "hash": "3e0bbe39d2e89154",
+    "on": "2026-12-03",
+    "by": "ISS-1508"
   },
   "support.reply": {
-    "hash": "059d63b0a1dbd8ca",
-    "on": "2026-12-02",
-    "by": "ISS-1522"
+    "hash": "44c046ae70cf1c2b",
+    "on": "2026-12-03",
+    "by": "ISS-1508"
   },
   "support.requirements": {
     "hash": "793ed91dbfb6b6d7",

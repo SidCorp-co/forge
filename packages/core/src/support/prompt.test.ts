@@ -441,8 +441,8 @@ describe('the room brief is a map of situations', () => {
       expect(line).toMatch(/^- When [^:]+: /);
     }
     // 5,000 until ISS-1328 c5 (FB-742) added the show-how line and a link exception: 5,153; 5,200
-    // until ISS-1480's dead-tools line, which only the brief can teach
-    expect(brief.length).toBeLessThan(5_550);
+    // until ISS-1480's dead-tools line; 5,550 until ISS-1508 gave back "not done" (12 characters)
+    expect(brief.length).toBeLessThan(5_560);
     expect(ROOM_AGENT_GUIDE.body).toContain('### Reading a message');
   });
 

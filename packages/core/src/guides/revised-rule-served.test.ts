@@ -32,7 +32,7 @@ type RevisedRule = {
 };
 
 /** Every way the served rule is wrong on these surfaces, each naming the rule and the surface. */
-export function revisedRuleViolations(rule: RevisedRule, surfaces: Surface[]): string[] {
+function revisedRuleViolations(rule: RevisedRule, surfaces: Surface[]): string[] {
   const out: string[] = [];
   for (const s of surfaces) {
     const text = flat(s.text);
@@ -71,9 +71,12 @@ const servedRoomSurfaces = (): Surface[] => [
   { name: 'card support.audit', text: ROOM_ACT_CARDS.audit.practice.join(' ') },
   {
     name: 'opening',
-    text: agentOpening({ projectName: 'P', product: null, channels: ['g1'], ownerMode: false }).join(
-      ' ',
-    ),
+    text: agentOpening({
+      projectName: 'P',
+      product: null,
+      channels: ['g1'],
+      ownerMode: false,
+    }).join(' '),
   },
 ];
 
@@ -102,12 +105,13 @@ const ASKED_NOT_RUNNING: RevisedRule = {
         'else not confirmed now',
         'an act only asked for (a deploy requested) is said as asked',
         'never “is deploying” or “is live”',
+        'Each step names who, never “em”',
       ],
     },
     {
       surface: 'card support.releases',
       requirements: [
-        'an act only asked for (a deploy requested) is said as asked, never running',
+        'an act only asked for is said as asked, never running',
         'name each not done or not confirmed',
       ],
     },
@@ -128,7 +132,10 @@ describe('a revised rule is served whole on every applicable surface (ISS-1508, 
   it('goes red naming the rule and surface when the old sentence is left beside the new one', () => {
     const planted = servedRoomSurfaces().map((s) =>
       s.name === 'guide room-agent'
-        ? { ...s, text: `${s.text} If you have not read it, say plainly you have not confirmed now.` }
+        ? {
+            ...s,
+            text: `${s.text} If you have not read it, say plainly you have not confirmed now.`,
+          }
         : s,
     );
     expect(revisedRuleViolations(ASKED_NOT_RUNNING, planted)).toEqual([
