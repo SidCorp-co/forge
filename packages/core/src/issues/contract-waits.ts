@@ -3,8 +3,8 @@
  * `contract-first`): the store, the dispatch gate every door asks, and the settle the approving
  * transaction writes.
  *
- * One predicate (`db/schema-contract-waits.ts:contractWaitUnsettledSql`), asked the ways the design
- * gate is (`workflows/build-gate.ts`): the admissible list leaves a held issue out, a run session or
+ * One predicate (`db/schema-contract-waits.ts:contractWaitUnsettledSql`), asked the ways the dispatch
+ * gates are: the admissible list leaves a held issue out, a run session or
  * a pool job over it is refused by name (CONTRACT_WAIT_UNSETTLED), and a queued job names it as its
  * dispatch gate. A wait is released by the version approval's own transaction, never by a poll.
  */

@@ -93,10 +93,6 @@ const WITHHELD_ACT: Record<
 > = {
   POLICY_UNDECLARED: { who: 'admins', act: say('issues.standing.act.declarePolicy') },
   POLICY_STATE_UNDECLARED: { who: 'admins', act: say('issues.standing.act.declarePolicyState') },
-  WORKFLOW_DESIGN_NOT_APPROVED: {
-    who: say('issues.standing.who.designApprover'),
-    act: say('issues.standing.act.approveDesign'),
-  },
   CONTRACT_WAIT_UNSETTLED: {
     who: say('issues.standing.who.contractProvider'),
     act: say('issues.standing.act.approveContract'),

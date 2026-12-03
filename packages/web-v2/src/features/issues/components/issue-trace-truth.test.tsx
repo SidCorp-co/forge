@@ -76,7 +76,7 @@ describe("the issue rail's requirement traces (REQ-11 BC-3)", () => {
 describe("the rail's workflow, release and lease rows (REQ-11 BC-3)", () => {
   it("names the workflow it builds, the release that shipped it, and leaves out what it lacks", () => {
     rail(row.standing, {
-      buildsWorkflow: { workflowId: "w1", flow: "issue-delivery", title: "Issue to release", designStatus: "approved", dispatchable: true },
+      buildsWorkflow: { workflowId: "w1", flow: "issue-delivery", title: "Issue to release", designStatus: "approved" },
       shippedIn: { version: "0.4.0-dev.223", at: AT },
     });
     expect(screen.getByRole("link", { name: "Issue to release" })).toHaveAttribute("href", "/projects/forge/workflows/issue-delivery");
@@ -129,7 +129,7 @@ describe("the rail's workflow, release and lease rows (REQ-11 BC-3)", () => {
 
   it("reads the built workflow's head status, which is what dispatch reads", () => {
     rail(row.standing, {
-      buildsWorkflow: { workflowId: "w1", flow: "issue-delivery", title: "Issue to release", designStatus: "returned", dispatchable: false },
+      buildsWorkflow: { workflowId: "w1", flow: "issue-delivery", title: "Issue to release", designStatus: "returned" },
     });
     expect(screen.getByTestId("rail-workflow")).toHaveTextContent("Returned");
   });

@@ -16,7 +16,6 @@ import {
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { readRunIssues } from '../issues/index.js';
-import { isRefusal, RefusalError } from '../lib/refusal.js';
 import { utf16String } from '../lib/utf16-string.js';
 import { type DeviceVars, requireDevice } from '../middleware/require-device.js';
 import { strictBody, zValidator } from '../middleware/zod-validator.js';
@@ -80,29 +79,17 @@ deviceRunSessionRoutes.post(
   zValidator('json', runSessionBodySchema),
   async (c) => {
     const body = c.req.valid('json');
-    try {
-      const session = await openRunSession({
-        deviceId: c.get('device').id,
-        projectId: body.projectId,
-        issueKeys: body.issueKeys,
-        ...(body.requirement ? { requirement: body.requirement } : {}),
-        name: body.name,
-        boxRunId: body.runId,
-        ...(body.gate ? { gate: body.gate } : {}),
-        ...(body.role ? { role: body.role } : {}),
-      });
-      return c.json(session);
-    } catch (err) {
-      // The refusal IS the deliverable here: a box told only that the open
-      // failed retries against the same holder until the lease lapses.
-      if (isRefusal(err, 'WORKFLOW_DESIGN_NOT_APPROVED')) {
-        throw new RefusalError(
-          err.refusals.map(({ code, detail }) => ({ code, path: '/issueKeys', detail })),
-          'RUN_SESSION_REFUSED',
-        );
-      }
-      throw err;
-    }
+    const session = await openRunSession({
+      deviceId: c.get('device').id,
+      projectId: body.projectId,
+      issueKeys: body.issueKeys,
+      ...(body.requirement ? { requirement: body.requirement } : {}),
+      name: body.name,
+      boxRunId: body.runId,
+      ...(body.gate ? { gate: body.gate } : {}),
+      ...(body.role ? { role: body.role } : {}),
+    });
+    return c.json(session);
   },
 );
 

@@ -314,8 +314,8 @@ export interface IssueDetail extends IssueRow {
   /** On a project with no production environment, the landing that closed it: no version, nothing
    *  deployed; null where none did, absent from an older core. */
   landedIn?: { branch: string; commit: string; at: string } | null;
-  /** The workflow this issue builds (`workflows/build-gate.ts:buildsWorkflowOf`); null where none. */
-  buildsWorkflow?: { workflowId: string; flow: string; title: string; designStatus: DesignStatus | null; dispatchable: boolean } | null;
+  /** The workflow this issue builds (`workflows/build-link.ts:buildsWorkflowOf`); null where none. */
+  buildsWorkflow?: { workflowId: string; flow: string; title: string; designStatus: DesignStatus | null } | null;
   /** Every workflow a revision was drawn under this issue, each at the latest revision drawn here
    *  (`workflows/design-issue.ts:proposesWorkflowsOf`); empty where none. `state` is that revision's
    *  own, from its decision; `designStatus` is the flow's head, which a later revision may have moved. */

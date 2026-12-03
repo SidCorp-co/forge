@@ -188,12 +188,8 @@ import { lastFires, readScheduleStreaks, streakFails } from './schedules/index.j
 import { carryStewardDecision } from './steward/index.js';
 import { provideUploadPorts } from './uploads/index.js';
 import {
-  assertDesignApprovedForIssue,
-  assertDesignsApprovedForSeqs,
   buildsWorkflowOf,
   decisionNodeRefusal,
-  designHoldsOf,
-  designUnapprovedSql,
   projectHealthAs,
   proposesWorkflowsOf,
   provideWorkflowHealthPorts,
@@ -353,10 +349,6 @@ export function provideWorkPorts(): void {
     fireOfCaller,
     chatDoorOfToken,
     issueDeleteRefusal,
-    designUnapprovedSql,
-    assertDesignsApprovedForSeqs,
-    assertDesignApprovedForIssue,
-    designHoldsOf,
     buildsWorkflowOf,
     settlingContractVersion,
     proposesWorkflowsOf,

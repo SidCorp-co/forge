@@ -4467,6 +4467,13 @@
       "when": 1843516800000,
       "tag": "0701_a_workflow_revision_keeps_why_it_was_written",
       "breakpoints": true
+    },
+    {
+      "idx": 702,
+      "version": "7",
+      "when": 1843603200000,
+      "tag": "0702_no_design_approval_gate_holds_a_dispatch",
+      "breakpoints": true
     }
   ]
 }

@@ -209,13 +209,6 @@ export interface DesignRequirementLink {
 	pinnedRevision: number | null;
 }
 
-export interface DesignBuildGate {
-	open: boolean;
-	rule: string;
-	/** `rule` as said (`said.ts`). */
-	says: { rule: Said };
-}
-
 /** What a revision changes against the one before it: the steps by the words the design gives them, the lines by count. */
 export interface RevisionChanges {
 	steps: { added: string[]; removed: string[]; changed: string[] };
@@ -362,7 +355,6 @@ export const DESIGN_REFUSAL_CODES = [
 	"WORKFLOW_DESIGN_ALREADY_PROPOSED",
 	"WORKFLOW_DESIGN_ALREADY_APPROVED",
 	"WORKFLOW_DESIGN_UNCHANGED",
-	"WORKFLOW_DESIGN_NOT_APPROVED",
 	"WORKFLOW_DESIGN_BASE_UNAPPROVED",
 	"WORKFLOW_REPIN_PENDING_CHANGE",
 	"WORKFLOW_REPIN_NOT_DEPENDENT",

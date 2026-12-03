@@ -5,7 +5,7 @@ import type { WorkflowHealth } from '@forge/contracts/workflow-health';
 import { describe, expect, it } from 'vitest';
 import { designRowOf, repinRowOf } from '../development/needs-you-design.js';
 import { masterActRefusal } from '../permissions/master-acts.js';
-import { buildGateOf, designWaitingOn, masterDecidesDesigns } from './design-standing.js';
+import { designWaitingOn, masterDecidesDesigns } from './design-standing.js';
 
 // A proposed design resting on a base not approved at the revision it names waits on its writer, and
 // says why from the refusal's facts (revision, each base and its fault), never from its English detail.
@@ -263,9 +263,9 @@ describe('whom a proposal names agrees with the approval door', () => {
 
 // ISS-805 c2 failed three times on what a design page's Person view prints from core: the repin
 // banner ("→ r27"), then the Waits on hover ("revision 13 is approved"). Every line a design's
-// standing or build gate says names no revision number and no flow slug; the Developer view keeps
+// standing says names no revision number and no flow slug; the Developer view keeps
 // them where the page shows them itself. Planted red by the keys before ISS-805 (`revision {r} is ...`).
-describe("a design's standing and build gate name no revision and no flow", () => {
+describe("a design's standing names no revision and no flow", () => {
   const base = { workflow: 'hop-auth', revision: 4, approvedRevision: 3, designStatus: null };
   const at = (
     status: 'proposed' | 'returned' | 'draft' | 'approved' | 'withdrawn',
@@ -301,9 +301,5 @@ describe("a design's standing and build gate name no revision and no flow", () =
   it.each(waits.map((w, i) => [i, w] as const))('wait %i', (_, w) => {
     for (const said of [w.who, w.act, w.rule])
       expect(said).not.toMatch(/\br\d+\b|revision \d|\b(26|27|4)\b|hop-auth/);
-  });
-  it('the build gate, open and held', () => {
-    for (const head of [at('approved'), at('proposed')])
-      expect(buildGateOf(head).rule).not.toMatch(/\br\d+\b|revision \d|\b(26|27)\b/);
   });
 });

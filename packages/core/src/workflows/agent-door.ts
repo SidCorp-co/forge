@@ -2,8 +2,8 @@
 // the designs and the log of one's revisions, and writes a change to one with why. It is the design's own
 // service, `service.ts:updateWorkflow`, so an edit is the one write every writer makes: a change to the
 // flow's logic is proposed in that write, and the revision it draws is the log entry, with who wrote it,
-// when, why and what changed. Who decides a proposed design is the project's `approvals.designs`, which
-// this door neither takes nor gives (the owner's own `workflow.approve` stays his, `support/owner-act`).
+// when, why and what changed. An edit blocks no work: no dispatch waits on a design's review (ISS-1546). Who reviews a proposed design
+// is the project's `approvals.designs`, which this door neither takes nor gives (the owner's own `workflow.approve` stays his, `support/owner-act`).
 
 import { db } from '../db/client.js';
 import { RefusalError } from '../lib/refusal.js';

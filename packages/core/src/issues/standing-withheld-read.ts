@@ -1,6 +1,6 @@
 /**
  * Why the admissible list withholds a takeable issue, asked of the gates that withhold it — the
- * dispatch policy, the design gate, the contract-wait gate, the pattern review, the scope another
+ * dispatch policy, the contract-wait gate, the pattern review, the scope another
  * live run holds — for the standing read and for the REST issue list, so the two cannot disagree
  * about one row. A gate the project's profile turns off withholds nothing here, as it withholds
  * nothing from the list (`devices/admissible.ts:enforced`, REQ-76).
@@ -18,19 +18,18 @@ import { contractHoldsOf, contractWaitUnsettledSql } from './contract-waits.js';
 import { readIssueGates } from './gates.js';
 import { scopeHoldsOf } from './issue-scope.js';
 import { patternHoldsOf, patternReviewPendingSql } from './patterns.js';
-import { designHoldsOf, designUnapprovedSql, policyGapsOf } from './ports.js';
+import { policyGapsOf } from './ports.js';
 
-/** A row with the four gate predicates already read. */
+/** A row with the three gate predicates already read. */
 export interface GatedRow {
   id: string;
   status: IssueStatus;
-  design_unapproved: boolean;
   contract_unsettled: boolean;
   pattern_pending: boolean;
   scope_held: boolean;
 }
 
-type GateFlag = 'design_unapproved' | 'contract_unsettled' | 'pattern_pending' | 'scope_held';
+type GateFlag = 'contract_unsettled' | 'pattern_pending' | 'scope_held';
 
 /** A gate's details, each under its code; only the scope hold names a holder besides. */
 const said = (
@@ -44,12 +43,6 @@ const said = (
  * predicate set on the row and the reader of its detail. The first that holds names the row.
  */
 const GATES = [
-  {
-    gate: 'design_approved_for_build',
-    flag: 'design_unapproved',
-    holds: async (projectId, ids) =>
-      said('WORKFLOW_DESIGN_NOT_APPROVED', await designHoldsOf(projectId, ids)),
-  },
   {
     gate: 'contract_wait',
     flag: 'contract_unsettled',
@@ -125,14 +118,12 @@ export async function withheldAmong(
   if (takeable.length === 0) return new Map();
   const flags = rowsOf<{
     id: string;
-    design_unapproved: boolean;
     contract_unsettled: boolean;
     pattern_pending: boolean;
     scope_held: boolean;
   }>(
     await db.execute(sql`
       SELECT i.id,
-             ${designUnapprovedSql(sql`i.id`)} AS design_unapproved,
              ${contractWaitUnsettledSql(sql`i.id`)} AS contract_unsettled,
              ${patternReviewPendingSql(sql`i.id`)} AS pattern_pending,
              ${scopeHeldSql(sql`i.id`)} AS scope_held
@@ -146,7 +137,6 @@ export async function withheldAmong(
     takeable.map((r) => ({
       id: r.id,
       status: r.status,
-      design_unapproved: held.get(r.id)?.design_unapproved === true,
       contract_unsettled: held.get(r.id)?.contract_unsettled === true,
       pattern_pending: held.get(r.id)?.pattern_pending === true,
       scope_held: held.get(r.id)?.scope_held === true,

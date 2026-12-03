@@ -9,7 +9,7 @@ import { Seeded } from "./vi-chrome-requirements";
 import type { ChromeScreen } from "./vi-chrome-screens";
 
 // The pieces the screen lanes share, for the vi walking test: the Decisions and Mockups tabs, the
-// badges of the approval, reconciliation, build-gate, integration and data-policy families, and core's
+// badges of the approval, reconciliation, integration and data-policy families, and core's
 // release-gate and risk sentences. Content is placeholder words.
 
 const P = "p1";
@@ -94,7 +94,6 @@ const badges = () => (
   <>
     {(["pending", "approved", "returned"] as const).map((v) => <StatusBadge key={v} family="release" value={v} />)}
     {(["reconciled", "open"] as const).map((v) => <StatusBadge key={v} family="reconciliation" value={v} />)}
-    {(["open", "held"] as const).map((v) => <StatusBadge key={v} family="buildGate" value={v} />)}
     {(["confirmed", "unconfirmed"] as const).map((v) => <StatusBadge key={v} family="integration" value={v} />)}
     {(["off", "redact", "no_egress"] as const).map((v) => <StatusBadge key={v} family="dataPolicy" value={v} />)}
     {(["in_progress", "waiting_on_you", "done"] as const).map((v) => <StatusBadge key={v} family="thread" value={v} />)}

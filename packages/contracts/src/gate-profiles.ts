@@ -129,16 +129,6 @@ export const GATE_CATALOG = defineGates([
 		relaxed: "off: build starts with no design record or plan",
 	},
 	{
-		id: "design_approved_for_build",
-		title: "Design approved before build",
-		refuses: "taking an issue whose design revision is not approved",
-		codes: ["WORKFLOW_DESIGN_NOT_APPROVED"],
-		at: "issue take",
-		modes: ENFORCE_OFF,
-		defaults: { strict: "enforce", standard: "off", yolo: "off" },
-		relaxed: "off: the issue is taken while its design waits",
-	},
-	{
 		id: "scope_hold",
 		title: "Scope held by another run",
 		refuses: "a second run taking or building a scope another live run holds",

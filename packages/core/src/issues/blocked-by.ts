@@ -26,7 +26,6 @@ import {
   assertPatternReviewsSettledForIssue,
   assertPatternReviewsSettledForSeqs,
 } from './patterns.js';
-import { assertDesignApprovedForIssue, assertDesignsApprovedForSeqs } from './ports.js';
 
 const DROPPED: IssueStatus = 'dropped';
 
@@ -303,8 +302,7 @@ export async function refuseBlockedTake(
 }
 
 // a door that hands out work and does not already ask the dispatch gates asks everything the
-// admissible set holds an unstarted issue out for: an unsettled blocks edge, then the design gate
-// (workflows/build-gate.ts), then an unsettled contract wait (contract-waits.ts), then a new pattern
+// admissible set holds an unstarted issue out for: an unsettled blocks edge, then an unsettled contract wait (contract-waits.ts), then a new pattern
 // awaiting its reviewer (patterns.ts), each refused by its own name
 export async function refuseHeldTake(
   executor: Pick<Tx, 'execute' | 'select'>,
@@ -320,12 +318,6 @@ export async function refuseHeldTake(
     const held = await blockedOf(executor, issue);
     if (held) throw issueBlocked([held], door);
   });
-  await assertDesignApprovedForIssue(
-    issue.projectId,
-    issue.id,
-    executor,
-    gates.design_approved_for_build,
-  );
   await assertContractWaitsSettledForIssue(issue.projectId, issue.id, executor, gates);
   await assertPatternReviewsSettledForIssue(issue.projectId, issue.id, executor, gates);
 }
@@ -379,7 +371,6 @@ export async function refuseHeldTakeForSeqs(
 ): Promise<void> {
   const door = 'a run session over these issues';
   await refuseBlockedTakeForSeqs(db, projectId, seqs, door, role);
-  await assertDesignsApprovedForSeqs(projectId, seqs);
   await assertContractWaitsSettledForSeqs(projectId, seqs);
   await assertPatternReviewsSettledForSeqs(projectId, seqs);
   await refuseScopeHeldForKeys(db, { projectId, keys: seqs.map(canonicalIssueKey), door });
@@ -390,7 +381,6 @@ export function heldTakeRefusal(err: unknown): RefusalError | null {
   if (
     isRefusal(err, 'ISSUE_BLOCKED') ||
     isRefusal(err, 'ISSUE_NOT_FOUND') ||
-    isRefusal(err, 'WORKFLOW_DESIGN_NOT_APPROVED') ||
     isRefusal(err, 'CONTRACT_WAIT_UNSETTLED') ||
     isRefusal(err, 'PATTERN_REVIEW_PENDING') ||
     isRefusal(err, 'ISSUE_SCOPE_HELD')

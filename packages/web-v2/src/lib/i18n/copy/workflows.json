@@ -72,7 +72,7 @@
     "workflows.facts.approver": "Approver",
     "workflows.facts.approverAnyone": "Anyone allowed to approve designs",
     "workflows.facts.bcsProven": "BCs proven",
-    "workflows.facts.buildGate": "Build gate",
+    "workflows.facts.builds": "Builds",
     "workflows.facts.builtAgainst": "Linked as a build while revision {r} was approved",
     "workflows.facts.builtBehind": "Built against r{r}; r{approved} approved now",
     "workflows.facts.carriedBy": "Carried by",

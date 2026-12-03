@@ -17,8 +17,6 @@ vi.mock('../db/client.js', () => ({
   db: { execute: vi.fn(async () => rows) },
 }));
 vi.mock('./ports.js', () => ({
-  assertDesignApprovedForIssue: vi.fn(),
-  assertDesignsApprovedForSeqs: vi.fn(),
   // no project document: today's gates (REQ-76 BC-2), every take check enforced
   readProjectDocument: vi.fn(async () => null),
 }));

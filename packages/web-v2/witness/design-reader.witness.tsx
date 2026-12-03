@@ -73,7 +73,6 @@ const RECORD = {
   document: DOCUMENT,
   health: { counts: zero, needsYou: 0, workflowLevelOnly: false, observed: false, reconciled: false },
 };
-const HELD = say("designs.gate.held", { why: say("designs.gate.status", { status: "draft" }) });
 const DESIGN = {
   workflowId: W,
   flow: "workspace-onboarding",
@@ -86,7 +85,6 @@ const DESIGN = {
   waitingOn: draft,
   revisions: [],
   builds: [],
-  gate: { open: false, rule: "held", says: { rule: HELD } },
   requirements: [],
   approvalBlocked: null,
   approvalLeavesStale: [],

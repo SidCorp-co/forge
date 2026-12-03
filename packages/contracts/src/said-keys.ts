@@ -717,7 +717,6 @@ export const SAID = {
 	"issues.standing.act.answer": { en: "answer a question" },
 	"issues.standing.act.answerOther": { en: "answer the other question" },
 	"issues.standing.act.approveContract": { en: "approve a contract version" },
-	"issues.standing.act.approveDesign": { en: "approve the design" },
 	"issues.standing.act.approveOnReleases": {
 		en: "Approve release on Releases",
 	},
@@ -776,7 +775,6 @@ export const SAID = {
 	"issues.standing.who.answer": { en: "An answer" },
 	"issues.standing.who.contractProvider": { en: "The contract provider" },
 	"issues.standing.who.decision": { en: "A decision" },
-	"issues.standing.who.designApprover": { en: "A design approver" },
 	"issues.standing.who.nextRun": { en: "Next run" },
 	"issues.standing.who.noHolder": { en: "No holder" },
 	"issues.standing.who.patternReviewer": { en: "A pattern reviewer" },
@@ -2306,7 +2304,7 @@ export const SAID = {
 		en: "a draft design is proposed once its master finishes drawing it",
 	},
 	"designs.rule.approved": {
-		en: "the design is approved; work that builds it may start",
+		en: "the design is approved",
 	},
 	"designs.rule.notUnderApproval": {
 		en: "this workflow is not under design approval",
@@ -2850,21 +2848,6 @@ export const SAID = {
 	"overview.record.notOnLive": {
 		en: "{title} · {why}",
 		vars: { title: "text", why: "text" },
-	},
-	"designs.gate.open": {
-		en: "issues that build it may be dispatched: the design is approved",
-	},
-	"designs.gate.held": {
-		en: "issues building it are held until a revision is approved; {why}",
-		vars: { why: "said" },
-	},
-	"designs.gate.noApproval": { en: "the design has no approval yet" },
-	"designs.gate.waitsApprover": {
-		en: "the proposed revision waits on its approver",
-	},
-	"designs.gate.status": {
-		en: "the design is {status}",
-		vars: { status: "code" },
 	},
 	"workflows.reconcile.unobserved": {
 		en: "the code has not been observed against this design",

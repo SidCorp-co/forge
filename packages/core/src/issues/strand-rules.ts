@@ -17,7 +17,7 @@ type ReleaseHold = Omit<ReleaseHoldView, 'heldAt'>;
 
 /**
  * Whose move it is for a stranded row to leave the status it is stuck at. `blocker` is what
- * withholds a takeable row from dispatch — a holding `blocks` edge, an unapproved design, an
+ * withholds a takeable row from dispatch — a holding `blocks` edge, an
  * unsettled contract wait — whose own work moves it, never this row's.
  */
 type StrandOwner = 'agent' | 'human' | 'blocker';
@@ -133,8 +133,6 @@ export interface StrandEvidence {
 export interface StrandWithheld {
   /** Keys of the blockers whose live `blocks` edge holds it (`blocked-by.ts:blockerUnsettledSql`). */
   blockers: readonly string[];
-  /** It builds a workflow whose design is not approved (`designUnapprovedSql`). */
-  design: boolean;
   /** It waits on a contract version no approved version settles (`contractWaitUnsettledSql`). */
   contract: boolean;
   /** It names a new pattern that waits on its reviewer (`patternReviewPendingSql`). */
@@ -153,7 +151,7 @@ export function withheldWait(
   withheld: StrandWithheld | null | undefined,
 ): { waitingFor: string; owes: StrandOwner; reason: string } | null {
   if (!withheld || !(TAKEABLE_STATUSES as readonly string[]).includes(status)) return null;
-  const { blockers, design, contract, pattern, scope } = withheld;
+  const { blockers, contract, pattern, scope } = withheld;
   if (blockers.length > 0) {
     const named = blockers.join(', ');
     const edges = blockers.length === 1 ? 'a live `blocks` edge' : 'live `blocks` edges';
@@ -161,14 +159,6 @@ export function withheldWait(
       waitingFor: `${named} to settle (${edges} hold it)`,
       owes: 'blocker',
       reason: `${edges} from ${named} hold it, so no run is handed it until ${blockers.length === 1 ? 'that blocker settles' : 'those blockers settle'}: it is waiting on ${blockers.length === 1 ? 'its blocker' : 'its blockers'}, not on a dispatch`,
-    };
-  }
-  if (design) {
-    return {
-      waitingFor: 'the design of the workflow it builds to be approved',
-      owes: 'blocker',
-      reason:
-        'it builds a workflow whose design is not approved, so no run is handed it until a revision is approved: it is waiting on that approval, not on a dispatch',
     };
   }
   if (contract) {

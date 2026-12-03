@@ -207,17 +207,10 @@ function BuiltAgainst({ b, approved }: { b: WorkflowDesign["builds"][number]; ap
   );
 }
 
-function BuildGate({ d, slug }: { d: WorkflowDesign; slug: string }) {
+function Builds({ d, slug }: { d: WorkflowDesign; slug: string }) {
   const t = useCopy();
-  const language = useInterfaceLanguage();
   return (
-    <FactsGroup title={t("workflows.facts.buildGate")} count={d.builds.length ? t("workflows.facts.issues", { n: d.builds.length }) : undefined} testId="facts-build-gate">
-      <p className="mb-2 flex min-w-0 items-start gap-2 text-13 text-muted" data-testid="build-gate" data-open={d.gate.open}>
-        <span className="flex-none">
-          <StatusBadge family="buildGate" value={d.gate.open ? "open" : "held"} />
-        </span>
-        <span className="min-w-0">{sentenceOf(said(d.gate.says.rule, language))}</span>
-      </p>
+    <FactsGroup title={t("workflows.facts.builds")} count={d.builds.length ? t("workflows.facts.issues", { n: d.builds.length }) : undefined} testId="facts-builds">
       {d.builds.length === 0 ? (
         <FactsEmpty>{t("workflows.facts.noBuild")}</FactsEmpty>
       ) : (
@@ -241,14 +234,14 @@ function BuildGate({ d, slug }: { d: WorkflowDesign; slug: string }) {
 }
 
 
-/** The kernel's own terms for the same facts (markers, reconciliation state, build gate): the Developer view's (REQ-43 BC-7). */
+/** The kernel's own terms for the same facts (markers, reconciliation state, builds): the Developer view's (REQ-43 BC-7). */
 function TechnicalDetail({ d, slug, health, projectId }: { d: WorkflowDesign; slug: string; health: WorkflowHealth | undefined; projectId: string | undefined }) {
   const t = useCopy();
   return (
     <section aria-label={t("workflows.technicalDetail")} data-testid="design-technical">
       {health ? <HealthGroup health={health} slug={slug} projectId={projectId} canDecide={d.canDecide} /> : null}
       {health ? <ReconciliationGroup health={health} slug={slug} /> : null}
-      <BuildGate d={d} slug={slug} />
+      <Builds d={d} slug={slug} />
     </section>
   );
 }

@@ -21,7 +21,6 @@ import { scopeHeldSql } from '../db/schema-issue-designs.js';
 import {
   blockedByUnsettledSql,
   contractWaitUnsettledSql,
-  designUnapprovedSql,
   dispatchOrderSql,
   issueWorkInFlightSql,
   patternReviewPendingSql,
@@ -260,10 +259,9 @@ async function admissibleRows(a: Admission): Promise<Array<Record<string, unknow
       -- each withholding below is a gate the project's profile may turn off (REQ-76): an issue a
       -- door would take is never withheld from the list a master reads
       ${enforced(a, 'take_blocked', sql`AND NOT ${blockedByUnsettledSql({ issueId: sql`i.id`, projectId: a.projectId })}`)}
-      -- an issue that builds a workflow whose design is not approved, waits on a contract
-      -- version no approved version settles, or names a new pattern no reviewer has decided, is withheld; Issues > Stuck names the refusal
-      -- (issues/standing.ts:withheldTurn).
-      ${enforced(a, 'design_approved_for_build', sql`AND NOT ${designUnapprovedSql(sql`i.id`)}`)}
+      -- an issue that waits on a contract version no approved version settles, or names a new
+      -- pattern no reviewer has decided, is withheld; Issues > Stuck names the refusal
+      -- (issues/standing.ts:withheldTurn). A design's approval is no part of it (ISS-1546).
       ${enforced(a, 'contract_wait', sql`AND NOT ${contractWaitUnsettledSql(sql`i.id`)}`)}
       ${enforced(a, 'patterns', sql`AND NOT ${patternReviewPendingSql(sql`i.id`)}`)}
       -- a live run holds a module or contract its design names (issues/issue-scope.ts): the

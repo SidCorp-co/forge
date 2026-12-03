@@ -71,7 +71,6 @@ const proposed = (): WorkflowDesign =>
     waitingOn: waitingOn("you", { who: say("standing.who.you"), act: say("standing.act.approveDesign", { what: "Record flow" }), rule: RULE }),
     revisions: [rev({}), rev({ revision: 1, decision: "approve", decidedBy: "u-2", decidedByName: "Bo", decidedAt: AT, reason: NOTE, state: "current" })],
     builds: [],
-    gate: { open: false, rule: "held", says: { rule: verbatim("held") } },
     requirements: [{ key: "REQ-9", title: "Checkout", status: "agreed", state: "in_delivery", pinnedRevision: 1 }],
     matchingRequirement: null,
   }) as unknown as WorkflowDesign;
@@ -107,7 +106,7 @@ describe("the workflow design page's person view (BC-7)", () => {
     expect(screen.getByTestId("fact-approved")).toHaveTextContent("Rev 1 by Bo");
     expect(screen.getByTestId("fact-approved-note")).toHaveTextContent("REQ-36 BC-16");
     expect(screen.getByTestId("rail-requirement-pin")).toHaveTextContent("r1");
-    expect(screen.getByTestId("facts-build-gate")).toBeInTheDocument();
+    expect(screen.getByTestId("facts-builds")).toBeInTheDocument();
   });
 
   it("names the decision's acts without a revision number, and the Developer view with one", () => {

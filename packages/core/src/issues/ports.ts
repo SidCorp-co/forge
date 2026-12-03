@@ -82,7 +82,6 @@ export interface RunnerAvailability {
 }
 
 export type DispatchGateCode =
-  | 'WORKFLOW_DESIGN_NOT_APPROVED'
   | 'CONTRACT_WAIT_UNSETTLED'
   | 'PATTERN_REVIEW_PENDING';
 
@@ -288,16 +287,6 @@ interface IssuePorts {
     issSeq: number;
   }) => Promise<Refusal | null>;
 
-  designUnapprovedSql: (issueId: SQL) => SQL;
-  assertDesignsApprovedForSeqs: (projectId: string, seqs: readonly number[]) => Promise<void>;
-  assertDesignApprovedForIssue: (
-    projectId: string,
-    issueId: string,
-    executor?: GateReader,
-    gate?: ResolvedGate,
-  ) => Promise<void>;
-  /** Why the design gate holds each of these issues, by issue id; an issue it does not hold is absent. */
-  designHoldsOf: (projectId: string, issueIds: readonly string[]) => Promise<Map<string, string>>;
   buildsWorkflowOf: (issueId: string) => Promise<unknown>;
   /** The newest approved version of the provider's contract at or above `minVersion` in its own scheme; null while none is. */
   settlingContractVersion: (
@@ -474,10 +463,6 @@ export const fireOfCaller = port('fireOfCaller');
 export const chatDoorOfToken = port('chatDoorOfToken');
 export const issueDeleteRefusal = port('issueDeleteRefusal');
 
-export const designUnapprovedSql = port('designUnapprovedSql');
-export const assertDesignsApprovedForSeqs = port('assertDesignsApprovedForSeqs');
-export const assertDesignApprovedForIssue = port('assertDesignApprovedForIssue');
-export const designHoldsOf = port('designHoldsOf');
 export const buildsWorkflowOf = port('buildsWorkflowOf');
 export const settlingContractVersion = port('settlingContractVersion');
 export const proposesWorkflowsOf = port('proposesWorkflowsOf');

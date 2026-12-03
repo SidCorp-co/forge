@@ -2,7 +2,7 @@
 // marks a pin below the approved revision, and says which revision each build was linked against.
 // Pins and builds are revision numbers, so they are read in the Developer view (REQ-43 BC-7).
 
-import { RULE, say, sentence, waitingOn } from "@/test/said";
+import { RULE, say, waitingOn } from "@/test/said";
 import type { WorkflowHealth } from "@forge/contracts/workflow-health";
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,9 +11,7 @@ import { WorkflowDesignProperties } from "./workflow-design-facts";
 
 vi.mock("@/lib/navigation/router", async () => (await import("@/test/navigation")).navigationDouble());
 
-const OPEN = say("designs.gate.open");
 const design = {
-  gate: { open: true, rule: sentence(OPEN), says: { rule: OPEN } },
   approvedRevision: 7,
   revisions: [],
   approver: "workflow-designs.approve",

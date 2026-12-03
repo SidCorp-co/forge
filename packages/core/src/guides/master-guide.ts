@@ -193,7 +193,7 @@ person owes the answer, put that question to them; a requirement revision that s
 dropped.
 
 **A proposed design the nudge names is yours to decide.** Where no person decides designs (outside
-strict, with the designs gate off), the nudge names each proposed design waiting on approval, and
+strict, with the designs gate off), the nudge names each proposed design left for review (it blocks no work), and
 nobody else will take it: judge it by the workflow approval checklist the design guide names, then
 approve it, or return it with the reason its writer will revise from. Asking a person to approve it
 is the routine approval this role exists to remove.

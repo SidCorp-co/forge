@@ -15,9 +15,9 @@ import type {
 } from "@forge/contracts/system-graph";
 import type { WaitingOn } from "@forge/contracts/standing";
 import type { WorkflowHealthSummary } from "@forge/contracts/workflow-health";
-import type { DesignApprovalBlock, DesignBuild, DesignBuildGate, DesignLeftStale, DesignRequirementLink, DesignWaitingKind, PinOnlyChange, RevisionChanges } from "@forge/contracts/workflows";
+import type { DesignApprovalBlock, DesignBuild, DesignLeftStale, DesignRequirementLink, DesignWaitingKind, PinOnlyChange, RevisionChanges } from "@forge/contracts/workflows";
 
-export type { DesignBuildGate, DesignRequirementLink, PinOnlyChange };
+export type { DesignRequirementLink, PinOnlyChange };
 export type { RepinActResult, RepinItem, RepinPlan, RepinRefused } from "@forge/contracts/workflows";
 export type { Boundary, FactRow, FocalSystem, GraphFacts, GraphNode, IntegrationState, NodeKind, Relationship, SystemGraph };
 
@@ -191,7 +191,6 @@ export interface WorkflowDesign {
   waitingOn: WaitingOn<DesignWaitingKind>;
   revisions: DesignRevision[];
   builds: DesignBuild[];
-  gate: DesignBuildGate;
   requirements: DesignRequirementLink[];
   /** An unlinked requirement named after this design, which the page links before it offers a new one; null when none. */
   matchingRequirement: { key: string; title: string } | null;

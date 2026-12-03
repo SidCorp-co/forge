@@ -234,9 +234,7 @@ export {
 } from './patterns.js';
 export { publishPipelineHealthChanged } from './pipeline-health.js';
 export {
-  assertDesignApprovedForIssue,
   type DispatchGateCode,
-  designUnapprovedSql,
   provideIssuePorts,
   readJudge,
 } from './ports.js';

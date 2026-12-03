@@ -9,11 +9,11 @@ import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 export const WORKFLOW_REST_CARDS = {
   'POST /api/projects/:id/workflows/:workflow/builds': {
     purpose:
-      'Links an issue as one that builds a workflow design, so it waits on the design’s approval.',
+      'Links an issue as one that builds a workflow design, so the design shows the work that builds it; a design’s review holds no work back.',
     situations: [
       {
         when: 'you filed the issues that build a design',
-        do: 'link each, naming the steps it builds; until the design is approved they are not admissible',
+        do: 'link each, naming the steps it builds; they are dispatched whatever the design’s review says',
       },
     ],
     practice: [

@@ -9,8 +9,6 @@
     "label.bcVerdict.not_live": "Not live",
     "label.bcVerdict.passing": "Passing",
     "label.bcVerdict.stale": "Stale",
-    "label.buildGate.held": "Held",
-    "label.buildGate.open": "Open",
     "label.contractAttention.needs_you": "Needs you",
     "label.contractAttention.steady": "Steady",
     "label.contractAttention.waiting": "Waiting on others",

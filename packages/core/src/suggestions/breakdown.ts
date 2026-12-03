@@ -238,8 +238,8 @@ function storedBreakdownRefusal(row: Row): Refusal | null {
 // Workflow requirement-to-delivery step `approve`: core creates every issue with
 // requirement_id, planned_revision, issue_criteria, blocks edges and contract waits in one
 // transaction; they are filed at draft, so nothing dispatches before a person promotes them. Each is
-// sized as its item says and linked as the build of the pinned design it builds, so the build gate
-// holds it (ISS-117), and waits on each provider version its item names, so what the person accepted
+// sized as its item says and linked as the build of the pinned design it builds, so the design shows it
+// (ISS-117), and waits on each provider version its item names, so what the person accepted
 // is what holds it
 export async function breakdownEffect(
   tx: Tx,

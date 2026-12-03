@@ -5,7 +5,6 @@ import { type WaitingOn, waitingOn } from '@forge/contracts/standing';
 import { type OwedPolicy, whoOwes } from '@forge/contracts/who-owes';
 import type {
   DesignBaseFault,
-  DesignBuildGate,
   DesignListReading,
   DesignWaitingKind,
 } from '@forge/contracts/workflows';
@@ -147,26 +146,6 @@ export function designListReadingOf(
     pendingRevision: pending ? revision : null,
     waitingOn: designWaitingOn(input),
   };
-}
-
-// The gate is `build-gate.ts:designUnapprovedSql` read for one design: an issue that builds it
-// is dispatched only while its status is approved, so a newer proposal holds builds again
-export function buildGateOf(head: DesignHeadFacts): DesignBuildGate {
-  const gate = (open: boolean, rule: Said): DesignBuildGate => ({
-    open,
-    rule: sayEn(rule),
-    says: { rule },
-  });
-  if (head.status === 'approved') {
-    return gate(true, say('designs.gate.open'));
-  }
-  const why =
-    head.status === null
-      ? say('designs.gate.noApproval')
-      : head.status === 'proposed'
-        ? say('designs.gate.waitsApprover')
-        : say('designs.gate.status', { status: head.status });
-  return gate(false, say('designs.gate.held', { why }));
 }
 
 /** The revision a build was linked against: the newest approval decided at or before the link,

@@ -56,12 +56,9 @@ vi.mock('./pipeline-health.js', async (importOriginal) => ({
 }));
 vi.mock('./creator.js', () => ({ hydrateCreatorsForIssues: async () => new Map() }));
 vi.mock('./ports.js', async (importOriginal) => {
-  const { sql } = await import('drizzle-orm');
   return {
     ...(await importOriginal<typeof import('./ports.js')>()),
     policyGapsOf: async () => () => null,
-    designUnapprovedSql: () => sql`false`,
-    designHoldsOf: async () => new Map(),
     // a project with no change-request release: the work state is the run's own record
     deliveryHeadsOf: async () => null,
     // no project document: every gate at its default mode, as the withheld read asks them
@@ -74,7 +71,6 @@ vi.mock('../db/client.js', () => ({
     execute: async () =>
       [HELD, FREE].map((id) => ({
         id,
-        design_unapproved: false,
         contract_unsettled: state.waiting.has(id),
       })),
   },

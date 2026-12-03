@@ -23,7 +23,7 @@ import { leaseByMasterSql } from './master-lease.js';
 import { owedMarkSql } from './owed-merges.js';
 import { parkSinceSql } from './park-since.js';
 import { patternReviewPendingSql } from './patterns.js';
-import { answeredSinceSql, designUnapprovedSql, holdsOpenHumanQuestion } from './ports.js';
+import { answeredSinceSql, holdsOpenHumanQuestion } from './ports.js';
 
 const DONE_SQL = sql`(${sql.join(
   ISSUE_TERMINAL_STATUSES.map((s) => sql`${s}`),
@@ -75,7 +75,6 @@ export interface IssueRowRaw {
   park_entry: { reason: string | null; agency: string; actorType: string } | null;
   answered_park: { hold: AnswerHold | null; resume: AnswerResume | null } | null;
   design_returned: { flow: string; title: string; revision: number } | null;
-  design_unapproved: boolean;
   contract_unsettled: boolean;
   pattern_pending: boolean;
   scope_held: boolean;
@@ -120,7 +119,6 @@ async function rowsWhere<R = IssueRowRaw>(
                       i.created_at) AS status_since,
              ${holdsOpenHumanQuestion(sql`i.id`)} AS owes_answer,
              ${blockerUnsettledSql(sql`i`)} AS holds_dependents,
-             ${designUnapprovedSql(sql`i.id`)} AS design_unapproved,
              CASE WHEN i.status = 'on_hold' THEN (
                SELECT jsonb_build_object('reason', kt.reason, 'agency', kt.actor_agency, 'actorType', kt.actor_type)
                  FROM kernel_transitions kt

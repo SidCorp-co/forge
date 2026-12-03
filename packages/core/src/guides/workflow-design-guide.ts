@@ -99,11 +99,10 @@ names the workflow it builds is not dispatched while that design is not approved
    the next revision is proposed. So is a proposal where no person decides designs (not strict, \`approvals.designs\`
    off): its read waits on the master, and the pass names it until it is approved or returned. A returned design is revised by writing it again, which
    proposes the revision; there is nothing to re-send.
-4. **Link the build.** File the issues that build it, then link each one (\`POST …/workflows/:workflow/builds\`). Until the design is
-   approved those issues are out of the admissible list, and a run or job claimed for one is refused
-   \`WORKFLOW_DESIGN_NOT_APPROVED\`; \`GET /api/issues/:id\` shows why under \`buildsWorkflow\`. Linking
-   the issue the design itself is drawn under is refused \`WORKFLOW_DESIGN_ISSUE_IS_BUILD\`: it would wait
-   on itself.
+4. **Link the build.** File the issues that build it, then link each one (\`POST …/workflows/:workflow/builds\`). A design's review
+   holds no work back: an issue that builds a design is dispatched whether the design is proposed, approved or returned, and
+   \`GET /api/issues/:id\` shows the design it builds under \`buildsWorkflow\`. Linking
+   the issue the design itself is drawn under is refused \`WORKFLOW_DESIGN_ISSUE_IS_BUILD\`: it is the design's own work, not a build of it.
 5. **Build the approved revision only.** Build what the approved revision draws. What the code holds is
    then read into an **observation** — \`POST /api/projects/:id/workflows/:workflow/observations\` with the
    commit read (\`atSha\`), each observed step naming the planned step

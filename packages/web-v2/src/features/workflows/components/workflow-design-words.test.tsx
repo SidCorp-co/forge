@@ -24,9 +24,8 @@ const health = (over: Partial<WorkflowHealth> = {}): WorkflowHealth =>
     ...over,
   }) as unknown as WorkflowHealth;
 
-const HELD = say("designs.gate.held", { why: say("designs.gate.noApproval") });
 const NOBODY = waitingOn("none", { who: say("standing.who.nobody"), act: say("standing.act.none"), rule: RULE });
-const design = { gate: { open: false, rule: sentence(HELD), says: { rule: HELD } }, builds: [], requirements: [], revisions: [], approver: "workflow-designs.approve", approvedRevision: null, waitingOn: NOBODY } as unknown as WorkflowDesign;
+const design = { builds: [], requirements: [], revisions: [], approver: "workflow-designs.approve", approvedRevision: null, waitingOn: NOBODY } as unknown as WorkflowDesign;
 
 const OBSERVED = { id: "o", atSha: "abc", revision: 2, createdAt: "2026-10-01T00:00:00Z", writtenBy: "u", writtenByAgency: "agent" as const };
 const ROOTED = { rooted: true, approvedRevision: 2, requirements: ["REQ-1"], missing: [] };

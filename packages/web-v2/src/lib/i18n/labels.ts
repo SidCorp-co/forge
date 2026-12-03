@@ -103,7 +103,6 @@ export const LABEL_GROUPS = {
   suggestionStatus: SUGGESTION_STATUS_LABELS,
   releaseApproval: readingsOf(STATE_READINGS.release),
   reconciliation: readingsOf(STATE_READINGS.reconciliation),
-  buildGate: readingsOf(STATE_READINGS.buildGate),
   integration: readingsOf(STATE_READINGS.integration),
   dataPolicy: labelsOf(SENSITIVE_DATA_BADGES),
   hintDataPolicy: Object.fromEntries(Object.entries(SENSITIVE_DATA_BADGES).map(([k, v]) => [k, v.tip])),

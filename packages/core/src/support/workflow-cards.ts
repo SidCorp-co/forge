@@ -40,7 +40,7 @@ export const WORKFLOW_ACT_CARDS = {
         when: 'a case changes what a flow does: a step, its order, a rule or a line between steps',
         do: 'read it with support.workflow { flow }, then support.workflow_edit { thread, flow, baseRevision, document, why } with the whole design as it should now read, in the same case; you call no propose',
         watch:
-          'a design that moved since you read it is refused, so read it again; who approves it is the project’s, never yours, so say the change is made and waits on its approver, not that it is live',
+          'a design that moved since you read it is refused, so read it again; the edit is made and logged at once and blocks no work, so say it is made and logged; the project’s approver may review it afterwards, and a review never blocks',
       },
     ],
     practice: [

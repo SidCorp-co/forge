@@ -223,10 +223,6 @@ export const STATE_READINGS = {
 		approved: ["Approved", "ready", "✓"],
 		returned: ["Returned", "err", "↺"],
 	},
-	buildGate: {
-		open: ["Open", "ready", "✓"],
-		held: ["Held", "blocked", "○"],
-	},
 	/** Whether a design is reconciled with its code (contracts `workflow-health.ts:WorkflowReconciliation`). */
 	reconciliation: {
 		reconciled: ["Reconciled", "done", "✓"],

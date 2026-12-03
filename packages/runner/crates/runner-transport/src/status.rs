@@ -346,7 +346,6 @@ fn codes_of(body: &str) -> Vec<String> {
 /// runs closes (ISS-1245).
 pub const HELD_CODES: &[&str] = &[
     "ISSUE_BLOCKED",
-    "WORKFLOW_DESIGN_NOT_APPROVED",
     "CONTRACT_WAIT_UNSETTLED",
     "PATTERN_REVIEW_PENDING",
     "ISSUE_LEASE_HELD",

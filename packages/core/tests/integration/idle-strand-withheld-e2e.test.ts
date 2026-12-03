@@ -90,7 +90,7 @@ describe('the finding on a withheld row', () => {
     });
   });
 
-  it('names the unapproved design of the workflow a row builds, where approval before build is asked', async () => {
+  it('holds nothing for the unapproved design of the workflow a row builds, whatever the profile asks (ISS-1546)', async () => {
     const build = await staleOpen();
     const workflowId = randomUUID();
     await db.execute(sql`
@@ -102,15 +102,15 @@ describe('the finding on a withheld row', () => {
       VALUES (${build.id}, ${workflowId}, ${projectId}, ${ownerId})
     `);
 
-    // REQ-79 r6: under standard a design waiting on approval holds no build
+    // a design waiting on approval holds no build, under standard and under every gate enforced
     await reconcileIdleIssues(new Date(), { projectId });
     expect((await strandOf(build.id))?.strand).toMatchObject({ owes: 'agent' });
 
-    await enforceGates(projectId, ownerId, ['design_approved_for_build']);
+    await enforceGates(projectId, ownerId, ['contract_wait', 'patterns', 'scope_hold', 'take_blocked']);
     await reconcileIdleIssues(new Date(), { projectId });
     expect((await strandOf(build.id))?.strand).toMatchObject({
-      owes: 'blocker',
-      reason: expect.stringContaining('design is not approved'),
+      owes: 'agent',
+      reason: expect.stringContaining('the dispatch did not happen'),
     });
   });
 

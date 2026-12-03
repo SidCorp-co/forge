@@ -31,7 +31,6 @@ import { recordDecision, recordWithdrawal } from './design-record.js';
 import { pinOnlyOf } from './design-repin.js';
 import { designRequirementsOf, matchingRequirementOf } from './design-requirements.js';
 import {
-  buildGateOf,
   builtAgainstOf,
   designWaitingOn,
   revisionStateOf,
@@ -200,7 +199,6 @@ export async function designView(
       status: b.status,
       builtAgainst: builtAgainstOf(b.linkedAt, designs),
     })),
-    gate: buildGateOf(head),
     requirements,
     matchingRequirement: await matchingRequirementOf(row, requirements.length),
   };

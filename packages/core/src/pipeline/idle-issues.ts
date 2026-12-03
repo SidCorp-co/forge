@@ -23,7 +23,6 @@ import { scopeHeldSql } from '../db/schema-issue-designs.js';
 import type { WorkStep } from '../db/schema-issue-work-state.js';
 import {
   contractWaitUnsettledSql,
-  designUnapprovedSql,
   heldReleaseWait,
   holderFanout,
   holdingBlockerSeqsSql,
@@ -115,7 +114,6 @@ export interface CandidateRow {
   ever_ran: boolean;
   /** `iss_seq` of each blocker whose live `blocks` edge holds the row. */
   held_by: number[];
-  design_unapproved: boolean;
   contract_unsettled: boolean;
   pattern_pending: boolean;
   scope_held: boolean;
@@ -259,7 +257,6 @@ function withheldOf(row: CandidateRow): StrandWithheld | null {
   const blockers = (row.held_by ?? []).map((seq) => formatIssueRef(row.issue_prefix, seq));
   if (
     blockers.length === 0 &&
-    !row.design_unapproved &&
     !row.contract_unsettled &&
     !row.pattern_pending &&
     !row.scope_held
@@ -268,7 +265,6 @@ function withheldOf(row: CandidateRow): StrandWithheld | null {
   }
   return {
     blockers,
-    design: row.design_unapproved,
     contract: row.contract_unsettled,
     pattern: row.pattern_pending,
     scope: row.scope_held,
@@ -330,7 +326,6 @@ async function readCandidates(now: Date, scope: { projectId?: string }): Promise
            -- asked only where the project's gate profile enforces its gate (REQ-76)
            CASE WHEN ${gateEnforcedSql(sql`i.project_id`, 'take_blocked')}
              THEN ${holdingBlockerSeqsSql({ issueId: sql`i.id`, projectId: sql`i.project_id` })} END AS held_by,
-           (${gateEnforcedSql(sql`i.project_id`, 'design_approved_for_build')} AND ${designUnapprovedSql(sql`i.id`)}) AS design_unapproved,
            (${gateEnforcedSql(sql`i.project_id`, 'contract_wait')} AND ${contractWaitUnsettledSql(sql`i.id`)}) AS contract_unsettled,
            (${gateEnforcedSql(sql`i.project_id`, 'patterns')} AND ${patternReviewPendingSql(sql`i.id`)}) AS pattern_pending,
            (${gateEnforcedSql(sql`i.project_id`, 'scope_hold')} AND ${scopeHeldSql(sql`i.id`)}) AS scope_held

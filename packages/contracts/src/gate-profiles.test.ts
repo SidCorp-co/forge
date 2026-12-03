@@ -86,7 +86,7 @@ describe("REQ-79 r6: standard acts first, and strict holds", () => {
 // REQ-79 r6 BC-11, BC-12, BC-17: outside strict an agent does not wait on a person's paper. A
 // requirement's agreement, a design's approval and a release's approval are strict's to require.
 describe("REQ-79 r6: standard waits on no person's paper, and strict still does", () => {
-	const OFF = ["link_requirement_agreed", "design_approved_for_build", "master_admitted_only"] as const;
+	const OFF = ["link_requirement_agreed", "master_admitted_only"] as const;
 	const ADVISED = ["requirement_ready", "requirement_acceptance", "workflow_approval"] as const;
 
 	it("turns the paper gates off and the requirement and workflow checklists to advice, with or without a profile", () => {

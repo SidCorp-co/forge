@@ -244,7 +244,6 @@ const STATUS_GROUP: Partial<Record<StatusFamily, { labels: LabelGroup; hints?: L
   suggestion: { labels: "suggestionStatus" },
   release: { labels: "releaseApproval" },
   reconciliation: { labels: "reconciliation" },
-  buildGate: { labels: "buildGate" },
   integration: { labels: "integration" },
   dataPolicy: { labels: "dataPolicy", hints: "hintDataPolicy" },
   thread: { labels: "threadStatus", hints: "hintThreadStatus" },

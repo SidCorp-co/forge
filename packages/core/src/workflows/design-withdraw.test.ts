@@ -5,7 +5,7 @@
 import { WORKFLOW_DESIGN_MACHINE } from '@forge/contracts/design-status';
 import { edgeBetween } from '@forge/contracts/state-machine';
 import { describe, expect, it } from 'vitest';
-import { designNotApprovedDetail, proposeRefusal, withdrawRefusal } from './design.js';
+import { proposeRefusal, withdrawRefusal } from './design.js';
 import { designWaitingOn } from './design-standing.js';
 
 const rule = (over: Partial<Parameters<typeof withdrawRefusal>[0]> = {}) =>
@@ -76,16 +76,5 @@ describe('a withdrawn design', () => {
       masterDecides: false,
     });
     expect(waiting.kind).toBe('none');
-  });
-
-  it('tells an issue that builds it that it will never start, not to propose it', () => {
-    const detail = designNotApprovedDetail({
-      issue: 'ISS-1',
-      workflowId: 'w',
-      flow: 'qa-throwaway',
-      status: 'withdrawn',
-    });
-    expect(detail).toContain('withdrawn and will never be approved');
-    expect(detail).not.toContain('/design/propose');
   });
 });

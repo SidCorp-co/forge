@@ -12,7 +12,7 @@
  *   open, from draft   the actor holds what `approvals.admit` asks: `issues.admit` PERMISSION_FORBIDDEN
  *                      where it is on, `project.write` where it is off; the
  *                      issue-ready checklist the kernel judges                  CHECKLIST_INCOMPLETE
- *   in_progress        a run or lease holds it; nothing admissible holds out     NO_HOLDER, ISSUE_BLOCKED, WORKFLOW_DESIGN_NOT_APPROVED,
+ *   in_progress        a run or lease holds it; nothing admissible holds out     NO_HOLDER, ISSUE_BLOCKED,
  *                                                                               CONTRACT_WAIT_UNSETTLED
  *                      where a run holds it, that run makes the move, or a       NOT_THE_HOLDER
  *                      holder of `releases.approve` or `project.admin` does
@@ -273,14 +273,6 @@ async function heldTakeGuard(ctx: GuardContext): Promise<GuardFault | null> {
         code: 'ISSUE_BLOCKED',
         detail: err.refusals.map((r) => r.detail).join(' '),
         details: { from: ctx.from, to: ctx.to },
-      };
-    }
-    if (isRefusal(err, 'WORKFLOW_DESIGN_NOT_APPROVED')) {
-      const [gate] = err.refusals as readonly (Refusal & { blocked?: unknown })[];
-      return {
-        code: 'WORKFLOW_DESIGN_NOT_APPROVED',
-        detail: gate?.detail ?? '',
-        details: { from: ctx.from, to: ctx.to, blocked: gate?.blocked },
       };
     }
     throw err;

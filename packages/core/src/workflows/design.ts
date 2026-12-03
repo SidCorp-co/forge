@@ -3,7 +3,6 @@ import type { DesignStatus } from '@forge/contracts/design-status';
 import type { ProjectPermission } from '@forge/contracts/permissions';
 import { bandOfNode, type WorkflowTemplate } from '@forge/contracts/workflow-templates';
 import type { DesignRefusalCode } from '@forge/contracts/workflows';
-import { RefusalError } from '../lib/refusal.js';
 import { type PermissionFacts, permissionRefusal } from '../permissions/index.js';
 import { impliedKind } from './edges.js';
 import { stepsOf, type WorkflowWrite } from './schema.js';
@@ -278,37 +277,4 @@ export function decisionRefusals(input: {
     });
   }
   return out;
-}
-
-export function designNotApprovedDetail(args: {
-  issue: string;
-  workflowId: string;
-  flow: string;
-  status: DesignStatus | null;
-}): string {
-  if (args.status === 'withdrawn') {
-    return `${args.issue} builds workflow "${args.flow}" (${args.workflowId}), whose design was withdrawn and will never be approved; work that builds a flow starts only once its design is approved, so this issue does not start. Drop it, or file the work against a live design.`;
-  }
-  return `${args.issue} builds workflow "${args.flow}" (${args.workflowId}), whose design is ${args.status ?? 'not in a design lifecycle'}; work that builds a flow starts only once its design is approved. Propose it (POST …/workflows/${args.workflowId}/design/propose) and wait for its approver.`;
-}
-
-export type DesignBlock = {
-  issue: string;
-  workflowId: string;
-  flow: string;
-  status: DesignStatus | null;
-};
-
-/**
- * Dispatch of an issue that builds a workflow whose design is not approved, refused by name: one
- * refusal naming every blocked issue, the list itself beside it as `blocked`.
- */
-export function designNotApproved(blocked: readonly DesignBlock[]): RefusalError {
-  const refusal = {
-    code: 'WORKFLOW_DESIGN_NOT_APPROVED',
-    path: '',
-    detail: blocked.map(designNotApprovedDetail).join(' '),
-    blocked,
-  };
-  return new RefusalError([refusal], 'WORKFLOW_DESIGN_NOT_APPROVED');
 }
