@@ -279,14 +279,35 @@ export interface StatusDeployGap extends Stamped {
 
 /**
  * The rules no harness holds (ISS-1539, REQ-117 BC-1): rules recorded on the project with no spec card,
- * so only a prompt line or a memory holds them. Present only while one stands; `rules` names each (the
- * first `PROJECT_STATUS_ROWS`), `count` is every one. Observed, never refused.
+ * so only a prompt line or a memory holds them. Present only while one stands; `rules` names EVERY
+ * one, by slug (no cap: a count with no way to the rest is the defect, ISS-1539), so `rules.length`
+ * equals `count`. Observed, never refused.
  */
 export interface StatusUnheldRules extends Stamped {
 	count: number;
 	/** Every rule of the project, held or not, for the share. */
 	total: number;
 	rules: { slug: string; title: string }[];
+	detail: string;
+}
+
+/**
+ * The product debt of the project (ISS-1544, REQ-115 BC-2, BC-5): work that went on before its product
+ * phase, as the daily run counts it. Present only while the debt is above zero. `sharePercent` is open
+ * work linked to a requirement over all open work; the other figures are the counts behind it.
+ * Observed, never refused: the fast route stays open.
+ */
+export interface StatusProductDebt extends Stamped {
+	/** Unlinked open work, draft requirements and workflows touched and not updated, added. */
+	total: number;
+	sharePercent: number;
+	feedbackOpen: number;
+	feedbackUnlinked: number;
+	issuesOpen: number;
+	issuesUnlinked: number;
+	requirementsDraft: number;
+	requirementsAgreed: number;
+	workflowsNotUpdated: number;
 	detail: string;
 }
 
@@ -305,6 +326,8 @@ export interface ProjectStatus {
 	deployGap?: StatusDeployGap;
 	/** Present only while a rule holds no spec card. */
 	unheldRules?: StatusUnheldRules;
+	/** Present only while the project's product debt is above zero. */
+	productDebt?: StatusProductDebt;
 	shipped: StatusShipped;
 	inFlight: StatusInFlight;
 	waits: StatusWaits;

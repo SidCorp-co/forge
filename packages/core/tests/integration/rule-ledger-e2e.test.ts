@@ -122,4 +122,22 @@ describe('the rules ledger', () => {
     expect(guide.status).toBe(422);
     expect(JSON.stringify(guide.body)).toContain('only a rule holds a spec card');
   });
+
+  it('names every unheld rule, past the 25 a list row cap would cut (ISS-1539)', async () => {
+    const slugs = Array.from({ length: 30 }, (_, n) => `zz-many-${String(n).padStart(2, '0')}`);
+    for (const slug of slugs) {
+      const put = await api(w.admin, 'PUT', own(slug), {
+        kind: 'rule',
+        title: `Planted ${slug}`,
+        body: 'No card.',
+        ...SOURCED,
+      });
+      expect(put.status, JSON.stringify(put.body)).toBe(200);
+    }
+    const read = (await status()).unheldRules;
+    expect(read?.count).toBeGreaterThanOrEqual(30);
+    expect(read?.rules).toHaveLength(read?.count ?? -1);
+    const named = new Set(read?.rules.map((r) => r.slug));
+    for (const slug of slugs) expect(named.has(slug), slug).toBe(true);
+  });
 });

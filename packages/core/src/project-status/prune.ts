@@ -29,6 +29,8 @@ const EMPTY: { [K in Section]: (s: NonNullable<ProjectStatus[K]>) => boolean } =
   deployGap: () => false,
   // present only while a rule is unheld: the section is the finding (ISS-1539)
   unheldRules: () => false,
+  // present only while the debt is above zero: the section is the finding (ISS-1544)
+  productDebt: () => false,
   // what production serves is something to say even in a window that shipped nothing (ISS-1189)
   shipped: (s) => s.releaseCount === 0 && s.issueCount === 0 && !s.live,
   inFlight: (s) => s.open === 0 && s.runningCount === 0,

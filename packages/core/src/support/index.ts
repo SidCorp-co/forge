@@ -55,6 +55,8 @@ export { forgetMemberships } from './health.js';
 export { provideSupportLivePorts } from './live-ports.js';
 export { masterAsksOf } from './master-ask.js';
 export { roomWriterUserId } from './ops-asker.js';
+export { debtLine, type ProductDebt } from './product-debt.js';
+export { readProductDebt } from './product-debt-read.js';
 export { judgeSelfAudit, keepSelfAudit } from './reply-audit/self-audit.js';
 export { replyMetricsLineOf } from './reply-metrics.js';
 export { provideSupportReplayPorts } from './reply-replay-ports.js';
