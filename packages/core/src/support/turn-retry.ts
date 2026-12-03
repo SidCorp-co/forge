@@ -2,23 +2,24 @@
 // crash, a runner restart, a refused transcript batch, a dispatch that never reached the box, a
 // provider error or a timeout each leaves the messages the turn took unanswered; Forge holds them,
 // so they are given back to wait for the next turn, which takes them after a short back-off. Each
-// try lands on the room's history with its cause. Only when the tries run out is the thread told,
-// in core's line saying the assistant answers when it can (`last-resort.ts`), and the messages stay
-// queued all the same: they go with the room's next turn, or on the slow back-off below.
+// try lands on the room's history with its cause. Only when the tries run out is
+// the project's technical channel told, once (`last-resort.ts`, ISS-1531; the room's people are told
+// nothing), and the messages stay queued all the same: they go with the room's next turn, or on the
+// slow back-off below.
 //
 // Replaces the rule that a failed turn's messages stayed delivered and were never handed again,
 // and the lost turn's one hand-on (ISS-850's `redelivered` marker), with one count for every cause.
 //
 // A held message has an age bound (ISS-1105): one that waited past `HELD_MESSAGE_MAX_AGE_MS` is
-// dropped with a record on the room and its thread is never told. A failure is told to the room
-// once, in one line at its top level, and only where a message within the bound still waits on an
-// answer; it replaces the rule that told each waiting thread in a post of its own, which posted
-// into 19 threads of 12-hour-old chatter at once in epod's sid-catalog.
+// dropped with a record on the room and its thread is never told. A failure is told once, to the
+// technical channel, and only where a message within the bound still waits on an answer; it replaces
+// the rule that told each waiting thread in a post of its own, which posted into 19 threads of
+// 12-hour-old chatter at once in epod's sid-catalog.
 
 import { logger } from '../lib/logger.js';
 import { dropWaitingBefore, giveBackFailed, toldFailed } from './delivery.js';
 import { deliverWaiting } from './dispatch.js';
-import { tellRoomLastResort } from './last-resort.js';
+import { tellRoomNotice } from './last-resort.js';
 import { isCoreThread } from './rules.js';
 import { threadHeldByAnother } from './shared-group.js';
 import { type ActionRow, insertAction, type RoomRow } from './store.js';
@@ -161,12 +162,14 @@ export async function retryOrTell(
 }
 
 /**
- * Record each thread of `taken` as left without an answer, with `reason`, and tell the room once
- * (ISS-1105): one line in its report thread (ISS-1224) through core's last-resort path, where a
- * message within the bound still waits on an answer, never a post in each thread nor at the top
- * level; where it was not said, the record says why. A message held past the bound is not
- * reported here (`dropHeldTooLong` records it), one some failure was already reported for is not
- * reported again, and a room told while it still waits is not told twice.
+ * Record each thread of `taken` as left without an answer, with `reason`, and tell the project's
+ * technical channel once (ISS-1531, replacing ISS-1105's line in the room's report thread): one
+ * notice, through core's last-resort path, where a message within the bound still waits on an
+ * answer. The room's people are told nothing, in no thread and at no top level; the record says
+ * whether the notice was sent and why not where it was not (no channel set up, already told).
+ * A message held past the bound is not reported here (`dropHeldTooLong` records it), one some
+ * failure was already reported for is not reported again, and a room told while it still waits is
+ * not told twice.
  */
 export async function tellUnanswered(
   room: RoomRow,
@@ -189,12 +192,9 @@ export async function tellUnanswered(
   const waiting = left.filter((m) => waitsOnAnswer(m) && !held.has(m.thread));
   const said =
     waiting.length > 0
-      ? await tellRoomLastResort(
-          room,
-          waiting.map((m) => String((m.input as { text?: unknown } | null)?.text ?? '')),
-        )
+      ? await tellRoomNotice(room, 'turn_failed', `its assistant's turn failed (${reason})`)
       : null;
-  const posted = said?.posted ? said : null;
+  const sent = said?.posted ? said : null;
   const threads = new Map(left.map((m) => [m.thread, m] as const));
   for (const [thread, first] of threads) {
     const messages = left.filter((m) => m.thread === thread);
@@ -210,11 +210,12 @@ export async function tellUnanswered(
         reason,
         messages: messages.map((m) => m.id),
         waitsOnAnswer: messages.some(waitsOnAnswer),
-        // the room's one line, where this call posted it; the thread itself is told nothing
-        posted: Boolean(posted),
-        roomLine: posted?.messageId ?? null,
-        // why the line was not said, where it was not: told already, no thread to go in (ISS-1224)
-        roomLineWhy: said && !said.posted ? said.why : null,
+        // the thread is told nothing; the project's technical channel is, once, where this call sent it
+        posted: false,
+        noticeSent: Boolean(sent),
+        noticeId: sent?.messageId ?? null,
+        // why the notice was not sent, where it was not: told already, no channel set up (ISS-1531)
+        noticeWhy: said && !said.posted ? said.why : null,
       },
     });
   }

@@ -51,9 +51,19 @@ const KEY =
  * room its organization shares where one is bound, else a direct message to the owner.
  */
 export async function technicalChannelOf(projectId: string): Promise<TechnicalChannel> {
+  return (await configuredChannelOf(projectId)) ?? { kind: 'dm' };
+}
+
+/**
+ * The channel the project has set up on Forge, or null where it has none (ISS-1531): the one its
+ * document names, else its thread of the shared operations room. The direct message to the owner
+ * `technicalChannelOf` falls back to is not a channel set up, so a notice core writes on its own
+ * (`last-resort.ts`) reads this and says nothing where it is null.
+ */
+export async function configuredChannelOf(projectId: string): Promise<TechnicalChannel | null> {
   const named = (await readProjectDocument(projectId))?.document.technicalChannel;
   if (named) return named;
-  return (await sharedRoomOf(projectId)) ? { kind: 'thread' } : { kind: 'dm' };
+  return (await sharedRoomOf(projectId)) ? { kind: 'thread' } : null;
 }
 
 /**
@@ -182,7 +192,7 @@ export function technicalLine(
 }
 
 /** The line for `room`'s project: named as its people know it, by its slug only where it has no name. */
-async function lineOf(
+export async function lineOf(
   room: RoomRow,
   channel: 'thread' | 'dm',
   words: string,

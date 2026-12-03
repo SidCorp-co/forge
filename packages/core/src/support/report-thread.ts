@@ -1,9 +1,10 @@
 // A room's report thread (ISS-1224, owner 2026-11-12, repeating the rulings of 2026-10-31 and
 // 2026-11-01): a bot never posts a report at a work room's top level. A master's post naming no
-// thread (`master-post.ts`), core's room-down line (`last-resort.ts`) and a scheduled check's finding
-// (`checks.ts`, ISS-1227) go in the room's report thread instead: the one a person named for the
-// room's reports (`report-thread-route.ts`), else the one standing thread Forge opens once per room,
-// with one short anchor line at the top level, and keeps. Where no thread can be had, nothing is posted: the caller refuses or records it by name.
+// thread (`master-post.ts`) and a scheduled check's finding (`checks.ts`, ISS-1227) go in the room's
+// report thread instead: the one a person named for the room's reports (`report-thread-route.ts`),
+// else the one standing thread Forge opens once per room, with one short anchor line at the top level,
+// and keeps. Core's own error notices go there no more (ISS-1531, `last-resort.ts`). Where no thread
+// can be had, nothing is posted: the caller refuses or records it by name.
 
 import { eq } from 'drizzle-orm';
 import { roomTextsLanguageOf } from '../conversations/index.js';

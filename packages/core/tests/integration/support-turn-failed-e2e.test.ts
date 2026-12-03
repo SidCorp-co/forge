@@ -1,5 +1,4 @@
 // @direct-test-of packages/core/src/support/last-resort.ts
-// @direct-test-of packages/core/src/support/report-thread.ts
 // @direct-test-of packages/core/src/support/turn-retry.ts
 // @direct-test-of packages/core/src/support/dispatch.ts
 // @direct-test-of packages/core/src/support/delivery.ts
@@ -20,27 +19,24 @@ import {
   provideTerminalSessionBridge,
   sessionRowById,
 } from '../../src/agent-sessions/index.js';
-import {
-  LAST_RESORT_LINES,
-  ROOM_STILL_QUEUED_LINES,
-  STILL_QUEUED_LINE,
-} from '../../src/conversations/last-resort.js';
+import { LAST_RESORT_LINES, STILL_QUEUED_LINE } from '../../src/conversations/last-resort.js';
 import { db } from '../../src/db/client.js';
 import { supportActions } from '../../src/db/schema-support.js';
 import { onSupportTurnEnded } from '../../src/support/dispatch.js';
+import { endRoomLastResortWait } from '../../src/support/last-resort.js';
 import type { SessionRow } from '../../src/support/room-session.js';
 import { roomById } from '../../src/support/store.js';
 import { RETRY_DELAYS_MS, tellUnanswered } from '../../src/support/turn-retry.js';
 import { rows } from '../helpers/factories.js';
+import { seedProjectDocument } from '../helpers/release-world.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld, type Turn } from '../helpers/support-world.js';
 
 // REQ-75 r2, BC-11 and BC-18, as ISS-977 revised them: a support session's turn that fails on
 // Forge's side is tried again by Forge with a short back-off, each try on the room's history, and
-// only once the tries ran out is the room told, once, in one line in its report thread in its own
-// language (ISS-1105, ISS-1224: never at its top level), that says the assistant answers when it
-// can; the message stays queued. A thread answered since is told again on a later
-// failure. One session runs one turn at a time, and a transcript batch numbered from a stale base
+// only once the tries ran out is the project's technical channel told, once, in one notice (ISS-1531:
+// the room's people are told nothing, and nobody where the project set no channel up); the message
+// stays queued. A room answered since is told again on a later failure. One session runs one turn at a time, and a transcript batch numbered from a stale base
 // is told core's next seq. The world is support-room-e2e's: the real Rocket.Chat connection
 // manager against a chat server and a box playing the session's Claude Code.
 
@@ -95,28 +91,25 @@ describe('ISS-875: a member past the hourly limit', () => {
 const failedLine = (l: { text: string }) =>
   l.text === STILL_QUEUED_LINE ||
   l.text === LAST_RESORT_LINES.turn_failed ||
-  Object.values(ROOM_STILL_QUEUED_LINES).includes(l.text);
+  l.text === 'Assistant reports';
 
-/** The lines of `thread` that are core's failed-turn lines: none since ISS-1105 tells the room instead. */
+/** The lines of `thread` that are core's failed-turn lines: none since ISS-1531, the technical channel is told instead. */
 const failedLines = async (thread: string) =>
   (await w.chat.botLines()).filter((l) => l.tmid === thread && failedLine(l));
 
-/** The room's report thread as its row holds it, and who set it (ISS-1224). */
-const reportThread = async () =>
-  (
-    await rows<{ thread: string | null; by: string | null }>(sql`
-      SELECT report_thread AS thread, report_thread_by AS by FROM support_rooms
-       WHERE id = ${roomId}::uuid`)
-  )[0];
+/** The project's technical channel, set up on Forge as a direct message to alice (ISS-1531). */
+const channel = () => `D-${w.chat.alice.username}`;
+const setUpChannel = () =>
+  seedProjectDocument(w.projectId, w.ownerId, {
+    environments: {},
+    extra: { technicalChannel: { kind: 'dm', user: w.chat.alice.username } },
+  });
 
-/** Core's one failed-turn line in the room's report thread, each time the room was told (ISS-1224). */
-const roomLines = async () => {
-  const thread = (await reportThread())?.thread;
-  return (await w.chat.botLines()).filter((l) => thread && l.tmid === thread && failedLine(l));
-};
+/** Core's one failed-turn notice in the technical channel, each time the room's break was told. */
+const notices = () => (w.chat as StandInRocketChat).linesIn(channel());
 
-/** The bot's lines at the room's top level, outside any thread. */
-const topLines = async () => (await w.chat.botLines()).filter((l) => !l.tmid);
+/** Every line of the bot in the user's room: a failure puts none there. */
+const roomLinesAll = () => (w.chat as StandInRocketChat).linesIn(w.chat.rid);
 
 /** The room's core records of `tool` in `thread`. */
 const recorded = async (tool: string, thread: string) =>
@@ -168,9 +161,9 @@ describe("ISS-977: a turn that fails on Forge's side", () => {
     expect(await recorded('turn_failed', parcel)).toEqual([]);
   }, 60_000);
 
-  // ISS-1224: the room's line goes only in a thread; where none can be had it is said nowhere, the
-  // record says why, and the room can be told once one can
-  it('says nothing where the room has no report thread and none can be opened, and records why', async () => {
+  // ISS-1531: where the project set no technical channel up the failure is said nowhere, the record
+  // says why, and a channel set up later is told on the next failure
+  it('says nothing anywhere where the project has no technical channel, and records why', async () => {
     const room = await roomById(roomId);
     // the message answered above, told now as if its tries had run out
     const parcel = (
@@ -181,46 +174,47 @@ describe("ISS-977: a turn that fails on Forge's side", () => {
     ).find((m) => (m.input as { text?: string } | null)?.text === 'Where is my parcel?');
     if (!room || !parcel) throw new Error('no room or message');
     const before = (await w.chat.botLines()).length;
-    const stand = w.chat as StandInRocketChat;
-    stand.topLevelRefused = true;
-    try {
-      await tellUnanswered(room, [parcel], 'a planted failure');
-    } finally {
-      stand.topLevelRefused = false;
-    }
+    await tellUnanswered(room, [parcel], 'a planted failure');
     expect(await w.chat.botLines()).toHaveLength(before);
+    expect(notices()).toEqual([]);
     const told = await recorded('turn_failed', parcel.thread);
     expect(told.at(-1)?.output).toMatchObject({
       posted: false,
-      roomLine: null,
-      roomLineWhy: 'no-thread',
+      noticeSent: false,
+      noticeId: null,
+      noticeWhy: 'no-channel',
     });
-    expect(await reportThread()).toEqual({ thread: null, by: null });
+    expect(
+      (
+        await rows<{ thread: string | null }>(
+          sql`SELECT report_thread AS thread FROM support_rooms WHERE id = ${roomId}::uuid`,
+        )
+      )[0]?.thread,
+    ).toBeNull();
+    // that wait is over, as a turn that completed ends it
+    await endRoomLastResortWait(room);
+    await setUpChannel();
   });
 
-  it('tells the room once its tries ran out, never asking to resend, and keeps the message queued', async () => {
+  it('tells the technical channel once its tries ran out, never the room, and keeps the message queued', async () => {
     const seen: Turn[] = [];
     play(seen, new Map([['Refund please', 99]]));
     const refund = await w.chat.say(w.chat.bob, 'Refund please');
-    await w.untilLines((ls) => ls.some((l) => l.text === ROOM_STILL_QUEUED_LINES.en), 60_000);
+    await expect.poll(() => notices().length, { timeout: 60_000 }).toBe(1);
     expect(handed(seen, 'Refund please')).toBe(3);
-    // one line in the room's report thread, opened by one anchor line at the top level, in the
-    // room's language, and none in the thread nor at the top level (ISS-1105, ISS-1224)
-    expect((await topLines()).filter(failedLine)).toEqual([]);
-    const report = await reportThread();
-    expect(report?.by).toBe('forge');
-    expect((await topLines()).map((l) => [l.id, l.text])).toEqual([
-      [report?.thread, 'Assistant reports'],
-    ]);
-    expect((await roomLines()).map((l) => l.text)).toEqual([ROOM_STILL_QUEUED_LINES.en]);
+    // one notice in the channel, naming the room; nothing in the room: no thread, no top level, no
+    // "Assistant reports" thread (ISS-1531)
+    expect(notices()[0]?.text).toContain(w.chat.rid);
+    expect(roomLinesAll()).toEqual([]);
     expect(await failedLines(refund)).toEqual([]);
     expect((await recorded('turn_retry', refund)).map((a) => a.output.try)).toEqual([1, 2, 3]);
     const told = await recorded('turn_failed', refund);
     expect(told).toHaveLength(1);
     expect(told[0]?.output).toMatchObject({
-      posted: true,
+      posted: false,
+      noticeSent: true,
       waitsOnAnswer: true,
-      roomLineWhy: null,
+      noticeWhy: null,
     });
     // still queued: waiting for a turn, on the slow back-off, its three tries counted
     const [held] = await rows<{ delivered: boolean; tries: number; wait_s: number }>(sql`
@@ -233,7 +227,7 @@ describe("ISS-977: a turn that fails on Forge's side", () => {
     // the slow back-off holds it: nothing hands it on meanwhile, and nothing more is posted
     await new Promise((r) => setTimeout(r, 3_000));
     expect(handed(seen, 'Refund please')).toBe(3);
-    expect(await roomLines()).toHaveLength(1);
+    expect(notices()).toHaveLength(1);
   }, 90_000);
 
   it('a held message goes with the next turn, and a room answered since is told again when it fails again', async () => {
@@ -256,9 +250,8 @@ describe("ISS-977: a turn that fails on Forge's side", () => {
       .toBe(true);
     // a turn completed, so the room's wait is over: its next failure is told again, once
     await w.chat.say(w.chat.bob, 'Still there?', refund);
-    await expect.poll(() => roomLines(), { timeout: 60_000, interval: 250 }).toHaveLength(2);
-    // told again in the same report thread: its anchor is not opened twice
-    expect((await topLines()).map((l) => l.text)).toEqual(['Assistant reports']);
+    await expect.poll(() => notices().length, { timeout: 60_000, interval: 250 }).toBe(2);
+    expect(roomLinesAll()).toEqual([]);
     expect(handed(seen, 'Still there?')).toBe(3);
     expect(await failedLines(refund)).toEqual([]);
     expect(await recorded('turn_failed', refund)).toHaveLength(2);

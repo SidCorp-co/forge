@@ -13,11 +13,7 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
-import {
-  LAST_RESORT_LINES,
-  ROOM_STILL_QUEUED_LINES,
-  STILL_QUEUED_LINE,
-} from '../../src/conversations/last-resort.js';
+import { LAST_RESORT_LINES, STILL_QUEUED_LINE } from '../../src/conversations/last-resort.js';
 import { db } from '../../src/db/client.js';
 import { warmSupportRoom } from '../../src/support/warm.js';
 import { api } from '../helpers/api.js';
@@ -169,20 +165,17 @@ describe('ISS-1101: a turn that failed because its checkout is not on the box', 
     const told = (await w.actions(roomId)).filter(
       (a) => a.kind === 'refused' && a.tool === 'turn_failed' && a.thread === asked,
     );
-    // each message is recorded unanswered; the room is told once, in its report thread and never at
-    // its top level, while it waits, and the thread itself nothing (ISS-1105, ISS-1224)
+    // each message is recorded unanswered; the room is told nothing, in no thread, at no top level and
+    // in no report thread, and this project has no technical channel set up to be told instead (ISS-1531)
     expect(told.length).toBeGreaterThan(0);
     const lines = await w.chat.botLines();
     const failed = (l: { text: string }) =>
       l.text === STILL_QUEUED_LINE ||
       l.text === LAST_RESORT_LINES.turn_failed ||
-      l.text === ROOM_STILL_QUEUED_LINES.en;
-    expect(lines.filter((l) => l.tmid === asked && failed(l))).toEqual([]);
-    expect(lines.filter((l) => !l.tmid && failed(l))).toEqual([]);
-    const anchor = lines.find((l) => !l.tmid && l.text === 'Assistant reports')?.id;
-    expect(lines.filter((l) => l.tmid === anchor && failed(l)).map((l) => l.text)).toEqual([
-      ROOM_STILL_QUEUED_LINES.en,
-    ]);
+      l.text === LAST_RESORT_LINES.offline ||
+      l.text === 'Assistant reports';
+    expect(lines.filter(failed)).toEqual([]);
+    expect(told.every((a) => (a.output as { posted?: boolean }).posted === false)).toBe(true);
   }, 60_000);
 
   it('runs again, on a new session in the new checkout, once the binding names another', async () => {

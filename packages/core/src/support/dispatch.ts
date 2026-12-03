@@ -44,7 +44,7 @@ import { grantsOf, supportConfigOf } from './grants.js';
 import { leftToBoxProcess } from './hand-off.js';
 import { injectWaiting, settleInjects } from './inject.js';
 import { keptCasesNote } from './kept-cases.js';
-import { endRoomLastResortWait, OFFLINE_GRACE_MS, tellLastResort } from './last-resort.js';
+import { endRoomLastResortWait, OFFLINE_GRACE_MS, tellRoomNotice } from './last-resort.js';
 import { raiseLoginFailure } from './login-failed.js';
 import { answeredSince } from './one-voice.js';
 import { projectsInScope } from './ops-scope.js';
@@ -348,9 +348,10 @@ const refusedAs = (err: unknown, code: string) =>
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /**
- * Tell each thread whose message has waited past the grace window that its assistant has no box to
- * run on, once; the messages wait. A box back within the window, or a master's or the agent's answer
- * in it, leaves the thread told nothing (ISS-1406); the drain's next tick reads the window again.
+ * Tell the project's technical channel, once, that a thread's message has waited past the grace
+ * window with no box to run the session on; the messages wait and the room is told nothing (ISS-1531).
+ * A box back within the window, or a master's or the agent's answer in it, tells nothing (ISS-1406);
+ * the drain's next tick reads the window again.
  */
 async function tellOffline(room: RoomRow): Promise<void> {
   const now = Date.now();
@@ -359,17 +360,27 @@ async function tellOffline(room: RoomRow): Promise<void> {
     if (await answeredSince(room, waiting.thread, waiting.last)) continue;
     // a thread another binding of a shared group holds is told nothing by this one (ISS-1243)
     if (await threadHeldByAnother(room, waiting.thread)) continue;
-    const told = await tellLastResort(room, waiting.thread, 'offline');
-    if (!told.posted && told.why !== 'post-failed') continue;
+    const told = await tellRoomNotice(
+      room,
+      'offline',
+      `no paired box of the project can run its session, and a member's message has waited more than ${OFFLINE_GRACE_MS / 60_000} minutes`,
+    );
+    if (!told.posted && told.why !== 'post-failed' && told.why !== 'no-channel') continue;
     await insertAction({
       roomId: room.id,
       projectId: room.projectId,
-      conversationId: told.posted ? told.conversationId : waiting.conversationId,
+      conversationId: waiting.conversationId,
       thread: waiting.thread,
       kind: 'refused',
       actorKind: 'core',
       tool: 'offline',
-      output: { reason: 'no paired box of the project can run the session', posted: told.posted },
+      // posted is what the thread was told, which is nothing since ISS-1531; the notice is the channel's
+      output: {
+        reason: 'no paired box of the project can run the session',
+        posted: false,
+        noticeSent: told.posted,
+        noticeWhy: told.posted ? null : told.why,
+      },
       externalId: told.posted ? told.messageId : null,
     });
   }

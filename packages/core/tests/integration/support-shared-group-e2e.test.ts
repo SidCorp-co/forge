@@ -259,7 +259,7 @@ describe('a group two projects share on one bot (ISS-1220)', () => {
       SELECT output FROM support_actions
        WHERE room_id = ${room.mail}::uuid AND kind = 'refused' AND tool = 'turn_failed'
          AND output->'messages' ? ${String(taken[0]?.id)}`);
-    expect(failed?.output).toMatchObject({ posted: false, waitsOnAnswer: true, roomLineWhy: null });
+    expect(failed?.output).toMatchObject({ posted: false, waitsOnAnswer: true, noticeWhy: null });
     expect((await chat.botLines()).length).toBe(linesBefore);
   });
 

@@ -1,6 +1,7 @@
-// The only lines core says in a chat room on its own (ISS-875, owner 2026-11-02): the three cases
-// where the agent cannot speak — no box runs it, its turn failed, or the person is past the room's
-// message limit. Every other silence is the agent's to break, so core never stands in for an
+// The lines core says in a chat thread on its own (ISS-875, owner 2026-11-02): the cases where the
+// agent cannot speak — no box runs it, its turn failed, or the person is past the room's message
+// limit. A support room is told only the last (ISS-1531, `support/last-resort.ts`): its error
+// notices go to the project's technical channel, never to the people of the room. Every other silence is the agent's to break, so core never stands in for an
 // answer the agent could give. Each line is plain Vietnamese with no internal code, and a thread
 // is told at most once while it waits, whichever of the three it would be: the claim is a row, so a
 // restart does not tell the thread again. A door whose agent later answers the thread gives the
@@ -22,23 +23,12 @@ export const LAST_RESORT_LINES: Readonly<Record<LastResortKind, string>> = {
 };
 
 /**
- * A support thread's `turn_failed` line (ISS-977): core holds the message and its own retries ran
- * out, so the line says the assistant answers when it can and never asks the person to send it
- * again. The other doors' turns are not handed again, so their `turn_failed` line stands.
+ * The `turn_failed` line a support thread was told before ISS-1531, kept so a master reading an old
+ * thread (`master-thread-read.ts`) still names it as core's. A support room is no longer told it:
+ * a failed turn goes to the project's technical channel (`support/last-resort.ts`).
  */
 export const STILL_QUEUED_LINE =
   'Trợ lý đang gặp sự cố nên chưa trả lời được ngay. Tin nhắn của bạn vẫn được giữ lại, trợ lý sẽ trả lời ngay khi có thể.'; // i18n-allow: core's last-resort chat line, Vietnamese by owner ruling (ISS-875, ISS-977)
-
-/**
- * A support room's one line when its session is broken (ISS-1105): said once to the room's people
- * in the room's report thread (ISS-1224), never at its top level nor in each waiting thread, and
- * like the thread's line it never asks anyone to resend. Vietnamese where the room's content
- * language is; English otherwise.
- */
-export const ROOM_STILL_QUEUED_LINES: Readonly<Record<'vi' | 'en', string>> = {
-  vi: 'Trợ lý đang gặp sự cố nên chưa trả lời được. Các tin nhắn gửi trợ lý vẫn được giữ lại, trợ lý sẽ trả lời ngay khi có thể.', // i18n-allow: core's last-resort room line, Vietnamese by owner ruling (ISS-875, ISS-1105)
-  en: 'The assistant has a problem and cannot answer yet. Messages to it are kept, and it will answer as soon as it can.',
-};
 
 /**
  * The thread a line goes into, as its chat server knows it: the adapter, and that adapter's venue

@@ -1,79 +1,60 @@
-// A support room's last-resort line (ISS-875): core speaks in a member's thread on its own only where
-// its agent cannot (no box runs it, its turn failed, the member is past the hourly limit), in the
-// plain Vietnamese line `conversations/last-resort.ts` holds, once per wait whichever case it is: the
-// session answering in the thread ends the wait (`endLastResortWait`), so a thread that fails again
-// later is told again (ISS-977). A failed turn's line is told only once core's own retries ran out,
-// and says the message stays queued (`turn-retry.ts:retryOrTell`). A thread no member wrote in (a scheduled check, a release note, a parked question, the top level)
-// is never told: the line goes only inside the person's own thread.
-//
-// A broken session is the one case told to the room rather than a thread (ISS-1105): one line in
-// the room's report thread (ISS-1224, `report-thread.ts`), never at its top level, once per wait,
-// claimed under the room's own venue and given back when a turn of the session completes
-// (`endRoomLastResortWait`). Where no report thread can be had, it is not said, and the caller
-// records why (`turn-retry.ts:tellUnanswered`).
+// What core says on its own about a support room (ISS-875, ISS-1105, ISS-1224, ISS-1531). Core speaks
+// in a person's thread only to tell one past the room's hourly limit (`rate_limited`), once per wait
+// (`endLastResortWait` ends it when the session answers the thread, ISS-977). An error notice (the
+// room's session is broken, a turn failed once core's retries ran out, no box runs the session) is
+// never posted in a room its people read, whatever the thread (owner ruling 2026-12-03, ISS-1531):
+// it goes to the project's technical channel where one is set up on Forge
+// (`technical-channel.ts:configuredChannelOf`), once per wait of the room, claimed under the room's
+// own venue and given back when a turn of the session completes (`endRoomLastResortWait`), and
+// nowhere where none is: no direct message to the owner, no room, no report thread. A person in the
+// room just waits, and the held messages are answered when the assistant is back.
 
 import {
   claimLastResort,
-  type LastResortKind,
   type LastResortPlace,
-  ROOM_STILL_QUEUED_LINES,
   releaseLastResort,
-  STILL_QUEUED_LINE,
 } from '../conversations/index.js';
-import { FIXED_REPLY_CONSTANT, sendFixedReply } from '../integrations/rocketchat/index.js';
 import { logger } from '../lib/logger.js';
-import { reportThreadFor, roomLanguage } from './report-thread.js';
 import { isCoreThread, supportVenueId } from './rules.js';
 import type { RoomRow } from './store.js';
-import { postInThread, roomAuth, TOP_LEVEL, topLevelThreadOf } from './thread.js';
+import { configuredChannelOf, destinationOf, lineOf, postTo } from './technical-channel.js';
+import { postInThread, roomAuth, TOP_LEVEL } from './thread.js';
 
 /**
- * How long a member's message waits on a room with no box before its thread is told the offline line
- * (ISS-1406, Forge-Feedback 2026-11-22: the line stood at 02:45 beside the answer of 02:59). Three
- * minutes, the sum of what a box coming back takes on core's own clocks: a box is read gone only after
- * `BOX_STALE_MS` (90 s, three missed beats), a cold session is warmed again after `WARM_RETRY_MS`
- * (60 s, `warm.ts`), and a warm turn answers in about 30 s (forge's room, p50 of 115 sends). A thread
- * the room agent or a master answers within it is told nothing.
+ * How long a member's message waits on a room with no box before the technical channel is told the
+ * offline notice (ISS-1406, Forge-Feedback 2026-11-22: the line stood at 02:45 beside the answer of
+ * 02:59). Three minutes, the sum of what a box coming back takes on core's own clocks: a box is read
+ * gone only after `BOX_STALE_MS` (90 s, three missed beats), a cold session is warmed again after
+ * `WARM_RETRY_MS` (60 s, `warm.ts`), and a warm turn answers in about 30 s (forge's room, p50 of 115
+ * sends). A thread the room agent or a master answers within it is told nothing.
  */
 export const OFFLINE_GRACE_MS = 3 * 60_000;
 
-/** What telling a thread came to: the message posted, or why nothing was. */
+/** What a line came to: the message posted, or why nothing was. */
 export type Told =
   | { posted: true; messageId: string | null; conversationId: string }
-  | { posted: false; why: 'not-a-member-thread' | 'already-told' | 'post-failed' | 'no-thread' };
+  | {
+      posted: false;
+      why: 'not-a-member-thread' | 'already-told' | 'post-failed' | 'no-channel';
+    };
 
 /**
- * Tell `thread` the one line of `kind`, unless it is no member's thread or was told one already.
- * `unrecorded` posts it without writing it on the thread's conversation, for a thread whose
- * conversation is what failed to open (ISS-1046); its `conversationId` is then empty.
+ * Tell `thread` the rate-limit line, unless it is no member's thread or was told one already: the
+ * one line core says in a person's thread, because the person is past the room's hourly limit and
+ * an agent will not answer them.
  */
 export async function tellLastResort(
   room: RoomRow,
   thread: string,
-  kind: LastResortKind,
-  opts: { unrecorded?: boolean } = {},
+  kind: 'rate_limited',
 ): Promise<Told> {
   if (thread === TOP_LEVEL || isCoreThread(thread)) {
     return { posted: false, why: 'not-a-member-thread' };
   }
   const place = await placeOf(room, thread);
-  // a support thread's failed message is still held and handed on, so it is never asked to resend
-  const line = await claimLastResort(
-    place,
-    kind,
-    kind === 'turn_failed' ? STILL_QUEUED_LINE : undefined,
-  );
+  const line = await claimLastResort(place, kind);
   if (!line) return { posted: false, why: 'already-told' };
   try {
-    if (opts.unrecorded) {
-      const { auth } = await roomAuth(room);
-      const sent = await sendFixedReply(
-        { kind: 'rest', auth, rid: room.rid, tmid: thread },
-        line,
-        FIXED_REPLY_CONSTANT,
-      );
-      return { posted: true, messageId: sent.messageId, conversationId: '' };
-    }
     const posted = await postInThread({ room, thread, text: line });
     return { posted: true, messageId: posted.messageId, conversationId: posted.conversationId };
   } catch (err) {
@@ -102,46 +83,41 @@ export async function endLastResortWait(room: RoomRow, thread: string): Promise<
 }
 
 /**
- * Tell the room's people once that its session cannot answer (ISS-1105): one line in the room's
- * report thread (ISS-1224), or its project's own thread of an operations room recording one, never
- * at its top level; in the room's content language (`roomLanguage`), unless the room was told
- * already while it waits. `texts` are the waiting messages the line is told for. Where no thread
- * can be had, nothing is said (`no-thread`) and the claim is given back.
+ * Tell the project's technical channel once that `room`'s session cannot answer (ISS-1531): `detail`
+ * says what happened, and the line says the messages stay queued and nothing was posted in the room.
+ * Told once while the room waits. Where the project has no channel set up, nothing is said anywhere
+ * (`no-channel`) and the claim is kept, so the room's wait is read once; one that could not be
+ * posted is given back, so the next case tries again.
  */
-export async function tellRoomLastResort(room: RoomRow, texts: readonly string[]): Promise<Told> {
+export async function tellRoomNotice(
+  room: RoomRow,
+  kind: 'offline' | 'turn_failed',
+  detail: string,
+): Promise<Told> {
   const place = await placeOf(room, TOP_LEVEL);
-  const language = await roomLanguage(room, texts);
-  const line = await claimLastResort(place, 'turn_failed', ROOM_STILL_QUEUED_LINES[language]);
-  if (!line) return { posted: false, why: 'already-told' };
-  const thread = await roomLineThread(room, texts);
-  if (!thread) {
-    await releaseLastResort(place);
-    return { posted: false, why: 'no-thread' };
-  }
+  const words = `Room ${room.rid}: ${detail}. Messages to it stay queued and are answered once it is back; nothing was posted in the room.`;
+  const claimed = await claimLastResort(place, kind, words);
+  if (!claimed) return { posted: false, why: 'already-told' };
+  if (!(await configuredChannelOf(room.projectId))) return { posted: false, why: 'no-channel' };
   try {
-    const posted = await postInThread({ room, thread, text: line });
-    return { posted: true, messageId: posted.messageId, conversationId: posted.conversationId };
+    const to = await destinationOf(room, '/notice');
+    if (!to.ok) {
+      logger.error(
+        { roomId: room.id, refusals: to.refusals },
+        "support: the project's technical channel could not be reached, so the room's notice is not said",
+      );
+    } else {
+      const text = await lineOf(room, to.value.kind, claimed);
+      const out = await postTo(room, to.value, text);
+      if (out.ok) {
+        return { posted: true, messageId: out.value.messageId, conversationId: '' };
+      }
+    }
   } catch (err) {
-    logger.error(
-      { err, roomId: room.id, thread },
-      "support: the room's last-resort line could not be posted",
-    );
+    logger.error({ err, roomId: room.id }, "support: the room's notice could not be posted");
   }
   await releaseLastResort(place);
   return { posted: false, why: 'post-failed' };
-}
-
-/** The thread the room's line goes in: the project's own of an operations room, else the report thread. */
-async function roomLineThread(room: RoomRow, texts: readonly string[]): Promise<string | null> {
-  const own = await topLevelThreadOf(room);
-  if (own.ok && own.value) return own.value;
-  const report = own.ok ? await reportThreadFor(room, texts) : own;
-  if (report.ok) return report.value;
-  logger.error(
-    { roomId: room.id, refusals: report.refusals },
-    "support: the room's last-resort line has no thread to go in, and is not said",
-  );
-  return null;
 }
 
 /** A turn of the room's session completed: the room's wait is over, and a later break is told again. */

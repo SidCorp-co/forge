@@ -22,7 +22,7 @@ import { deliverWaiting } from './dispatch.js';
 import { recordedFilesOf } from './files.js';
 import { answersOfConfig } from './grants.js';
 import { recordedImagesOf } from './images.js';
-import { tellLastResort } from './last-resort.js';
+import { tellLastResort, tellRoomNotice } from './last-resort.js';
 import { settleOwnerAnswer } from './owner-answer.js';
 import { noteRoomMessage } from './room-replies.js';
 import { ensureSupportRoom } from './rooms.js';
@@ -201,8 +201,13 @@ async function recordUnhandled(
     input: { message: m.id, from: m.username ?? m.userId },
     output: { code, detail: err instanceof Error ? err.message : String(err) },
   });
-  // the session never took it, so no agent can speak to it: core's line, once per wait
-  await tellLastResort(room, thread, 'turn_failed', { unrecorded: true }).catch((told: unknown) =>
+  // the session never took it, so no agent can speak to it: the technical channel is told, once per
+  // wait, and the room nothing (ISS-1531)
+  await tellRoomNotice(
+    room,
+    'turn_failed',
+    `a member's message could not be taken (${code})`,
+  ).catch((told: unknown) =>
     logger.error({ err: told, roomId: room.id }, 'support: an unhandled message was not told'),
   );
 }
