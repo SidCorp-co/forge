@@ -274,6 +274,10 @@ describe('the release replay counts the real replies against the owner bars (ISS
     maxBurst: 1,
     hedged: 0,
     ledgered: 0,
+    overBudget: 0,
+    correctionPosts: 0,
+    askOverLimit: 0,
+    coordinationPosts: 0,
     ...o,
   });
 

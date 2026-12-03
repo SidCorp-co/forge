@@ -8,6 +8,8 @@ vi.mock('../devices/index.js', () => ({ masterSilentSql: vi.fn() }));
 const {
   barBreaches,
   breachLine,
+  DECISION_PATTERN,
+  decisionsIn,
   HEDGE_PATTERN,
   LEDGER_PATTERN,
   maxInWindow,
@@ -82,6 +84,9 @@ const row = (o: Partial<import('./reply-metrics.js').ReplyRow> = {}) => ({
   screen: false,
   hedge: false,
   ledger: false,
+  overBudget: false,
+  correction: false,
+  decisions: 0,
   ...o,
 });
 
@@ -192,6 +197,49 @@ describe('per-room reply metrics and the owner bars (ISS-1534)', () => {
       expect(ledger.test(text), text).toBe(false);
       expect(hedge.test(text), text).toBe(false);
     }
+  });
+
+  // ISS-1535 (owner 2026-12-03, REQ-111): the posting half. Each planted red goes red naming its rule.
+  describe('the posting bars (ISS-1535)', () => {
+    it('planted red: a post over the thread budget is named over_budget, and a room within it is not', () => {
+      expect(breaches(five({ overBudget: true }).slice(0, 1)).map((b) => [b.room, b.rule])).toEqual(
+        [['room-a', 'over_budget']],
+      );
+      expect(breaches(five())).toEqual([]);
+      expect(breachLine(breaches([row({ overBudget: true })]))).toBe(
+        "room room-a, rule over_budget: 1 of 1 posts came inside 15 minutes of the agent's last post in the thread with nothing written by the person between, the bar is none",
+      );
+    });
+
+    it('planted red: a correction posted as a new post is named correction_post and points at support.edit', () => {
+      const [b] = breaches([row({ correction: true })]);
+      expect([b?.room, b?.rule]).toEqual(['room-a', 'correction_post']);
+      expect(b?.detail).toContain('support.edit');
+    });
+
+    it('planted red: an ask of four decisions is named ask_decisions, and three are within the bar', () => {
+      const asks = 'Which day? Which size? Which colour? Which paper?';
+      expect(decisionsIn(asks)).toBe(4);
+      expect(breaches([row({ decisions: decisionsIn(asks) })]).map((b) => b.rule)).toEqual([
+        'ask_decisions',
+      ]);
+      expect(decisionsIn('Which day? Which size? Which colour?')).toBe(3);
+      expect(breaches([row({ decisions: 3 })])).toEqual([]);
+    });
+
+    it('counts a question mark that ends a sentence or line, never one inside an address', () => {
+      const re = new RegExp(DECISION_PATTERN, 'g');
+      expect('https://shop.example/items?id=4 is the page'.match(re)).toBeNull();
+      expect(decisionsIn('Ok?\nAnd this?')).toBe(2);
+    });
+
+    it('planted red: a master’s post in a room the users read is named coordination_post by its room, even with no reply', () => {
+      const rooms = roomReplyMetricsOf([], new Map([['room-z', 2]]));
+      expect(rooms).toMatchObject([{ room: 'room-z', replies: 0, coordinationPosts: 2 }]);
+      expect(barBreaches(rooms).map((b) => [b.room, b.rule])).toEqual([
+        ['room-z', 'coordination_post'],
+      ]);
+    });
   });
 
   it('adds the bars to the daily line only where rooms were counted, naming a breach by room and rule', () => {

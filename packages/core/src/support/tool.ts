@@ -58,6 +58,7 @@ import {
   supportAttachFileRequestSchema,
   supportFileTextRequestSchema,
 } from '@forge/contracts/support-file';
+import { supportEditRequestSchema } from '@forge/contracts/support-edit';
 import { supportKeepRequestSchema } from '@forge/contracts/support-keep';
 import { supportLookRequestSchema } from '@forge/contracts/support-look';
 import {
@@ -201,6 +202,7 @@ export const SUPPORT_ACT_REQUESTS = {
   reference_propose: supportReferenceProposeRequestSchema,
   term: supportTermRequestSchema,
   keep: supportKeepRequestSchema,
+  edit: supportEditRequestSchema,
   secret_link: supportSecretLinkRequestSchema,
   look: supportLookRequestSchema,
   react: supportReactRequestSchema,
@@ -406,6 +408,7 @@ const SIGNATURES = [
   'reference_propose { kind, url, why, areas, evidence, title?, priority?, followReleases?, project? }',
   'term { thread, message, slug, title, means, module, quote, aliases?, anchor?, project? }',
   'keep { thread, topic, concerns: project | problem | user, title, learned, scope, recheckWhen, project? }',
+  'edit { thread, message, text }',
   'look { thread, environment?, path?, viewport?: desktop | phone, as?, box?, step?, mark?, close? } (a first look names environment; a look again names box)',
   'react { thread, message, emoji: eyes | hourglass_flowing_sand | white_check_mark | thumbsup }',
   'render { thread, form: diagram | chart | drawing, spec }',

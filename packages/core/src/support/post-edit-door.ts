@@ -26,7 +26,9 @@ export type Editor =
   /** A master's post replacing the bot's answer to the thread's current request (ISS-1243). */
   | { kind: 'one-voice' }
   /** A report updating in place its own earlier post of the same report (ISS-1417). */
-  | { kind: 'report'; projectId: string; report: string };
+  | { kind: 'report'; projectId: string; report: string }
+  /** The room agent correcting its own reply in the room it answers (ISS-1535). */
+  | { kind: 'own-reply'; roomId: string; thread: string };
 
 type PostInput = { by?: unknown; for?: unknown; report?: unknown };
 
@@ -85,16 +87,22 @@ export function editRefusal(
       ? isAgentReply(speaker) || (isMasterPost(speaker) && reportOf(speaker) === null)
       : editor.kind === 'report'
         ? reportOf(speaker) === editor.report && madeFor(speaker) === editor.projectId
-        : isMasterPost(speaker) &&
-          madeFor(speaker) === editor.projectId &&
-          inputOf(speaker).by === editor.by);
+        : editor.kind === 'own-reply'
+          ? isAgentReply(speaker) &&
+            speaker.roomId === editor.roomId &&
+            speaker.thread === editor.thread
+          : isMasterPost(speaker) &&
+            madeFor(speaker) === editor.projectId &&
+            inputOf(speaker).by === editor.by);
   if (may) return null;
   const as =
     editor.kind === 'report'
       ? `the report "${editor.report}", which edits only its own earlier post`
       : editor.kind === 'one-voice'
         ? "a master's post, which replaces only the thread's current answer"
-        : 'a master, which edits only its own post';
+        : editor.kind === 'own-reply'
+          ? `the room agent, which edits only its own reply in thread ${editor.thread} of its own group`
+          : 'a master, which edits only its own post';
   return no(
     'SUPPORT_EDIT_NOT_ITS_OWN',
     '/messageId',

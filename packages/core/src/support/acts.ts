@@ -41,6 +41,7 @@ import { announce, inferMember, noteCommonIssue, routeNeed, ruleFromMessage } fr
 import { sessionChannelView } from './channel-read.js';
 import { checkResult } from './checks.js';
 import { settleLatency } from './delivery.js';
+import { type EditActInput, editReply } from './reply-edit.js';
 import { type FileTextActInput, fileAct } from './file-text.js';
 import type { AttachFileActInput } from './files.js';
 import { agreeTo } from './fixes.js';
@@ -203,6 +204,7 @@ export type SupportActInput =
   | ReferenceActInput
   | TermActInput
   | KeepActInput
+  | EditActInput
   | LookActInput
   | ReactActInput
   | RenderActInput
@@ -444,6 +446,8 @@ async function act(
       return termAct(room, input);
     case 'keep':
       return keepAct(room, input);
+    case 'edit':
+      return editReply(room, input);
     case 'look':
       return lookAct(room, input);
     case 'react':

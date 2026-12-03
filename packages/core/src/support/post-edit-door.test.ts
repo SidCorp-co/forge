@@ -79,6 +79,31 @@ describe('editRefusal', () => {
     expect(code(editRefusal([agentReply], 'm1', own))).toBe('SUPPORT_EDIT_NOT_ITS_OWN');
   });
 
+  // ISS-1535: the room agent edits its own reply, in its own room and thread, and nothing else
+  it('lets the room agent edit its own reply in its own room and thread, and nothing else', () => {
+    const mine: Editor = { kind: 'own-reply', roomId: 'room-1', thread: 't-1' };
+    const reply = (over: Partial<ActionRow>) => row({ roomId: 'room-1', thread: 't-1', ...over });
+    expect(editRefusal([reply({})], 'm1', mine)).toBeNull();
+    // planted reds: another thread, another room, a master's post, a report, a message of no record
+    expect(code(editRefusal([reply({ thread: 't-2' })], 'm1', mine))).toBe(
+      'SUPPORT_EDIT_NOT_ITS_OWN',
+    );
+    expect(code(editRefusal([reply({ roomId: 'room-2' })], 'm1', mine))).toBe(
+      'SUPPORT_EDIT_NOT_ITS_OWN',
+    );
+    expect(code(editRefusal([post({})], 'm1', mine))).toBe('SUPPORT_EDIT_NOT_ITS_OWN');
+    expect(code(editRefusal([post({ report: 'release 0.310.0' })], 'm1', mine))).toBe(
+      'SUPPORT_EDIT_NOT_ITS_OWN',
+    );
+    expect(code(editRefusal([], 'unknown', mine))).toBe('SUPPORT_EDIT_NOT_ITS_OWN');
+    // a master's post replaced the reply: the message is the master's now, not the agent's
+    expect(code(editRefusal([reply({}), post({})], 'm1', mine))).toBe('SUPPORT_EDIT_NOT_ITS_OWN');
+    const refused = editRefusal([post({})], 'm1', mine);
+    expect(refused && !refused.ok ? refused.refusals[0]?.detail : '').toContain(
+      'the room agent, which edits only its own reply in thread t-1',
+    );
+  });
+
   it('refuses any edit of a message core holds no record of', () => {
     for (const editor of [report, oneVoice, own]) {
       expect(code(editRefusal([], 'unknown', editor))).toBe('SUPPORT_EDIT_NOT_ITS_OWN');

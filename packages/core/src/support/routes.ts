@@ -59,6 +59,7 @@ import { mountTurnRecordRoutes } from './turn-record.js';
 export { ownerSignInCallbackRoutes } from './owner-routes.js';
 
 import { mountFileSessionRoutes } from './file-routes.js';
+import { mountEditSessionRoutes } from './edit-routes.js';
 import { mountKeepSessionRoutes } from './keep-routes.js';
 import { mountLookSessionRoutes } from './look-routes.js';
 import { mountMasterAskRoutes } from './master-ask-routes.js';
@@ -486,6 +487,7 @@ mountMasterAskRoutes(supportRoutes);
 mountReferenceSessionRoutes(supportRoutes);
 mountTermSessionRoutes(supportRoutes);
 mountKeepSessionRoutes(supportRoutes);
+mountEditSessionRoutes(supportRoutes);
 mountLookSessionRoutes(supportRoutes);
 mountReactSessionRoutes(supportRoutes);
 mountFileSessionRoutes(supportRoutes);

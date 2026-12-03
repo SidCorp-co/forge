@@ -10,12 +10,23 @@
 // matched in the database (`~*`) and only a yes or no comes back, so no message is read here. The bars
 // the owner set are named below; `barBreaches` names the room and the rule of each one a room breaks.
 // A breach is named, never refused: nothing here blocks a reply or a room.
+//
+// ISS-1535 (owner 2026-12-03, REQ-111 and REQ-112) adds the posting half, measured per room and named
+// the same way: a post over the thread's budget (one post per thread per fifteen minutes unless the
+// person wrote again), a correction posted as a new post where the agent's own post could have been
+// edited, an ask carrying more than three decisions, and a master's or peer's words posted into a room
+// the users read (agent-to-agent talk goes through the case door, never into their room).
 
+import {
+  SUPPORT_ASK_DECISIONS_MAX,
+  SUPPORT_POST_BUDGET_MINUTES,
+} from '@forge/contracts/support-edit';
 import { and, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { supportReplyVerdicts } from '../db/schema-support-verdicts.js';
+import { teamOnlyRoom } from './grants.js';
 
 export interface ReplyMetrics {
   /** Messages members wrote, and replies the room agents posted, in the window. */
@@ -183,7 +194,21 @@ export const REPLY_BARS = {
   burstMinutes: 15,
   /** A room with fewer replies than this is counted but breaks no length bar: a median of two is no median. */
   lengthFloor: 5,
+  /** ISS-1535: a thread takes one post per this many minutes unless the person wrote again, and an ask holds at most this many decisions. */
+  postBudgetMinutes: SUPPORT_POST_BUDGET_MINUTES,
+  askDecisions: SUPPORT_ASK_DECISIONS_MAX,
 } as const;
+
+/**
+ * A question mark that ends a sentence or a line: the one decision an ask puts to a person. One source,
+ * read by JavaScript and by Postgres alike (ARE), so the database counts a reply's asks and a test
+ * counts a planted one with the same pattern; a `?` inside an address is no ask.
+ */
+export const DECISION_PATTERN = '\\?(?:\\s|$)';
+
+/** The decisions a reply asks of a person, as the database counts them. */
+export const decisionsIn = (text: string): number =>
+  (text.match(new RegExp(DECISION_PATTERN, 'g')) ?? []).length;
 
 /** One real reply as the rows hold it: its room, who it answered, when, and counts. Never its words. */
 export interface ReplyRow {
@@ -197,6 +222,12 @@ export interface ReplyRow {
   screen: boolean;
   hedge: boolean;
   ledger: boolean;
+  /** A post inside the thread's posting budget of the agent's previous post, with no message of the person between (ISS-1535). */
+  overBudget: boolean;
+  /** The reply words a correction of an earlier post: it is a new post where it could have edited that one (ISS-1535). */
+  correction: boolean;
+  /** The decisions the reply asks of a person: its question marks (`decisionsIn`). */
+  decisions: number;
 }
 
 export interface RoomReplyMetrics {
@@ -214,6 +245,12 @@ export interface RoomReplyMetrics {
   maxBurst: number;
   hedged: number;
   ledgered: number;
+  /** Posts over the thread's posting budget, corrections posted as new posts, asks over the decision limit (ISS-1535). */
+  overBudget: number;
+  correctionPosts: number;
+  askOverLimit: number;
+  /** A master's words posted into this room, which the users read (ISS-1535): none is allowed. */
+  coordinationPosts: number;
 }
 
 /** The p-th percentile (nearest rank) of the lengths; zero with none. */
@@ -236,14 +273,20 @@ export function maxInWindow(times: readonly Date[], minutes: number): number {
 }
 
 /** Each room's metrics from its reply rows, rooms in the order their names sort. */
-export function roomReplyMetricsOf(rows: readonly ReplyRow[]): RoomReplyMetrics[] {
+export function roomReplyMetricsOf(
+  rows: readonly ReplyRow[],
+  coordination: ReadonlyMap<string, number> = new Map(),
+): RoomReplyMetrics[] {
   const byRoom = new Map<string, ReplyRow[]>();
   for (const r of rows) byRoom.set(r.room, [...(byRoom.get(r.room) ?? []), r]);
+  // a room whose only trace is a master's post in it is counted too: that post is the breach
+  for (const room of coordination.keys()) if (!byRoom.has(room)) byRoom.set(room, []);
   return [...byRoom]
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([room, rs]) => {
       const lengths = rs.map((r) => r.length);
       const overLong = rs.filter((r) => r.length > REPLY_BARS.longLength).length;
+      const coordinationPosts = coordination.get(room) ?? 0;
       const screens = rs.filter((r) => r.screen);
       const byPerson = new Map<string, Date[]>();
       for (const r of rs) byPerson.set(r.asker, [...(byPerson.get(r.asker) ?? []), r.at]);
@@ -253,15 +296,20 @@ export function roomReplyMetricsOf(rows: readonly ReplyRow[]): RoomReplyMetrics[
         medianLength: median(lengths),
         p90Length: percentile(lengths, 0.9),
         overLong,
-        shareOverLong: overLong / rs.length,
+        shareOverLong: rs.length === 0 ? 0 : overLong / rs.length,
         screenAnswers: screens.length,
         screenAnswersWithImage: screens.filter((r) => r.images > 0).length,
         images: rs.reduce((n, r) => n + r.images, 0),
         maxBurst: Math.max(
+          0,
           ...[...byPerson.values()].map((ts) => maxInWindow(ts, REPLY_BARS.burstMinutes)),
         ),
         hedged: rs.filter((r) => r.hedge).length,
         ledgered: rs.filter((r) => r.ledger).length,
+        overBudget: rs.filter((r) => r.overBudget).length,
+        correctionPosts: rs.filter((r) => r.correction).length,
+        askOverLimit: rs.filter((r) => r.decisions > REPLY_BARS.askDecisions).length,
+        coordinationPosts,
       };
     });
 }
@@ -269,7 +317,15 @@ export function roomReplyMetricsOf(rows: readonly ReplyRow[]): RoomReplyMetrics[
 /** A bar a room breaks: its room, the rule, and the figure against the bar. */
 export interface BarBreach {
   room: string;
-  rule: 'median_length' | 'over_long' | 'ledger_text' | 'burst';
+  rule:
+    | 'median_length'
+    | 'over_long'
+    | 'ledger_text'
+    | 'burst'
+    | 'over_budget'
+    | 'correction_post'
+    | 'ask_decisions'
+    | 'coordination_post';
   detail: string;
 }
 
@@ -304,6 +360,34 @@ export function barBreaches(rooms: readonly RoomReplyMetrics[]): BarBreach[] {
         room: m.room,
         rule: 'burst',
         detail: `${m.maxBurst} replies to one person in ${REPLY_BARS.burstMinutes} minutes, the bar is ${REPLY_BARS.burst}`,
+      });
+    }
+    if (m.overBudget > 0) {
+      out.push({
+        room: m.room,
+        rule: 'over_budget',
+        detail: `${m.overBudget} of ${m.replies} posts came inside ${REPLY_BARS.postBudgetMinutes} minutes of the agent's last post in the thread with nothing written by the person between, the bar is none`,
+      });
+    }
+    if (m.correctionPosts > 0) {
+      out.push({
+        room: m.room,
+        rule: 'correction_post',
+        detail: `${m.correctionPosts} of ${m.replies} posts correct an earlier post as a new post, where the agent edits its own post (support.edit), the bar is none`,
+      });
+    }
+    if (m.askOverLimit > 0) {
+      out.push({
+        room: m.room,
+        rule: 'ask_decisions',
+        detail: `${m.askOverLimit} of ${m.replies} posts ask a person more than ${REPLY_BARS.askDecisions} decisions, the bar is ${REPLY_BARS.askDecisions}`,
+      });
+    }
+    if (m.coordinationPosts > 0) {
+      out.push({
+        room: m.room,
+        rule: 'coordination_post',
+        detail: `${m.coordinationPosts} post(s) of a master's words in a room the users read, which takes none: the master talks to the room agent through the case door`,
       });
     }
   }
@@ -344,6 +428,19 @@ export async function readReplyRows(
           and m.kind = 'message_in' and m.actor_kind = 'member'
           and m.created_at <= ${supportActions.createdAt}
         order by m.created_at desc limit 1)`,
+      // ISS-1535: a post inside the budget of the agent's previous post in its thread, no message of the person between
+      overBudget: sql<boolean>`exists (
+        select 1 from support_actions p
+        where p.room_id = ${supportActions.roomId} and p.thread = ${supportActions.thread}
+          and p.kind = 'reply' and p.created_at < ${supportActions.createdAt}
+          and p.created_at >= ${supportActions.createdAt} - ${REPLY_BARS.postBudgetMinutes} * interval '1 minute'
+          and not exists (
+            select 1 from support_actions w
+            where w.room_id = p.room_id and w.thread = p.thread
+              and w.kind = 'message_in' and w.actor_kind = 'member'
+              and w.created_at > p.created_at and w.created_at <= ${supportActions.createdAt}))`,
+      correction: sql<boolean>`(${supportActions.output}->'correction') is not null`,
+      decisions: sql<number>`(select count(*)::int from regexp_matches(coalesce(${supportActions.input}->>'text', ''), ${DECISION_PATTERN}, 'g'))`,
     })
     .from(supportActions)
     .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
@@ -365,7 +462,43 @@ export async function readReplyRows(
     screen: r.screen,
     hedge: r.hedge,
     ledger: r.ledger,
+    overBudget: r.overBudget,
+    correction: r.correction,
+    decisions: r.decisions,
   }));
+}
+
+/**
+ * The rooms the users read where a master's words were posted over `[since, until)`, and how many
+ * (ISS-1535). The master's post door refuses such a post by name (`master-post.ts`), so a row here is a
+ * path that got round it: counted, never read, and named per room.
+ */
+export async function readCoordinationPosts(
+  since: Date,
+  until: Date,
+  projectId?: string,
+): Promise<Map<string, number>> {
+  const rows = await db
+    .select({ room: supportRooms })
+    .from(supportActions)
+    .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
+    .where(
+      and(
+        eq(supportActions.tool, 'master_post'),
+        inArray(supportActions.kind, ['routed', 'announced']),
+        inArray(supportRooms.kind, [...USER_ROOM_KINDS]),
+        gte(supportActions.createdAt, since),
+        lt(supportActions.createdAt, until),
+        ...(projectId ? [eq(supportActions.projectId, projectId)] : []),
+      ),
+    );
+  const counts = new Map<string, number>();
+  for (const { room } of rows) {
+    // a channel agent's owner room is the team's: a master posts there by design
+    if (await teamOnlyRoom(room)) continue;
+    counts.set(room.rid, (counts.get(room.rid) ?? 0) + 1);
+  }
+  return counts;
 }
 
 /** Each user room's metrics over `[since, until)`. */
@@ -374,5 +507,8 @@ export async function readRoomReplyMetrics(
   until: Date,
   projectId?: string,
 ): Promise<RoomReplyMetrics[]> {
-  return roomReplyMetricsOf(await readReplyRows(since, until, projectId));
+  return roomReplyMetricsOf(
+    await readReplyRows(since, until, projectId),
+    await readCoordinationPosts(since, until, projectId),
+  );
 }

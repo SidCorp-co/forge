@@ -18,6 +18,8 @@ import { settleLatency } from './delivery.js';
 import { readersOf } from './grants.js';
 import { endLastResortWait } from './last-resort.js';
 import { unreadLiveClaim } from './live-claims.js';
+import { lastPost, postedFacts } from './post-budget.js';
+import { decisionsIn } from './reply-metrics.js';
 import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
 import type { Refusal } from './refusals.js';
 import { postReplyShots, stageReplyShots } from './reply-shots.js';
@@ -153,7 +155,7 @@ export async function reply(
     request?: NamedRequest | undefined;
     shots?: string[] | undefined;
   },
-): Promise<Outcome<{ messageId: string | null }>> {
+): Promise<Outcome<{ messageId: string | null; posting?: string[] }>> {
   const conversationId = await knownThread(room, input.thread);
   if (!conversationId) return threadUnknown(input.thread);
   // a channel agent posts results only, one per request (REQ-77 BC-8): a second post with nothing
@@ -225,12 +227,16 @@ export async function reply(
   // a look's shots are checked and staged before the text goes out (ISS-1386)
   const staged = await stageReplyShots(room, input.thread, input.shots);
   if (!staged.ok) return staged;
+  // where the thread's budget stands before this post is recorded (ISS-1535): a fact handed back, never a refusal
+  const before = new Date();
+  const previous = await lastPost(room.id, input.thread);
   const posted = await postInThread({
     room,
     thread: input.thread,
     text,
     proof: admitted.value.proof,
   });
+  const marks = await replyMarksOf(text, input.turn);
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,
@@ -246,13 +252,22 @@ export async function reply(
       ...(input.shots?.length ? { shots: input.shots } : {}),
     },
     // what it claims a screen shows and the looks its turn took, and a correction (ISS-1356)
-    output: await replyMarksOf(text, input.turn),
+    output: marks,
     externalId: posted.messageId,
   });
   if (elsewhere) await answeredElsewhere(room, input.thread, elsewhere, posted.messageId);
   const shots = await postReplyShots(room, staged.value, input.thread, posted.messageId);
   if (shots.failure) return shots.failure;
-  return { ok: true, value: { messageId: posted.messageId } };
+  const facts = postedFacts({
+    previous,
+    now: before,
+    decisions: decisionsIn(text),
+    correction: Boolean(marks?.correction),
+  });
+  return {
+    ok: true,
+    value: { messageId: posted.messageId, ...(facts.length > 0 ? { posting: facts } : {}) },
+  };
 }
 
 /** Why a channel agent's post is no result owed, and what to do instead (REQ-77 BC-8, ISS-1314). */
@@ -318,7 +333,10 @@ export async function staySilent(
 }
 
 /** The door a reply to this asker passes (BC-37). */
-async function doorOf(room: RoomRow, member: Parameters<typeof readerOf>[0]): Promise<SessionDoor> {
+export async function doorOf(
+  room: RoomRow,
+  member: Parameters<typeof readerOf>[0],
+): Promise<SessionDoor> {
   if (room.kind !== 'operations') {
     const reader = readerOf(member);
     if (reader) return reader === 'detail' ? 'operations-reply' : 'support-reply';

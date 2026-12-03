@@ -44,6 +44,7 @@ import { grantsOf, supportConfigOf } from './grants.js';
 import { leftToBoxProcess } from './hand-off.js';
 import { injectWaiting, settleInjects } from './inject.js';
 import { keptCasesNote } from './kept-cases.js';
+import { postingNoteOf } from './post-budget.js';
 import { endRoomLastResortWait, OFFLINE_GRACE_MS, tellRoomNotice } from './last-resort.js';
 import { raiseLoginFailure } from './login-failed.js';
 import { answeredSince } from './one-voice.js';
@@ -182,6 +183,8 @@ export async function handTurn(
   const lessons = 'warmUp' in body && !cold ? null : await roomLessonsNews(room, cold);
   // an earlier turn's read sits undated in the session's context: name when it was (ISS-1416)
   const dated = 'warmUp' in body ? null : await earlierReadNote(session.id);
+  // the thread's posting budget and the decisions an ask holds, as facts (ISS-1535)
+  const posting = 'warmUp' in body ? null : await postingNoteOf(session.id, cold);
   // what the agent kept from earlier cases that bears on these messages, by relevance (ISS-1485)
   const kept =
     'warmUp' in body
@@ -192,6 +195,7 @@ export async function handTurn(
     parts.push(brief);
     if (lessons) parts.push(lessons);
     if (dated) parts.push(dated);
+    if (posting) parts.push(posting);
     if (kept) parts.push(kept);
     // what the turn was given, kept as a run's is: the lessons and cards its brief carries (ISS-1251)
     noteTurnCarried(room, session.id, [brief, lessons ?? ''].join('\n\n'));
@@ -207,7 +211,9 @@ export async function handTurn(
     // the channel record again when it changed since it was told (BC-41)
     const retold = await briefNews(room, session, titleWords(project.name, 'project'), followed);
     const news = 'warmUp' in body ? null : await channelNews(room);
-    const told = [retold, news, lessons, dated, kept].filter((p): p is string => p !== null);
+    const told = [retold, news, lessons, dated, posting, kept].filter(
+      (p): p is string => p !== null,
+    );
     if (retold || lessons) noteTurnCarried(room, session.id, [retold, lessons].join('\n\n'));
     if (told.length > 0) {
       parts.push(...told);

@@ -959,6 +959,8 @@ export const SUPPORT_ACTIONS = [
 	"look",
 	// a reaction on a message of the agent's own thread, in place of a line saying it is on it (ISS-1475)
 	"react",
+	// the agent's own earlier post, replaced in place: a correction is an edit, never a new post (ISS-1535)
+	"edit",
 	// a diagram, chart or marked drawing rendered to a picture the reply posts (ISS-1526)
 	"render",
 	// a chat upload of any type, attached to an issue or feedback the room reaches (ISS-1512)
@@ -2057,7 +2059,7 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_POST_IMAGE_FILE_MISSING",
 	/** The chat server took no image of a master's post (ISS-1024). */
 	"SUPPORT_POST_IMAGE_UNPOSTED",
-	/** An edit or delete naming no room message a master posted through master-posts (ISS-1238). */
+	/** An edit or delete naming no room message a master posted through master-posts (ISS-1238), or no reply of the room agent's own (ISS-1535). */
 	"SUPPORT_POST_UNKNOWN",
 	/** An edit or delete of a room message that is not this master's own master-post (ISS-1238). */
 	"SUPPORT_POST_NOT_YOURS",

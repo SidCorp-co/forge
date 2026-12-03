@@ -42,6 +42,8 @@ export const SHARED_ACTS = new Set<SupportActInput['action']>([
   'term',
   // and keeps what it learned of the project, a recurring problem or a user (ISS-1485)
   'keep',
+  // and edits its own earlier post in place, a correction never a new post (ISS-1535)
+  'edit',
   // and gives a person the link where they enter a credential, never in chat (ISS-1328)
   'secret_link',
   // and looks at a screen of its project's environment before saying what it shows (ISS-1356)

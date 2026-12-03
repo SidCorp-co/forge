@@ -11,6 +11,7 @@ import {
 } from '@forge/contracts/capability-cards';
 import type { SUPPORT_ACTIONS } from '@forge/contracts/support';
 import type { OperationsAction } from '@forge/contracts/support-operations';
+import { EDIT_ACT_CARDS } from './edit-cards.js';
 import { FILE_ACT_CARDS } from './file-cards.js';
 import { KEEP_ACT_CARDS } from './keep-cards.js';
 import { LOOK_ACT_CARDS } from './look-cards.js';
@@ -33,6 +34,7 @@ export const SUPPORT_ACT_CARDS: Readonly<Partial<Record<SupportAction, Capabilit
   ...REFERENCE_ACT_CARDS,
   ...TERM_ACT_CARDS,
   ...KEEP_ACT_CARDS,
+  ...EDIT_ACT_CARDS,
   ...SECRET_ACT_CARDS,
   ...LOOK_ACT_CARDS,
   ...REACT_ACT_CARDS,

@@ -20,6 +20,7 @@ import { AgentWorld } from '../helpers/support-agent-world.js';
 const w = new AgentWorld();
 let roomId = '';
 let rid = '';
+let usersRid = '';
 const T0 = new Date('2026-12-03T06:00:00Z');
 const at = (min: number) => new Date(T0.getTime() + min * 60_000);
 
@@ -30,16 +31,17 @@ beforeAll(async () => {
   rid = String(room?.rid);
   const put = (
     thread: string,
-    kind: 'message_in' | 'reply',
+    kind: 'message_in' | 'reply' | 'routed',
     when: Date,
     actor: { kind: 'member' | 'session'; key?: string },
     input: Record<string, unknown>,
     output: Record<string, unknown> | null = null,
+    tool: string | null = null,
   ) =>
     db.execute(sql`INSERT INTO support_actions
-      (room_id, project_id, thread, kind, actor_kind, actor_key, input, output, created_at)
+      (room_id, project_id, thread, kind, actor_kind, actor_key, tool, input, output, created_at)
       VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${thread}, ${kind}, ${actor.kind},
-        ${actor.key ?? null}, ${JSON.stringify(input)}::jsonb,
+        ${actor.key ?? null}, ${tool}, ${JSON.stringify(input)}::jsonb,
         ${output ? JSON.stringify(output) : null}::jsonb, ${when.toISOString()}::timestamptz)`);
   await put('t1', 'message_in', at(0), { kind: 'member', key: 'person-1' }, { text: 'hi' });
   // four replies to person-1 in four minutes
@@ -69,6 +71,41 @@ beforeAll(async () => {
   await put('t1', 'reply', at(4), { kind: 'session' }, { text: 'x'.repeat(700) });
   await put('t2', 'message_in', at(10), { kind: 'member', key: 'person-2' }, { text: 'hi' });
   await put('t2', 'reply', at(11), { kind: 'session' }, { text: 'Bản in đã lên.' }); // i18n-allow: planted outcome
+  // ISS-1535: a person writes, the agent asks four decisions, posts a correction as a new post 19
+  // minutes later (outside the budget), and a master's words land in the same room (planted)
+  await put('t3', 'message_in', at(30), { kind: 'member', key: 'person-3' }, { text: 'hi' });
+  await put(
+    't3',
+    'reply',
+    at(31),
+    { kind: 'session' },
+    { text: 'Which day? Which size? Which colour? Which paper?' },
+  );
+  await put(
+    't3',
+    'reply',
+    at(50),
+    { kind: 'session' },
+    { text: 'Correction: the paper is fixed.' },
+    { correction: 'Correction:' },
+  );
+  // a master's post in the owner's room (`rid`) is the team's by design and counts nowhere
+  await put(
+    't3',
+    'routed',
+    at(32),
+    { kind: 'session' },
+    { text: 'status from the master', by: 'u-m' },
+    null,
+    'master_post',
+  );
+  // the same post in the group the users read (`rid2`) is the breach
+  const users = (await w.rooms()).find((r) => r.rid === w.stand.rid2);
+  usersRid = String(users?.rid);
+  await db.execute(sql`INSERT INTO support_actions
+    (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
+    VALUES (${String(users?.id)}::uuid, ${w.projectId}::uuid, 't9', 'routed', 'session', 'master_post',
+      ${JSON.stringify({ text: 'status from the master', by: 'u-m' })}::jsonb, ${at(33).toISOString()}::timestamptz)`);
   // outside the window
   await put('t2', 'reply', at(24 * 60 * 3), { kind: 'session' }, { text: 'x'.repeat(900) });
 }, 120_000);
@@ -80,7 +117,7 @@ describe('the per-room reply figures are counted in the database (ISS-1534)', ()
     const rooms = await readRoomReplyMetrics(at(-1), at(60), w.projectId);
     const m = rooms.find((r) => r.room === rid);
     expect(m).toMatchObject({
-      replies: 5,
+      replies: 7,
       overLong: 1,
       p90Length: 700,
       images: 1,
@@ -89,6 +126,11 @@ describe('the per-room reply figures are counted in the database (ISS-1534)', ()
       hedged: 1,
       ledgered: 1,
       maxBurst: 4,
+      overBudget: 3,
+      correctionPosts: 1,
+      askOverLimit: 1,
+      // the owner's room takes a master's post by design
+      coordinationPosts: 0,
     });
   });
 
@@ -98,7 +140,18 @@ describe('the per-room reply figures are counted in the database (ISS-1534)', ()
       barBreaches(rooms)
         .filter((b) => b.room === rid)
         .map((b) => b.rule),
-    ).toEqual(['over_long', 'ledger_text', 'burst']);
+    ).toEqual([
+      'over_long',
+      'ledger_text',
+      'burst',
+      'over_budget',
+      'correction_post',
+      'ask_decisions',
+    ]);
+    // planted red: a master's post in the group the users read is named by that room and its rule
+    const users = barBreaches(rooms).filter((b) => b.room === usersRid);
+    expect(users.map((b) => b.rule)).toEqual(['coordination_post']);
+    expect(users[0]?.detail).toContain('case door');
     expect(JSON.stringify(rooms)).not.toContain('Done.');
     expect(JSON.stringify(rooms)).not.toContain('0.14.0');
   });

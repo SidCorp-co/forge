@@ -130,6 +130,17 @@ export const ROOM_ACT_SCENARIOS: readonly CardScenario[] = [
     teaches: [/support\.react/, /stay silent/i, /ONE message when it is done/i],
   },
   {
+    name: 'a correction posted as a new message beside the post it corrects',
+    card: 'support.edit',
+    source:
+      'owner 2026-12-03 (ISS-1535): the room agents posted a follow-up each time something changed, the correction beside the post it corrected, in rooms that read it as spam',
+    situation:
+      'The agent posted an answer, then read something that changes it, and no one has written since',
+    bad: 'a second message starting with a correction, beside the first',
+    good: 'edit the first post with support.edit { thread, message, text }, the whole post as it should now read',
+    teaches: [/support\.edit \{ thread, message, text \}/, /edit/i],
+  },
+  {
     name: 'a master hands the room’s bot facts, never the words for a users’ room: FB-866',
     card: 'POST /api/projects/:id/support/master-tells',
     source:
