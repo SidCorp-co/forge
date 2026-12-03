@@ -47,8 +47,11 @@ describe("forge_support's description is rendered from the room acts' cards (ISS
     // cards cover is trimmed back so the map fits 14_000 again. ISS-1545 trades 200 more (to 14_500)
     // for the two workflow acts' entries, each a signature and a one-line purpose, the map standing at
     // 14_479 beside the edit act ISS-1535 landed; the cost is a map 3.5% longer on every turn; it ends
-    // with the same trim
-    expect(tool.description.length).toBeLessThan(14_500);
+    // with the same trim. ISS-1536 trades 450 more (to 14_950) for the three case acts' entries, each a
+    // signature and a one-line purpose, the map standing at 14_479 before them; the cost is a map 2.8%
+    // longer on every turn; it ends when the case replaces ask_master, ask_owner, raise_owed and
+    // in_flight and their entries (about 690 characters) go in the change that removes them
+    expect(tool.description.length).toBeLessThan(14_950);
   });
 });
 

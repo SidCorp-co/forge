@@ -3,6 +3,7 @@
 // the forecast's dates, which no single module may import, so they live in this door.
 
 export { forgeBotTool } from './bot-tool.js';
+export { forgeCasesTool } from './cases-tool.js';
 export { forgeDesignTool } from './design-tool.js';
 export { forgeIssuesTool } from './issues-tool.js';
 export { forgeModuleTool } from './module-tool.js';

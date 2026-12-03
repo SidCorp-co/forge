@@ -23,6 +23,10 @@ const ANY_ROOM = new Set<SupportAction>([
   'guide',
   // a project's reference sources, the same from any group (ISS-1252)
   ...REFERENCE_ACTS,
+  // a case is the project's, read and said in the same from any group (ISS-1536)
+  'case_say',
+  'case_read',
+  'case_wait',
 ]);
 
 /** What an act names that places it in one group of a channel agent's (REQ-77). */

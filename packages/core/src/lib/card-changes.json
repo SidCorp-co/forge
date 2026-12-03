@@ -939,6 +939,31 @@
     "on": "2026-11-18",
     "by": "ISS-1320"
   },
+  "cases.join": {
+    "hash": "b2402e027894920c",
+    "on": "2026-12-03",
+    "by": "ISS-1536"
+  },
+  "cases.list": {
+    "hash": "132548863167a2f2",
+    "on": "2026-12-03",
+    "by": "ISS-1536"
+  },
+  "cases.open": {
+    "hash": "c4a095ed0e4e73b1",
+    "on": "2026-12-03",
+    "by": "ISS-1536"
+  },
+  "cases.read": {
+    "hash": "12dc662af3ea5197",
+    "on": "2026-12-03",
+    "by": "ISS-1536"
+  },
+  "cases.say": {
+    "hash": "f3b45cfdccb65cd6",
+    "on": "2026-12-03",
+    "by": "ISS-1536"
+  },
   "channel.contracts": {
     "hash": "c06a11ebf39482e2",
     "on": "2026-11-17",
@@ -1563,6 +1588,21 @@
     "hash": "39d6039053a40a75",
     "on": "2026-11-28",
     "by": "ISS-1483"
+  },
+  "support.case_read": {
+    "hash": "1ec412e21e311a6b",
+    "on": "2026-12-03",
+    "by": "ISS-1536"
+  },
+  "support.case_say": {
+    "hash": "661e83ca65af47d3",
+    "on": "2026-12-03",
+    "by": "ISS-1536"
+  },
+  "support.case_wait": {
+    "hash": "4d8f99aabca45cf1",
+    "on": "2026-12-03",
+    "by": "ISS-1536"
   },
   "support.channel": {
     "hash": "8893668d4c8ed0f7",

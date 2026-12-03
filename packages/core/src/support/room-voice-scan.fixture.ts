@@ -85,6 +85,11 @@ export const ALLOWED: readonly Allowed[] = [
     reason: 'a card quoting the sentence a room once heard, to teach against it',
   },
   {
+    file: 'support/case-cards.ts',
+    reason:
+      'teaches the agent the seats of a case, the project’s master among them: the case is internal and the cards hold that the room hears only its outcome, in the agent’s own words, never a round or whose hand did it',
+  },
+  {
     file: 'support/master-post.ts',
     reason: 'the master-posts door: its refusals are read by the master that posts, never relayed',
   },

@@ -61,4 +61,8 @@ export const SHARED_ACTS = new Set<SupportActInput['action']>([
   // and reads its project's workflow designs with the log of their revisions, and edits one with why (ISS-1545)
   'workflow',
   'workflow_edit',
+  // and says, reads and waits in a case with its project's master and owner (ISS-1536)
+  'case_say',
+  'case_read',
+  'case_wait',
 ]);

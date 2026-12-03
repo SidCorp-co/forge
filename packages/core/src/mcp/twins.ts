@@ -65,6 +65,9 @@ const SUPPORT_SESSION_ROUTES = {
   keep_moving: 'keep-moving',
   workflow: 'workflows',
   workflow_edit: 'workflow-edits',
+  case_say: 'case-says',
+  case_read: 'case-reads',
+  case_wait: 'case-waits',
   decide: 'decisions',
   approve: 'approvals',
   feedback: 'feedback',
@@ -113,6 +116,10 @@ export const REST_TWINS: Readonly<Record<string, readonly string[]>> = {
   'box.span': ['POST /api/boxes/:id/spans'],
   'box.record': ['POST /api/boxes/:id/recording'],
   'box.close': ['POST /api/boxes/:id/close'],
+  // a case (ISS-1536): forge_cases and the case REST doors call the same services
+  'cases.open': ['POST /api/projects/:id/cases'],
+  'cases.say': ['POST /api/cases/:caseId/messages'],
+  'cases.join': ['POST /api/cases/:caseId/participants'],
   'audit.self': ['POST /api/projects/:id/self-audits'],
   // a master's seed of reference sources went over REST (16 calls on forge, 2026-11-16) and counted
   // on no card while references.add read 0 (ISS-1251 c3): each route runs what its action runs

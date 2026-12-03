@@ -1,0 +1,127 @@
+// A room agent's acts in a case (ISS-1536 phase 2, REQ-110): it says in a case, reads one, and holds
+// for the next message, as the room agent seat, on the same record every other face reads
+// (`cases/`: the master, the owner and the orchestrator through `forge_cases`, the REST doors). Core
+// composes no message and runs no step for the agent: what to say, and when to wait or resolve, is
+// the card's teaching (`case-cards.ts`). Only kernel input is refused, by the case's own codes.
+// Nothing here posts to the chat: the room hears the case's outcome from the agent's own reply.
+
+import type { CaseRefusal } from '@forge/contracts/cases';
+import type {
+  SupportCaseReadRequest,
+  SupportCaseSayRequest,
+  SupportCaseWaitRequest,
+} from '@forge/contracts/support-case';
+import {
+  type CaseActor,
+  listCases,
+  openCase,
+  readCase,
+  sayInCase,
+  waitInCase,
+} from '../cases/index.js';
+import { namedProject } from './ops-scope.js';
+import type { OpsOutcome } from './ops-types.js';
+import { refusalsOf } from './ops-writes.js';
+import { no } from './outcome.js';
+import { asRoomAgent } from './reference-acts.js';
+import type { RoomRow } from './store.js';
+
+export type CaseActInput =
+  | ({ action: 'case_say' } & SupportCaseSayRequest)
+  | ({ action: 'case_read' } & SupportCaseReadRequest)
+  | ({ action: 'case_wait' } & SupportCaseWaitRequest);
+
+type Answered = { ok: true; value: unknown } | { ok: false; refusals: CaseRefusal[] };
+
+const answer = (out: Answered): OpsOutcome<unknown> => out;
+
+/** A case the room agent opens seats the project's master, the owner (so it can be escalated) and the asker beside it. */
+const OPENING_SEATS = [{ role: 'master' }, { role: 'owner' }, { role: 'asker' }] as const;
+
+/** `case_say`, `case_read` and `case_wait`: the room agent's three acts in a case. */
+export async function caseAct(room: RoomRow, input: CaseActInput): Promise<OpsOutcome<unknown>> {
+  const project = await namedProject(room, input.project);
+  if (!project.ok) return project;
+  const { id: projectId } = project.value;
+  const actor: CaseActor = {
+    userId: room.principalUserId,
+    agency: 'agent',
+    roomAgentFor: projectId,
+  };
+  return refusalsOf(() =>
+    asRoomAgent(room, projectId, async () => {
+      switch (input.action) {
+        case 'case_say':
+          return say(actor, projectId, input);
+        case 'case_read':
+          return read(actor, projectId, input);
+        case 'case_wait':
+          return answer(await waitInCase(actor, input.case, input.after));
+      }
+    }),
+  );
+}
+
+async function say(
+  actor: CaseActor,
+  projectId: string,
+  input: Extract<CaseActInput, { action: 'case_say' }>,
+): Promise<OpsOutcome<unknown>> {
+  if (input.case && input.title) {
+    return no(
+      'SUPPORT_REFUSED',
+      '/title',
+      'a title opens a new case, and this message names case ' +
+        `${input.case}: leave the title out to say in it, or the case out to open a new one`,
+    );
+  }
+  if (input.case) {
+    const { action: _a, project: _p, case: caseId, title: _t, ...message } = input;
+    return answer(await sayInCase(actor, caseId, { as: 'room_agent', ...message }));
+  }
+  if (!input.title) {
+    return no(
+      'SUPPORT_REFUSED',
+      '/case',
+      'name the case to say in (`case`), or open a new one with its `title`: case_say { case, body } | case_say { title, body, waitOn? }',
+    );
+  }
+  if (input.resolve) {
+    return no(
+      'SUPPORT_REFUSED',
+      '/resolve',
+      'a case that is only being opened has no outcome yet: open it, and resolve it in a later message',
+    );
+  }
+  return answer(
+    await openCase(actor, projectId, {
+      title: input.title,
+      as: 'room_agent',
+      message: input.body,
+      seats: [...OPENING_SEATS],
+      ...(input.waitOn ? { waitOn: input.waitOn } : {}),
+      ...(input.options ? { options: input.options } : {}),
+      ...(input.recommendation ? { recommendation: input.recommendation } : {}),
+      ...(input.followUpAt ? { followUpAt: input.followUpAt } : {}),
+    }),
+  );
+}
+
+async function read(
+  actor: CaseActor,
+  projectId: string,
+  input: Extract<CaseActInput, { action: 'case_read' }>,
+): Promise<OpsOutcome<unknown>> {
+  if (input.case) return answer(await readCase(actor, input.case, input.after ?? 0));
+  if (input.after !== undefined) {
+    return no(
+      'SUPPORT_REFUSED',
+      '/after',
+      '`after` keeps the messages of one case past a number: name the `case`, or leave `after` out to list the open cases',
+    );
+  }
+  return {
+    ok: true,
+    value: { cases: await listCases(projectId, { states: ['open', 'waiting'] }) },
+  };
+}

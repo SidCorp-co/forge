@@ -61,7 +61,10 @@ export const PAT_PERMISSION_RESOURCES = {
   schedules: { reach: 'project', prefixes: { '/api/schedules': 1 } },
   projects: {
     reach: 'project',
-    prefixes: { '/api/projects': 1 },
+    // a case (ISS-1536): one need talked through by a room agent, a master and the owner. It joins the
+    // project grants, so `projects:*` admits it as it admits requirements and feedback; epoch 5 keeps a
+    // token minted before it from reaching it.
+    prefixes: { '/api/projects': 1, '/api/cases': 5 },
   },
   questions: { reach: 'project', prefixes: { '/api/questions': 1 } },
   runners: { reach: 'project', prefixes: { '/api/runners': 2 } },
@@ -113,6 +116,8 @@ export const PAT_NESTED_SURFACES = Object.freeze({
   // a box opens here and is driven, marked and closed under /api/boxes: dated by that surface, a
   // credential that cannot drive a box is refused its open too, so none opens a box it cannot close (ISS-1335)
   '/api/projects/:id/boxes': '/api/boxes',
+  // a case opens and is listed here and is read, said in and given a seat under /api/cases: dated by that surface
+  '/api/projects/:id/cases': '/api/cases',
 } as const satisfies Record<string, PatPrefix>);
 
 // cm:hack ISS-105 until:forge-plugin reads runner load at a route under /api/runners — GET

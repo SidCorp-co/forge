@@ -1,7 +1,9 @@
 // Who may reach a case (ISS-1536): by grants alone. A seat's say needs the permission its role
 // carries on the project the seat acts for (`CASE_ROLE_PERMISSION`), and a read needs project.read
 // on the case's project or on any project one of its seats acts for, so a peer master reads the
-// case it is seated on without any grant on the case's own project.
+// case it is seated on without any grant on the case's own project. The one other holder is a room's
+// own session (`CaseActor.roomAgentFor`): the room's binding to the project is its grant, and it holds
+// that project's room_agent seat and no other, because a room's account is no member of the project.
 
 import { CASE_ROLE_PERMISSION, CASE_SPEAKING_ROLES, type CaseRole } from '@forge/contracts/cases';
 import type { ActorAgency } from '@forge/contracts/permissions';
@@ -11,6 +13,12 @@ import type { Seat } from './rules.js';
 export interface CaseActor {
   userId: string;
   agency: ActorAgency | null;
+  /**
+   * The project whose room's own session this caller is (`support/case-act.ts`): that session holds the
+   * room_agent seat of that project's cases and reads them, because it is the room's agent, not
+   * because its account is a member (a room's account holds no membership). It holds no other seat.
+   */
+  roomAgentFor?: string;
 }
 
 /** The permission a say as this role needs, or null for a role that has no voice (the asker). */
@@ -20,8 +28,9 @@ export function permissionOfRole(role: CaseRole) {
     : null;
 }
 
-/** Whether the caller holds the seat's permission on the project the seat acts for. */
+/** Whether the caller holds the seat: the room's own session its room_agent seat, otherwise the seat's permission on the project the seat acts for. */
 export async function holdsSeat(actor: CaseActor, seat: Seat): Promise<boolean> {
+  if (seat.role === 'room_agent' && actor.roomAgentFor === seat.projectId) return true;
   const permission = permissionOfRole(seat.role);
   if (!permission) return false;
   return can(actorFor(actor.userId, actor.agency), permission, projectResource(seat.projectId));
@@ -32,6 +41,7 @@ export async function caseReader(
   actor: CaseActor,
   projectIds: readonly string[],
 ): Promise<boolean> {
+  if (actor.roomAgentFor && projectIds.includes(actor.roomAgentFor)) return true;
   const who = actorFor(actor.userId, actor.agency);
   for (const id of new Set(projectIds)) {
     if (await can(who, 'project.read', projectResource(id))) return true;

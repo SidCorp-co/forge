@@ -56,7 +56,7 @@ import { recordNotGranted } from './not-granted.js';
 import { type OperationsActInput, type OpsOutcome, operationsAct } from './ops-acts.js';
 import { runRead } from './ops-read.js';
 import { no } from './outcome.js';
-import { type OwnActInput, ownAct } from './own-acts.js';
+import { isOwnAct, type OwnActInput, ownAct } from './own-acts.js';
 import { ownerAct } from './owner-act.js';
 import { attachApproval } from './owner-approves.js';
 import { askOwner } from './owner-ask.js';
@@ -285,6 +285,7 @@ async function act(
   input: SupportOnlyInput,
   turn: string | null | undefined,
 ): Promise<OpsOutcome<unknown>> {
+  if (isOwnAct(input)) return ownAct(room, input);
   switch (input.action) {
     case 'search':
       return search(room, input.query, input.project);
@@ -440,12 +441,6 @@ async function act(
     case 'reference_cite':
     case 'reference_propose':
       return referenceAct(room, input);
-    case 'term':
-    case 'keep':
-    case 'edit':
-    case 'workflow':
-    case 'workflow_edit':
-      return ownAct(room, input);
     case 'look':
       return lookAct(room, input);
     case 'react':

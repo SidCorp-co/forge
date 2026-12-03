@@ -90,6 +90,14 @@ export async function openCase(
       detail: `followUpAt ${req.followUpAt} is not in the future: name the moment whoever holds the case looks again`,
     });
   }
+  // the opening message may already hand the case to a seat: the same guards a later say meets
+  const opening = openingMove(projectId, opener.seat, seats, req, now);
+  if ('refusal' in opening) return no(opening.refusal);
+  const { move } = opening;
+  if (move.waitingOn) {
+    const gone = await unknownProjects([move.waitingOn]);
+    if (gone) return no(unknownProjectRefusal(gone, '/waitOn'));
+  }
 
   const id = await db.transaction(async (tx) => {
     const [row] = await tx
@@ -98,6 +106,9 @@ export async function openCase(
         projectId,
         title: req.title,
         openedByRole: req.as,
+        state: move.state,
+        waitingOnRole: move.waitingOn?.role ?? null,
+        waitingOnProjectId: move.waitingOn?.projectId ?? null,
         followUpAt: req.followUpAt ? new Date(req.followUpAt) : null,
         lastSeq: 1,
       })
@@ -110,14 +121,35 @@ export async function openCase(
       authorRole: opener.seat.role,
       authorProjectId: opener.seat.projectId,
       authorUserId: actor.userId,
-      move: 'say',
+      move: move.move,
       body: req.message,
+      options: req.options ?? null,
+      recommendation: req.recommendation ?? null,
     });
     return row.id;
   });
   const row = await caseRowOf(id);
   if (!row) throw new Error(`cases: case ${id} vanished after its own commit`);
   return { ok: true, value: await caseView(row) };
+}
+
+/** What the opening message does to a new case: a plain say, or the wait it names, judged as a later say is. */
+function openingMove(
+  projectId: string,
+  opener: Seat,
+  seats: readonly Seat[],
+  req: OpenCaseRequest,
+  now: Date,
+) {
+  const say: SayCaseRequest = {
+    as: req.as,
+    body: req.message,
+    ...(req.waitOn ? { waitOn: req.waitOn } : {}),
+    ...(req.options ? { options: req.options } : {}),
+    ...(req.recommendation ? { recommendation: req.recommendation } : {}),
+    ...(req.followUpAt ? { followUpAt: req.followUpAt } : {}),
+  };
+  return sayMove({ projectId, state: 'open', waitingOn: null, seats }, opener, say, now);
 }
 
 /** The case under its lock, with the facts the guards read; `null` where the caller may not read it. */

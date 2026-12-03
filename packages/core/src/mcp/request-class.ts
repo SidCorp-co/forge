@@ -1,3 +1,4 @@
+import { CASES_TOOL_READS } from '@forge/contracts/cases';
 import { CHANNEL_READS } from '@forge/contracts/ecosystem';
 import {
   BOT_TOOL_READS,
@@ -68,6 +69,7 @@ const READ_ACTIONS = {
   forge_module: new Set<string>(MODULE_TOOL_READS),
   forge_audit: new Set<string>(),
   forge_box: new Set<string>(['read']),
+  forge_cases: new Set<string>(CASES_TOOL_READS),
 } satisfies Record<McpToolName, ReadonlySet<string>>;
 
 /** The action a tool takes when the call names none — its schema's own default. */

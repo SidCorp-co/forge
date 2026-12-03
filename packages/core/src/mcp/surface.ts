@@ -59,6 +59,7 @@ const DOOR_GUIDES: Record<McpToolName, GuideSlug | null> = {
   forge_module: null,
   forge_audit: null,
   forge_box: 'boxes',
+  forge_cases: 'product-role',
 };
 
 const INPUTS = {

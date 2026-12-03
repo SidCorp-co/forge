@@ -34,10 +34,6 @@ export const UNCARDED_DOORS: Readonly<Record<keyof typeof UNCARDED_WHY, readonly
     'POST /api/agent-sessions/:id/turns/:turnId/regenerate',
     'POST /api/agent-sessions/send',
     'POST /api/agent-sessions/sweep-zombies',
-    // the case record's writes (ISS-1536 phase 1): no agent text teaches them yet; phase 2 cards them and removes these three
-    'POST /api/cases/:caseId/messages',
-    'POST /api/cases/:caseId/participants',
-    'POST /api/projects/:id/cases',
     'POST /api/auth/local',
     'POST /api/auth/logout',
     'PATCH /api/auth/me',

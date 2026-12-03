@@ -117,13 +117,21 @@ const bodySchema = z.string().trim().min(1).max(CASE_LIMITS.bodyMax);
 const asSchema = z.enum(CASE_ROLES);
 
 export const OPEN_CASE_SHAPE =
-	"{ title, as: room_agent | master | owner, message, seats?: [{ role, projectId? }], followUpAt? }";
+	"{ title, as: room_agent | master | owner, message, seats?: [{ role, projectId? }], waitOn?: { role, projectId? }, options?, recommendation?, followUpAt? }";
 export const openCaseRequestSchema = z.strictObject({
 	title: z.string().trim().min(3).max(CASE_LIMITS.titleMax),
 	/** The opener's seat, on the project the path names: a peer master is seated by another seat, never opens. */
 	as: asSchema,
 	message: bodySchema,
 	seats: z.array(caseSeatSchema).max(8).optional(),
+	/** The opening message may already wait on a seat the case holds: one message, one move (ISS-1536 phase 2). */
+	waitOn: caseSeatSchema.optional(),
+	options: z
+		.array(optionSchema)
+		.min(CASE_LIMITS.optionsMin)
+		.max(CASE_LIMITS.optionsMax)
+		.optional(),
+	recommendation: z.string().trim().min(1).max(1_000).optional(),
 	followUpAt: z.iso.datetime().optional(),
 });
 export type OpenCaseRequest = z.infer<typeof openCaseRequestSchema>;
@@ -220,3 +228,14 @@ export const CASE_ROUTES = {
 	/** POST: a seat adds another (`joinCaseRequestSchema`). */
 	participants: "/api/cases/:caseId/participants",
 } as const;
+
+/**
+ * The case door on MCP (`forge_cases`, ISS-1536 phase 2): each action calls what its REST route calls,
+ * so a master, the owner, the orchestrator and an MCP client work the same case the room agent does.
+ */
+export const CASES_TOOL_READS = ["list", "read"] as const;
+export const CASES_TOOL_WRITES = ["open", "say", "join"] as const;
+export const CASES_TOOL_ACTIONS = [
+	...CASES_TOOL_READS,
+	...CASES_TOOL_WRITES,
+] as const;

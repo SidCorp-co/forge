@@ -27,6 +27,7 @@ import { refused } from '../lib/refusal.js';
 import type { AuthVars } from '../middleware/auth.js';
 import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
+import { mountCaseSessionRoutes } from './case-routes.js';
 import { answerMasterAsk, masterAsksOf } from './master-ask.js';
 import { tellRoomAgent } from './master-tell.js';
 import { act, SESSION_ONLY } from './session-door.js';
@@ -103,6 +104,7 @@ export function mountMasterAskRoutes(app: Hono<{ Variables: AuthVars }>): void {
   );
 
   mountWorkflowSessionRoutes(app);
+  mountCaseSessionRoutes(app);
 
   // the asks a room agent put to this project's master, each with its wait and whether it breached
   app.get(

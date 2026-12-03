@@ -973,6 +973,10 @@ export const SUPPORT_ACTIONS = [
 	// the project's workflow designs read with the log of their revisions, and a change written with why (ISS-1545)
 	"workflow",
 	"workflow_edit",
+	// the case a need is talked through inside Forge with the master and the owner: say, read, wait (ISS-1536)
+	"case_say",
+	"case_read",
+	"case_wait",
 ] as const;
 
 /** The kinds of slot the one secret door opens (ISS-1348). */

@@ -10,6 +10,7 @@ import { forgeFeedbackTool } from '../forge-door/index.js';
 import type { ContextScopedMcpToolFactory } from '../lib/tool.js';
 import {
   forgeBotTool,
+  forgeCasesTool,
   forgeDesignTool,
   forgeIssuesTool,
   forgeModuleTool,
@@ -68,4 +69,7 @@ export const MCP_TOOLS = {
   forge_audit: (ctx) => forgeAuditTool(ctx),
   // A Forge Box (ISS-1276): a UI test screen an agent drives and a person watches and takes.
   forge_box: (ctx) => forgeBoxTool(ctx),
+  // A case, one need talked through inside Forge by a room agent, a master and the owner (ISS-1536): the
+  // same record the room agent's support.case_* acts work, from an MCP client.
+  forge_cases: (ctx) => forgeCasesTool(ctx),
 } satisfies Record<McpToolName, ContextScopedMcpToolFactory>;

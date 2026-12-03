@@ -35,6 +35,11 @@ import {
   supportThreadRequestSchema,
 } from '@forge/contracts/support';
 import {
+  supportCaseReadRequestSchema,
+  supportCaseSayRequestSchema,
+  supportCaseWaitRequestSchema,
+} from '@forge/contracts/support-case';
+import {
   CHANNEL_ROUTES,
   supportAnnounceRequestSchema,
   supportAnswerQuestionRequestSchema,
@@ -137,6 +142,8 @@ export const SUPPORT_TOOL_READS: readonly string[] = [
   'guide',
   'references',
   'secret_link',
+  'case_read',
+  'case_wait',
 ];
 
 const ACTIONS = [...SUPPORT_ACTIONS, ...OPERATIONS_ACTIONS] as const;
@@ -211,6 +218,9 @@ export const SUPPORT_ACT_REQUESTS = {
   keep_moving: supportKeepMovingRequestSchema,
   workflow: workflowActs.supportWorkflowSchema,
   workflow_edit: workflowActs.supportWorkflowEditSchema,
+  case_say: supportCaseSayRequestSchema,
+  case_read: supportCaseReadRequestSchema,
+  case_wait: supportCaseWaitRequestSchema,
 } as const satisfies Record<(typeof ACTIONS)[number], z.ZodType>;
 
 /** Each action's request as `forge_describe` answers it, its entry below naming exactly these (ISS-1033). */
@@ -311,6 +321,10 @@ const inputSchema = z.strictObject({
   scope: supportKeepRequestSchema.shape.scope.optional(),
   recheckWhen: supportKeepRequestSchema.shape.recheckWhen.optional(),
   flow: workflowActs.supportWorkflowSchema.shape.flow,
+  // a case (ISS-1536): the fields its three acts take beside the ones above
+  ...supportCaseSayRequestSchema.omit({ project: true, title: true, body: true }).partial().shape,
+  after: supportCaseWaitRequestSchema.shape.after.optional(),
+  body: supportCaseSayRequestSchema.shape.body.optional(),
   // the one secret door's slot, its environment and key widened to what other acts take too
   ...SECRET_LINK_TOOL_FIELDS,
   emoji: supportReactRequestSchema.shape.emoji.optional(),
