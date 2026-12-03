@@ -7,6 +7,7 @@
  * @direct-test-of packages/core/src/knowledge/rule-ledger.ts
  * @direct-test-of packages/core/src/knowledge/upsert.ts
  * @direct-test-of packages/core/src/project-status/unheld-rules.ts
+ * @direct-test-of packages/core/src/project-status/optional-sections.ts
  */
 
 import { sql } from 'drizzle-orm';
