@@ -41,13 +41,11 @@ import { announce, inferMember, noteCommonIssue, routeNeed, ruleFromMessage } fr
 import { sessionChannelView } from './channel-read.js';
 import { checkResult } from './checks.js';
 import { settleLatency } from './delivery.js';
-import { type EditActInput, editReply } from './reply-edit.js';
 import { type FileTextActInput, fileAct } from './file-text.js';
 import type { AttachFileActInput } from './files.js';
 import { agreeTo } from './fixes.js';
 import { abilityRefusal, grantsOf, supportConfigOf } from './grants.js';
 import { readOrListImages } from './images.js';
-import { type KeepActInput, keepAct } from './keep-act.js';
 import type { KeepMovingActInput } from './keep-moving.js';
 import { endLastResortWait } from './last-resort.js';
 import { noteReleaseRead, unreadLiveClaim } from './live-claims.js';
@@ -58,6 +56,7 @@ import { recordNotGranted } from './not-granted.js';
 import { type OperationsActInput, type OpsOutcome, operationsAct } from './ops-acts.js';
 import { runRead } from './ops-read.js';
 import { no } from './outcome.js';
+import { type OwnActInput, ownAct } from './own-acts.js';
 import { ownerAct } from './owner-act.js';
 import { attachApproval } from './owner-approves.js';
 import { askOwner } from './owner-ask.js';
@@ -84,7 +83,6 @@ import { inFlightOf } from './shared-picture.js';
 import { linkMember } from './speaker-link.js';
 import type { RoomRow } from './store.js';
 import { raiseTechnical } from './technical-channel.js';
-import { type TermActInput, termAct } from './term-act.js';
 import { TOP_LEVEL } from './thread.js';
 import { noteSessionAct } from './turn-acts.js';
 import { turnOfRequest } from './turn-of-act.js';
@@ -202,9 +200,7 @@ export type SupportActInput =
   | ({ action: 'audit' } & SupportAuditRequest)
   | ({ action: 'owner_forge_act' } & SupportForgeActRequest)
   | ReferenceActInput
-  | TermActInput
-  | KeepActInput
-  | EditActInput
+  | OwnActInput
   | LookActInput
   | ReactActInput
   | RenderActInput
@@ -443,11 +439,9 @@ async function act(
     case 'reference_propose':
       return referenceAct(room, input);
     case 'term':
-      return termAct(room, input);
     case 'keep':
-      return keepAct(room, input);
     case 'edit':
-      return editReply(room, input);
+      return ownAct(room, input);
     case 'look':
       return lookAct(room, input);
     case 'react':

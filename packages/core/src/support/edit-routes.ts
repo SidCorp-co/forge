@@ -9,8 +9,8 @@ import { invalid, strictBody, zValidator } from '../middleware/zod-validator.js'
 import { act, SESSION_ONLY } from './session-door.js';
 
 export function mountEditSessionRoutes(app: Hono<{ Variables: AuthVars }>): void {
-  app.patch(
-    '/:id/support/session/replies',
+  app.post(
+    '/:id/support/session/edits',
     zValidator(
       'param',
       z.object({ id: z.uuid() }),

@@ -54,11 +54,11 @@ import {
   supportRouteRequestSchema,
   supportRuleRequestSchema,
 } from '@forge/contracts/support-channel';
+import { supportEditRequestSchema } from '@forge/contracts/support-edit';
 import {
   supportAttachFileRequestSchema,
   supportFileTextRequestSchema,
 } from '@forge/contracts/support-file';
-import { supportEditRequestSchema } from '@forge/contracts/support-edit';
 import { supportKeepRequestSchema } from '@forge/contracts/support-keep';
 import { supportLookRequestSchema } from '@forge/contracts/support-look';
 import {

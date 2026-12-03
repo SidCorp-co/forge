@@ -14,8 +14,8 @@ import { replaceSentContent } from '../conversations/index.js';
 import { askerOf, mentionRefusal } from './channel.js';
 import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
 import { editBotPost, recordsOfMessage } from './post-edit-door.js';
-import { doorOf } from './service.js';
 import { screenForThread } from './screen.js';
+import { doorOf } from './service.js';
 import { insertAction, type RoomRow } from './store.js';
 import { scrubbedForRoom } from './thread.js';
 

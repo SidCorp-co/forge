@@ -6,9 +6,12 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import type { AuthVars } from '../middleware/auth.js';
 import { invalid, strictBody, zValidator } from '../middleware/zod-validator.js';
+import { mountEditSessionRoutes } from './edit-routes.js';
 import { act, SESSION_ONLY } from './session-door.js';
 
 export function mountReactSessionRoutes(app: Hono<{ Variables: AuthVars }>): void {
+  // an edit of the agent's own post is the same kind of act on a message of its thread (ISS-1535)
+  mountEditSessionRoutes(app);
   app.post(
     '/:id/support/session/reactions',
     zValidator(

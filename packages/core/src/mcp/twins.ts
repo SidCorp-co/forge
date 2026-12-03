@@ -54,6 +54,7 @@ const SUPPORT_SESSION_ROUTES = {
   reference_propose: 'reference-proposals',
   term: 'terms',
   keep: 'keeps',
+  edit: 'edits',
   secret_link: 'secret-links',
   look: 'looks',
   react: 'reactions',
