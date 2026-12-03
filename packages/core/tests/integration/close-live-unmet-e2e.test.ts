@@ -5,8 +5,9 @@
  * - a release record over such an issue leaves it at `awaiting_release`, named in the record's
  *   `failed` as CLOSE_LIVE_CRITERION_UNMET with the criterion and the way on, and the rest closes;
  * - a direct close refuses the same, and goes through once the criterion is moved out in `unmet`;
- * - an owner's decision with a pending `until` naming a criterion holds the close, a judged
- *   criterion does not, and a code-property criterion owes no running build.
+ * - an owner's decision with a pending `until` holds the close for every unjudged criterion even
+ *   when its text names none, a judged criterion does not, a code-property criterion owes no running
+ *   build, and a criterion with no recorded class is read as live.
  *
  * @direct-test-of packages/core/src/issues/close-live-unmet.ts
  * @direct-test-of packages/core/src/issues/close-in-scope.ts
@@ -64,7 +65,7 @@ afterAll(async () => {
 let seq = 450;
 async function landed(
   criteria: string[],
-  klass: 'observable' | 'code_property' = 'observable',
+  klass: 'observable' | 'code_property' | 'unclassed' = 'observable',
 ): Promise<string> {
   seq += 1;
   const id = randomUUID();
@@ -76,6 +77,7 @@ async function landed(
       INSERT INTO issue_criteria (issue_id, n, statement, position)
       VALUES (${id}, ${i + 1}, ${statement}, ${i})`);
   }
+  if (klass === 'unclassed') return id;
   await rows(sql`
     INSERT INTO issue_designs (issue_id, project_id, revision, modules, contracts, recorded_by)
     VALUES (${id}, ${projectId}, 1, '{}', '{}', ${ownerId})`);
@@ -163,5 +165,47 @@ describe('no close passes over a live criterion nobody judged (ISS-1538)', () =>
     const id = await landed(['the helper is shared'], 'code_property');
     const r = await recordRelease([id], '0.42.0');
     expect(r.closed).toEqual([id]);
+  });
+
+  it('a criterion with no recorded class and no verdict is live: a release and a direct close hold it', async () => {
+    const id = await landed(['orders list the store'], 'unclassed');
+    const refused = await close(id);
+    expect(refused.status).toBe(422);
+    expect(JSON.stringify(refused.json)).toContain('CLOSE_LIVE_CRITERION_UNMET');
+    const r = await recordRelease([id], '0.43.0');
+    expect(r.closed).toEqual([]);
+    expect(r.failed.map((f) => f.id)).toEqual([id]);
+    expect(await statusOf(id)).toBe('awaiting_release');
+  });
+
+  it('a pending decision naming no criterion holds every unjudged one, by release and by direct close', async () => {
+    const hold = async (id: string) =>
+      ok(
+        await call('owner', 'POST', `/api/issues/${id}/events`, {
+          kind: 'decision',
+          contract: 1,
+          fields: [
+            { key: 'decision', value: 'hold the live run until the owner has looked' },
+            { key: 'why', value: 'the owner wants it seen live' },
+            { key: 'until', value: 'the owner has looked at the live build' },
+          ],
+        }),
+        201,
+      );
+    const direct = await landed(['orders list the store', 'orders sort by store']);
+    await passed(direct, 1);
+    await hold(direct);
+    const refused = await close(direct);
+    expect(refused.status).toBe(422);
+    expect(JSON.stringify(refused.json)).toContain('CLOSE_LIVE_CRITERION_UNMET');
+    expect(JSON.stringify(refused.json)).toContain('criterion 2');
+    expect(JSON.stringify(refused.json)).toContain('pending');
+
+    const byRelease = await landed(['stores list their orders'], 'unclassed');
+    await hold(byRelease);
+    const r = await recordRelease([byRelease], '0.44.0');
+    expect(r.closed).toEqual([]);
+    expect(r.failed[0]?.reason).toContain('pending');
+    expect(await statusOf(byRelease)).toBe('awaiting_release');
   });
 });
