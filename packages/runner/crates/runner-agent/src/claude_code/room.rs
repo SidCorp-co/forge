@@ -168,7 +168,7 @@ impl ClaudeCodeRunner {
         self.clear_for(&id, &name, &slug).await?;
         let dirs = RoomDirs::of(&slug).map_err(Error::Other)?;
         dirs.make(&spec.repo_path).map_err(Error::Other)?;
-        super::confine::sync_room_login(&dirs)?;
+        super::confine::room_login_ready(&dirs).await?;
         let events = dirs.events(&name);
         let (mcp_path, bearer_dir) = mcp_config_for(&self.core_url, &spec, &credential)?;
         if let Err(e) = write_settings(&dirs, &events, &mcp_path) {
@@ -413,8 +413,12 @@ impl ClaudeCodeRunner {
             (s.host.clone(), joined, s.claude_session_id.clone())
         };
         if let Some(h) = &host {
-            if let Err(e) = super::confine::sync_room_login(&h.dirs) {
-                tracing::warn!("[chat {id}] the room's login could not be brought current: {e}");
+            if let Err(e) = super::confine::room_login_ready(&h.dirs).await {
+                let mut map = self.rooms.lock().await;
+                if let Some(s) = map.get_mut(id) {
+                    s.in_turn = joined;
+                }
+                return Err(e);
             }
         }
         let priority = if joined {

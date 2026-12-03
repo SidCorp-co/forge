@@ -199,6 +199,21 @@ fn attach_opens_the_session_named_for_the_room() {
     assert!(e.starts_with("[CHAT_ROOM_NO_SESSION]"), "{e}");
 }
 
+/// A synthetic login: the shape Claude Code writes, with made-up tokens.
+fn login(access: &str, refresh: &str, expires_at_ms: u64) -> String {
+    format!(
+        "{{\"claudeAiOauth\":{{\"accessToken\":\"{access}\",\"refreshToken\":\"{refresh}\",\
+         \"expiresAt\":{expires_at_ms}}},\"mcpOAuth\":{{\"srv\":{{\"refreshToken\":\"MCP-REFRESH\"}}}}}}"
+    )
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as u64
+}
+
 /// ISS-1525: the box's Claude Code refreshes its login by renaming a new file over the old one. A
 /// room's copy is brought current in place, so the session reads the new login, and nothing but
 /// the one file is copied.
@@ -209,7 +224,8 @@ fn a_login_renamed_over_on_the_box_reaches_the_room_and_only_that_file_does() {
     std::fs::create_dir_all(&host_dir).unwrap();
     std::fs::write(host_dir.join("sessions.json"), "OTHER-HOST-FILE").unwrap();
     let host = host_dir.join(".credentials.json");
-    std::fs::write(&host, "PLANTED-LOGIN-ONE").unwrap();
+    let far = now_ms() + 3_600_000;
+    std::fs::write(&host, login("ACCESS-ONE", "REFRESH-ONE", far)).unwrap();
     let dirs = RoomDirs::under(&rooms.join("rooms"), "p");
     let repo = rooms.join("repo");
     std::fs::create_dir_all(&repo).unwrap();
@@ -217,7 +233,9 @@ fn a_login_renamed_over_on_the_box_reaches_the_room_and_only_that_file_does() {
     let mine = dirs.claude.join(".credentials.json");
 
     assert!(dirs.sync_login(&host).unwrap());
-    assert_eq!(std::fs::read_to_string(&mine).unwrap(), "PLANTED-LOGIN-ONE");
+    assert!(std::fs::read_to_string(&mine)
+        .unwrap()
+        .contains("ACCESS-ONE"));
     assert!(
         !dirs.sync_login(&host).unwrap(),
         "an unchanged login is no write"
@@ -226,15 +244,103 @@ fn a_login_renamed_over_on_the_box_reaches_the_room_and_only_that_file_does() {
     // a session already holds the room's file open, as a resident one does
     let held = std::fs::File::open(&mine).unwrap();
     let fresh = host_dir.join(".credentials.json.tmp");
-    std::fs::write(&fresh, "PLANTED-LOGIN-TWO").unwrap();
+    std::fs::write(&fresh, login("ACCESS-TWO", "REFRESH-TWO", far)).unwrap();
     std::fs::rename(&fresh, &host).unwrap();
     assert!(dirs.sync_login(&host).unwrap());
-    assert_eq!(std::fs::read_to_string(&mine).unwrap(), "PLANTED-LOGIN-TWO");
+    assert!(std::fs::read_to_string(&mine)
+        .unwrap()
+        .contains("ACCESS-TWO"));
     drop(held);
     assert!(!dirs.claude.join("sessions.json").exists());
 
     // no login on the box leaves the room's file as it was
     std::fs::remove_file(&host).unwrap();
     assert!(!dirs.sync_login(&host).unwrap());
-    assert_eq!(std::fs::read_to_string(&mine).unwrap(), "PLANTED-LOGIN-TWO");
+    assert!(std::fs::read_to_string(&mine)
+        .unwrap()
+        .contains("ACCESS-TWO"));
+}
+
+/// ISS-1530: a room's copy carries the access token only. A room copy whose token expires in two
+/// minutes holds no refresh token anywhere (so nothing in the room can rotate the box's), the
+/// host's file is never written, and it still reads as it did. Red on dev.14, which copied the
+/// file whole.
+#[test]
+fn a_room_copy_expiring_in_two_minutes_holds_no_refresh_token_and_the_host_file_is_untouched() {
+    let rooms = scratch("norefresh");
+    let host_dir = rooms.join("host-claude");
+    std::fs::create_dir_all(&host_dir).unwrap();
+    let host = host_dir.join(".credentials.json");
+    let body = login("ACCESS-NEAR", "REFRESH-SECRET", now_ms() + 120_000);
+    std::fs::write(&host, &body).unwrap();
+    let before = std::fs::metadata(&host).unwrap().modified().unwrap();
+    let dirs = RoomDirs::under(&rooms.join("rooms"), "p");
+    let repo = rooms.join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    dirs.make(&repo).unwrap();
+
+    assert!(dirs.sync_login(&host).unwrap());
+    let copy = std::fs::read_to_string(dirs.claude.join(".credentials.json")).unwrap();
+    assert!(copy.contains("ACCESS-NEAR"), "{copy}");
+    assert!(
+        !copy.contains("REFRESH-SECRET"),
+        "refresh token copied: {copy}"
+    );
+    assert!(
+        !copy.contains("MCP-REFRESH"),
+        "nested refresh token copied: {copy}"
+    );
+    assert!(!copy.contains("refreshToken"), "{copy}");
+    // the host's file is as it was
+    assert_eq!(std::fs::read_to_string(&host).unwrap(), body);
+    assert_eq!(
+        std::fs::metadata(&host).unwrap().modified().unwrap(),
+        before
+    );
+    // and the room can see its token is about to lapse, so the turn waits for the host
+    assert!(dirs.login_expires_within(std::time::Duration::from_secs(300)));
+    assert!(!dirs.login_expires_within(std::time::Duration::from_secs(60)));
+}
+
+#[test]
+fn a_host_login_that_is_not_json_is_refused_by_name_and_never_copied_whole() {
+    let rooms = scratch("shape");
+    let host = rooms.join("host-credentials.json");
+    std::fs::write(&host, "NOT-JSON-WITH-REFRESH-SECRET").unwrap();
+    let dirs = RoomDirs::under(&rooms.join("rooms"), "p");
+    let repo = rooms.join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    dirs.make(&repo).unwrap();
+    let e = dirs.sync_login(&host).unwrap_err();
+    assert!(e.starts_with("[CHAT_ROOM_LOGIN_SHAPE]"), "{e}");
+    assert!(
+        !std::fs::read_to_string(dirs.claude.join(".credentials.json"))
+            .unwrap()
+            .contains("SECRET")
+    );
+}
+
+/// ISS-1530: the sandbox binds the real file's directory, not the launcher link's, so a room's
+/// `claude` is run at the resolved path.
+#[cfg(unix)]
+#[test]
+fn a_room_runs_claude_at_the_path_its_launcher_link_resolves_to() {
+    let dir = scratch("claudepath");
+    let real_dir = dir.join("share/versions");
+    std::fs::create_dir_all(&real_dir).unwrap();
+    let real = real_dir.join("2.1.0");
+    std::fs::write(&real, "#!/bin/sh\n").unwrap();
+    let bin = dir.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let link = bin.join("claude");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    assert_eq!(
+        room_claude_path(link.to_str().unwrap()),
+        real.canonicalize().unwrap()
+    );
+    assert_eq!(
+        room_claude_path("claude"),
+        PathBuf::from("claude"),
+        "a bare name that resolves nowhere stays as it is"
+    );
 }

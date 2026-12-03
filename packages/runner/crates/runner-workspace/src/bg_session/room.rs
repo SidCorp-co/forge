@@ -105,17 +105,29 @@ impl RoomDirs {
     /// keeps the old inode and a resident room reads a deleted login until it expires (ISS-1525).
     /// The room's own file is a plain file in its writable config dir: written in place, the
     /// running session reads the new one. Only that one file is copied, and only the runner reads
-    /// the box's. `Ok(true)` when the room's copy changed; `Ok(false)` when it already matched or
-    /// the box has no login.
+    /// the box's. The copy carries the access token ONLY: every `refreshToken` is stripped, since
+    /// the refresh token rotates and a room that used it would log the box out (ISS-1530); the
+    /// host is the only refresher. `Ok(true)` when the room's copy changed; `Ok(false)` when it
+    /// already matched or the box has no login. A login that is not JSON is refused by name, never
+    /// copied whole.
     pub fn sync_login(&self, host: &Path) -> Result<bool, String> {
         let failed =
             |p: &Path, e: std::io::Error| format!("[CHAT_ROOM_LOGIN] {}: {e}", p.display());
-        let live = match std::fs::read(host) {
+        let raw = match std::fs::read(host) {
             Ok(b) if !b.is_empty() => b,
             Ok(_) => return Ok(false),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
             Err(e) => return Err(failed(host, e)),
         };
+        let mut doc: serde_json::Value = serde_json::from_slice(&raw).map_err(|e| {
+            format!(
+                "[CHAT_ROOM_LOGIN_SHAPE] {} is not JSON ({e}), so its access token cannot be \
+                 copied without its refresh token",
+                host.display()
+            )
+        })?;
+        strip_refresh_tokens(&mut doc);
+        let live = doc.to_string().into_bytes();
         let mine = self.claude.join(".credentials.json");
         if std::fs::read(&mine).is_ok_and(|b| b == live) {
             return Ok(false);
@@ -123,6 +135,25 @@ impl RoomDirs {
         std::fs::write(&mine, &live).map_err(|e| failed(&mine, e))?;
         owner_only(&mine, 0o600).map_err(|e| failed(&mine, e))?;
         Ok(true)
+    }
+
+    /// Whether the access token in the room's copy expires within `window` of now (or has
+    /// already). A copy with no login, or no readable `expiresAt`, is not: nothing there would
+    /// be refreshed.
+    pub fn login_expires_within(&self, window: std::time::Duration) -> bool {
+        let Ok(bytes) = std::fs::read(self.claude.join(".credentials.json")) else {
+            return false;
+        };
+        let Ok(doc) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+            return false;
+        };
+        let Some(at) = doc["claudeAiOauth"]["expiresAt"].as_u64() else {
+            return false;
+        };
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis() as u64);
+        at <= now.saturating_add(window.as_millis() as u64)
     }
 
     /// Where the session named `name` appends its hook events: in the room's config dir, which
@@ -140,6 +171,26 @@ impl RoomDirs {
             .join(runner_core::claude_paths::project_dir_name(repo))
             .join(format!("{session_id}.jsonl"))
     }
+}
+
+/// Remove every `refreshToken` key, at any depth: a room's copy of the login never carries one.
+fn strip_refresh_tokens(v: &mut serde_json::Value) {
+    match v {
+        serde_json::Value::Object(map) => {
+            map.remove("refreshToken");
+            map.values_mut().for_each(strip_refresh_tokens);
+        }
+        serde_json::Value::Array(items) => items.iter_mut().for_each(strip_refresh_tokens),
+        _ => {}
+    }
+}
+
+/// The path `claude` is run at inside a room's namespaces: the file the box's launcher link
+/// resolves to. The sandbox binds the directory of the real file back into its emptied home, not
+/// the directory of the link (`~/.local/bin`), so the link's own path is `No such file or
+/// directory` there (ISS-1530).
+pub(crate) fn room_claude_path(bin: &str) -> PathBuf {
+    std::fs::canonicalize(bin).unwrap_or_else(|_| PathBuf::from(bin))
 }
 
 #[cfg(unix)]
@@ -276,7 +327,9 @@ impl Host {
             .args(["-U", "-m", "-p", "-n", "-i", "--preserve-credentials"])
             .arg(format!("--wd={}", cwd.display()))
             .arg("--")
-            .arg(runner_platform::process::resolve_claude_bin())
+            .arg(room_claude_path(
+                runner_platform::process::resolve_claude_bin(),
+            ))
             .args(args)
             .env_clear()
             .envs(env)

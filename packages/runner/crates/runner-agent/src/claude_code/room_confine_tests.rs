@@ -172,12 +172,12 @@ async fn a_room_reads_the_login_the_box_renamed_over_mid_session() {
     let dirs = RoomDirs::under(&p.root.join("rooms"), "p");
     dirs.make(&p.repo).unwrap();
     let host = p.home.join(".claude/.credentials.json");
-    write(&host, "PLANTED-LOGIN-ONE");
+    write(&host, &planted_login("PLANTED-LOGIN-ONE"));
     dirs.sync_login(&host).unwrap();
     let box_view = view(&p);
     let script = format!(
         "echo STARTED; for i in $(seq 1 100); do \
-         if [ \"$(cat '{login}')\" = PLANTED-LOGIN-TWO ]; then echo SAW-TWO; exit 0; fi; \
+         if grep -q PLANTED-LOGIN-TWO '{login}'; then echo SAW-TWO; exit 0; fi; \
          sleep 0.1; done; echo \"STILL=$(cat '{login}')\"",
         login = dirs.claude.join(".credentials.json").display(),
     );
@@ -202,7 +202,7 @@ async fn a_room_reads_the_login_the_box_renamed_over_mid_session() {
         .expect("the room's sandbox ran");
     tokio::time::sleep(std::time::Duration::from_millis(500)).await;
     let fresh = p.home.join(".claude/.credentials.json.new");
-    write(&fresh, "PLANTED-LOGIN-TWO");
+    write(&fresh, &planted_login("PLANTED-LOGIN-TWO"));
     std::fs::rename(&fresh, &host).unwrap();
     assert!(dirs.sync_login(&host).unwrap());
     let out = child.wait_with_output().await.unwrap();
@@ -212,4 +212,68 @@ async fn a_room_reads_the_login_the_box_renamed_over_mid_session() {
         "the room kept the old login:\n{seen}"
     );
     drop(egress);
+}
+
+/// A synthetic login, far from expiry, with a refresh token no room copy may carry.
+fn planted_login(access: &str) -> String {
+    format!(
+        "{{\"claudeAiOauth\":{{\"accessToken\":\"{access}\",\"refreshToken\":\"PLANTED-REFRESH\",\"expiresAt\":99999999999999}}}}"
+    )
+}
+
+/// ISS-1530: a copied token about to lapse is waited out on the host's refresh, never refreshed in
+/// the sandbox: refused by name when the host does not refresh, and let through once it has.
+#[tokio::test]
+async fn a_turn_whose_copied_token_is_about_to_lapse_waits_for_the_host_then_is_refused() {
+    let p = plant();
+    let dirs = RoomDirs::under(&p.root.join("rooms"), "p");
+    dirs.make(&p.repo).unwrap();
+    let host = p.home.join(".claude/.credentials.json");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis();
+    let near = format!(
+        "{{\"claudeAiOauth\":{{\"accessToken\":\"A-NEAR\",\"refreshToken\":\"PLANTED-REFRESH\",\"expiresAt\":{}}}}}",
+        now + 120_000
+    );
+    write(&host, &near);
+    let window = std::time::Duration::from_secs(300);
+    let e = crate::claude_code::confine::room_login_ready_in(
+        &dirs,
+        Some(&host),
+        window,
+        std::time::Duration::from_millis(600),
+    )
+    .await
+    .unwrap_err()
+    .to_string();
+    assert!(e.contains("[CHAT_ROOM_LOGIN_EXPIRING]"), "{e}");
+    let copy = std::fs::read_to_string(dirs.claude.join(".credentials.json")).unwrap();
+    assert!(!copy.contains("PLANTED-REFRESH"), "{copy}");
+
+    // the host refreshes while the turn waits: the new access token is copied in and the turn goes
+    let fresh = p.home.join(".claude/.credentials.json.new");
+    let renewed = near
+        .replace("A-NEAR", "A-FRESH")
+        .replace(&(now + 120_000).to_string(), "99999999999999");
+    let (done, _) = tokio::join!(
+        crate::claude_code::confine::room_login_ready_in(
+            &dirs,
+            Some(&host),
+            window,
+            std::time::Duration::from_secs(10)
+        ),
+        async {
+            tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+            write(&fresh, &renewed);
+            std::fs::rename(&fresh, &host).unwrap();
+        }
+    );
+    done.unwrap();
+    let copy = std::fs::read_to_string(dirs.claude.join(".credentials.json")).unwrap();
+    assert!(
+        copy.contains("A-FRESH") && !copy.contains("PLANTED-REFRESH"),
+        "{copy}"
+    );
 }

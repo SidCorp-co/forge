@@ -286,7 +286,7 @@ fn claude_mounts(view: &BoxView, handed: &Handed<'_>) -> Vec<Mount> {
 
 /// A room's own directories in place of the box's Claude Code config (ISS-1268 BR): its root
 /// writable, its `tmp` as `/tmp`, and the box's Claude login alone copied into its config dir
-/// ([`sync_room_login`]) — not bound, since a refresh renames a new file over the old and a bind keeps the old inode (ISS-1525). The
+/// ([`room_login_ready`]) — not bound, since a refresh renames a new file over the old and a bind keeps the old inode (ISS-1525). The
 /// box's config dir, where every master's session records, keys and transcripts are, is not in
 /// view, and neither is the box's runtime dir, where their peer sockets are. `/tmp` is bound before
 /// the root, so a root under `/tmp` (a runner directory there, or a CI runner's temp dir) stays in
@@ -316,12 +316,46 @@ pub(crate) fn host_login() -> Option<PathBuf> {
     Some(dir.join(".credentials.json"))
 }
 
-/// Keep `room`'s copy of the box's Claude login current: before a room opens and before each turn.
-pub(crate) fn sync_room_login(room: &runner_workspace::bg_session::room::RoomDirs) -> Result<()> {
-    match host_login() {
-        Some(host) => room.sync_login(&host).map(drop).map_err(Error::Other),
+/// How close to its expiry a copied access token is too close for a turn: inside this, the
+/// sandboxed `claude` would refresh it itself, and a room never does.
+const LOGIN_TURN_WINDOW: std::time::Duration = std::time::Duration::from_secs(300);
+/// How long a turn waits for the host to refresh before it is refused.
+const LOGIN_WAIT: std::time::Duration = std::time::Duration::from_secs(90);
+
+/// [`room_login_ready`], and a turn only when the copied token outlasts [`LOGIN_TURN_WINDOW`]:
+/// otherwise wait up to [`LOGIN_WAIT`] for the host's own `claude` to refresh the box's login and
+/// copy the new one in, else refuse by name. A room never refreshes inside the sandbox.
+pub(crate) async fn room_login_ready(
+    room: &runner_workspace::bg_session::room::RoomDirs,
+) -> Result<()> {
+    room_login_ready_in(room, host_login().as_deref(), LOGIN_TURN_WINDOW, LOGIN_WAIT).await
+}
+
+pub(crate) async fn room_login_ready_in(
+    room: &runner_workspace::bg_session::room::RoomDirs,
+    host: Option<&Path>,
+    window: std::time::Duration,
+    wait: std::time::Duration,
+) -> Result<()> {
+    let sync = || match host {
+        Some(host) => room.sync_login(host).map(drop).map_err(Error::Other),
         None => Ok(()),
+    };
+    sync()?;
+    let deadline = std::time::Instant::now() + wait;
+    while room.login_expires_within(window) {
+        if std::time::Instant::now() >= deadline {
+            return Err(Error::Other(
+                "[CHAT_ROOM_LOGIN_EXPIRING] the box's Claude login expires within the turn's \
+                 window and the host has not refreshed it; a room never refreshes it inside \
+                 the sandbox, so the turn waits for the host's refresh"
+                    .into(),
+            ));
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        sync()?;
     }
+    Ok(())
 }
 
 /// Claude Code's config directory as the session sees it: `$CLAUDE_CONFIG_DIR`, else `~/.claude`.
