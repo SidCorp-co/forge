@@ -255,12 +255,7 @@ function judge(
 /** What withholds the row from dispatch, as the candidate read took it; null where nothing does. */
 function withheldOf(row: CandidateRow): StrandWithheld | null {
   const blockers = (row.held_by ?? []).map((seq) => formatIssueRef(row.issue_prefix, seq));
-  if (
-    blockers.length === 0 &&
-    !row.contract_unsettled &&
-    !row.pattern_pending &&
-    !row.scope_held
-  ) {
+  if (blockers.length === 0 && !row.contract_unsettled && !row.pattern_pending && !row.scope_held) {
     return null;
   }
   return {

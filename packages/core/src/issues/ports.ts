@@ -6,7 +6,7 @@
 import type { verdictsRequiredOf } from '@forge/contracts/delivery-policy';
 import type { AdoptionReading } from '@forge/contracts/ecosystem';
 import type { FastLaneRefusalCode } from '@forge/contracts/fast-lane';
-import type { GatesConfig, ResolvedGate } from '@forge/contracts/gate-profiles';
+import type { GatesConfig } from '@forge/contracts/gate-profiles';
 import type { MergeCheckReport } from '@forge/contracts/merge-check';
 import type { OutboxActor } from '@forge/contracts/outbox-events';
 import type { Approvals } from '@forge/contracts/person-gates';
@@ -81,9 +81,7 @@ export interface RunnerAvailability {
   total: number;
 }
 
-export type DispatchGateCode =
-  | 'CONTRACT_WAIT_UNSETTLED'
-  | 'PATTERN_REVIEW_PENDING';
+export type DispatchGateCode = 'CONTRACT_WAIT_UNSETTLED' | 'PATTERN_REVIEW_PENDING';
 
 export type GateReader = Pick<Tx, 'execute' | 'select'>;
 

@@ -106,7 +106,12 @@ describe('the finding on a withheld row', () => {
     await reconcileIdleIssues(new Date(), { projectId });
     expect((await strandOf(build.id))?.strand).toMatchObject({ owes: 'agent' });
 
-    await enforceGates(projectId, ownerId, ['contract_wait', 'patterns', 'scope_hold', 'take_blocked']);
+    await enforceGates(projectId, ownerId, [
+      'contract_wait',
+      'patterns',
+      'scope_hold',
+      'take_blocked',
+    ]);
     await reconcileIdleIssues(new Date(), { projectId });
     expect((await strandOf(build.id))?.strand).toMatchObject({
       owes: 'agent',

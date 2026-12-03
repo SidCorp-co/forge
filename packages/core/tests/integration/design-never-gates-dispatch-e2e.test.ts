@@ -29,7 +29,11 @@ designIssueWorld();
 
 async function buildOf(design: string) {
   const issue = await plantIssue(gitProject, 'open');
-  ok(await say('master', 'POST', at(gitProject, `/workflows/${design}/builds`), { issue: issue.key }));
+  ok(
+    await say('master', 'POST', at(gitProject, `/workflows/${design}/builds`), {
+      issue: issue.key,
+    }),
+  );
   return issue;
 }
 
@@ -41,15 +45,16 @@ describe('an issue building a design nobody approved is dispatched', () => {
     );
     expect(row).toMatchObject({ design_status: 'proposed', approved_revision: null });
     const issue = await buildOf(design);
-    const [{ iss_seq: seq }] = await rows<{ iss_seq: number }>(
-      sql`SELECT iss_seq FROM issues WHERE id = ${issue.id}`,
+    const [planted] = await rows<{ iss_seq: number; owner: string }>(
+      sql`SELECT iss_seq, created_by_id AS owner FROM issues WHERE id = ${issue.id}`,
     );
+    const seq = planted?.iss_seq ?? 0;
+    const owner = planted?.owner ?? '';
 
-    const { refuseHeldTake, refuseHeldTakeForSeqs } = await import('../../src/issues/blocked-by.js');
-    const { withheldAmong } = await import('../../src/issues/standing-withheld-read.js');
-    const [{ owner }] = await rows<{ owner: string }>(
-      sql`SELECT created_by_id AS owner FROM issues WHERE id = ${issue.id}`,
+    const { refuseHeldTake, refuseHeldTakeForSeqs } = await import(
+      '../../src/issues/blocked-by.js'
     );
+    const { withheldAmong } = await import('../../src/issues/standing-withheld-read.js');
     await underStrict(gitProject, owner, async () => {
       await expect(refuseHeldTake(db, issue.id, 'a planted take')).resolves.toBeUndefined();
       await expect(refuseHeldTakeForSeqs(gitProject, [seq])).resolves.toBeUndefined();
@@ -62,7 +67,11 @@ describe('an issue building a design nobody approved is dispatched', () => {
     const issue = await buildOf(design);
     const { buildsWorkflowOf } = await import('../../src/workflows/build-link.js');
     const read = await buildsWorkflowOf(issue.id);
-    expect(read).toMatchObject({ flow: 'never-approved-read', designStatus: 'proposed', approvedRevision: null });
+    expect(read).toMatchObject({
+      flow: 'never-approved-read',
+      designStatus: 'proposed',
+      approvedRevision: null,
+    });
     expect(read).not.toHaveProperty('refusal');
     expect(read).not.toHaveProperty('dispatchable');
   });

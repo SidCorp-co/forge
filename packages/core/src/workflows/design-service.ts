@@ -30,11 +30,7 @@ import { workflowLogOf } from './design-log.js';
 import { recordDecision, recordWithdrawal } from './design-record.js';
 import { pinOnlyOf } from './design-repin.js';
 import { designRequirementsOf, matchingRequirementOf } from './design-requirements.js';
-import {
-  builtAgainstOf,
-  designWaitingOn,
-  revisionStateOf,
-} from './design-standing.js';
+import { builtAgainstOf, designWaitingOn, revisionStateOf } from './design-standing.js';
 import { nodeSetRefusals, nodesOfDocument, observedNodesIn } from './node-refs.js';
 import { readMasterDecidesDesigns } from './owed-designs.js';
 import { readStoredWorkflow } from './schema.js';
