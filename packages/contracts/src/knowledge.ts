@@ -44,8 +44,14 @@ export interface CurationWarning {
 	/**
 	 * CURATION_OWED: an answer left out. ENDING_UNOBSERVED: an `endsWhen` naming nothing core can see
 	 * happen (ISS-1156). CODE_BLOCK_LONG: a memory stored with a long fenced code block (ISS-1251).
+	 * SOURCE_ANCHOR_MISSING: a source and re-check condition that name no path, route, config key or
+	 * rule, so no change can mark the entry stale (ISS-1543, REQ-117 BC-8).
 	 */
-	code: "CURATION_OWED" | "ENDING_UNOBSERVED" | "CODE_BLOCK_LONG";
+	code:
+		| "CURATION_OWED"
+		| "ENDING_UNOBSERVED"
+		| "CODE_BLOCK_LONG"
+		| "SOURCE_ANCHOR_MISSING";
 	/** The field left out, as a JSON pointer into the write. */
 	path: string;
 	detail: string;
@@ -154,3 +160,48 @@ export const ALWAYS_INJECT_ENFORCEMENT_NOTE =
 	"injecting it on twelve projects it was cited back zero times. So the price is known and " +
 	"nobody is paying it: write the rule so that an agent following it leaves evidence a human " +
 	"can look at, and expect no gate to ask for that evidence.";
+
+/**
+ * The rule a stale source breaks (ISS-1543, REQ-117 BC-8): a change met an anchor of a stored source,
+ * which owes a re-check before anyone relies on it; named on each finding of the freshness read.
+ */
+export const SOURCE_FRESHNESS_RULE = "stale_source_owes_recheck";
+/** The rule an anchorless source breaks: nothing a change touches can mark it stale. */
+export const SOURCE_ANCHOR_RULE = "source_without_anchor";
+
+/** One stored source the freshness read names, by what it is and why it is listed. */
+export interface SourceFreshnessItem {
+	/** A knowledge entry by slug, or a lesson as `L-<n>`. */
+	ref: string;
+	store: "knowledge" | "lesson";
+	/** The knowledge kind, or `lesson`. */
+	kind: string;
+	rule: typeof SOURCE_FRESHNESS_RULE | typeof SOURCE_ANCHOR_RULE;
+	/** The anchors a change met, as the flag names them; empty on an anchorless source. */
+	matched: string[];
+	/** What changed (`ISS-12`, `rule <slug>`); null on an anchorless source. */
+	by: string | null;
+	/** When it was marked stale; null on an anchorless source. */
+	since: string | null;
+	/** Whole days stale at `asOf`; null on an anchorless source. */
+	ageDays: number | null;
+	/** True where the source is still served to agents though stale: a rule or a glossary entry. */
+	servedWhileStale: boolean;
+	/** The last time a write or re-check confirmed it; null where none did. */
+	verifiedAt: string | null;
+}
+
+/** A project's stored sources measured for freshness (ISS-1543): observe-only, nothing here refuses or moves a record. */
+export interface SourceFreshness {
+	asOf: string;
+	/** Sources of the kinds that carry anchors: reference, guide, workflow, rule, and approved or held lessons. */
+	sources: number;
+	stale: number;
+	/** Of `stale`, those still served to agents until re-checked. */
+	servedWhileStale: number;
+	oldestStaleDays: number | null;
+	withoutAnchor: number;
+	/** Knowledge entries holding no `verifiedAt`: written before it was kept. */
+	unverified: number;
+	items: SourceFreshnessItem[];
+}

@@ -17,7 +17,7 @@ import { applyEntryMapFields, judgeEntryMapFields, type MapWriter } from './modu
 import { knowledgePort } from './ports.js';
 import { entryProvenanceRefusal, owesProvenance, provenanceOf } from './provenance.js';
 import { parseReadWhen, type ReadWhenCondition, readWhenRefusal } from './read-when.js';
-import { flagKnowledgeForChange, ruleChange } from './recheck.js';
+import { anchorsOf, flagKnowledgeForChange, ruleChange } from './recheck.js';
 import { metadataKeepingCard, metadataWithCard, ruleCardRefusal } from './rule-ledger.js';
 import { declarationRefusal, rulingDecidersRefusal } from './ruling-deciders.js';
 import { retireReplaced, subjectHeldRefusal } from './subject-held.js';
@@ -78,6 +78,16 @@ async function embedEntries(
   return { vectors: embedded, degraded: false };
 }
 
+/**
+ * What a write of a kind that carries anchors keeps as its time of confirmation (ISS-1543): the
+ * writer named what the entry rests on and when it stops being true, and a rewrite clears the
+ * re-check a change flagged, so the write is the re-check passing.
+ */
+const verifiedMetadata = (input: UpsertKnowledgeInput): Record<string, unknown> =>
+  owesProvenance(input.kind)
+    ? { ...(input.metadata ?? {}), verifiedAt: new Date().toISOString() }
+    : (input.metadata ?? {});
+
 const baseRow = (input: UpsertKnowledgeInput, embedding: number[] | null) => ({
   projectId: input.projectId,
   slug: input.slug,
@@ -89,7 +99,7 @@ const baseRow = (input: UpsertKnowledgeInput, embedding: number[] | null) => ({
   authoredBy: input.authoredBy,
   orderIndex: input.orderIndex,
   embedding,
-  metadata: input.metadata ?? {},
+  metadata: verifiedMetadata(input),
   entryType: input.type ?? null,
   ...provenanceOf(input),
 });
@@ -269,7 +279,31 @@ function rulesOf(entries: UpsertKnowledgeInput[]): { projectId: string; slug: st
  * a missing curation answer teaches rather than blocks, until every writer sends it.
  */
 function typeWarnings(input: UpsertKnowledgeInput): CurationWarning[] {
-  if (input.type !== undefined || !owesProvenance(input.kind)) return [];
+  if (!owesProvenance(input.kind)) return [];
+  return [...anchorWarnings(input), ...typeOwed(input)];
+}
+
+/**
+ * A source and re-check condition that name no path, route, config key or rule (and no `anchor`) leave
+ * nothing a change can meet, so the entry is never marked stale (ISS-1543, REQ-117 BC-8). Said back,
+ * never refused: the writers of the existing entries send prose, and the freshness read counts it.
+ */
+function anchorWarnings(input: UpsertKnowledgeInput): CurationWarning[] {
+  const a = anchorsOf(input.source, input.recheckWhen);
+  if (input.anchor || a.paths.length + a.routes.length + a.config.length + a.rules.length > 0) {
+    return [];
+  }
+  return [
+    {
+      code: 'SOURCE_ANCHOR_MISSING',
+      path: '/source',
+      detail: `\`${input.slug}\` names no path, route, config key or rule in \`source\` or \`recheckWhen\`, so no change can mark it stale. Name what it rests on as \`file.ts:symbol\`, \`/api/...\` or a \`config.key\`, or send \`anchor\`.`,
+    },
+  ];
+}
+
+function typeOwed(input: UpsertKnowledgeInput): CurationWarning[] {
+  if (input.type !== undefined) return [];
   return [
     {
       code: 'CURATION_OWED',

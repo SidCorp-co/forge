@@ -18,6 +18,7 @@ import {
   slugSchema,
   upsertKnowledgeInputSchema,
 } from './entry-input.js';
+import { readSourceFreshness } from './freshness.js';
 import { knowledgePort } from './ports.js';
 import { readRuleLedger } from './rule-ledger.js';
 import { deleteKnowledgeEntry, listKnowledgeEntries, readKnowledgeEntry } from './service.js';
@@ -116,6 +117,18 @@ knowledgeRoutes.get(
       unheld: rules.filter((r) => r.level === 'none').length,
       rules,
     });
+  },
+);
+
+/** The stored sources' freshness (ISS-1543, REQ-117 BC-8): stale sources and their age, sources no change can mark stale, and those still served while stale. Observe-only. */
+knowledgeRoutes.get(
+  '/:id/source-freshness',
+  zValidator('param', idParamSchema, invalid('invalid project id')),
+  noQuery,
+  READ,
+  async (c) => {
+    const { id } = c.req.valid('param');
+    return c.json(await readSourceFreshness(id));
   },
 );
 
