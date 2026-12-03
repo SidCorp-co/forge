@@ -23,6 +23,7 @@ import {
   type ProviderConfig,
   type ProviderId,
 } from '../../integrations/identity/index.js';
+import { ProviderRefusal } from '../../integrations/identity/oidc.js';
 import { env } from '../../lib/env.js';
 import { logger } from '../../lib/logger.js';
 import { invalid } from '../../middleware/zod-validator.js';
@@ -55,9 +56,10 @@ function safeRedirect(raw: string | undefined | null): string {
  * Codes are stable identifiers (not human prose) — translation lives in the
  * web layer.
  */
-function oauthErrorRedirect(c: Context, code: string): Response {
+function oauthErrorRedirect(c: Context, code: string, providerCode?: string): Response {
   const base = env.APP_BASE_URL.replace(/\/+$/, '');
-  return c.redirect(`${base}/login?oauth_error=${encodeURIComponent(code)}`, 302);
+  const named = providerCode ? `&oauth_error_code=${encodeURIComponent(providerCode)}` : '';
+  return c.redirect(`${base}/login?oauth_error=${encodeURIComponent(code)}${named}`, 302);
 }
 
 export const startQuery = z.object({ redirect: z.string().optional() });
@@ -229,10 +231,17 @@ export async function handleCallback(c: Context, providerId: ProviderId, query: 
   // internal host, and the token exchange must name the redirect_uri the provider was given.
   const callbackUrl = new URL(getCallbackUrl(providerId));
   callbackUrl.search = new URL(c.req.url).search;
-  const identity = await providerImpls[providerId].finish(cfg, {
-    callbackUrl,
-    checks: { state: payload.s, nonce: payload.n, codeVerifier: payload.v },
-  });
+  let identity: OAuthIdentity;
+  try {
+    identity = await providerImpls[providerId].finish(cfg, {
+      callbackUrl,
+      checks: { state: payload.s, nonce: payload.n, codeVerifier: payload.v },
+    });
+  } catch (err) {
+    if (!(err instanceof ProviderRefusal)) throw err;
+    logger.warn({ provider: providerId, code: err.code }, 'oauth: token endpoint refused');
+    return oauthErrorRedirect(c, 'provider_error', err.code);
+  }
 
   const appBase = env.APP_BASE_URL.replace(/\/+$/, '');
 

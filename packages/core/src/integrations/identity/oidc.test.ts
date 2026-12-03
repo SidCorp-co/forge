@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { SignJWT } from 'jose';
 import { afterEach, describe, expect, it } from 'vitest';
-import { oidcProvider } from './oidc.js';
+import { oidcProvider, ProviderRefusal } from './oidc.js';
 import type { ProviderConfig } from './types.js';
 
 const CLIENT_ID = 'cli_test';
@@ -20,6 +20,7 @@ async function fakeIssuer(
   offered: string[] | undefined,
   accepts: 'basic' | 'post',
   tag: string,
+  refuse?: string,
 ): Promise<Issuer> {
   const seen: string[] = [];
   let nonce = '';
@@ -44,7 +45,14 @@ async function fakeIssuer(
     }
     if (req.url?.endsWith('/token')) {
       void readBody(req).then(async (form) => {
-        const basic = req.headers.authorization?.startsWith('Basic ') === true;
+        // Raw, unescaped credentials, as an issuer that does not URL-decode Basic reads them.
+        const basic =
+          req.headers.authorization ===
+          `Basic ${Buffer.from(`${CLIENT_ID}:${CLIENT_SECRET}`).toString('base64')}`;
+        if (refuse) {
+          send(refuse === 'invalid_client' ? 401 : 400, { error: refuse });
+          return;
+        }
         const post = new URLSearchParams(form).get('client_secret') === CLIENT_SECRET;
         seen.push(basic ? 'basic' : post ? 'post' : 'none');
         if ((accepts === 'basic' && !basic) || (accepts === 'post' && !post)) {
@@ -148,4 +156,22 @@ describe('oidc token endpoint client authentication', () => {
       /oidc-neither.*\[private_key_jwt, none\].*client_secret_basic or client_secret_post/s,
     );
   });
+
+  it('sends the client id unescaped: an underscore is not %5F in the Basic header', async () => {
+    const i = await fakeIssuer(['client_secret_basic'], 'basic', 'underscore');
+    open.push(i.server);
+    await signIn(i, 'oidc-underscore');
+    expect(i.tokenAuth).toEqual(['basic']);
+  });
+
+  it.each(['invalid_client', 'invalid_grant'])(
+    'a token-endpoint %s refusal is a named ProviderRefusal, not a bare failure',
+    async (code) => {
+      const i = await fakeIssuer(['client_secret_basic'], 'basic', `refuse-${code}`, code);
+      open.push(i.server);
+      const err = await signIn(i, `oidc-refuse-${code}`).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ProviderRefusal);
+      expect((err as ProviderRefusal).code).toBe(code);
+    },
+  );
 });

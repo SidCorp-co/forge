@@ -17,13 +17,45 @@ function insecureAllowed(issuer: URL): boolean {
   return issuer.protocol === 'http:' && (env.NODE_ENV === 'development' || env.NODE_ENV === 'test');
 }
 
+/** A provider's token-endpoint refusal (`invalid_client`, `invalid_grant`, ...), named by its error code. */
+export class ProviderRefusal extends Error {
+  constructor(
+    readonly code: string,
+    provider: string,
+    description?: string,
+  ) {
+    super(
+      `oidc: provider ${provider} refused the token request: ${code}${description ? ` (${description})` : ''}`,
+    );
+    this.name = 'ProviderRefusal';
+  }
+}
+
+/** application/x-www-form-urlencoded encoding of one value: A-Za-z0-9 * - . _ stay as they are. */
+function formEncode(value: string): string {
+  return encodeURIComponent(value)
+    .replace(/[!'()~]/g, (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`)
+    .replace(/%20/g, '+');
+}
+
+/**
+ * client_secret_basic as RFC 6749 section 2.3.1 words it. The library's ClientSecretBasic also
+ * escapes `_` (as %5F), which an issuer that does not URL-decode Basic credentials never finds.
+ */
+function basicAuth(secret: string): client.ClientAuth {
+  return (_as, metadata, _body, headers) => {
+    const pair = `${formEncode(metadata.client_id)}:${formEncode(secret)}`;
+    headers.set('authorization', `Basic ${Buffer.from(pair).toString('base64')}`);
+  };
+}
+
 /**
  * The token endpoint's client authentication, read from discovery: basic when offered or when the
  * issuer lists nothing (the OIDC default), else post; an issuer offering neither is refused by name.
  */
 function clientAuthFor(cfg: ProviderConfig, offered: string[] | undefined): client.ClientAuth {
   if (!offered || offered.includes('client_secret_basic')) {
-    return client.ClientSecretBasic(cfg.clientSecret);
+    return basicAuth(cfg.clientSecret);
   }
   if (offered.includes('client_secret_post')) return client.ClientSecretPost(cfg.clientSecret);
   throw new Error(
@@ -78,12 +110,20 @@ async function start(cfg: ProviderConfig, redirectUri: string): Promise<LoginSta
 
 async function finish(cfg: ProviderConfig, args: LoginFinish): Promise<OAuthIdentity> {
   const config = await configFor(cfg);
-  const tokens = await client.authorizationCodeGrant(config, args.callbackUrl, {
-    pkceCodeVerifier: args.checks.codeVerifier,
-    expectedState: args.checks.state,
-    expectedNonce: args.checks.nonce,
-    idTokenExpected: true,
-  });
+  let tokens: Awaited<ReturnType<typeof client.authorizationCodeGrant>>;
+  try {
+    tokens = await client.authorizationCodeGrant(config, args.callbackUrl, {
+      pkceCodeVerifier: args.checks.codeVerifier,
+      expectedState: args.checks.state,
+      expectedNonce: args.checks.nonce,
+      idTokenExpected: true,
+    });
+  } catch (err) {
+    if (err instanceof client.ResponseBodyError) {
+      throw new ProviderRefusal(err.error, cfg.id, err.error_description);
+    }
+    throw err;
+  }
   const claims = tokens.claims();
   if (!claims?.sub) throw new Error('oidc: id_token missing sub');
 
