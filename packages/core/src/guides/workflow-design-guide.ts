@@ -55,14 +55,15 @@ export const WORKFLOW_DESIGN_GUIDE: CoreGuide = {
   audience: 'agent',
   title: 'Design a workflow first, build it once it is approved',
   summary:
-    'A flow that does not exist yet is drawn as a workflow-v2 design, proposed, and approved under its approval checklist before any issue that builds it is dispatched.',
-  version: 9,
+    'A flow that does not exist yet is drawn as a workflow-v2 design and proposed for its approver; the issues that build it are dispatched whatever the design stands at.',
+  version: 10,
   doors: ['POST /api/issues/:id/transition'],
-  body: `## Design a workflow first, build it once it is approved
+  body: `## Design a workflow first, then build to it
 
 A new flow — a storefront journey, a pipeline, a state machine — is drawn before it is built, and its
-approver reads the drawing before anyone writes code for it. The kernel holds that order: an issue that
-names the workflow it builds is not dispatched while that design is not approved.
+approver reads the drawing. The review holds no work back: an issue that names the workflow it builds is
+dispatched whether the design is proposed, approved or returned, and a build run is given the approved
+revision where there is one.
 
 ### The order of the work
 1. **Pick the template, then draw.** Every design names the diagram template it is drawn in,
@@ -103,7 +104,7 @@ names the workflow it builds is not dispatched while that design is not approved
    holds no work back: an issue that builds a design is dispatched whether the design is proposed, approved or returned, and
    \`GET /api/issues/:id\` shows the design it builds under \`buildsWorkflow\`. Linking
    the issue the design itself is drawn under is refused \`WORKFLOW_DESIGN_ISSUE_IS_BUILD\`: it is the design's own work, not a build of it.
-5. **Build the approved revision only.** Build what the approved revision draws. What the code holds is
+5. **Build to the revision you are given.** Build what the approved revision draws; a room agent's edit is approved at once (below). What the code holds is
    then read into an **observation** — \`POST /api/projects/:id/workflows/:workflow/observations\` with the
    commit read (\`atSha\`), each observed step naming the planned step
    it \`matches\` (or null) and citing \`{ kind: "repo", file, symbol }\`. It is stored apart and never
@@ -194,9 +195,10 @@ ${CAPS_TABLE}
 
 ### What sends a design back to its approver
 A write that changes the design — its template, a step added, removed, renamed or re-described, its order,
-its node (label and band included), an edge contract, a return edge added or removed, its \`basedOn\` — moves an approved design back to \`proposed\`, and its linked issues stop dispatching
-until it is approved again. The approved revision stays readable, so the approver sees what changed.
-An observation of the code moves nothing.
+its node (label and band included), an edge contract, a return edge added or removed, its \`basedOn\` — moves an approved design back to \`proposed\` where a person or a master wrote it, and the approved revision
+stays what builds are given until it is approved again. The room agent's own edit (\`workflow_edit\`) skips
+that review: its revision is approved at once, decided by the agent that wrote it, and the design's log names who, when, why and what
+changed. An observation of the code moves nothing.
 
 ### Withdrawing a design never approved
 A design no revision of which was approved — a draft, a proposal, a returned one — is taken back with

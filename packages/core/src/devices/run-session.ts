@@ -217,7 +217,7 @@ export async function openRunSession(args: {
     );
   }
   const canonical = await canonicaliseIssueKeys(args.projectId, args.issueKeys);
-  // an unstarted issue a live blocks edge holds (ISSUE_BLOCKED), and a flow's build without its approved design (ISS-53) are refused as the job claim refuses them
+  // an unstarted issue a live blocks edge holds (ISSUE_BLOCKED) is refused as the job claim refuses it
   const boxRunId = args.boxRunId;
   const identity = {
     type: RUN_SESSION_KIND,

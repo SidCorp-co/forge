@@ -48,6 +48,7 @@ import {
   workflowHolding,
   workflowsOf,
 } from './store.js';
+import { recordDecision } from './design-record.js';
 import { type ProjectDesign, type ProjectDesigns, projectDesignOf } from './template-check.js';
 
 export interface WorkflowWriter {
@@ -273,7 +274,7 @@ export async function updateWorkflow(input: {
             {
               code: 'WORKFLOW_DESIGN_ISSUE_IS_BUILD' as const,
               path: '/issue',
-              detail: `${input.issue} builds workflow ${row.flow}, so it waits on this approval and cannot be the issue the design is drawn under; name the issue that draws it.`,
+              detail: `${input.issue} builds workflow ${row.flow}, so it cannot be the issue the design is drawn under; name the issue that draws it.`,
             },
           ]
         : []),
@@ -301,9 +302,12 @@ export async function updateWorkflow(input: {
           named: designIssueId,
         })
       : null;
-    if (drawing && 'refusal' in drawing) {
+    // a room agent's edit is live at once (REQ-116): nobody is left to return it, so a lapsed drawing issue refuses nothing
+    const live = input.viaRoom === true && design.proposes;
+    if (drawing && 'refusal' in drawing && !live) {
       return { ok: false, refusals: [drawing.refusal] };
     }
+    const drawnUnder = drawing && 'issueId' in drawing ? drawing.issueId : null;
     const next = await replaceWorkflow(tx, {
       id,
       revision: row.revision,
@@ -326,7 +330,7 @@ export async function updateWorkflow(input: {
         revision: next.revision,
         document: doc,
         userId: writer.userId,
-        designIssueId: drawing.issueId,
+        designIssueId: drawnUnder,
         why: input.why?.trim() || null,
       });
     }
@@ -340,9 +344,24 @@ export async function updateWorkflow(input: {
         actor: { type: 'user', id: writer.userId, agency: writer.agency },
       });
     }
+    // the one approval path, decided by the writer: the log names who wrote and approved it, and the
+    // reason says no approver stood between (the kernel's own guards judge the move, as for a person's)
+    if (live && drawing) {
+      await recordDecision(tx, {
+        projectId,
+        row: { id, flow: row.flow, designStatus: 'proposed' },
+        designIssueId: drawnUnder,
+        revision: next.revision,
+        decision: 'approve',
+        reason: input.why?.trim() || 'the room agent edited this design; it is live at once, with no approver',
+        decider: writer,
+      });
+    }
     return {
       ok: true,
-      row: { ...next, designStatus: design.status },
+      row: live
+        ? { ...next, designStatus: 'approved', approvedRevision: next.revision }
+        : { ...next, designStatus: design.status },
       document: doc,
       created: false,
       ...withIssueUnused(

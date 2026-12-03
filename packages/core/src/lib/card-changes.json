@@ -645,7 +645,7 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/workflows/:workflow/builds": {
-    "hash": "a1310f3b3879bf96",
+    "hash": "112e0db72320466f",
     "on": "2026-12-03",
     "by": "ISS-1546"
   },
@@ -655,9 +655,9 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/workflows/:workflow/design/propose": {
-    "hash": "1a6a776428cfc60b",
-    "on": "2026-11-17",
-    "by": "ISS-1251"
+    "hash": "b695356a128aa271",
+    "on": "2026-12-03",
+    "by": "ISS-1546"
   },
   "POST /api/projects/:id/workflows/:workflow/design/repins": {
     "hash": "8aa543c965be78c1",
@@ -1890,7 +1890,7 @@
     "by": "ISS-1545"
   },
   "support.workflow_edit": {
-    "hash": "a2fc64583e78ebc7",
+    "hash": "e5e5ca21e5c19d3e",
     "on": "2026-12-03",
     "by": "ISS-1546"
   },

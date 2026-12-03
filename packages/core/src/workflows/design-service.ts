@@ -239,7 +239,7 @@ export async function proposeDesign(input: {
         {
           code: 'WORKFLOW_DESIGN_ISSUE_IS_BUILD',
           path: '/issue',
-          detail: `${input.issue} builds workflow ${row.flow}, so it waits on this approval and cannot be the issue the design is drawn under; name the issue that draws it.`,
+          detail: `${input.issue} builds workflow ${row.flow}, so it cannot be the issue the design is drawn under; name the issue that draws it.`,
         },
       ];
     }

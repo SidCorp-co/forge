@@ -1,9 +1,9 @@
 // The room agent's own door to its project's workflow designs (ISS-1545, REQ-116 BC-1 to BC-3): it reads
 // the designs and the log of one's revisions, and writes a change to one with why. It is the design's own
-// service, `service.ts:updateWorkflow`, so an edit is the one write every writer makes: a change to the
-// flow's logic is proposed in that write, and the revision it draws is the log entry, with who wrote it,
-// when, why and what changed. An edit blocks no work: no dispatch waits on a design's review (ISS-1546). Who reviews a proposed design
-// is the project's `approvals.designs`, which this door neither takes nor gives (the owner's own `workflow.approve` stays his, `support/owner-act`).
+// service, `service.ts:updateWorkflow` (`viaRoom`): a change to the flow's logic is approved in that
+// write, so builds, requirements and verdicts pin it at once (REQ-116, ISS-1546), and the revision it
+// draws is the log entry, with who wrote it, when, why and what changed. A person's or a master's write
+// keeps its review, the project's `approvals.designs`, which this door neither takes nor gives.
 
 import { db } from '../db/client.js';
 import { RefusalError } from '../lib/refusal.js';
@@ -99,6 +99,6 @@ export async function editDesignForAgent(input: {
     ? `the document reads as revision ${input.baseRevision} already, so nothing was written and no entry was made`
     : entry
       ? null
-      : `workflow ${input.flow} is a draft, or this change leaves its design as it was, so no revision was put to its approver and the log holds no entry for it; the working document stands at revision ${out.row.revision}`;
+      : `workflow ${input.flow} is a draft, or this change leaves its design as it was, so no revision was drawn and the log holds no entry for it; the working document stands at revision ${out.row.revision}`;
   return { ...rowOf(out.row), changed, entry, unlogged };
 }

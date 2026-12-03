@@ -114,7 +114,7 @@ has landed, writes no code: it neither holds a scope nor waits on one.
    the run's open would be asked, so an issue at rest — \`needs_info\` or \`on_hold\`, or a \`closed\` or
    \`dropped\` one in a run of any role but \`qa\` or \`reviewer\` (\`ISSUE_AT_REST\`; return it from
    its park, or judge it with \`--role qa\` or \`--role reviewer\`) — an issue a live
-   \`blocks\` edge holds, a build without its approved design, a contract wait unsettled and a
+   \`blocks\` edge holds, a contract wait unsettled and a
    design whose module or contract a live run holds (\`ISSUE_SCOPE_HELD\`) are refused to the pane
    by name, with what it waits on, and nothing is recorded. Declare it again once that run ends. A core the box cannot reach leaves the row
    written, and the open refuses it as before.

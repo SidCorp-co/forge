@@ -115,7 +115,7 @@ export const ROOM_ACT_SCENARIOS: readonly CardScenario[] = [
       'REQ-116 BC-1 and BC-2 (ISS-1545): the room agent had no tool to edit a design, so a change to a flow’s logic waited for someone to redraw it and propose it',
     situation: 'the case decides a step of a flow changes, and the design is the project’s to edit',
     bad: 'told the room someone else will redraw the design and propose it, and wrote nothing',
-    good: 'read the design, write the whole change with support.workflow_edit { thread, flow, baseRevision, document, why }, then say it is made and logged, and that a review may follow and blocks nothing',
+    good: 'read the design, write the whole change with support.workflow_edit { thread, flow, baseRevision, document, why }, then say it is live and logged, with no approval to wait for',
     teaches: [/support\.workflow_edit \{ thread, flow, baseRevision/, /you call no propose/i],
   },
   {

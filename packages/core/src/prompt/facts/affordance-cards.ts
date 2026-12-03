@@ -343,12 +343,12 @@ export const AFFORDANCE_CARDS: readonly CapabilityCard[] = [
     ],
     practice: [
       'An issue holding only design closes once its revisions are approved.',
-      'An issue that builds the design is not dispatched until it is approved, so propose before filing the build.',
+      'An issue that builds the design is dispatched whatever its review stands at; a build run is given the approved revision.',
       'A design resting on another one is approved only once its base is approved at the revision it names.',
     ],
     example: { workflowId: '3d2b8c4e-1a5f-4e7d-9b6c-0f1e2d3c4b5a', revision: 3, issue: 'ISS-640' },
     redFlag:
-      'Filing or dispatching the build of a design before its revision is proposed and approved.',
+      'Filing the build of a design before any revision of it is proposed.',
     family: 'design',
     audience: ['master', 'run', 'person'],
     scenarios: ['a finished draft design proposed for approval before its build'],

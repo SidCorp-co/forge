@@ -22,7 +22,7 @@ export const WORKFLOW_REST_CARDS = {
     example: { issue: 'ISS-612', steps: ['reorder'] },
     // forge: 7 of 8 links refused, among them issues already linked (WORKFLOW_BUILD_ALREADY_LINKED)
     redFlag:
-      'Linking the same issue again, or dispatching it before the design it builds is approved.',
+      'Linking the same issue again, or linking the issue the design is drawn under.',
     family: 'design',
     audience: ['master', 'run'],
     scenarios: ['an issue linked twice to the design it builds: WORKFLOW_BUILD_ALREADY_LINKED'],

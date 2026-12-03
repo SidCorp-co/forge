@@ -6,7 +6,7 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
-import { rows } from '../helpers/factories.js';
+import { createTestIssue, rows } from '../helpers/factories.js';
 import { AgentWorld } from '../helpers/support-agent-world.js';
 import { code } from '../helpers/support-channel.js';
 
@@ -69,6 +69,14 @@ const revisions = () =>
          WHERE p.project_id = ${w.projectId}::uuid AND p.flow = ${FLOW} ORDER BY d.revision`,
   );
 
+const approvedRevisionOf = async () =>
+  (
+    await rows<{ id: string; approved_revision: number | null; design_status: string | null }>(
+      sql`SELECT id, approved_revision, design_status FROM project_workflows
+           WHERE project_id = ${w.projectId}::uuid AND flow = ${FLOW}`,
+    )
+  )[0] as { id: string; approved_revision: number | null; design_status: string | null };
+
 describe('a room agent reads and edits a workflow design, and the edit is in the log', () => {
   it('lists the designs and reads one with its log, which holds the revision proposed first', async () => {
     let list: Doc = {};
@@ -118,7 +126,14 @@ describe('a room agent reads and edits a workflow design, and the edit is in the
       },
     );
     expect(edit.isError, JSON.stringify(edit)).toBe(false);
-    expect(edit).toMatchObject({ changed: true, revision: 2, status: 'proposed', unlogged: null });
+    // live at once (REQ-116, ISS-1546): approved at the revision it drew, never left to an approver
+    expect(edit).toMatchObject({
+      changed: true,
+      revision: 2,
+      status: 'approved',
+      approvedRevision: 2,
+      unlogged: null,
+    });
     const entry = (log.log as Doc[])[0] as Doc;
     expect(entry, 'the newest log entry').toMatchObject({
       revision: 2,
@@ -126,6 +141,7 @@ describe('a room agent reads and edits a workflow design, and the edit is in the
       why: 'The room decided a high-risk discharge is followed up in 24 hours.',
     });
     expect(entry.by.kind).toBe('agent');
+    expect(entry.decision).toBe('approve');
     expect(Number.isNaN(Date.parse(entry.at))).toBe(false);
     expect(entry.change.steps.changed).toEqual([
       expect.objectContaining({
@@ -208,5 +224,47 @@ describe('a room agent reads and edits a workflow design, and the edit is in the
     expect(out).toMatchObject({ changed: false, entry: null });
     expect(String(out.unlogged)).toContain('nothing was written');
     expect((await revisions()).map((r) => r.revision)).toEqual([1, 2]);
+  });
+
+  it('hands a build run the room agent\'s edit at once, and a person\'s edit still goes to review', async () => {
+    const { linkBuild } = await import('../../src/workflows/store.js');
+    const { givenAtDispatch } = await import('../../src/issues/dispatch-given.js');
+    const { updateWorkflow, readDesignForAgent } = await import('../../src/workflows/index.js');
+    const { db } = await import('../../src/db/client.js');
+    const wf = await approvedRevisionOf();
+    expect(wf.design_status).toBe('approved');
+    const issue = await createTestIssue(w.projectId, w.ownerId, 9101, {
+      status: 'open',
+      createdAt: new Date(),
+    });
+    await db.transaction((tx) =>
+      linkBuild(tx, {
+        issueId: issue.id,
+        workflowId: wf.id,
+        projectId: w.projectId,
+        userId: w.ownerId,
+      }),
+    );
+    // the room agent's revision 2 is what a build is given: red before ISS-1546's fix (revision null)
+    const given = await givenAtDispatch(db, w.projectId, [9101]);
+    expect(JSON.stringify(given)).toContain(`"approvedRevision":${wf.approved_revision}`);
+    expect(wf.approved_revision).toBe(2);
+    // a person's write to the approved design is proposed again: the review is theirs, not widened
+    const read = await readDesignForAgent(w.projectId, FLOW);
+    const document = structuredClone(read?.document as Doc);
+    document.steps.find((s: Doc) => s.id === 'followup-rule').does =
+      'A high-risk discharge needs follow-up within 12 hours.';
+    const out = await updateWorkflow({
+      projectId: w.projectId,
+      id: wf.id,
+      writer: { userId: w.ownerId, agency: 'human' },
+      baseRevision: read?.revision ?? null,
+      raw: document,
+    });
+    expect(out.ok, JSON.stringify(out)).toBe(true);
+    expect(await approvedRevisionOf()).toMatchObject({
+      design_status: 'proposed',
+      approved_revision: 2,
+    });
   });
 });

@@ -3,8 +3,9 @@
 // `workflow_edit` writes a change to one, with why, in the case that asked for it. Both are the
 // workflow revisions the design already keeps, read and written through the design's own service; the
 // log is a read over those revisions (who, when, why and what changed, from what to what), never a
-// second store. An edit that alters a flow's logic is proposed in the same write, so the agent calls
-// no propose of its own; who decides it is the project's approvals.designs, untouched here.
+// second store. An edit that alters a flow's logic is live in the same write (REQ-116: no propose, no approver; the
+// log is the accountability), so the agent calls no propose of its own. A person's or a master's write
+// keeps its review, which is the project's approvals.designs, untouched here.
 
 import { z } from "zod";
 import { supportProjectSlugSchema, supportThreadIdSchema } from "./support.js";
@@ -35,7 +36,7 @@ export type SupportWorkflowRequest = z.infer<
 
 /**
  * `workflow_edit`: the whole design as it should now read, written against the revision read. A change
- * to the flow's logic is proposed in the same write; the revision it draws is kept in the log with who
+ * to the flow's logic is approved in the same write; the revision it draws is kept in the log with who
  * wrote it, when, and the `why`.
  */
 export const supportWorkflowEditSchema = z.strictObject({
