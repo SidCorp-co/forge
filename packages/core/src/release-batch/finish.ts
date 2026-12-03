@@ -34,7 +34,7 @@ import {
   type RecoverStrandedReleasingResult,
   recoverStrandedReleasing,
 } from './releasing-recovery.js';
-import { holdResidue, markResidue } from './residue.js';
+import { holdResidue, markRefused, markResidue } from './residue.js';
 import {
   type AbortShippedOutcome,
   claimMarkedLate,
@@ -152,6 +152,7 @@ export async function finishReleaseBatch(
     runId,
     failed.map((f) => f.id),
   );
+  await markRefused(runId, failed);
 
   // The ship, stamped on the release row itself. It is not read back off the run's status because
   // `cancelConcludedRun` flips a `completed` run to `cancelled`, and a release that shipped and was

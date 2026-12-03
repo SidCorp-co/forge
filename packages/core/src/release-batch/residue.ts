@@ -14,7 +14,7 @@ import { accountActor } from '../issues/index.js';
 import { writeRunMetadata } from '../pipeline/index.js';
 import { writeReleaseHolds } from './hold.js';
 import type { RECORDED_VERIFICATION, RecordedIssue } from './recorded.js';
-import { reasonOf, refuseRelease } from './refuse.js';
+import { reasonOf, refusalCodeOf, refuseRelease, type UnclosedIssue } from './refuse.js';
 import { readShippedInRow, type ShippingRelease, shipInto } from './shipped-in.js';
 import { openQuestionIdsOf, unclosedHold } from './unclosed-hold.js';
 
@@ -38,6 +38,29 @@ export async function markResidue(
   await writeRunMetadata(
     runId,
     { merge: { rosterUnclosed: [...unclosed] }, touch: false },
+    executor,
+  );
+}
+
+/**
+ * What refused each issue the run could not close, kept on the run for its release page
+ * (`release-held.ts`): written whether or not the release shipped, since a record that closed none
+ * of its roster is residue to nobody and its issues still wait at the gate.
+ */
+export async function markRefused(
+  runId: string,
+  refused: readonly UnclosedIssue[],
+  executor?: Tx,
+): Promise<void> {
+  if (refused.length === 0) return;
+  await writeRunMetadata(
+    runId,
+    {
+      merge: {
+        rosterRefused: refused.map(({ id, code, reason }) => ({ id, code: code ?? null, reason })),
+      },
+      touch: false,
+    },
     executor,
   );
 }
@@ -143,7 +166,7 @@ export async function closeResidue(
   const actor = await accountActor(args.userId);
   const commit = args.commit ?? null;
   const closed: string[] = [];
-  const failed: Array<{ id: string; reason: string }> = [];
+  const failed: UnclosedIssue[] = [];
   const issues: RecordedIssue[] = [];
   for (const issueId of args.issueIds) {
     const row = await readShippedInRow(args.projectId, issueId);
@@ -167,7 +190,7 @@ export async function closeResidue(
       });
       closed.push(row.id);
     } catch (err) {
-      failed.push({ id: row.id, reason: reasonOf(err) });
+      failed.push({ id: row.id, reason: reasonOf(err), code: refusalCodeOf(err) });
     }
   }
   await holdResidue(release.runId, release.version, failed);

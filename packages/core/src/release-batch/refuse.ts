@@ -31,6 +31,19 @@ export function releaseBlockedRefusal(report: ReleaseBlockerReport): RefusalErro
   );
 }
 
+/** An issue a release could not close: what refused it, by code and in words (the release page names it). */
+export interface UnclosedIssue {
+  id: string;
+  reason: string;
+  /** The refusal's own code (`CLOSE_LIVE_CRITERION_UNMET`); absent where the failure was no refusal. */
+  code?: string | undefined;
+}
+
+/** The code of the refusal a failure is, or undefined where it is none. */
+export function refusalCodeOf(err: unknown): string | undefined {
+  return err instanceof RefusalError ? err.refusals[0]?.code : undefined;
+}
+
 /** What a stored record says of a failure: a refusal's sentences, or an error's message. */
 export function reasonOf(err: unknown): string {
   if (err instanceof RefusalError) return err.refusals.map((r) => r.detail).join(' ');

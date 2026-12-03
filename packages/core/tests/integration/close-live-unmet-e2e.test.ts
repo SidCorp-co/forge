@@ -5,12 +5,17 @@
  * - a release record over such an issue leaves it at `awaiting_release`, named in the record's
  *   `failed` as CLOSE_LIVE_CRITERION_UNMET with the criterion and the way on, and the rest closes;
  * - a direct close refuses the same, and goes through once the criterion is moved out in `unmet`;
+ * - a criterion whose newest verdict is `short` holds the close like none, by a release and by a direct
+ *   close, unless a reopen after it voided that verdict; the refusal advises the real verdict door;
+ * - the release page names an issue its cut left at `awaiting_release`, with the refusal's code and reason;
  * - an owner's decision with a pending `until` holds the close for every unjudged criterion even
  *   when its text names none, a judged criterion does not, a code-property criterion owes no running
  *   build, and a criterion with no recorded class is read as live.
  *
  * @direct-test-of packages/core/src/issues/close-live-unmet.ts
  * @direct-test-of packages/core/src/issues/close-in-scope.ts
+ * @direct-test-of packages/core/src/release-batch/release-held.ts
+ * @direct-test-of packages/core/src/release-batch/refuse.ts
  */
 
 import { randomUUID } from 'node:crypto';
@@ -91,6 +96,13 @@ async function passed(issueId: string, n: number): Promise<void> {
   await rows(sql`
     INSERT INTO criterion_verdicts (criterion_id, issue_id, verdict, reason, author_agency, identity_kind, commit_sha)
     SELECT id, issue_id, 'pass', 'pass on the build', 'agent', 'commit', ${SHA}
+      FROM issue_criteria WHERE issue_id = ${issueId} AND n = ${n} AND retired_at IS NULL`);
+}
+
+async function judgedShort(issueId: string, n: number): Promise<void> {
+  await rows(sql`
+    INSERT INTO criterion_verdicts (criterion_id, issue_id, verdict, reason, author_agency, identity_kind, commit_sha)
+    SELECT id, issue_id, 'short', 'short of the criterion', 'agent', 'commit', ${SHA}
       FROM issue_criteria WHERE issue_id = ${issueId} AND n = ${n} AND retired_at IS NULL`);
 }
 
@@ -207,5 +219,53 @@ describe('no close passes over a live criterion nobody judged (ISS-1538)', () =>
     expect(r.closed).toEqual([]);
     expect(r.failed[0]?.reason).toContain('pending');
     expect(await statusOf(byRelease)).toBe('awaiting_release');
+  });
+
+  it('a short newest verdict holds a release and a direct close, names the real verdict door, and the page names the held issue', async () => {
+    const short = await landed(['orders list the store', 'orders sort by store']);
+    await passed(short, 1);
+    await judgedShort(short, 2);
+    const direct = await landed(['stores list their orders']);
+    await judgedShort(direct, 1);
+
+    const refused = await close(direct);
+    expect(refused.status).toBe(422);
+    const text = JSON.stringify(refused.json);
+    expect(text).toContain('CLOSE_LIVE_CRITERION_UNMET');
+    expect(text).toContain('`short`');
+    expect(text).toContain(`/api/issues/${direct}/verdicts`);
+    expect(text).not.toContain('/criteria/<n>/verdicts');
+
+    const r = await recordRelease([short], '0.45.0');
+    expect(r.closed).toEqual([]);
+    expect(r.failed.map((f) => f.id)).toEqual([short]);
+    expect(await statusOf(short)).toBe('awaiting_release');
+
+    const page = ok(await call('owner', 'GET', `/api/projects/${projectId}/releases/0.45.0`));
+    const held = page.release.held as Array<{ title: string; code: string; reason: string }>;
+    expect(held).toHaveLength(1);
+    expect(held[0]).toMatchObject({
+      title: expect.stringContaining('work'),
+      code: 'CLOSE_LIVE_CRITERION_UNMET',
+    });
+    expect(held[0]?.reason).toContain('criterion 2');
+  });
+
+  it('a pass, a skipped, and a short voided by a later reopen hold nothing', async () => {
+    const id = await landed(['orders list the store', 'orders sort by store', 'it pages']);
+    await passed(id, 1);
+    await judgedShort(id, 2);
+    await rows(sql`
+      INSERT INTO criterion_verdicts (criterion_id, issue_id, verdict, reason, author_agency, identity_kind, commit_sha)
+      SELECT id, issue_id, 'skipped', 'not applicable here', 'agent', 'commit', ${SHA}
+        FROM issue_criteria WHERE issue_id = ${id} AND n = 3 AND retired_at IS NULL`);
+    // the reopen rejected the build the short was judged on
+    await rows(sql`
+      INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, actor_type, actor_agency, source, created_at)
+      VALUES ('issue', ${id}, 'awaiting_release', 'reopen', 'system', 'agent', 'fixture', clock_timestamp())`);
+
+    const r = await recordRelease([id], '0.46.0');
+    expect(r.closed).toEqual([id]);
+    expect(r.failed).toEqual([]);
   });
 });

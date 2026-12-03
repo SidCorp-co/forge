@@ -226,7 +226,7 @@ describe('adminhub-api 0.9.0: approved, merged, deployed, 12 of 13 closed, one h
     expect(recorded.status, JSON.stringify(recorded.body)).toBe(201);
     expect((recorded.body.closed as string[]).length).toBe(12);
     expect(recorded.body.failed).toEqual([
-      { id: held, reason: expect.stringContaining('question') },
+      { id: held, reason: expect.stringContaining('question'), code: expect.any(String) },
     ]);
     const run = await runRow(runId);
     expect(run?.status).toBe('completed');
@@ -261,7 +261,9 @@ describe('adminhub-api 0.9.0: approved, merged, deployed, 12 of 13 closed, one h
     // still held: the same record is refused by the same question, and the release stays shipped
     const early = await record([held], version);
     expect(early.status, JSON.stringify(early.body)).toBe(201);
-    expect(early.body.failed).toEqual([{ id: held, reason: expect.stringContaining('question') }]);
+    expect(early.body.failed).toEqual([
+      { id: held, reason: expect.stringContaining('question'), code: expect.any(String) },
+    ]);
     expect(await statusOf(held)).toBe('awaiting_release');
 
     const answered = await api(world.token, 'POST', `/api/questions/${questionId}/answer`, {

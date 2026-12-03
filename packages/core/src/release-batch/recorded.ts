@@ -31,10 +31,10 @@ import { RELEASE_GATE_STATUS } from './gate.js';
 import { carryNaming } from './naming.js';
 import { RECORDED_VERIFICATIONS } from './plan.js';
 import { askProviderLiveGate, type GateOffRecord } from './provider-live.js';
-import { reasonOf } from './refuse.js';
+import { reasonOf, refusalCodeOf, type UnclosedIssue } from './refuse.js';
 import { admitSiteRecord, type SiteRecord } from './release-sites.js';
 import { oweReleaseTag } from './release-tag.js';
-import { holdResidue, markResidue } from './residue.js';
+import { holdResidue, markRefused, markResidue } from './residue.js';
 import { takeGivenVersion } from './version-store.js';
 
 /** What a release its agent recorded stores (owner, 2026-11-01): the agent's record is the release. */
@@ -132,10 +132,10 @@ export async function closeRecorded(
     note: string;
     runId: string;
   },
-): Promise<{ closed: string[]; failed: Array<{ id: string; reason: string }> }> {
+): Promise<{ closed: string[]; failed: UnclosedIssue[] }> {
   const { projectId, userId, account, note, runId } = ctx;
   const closed: string[] = [];
-  const failed: Array<{ id: string; reason: string }> = [];
+  const failed: UnclosedIssue[] = [];
   const carried = await closedAmong(roster.map((r) => r.id));
 
   for (const issue of roster) {
@@ -166,7 +166,7 @@ export async function closeRecorded(
         closed.push(issue.id);
       } else {
         logger.warn({ err, issueId: issue.id, runId }, 'release-record: could not close');
-        failed.push({ id: issue.id, reason: reasonOf(err) });
+        failed.push({ id: issue.id, reason: reasonOf(err), code: refusalCodeOf(err) });
       }
     }
   }
@@ -294,12 +294,13 @@ export async function recordPerformedRelease(
 export async function endRecordRun(
   runId: string,
   version: string | null,
-  outcome: { closed: readonly string[]; failed: ReadonlyArray<{ id: string; reason: string }> },
+  outcome: { closed: readonly string[]; failed: readonly UnclosedIssue[] },
   { deployed = false }: { deployed?: boolean } = {},
 ): Promise<void> {
   const { closed, failed } = outcome;
   const ships = failed.length === 0 || closed.length > 0 || deployed;
   await db.transaction(async (tx) => {
+    await markRefused(runId, failed, tx);
     if (ships) {
       await markResidue(
         runId,

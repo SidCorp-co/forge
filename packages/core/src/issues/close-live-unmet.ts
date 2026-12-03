@@ -5,7 +5,7 @@
 //
 // A criterion is LIVE unless its design class is explicitly `code_property` (the review's against
 // the diff, `issue-design.ts:JUDGE_OF_CLASS`): `observable`, `server_side` and no class recorded at
-// all are read as live, so an unclassed criterion cannot close without a verdict. It is UNMET where no verdict stands on it at all,
+// all are read as live, so an unclassed criterion cannot close without a verdict. It is UNMET where no verdict stands on it at all, or its newest is `short` (not voided by a reopen),
 // whoever judges the project: the close's own recorded pass (`close-verdicts.ts`) is the builder's
 // word and never a running build's. A fail is the existing reading's (`failingThisRound`). A criterion
 // a holder's close moves out in `unmet` is not left unmet. Any `decision` record on the issue with an
@@ -15,6 +15,7 @@
 import { listCriteria } from './criteria/store.js';
 import { criterionRoutesOf } from './design-record.js';
 import { reasonedDecisionsOn } from './record-events/decision-read.js';
+import { reopenedAtOf } from './release-evidence.js';
 import type { GuardContext, GuardFault } from './transition-guards.js';
 
 /**
@@ -31,8 +32,20 @@ export async function liveUnmetFault(
     live.map((c) => c.id),
     ctx.executor,
   );
+  // A `short` newest verdict is no judgement that the criterion is met, so it holds like none; one
+  // recorded at or before the issue's latest reopen judged the build that reopen rejected
+  // (`release-evidence.ts:voidedUpTo`, as `failingThisRound` reads a fail) and holds nothing.
+  const reopenedAt = (await reopenedAtOf(ctx.executor, [ctx.issue.id]))
+    .get(ctx.issue.id)
+    ?.getTime();
+  const shortOf = (c: (typeof live)[number]): boolean =>
+    c.latest?.verdict === 'short' &&
+    (reopenedAt === undefined || new Date(c.latest.createdAt ?? 0).getTime() > reopenedAt);
   const unjudged = live.filter(
-    (c) => !movedOut.has(c.n) && c.latest === null && routes.get(c.id)?.class !== 'code_property',
+    (c) =>
+      !movedOut.has(c.n) &&
+      (c.latest === null || shortOf(c)) &&
+      routes.get(c.id)?.class !== 'code_property',
   );
   const now = Date.now();
   const decisions = (await reasonedDecisionsOn([ctx.issue.id])).filter(
@@ -40,7 +53,12 @@ export async function liveUnmetFault(
   );
   const unmet = new Map<number, string>();
   for (const c of unjudged)
-    unmet.set(c.n, 'no verdict stands on it, and it can only be judged on the running build');
+    unmet.set(
+      c.n,
+      c.latest === null
+        ? 'no verdict stands on it, and it can only be judged on the running build'
+        : 'its newest verdict is `short`, which is not a judgement that it is met',
+    );
   const holding = decisions[0];
   if (holding)
     for (const c of unjudged)
@@ -56,7 +74,7 @@ export async function liveUnmetFault(
     : 'this close is refused';
   return {
     code: 'CLOSE_LIVE_CRITERION_UNMET',
-    detail: `an issue closes when its live criteria are met in scope, and ${list.length === 1 ? 'one' : `${list.length}`} still stand${list.length === 1 ? 's' : ''} unmet (${each}): ${who}, from every actor. The way on: record each one's verdict on the live build (\`POST /api/issues/${ctx.issue.id}/criteria/<n>/verdicts\`, judged on the running build, and the release record against its version closes it there), or move it out on the record by closing from \`awaiting_release\` as the run holding it (or a holder of \`releases.approve\` or \`project.admin\`) with \`unmet\` naming where it goes: an issue the next batch works (\`{"criterion":<n>,"to":{"issue":"<its key>"}}\`), a new issue filed for it first, or the requirement it serves (\`{"criterion":<n>,"to":"requirement"}\`).`,
+    detail: `an issue closes when its live criteria are met in scope, and ${list.length === 1 ? 'one' : `${list.length}`} still stand${list.length === 1 ? 's' : ''} unmet (${each}): ${who}, from every actor. The way on: record each one's verdict on the live build (\`POST /api/issues/${ctx.issue.id}/verdicts\` with \`{"criterion":<n>,"verdict":"pass","reason":...,"identity":...}\`, judged on the running build, and the release record against its version closes it there), or move it out on the record by closing from \`awaiting_release\` as the run holding it (or a holder of \`releases.approve\` or \`project.admin\`) with \`unmet\` naming where it goes: an issue the next batch works (\`{"criterion":<n>,"to":{"issue":"<its key>"}}\`), a new issue filed for it first, or the requirement it serves (\`{"criterion":<n>,"to":"requirement"}\`).`,
     details: {
       from: ctx.from,
       to: ctx.to,

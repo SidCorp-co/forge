@@ -934,6 +934,15 @@ export interface ReleaseShippedInCorrection {
 	evidence: string;
 }
 
+/** An issue a release could not close, and the refusal that kept it at the gate. */
+export interface ReleaseHeldIssue {
+	key: string;
+	title: string;
+	/** The refusal's code (`CLOSE_LIVE_CRITERION_UNMET`); null where the failure was no refusal. */
+	code: string | null;
+	reason: string;
+}
+
 export interface ReleaseDetail extends ReleaseSummary {
 	/** Every shipped-in correction moving an issue onto or off this release, oldest first (ISS-846). */
 	corrections: ReleaseShippedInCorrection[];
@@ -942,6 +951,11 @@ export interface ReleaseDetail extends ReleaseSummary {
 	/** `feedbackAnswered` counted by whether each reporter was told. */
 	feedbackToldCounts: Record<ReleaseFeedbackView["told"], number>;
 	issues: ReleaseIssueView[];
+	/**
+	 * The issues this release's cut claimed and could not close, each left at `awaiting_release` under
+	 * the refusal that kept it (the run's `rosterRefused`): its code and reason. Empty where none.
+	 */
+	held?: ReleaseHeldIssue[];
 	requirementsCompleted: ReleaseRequirementView[];
 	issueCriteria: ReleaseIssueCriteria[];
 	changes: ReleaseChanges;

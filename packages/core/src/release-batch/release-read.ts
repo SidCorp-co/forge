@@ -48,6 +48,7 @@ import { continuationOf, fillCuts, type ReleaseLines, releaseLinesOf } from './r
 import { releaseDecidersOf } from './release-deciders.js';
 import { loadReleaseFacts } from './release-facts.js';
 import { gateViews } from './release-gates.js';
+import { heldViewsOf } from './release-held.js';
 import { readReleaseOwes } from './release-owes.js';
 import {
   detailOf,
@@ -501,6 +502,7 @@ export async function readReleaseRecord(
       promotion,
     ),
     corrections,
+    held: await heldViewsOf(projectId, part.runMetadata),
   };
   return { detail, weighed: weighedOf(part, shared) };
 }
