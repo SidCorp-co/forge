@@ -1,6 +1,7 @@
 // The counts behind a project's product debt (`product-debt.ts`), read from the feedback, issue,
 // requirement and workflow records. Counts only: no text is read.
 
+import { ISSUE_TERMINAL_STATUSES } from '@forge/contracts/issue-machine';
 import { and, count, eq, isNull, notInArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { feedback } from '../db/schema-feedback.js';
@@ -9,9 +10,8 @@ import { requirements } from '../db/schema-requirements.js';
 import { projectWorkflows, workflowBuilds } from '../db/schema-workflows.js';
 import { type ProductDebt, type ProductDebtFacts, productDebtOf } from './product-debt.js';
 
-/** Feedback past these is answered; issues past these are done or gone: neither is open work. */
+/** Feedback past these is answered, and an issue in a terminal status is done or gone: neither is open work. */
 const FEEDBACK_DONE = ['verified', 'declined'] as const;
-const ISSUE_DONE = ['closed', 'dropped'] as const;
 
 const n = async (q: PromiseLike<{ c: number }[]>): Promise<number> => (await q)[0]?.c ?? 0;
 
@@ -23,7 +23,7 @@ export async function readProductDebtFacts(projectId: string): Promise<ProductDe
   );
   const openIssues = and(
     eq(issues.projectId, projectId),
-    notInArray(issues.status, [...ISSUE_DONE]),
+    notInArray(issues.status, [...ISSUE_TERMINAL_STATUSES]),
     isNull(issues.archivedAt),
   );
   const [feedbackOpen, feedbackUnlinked, issuesOpen, issuesUnlinked] = await Promise.all([
