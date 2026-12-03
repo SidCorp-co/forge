@@ -5,7 +5,7 @@
 //
 // A criterion is LIVE unless its design class is explicitly `code_property` (the review's against
 // the diff, `issue-design.ts:JUDGE_OF_CLASS`): `observable`, `server_side` and no class recorded at
-// all are read as live, so an unclassed criterion cannot close without a verdict. It is UNMET where no verdict stands on it at all, or its newest is `short` (not voided by a reopen),
+// all are read as live, so an unclassed criterion cannot close without a verdict. It is UNMET where no standing verdict stands on it (one at or before the issue's latest reopen is void, whatever it says), or its standing one is `short`,
 // whoever judges the project: the close's own recorded pass (`close-verdicts.ts`) is the builder's
 // word and never a running build's. A fail is the existing reading's (`failingThisRound`). A criterion
 // a holder's close moves out in `unmet` is not left unmet. Any `decision` record on the issue with an
@@ -32,21 +32,23 @@ export async function liveUnmetFault(
     live.map((c) => c.id),
     ctx.executor,
   );
-  // A `short` newest verdict is no judgement that the criterion is met, so it holds like none; one
-  // recorded at or before the issue's latest reopen judged the build that reopen rejected
-  // (`release-evidence.ts:voidedUpTo`, as `failingThisRound` reads a fail) and holds nothing.
+  // A verdict recorded at or before the issue's latest reopen judged the build that reopen rejected
+  // (`release-evidence.ts:voidedUpTo`, as `failingThisRound` reads a fail): for this guard it is NO
+  // verdict, whatever it says. A criterion's STANDING verdict is its newest only if it came after the
+  // reopen (or the issue never reopened); unjudged is no standing verdict, or a standing `short`.
   const reopenedAt = (await reopenedAtOf(ctx.executor, [ctx.issue.id]))
     .get(ctx.issue.id)
     ?.getTime();
-  const shortOf = (c: (typeof live)[number]): boolean =>
-    c.latest?.verdict === 'short' &&
-    (reopenedAt === undefined || new Date(c.latest.createdAt ?? 0).getTime() > reopenedAt);
-  const unjudged = live.filter(
-    (c) =>
-      !movedOut.has(c.n) &&
-      (c.latest === null || shortOf(c)) &&
-      routes.get(c.id)?.class !== 'code_property',
-  );
+  const standingOf = (c: (typeof live)[number]) =>
+    c.latest !== null &&
+    (reopenedAt === undefined || new Date(c.latest.createdAt ?? 0).getTime() > reopenedAt)
+      ? c.latest
+      : null;
+  const unjudged = live.filter((c) => {
+    if (movedOut.has(c.n) || routes.get(c.id)?.class === 'code_property') return false;
+    const standing = standingOf(c);
+    return standing === null || standing.verdict === 'short';
+  });
   const now = Date.now();
   const decisions = (await reasonedDecisionsOn([ctx.issue.id])).filter(
     (d) => d.condition !== null || (d.until !== null && d.until.getTime() > now),
@@ -55,8 +57,10 @@ export async function liveUnmetFault(
   for (const c of unjudged)
     unmet.set(
       c.n,
-      c.latest === null
-        ? 'no verdict stands on it, and it can only be judged on the running build'
+      standingOf(c) === null
+        ? c.latest === null
+          ? 'no verdict stands on it, and it can only be judged on the running build'
+          : "its verdict predates the issue's last reopen, so it was never judged on the build that shipped"
         : 'its newest verdict is `short`, which is not a judgement that it is met',
     );
   const holding = decisions[0];
