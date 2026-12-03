@@ -4,7 +4,9 @@
 // UNHELD: listed and counted where the owner reads (`project-status` `unheldRules`), never refused. A
 // card sent malformed is refused by name; a rewrite that sends none keeps the card the rule held
 // (`knowledge/upsert.ts:baseSet`). The entry's own text changes are kept by `knowledge_entry_revisions`
-// (the old text and when), which holds neither who nor why: the card's log does. An org ruling holds
+// (the old text and when, kept since migration 0630), which holds neither who nor why: the card's log
+// does. The ledger's log for a project rule is both, merged by time: its card changes and its text
+// edits, an edit's author read `unknown` because the revision never held one. An org ruling holds
 // no card, so its log is `org_knowledge_entry_revisions` (who and when each edit replaced the text),
 // kept since migration 0704: the edits before it were never kept, and the log says so.
 
@@ -23,7 +25,11 @@ import {
 } from '@forge/contracts/rule-card';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { knowledgeEntries, orgKnowledgeEntryRevisions } from '../db/schema.js';
+import {
+  knowledgeEntries,
+  knowledgeEntryRevisions,
+  orgKnowledgeEntryRevisions,
+} from '../db/schema.js';
 import { type RefusalError, refuser } from '../lib/refusal.js';
 import type { MapWriter } from './module-fields.js';
 import { orgAlwaysInjectOf } from './org-knowledge.js';
@@ -111,6 +117,42 @@ export const metadataKeepingCard = sql`excluded.metadata || CASE WHEN excluded.m
 export const ORG_LOG_NOTE =
   'Edits of an org ruling are logged from the day its log began; earlier edits were never kept and are not listed.';
 
+/** Said beside every project rule's log: what it cannot hold. */
+export const PROJECT_LOG_NOTE =
+  'Text edits of a project rule are logged from the day its text history began, with when and never who; earlier edits were never kept and are not listed.';
+
+/** Each project entry's text edits, oldest first: one entry per edit that replaced its text or title, author unknown. */
+async function projectEditsOf(entryIds: string[]): Promise<Map<string, RuleCardLogEntry[]>> {
+  const out = new Map<string, RuleCardLogEntry[]>();
+  if (entryIds.length === 0) return out;
+  const rows = await db
+    .select({
+      entryId: knowledgeEntryRevisions.entryId,
+      at: knowledgeEntryRevisions.replacedAt,
+    })
+    .from(knowledgeEntryRevisions)
+    .where(inArray(knowledgeEntryRevisions.entryId, entryIds))
+    .orderBy(asc(knowledgeEntryRevisions.replacedAt));
+  for (const r of rows) {
+    const list = out.get(r.entryId) ?? [];
+    list.push({
+      at: r.at.toISOString(),
+      by: 'unknown',
+      agency: 'unknown',
+      change: 'text changed',
+      why: null,
+    });
+    out.set(r.entryId, list);
+  }
+  return out;
+}
+
+/** A project rule's log: its card changes and its text edits, oldest first. */
+const mergedLog = (card: unknown, edits: RuleCardLogEntry[] = []): RuleCardLogEntry[] =>
+  [...(Array.isArray(card) ? (card as RuleCardLogEntry[]) : []), ...edits].sort((a, b) =>
+    a.at.localeCompare(b.at),
+  );
+
 /** Each org entry's log, oldest first: one entry per edit that replaced its text, by whoever wrote the new text. */
 async function orgLogOf(entryIds: string[]): Promise<Map<string, RuleCardLogEntry[]>> {
   const out = new Map<string, RuleCardLogEntry[]>();
@@ -149,6 +191,7 @@ export async function readLedgerRules(projectId: string): Promise<LedgerRule[]> 
   const [rows, org, held] = await Promise.all([
     db
       .select({
+        id: knowledgeEntries.id,
         slug: knowledgeEntries.slug,
         title: knowledgeEntries.title,
         card: sql<unknown>`${knowledgeEntries.metadata}->'ruleCard'`,
@@ -169,13 +212,15 @@ export async function readLedgerRules(projectId: string): Promise<LedgerRule[]> 
       .where(eq(knowledgeEntries.projectId, projectId)),
   ]);
   const taken = new Set(held.map((r) => r.slug));
+  const edits = await projectEditsOf(rows.map((r) => r.id));
   const own: LedgerRule[] = rows.map((r) => ({
     slug: r.slug,
     title: r.title,
     card: r.card,
     origin: 'project',
     owner: heldCardOf(r)?.owner ?? null,
-    log: Array.isArray(r.log) ? (r.log as RuleCardLogEntry[]) : [],
+    log: mergedLog(r.log, edits.get(r.id)),
+    logNote: PROJECT_LOG_NOTE,
   }));
   const kept = await orgLogOf(org.map((r) => r.id));
   const ofOrg: LedgerRule[] = org

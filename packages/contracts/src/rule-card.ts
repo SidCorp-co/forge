@@ -40,7 +40,8 @@ export interface RuleCard {
 export interface RuleCardLogEntry {
 	at: string;
 	by: string;
-	agency: "human" | "agent";
+	/** `unknown` for a text edit whose author was never kept. */
+	agency: "human" | "agent" | "unknown";
 	change: "card set" | "card changed" | "card removed" | "text changed";
 	why: string | null;
 }
@@ -101,9 +102,9 @@ export interface LedgerRule {
 	origin?: "project" | "org";
 	/** Who answers for it: the card's owner, `the org` for an org ruling that holds none, null otherwise. */
 	owner?: string | null;
-	/** The rule's audit log (who, when, what, why): a project rule's card changes, an org ruling's text changes since its log began. */
+	/** The rule's audit log (who, when, what, why): a project rule's card changes and text edits, an org ruling's text edits, each since its log began. */
 	log?: RuleCardLogEntry[];
-	/** What the log does not hold, said where it is read: an org ruling's edits before its log began. */
+	/** What the log does not hold, said where it is read: the edits before a rule's log began. */
 	logNote?: string | null;
 }
 

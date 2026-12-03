@@ -215,8 +215,8 @@ describe('the rules ledger', () => {
       origin: 'project',
       level: 'none',
       owner: 'the project',
-      logNote: null,
     });
+    expect(bySlug('zz-many-00')?.logNote).toContain('never kept');
     // a carded rule: the card's own level and owner
     expect(bySlug('zz-org-carded')).toMatchObject({ level: 'refuse', owner: 'delivery master' });
     // an org ruling edited twice: two log entries, and the log says what it does not hold
@@ -231,5 +231,36 @@ describe('the rules ledger', () => {
       level: 'none',
       owner: 'the project',
     });
+  });
+});
+
+describe('the rules ledger log', () => {
+  it('serves a project rule edited twice with two text edits and its card change, and says what the log cannot hold (ISS-1539 c3, third round)', async () => {
+    const put = (body: string, extra: Record<string, unknown> = {}) =>
+      api(w.admin, 'PUT', own('zz-edited-twice'), {
+        kind: 'rule',
+        title: 'Edited twice',
+        body,
+        ...SOURCED,
+        ...extra,
+      });
+    expect((await put('First text.')).status).toBe(200);
+    expect((await put('Second text.', { ruleCard: CARD })).status).toBe(200);
+    expect((await put('Third text.')).status).toBe(200);
+    const res = await api(w.admin, 'GET', `/api/projects/${w.projectId}/rule-ledger`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const rules = (
+      res.body as {
+        rules: { slug: string; log: { change: string; by: string }[]; logNote: string | null }[];
+      }
+    ).rules;
+    const edited = rules.find((r) => r.slug === 'zz-edited-twice');
+    expect(edited?.log.map((e) => e.change).sort()).toEqual(
+      ['card set', 'text changed', 'text changed'].sort(),
+    );
+    expect(
+      edited?.log.filter((e) => e.change === 'text changed').every((e) => e.by === 'unknown'),
+    ).toBe(true);
+    expect(edited?.logNote).toContain('never kept');
   });
 });
