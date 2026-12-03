@@ -573,5 +573,40 @@
     "file": "support/thread-fixture.ts",
     "text": "handed-in fact ",
     "why": "label of a fixture field holding facts the turn was handed; speaks to no one"
+  },
+  {
+    "file": "support/case-events.ts",
+    "text": "an unanswered ask could not be handed back",
+    "why": "an operator log line; speaks to no one"
+  },
+  {
+    "file": "support/owner-ideas.ts",
+    "text": "an owed owner idea was not handed on",
+    "why": "an operator log line; speaks to no one"
+  },
+  {
+    "file": "support/owner-ideas.ts",
+    "text": " in this thread raised an idea or a problem, and a working day later no Feedback or requirement is linked",
+    "why": "owed-work fact handed to the agent; the agent speaks to the person in its own words"
+  },
+  {
+    "file": "support/edit-cards.ts",
+    "text": "A post is edited while it is the latest word; once the person answered, answer them.",
+    "why": "card rule teaching the agent when an edit is allowed; speaks to no one"
+  },
+  {
+    "file": "support/release-decide-as.ts",
+    "text": "his approval is recorded and is his whole part",
+    "why": "note handed to the agent about what a recorded go leaves for the deploy confirm; the agent tells the person in its own words"
+  },
+  {
+    "file": "support/release-decide-as.ts",
+    "text": "the decider's approval is recorded and is their whole part",
+    "why": "note handed to the agent about what a recorded go leaves for the deploy confirm; the agent tells the person in its own words"
+  },
+  {
+    "file": "support/room-voice-scan.fixture.ts",
+    "text": "The master handed it over to the team and the builder placed it again.",
+    "why": "a sample reply the room-voice scan must refuse, kept as a fixture; not said to a person"
   }
 ]
