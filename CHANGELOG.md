@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.905] - 2026-12-03
+
+Room assistant replies open on the outcome, short, and their length is measured
+
+### Fixed
+
+- **A room agent's reply now opens on the outcome and stays short.** No version or read time; one message per answer. Core counts each room's reply length, bursts and ledger text, and the release replay names rooms over the bars.
+
 ## [0.4.0-dev.904] - 2026-12-03
 
 Room assistant posts a rendered diagram image for long processes
