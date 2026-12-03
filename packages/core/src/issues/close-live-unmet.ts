@@ -11,7 +11,8 @@
 //       unclassed one is live; the close's own recorded pass (`close-verdicts.ts`) is the builder's
 //       word and never a running build's; and
 //   (b) nothing is pending on the issue as a whole: a `decision` record with an `until` still to come
-//       (a date ahead, or a condition: `decision-read.ts:reasonedDecisionsOn`), an open question
+//       (a date ahead, or a condition until `record-events/settle.ts` records it met or withdrawn:
+//       `decision-read.ts:reasonedDecisionsOn` leaves a settled one out), an open question
 //       (`agent_questions`, `issue-coupling.ts:holdsOpenHumanQuestion`'s rows, any blocker kind) or a
 //       waiting reason (`issues.waiting_kind`, `apply-transition.ts`).
 //
@@ -104,7 +105,7 @@ export async function liveUnmetFault(
     : 'this close is refused';
   return {
     code: 'CLOSE_LIVE_CRITERION_UNMET',
-    detail: `an issue closes only when every live criterion has a \`pass\` on the running build recorded after its last reopen and nothing is pending on it, and ${list.length + pending.length} still ${list.length + pending.length === 1 ? 'stands' : 'stand'} in the way (${each}): ${who}, from every actor. The way on: record each criterion's verdict on the live build (\`POST /api/issues/${ctx.issue.id}/verdicts\` with \`{"criterion":<n>,"verdict":"pass","reason":...,"identity":...}\`, judged on the running build, and the release record against its version closes it there), settle what is pending (answer the question, or let the decision's \`until\` pass or withdraw it), or move a criterion out on the record by closing from \`awaiting_release\` as the run holding it (or a holder of \`releases.approve\` or \`project.admin\`) with \`unmet\` naming where it goes: an issue the next batch works (\`{"criterion":<n>,"to":{"issue":"<its key>"}}\`), a new issue filed for it first, or the requirement it serves (\`{"criterion":<n>,"to":"requirement"}\`). A \`skipped\` verdict is not a pass: a criterion that cannot be judged live leaves by that \`unmet\` placement.`,
+    detail: `an issue closes only when every live criterion has a \`pass\` on the running build recorded after its last reopen and nothing is pending on it, and ${list.length + pending.length} still ${list.length + pending.length === 1 ? 'stands' : 'stand'} in the way (${each}): ${who}, from every actor. The way on: record each criterion's verdict on the live build (\`POST /api/issues/${ctx.issue.id}/verdicts\` with \`{"criterion":<n>,"verdict":"pass","reason":...,"identity":...}\`, judged on the running build, and the release record against its version closes it there), settle what is pending (answer the question; let a decision's date \`until\` pass; or end a decision holding on a condition by its settle door, \`POST /api/issues/${ctx.issue.id}/events/<decision id>/settle\` with \`{"why":...,"metBy":{"verdict"|"event"|"commit":...}}\`, or \`"outcome":"withdrawn"\` where it no longer stands: its author, a project admin or the judge may), or move a criterion out on the record by closing from \`awaiting_release\` as the run holding it (or a holder of \`releases.approve\` or \`project.admin\`) with \`unmet\` naming where it goes: an issue the next batch works (\`{"criterion":<n>,"to":{"issue":"<its key>"}}\`), a new issue filed for it first, or the requirement it serves (\`{"criterion":<n>,"to":"requirement"}\`). A \`skipped\` verdict is not a pass: a criterion that cannot be judged live leaves by that \`unmet\` placement.`,
     details: {
       from: ctx.from,
       to: ctx.to,

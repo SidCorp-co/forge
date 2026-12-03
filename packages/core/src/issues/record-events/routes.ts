@@ -1,6 +1,6 @@
 // `POST /api/issues/:id/events` writes a typed record; `GET` reads an issue's records (ISS-56);
 // `POST /api/issues/:id/events/:eventId/withdraw` withdraws a decision, which then stops being read
-// as standing (ISS-585).
+// as standing (ISS-585); `…/settle` ends a decision's hold by a recorded act (ISS-1538).
 
 import {
   isRecordEventKind,
@@ -8,6 +8,8 @@ import {
   RECORD_EVENT_KINDS,
   RECORD_WITHDRAWN_READS,
   type RecordEventRefusalCode,
+  SETTLE_DECISION_SHAPE,
+  settleDecisionRequestSchema,
   WITHDRAW_RECORD_SHAPE,
   withdrawRecordRequestSchema,
 } from '@forge/contracts/record-events';
@@ -27,6 +29,7 @@ import type { Actor } from '../activity.js';
 import { issueDisplayIds } from '../display-ids.js';
 import { heldIssue, ISSUE_PROJECT } from '../issue-route-ref.js';
 import { decisionUntilWarnings } from './decision-until.js';
+import { settleDecision } from './settle.js';
 import { listRecordEvents, type RecordEvent } from './store.js';
 import { withdrawRecordEvent } from './withdraw.js';
 import { writeScreenedRecordEvent } from './write.js';
@@ -146,5 +149,37 @@ recordEventRoutes.post(
       userId,
     });
     return c.json(serializeRecordEvent(withdrawal), 201);
+  },
+);
+
+recordEventRoutes.use('/:id/events/:eventId/settle', requireAuth(), assertEmailVerified());
+
+recordEventRoutes.post(
+  '/:id/events/:eventId/settle',
+  zValidator(
+    'param',
+    withdrawParamSchema,
+    invalid('invalid path: /api/issues/<issue uuid>/events/<decision record uuid>/settle'),
+  ),
+  requiresByRule(
+    'issues/record-events/settle.ts:settleDecision',
+    "project.write on the issue's project, then the decision's author, a holder of project.admin, or a judge with a verdict on the issue",
+  ),
+  strictBody(settleDecisionRequestSchema, SETTLE_DECISION_SHAPE),
+  async (c) => {
+    const { id, eventId } = c.req.valid('param');
+    const userId = c.get('userId');
+    const issue = await heldIssue(id, userId, 'project.write', 'settling a decision');
+    const issueKey = (await issueDisplayIds([issue.id])).get(issue.id) ?? issue.id;
+    const settled = await settleDecision({
+      projectId: issue.projectId,
+      issueId: issue.id,
+      issueKey,
+      eventId,
+      request: c.req.valid('json'),
+      actor: actorOf(c),
+      userId,
+    });
+    return c.json(serializeRecordEvent(settled), 201);
   },
 );

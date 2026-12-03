@@ -21,7 +21,7 @@ const DOOR: Record<StandingSubjectKind, { item: StandingActOwed; door: string[] 
     door: [
       'on an issue (ISS-7), `forge-runner api issues/<id>/events -X POST`',
       '{"kind":"decision","contract":1,',
-      'plus a field `until` holding a date (ISO 8601, such as 2026-11-01) or a condition',
+      'plus a field `until` holding a date (ISO 8601, such as 2026-11-01), which lapses by itself, or a condition only where a settle act follows (`events/<decision id>/settle` on that issue)',
     ],
   },
   requirement: {

@@ -146,6 +146,34 @@ export const withdrawRecordRequestSchema = z.strictObject({
 export type WithdrawRecordRequest = z.infer<typeof withdrawRecordRequestSchema>;
 export const WITHDRAW_RECORD_SHAPE = `{ reason } — why the decision no longer stands, at most ${REASON_SENTENCE_MAX} characters`;
 
+/** How a decision's hold ends by a recorded act (ISS-1538): it was met, or it no longer stands. */
+export const DECISION_SETTLE_OUTCOMES = ["settled", "withdrawn"] as const;
+export type DecisionSettleOutcome = (typeof DECISION_SETTLE_OUTCOMES)[number];
+
+/** The record that met a decision's condition: a verdict, a record on the issue, or a commit. */
+export const settleMetBySchema = z.strictObject({
+	verdict: z.uuid().optional(),
+	event: z.uuid().optional(),
+	commit: z
+		.string()
+		.trim()
+		.regex(/^[0-9a-f]{7,64}$/u)
+		.optional(),
+});
+
+/**
+ * `POST /api/issues/:id/events/:eventId/settle` (ISS-1538): the decision's author, a project admin, or
+ * a judge with a verdict on the issue ends its hold with why, and what met it. A date-only `until`
+ * lapses by itself; a condition `until` holds until this.
+ */
+export const settleDecisionRequestSchema = z.strictObject({
+	outcome: z.enum(DECISION_SETTLE_OUTCOMES).default("settled"),
+	why: z.string().trim().min(1).max(REASON_SENTENCE_MAX),
+	metBy: settleMetBySchema.optional(),
+});
+export type SettleDecisionRequest = z.input<typeof settleDecisionRequestSchema>;
+export const SETTLE_DECISION_SHAPE = `{ outcome?: "settled" | "withdrawn" (default settled), why, metBy?: { verdict?: <verdict id>, event?: <record id>, commit?: <sha> } } — why at most ${REASON_SENTENCE_MAX} characters`;
+
 /** `GET /api/issues/:id/events?withdrawn=include` keeps withdrawn records, each saying so. */
 export const RECORD_WITHDRAWN_READS = ["exclude", "include"] as const;
 
@@ -160,6 +188,10 @@ export const RECORD_EVENT_REFUSAL_CODES = [
 	"EVENT_WITHDRAW_IN_COMMENT",
 	"EVENT_ALREADY_WITHDRAWN",
 	"EVENT_NOT_FOUND",
+	"DECISION_NOT_FOUND",
+	"DECISION_ALREADY_SETTLED",
+	"DECISION_SETTLE_NOT_ALLOWED",
+	"DECISION_SETTLE_REF_UNKNOWN",
 	"KERNEL_RECORD_IMMUTABLE",
 ] as const;
 export type RecordEventRefusalCode = (typeof RECORD_EVENT_REFUSAL_CODES)[number];
@@ -167,4 +199,7 @@ export type RecordEventRefusalCode = (typeof RECORD_EVENT_REFUSAL_CODES)[number]
 export const RECORD_EVENT_REFUSAL_STATUSES = {
 	EVENT_NOT_FOUND: 404,
 	EVENT_ALREADY_WITHDRAWN: 409,
+	DECISION_NOT_FOUND: 404,
+	DECISION_ALREADY_SETTLED: 409,
+	DECISION_SETTLE_NOT_ALLOWED: 403,
 } as const satisfies RefusalStatuses<RecordEventRefusalCode>;

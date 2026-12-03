@@ -96,7 +96,7 @@ const askOf = (actId: string, ask: string, subject: StewardAsk['subject']): Stew
  * `until`, a date or a condition, as decision-until.ts reads it.
  */
 const ISSUE_DECISION_BODY =
-  '`{"kind":"decision","contract":1,"fields":[{"key":"decision","value":"…"},{"key":"why","value":"…"}]}`, plus a field `until` holding a date (ISO 8601, such as 2026-11-01) or a condition';
+  '`{"kind":"decision","contract":1,"fields":[{"key":"decision","value":"…"},{"key":"why","value":"…"}]}`, plus a field `until` holding a date (ISO 8601, such as 2026-11-01), which lapses by itself, or a condition only where a settle act follows (`events/<decision id>/settle` on that issue)';
 
 describe('owedLine: what a pass is told it owes besides issues', () => {
   // hop 2026-10-07: six answers moved their parks back with nothing on the nudge, and the master

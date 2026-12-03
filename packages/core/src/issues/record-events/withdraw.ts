@@ -43,7 +43,7 @@ function coreActOf(event: RecordEvent): string | null {
     : null;
 }
 
-const sameWriter = (event: RecordEvent, actor: Actor) =>
+export const sameWriter = (event: RecordEvent, actor: Actor) =>
   event.actorType === actor.type && event.actorId === actor.id;
 
 const when = (at: Date) => at.toISOString();
@@ -76,7 +76,7 @@ async function assertWithdrawable(event: RecordEvent, issueKey: string): Promise
   if (earlier) throw await alreadyWithdrawn(event, issueKey, earlier.by, earlier.at);
 }
 
-async function alreadyWithdrawn(
+export async function alreadyWithdrawn(
   event: RecordEvent,
   issueKey: string,
   by: { type: string; id: string },
@@ -125,11 +125,34 @@ export async function withdrawRecordEvent(input: WithdrawInput): Promise<RecordE
       'withdrawing a decision another writer recorded',
     );
   }
+  return writeWithdrawal({
+    issueId: input.issueId,
+    issueKey: input.issueKey,
+    event,
+    reason: input.reason,
+    actor: input.actor,
+  });
+}
+
+/**
+ * The one withdrawal record of a decision, written in its own row and kept unique by
+ * `activity_log_record_withdrawal_uq`; `extra` fields ride on it (the settle act's `outcome`, ISS-1538).
+ */
+export async function writeWithdrawal(input: {
+  readonly issueId: string;
+  readonly issueKey: string;
+  readonly event: RecordEvent;
+  readonly reason: string;
+  readonly actor: Actor;
+  readonly extra?: readonly { key: string; value: string }[];
+}): Promise<RecordEvent> {
+  const { event } = input;
   const reason = scrubSecretsDeep(input.reason.trim());
   const fields = [
     { key: WITHDRAWS_KEY, value: event.id },
     { key: 'kind', value: event.kind as RecordEventKind },
     { key: 'reason', value: reason },
+    ...(input.extra ?? []),
   ];
   try {
     const [row] = await db

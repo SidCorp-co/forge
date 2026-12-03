@@ -6,6 +6,7 @@
 // door on forge's issues and from the refusals each door was given for the wrong use.
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
+import { SETTLE_CARDS } from './settle-cards.js';
 
 const SHA = 'c82e7d7c3a339c5035efea3bcbb8b6f45c9510ee';
 /** One check as a run records it, the example of both the check and the merge-check doors. */
@@ -402,6 +403,7 @@ export const ISSUE_REST_CARDS = {
     audience: ['master', 'run'],
     scenarios: ['a core act withdrawn as if it were a decision: EVENT_WITHDRAW_CORE_ACT'],
   },
+  ...SETTLE_CARDS,
   'POST /api/issues/:id/patterns': {
     purpose: 'Names the pattern a change builds to, from the project’s catalog or as a new one.',
     situations: [

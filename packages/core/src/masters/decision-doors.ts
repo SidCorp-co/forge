@@ -15,7 +15,7 @@ export interface DecidedItem {
  */
 const DECISION_DOOR: Record<StandingSubjectKind, (keys: string) => string> = {
   issue: (keys) =>
-    `on an issue (${keys}), \`forge-runner api issues/<id>/events -X POST\` with the body \`{"kind":"decision","contract":1,"fields":[{"key":"decision","value":"…"},{"key":"why","value":"…"}]}\`, plus a field \`until\` holding a date (ISO 8601, such as 2026-11-01) or a condition`,
+    `on an issue (${keys}), \`forge-runner api issues/<id>/events -X POST\` with the body \`{"kind":"decision","contract":1,"fields":[{"key":"decision","value":"…"},{"key":"why","value":"…"}]}\`, plus a field \`until\` holding a date (ISO 8601, such as 2026-11-01), which lapses by itself, or a condition only where a settle act follows (\`events/<decision id>/settle\` on that issue)`,
   feedback: (keys) =>
     `on a feedback item (${keys}), \`forge-runner api projects/<projectId>/feedback/<key>/comments -X POST\` with \`intent: decision\` and \`decision: { decision, reason, reversedWhen }\`, \`reversedWhen\` inside \`decision\` holding a date (ISO 8601, such as 2026-11-01) or a condition`,
   requirement: (keys) =>

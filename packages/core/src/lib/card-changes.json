@@ -204,6 +204,11 @@
     "on": "2026-11-16",
     "by": "ISS-1251"
   },
+  "POST /api/issues/:id/events/:eventId/settle": {
+    "hash": "bf44b7f1a359144d",
+    "on": "2026-12-03",
+    "by": "ISS-1538"
+  },
   "POST /api/issues/:id/events/:eventId/withdraw": {
     "hash": "6844b9653773f0dd",
     "on": "2026-11-17",

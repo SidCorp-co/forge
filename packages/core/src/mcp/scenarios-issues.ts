@@ -70,6 +70,17 @@ export const ISSUE_SCENARIOS: readonly CardScenario[] = [
     teaches: [/withdraw it with a reason/i, /a record core wrote/i],
   },
   {
+    name: 'a condition decision held an issue and nobody recorded it met: ISS-1538',
+    card: 'POST /api/issues/:id/events/:eventId/settle',
+    source:
+      'ISS-1538, owner ruling: a decision must be settleable by a recorded act, not only by its date',
+    situation:
+      'A master held an issue behind a decision whose until was a condition, and the condition was met',
+    bad: 'it left the decision standing, so the close stayed held by CLOSE_LIVE_CRITERION_UNMET',
+    good: 'settle it with why and the verdict that met it; a date-only until lapses by itself',
+    teaches: [/settle it with why/i, /lapses by itself/i],
+  },
+  {
     name: 'the building run reviewing itself: REVIEW_BY_BUILDER',
     card: 'POST /api/issues/:id/review',
     source: `${USE}: 8 reviews, 7 refused (REVIEW_BY_BUILDER, REVIEW_RUN_UNNAMED)`,

@@ -11,6 +11,8 @@ import { readDecisionUntil } from './decision-until.js';
 import { notWithdrawnSql } from './withdrawn.js';
 
 export interface ReasonedDecision {
+  /** The decision's record id: what the settle door takes (ISS-1538). */
+  id: string;
   issueId: string;
   at: Date;
   actorType: string;
@@ -67,6 +69,7 @@ export async function reasonedDecisionsOn(
   if (issueIds.length === 0) return [];
   const rows = await db
     .select({
+      id: activityLog.id,
       issueId: activityLog.issueId,
       at: activityLog.createdAt,
       actorType: activityLog.actorType,
@@ -90,6 +93,7 @@ export async function reasonedDecisionsOn(
     if (!why) return [];
     return [
       {
+        id: row.id,
         issueId: row.issueId,
         at: row.at,
         actorType: row.actorType,
