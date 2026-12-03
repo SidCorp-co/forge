@@ -50,6 +50,7 @@ import { answeredSince } from './one-voice.js';
 import { projectsInScope } from './ops-scope.js';
 import { ownViewOf } from './owner-git.js';
 import { postingNoteOf } from './post-budget.js';
+import { productDebtNote } from './product-debt-note.js';
 import { coldThreads, roomMessages } from './prompt.js';
 import { roomLessonsNews } from './reply-audit/lessons-news.js';
 import { noteTurnCarried } from './room-reaches.js';
@@ -190,6 +191,8 @@ export async function handTurn(
     'warmUp' in body
       ? null
       : await keptCasesNote(room, 'messages' in body ? body.messages : body.direct);
+  // the project's product debt, owed work handed once a day while above zero (ISS-1544)
+  const debt = 'warmUp' in body ? null : await productDebtNote(room, session);
   if (cold) {
     const brief = await coldBrief(room, session, titleWords(project.name, 'project'), followed);
     parts.push(brief);
@@ -197,6 +200,7 @@ export async function handTurn(
     if (dated) parts.push(dated);
     if (posting) parts.push(posting);
     if (kept) parts.push(kept);
+    if (debt) parts.push(debt);
     // what the turn was given, kept as a run's is: the lessons and cards its brief carries (ISS-1251)
     noteTurnCarried(room, session.id, [brief, lessons ?? ''].join('\n\n'));
     // a channel agent re-reads every group it answers, each thread naming its channel
@@ -211,7 +215,7 @@ export async function handTurn(
     // the channel record again when it changed since it was told (BC-41)
     const retold = await briefNews(room, session, titleWords(project.name, 'project'), followed);
     const news = 'warmUp' in body ? null : await channelNews(room);
-    const told = [retold, news, lessons, dated, posting, kept].filter(
+    const told = [retold, news, lessons, dated, posting, kept, debt].filter(
       (p): p is string => p !== null,
     );
     if (retold || lessons) noteTurnCarried(room, session.id, [retold, lessons].join('\n\n'));

@@ -1,0 +1,94 @@
+// @direct-test-of packages/core/src/support/product-debt-read.ts
+// @direct-test-of packages/core/src/support/product-debt.ts
+// @direct-test-of packages/core/src/support/reply-bars-daily.ts
+//
+// ISS-1544 (REQ-115 BC-2 and BC-5): a project's product debt is counted from the real feedback, issue,
+// requirement and workflow rows. A planted feedback item and a planted issue with no requirement raise
+// the debt, the daily run records it as rule `product_debt` naming the project, and linking the issue
+// to a requirement takes it off the count.
+
+import { randomUUID } from 'node:crypto';
+import { eq, sql } from 'drizzle-orm';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { db } from '../../src/db/client.js';
+import { supportReplyBarDays } from '../../src/db/schema-support-replay.js';
+import { readProductDebt } from '../../src/support/product-debt-read.js';
+import { runDailyBars } from '../../src/support/reply-bars-daily.js';
+import {
+  createTestFeedback,
+  createTestIssue,
+  createTestProject,
+  createTestRequirement,
+  createTestUser,
+} from '../helpers/factories.js';
+
+let projectId = '';
+let userId = '';
+let issueId = '';
+let requirementId = '';
+
+beforeAll(async () => {
+  userId = (await createTestUser({ verified: true })).id;
+  projectId = (await createTestProject(userId)).id;
+});
+
+describe('product debt over the real records', () => {
+  it('a project with no work holds none', async () => {
+    expect(await readProductDebt(projectId)).toMatchObject({ total: 0, sharePercent: 100 });
+  });
+
+  it('planted: an unlinked feedback item, an unlinked issue and a draft requirement raise the debt', async () => {
+    await createTestFeedback(projectId, userId, 9001);
+    issueId = (await createTestIssue(projectId, userId, 9001, { status: 'open', createdAt: new Date() })).id;
+    const req = await createTestRequirement(projectId, 9001, 'A draft');
+    requirementId = req.id;
+    const d = await readProductDebt(projectId);
+    expect(d).toMatchObject({
+      feedbackOpen: 1,
+      feedbackUnlinked: 1,
+      issuesOpen: 1,
+      issuesUnlinked: 1,
+      requirementsDraft: 1,
+      requirementsAgreed: 0,
+      total: 3,
+      sharePercent: 0,
+    });
+  });
+
+  it('the daily run goes red naming the rule and the project, once for a day', async () => {
+    const run = () =>
+      runDailyBars({
+        now: () => new Date(Date.UTC(2026, 11, 3, 12)),
+        projects: async () => [projectId],
+        rooms: async () => [],
+        cases: async () => ({ perCase: [], questions: 0, readable: 0, readableCases: [] }),
+      });
+    const first = await run();
+    expect(first.breaches).toEqual([
+      { projectId, room: 'product', rule: 'product_debt', stage: 'observed', reopened: [] },
+    ]);
+    const rows = await db
+      .select()
+      .from(supportReplyBarDays)
+      .where(eq(supportReplyBarDays.projectId, projectId));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.detail).toContain('product debt 3');
+    expect((await run()).breaches).toEqual([]);
+  });
+
+  it('linking the issue to a requirement takes it off the count; a workflow touched after its design is debt', async () => {
+    await db.execute(
+      sql`UPDATE issues SET requirement_id = ${requirementId}::uuid WHERE id = ${issueId}::uuid`,
+    );
+    expect(await readProductDebt(projectId)).toMatchObject({ issuesUnlinked: 0, total: 2 });
+    const wf = randomUUID();
+    await db.execute(sql`INSERT INTO project_workflows
+      (id, project_id, flow, kind, revision, document, written_by_user, updated_at)
+      VALUES (${wf}::uuid, ${projectId}::uuid, 'checkout', 'flow', 1, '{}'::jsonb, ${userId}::uuid, now() - interval '2 days')`);
+    await db.execute(sql`INSERT INTO workflow_builds (issue_id, workflow_id, project_id, linked_by_user)
+      VALUES (${issueId}::uuid, ${wf}::uuid, ${projectId}::uuid, ${userId}::uuid)`);
+    expect(await readProductDebt(projectId)).toMatchObject({ workflowsNotUpdated: 1, total: 3 });
+    await db.execute(sql`UPDATE project_workflows SET updated_at = now() + interval '1 minute' WHERE id = ${wf}::uuid`);
+    expect((await readProductDebt(projectId)).workflowsNotUpdated).toBe(0);
+  });
+});

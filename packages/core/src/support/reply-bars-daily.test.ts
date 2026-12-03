@@ -10,7 +10,18 @@ import {
   type DailyBarsDeps,
   runDailyBars,
 } from './reply-bars-daily.js';
+import { productDebtOf } from './product-debt.js';
 import type { RoomReplyMetrics } from './reply-metrics.js';
+
+const NO_DEBT = {
+  feedbackOpen: 0,
+  feedbackUnlinked: 0,
+  issuesOpen: 0,
+  issuesUnlinked: 0,
+  requirementsDraft: 0,
+  requirementsAgreed: 0,
+  workflowsNotUpdated: 0,
+};
 
 const T = (h: number) => new Date(Date.UTC(2026, 11, 3, h));
 const msg = (seq: number, role: string, move: string, body: string, h = 5): CaseLogMessage => ({
@@ -127,6 +138,7 @@ const run = (
     rooms: async () => rooms,
     cases: async () => ({ perCase: [], questions: 0, readable: 0, readableCases: [] }),
     store: m.store,
+    debt: async () => productDebtOf(NO_DEBT),
     owners: async () => ['issue-a'],
     reopen: async ({ issueId }) => {
       reopened.push(issueId);

@@ -26,6 +26,8 @@ import {
   type RoomReplyMetrics,
   readRoomReplyMetrics,
 } from './reply-metrics.js';
+import { type ProductDebt, productDebtBreach } from './product-debt.js';
+import { readProductDebt } from './product-debt-read.js';
 import { roomAgentTouched } from './reply-release-check.js';
 import { supportReplay } from './reply-replay-ports.js';
 
@@ -37,7 +39,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** The room the case record's rules are named under: cases belong to a project, not a chat room. */
 export const CASES_ROOM = 'cases';
 
-export type DailyRule = BarBreach['rule'] | 'questions_per_case' | 'readable_question';
+export type DailyRule =
+  | BarBreach['rule']
+  | 'questions_per_case'
+  | 'readable_question'
+  | 'product_debt';
 export interface DailyBreach {
   room: string;
   rule: DailyRule;
@@ -87,6 +93,8 @@ export interface DailyBarsDeps {
   rooms?: (projectId: string, since: Date, until: Date) => Promise<RoomReplyMetrics[]>;
   cases?: (projectId: string, since: Date, until: Date) => Promise<CaseQuestionFacts>;
   store?: BarDayStore;
+  /** The project's product debt (ISS-1544): recorded each day it is above zero, never a reopen. */
+  debt?: (projectId: string) => Promise<ProductDebt>;
   /** The issues that own the room agent's work in this project: what a repeat sends back. */
   owners?: (projectId: string) => Promise<string[]>;
   reopen?: (input: { issueId: string; what: string }) => Promise<'reopened' | 'stays' | 'unknown'>;
@@ -197,14 +205,20 @@ export async function runDailyBars(deps: DailyBarsDeps = {}): Promise<DailyBarsO
         until,
       );
       const facts = await (deps.cases ?? readCaseQuestionFacts)(projectId, since, until);
-      const found: DailyBreach[] = [...barBreaches(rooms), ...caseBreaches(facts)];
+      const debt = productDebtBreach(await (deps.debt ?? readProductDebt)(projectId));
+      const found: DailyBreach[] = [
+        ...barBreaches(rooms),
+        ...caseBreaches(facts),
+        ...(debt ? [debt] : []),
+      ];
       for (const b of found) {
         const key = { projectId, room: b.room, rule: b.rule, day };
         if (await store.exists(key)) {
           out.skipped += 1;
           continue;
         }
-        const repeat = await store.brokeBefore(key);
+        // product debt is owed work the room agent is handed, not a reply bar: it never reopens an issue
+        const repeat = b.rule === 'product_debt' ? false : await store.brokeBefore(key);
         const reopened: string[] = [];
         if (repeat) {
           const reopen = deps.reopen ?? supportReplay().reopenOnCheckFail;
