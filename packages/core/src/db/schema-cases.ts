@@ -46,6 +46,8 @@ export const cases = pgTable(
       onDelete: 'cascade',
     }),
     followUpAt: timestamp('follow_up_at', { withTimezone: true }),
+    /** When core woke the holder for the follow-up time now on the row; cleared whenever a new time is set. */
+    followUpWokenAt: timestamp('follow_up_woken_at', { withTimezone: true }),
     outcome: text('outcome'),
     resolvedAt: timestamp('resolved_at', { withTimezone: true }),
     openedByRole: text('opened_by_role', { enum: CASE_ROLES }).notNull().$type<CaseRole>(),

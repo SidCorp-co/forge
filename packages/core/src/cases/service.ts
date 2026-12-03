@@ -18,11 +18,13 @@ import { db, type Tx } from '../db/client.js';
 import { caseMessages, caseParticipants, cases } from '../db/schema-cases.js';
 import { projects } from '../db/schema-projects.js';
 import { lockXact } from '../lib/advisory-lock.js';
+import { emitEvent } from '../outbox/index.js';
 import { type CaseActor, caseReader, holdsSeat, permissionOfRole } from './access.js';
 import { caseRowOf, caseView, projectsOfCase, seatOfRow, seatsOf } from './read.js';
 import {
   type CaseFacts,
   cannotSayRefusal,
+  holderOf,
   notHeldRefusal,
   notSeatedRefusal,
   resolvedRefusal,
@@ -126,12 +128,28 @@ export async function openCase(
       options: req.options ?? null,
       recommendation: req.recommendation ?? null,
     });
+    if (move.waitingOn) await emitSeatWoken(tx, row.id, projectId, move.waitingOn, 'waiting');
     return row.id;
   });
   const row = await caseRowOf(id);
   if (!row) throw new Error(`cases: case ${id} vanished after its own commit`);
   return { ok: true, value: await caseView(row) };
 }
+
+/** The fact the master-wake consumer reads: this seat now holds the case (a wait named it, or its follow-up time came). */
+export const emitSeatWoken = (
+  tx: Tx,
+  caseId: string,
+  projectId: string,
+  seat: Seat,
+  why: 'waiting' | 'follow_up',
+) =>
+  emitEvent(tx, 'case.seatWoken', {
+    caseId,
+    projectId,
+    seat: { role: seat.role, projectId: seat.projectId },
+    why,
+  });
 
 /** What the opening message does to a new case: a plain say, or the wait it names, judged as a later say is. */
 function openingMove(
@@ -157,7 +175,7 @@ async function lockedFacts(
   tx: Tx,
   actor: CaseActor,
   caseId: string,
-): Promise<{ facts: CaseFacts; lastSeq: number } | null> {
+): Promise<{ facts: CaseFacts; lastSeq: number; followUpAt: Date | null } | null> {
   await lockXact(tx, 'cases', caseId);
   const [row] = await tx.select().from(cases).where(eq(cases.id, caseId)).limit(1);
   if (!row) return null;
@@ -165,6 +183,7 @@ async function lockedFacts(
   if (!(await caseReader(actor, projectsOfCase(row, seats)))) return null;
   return {
     lastSeq: row.lastSeq,
+    followUpAt: row.followUpAt,
     facts: {
       projectId: row.projectId,
       state: row.state,
@@ -218,6 +237,16 @@ export async function sayInCase(
       if (missing) return unknownProjectRefusal(missing, '/waitOn');
     }
     const seq = locked.lastSeq + 1;
+    const now = new Date();
+    // a time already past was this holder's to act on: acting without naming a new one settles it, so a
+    // case does not stay owed on a follow-up the holder has answered
+    const followUpAt =
+      move.followUpAt === undefined &&
+      locked.followUpAt &&
+      locked.followUpAt <= now &&
+      sameSeat(holderOf(locked.facts), as.seat)
+        ? null
+        : move.followUpAt;
     await tx.insert(caseMessages).values({
       caseId,
       seq,
@@ -237,11 +266,16 @@ export async function sayInCase(
         waitingOnProjectId: move.waitingOn?.projectId ?? null,
         outcome: move.outcome,
         resolvedAt: move.state === 'resolved' ? new Date() : null,
-        ...(move.followUpAt === undefined ? {} : { followUpAt: move.followUpAt }),
+        ...(followUpAt === undefined ? {} : { followUpAt, followUpWokenAt: null }),
         lastSeq: seq,
-        updatedAt: new Date(),
+        updatedAt: now,
       })
       .where(eq(cases.id, caseId));
+    // the wait's seat is told once, when the wait is made: a say that leaves it waiting on the same seat wakes nobody
+    const was = locked.facts.waitingOn;
+    if (move.waitingOn && !(was && sameSeat(was, move.waitingOn))) {
+      await emitSeatWoken(tx, caseId, locked.facts.projectId, move.waitingOn, 'waiting');
+    }
     return null;
   });
   if (refusal) return no(refusal);

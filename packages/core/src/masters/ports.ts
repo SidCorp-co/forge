@@ -30,6 +30,17 @@ export interface AgentAskOwed {
   boundMinutes: number;
 }
 
+/** A case waiting on this master, or past a follow-up time it holds (ISS-1536 phase 3, `masters/owed-cases.ts`). */
+export interface CaseOwed {
+  id: string;
+  projectId: string;
+  title: string;
+  why: 'waiting' | 'follow_up';
+  due: boolean;
+  messages: number;
+  sinceMs: number;
+}
+
 /** The next merge an accepted change-request release waits on (`release-batch/merges-owed.ts`). */
 export interface ReleaseMergeOwed {
   runId: string;
@@ -182,7 +193,7 @@ export interface StewardAsk {
   answeredOn: { kind: StandingSubjectKind; key: string }[];
 }
 
-interface MastersPorts {
+export interface MastersPorts {
   /** What the project's ecosystem channel owes a reply to, and the builder runs open for it. */
   channelOwed(projectId: string): Promise<{
     documents: { id: string; number: string | null }[];
@@ -313,6 +324,7 @@ interface MastersPorts {
   unhandledRoomMessagesOwed?(projectId: string): Promise<UnhandledRoomMessages[]>;
   /** A room agent's asks of this master still unanswered, oldest first (ISS-1243). */
   agentAsksOwed?(projectId: string): Promise<AgentAskOwed[]>;
+  casesOwed?(projectId: string): Promise<CaseOwed[]>;
   /**
    * The reviews the project's independent judge owes, which only the master declares (ISS-870): none
    * where its gate profile declares no independent judge.

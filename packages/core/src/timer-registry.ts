@@ -10,6 +10,7 @@ import {
   runTranscriptIndexSweepOnce,
 } from './assistant/index.js';
 import { sweepBoxes } from './boxes/index.js';
+import { wakeDueFollowUps } from './cases/index.js';
 import { runHeartbeatTick } from './conversations/index.js';
 import { sweepAgedDecisions } from './development/index.js';
 import {
@@ -489,6 +490,7 @@ export function coreTimers(): Timer[] {
       everyMs: 15_000,
       run: logged('preview-sweep: moved', sweepPreviews, (r) => (r as { moved: number }).moved > 0),
     },
+    { kind: 'cluster', name: 'case-follow-up', cron: '* * * * *', run: () => wakeDueFollowUps() },
     { kind: 'cluster', name: 'box-sweep', cron: '* * * * *', run: () => sweepBoxes() },
     ...conversationDrains(),
     ...(servesRunnerReleases()

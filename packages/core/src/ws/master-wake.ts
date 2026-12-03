@@ -185,6 +185,25 @@ async function wakeMastersForAgentAsk(args: {
   });
 }
 
+/**
+ * A case holds a master's seat (ISS-1536 phase 3): a wait named it, or its follow-up time came due.
+ * The runner reads the source it already knows for a room agent's ask: a case is the same need
+ * carried further, and it only brings the sweep sooner. What the master owes, and which case, is
+ * read by core on that sweep (`masters/owed-cases.ts`).
+ */
+async function wakeMastersForCase(args: {
+  projectId: string;
+  caseId: string;
+  why: 'waiting' | 'follow_up';
+}): Promise<{ boxes: number; delivered: number }> {
+  return publishWake(args.projectId, {
+    projectId: args.projectId,
+    source: 'agent_ask',
+    caseId: args.caseId,
+    why: args.why,
+  });
+}
+
 async function publishWake(
   projectId: string,
   data: { projectId: string; source: MasterWakeSource } & Record<string, unknown>,
@@ -317,6 +336,16 @@ export function registerMasterWakeSubscribers(): void {
     name: 'master-wake',
     handle: async (p) => {
       await wakeMastersForAgentAsk({ projectId: p.projectId, askId: p.askId });
+    },
+  });
+
+  // only a master's seat is woken: the owner reads his list in the web, and a room agent holds its
+  // own turn; the master seat of a peer project is that project's master
+  consume('case.seatWoken', {
+    name: 'master-wake',
+    handle: async (p) => {
+      if (p.seat.role !== 'master' && p.seat.role !== 'peer_master') return;
+      await wakeMastersForCase({ projectId: p.seat.projectId, caseId: p.caseId, why: p.why });
     },
   });
 

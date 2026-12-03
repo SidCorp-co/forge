@@ -5,7 +5,7 @@ export {
 } from './daily-review.js';
 export { liveChecksOf } from './owed-live-checks.js';
 export { readMasterOwedNow } from './owed-read.js';
-export { provideMastersPorts } from './ports.js';
+export { type MastersPorts, provideMastersPorts } from './ports.js';
 export {
   liveMasterSessions,
   type MasterGlance,

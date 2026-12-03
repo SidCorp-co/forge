@@ -77,6 +77,7 @@ export const OUTBOX_EVENT_TYPES = [
 	"release.held",
 	"decision.settled",
 	"support.masterAsked",
+	"case.seatWoken",
 ] as const;
 export type OutboxEventType = (typeof OUTBOX_EVENT_TYPES)[number];
 
@@ -531,6 +532,18 @@ export interface OutboxEventPayloads
 		projectId: string;
 		roomId: string;
 		thread: string;
+	};
+	/**
+	 * A seat now holds a case (ISS-1536 phase 3): a wait named it, or the case's follow-up time came due
+	 * for the seat holding it. A master's seat is woken into its pane; the durable half is
+	 * `masters/owed-cases.ts`, read on the next box sweep.
+	 */
+	"case.seatWoken": {
+		caseId: string;
+		/** The case's own project. */
+		projectId: string;
+		seat: { role: string; projectId: string };
+		why: "waiting" | "follow_up";
 	};
 	/** A person answered the last question holding an item's value check; the intake assistant drafts it again (REQ-65 BC-3). */
 	"intake.answered": {

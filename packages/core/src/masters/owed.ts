@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { contentLanguageName } from '@forge/contracts/content-language';
 import type { MasterMode } from '@forge/contracts/master-mode';
 import type { MasterWork } from '@forge/contracts/master-verdict';
-import type { AnswerResume } from '@forge/contracts/questions';
 import {
   RELEASE_NAME_WORDS_MAX,
   RELEASE_NOTE_TITLE_WORDS_MAX,
@@ -14,6 +13,8 @@ import { agrees } from '../lib/plural.js';
 import { admissibleLine, type RunSlotsNow, runSlotsOf, slotsFull } from './admissible-line.js';
 import { lastFinishedPassStart } from './last-pass.js';
 import { agentAsksLine } from './owed-agent-asks.js';
+import { type AnswerOwed, answersLine } from './owed-answers.js';
+import { casesLine } from './owed-cases.js';
 import { confirmsLine } from './owed-confirms.js';
 import { approvalsLine, returnedLine } from './owed-designs.js';
 import {
@@ -38,6 +39,7 @@ import { DIRECT_NUDGE, DIRECT_ORDER, NUDGE } from './pass-order.js';
 import {
   type AgentAskOwed,
   type AgentConfirmOwed,
+  type CaseOwed,
   type DesignApprovalOwed,
   type FilingOwed,
   type FilingRecordOwed,
@@ -92,7 +94,7 @@ interface Owed {
   /** Every act an open issue's, requirement's, feedback item's or workflow's standing names the master for (ISS-1278). */
   standingActs: StandingActOwed[];
   /** Park questions answered since the master's last finished pass began, with what each did. */
-  answers: { issueKey: string; questionId: string; outcome: AnswerResume | null }[];
+  answers: AnswerOwed[];
   /** What the steward asked the master to act on, each standing until its item's standing moves. */
   stewardAsks: StewardAsk[];
   /** Open questions owed to the master or a peer agent, oldest first (REQ-79 BC-14). */
@@ -125,6 +127,7 @@ interface Owed {
   /** Member messages a room could not take in the last day, per room and cause (ISS-1046). */
   unhandledRoomMessages?: UnhandledRoomMessages[];
   agentAsks?: AgentAskOwed[];
+  cases?: CaseOwed[];
   reviews: ReviewOwed[];
   /** Issues the latest shipped release closed, each owing its live verdict (ISS-1200). */
   liveChecks: LiveCheckOwed[];
@@ -141,42 +144,11 @@ interface Owed {
 /** A line names the guide that holds its method by slug, never restates it (REQ-23 BC-2). */
 const method = (slug: GuideSlug) => `\`${guideCall(slug)}\``;
 
-/** What an answer did to the park it stopped, as the nudge says it. */
-function outcomeOf(outcome: AnswerResume | null): string {
-  if (!outcome) return 'not acted on yet';
-  switch (outcome.kind) {
-    case 'resumed':
-      return `moved back to \`${outcome.to}\``;
-    case 'sent_to_run':
-      return 'sent to the run that asked';
-    case 'box_reads':
-      return 'read back by the box that asked';
-    case 'other_question':
-      return `still parked: another question is open (${outcome.questionIds.join(', ')})`;
-    case 'held':
-      return 'still parked: the answer says the issue still waits';
-    case 'no_left_status':
-      return 'still parked: the park recorded no status to return to, so it is moved by hand';
-    case 'staged':
-      return 'still parked: this project stages answers, so it is moved by hand';
-    case 'refused':
-      return `still parked: the move back was refused ${outcome.code}`;
-  }
-}
-
 /** REQ-79 BC-14: a decision outside strict is the master's, and no person's Needs you lists it. */
 function questionsLine(questions: Owed['questions']): string {
   if (questions.length === 0) return '';
   const named = questions.map((q) => (q.on ? `${q.id} on ${q.on}` : q.id));
   return ` ${questions.length} question${agrees(questions.length, ' is', 's are')} owed by you or a peer agent, not a person (${named.join('; ')}): read each (\`forge-runner api questions/<id>\`), then decide it and answer at \`forge-runner api questions/<id>/answer -X POST\` with the round it is on and one of its options or a text (\`{"round":<n>,"optionId":"<id>"}\`, or \`"text"\` where the round asks for text, or both where the option chosen \`takesText\`); \`note\` travels only on a channel gate's or a steward decision's question and is refused \`QUESTION_NOTE_NOT_TAKEN\` on any other, so record your reason there as a decision on the issue it stands on (\`forge-runner api issues/<id>/events -X POST\` with \`{"kind":"decision","contract":1,"fields":[{"key":"decision","value":"…"},{"key":"why","value":"…"}]}\`); or void it with its \`reason\` (\`forge-runner api questions/<id>/void -X POST\`); ${method('pipeline-and-issue-lifecycle')} (Who answers) is how.`;
-}
-
-function answersLine(answers: Owed['answers']): string {
-  if (answers.length === 0) return '';
-  const keys = answers.map(
-    (a) => `${a.issueKey} question ${a.questionId}: ${outcomeOf(a.outcome)}`,
-  );
-  return ` ${answers.length} park question${agrees(answers.length, ' was', 's were')} answered since your last pass (${keys.join('; ')}): an answered question is no longer owed by a person, so read each answer (\`forge-runner api questions/<questionId>\`, or the \`answer\` record on \`forge-runner api issues/<id>/events\`) and act on what it says.`;
 }
 
 /** Landed work nothing holds: no status moves by itself, so the master makes the move its run did not. */
@@ -224,6 +196,7 @@ function wedgeLandedLine(landed: Owed['landedWork']): string {
 export function owedLine(owed: Owed): string {
   let line =
     agentAsksLine(owed.agentAsks) +
+    casesLine(owed.cases) +
     returnedLine(owed) +
     approvalsLine(owed.designApprovals) +
     answersLine(owed.answers) +
@@ -324,6 +297,7 @@ function workLines(admissible: Admissible[], owed: Owed, slotWait: boolean): str
     ...owed.intakeFailures.map((f) => `intake-failed:${f.key}|${f.code}`),
     ...(owed.unhandledRoomMessages ?? []).map((u) => `room-unhandled:${u.rid}|${u.code}`),
     ...(owed.agentAsks ?? []).map((a) => `agent-ask:${a.id}|${a.breached}`),
+    ...(owed.cases ?? []).map((c) => `case:${c.id}|${c.why}|${c.messages}`),
     ...owed.reviews.map((r) => `review:${r.issueId}|${r.status}|${r.criteria.join(',')}`),
     ...owed.liveChecks.map((c) => `live-check:${c.version}|${c.issueId}`),
     ...owed.releaseHolds.map((h) => `release-hold:${h.issueId}|${h.code}`),
@@ -499,6 +473,7 @@ export async function readMasterWork(deviceId: string, projectId: string): Promi
       intakeFailures,
       unhandledRoomMessages,
       agentAsks: (await ports.agentAsksOwed?.(projectId)) ?? [],
+      cases: (await ports.casesOwed?.(projectId)) ?? [],
       reviews,
       ...liveChecks,
       releaseHolds,

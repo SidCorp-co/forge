@@ -4481,6 +4481,13 @@
       "when": 1843776000000,
       "tag": "0704_an_org_rule_keeps_the_text_each_edit_replaced",
       "breakpoints": true
+    },
+    {
+      "idx": 705,
+      "version": "7",
+      "when": 1843862400000,
+      "tag": "0705_a_case_follow_up_wakes_its_holder_once",
+      "breakpoints": true
     }
   ]
 }

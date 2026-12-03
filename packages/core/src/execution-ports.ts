@@ -27,6 +27,7 @@ import {
   renderContractContext,
   unansweredDocuments,
 } from './ecosystem/index.js';
+import { asksOwedPorts } from './execution-ports-asks.js';
 import { fileSignalFeedback, owedAgentConfirms, owedTriages } from './feedback/index.js';
 import { channelRunnerHead, cmpVersion } from './integrations/github/index.js';
 import {
@@ -157,7 +158,6 @@ import { acceptGateOf } from './suggestions/index.js';
 import {
   classifyCommand,
   droppedUnansweredOf,
-  masterAsksOf,
   projectReadBox,
   replyMetricsLineOf,
   runOpsCall,
@@ -494,7 +494,7 @@ export function provideExecutionPorts(): void {
     draftCarriersWaiting: draftFeedbackCarriers,
     intakeFailuresOwed: intakeFailedRequirements,
     unhandledRoomMessagesOwed,
-    agentAsksOwed: async (projectId) => (await masterAsksOf(projectId, 'open')).asks,
+    ...asksOwedPorts,
     replyMetricsLine: replyMetricsLineOf,
     reviewsOwed: async (projectId) => owedReviews(projectId, await readVerifiedJudge(projectId)),
     liveChecksOwed,

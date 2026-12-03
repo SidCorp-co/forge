@@ -37,6 +37,13 @@ const refusal = (code: CaseRefusal['code'], path: string, detail: string): CaseR
 export const sameSeat = (a: Seat, b: Seat): boolean =>
   a.role === b.role && a.projectId === b.projectId;
 
+/**
+ * Who holds a case, the seat its next look is owed to: the seat it waits on, else the project's master.
+ * What wakes on a wait or a due follow-up time, and what the master's pass is told it owes.
+ */
+export const holderOf = (c: { projectId: string; waitingOn: Seat | null }): Seat =>
+  c.waitingOn ?? { role: 'master', projectId: c.projectId };
+
 export const seatName = (s: Seat): string => `${s.role} of project ${s.projectId}`;
 
 /**
