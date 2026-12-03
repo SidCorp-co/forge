@@ -217,7 +217,14 @@ describe("a shipped issue's release follow-through runs at its release, given a 
     const box = await readBoxSlots(device);
     const mine = box.projects.find((p) => p.projectId === pid);
     expect(mine).toMatchObject({ wants: 2, slots: 1, inUse: 1, waiting: 1, urgent: true });
-    expect(subagentSlotsOf(box, pid)).toEqual({ held: 1, inUse: 1, waiting: 1, capacity: 1 });
+    expect(subagentSlotsOf(box, pid)).toEqual({
+      held: 1,
+      lent: 0,
+      inUse: 1,
+      waiting: 1,
+      capacity: 1,
+      fault: null,
+    });
 
     // the busy job ends, its run with it: the slot frees and the judge starts on the next tick
     await withKernelMarker(db, (tx) =>
