@@ -8,9 +8,7 @@ import {
   SECRET_SLOT_KINDS,
   SUPPORT_ACTIONS,
   SUPPORT_RECORD_KINDS,
-  SUPPORT_ROUTING_CONFIDENCES,
   SUPPORT_ROUTING_DECISIONS,
-  SUPPORT_ROUTING_SIGNALS,
   supportAgreeRequestSchema,
   supportApproveRequestSchema,
   supportBuildRequestSchema,
@@ -37,9 +35,7 @@ import {
   supportThreadRequestSchema,
 } from '@forge/contracts/support';
 import {
-  CHANNEL_ROLES,
   CHANNEL_ROUTES,
-  SUPPORT_FORGE_ACTS,
   supportAnnounceRequestSchema,
   supportAnswerQuestionRequestSchema,
   supportAskerRequestSchema,
@@ -120,6 +116,7 @@ import { SECRET_LINK_TOOL_FIELDS } from './secret-tool-fields.js';
 import { imageAnswer, withoutAction } from './tool-answers.js';
 import { supportActEntries, supportToolDescription } from './tool-description.js';
 import { sessionPermission } from './tool-permission.js';
+import { SIGNATURES } from './tool-signatures.js';
 
 /** The actions that write nothing: the rest post in a thread, file an item, or act or record for a member. */
 export const SUPPORT_TOOL_READS: readonly string[] = [
@@ -353,77 +350,6 @@ const inputSchema = z.strictObject({
   // a channel agent answers several groups: an act naming no thread or message of one names it here
   rid: channelRidSchema.optional(),
 });
-
-const SIGNATURES = [
-  'search { query, project? }',
-  'thread { thread }',
-  'tools {}',
-  'reply { thread, text, why?, request?: { thread, message }, shots?: [<a picture>] }',
-  'silent { thread, message?, reason }',
-  `decide { thread, message?, decision: ${SUPPORT_ROUTING_DECISIONS.join(' | ')}, project?, signals: (${SUPPORT_ROUTING_SIGNALS.join(' | ')})[], confidence: ${SUPPORT_ROUTING_CONFIDENCES.join(' | ')}, why }`,
-  'run { thread, tool, args? }',
-  'propose_fix { thread, tool, args?, asker }',
-  `record { thread, kind: ${SUPPORT_RECORD_KINDS.join(' | ')}, title, summary, whereSeen?, asker?, project?, separate?, pictures?: [{ message, n? }] }`,
-  'approve { thread, message, feedback, project? }',
-  'move_issue { thread, message, issue, to, reason?, voidQuestions? }',
-  'build { thread, branch, title, summary }',
-  'deploy { thread, target }',
-  'deployment { target }',
-  'project { project? }',
-  'command { thread, host, command }',
-  'projects {}',
-  'issues { project, status?, key? } (a row waiting on a person carries waiting: who, owes, questions with options, reason; one issue named by key carries its latest notes, step handoffs and attachments)',
-  'releases { project }',
-  'requirements { project }',
-  "feedback { project, key? } (a reached project's feedback, newest first, each with where it stands; one by key)",
-  'move { thread, message, issue, to, reason?, voidQuestions?, project? }',
-  'draft_requirement { thread, message, project, title, summary }',
-  `draft_feedback { thread, message, project, kind: ${SUPPORT_RECORD_KINDS.join(' | ')}, title, summary, one of requirement | issue | screen }`,
-  'research { thread, url }',
-  'channel {}',
-  `member { member, roles: (${CHANNEL_ROLES.join(' | ')})[], askFor?, message, thread? }`,
-  'rule { thread, message, text }',
-  'common_issue { threads, question, answer, feedback? }',
-  `route { thread, to: ${CHANNEL_ROUTES.join(' | ')}, member? (technical, product), title? (forge), text }`,
-  'announce { text }',
-  'ask_owner { thread, question, record?, forgeQuestion? }',
-  'answer_question { thread, forgeQuestion?, source | message, option? | answer? }',
-  'check_result { check, finding: string | null, direct?: [{ to, text }] }',
-  'agree { thread, proposal, message, decision?: agree | decline }',
-  'link { thread, member }',
-  'read { name, args?, thread?, check? }',
-  'image { message?, n?, thread? }',
-  'promise { thread, issue, environment, asker?, project? }',
-  'owner_consent { thread, message, decision: give | withdraw, product? }',
-  'owner_act { thread, message, tool, args?, agreement? }',
-  'owner_sign_in { thread, product? }',
-  'release_decision { thread, message, project, version, decision: approve | return, reason? }',
-  'ask_master { thread, question, problem?, solution?, newCase?, project? }',
-  'in_flight { thread }',
-  'raise_owed { thread, text, answers? }',
-  'technical { thread, need: permission | approval | finding | ask, text, answers? }',
-  'asker { thread, message }',
-  'guide {}',
-  'audit { thread, message, failed: [{ line, why }], missed?: [{ door, why }] }',
-  `owner_forge_act { thread, message, project, act: ${SUPPORT_FORGE_ACTS.join(' | ')}, item, reason?, carry?, commit?, baseRevision?, document?, set?, rule?, ruling? }`,
-  'references { project?, area?, q? }',
-  `reference_add { thread, message, project?, kind: ${REFERENCE_KINDS.join(' | ')}, url, why, areas, title?, priority?, followReleases?, shared? }`,
-  'reference_cite { source, ref, verdict: take | reject, why, about?, project? }',
-  'reference_propose { kind, url, why, areas, evidence, title?, priority?, followReleases?, project? }',
-  'term { thread, message, slug, title, means, module, quote, aliases?, anchor?, project? }',
-  'keep { thread, topic, concerns: project | problem | user, title, learned, scope, recheckWhen, project? }',
-  'edit { thread, message, text }',
-  'look { thread, environment?, path?, viewport?: desktop | phone, as?, box?, step?, mark?, close? } (a first look names environment; a look again names box)',
-  'react { thread, message, emoji: eyes | hourglass_flowing_sand | white_check_mark | thumbsup }',
-  'render { thread, form: diagram | chart | drawing, spec }',
-  'attach_file { message, n?, thread?, attachTo: ISS-n | FB-n, project? }',
-  'file_text { message, n?, thread? }',
-  'system { project? }',
-  'keep_moving { thread, do: nudge | decision | replace_master | redispatch, text?, message?, job?, project? }',
-  'workflow { flow?, project? }',
-  'workflow_edit { thread, flow, baseRevision, document, why, issue?, project? }',
-  'secret_link { thread, why, project?, kind: variable, environment (null: every environment), key | kind: testing, profile, actor | service | kind: integration, provider; shape?: value | file | mailbox | signin | { fields }, example?, presign? }',
-];
 
 /** What every act shares, said once in the description and in a refusal. */
 const NOTES = [
