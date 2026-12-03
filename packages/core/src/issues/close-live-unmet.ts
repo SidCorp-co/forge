@@ -77,7 +77,9 @@ export async function liveUnmetFault(
   const pending: string[] = [];
   const holding = decisions[0];
   if (holding) {
-    pending.push(`a decision with a pending \`until\` holds the issue (${holding.why.slice(0, 120)})`);
+    pending.push(
+      `a decision with a pending \`until\` holds the issue (${holding.why.slice(0, 120)})`,
+    );
   }
   const [wait] = (await ctx.executor.execute(sql`
     SELECT i.waiting_kind AS kind,

@@ -30,7 +30,7 @@ describe('a criterion a later issue changed on purpose is skipped by its judge a
 
   it('the dispatch guide has the master supersede it', () => {
     expect(flat(DISPATCH_GUIDE.body)).toContain(
-      'A criterion a judge skipped because a later landed issue changed it on purpose is yours to supersede, so no re-judge reopens its issue: `POST /api/issues/:id/criteria/:n/supersede`',
+      'A criterion a judge skipped because a later landed issue changed it on purpose is yours to supersede (a skip alone closes nothing; the close wants a pass, a supersede or an `unmet` placement), so no re-judge reopens its issue: `POST /api/issues/:id/criteria/:n/supersede`',
     );
   });
 });

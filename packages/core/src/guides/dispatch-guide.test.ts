@@ -132,7 +132,7 @@ describe('the dispatch guide teaches batches by default', () => {
     expect(direct).toContain('is recorded as a `decision`');
     expect(direct).toContain('`POST /api/issues/:id/events`');
     expect(direct).toContain('`until` only for a deliberate hold');
-    expect(direct).toContain('Its skipped verdict waits for step 5');
+    expect(direct).toContain('A skipped verdict does not let a close through');
     expect(direct).not.toContain('`PUT /api/issues/:id/criteria`), never marked over');
     expect(direct).toContain('Offer a person the production judge only where the project');
     expect(direct).toContain('`delivery.judgedOn`');
