@@ -15,6 +15,6 @@ export async function unheldRulesOf(
     count: unheld.length,
     total: rules.length,
     rules: unheld,
-    detail: `${unheld.length} of ${rules.length} rules hold no spec card, so only a prompt line or a memory holds them: write each one's card (violation, sensor, level, threshold, red test, owner) on its rule entry.`,
+    detail: `${unheld.length} of ${rules.length} rules hold no spec card, so only a prompt line or a memory holds them: write each one's card (violation, sensor, level, threshold, red test, owner) on its rule entry; an org ruling takes its card from a project entry written under its slug.`,
   };
 }

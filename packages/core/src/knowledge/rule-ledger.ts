@@ -8,6 +8,7 @@
 
 import type { KnowledgeRefusalCode } from '@forge/contracts/knowledge';
 import {
+  heldCardOf,
   type LedgerRule,
   parseRuleCard,
   RULE_CARD_LOG_MAX,
@@ -21,6 +22,7 @@ import { db } from '../db/client.js';
 import { knowledgeEntries } from '../db/schema.js';
 import { type RefusalError, refuser } from '../lib/refusal.js';
 import type { MapWriter } from './module-fields.js';
+import { orgAlwaysInjectOf } from './org-knowledge.js';
 
 const refuse = refuser<KnowledgeRefusalCode>('KNOWLEDGE_REFUSED');
 
@@ -101,23 +103,56 @@ export async function metadataWithCard(
 /** The SQL a rewrite's metadata takes: what it sends, and the card and log the stored entry holds where it sends none. */
 export const metadataKeepingCard = sql`excluded.metadata || CASE WHEN excluded.metadata ? 'ruleCard' THEN '{}'::jsonb ELSE coalesce(jsonb_strip_nulls(jsonb_build_object('ruleCard', ${knowledgeEntries.metadata}->'ruleCard', 'ruleCardLog', ${knowledgeEntries.metadata}->'ruleCardLog')), '{}'::jsonb) END`;
 
-/** Every live rule of the project, with the card it holds as stored. */
+/**
+ * Every rule applied to the project: its own live rules with the card, owner and log each holds, and
+ * the org's always-injected rulings (`org-knowledge.ts:orgAlwaysInjectOf`, the read the prompt's rules
+ * block composes from), less one the project holds under the same slug, which takes its place as it
+ * does in the prompt. An org ruling holds no card at the org layer, so it is owned by the org and
+ * unheld, until the project writes its own carded entry under the slug.
+ */
 export async function readLedgerRules(projectId: string): Promise<LedgerRule[]> {
-  const rows = await db
-    .select({
-      slug: knowledgeEntries.slug,
-      title: knowledgeEntries.title,
-      card: sql<unknown>`${knowledgeEntries.metadata}->'ruleCard'`,
-    })
-    .from(knowledgeEntries)
-    .where(
-      and(
-        eq(knowledgeEntries.projectId, projectId),
-        eq(knowledgeEntries.kind, 'rule'),
-        isNull(knowledgeEntries.archivedAt),
+  const [rows, org, held] = await Promise.all([
+    db
+      .select({
+        slug: knowledgeEntries.slug,
+        title: knowledgeEntries.title,
+        card: sql<unknown>`${knowledgeEntries.metadata}->'ruleCard'`,
+        log: sql<unknown>`${knowledgeEntries.metadata}->'ruleCardLog'`,
+      })
+      .from(knowledgeEntries)
+      .where(
+        and(
+          eq(knowledgeEntries.projectId, projectId),
+          eq(knowledgeEntries.kind, 'rule'),
+          isNull(knowledgeEntries.archivedAt),
+        ),
       ),
-    );
-  return rows;
+    orgAlwaysInjectOf(projectId),
+    db
+      .select({ slug: knowledgeEntries.slug })
+      .from(knowledgeEntries)
+      .where(eq(knowledgeEntries.projectId, projectId)),
+  ]);
+  const taken = new Set(held.map((r) => r.slug));
+  const own: LedgerRule[] = rows.map((r) => ({
+    slug: r.slug,
+    title: r.title,
+    card: r.card,
+    origin: 'project',
+    owner: heldCardOf(r)?.owner ?? null,
+    log: Array.isArray(r.log) ? (r.log as RuleCardLogEntry[]) : [],
+  }));
+  const ofOrg: LedgerRule[] = org
+    .filter((r) => !taken.has(r.slug))
+    .map((r) => ({
+      slug: r.slug,
+      title: r.title,
+      card: null,
+      origin: 'org',
+      owner: 'the org',
+      log: [],
+    }));
+  return [...own, ...ofOrg];
 }
 
 /** The ledger check over a project: red, naming each rule, while any holds no card. */

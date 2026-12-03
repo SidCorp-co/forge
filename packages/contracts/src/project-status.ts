@@ -287,7 +287,8 @@ export interface StatusUnheldRules extends Stamped {
 	count: number;
 	/** Every rule of the project, held or not, for the share. */
 	total: number;
-	rules: { slug: string; title: string }[];
+	/** Each with where it is held: `org` for a ruling of the project's org injected into every prompt. */
+	rules: { slug: string; title: string; origin?: "project" | "org" }[];
 	detail: string;
 }
 

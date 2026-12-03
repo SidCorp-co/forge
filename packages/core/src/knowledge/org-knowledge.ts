@@ -99,9 +99,13 @@ export async function deleteOrgKnowledge(orgId: string, slug: string): Promise<b
 /** The always-on entries of the org `projectId` belongs to, in their order; none where it has no org. */
 export async function orgAlwaysInjectOf(
   projectId: string,
-): Promise<{ slug: string; body: string }[]> {
+): Promise<{ slug: string; title: string; body: string }[]> {
   return db
-    .select({ slug: orgKnowledgeEntries.slug, body: orgKnowledgeEntries.body })
+    .select({
+      slug: orgKnowledgeEntries.slug,
+      title: orgKnowledgeEntries.title,
+      body: orgKnowledgeEntries.body,
+    })
     .from(orgKnowledgeEntries)
     .innerJoin(projects, eq(projects.orgId, orgKnowledgeEntries.orgId))
     .where(and(eq(projects.id, projectId), eq(orgKnowledgeEntries.injection, 'always')))

@@ -97,6 +97,12 @@ export interface LedgerRule {
 	title: string;
 	/** The raw `metadata.ruleCard`; whatever is stored. */
 	card: unknown;
+	/** Where the rule is held: the project's own entry, or its org's ruling injected into every prompt. */
+	origin?: "project" | "org";
+	/** Who answers for it: the card's owner, `the org` for an org ruling that holds none, null otherwise. */
+	owner?: string | null;
+	/** The card's audit log (who, when, what, why); an org ruling keeps none. */
+	log?: RuleCardLogEntry[];
 }
 
 /** The card a rule holds, or null where it holds none or a stored one no longer parses. */
@@ -109,10 +115,14 @@ export function heldCardOf(rule: Pick<LedgerRule, "card">): RuleCard | null {
 /** The rules with no card, by slug: the UNHELD list. */
 export function unheldRules(
 	rules: readonly LedgerRule[],
-): { slug: string; title: string }[] {
+): { slug: string; title: string; origin?: "project" | "org" }[] {
 	return rules
 		.filter((r) => heldCardOf(r) === null)
-		.map((r) => ({ slug: r.slug, title: r.title }))
+		.map((r) => ({
+			slug: r.slug,
+			title: r.title,
+			...(r.origin ? { origin: r.origin } : {}),
+		}))
 		.sort((a, b) => a.slug.localeCompare(b.slug));
 }
 
@@ -121,7 +131,7 @@ export interface RuleLedgerCheck {
 	ok: boolean;
 	total: number;
 	held: number;
-	unheld: { slug: string; title: string }[];
+	unheld: { slug: string; title: string; origin?: "project" | "org" }[];
 	/** The one line a reader gets: green, or red naming the rules (the first few). */
 	says: string;
 }

@@ -13,6 +13,7 @@
 import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
+import { readLedgerRules } from '../../src/knowledge/index.js';
 import { api, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser } from '../helpers/factories.js';
 
@@ -139,5 +140,44 @@ describe('the rules ledger', () => {
     expect(read?.rules).toHaveLength(read?.count ?? -1);
     const named = new Set(read?.rules.map((r) => r.slug));
     for (const slug of slugs) expect(named.has(slug), slug).toBe(true);
+  });
+
+  it('holds an org ruling in the ledger and on the unheld list, owned by the org, until a carded project entry takes its slug (ISS-1539)', async () => {
+    await db.execute(sql`
+      INSERT INTO org_knowledge_entries (org_id, slug, title, body, injection)
+      SELECT org_id, v.slug, v.title, 'An owner ruling.', 'always'
+        FROM projects, (VALUES ('zz-org-bare', 'Org bare'), ('zz-org-carded', 'Org carded'), ('zz-org-guide', 'Org guide')) AS v(slug, title)
+       WHERE projects.id = ${w.projectId}::uuid`);
+    await db.execute(sql`
+      UPDATE org_knowledge_entries SET injection = 'on_demand' WHERE slug = 'zz-org-guide'`);
+    const before = (await status()).unheldRules as {
+      rules: { slug: string; origin?: string }[];
+    };
+    expect(before.rules.find((r) => r.slug === 'zz-org-bare')).toMatchObject({ origin: 'org' });
+    expect(before.rules.map((r) => r.slug)).toContain('zz-org-carded');
+    expect(before.rules.map((r) => r.slug)).not.toContain('zz-org-guide');
+
+    const put = await api(w.admin, 'PUT', own('zz-org-carded'), {
+      kind: 'rule',
+      title: 'Org carded',
+      body: 'The project holds the card.',
+      ...SOURCED,
+      ruleCard: CARD,
+    });
+    expect(put.status, JSON.stringify(put.body)).toBe(200);
+    const after = (await status()).unheldRules as { rules: { slug: string }[] };
+    expect(after.rules.map((r) => r.slug)).toContain('zz-org-bare');
+    expect(after.rules.map((r) => r.slug)).not.toContain('zz-org-carded');
+
+    const ledger = await readLedgerRules(w.projectId);
+    expect(ledger.find((r) => r.slug === 'zz-org-bare')).toMatchObject({
+      origin: 'org',
+      owner: 'the org',
+      log: [],
+    });
+    expect(ledger.find((r) => r.slug === 'zz-org-carded')).toMatchObject({
+      origin: 'project',
+      owner: 'delivery master',
+    });
   });
 });
