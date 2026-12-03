@@ -1,0 +1,112 @@
+// The reads of the case record (ISS-1536): one case with its seats and ordered log, and a project's
+// list. Each answers the contract's views; none writes.
+
+import type {
+  CaseMessageView,
+  CaseRole,
+  CaseState,
+  CaseSummary,
+  CaseView,
+} from '@forge/contracts/cases';
+import { and, asc, desc, eq, gt, inArray } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import {
+  type CaseMessageRow,
+  type CaseParticipantRow,
+  type CaseRow,
+  caseMessages,
+  caseParticipants,
+  cases,
+} from '../db/schema-cases.js';
+import type { Seat } from './rules.js';
+
+export const caseRowOf = async (id: string): Promise<CaseRow | null> =>
+  (await db.select().from(cases).where(eq(cases.id, id)).limit(1))[0] ?? null;
+
+export async function seatsOf(caseId: string): Promise<CaseParticipantRow[]> {
+  return db
+    .select()
+    .from(caseParticipants)
+    .where(eq(caseParticipants.caseId, caseId))
+    .orderBy(asc(caseParticipants.joinedAt), asc(caseParticipants.id));
+}
+
+export const seatOfRow = (p: Pick<CaseParticipantRow, 'role' | 'projectId'>): Seat => ({
+  role: p.role,
+  projectId: p.projectId,
+});
+
+/** The projects whose grants reach a case: its own and every seat's. */
+export const projectsOfCase = (
+  row: Pick<CaseRow, 'projectId'>,
+  seats: readonly Seat[],
+): string[] => [row.projectId, ...seats.map((s) => s.projectId)];
+
+function summaryOf(row: CaseRow): CaseSummary {
+  return {
+    id: row.id,
+    projectId: row.projectId,
+    title: row.title,
+    state: row.state,
+    waitingOn:
+      row.waitingOnRole && row.waitingOnProjectId
+        ? { role: row.waitingOnRole, projectId: row.waitingOnProjectId }
+        : null,
+    followUpAt: row.followUpAt?.toISOString() ?? null,
+    outcome: row.outcome,
+    openedBy: row.openedByRole,
+    messages: row.lastSeq,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+const messageViewOf = (m: CaseMessageRow): CaseMessageView => ({
+  seq: m.seq,
+  by: { role: m.authorRole, projectId: m.authorProjectId, userId: m.authorUserId },
+  move: m.move,
+  body: m.body,
+  options: m.options,
+  recommendation: m.recommendation,
+  at: m.createdAt.toISOString(),
+});
+
+/** One case as every face reads it; `after` keeps only the log past that sequence number. */
+export async function caseView(row: CaseRow, after = 0): Promise<CaseView> {
+  const [seats, log] = await Promise.all([
+    seatsOf(row.id),
+    db
+      .select()
+      .from(caseMessages)
+      .where(and(eq(caseMessages.caseId, row.id), gt(caseMessages.seq, after)))
+      .orderBy(asc(caseMessages.seq)),
+  ]);
+  return {
+    ...summaryOf(row),
+    participants: seats.map((p) => ({
+      role: p.role,
+      projectId: p.projectId,
+      joinedAt: p.joinedAt.toISOString(),
+    })),
+    log: log.map(messageViewOf),
+  };
+}
+
+/** A project's cases, the latest moved first, optionally by state and by the seat they wait on. */
+export async function listCases(
+  projectId: string,
+  filter: { states?: readonly CaseState[]; waitingOn?: CaseRole } = {},
+): Promise<CaseSummary[]> {
+  const rows = await db
+    .select()
+    .from(cases)
+    .where(
+      and(
+        eq(cases.projectId, projectId),
+        filter.states?.length ? inArray(cases.state, [...filter.states]) : undefined,
+        filter.waitingOn ? eq(cases.waitingOnRole, filter.waitingOn) : undefined,
+      ),
+    )
+    .orderBy(desc(cases.updatedAt), desc(cases.id));
+  return rows.map(summaryOf);
+}

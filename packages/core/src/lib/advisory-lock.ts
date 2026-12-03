@@ -55,6 +55,7 @@ const LOCK_NAMESPACES = {
   supportOwnerCredential: 43,
   referenceSources: 60,
   boxes: 61,
+  cases: 70,
   releaseVersion: 1120,
 } as const;
 

@@ -1,0 +1,236 @@
+import type { SayCaseRequest } from '@forge/contracts/cases';
+import { describe, expect, it } from 'vitest';
+import {
+  type CaseFacts,
+  cannotSayRefusal,
+  notSeatedRefusal,
+  resolvedRefusal,
+  type Seat,
+  sayMove,
+  seatOf,
+  seatTakenRefusal,
+} from './rules.js';
+
+const HOME = '11111111-1111-4111-8111-111111111111';
+const PEER = '22222222-2222-4222-8222-222222222222';
+const now = new Date('2026-12-03T10:00:00Z');
+
+const seat = (role: Seat['role'], projectId = HOME): Seat => ({ role, projectId });
+const facts = (over: Partial<CaseFacts> = {}): CaseFacts => ({
+  projectId: HOME,
+  state: 'open',
+  waitingOn: null,
+  seats: [
+    seat('asker'),
+    seat('room_agent'),
+    seat('master'),
+    seat('owner'),
+    seat('peer_master', PEER),
+  ],
+  ...over,
+});
+const say = (over: Partial<SayCaseRequest> = {}): SayCaseRequest => ({
+  as: 'master',
+  body: 'what the master said',
+  ...over,
+});
+const refused = (r: ReturnType<typeof sayMove>) => ('refusal' in r ? r.refusal : null);
+
+describe('who may say', () => {
+  it('refuses the asker by name: it speaks only through the room agent', () => {
+    expect(cannotSayRefusal('asker')).toMatchObject({ code: 'CASE_ROLE_CANNOT_SAY', path: '/as' });
+    expect(cannotSayRefusal('master')).toBeNull();
+  });
+
+  it('refuses a seat the case does not hold, naming the seats it has', () => {
+    const r = notSeatedRefusal(
+      facts({ seats: [seat('room_agent'), seat('master')] }),
+      seat('owner'),
+    );
+    expect(r).toMatchObject({ code: 'CASE_SAYER_NOT_PARTICIPANT' });
+    expect(r?.detail).toContain('room_agent');
+  });
+
+  it('refuses a say on a resolved case', () => {
+    expect(resolvedRefusal(facts({ state: 'resolved' }))).toMatchObject({ code: 'CASE_RESOLVED' });
+    expect(resolvedRefusal(facts())).toBeNull();
+  });
+});
+
+describe('a seat names its project', () => {
+  it('a peer master names another project, never the case own', () => {
+    expect(seatOf({ role: 'peer_master' }, HOME, '/seat')).toMatchObject({
+      refusal: { code: 'CASE_PEER_PROJECT_INVALID' },
+    });
+    expect(seatOf({ role: 'peer_master', projectId: HOME }, HOME, '/seat')).toMatchObject({
+      refusal: { code: 'CASE_PEER_PROJECT_INVALID' },
+    });
+    expect(seatOf({ role: 'peer_master', projectId: PEER }, HOME, '/seat')).toEqual({
+      seat: seat('peer_master', PEER),
+    });
+  });
+
+  it('every other role acts for the case project, and another project is refused rather than read as it', () => {
+    expect(seatOf({ role: 'master' }, HOME, '/as')).toEqual({ seat: seat('master') });
+    expect(seatOf({ role: 'master', projectId: PEER }, HOME, '/as')).toMatchObject({
+      refusal: { code: 'CASE_PEER_PROJECT_INVALID' },
+    });
+  });
+
+  it('refuses a seat already on the case', () => {
+    expect(seatTakenRefusal(facts(), seat('owner'))).toMatchObject({ code: 'CASE_SEAT_TAKEN' });
+    expect(seatTakenRefusal(facts({ seats: [seat('master')] }), seat('owner'))).toBeNull();
+  });
+});
+
+describe('the move a say makes', () => {
+  it('a plain say on an open case moves nothing', () => {
+    const r = sayMove(facts(), seat('master'), say(), now);
+    expect(r).toMatchObject({ move: { move: 'say', state: 'open', waitingOn: null } });
+  });
+
+  it('waits on a seated seat', () => {
+    const r = sayMove(
+      facts(),
+      seat('room_agent'),
+      say({ as: 'room_agent', waitOn: { role: 'master' } }),
+      now,
+    );
+    expect(r).toMatchObject({
+      move: { move: 'wait', state: 'waiting', waitingOn: seat('master') },
+    });
+  });
+
+  it('refuses waiting on itself, and on a seat the case does not hold', () => {
+    expect(
+      refused(sayMove(facts(), seat('master'), say({ waitOn: { role: 'master' } }), now)),
+    ).toMatchObject({
+      code: 'CASE_WAIT_TARGET_INVALID',
+    });
+    const bare = facts({ seats: [seat('room_agent'), seat('master')] });
+    expect(
+      refused(sayMove(bare, seat('master'), say({ waitOn: { role: 'owner' } }), now)),
+    ).toMatchObject({
+      code: 'CASE_WAIT_TARGET_INVALID',
+    });
+  });
+
+  it('refuses waiting on and resolving at once, and a follow-up on a resolve', () => {
+    expect(
+      refused(
+        sayMove(
+          facts(),
+          seat('master'),
+          say({ waitOn: { role: 'owner' }, resolve: { outcome: 'x' } }),
+          now,
+        ),
+      ),
+    ).toMatchObject({ code: 'CASE_MOVE_CONFLICT' });
+    expect(
+      refused(
+        sayMove(
+          facts(),
+          seat('master'),
+          say({ resolve: { outcome: 'x' }, followUpAt: '2026-12-04T10:00:00Z' }),
+          now,
+        ),
+      ),
+    ).toMatchObject({ code: 'CASE_MOVE_CONFLICT' });
+  });
+
+  it('an escalation to the owner carries options and a recommendation', () => {
+    const wait = { waitOn: { role: 'owner' as const } };
+    expect(refused(sayMove(facts(), seat('master'), say(wait), now))).toMatchObject({
+      code: 'CASE_ESCALATION_NEEDS_OPTIONS',
+      path: '/options',
+    });
+    const options = [{ label: 'ship it' }, { label: 'hold it' }];
+    expect(refused(sayMove(facts(), seat('master'), say({ ...wait, options }), now))).toMatchObject(
+      {
+        code: 'CASE_ESCALATION_NEEDS_OPTIONS',
+        path: '/recommendation',
+      },
+    );
+    expect(
+      sayMove(facts(), seat('master'), say({ ...wait, options, recommendation: 'ship it' }), now),
+    ).toMatchObject({ move: { state: 'waiting', waitingOn: seat('owner') } });
+  });
+
+  it('refuses a follow-up time that is not in the future', () => {
+    expect(
+      refused(sayMove(facts(), seat('master'), say({ followUpAt: '2026-12-03T10:00:00Z' }), now)),
+    ).toMatchObject({
+      code: 'CASE_FOLLOW_UP_PAST',
+    });
+    expect(
+      sayMove(facts(), seat('master'), say({ followUpAt: '2026-12-03T10:00:01Z' }), now),
+    ).toMatchObject({
+      move: { followUpAt: new Date('2026-12-03T10:00:01Z') },
+    });
+  });
+
+  it('resolving names its outcome, and clears the wait and the follow-up', () => {
+    expect(refused(sayMove(facts(), seat('master'), say({ resolve: {} }), now))).toMatchObject({
+      code: 'CASE_OUTCOME_REQUIRED',
+    });
+    expect(
+      refused(sayMove(facts(), seat('master'), say({ resolve: { outcome: '' } }), now)),
+    ).toMatchObject({
+      code: 'CASE_OUTCOME_REQUIRED',
+    });
+    expect(
+      sayMove(facts(), seat('master'), say({ resolve: { outcome: 'shipped in dev.900' } }), now),
+    ).toEqual({
+      move: {
+        move: 'resolve',
+        state: 'resolved',
+        waitingOn: null,
+        followUpAt: null,
+        outcome: 'shipped in dev.900',
+      },
+    });
+  });
+});
+
+describe('a case waiting on a seat', () => {
+  const waiting = facts({ state: 'waiting', waitingOn: seat('master') });
+
+  it("only the waited-on seat's say moves it", () => {
+    for (const req of [
+      say({
+        as: 'room_agent',
+        waitOn: { role: 'owner' },
+        options: [{ label: 'a' }, { label: 'b' }],
+        recommendation: 'a',
+      }),
+      say({ as: 'room_agent', resolve: { outcome: 'done' } }),
+      say({ as: 'room_agent', followUpAt: '2026-12-04T10:00:00Z' }),
+    ]) {
+      expect(refused(sayMove(waiting, seat('room_agent'), req, now))).toMatchObject({
+        code: 'CASE_NOT_YOURS_TO_MOVE',
+      });
+    }
+  });
+
+  it('another seat may still add to the log, and the case keeps waiting', () => {
+    expect(sayMove(waiting, seat('room_agent'), say({ as: 'room_agent' }), now)).toMatchObject({
+      move: { move: 'say', state: 'waiting', waitingOn: seat('master') },
+    });
+  });
+
+  it('the waited-on seat answers: the case opens, or it waits on another seat, or it resolves', () => {
+    expect(sayMove(waiting, seat('master'), say(), now)).toMatchObject({
+      move: { move: 'say', state: 'open', waitingOn: null },
+    });
+    expect(
+      sayMove(waiting, seat('master'), say({ waitOn: { role: 'room_agent' } }), now),
+    ).toMatchObject({
+      move: { state: 'waiting', waitingOn: seat('room_agent') },
+    });
+    expect(
+      sayMove(waiting, seat('master'), say({ resolve: { outcome: 'done' } }), now),
+    ).toMatchObject({
+      move: { state: 'resolved' },
+    });
+  });
+});

@@ -1,0 +1,250 @@
+/**
+ * The writes of the case conversation record (ISS-1536, REQ-110): open a case, say something in it,
+ * seat another participant. Each runs in one transaction under the case's lock and answers an
+ * outcome: the refusals it names with nothing written, or the case as every face reads it. The
+ * guards are `rules.ts`, who may act is `access.ts`, the reads `read.ts`.
+ */
+
+import {
+  CASE_ROLE_PERMISSION,
+  type CaseRefusal,
+  type CaseView,
+  type JoinCaseRequest,
+  type OpenCaseRequest,
+  type SayCaseRequest,
+} from '@forge/contracts/cases';
+import { eq, inArray } from 'drizzle-orm';
+import { db, type Tx } from '../db/client.js';
+import { caseMessages, caseParticipants, cases } from '../db/schema-cases.js';
+import { projects } from '../db/schema-projects.js';
+import { lockXact } from '../lib/advisory-lock.js';
+import { type CaseActor, caseReader, holdsSeat, permissionOfRole } from './access.js';
+import { caseRowOf, caseView, projectsOfCase, seatOfRow, seatsOf } from './read.js';
+import {
+  type CaseFacts,
+  cannotSayRefusal,
+  notHeldRefusal,
+  notSeatedRefusal,
+  resolvedRefusal,
+  type Seat,
+  sameSeat,
+  sayMove,
+  seatOf,
+  seatTakenRefusal,
+} from './rules.js';
+
+export type CaseOutcome = { ok: true; value: CaseView } | { ok: false; refusals: CaseRefusal[] };
+
+const no = (refusal: CaseRefusal): CaseOutcome => ({ ok: false, refusals: [refusal] });
+
+const notFound = (caseId: string): CaseRefusal => ({
+  code: 'CASE_NOT_FOUND',
+  path: '/caseId',
+  detail: `no case ${caseId} is readable with this credential`,
+});
+
+/** A peer master's project must exist: the foreign key would otherwise answer 500. */
+async function unknownProjects(seats: readonly Seat[]): Promise<Seat | null> {
+  const peers = seats.filter((s) => s.role === 'peer_master');
+  if (peers.length === 0) return null;
+  const found = await db
+    .select({ id: projects.id })
+    .from(projects)
+    .where(inArray(projects.id, [...new Set(peers.map((p) => p.projectId))]));
+  const known = new Set(found.map((f) => f.id));
+  return peers.find((p) => !known.has(p.projectId)) ?? null;
+}
+
+const unknownProjectRefusal = (seat: Seat, path: string): CaseRefusal => ({
+  code: 'CASE_PEER_PROJECT_INVALID',
+  path,
+  detail: `project ${seat.projectId} does not exist: a peer_master names the project it acts for`,
+});
+
+export async function openCase(
+  actor: CaseActor,
+  projectId: string,
+  req: OpenCaseRequest,
+): Promise<CaseOutcome> {
+  const cannot = cannotSayRefusal(req.as);
+  if (cannot) return no(cannot);
+  const opener = seatOf({ role: req.as }, projectId, '/as');
+  if ('refusal' in opener) return no(opener.refusal);
+  const held = await holdsSeat(actor, opener.seat);
+  const notHeld = notHeldRefusal(opener.seat, held, permissionOfRole(req.as) ?? '');
+  if (notHeld) return no(notHeld);
+
+  const seats: Seat[] = [opener.seat];
+  for (const [i, s] of (req.seats ?? []).entries()) {
+    const seat = seatOf(s, projectId, `/seats/${i}`);
+    if ('refusal' in seat) return no(seat.refusal);
+    if (!seats.some((x) => sameSeat(x, seat.seat))) seats.push(seat.seat);
+  }
+  const missing = await unknownProjects(seats);
+  if (missing) return no(unknownProjectRefusal(missing, '/seats'));
+  const now = new Date();
+  if (req.followUpAt && new Date(req.followUpAt).getTime() <= now.getTime()) {
+    return no({
+      code: 'CASE_FOLLOW_UP_PAST',
+      path: '/followUpAt',
+      detail: `followUpAt ${req.followUpAt} is not in the future: name the moment whoever holds the case looks again`,
+    });
+  }
+
+  const id = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(cases)
+      .values({
+        projectId,
+        title: req.title,
+        openedByRole: req.as,
+        followUpAt: req.followUpAt ? new Date(req.followUpAt) : null,
+        lastSeq: 1,
+      })
+      .returning({ id: cases.id });
+    if (!row) throw new Error('cases: the insert of a case returned no row');
+    await tx.insert(caseParticipants).values(seats.map((s) => ({ caseId: row.id, ...s })));
+    await tx.insert(caseMessages).values({
+      caseId: row.id,
+      seq: 1,
+      authorRole: opener.seat.role,
+      authorProjectId: opener.seat.projectId,
+      authorUserId: actor.userId,
+      move: 'say',
+      body: req.message,
+    });
+    return row.id;
+  });
+  const row = await caseRowOf(id);
+  if (!row) throw new Error(`cases: case ${id} vanished after its own commit`);
+  return { ok: true, value: await caseView(row) };
+}
+
+/** The case under its lock, with the facts the guards read; `null` where the caller may not read it. */
+async function lockedFacts(
+  tx: Tx,
+  actor: CaseActor,
+  caseId: string,
+): Promise<{ facts: CaseFacts; lastSeq: number } | null> {
+  await lockXact(tx, 'cases', caseId);
+  const [row] = await tx.select().from(cases).where(eq(cases.id, caseId)).limit(1);
+  if (!row) return null;
+  const seats = (await seatsOf(caseId)).map(seatOfRow);
+  if (!(await caseReader(actor, projectsOfCase(row, seats)))) return null;
+  return {
+    lastSeq: row.lastSeq,
+    facts: {
+      projectId: row.projectId,
+      state: row.state,
+      waitingOn:
+        row.waitingOnRole && row.waitingOnProjectId
+          ? { role: row.waitingOnRole, projectId: row.waitingOnProjectId }
+          : null,
+      seats,
+    },
+  };
+}
+
+/** The refusal in front of every write by a seat: the voice, the seat, the grant, an open case. */
+async function seatRefusal(
+  actor: CaseActor,
+  facts: CaseFacts,
+  as: { role: SayCaseRequest['as']; projectId?: string | undefined },
+): Promise<{ seat: Seat } | { refusal: CaseRefusal }> {
+  const cannot = cannotSayRefusal(as.role);
+  if (cannot) return { refusal: cannot };
+  const seat = seatOf(as, facts.projectId, '/as');
+  if ('refusal' in seat) return seat;
+  const unseated = notSeatedRefusal(facts, seat.seat);
+  if (unseated) return { refusal: unseated };
+  const notHeld = notHeldRefusal(
+    seat.seat,
+    await holdsSeat(actor, seat.seat),
+    CASE_ROLE_PERMISSION[as.role as keyof typeof CASE_ROLE_PERMISSION],
+  );
+  if (notHeld) return { refusal: notHeld };
+  const resolved = resolvedRefusal(facts);
+  if (resolved) return { refusal: resolved };
+  return seat;
+}
+
+export async function sayInCase(
+  actor: CaseActor,
+  caseId: string,
+  req: SayCaseRequest,
+): Promise<CaseOutcome> {
+  const refusal = await db.transaction(async (tx): Promise<CaseRefusal | null> => {
+    const locked = await lockedFacts(tx, actor, caseId);
+    if (!locked) return notFound(caseId);
+    const as = await seatRefusal(actor, locked.facts, { role: req.as, projectId: req.projectId });
+    if ('refusal' in as) return as.refusal;
+    const made = sayMove(locked.facts, as.seat, req, new Date());
+    if ('refusal' in made) return made.refusal;
+    const { move } = made;
+    if (move.waitingOn) {
+      const missing = await unknownProjects([move.waitingOn]);
+      if (missing) return unknownProjectRefusal(missing, '/waitOn');
+    }
+    const seq = locked.lastSeq + 1;
+    await tx.insert(caseMessages).values({
+      caseId,
+      seq,
+      authorRole: as.seat.role,
+      authorProjectId: as.seat.projectId,
+      authorUserId: actor.userId,
+      move: move.move,
+      body: req.body,
+      options: req.options ?? null,
+      recommendation: req.recommendation ?? null,
+    });
+    await tx
+      .update(cases)
+      .set({
+        state: move.state,
+        waitingOnRole: move.waitingOn?.role ?? null,
+        waitingOnProjectId: move.waitingOn?.projectId ?? null,
+        outcome: move.outcome,
+        resolvedAt: move.state === 'resolved' ? new Date() : null,
+        ...(move.followUpAt === undefined ? {} : { followUpAt: move.followUpAt }),
+        lastSeq: seq,
+        updatedAt: new Date(),
+      })
+      .where(eq(cases.id, caseId));
+    return null;
+  });
+  if (refusal) return no(refusal);
+  return readCase(actor, caseId);
+}
+
+export async function joinCase(
+  actor: CaseActor,
+  caseId: string,
+  req: JoinCaseRequest,
+): Promise<CaseOutcome> {
+  const refusal = await db.transaction(async (tx): Promise<CaseRefusal | null> => {
+    const locked = await lockedFacts(tx, actor, caseId);
+    if (!locked) return notFound(caseId);
+    const as = await seatRefusal(actor, locked.facts, { role: req.as, projectId: req.projectId });
+    if ('refusal' in as) return as.refusal;
+    const seat = seatOf(req.seat, locked.facts.projectId, '/seat');
+    if ('refusal' in seat) return seat.refusal;
+    const taken = seatTakenRefusal(locked.facts, seat.seat);
+    if (taken) return taken;
+    const missing = await unknownProjects([seat.seat]);
+    if (missing) return unknownProjectRefusal(missing, '/seat/projectId');
+    await tx.insert(caseParticipants).values({ caseId, ...seat.seat });
+    await tx.update(cases).set({ updatedAt: new Date() }).where(eq(cases.id, caseId));
+    return null;
+  });
+  if (refusal) return no(refusal);
+  return readCase(actor, caseId);
+}
+
+/** One case with its seats and log, `after` keeping only the log past that number; unreadable reads as absent. */
+export async function readCase(actor: CaseActor, caseId: string, after = 0): Promise<CaseOutcome> {
+  const row = await caseRowOf(caseId);
+  if (!row) return no(notFound(caseId));
+  const seats = (await seatsOf(caseId)).map(seatOfRow);
+  if (!(await caseReader(actor, projectsOfCase(row, seats)))) return no(notFound(caseId));
+  return { ok: true, value: await caseView(row, after) };
+}

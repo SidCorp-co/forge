@@ -182,7 +182,7 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:query:environment
     field:param:keyId field:param:messageId field:json:module field:param:relationId
     field:json:pictures field:json:shots field:json:actor field:json:as field:json:service field:json:provider field:param:actionId
-    field:json:shape field:param:ask field:json:topic`,
+    field:json:shape field:param:ask field:json:topic field:param:caseId`,
   'prose a person or an agent writes: a title, a body, a message, a note': words`
     field:json:about field:json:acceptanceCriteria field:json:alt field:json:answer
     field:json:assistantInstructions field:json:assumed field:json:body field:json:brief
@@ -192,6 +192,7 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:observedSteps field:json:plan field:json:plain field:json:prompt field:json:reason
     field:json:releaseNotes field:json:soul field:json:summary field:json:text
     field:json:textContent field:json:title field:json:tldr field:json:why field:json:whereSeen field:json:product
+    field:json:recommendation
     field:json:raw field:json:localGuide field:json:skillMd field:json:decision field:json:recheckWhen
     field:json:suggestion field:json:evidence field:json:emoji field:json:name field:json:role
     field:json:displayName field:json:shortName field:json:request field:json:account
@@ -205,6 +206,7 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
   'a structured part of a record core validates and stores; it admits nobody': words`
     field:json:releaseVisual field:json:other field:json:output field:json:answers field:json:artifact field:json:attachments
     field:json:duties field:json:outsideBot field:json:ruling
+    field:json:resolve field:json:seat field:json:seats field:json:waitOn
     field:json:awaitsDesign field:json:awaitsMerge field:json:bindings field:json:block field:json:blocker
     field:json:build field:json:capabilities field:json:carried field:json:carry field:json:category field:json:shippedIn
     field:json:changes field:json:checklist field:json:checkpoint field:json:checks field:json:reruns
@@ -244,6 +246,7 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:door field:json:mode field:json:acts field:json:attach`,
   'a time, a version or a time zone': words`
     field:json:agentVersion field:json:dueAt field:json:dueBy field:json:expectedEditedAt
+    field:json:followUpAt
     field:json:expiresAt field:json:minVersion field:json:parkDeadlineAt field:json:readAt
     field:json:readWhen field:json:timeZone field:json:until field:json:validUntil
     field:json:startedAt field:json:version field:json:corrects field:query:tz

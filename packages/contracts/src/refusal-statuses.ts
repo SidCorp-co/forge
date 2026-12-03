@@ -5,6 +5,7 @@ import { AGREEMENT_REFUSAL_STATUSES } from "./agreements.js";
 import { ATTACHMENT_REFUSAL_STATUSES } from "./attachments.js";
 import { AUTH_REFUSAL_STATUSES } from "./auth.js";
 import { BOX_REFUSAL_STATUSES } from "./boxes.js";
+import { CASE_REFUSAL_STATUSES } from "./cases.js";
 import { BODY_REFUSAL_STATUSES } from "./body.js";
 import { CHAT_PROPOSAL_REFUSAL_STATUSES } from "./chat-proposals.js";
 import { CHECK_RUN_REFUSAL_STATUSES } from "./check-runs.js";
@@ -111,6 +112,7 @@ const DECLARED: ReadonlyArray<
 	PLUGIN_ARCHIVE_REFUSAL_STATUSES,
 	PREVIEW_REFUSAL_STATUSES,
 	BOX_REFUSAL_STATUSES,
+	CASE_REFUSAL_STATUSES,
 	RECORDING_REFUSAL_STATUSES,
 	RECORD_EVENT_REFUSAL_STATUSES,
 	ROOM_REFUSAL_STATUSES,

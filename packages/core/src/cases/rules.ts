@@ -1,0 +1,251 @@
+/**
+ * The guards of the case conversation record (ISS-1536, REQ-110), as pure functions over what the
+ * service read: who a say is made as, whether that seat is on the case and held by the caller, what
+ * a resolved or waiting case lets through, and what a move must carry. Every refusal is named; the
+ * service answers the first with nothing written.
+ */
+
+import {
+  CASE_SPEAKING_ROLES,
+  type CaseRefusal,
+  type CaseRole,
+  type CaseSeat,
+  type CaseState,
+  type SayCaseRequest,
+} from '@forge/contracts/cases';
+
+/** A seat as the case holds it: the role and the project it acts for. */
+export interface Seat {
+  role: CaseRole;
+  projectId: string;
+}
+
+/** What a guard reads of a case. */
+export interface CaseFacts {
+  projectId: string;
+  state: CaseState;
+  waitingOn: Seat | null;
+  seats: readonly Seat[];
+}
+
+const refusal = (code: CaseRefusal['code'], path: string, detail: string): CaseRefusal => ({
+  code,
+  path,
+  detail,
+});
+
+export const sameSeat = (a: Seat, b: Seat): boolean =>
+  a.role === b.role && a.projectId === b.projectId;
+
+export const seatName = (s: Seat): string => `${s.role} of project ${s.projectId}`;
+
+/**
+ * The seat a request names: a peer master acts for the project it names, which is never the case's
+ * own (that is the master), and every other role acts for the case's project, so naming another
+ * project for it is refused rather than read as the case's.
+ */
+export function seatOf(
+  seat: CaseSeat,
+  caseProjectId: string,
+  path: string,
+): { seat: Seat } | { refusal: CaseRefusal } {
+  if (seat.role === 'peer_master') {
+    if (!seat.projectId) {
+      return {
+        refusal: refusal(
+          'CASE_PEER_PROJECT_INVALID',
+          `${path}/projectId`,
+          "a peer_master seat names the project it acts for: another project than the case's own",
+        ),
+      };
+    }
+    if (seat.projectId === caseProjectId) {
+      return {
+        refusal: refusal(
+          'CASE_PEER_PROJECT_INVALID',
+          `${path}/projectId`,
+          "the case's own project's master is the master seat: a peer_master names another project",
+        ),
+      };
+    }
+    return { seat: { role: 'peer_master', projectId: seat.projectId } };
+  }
+  if (seat.projectId !== undefined && seat.projectId !== caseProjectId) {
+    return {
+      refusal: refusal(
+        'CASE_PEER_PROJECT_INVALID',
+        `${path}/projectId`,
+        `a ${seat.role} seat acts for the case's own project ${caseProjectId}; only a peer_master names another project`,
+      ),
+    };
+  }
+  return { seat: { role: seat.role, projectId: caseProjectId } };
+}
+
+/** The asker has no voice of its own: it speaks through the room agent. */
+export function cannotSayRefusal(role: CaseRole): CaseRefusal | null {
+  if ((CASE_SPEAKING_ROLES as readonly string[]).includes(role)) return null;
+  return refusal(
+    'CASE_ROLE_CANNOT_SAY',
+    '/as',
+    `the ${role} speaks only through the room agent; say as ${CASE_SPEAKING_ROLES.join(', ')}`,
+  );
+}
+
+export function notSeatedRefusal(facts: CaseFacts, as: Seat): CaseRefusal | null {
+  if (facts.seats.some((s) => sameSeat(s, as))) return null;
+  return refusal(
+    'CASE_SAYER_NOT_PARTICIPANT',
+    '/as',
+    `${seatName(as)} is not on this case: its seats are ${facts.seats.map(seatName).join('; ')}. Join the case first, as a seat it holds`,
+  );
+}
+
+export function notHeldRefusal(as: Seat, held: boolean, permission: string): CaseRefusal | null {
+  if (held) return null;
+  return refusal(
+    'CASE_ROLE_NOT_HELD',
+    '/as',
+    `saying as ${seatName(as)} needs ${permission} on project ${as.projectId}, which this caller does not hold`,
+  );
+}
+
+export function resolvedRefusal(facts: CaseFacts): CaseRefusal | null {
+  if (facts.state !== 'resolved') return null;
+  return refusal(
+    'CASE_RESOLVED',
+    '',
+    'this case is resolved: it takes no say, no wait and no new seat. Open a new case for a new need',
+  );
+}
+
+/** What the case becomes when a say lands. */
+export interface Move {
+  move: 'say' | 'wait' | 'resolve';
+  state: CaseState;
+  waitingOn: Seat | null;
+  /** The new follow-up time, `null` to clear it, `undefined` to keep it. */
+  followUpAt: Date | null | undefined;
+  outcome: string | null;
+}
+
+/**
+ * The guards of a say on a case that is not resolved, then the move it makes. While the case waits
+ * on a seat, only that seat's say moves it; any other seat's say is appended and moves nothing.
+ */
+export function sayMove(
+  facts: CaseFacts,
+  as: Seat,
+  req: SayCaseRequest,
+  now: Date,
+): { move: Move } | { refusal: CaseRefusal } {
+  if (req.waitOn && req.resolve) {
+    return {
+      refusal: refusal(
+        'CASE_MOVE_CONFLICT',
+        '/resolve',
+        'a message either waits on a seat or resolves the case, not both',
+      ),
+    };
+  }
+  if (req.resolve && req.followUpAt) {
+    return {
+      refusal: refusal(
+        'CASE_MOVE_CONFLICT',
+        '/followUpAt',
+        'a resolved case has no follow-up time: leave followUpAt out when resolving',
+      ),
+    };
+  }
+  const moves = Boolean(req.waitOn || req.resolve || req.followUpAt);
+  if (facts.waitingOn && moves && !sameSeat(facts.waitingOn, as)) {
+    return {
+      refusal: refusal(
+        'CASE_NOT_YOURS_TO_MOVE',
+        req.waitOn ? '/waitOn' : req.resolve ? '/resolve' : '/followUpAt',
+        `this case waits on the ${seatName(facts.waitingOn)}: only that seat's say moves it. Say without waitOn, resolve or followUpAt to add to the log`,
+      ),
+    };
+  }
+  if (req.followUpAt && new Date(req.followUpAt).getTime() <= now.getTime()) {
+    return {
+      refusal: refusal(
+        'CASE_FOLLOW_UP_PAST',
+        '/followUpAt',
+        `followUpAt ${req.followUpAt} is not in the future: name the moment whoever holds the case looks again`,
+      ),
+    };
+  }
+  if (req.resolve) {
+    if (!req.resolve.outcome) {
+      return {
+        refusal: refusal(
+          'CASE_OUTCOME_REQUIRED',
+          '/resolve/outcome',
+          'resolving names its outcome: what the case came to, in a sentence the room agent can give the person',
+        ),
+      };
+    }
+    return {
+      move: {
+        move: 'resolve',
+        state: 'resolved',
+        waitingOn: null,
+        followUpAt: null,
+        outcome: req.resolve.outcome,
+      },
+    };
+  }
+  if (req.waitOn) {
+    const target = seatOf(req.waitOn, facts.projectId, '/waitOn');
+    if ('refusal' in target) return target;
+    if (sameSeat(target.seat, as)) {
+      return {
+        refusal: refusal('CASE_WAIT_TARGET_INVALID', '/waitOn', 'a seat cannot wait on itself'),
+      };
+    }
+    if (!facts.seats.some((s) => sameSeat(s, target.seat))) {
+      return {
+        refusal: refusal(
+          'CASE_WAIT_TARGET_INVALID',
+          '/waitOn',
+          `${seatName(target.seat)} is not on this case: add it first (POST participants), then wait on it`,
+        ),
+      };
+    }
+    if (target.seat.role === 'owner' && (!req.options || !req.recommendation)) {
+      return {
+        refusal: refusal(
+          'CASE_ESCALATION_NEEDS_OPTIONS',
+          req.options ? '/recommendation' : '/options',
+          'waiting on the owner carries options (at least two, each a label) and a recommendation: the owner decides from them',
+        ),
+      };
+    }
+    return {
+      move: {
+        move: 'wait',
+        state: 'waiting',
+        waitingOn: target.seat,
+        followUpAt: req.followUpAt ? new Date(req.followUpAt) : undefined,
+        outcome: null,
+      },
+    };
+  }
+  const answered = facts.waitingOn !== null && sameSeat(facts.waitingOn, as);
+  return {
+    move: {
+      move: 'say',
+      state: answered ? 'open' : facts.state,
+      waitingOn: answered ? null : facts.waitingOn,
+      followUpAt: req.followUpAt ? new Date(req.followUpAt) : undefined,
+      outcome: null,
+    },
+  };
+}
+
+/** A new seat: not already on the case. */
+export function seatTakenRefusal(facts: CaseFacts, seat: Seat): CaseRefusal | null {
+  if (!facts.seats.some((s) => sameSeat(s, seat))) return null;
+  return refusal('CASE_SEAT_TAKEN', '/seat', `${seatName(seat)} is already on this case`);
+}

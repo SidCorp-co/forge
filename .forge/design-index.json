@@ -332,6 +332,10 @@
   "REQ-104": {
    "title": "A project names the sources it learns from first, and agents consult them before researching from zero",
    "status": "agreed"
+  },
+  "REQ-110": {
+   "title": "A master works a case with the room agent, the owner and outside clients in one conversation",
+   "status": "draft"
   }
  },
  "workflows": {

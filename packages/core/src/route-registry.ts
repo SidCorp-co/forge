@@ -1,6 +1,4 @@
-// The one route-mount registry: every module's routers, from its heavy face (routes.ts), mounted in
-// the order Hono matches them, which is load-bearing: a router's `use('*')` gates every later one.
-
+// The one route-mount registry: every module's routers, mounted in the order Hono matches them, which is load-bearing: a router's `use('*')` gates every later one.
 import type { Hono } from 'hono';
 import { orgActivityRoutes } from './activity/routes.js';
 import { adminAggregateRoutes, adminAlertRoutes, adminRoutes } from './admin/routes.js';
@@ -25,6 +23,7 @@ import {
 } from './auth/routes.js';
 import { automationRoutes } from './automation/routes.js';
 import { boxRoutes, projectBoxRoutes } from './boxes/routes.js';
+import { caseRoutes } from './cases/index.js';
 import { cleanupIssueRoutes, cleanupProjectRoutes } from './cleanup/index.js';
 import {
   commentRoutes,
@@ -414,6 +413,7 @@ function mountIssueAndJobRoutes(app: Hono<{ Variables: RequestIdVars }>): void {
   app.route('/api/previews', previewRoutes);
   app.route('/api/projects', projectBoxRoutes);
   app.route('/api/boxes', boxRoutes);
+  app.route('/api', caseRoutes);
   app.route('/api/recordings', recordingRoutes);
   app.route('/api/rooms', roomRoutes);
   app.on('POST', '/api/body/preview', BODY_PREVIEW_NEEDS_NO_PERMISSION);
