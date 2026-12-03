@@ -18,17 +18,19 @@ function insecureAllowed(issuer: URL): boolean {
 }
 
 /** A provider's token-endpoint refusal (`invalid_client`, `invalid_grant`, ...), named by its error code. */
-export class ProviderRefusal extends Error {
-  constructor(
-    readonly code: string,
-    provider: string,
-    description?: string,
-  ) {
-    super(
+export function providerRefusal(code: string, provider: string, description?: string): Error {
+  return Object.assign(
+    new Error(
       `oidc: provider ${provider} refused the token request: ${code}${description ? ` (${description})` : ''}`,
-    );
-    this.name = 'ProviderRefusal';
-  }
+    ),
+    { oidcRefusalCode: code },
+  );
+}
+
+/** The provider error code a failure carries, or null where it is not a provider's refusal. */
+export function providerRefusalCode(err: unknown): string | null {
+  const code = (err as { oidcRefusalCode?: unknown } | null)?.oidcRefusalCode;
+  return typeof code === 'string' ? code : null;
 }
 
 /** application/x-www-form-urlencoded encoding of one value: A-Za-z0-9 * - . _ stay as they are. */
@@ -120,7 +122,7 @@ async function finish(cfg: ProviderConfig, args: LoginFinish): Promise<OAuthIden
     });
   } catch (err) {
     if (err instanceof client.ResponseBodyError) {
-      throw new ProviderRefusal(err.error, cfg.id, err.error_description);
+      throw providerRefusal(err.error, cfg.id, err.error_description);
     }
     throw err;
   }

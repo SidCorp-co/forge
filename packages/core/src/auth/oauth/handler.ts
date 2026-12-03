@@ -23,7 +23,7 @@ import {
   type ProviderConfig,
   type ProviderId,
 } from '../../integrations/identity/index.js';
-import { ProviderRefusal } from '../../integrations/identity/oidc.js';
+import { providerRefusalCode } from '../../integrations/identity/oidc.js';
 import { env } from '../../lib/env.js';
 import { logger } from '../../lib/logger.js';
 import { invalid } from '../../middleware/zod-validator.js';
@@ -238,9 +238,10 @@ export async function handleCallback(c: Context, providerId: ProviderId, query: 
       checks: { state: payload.s, nonce: payload.n, codeVerifier: payload.v },
     });
   } catch (err) {
-    if (!(err instanceof ProviderRefusal)) throw err;
-    logger.warn({ provider: providerId, code: err.code }, 'oauth: token endpoint refused');
-    return oauthErrorRedirect(c, 'provider_error', err.code);
+    const refused = providerRefusalCode(err);
+    if (refused === null) throw err;
+    logger.warn({ provider: providerId, code: refused }, 'oauth: token endpoint refused');
+    return oauthErrorRedirect(c, 'provider_error', refused);
   }
 
   const appBase = env.APP_BASE_URL.replace(/\/+$/, '');

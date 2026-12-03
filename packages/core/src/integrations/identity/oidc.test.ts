@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { SignJWT } from 'jose';
 import { afterEach, describe, expect, it } from 'vitest';
-import { oidcProvider, ProviderRefusal } from './oidc.js';
+import { oidcProvider, providerRefusalCode } from './oidc.js';
 import type { ProviderConfig } from './types.js';
 
 const CLIENT_ID = 'cli_test';
@@ -165,13 +165,12 @@ describe('oidc token endpoint client authentication', () => {
   });
 
   it.each(['invalid_client', 'invalid_grant'])(
-    'a token-endpoint %s refusal is a named ProviderRefusal, not a bare failure',
+    'a token-endpoint %s refusal carries its provider error code, not a bare failure',
     async (code) => {
       const i = await fakeIssuer(['client_secret_basic'], 'basic', `refuse-${code}`, code);
       open.push(i.server);
       const err = await signIn(i, `oidc-refuse-${code}`).catch((e: unknown) => e);
-      expect(err).toBeInstanceOf(ProviderRefusal);
-      expect((err as ProviderRefusal).code).toBe(code);
+      expect(providerRefusalCode(err)).toBe(code);
     },
   );
 });

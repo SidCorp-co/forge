@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { oidcProvider } from '../../integrations/identity/index.js';
-import { ProviderRefusal } from '../../integrations/identity/oidc.js';
+import { providerRefusal } from '../../integrations/identity/oidc.js';
 import { handleCallback } from './handler.js';
 import { signState } from './state.js';
 
@@ -29,7 +29,7 @@ async function callback(finishError: unknown) {
 
 describe('a token-endpoint refusal at the callback', () => {
   it.each(['invalid_client', 'invalid_grant'])('%s redirects to /login naming it', async (code) => {
-    const res = await callback(new ProviderRefusal(code, 'oidc'));
+    const res = await callback(providerRefusal(code, 'oidc'));
     expect(res.status).toBe(302);
     const loc = new URL(res.headers.get('location') ?? '');
     expect(loc.pathname).toBe('/login');
