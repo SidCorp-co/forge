@@ -8,9 +8,11 @@
  * - a criterion whose newest verdict is `short` holds the close like none, by a release and by a direct
  *   close, and so does a verdict a reopen after it voided, whatever it said; the refusal advises the real verdict door;
  * - the release page names an issue its cut left at `awaiting_release`, with the refusal's code and reason;
- * - an owner's decision with a pending `until` holds the close for every unjudged criterion even
- *   when its text names none, a judged criterion does not, a code-property criterion owes no running
- *   build, and a criterion with no recorded class is read as live.
+ * - the guard is an ALLOW-LIST: a close passes only where every live criterion has a `pass` after the
+ *   issue's latest reopen (or the holder moved it out) and nothing is pending on the issue, so none,
+ *   `short`, `skipped`, `fail`, a verdict a reopen voided, and a pending decision (naming a criterion
+ *   or not, over unjudged or fully passed criteria) all hold, each by a release and a direct close;
+ *   a code-property criterion owes no running build, and one with no recorded class is read as live.
  *
  * @direct-test-of packages/core/src/issues/close-live-unmet.ts
  * @direct-test-of packages/core/src/issues/close-in-scope.ts
@@ -256,22 +258,7 @@ describe('no close passes over a live criterion nobody judged (ISS-1538)', () =>
     expect(held[0]?.reason).toContain('criterion 2');
   });
 
-  it('a skipped judged after the last reopen is met, a short before it is not', async () => {
-    const id = await landed(['orders list the store', 'orders sort by store']);
-    await judgedShort(id, 1);
-    await reopened(id);
-    await rows(sql`
-      INSERT INTO criterion_verdicts (criterion_id, issue_id, verdict, reason, author_agency, identity_kind, commit_sha)
-      SELECT id, issue_id, 'skipped', 'not applicable here', 'agent', 'commit', ${SHA}
-        FROM issue_criteria WHERE issue_id = ${id} AND n = 2 AND retired_at IS NULL`);
-
-    const r = await recordRelease([id], '0.46.0');
-    expect(r.closed).toEqual([]);
-    expect(r.failed[0]?.reason).toContain('criterion 1');
-    expect(r.failed[0]?.reason).not.toContain('criterion 2');
-  });
-
-  it('a verdict a reopen voided is no verdict: pass, short and fail all hold a release and a direct close under a pending decision, and fresh post-reopen verdicts close it', async () => {
+  it('a verdict a reopen voided is no verdict: pass, short and fail all hold a release and a direct close under a pending decision, and fresh post-reopen passes leave only the decision holding it', async () => {
     const id = await landed(['orders list the store', 'orders sort by store', 'it pages']);
     await passed(id, 1);
     await judgedShort(id, 2);
@@ -304,10 +291,12 @@ describe('no close passes over a live criterion nobody judged (ISS-1538)', () =>
     for (const n of [1, 2, 3]) expect(r.failed[0]?.reason).toContain(`criterion ${n}`);
     expect(await statusOf(id)).toBe('awaiting_release');
 
+    // fresh post-reopen passes clear the criteria, and the decision still pending holds the whole issue
     for (const n of [1, 2, 3]) await passed(id, n);
-    const closed = await recordRelease([id], '0.48.0');
-    expect(closed.closed).toEqual([id]);
-    expect(await statusOf(id)).toBe('closed');
+    const still = await recordRelease([id], '0.48.0');
+    expect(still.closed).toEqual([]);
+    expect(still.failed[0]?.reason).toContain('pending on the whole issue');
+    expect(await statusOf(id)).toBe('awaiting_release');
   });
 
   it('an issue never reopened with a standing pass closes as before', async () => {
@@ -316,4 +305,123 @@ describe('no close passes over a live criterion nobody judged (ISS-1538)', () =>
     const r = await recordRelease([id], '0.49.0');
     expect(r.closed).toEqual([id]);
   });
+});
+
+const judged = (issueId: string, n: number, verdict: string) =>
+  rows(sql`
+    INSERT INTO criterion_verdicts (criterion_id, issue_id, verdict, reason, author_agency, identity_kind, commit_sha)
+    SELECT id, issue_id, ${verdict}, 'recorded on the build', 'agent', 'commit', ${SHA}
+      FROM issue_criteria WHERE issue_id = ${issueId} AND n = ${n} AND retired_at IS NULL`);
+
+const decide = async (id: string, text: string) =>
+  ok(
+    await call('owner', 'POST', `/api/issues/${id}/events`, {
+      kind: 'decision',
+      contract: 1,
+      fields: [
+        { key: 'decision', value: text },
+        { key: 'why', value: 'the owner wants it seen live' },
+        { key: 'until', value: 'the owner has looked at the live build' },
+      ],
+    }),
+    201,
+  );
+
+let version = 60;
+/** The same fixture twice, one closed by a release and one directly: both must hold, naming `named`. */
+async function holdsBoth(build: () => Promise<string>, named: string[]): Promise<void> {
+  const direct = await build();
+  const refused = await close(direct);
+  expect(refused.status).toBe(422);
+  const body = JSON.stringify(refused.json);
+  expect(body).toContain('CLOSE_LIVE_CRITERION_UNMET');
+  for (const n of named) expect(body).toContain(n);
+  expect(await statusOf(direct)).toBe('awaiting_release');
+  const viaRelease = await build();
+  version += 1;
+  const r = await recordRelease([viaRelease], `0.${version}.0`);
+  expect(r.closed).toEqual([]);
+  expect(r.failed.map((f) => f.id)).toEqual([viaRelease]);
+  for (const n of named) expect(r.failed[0]?.reason).toContain(n);
+  expect(await statusOf(viaRelease)).toBe('awaiting_release');
+}
+
+/** The same fixture twice: a release and a direct close both let it through. */
+async function closesBoth(build: () => Promise<string>): Promise<void> {
+  const direct = await build();
+  const refused = await close(direct);
+  expect(JSON.stringify(refused.json)).not.toContain('CLOSE_LIVE_CRITERION_UNMET');
+  expect(await statusOf(direct)).toBe('closed');
+  const viaRelease = await build();
+  version += 1;
+  expect((await recordRelease([viaRelease], `0.${version}.0`)).closed).toEqual([viaRelease]);
+}
+
+describe('the close is an allow-list: each past hole, by a release and a direct close (ISS-1538)', () => {
+  it('a pending decision naming no criterion number holds the whole issue, passed criteria included', () =>
+    holdsBoth(async () => {
+      const id = await landed(['orders list the store']);
+      await passed(id, 1);
+      await decide(id, 'hold the live run until the owner has looked');
+      return id;
+    }, ['pending on the whole issue']));
+
+  it('a decision naming a criterion number in prose holds the issue the same', () =>
+    holdsBoth(async () => {
+      const id = await landed(['orders list the store', 'orders sort by store']);
+      await passed(id, 1);
+      await decide(id, 'criterion 2 is held; see criteria 1 and 2 in the thread');
+      return id;
+    }, ['criterion 2', 'pending on the whole issue']));
+
+  it('a short holds with no decision at all', () =>
+    holdsBoth(async () => {
+      const id = await landed(['orders list the store']);
+      await judged(id, 1, 'short');
+      return id;
+    }, ['criterion 1', '`short`']));
+
+  it('a pass, short or fail at or before the latest reopen is void', () =>
+    holdsBoth(async () => {
+      const id = await landed(['orders list the store', 'orders sort by store', 'it pages']);
+      await passed(id, 1);
+      await judged(id, 2, 'short');
+      await judged(id, 3, 'fail');
+      await reopened(id);
+      return id;
+    }, ['criterion 1', 'criterion 2', 'criterion 3']));
+
+  it('a skipped under a pending decision holds, and a skipped alone holds', async () => {
+    await holdsBoth(async () => {
+      const id = await landed(['orders list the store']);
+      await judged(id, 1, 'skipped');
+      await decide(id, 'hold the live run until the owner has looked');
+      return id;
+    }, ['criterion 1', '`skipped`']);
+    await holdsBoth(async () => {
+      const id = await landed(['orders list the store']);
+      await judged(id, 1, 'skipped');
+      return id;
+    }, ['criterion 1', '`skipped`']);
+  });
+
+  it('an open question on the issue holds it though every criterion passed', () =>
+    holdsBoth(async () => {
+      const id = await landed(['orders list the store']);
+      await passed(id, 1);
+      await rows(sql`
+        INSERT INTO agent_questions (id, project_id, issue_id, status, blocker_kind, steps)
+        VALUES (${randomUUID()}, ${projectId}, ${id}, 'open', 'human', '[]'::jsonb)`);
+      return id;
+    }, ['pending on the whole issue']));
+
+  it('every live criterion passed after the reopen, and nothing pending, closes', () =>
+    closesBoth(async () => {
+      const id = await landed(['orders list the store', 'orders sort by store']);
+      await passed(id, 1);
+      await reopened(id);
+      await passed(id, 1);
+      await passed(id, 2);
+      return id;
+    }));
 });

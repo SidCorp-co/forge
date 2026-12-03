@@ -66,7 +66,7 @@ export const ISSUE_TRANSITION_REFUSAL_CODES = [
 	"CLOSE_ONLY_BY_RELEASE",
 	/** A close leaving a criterion it did not meet with no destination named for it. */
 	"CLOSE_CRITERION_UNPLACED",
-	/** A close of an issue with a live criterion no verdict stands on, or one a pending decision holds unrun (ISS-1538). */
+	/** A close of an issue with a live criterion that has no standing `pass`, or with a pending decision, open question or waiting reason on it: an allow-list, so any other verdict (a `skipped` included) holds (ISS-1538). */
 	"CLOSE_LIVE_CRITERION_UNMET",
 	/** A close of an issue whose criteria text holds words and no live criterion was read from it (ISS-1380). */
 	"CLOSE_CRITERIA_TEXT_UNREAD",

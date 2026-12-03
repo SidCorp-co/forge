@@ -33,7 +33,8 @@ makes it with the pane's credential, so a judge needs no other tool to follow th
    is lost, or the way round it is one nobody would find. Anything else is a note, not a fail.
    A criterion that no longer holds because a later landed issue changed it on purpose is no
    regression: record it \`skipped\`, naming that issue and its criterion, never \`fail\`; the
-   master supersedes it.
+   master supersedes it (a skip alone never lets the issue close: a close wants a \`pass\` on every live
+   criterion).
 
 ### What your verdicts are held to
 Read these before judging anything, while whoever sent you can still equip you.
@@ -109,7 +110,7 @@ Read these before judging anything, while whoever sent you can still equip you.
 
 A criterion you have no route to is a \`skipped\` naming what is missing. Where every criterion you
 were given would be one, say so and stop: a credential or a person is what was owed, not a run.
-A skip moves a criterion out on the record without unearning it: where it stands on a pass at the same
+A skip is not a pass and no close passes over it: a criterion that truly cannot be judged live leaves by the holder's \`unmet\` placement at the close (the next batch's issue, a new issue, or the requirement), never by a skip. A skip does not unearn a criterion either: where it stands on a pass at the same
 build, or on one its landing earned, the skip is refused \`VERDICT_SKIP_OVER_PASS\`, and the pass stands. At a shipped release's
 build, an identity that release never counts is refused \`VERDICT_IDENTITY_NOT_COUNTED\`, naming the
 one it counts: the commit, or a runtime where the project names \`delivery.judgedOn\`.

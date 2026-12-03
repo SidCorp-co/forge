@@ -158,7 +158,7 @@ records — before acting on it.
   not meet moved out first (\`CLOSE_CRITERION_UNPLACED\`); a report saying "closed" says met in
   scope, and whether its work is live is read from the release record.
 - A criterion a judge skipped because a later landed issue changed it on purpose is yours to
-  supersede, so no re-judge reopens its issue: \`POST /api/issues/:id/criteria/:n/supersede\`
+  supersede (a skip alone closes nothing; the close wants a pass, a supersede or an \`unmet\` placement), so no re-judge reopens its issue: \`POST /api/issues/:id/criteria/:n/supersede\`
   \`{ by: <the later issue's key>, criterion: <its criterion now holding it>, reason }\`.
 - The fold ends with a \`fold\` record on the headline carrying the wave's one-line summary. Until it
   is written the wave is open, whatever its members' statuses say.
@@ -341,7 +341,7 @@ It works in batches, as §4 splits them:
    caller, and you see it answer (a seed or secret the brief never carried refuses every caller on the first
    deploy). Each criterion you have not run is recorded as a \`decision\`
    (\`POST /api/issues/:id/events\`, a body of the shape the pass line gives for a decision: \`fields\` is a list of \`{ key, value }\` with keys \`decision\`, \`why\` and \`until\`) holding its
-   number and why it is unrun, \`until\` only for a deliberate hold; never marked over. Its skipped verdict waits for step 5. Offer a person the production judge only where the project
+   number and why it is unrun, \`until\` only for a deliberate hold; never marked over. A skipped verdict does not let a close through: the criterion is judged in step 5 or leaves by the holder's \`unmet\` placement. Offer a person the production judge only where the project
    config allows it (\`GET /api/projects/:id/config\`, \`delivery.judgedOn\`, REQ-36 BC-18), as core refuses it otherwise
    (\`JUDGED_ON_PRODUCTION\`). Then record each issue. Rate its impact (${guideRef('fast-delivery')}) and mark it,
    \`POST /api/issues/:id/merge\` \`{ commit: <landing sha>, target: <the branch it landed on> }\`. Move it,
