@@ -6,7 +6,7 @@
 
 import { scrubLogText } from '@forge/observability';
 import type { MessageRule, RuleBreak } from './contract.js';
-import { UUID_RE } from './issue-tokens.js';
+import { ISSUE_KEY_SEGMENT_RE, UUID_RE } from './issue-tokens.js';
 
 const OPTION_LINE_RE = /^\s*\d+(-\d+)?\s*[.)]/;
 const one = (why: string, quote: string | null = null): RuleBreak[] => [{ why, quote }];
@@ -169,7 +169,7 @@ const ISSUE_NAV_RE =
 export const ISSUE_LINK_SHAPE: MessageRule = {
   id: 'issue-link-shape',
   shape:
-    'an issue link reads <base>/projects/<slug>/issues/<documentId> — the documentId a UUID, never a hash route and never an issue key or number in the path — behind words of your own, [what it is](<link>), so no room reads the id',
+    'an issue link reads <base>/projects/<slug>/issues/<documentId> — the id a UUID or the issue key (the web opens either), never a hash route or a bare number — behind words of your own, [what it is](<link>), so no room reads the id',
   example: 'The CSV export fix is in; the tracker has the issue with its link.',
   needs: [],
   check: (text) => {
@@ -182,7 +182,7 @@ export const ISSUE_LINK_SHAPE: MessageRule = {
           quote: whole,
           why: `the link is a hash route the web does not serve — write ${want} (\`forge issue ISS-n\` prints the documentId)`,
         });
-      } else if (!UUID_RE.test(segment)) {
+      } else if (!UUID_RE.test(segment) && !ISSUE_KEY_SEGMENT_RE.test(segment)) {
         breaks.push({
           quote: whole,
           why: `the link ends in "${segment}", which is not the issue's documentId — write ${want} (\`forge issue ISS-n\` prints it)`,

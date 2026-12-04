@@ -1,0 +1,1 @@
+**A link to an issue by its key passes the link rule.** A web-base link ending in the issue key is read as a link the web opens, a hash route and a bare number are still refused, and a bare key in prose stays refused.

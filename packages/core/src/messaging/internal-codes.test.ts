@@ -212,3 +212,32 @@ describe('internalCodesIn: a URL on the deployment’s own web base (ISS-1567)',
     }
   });
 });
+
+// ISS-1567 c4: the screen passed an own-base link with the issue key in its path while the link rule
+// still refused it ("never an issue key in the path"), so only the uuid form passed both. Both rules
+// now read the key form as a link the web opens (ISS-1160); a hash route and a bare number stay refused.
+describe('ISSUE_LINK_SHAPE: an own-base link by issue key passes whole (ISS-1567)', () => {
+  const BASE = 'https://forge-dev.sidcorp.co';
+  const prefixes = keyPrefixesOf([], []);
+  const key = `${BASE}/projects/gwork/issues/ISS-351`;
+  const run = async (text: string) => {
+    const { ISSUE_LINK_SHAPE } = await import('./text-rules.js');
+    return ISSUE_LINK_SHAPE.check(text, {} as never);
+  };
+
+  it('passes the key form, the uuid form and the screen together', async () => {
+    expect(await run(`[the item](${key})`)).toEqual([]);
+    expect(
+      await run(`Open ${BASE}/projects/gwork/issues/62cf7301-4edc-41bc-835c-520ca58c5346`),
+    ).toEqual([]);
+    expect(internalCodesIn(`[the item](${key})`, prefixes, BASE)).toEqual([]);
+  });
+
+  it('keeps refusing a hash route and a bare number in the path, and a bare key in prose', async () => {
+    expect((await run(`${BASE}/#/projects/gwork/issues/ISS-351`)).length).toBe(1);
+    expect((await run(`${BASE}/projects/gwork/issues/351`)).length).toBe(1);
+    expect(internalCodesIn(`Open ${key}, that is ISS-351.`, prefixes, BASE)).toEqual([
+      { kind: 'issue key', quote: 'ISS-351' },
+    ]);
+  });
+});

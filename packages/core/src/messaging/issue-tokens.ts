@@ -10,6 +10,9 @@ export function issueTokenRe(prefixes: readonly string[]): RegExp {
   return new RegExp(`\\b(${[...new Set(alts)].join('|')})-(\\d{1,6})\\b`, 'gi');
 }
 
+/** An issue's display key as a link path holds it (`ISS-1561`): the web opens an issue by it too (ISS-1160). */
+export const ISSUE_KEY_SEGMENT_RE = /^[A-Za-z][A-Za-z0-9]{0,9}-\d{1,6}$/;
+
 /** An issue's documentId: any uuid, as the column holds it. */
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -26,7 +29,7 @@ export function extractIssueClaims(reply: string, prefixes: readonly string[] = 
     const id = m[1] as string;
     if (UUID_RE.test(id)) {
       if (!urlIds.includes(id)) urlIds.push(id);
-    } else if (!malformedUrlIds.includes(id)) {
+    } else if (!ISSUE_KEY_SEGMENT_RE.test(id) && !malformedUrlIds.includes(id)) {
       malformedUrlIds.push(id);
     }
   }
