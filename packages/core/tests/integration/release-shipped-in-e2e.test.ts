@@ -249,7 +249,12 @@ describe('a mark that says when its commit landed (ISS-1226)', () => {
   /** An issue at the gate, filed `filedAgo` minutes ago, carrying no mark yet. */
   async function unmarked(filedAgo: number, judged = false): Promise<string> {
     // a release closes only an issue whose live criterion passed (ISS-1583): `judged` records one
-    const id = await fx.insertIssue('awaiting_release', undefined, false, judged ? ['ok'] : undefined);
+    const id = await fx.insertIssue(
+      'awaiting_release',
+      undefined,
+      false,
+      judged ? ['ok'] : undefined,
+    );
     if (judged) {
       await fx.postVerdict(
         id,
