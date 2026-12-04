@@ -19,7 +19,7 @@ export const SHEET_ACT_CARDS = {
       },
       {
         when: 'the sheet has several tabs or more rows than one read returned',
-        do: 'name the tab or a range (support.sheet { thread, link, tab | range, rows }), the answer lists the tabs and says how many rows it cut',
+        do: 'name the tab or a range (support.sheet { thread, link, tab | range, rows }), the answer lists the tabs and says whether it cut rows and at what limit',
       },
     ],
     practice: [

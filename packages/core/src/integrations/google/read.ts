@@ -111,10 +111,14 @@ export interface SheetReadRequest {
 
 const quoteTab = (tab: string) => `'${tab.replace(/'/g, "''")}'`;
 
-/** A bare tab name is bounded in the request; a range that names its own cells goes as it is and is cut on the way back. */
+/**
+ * A bare tab name is bounded in the request, one row past the limit so a longer tab is told from one of
+ * exactly the limit (asking for no more than the limit never returns more, so a cut could not show,
+ * ISS-1575); a range that names its own cells goes as it is and is cut on the way back.
+ */
 function boundedRange(target: string, limit: number): string {
   if (target.includes('!') || /^[A-Za-z]{1,3}\d*(:[A-Za-z]{1,3}\d*)?$/.test(target)) return target;
-  return `${quoteTab(target)}!A1:ZZ${limit}`;
+  return `${quoteTab(target)}!A1:ZZ${limit + 1}`;
 }
 
 /** The tab a range names before its `!`, unquoted, or null where the range is bare. */

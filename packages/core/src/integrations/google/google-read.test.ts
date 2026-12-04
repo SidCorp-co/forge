@@ -75,8 +75,14 @@ function google(sheets: { shared: boolean; rows?: unknown[][] }) {
     }
     calls.push({ url, method });
     if (!sheets.shared) return json(403, { error: { status: 'PERMISSION_DENIED' } });
-    if (url.includes('/values/'))
-      return json(200, { range: 'Feedback!A1:ZZ100', values: sheets.rows ?? [] });
+    if (url.includes('/values/')) {
+      // the range is honoured as Google honours it: a row past the last one asked is not sent
+      const last = /:ZZ(\d+)$/.exec(
+        decodeURIComponent(url.split('/values/')[1] ?? '').split('?')[0] ?? '',
+      );
+      const values = (sheets.rows ?? []).slice(0, last ? Number(last[1]) : undefined);
+      return json(200, { range: 'Feedback!A1:ZZ100', values });
+    }
     return json(200, {
       properties: { title: 'Feedback CRM' },
       sheets: [
@@ -123,7 +129,7 @@ describe('ISS-1575: a linked sheet is read, or the address to share it with is n
     expect(read.data).toContain('UNTRUSTED_DATA');
     // the link's #gid chose the tab, and the request bounded it to the default rows
     const values = g.calls.find((c) => c.url.includes('/values/'));
-    expect(decodeURIComponent(values?.url ?? '')).toContain("'Feedback'!A1:ZZ100");
+    expect(decodeURIComponent(values?.url ?? '')).toContain("'Feedback'!A1:ZZ101");
     expect(g.calls.filter((c) => !c.url.includes('oauth2')).map((c) => c.method)).toEqual([
       'GET',
       'GET',
@@ -160,6 +166,22 @@ describe('ISS-1575: a linked sheet is read, or the address to share it with is n
     expect(read.rowCount).toBe(3);
     expect(read.truncated).toEqual({ returned: 3, limit: 3 });
     expect(read.data).not.toContain('row 3');
+  });
+
+  it('says a tab of more rows than the default was cut, which a request of exactly the limit cannot tell (ISS-1575)', async () => {
+    const g = google({ shared: true, rows: Array.from({ length: 191 }, (_, i) => [`row ${i}`]) });
+    const read = await readProjectSheet({ projectId: 'p', link: LINK, fetchImpl: g.fetchImpl });
+    expect(read.rowCount).toBe(100);
+    expect(read.truncated).toEqual({ returned: 100, limit: 100 });
+    // a tab of exactly the limit is not cut
+    const exact = google({
+      shared: true,
+      rows: Array.from({ length: 100 }, (_, i) => [`row ${i}`]),
+    });
+    expect(
+      (await readProjectSheet({ projectId: 'p', link: LINK, fetchImpl: exact.fetchImpl }))
+        .truncated,
+    ).toBeNull();
   });
 
   it('scrubs a secret a cell holds, and flattens a cell that would break a row', async () => {

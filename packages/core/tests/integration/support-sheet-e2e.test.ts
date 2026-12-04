@@ -58,12 +58,13 @@ beforeAll(async () => {
     }
     if (!url.includes(SHEET)) return json(403, { error: { status: 'PERMISSION_DENIED' } });
     if (url.includes('/values/')) {
+      // the range is honoured as Google honours it: a row past the last one asked is not sent
+      const last = /:ZZ(\d+)$/.exec(
+        decodeURIComponent(url.split('/values/')[1] ?? '').split('?')[0] ?? '',
+      );
       return json(200, {
         range: 'Feedback!A1:ZZ100',
-        values: [
-          ['Feedback', 'Status'],
-          ['Dark mode on the dashboard', 'open'],
-        ],
+        values: sheetRows.slice(0, last ? Number(last[1]) : undefined),
       });
     }
     return json(200, {
@@ -110,6 +111,12 @@ async function bindGoogle(agentAccess: 'all' | 'none'): Promise<void> {
     config: {},
   });
 }
+
+/** The rows the stand-in's tab holds. */
+let sheetRows: string[][] = [
+  ['Feedback', 'Status'],
+  ['Dark mode on the dashboard', 'open'],
+];
 
 /** The range the last values call asked Google for. */
 const asked = () => {
@@ -254,6 +261,24 @@ describe('ISS-1575: a range read with a tab is read in that tab, never in the fi
     expect(said).toContain('Feedback CRM');
     expect(said).toContain('Nothing was read');
     expect(google.slice(before).some((c) => c.url.includes('/values/'))).toBe(false);
+  });
+
+  it('says a tab longer than the default was cut, through the door and the room act (ISS-1575)', async () => {
+    sheetRows = Array.from({ length: 191 }, (_, i) => [`row ${i}`, 'open']);
+    try {
+      const res = await read({ tab: 'Feedback CRM' });
+      expect(res.body.rowCount, JSON.stringify(res.body)).toBe(100);
+      expect(res.body.truncated).toEqual({ returned: 100, limit: 100 });
+      const act = await inTurn('Đọc cả tab Feedback CRM', async (a, thread) =>
+        a({ action: 'sheet', thread, link: SHARED, tab: 'Feedback CRM' }),
+      );
+      expect(JSON.stringify(act)).toContain('"truncated":{"returned":100,"limit":100}');
+    } finally {
+      sheetRows = [
+        ['Feedback', 'Status'],
+        ['Dark mode on the dashboard', 'open'],
+      ];
+    }
   });
 
   it('does the same for the room act, which shares the reader, and refuses the other tab by name', async () => {
