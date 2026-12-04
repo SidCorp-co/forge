@@ -9,6 +9,22 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.913] - 2026-12-04
+
+Rule text edits logged, case events settle per turn, closes need passing criteria
+
+### Added
+
+- **A case waiting on the owner is now a decision in his Waiting-on-you list.** His answer there lands in the case, and Babo may ask him once per wait in the technical channel with `support.ask_owner { case }`.
+- **A decision holding on a condition can now be settled by a recorded act.** `POST /api/issues/:id/events/:eventId/settle` lets its author, an admin or the judge end or withdraw the hold, and the standings list pending ones with their age.
+- **A rule with no spec card is now found by the daily check.** The master is told each by name, and the project status lists them with the day first seen. A rule write is never refused.
+- **A stored source is now measured for freshness per project.** `GET /api/projects/:id/source-freshness` lists stale sources with their age, those no change can mark stale, and those still served stale; a write keeps `verifiedAt` and warns when it names no anchor.
+
+### Fixed
+
+- **A close needs a pass on every live criterion and nothing pending.** Any other verdict, a skip included, or a pending decision, question or waiting reason holds the issue; an unjudgeable criterion leaves by the holder's `unmet` placement.
+- **A project rule's change log now lists its text edits.** The rules ledger merges the edits the knowledge history kept with the card changes, and says beside every project log that earlier edits and authors were never kept.
+
 ## [0.4.0-dev.912] - 2026-12-03
 
 Room cases settle per turn, workflow edits go live, product debt measured
