@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type RangeHost, rangeReads, shippedBetween } from './shipped-range.js';
+import { type RangeChange, type RangeHost, rangeReads, shippedBetween } from './shipped-range.js';
 
 const BASE = 'a'.repeat(40);
 const HEAD = 'b'.repeat(40);
@@ -184,6 +184,7 @@ describe('what a release range ships, read from the repository (BC-7, BC-9)', ()
       base: BASE,
       head: HEAD,
       migrations: [],
+      unrecognisedMigrations: [],
       contracts: [],
       dependencies: [],
       settings: [],
@@ -231,5 +232,39 @@ describe('which changed files the run sends the reader (rangeReads)', () => {
 
   it('names none for a range that touches none of them', () => {
     expect(rangeReads([{ path: 'README.md', change: 'changed' }])).toEqual([]);
+  });
+});
+
+describe('a migration the drizzle journal does not carry is never read as no schema change (ISS-1591)', () => {
+  const PRISMA = 'admin-ui/prisma/migrations/20261204101500_add_sending_domain/migration.sql';
+  const at = (changes: RangeChange[]): RangeHost => ({
+    compareFiles: async () => ({ changes }),
+    readFile: async (path, ref) => ({ missing: `${path} does not exist at ${ref}` }),
+  });
+
+  it('lists a Prisma migration added in the range as a migration', async () => {
+    const read = await shippedBetween(at([{ path: PRISMA, change: 'added' }]), BASE, HEAD);
+    expect(read).toMatchObject({ state: 'read', migrations: [PRISMA], unrecognisedMigrations: [] });
+  });
+
+  it('names a migration-like path it does not recognise instead of reading no schema change', async () => {
+    const odd = [
+      'services/api/db/migrations/V12__add_users.sql',
+      'admin-ui/prisma/migrations/20261204_x/steps.sql',
+    ];
+    const read = await shippedBetween(
+      at([
+        ...odd.map((path) => ({ path, change: 'added' as const })),
+        { path: 'packages/core/drizzle/migrations/0500_x.sql', change: 'added' as const },
+        { path: 'admin-ui/prisma/migrations/migration_lock.toml', change: 'changed' as const },
+      ]),
+      BASE,
+      HEAD,
+    );
+    expect(read).toMatchObject({
+      state: 'read',
+      migrations: [],
+      unrecognisedMigrations: [...odd].sort(),
+    });
   });
 });

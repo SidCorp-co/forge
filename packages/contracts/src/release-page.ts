@@ -789,6 +789,8 @@ export type ReleaseShipped =
 			head: string;
 			/** Migration files the range adds to the journal, as `<dir>/<tag>.sql`. */
 			migrations: string[];
+			/** Paths under a `migrations/` directory the reader does not recognise, named so they never read as no schema change. */
+			unrecognisedMigrations: string[];
 			/** Operations of the generated API contract the range adds, changes or removes: `added GET /api/x`. */
 			contracts: string[];
 			/** Package dependency moves: `packages/core: hono 4.1.0 -> 4.2.0`. */
@@ -1087,6 +1089,8 @@ export const ReleasePageSnapshotSchema = z.strictObject({
 				base: z.string().min(1),
 				head: z.string().min(1),
 				migrations: z.array(z.string()),
+				// a page frozen before ISS-1591 never looked for them
+				unrecognisedMigrations: z.array(z.string()).default([]),
 				contracts: z.array(z.string()),
 				dependencies: z.array(z.string()),
 				settings: z.array(

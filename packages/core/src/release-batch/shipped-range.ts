@@ -4,7 +4,8 @@
  * a new required setting, a changed API operation and a moved dependency are named whether or not any
  * issue filled in a field about them.
  *
- * - migrations: entries the drizzle journal gains in the range;
+ * - migrations: entries the drizzle journal gains in the range, and Prisma migrations added in it;
+ *   migration-like paths neither reader recognises are named apart (ISS-1591);
  * - API contracts: operations of the generated OpenAPI file added, removed or changed, a schema an
  *   operation reaches counting as part of it;
  * - dependencies: moves in every `package.json` the range changes;
@@ -35,6 +36,7 @@ import { db } from '../db/client.js';
 import { pipelineRuns } from '../db/schema.js';
 import { writeRunMetadata } from '../pipeline/index.js';
 import { changedOf, commitsOf } from './range-kept.js';
+import { prismaMigrationsOf, unrecognisedMigrationsOf } from './range-migrations.js';
 import { outsideSentence, readOutsideLandings, uncheckedOf } from './range-outside.js';
 import { refuseRelease } from './refuse.js';
 import { oweReleaseTag } from './release-tag.js';
@@ -293,7 +295,8 @@ export async function shippedBetween(
       state: 'read',
       base,
       head,
-      migrations,
+      migrations: sorted([...migrations, ...prismaMigrationsOf(changed)]),
+      unrecognisedMigrations: unrecognisedMigrationsOf(changed),
       contracts,
       dependencies,
       settings,
@@ -430,6 +433,7 @@ function storedOf(value: unknown): ReleaseShipped | null {
     base: v.base,
     head: v.head,
     migrations: list(v.migrations),
+    unrecognisedMigrations: list(v.unrecognisedMigrations),
     contracts: list(v.contracts),
     dependencies: list(v.dependencies),
     settings: (Array.isArray(v.settings) ? v.settings : []).flatMap((x) =>
