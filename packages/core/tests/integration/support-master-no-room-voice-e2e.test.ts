@@ -114,7 +114,12 @@ describe("a master's need reaches its owner through the room's agent (ISS-1568)"
       const before = linesOfMaster().length;
       const res = await need();
       expect(res.status, JSON.stringify(res.body)).toBe(200);
-      expect(res.body).toMatchObject({ told: true, rid: chat.rid, thread });
+      expect(res.body).toMatchObject({
+        tellId: expect.any(String),
+        told: false,
+        rid: chat.rid,
+        thread,
+      });
       await expect.poll(() => notes.length, { timeout: 15_000 }).toBe(1);
       expect(notes[0]?.thread).toBe(thread);
       expect(inUntrustedFrame(notes[0]?.text ?? '', NEED)).toBe(true);

@@ -123,7 +123,8 @@ describe("ISS-1024, ISS-1568: the files a master names in master-tells are poste
     // ISS-1568 (owner, 2026-12-04): the room sees the upload's own file name, never a neutral one
     expect(lines.map((l) => l.file?.name)).toEqual(['release-home.png', 'release-cart.jpg']);
     expect(res.body).toMatchObject({
-      told: true,
+      tellId: expect.any(String),
+      told: false,
       rid: chat.rid2,
       thread: asked,
       attachments: [

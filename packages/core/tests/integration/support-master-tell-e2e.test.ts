@@ -92,7 +92,12 @@ describe("ISS-1468: a master's facts open the agent's turn in a thread no member
       const facts = 'The print fix is live on production since this morning.';
       const res = await tell({ thread: app, facts });
       expect(res.status, JSON.stringify(res.body)).toBe(200);
-      expect(res.body).toMatchObject({ told: true, rid: chat.rid, thread: app });
+      expect(res.body).toMatchObject({
+        tellId: expect.any(String),
+        told: false,
+        rid: chat.rid,
+        thread: app,
+      });
       await expect.poll(() => notes.length, { timeout: 15_000 }).toBe(1);
       expect(notes[0]?.thread).toBe(app);
       expect(inUntrustedFrame(notes[0]?.text ?? '', facts)).toBe(true);
@@ -123,7 +128,12 @@ describe("ISS-1466: a master hands a room's bot facts for a thread", () => {
         'ISS-1466 landed at 3971924c4; judged live on staging; print fix is on production.';
       const res = await tell({ thread, facts });
       expect(res.status, JSON.stringify(res.body)).toBe(200);
-      expect(res.body).toMatchObject({ told: true, rid: chat.rid, thread });
+      expect(res.body).toMatchObject({
+        tellId: expect.any(String),
+        told: false,
+        rid: chat.rid,
+        thread,
+      });
       await expect.poll(() => notes.length, { timeout: 15_000 }).toBe(1);
       const note = notes[0];
       expect(note?.thread).toBe(thread);

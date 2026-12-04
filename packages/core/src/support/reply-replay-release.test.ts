@@ -282,6 +282,7 @@ describe('the release replay counts the real replies against the owner’s compu
     placePosts: 0,
     coordinationPosts: 0,
     uninvestigatedOutcomes: 0,
+    unpostedTells: 0,
     ...o,
   });
 

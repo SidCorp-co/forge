@@ -183,7 +183,7 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:fire field:json:covers field:json:profile field:param:debt
     field:param:n field:param:environment field:param:proposal field:param:variable field:json:environment
     field:query:environment
-    field:param:keyId field:param:messageId field:json:module field:param:relationId
+    field:param:keyId field:param:tellId field:param:messageId field:json:module field:param:relationId
     field:json:pictures field:json:shots field:json:card field:json:choices field:json:actor field:json:as field:json:service field:json:provider field:param:actionId
     field:json:shape field:param:ask field:json:topic field:param:caseId field:json:case field:json:metBy`,
   'prose a person or an agent writes: a title, a body, a message, a note': words`
