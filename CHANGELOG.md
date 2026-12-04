@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.928] - 2026-12-04
+
+Room-agent release and route cards teach one outcome and one Forge-gap door
+
+### Fixed
+
+- **A room agent's release and route cards now teach one outcome and one Forge door.** A release question is told only as live, not live yet, or when; a Forge gap goes to the driver's case, never a route.
+
 ## [0.4.0-dev.927] - 2026-12-04
 
 Records the room-card and nudge fixes that dev.926 served
