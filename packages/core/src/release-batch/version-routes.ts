@@ -1,5 +1,6 @@
 import { REASON_PARAGRAPH_MAX } from '@forge/contracts/comments';
 import { ReleaseNamingSchema } from '@forge/contracts/release-notes';
+import { ReleaseRangeDryRunBodySchema } from '@forge/contracts/release-range-dry-run';
 import { RELEASES_SHIPPED_MAX } from '@forge/contracts/releases';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -21,6 +22,7 @@ import { findReleaseBatchRun } from './queries.js';
 import { listReleases, listShippedReleases } from './release-list-read.js';
 import { readRelease } from './release-read.js';
 import { repairRelease } from './release-repair.js';
+import { rangeDryRun } from './range-dry-run.js';
 import type { ViewerFacts } from './release-view.js';
 
 export const releaseVersionRoutes = new Hono<{ Variables: AuthVars }>();
@@ -33,6 +35,12 @@ releaseVersionRoutes.use(
 );
 releaseVersionRoutes.use(
   '/:projectId/release-batches/:runId/approvals/*',
+  requireAuth(),
+  assertEmailVerified(),
+);
+
+releaseVersionRoutes.use(
+  '/:projectId/release-batches/range/dry-run',
   requireAuth(),
   assertEmailVerified(),
 );
@@ -222,4 +230,21 @@ releaseVersionRoutes.post(
     const decision = parseDecision(c.req.valid('json'));
     return c.json(await decideApproval({ projectId, runId, approvalId, userId, decision }));
   },
+);
+
+// ISS-1597 — what a release range's migration reading says of a list of changed paths, written
+// nowhere: a judge on a served build calls it where `POST release-batches/:runId/range` would record.
+releaseVersionRoutes.post(
+  '/:projectId/release-batches/range/dry-run',
+  projectParam,
+  requiresOnParam('project.read', 'projectId'),
+  zValidator(
+    'json',
+    ReleaseRangeDryRunBodySchema,
+    invalid(
+      'the dry run is { changes: [{ path, change: "added" | "changed" | "removed" }] }: the changed paths of the range to read',
+      'RELEASE_RANGE_DRY_RUN_SHAPE',
+    ),
+  ),
+  (c) => c.json(rangeDryRun(c.req.valid('json').changes)),
 );

@@ -297,4 +297,29 @@ export const RELEASE_REST_CARDS = {
     audience: ['run'],
     scenarios: ['the range report’s file texts asked by the release range verb'],
   },
+  'POST /api/projects/:projectId/release-batches/range/dry-run': {
+    purpose:
+      'Dry-runs a release range’s migration reading on a list of changed paths, and records nothing.',
+    situations: [
+      {
+        when: 'a judge on a served build must show a Prisma migration listed, or a migration-like path named as unrecognised',
+        do: 'send `changes` naming the paths and read `migrations` and `unrecognisedMigrations`; it writes no range, tag or row',
+      },
+    ],
+    practice: [
+      'This is the dry-run route a judge calls for a range; `POST release-batches/:runId/range` records one and tags its head.',
+      'Send paths alone: a drizzle migration is read from its journal’s text, which a dry run is not sent.',
+    ],
+    example: {
+      changes: [
+        { path: 'prisma/migrations/20261204101500_add_sites/migration.sql', change: 'added' },
+        { path: 'db/migrations/001_init.sql', change: 'added' },
+      ],
+    },
+    redFlag:
+      'Recording a range, or tagging a head, only to see how a made-up changed-file list reads.',
+    family: 'release',
+    audience: ['run'],
+    scenarios: ['a judge dry-runs a range’s migration reading without recording one'],
+  },
 } satisfies Record<string, CapabilityCardBody>;

@@ -26,6 +26,15 @@ export const RELEASE_SCENARIOS: readonly CardScenario[] = [
     teaches: [/send only the files it names/i, /The CLI verb asks it for you/i],
   },
   {
+    name: 'a judge dry-runs a range’s migration reading without recording one',
+    card: 'POST /api/projects/:projectId/release-batches/range/dry-run',
+    source: 'ISS-1597: ISS-1591’s criteria could not be judged live with no read-only door',
+    situation: 'A judge must show a Prisma or unrecognised migration path read on a served build',
+    bad: 'a range was recorded and its head tagged to see how a made-up path list reads',
+    good: 'call the dry-run route with the paths and read migrations and unrecognisedMigrations',
+    teaches: [/dry-run route a judge calls/i, /records one and tags its head/i],
+  },
+  {
     name: 'a release head outside the roster: RELEASE_RANGE_OUTSIDE_ROSTER',
     card: 'POST /api/projects/:projectId/release-batches/:runId/range',
     source: `${USE}: 466 reports, 14 refused (RELEASE_RANGE_BASE_MOVED, RELEASE_RANGE_OUTSIDE_ROSTER)`,

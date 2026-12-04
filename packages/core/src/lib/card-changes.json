@@ -754,6 +754,11 @@
     "on": "2026-11-17",
     "by": "ISS-1251"
   },
+  "POST /api/projects/:projectId/release-batches/range/dry-run": {
+    "hash": "cf63e78911619b41",
+    "on": "2026-12-04",
+    "by": "ISS-1597"
+  },
   "POST /api/projects/:projectId/release-records": {
     "hash": "12ef9cb5d86f11e1",
     "on": "2026-11-17",
