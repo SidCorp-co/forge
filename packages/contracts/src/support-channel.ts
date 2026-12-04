@@ -556,6 +556,17 @@ export const supportAnnounceRequestSchema = z.strictObject({
 export const supportMasterPostAttachmentSchema = z.strictObject({
 	target: z.enum(["issue", "comment", "session"]),
 	attachmentId: z.uuid(),
+	/**
+	 * The file name the room sees (ISS-1568), such as "HPHOME - Hướng 1 - Việc hôm nay.pdf"; it wins over
+	 * the upload's own. Absent, the room sees the upload's own name.
+	 */
+	name: z
+		.string()
+		.trim()
+		.min(1)
+		.max(200)
+		.regex(/^[^/\\\u0000-\u001f]+$/u, "a file name has no slash, backslash or control character")
+		.optional(),
 });
 export type SupportMasterPostAttachment = z.infer<
 	typeof supportMasterPostAttachmentSchema

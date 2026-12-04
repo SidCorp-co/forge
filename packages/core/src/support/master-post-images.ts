@@ -4,8 +4,8 @@
 // the id every attachment list shows and never hands over bytes. Every image is checked and read
 // before anything is posted, and staged on the chat server before the text goes out, so a refusal
 // leaves the room untouched. Each one then posts after the text, as its own message in the text's
-// thread (or the text's top level), with the bot credential core holds and under a neutral name: an
-// upload's own name is the uploader's words and is never screened for the room's readers.
+// thread (or the text's top level), with the bot credential core holds and under the upload's own file
+// name, or the display name the master passes beside the upload id (ISS-1568, owner, 2026-12-04).
 
 import {
   ROOM_DOCUMENT_CAPS,
@@ -14,7 +14,11 @@ import {
   ROOM_IMAGE_MIMES,
 } from '@forge/contracts/support';
 import type { SupportMasterPostAttachment } from '@forge/contracts/support-channel';
-import { postStagedMedia, stageRoomMedia } from '../integrations/rocketchat/index.js';
+import {
+  postStagedMedia,
+  roomUploadLimit,
+  stageRoomMedia,
+} from '../integrations/rocketchat/index.js';
 import { RefusalError } from '../lib/refusal.js';
 import { actorFor, can, projectResource } from '../permissions/index.js';
 import { loadAttachment, readAttachmentBytes } from '../uploads/index.js';
@@ -46,8 +50,9 @@ export interface PostedImage {
 type PostMime = (typeof ROOM_IMAGE_MIMES)[number] | (typeof ROOM_DOCUMENT_MIMES)[number];
 
 /**
- * Each type a post's file may be, with its cap, what a room calls it and the neutral name it posts
- * under. A PDF goes into a master's post alone: a member's picture the agent reads is never one.
+ * Each type a post's file may be, with its cap, what a room calls it and the name it posts under where
+ * the upload has none. A PDF or zip goes into a master's post alone: a member's picture the agent
+ * reads is never one.
  */
 const POST_FILES: Record<PostMime, { cap: number; kind: string; stem: string; ext: string }> = {
   'image/png': { cap: ROOM_IMAGE_CAPS.bytes, kind: 'picture', stem: 'image', ext: 'png' },
@@ -55,10 +60,17 @@ const POST_FILES: Record<PostMime, { cap: number; kind: string; stem: string; ex
   'image/gif': { cap: ROOM_IMAGE_CAPS.bytes, kind: 'picture', stem: 'image', ext: 'gif' },
   'image/webp': { cap: ROOM_IMAGE_CAPS.bytes, kind: 'picture', stem: 'image', ext: 'webp' },
   'application/pdf': { cap: ROOM_DOCUMENT_CAPS.bytes, kind: 'PDF', stem: 'document', ext: 'pdf' },
+  'application/zip': { cap: ROOM_DOCUMENT_CAPS.bytes, kind: 'zip', stem: 'archive', ext: 'zip' },
+  'application/x-zip-compressed': {
+    cap: ROOM_DOCUMENT_CAPS.bytes,
+    kind: 'zip',
+    stem: 'archive',
+    ext: 'zip',
+  },
 };
 const fileOf = (mime: string) =>
   Object.hasOwn(POST_FILES, mime) ? POST_FILES[mime as PostMime] : null;
-const VALID = `an issue, comment or session upload of this project: a picture (${ROOM_IMAGE_MIMES.join(', ')}) of at most ${ROOM_IMAGE_CAPS.bytes} bytes, or a PDF (${ROOM_DOCUMENT_MIMES.join(', ')}) of at most ${ROOM_DOCUMENT_CAPS.bytes} bytes`;
+const VALID = `an issue, comment or session upload of this project: a picture (${ROOM_IMAGE_MIMES.join(', ')}) of at most ${ROOM_IMAGE_CAPS.bytes} bytes, or a PDF or zip (${ROOM_DOCUMENT_MIMES.join(', ')}) of at most ${ROOM_DOCUMENT_CAPS.bytes} bytes`;
 
 /** One item checked: the image, or why it cannot go into a room. */
 async function checkOne(
@@ -93,7 +105,7 @@ async function checkOne(
     return refusalOf(
       'SUPPORT_POST_IMAGE_NOT_AN_IMAGE',
       at,
-      `${named} is ${att.mime}, neither a picture nor a PDF a room takes; name ${VALID}`,
+      `${named} is ${att.mime}, neither a picture, a PDF nor a zip a room takes; name ${VALID}`,
     );
   }
   if (att.size > file.cap) {
@@ -105,7 +117,7 @@ async function checkOne(
   }
   try {
     const bytes = await readAttachmentBytes(att);
-    return { ...item, name: att.name, mime: att.mime, size: bytes.byteLength, bytes };
+    return { ...item, name: item.name ?? att.name, mime: att.mime, size: bytes.byteLength, bytes };
   } catch (err) {
     if (!(err instanceof RefusalError)) throw err;
     return refusalOf(
@@ -156,13 +168,23 @@ export async function stagePostImages(
   if (images.length === 0) return { ok: true, value: { images, fileIds: [] } };
   const { auth } = await roomAuth(room);
   const fileIds: string[] = [];
-  // numbered per kind: image-1.png, image-2.jpg, document-1.pdf
-  const counted = new Map<string, number>();
+  // the chat server's own limit, where it names one: a file over it is refused by name, nothing uploaded
+  const limit = await roomUploadLimit(auth);
+  if (limit !== null) {
+    for (const [i, image] of images.entries()) {
+      if (image.size > limit) {
+        return no(
+          'SUPPORT_POST_IMAGE_TOO_LARGE',
+          `/attachments/${i}`,
+          `${image.target} upload ${image.attachmentId} is ${image.size} bytes and the chat server's own upload limit is ${limit} bytes; name a smaller file. Nothing was posted.`,
+        );
+      }
+    }
+  }
   for (const [i, image] of images.entries()) {
     const file = POST_FILES[image.mime as PostMime];
-    const n = (counted.get(file.stem) ?? 0) + 1;
-    counted.set(file.stem, n);
-    const name = `${file.stem}-${n}.${file.ext}`;
+    // the file's own name (or the master's display name), a neutral one only where it has none
+    const name = image.name.trim() || `${file.stem}.${file.ext}`;
     const staged = await stageRoomMedia(auth, room.rid, {
       bytes: image.bytes,
       mime: image.mime,

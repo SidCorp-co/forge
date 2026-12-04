@@ -49,7 +49,7 @@ export const supportMasterTellRequestSchema = z.strictObject({
 		.max(ROOM_IMAGE_CAPS.perMessage)
 		.optional()
 		.describe(
-			"Forge uploads (images or a PDF) on an issue, comment or session the project holds: the room's agent posts them in the thread (ISS-1568), the only way a master's file reaches a room",
+			"Forge uploads (images, a PDF or a zip) on an issue, comment or session the project holds: the room's agent posts them in the thread (ISS-1568), the only way a master's file reaches a room",
 		),
 });
 export type SupportMasterTellRequest = z.infer<

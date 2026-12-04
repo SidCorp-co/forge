@@ -1,0 +1,1 @@
+**A file a master hands a room keeps its own name.** The room sees the upload's file name or the display name the master passes, a zip is accepted beside images and a PDF, and the cap is 60 MB or the chat server's own limit.

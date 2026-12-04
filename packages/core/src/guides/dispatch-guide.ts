@@ -264,9 +264,9 @@ screens the words for the room's readers and records the post as the master's.
   \`SUPPORT_MASTER_POST_FILE\`. \`attachments\` of \`master-tells\` names up to four Forge uploads as \`{ target: issue | comment |
   session, attachmentId }\`: attach the file to the issue first
   (\`POST /api/issues/:id/attachments\`), then name the id it answers. Each is a png, jpeg, gif or
-  webp of at most ${ROOM_IMAGE_CAPS.bytes} bytes, or a PDF of at most ${ROOM_DOCUMENT_CAPS.bytes} bytes
-  (a guide of many steps goes as one PDF, not a tall picture), uploaded to this project: the room's agent posts them in the thread under a neutral name beside
-  its own words, and says in its own words what they are. Any other type is refused.
+  webp of at most ${ROOM_IMAGE_CAPS.bytes} bytes, or a PDF or zip of at most ${ROOM_DOCUMENT_CAPS.bytes} bytes
+  (a guide of many steps goes as one PDF, not a tall picture), uploaded to this project: the room's agent posts them in the thread under the upload's own file name beside
+  its own words, and says in its own words what they are. Pass \`name\` beside the id (\`{ target, attachmentId, name: "Guide - step 1 - today.pdf" }\`) for the name the room should see; it wins. Any other type is refused.
 - **A release post.** Post a release as a card: the release page's \`card\`
   (\`GET /api/projects/:id/releases/:version/page\`) names the cover picture and up to three more
   shots, already as \`attachments\`, the three leading lines, the criteria count and the page's

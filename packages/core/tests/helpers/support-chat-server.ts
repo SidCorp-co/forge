@@ -104,6 +104,8 @@ export class StandInRocketChat implements ChatServer {
   readonly uploadReads: string[] = [];
   /** Every image the bot uploaded with `rooms.media`, posted or not (ISS-1024). */
   readonly media = new Map<string, { rid: string; name: string; mime: string; bytes: Buffer }>();
+  /** `FileUpload_MaxFileSize` in bytes, or null for none (ISS-1568). */
+  uploadLimit: number | null = null;
   /** Whether `rooms.media` refuses the bot's upload, as a server whose upload limit it passes does. */
   mediaRefused = false;
   /** Whether `chat.postMessage` refuses a line outside any thread, as a read-only group does (ISS-1224). */
@@ -159,6 +161,8 @@ export class StandInRocketChat implements ChatServer {
       return json(...this.confirmMedia(rid, fileId, body.tmid));
     }
     switch (url.pathname) {
+      case '/api/v1/settings.public':
+        return json(200, { success: true, settings: this.limitSettings() });
       case '/api/v1/me':
         return json(200, { _id: this.bot.userId, username: 'supportbot', name: 'Support' });
       case '/api/v1/rooms.info': {
@@ -283,6 +287,9 @@ export class StandInRocketChat implements ChatServer {
         return json(404, { success: false, error: `the stand-in serves no ${url.pathname}` });
     }
   }
+
+  private limitSettings = () =>
+    this.uploadLimit === null ? [] : [{ _id: 'FileUpload_MaxFileSize', value: this.uploadLimit }];
 
   /** `rooms.media/:rid`: the file held for the bot, posted by nobody until it is confirmed. */
   private async stageMedia(rid: string, raw: Buffer, type: string): Promise<[number, unknown]> {

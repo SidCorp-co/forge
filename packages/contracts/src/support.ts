@@ -883,10 +883,18 @@ export const ROOM_IMAGE_MIMES = [
  * multi-step user guide in one file. A master's post alone takes it; a member's picture the channel
  * agent reads is still one of `ROOM_IMAGE_MIMES`.
  */
-export const ROOM_DOCUMENT_MIMES = ["application/pdf"] as const;
+export const ROOM_DOCUMENT_MIMES = [
+	"application/pdf",
+	"application/zip",
+	"application/x-zip-compressed",
+] as const;
 
-/** How large a master's post's PDF is at most (ISS-1238). */
-export const ROOM_DOCUMENT_CAPS = { bytes: 10_000_000 } as const;
+/**
+ * How large a master's post's PDF or zip is at most (ISS-1238, ISS-1568). 60 MB is core's own cap;
+ * the chat server's own upload limit (`FileUpload_MaxFileSize`) is read at the stage and, where it is
+ * lower, refuses by name with its number.
+ */
+export const ROOM_DOCUMENT_CAPS = { bytes: 60_000_000 } as const;
 
 /** How long after posting a master may edit or delete its own room post (ISS-1238). */
 export const SUPPORT_MASTER_POST_EDIT_WINDOW_MS = 30 * 60_000;

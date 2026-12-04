@@ -55,6 +55,7 @@ export {
   type RocketChatRestMessage,
   type RocketChatRoomMember,
   reactToMessage,
+  roomUploadLimit,
 } from './rest-client.js';
 export { resolveRoomPostAuth, roomStillBoundTo } from './room-auth.js';
 export {

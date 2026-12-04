@@ -83,6 +83,22 @@ async function rcGet(
   }
 }
 
+/**
+ * The chat server's own upload limit in bytes (`FileUpload_MaxFileSize`, ISS-1568), read as the bot
+ * through `settings.public`; null where the server names none (-1 or 0 mean unlimited) or the read
+ * failed, so a file is then left to the server's own refusal.
+ */
+export async function roomUploadLimit(auth: RocketChatRestAuth): Promise<number | null> {
+  const body = await rcGet(auth, 'settings.public', {
+    query: JSON.stringify({ _id: 'FileUpload_MaxFileSize' }),
+  });
+  const rows = Array.isArray(body?.settings)
+    ? (body.settings as { _id?: unknown; value?: unknown }[])
+    : [];
+  const value = rows.find((r) => r._id === 'FileUpload_MaxFileSize')?.value;
+  return typeof value === 'number' && value > 0 ? value : null;
+}
+
 type RoomEndpoints = readonly [string, string, string];
 const HISTORY_ENDPOINTS: RoomEndpoints = ['channels.history', 'groups.history', 'im.history'];
 const MESSAGES_ENDPOINTS: RoomEndpoints = ['channels.messages', 'groups.messages', 'im.messages'];
