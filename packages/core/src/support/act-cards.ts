@@ -22,6 +22,7 @@ import { REFERENCE_ACT_CARDS } from './reference-cards.js';
 import { RENDER_ACT_CARDS } from './render-cards.js';
 import { ROOM_ACT_CARDS } from './room-cards.js';
 import { SECRET_ACT_CARDS } from './secret-cards.js';
+import { SHEET_ACT_CARDS } from './sheet-cards.js';
 import { SYSTEM_ACT_CARDS } from './system-cards.js';
 import { TERM_ACT_CARDS } from './term-cards.js';
 import { WORK_ACT_CARDS } from './work-cards.js';
@@ -44,6 +45,7 @@ export const SUPPORT_ACT_CARDS: Readonly<Partial<Record<SupportAction, Capabilit
   ...REACT_ACT_CARDS,
   ...RENDER_ACT_CARDS,
   ...FILE_ACT_CARDS,
+  ...SHEET_ACT_CARDS,
   ...SYSTEM_ACT_CARDS,
   ...OPS_ACT_CARDS,
 };

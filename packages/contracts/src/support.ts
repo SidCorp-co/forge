@@ -964,6 +964,8 @@ export const SUPPORT_ACTIONS = [
 	"attach_file",
 	// the text of a chat upload, read before answering about it (ISS-1514)
 	"file_text",
+	// the rows of a Google Sheet a person linked, read-only through the project's service account (ISS-1575)
+	"sheet",
 	// the live state of the project's work, read fresh, and the acts that keep it moving (ISS-1516)
 	"system",
 	"keep_moving",
@@ -2131,6 +2133,8 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_FILE_HELD_SECRET",
 	/** The document holds no text its reader could open (blank, password-protected, damaged) (ISS-1514). */
 	"SUPPORT_FILE_UNREADABLE",
+	/** The sheet could not be read, the Google code and its words carried: an unshared sheet names the address to share it with (ISS-1575). */
+	"SUPPORT_SHEET_NOT_READ",
 	/** A master serves the project, so none is placed (ISS-1516). */
 	"SUPPORT_MOVE_MASTER_SERVES",
 	/** No work waits on a master, so none is placed or woken (ISS-1516). */
@@ -2461,6 +2465,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_FILE_UNSUPPORTED: 409,
 	SUPPORT_FILE_HELD_SECRET: 409,
 	SUPPORT_FILE_UNREADABLE: 409,
+	SUPPORT_SHEET_NOT_READ: 409,
 	SUPPORT_MOVE_MASTER_SERVES: 409,
 	SUPPORT_MOVE_NOTHING_ADMISSIBLE: 409,
 	SUPPORT_MOVE_NO_BOX: 503,

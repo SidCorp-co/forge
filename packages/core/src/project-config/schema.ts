@@ -434,9 +434,7 @@ const BINDING_TARGETS = [
     themeRole: z.enum(['main', 'unpublished']).optional(),
   }),
   targetOf('epodsystem', {}),
-  targetOf('autoflow', {
-    shop: z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/),
-  }),
+  targetOf('autoflow', { shop: z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/) }),
   targetOf('github', {
     installationId: z.number().int().positive(),
     owner: z.string().min(1).max(200),
@@ -453,6 +451,7 @@ const BINDING_TARGETS = [
   targetOf('sentry', {}),
   targetOf('rocketchat', rocketchatBindingTargetShape),
   targetOf('support-api', { ...supportApiBindingConfigSchema.shape }),
+  targetOf('google', { defaultSpreadsheetId: z.string().min(1).max(200).optional() }),
   targetOf('agent', {}),
   // what a project's monitoring binding watches (ISS-1225); its rules are checked against its
   // connection's ruler by `integrations/prometheus`

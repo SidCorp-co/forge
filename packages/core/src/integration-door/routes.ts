@@ -49,6 +49,7 @@ import { announceIntegrationChanged, setBindingInboundSecret } from '../project-
 import { summarizeBindings, summarizeOneBinding } from './binding-standing.js';
 import { loadConnection } from './connection-routes.js';
 import { registerCoolifyDeployRoutes } from './coolify-routes.js';
+import { registerGoogleRoutes } from './google-routes.js';
 import { buildMcpPreview } from './mcp-preview-service.js';
 import { registerSentryRoutes } from './sentry-routes.js';
 import { registerSourceRoutes } from './source-routes.js';
@@ -70,6 +71,7 @@ export const integrationsRoutes = gatedRoutes<{ Variables: AuthVars }>(
 registerCoolifyDeployRoutes(integrationsRoutes);
 registerSourceRoutes(integrationsRoutes);
 registerSentryRoutes(integrationsRoutes);
+registerGoogleRoutes(integrationsRoutes);
 registerStorefrontRoutes(integrationsRoutes);
 
 /** The binding `id` of this project, after the caller's membership (and, for `admin`, role). */

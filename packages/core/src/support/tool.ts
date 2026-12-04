@@ -83,6 +83,7 @@ import {
 } from '@forge/contracts/support-references';
 import { supportRenderRequestSchema } from '@forge/contracts/support-render';
 import { supportAuditRequestSchema } from '@forge/contracts/support-reply-audit';
+import { supportSheetRequestSchema } from '@forge/contracts/support-sheet';
 import {
   supportKeepMovingRequestSchema,
   supportSystemRequestSchema,
@@ -206,6 +207,7 @@ export const SUPPORT_ACT_REQUESTS = {
   render: supportRenderRequestSchema,
   attach_file: supportAttachFileRequestSchema,
   file_text: supportFileTextRequestSchema,
+  sheet: supportSheetRequestSchema,
   system: supportSystemRequestSchema,
   keep_moving: supportKeepMovingRequestSchema,
   workflow: workflowActs.supportWorkflowSchema,
@@ -325,6 +327,10 @@ const inputSchema = z.strictObject({
   // a look at a screen (ISS-1356): the fields its act takes beside the ones above
   ...supportLookRequestSchema
     .pick({ path: true, viewport: true, as: true, box: true, step: true, close: true, mark: true })
+    .partial().shape,
+  // a Google Sheet a person linked, read (ISS-1575): the fields its act takes beside the ones above
+  ...supportSheetRequestSchema
+    .pick({ link: true, spreadsheetId: true, tab: true, range: true, rows: true })
     .partial().shape,
   // a diagram, chart or drawing rendered to a picture (ISS-1526): the fields its act takes beside the ones above
   form: supportRenderRequestSchema.shape.form.optional(),

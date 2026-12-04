@@ -17,6 +17,7 @@ export type IntegrationProvider =
   | 'rocketchat'
   | 'github'
   | 'gitlab'
+  | 'google'
   | 'agent'
   | 'autoflow'
   | 'widget'
@@ -30,6 +31,7 @@ export const INTEGRATION_PROVIDERS = [
   'rocketchat',
   'github',
   'gitlab',
+  'google',
   'agent',
   'autoflow',
   'widget',

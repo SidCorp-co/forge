@@ -582,6 +582,11 @@
       "context": "adapters",
       "serves": ["github-merge-sequence#p-github"]
     },
+    "integrations/google": {
+      "kind": "adapter",
+      "context": "adapters",
+      "serves": ["via:support"]
+    },
     "integrations/identity": {
       "kind": "adapter",
       "context": "adapters",

@@ -42,6 +42,7 @@ protocol and nothing else:
 | deploy | `deploy/` (the record contract in `deploy/records.ts`, the runtime probe), `deploy/coolify/` | Coolify; a deployed app's runtime probe | project |
 | error tracking | `sentry/` | Sentry | project |
 | storefront | `epodsystem/`, `autoflow/` | ePodSystem, Autoflow | project |
+| documents | `google/` (read-only: one scope, GET calls, no write helper) | Google Sheets | project | `integration-door/google-routes.ts`, `support/sheet-act.ts` |
 | chat | `rocketchat/` (the REST and DDP clients, the connection owner, room routing, the thread registry) | Rocket.Chat | project |
 | monitoring | `prometheus/` (the connection, its binding target checked against the server's readiness and the connection's ruler, the rule groups and SD targets core renders, the HTTP client, the readiness and tokens it holds per connection); Forge's doors are the `monitoring` domain's (`../monitoring/`) | Prometheus, a Mimir or Cortex ruler | project |
 | support tools | `support-api/` (the tools a project grants its support session, and the one door that calls them: host grant, no redirect, credential scrubbed) | a product's own API | project |

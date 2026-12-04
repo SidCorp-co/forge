@@ -76,6 +76,7 @@ import { search } from './search.js';
 import { secretLink } from './secret-link.js';
 import { listTools, readThread, reply, runDiagnose, staySilent } from './service.js';
 import { SHARED_ACTS } from './shared-acts.js';
+import { type SheetActInput, sheetAct } from './sheet-act.js';
 import { linkMember } from './speaker-link.js';
 import type { RoomRow } from './store.js';
 import { raiseTechnical } from './technical-channel.js';
@@ -200,6 +201,7 @@ export type SupportActInput =
   | RenderActInput
   | AttachFileActInput
   | FileTextActInput
+  | SheetActInput
   | KeepMovingActInput
   | SystemActInput
   | {
@@ -436,6 +438,8 @@ async function act(
     case 'attach_file':
     case 'file_text':
       return fileAct(room, input);
+    case 'sheet':
+      return sheetAct(room, input);
     case 'system':
     case 'keep_moving':
       return liveWorkAct(room, input);

@@ -186,6 +186,17 @@ export const DELIVERY_SCENARIOS: readonly CardScenario[] = [
     teaches: [/Send it first in every release run/i],
   },
   {
+    name: 'a linked Google Sheet answered with a request to paste its rows: ISS-1575',
+    card: 'POST /api/projects/:projectId/integrations/google/sheet-reads',
+    source:
+      'SidCRM room, sid-growth, 2026-12-04: the Feedback CRM sheet was linked and its rows were asked for in chat (ISS-1575)',
+    situation:
+      'A master needs what a Google Sheet a person linked holds, and the read answers GOOGLE_SHEET_NOT_SHARED',
+    bad: 'ask the person to paste the rows into the chat',
+    good: 'tell the person in one line to share the sheet with the address the refusal names, at Viewer, and read it once shared',
+    teaches: [/never to paste the rows/i, /share the sheet with it/i],
+  },
+  {
     name: 'a release aborted on pendingHumanConfirm: ISS-1096',
     card: 'POST /api/projects/:projectId/integrations/coolify/deploy',
     source: 'ISS-1096: release jobs read pendingHumanConfirm as failure and burned their versions',

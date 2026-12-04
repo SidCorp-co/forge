@@ -128,6 +128,8 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:context field:json:embeddedAt field:json:visitor field:json:visitorId field:param:siteKey`,
   'what a monitoring connection’s Prometheus and Alertmanager send once its sd or alerts token matched: the job discovered, the alerts fired (ISS-1225)': words`
     field:json:alerts field:query:job`,
+  'a Google Sheet a person linked and the range read of it, read through core’s service account, never a credential (ISS-1575)': words`
+    field:json:link field:json:range field:json:spreadsheetId field:json:tab`,
   [ROW_KEYS]: words`
     param:bindingId param:fb param:file param:id param:projectId param:provider param:questionId param:slug param:target
     param:templateId param:version query:projectId
@@ -343,6 +345,7 @@ export const PLAIN_READS: Readonly<Record<string, readonly string[]>> = {
     integrations/deploy/runtime-probe.ts URL handed to @types/node:fetchImpl in askProbe
     integrations/deploy/runtime-probe.ts URL.href in readRuntimeProbe
     integrations/github/octokit.ts URL handed to @types/node:inner in boundedFetch
+    integrations/google/auth.ts URLSearchParams handed to @types/node:doFetch in googleAccessToken
     integrations/github/published-releases/fetch-release.ts URL.href in isMain
     integrations/identity/github.ts URL.href in githubProvider
     integrations/identity/oidc.ts URL handed to openid-client:discovery in configFor
@@ -362,6 +365,9 @@ export const PLAIN_READS: Readonly<Record<string, readonly string[]>> = {
     sandbox/run.ts URL handed to @types/node:Worker in runScript
     sandbox/run.ts URL.href in workerEntry
     skills/builtin-seed.ts URL handed to @types/node:fileURLToPath in defaultSkillsRoot`,
+  'a Google Sheet’s address a person posted, parsed for its sheet id and tab; it carries no credential (ISS-1575)': lines`
+    integrations/google/read.ts URL.hash in sheetFromLink
+    integrations/google/read.ts URL.search in sheetFromLink`,
   'a redirect or resource URL an MCP client names, checked for its shape; it carries no credential': lines`
     credentials/mcp-oauth-routes.ts URL.hash in resourceIsOurs
     credentials/mcp-oauth-routes.ts URL.search in resourceIsOurs

@@ -29,6 +29,7 @@ export const ROOM_AGENT_GUIDE: CoreGuide = {
     'support.image',
     'support.file_text',
     'support.attach_file',
+    'support.sheet',
     'support.look',
     'support.render',
     'support.secret_link',
@@ -63,6 +64,8 @@ The brief you were started with is the map: one line per situation, naming its d
 Which project a message concerns is read from its head's \`routing\` before any guess: the sender (\`sender.linked\` and \`sender.account\`, their Forge account; \`from.roles\`, the channel record's), what they worked on before (\`sender.pastProjects\`, \`sender.filedFor\`, \`sender.reported\`), what the thread already holds (\`thread.records\`, the project its earlier records went to, and \`thread.decidedProject\`), and the projects this room reaches (\`roomProjects\`). Each message names its writer's \`roles\` as the channel record holds them; \`to\` "others" marks one written for someone else, and \`technicalAnswered\` true one a Technical member already answered. A head saying \`inThisTurn: n\` marks one of n messages handed in its thread this turn: your one result there answers all n.
 
 Before you answer, read every picture the thread holds, not only the ones on the message in front of you: support.image { thread } lists them all (who posted each, and when), and support.image { message, n } reads one. A person's screenshot is evidence and comes first, before anything you read in code; what they did or saw is often only there. One you cannot read, say so in one line; never answer as if you had seen it. A head naming \`files\` carries uploads that are not pictures (a document, a sheet, an archive): its link answers 403 to you, so never fetch it yourself. Read a docx, pdf or text file with support.file_text { message, n } before you answer about it; attach it where it belongs with support.attach_file { message, n, attachTo } and say it is attached, or say plainly that you could not read or attach it and why; never say you received or took it, never answer about a file you did not read, and never that it was handed on.
+
+A message that links a Google Sheet is read with support.sheet { thread, link } before you answer about it: it reads the tab the link names, read-only, through your project's service account. Where the sheet is not shared with that account, the refusal names its address: say in one line that sharing the sheet with that address at Viewer lets you read it, and never ask the person to paste, copy or export the rows.
 
 ### The record
 

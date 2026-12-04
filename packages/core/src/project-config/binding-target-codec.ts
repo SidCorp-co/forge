@@ -20,6 +20,7 @@ const FIELDS: Readonly<Record<string, readonly string[]>> = {
   github: ['installationId', 'owner', 'repo'],
   gitlab: ['projectPath', 'projectId'],
   sentry: [],
+  google: ['defaultSpreadsheetId'],
   rocketchat: ['rids', 'support', 'operations', 'agent', 'outsideRids'],
   'support-api': ['tools', 'ownerSignIn'],
   agent: [],

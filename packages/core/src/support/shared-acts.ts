@@ -54,6 +54,8 @@ export const SHARED_ACTS = new Set<SupportActInput['action']>([
   // and attaches a chat upload to an issue or feedback it reaches (ISS-1512), or reads its text (ISS-1514)
   'attach_file',
   'file_text',
+  // and reads a Google Sheet a person linked, through its project's service account, never asking for rows to be pasted (ISS-1575)
+  'sheet',
   // and reads the live state of its project's work, and keeps that work moving (ISS-1516)
   'system',
   'keep_moving',

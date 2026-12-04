@@ -699,6 +699,11 @@
     "on": "2026-11-16",
     "by": "ISS-1251"
   },
+  "POST /api/projects/:projectId/integrations/google/sheet-reads": {
+    "hash": "3f3479665f61e2e5",
+    "on": "2026-12-04",
+    "by": "ISS-1575"
+  },
   "POST /api/projects/:projectId/integrations/source/change-requests": {
     "hash": "ef2819c7c79e4de4",
     "on": "2026-11-17",
@@ -1838,6 +1843,11 @@
     "hash": "bdb97057b201fd7d",
     "on": "2026-12-04",
     "by": "ISS-1536"
+  },
+  "support.sheet": {
+    "hash": "7c0834801224d999",
+    "on": "2026-12-04",
+    "by": "ISS-1575"
   },
   "support.silent": {
     "hash": "99ae55bcb7b75f9d",

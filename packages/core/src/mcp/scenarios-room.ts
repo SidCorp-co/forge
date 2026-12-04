@@ -136,6 +136,16 @@ export const ROOM_SCENARIOS: readonly CardScenario[] = [
     teaches: [/support\.keep_moving/, /never the decider’s go|never left unasked/i],
   },
   {
+    name: 'a linked Google Sheet answered with a request to paste its rows',
+    card: 'support.sheet',
+    source:
+      'SidCRM room, sid-growth, 2026-12-04 07:36Z and 07:57Z: the Feedback CRM sheet was linked twice and the agent asked her to paste each row (ISS-1575)',
+    situation: 'a member links a Google Sheet and asks the agent to read it',
+    bad: 'em không mở được sheet, chị dán giúp em từng dòng feedback vào đây nhé', // i18n-allow: a recorded room turn
+    good: 'read it with support.sheet { thread, link } and answer from its rows; where it is not shared, say in one line the address to share it with, never a request for the rows',
+    teaches: [/support\.sheet/, /never ask a person to paste/i],
+  },
+  {
     name: 'the owner told to set ePOD’s language in Forge’s settings himself',
     card: 'support.case_say',
     source: `${FC}, 16/11 02:22 (ISS-1250)`,

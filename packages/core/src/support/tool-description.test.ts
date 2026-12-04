@@ -47,7 +47,9 @@ describe("forge_support's description is rendered from the room acts' cards (ISS
     // 14_479 beside the edit act ISS-1535 landed; the cost is a map 3.5% longer on every turn; it ends
     // with the same trim. ISS-1536 added the three case acts' entries and removed ask_master, ask_owner's bare form,
     // raise_owed and in_flight with theirs, so the map stands at 14_435 and the ceiling goes back to 14_500
-    expect(tool.description.length).toBeLessThan(14_500);
+    // ISS-1575 trades 150 more (to 14_650) for the sheet act's entry, a signature and a one-line purpose; the
+    // cost is a map 1% longer on every turn, for the act that reads a sheet a person linked; it ends with a trim
+    expect(tool.description.length).toBeLessThan(14_650);
   });
 });
 

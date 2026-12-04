@@ -1,0 +1,45 @@
+// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/src/support/sheet-cards.ts
+// @direct-test-of packages/core/src/guides/registry.ts
+// ISS-1575 (SidCRM room, sid-growth, 2026-12-04 07:36Z and 07:57Z): a member linked the Feedback CRM sheet
+// and the agent answered that it could not open it and asked her to paste each row. The room guide, the
+// sheet card and the google-sheets guide say what to do instead: read it, or say in ONE line the address
+// to share it with, and never ask for the rows.
+import { describe, expect, it } from 'vitest';
+import { provideDoorCatalog } from '../lib/door-catalog.js';
+import { servedDoorCatalog } from '../mcp/door-catalog.js';
+import { getGuide } from './registry.js';
+import { servedGuideBody } from './served.js';
+
+provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
+const prose = (slug: string) => {
+  const guide = getGuide(slug);
+  return (guide ? servedGuideBody(guide) : '').split(/\s+/).join(' ');
+};
+
+describe('a room agent is taught to read a linked sheet and never to ask for its rows', () => {
+  it('the room guide and the sheet card say read it, name the share-with address in one line, and never ask to paste', () => {
+    const room = prose('room-agent');
+    for (const said of [
+      'A message that links a Google Sheet is read with support.sheet { thread, link } before you answer about it',
+      'the refusal names its address: say in one line that sharing the sheet with that address at Viewer lets you read it',
+      'never ask the person to paste, copy or export the rows',
+      '### `support.sheet`',
+      'Asking a person to paste the rows of a sheet they linked',
+      'Unshared is one line with the address to share it with. Never ask a person to paste, copy, export or screenshot the rows',
+    ]) {
+      expect(room, said).toContain(said);
+    }
+  });
+
+  it('the google-sheets guide names the refusal of an unshared sheet and says nothing changes a sheet', () => {
+    const guide = prose('google-sheets');
+    for (const said of [
+      'GOOGLE_SHEET_NOT_SHARED',
+      'Tell the person in ONE line to share the sheet with that address; never ask them to paste, copy or export the rows',
+      'no act and no scope of the account can change a sheet',
+    ]) {
+      expect(guide, said).toContain(said);
+    }
+  });
+});

@@ -75,6 +75,7 @@ export const SIGNATURES = [
   'render { thread, form: diagram | chart | drawing, spec }',
   'attach_file { message, n?, thread?, attachTo: ISS-n | FB-n, project? }',
   'file_text { message, n?, thread? }',
+  'sheet { thread, link?, spreadsheetId?, tab?, range?, rows? } (a Google Sheet a person linked: its rows, read-only)',
   'system { project? }',
   'keep_moving { thread, do: nudge | decision | replace_master | redispatch, text?, message?, job?, project? }',
   'workflow { flow?, project? }',

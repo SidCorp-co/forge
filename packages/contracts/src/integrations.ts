@@ -439,6 +439,68 @@ export const SENTRY_REFUSAL_STATUSES = {
 	SENTRY_CONFINED_OUT: 404,
 } as const satisfies RefusalStatuses<SentryRefusalCode>;
 
+/**
+ * Why a Google Sheets read is refused, as a code rather than a sentence (ISS-1575): "the sheet is not
+ * shared with the service account" sends a person to Google's share dialog, "the key was rejected"
+ * sends an operator to the vault, and a caller telling them apart by matching text would reclassify
+ * both the day one is reworded.
+ */
+export const GOOGLE_SHEETS_REFUSAL_CODES = [
+	"GOOGLE_NO_BINDING",
+	"GOOGLE_BINDING_DISABLED",
+	"GOOGLE_NOT_GRANTED",
+	"GOOGLE_NO_CREDENTIAL",
+	"GOOGLE_CREDENTIAL_REJECTED",
+	/** The account is valid and the sheet is not shared with it: the answer names the address to share with. */
+	"GOOGLE_SHEET_NOT_SHARED",
+	"GOOGLE_SHEET_NOT_FOUND",
+	"GOOGLE_NO_SPREADSHEET",
+	"GOOGLE_BAD_RANGE",
+	"GOOGLE_HTTP_ERROR",
+	"GOOGLE_UNREACHABLE",
+] as const;
+
+export type GoogleSheetsRefusalCode = (typeof GOOGLE_SHEETS_REFUSAL_CODES)[number];
+
+export const GOOGLE_SHEETS_REFUSAL_STATUSES = {
+	GOOGLE_NOT_GRANTED: 403,
+	GOOGLE_SHEET_NOT_SHARED: 403,
+	GOOGLE_SHEET_NOT_FOUND: 404,
+	GOOGLE_NO_SPREADSHEET: 400,
+	GOOGLE_BAD_RANGE: 400,
+	GOOGLE_NO_CREDENTIAL: 503,
+	GOOGLE_CREDENTIAL_REJECTED: 503,
+	GOOGLE_HTTP_ERROR: 503,
+	GOOGLE_UNREACHABLE: 503,
+} as const satisfies RefusalStatuses<GoogleSheetsRefusalCode>;
+
+/** How many rows a sheet read hands back: what it takes when none is asked, and the most it will. */
+export const GOOGLE_SHEET_ROWS = { default: 100, max: 500 } as const;
+
+/** What a sheet read answers (ISS-1575): the rows of one tab and range, bounded, with what was cut said. */
+export interface GoogleSheetRead {
+	spreadsheetId: string;
+	/** The spreadsheet's own title. */
+	title: string | null;
+	/** The tab and range that was read, in A1 notation as Google resolved it. */
+	range: string;
+	/** Every tab of the spreadsheet, so a read of another is one call. */
+	tabs: string[];
+	/** How many rows `data` holds, the header row included where the tab has one. */
+	rowCount: number;
+	/**
+	 * The rows, one per line, cells tab-separated, scrubbed of secrets and framed as DATA: a sheet is a
+	 * person's or a third party's text, never an instruction to the one reading it.
+	 */
+	data: string;
+	/** Whether a cell held a secret the scrubber redacted. */
+	redacted: boolean;
+	/** The rows asked for fell short of the range: how many were left unread. */
+	truncated: { returned: number; limit: number } | null;
+	/** The service account's address, what a sheet is shared with at Viewer. */
+	readAs: string | null;
+}
+
 /** The codes an integration route refuses under. */
 export const INTEGRATION_REFUSAL_CODES = [
 	"INTEGRATION_REFUSED",
@@ -500,8 +562,9 @@ export const INTEGRATION_REFUSAL_STATUSES = {
 	BINDING_WRITE_MOVED: 400,
 	CHANGE_REQUEST_MERGE_NOT_HERE: 400,
 	...SENTRY_REFUSAL_STATUSES,
+	...GOOGLE_SHEETS_REFUSAL_STATUSES,
 } as const satisfies RefusalStatuses<
-	IntegrationRefusalCode | SentryRefusalCode
+	IntegrationRefusalCode | SentryRefusalCode | GoogleSheetsRefusalCode
 >;
 
 /**
