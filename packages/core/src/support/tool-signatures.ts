@@ -68,7 +68,7 @@ export const SIGNATURES = [
   'reference_cite { source, ref, verdict: take | reject, why, about?, project? }',
   'reference_propose { kind, url, why, areas, evidence, title?, priority?, followReleases?, project? }',
   'term { thread, message, slug, title, means, module, quote, aliases?, anchor?, project? }',
-  'keep { thread, topic, concerns: project | problem | user, title, learned, scope, recheckWhen, confirmedBy?, confirmation?, project? }',
+  'keep { thread, topic, concerns, title, learned, scope, recheckWhen, confirmedBy?, confirmation?, project? }',
   'edit { thread, message, text }',
   'look { thread, environment?, path?, viewport?: desktop | phone, as?, box?, step?, mark?, close? } (a first look names environment; a look again names box)',
   'react { thread, message, emoji: eyes | hourglass_flowing_sand | white_check_mark | thumbsup }',

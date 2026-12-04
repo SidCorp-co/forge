@@ -10,7 +10,7 @@ import type { SupportAction } from './act-cards.js';
 export const KEEP_ACT_CARDS = {
   keep: {
     purpose:
-      'Keeps what you learned of the project, a recurring problem or a user as one summary with its scope and source case, handed back when a later turn bears on it.',
+      'Keeps what you learned of the project, a recurring problem or a user as one summary with its scope and source, handed back when a later turn bears on it.',
     situations: [
       {
         when: 'a case settled, or you learned something about the project, a recurring problem or a user that a later case will need',
