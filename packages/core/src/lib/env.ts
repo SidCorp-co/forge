@@ -1,3 +1,4 @@
+import { ROOM_DOCUMENT_CAPS } from '@forge/contracts/support';
 import { z } from 'zod';
 import { DEFAULT_DATABASE_CONNECTIONS, MIN_DATABASE_CONNECTIONS } from './connection-budget.js';
 
@@ -96,11 +97,9 @@ const EnvSchema = z.object({
   EMBEDDINGS_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
   ADMIN_EMAILS: z.string().optional(),
   UPLOADS_DIR: z.string().default('./uploads'),
-  UPLOADS_MAX_BYTES: z.coerce
-    .number()
-    .int()
-    .positive()
-    .default(10 * 1024 * 1024),
+  // never below what a room takes (`ROOM_DOCUMENT_CAPS`): a master stores the file through this door
+  // before it hands it to a room, so a lower default made a 34 MB zip unpostable (ISS-1568)
+  UPLOADS_MAX_BYTES: z.coerce.number().int().positive().default(ROOM_DOCUMENT_CAPS.bytes),
   UPLOADS_INLINE_MAX_BYTES: z.coerce
     .number()
     .int()

@@ -16,6 +16,8 @@ const ISSUE_MIMES = [
   'image/svg+xml',
   'text/html',
   'application/pdf',
+  // a file a master hands a room is stored here first, and a room takes a zip (ISS-1568)
+  'application/zip',
   'video/mp4',
   'video/webm',
   'video/quicktime',
@@ -44,6 +46,7 @@ const EXT_MIME: Record<string, string> = {
   gif: 'image/gif',
   webp: 'image/webp',
   pdf: 'application/pdf',
+  zip: 'application/zip',
   html: 'text/html',
   htm: 'text/html',
   mp4: 'video/mp4',

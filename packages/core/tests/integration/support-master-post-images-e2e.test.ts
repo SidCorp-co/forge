@@ -196,6 +196,26 @@ describe("ISS-1238, ISS-1568: a PDF goes in one message, in a users' room as wel
     ]);
   });
 
+  // ISS-1568 item 0b: the upload door took 10 MiB while a room takes 60 MB, so a master could never
+  // store the file it was to hand over (a 34 MB zip, 400 FILE_TOO_LARGE on 919)
+  it('stores through the issue attachment door a zip of the size a room takes', async () => {
+    const big = Buffer.concat([ZIP, Buffer.alloc(34_000_000)]);
+    const fd = new FormData();
+    fd.append(
+      'file',
+      new File([new Uint8Array(big)], 'gwork-34mb.zip', { type: 'application/zip' }),
+    );
+    const { app } = await import('../../src/index.js');
+    const res = await app.fetch(
+      new Request(`http://forge.test/api/issues/${issueId}/attachments`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${owner}` },
+        body: fd,
+      }),
+    );
+    expect(res.status, (await res.clone().text()).slice(0, 300)).toBe(201);
+  }, 60_000);
+
   it("posts a PDF into a thread of a room its users read, which is the owner's case (ISS-1568)", async () => {
     const asked = (await w.hear(() => chat.say(chat.bob, 'Cho tôi xin hướng dẫn sử dụng?'))).id;
     const guide = await attach(issueId, 'guide.pdf', 'application/pdf', PDF);

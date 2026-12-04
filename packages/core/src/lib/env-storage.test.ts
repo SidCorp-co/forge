@@ -99,3 +99,13 @@ describe('STORAGE_DRIVER=s3: refused at boot naming each missing S3_* setting (I
     );
   });
 });
+
+describe('UPLOADS_MAX_BYTES default (ISS-1568)', () => {
+  it('is at least what a room takes, so a file a master can post can be uploaded first', async () => {
+    vi.resetModules();
+    vi.stubEnv('UPLOADS_MAX_BYTES', undefined);
+    const { env } = await import('./env.js');
+    const { ROOM_DOCUMENT_CAPS } = await import('@forge/contracts/support');
+    expect(env.UPLOADS_MAX_BYTES).toBeGreaterThanOrEqual(ROOM_DOCUMENT_CAPS.bytes);
+  });
+});
