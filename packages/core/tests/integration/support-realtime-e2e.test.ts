@@ -52,15 +52,19 @@ describe('REQ-75: a support group in real time (BC-11)', () => {
     await w.untilWarm();
     answerAll();
     const asked = w.box.asked().length;
-    const said = Date.now();
     const id = await w.chat.say(w.chat.alice, 'Can I change my invoice address?');
     await expect
       .poll(() => w.box.asked().length, { timeout: 10_000, interval: 10 })
       .toBe(asked + 1);
     const turn = w.box.asked()[asked] as Turn;
-    // core hands it on as it is recorded; the 2s recovery sweep is not running in this world at all
-    expect(turn.at - said).toBeLessThan(1_000);
+    // core hands it on as it is recorded: the recovery sweep is not running in this world at all, so its
+    // arrival is the proof it was never on a timer, and the record names the path it took. A clock bound
+    // here failed under box load while passing alone (ISS-1579's thread: a wait on the event, never a clock).
     expect(turn).toMatchObject({ event: 'agent:send', keepResident: true });
+    const [path] = await rows<{ path: string }>(sql`
+      SELECT output->>'path' AS path FROM support_actions
+       WHERE room_id = ${roomId}::uuid AND external_id = ${id} AND kind = 'message_in'`);
+    expect(path?.path).toBe('send');
     await w.untilLines((ls) => ls.some((l) => l.tmid === id && l.text.startsWith('Re:')));
     // the latency is settled as the reply's act returns, just after the line is posted
     await expect
@@ -93,14 +97,13 @@ describe('REQ-75: a support group in real time (BC-11)', () => {
     const first = await w.chat.say(w.chat.alice, 'My export is empty');
     await expect.poll(() => w.box.asked().length, { timeout: 10_000 }).toBe(started + 1);
     const before = started + 1;
-    const said = Date.now();
     const id = await w.chat.say(w.chat.alice, 'It has only the header row', first);
     await expect
       .poll(() => w.box.asked().length, { timeout: 5_000, interval: 10 })
       .toBe(before + 1);
     const written = w.box.asked()[before] as Turn;
+    // written into the running turn as it was recorded (the ledger below names the `inject` path); no clock bound
     expect(written).toMatchObject({ event: 'session.send', sessionId });
-    expect(written.at - said).toBeLessThan(1_000);
     await w.untilLines((ls) => ls.some((l) => l.tmid === first && l.text.includes('header row')));
     w.box.finishTurns = true;
     await w.box.finish(sessionId, 'claude-rt-1');
