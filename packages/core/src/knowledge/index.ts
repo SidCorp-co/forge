@@ -52,7 +52,12 @@ export {
   flagKnowledgeForChange,
   type RecheckChange,
 } from './recheck.js';
-export { readLedgerRules, readRuleLedger, readRuleLedgerCheck } from './rule-ledger.js';
+export {
+  projectsHoldingRules,
+  readLedgerRules,
+  readRuleLedger,
+  readRuleLedgerCheck,
+} from './rule-ledger.js';
 export {
   type RulingDeciderRead,
   rulingDecidersOf,

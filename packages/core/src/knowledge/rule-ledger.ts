@@ -28,7 +28,9 @@ import { db } from '../db/client.js';
 import {
   knowledgeEntries,
   knowledgeEntryRevisions,
+  orgKnowledgeEntries,
   orgKnowledgeEntryRevisions,
+  projects,
 } from '../db/schema.js';
 import { type RefusalError, refuser } from '../lib/refusal.js';
 import type { MapWriter } from './module-fields.js';
@@ -247,4 +249,25 @@ export async function readRuleLedger(projectId: string): Promise<RuleLedgerEntry
 /** The ledger check over a project: red, naming each rule, while any holds no card. */
 export async function readRuleLedgerCheck(projectId: string): Promise<RuleLedgerCheck> {
   return ruleLedgerCheck(await readLedgerRules(projectId));
+}
+
+/**
+ * The projects the ledger check has something to read in (ISS-1539): one with a live rule of its own, or
+ * one in an org holding an always-injected ruling, which reaches each of its projects. Independent of
+ * whether the project has a user room: the daily run's room visit leaves out one with only an
+ * `operations` room, and that project holds the rules.
+ */
+export async function projectsHoldingRules(): Promise<string[]> {
+  const [own, ofOrg] = await Promise.all([
+    db
+      .selectDistinct({ projectId: knowledgeEntries.projectId })
+      .from(knowledgeEntries)
+      .where(and(eq(knowledgeEntries.kind, 'rule'), isNull(knowledgeEntries.archivedAt))),
+    db
+      .selectDistinct({ projectId: projects.id })
+      .from(projects)
+      .innerJoin(orgKnowledgeEntries, eq(orgKnowledgeEntries.orgId, projects.orgId))
+      .where(eq(orgKnowledgeEntries.injection, 'always')),
+  ]);
+  return [...new Set([...own.map((r) => r.projectId), ...ofOrg.map((r) => r.projectId)])];
 }

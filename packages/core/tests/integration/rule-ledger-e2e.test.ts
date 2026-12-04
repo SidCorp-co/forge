@@ -14,7 +14,11 @@
 import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
-import { readLedgerRules, readRuleLedgerCheck } from '../../src/knowledge/index.js';
+import {
+  projectsHoldingRules,
+  readLedgerRules,
+  readRuleLedgerCheck,
+} from '../../src/knowledge/index.js';
 import { ruleFindingsOwed } from '../../src/support/index.js';
 import { runDailyBars } from '../../src/support/reply-bars-daily.js';
 import { api, userToken } from '../helpers/api.js';
@@ -346,5 +350,61 @@ describe('the daily check over the ledger (ISS-1539 criterion 2)', () => {
         (r) => r.slug,
       ),
     ).not.toContain('zz-daily-planted');
+  });
+});
+
+// The run was handed its own project list in every test above, so none exercised the visit itself: the
+// forge project holds one `operations` room, `projectsOf` never listed it, and no run recorded a rule.
+describe('the daily rule check visits the projects that hold rules (ISS-1539 criterion 2, judge k217)', () => {
+  it('a project with no user room and a card-less rule is visited and red naming the slug; one with no rules is not', async () => {
+    const owner = await createTestUser({ verified: true });
+    const bare = await createTestProject(owner.id);
+    const ruled = await createTestProject(owner.id);
+    await addProjectMember(ruled.id, owner.id, 'owner');
+    const token = await userToken(owner.id);
+    const put = await api(token, 'PUT', `/api/projects/${ruled.id}/knowledge/zz-unvisited-rule`, {
+      kind: 'rule',
+      title: 'Unvisited',
+      body: 'No card, and no user room in this project.',
+      ...SOURCED,
+    });
+    expect(put.status, JSON.stringify(put.body)).toBe(200);
+
+    const held = await projectsHoldingRules();
+    expect(held).toContain(ruled.id);
+    expect(held).not.toContain(bare.id);
+
+    const visited: string[] = [];
+    const out = await runDailyBars({
+      now: () => new Date(Date.UTC(2026, 11, 4, 12)),
+      rooms: async () => [],
+      cases: async () => ({ perCase: [], questions: 0, readable: 0, readableCases: [] }),
+      records: async () => [],
+      ideas: async () => [],
+      handIdeas: async () => 0,
+      blocked: async () => [],
+      debt: async () => ({
+        feedbackOpen: 0,
+        feedbackUnlinked: 0,
+        issuesOpen: 0,
+        issuesUnlinked: 0,
+        requirementsDraft: 0,
+        requirementsAgreed: 0,
+        workflowsNotUpdated: 0,
+        total: 0,
+        sharePercent: 100,
+      }),
+      ruleCheck: async (projectId) => {
+        visited.push(projectId);
+        return readRuleLedgerCheck(projectId);
+      },
+    });
+    expect(visited).toContain(ruled.id);
+    expect(visited).not.toContain(bare.id);
+    expect(
+      out.breaches.filter((b) => b.projectId === ruled.id && b.rule === 'rule_without_card'),
+    ).toEqual([
+      expect.objectContaining({ room: 'zz-unvisited-rule', stage: 'observed', reopened: [] }),
+    ]);
   });
 });

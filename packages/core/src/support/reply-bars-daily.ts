@@ -27,7 +27,7 @@ import {
   supportReplayChecks,
   supportReplyBarDays,
 } from '../db/schema-support-replay.js';
-import { readRuleLedgerCheck } from '../knowledge/index.js';
+import { projectsHoldingRules, readRuleLedgerCheck } from '../knowledge/index.js';
 import { logger } from '../lib/logger.js';
 import {
   BLOCKED_READ_RULE,
@@ -158,6 +158,8 @@ export interface DailyBarsDeps {
   store?: BarDayStore;
   /** The project's rules with no spec card (ISS-1539): one finding each, observed, never a refusal. */
   ruleCheck?: typeof readRuleLedgerCheck;
+  /** The projects the rule check visits: those holding a rule, whether or not they hold a user room. A `projects` list handed in stands for them. */
+  ruleProjects?: () => Promise<string[]>;
   /** The project's product debt (ISS-1544): recorded each day it is above zero, never a reopen. */
   debt?: (projectId: string) => Promise<ProductDebt>;
   /**
@@ -319,57 +321,76 @@ export async function runDailyBars(deps: DailyBarsDeps = {}): Promise<DailyBarsO
         ...blockedReadFindings(
           await (deps.blocked ?? readBlockedReadTurns)(projectId, since, until),
         ),
-        ...ruleCardFindings(await (deps.ruleCheck ?? readRuleLedgerCheck)(projectId)),
       ];
       if (ideas.length > 0) await (deps.handIdeas ?? handIdeasOwed)(ideas);
-      for (const b of found) {
-        const key = { projectId, room: b.room, rule: b.rule, day };
-        if (await store.exists(key)) {
-          out.skipped += 1;
-          continue;
-        }
-        const repeat = !OBSERVE_ONLY.has(b.rule) && (await store.brokeBefore(key));
-        // a judge's repeat reopens only once the owner accepted its calibration; until then it warns
-        const calibrated =
-          !isSemanticRule(b.rule) || (await (deps.mayReopen ?? judgeMayReopen)(projectId));
-        const stage: Stage = !repeat ? 'observed' : calibrated ? 'reopened' : 'warned';
-        const reopened: string[] = [];
-        if (stage === 'reopened') {
-          const reopen = deps.reopen ?? supportReplay().reopenOnCheckFail;
-          const what = `the room ${b.room} broke the reply rule ${b.rule} again in the daily count (${b.detail})`;
-          for (const issueId of await (deps.owners ?? ownersOf)(projectId)) {
-            if ((await reopen({ issueId, what })) === 'reopened') reopened.push(issueId);
-          }
-        }
-        await store.save({
-          ...key,
-          detail: b.detail,
-          stage,
-          reopened,
-        });
-        logger.warn(
-          {
-            projectId,
-            room: b.room,
-            rule: b.rule,
-            stage,
-            reopened,
-          },
-          `support: room ${b.room} breaks the reply rule ${b.rule}: ${b.detail}`,
-        );
-        out.breaches.push({
-          projectId,
-          room: b.room,
-          rule: b.rule,
-          stage,
-          reopened,
-        });
-      }
+      await keep(projectId, found);
     } catch (err) {
       failure = err;
       logger.error({ err, projectId }, 'support: the daily reply rules could not be counted');
     }
   }
+  // The rule ledger is its own pass: the projects holding rules, not the ones with a user room (ISS-1539).
+  const { projects } = deps;
+  const ruleProjects =
+    deps.ruleProjects ?? (projects ? () => projects(since, until) : projectsHoldingRules);
+  for (const projectId of await ruleProjects()) {
+    try {
+      await keep(
+        projectId,
+        ruleCardFindings(await (deps.ruleCheck ?? readRuleLedgerCheck)(projectId)),
+      );
+    } catch (err) {
+      failure = err;
+      logger.error({ err, projectId }, 'support: the daily rule check could not be counted');
+    }
+  }
   if (failure) throw failure;
   return out;
+
+  /** Records each finding not yet kept for today; a repeat of a reply bar reopens the owners first. */
+  async function keep(projectId: string, found: DailyBreach[]): Promise<void> {
+    for (const b of found) {
+      const key = { projectId, room: b.room, rule: b.rule, day };
+      if (await store.exists(key)) {
+        out.skipped += 1;
+        continue;
+      }
+      const repeat = !OBSERVE_ONLY.has(b.rule) && (await store.brokeBefore(key));
+      // a judge's repeat reopens only once the owner accepted its calibration; until then it warns
+      const calibrated =
+        !isSemanticRule(b.rule) || (await (deps.mayReopen ?? judgeMayReopen)(projectId));
+      const stage: Stage = !repeat ? 'observed' : calibrated ? 'reopened' : 'warned';
+      const reopened: string[] = [];
+      if (stage === 'reopened') {
+        const reopen = deps.reopen ?? supportReplay().reopenOnCheckFail;
+        const what = `the room ${b.room} broke the reply rule ${b.rule} again in the daily count (${b.detail})`;
+        for (const issueId of await (deps.owners ?? ownersOf)(projectId)) {
+          if ((await reopen({ issueId, what })) === 'reopened') reopened.push(issueId);
+        }
+      }
+      await store.save({
+        ...key,
+        detail: b.detail,
+        stage,
+        reopened,
+      });
+      logger.warn(
+        {
+          projectId,
+          room: b.room,
+          rule: b.rule,
+          stage,
+          reopened,
+        },
+        `support: room ${b.room} breaks the reply rule ${b.rule}: ${b.detail}`,
+      );
+      out.breaches.push({
+        projectId,
+        room: b.room,
+        rule: b.rule,
+        stage,
+        reopened,
+      });
+    }
+  }
 }
