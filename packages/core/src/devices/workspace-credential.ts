@@ -20,12 +20,24 @@
  * checkout's token reaches its own project alone.
  */
 
-import { and, eq, gt, isNull, or } from 'drizzle-orm';
-import { lockPatName, mintPat, supersedeNamedToken } from '../credentials/pat.js';
+import { randomUUID } from 'node:crypto';
+import { and, eq, gt, isNull, notInArray, or } from 'drizzle-orm';
+import {
+  lockPatName,
+  mintPat,
+  retireNamedToken,
+  revokeRetiredTokens,
+  supersedeNamedToken,
+} from '../credentials/pat.js';
 import { deviceTokenNameFor, workspaceTokenNameFor } from '../credentials/pat-format.js';
 import { PAT_GRANT_EPOCH } from '../credentials/pat-permissions.js';
 import { db } from '../db/client.js';
-import { personalAccessTokens, users } from '../db/schema.js';
+import {
+  agentSessions,
+  personalAccessTokens,
+  terminalAgentSessionStatuses,
+  users,
+} from '../db/schema.js';
 import { effectiveProjectRole } from '../lib/authz.js';
 import { agentCredentialGrant, holds } from '../permissions/index.js';
 import { devicesPorts } from './ports.js';
@@ -77,6 +89,11 @@ export async function workspaceHolderUserId(
   return row?.userId ?? null;
 }
 
+/** Between a checkout token's name and the id of the retired one a live session still holds. */
+const RETIRED_MARK = ' retired ';
+/** How long a retired checkout token outlives its re-mint at most: a session lives for days, not weeks. */
+const RETIRED_TOKEN_GRACE_S = 7 * 24 * 60 * 60;
+
 /**
  * Mint this device's credential for one project's checkout, superseding the
  * previous one. A PAT's plaintext exists only at mint, so a delivery that has
@@ -108,7 +125,33 @@ export async function issueWorkspaceCredential(args: {
         ),
       )
       .limit(1);
-    await supersedeNamedToken(tx, name, { deviceId: args.deviceId, userId: args.holderUserId });
+    const holder = { deviceId: args.deviceId, userId: args.holderUserId };
+    // A session already running on this checkout holds the token it started with (its process
+    // carries it; rewriting the checkout's file cannot reach it), so revoking that token here was
+    // what refused the live master `INVALID_TOKEN` after a grant-epoch re-mint (ISS-1584). While a
+    // session is live the earlier token is kept under a retired name, expiring on its own bound;
+    // with none, every earlier one is revoked as before.
+    const retiredPrefix = `${name}${RETIRED_MARK}`;
+    const [live] = await tx
+      .select({ id: agentSessions.id })
+      .from(agentSessions)
+      .where(
+        and(
+          eq(agentSessions.deviceId, args.deviceId),
+          eq(agentSessions.projectId, args.projectId),
+          notInArray(agentSessions.status, [...terminalAgentSessionStatuses]),
+        ),
+      )
+      .limit(1);
+    if (live) {
+      await retireNamedToken(tx, name, holder, {
+        retiredName: `${retiredPrefix}${randomUUID()}`,
+        graceSeconds: RETIRED_TOKEN_GRACE_S,
+      });
+    } else {
+      await supersedeNamedToken(tx, name, holder);
+      await revokeRetiredTokens(tx, retiredPrefix);
+    }
 
     const { plaintext } = await mintPat(
       {

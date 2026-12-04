@@ -198,6 +198,48 @@ export async function supersedeNamedToken(
       ),
     );
 }
+
+/**
+ * Keep the live token named `name` working for a session that still holds it, while a new one is
+ * minted under the name: it is renamed `retiredName` (so the partial unique index on live
+ * `(user, name)` admits the new one) and its expiry is pulled in to `graceSeconds` from now when that is sooner.
+ */
+export async function retireNamedToken(
+  tx: Tx,
+  name: string,
+  holder: { deviceId: string; userId: string },
+  retired: { retiredName: string; graceSeconds: number },
+): Promise<void> {
+  await tx
+    .update(personalAccessTokens)
+    .set({
+      name: retired.retiredName,
+      expiresAt: sql`LEAST(COALESCE(${personalAccessTokens.expiresAt}, now() + make_interval(secs => ${retired.graceSeconds})), now() + make_interval(secs => ${retired.graceSeconds}))`,
+    })
+    .where(
+      and(
+        eq(personalAccessTokens.name, name),
+        isNull(personalAccessTokens.revokedAt),
+        or(
+          eq(personalAccessTokens.deviceId, holder.deviceId),
+          eq(personalAccessTokens.userId, holder.userId),
+        ),
+      ),
+    );
+}
+
+/** Revoke the live tokens retired from `name` by {@link retireNamedToken}. */
+export async function revokeRetiredTokens(tx: Tx, retiredPrefix: string): Promise<void> {
+  await tx
+    .update(personalAccessTokens)
+    .set({ revokedAt: sql`now()` })
+    .where(
+      and(
+        isNull(personalAccessTokens.revokedAt),
+        like(personalAccessTokens.name, `${retiredPrefix}%`),
+      ),
+    );
+}
 /** A grant with its token-explicit names replaced by `named`, its route grant kept as it was. */
 function grantNaming(permissions: StatedPatGrant, named: readonly string[]): string[] {
   const routes = permissions.filter(

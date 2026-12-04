@@ -10,7 +10,9 @@ import { fencedSessionCredential } from '../../src/agent-sessions/index.js';
 import { verifyPat } from '../../src/credentials/pat.js';
 import { PAT_GRANT_EPOCH } from '../../src/credentials/pat-permissions.js';
 import { db } from '../../src/db/client.js';
+import { withKernelMarker } from '../../src/db/kernel-marker.js';
 import { issueDeviceCredential } from '../../src/devices/credential.js';
+import { ensureMasterSession } from '../../src/devices/index.js';
 import { requeueStaleEpochCheckouts } from '../../src/devices/stale-epoch-requeue.js';
 import { issueWorkspaceCredential } from '../../src/devices/workspace-credential.js';
 import { api } from '../helpers/api.js';
@@ -85,7 +87,7 @@ describe('ISS-1577: a checkout credential below the current epoch is re-minted b
     Number(
       (
         (await db.execute(
-          sql`SELECT grant_epoch AS e FROM personal_access_tokens WHERE device_id = ${deviceId} AND name LIKE 'workspace:%' AND revoked_at IS NULL`,
+          sql`SELECT grant_epoch AS e FROM personal_access_tokens WHERE device_id = ${deviceId} AND name LIKE 'workspace:%' AND name NOT LIKE '% retired %' AND revoked_at IS NULL`,
         )) as unknown as { e: number }[]
       )[0]?.e,
     );
@@ -112,5 +114,96 @@ describe('ISS-1577: a checkout credential below the current epoch is re-minted b
     // the provision the sweep then makes mints at the current epoch
     await issueWorkspaceCredential({ deviceId, projectId, holderUserId: agentId });
     expect(await tokenEpoch()).toBe(PAT_GRANT_EPOCH);
+  });
+});
+
+// ISS-1584: the re-mint above revoked the token a live master still held, so the master was refused
+// INVALID_TOKEN until its job ended. Statuses and refusal codes only: no credential is printed.
+describe('ISS-1584: a re-mint does not void the token a live session holds', () => {
+  const liveOf = async (plaintext: string) => (await verifyPat(plaintext)) !== null;
+  const refusedInvalid = async (plaintext: string) =>
+    JSON.stringify((await api(plaintext, 'GET', `/api/cases/${randomUUID()}`)).body).includes(
+      'INVALID_TOKEN',
+    );
+  const endSessions = (dev: string) =>
+    withKernelMarker(db, (tx) =>
+      tx.execute(
+        sql`UPDATE agent_sessions SET status = 'completed' WHERE device_id = ${dev} AND status NOT IN ('completed','failed','completed_via_recovery','cancelled_stale','cancelled')`,
+      ),
+    );
+
+  it('keeps the earlier token working across a re-mint while a session is live; the new one works too', async () => {
+    const dev = await createTestDevice(ownerId);
+    await issueDeviceCredential({ deviceId: dev, holderUserId: ownerId });
+    const earlier = await issueWorkspaceCredential({
+      deviceId: dev,
+      projectId,
+      holderUserId: agentId,
+    });
+    await ensureMasterSession({ deviceId: dev, projectId, name: 'forge-master' });
+    const fresh = await issueWorkspaceCredential({
+      deviceId: dev,
+      projectId,
+      holderUserId: agentId,
+    });
+    expect(await refusedInvalid(earlier), 'the live session was refused INVALID_TOKEN').toBe(false);
+    expect(await liveOf(earlier)).toBe(true);
+    expect(await liveOf(fresh)).toBe(true);
+    // the new credential is the checkout's: only one live token carries its name
+    expect(
+      Number(
+        (
+          (await db.execute(
+            sql`SELECT count(*) AS n FROM personal_access_tokens WHERE device_id = ${dev} AND name LIKE 'workspace:%' AND name NOT LIKE '% retired %' AND revoked_at IS NULL`,
+          )) as unknown as { n: number }[]
+        )[0]?.n,
+      ),
+    ).toBe(1);
+  });
+
+  it('re-mints a checkout with no live session as before: the earlier token is revoked', async () => {
+    const dev = await createTestDevice(ownerId);
+    await issueDeviceCredential({ deviceId: dev, holderUserId: ownerId });
+    const earlier = await issueWorkspaceCredential({
+      deviceId: dev,
+      projectId,
+      holderUserId: agentId,
+    });
+    const fresh = await issueWorkspaceCredential({
+      deviceId: dev,
+      projectId,
+      holderUserId: agentId,
+    });
+    expect(await liveOf(earlier)).toBe(false);
+    expect(await liveOf(fresh)).toBe(true);
+  });
+
+  it('does not keep a retired token alive once no session holds it: the next mint revokes it', async () => {
+    const dev = await createTestDevice(ownerId);
+    await issueDeviceCredential({ deviceId: dev, holderUserId: ownerId });
+    const earlier = await issueWorkspaceCredential({
+      deviceId: dev,
+      projectId,
+      holderUserId: agentId,
+    });
+    await ensureMasterSession({ deviceId: dev, projectId, name: 'forge-master' });
+    await issueWorkspaceCredential({ deviceId: dev, projectId, holderUserId: agentId });
+    expect(await liveOf(earlier)).toBe(true);
+    await endSessions(dev);
+    await issueWorkspaceCredential({ deviceId: dev, projectId, holderUserId: agentId });
+    expect(await liveOf(earlier)).toBe(false);
+  });
+
+  it('bounds a retired token by its own expiry', async () => {
+    const dev = await createTestDevice(ownerId);
+    await issueDeviceCredential({ deviceId: dev, holderUserId: ownerId });
+    await issueWorkspaceCredential({ deviceId: dev, projectId, holderUserId: agentId });
+    await ensureMasterSession({ deviceId: dev, projectId, name: 'forge-master' });
+    await issueWorkspaceCredential({ deviceId: dev, projectId, holderUserId: agentId });
+    const rows = (await db.execute(
+      sql`SELECT expires_at IS NOT NULL AND expires_at < now() + interval '8 days' AS bounded FROM personal_access_tokens WHERE device_id = ${dev} AND name LIKE '% retired %' AND revoked_at IS NULL`,
+    )) as unknown as { bounded: boolean }[];
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.bounded).toBe(true);
   });
 });
