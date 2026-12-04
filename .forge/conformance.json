@@ -244,6 +244,10 @@
           "why": "The provider's own directory \u2014 the one place ISS-1071 puts a provider's name. Everything here is ABOUT sentry and no generic path reads it."
         },
         {
+          "glob": "packages/core/src/integrations/google/**",
+          "why": "The provider's own directory \u2014 the one place ISS-1071 puts a provider's name. Everything here is ABOUT google and no generic path reads it; ISS-1575 restored it read-only."
+        },
+        {
           "glob": "packages/core/src/integrations/rocketchat/**",
           "why": "The provider's own directory \u2014 the one place ISS-1071 puts a provider's name. Everything here is ABOUT rocketchat and no generic path reads it."
         },
