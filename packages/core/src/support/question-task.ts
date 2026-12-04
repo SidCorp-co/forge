@@ -16,16 +16,18 @@ import { supportActions } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
 import { isRefusal } from '../lib/refusal.js';
 import { markUntrusted } from '../lib/untrusted-text.js';
+import { namedHolders } from '../permissions/index.js';
 import { answerAs } from '../questions/index.js';
 import { memberMessage } from './channel-store.js';
 import { deliverWaiting } from './dispatch.js';
-import { grantsOf, readersOf, supportConfigOf } from './grants.js';
+import { granters, grantsOf, readersOf, supportConfigOf } from './grants.js';
 import { type KeptAnswer, keepOwnerAnswer, ownerRoleGap, ownerSetupStep } from './kept-answers.js';
 import { no, type Outcome } from './outcome.js';
 import { ownerOwedQuestion } from './owner-owed.js';
 import type { Refusal } from './refusals.js';
 import { heldRoomsOfProject } from './rooms.js';
 import { questionThreadOf } from './rules.js';
+import { namingStep } from './setup-step.js';
 import { insertAction, type RoomRow } from './store.js';
 import { citableRoomOf } from './technical-thread-room.js';
 import { roomAuth } from './thread.js';
@@ -138,21 +140,45 @@ async function ownersCitedMessage(
   room: RoomRow,
   owner: string | null,
   id: string,
-): Promise<Outcome<{ text: string; owner: string }>> {
+): Promise<Outcome<{ text: string; owner: string; byWait: boolean }>> {
   const where = await citableRoomOf(room, id);
   const said = where.ok ? await memberMessage(where.at.id, id) : null;
+  // a binding that names no owner leaves the question's own wait to say who owes it: the writer of
+  // the cited message answers it where he is one of them (`answerAsOwner` checks that, then `answerAs`)
+  if (!owner && said) {
+    return { ok: true, value: { text: said.text ?? '', owner: said.authorKey, byWait: true } };
+  }
   if (!owner || !said || said.authorKey !== owner) {
     return no(
       'SUPPORT_ANSWER_NOT_THE_OWNER',
       '/message',
       !owner
-        ? `nobody is named as owing this question: the binding names no owner. Nothing was recorded.`
+        ? `${id} is no member's message in this group or in your project's technical channel, and the binding names no owner: cite the message of the person this question waits on that answers it. Nothing was recorded.`
         : said
           ? `${id} was written by ${said.author ? `@${said.author}` : `account ${said.authorKey}`}, and this question is owed by the owner the binding names; only his own message answers it. Nothing was recorded.`
           : `${id} is no member's message in this group or in your project's technical channel${!where.ok && where.elsewhere ? " (it is in the shared operations room, outside your project's own thread there)" : ''}; cite the owner's own message that answers it. Nothing was recorded.`,
     );
   }
-  return { ok: true, value: { text: said.text ?? '', owner } };
+  return { ok: true, value: { text: said.text ?? '', owner, byWait: false } };
+}
+
+/**
+ * Why the writer of a cited message, with no owner named by the binding, is not one the question's
+ * wait names as owing it (the project's writers, as `ops-waiting.ts` says them), naming who does owe
+ * it and the step that gives the room an owner; null where he is one. A chat account that is no
+ * Forge account yet is none of them: nothing is kept for it, since nothing says it is the owner's.
+ */
+async function waitOwersRefusal(projectId: string, userId: string | null): Promise<string | null> {
+  const owers = await namedHolders('project.write', projectId);
+  if (userId && owers.some((h) => h.id === userId)) return null;
+  const names = owers.map((h) => h.name).join(', ');
+  const owing = names
+    ? `this question waits on ${names}`
+    : "this question waits on the project's writers";
+  const account = userId
+    ? 'his Forge account is none of them'
+    : `his chat account is no Forge account yet, so nothing says who wrote it: ${await namingStep(projectId, 'his')}`;
+  return `the binding names no owner, and ${owing}; ${account}. To give this room an owner, name his chat account as \`grants.owner\`: ${await granters(projectId)}. Nothing was recorded.`;
 }
 
 /**
@@ -201,6 +227,10 @@ async function answerAsOwner(
     { source: 'rocketchat', namespace, externalId: owner },
     questionProject,
   );
+  if (said.value.byWait) {
+    const who = await waitOwersRefusal(questionProject, speaker.linked ? speaker.userId : null);
+    if (who) return no('SUPPORT_ANSWER_NOT_THE_OWNER', '/message', who);
+  }
   if (!speaker.linked) {
     if (q) {
       await keepOwnerAnswer(room, input.thread, {

@@ -34,6 +34,13 @@ his answer is refused \`SUPPORT_ANSWER_NOT_THE_OWNER\` because his account is no
 it is kept: react to his message, post nothing yet, and speak once when it takes effect, or once to
 him, naming the setup step his admins must take. The refusal names the admins. Once his account is named or linked, you are told which kept answers were recorded.
 
+Where the binding names no owner, the question's own wait says who owes it: the project's writers,
+by name. A writer whose chat account is linked answers by citing their own message, and it is
+recorded as theirs. Anyone else is refused \`SUPPORT_ANSWER_NOT_THE_OWNER\` naming who the question
+waits on and the step that gives the room an owner: a project admin sets \`grants.owner\` in Project
+settings → Integrations → Rocket.Chat. A writer whose chat account is no Forge account yet is not
+kept: that same refusal names the admin naming step. Never ask the person to set either up.
+
 ### A decider needs no link
 A person who decides an act (a release's go or hold, a requirement's acceptance, an issue's reopen
 or move) needs no Forge account. Where a project admin declared them by chat identity, their word in
