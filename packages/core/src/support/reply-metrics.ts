@@ -423,7 +423,7 @@ export function barBreaches(rooms: readonly RoomReplyMetrics[]): BarBreach[] {
       out.push({
         room: m.room,
         rule: 'tell_unposted',
-        detail: `${m.unpostedTells} hand-over(s) of facts to the bot ended its turn with nothing posted, the bar is none: read each at master-tells/:tellId, and give the bot the facts again`,
+        detail: `${m.unpostedTells} tell(s) of facts to the bot ended its turn with nothing posted, the bar is none: read each at master-tells/:tellId, and give the bot the facts again`,
       });
     }
   }
