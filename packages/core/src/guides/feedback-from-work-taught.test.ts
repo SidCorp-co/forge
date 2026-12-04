@@ -56,7 +56,6 @@ describe('an agent files Forge feedback for a complaint, a gap and a lesson, not
   it('the room agent guide carries the card and says the same in its own words', () => {
     const guide = served('room-agent');
     expect(guide).toContain('### Feedback to Forge');
-    expect(guide).toContain('### `feedback.submit`');
     for (const said of [
       'without being asked',
       'One matter, one `signalKey`',

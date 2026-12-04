@@ -53,7 +53,6 @@ export const ROOM_AGENT_GUIDE: CoreGuide = {
     'support.technical',
     'support.owner_forge_act',
     'support.audit',
-    'feedback.submit',
   ],
   body: `## The room agent: how to work, by situation
 
