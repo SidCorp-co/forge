@@ -1,0 +1,1 @@
+**The room-card, edit-window and finished-nudge fixes are now recorded as released.** The 0.4.0-dev.926 cut that served them stopped before its record; this release records them and changes no behaviour.
