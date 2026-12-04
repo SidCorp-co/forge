@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.929] - 2026-12-04
+
+Room assistant guide gives one release answer and one Forge door
+
+### Fixed
+
+- **A release replay no longer charges earlier replies.** It counts room replies from the deploy of the build it names, reopens the issue owning a breached rule instead of the carried issues, and names its window.
+- **A room agent's guide and route signature no longer teach a midway release status or a second Forge door.** The release-decision line tells live, not live yet, or when; the route signature offers technical and product only.
+
 ## [0.4.0-dev.928] - 2026-12-04
 
 Room-agent release and route cards teach one outcome and one Forge-gap door
