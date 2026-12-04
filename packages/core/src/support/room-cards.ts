@@ -20,7 +20,7 @@ export const ROOM_ACT_CARDS = {
     situations: [
       {
         when: 'a message comes in',
-        do: "decide from its meaning which project it concerns (its head's `routing` before any guess) and what it needs, and record that with support.decide, one per message, a silence included; a head `routing.threadProject` is that project's own recorded thread, so the message concerns it whatever name the person uses (an owner may say hphome for gwork) and is answered or carried to its master with support.ask_master, never silent",
+        do: "decide from its meaning which project it concerns (its head's `routing` before any guess) and what it needs, and record that with support.decide, one per message, a silence included",
       },
       {
         when: 'a message is vague',
@@ -30,6 +30,7 @@ export const ROOM_ACT_CARDS = {
     practice: [
       'Name the signals you used; a project the words alone suggest, against the thread’s and the sender’s history, is a low-confidence guess.',
       'decision silent is the message’s stated silence: no support.silent after it.',
+      'A head `routing.threadProject` is that project’s own recorded thread: the message concerns it whatever name the person uses (an owner may say hphome for gwork), and is answered or carried to its master with support.ask_master, never silent as out of scope.',
     ],
     example: {
       thread: THREAD,
