@@ -44,6 +44,8 @@ const EXT_MIME: Record<string, string> = {
   gif: 'image/gif',
   webp: 'image/webp',
   pdf: 'application/pdf',
+  html: 'text/html',
+  htm: 'text/html',
   mp4: 'video/mp4',
   webm: 'video/webm',
   mov: 'video/quicktime',
