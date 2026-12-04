@@ -215,7 +215,7 @@ the room's bot the facts, \`POST /api/projects/:id/support/master-tells\` \`{ th
 and the bot tells the person itself, in the room's language and its own words. The answer's
 \`told\` is true only once the bot posted in the thread. Any other answer carries a \`tellId\`, a
 \`state\` and a \`reason\`: \`queued\` (recorded, not yet handed to a turn), \`woken\` (the bot's turn runs),
-\`stayed_silent\` (the turn ended with no post: its own reason, or \`ended_without_post\`) or \`failed\`
+\`stayed_silent\` (the turn ended with no post: its own reason, or \`ended_without_post\`), \`edited\` (it only edited an earlier post, which notifies nobody) or \`failed\`
 (its post was refused, \`refusal\` names it, or the hand-over was dropped). Read it again with
 \`GET /api/projects/:id/support/master-tells/:tellId\` until it is \`posted\` or ended, and never report a
 room told on any other state: hand the bot the facts again with what its refusal or silence shows

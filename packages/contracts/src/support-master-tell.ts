@@ -66,6 +66,7 @@ export type SupportMasterTellRequest = z.infer<
  * - `woken`: handed to the bot's turn, which has not ended.
  * - `posted`: the bot posted in the thread.
  * - `stayed_silent`: the turn ended with no post; `reason` is the bot's own, or `ended_without_post`.
+ * - `edited`: the turn posted nothing new and only edited an earlier post of its own; `told` stays false, `messageId` names the edited post, and `reason` says the reader was probably not notified (an edit notifies nobody and keeps the post's old time). New facts are a new post.
  * - `failed`: nothing was posted because of a refusal (`refusal` names it) or because the hand-over was dropped.
  */
 export const SUPPORT_TELL_STATES = [
@@ -73,6 +74,7 @@ export const SUPPORT_TELL_STATES = [
 	"woken",
 	"posted",
 	"stayed_silent",
+	"edited",
 	"failed",
 ] as const;
 export type SupportTellState = (typeof SUPPORT_TELL_STATES)[number];

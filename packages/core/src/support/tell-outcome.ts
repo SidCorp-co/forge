@@ -8,7 +8,7 @@
 //
 // The hand-over's own row (`master-tell.ts`) is its turn id. This file reads that row's state from the
 // room's ledger and answers it on `GET /:id/support/master-tells/:tellId`: queued, woken, posted,
-// stayed_silent with its reason, or failed with its refusal's name. A turn that ended without a post
+// stayed_silent with its reason, edited (only an earlier post of its own was edited, which notifies nobody; ISS-1588), or failed with its refusal's name. A turn that ended without a post
 // for a hand-over writes a `tell_unposted` record on the room (`recordUnpostedTells`), so the silence
 // is on the record and the reply bars count it (`reply-metrics.ts`, rule `tell_unposted`). Core posts
 // nothing and decides nothing here: it only says what happened.
@@ -25,6 +25,7 @@ import type { AuthVars } from '../middleware/auth.js';
 import { invalid, noQuery, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
 import type { DeliverOutcome } from './dispatch.js';
+import { EDIT_TOOL } from './edit-tool.js';
 import { no, type Outcome } from './outcome.js';
 import { TELL_UNPOSTED } from './reply-unposted-tells.js';
 import { type ActionRow, insertAction, type RoomRow, roomById } from './store.js';
@@ -106,6 +107,12 @@ async function derive(row: ActionRow, room: RoomRow, ended: boolean): Promise<De
             sql`${supportActions.kind} IN ('reply', 'silent', 'refused')`,
           ),
           and(eq(supportActions.kind, 'routed'), eq(supportActions.tool, ANSWERED_ELSEWHERE)),
+          // an edit of an earlier post of its own: no new post, and notifies nobody (ISS-1588)
+          and(
+            eq(supportActions.actorKind, 'session'),
+            eq(supportActions.kind, 'operation'),
+            eq(supportActions.tool, EDIT_TOOL),
+          ),
         ),
       ),
     )
@@ -122,6 +129,15 @@ async function derive(row: ActionRow, room: RoomRow, ended: boolean): Promise<De
   }
   // handed to a turn that has not ended: the post may still come
   if (!ended) return { state: 'woken' };
+  const edit = since.find((a) => a.kind === 'operation');
+  if (edit) {
+    return {
+      state: 'edited',
+      reason:
+        'the bot only edited an earlier post of its own and posted nothing new: an edit notifies nobody and keeps the post’s old time, so the reader was probably not notified; hand the bot the facts again as a new post',
+      ...(edit.externalId ? { messageId: edit.externalId } : {}),
+    };
+  }
   const refusals = since.filter((a) => a.kind === 'refused');
   const last = refusals[refusals.length - 1];
   if (last) {

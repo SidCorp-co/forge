@@ -149,7 +149,7 @@ export const SUPPORT_REST_CARDS = {
       },
       {
         when: 'the answer is not `told: true`',
-        do: 'nothing has been posted: read its `state` (queued, woken, stayed_silent or failed) and `reason`, and GET the `outcome` route with its `tellId` until the state is posted or ends; where the bot stayed silent or its post was refused, hand it the facts again with what was missing, or act on `refusal`',
+        do: 'nothing has been posted: read its `state` (queued, woken, stayed_silent, edited or failed) and `reason`, and GET the `outcome` route with its `tellId` until the state is posted or ends; where the bot stayed silent or its post was refused, hand it the facts again with what was missing, or act on `refusal`',
         watch:
           '`told` is true only once the bot posted: a recorded hand-over is not a told one, and a turn that ended with no post is on the room’s record as tell_unposted',
       },

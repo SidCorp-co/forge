@@ -5,6 +5,7 @@
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 import type { SupportAction } from './act-cards.js';
+import { SUPPORT_EDIT_WINDOW_MINUTES } from './edit-tool.js';
 
 export const EDIT_ACT_CARDS = {
   edit: {
@@ -20,6 +21,7 @@ export const EDIT_ACT_CARDS = {
     ],
     practice: [
       'A post is edited while it is the latest word; once the person answered, answer them.',
+      `An edit corrects only your own most recent post, within ${SUPPORT_EDIT_WINDOW_MINUTES} minutes of posting it, and never carries new facts: an edit notifies nobody and keeps the old time, so anything new, such as the facts of a tell, is a new post.`,
     ],
     example: {
       thread: '86aGqsokzYezYNdvF',

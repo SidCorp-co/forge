@@ -7,11 +7,13 @@
 // The chat server (Rocket.Chat `chat.update`) may still refuse: its own edit settings are its
 // own, and a refusal names why and leaves the post as it was. No window and no count is held here:
 // when a post is better edited than followed by another is the agent's judgement, taught by the
-// card, and a correction posted as a new post is measured (`reply-metrics.ts`), never refused.
+// card (`edit-tool.ts:SUPPORT_EDIT_WINDOW_MINUTES`), and a correction posted as a new post, or an edit
+// outside the window in a thread a master's facts came to, is measured (`reply-metrics.ts`), never refused.
 
 import type { SupportEditRequest } from '@forge/contracts/support-edit';
 import { replaceSentContent } from '../conversations/index.js';
 import { askerOf, mentionRefusal } from './channel.js';
+import { EDIT_TOOL, SUPPORT_EDIT_WINDOW_MINUTES } from './edit-tool.js';
 import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
 import { editBotPost, recordsOfMessage } from './post-edit-door.js';
 import { screenForThread } from './screen.js';
@@ -21,8 +23,7 @@ import { scrubbedForRoom } from './thread.js';
 
 export type EditActInput = { action: 'edit' } & SupportEditRequest;
 
-/** The `tool` the edit is kept under on the room's record. */
-export const EDIT_TOOL = 'edit';
+export { EDIT_TOOL, SUPPORT_EDIT_WINDOW_MINUTES };
 
 const NOTHING = 'Nothing was changed in the room.';
 

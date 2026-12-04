@@ -3,6 +3,8 @@
  * @direct-test-of packages/core/src/support/master-tell.ts
  * @direct-test-of packages/core/src/support/reply-unposted-tells.ts
  * @direct-test-of packages/core/src/support/dispatch.ts
+ * @direct-test-of packages/core/src/support/edit-tool.ts
+ * @direct-test-of packages/core/src/support/reply-tell-bars.ts
  */
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -12,6 +14,8 @@ vi.hoisted(() => {
 });
 
 import { db } from '../../src/db/client.js';
+import { EDIT_ACT_CARDS } from '../../src/support/edit-cards.js';
+import { masterToldNote } from '../../src/support/master-tell.js';
 import { barBreaches, readRoomReplyMetrics } from '../../src/support/reply-metrics.js';
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
@@ -258,5 +262,106 @@ describe('ISS-1585: a hand-over that ends with nothing posted is never answered 
     );
     expect(missing.status).toBe(404);
     expect(JSON.stringify(missing.body)).toContain('SUPPORT_TELL_UNKNOWN');
+  });
+});
+
+describe('ISS-1588: an edit of an earlier post is not a hand-over told', () => {
+  it('a tell whose facts reach the room only as an edit of an earlier post reads edited, never stayed_silent, and writes no tell_unposted', async () => {
+    // an earlier post of the agent's in the thread, before the tell
+    await w.settleWarm();
+    let first = '';
+    let early = '';
+    w.box.model = async (turn, act) => {
+      for (const m of turn.messages) {
+        if (typeof m.from === 'string' || early) continue;
+        early = m.thread;
+        const replied = await act({
+          action: 'reply',
+          thread: m.thread,
+          text: 'Cột size có trong file xuất từ tối nay.',
+        });
+        first = String(replied.messageId);
+      }
+    };
+    const thread = await chat.say(chat.alice, 'Cột size còn trong file xuất không?');
+    await expect.poll(() => first, { timeout: 15_000 }).not.toBe('');
+    await w.settleWarm();
+    // the tell's turn edits that post and posts nothing new
+    w.box.idleTurnsAct = false;
+    w.box.model = async (turn, act) => {
+      for (const m of turn.messages) {
+        if (m.from !== 'forge') continue;
+        await act({
+          action: 'edit',
+          thread: m.thread,
+          message: first,
+          text: 'Cột size có trong file xuất từ tối nay; hãy chạy lại file cũ từ mục Sản phẩm.',
+        });
+      }
+    };
+    try {
+      const answer = await tell(
+        thread,
+        'Old exports need a re-run from Products to carry the size column.',
+      );
+      expect(answer, JSON.stringify(answer)).toMatchObject({ told: false, state: 'edited' });
+      expect(answer.reason).toContain('not notified');
+      const read = await outcomeOf(String(answer.tellId));
+      expect(read, JSON.stringify(read)).toMatchObject({
+        state: 'edited',
+        told: false,
+        messageId: first,
+      });
+      const [none] = await rows<{ n: number }>(
+        sql`SELECT count(*)::int AS n FROM support_actions WHERE kind = 'refused' AND tool = 'tell_unposted' AND output->>'tell' = ${String(answer.tellId)}`,
+      );
+      expect(none?.n, 'an edit-only turn wrote a tell_unposted record').toBe(0);
+      // the reply bars still read it
+      const [room] = await rows<{ rid: string; project_id: string }>(
+        sql`SELECT rid, project_id FROM support_rooms LIMIT 1`,
+      );
+      const metrics = await readRoomReplyMetrics(
+        new Date(Date.now() - 3_600_000),
+        new Date(Date.now() + 3_600_000),
+        room?.project_id,
+      );
+      expect(barBreaches(metrics).some((b) => b.rule === 'tell_edited')).toBe(true);
+    } finally {
+      w.box.idleTurnsAct = true;
+    }
+  });
+
+  it('a post made after the tell and then edited inside the window still reads posted, not edited', async () => {
+    const thread = await opened('Cột size còn không nhỉ?');
+    w.box.model = async (turn, act) => {
+      for (const m of turn.messages) {
+        if (m.from !== 'forge') continue;
+        const replied = await act({
+          action: 'reply',
+          thread: m.thread,
+          text: 'Cột size đã có lại trong file xuất.',
+        });
+        await act({
+          action: 'edit',
+          thread: m.thread,
+          message: String(replied.messageId),
+          text: 'Cột size đã có lại trong file xuất, bạn chạy lại nhé.',
+        });
+      }
+    };
+    const answer = await tell(thread, 'The size column is back in the export.');
+    expect(answer, JSON.stringify(answer)).toMatchObject({ told: true, state: 'posted' });
+  });
+
+  it('the edit card and the tell note teach the window and that new facts are a new post', () => {
+    const card = JSON.stringify(EDIT_ACT_CARDS.edit);
+    expect(card, 'the edit card names no window').toContain('within 10 minutes');
+    expect(card, 'the edit card does not say an edit never carries new facts').toContain(
+      'never carries new facts',
+    );
+    const note = masterToldNote('The size column is back in the export.');
+    expect(note, 'the tell note does not say new facts are a new post').toContain(
+      'a new post, never an edit',
+    );
   });
 });

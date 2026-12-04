@@ -610,9 +610,9 @@
     "by": "ISS-1568"
   },
   "POST /api/projects/:id/support/master-tells": {
-    "hash": "201a629dc5082bbd",
+    "hash": "8fbc2d8657684449",
     "on": "2026-12-04",
-    "by": "ISS-1585"
+    "by": "ISS-1588"
   },
   "POST /api/projects/:id/support/technical-needs": {
     "hash": "87a0254873764096",
@@ -1650,9 +1650,9 @@
     "by": "ISS-1251"
   },
   "support.edit": {
-    "hash": "424316fcc8936b04",
-    "on": "2026-12-03",
-    "by": "ISS-1535"
+    "hash": "9b286e7efd737e03",
+    "on": "2026-12-04",
+    "by": "ISS-1588"
   },
   "support.feedback": {
     "hash": "e2d2d96657ac3948",
