@@ -123,26 +123,22 @@ const RAW_READS: { file: string; at: string; why: string }[] = [
   {
     file: 'reply-attachments.ts',
     at: 'card.title',
-    why:
-      "the agent's own card title or field, shown as the attachment the agent chose: no record's title, scrubbed for the room before it gets here",
+    why: "the agent's own card title or field, shown as the attachment the agent chose: no record's title, scrubbed for the room before it gets here",
   },
   {
     file: 'reply-attachments.ts',
     at: 'f.title',
-    why:
-      "the agent's own card title or field, shown as the attachment the agent chose: no record's title, scrubbed for the room before it gets here",
+    why: "the agent's own card title or field, shown as the attachment the agent chose: no record's title, scrubbed for the room before it gets here",
   },
   {
     file: 'reply-card-screen.ts',
     at: 'card.title',
-    why:
-      "the card the room agent itself wrote for its reply (ISS-1562): its own words, screened for the room by scrubbedForRoom before it is drawn",
+    why: 'the card the room agent itself wrote for its reply (ISS-1562): its own words, screened for the room by scrubbedForRoom before it is drawn',
   },
   {
     file: 'reply-card-screen.ts',
     at: 'f.title',
-    why:
-      "the card the room agent itself wrote for its reply (ISS-1562): its own words, screened for the room by scrubbedForRoom before it is drawn",
+    why: 'the card the room agent itself wrote for its reply (ISS-1562): its own words, screened for the room by scrubbedForRoom before it is drawn',
   },
   {
     file: 'file-text.ts',
