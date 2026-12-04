@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { shippedRoomGuideBody } from './room-guide.js';
 import { interimPostIn } from './interim-post.js';
+import { shippedRoomGuideBody } from './room-guide.js';
 
 // ISS-1565: what reads as an interim post and what is an outcome or an ask
 describe('interimPostIn', () => {
