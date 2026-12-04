@@ -25,6 +25,7 @@ import { fetchMessage } from '../integrations/rocketchat/index.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
 import { orgSiblingProjects } from '../projects/index.js';
 import { teamOnlyRoom } from './grants.js';
+import { reportRefusal } from './master-report.js';
 import { placedAs, postInOneVoice } from './one-voice.js';
 import { agentProjectSlugs } from './ops-scope.js';
 import { no, type Outcome } from './outcome.js';
@@ -321,6 +322,8 @@ async function postInNamedThread(
   const room = at.room;
   if (!at.team) return usersThreadRefusal(room.rid, input.thread);
   if (!input.report) return notAReportRefusal(room.rid);
+  const unreal = await reportRefusal(actor.projectId, room.rid, input.report);
+  if (unreal) return unreal;
   const text = await scrubbedForRoom(room, input.text);
   const admitted = await screenForThread(
     room,
@@ -386,6 +389,8 @@ async function postAtTop(
 ): Promise<Posted> {
   const room = at.room;
   if (!report) return notAReportRefusal(room.rid);
+  const unreal = await reportRefusal(actor.projectId, room.rid, report);
+  if (unreal) return unreal;
   const text = await scrubbedForRoom(room, given);
   const admitted = await screenForThread(room, null, TOP_LEVEL, text, doorOf(at), TOOL, thread);
   if (!admitted.ok) return admitted;

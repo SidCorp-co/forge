@@ -229,7 +229,7 @@ carries his reply back to you, and you post nothing beside it. Only a report, wh
 in your own words, as the room's bot, through
 \`POST /api/projects/:id/support/master-posts\` with \`{ text, report, rid?, thread? }\`
 (\`forge-runner api projects/<projectId>/support/master-posts -X POST -d '{"text":"…","report":"release 0.310.0","rid":"<room id>"}'\`);
-a post naming no \`report\` is refused \`SUPPORT_MASTER_POST_NOT_A_REPORT\`, naming \`master-tells\`.
+\`report\` names a report a record backs, "release <version>" of a release of this project or "daily review <date>" of a day its daily review fired; any other, and a post naming none, is refused \`SUPPORT_MASTER_POST_NOT_A_REPORT\`, naming \`master-tells\`.
 Never relay it by hand or through a script posting as the bot: core holds the bot's credential,
 screens the words for the room's readers and records the post as the master's.
 - **Which room.** a report through master-posts goes only to a room the team alone reads: an operations room, or a

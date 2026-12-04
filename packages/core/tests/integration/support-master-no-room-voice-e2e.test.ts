@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { db } from '../../src/db/client.js';
 
 vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
@@ -7,7 +8,7 @@ vi.hoisted(() => {
 
 import { api } from '../helpers/api.js';
 import { settleOutbox } from '../helpers/ecosystem-world.js';
-import { rows } from '../helpers/factories.js';
+import { createTestRelease, rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 import { inUntrustedFrame } from '../helpers/untrusted-frame.js';
@@ -154,13 +155,44 @@ describe("a master's words in a room are refused unless they are a named report 
     expect(chat.linesIn(chat.rid).length).toBe(before);
   });
 
-  it('still posts a named report, in the project thread', async () => {
-    const res = await postWords({
+  it('refuses a report no record backs, by name, naming master-tells (probe 201)', async () => {
+    const before = chat.linesIn(chat.rid).length;
+    for (const report of ['anything', 'release 9.9.9', 'daily review 2020-01-01', 'my words']) {
+      const res = await postWords({
+        text: 'Bản sửa đã lên, bạn thử lại giúp nhé.',
+        rid: chat.rid,
+        report,
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(409);
+      expect(refusalCodes(res.body as Record<string, unknown>)).toEqual([
+        'SUPPORT_MASTER_POST_NOT_A_REPORT',
+      ]);
+      expect(refusalOf(res)?.detail).toContain('master-tells');
+      expect(refusalOf(res)?.detail).toContain(report);
+    }
+    expect(chat.linesIn(chat.rid).length).toBe(before);
+  });
+
+  it('still posts a report a record backs: the daily review that fired that day, a release of the project', async () => {
+    await db.execute(sql`
+      WITH s AS (
+        INSERT INTO schedules (project_id, name, cron, kind, owner_id)
+        VALUES (${w.projectId}, 'Daily review', '0 8 * * *', 'daily_review', ${w.ownerId}) RETURNING id)
+      INSERT INTO schedule_runs (schedule_id, project_id, trigger, status, started_at, finished_at)
+      SELECT s.id, ${w.projectId}, 'scheduled', 'success', '2026-12-04T08:00:00Z', '2026-12-04T08:01:00Z' FROM s`);
+    const daily = await postWords({
       text: 'Hôm nay: 3 việc lên dev.',
       rid: chat.rid,
       report: 'daily review 2026-12-04',
     });
-    expect(res.status, JSON.stringify(res.body)).toBe(201);
-    expect(res.body).toMatchObject({ rid: chat.rid, thread });
+    expect(daily.status, JSON.stringify(daily.body)).toBe(201);
+    expect(daily.body).toMatchObject({ rid: chat.rid, thread });
+    await createTestRelease(w.projectId, '0.5.0', [], new Date());
+    const release = await postWords({
+      text: 'Bản 0.5.0 đã kiểm tra.',
+      rid: chat.rid,
+      report: 'release 0.5.0',
+    });
+    expect(release.status, JSON.stringify(release.body)).toBe(201);
   });
 });

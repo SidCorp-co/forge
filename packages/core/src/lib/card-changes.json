@@ -605,7 +605,7 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/support/master-posts": {
-    "hash": "bee391f6b0e7416a",
+    "hash": "1f095b051c3779aa",
     "on": "2026-12-04",
     "by": "ISS-1568"
   },
