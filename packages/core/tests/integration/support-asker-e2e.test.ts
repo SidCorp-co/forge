@@ -8,9 +8,7 @@ vi.hoisted(() => {
 import { db } from '../../src/db/client.js';
 import { markUntrusted } from '../../src/lib/untrusted-text.js';
 import { SUPPORT_MEMBER_SOURCE, THREAD_BOT_SOURCE } from '../../src/support/thread-context.js';
-import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
-import { reportKeyFor } from '../helpers/master-report.js';
 import { AgentWorld } from '../helpers/support-agent-world.js';
 import { code } from '../helpers/support-channel.js';
 
@@ -47,24 +45,18 @@ type Facts = Record<string, unknown> & {
   thread: { recent: { from: string; text: string }[]; theirEarlier: unknown[]; openAsks: string[] };
 };
 
-const POST = 'ePOD v1.4.2 is live: the new CLI and theme errors read in Vietnamese.';
+const POST = 'Order 1453760102901 was re-sent; press Sync again.';
 const RULING = '@babo language per the setting, English by default';
 
 describe('the agent reads who is asking and the thread around a ruling', () => {
   it('names the organization owner, hands the post his ruling answers, and writes nothing', async () => {
+    // ISS-1568: a master posts into no thread a member wrote in; the bot's line in it is the room agent's
     const opened = await w.hear(
       () => w.stand.say(w.stand.alice, 'is the ePOD release out?'),
       async (_t, act, message) => {
-        await act({ action: 'silent', thread: message().thread, reason: 'the master answers it' });
+        await act({ action: 'reply', thread: message().thread, text: POST });
       },
     );
-    const post = await api(w.owner, 'POST', `/api/projects/${w.projectId}/support/master-posts`, {
-      ...(await reportKeyFor(w.projectId)),
-      text: POST,
-      rid: w.stand.rid,
-      thread: opened.id,
-    });
-    expect(post.status, JSON.stringify(post.body)).toBe(201);
     const before = await rows<{ roles: string[]; state: string }>(
       sql`SELECT roles, state FROM support_channel_members WHERE username = 'alice'`,
     );
@@ -87,7 +79,7 @@ describe('the agent reads who is asking and the thread around a ruling', () => {
       member: { roles: ['user', 'product'], confirmed: true },
       accountRoles: ['product', 'technical'],
     });
-    // ISS-1425: the member's line and the master's post reach the turn framed as data
+    // ISS-1425: the member's line and the bot's post reach the turn framed as data
     expect(facts.thread.recent.map((l) => l.text)).toEqual([
       markUntrusted('is the ePOD release out?', { source: SUPPORT_MEMBER_SOURCE }),
       markUntrusted(POST, { source: THREAD_BOT_SOURCE }),

@@ -128,7 +128,7 @@ describe('masterWork under direct mode: the pass is told to build, not to dispat
       expect(nudge).toContain('only a team-only report, never an answer, a result or a need');
       // judge k923: it holds only until a member writes in, the operations-room thread included
       expect(nudge).toContain(
-        "only until a member writes in the thread, the operations-room one of your project included: from then whatever a member reads goes by master-tells",
+        'only until a member writes in the thread, the operations-room one of your project included: from then whatever a member reads goes by master-tells',
       );
       expect(nudge).not.toContain('no member wrote in the thread');
       // ISS-1466: a users' room is told through its bot, never by the master's own words

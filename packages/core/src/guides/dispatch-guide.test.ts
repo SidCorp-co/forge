@@ -355,7 +355,9 @@ describe("the dispatch guide teaches a master to tell a users' room through the 
       'the first member message there ends it; from then the thread is refused',
     );
     expect(prose).toContain('`master-tells` is how anything a member reads is told');
-    expect(prose).not.toContain("it takes a thread or room no member wrote in (a room's report thread, your project's own thread");
+    expect(prose).not.toContain(
+      "it takes a thread or room no member wrote in (a room's report thread, your project's own thread",
+    );
     expect(prose).toContain('`SUPPORT_MASTER_POST_MEMBER_THREAD` whatever `report` it names');
   });
 
