@@ -247,13 +247,16 @@ describe('the commit an agent states on its mark', () => {
 // v0.6.0 was refused RELEASE_SHIPPED_IN_BEFORE_LANDING. The marker says when its commit landed.
 describe('a mark that says when its commit landed (ISS-1226)', () => {
   /** An issue at the gate, filed `filedAgo` minutes ago, carrying no mark yet. */
-  async function unmarked(filedAgo: number): Promise<string> {
-    const id = await fx.insertIssue('awaiting_release', undefined, false, ['ok']);
-    await fx.postVerdict(
-      id,
-      verdictComment(['criterion: 1\nverdict: pass\ncommit: ' + A + '\nevidence: judge.txt']),
-      'judge.txt',
-    );
+  async function unmarked(filedAgo: number, judged = false): Promise<string> {
+    // a release closes only an issue whose live criterion passed (ISS-1583): `judged` records one
+    const id = await fx.insertIssue('awaiting_release', undefined, false, judged ? ['ok'] : undefined);
+    if (judged) {
+      await fx.postVerdict(
+        id,
+        verdictComment([`criterion: 1\nverdict: pass\ncommit: ${A}\nevidence: judge.txt`]),
+        'judge.txt',
+      );
+    }
     await db.execute(
       sql`UPDATE issues SET created_at = ${minutesAgo(filedAgo)}::timestamptz WHERE id = ${id}`,
     );
@@ -280,7 +283,7 @@ describe('a mark that says when its commit landed (ISS-1226)', () => {
 
   it('takes a release cut after that landing, though the mark was recorded after the cut', async () => {
     const run = await shipped('0.6.0', C1, 60);
-    const id = await unmarked(240);
+    const id = await unmarked(240, true);
     const landedAt = minutesAgo(120);
 
     const marked = await mark(id, { landedAt });
