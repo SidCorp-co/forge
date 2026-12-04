@@ -8,7 +8,6 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Forecast } from '@forge/contracts/forecast';
 import {
   SAID_ENTRIES,
   type Said,
@@ -50,7 +49,6 @@ import {
   scanSrc,
   stillNames,
 } from './room-voice-scan.fixture.js';
-import { etaOf } from './shared-picture.js';
 import * as workCards from './work-cards.js';
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -97,7 +95,7 @@ describe('the sentences a room reads', () => {
     }
     for (const good of [
       'It was declined, and nothing more will come of it.',
-      'ask with support.ask_master',
+      'ask with support.case_say',
       `${TAUGHT_NOT_SAID[0]}`,
     ]) {
       const hits = literalsNaming('support/x.ts', `export const s = ${JSON.stringify(good)};`);
@@ -197,8 +195,6 @@ describe('the said-keys a room reads (ISS-1483)', () => {
     for (const leak of [DEVICE, PANE, DIALOG, 'master', 'dialog', 'pane']) {
       expect(said).not.toContain(leak);
     }
-    const paused = { kind: 'paused', says: { who, act, reason } } as unknown as Forecast;
-    expect(etaOf(paused).says).toBe('no date: it is waiting on something outside this thread');
   });
 });
 

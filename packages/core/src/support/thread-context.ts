@@ -1,15 +1,11 @@
 // What a thread holds around one member's message (ISS-1250, owner 2026-11-16): the thread's last
-// lines before it, what its writer said there earlier, and the asks still open in it. The owner's
+// lines before it, and what its writer said there earlier. The owner's
 // ruling on what the epod master's post had just raised (16/11 02:18, then 02:21) was read as one
 // about the agent's own settings: a warm session never sees a master's or Forge's post in its thread
 // unless it reads the thread. Read on the agent's call (`asker`), never pushed into a turn; built
-// from the thread's stored conversation and the room's master asks, so nothing new is kept.
+// from the thread's stored conversation, so nothing new is kept.
 
-import { and, eq, isNull } from 'drizzle-orm';
 import { readMessages, type StoredConversationMessage } from '../conversations/index.js';
-import { db } from '../db/client.js';
-import { projects } from '../db/schema-projects.js';
-import { supportMasterAsks } from '../db/schema-support-asks.js';
 import { markUntrusted } from '../lib/untrusted-text.js';
 
 /** How many of the thread's lines before the message are handed. */
@@ -73,21 +69,3 @@ export function aroundMessage(
 
 /** The thread's lines, as far back as it is read. */
 export const threadLines = (conversationId: string) => readMessages(conversationId, LINES_READ);
-
-/** The asks a session put to a master in this thread that no master has answered yet. */
-export async function openAsksOf(roomId: string, thread: string): Promise<string[]> {
-  const rows = await db
-    .select({ slug: projects.slug, question: supportMasterAsks.question })
-    .from(supportMasterAsks)
-    .innerJoin(projects, eq(projects.id, supportMasterAsks.projectId))
-    .where(
-      and(
-        eq(supportMasterAsks.roomId, roomId),
-        eq(supportMasterAsks.thread, thread),
-        isNull(supportMasterAsks.answeredAt),
-      ),
-    );
-  return rows.map(
-    (r) => `your ask to ${r.slug}:\n${markUntrusted(r.question, { source: 'your ask' })}`,
-  );
-}

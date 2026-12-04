@@ -117,19 +117,19 @@ export async function askOwner(
   };
   // one Forge question is put to him once, by either act and from any thread (ISS-1347)
   const again = input.forgeQuestion
-    ? await secondRaise<never>(
-        room,
-        input.forgeQuestion,
-        'SUPPORT_OWNER_ALREADY_ASKED',
-        input.thread,
-      )
+    ? await secondRaise<never>(room, input.forgeQuestion, input.thread)
     : null;
   if (again) return again;
-  // an escalated case is put to him once per wait, and his reply is written into it (ISS-1536)
-  const escalated: Outcome<CaseAsked> | null = request.case
-    ? await caseToAsk(room, request.case)
-    : null;
-  if (escalated && !escalated.ok) return escalated;
+  // he is asked only for a case waiting on him, once per wait, and his reply is written into it (ISS-1536)
+  if (!request.case) {
+    return no(
+      'SUPPORT_OWNER_CASE_REQUIRED',
+      '/case',
+      'the owner is asked for a case that waits on him, never a bare question: put the case to his seat with support.case_say { case, body, waitOn: { role: owner }, options, recommendation } (support.case_say { title, body, waitOn } opens one), then ask with support.ask_owner { thread, question, case }. Nothing was asked',
+    );
+  }
+  const escalated: Outcome<CaseAsked> = await caseToAsk(room, request.case);
+  if (!escalated.ok) return escalated;
   const conversationId = handed ? null : await knownThread(room, input.thread);
   // the issue and the question may be any project's the agent follows (ISS-874)
   const reach = await projectsInScope(room);
@@ -176,7 +176,7 @@ export async function askOwner(
     issueId: issue?.id ?? null,
     questionId: input.forgeQuestion ?? null,
     ...(handed ? { handedIn: request.thread } : {}),
-    ...(escalated?.ok ? escalated.value : {}),
+    ...escalated.value,
   };
   const at: AskedAt = { owner, mentioned: username !== null, ...posted.value };
   await insertAction({

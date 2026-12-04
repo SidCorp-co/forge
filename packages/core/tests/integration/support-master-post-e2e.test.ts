@@ -330,7 +330,7 @@ describe("a thread a master's post opened is known once a member writes in it (I
     return root;
   };
 
-  it("admits the room agent's thread read, in-flight read and reply, and the reply posts", async () => {
+  it("admits the room agent's thread read, case read and reply, and the reply posts", async () => {
     const root = await openedRefused();
     expect((await post(owner, { text: OPENED, thread: root })).status).toBe(201);
     const out: Record<string, unknown> = {};
@@ -338,7 +338,7 @@ describe("a thread a master's post opened is known once a member writes in it (I
       () => chat.say(chat.bob, 'Anh chọn phương án một.', root),
       async (_turn, act) => {
         out.thread = await act({ action: 'thread', thread: root });
-        out.inFlight = await act({ action: 'in_flight', thread: root });
+        out.cases = await act({ action: 'case_read', thread: root });
         out.reply = await act({ action: 'reply', thread: root, text: ANSWER });
       },
     );

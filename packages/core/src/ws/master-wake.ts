@@ -170,25 +170,9 @@ export async function wakeMastersForSteward(args: {
 }
 
 /**
- * A room agent asked this project's master in its turn (ISS-1243 items 14, 21): the person waits in
- * the thread, so the master is woken at once and takes it first. The durable half is
- * `masters/owed.ts` agentAsks, read on the next box sweep.
- */
-async function wakeMastersForAgentAsk(args: {
-  projectId: string;
-  askId: string;
-}): Promise<{ boxes: number; delivered: number }> {
-  return publishWake(args.projectId, {
-    projectId: args.projectId,
-    source: 'agent_ask',
-    askId: args.askId,
-  });
-}
-
-/**
  * A case holds a master's seat (ISS-1536 phase 3): a wait named it, or its follow-up time came due.
- * The runner reads the source it already knows for a room agent's ask: a case is the same need
- * carried further, and it only brings the sweep sooner. What the master owes, and which case, is
+ * The wake keeps the source `agent_ask` the runner already reads: a case is a person's need carried
+ * by a room agent, and the wake only brings the sweep sooner. What the master owes, and which case, is
  * read by core on that sweep (`masters/owed-cases.ts`).
  */
 async function wakeMastersForCase(args: {
@@ -329,13 +313,6 @@ export function registerMasterWakeSubscribers(): void {
     handle: async (p) => {
       if (p.authorAgency !== 'agent') return;
       await wakeMastersForRequirement(p);
-    },
-  });
-
-  consume('support.masterAsked', {
-    name: 'master-wake',
-    handle: async (p) => {
-      await wakeMastersForAgentAsk({ projectId: p.projectId, askId: p.askId });
     },
   });
 

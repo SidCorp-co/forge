@@ -119,7 +119,7 @@ async function answeredByRaise(message: string): Promise<boolean> {
     .where(
       and(
         inArray(supportActions.kind, ['routed', 'operation']),
-        inArray(supportActions.tool, ['technical', 'raise_owed']),
+        eq(supportActions.tool, 'technical'),
         sql`${supportActions.input} ->> 'answers' = ${message}`,
       ),
     )

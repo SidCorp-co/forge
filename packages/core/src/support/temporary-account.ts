@@ -1,7 +1,7 @@
 // A chat sender with no Forge account (ISS-1243 item 10, owner 2026-11-15: a temporary account, and
 // nobody made to sign up): core makes a temporary account for the chat identity on its first message, so who the sender is and what they did before
 // resolve for every reader, the routing signals included; nobody is asked to sign up. It is no `users`
-// row (`schema-support-asks.ts:chatTemporaryAccounts`): it holds no login, password, token or grant,
+// row (`schema-chat-temporary-accounts.ts:chatTemporaryAccounts`): it holds no login, password, token or grant,
 // so it can never sign in, and nothing runs as it: an act that runs as the asker still resolves the
 // speaker (`resolveSpeaker`) and is refused for it as for anyone unlinked. Linking it later (the link
 // page, or an admin's naming) records the Forge account on it; its history is keyed on the chat
@@ -10,8 +10,8 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import { resolveSpeaker, type SpeakerLinked } from '../assistant/index.js';
 import { db } from '../db/client.js';
+import { chatTemporaryAccounts } from '../db/schema-chat-temporary-accounts.js';
 import type { ConversationAdapter } from '../db/schema-conversations.js';
-import { chatTemporaryAccounts } from '../db/schema-support-asks.js';
 
 /** A chat identity as the room knows it: the server's account id on that server. */
 export interface ChatIdentity {

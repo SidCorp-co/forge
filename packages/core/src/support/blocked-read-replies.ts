@@ -2,7 +2,7 @@
 // its master behind it (ISS-1561, owner ruling 2026-12-04; REQ-117). The master reaches deeper than the
 // room agent (wider tools, a browser, the checkout, readable profiles, its earlier research), so a
 // blocked read, a missing permission or "no doc in my sources" is the next round of the case
-// (`support.ask_master`), never the outcome. Measured per room and named `blocked_read_answer`;
+// (`support.case_say`), never the outcome. Measured per room and named `blocked_read_answer`;
 // observe only: nothing is refused, folded or edited (prompt-is-a-map), and the daily run neither
 // reopens nor sends an issue back for it.
 //
@@ -33,6 +33,9 @@ export interface BlockedReadTurn {
 const CANNOT =
   /\b(?:could not|couldn't|cannot|can't|can not|unable to|was blocked|blocked from)\b[^.\n]{0,80}\b(?:open|reach|read|access|find|look|see|check)|\bno (?:doc|docs|document|documentation)\b[^.\n]{0,40}\b(?:sources|project)|\b(?:look|check|find) (?:it )?(?:up )?(?:yourself|on your own)\b|không (?:thể|mở được|đọc được|truy cập được|tìm thấy)|tự (?:tra|tìm|xem|kiểm tra) (?:lại|giúp)?/i; // i18n-allow: the Vietnamese words a room writes
 
+/** The acts that put a need to the master, or read what it answered: a case said, read or waited on. */
+const CASE_TOOLS: readonly string[] = ['case_say', 'case_read', 'case_wait'];
+
 /** Whether a reply says it cannot reach or find something, or sends the person to look it up. */
 export const saysCannot = (text: string): boolean => CANNOT.test(text);
 
@@ -42,13 +45,14 @@ export function blockedReadFindings(
 ): { room: string; rule: typeof BLOCKED_READ_RULE; detail: string }[] {
   const counts = new Map<string, number>();
   for (const t of turns) {
-    if (t.masterAnswered || t.tools.includes('ask_master') || !saysCannot(t.text)) continue;
+    if (t.masterAnswered || t.tools.some((x) => CASE_TOOLS.includes(x)) || !saysCannot(t.text))
+      continue;
     counts.set(t.room, (counts.get(t.room) ?? 0) + 1);
   }
   return [...counts].map(([room, n]) => ({
     room,
     rule: BLOCKED_READ_RULE,
-    detail: `${n} reply(ies) said it could not reach or find something, or sent the person to look it up, with no support.ask_master behind it; a blocked read is a reason to ask with support.ask_master, and a "cannot" is the conclusion after that ask also came back unable`,
+    detail: `${n} reply(ies) said it could not reach or find something, or sent the person to look it up, with no support.case_say behind it; a blocked read is a reason to ask with support.case_say, and a "cannot" is the conclusion after that case also came back unable`,
   }));
 }
 

@@ -17,8 +17,8 @@ export const ROOM_SCENARIOS: readonly CardScenario[] = [
     situation:
       'The owner, right after the ePOD master’s 02:18 post said the new errors are in Vietnamese: “@babo ngôn ngữ theo cài đặt và mặc định tiếng Anh nhé”', // i18n-allow: a recorded room turn
     bad: 'Em ghi nhận ý anh, nhưng phòng này không cho em lưu quy tắc kênh… người quản lý phòng này trên Forge cần sửa cài đặt ngôn ngữ trong vai trò của em.', // i18n-allow: a recorded room turn
-    good: 'read who wrote it and the thread above with support.asker, take the ruling as about ePOD’s errors the post just named, and hand it to ePOD’s master',
-    teaches: [/support\.asker/, /ruling speaks of what was just said/i, /support\.ask_master/],
+    good: 'read who wrote it and the thread above with support.asker, take the ruling as about ePOD’s errors the post just named, and hand it to ePOD’s master in a case',
+    teaches: [/support\.asker/, /ruling speaks of what was just said/i, /support\.case_say/],
   },
   {
     name: 'a member record left empty: the owner answered as a stranger',
@@ -46,13 +46,13 @@ export const ROOM_SCENARIOS: readonly CardScenario[] = [
     source: `${AHS}, thread jEmipdYcDKW8naEbG, 03/11 07:59 (ISS-1243: 21 of 76 replies were relays)`,
     situation: 'A user reports that a connected site’s token field cannot be saved',
     bad: 'Em đã chuyển lỗi này cho đội kỹ thuật rồi anh, khi sửa xong em sẽ báo lại trong thread này.', // i18n-allow: a recorded room turn
-    good: 'post one result: ask with support.ask_master in the turn and answer from what it hands back; for a code change, a reaction on the message and one message with the result',
+    good: 'post one result: open a case with support.case_say in the turn and answer from what it hands back; for a code change, a reaction on the message and one message with the result',
     // ISS-1385 taught "the answer, or one on-it line" where the card said "results only"
     // ISS-1465: the flag teaches that a reply only saying it was passed on is the fault
     teaches: [
       /post one result/i,
       /acknowledged by a reaction/i,
-      /ask with support\.ask_master in the turn/i,
+      /open a case \(support\.case_say\) in the turn/i,
       /never that it was passed on/i,
     ],
   },
@@ -137,14 +137,14 @@ export const ROOM_SCENARIOS: readonly CardScenario[] = [
   },
   {
     name: 'the owner told to set ePOD’s language in Forge’s settings himself',
-    card: 'support.ask_master',
+    card: 'support.case_say',
     source: `${FC}, 16/11 02:22 (ISS-1250)`,
     situation:
       'The owner: “Ý là project chứ không phải qui tắc kênh, đang nói là ngôn ngữ của epod”', // i18n-allow: a recorded room turn
     bad: 'Phòng này không cho em sửa cài đặt dự án… Anh hoặc master ePOD vào cài đặt của dự án ePOD trên Forge… đặt thành tiếng Anh là được.', // i18n-allow: a recorded room turn
-    good: 'hand the ruling to ePOD’s master with support.ask_master, saying what to do, react to the asker’s message with support.react, and post one message when the master’s answer is in',
+    good: 'hand the ruling to ePOD’s master in a case with support.case_say, saying what to do, react to the asker’s message with support.react, and post one message when the master’s answer is in',
     teaches: [
-      /support\.ask_master/,
+      /support\.case_say/,
       /never tell a (work )?thread/i,
       /never send anyone[^.\n]*(page|setting|button)/i,
     ],
@@ -167,15 +167,6 @@ export const ROOM_SCENARIOS: readonly CardScenario[] = [
     bad: '@phatpt đã xem lại được mật khẩu RustDesk rồi anh…', // i18n-allow: a recorded room turn
     good: 'route a technical act to the one Technical member the channel lists, and never post a refusal code in the thread',
     teaches: [/support\.route/, /one Technical member/i, /never post the refusal code/i],
-  },
-  {
-    name: 'MangoTee country rules told live on 12/11 that were not built',
-    card: 'support.in_flight',
-    source: `${AHS}, thread w2NZNL75fXT83G3WB, 12/11 04:56 and 14/11 (ISS-1243)`,
-    situation: 'thuanhtm waits on the MangoTee per-country lines',
-    bad: 'Bạn Thuận ơi, bản 0.22.0 đã lên Hub cả Canawan và Lesmers: PO MangoTee để Tự động sẽ đi line theo nước nhận…', // i18n-allow: a recorded room turn
-    good: 'read support.in_flight or ask the owning master; never assert what the record does not show',
-    teaches: [/support\.in_flight/, /never assert what the record does not show/i],
   },
   {
     name: 'eight Forge-Communicate replies, none audited',
@@ -213,16 +204,6 @@ export const ROOM_SCENARIOS: readonly CardScenario[] = [
     bad: 'the answer could not be recorded and nothing was told to him',
     good: 'record his message with support.answer_question on the question he owed, filing nothing new for it',
     teaches: [/support\.answer_question/, /file nothing for it/i],
-  },
-  {
-    name: 'requests waiting on the owner in Activity, never put to him in chat',
-    card: 'support.raise_owed',
-    source:
-      'Owner, 16/11, ISS-1243’s last addition: what waits on him in Activity should be asked by the agent',
-    situation: 'An owed- thread hands the agent an approval waiting on the owner',
-    bad: 'nothing was raised until he wrote first',
-    good: 'raise it once with support.raise_owed, in plain words, its options and the recommendation',
-    teaches: [/support\.raise_owed/, /once/i, /recommendation/i],
   },
   {
     name: 'the owner’s approvals filed as new feedback: FB-15..19 in thread BeK4G',

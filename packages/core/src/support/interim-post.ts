@@ -91,6 +91,6 @@ export async function interimPostRefusal(
   return no(
     'SUPPORT_INTERIM_POST',
     '/text',
-    `nothing was posted: the post only says where the work stands ("${quote}"), and a person in a users' room hears ONE reply, the outcome. Acknowledge their message with a reaction (support.react) or one short received line; work the case to the end through support.ask_master (ask, wait, finish); then post the one outcome here. The only post before it is a question for a fact only they hold, asked once.`,
+    `nothing was posted: the post only says where the work stands ("${quote}"), and a person in a users' room hears ONE reply, the outcome. Acknowledge their message with a reaction (support.react) or one short received line; work the need to the end in a case (support.case_say, then support.case_wait); then post the one outcome here. The only post before it is a question for a fact only they hold, asked once.`,
   );
 }

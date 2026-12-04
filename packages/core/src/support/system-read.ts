@@ -9,6 +9,7 @@
 
 import type { MasterState } from '@forge/contracts/master-standing';
 import { SUPPORT_STALL_MINUTES, type SupportSystemRequest } from '@forge/contracts/support-system';
+import { casesOwedMaster } from '../cases/index.js';
 import { readProjectSentryIssues, sentryReadTargets } from '../integrations/sentry/index.js';
 import { listUnlandedWork } from '../issues/index.js';
 import { listHeldJobs } from '../jobs/index.js';
@@ -17,7 +18,6 @@ import { readMasterOwedNow, readMasterStanding } from '../masters/index.js';
 import { readDeployment } from './ability-acts.js';
 import { grantsOf, supportConfigOf } from './grants.js';
 import { supportLive } from './live-ports.js';
-import { masterAsksOf } from './master-ask.js';
 import { keyOf, releasesRead } from './ops-reads.js';
 import { namedProject, type ScopedProject } from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
@@ -70,7 +70,7 @@ async function driverPart(projectId: string, now: Date) {
     }),
     (err: unknown) => ({ unread: whyOf(err) }),
   );
-  const asks = await masterAsksOf(projectId, 'open', now);
+  const cases = await casesOwedMaster(projectId, now);
   return {
     liveness: LIVENESS[standing.state],
     state: standing.state,
@@ -83,10 +83,10 @@ async function driverPart(projectId: string, now: Date) {
     passIssue: standing.pass?.issueKey ?? null,
     lastBeatAt: standing.lastBeatAt,
     owes,
-    asks: {
-      waiting: asks.waiting,
-      pastBound: asks.breached,
-      boundMinutes: asks.boundMinutes,
+    // the cases waiting on its master seat, and those among them whose follow-up time has passed
+    cases: {
+      waiting: cases.filter((c) => c.why === 'waiting').length,
+      followUpDue: cases.filter((c) => c.due).length,
     },
   };
 }

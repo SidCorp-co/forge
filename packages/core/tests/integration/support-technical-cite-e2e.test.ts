@@ -8,7 +8,6 @@ vi.hoisted(() => {
 
 import { db } from '../../src/db/client.js';
 import { namespaceFromServerUrl } from '../../src/integrations/rocketchat/namespace.js';
-import { owedThreadOf } from '../../src/support/owner-owed-raise.js';
 import { answerHandedQuestion } from '../../src/support/question-task.js';
 import { questionThreadOf } from '../../src/support/rules.js';
 import { insertAction, type RoomRow, roomsOfProject } from '../../src/support/store.js';
@@ -34,7 +33,6 @@ import { type Act, code } from '../helpers/support-channel.js';
 // @direct-test-of packages/core/src/support/acts.ts
 // @direct-test-of packages/core/src/support/one-raise.ts
 // @direct-test-of packages/core/src/support/owner-ask.ts
-// @direct-test-of packages/core/src/support/owner-owed-raise.ts
 // @direct-test-of packages/core/src/support/thread.ts
 // @direct-test-of packages/core/src/support/service.ts
 // @direct-test-of packages/core/src/support/images.ts
@@ -229,18 +227,14 @@ describe('ISS-1347: a notice thread closes, and one Forge question is put to the
     ).toEqual([false, false]);
   });
 
-  it('puts one Forge question to the owner once, by ask_owner or raise_owed, naming the first raise', async () => {
+  it('puts one Forge question to the owner once, naming the first ask', async () => {
     const asked = await parked('AI description un-defer now?');
-    const raised = await parked('Feed import at noon?');
-    const owedOfAsked = owedThreadOf(`question:${asked}`);
-    const owedOfRaised = owedThreadOf(`question:${raised}`);
-    await notice(owedOfAsked, { owed: `question:${asked}` });
-    await notice(owedOfRaised, { owed: `question:${raised}` });
     const outs: Record<string, unknown>[] = [];
     await acting(async (act, thread) => {
       outs.push(
         await act({
           action: 'ask_owner',
+          case: await w.ownerCase(),
           thread,
           question: 'Shall we bring the AI description back now?',
           forgeQuestion: asked,
@@ -248,40 +242,19 @@ describe('ISS-1347: a notice thread closes, and one Forge question is put to the
       );
       outs.push(
         await act({
-          action: 'raise_owed',
-          thread: owedOfAsked,
-          text: 'Bring the AI description back?',
-        }),
-      );
-      outs.push(
-        await act({
-          action: 'raise_owed',
-          thread: owedOfRaised,
-          text: 'Run the feed import at noon?',
-        }),
-      );
-      outs.push(
-        await act({
           action: 'ask_owner',
+          case: await w.ownerCase(),
           thread,
-          question: 'Should the feed import run at noon today?',
-          forgeQuestion: raised,
+          question: 'Bring the AI description back?',
+          forgeQuestion: asked,
         }),
       );
-      outs.push(await act({ action: 'silent', thread: owedOfAsked, reason: 'asked already' }));
     });
-    const [ask, again, raise, askAgain, silent] = outs;
+    const [ask, again] = outs;
     expect(ask?.isError, JSON.stringify(ask)).toBe(false);
-    // [RAISED_TWICE] before the fix: the owed- notice put the same question to him again
-    expect(code(again), JSON.stringify(again)).toBe('SUPPORT_OWED_ALREADY_RAISED');
-    expect(JSON.stringify(again)).toContain(`Forge question ${asked} was already put to the owner`);
-    expect(raise?.isError, JSON.stringify(raise)).toBe(false);
-    expect(code(askAgain), JSON.stringify(askAgain)).toBe('SUPPORT_OWNER_ALREADY_ASKED');
-    expect(JSON.stringify(askAgain)).toContain(`from thread ${owedOfRaised}`);
-    expect(silent?.isError, JSON.stringify(silent)).toBe(false);
+    expect(code(again), JSON.stringify(again)).toBe('SUPPORT_OWNER_ALREADY_ASKED');
     const posted = w.threadLines(ops, tech).map((l) => l.text);
     expect(posted.filter((t) => t.includes('AI description'))).toHaveLength(1);
-    expect(posted.filter((t) => t.includes('feed import'))).toHaveLength(1);
   });
 });
 

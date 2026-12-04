@@ -201,6 +201,7 @@ describe('ISS-873: a parked question in a channel agent project posts nothing by
       outs.push(
         await act({
           action: 'ask_owner',
+          case: await w.ownerCase(),
           thread,
           question: `ISS-${seq} is parked: pick option banner.rotate`,
         }),
@@ -208,17 +209,29 @@ describe('ISS-873: a parked question in a channel agent project posts nothing by
       outs.push(
         await act({
           action: 'ask_owner',
+          case: await w.ownerCase(),
           thread,
           question: 'Banner trên trang chủ có tự chuyển không anh?',
         }),
       );
       // the same question again is not asked twice
       outs.push(
-        await act({ action: 'ask_owner', thread, question: 'Banner có tự chuyển không anh?' }),
+        await act({
+          action: 'ask_owner',
+          thread,
+          question: 'Banner có tự chuyển không anh?',
+          case: await w.ownerCase(),
+        }),
       );
       // the owner's room's day thread is gone, and its opener with it, refused by its name
       outs.push(
-        await act({ action: 'ask_owner', thread, question: 'Banner?', opener: 'Câu hỏi hôm nay' }),
+        await act({
+          action: 'ask_owner',
+          thread,
+          question: 'Banner?',
+          opener: 'Câu hỏi hôm nay',
+          case: await w.ownerCase(),
+        }),
       );
     });
     expect(code(outs[0])).toBe('SUPPORT_INTERNAL_CODE');
@@ -239,7 +252,12 @@ describe('ISS-873: a parked question in a channel agent project posts nothing by
     const more: Record<string, unknown>[] = [];
     await handed(second.id, async (thread, act) => {
       more.push(
-        await act({ action: 'ask_owner', thread, question: 'Menu có dính trên đầu không anh?' }),
+        await act({
+          action: 'ask_owner',
+          thread,
+          question: 'Menu có dính trên đầu không anh?',
+          case: await w.ownerCase(),
+        }),
       );
     });
     expect(more[0]?.isError, JSON.stringify(more[0])).toBe(false);
@@ -310,6 +328,7 @@ describe('ISS-873: a team room shows a code only in a reply inside a member own 
         outs.push(
           await act({
             action: 'ask_owner',
+            case: await w.ownerCase(),
             thread: message().thread,
             question: `May ${w.issueKey} ship?`,
           }),

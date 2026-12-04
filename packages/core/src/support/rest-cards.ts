@@ -1,5 +1,5 @@
 // The capability cards of the support doors a project's master or run calls over REST (ISS-1251),
-// beside their routes (`routes.ts`, `master-ask-routes.ts`, `channel-routes.ts`, `run-reads.ts`),
+// beside their routes (`routes.ts`, `session-routes.ts`, `channel-routes.ts`, `run-reads.ts`),
 // keyed by the door as the published contract lists it and built into the door catalog by
 // `mcp/rest-cards.ts`. A room
 // session's own acts are forge_support's (`act-cards.ts`), so their REST twins carry no card here.
@@ -124,57 +124,6 @@ export const SUPPORT_REST_CARDS = {
     audience: ['master'],
     scenarios: ['a room post deleted by a chat id no master post held: SUPPORT_POST_UNKNOWN'],
   },
-  'POST /api/projects/:id/support/master-asks/:askId/answer': {
-    purpose: 'Answers a room agent’s ask while a person waits in its thread.',
-    situations: [
-      {
-        when: 'your pass names a room agent’s ask (ask_master) waiting on you',
-        do: 'answer it before any other work, from what you know or can read now: what you checked, what you did not, the problem and a solution as far as you can name them',
-        watch:
-          'the agent holds a case (problem, solution, round) and asks again until both are named; never write the person’s sentence',
-      },
-    ],
-    practice: [
-      'The answer goes back into the agent’s session, which tells the person in its own voice: never post beside it.',
-      // ISS-1553 (FB-906, L-70 of adminhub-api): a supplier's scope said from one of two brands, a missing account said on stg with no read of its data
-      'Before you state what a supplier or an integration covers, or that a configuration is missing, read every brand and supplier in scope and the stg data with reads of this turn, and name each read in the answer. A wrong or partial answer is corrected on the same ask with the follow-up door.',
-      'Your answer is facts and a proposal for the agent. Where the case is not yet solved, say what is open; a script for the agent to say, or a question for it to put to the person, is the agent’s to write.',
-    ],
-    example: { answer: 'ISS-640 carries the fix; it ships in tonight’s release.' },
-    // the door refuses an ask already answered (SUPPORT_MASTER_ASK_ANSWERED); the dispatch guide
-    // teaches it because masters had posted in the thread beside the agent
-    redFlag:
-      'Posting your answer in the room yourself beside the agent that asked, or writing it as a script for the person (“say exactly this and ask her…”): on 28/11 the agent posted such facts nearly verbatim, and answered a different question than the one asked.',
-    family: 'rooms',
-    audience: ['master'],
-    scenarios: ['a room agent’s ask answered first while a person waits in its thread'],
-  },
-  'POST /api/projects/:id/support/master-asks/:askId/follow-up': {
-    purpose:
-      'Corrects or adds to the answer you gave a room agent’s ask; the same agent is handed it beside the first answer.',
-    situations: [
-      {
-        when: 'an answer you already gave proved wrong or partial (a scope read from one of two brands, a setup said missing without a read of its data)',
-        do: 'send the corrected answer on the same ask: what changed, what you read this time (every brand and supplier in scope, the stg data) and what you did not',
-        watch:
-          'a post in the room is refused for a users’ room, and a second answer on the answer door is refused SUPPORT_MASTER_ASK_ANSWERED',
-      },
-    ],
-    practice: [
-      'The agent weighs it against what it told the person and says only what it changes, once; never write the correction for the person.',
-      'An ask still waiting takes its first answer on the answer door: this door is refused SUPPORT_MASTER_ASK_NOT_ANSWERED.',
-    ],
-    example: {
-      answer:
-        'Read on both brands and on stg: the supplier is attached on Brand A, and on Brand B it is not attached to a service, so the sync does not reach Brand B.',
-    },
-    // ISS-1553 (FB-906, L-70 of adminhub-api): the answered ask could not be corrected, so a correction post was owed
-    redFlag:
-      'Leaving a wrong answer standing, or correcting it by posting in the room beside the agent, because the answer door refused a second answer.',
-    family: 'rooms',
-    audience: ['master'],
-    scenarios: ['a master’s answer corrected on the same ask after it proved partial'],
-  },
   'POST /api/projects/:id/support/master-tells': {
     purpose:
       'Hands a room’s bot plain facts for a thread; the bot tells the room in its own words and language.',
@@ -199,7 +148,7 @@ export const SUPPORT_REST_CARDS = {
       },
     ],
     practice: [
-      'Read the thread first (`GET …/master-posts/threads/:thread`): hand over only what the bot did not already tell.',
+      'Read the thread first (`GET …/master-posts/threads/:thread`): hand over only what the bot did not already tell. State what a supplier covers only after reading every brand, supplier and the stg data this turn; correct a wrong fact here once the case is resolved, else say again in the case.',
       'master-posts stays only for a named report (a release check, the daily review) in a room the team reads; a need of the owner’s hands over the same way, by `POST …/technical-needs`.',
       'Attach a file to its issue first and name its id in `attachments`; a box path, file:// or localhost link in the facts is refused SUPPORT_INTERNAL_CODE, so link the record on the web base.',
     ],

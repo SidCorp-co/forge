@@ -63,11 +63,6 @@ import {
 import { supportKeepRequestSchema } from '@forge/contracts/support-keep';
 import { supportLookRequestSchema } from '@forge/contracts/support-look';
 import {
-  supportAskMasterRequestSchema,
-  supportInFlightRequestSchema,
-  supportRaiseOwedRequestSchema,
-} from '@forge/contracts/support-master-ask';
-import {
   OPERATIONS_ACTIONS,
   operationsDraftFeedbackRequestSchema,
   operationsDraftRequirementRequestSchema,
@@ -117,6 +112,7 @@ import { SUPPORT_ACT_CARDS } from './act-cards.js';
 import { type SupportActInput, supportAct } from './acts.js';
 import type { ImageRead } from './images.js';
 import { refusalOf } from './refusals.js';
+import { REMOVED_ACT_REFUSALS } from './removed-doors.js';
 import { SECRET_LINK_TOOL_FIELDS } from './secret-tool-fields.js';
 import { imageAnswer, withoutAction } from './tool-answers.js';
 import { supportActEntries, supportToolDescription } from './tool-description.js';
@@ -137,7 +133,6 @@ export const SUPPORT_TOOL_READS: readonly string[] = [
   'deployment',
   'project',
   'image',
-  'in_flight',
   'asker',
   'guide',
   'references',
@@ -193,9 +188,6 @@ export const SUPPORT_ACT_REQUESTS = {
   owner_act: supportOwnerActRequestSchema,
   owner_sign_in: supportOwnerSignInRequestSchema,
   release_decision: supportReleaseDecisionRequestSchema,
-  ask_master: supportAskMasterRequestSchema,
-  in_flight: supportInFlightRequestSchema,
-  raise_owed: supportRaiseOwedRequestSchema,
   technical: supportTechnicalRequestSchema,
   owner_forge_act: supportForgeActRequestSchema,
   asker: supportAskerRequestSchema,
@@ -235,9 +227,6 @@ const ACTION_REQUESTS: Readonly<Record<string, Record<string, unknown>>> = Objec
 // own request then refuses a field it does not take, by name
 const inputSchema = z.strictObject({
   action: z.enum(ACTIONS),
-  // an ask of a master: its question and project are the ones every later request's shape overrides
-  ...supportAskMasterRequestSchema.partial().shape,
-  ...supportRaiseOwedRequestSchema.partial().shape,
   // an agreement's `message` comes first, so the channel acts' description of it is the one shown
   ...supportAgreeRequestSchema.partial().shape,
   ...supportLinkRequestSchema.partial().shape,
@@ -301,6 +290,7 @@ const inputSchema = z.strictObject({
   to: z.enum([...ISSUE_STATUSES, ...CHANNEL_ROUTES]).optional(),
   // what a need raised in the technical channel is (ISS-1243)
   need: supportTechnicalRequestSchema.shape.need.optional(),
+  answers: supportTechnicalRequestSchema.shape.answers,
   // a project's reference sources (ISS-1252): the fields their acts take beside the ones above
   ...supportReferencesRequestSchema.partial().shape,
   ...supportReferenceCiteRequestSchema.omit({ why: true, project: true }).partial().shape,
@@ -397,6 +387,8 @@ export const forgeSupportTool: ContextScopedMcpToolFactory = (ctx) => ({
   actionEntries: ENTRIES,
   inputSchema: zodToMcpSchema(inputSchema),
   actionRequests: ACTION_REQUESTS,
+  // an act the case door replaced is refused by name, saying where it went (ISS-1536 phase 5)
+  retiredActions: REMOVED_ACT_REFUSALS,
   // when a room agent reaches for each act (ISS-1251): the room brief's map renders from the same cards
   cards: SUPPORT_ACT_CARDS,
   source: sourceOf(import.meta.url),

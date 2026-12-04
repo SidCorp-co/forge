@@ -937,9 +937,6 @@ export const SUPPORT_ACTIONS = [
 	"silent",
 	"decide",
 	"approve",
-	"ask_master",
-	"in_flight",
-	"raise_owed",
 	"technical",
 	"asker",
 	"audit",
@@ -2181,16 +2178,10 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_DIRECT_TURN_SHAPE",
 	/** A turn no action of the room names (ISS-1029). */
 	"SUPPORT_TURN_UNKNOWN",
-	/** A master's answer naming no ask of a room agent to this project's master (ISS-1243). */
-	"SUPPORT_MASTER_ASK_UNKNOWN",
-	/** A master's answer to a room agent's ask that was already answered (ISS-1243). */
-	"SUPPORT_MASTER_ASK_ANSWERED",
-	/** A master's follow-up on an ask it has not answered yet: the answer door takes the first answer (ISS-1553). */
-	"SUPPORT_MASTER_ASK_NOT_ANSWERED",
-	/** A raise naming no thread an item owed to the owner was handed in (ISS-1243). */
-	"SUPPORT_OWED_UNKNOWN",
-	/** An item owed to the owner raised a second time (ISS-1243). */
-	"SUPPORT_OWED_ALREADY_RAISED",
+	/** A call of a door the case door replaced: an ask of a master, a raise to the owner, the in-flight read (ISS-1536 phase 5). */
+	"SUPPORT_DOOR_REMOVED",
+	/** An ask of the owner naming no case: he is asked only for a case waiting on him (ISS-1536 phase 5). */
+	"SUPPORT_OWNER_CASE_REQUIRED",
 	/** A citation naming no active reference source of the project (ISS-1252). */
 	"SUPPORT_REFERENCE_UNKNOWN",
 	/** A redaction naming no member message of the room (ISS-1353). */
@@ -2434,11 +2425,8 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_DIRECT_TURN_NEEDS_ADMIN: 403,
 	SUPPORT_DIRECT_TURN_SHAPE: 400,
 	SUPPORT_TURN_UNKNOWN: 404,
-	SUPPORT_MASTER_ASK_UNKNOWN: 404,
-	SUPPORT_MASTER_ASK_ANSWERED: 409,
-	SUPPORT_MASTER_ASK_NOT_ANSWERED: 409,
-	SUPPORT_OWED_UNKNOWN: 404,
-	SUPPORT_OWED_ALREADY_RAISED: 409,
+	SUPPORT_DOOR_REMOVED: 404,
+	SUPPORT_OWNER_CASE_REQUIRED: 400,
 	SUPPORT_ACTION_UNKNOWN: 404,
 	SUPPORT_ACTION_REDACTED: 409,
 } as const satisfies RefusalStatuses<SupportRefusalCode>;

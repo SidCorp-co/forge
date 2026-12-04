@@ -19,17 +19,6 @@ export interface UnhandledRoomMessages {
   threads?: string[];
 }
 
-/** A room agent's ask waiting on this master (ISS-1243): its wait, and whether past the bound. */
-export interface AgentAskOwed {
-  id: string;
-  rid: string;
-  thread: string;
-  question: string;
-  waitedMs: number;
-  breached: boolean;
-  boundMinutes: number;
-}
-
 /** A case waiting on this master, or past a follow-up time it holds (ISS-1536 phase 3, `masters/owed-cases.ts`). */
 export interface CaseOwed {
   id: string;
@@ -329,7 +318,6 @@ export interface MastersPorts {
    */
   unhandledRoomMessagesOwed?(projectId: string): Promise<UnhandledRoomMessages[]>;
   /** A room agent's asks of this master still unanswered, oldest first (ISS-1243). */
-  agentAsksOwed?(projectId: string): Promise<AgentAskOwed[]>;
   casesOwed?(projectId: string): Promise<CaseOwed[]>;
   /** The rules the daily run found with no spec card and that still hold none (ISS-1539). */
   ruleFindingsOwed?(projectId: string): Promise<RuleFindingOwed[]>;

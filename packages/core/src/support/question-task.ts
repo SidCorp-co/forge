@@ -2,7 +2,7 @@
 // owner ruling agent-is-the-voice). Core posts nothing: it writes the round and what the record holds
 // about it into a record of the agent's rooms, under a thread no member wrote in, and hands it to the
 // agent. The agent answers it from the record (`answer_question` with `source`), and nothing is
-// posted; or, only where the owner is truly needed, asks once with `ask_owner` from that thread,
+// posted; or, only where the owner is truly needed, asks once with `ask_owner` for a case waiting on him, from that thread,
 // which posts in the project's technical channel and nowhere else (ISS-1246). The owner's reply there
 // reaches that thread; his message is cited back with `answer_question` and `message`, and recorded
 // as theirs.
@@ -55,7 +55,7 @@ async function agentRoomOf(projectId: string): Promise<RoomRow | null> {
 /** The task, as the agent reads it: what to do first, the round, and the record about it. */
 function taskNote(thread: string, r: ChannelAgentRound): string {
   return [
-    `A run is parked on a question (Forge question ${r.questionId}, round ${r.round}). First answer it from the record below, or read more with support.issues and support.requirements: where the record settles it, call support.answer_question { thread: "${thread}", source, option | answer } and post nothing. Only if the owner is truly needed, ask once with support.ask_owner { thread: "${thread}", question, forgeQuestion: "${r.questionId}" }, in the persona's language and plain words with no code: it goes to the project's technical channel, and his reply there reaches this thread. Post this question nowhere else.`,
+    `A run is parked on a question (Forge question ${r.questionId}, round ${r.round}). First answer it from the record below, or read more with support.issues and support.requirements: where the record settles it, call support.answer_question { thread: "${thread}", source, option | answer } and post nothing. Only if the owner is truly needed, put it to the owner's seat in a case first (support.case_say { title, body, waitOn: { role: owner }, options, recommendation }), then ask once with support.ask_owner { thread: "${thread}", question, case, forgeQuestion: "${r.questionId}" }, in the persona's language and plain words with no code: it goes to the project's technical channel, and his reply there reaches this thread. Post this question nowhere else.`,
     // the run's question and the record (feedback a member wrote among it) are data, framed (ISS-1425)
     markUntrusted(r.facts, { source: 'the parked question, as the run wrote it' }),
     `The record:\n${markUntrusted(JSON.stringify(r.record), { source: 'the record about the question' })}`,

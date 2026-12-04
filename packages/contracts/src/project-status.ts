@@ -326,6 +326,39 @@ export interface StatusProductDebt extends Stamped {
 	detail: string;
 }
 
+/** One UTC day's case counts, by the day the case resolved or the owner answered. */
+export interface StatusCaseDay {
+	day: string;
+	resolved: number;
+	rounds: number;
+	outcomePosts: number;
+	resolvedWithoutOwner: number;
+	escalationsAnswered: number;
+}
+
+/**
+ * The case measures (ISS-1536, REQ-110), counted from the case record over the window. A ROUND is a
+ * `wait` message made before the case's outcome: each hand of the case to another seat. An OUTCOME
+ * POST is a `resolve` message. A case resolves WITHOUT AN OWNER when its log holds no escalation (a
+ * wait carrying options, the only wait on the owner) and no owner message. An ESCALATION is answered
+ * by the owner's next message; its age runs from the escalation to that answer. Present only while a
+ * case resolved or an escalation was answered in the window. Counts, never thresholds.
+ */
+export interface StatusCases extends Stamped {
+	resolved: number;
+	rounds: number;
+	/** Rounds over resolved cases, or null with none. */
+	roundsPerCase: number | null;
+	outcomePosts: number;
+	/** Outcome posts over resolved cases: one is the target. */
+	outcomePostsPerCase: number | null;
+	resolvedWithoutOwner: number;
+	escalationsAnswered: number;
+	escalationAgeMsMean: number | null;
+	escalationAgeMsMax: number | null;
+	byDay: StatusCaseDay[];
+}
+
 export interface ProjectStatus {
 	projectId: string;
 	slug: string;
@@ -343,6 +376,8 @@ export interface ProjectStatus {
 	unheldRules?: StatusUnheldRules;
 	/** Present only while the project's product debt is above zero. */
 	productDebt?: StatusProductDebt;
+	/** Present only while a case resolved or an escalation was answered in the window. */
+	cases?: StatusCases;
 	shipped: StatusShipped;
 	inFlight: StatusInFlight;
 	waits: StatusWaits;

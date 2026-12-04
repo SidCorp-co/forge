@@ -30,8 +30,8 @@ import {
  * deployment read and a look at a screen each count; `looked` is whether its turn looked at a screen
  * (ISS-1356), and `handedOn` whether an act landed somewhere else: a raise, a route, an ask or a
  * filing (ISS-1416, `dated-reads.ts:handedOn`), in its turn or earlier in its thread (ISS-1423).
- * `masterAnswered` is whether a master's answer to the room's ask was handed in its turn
- * (`master-ask.ts:masterAnsweredNote`): a fresh check of what it reports, which the agent holds as the
+ * `masterAnswered` is whether a master's facts were handed in its turn
+ * (`master-tell.ts:masterToldNote`): a fresh check of what it reports, which the agent holds as the
  * case's own fact (ISS-1430, ISS-1483).
  */
 export interface TurnReads {

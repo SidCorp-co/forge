@@ -22,9 +22,9 @@ import {
 import { namedProject } from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
 import { refusalsOf } from './ops-writes.js';
-import { no } from './outcome.js';
+import { knownThread, no } from './outcome.js';
 import { asRoomAgent } from './reference-acts.js';
-import type { RoomRow } from './store.js';
+import { insertAction, type RoomRow } from './store.js';
 
 export type CaseActInput =
   | ({ action: 'case_say' } & SupportCaseSayRequest)
@@ -52,7 +52,7 @@ export async function caseAct(room: RoomRow, input: CaseActInput): Promise<OpsOu
     asRoomAgent(room, projectId, async () => {
       switch (input.action) {
         case 'case_say':
-          return say(actor, projectId, input);
+          return recordHandOn(room, input, await say(actor, projectId, input));
         case 'case_read':
           return read(actor, projectId, input);
         case 'case_wait':
@@ -76,7 +76,7 @@ async function say(
     );
   }
   if (input.case) {
-    const { action: _a, project: _p, case: caseId, title: _t, ...message } = input;
+    const { action: _a, project: _p, thread: _th, case: caseId, title: _t, ...message } = input;
     return answer(await sayInCase(actor, caseId, { as: 'room_agent', ...message }));
   }
   if (!input.title) {
@@ -124,4 +124,31 @@ async function read(
     ok: true,
     value: { cases: await listCases(projectId, { states: ['open', 'waiting'] }) },
   };
+}
+
+/**
+ * A case said from a room thread is recorded on that thread as the agent's hand-on, the way an ask of
+ * a master was: the reply audit and the room's metrics read it as an act that landed somewhere else
+ * (`dated-reads.ts:handedOn`). The case itself is the record of what was said; this keeps no copy.
+ */
+async function recordHandOn(
+  room: RoomRow,
+  input: Extract<CaseActInput, { action: 'case_say' }>,
+  out: OpsOutcome<unknown>,
+): Promise<OpsOutcome<unknown>> {
+  if (!out.ok || !input.thread) return out;
+  const conversationId = await knownThread(room, input.thread);
+  if (!conversationId) return out;
+  await insertAction({
+    roomId: room.id,
+    projectId: room.projectId,
+    conversationId,
+    thread: input.thread,
+    kind: 'operation',
+    actorKind: 'session',
+    tool: 'case_say',
+    input: { ...(input.case ? { case: input.case } : { title: input.title }) },
+    output: { case: (out.value as { id?: string } | null)?.id ?? input.case ?? null },
+  });
+  return out;
 }

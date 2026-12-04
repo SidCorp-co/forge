@@ -17,10 +17,10 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { users } from './schema-auth.js';
+import { chatTemporaryAccounts } from './schema-chat-temporary-accounts.js';
 import { issues } from './schema-issues.js';
 import { pipelineRuns } from './schema-pipeline.js';
 import { projects } from './schema-projects.js';
-import { chatTemporaryAccounts } from './schema-support-asks.js';
 
 export { RELEASE_ATTEMPT_STAGES, type ReleaseAttemptStage };
 

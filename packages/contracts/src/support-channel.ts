@@ -655,7 +655,7 @@ export const supportAskOwnerRequestSchema = z.strictObject({
 		.uuid()
 		.optional()
 		.describe(
-			"a case of this project that waits on the owner, by id: asked once for that wait, his reply is written into the case",
+			"the case of this project that waits on the owner, by id; required: he is asked only for a case, once for that wait, and his reply is written into it (a call with none is refused SUPPORT_OWNER_CASE_REQUIRED)",
 		),
 });
 

@@ -25,14 +25,11 @@ export const isStateRead = (kind: string, tool: string | null): boolean =>
 
 /**
  * The acts that landed a need somewhere else (ISS-1416): a raise or a route (`routed`), an
- * announcement, a filing, and an ask of a master or of the owner. A refused one records none of these.
+ * announcement, a filing, and a case said to a master or the owner. A refused one records none of these.
  */
 export const handedOn = or(
   inArray(supportActions.kind, ['routed', 'announced', 'feedback_recorded']),
-  and(
-    eq(supportActions.kind, 'operation'),
-    inArray(supportActions.tool, ['ask_master', 'raise_owed']),
-  ),
+  and(eq(supportActions.kind, 'operation'), inArray(supportActions.tool, ['case_say'])),
 );
 
 /** The line a turn opens with where the session read live state in an earlier turn. */

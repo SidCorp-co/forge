@@ -27,7 +27,7 @@ import {
   renderContractContext,
   unansweredDocuments,
 } from './ecosystem/index.js';
-import { asksOwedPorts } from './execution-ports-asks.js';
+import { casesOwedPorts } from './execution-ports-cases.js';
 import { fileSignalFeedback, owedAgentConfirms, owedTriages } from './feedback/index.js';
 import { channelRunnerHead, cmpVersion } from './integrations/github/index.js';
 import {
@@ -494,7 +494,7 @@ export function provideExecutionPorts(): void {
     draftCarriersWaiting: draftFeedbackCarriers,
     intakeFailuresOwed: intakeFailedRequirements,
     unhandledRoomMessagesOwed,
-    ...asksOwedPorts,
+    ...casesOwedPorts,
     replyMetricsLine: replyMetricsLineOf,
     reviewsOwed: async (projectId) => owedReviews(projectId, await readVerifiedJudge(projectId)),
     liveChecksOwed,

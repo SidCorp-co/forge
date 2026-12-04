@@ -1,9 +1,6 @@
 // Where a project posts in a shared operations room another project binds (ISS-1242, ISS-1439): its
 // own recorded thread, or a thread it has standing in; any other is refused by name.
 
-import { and, eq } from 'drizzle-orm';
-import { db } from '../db/client.js';
-import { supportMasterAsks } from '../db/schema-support-asks.js';
 import { findBindingWithConnectionById } from '../integrations/index.js';
 import type { RocketChatBindingConfig } from '../integrations/rocketchat/index.js';
 import { no, type Outcome } from './outcome.js';
@@ -11,27 +8,11 @@ import { type RoomRow, threadMembers } from './store.js';
 import { topLevelThreadOf } from './thread.js';
 
 /**
- * Whether `projectId` has standing in `thread` of a shared operations room (ISS-1439): a master-ask
- * of this project came from it, or a member wrote in it and no project's own thread recorded on the
- * room's binding is it. A recorded thread is its project's alone (ISS-1242), so the others' stay theirs.
+ * Whether a project has standing in `thread` of a shared operations room (ISS-1439): a member wrote
+ * in it and no project's own thread recorded on the room's binding is it. A recorded thread is its
+ * project's alone (ISS-1242), so the others' stay theirs.
  */
-export async function standingIn(
-  projectId: string,
-  room: RoomRow,
-  thread: string,
-): Promise<boolean> {
-  const [ask] = await db
-    .select({ id: supportMasterAsks.id })
-    .from(supportMasterAsks)
-    .where(
-      and(
-        eq(supportMasterAsks.roomId, room.id),
-        eq(supportMasterAsks.thread, thread),
-        eq(supportMasterAsks.projectId, projectId),
-      ),
-    )
-    .limit(1);
-  if (ask) return true;
+export async function standingIn(room: RoomRow, thread: string): Promise<boolean> {
   if ((await threadMembers(room.id, thread)).length === 0) return false;
   const pair = await findBindingWithConnectionById(room.bindingId);
   const config = pair?.binding.config as RocketChatBindingConfig | null;
@@ -54,12 +35,12 @@ export async function sharedThreadRefusal(
     return no(
       'SUPPORT_THREAD_UNKNOWN',
       '/thread',
-      `${room.rid} is an operations room every project of the organization shares, one thread per project: its binding records no thread for this project, and no member wrote in thread ${thread} nor did a master-ask of this project come from it, so this project has no standing there. Name a thread one of those holds as \`thread\`, or a project admin records this project's own as \`document.target.operations.threads["${room.rid}"]["<project slug>"]\` on binding ${room.bindingId}. Nothing was posted.`,
+      `${room.rid} is an operations room every project of the organization shares, one thread per project: its binding records no thread for this project, and no member wrote in thread ${thread}, so this project has no standing there. Name a thread a member wrote in as \`thread\`, or a project admin records this project's own as \`document.target.operations.threads["${room.rid}"]["<project slug>"]\` on binding ${room.bindingId}. Nothing was posted.`,
     );
   }
   return no(
     'SUPPORT_THREAD_UNKNOWN',
     '/thread',
-    `${room.rid} is an operations room every project of the organization shares, one thread per project, and this project's own there is ${own.value}, not ${thread}: name it as \`thread\`, name none, or name a thread a member wrote in or a master-ask of this project came from. Nothing was posted.`,
+    `${room.rid} is an operations room every project of the organization shares, one thread per project, and this project's own there is ${own.value}, not ${thread}: name it as \`thread\`, name none, or name a thread a member wrote in. Nothing was posted.`,
   );
 }

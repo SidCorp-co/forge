@@ -4502,6 +4502,13 @@
       "when": 1844035200000,
       "tag": "0707_a_verdict_is_kept_per_judge_text_and_a_calibration_reads_the_whole_reply",
       "breakpoints": true
+    },
+    {
+      "idx": 708,
+      "version": "7",
+      "when": 1844121600000,
+      "tag": "0708_a_room_agents_ask_of_a_master_is_a_case",
+      "breakpoints": true
     }
   ]
 }

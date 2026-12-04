@@ -2,15 +2,15 @@
 // asks, acts on it first and reports in the thread after. Core computes no second detector: it reads
 // what it already holds, each by its own rule: what the project's driver owes against the state it is
 // in (`masters/read.ts`, `masters/owed-read.ts`), a run its own standing calls stuck (`runs/read.ts`),
-// an ask put to the driver that waited past a bound (`master-ask.ts`) and a held job nobody put back
+// a case waiting on the driver's seat that has stood past a bound (`cases/owed.ts`) and a held job nobody put back
 // (`jobs/held-read.ts`). A work state is a standing only where it is older than `SUPPORT_STALL_MINUTES`.
 
 import { SUPPORT_STALL_MINUTES } from '@forge/contracts/support-system';
+import { casesOwedMaster } from '../cases/index.js';
 import { listHeldJobs } from '../jobs/index.js';
 import { logger } from '../lib/logger.js';
 import { readMasterOwedNow, readMasterStanding } from '../masters/index.js';
 import { supportLive } from './live-ports.js';
-import { masterAsksOf } from './master-ask.js';
 import { NEVER_NAME_THE_HAND } from './room-voice.js';
 import type { ActionRow, RoomRow } from './store.js';
 
@@ -19,7 +19,7 @@ export const STALL_KINDS = [
   'driver_blocked',
   'driver_gone',
   'run_stuck',
-  'ask_unanswered',
+  'case_unanswered',
   'job_held',
 ] as const;
 export type StallKind = (typeof STALL_KINDS)[number];
@@ -29,11 +29,11 @@ export const STALL_FIRST: Readonly<Record<StallKind, string>> = {
   driver_idle:
     'support.keep_moving { do: nudge, text } naming what is owed, as `system` lists it under owes',
   driver_blocked:
-    'what it waits on is a person: put a short choice with your recommendation to the project’s decider (support.raise_owed or support.ask_owner), never leave it unasked',
+    'what it waits on is a person: put a short choice with your recommendation to the project’s decider (support.case_say waiting on the owner, with options, then support.ask_owner for that case), never leave it unasked',
   driver_gone:
     'support.keep_moving { do: replace_master } while work waits; it refuses by name where none does',
   run_stuck: 'support.keep_moving { do: nudge, text } naming the work that stands still',
-  ask_unanswered: 'support.keep_moving { do: nudge, text } repeating what is still needed',
+  case_unanswered: 'support.keep_moving { do: nudge, text } repeating what is still needed',
   job_held: 'support.keep_moving { do: redispatch, job, message } with the job `system` lists',
 };
 
@@ -107,16 +107,15 @@ export async function stallsOf(projectId: string, now: Date = new Date()): Promi
         : [],
     );
   });
-  await part('asks', async () => {
-    const { asks } = await masterAsksOf(projectId, 'open', now);
-    const oldest = asks
-      .filter((a) => a.answeredAt === null)
-      .sort((a, b) => b.waitedMs - a.waitedMs)[0];
+  await part('cases', async () => {
+    const oldest = (await casesOwedMaster(projectId, now))
+      .filter((c) => c.why === 'waiting')
+      .sort((a, b) => b.sinceMs - a.sinceMs)[0];
     return oldest
       ? standing(
-          'ask_unanswered',
-          oldest.askedAt,
-          'an ask made for the work is still unanswered',
+          'case_unanswered',
+          new Date(now.getTime() - oldest.sinceMs).toISOString(),
+          'a case made for the work still waits on its driver',
           now,
         )
       : [];

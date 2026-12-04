@@ -604,25 +604,15 @@
     "on": "2026-11-17",
     "by": "ISS-1251"
   },
-  "POST /api/projects/:id/support/master-asks/:askId/answer": {
-    "hash": "0322046942a02d0f",
-    "on": "2026-12-04",
-    "by": "ISS-1532"
-  },
-  "POST /api/projects/:id/support/master-asks/:askId/follow-up": {
-    "hash": "67b813e6fb9fe25e",
-    "on": "2026-12-04",
-    "by": "ISS-1532"
-  },
   "POST /api/projects/:id/support/master-posts": {
     "hash": "bee391f6b0e7416a",
     "on": "2026-12-04",
     "by": "ISS-1568"
   },
   "POST /api/projects/:id/support/master-tells": {
-    "hash": "48ff48af276054df",
+    "hash": "f0880b1b891b796d",
     "on": "2026-12-04",
-    "by": "ISS-1568"
+    "by": "ISS-1536"
   },
   "POST /api/projects/:id/support/technical-needs": {
     "hash": "87a0254873764096",
@@ -1560,23 +1550,18 @@
     "by": "ISS-1251"
   },
   "support.answer_question": {
-    "hash": "dc1b74b272a36ce6",
-    "on": "2026-11-21",
-    "by": "ISS-1347"
+    "hash": "1351b75ece35f939",
+    "on": "2026-12-04",
+    "by": "ISS-1536"
   },
   "support.approve": {
     "hash": "cf52e313fa107d0f",
     "on": "2026-11-16",
     "by": "ISS-1251"
   },
-  "support.ask_master": {
-    "hash": "347912e024947c46",
-    "on": "2026-12-04",
-    "by": "ISS-1532"
-  },
   "support.ask_owner": {
-    "hash": "4008fae243f93c97",
-    "on": "2026-12-03",
+    "hash": "62d5ed98aa7f73f1",
+    "on": "2026-12-04",
     "by": "ISS-1536"
   },
   "support.asker": {
@@ -1600,13 +1585,13 @@
     "by": "ISS-1483"
   },
   "support.case_read": {
-    "hash": "1ec412e21e311a6b",
-    "on": "2026-12-03",
+    "hash": "fa3a1f8cab05c38a",
+    "on": "2026-12-04",
     "by": "ISS-1536"
   },
   "support.case_say": {
-    "hash": "73cc1a721ef02c56",
-    "on": "2026-12-03",
+    "hash": "bb8eef1e17c7edc7",
+    "on": "2026-12-04",
     "by": "ISS-1536"
   },
   "support.case_wait": {
@@ -1635,9 +1620,9 @@
     "by": "ISS-1483"
   },
   "support.decide": {
-    "hash": "872d0cd1926d81bd",
+    "hash": "20f88a7538f96680",
     "on": "2026-12-04",
-    "by": "ISS-1564"
+    "by": "ISS-1536"
   },
   "support.deploy": {
     "hash": "23f994d8a0991f0b",
@@ -1684,11 +1669,6 @@
     "on": "2026-12-02",
     "by": "ISS-1522"
   },
-  "support.in_flight": {
-    "hash": "a38179c9c70fcf3b",
-    "on": "2026-11-28",
-    "by": "ISS-1483"
-  },
   "support.issues": {
     "hash": "e1ca3839b244437e",
     "on": "2026-11-28",
@@ -1700,9 +1680,9 @@
     "by": "ISS-1483"
   },
   "support.keep_moving": {
-    "hash": "4bf7d3ba5ed730d6",
-    "on": "2026-12-02",
-    "by": "ISS-1518"
+    "hash": "f187bbacc860f24d",
+    "on": "2026-12-04",
+    "by": "ISS-1536"
   },
   "support.link": {
     "hash": "d3fcf711c0b0ffae",
@@ -1710,9 +1690,9 @@
     "by": "ISS-1432"
   },
   "support.look": {
-    "hash": "edbdf0cd2dbc8a11",
+    "hash": "33612f3495ba20e0",
     "on": "2026-12-04",
-    "by": "ISS-1561"
+    "by": "ISS-1536"
   },
   "support.member": {
     "hash": "ea1a0787ef520344",
@@ -1755,9 +1735,9 @@
     "by": "ISS-1487"
   },
   "support.projects": {
-    "hash": "ffa5de01455fd9fe",
-    "on": "2026-11-16",
-    "by": "ISS-1251"
+    "hash": "3f1982ceff4c0b67",
+    "on": "2026-12-04",
+    "by": "ISS-1536"
   },
   "support.promise": {
     "hash": "d4d19bd86e8bf4cb",
@@ -1768,11 +1748,6 @@
     "hash": "6bda3a9858cbea79",
     "on": "2026-11-17",
     "by": "ISS-1251"
-  },
-  "support.raise_owed": {
-    "hash": "903a34b75f3623ed",
-    "on": "2026-11-18",
-    "by": "ISS-1299"
   },
   "support.react": {
     "hash": "216e270a69555cfe",
@@ -1825,9 +1800,9 @@
     "by": "ISS-1526"
   },
   "support.reply": {
-    "hash": "a749319fc2848295",
+    "hash": "5a88b3f82a555b33",
     "on": "2026-12-04",
-    "by": "ISS-1532"
+    "by": "ISS-1536"
   },
   "support.requirements": {
     "hash": "793ed91dbfb6b6d7",
@@ -1860,14 +1835,14 @@
     "by": "ISS-1534"
   },
   "support.secret_link": {
-    "hash": "94506071c6496829",
-    "on": "2026-11-28",
-    "by": "ISS-1483"
+    "hash": "bdb97057b201fd7d",
+    "on": "2026-12-04",
+    "by": "ISS-1536"
   },
   "support.silent": {
-    "hash": "881dda2d2d52986a",
+    "hash": "99ae55bcb7b75f9d",
     "on": "2026-12-04",
-    "by": "ISS-1564"
+    "by": "ISS-1536"
   },
   "support.system": {
     "hash": "402f6c867dc16901",
@@ -1880,9 +1855,9 @@
     "by": "ISS-1475"
   },
   "support.term": {
-    "hash": "7913c833199d9e04",
-    "on": "2026-11-28",
-    "by": "ISS-1483"
+    "hash": "bea369c6bc579e7e",
+    "on": "2026-12-04",
+    "by": "ISS-1536"
   },
   "support.thread": {
     "hash": "6a01f57922daee11",

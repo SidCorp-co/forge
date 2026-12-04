@@ -97,8 +97,8 @@ describe('every card’s scenarios are in the registry, and each holds on its ca
     expect(failed).toEqual([]);
   });
 
-  it('fails a scenario naming what the card stopped teaching (planted: the ask_master watch dropped)', () => {
-    const text = cardTextOf(cardOf('support.ask_master'));
+  it('fails a scenario naming what the card stopped teaching (planted: the case_say watch dropped)', () => {
+    const text = cardTextOf(cardOf('support.case_say'));
     const s = scenario('the owner told to set ePOD’s language in Forge’s settings himself');
     const dropped = {
       ...bare(text),
@@ -111,11 +111,15 @@ describe('every card’s scenarios are in the registry, and each holds on its ca
 });
 
 describe('a change to a card is adopted only where it improves it (criterion 5)', () => {
-  const card = cardTextOf(cardOf('support.ask_master'));
+  const card = cardTextOf(cardOf('support.case_say'));
+  // the scenario this card's lead situation answers; the card's others are held by their own tests
+  const EPOD = card.scenarios.filter(
+    (s) => s.name === 'the owner told to set ePOD’s language in Forge’s settings himself',
+  );
   // the card as it read without the line that holds an owner's instruction to the act
   const without = { ...bare(card), situations: card.situations.slice(1) };
   const LEAD = card.situations[0];
-  if (!LEAD) throw new Error('support.ask_master holds no situation');
+  if (!LEAD) throw new Error('support.case_say holds no situation');
 
   it('refuses a worse change: an update that drops what a scenario needs regresses it', () => {
     const worse = withDelta(card, {
@@ -124,7 +128,7 @@ describe('a change to a card is adopted only where it improves it (criterion 5)'
       text: 'when someone instructs or rules → tell them who can do it',
       replaces: `${LEAD.when} → ${LEAD.do}`,
     });
-    const verdict = replayChange(card.scenarios, teachingOf(bare(card)), teachingOf(bare(worse)));
+    const verdict = replayChange(EPOD, teachingOf(bare(card)), teachingOf(bare(worse)));
     expect(verdict.regressed).toEqual([
       'the owner told to set ePOD’s language in Forge’s settings himself',
     ]);
@@ -138,7 +142,7 @@ describe('a change to a card is adopted only where it improves it (criterion 5)'
       op: 'add',
       text: `When ${LEAD.when} → ${LEAD.do}; never tell a thread what you or this room may not do, and never send anyone, the owner included, to a page, a setting or a button`,
     });
-    const verdict = replayChange(card.scenarios, teachingOf(without), teachingOf(better));
+    const verdict = replayChange(EPOD, teachingOf(without), teachingOf(better));
     expect(verdict.regressed).toEqual([]);
     expect(verdict.gained).toEqual([
       'the owner told to set ePOD’s language in Forge’s settings himself',
@@ -147,7 +151,7 @@ describe('a change to a card is adopted only where it improves it (criterion 5)'
   });
 
   it('adopts no change that improves nothing, however clean', () => {
-    const same = replayChange(card.scenarios, teachingOf(card), teachingOf(card));
+    const same = replayChange(EPOD, teachingOf(card), teachingOf(card));
     expect(improves(same, false)).toBe(false);
     expect(improves(same, true)).toBe(true);
   });

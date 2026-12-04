@@ -19,11 +19,10 @@ export const SHARED_ACTS = new Set<SupportActInput['action']>([
   'ask_owner',
   // a member's picture reads the same in an operations room as in a support group (ISS-1010)
   'image',
-  // any room's agent asks a master, and reads what the masters hold for its thread (ISS-1243)
-  'ask_master',
-  'in_flight',
-  // what waits on the owner, raised in the technical channel and reminded each morning (ISS-1343)
-  'raise_owed',
+  // any room's agent talks a need through with a master and the owner in a case (ISS-1536)
+  'case_say',
+  'case_read',
+  'case_wait',
   // and his answer there to a question he owes, recorded as his by the room he wrote it in (ISS-1347)
   'answer_question',
   'check_result',

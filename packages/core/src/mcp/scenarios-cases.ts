@@ -18,7 +18,7 @@ export const CASE_SCENARIOS: readonly CardScenario[] = [
     bad: 'each round became a post in the user’s thread, and the owner attached to the master’s pane to answer',
     good: 'open one case with the master, carry every round and the owner’s decision inside it, and tell the person once, in your own reply, what it came to',
     teaches: [
-      /case_say \{ title, body, waitOn/,
+      /case_say \{ title, body, [^}]*waitOn/,
       /the case carries every round/i,
       /The room hears only the outcome/i,
     ],

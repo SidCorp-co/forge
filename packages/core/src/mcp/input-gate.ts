@@ -147,6 +147,8 @@ export function actionRefusal(tool: McpTool, args: Record<string, unknown>): Ref
   const takes = action?.enum ?? (action?.const !== undefined ? [action.const] : null);
   if (!action || !takes) return null;
   const sent = args.action;
+  const retired = typeof sent === 'string' ? tool.retiredActions?.[sent] : undefined;
+  if (retired) return new RefusalError([retired], 'BAD_REQUEST', retired.detail);
   if (sent === undefined && action.default !== undefined) return null;
   if (typeof sent === 'string' && takes.includes(sent)) return null;
   const shape = shapeOf(input);

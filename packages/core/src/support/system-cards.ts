@@ -57,7 +57,7 @@ export const SYSTEM_ACT_CARDS = {
     ],
     practice: [
       `Act first, then report once in your own voice: the state of the work, what you did, when the next result comes; ${NEVER_NAME_THE_HAND}.`,
-      'A question only a person can settle goes to the project’s decider as a short choice with your recommendation (support.raise_owed or support.ask_owner), never left unasked.',
+      'A question only a person can settle goes to the project’s decider as a short choice with your recommendation (support.case_say waiting on the owner, then support.ask_owner for that case), never left unasked.',
     ],
     example: {
       thread: THREAD,

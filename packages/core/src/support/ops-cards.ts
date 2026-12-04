@@ -235,7 +235,9 @@ export const OPS_ACT_CARDS = {
         do: 'read support.projects {} and name the project by its slug in the next read',
       },
     ],
-    practice: ['A project outside the scope is refused: hand it on with support.ask_master.'],
+    practice: [
+      'A project outside the scope is refused: hand it on in a case (support.case_say { title, body, waitOn, project }).',
+    ],
     example: {},
     redFlag: 'Explaining a project outside the room’s scope instead of handing it on.',
     family: 'room.facts',

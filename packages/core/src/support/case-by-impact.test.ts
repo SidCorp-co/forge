@@ -1,4 +1,4 @@
-// @direct-test-of packages/core/src/support/master-ask.ts
+// @direct-test-of packages/core/src/support/case-cards.ts
 // @direct-test-of packages/core/src/guides/room-agent-guide.ts
 // @direct-test-of packages/core/src/guides/dispatch-guide.ts
 // @direct-test-of packages/core/src/support/room-cards.ts
@@ -10,7 +10,7 @@
 import {
   SUPPORT_LOW_IMPACT_SLUG,
   SUPPORT_PRECEDENT_PREFIX,
-} from '@forge/contracts/support-master-ask';
+} from '@forge/contracts/support-master-tell';
 import { describe, expect, it } from 'vitest';
 import { DISPATCH_GUIDE } from '../guides/dispatch-guide.js';
 import { servedGuideBody } from '../guides/index.js';
@@ -18,7 +18,6 @@ import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { actCard } from './act-cards.js';
-import { masterAnsweredNote } from './master-ask.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 const flat = (s: string) => s.split(/\s+/).join(' ');
@@ -46,10 +45,10 @@ describe('a case is decided by its impact, against a written list and the owner�
     expect(MASTER).toContain('only the owner’s agreement writes either');
   });
 
-  it('hands both to the agent in the note a master’s answer returns as', () => {
-    const note = masterAnsweredNote('Is the drive back?', 'Still read-only at 17:05.');
-    expect(note).toContain(`knowledge:${SUPPORT_LOW_IMPACT_SLUG}`);
-    expect(note).toContain(`${SUPPORT_PRECEDENT_PREFIX}`);
+  it('hands both to the agent on the card of the act that reads a master’s answer in the case', () => {
+    const card = actCard('case_read').practice.join(' ');
+    expect(card).toContain(`knowledge:${SUPPORT_LOW_IMPACT_SLUG}`);
+    expect(card).toContain(`${SUPPORT_PRECEDENT_PREFIX}`);
   });
 
   it('puts the owner’s agreement on the ask_owner card', () => {

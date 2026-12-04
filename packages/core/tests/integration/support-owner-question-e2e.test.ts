@@ -65,6 +65,7 @@ async function agentAsks(forgeQuestion: string, text: string) {
     async (_t, act, message) => {
       out = await act({
         action: 'ask_owner',
+        case: await w.ownerCase(),
         thread: message().thread,
         question: 'The AdminHub master asks: may it resend PO 1453 to the supplier now?',
         forgeQuestion,
@@ -103,6 +104,7 @@ describe("ISS-871: a master's question asked of the owner through the channel", 
         ] as const) {
           outs[k] = await act({
             action: 'ask_owner',
+            case: await w.ownerCase(),
             thread: message().thread,
             question: 'May the master go ahead?',
             forgeQuestion: id,
@@ -110,6 +112,7 @@ describe("ISS-871: a master's question asked of the owner through the channel", 
         }
         outs.shape = await act({
           action: 'ask_owner',
+          case: await w.ownerCase(),
           thread: message().thread,
           question: 'May the master go ahead?',
           forgeQuestion: 'Q-12',
@@ -137,11 +140,16 @@ describe("ISS-871: a master's question asked of the owner through the channel", 
         rows<{ output: { why?: string } }>(sql`
           SELECT output FROM support_actions
            WHERE project_id = ${w.projectId}::uuid AND thread = ${thread} AND kind = 'refused'
-             AND tool = 'owner_answer'`),
+             AND tool = 'owner_answer' AND output ->> 'code' = 'question_answer_unrecorded'`),
       )
       .toHaveLength(1);
     expect((await question(id))?.status).toBe('open');
-    const told = answer.turn.messages.find((m) => m.from === 'forge' && m.text.includes(id));
+    // the agent is told by the refusal row of the answer to the question (the case's own is the other one)
+    const [unrecorded] = await rows<{ output: { why: string } }>(sql`
+      SELECT output FROM support_actions
+       WHERE project_id = ${w.projectId}::uuid AND thread = ${thread} AND kind = 'refused'
+         AND output ->> 'code' = 'question_answer_unrecorded'`);
+    const told = { text: unrecorded?.output.why ?? '' };
     // ISS-976: the answer is kept to record once his account is named, and the agent never asks him
     expect(told?.text).toContain('no Forge account yet');
     expect(told?.text).toContain('Say nothing to the room now');

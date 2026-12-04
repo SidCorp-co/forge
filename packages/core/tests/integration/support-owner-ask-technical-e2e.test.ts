@@ -70,6 +70,7 @@ describe('REQ-77 BC-12, ISS-1246: an agent asks the owner in the technical chann
       async (_t, act, message) => {
         asked = await act({
           action: 'ask_owner',
+          case: await w.ownerCase(),
           thread: message().thread,
           question: 'May I restart the worker during business hours?',
           record: w.issueKey,
@@ -116,7 +117,12 @@ describe('REQ-77 BC-12, ISS-1246: an agent asks the owner in the technical chann
     const thread = await w.hear(
       () => chat.say(chat.bob, 'the button is broken'),
       async (_t, act, message) => {
-        asked = await act({ action: 'ask_owner', thread: message().thread, question });
+        asked = await act({
+          action: 'ask_owner',
+          thread: message().thread,
+          question,
+          case: await w.ownerCase(),
+        });
       },
     );
     expect(asked.isError, JSON.stringify(asked)).toBe(false);
@@ -169,6 +175,7 @@ describe('REQ-77 BC-12, ISS-1246: the answer comes back through a retargeted roo
       async (_t, act, message) => {
         asked = await act({
           action: 'ask_owner',
+          case: await w.ownerCase(),
           thread: message().thread,
           question: 'May I flush the cache?',
         });
@@ -283,12 +290,14 @@ describe('REQ-77 BC-12, ISS-1246: the answer comes back through a retargeted roo
         const before = threadLinesNow(thread);
         outs.unknown = await act({
           action: 'ask_owner',
+          case: await w.ownerCase(),
           thread,
           question: 'May I delete the old logs?',
           record: 'ISS-99999',
         });
         outs.shape = await act({
           action: 'ask_owner',
+          case: await w.ownerCase(),
           thread,
           question: 'May I delete the old logs?',
           record: 'FB-12',
@@ -315,6 +324,7 @@ describe('REQ-77 BC-12, ISS-1246: the answer comes back through a retargeted roo
       async (_t, act, message) => {
         none = await act({
           action: 'ask_owner',
+          case: await w.ownerCase(),
           thread: message().thread,
           question: 'May I delete the old logs?',
         });

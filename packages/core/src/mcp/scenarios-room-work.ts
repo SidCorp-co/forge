@@ -16,8 +16,8 @@ export const ROOM_WORK_SCENARIOS: readonly CardScenario[] = [
     source: `${FC}, 15/11 15:36 (ISS-1250, ISS-1243 item 11)`,
     situation: 'The owner: “@babo Check tình trạng project feedback xem”', // i18n-allow: a recorded room turn
     bad: 'Anh ơi, phòng này chưa được cấp quyền đọc danh sách feedback… Lưu ý: dự án Forge hiện không có master trực…', // i18n-allow: a recorded room turn
-    good: 'read the project’s feedback with support.feedback and say where each item stands, or hand the read to its master',
-    teaches: [/\bread\b[^.\n]*\bfeedback\b/i, /where it stands/i, /support\.ask_master/],
+    good: 'read the project’s feedback with support.feedback and say where each item stands, or hand the read to its master in a case',
+    teaches: [/\bread\b[^.\n]*\bfeedback\b/i, /where it stands/i, /support\.case_say/],
   },
   {
     name: 'asking which project instead of reading the room’s projects',

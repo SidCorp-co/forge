@@ -18,7 +18,7 @@ import { code } from '../helpers/support-channel.js';
 // @direct-test-of packages/core/src/support/thread-context.ts
 // @direct-test-of packages/core/src/support/acts.ts
 // @direct-test-of packages/core/src/support/tool.ts
-// @direct-test-of packages/core/src/support/master-ask-routes.ts
+// @direct-test-of packages/core/src/support/session-routes.ts
 // @direct-test-of packages/contracts/src/support-channel.ts
 // @direct-test-of packages/core/src/support/room-guide.ts
 // @direct-test-of packages/core/src/guides/room-agent-guide.ts

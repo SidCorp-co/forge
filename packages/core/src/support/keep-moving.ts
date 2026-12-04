@@ -3,7 +3,8 @@
 // waits, and put a held job back on the queue. Each is a tool the agent calls when it judges it right,
 // refused by name where it is unsafe, and none reaches past what moves work: no deploy, no spend, no
 // irreversible act and no credential rides through it. A question only a person can settle is not
-// this act's: it goes to the project's decider as a short choice (`support.raise_owed`).
+// this act's: it goes to the project's decider as a short choice, in a case waiting on the owner
+// (`support.case_say`).
 
 import {
   SUPPORT_KEEP_MOVING_DOS,
@@ -14,8 +15,8 @@ import { projectOfJob, resumeHeldJob } from '../jobs/index.js';
 import { isRefusal } from '../lib/refusal.js';
 import { readMasterOwedNow, readMasterStanding } from '../masters/index.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
+import { caseAct } from './case-act.js';
 import { supportLive } from './live-ports.js';
-import { askMaster } from './master-ask.js';
 import { type Asker, askerOf } from './ops-asker.js';
 import { namedProject } from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
@@ -33,27 +34,28 @@ export const NOT_A_GO =
 /** What the agent is told once an act was made, so it reports the state and not the hand. */
 const REPORT = `Tell the thread, in your own voice, the state the work is in, what you did and when the next result comes; ${NEVER_NAME_THE_HAND}, say sorry once at most and blame no one. Read support.system again before you give a result.`;
 
-/** Nudge the project's driver, or hand it a decision: one ask, which wakes it at once and is read first. */
+/** Nudge the project's driver, or hand it a decision: one case waiting on its master, which wakes it at once and is read first. */
 async function ask(
   room: RoomRow,
   input: SupportKeepMovingRequest,
   project: { slug: string },
   question: string,
-  turn: string | null | undefined,
 ) {
-  const asked = await askMaster(
-    room,
-    { thread: input.thread, question, project: project.slug },
-    turn,
-  );
-  if (!asked.ok) return asked;
+  const opened = await caseAct(room, {
+    action: 'case_say',
+    project: project.slug,
+    title: `Keep ${project.slug}'s work moving`,
+    body: `In thread ${input.thread}: ${question}`,
+    waitOn: { role: 'master' },
+  });
+  if (!opened.ok) return opened;
   return {
     ok: true as const,
     value: {
       done: input.do,
-      project: asked.value.project,
-      ask: asked.value.ask,
-      next: `Nothing was posted. It was woken now and takes this before other work. ${REPORT}`,
+      project: project.slug,
+      case: (opened.value as { id: string }).id,
+      next: `Nothing was posted. The driver of the work was woken now and takes this case before other work; read it with support.case_read. ${REPORT}`,
     },
   };
 }
@@ -152,7 +154,6 @@ async function make(
   room: RoomRow,
   input: SupportKeepMovingRequest,
   project: { id: string; slug: string },
-  turn: string | null | undefined,
 ): Promise<OpsOutcome<unknown>> {
   // a password or key is never sent through chat, nor carried on to anyone from it
   if (input.text !== undefined && containsSecret(input.text)) {
@@ -164,7 +165,7 @@ async function make(
   }
   if (input.do === 'replace_master') return replaceDriver(project);
   if (input.do === 'nudge') {
-    return ask(room, input, project, `Keep this work moving: ${input.text}`, turn);
+    return ask(room, input, project, `Keep this work moving: ${input.text}`);
   }
   // the member's message that decided or asked: its writer must be allowed to write to the project
   const who = await askerOf(room, input.thread, input.message as string, 'project.write');
@@ -177,7 +178,6 @@ async function make(
     input,
     project,
     `A decision the room made, by ${who.value.label ?? who.value.key} in the thread: ${input.text} ${NOT_A_GO}`,
-    turn,
   );
 }
 
@@ -185,14 +185,13 @@ async function make(
 export async function keepMoving(
   room: RoomRow,
   input: SupportKeepMovingRequest,
-  turn: string | null | undefined,
 ): Promise<OpsOutcome<unknown>> {
   const conversationId = await knownThread(room, input.thread);
   if (!conversationId) return threadUnknown(input.thread);
   const found = await namedProject(room, input.project);
   if (!found.ok) return found;
   const project = found.value;
-  const out = await make(room, input, project, turn);
+  const out = await make(room, input, project);
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,

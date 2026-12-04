@@ -1,5 +1,5 @@
 // @direct-test-of packages/core/src/support/room-voice.ts
-// @direct-test-of packages/core/src/support/master-ask.ts
+// @direct-test-of packages/core/src/support/case-cards.ts
 // @direct-test-of packages/core/src/support/master-tell.ts
 // @direct-test-of packages/core/src/support/reply-audit/judge.ts
 // @direct-test-of packages/core/src/support/reply-audit/audit.ts
@@ -14,7 +14,6 @@ import { describe, expect, it } from 'vitest';
 import { DISPATCH_GUIDE } from '../guides/dispatch-guide.js';
 import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.js';
 import { actCard } from './act-cards.js';
-import { masterAnsweredNote } from './master-ask.js';
 import { masterToldNote } from './master-tell.js';
 import { type AuditedReply, codeFindings } from './reply-audit/judge.js';
 import { ALREADY_ANSWERED, OPENABLE_IN_CHAT } from './room-voice.js';
@@ -22,8 +21,8 @@ import { ALREADY_ANSWERED, OPENABLE_IN_CHAT } from './room-voice.js';
 const flat = (s: string): string => s.split(/\s+/).join(' ');
 
 describe('a message already answered stays answered when a master’s facts land (ISS-1523)', () => {
-  it('the turn notes of a master’s answer and a master’s facts carry the one sentence, and the openable-in-chat rule', () => {
-    for (const note of [masterAnsweredNote('q?', 'a'), masterToldNote('facts')]) {
+  it('the turn note of a master’s facts carries the one sentence, and the openable-in-chat rule', () => {
+    for (const note of [masterToldNote('facts')]) {
       expect(note).toContain(ALREADY_ANSWERED);
       expect(note).toContain(OPENABLE_IN_CHAT);
     }
@@ -40,13 +39,13 @@ describe('a message already answered stays answered when a master’s facts land
     expect(g).toContain('never a file path or a link to a file on a box');
   });
 
-  it('the ask card says a message already answered gets only what changed, or silence', () => {
-    expect(actCard('ask_master').practice.join(' ')).toContain(
+  it('the case card says a message already answered gets only what changed, or silence', () => {
+    expect(actCard('case_read').practice.join(' ')).toContain(
       'an answered message gets only what changed, or silence',
     );
   });
 
-  it('the dispatch guide says a master’s answer is facts for the agent, with no path on its box, and the agent says only what changed', () => {
+  it('the dispatch guide says a master’s answer in the case is facts for the agent, with no path on its box, and the agent says only what changed', () => {
     const g = flat(DISPATCH_GUIDE.body);
     expect(g).toContain('Your answer is facts for the agent, not words for the room');
     expect(g).toContain('never a file path on this box to show them');

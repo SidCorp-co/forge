@@ -13,7 +13,7 @@ export const UNCARDED_WHY = {
   machine:
     "called by code, never by a model: the runner daemon on a paired box, a host's webhook, Prometheus, or an MCP client's transport and sign-in",
   retired:
-    'retired or only a refusal: it answers a refusal naming the door that replaces it (AGENT_REPORT_RETIRED; a guessed source-door merge, ISS-1505)',
+    'retired or only a refusal: it answers a refusal naming the door that replaces it (AGENT_REPORT_RETIRED; a guessed source-door merge, ISS-1505; a room agent ask of a master, its raise to the owner and the in-flight read, SUPPORT_DOOR_REMOVED, ISS-1536)',
   gateway:
     "posted by core's own code around an agent's session (the steward gateway's decisions, the room box's git helper), never by the model",
 } as const;
@@ -293,6 +293,11 @@ export const UNCARDED_DOORS: Readonly<Record<keyof typeof UNCARDED_WHY, readonly
     'POST /api/agent-reports/:id/triage',
     'POST /api/agent-reports/triage',
     'POST /api/projects/:projectId/integrations/source/change-requests/:number/merge',
+    'POST /api/projects/:id/support/master-asks/:askId/answer',
+    'POST /api/projects/:id/support/master-asks/:askId/follow-up',
+    'POST /api/projects/:id/support/session/in-flight',
+    'POST /api/projects/:id/support/session/master-asks',
+    'POST /api/projects/:id/support/session/owed-raises',
   ],
   gateway: [
     'POST /api/projects/:id/steward-runs/:runId/decisions',

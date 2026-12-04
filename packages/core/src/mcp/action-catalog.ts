@@ -20,6 +20,7 @@
  */
 
 import type { CapabilityCard } from '@forge/contracts/capability-cards';
+import type { Refusal } from '../lib/refusal.js';
 import type { McpTool } from '../lib/tool.js';
 import { type DeclaredPermission, toolPermissionFor } from '../middleware/declared-permission.js';
 import { cardsOf, situationText, withCard } from './cards.js';
@@ -470,6 +471,17 @@ function ownEntry(tool: McpTool, action: string, listed: Schema): ActionEntry {
       entry.argsText ? argumentsIn(entry.argsText) : [],
     ),
   };
+}
+
+/** The actions `tools` no longer take, by id, each with the refusal naming the door that replaced it. */
+export function retiredActions(tools: readonly McpTool[]): Map<string, Refusal> {
+  return new Map(
+    tools.flatMap((tool) =>
+      Object.entries(tool.retiredActions ?? {}).map(
+        ([action, refusal]) => [`${doorOf(tool.name)}.${action}`, refusal] as const,
+      ),
+    ),
+  );
 }
 
 /** Every action of `tools`, by id. */

@@ -1,5 +1,5 @@
 // Events feed the case, and the room hears once (ISS-1535 part B, REQ-111 and REQ-112; owner
-// 2026-12-03: "it is spamming terribly"). A master's answer to an ask, the facts a master hands a
+// 2026-12-03: "it is spamming terribly"). The facts a master hands a
 // thread and a followed item's result each used to be handed to the room's session the moment they
 // were recorded, so each one opened a turn of its own and each turn could post again: 145 of 306 turns
 // measured over 48 hours were started by such an event, and 59 of them posted.
@@ -12,18 +12,11 @@
 // context. The recovery sweep (`support.room-drain`, every two seconds) hands on what the window
 // released. Core refuses nothing and says nothing here: it moves when a turn starts, never what a
 // turn is told or whether the agent posts.
-//
-// An ask the master leaves unanswered past `SUPPORT_MASTER_ASK_BOUND_MINUTES` is handed back the same
-// way, as a fact of the case, so the turn that asked continues rather than ending on "waiting".
 
-import { SUPPORT_MASTER_ASK_BOUND_MINUTES } from '@forge/contracts/support-master-ask';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
-import { supportMasterAsks } from '../db/schema-support-asks.js';
-import { logger } from '../lib/logger.js';
-import { knownThread } from './outcome.js';
-import { insertAction, type NewAction, roomById } from './store.js';
+import { insertAction, type NewAction } from './store.js';
 
 /**
  * How long a thread's events are quiet before they go as one turn. A master answers in rounds seconds
@@ -106,57 +99,4 @@ export async function onlySettling(roomId: string): Promise<boolean> {
       ),
     );
   return rows.length > 0 && rows.every((r) => r.settling);
-}
-
-/** The note a room's session is handed where its ask went unanswered past the bound: a fact of the case. */
-export function askTimedOutNote(question: string): string {
-  return `Your ask has had no answer in ${SUPPORT_MASTER_ASK_BOUND_MINUTES} minutes: "${question.slice(0, 200)}". Nothing is known from it yet. That is the next round of the case, not its outcome: read what your own acts reach, ask again with support.ask_master carrying the case as you hold it, or, where only the person holds the missing fact, ask them that one thing.`;
-}
-
-let lastTimeoutSweep = 0;
-
-/**
- * Hand a session each ask unanswered past the bound, once (a process sweep): the turn that asked is
- * continued by a fact where it would otherwise stand waiting. Read at most once a minute.
- */
-export async function timeOutAsks(now: Date = new Date()): Promise<number> {
-  if (now.getTime() - lastTimeoutSweep < 60_000) return 0;
-  lastTimeoutSweep = now.getTime();
-  const cutoff = new Date(now.getTime() - SUPPORT_MASTER_ASK_BOUND_MINUTES * 60_000);
-  const late = await db
-    .select()
-    .from(supportMasterAsks)
-    .where(
-      and(
-        isNull(supportMasterAsks.answeredAt),
-        sql`${supportMasterAsks.askedAt} < ${cutoff.toISOString()}::timestamptz`,
-        sql`${supportMasterAsks.askedAt} > ${new Date(now.getTime() - 24 * 3_600_000).toISOString()}::timestamptz`,
-      ),
-    )
-    .limit(50);
-  let handed = 0;
-  for (const ask of late) {
-    try {
-      const room = await roomById(ask.roomId);
-      if (!room) continue;
-      const recorded = await recordCaseEvent(
-        {
-          roomId: room.id,
-          projectId: room.projectId,
-          conversationId: await knownThread(room, ask.thread),
-          thread: ask.thread,
-          kind: 'message_in',
-          actorKind: 'core',
-          input: { note: askTimedOutNote(ask.question), askTimeout: ask.id },
-          // one per ask: a later sweep finds it recorded and adds nothing
-          externalId: `master-ask-timeout:${ask.id}`,
-        },
-        now,
-      );
-      if (recorded) handed += 1;
-    } catch (err) {
-      logger.error({ err, askId: ask.id }, 'support: an unanswered ask could not be handed back');
-    }
-  }
-  return handed;
 }

@@ -1,4 +1,5 @@
-// @direct-test-of packages/core/src/support/master-ask.ts
+// @direct-test-of packages/core/src/support/case-cards.ts
+// @direct-test-of packages/core/src/support/master-tell.ts
 // @direct-test-of packages/core/src/guides/room-agent-guide.ts
 // @direct-test-of packages/core/src/guides/dispatch-guide.ts
 // @direct-test-of packages/core/src/support/rest-cards.ts
@@ -16,7 +17,7 @@ import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { actCard } from './act-cards.js';
-import { masterFollowUpNote } from './master-ask.js';
+import { masterToldNote } from './master-tell.js';
 import { SUPPORT_REST_CARDS } from './rest-cards.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
@@ -71,8 +72,8 @@ const RULES = [
     says: 'first read, this turn, that it can, may and need be made (what no read reached is said as not confirmed), then make the act yourself and tell its result',
   },
   {
-    rule: 'ask-master-card-names-every-brand',
-    text: card('ask_master'),
+    rule: 'case-card-names-every-brand',
+    text: card('case_say'),
     says: 'carries every brand and supplier in scope and the stg data to read',
   },
   {
@@ -83,22 +84,22 @@ const RULES = [
   {
     rule: 'master-reads-every-brand-and-supplier-and-stg',
     text: MASTER,
-    says: 'read every brand and every supplier in scope and the stg data, with reads of this turn, and name each read in your answer',
+    says: 'read every brand and every supplier in scope and the stg data, with reads of this turn, and name each read in your message',
   },
   {
-    rule: 'master-corrects-on-the-same-ask',
+    rule: 'master-corrects-in-the-same-case',
     text: MASTER,
-    says: 'is corrected on the same ask with `POST /api/projects/:id/support/master-asks/:askId/follow-up`',
+    says: 'is corrected in the same case, with another say that names what changed and what you read this time',
   },
   {
-    rule: 'answer-card-reads-every-brand',
-    text: rest('POST /api/projects/:id/support/master-asks/:askId/answer'),
-    says: 'read every brand and supplier in scope and the stg data with reads of this turn, and name each read in the answer',
+    rule: 'master-tells-card-reads-every-brand',
+    text: rest('POST /api/projects/:id/support/master-tells'),
+    says: 'read every brand, supplier and the stg data this turn and name each read in the facts',
   },
   {
-    rule: 'follow-up-card-corrects-the-same-ask',
-    text: rest('POST /api/projects/:id/support/master-asks/:askId/follow-up'),
-    says: 'Corrects or adds to the answer you gave a room agent’s ask',
+    rule: 'master-tells-card-corrects-a-resolved-case',
+    text: rest('POST /api/projects/:id/support/master-tells'),
+    says: 'correct a wrong one here once the case is resolved, else say again in the case',
   },
 ];
 
@@ -122,14 +123,10 @@ describe('each sentence the room agent and the master follow is pinned', () => {
   });
 });
 
-describe('a master’s follow-up reaches the answered agent as a correction', () => {
-  it('stands the ask, the first answer and the follow-up in untrusted frames, and teaches a once-only correction', () => {
-    const note = masterFollowUpNote('Which brands?', 'Brand A only.', 'Both brands, read on stg.');
-    expect(note).toContain('Your ask has a follow-up');
-    for (const part of ['Which brands?', 'Brand A only.', 'Both brands, read on stg.']) {
-      expect(note).toContain(part);
-    }
-    expect(note).toContain('The follow-up replaces what the first answer said where they differ');
-    expect(note).toContain('where the follow-up changes nothing you told them, stay silent');
+describe('a master’s corrected facts reach the room agent as a correction', () => {
+  it('stands the facts in an untrusted frame and teaches an only-what-changed reply', () => {
+    const note = masterToldNote('Both brands, read on stg: Brand B has no service attached.');
+    expect(note).toContain('Both brands, read on stg: Brand B has no service attached.');
+    expect(note).toContain('They are what you now know of the case');
   });
 });

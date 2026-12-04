@@ -231,7 +231,7 @@ export async function topLevelThreadOf(
   if (room.kind !== 'operations' || room.scope !== 'forge') return { ok: true, value: null };
   const slug = (await findProjectSlugs([projectId])).get(projectId) ?? projectId;
   const naming = namesThread
-    ? "Name the project's thread in `thread` to post there now, one its members wrote in or a master-ask of this project came from; a project admin records it"
+    ? "Name the project's thread in `thread` to post there now, one its members wrote in; a project admin records it"
     : 'A project admin records it';
   return no(
     'SUPPORT_PROJECT_THREAD_UNRECORDED',

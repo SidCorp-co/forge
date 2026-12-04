@@ -5,7 +5,7 @@
 
 import { text, uuid } from 'drizzle-orm/pg-core';
 import { users } from './schema-auth.js';
-import { chatTemporaryAccounts } from './schema-support-asks.js';
+import { chatTemporaryAccounts } from './schema-chat-temporary-accounts.js';
 
 const person = (name: string) => uuid(name).references(() => users.id, { onDelete: 'restrict' });
 const chatAccount = (name: string) =>

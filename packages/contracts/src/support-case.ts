@@ -5,7 +5,7 @@
 
 import { z } from "zod";
 import { CASE_LIMITS, caseSeatSchema } from "./cases.js";
-import { supportProjectSlugSchema } from "./support.js";
+import { supportProjectSlugSchema, supportThreadIdSchema } from "./support.js";
 
 const caseIdSchema = z
 	.uuid()
@@ -23,6 +23,11 @@ const optionSchema = z.strictObject({
  */
 export const supportCaseSayRequestSchema = z.strictObject({
 	project: supportProjectSlugSchema.optional(),
+	thread: supportThreadIdSchema
+		.optional()
+		.describe(
+			"the room thread the need arose in: the message is recorded on it as your hand-on, and the master that answers hands facts back to it",
+		),
 	case: caseIdSchema.optional(),
 	title: z
 		.string()

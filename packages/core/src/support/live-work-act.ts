@@ -24,11 +24,7 @@ export type ProjectActInput =
   | WorkflowActInput
   | WorkflowEditActInput;
 
-export function liveWorkAct(
-  room: RoomRow,
-  input: ProjectActInput,
-  turn: string | null | undefined,
-) {
+export function liveWorkAct(room: RoomRow, input: ProjectActInput) {
   switch (input.action) {
     case 'system':
       return systemRead(room, { project: input.project });
@@ -42,7 +38,7 @@ export function liveWorkAct(
       return workflowEditAct(room, input);
     case 'keep_moving': {
       const { action: _, ...request } = input;
-      return keepMoving(room, request, turn);
+      return keepMoving(room, request);
     }
   }
 }

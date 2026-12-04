@@ -302,6 +302,7 @@ describe("ISS-874: a question for the owner names any followed project's issue",
         outs.push(
           await act({
             action: 'ask_owner',
+            case: await w.ownerCase(),
             thread,
             question: 'Ship the fix today?',
             record: 'ISS-99',
@@ -310,6 +311,7 @@ describe("ISS-874: a question for the owner names any followed project's issue",
         outs.push(
           await act({
             action: 'ask_owner',
+            case: await w.ownerCase(),
             thread,
             question: 'Ship the fix today?',
             record: 'ISS-3',

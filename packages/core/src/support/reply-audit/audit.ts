@@ -104,7 +104,7 @@ async function handedOnBefore(roomId: string, posted: Posted): Promise<boolean> 
 }
 
 /**
- * Whether a master's answer to the room's ask (`master-ask.ts:answerMasterAsk`) was handed in the
+ * Whether a master's facts (`master-tell.ts`) were handed in the
  * reply's turn (ISS-1430): delivered at or after the turn's hand-over (its messages are stamped
  * delivered just before the turn opens, one written into the running turn later) and before the reply.
  */
@@ -123,7 +123,7 @@ async function masterAnsweredInTurn(roomId: string, posted: Posted, turnId: stri
         eq(supportActions.roomId, roomId),
         eq(supportActions.kind, 'message_in'),
         eq(supportActions.actorKind, 'core'),
-        sql`${supportActions.input}->>'ask' IS NOT NULL`,
+        sql`${supportActions.input}->>'tell' IS NOT NULL`,
         sql`${supportActions.deliveredAt} >= ${handedAt}`,
         lte(supportActions.deliveredAt, posted.at),
       ),

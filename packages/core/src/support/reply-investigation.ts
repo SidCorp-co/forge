@@ -17,8 +17,8 @@ import { STATE_READ_TOOLS } from './dated-reads.js';
 
 const USER_ROOM_KINDS = ['support', 'agent'] as const;
 
-/** The tools whose act in a turn is an investigation besides a state read: an ask of a master. */
-const ASKING_TOOLS = ['ask_master'] as const;
+/** The tools whose act in a turn is an investigation besides a state read: a case said to a master. */
+const ASKING_TOOLS = ['case_say'] as const;
 
 /** The user rooms where an outcome post stood with no investigation behind it over `[since, until)`, by room name. */
 export async function readUninvestigatedOutcomes(

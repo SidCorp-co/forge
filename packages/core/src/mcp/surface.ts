@@ -16,7 +16,7 @@ import type { CallToolResult, Tool } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { GuideSlug } from '../guides/index.js';
 import { proposedDeltasFor } from '../lessons/index.js';
-import { RefusalError } from '../lib/refusal.js';
+import { type Refusal, RefusalError } from '../lib/refusal.js';
 import { EXAMPLE_PLACEHOLDERS, type McpContext, refusedAnswer } from '../lib/tool.js';
 import { renderedPermission } from '../middleware/declared-permission.js';
 import { type ActionEntry, doorOf, findActions } from './action-catalog.js';
@@ -131,6 +131,8 @@ export const isSurfaceTool = (name: string): name is SurfaceTool => Object.hasOw
 export interface SurfaceDeps {
   ctx: McpContext;
   catalog: ReadonlyMap<string, ActionEntry>;
+  /** The actions that left, by id, each with the refusal naming the door that replaced it. */
+  retired?: ReadonlyMap<string, Refusal>;
   /** A call to a door's tool, on the path every tool call takes (`server.ts`). */
   callDoor: (tool: string, args: Record<string, unknown>) => Promise<CallToolResult>;
   refusal: (answer: unknown) => CallToolResult;
@@ -144,6 +146,8 @@ const refuse = (deps: SurfaceDeps, code: string, path: string, detail: string) =
 function entryOr(deps: SurfaceDeps, action: string): ActionEntry | CallToolResult {
   const entry = deps.catalog.get(action);
   if (entry) return entry;
+  const retired = deps.retired?.get(action);
+  if (retired) return deps.refusal(refusedAnswer([retired], retired.code));
   const near = findActions(deps.catalog, action.replace(/[._]/g, ' '), 3).map((e) => e.id);
   return refuse(
     deps,

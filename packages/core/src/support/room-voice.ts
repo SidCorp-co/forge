@@ -3,7 +3,7 @@
 // because the agent repeats what it is handed (dev.857 and dev.858 each found one more such sentence).
 // So a wait that is delivery work is worded at its source as what is waiting and for how long, and a
 // person is named only where one owes the act. An instruction about an act the agent makes
-// (`support.ask_master`) is not a sentence to say and stays where it is taught.
+// (`support.case_say`) is not a sentence to say and stays where it is taught.
 //
 // Wording about who acts reaches a room two ways: literals in the code (the derived scan in
 // `room-voice-scan.fixture.ts`) and said-keys the standing, release and forecast reads render
@@ -51,7 +51,7 @@ export const TAUGHT_NOT_SAID: readonly string[] = [
   NEVER_NAME_THE_HAND,
   ALREADY_ANSWERED,
   OPENABLE_IN_CHAT,
-  'support.ask_master',
+  'support.case_say',
 ];
 
 /** What a key no room wording covers reads as: no actor, no device, no pane, no dialog, no text anyone wrote. */

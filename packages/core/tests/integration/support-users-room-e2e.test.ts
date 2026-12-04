@@ -320,7 +320,7 @@ describe("ISS-1565: an interim post in a users' room is refused, the outcome and
     for (const out of outs) {
       expect(code(out), JSON.stringify(out)).toBe('SUPPORT_INTERIM_POST');
       expect(JSON.stringify(out)).toContain('support.react');
-      expect(JSON.stringify(out)).toContain('support.ask_master');
+      expect(JSON.stringify(out)).toContain('support.case_say');
     }
     expect(ask.isError, JSON.stringify(ask)).toBe(false);
     const posted = w.threadLines(chat.rid, asked.id).map((l) => l.text);
@@ -364,6 +364,7 @@ describe('ISS-1246: a question for the owner goes only to the technical channel'
       async (_t, act: Act, message) => {
         out = await act({
           action: 'ask_owner',
+          case: await w.ownerCase(),
           thread: message().thread,
           question: 'Anh có đồng ý gửi lại đơn hôm nay không?',
         });
@@ -389,6 +390,7 @@ describe('ISS-1246: a question for the owner goes only to the technical channel'
       async (_t, act: Act, message) => {
         out = await act({
           action: 'ask_owner',
+          case: await w.ownerCase(),
           thread: message().thread,
           question: 'Gửi lại đơn hôm nay nhé?',
         });
@@ -414,6 +416,7 @@ describe('ISS-1246: a question for the owner goes only to the technical channel'
       async (_t, act: Act, message) => {
         out = await act({
           action: 'ask_owner',
+          case: await w.ownerCase(),
           thread: message().thread,
           question: 'Gửi lại đơn nhé?',
         });

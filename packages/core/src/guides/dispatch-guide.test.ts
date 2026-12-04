@@ -177,30 +177,28 @@ describe('the dispatch guide teaches batches by default', () => {
   });
 });
 
-// ISS-1243 items 20, 21: the master answers a room agent's ask before any other work, by the door
-// that hands it back into the agent's session, and reads the agent's open threads before it posts
-describe("the dispatch guide names the doors of a room agent's ask and its open threads", () => {
-  it('names the answer door, the asks read with its bound, and the open threads read', () => {
-    expect(prose).toContain("### Answering a room agent's ask");
+// ISS-1243 items 20, 21 and ISS-1536 phase 5: the master answers the case a room agent holds with it
+// before any other work, in the case, and reads the agent's open threads before it posts
+describe("the dispatch guide names the doors of a room agent's case and its open threads", () => {
+  it('names the case door, the cases waiting read, and the open threads read', () => {
+    expect(prose).toContain('### Answering a case a room agent holds with you');
     expect(prose).toContain('Answer it before any other work');
-    expect(prose).toContain(
-      '`POST /api/projects/:id/support/master-asks/:askId/answer` `{ answer }`',
-    );
-    expect(prose).toContain(
-      '`GET /api/projects/:id/support/master-asks` lists the asks waiting on you, each with its wait, and counts those past the 10-minute bound as breached',
-    );
+    expect(prose).toContain('`forge-runner api cases/<caseId>/messages -X POST`');
+    expect(prose).toContain('`GET /api/projects/:id/cases` lists the cases waiting on you');
     expect(prose).toContain('`GET /api/projects/:id/support/agent-threads`');
+    expect(prose).not.toContain('master-asks');
+    expect(prose).not.toContain('master say');
   });
 
   // ISS-1465: where an agent owns the thread it tells the result; the master's result reaches it by
-  // the item's move or the ask's answer, never a master post beside it
-  it('says the agent tells its thread the result, which reaches it by the item or the ask', () => {
+  // the item's move or the case's answer, never a master post beside it
+  it('says the agent tells its thread the result, which reaches it by the item or the case', () => {
     const section = prose.slice(prose.indexOf('### Telling a room what came of it'));
     expect(section).toContain(
       'Where a channel agent owns the thread, the agent tells its users the result, never you',
     );
     expect(section).toContain("handed into the asker's thread as a note by core as you move it");
-    expect(section).toContain('master-asks/:askId/answer');
+    expect(section).toContain('Answering a case a room agent holds with you');
     expect(section).toContain('Only a report, which answers nobody');
   });
 });

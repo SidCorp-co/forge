@@ -233,11 +233,9 @@ describe("a sibling project's master in the shared operations room (ISS-1242)", 
     expect(chat.linesIn(chat.rid).length).toBe(before);
   });
 
-  // ISS-1439 (FB-836, FB-839): the room records no thread for the sibling, and its master answers a
-  // master-ask of the room agent: the thread that asked is one it has standing in, and the refusal's
-  // advice (name a thread) is one the door honours.
+  // ISS-1439 (FB-836, FB-839): the room records no thread for the sibling: a thread a member wrote in is
+  // one it has standing in, and the refusal's advice (name a thread) is one the door honours.
   describe('where the room records no thread for it (ISS-1439)', () => {
-    const ASK_THREAD = 'askThreadOfSibling1';
     const MEMBER_THREAD = 'memberThreadOfSib1';
     const FOREIGN_THREAD = 'nobodysThreadHere1';
     let roomUuid = '';
@@ -259,7 +257,7 @@ describe("a sibling project's master in the shared operations room (ISS-1242)", 
         kind: member ? 'message_in' : 'operation',
         actorKind: member ? 'member' : 'session',
         actorKey: member ? 'someone' : null,
-        tool: member ? null : 'ask_master',
+        tool: member ? null : 'case_say',
         input: member ? { text: 'synthetic' } : { question: 'synthetic' },
       });
       return conversation.id;
@@ -274,19 +272,14 @@ describe("a sibling project's master in the shared operations room (ISS-1242)", 
       await settleOutbox();
       const [home] = await roomsOfProject(w.projectId);
       roomUuid = String(home?.id);
-      const conversationId = await seedThread(ASK_THREAD, false);
-      await rows(sql`
-        INSERT INTO support_master_asks (room_id, thread, project_id, question)
-        VALUES (${roomUuid}::uuid, ${ASK_THREAD}, ${siblingId}::uuid, 'synthetic')`);
-      expect(conversationId).toBeTruthy();
       await seedThread(MEMBER_THREAD, true);
     });
 
-    it('posts into the thread a master-ask of the project came from, and into one its members wrote in', async () => {
+    it('posts into a thread its members wrote in, whichever way the room is named', async () => {
       const before = chat.linesIn(chat.rid).length;
-      const asked = await postAs({ text: REVIEW, rid: chat.rid, thread: ASK_THREAD });
+      const asked = await postAs({ text: REVIEW, rid: chat.rid, thread: MEMBER_THREAD });
       expect(asked.status, JSON.stringify(asked.body)).toBe(201);
-      expect(asked.body).toMatchObject({ rid: chat.rid, thread: ASK_THREAD });
+      expect(asked.body).toMatchObject({ rid: chat.rid, thread: MEMBER_THREAD });
       const named = await postAs({ text: REVIEW, thread: MEMBER_THREAD });
       expect(named.status, JSON.stringify(named.body)).toBe(201);
       expect(
@@ -294,7 +287,7 @@ describe("a sibling project's master in the shared operations room (ISS-1242)", 
           .linesIn(chat.rid)
           .slice(before)
           .map((l) => l.tmid),
-      ).toEqual([ASK_THREAD, MEMBER_THREAD]);
+      ).toEqual([MEMBER_THREAD]);
     });
 
     it('refuses a thread it has no standing in, naming how to get one, and posts nothing', async () => {
@@ -311,7 +304,7 @@ describe("a sibling project's master in the shared operations room (ISS-1242)", 
       const res = await postAs({ text: REVIEW, rid: chat.rid });
       const refusal = refusalOf(res);
       expect(refusal?.code, JSON.stringify(res.body)).toBe('SUPPORT_PROJECT_THREAD_UNRECORDED');
-      expect(refusal?.detail).toContain('a master-ask of this project came from');
+      expect(refusal?.detail).toContain('one its members wrote in');
       // another door, which names no thread, does not advise one
       const { topLevelThreadOf } = await import('../../src/support/thread.js');
       const [home] = await roomsOfProject(w.projectId);

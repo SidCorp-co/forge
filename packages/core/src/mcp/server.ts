@@ -25,7 +25,7 @@ import { chatToolWriteRefusal } from '../middleware/chat-write-hold.js';
 import { runDeclaredTool } from '../permissions/index.js';
 import { resolveProjectIdFromSlug } from '../projects/index.js';
 import { resolveManagedMetaPrompts } from '../skills/index.js';
-import { actionCatalog } from './action-catalog.js';
+import { actionCatalog, retiredActions } from './action-catalog.js';
 import { actionRefusal, gatedTool } from './input-gate.js';
 import { listedSchema } from './listed-schema.js';
 import { MCP_TOOLS } from './registry.js';
@@ -252,6 +252,7 @@ export function createMcpServer(ctx: McpContext): Server {
   const surface: SurfaceDeps = {
     ctx,
     catalog: actionCatalog(tools),
+    retired: retiredActions(tools),
     callDoor,
     refusal: refusalAnswer,
     answer: toToolCallContent,

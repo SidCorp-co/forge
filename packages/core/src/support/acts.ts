@@ -21,7 +21,6 @@ import type {
   SupportForgeActRequest,
   SupportReleaseDecisionRequest,
 } from '@forge/contracts/support-channel';
-import type { SupportAskMasterRequest } from '@forge/contracts/support-master-ask';
 import { OPERATIONS_ACTIONS } from '@forge/contracts/support-operations';
 import type { SupportAuditRequest } from '@forge/contracts/support-reply-audit';
 import type { SupportTechnicalRequest } from '@forge/contracts/support-technical';
@@ -51,7 +50,6 @@ import { endLastResortWait } from './last-resort.js';
 import { noteReleaseRead, unreadLiveClaim } from './live-claims.js';
 import { liveWorkAct, type SystemActInput } from './live-work-act.js';
 import { type LookActInput, lookAct } from './look-act.js';
-import { askMaster } from './master-ask.js';
 import { recordNotGranted } from './not-granted.js';
 import { type OperationsActInput, type OpsOutcome, operationsAct } from './ops-acts.js';
 import { runRead } from './ops-read.js';
@@ -62,7 +60,6 @@ import { attachApproval } from './owner-approves.js';
 import { askOwner } from './owner-ask.js';
 import { ownerConsent } from './owner-consent.js';
 import { ownerForgeAct } from './owner-forge-act.js';
-import { raiseOwed } from './owner-owed-raise.js';
 import { startOwnerSignIn } from './owner-sign-in.js';
 import { readProjectFacts } from './project-read.js';
 import { makePromise } from './promise.js';
@@ -79,7 +76,6 @@ import { search } from './search.js';
 import { secretLink } from './secret-link.js';
 import { listTools, readThread, reply, runDiagnose, staySilent } from './service.js';
 import { SHARED_ACTS } from './shared-acts.js';
-import { inFlightOf } from './shared-picture.js';
 import { linkMember } from './speaker-link.js';
 import type { RoomRow } from './store.js';
 import { raiseTechnical } from './technical-channel.js';
@@ -192,9 +188,6 @@ export type SupportActInput =
   | ({ action: 'owner_act' } & SupportOwnerActRequest)
   | ({ action: 'owner_sign_in' } & SupportOwnerSignInRequest)
   | ({ action: 'release_decision' } & SupportReleaseDecisionRequest)
-  | ({ action: 'ask_master' } & SupportAskMasterRequest)
-  | { action: 'in_flight'; thread: string }
-  | { action: 'raise_owed'; thread: string; text: string; answers?: string | undefined }
   | { action: 'asker'; thread: string; message: string }
   | { action: 'guide' }
   | ({ action: 'technical' } & SupportTechnicalRequest)
@@ -413,14 +406,6 @@ async function act(
       const { action: _, ...request } = input;
       return decideReleaseFromMessage(room, request);
     }
-    case 'ask_master': {
-      const { action: _, ...request } = input;
-      return askMaster(room, request, turn);
-    }
-    case 'in_flight':
-      return inFlightOf(room, input.thread);
-    case 'raise_owed':
-      return raiseOwed(room, { thread: input.thread, text: input.text, answers: input.answers });
     case 'technical': {
       const { action: _, ...request } = input;
       return raiseTechnical(room, request);
@@ -453,7 +438,7 @@ async function act(
       return fileAct(room, input);
     case 'system':
     case 'keep_moving':
-      return liveWorkAct(room, input, turn);
+      return liveWorkAct(room, input);
     case 'owner_sign_in':
       return ownerSignIn(room, input);
   }

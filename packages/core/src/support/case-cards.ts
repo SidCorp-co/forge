@@ -8,6 +8,10 @@
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 import { SUPPORT_CASE_WAIT_SECONDS } from '@forge/contracts/support-case';
+import {
+  SUPPORT_LOW_IMPACT_SLUG,
+  SUPPORT_PRECEDENT_PREFIX,
+} from '@forge/contracts/support-master-tell';
 import type { SupportAction } from './act-cards.js';
 
 const CASE = '5d0c2c52-0f3b-4d57-9a43-0d9d2f6b6f11';
@@ -15,19 +19,25 @@ const CASE = '5d0c2c52-0f3b-4d57-9a43-0d9d2f6b6f11';
 export const CASE_ACT_CARDS = {
   case_say: {
     purpose:
-      'Opens a case with your master, or says in one: clarify, hand on, wait, resolve, inside Forge, never in the room.',
+      'Works a need with your project’s master, or one you follow, in a case: ask, clarify, hand on, wait, resolve, inside Forge, never in the room.',
     situations: [
       {
-        when: 'a need takes more than one ask: it needs clarifying with your master, or a decision, or a later look',
-        do: 'support.case_say { title, body, waitOn: { role: master } } opens it; support.case_say { case, body } says the next message; the case carries every round',
+        when: 'someone instructs or rules',
+        do: 'make the act with your own acts, or hand it to the project it concerns in a case: support.case_say { title, body, thread, waitOn: { role: master }, project }, saying what to do; react with support.react, then post ONE message when done',
         watch:
-          'read the open cases first (support.case_read), and a new need of theirs is a new case, never a second case for the same one',
+          'never tell a thread what you or this room may not do, and never send anyone, the owner included, to a page, a setting or a button, the secret link aside',
+      },
+      {
+        when: 'Forge refuses an act, your role does not hold it, a read is blocked, a permission is missing or no doc is in your sources, or a need takes more than one ask',
+        do: 'support.case_say { case, body } says the next round, and the case carries every round: it reaches deeper than you, so “cannot” is said only after that case came back unable; a grant you need goes to support.technical',
+        watch:
+          'read the open cases first (support.case_read); a new need of theirs is a new case, never a second case for the same one; a refusal is a problem to solve, never a line to repeat',
       },
       {
         when: 'only the owner can decide it',
         do: 'support.case_say { case, body, waitOn: { role: owner }, options, recommendation }: two options or more, each a label, and the one you recommend; it then waits in his Waiting-on-you list in Forge, where he answers it',
         watch:
-          'asking him in the technical channel too is support.ask_owner { thread, question, case }, once for that wait; a clarify round with your master is never put to him or to the room',
+          'asking him in the technical channel too is support.ask_owner { thread, question, case }, once for that wait, and never without a case; a clarify round with your master is never put to him or to the room',
       },
       {
         when: 'the case is settled',
@@ -35,19 +45,26 @@ export const CASE_ACT_CARDS = {
       },
     ],
     practice: [
-      'The room hears only the outcome, or the one thing only the person can answer, in your own words: never a round, never “checking”.',
-      'While a case waits on a seat, only that seat’s say moves it; yours is added to the log. A refusal names the rule.',
+      'Say in the body what to do, so it can be acted on at once, and name the thread id: a master that hands you facts for a thread needs it. A supplier or integration question carries every brand and supplier in scope and the stg data to read; say again for any the master’s message left out.',
+      'Carry the case: the problem and the solution as you hold them now, left out while unknown; a master’s message is what you learn, weighed against what the person asked, and you speak once when both are named, never naming the hand.',
+      'The room hears only the outcome, or the one thing only the person can answer, in your own words: never a round, never “checking”. While a case waits on a seat, only that seat’s say moves it; a refusal names the rule.',
     ],
     example: {
       title: 'CSV export drops the size column',
-      body: 'A user’s export lacks the size column for products with no variants. Is it the variant join? I need the cause and whether old files are re-exported.',
+      body: 'In thread 8f3k2: a user’s export lacks the size column for products with no variants. Is it the variant join? I need the cause and whether old files are re-exported.',
       waitOn: { role: 'master' },
     },
+    // ISS-1250, 16/11 02:22: the bot explained what the room may not do and told the owner to set ePOD's
+    // language in Forge's settings himself; ISS-1483, AdminHub 26/11 and 28/11: one forwarded question,
+    // one relayed answer, "per the AdminHub side's check"; ISS-1536: a "still checking" line per round
     redFlag:
-      'A “still checking” post in the room for each round the master takes, or a second case opened for the need one already holds.',
+      'A “still checking” post in the room for each round the master takes, a second case for the need one already holds, explaining grants or sending the owner to a screen instead of handing the act on, or relaying what came back and naming another side: on 26/11 and 28/11 the thread heard “per the AdminHub side’s check”.',
     family: 'room.hand-on',
     audience: ['bot'],
-    scenarios: ['a room agent posted each round of a master’s check into the user’s thread'],
+    scenarios: [
+      'a room agent posted each round of a master’s check into the user’s thread',
+      'the owner told to set ePOD’s language in Forge’s settings himself',
+    ],
   },
   case_read: {
     purpose: 'Reads a case with its messages, or lists the project’s open cases.',
@@ -58,7 +75,8 @@ export const CASE_ACT_CARDS = {
       },
     ],
     practice: [
-      'Read what the master said before you ask it again; the log is the whole of the need.',
+      'Read what the master said before you ask it again; the log is the whole of the need; an answered message gets only what changed, or silence.',
+      `Where the owner agreed a case like this one it is a precedent (support.search, slugs starting ${SUPPORT_PRECEDENT_PREFIX}): apply it and ask no one again; a case outside [knowledge:${SUPPORT_LOW_IMPACT_SLUG}] is not yours to settle alone, and goes to the owner as options and your recommendation.`,
     ],
     example: { case: CASE, after: 2 },
     redFlag: 'Asking the master again for what its message in the case already answered.',

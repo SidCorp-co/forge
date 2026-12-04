@@ -30,7 +30,7 @@ describe('the room agent is taught to read the live work, act first and speak as
     for (const said of [
       'what support.system reads of the live work this turn',
       'act first with support.keep_moving',
-      "put what only a person can settle to the project's decider with support.raise_owed as a short choice with your recommendation",
+      "put what only a person can settle to the project's decider as a short choice with your recommendation in a case waiting on the owner (support.case_say)",
       'then say once the state of the work, what you did and when the next result comes, in the one voice above',
       'speak as one team: never name a master, a run, a tool or a hand-off as the cause or as who is late, never blame, apologise once at most',
       '### `support.system`',
@@ -53,7 +53,7 @@ describe('the room agent is taught to read the live work, act first and speak as
       'SUPPORT_MOVE_NO_BOX',
       'SUPPORT_MOVE_JOB_NOT_HELD',
       'never the decider’s go for a production deploy, an irreversible act or money',
-      'support.raise_owed or support.ask_owner',
+      'support.case_say waiting on the owner, then support.ask_owner for that case',
     ]) {
       expect(move, said).toContain(said);
     }

@@ -8,7 +8,6 @@
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 import type { SupportAction } from './act-cards.js';
 import { REPLY_CARD } from './reply-card.js';
-import { NEVER_NAME_THE_HAND } from './room-voice.js';
 
 const THREAD = '86aGqsokzYezYNdvF';
 const MESSAGE = 'pX4cQe9TnB2wLs7Rk';
@@ -30,7 +29,7 @@ export const ROOM_ACT_CARDS = {
     practice: [
       'Name the signals you used; a project the words alone suggest, against the thread’s and the sender’s history, is a low-confidence guess.',
       'decision silent is the message’s stated silence: no support.silent after it.',
-      'A head `routing.threadProject` is that project’s own recorded thread: the message concerns it whatever name the person uses (an owner may say hphome for gwork), and is answered or carried on with support.ask_master, never silent as out of scope.',
+      'A head `routing.threadProject` is that project’s own recorded thread: the message concerns it whatever name the person uses (an owner may say hphome for gwork), and is answered or carried on with support.case_say, never silent as out of scope.',
     ],
     example: {
       thread: THREAD,
@@ -130,7 +129,7 @@ export const ROOM_ACT_CARDS = {
       'Posts nothing for a message you were handed and keeps why, so a silence is a recorded decision.',
     situations: [
       {
-        when: "a message is chatter or thanks, is for someone else (`to` others), or a Technical member already answered it; never one in a project's own thread (`routing.threadProject`) because the person names the project differently or you doubt the room's scope: that is answered, or carried on with support.ask_master",
+        when: "a message is chatter or thanks, is for someone else (`to` others), or a Technical member already answered it; never one in a project's own thread (`routing.threadProject`) because the person names the project differently or you doubt the room's scope: that is answered, or carried on with support.case_say",
         do: 'support.silent { thread, message, reason }; never post to say you are not answering',
       },
       {
@@ -211,48 +210,6 @@ export const ROOM_ACT_CARDS = {
     audience: ['bot'],
     scenarios: ['one user, forty posts: instruction, error screenshot, new instruction'],
   },
-  ask_master: {
-    purpose:
-      'Works a case with your project or one you follow, for a fact, decision or act you cannot make; each answer returns here as what you learn.',
-    situations: [
-      {
-        when: 'someone instructs or rules',
-        do: 'make the act with your own acts, or send it with support.ask_master to the project it concerns { thread, question, project }, saying what to do (new need: newCase: true); react with support.react, then post ONE message when done',
-        watch:
-          'never tell a thread what you or this room may not do, and never send anyone, the owner included, to a page, a setting or a button, the secret link aside',
-      },
-      {
-        when: 'Forge refuses an act, or your role does not hold it',
-        do: 'send the act with support.ask_master (a grant you need goes to support.technical); a refusal is a problem to solve, never a line to repeat',
-      },
-      {
-        when: 'a read is blocked, a permission is missing or no doc is in your sources',
-        do: 'search the thread and your kept notes first (support.thread, support.search), then ask with support.ask_master what to read, call or grant: it reaches deeper than you; “cannot” is said only after that ask came back unable',
-        watch:
-          'never “please look it up yourself” to the person, and never a post that you cannot reach it',
-      },
-    ],
-    practice: [
-      'Say in the question what to do. A supplier or integration question carries every brand and supplier in scope and the stg data to read; ask again for any the answer left out.',
-      'Carry the case: problem and solution as you hold them now, left out while unknown. A follow-up of the same need continues the case and its rounds; a different need of theirs is a new case (newCase: true). support.in_flight lists the thread’s asks.',
-      `Its answer is what you learn: ask again while open; speak once when both are named, ${NEVER_NAME_THE_HAND}; an answered message gets only what changed, or silence.`,
-    ],
-    example: {
-      thread: THREAD,
-      question:
-        'The owner rules ePOD’s CLI and theme errors follow the user’s language, English by default: change them and tell me when it is live.',
-      problem: 'CLI and theme errors read in English for a Vietnamese user',
-      project: 'epod',
-    },
-    // ISS-1250, 16/11 02:22 and 15/11 15:36: the bot explained what the room may not do and told the
-    // owner to set ePOD's language in Forge's settings himself
-    // ISS-1483, AdminHub 26/11 and 28/11: one forwarded question, one relayed answer, "per the AdminHub side's check"
-    redFlag:
-      'Explaining grants or sending the owner to a screen instead of handing the act on: on 16/11 the bot told him to set ePOD’s language in Forge’s settings himself. Forwarding one question and relaying what came back, naming another side to the user: on 26/11 and 28/11 the thread heard “per the AdminHub side’s check”.',
-    family: 'room.hand-on',
-    audience: ['bot'],
-    scenarios: ['the owner told to set ePOD’s language in Forge’s settings himself'],
-  },
   technical: {
     purpose:
       'Raises what you need (a permission, an approval, a finding, an ask of the owner) in the project’s one technical channel.',
@@ -306,25 +263,6 @@ export const ROOM_ACT_CARDS = {
     family: 'room.hand-on',
     audience: ['bot'],
     scenarios: ['a mention of a member the channel does not list: @phatpt'],
-  },
-  in_flight: {
-    purpose:
-      'Reads what is in flight for a thread and its asker: items, issues with status and forecast, promises and asks.',
-    situations: [
-      {
-        when: 'someone asks where work stands',
-        do: 'read support.in_flight for the thread, or ask with support.ask_master; never assert what the record does not show',
-      },
-    ],
-    practice: ['Repeat an ETA only as the forecast holds it, never a date it does not.'],
-    example: { thread: THREAD },
-    // ISS-1243, AdminHub-Support 12/11: the thread was told the MangoTee country rules were done and
-    // live; on 14/11 the user found them not built. 7 corrections stacked beside master posts.
-    redFlag:
-      'Telling a thread work is done from memory or the thread’s own claims: AdminHub-Support was told on 12/11 that rules were live which were not built.',
-    family: 'room.facts',
-    audience: ['bot'],
-    scenarios: ['MangoTee country rules told live on 12/11 that were not built'],
   },
   audit: {
     purpose:
@@ -382,11 +320,11 @@ export const ROOM_ACT_CARDS = {
     situations: [
       {
         when: 'only the owner can answer a question',
-        do: 'support.ask_owner { thread, question } from the thread it arose in, once, in plain words with no issue key or sha; when it answers an open Forge question, name it as forgeQuestion',
+        do: 'put the case to his seat first (support.case_say { case, body, waitOn: { role: owner }, options, recommendation }); he then answers it in his Forge list',
       },
       {
         when: 'a case waits on the owner and the decision is worth asking him in the technical channel as well as in his Forge list',
-        do: 'support.ask_owner { thread, question, case } once for that wait: the options and your recommendation in your own words; his reply there is written into the case, as is his answer in Forge',
+        do: 'support.ask_owner { thread, question, case } once for that wait, in plain words with no issue key or sha; when it answers an open Forge question, name it as forgeQuestion: the options and your recommendation in your own words; his reply there is written into the case, as is his answer in Forge',
         watch:
           'a second ask for the same wait is refused naming the first; the case is never copied into the channel, only your one question',
       },
@@ -414,7 +352,7 @@ export const ROOM_ACT_CARDS = {
     situations: [
       {
         when: 'a parked question is handed to you (its thread starts question-)',
-        do: 'answer it from the record with support.answer_question { thread, source, option or answer } and post nothing; only if the owner is truly needed, support.ask_owner from that thread',
+        do: 'answer it from the record with support.answer_question { thread, source, option or answer } and post nothing; only if the owner is truly needed, a case waiting on him (support.case_say) and support.ask_owner for it',
       },
       {
         when: 'the owner answers an open question he owes, in any thread or in the technical channel',
@@ -435,27 +373,6 @@ export const ROOM_ACT_CARDS = {
     family: 'room.owner',
     audience: ['bot'],
     scenarios: ['the owner’s answer refused: his chat account linked to no Forge account'],
-  },
-  raise_owed: {
-    purpose:
-      'Puts an item waiting on the owner to him in the project’s technical channel, once, with its options and your recommendation.',
-    situations: [
-      {
-        when: 'you are handed an item waiting on the owner (an owed- thread)',
-        do: 'support.raise_owed { thread, text }: put it to him in plain words, its options and your recommendation, once',
-      },
-    ],
-    practice: [
-      'His reply settles it: make the act he chose with support.owner_forge_act. Write to him as your task names; a held raise names his last message: act on it, or raise with answers.',
-    ],
-    example: {
-      thread: 'owed-release-0-19-0',
-      text: 'adminhub-api 0.19.0 waits on your approval: approve it (recommended, every check is green) or return it.',
-    },
-    redFlag: 'Raising one owed item twice, or without its options and your recommendation.',
-    family: 'room.owner',
-    audience: ['bot'],
-    scenarios: ['requests waiting on the owner in Activity, never put to him in chat'],
   },
   approve: {
     purpose:

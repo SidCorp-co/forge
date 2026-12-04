@@ -36,12 +36,12 @@ describe('every card naming a scenario is replayed as served', () => {
   });
 
   it('names the change by the card’s ledger issue and the teaching replayed', () => {
-    const r = replays.find((x) => x.card === 'support.ask_master');
+    const r = replays.find((x) => x.card === 'support.case_say');
     expect(r?.change).toMatch(/^ISS-\d+ card change [0-9a-f]{12}$/);
   });
 
   it('names a new change once the card teaches something else (planted: a practice line added)', () => {
-    const card = cards.find((c) => c.id === 'support.ask_master') as CapabilityCard;
+    const card = cards.find((c) => c.id === 'support.case_say') as CapabilityCard;
     const [was] = replayCards([card]);
     const [now] = replayCards([{ ...card, practice: [...card.practice, 'A planted line.'] }]);
     expect(now?.change).not.toEqual(was?.change);

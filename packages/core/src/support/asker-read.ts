@@ -16,7 +16,7 @@ import { forgeUserOfWriter } from './ops-asker.js';
 import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
 import type { RoomRow } from './store.js';
 import { roomHoldingThread } from './technical-thread-room.js';
-import { aroundMessage, openAsksOf, type ThreadAround, threadLines } from './thread-context.js';
+import { aroundMessage, type ThreadAround, threadLines } from './thread-context.js';
 
 /** How many projects a writer filed in lately are named. */
 const WORKED_SHOWN = 3;
@@ -38,7 +38,7 @@ export interface AskerFacts {
   /** The roles their account says, for `member` where the record holds none or holds others. */
   accountRoles: ChannelRole[];
   reader: AskerReader;
-  thread: ThreadAround & { openAsks: string[] };
+  thread: ThreadAround;
 }
 
 type OrgRole = AskerFacts['org'];
@@ -114,10 +114,7 @@ export async function askerFacts(
   const member = row ? { roles: row.roles, confirmed: row.state === 'confirmed' } : null;
   const org = account?.org ?? null;
   const accountRoles = rolesOfAccount(org, account?.projects ?? []);
-  const [lines, openAsks] = await Promise.all([
-    threadLines(conversationId),
-    openAsksOf(at.id, input.thread),
-  ]);
+  const lines = await threadLines(conversationId);
   return {
     ok: true,
     value: {
@@ -130,7 +127,7 @@ export async function askerFacts(
       member,
       accountRoles,
       reader: readerFor(org, member, accountRoles),
-      thread: { ...aroundMessage(lines, input.message, said.authorKey), openAsks },
+      thread: aroundMessage(lines, input.message, said.authorKey),
     },
   };
 }

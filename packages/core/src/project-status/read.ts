@@ -477,7 +477,7 @@ export async function readProjectStatus(
     readFeedbackForecasts({ userId: viewer.userId, agency: viewer.agency }, projectId, viewer, now),
     peopleOf([viewer.userId]),
     stamped(openStandings(projectId)),
-    optionalSectionsOf(projectId, now),
+    optionalSectionsOf(projectId, now, since),
   ]);
   if (!head) throw new Error(`project status: project ${projectId} has no head row`);
   const { value: read, at } = attention;

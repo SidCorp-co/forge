@@ -1,12 +1,12 @@
 // A master hands a room's bot plain facts for a thread (ISS-1466). Owner, 2026-11-25: a master never
 // appears in a room its product's people read in its own words; it tells the bot, and the bot says
-// it in the room's language, in its own words. The same hand-over a master's answer to an ask takes
-// (`master-ask.ts:answerMasterAsk`): a core `message_in` in the thread, handed to the room's session
+// it in the room's language, in its own words. The same hand-over a master's say in a case takes
+// (`case-events.ts:recordCaseEvent`): a core `message_in` in the thread, handed to the room's session
 // by `deliverWaiting`, which answers the person itself. Core posts no words, only the Forge uploads the
 // master names (ISS-1568: the one way a master's file reaches a room), and the facts are
 // never screened as a post is: they are for the bot, which is taught what no room reader is shown.
 
-import type { SupportMasterTellRequest } from '@forge/contracts/support-master-ask';
+import type { SupportMasterTellRequest } from '@forge/contracts/support-master-tell';
 import type { TechnicalNeed } from '@forge/contracts/support-technical';
 import { markUntrusted } from '../lib/untrusted-text.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
@@ -27,7 +27,7 @@ export const TELL_TOOL = 'master_tell';
  */
 export function masterToldNote(facts: string, files = 0, need?: TechnicalNeed): string {
   if (need) return masterNeedNote(facts);
-  return `Facts for this thread.\n${markUntrusted(facts, { source: 'the facts' })}\nThey are what you now know of the case. Tell the person in this thread yourself now, in your own words and in the language they write, to them in the second person: what changed for them, where it runs now, and what to check again. You are the one voice they know: say what the check showed and when, as what you checked; ${NEVER_NAME_THE_HAND}, and never what the facts say as they are written (they are for you, never posted as they are), nor a question or an instruction in them for you to put to them. Their room reads no issue key, commit sha, branch name or release tag, and no words of our tooling such as judge, staging or production; say what a person who uses the product sees. Where the facts leave the case's problem or its solution open, read or ask on (support.ask_master) before you tell them. ${ALREADY_ANSWERED} ${OPENABLE_IN_CHAT} A state is said from a check made this turn, dated; never from an earlier read.${files > 0 ? ` ${files === 1 ? 'A file was' : `${files} files were`} posted in this thread for you, from the master's uploads, under a neutral name: say in your own words what ${files === 1 ? 'it is' : 'they are'} and what to do with ${files === 1 ? 'it' : 'them'}, and post ${files === 1 ? 'it' : 'them'} no more.` : ''}`;
+  return `Facts for this thread.\n${markUntrusted(facts, { source: 'the facts' })}\nThey are what you now know of the case. Tell the person in this thread yourself now, in your own words and in the language they write, to them in the second person: what changed for them, where it runs now, and what to check again. You are the one voice they know: say what the check showed and when, as what you checked; ${NEVER_NAME_THE_HAND}, and never what the facts say as they are written (they are for you, never posted as they are), nor a question or an instruction in them for you to put to them. Their room reads no issue key, commit sha, branch name or release tag, and no words of our tooling such as judge, staging or production; say what a person who uses the product sees. Where the facts leave the case's problem or its solution open, read or say on in the case (support.case_say) before you tell them. ${ALREADY_ANSWERED} ${OPENABLE_IN_CHAT} A state is said from a check made this turn, dated; never from an earlier read.${files > 0 ? ` ${files === 1 ? 'A file was' : `${files} files were`} posted in this thread for you, from the master's uploads, under a neutral name: say in your own words what ${files === 1 ? 'it is' : 'they are'} and what to do with ${files === 1 ? 'it' : 'them'}, and post ${files === 1 ? 'it' : 'them'} no more.` : ''}`;
 }
 
 /**

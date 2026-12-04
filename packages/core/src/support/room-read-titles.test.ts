@@ -1,5 +1,5 @@
 // @direct-test-of packages/core/src/support/ops-reads.ts
-// @direct-test-of packages/core/src/support/shared-picture.ts
+// @direct-test-of packages/core/src/support/agent-threads.ts
 // @direct-test-of packages/core/src/support/ops-release-holds.ts
 // @direct-test-of packages/core/src/support/ops-feedback-read.ts
 // @direct-test-of packages/core/src/support/promise-watch.ts
@@ -189,16 +189,6 @@ const RAW_READS: { file: string; at: string; why: string }[] = [
     file: 'reply-audit/self-audit.ts',
     at: 'issue.title',
     why: "the reply audit reads issues for the project's own review, and nothing it reads is said to a room",
-  },
-  {
-    file: 'shared-picture.ts',
-    at: 'i.title, i.status',
-    why: "the SQL select; the row's title goes through titleWords where the picture is built",
-  },
-  {
-    file: 'shared-picture.ts',
-    at: '!r.title',
-    why: "a presence check of the row's title; the title itself goes through titleWords",
   },
   {
     file: 'wait-reminder.ts',

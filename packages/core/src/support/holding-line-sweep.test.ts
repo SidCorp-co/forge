@@ -1,6 +1,6 @@
 // @direct-test-of packages/core/src/support/ops-prompt.ts
 // @direct-test-of packages/core/src/support/room-cards.ts
-// @direct-test-of packages/core/src/support/master-ask.ts
+// @direct-test-of packages/core/src/support/case-cards.ts
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -180,8 +180,8 @@ describe('no served text teaches a holding line (ISS-1475)', () => {
     expect(holdingLines(served())).toEqual([]);
   });
 
-  it('teaches a reaction and one message in the ask_master and route cards', () => {
-    expect(actCard('ask_master').situations[0]?.do).toContain(
+  it('teaches a reaction and one message in the case_say and route cards', () => {
+    expect(actCard('case_say').situations[0]?.do).toContain(
       'react with support.react, then post ONE message when done',
     );
     expect(JSON.stringify(actCard('route'))).toContain(

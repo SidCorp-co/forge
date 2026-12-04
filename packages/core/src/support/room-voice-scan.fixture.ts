@@ -80,14 +80,14 @@ export const ALLOWED: readonly Allowed[] = [
     reason: 'a sentence the guide quotes to teach the agent never to say it',
   },
   {
-    file: 'support/room-cards.ts',
-    phrase: 'the AdminHub side’s check',
-    reason: 'a card quoting the sentence a room once heard, to teach against it',
-  },
-  {
     file: 'support/case-cards.ts',
     reason:
       'teaches the agent the seats of a case, the project’s master among them: the case is internal and the cards hold that the room hears only its outcome, in the agent’s own words, never a round or whose hand did it',
+  },
+  {
+    file: 'support/removed-doors.ts',
+    reason:
+      'the refusals of the doors the case replaced, read by the caller that still held the old shape (a master, the orchestrator or an agent); a room never reads them',
   },
   {
     file: 'support/master-post.ts',
@@ -258,12 +258,12 @@ export const ALLOWED_RENDERS: readonly AllowedRender[] = [
   {
     file: 'forecast/model.ts',
     reason:
-      "the forecast API's own English fields beside `says`, read by the web screens; a room reads only `says`, through roomWaits (shared-picture.ts:etaOf)",
+      "the forecast API's own English fields beside `says`, read by the web screens; no room reads them",
   },
   {
     file: 'forecast/delivery.ts',
     reason:
-      "the forecast API's own English fields beside `says`, read by the web screens; a room reads only `says`, through roomWaits (shared-picture.ts:etaOf)",
+      "the forecast API's own English fields beside `says`, read by the web screens; no room reads them",
   },
 ];
 

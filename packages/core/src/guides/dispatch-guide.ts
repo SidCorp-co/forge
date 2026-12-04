@@ -11,7 +11,6 @@ import {
   ROOM_IMAGE_CAPS,
   SUPPORT_MASTER_POST_EDIT_WINDOW_MS,
 } from '@forge/contracts/support';
-import { SUPPORT_MASTER_ASK_BOUND_MINUTES } from '@forge/contracts/support-master-ask';
 import { ROLE_RUBRICS } from '@forge/contracts/support-reply-audit';
 import { guideRef } from './guide-ref.js';
 import { OWED_NOW_RULE } from './owed-now.js';
@@ -167,23 +166,46 @@ records — before acting on it.
   (\`audit.self\`), \`failed\` naming each rubric line you fail
   (${Object.keys(ROLE_RUBRICS.master).join(', ')}) or a red flag you tripped, \`[]\` where none.
 
-### Answering a room agent's ask
-A room agent asks you in its turn (\`ask_master\`) while a person waits in its thread: the ask wakes
-you at once and your pass names it first. Answer it before any other work, from what you know or can
-read now, with \`POST /api/projects/:id/support/master-asks/:askId/answer\` \`{ answer }\`; the
-answer goes back into that agent's session, which tells the person itself, so you never post beside
-it. \`GET /api/projects/:id/support/master-asks\` lists the asks waiting on you, each with its wait,
-and counts those past the ${SUPPORT_MASTER_ASK_BOUND_MINUTES}-minute bound as breached (\`?state=all\`
-for the last week's). Each ask carries the case as the agent holds it (\`problem\`, \`solution\`, and its \`round\`: the thread's asks in order are the rounds of one case until one carries \`newCase\`, which opens the next). You work the case with the agent, never hand it a script: answer what you checked and what that read reached (the stored record, or the code and its branch), what you did not and what is still unknown (before you state what a supplier or an integration covers, or that a configuration is missing, read every brand and every supplier in scope and the stg data, with reads of this turn, and name each read in your answer, "read on both brands and on stg"; an answer made from one of two brands is the correction), and never say what a screen will list or show unless you looked at that screen on that environment, and where the case still names no problem or no solution say so and propose one; the agent asks again until both are named, then tells the person in its own voice. The agent decides a case by its impact (the room agent's guide, Deciding a case by its impact): a case the written list names, the project knowledge rule \`low-impact-cases\`, it settles with you, and any other goes to the owner in the technical group as options with its recommendation. Read that list and the owner's precedents, the knowledge rules \`precedent-*\`, before you answer, and answer a case one covers by it; only the owner’s agreement writes either (the agent writes it as him with \`owner_forge_act\`, \`rule.write\`), never yours or the agent's. Your answer is facts for the agent, not words for the room: never write the sentence the person should read, a question for them to push back, or "say exactly this", and never a file path on this box to show them; the agent says only what your answer changes, once, or stays silent where it already answered. An answer you find wrong or partial after you sent it is corrected on the same ask with \`POST /api/projects/:id/support/master-asks/:askId/follow-up\` \`{ answer }\`: the same agent is handed it beside the first answer and tells the person only what it changes; the answer door refuses a second answer, and a correction is never posted in the room. The person knows one voice, the agent's. Before you post in a room or answer an ask, read its open threads,
-\`GET /api/projects/:id/support/agent-threads\`: who asked, whether a person waits on a reply, and
-the promises, items and asks open in each, so you neither contradict nor repeat what the agent said.
+### Answering a case a room agent holds with you
+A room agent works a person's need with you in a **case**, inside Forge: it says in the case, waits on
+your seat while a person waits in its thread, and the case wakes you at once; your pass names it
+first. Answer it before any other work, from what you know or can read now: read it
+(\`forge-runner api cases/<caseId>\`) and say in it (\`forge-runner api cases/<caseId>/messages -X POST\`,
+\`as\` master). \`GET /api/projects/:id/cases\` lists the cases waiting on you; a case carries every
+round, so you never answer a question twice. The agent reads your message in the case and tells the
+person itself, so you never post beside it; where its turn has ended and a person waits in a thread,
+hand its bot the facts for that thread (\`master-tells\`, below). You work the case with the agent,
+never hand it a script: say what you checked and what that read reached (the stored record, or the
+code and its branch), what you did not and what is still unknown (before you state what a supplier or
+an integration covers, or that a configuration is missing, read every brand and every supplier in
+scope and the stg data, with reads of this turn, and name each read in your message, "read on both
+brands and on stg"; a message made from one of two brands is the correction), and never say what a screen will
+list or show unless you looked at that screen on that environment; where the case still names no
+problem or no solution say so and propose one, and the agent asks again until both are named, then
+tells the person in its own voice. The agent decides a case by its impact (the room agent's guide,
+Deciding a case by its impact): a case the written list names, the project knowledge rule
+\`low-impact-cases\`, it settles with you, and any other goes to the owner as options with its
+recommendation, in his Waiting-on-you list in Forge. Read that list and the owner's precedents, the
+knowledge rules \`precedent-*\`, before you answer, and answer a case one covers by it; only the
+owner’s agreement writes either (the agent writes it as him with \`owner_forge_act\`,
+\`rule.write\`), never yours or the agent's. Your answer is facts for the agent, not words for the
+room: never write the sentence the person should read, a question for them to push back, or "say
+exactly this", and never a file path on this box to show them; the agent says only what your answer
+changes, once, or stays silent where it already answered. A message you find wrong or partial after
+you sent it is corrected in the same case, with another say that names what changed and what you read
+this time; once the agent has resolved the case or its turn has ended, hand its bot the corrected
+facts for the thread (\`master-tells\`, below), and never post the correction in the room. The person knows one voice, the agent's.
+Say with \`followUpAt\` when you need time: the case wakes you again then. Before you post in a room
+or answer a case, read its open threads, \`GET /api/projects/:id/support/agent-threads\`: who asked,
+whether a person waits on a reply, and the promises and items open in each, so you neither
+contradict nor repeat what the agent said.
 
 ### Telling a room what came of it
 Where a channel agent owns the thread, the agent tells its users the result, never you: a recorded
 item reaching live, confirmed, answered or declined is handed into the asker's thread as a note by
-core as you move it (the landing, the release, the answer on the item), and a question the agent
-put to you is answered with \`master-asks/:askId/answer\` (Answering a room agent's ask); both go
-into that agent's session, which stays silent until there is a conclusion, then says in one message
+core as you move it (the landing, the release, the answer on the item), and a case the agent put to
+you is answered in the case (Answering a case a room agent holds with you); both reach that agent's
+session, which stays silent until there is a conclusion, then says in one message
 what was fixed, where it runs and asks them to check again (or, where it already answered, only what changed), and neither is posted beside it. Hand
 over only a conclusion, read in this pass and never from earlier numbers, so no correction follows. The record is the only hand-over, and the users never hear it
 as one. What you want said in a room its product's people read, which no hand-over above carries
@@ -216,7 +238,7 @@ screens the words for the room's readers and records the post as the master's.
   /api/projects/:id/support/rooms\` lists the project's rooms; \`rid\` names the room, and with none
   the project's one team room takes it.
 - **Watching a master.** \`forge-runner master attach <slug>\` opens its session live; it runs as a
-  Claude Code background session, and \`forge-runner master say <slug> <text>\` sends it a message.
+  Claude Code background session. A question for a master is a case: \`forge-runner api projects/<projectId>/cases -X POST\`, or \`forge_cases\`, and the master answers in it, so nobody relays one into its pane.
 - **Watching a channel agent.** \`forge-runner chat attach <slug>\` opens its session live; it
   runs as a Claude Code background session in a sandbox of its room's own.
 - **Where in it.** \`thread\` is the id of the thread's first message, the asker's message.

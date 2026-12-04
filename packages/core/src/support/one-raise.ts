@@ -1,12 +1,10 @@
 // One Forge question is put to the owner once (ISS-1347, FB-768, FB-786, FB-796): a question the
-// agent asked with `ask_owner` is also listed on his Needs you, and handed back as an owed- item,
-// whose `raise_owed` put the same question to him again; the epod owner said four asks for two
-// decisions were "making him say ok" over and over. A second raise of an open question, by either
-// act and from any thread, is refused naming the first, which his answer there still settles. A
-// raise his answer settled, or whose question is answered or gone, holds nothing back.
+// agent asked with `ask_owner` is also listed on his Needs you, and the owner of one epod said four
+// asks for two decisions were "making him say ok" over and over. A second ask of an open question,
+// from any thread, is refused naming the first, which his answer there still settles. An ask his
+// answer settled, or whose question is answered or gone, holds nothing back.
 
-import { questionDecisionId } from '@forge/contracts/needs-you-decisions';
-import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { agentQuestions } from '../db/schema-questions.js';
 import { supportActions } from '../db/schema-support.js';
@@ -14,17 +12,9 @@ import { no, type Outcome } from './outcome.js';
 import type { RoomRow } from './store.js';
 
 const ASK = 'ask_owner';
-const RAISE = 'raise_owed';
 const OWNER_ANSWER = 'owner_answer';
 
-/** The Forge question an owed- item puts to him, by its Needs-you id; null for any other decision. */
-export function questionOfOwed(owed: unknown): string | null {
-  if (typeof owed !== 'string') return null;
-  const prefix = questionDecisionId('');
-  return owed.startsWith(prefix) ? (owed.slice(prefix.length).split('#')[0] ?? null) : null;
-}
-
-/** The first raise of `questionId` this room put to the owner that still waits on him, or null. */
+/** The first ask of `questionId` this room put to the owner that still waits on him, or null. */
 async function firstOpenRaise(
   room: RoomRow,
   questionId: string,
@@ -35,28 +25,15 @@ async function firstOpenRaise(
     .where(eq(agentQuestions.id, questionId))
     .limit(1);
   if (q?.status !== 'open') return null;
-  const owedId = questionDecisionId(questionId);
   const raises = await db
     .select()
     .from(supportActions)
     .where(
       and(
         eq(supportActions.roomId, room.id),
-        or(
-          and(
-            eq(supportActions.kind, 'routed'),
-            eq(supportActions.tool, ASK),
-            sql`${supportActions.input} ->> 'questionId' = ${questionId}`,
-          ),
-          and(
-            eq(supportActions.kind, 'operation'),
-            eq(supportActions.tool, RAISE),
-            or(
-              sql`${supportActions.input} ->> 'owed' = ${owedId}`,
-              sql`${supportActions.input} ->> 'owed' like ${`${owedId}#%`}`,
-            ),
-          ),
-        ),
+        eq(supportActions.kind, 'routed'),
+        eq(supportActions.tool, ASK),
+        sql`${supportActions.input} ->> 'questionId' = ${questionId}`,
       ),
     )
     .orderBy(asc(supportActions.createdAt));
@@ -92,13 +69,12 @@ async function firstOpenRaise(
 }
 
 /**
- * Refused by name, at `code`, where `questionId` was already put to the owner and still waits on
+ * Refused by name, `SUPPORT_OWNER_ALREADY_ASKED`, where `questionId` was already put to the owner and still waits on
  * him: names the first raise and says to close this thread with silence. Null where it may be raised.
  */
 export async function secondRaise<T>(
   room: RoomRow,
   questionId: string,
-  code: 'SUPPORT_OWNER_ALREADY_ASKED' | 'SUPPORT_OWED_ALREADY_RAISED',
   thread: string,
 ): Promise<Outcome<T> | null> {
   const first = await firstOpenRaise(room, questionId);
@@ -108,7 +84,7 @@ export async function secondRaise<T>(
     ? 'his answer to it is kept and waits on an admin naming his account; it is recorded as his then'
     : 'his answer there reaches you and settles it';
   return no(
-    code,
+    'SUPPORT_OWNER_ALREADY_ASKED',
     '/thread',
     `Forge question ${questionId} was already put to the owner in the technical channel, from thread ${first.thread}${line}, at ${first.at.toISOString()}; it is put to him once, and ${waits}. Close ${thread} with support.silent { thread: "${thread}", reason } and tell him nothing again. Nothing was posted.`,
   );

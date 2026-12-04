@@ -13,9 +13,7 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
-import { SUPPORT_MASTER_ASK_BOUND_MINUTES } from '@forge/contracts/support-master-ask';
 import { db } from '../../src/db/client.js';
-import { timeOutAsks } from '../../src/support/case-events.js';
 import { deliverWaiting } from '../../src/support/dispatch.js';
 import { barBreaches, readRoomReplyMetrics } from '../../src/support/reply-metrics.js';
 import { api } from '../helpers/api.js';
@@ -26,8 +24,8 @@ import { SupportWorld } from '../helpers/support-world.js';
 // ISS-1535 part B (REQ-111, REQ-112; owner 2026-12-03: "it is spamming terribly"). Master answers,
 // handed facts and results each opened a turn of their own, and each turn could post again. They are
 // the case's events now: held for a settle window, and one burst of N is one turn. A person's message
-// does not wait on the window and takes the held events with it. An ask the master leaves unanswered
-// past its bound comes back as a fact of the case. An outcome post with no tool-backed investigation
+// does not wait on the window and takes the held events with it. A master's ask is a case, and the case's own
+// follow-up wakes its seat when no answer comes. An outcome post with no tool-backed investigation
 // is measured per room and named (`no_investigation`); nothing is refused.
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
@@ -131,28 +129,6 @@ describe('ISS-1535 part B: a burst of case events is one turn', () => {
       process.env.SUPPORT_CASE_SETTLE_SECONDS = '0';
       w.box.idleTurnsAct = true;
     }
-  });
-});
-
-describe('ISS-1535 part B: an ask the master leaves unanswered returns into the case', () => {
-  it('hands a fact of the case once an ask is past its bound, and only once', async () => {
-    const thread = await opened('Khi nào bản sửa lên?');
-    await w.settleWarm();
-    const turns = recordTurns();
-    const asked = await rows<{ id: string }>(sql`
-      INSERT INTO support_master_asks (room_id, thread, project_id, session_id, question, asked_at)
-      SELECT r.id, ${thread}, r.project_id, r.session_id, 'Is the print fix live?', now() - ${SUPPORT_MASTER_ASK_BOUND_MINUTES + 1} * interval '1 minute'
-        FROM support_rooms r LIMIT 1 RETURNING id`);
-    expect(asked).toHaveLength(1);
-    expect(await timeOutAsks(new Date(Date.now() + 120_000))).toBe(1);
-    await windowEnds();
-    await deliverWaiting(await roomId());
-    await expect.poll(() => turns.length, { timeout: 15_000 }).toBe(1);
-    expect(turns[0]?.notes.join('\n')).toContain('no answer in');
-    expect(turns[0]?.notes.join('\n')).toContain('the next round of the case, not its outcome');
-    // a later sweep adds nothing: the timeout is recorded once for the ask
-    expect(await timeOutAsks(new Date(Date.now() + 240_000))).toBe(0);
-    w.box.idleTurnsAct = true;
   });
 });
 

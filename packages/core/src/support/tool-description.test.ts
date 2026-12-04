@@ -36,8 +36,6 @@ describe("forge_support's description is rendered from the room acts' cards (ISS
   });
 
   it('reads each entry alone, so a word naming another act is no entry of it', () => {
-    // in_flight's card says "a thread and its asker: items", which the whole text would read as asker's
-    expect(tool.actionEntries?.in_flight).toMatch(/its asker: /);
     expect(tool.actionEntries?.asker?.startsWith('asker { thread, message }: ')).toBe(true);
   });
 
@@ -47,11 +45,9 @@ describe("forge_support's description is rendered from the room acts' cards (ISS
     // cards cover is trimmed back so the map fits 14_000 again. ISS-1545 trades 200 more (to 14_500)
     // for the two workflow acts' entries, each a signature and a one-line purpose, the map standing at
     // 14_479 beside the edit act ISS-1535 landed; the cost is a map 3.5% longer on every turn; it ends
-    // with the same trim. ISS-1536 trades 450 more (to 14_950) for the three case acts' entries, each a
-    // signature and a one-line purpose, the map standing at 14_479 before them; the cost is a map 2.8%
-    // longer on every turn; it ends when the case replaces ask_master, ask_owner, raise_owed and
-    // in_flight and their entries (about 690 characters) go in the change that removes them
-    expect(tool.description.length).toBeLessThan(14_950);
+    // with the same trim. ISS-1536 added the three case acts' entries and removed ask_master, ask_owner's bare form,
+    // raise_owed and in_flight with theirs, so the map stands at 14_435 and the ceiling goes back to 14_500
+    expect(tool.description.length).toBeLessThan(14_500);
   });
 });
 

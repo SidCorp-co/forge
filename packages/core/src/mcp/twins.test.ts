@@ -70,11 +70,20 @@ describe('a REST twin is folded into the door whose act it does', () => {
 describe("a room session's REST acts are folded into forge_support's acts (ISS-1251)", () => {
   const SESSION = '/api/projects/:id/support/session/';
 
-  it('leaves no session write but the git credential as a door of its own', () => {
+  it('leaves no session write but the git credential and the doors the case replaced as a door of its own', () => {
     const own = servedDoorCatalog()
       .doors.filter((d) => d.surface === 'rest' && d.id.includes(SESSION))
-      .map((d) => d.id);
-    expect(own).toEqual([`POST ${SESSION}git-credential`]);
+      .map((d) => d.id)
+      .sort();
+    // the three removed doors answer SUPPORT_DOOR_REMOVED naming the case door (`support/removed-doors.ts`)
+    expect(own).toEqual(
+      [
+        `POST ${SESSION}git-credential`,
+        `POST ${SESSION}in-flight`,
+        `POST ${SESSION}master-asks`,
+        `POST ${SESSION}owed-raises`,
+      ].sort(),
+    );
   });
 
   it.each([

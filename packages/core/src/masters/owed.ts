@@ -12,7 +12,6 @@ import { type GuideSlug, guideCall } from '../guides/index.js';
 import { agrees } from '../lib/plural.js';
 import { admissibleLine, type RunSlotsNow, runSlotsOf, slotsFull } from './admissible-line.js';
 import { lastFinishedPassStart } from './last-pass.js';
-import { agentAsksLine } from './owed-agent-asks.js';
 import { type AnswerOwed, answersLine } from './owed-answers.js';
 import { casesLine } from './owed-cases.js';
 import { confirmsLine } from './owed-confirms.js';
@@ -38,7 +37,6 @@ import { stewardAsksLine } from './owed-steward-asks.js';
 import { type TriageOwed, triagesLine, triagesTheMasterTakes } from './owed-triages.js';
 import { DIRECT_NUDGE, DIRECT_ORDER, NUDGE } from './pass-order.js';
 import {
-  type AgentAskOwed,
   type AgentConfirmOwed,
   type CaseOwed,
   type DesignApprovalOwed,
@@ -128,7 +126,6 @@ interface Owed {
   intakeFailures: { key: string; code: string }[];
   /** Member messages a room could not take in the last day, per room and cause (ISS-1046). */
   unhandledRoomMessages?: UnhandledRoomMessages[];
-  agentAsks?: AgentAskOwed[];
   cases?: CaseOwed[];
   ruleFindings?: RuleFindingOwed[];
   reviews: ReviewOwed[];
@@ -198,7 +195,6 @@ function wedgeLandedLine(landed: Owed['landedWork']): string {
 /** The sentence a nudge or a first brief carries for what is owed besides issues; empty when nothing is. */
 export function owedLine(owed: Owed): string {
   let line =
-    agentAsksLine(owed.agentAsks) +
     casesLine(owed.cases) +
     ruleFindingsLine(owed.ruleFindings) +
     returnedLine(owed) +
@@ -300,7 +296,6 @@ function workLines(admissible: Admissible[], owed: Owed, slotWait: boolean): str
     ...owed.carriers.map((c) => `carrier:${c.key}`),
     ...owed.intakeFailures.map((f) => `intake-failed:${f.key}|${f.code}`),
     ...(owed.unhandledRoomMessages ?? []).map((u) => `room-unhandled:${u.rid}|${u.code}`),
-    ...(owed.agentAsks ?? []).map((a) => `agent-ask:${a.id}|${a.breached}`),
     ...(owed.cases ?? []).map((c) => `case:${c.id}|${c.why}|${c.messages}`),
     ...(owed.ruleFindings ?? []).map((r) => `rule-card:${r.slug}`),
     ...owed.reviews.map((r) => `review:${r.issueId}|${r.status}|${r.criteria.join(',')}`),
@@ -477,7 +472,6 @@ export async function readMasterWork(deviceId: string, projectId: string): Promi
       carriers,
       intakeFailures,
       unhandledRoomMessages,
-      agentAsks: (await ports.agentAsksOwed?.(projectId)) ?? [],
       cases: (await ports.casesOwed?.(projectId)) ?? [],
       ruleFindings: (await ports.ruleFindingsOwed?.(projectId)) ?? [],
       reviews,

@@ -79,10 +79,10 @@ describe('a handed check is no look, and is never the agent’s own check (ISS-1
     expect(audit).toContain('a check told as yours (“I checked”)');
   });
 
-  it('master’s ask-answer section: names what its read reached and says nothing of a screen unless looked at', () => {
+  it('master’s case-answer section: names what its read reached and says nothing of a screen unless looked at', () => {
     const body = flat(DISPATCH_GUIDE.body);
     expect(body).toContain(
-      'answer what you checked and what that read reached (the stored record, or the code and its branch)',
+      'say what you checked and what that read reached (the stored record, or the code and its branch)',
     );
     expect(body).toContain(
       'never say what a screen will list or show unless you looked at that screen on that environment',
@@ -114,7 +114,7 @@ describe('the one-team rule is said once, and the persona names the live-work ac
       ownerMode: false,
     }).join('\n');
     expect(opening).toContain(
-      'read support.system (also on `stalls`), act first with support.keep_moving, and put what only a person can settle to the decider as a short choice with support.raise_owed',
+      'read support.system (also on `stalls`), act first with support.keep_moving, and put what only a person can settle to the decider as a short choice, in the case waiting on the owner (support.case_say',
     );
   });
 

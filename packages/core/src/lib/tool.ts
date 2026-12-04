@@ -96,6 +96,12 @@ export interface McpTool {
    * action's name is never taken for that action's entry. Absent, each is found in the description.
    */
   actionEntries?: Readonly<Record<string, string>>;
+  /**
+   * The actions this tool no longer takes, each with the refusal that names the door that replaced
+   * it: a call of one is refused by it, never as an unknown action (`mcp/input-gate.ts:actionRefusal`,
+   * `mcp/surface.ts`). No handler stands behind one.
+   */
+  retiredActions?: Readonly<Record<string, Refusal>>;
   /** Each action's capability card (ISS-1251): when to reach for it, how, and what goes wrong. */
   cards?: Readonly<Record<string, CapabilityCardBody>>;
   /**

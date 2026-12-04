@@ -32,7 +32,7 @@ export const REPLY_CARD = {
     'A message is acknowledged by a reaction (support.react), never by a line saying you are checking; a matter asking nothing of the person stays silent until done, then ONE message: cause, what was done, what they must do.',
     // ISS-1354 (FB-763): three failed audits after ISS-1329 taught reading first, at a line the agent did not read as it wrote
     // ISS-1356 (owner 2026-11-19): a menu item confirmed to a PGPrints user from a master's post, not a look
-    'What a screen shows (a button, menu item, field, page) is said only from a look this turn (support.look), spot marked, with shots; where you cannot look or read, ask with support.ask_master first, then one line naming what is missing. Each step names who, never “em”.',
+    'What a screen shows (a button, menu item, field, page) is said only from a look this turn (support.look), spot marked, with shots; where you cannot look or read, hand it on in a case with support.case_say first, then one line naming what is missing. Each step names who, never “em”.',
     // ISS-1416 (FB-824): "not enabled yet" and "still off" stated from reads a turn old, which "or said to be from an earlier read and when" let stand
     // ISS-1430 (FB-831, L-167): "as of 11:02 UTC" restated an earlier read, which the audit fails dated or not
     // ISS-1534 (owner 2026-12-03): 109 replies, median 350 characters, hedges, ledger and version text, bursts
@@ -46,7 +46,7 @@ export const REPLY_CARD = {
   // ISS-1243, AdminHub-Support 03/11-15/11: 21 of 76 bot posts were relays ("passed to the team,
   // I will report back") instead of an answer, and a master post landed beside 14 of them
   redFlag:
-    'A reply that only says the request was passed on or will be reported back, when the answer can be had now: ask with support.ask_master in the turn and answer yourself; for a code change react to the message with support.react and tell them the result in one message once there is one, never that it was passed on.',
+    'A reply that only says the request was passed on or will be reported back, when the answer can be had now: open a case (support.case_say) in the turn and answer yourself from what it says; for a code change react to the message with support.react and tell them the result in one message once there is one, never that it was passed on.',
   family: 'room.answer',
   audience: ['bot'],
   scenarios: ['a relay posted instead of the answer: only “passed on, will report back”'],

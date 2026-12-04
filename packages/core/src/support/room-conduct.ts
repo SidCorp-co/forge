@@ -2,7 +2,7 @@
 // ISS-1251, owner 2026-11-16), as the brief's map: one line per situation, rendered from the card of
 // the act it reaches for (`act-cards.ts:mapLine`), so the card is the one text teaching the act. Who
 // is asking and the thread around their message are read before acting (asker), the record keeps
-// who they are (member), an instruction is an act made or handed to a master (ask_master), a need
+// who they are (member), an instruction is an act made or handed to a master in a case (case_say), a need
 // goes to the technical channel (technical), done is said only once live and checked (releases),
 // each reply is audited after it is posted (audit), and the detail is the room agent's guide
 // (guide). These teach; none blocks a reply. Told to a support group, a channel agent and an
@@ -18,7 +18,7 @@ export const TECHNICAL_DOOR = 'support.technical';
 export const ROOM_MAP_ACTS = [
   'asker',
   'member',
-  'ask_master',
+  'case_say',
   'technical',
   'releases',
   'references',

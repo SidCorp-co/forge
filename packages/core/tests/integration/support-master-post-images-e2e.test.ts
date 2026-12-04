@@ -19,7 +19,7 @@ import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 // @direct-test-of packages/core/src/integrations/rocketchat/room-media.ts
 // @direct-test-of packages/core/src/uploads/index.ts
 // @direct-test-of packages/contracts/src/support-channel.ts
-// @direct-test-of packages/contracts/src/support-master-ask.ts
+// @direct-test-of packages/contracts/src/support-master-tell.ts
 //
 // ISS-1024 (FB-526): the agenfold owner asked for his agent's release checks to reach his thread with
 // their screenshots, and a master's post carried text only. A post now names up to four images by

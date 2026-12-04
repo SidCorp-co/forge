@@ -15,7 +15,7 @@ export const LOOK_ACT_CARDS = {
         when: 'you would tell someone a button, menu item, field or page exists, appears or behaves a certain way',
         do: 'look first with support.look { thread, environment, path }, and say only what the look showed',
         watch:
-          'only your own project’s environments; where you cannot look (no testing profile for that environment, a sign-in you lack), ask with support.ask_master to look or to grant it first; if that also could not, say so in one line naming what is missing, never the thing anyway and never code read as if seen',
+          'only your own project’s environments; where you cannot look (no testing profile for that environment, a sign-in you lack), hand it on in a case (support.case_say) to look or to grant it first; if that also could not, say so in one line naming what is missing, never the thing anyway and never code read as if seen',
       },
       {
         when: 'you walk a person through a screen',

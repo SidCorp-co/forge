@@ -131,7 +131,7 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
   [ROW_KEYS]: words`
     param:bindingId param:fb param:file param:id param:projectId param:provider param:questionId param:slug param:target
     param:templateId param:version query:projectId
-    field:param:agentUserId field:param:aid field:param:approvalId field:param:askId field:param:at
+    field:param:agentUserId field:param:aid field:param:approvalId field:param:at
     field:param:attachmentId field:param:bid field:param:bindingId field:param:code
     field:param:calibrationId field:json:reply
     field:param:commentId field:param:contract field:param:did field:param:doc field:param:draftId field:param:edgeId
@@ -199,7 +199,7 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:displayName field:json:shortName field:json:request field:json:account
     field:json:lines field:json:sides field:json:withoutClip field:json:rationale field:json:said
     field:json:statement field:json:askFor field:json:question field:json:words field:json:finding field:json:direct
-    field:json:problem field:json:solution field:json:learned
+    field:json:learned
     field:json:misread field:json:means field:json:quote field:json:aliases
     field:json:trades field:json:costs field:json:endsWhen field:json:what field:json:example`,
   'a command a support room runs on a host its grant names, and what the box answers it ran; core checks the grant before the box is asked, and the output is scrubbed before anyone reads it': words`

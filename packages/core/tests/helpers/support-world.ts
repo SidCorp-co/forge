@@ -211,6 +211,24 @@ export class SupportWorld {
   }
 
   /**
+   * A case waiting on the owner with its options and a recommendation (ISS-1536): the owner is asked
+   * only for a case that waits on him, so a test that has the agent ask him opens one and names it.
+   */
+  async ownerCase(title = 'The owner decides'): Promise<string> {
+    const res = await api(this.owner, 'POST', `/api/projects/${this.projectId}/cases`, {
+      title,
+      as: 'master',
+      message: 'This needs the owner’s decision.',
+      seats: [{ role: 'master' }, { role: 'owner' }, { role: 'asker' }],
+      waitOn: { role: 'owner' },
+      options: [{ label: 'Yes' }, { label: 'No' }],
+      recommendation: 'Yes',
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    return String(res.body.id);
+  }
+
+  /**
    * Binding warms the session, and the two bindings' changes can each start a warm-up turn: wait
    * until every one has ended (a tools re-tell owed to a busy session paid as the sweep pays it), so
    * a test's first message meets one idle, resident session and not a warm-up still running.

@@ -14,7 +14,7 @@
  * @direct-test-of packages/core/src/support-ports.ts
  * @direct-test-of packages/core/src/runs/snapshot-read.ts
  * @direct-test-of packages/core/src/support/prompt.ts
- * @direct-test-of packages/core/src/support/master-ask-routes.ts
+ * @direct-test-of packages/core/src/support/session-routes.ts
  * @direct-test-of packages/core/src/jobs/held-read.ts
  * @direct-test-of packages/core/src/issues/unlanded-read.ts
  */
@@ -88,9 +88,7 @@ async function sessionDoes(
 }
 
 const asksCount = async () =>
-  Number(
-    (await rows<{ n: string }>(sql`SELECT count(*)::int AS n FROM support_master_asks`))[0]?.n,
-  );
+  Number((await rows<{ n: string }>(sql`SELECT count(*)::int AS n FROM cases`))[0]?.n);
 
 let nextSeq = 950;
 /** A held job on an issue of its own (one open run an issue), held `heldAgoMs` ago. */
@@ -179,7 +177,7 @@ describe('ISS-1516: work that stands still is handed to the agent before anyone 
     await withKernelMarker(db, (tx) =>
       tx.execute(sql`UPDATE jobs SET status = 'cancelled' WHERE status = 'held'`),
     );
-    await db.execute(sql`DELETE FROM support_master_asks`);
+    await db.execute(sql`DELETE FROM cases`);
     forgetStalls();
     await refreshStalls(w.projectId);
     const calm = await sessionDoes('Is it moving at all?', async () => {});
@@ -199,7 +197,7 @@ describe('ISS-1516: work that stands still is handed to the agent before anyone 
 });
 
 describe('ISS-1516: the agent keeps the work moving, each act refused by name where unsafe', () => {
-  it('nudges the driver: an ask is recorded, the wake is on the outbox, and nothing is posted', async () => {
+  it('nudges the driver: a case waiting on it is recorded, the wake is on the outbox, and nothing is posted', async () => {
     const before = await asksCount();
     let out: Out = {};
     await sessionDoes('Please get the sync work going again', async ({ thread }, act) => {
@@ -213,11 +211,11 @@ describe('ISS-1516: the agent keeps the work moving, each act refused by name wh
     expect(out, JSON.stringify(out)).toMatchObject({ done: 'nudge' });
     expect(await asksCount()).toBe(before + 1);
     const [ask] = await rows<{ question: string; id: string }>(
-      sql`SELECT id, question FROM support_master_asks ORDER BY asked_at DESC LIMIT 1`,
+      sql`SELECT case_id AS id, body AS question FROM case_messages ORDER BY created_at DESC LIMIT 1`,
     );
     expect(ask?.question).toContain('Keep this work moving: Land the finished sync work');
-    const events = await rows<{ payload: { askId: string } }>(
-      sql`SELECT payload FROM pipeline_outbox WHERE type = 'support.masterAsked' AND payload->>'askId' = ${ask?.id ?? ''}`,
+    const events = await rows<{ payload: { caseId: string } }>(
+      sql`SELECT payload FROM pipeline_outbox WHERE type = 'case.seatWoken' AND payload->>'caseId' = ${ask?.id ?? ''} AND payload->'seat'->>'role' = 'master'`,
     );
     expect(events).toHaveLength(1);
     expect(String(out.next)).toContain('never name a master');
@@ -236,7 +234,7 @@ describe('ISS-1516: the agent keeps the work moving, each act refused by name wh
     });
     expect(out, JSON.stringify(out)).toMatchObject({ done: 'decision' });
     const [ask] = await rows<{ question: string }>(
-      sql`SELECT question FROM support_master_asks ORDER BY asked_at DESC LIMIT 1`,
+      sql`SELECT body AS question FROM case_messages ORDER BY created_at DESC LIMIT 1`,
     );
     expect(ask?.question).toContain('A decision the room made, by alice');
     expect(ask?.question).toContain('Land the finished work today.');
@@ -352,7 +350,7 @@ describe('ISS-1516: the agent keeps the work moving, each act refused by name wh
       ),
     );
     // gone, and no ask, no admissible issue and no act owed: nothing to place for
-    await db.execute(sql`DELETE FROM support_master_asks`);
+    await db.execute(sql`DELETE FROM cases`);
     await place('Place one now please');
     expect(refusalCodes(outs[1] as Out), JSON.stringify(outs[1])).toContain(
       'SUPPORT_MOVE_NOTHING_ADMISSIBLE',

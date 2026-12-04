@@ -235,7 +235,7 @@ export function secretNote(input: {
           ]
         : []),
       `Tell the room once, in this same reply and in your own words: what was kept, under which name, for which project, what happens to it (it is usable now, or waits for a project admin's approval), what they need to do (nothing, unless they want it revoked or replaced, and where), and the page${missed.length > 0 ? ', and what was not kept and why' : ''}. Say it as what you did and know, in the second person, and ${NEVER_NAME_THE_HAND}. Then go on with what they sent it for.`,
-      `Where the person wants something done with it, ask with support.ask_master naming its secret:// name, never the value; that act is yours, never something to say.`,
+      `Where the person wants something done with it, hand it on with support.case_say naming its secret:// name, never the value; that act is yours, never something to say.`,
       NOTHING_ASKED,
     ].join(' ');
   }

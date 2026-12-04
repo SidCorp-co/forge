@@ -39,7 +39,7 @@ describe('a "cannot" after one blocked read with no ask of the master is named',
   });
 
   it('holds where the turn asked the master, or a master answer reached the thread first', () => {
-    expect(blockedReadFindings([turn({ tools: ['read', 'ask_master'] })])).toEqual([]);
+    expect(blockedReadFindings([turn({ tools: ['read', 'case_say'] })])).toEqual([]);
     expect(blockedReadFindings([turn({ masterAnswered: true })])).toEqual([]);
   });
 
@@ -103,7 +103,7 @@ const cardText = (act: Parameters<typeof actCard>[0]) => flat(JSON.stringify(act
 describe('the room agent is taught to work a blocked read with its master before it answers', () => {
   it('a blocked read, a missing permission or no doc in its sources is a reason to ask the master', () => {
     expect(GUIDE).toContain(
-      'A blocked or refused read, a missing permission and "no doc in my sources" are reasons to call support.ask_master, never an answer',
+      'A blocked or refused read, a missing permission and "no doc in my sources" are reasons to hand it on in a case with support.case_say, never an answer',
     );
     expect(GUIDE).toContain(
       'it reaches deeper than your tools (wider tools, a browser, the checkout, readable profiles, its earlier research)',
@@ -118,13 +118,13 @@ describe('the room agent is taught to work a blocked read with its master before
 
   it('a "cannot" is a worked conclusion, said after the master also could not', () => {
     expect(GUIDE).toContain(
-      'A "cannot" reply is a worked conclusion: it follows a support.ask_master round on that need that came back unable',
+      'A "cannot" reply is a worked conclusion: it follows a case round (support.case_say, then support.case_wait or support.case_read) on that need that came back unable',
     );
   });
 
   it('then ONE choice with a recommendation goes to the technical thread, never "look it up yourself" to the person', () => {
     expect(GUIDE).toContain(
-      "raise ONE short choice with your recommendation in the project's technical thread (support.raise_owed, support.technical)",
+      "raise ONE short choice with your recommendation in the project's technical thread (a case waiting on the owner with support.case_say, then support.ask_owner, support.technical)",
     );
     expect(GUIDE).toContain('never tell the person in the room to look it up themselves');
   });
@@ -134,12 +134,14 @@ describe('the room agent is taught to work a blocked read with its master before
   });
 
   it('the cards a blocked agent reads say the same, and not "say you cannot" alone', () => {
-    expect(cardText('ask_master')).toContain(
+    expect(cardText('case_say')).toContain(
       'a read is blocked, a permission is missing or no doc is in your sources',
     );
     expect(cardText('reply')).toContain(
-      'where you cannot look or read, ask with support.ask_master first, then one line naming what is missing',
+      'where you cannot look or read, hand it on in a case with support.case_say first, then one line naming what is missing',
     );
-    expect(cardText('look')).toContain('ask with support.ask_master to look or to grant it first');
+    expect(cardText('look')).toContain(
+      'hand it on in a case (support.case_say) to look or to grant it first',
+    );
   });
 });

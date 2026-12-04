@@ -19,7 +19,6 @@ import { onBoxListening } from '../lib/ws-listening.js';
 import { consume } from '../outbox/index.js';
 import { agentProjectsGate } from './agent-projects.js';
 import { briefGrantRefusals } from './brief-grant.js';
-import { timeOutAsks } from './case-events.js';
 import { fireDueChecks } from './checks.js';
 import { sendDirectTurn } from './direct-turn.js';
 import { deliverWaiting, drainSupportRooms, onSupportTurnEnded } from './dispatch.js';
@@ -27,7 +26,6 @@ import { expireSupportFixes } from './fixes.js';
 import { handleSupportMessage, handleUnboundMessage } from './inbound.js';
 import { INJECT_INTENT, onInjectRefused, settleInjects } from './inject.js';
 import { recoverLostTurns } from './lost-turns.js';
-import { handAllOwnerOwed, provideTechnicalRaise } from './owner-owed-raise.js';
 import { tellAllPromises } from './promise-watch.js';
 import { handQuestionToChannelAgent } from './question-task.js';
 import {
@@ -42,7 +40,6 @@ import { SUPPORT_SESSION_MARKER } from './rooms.js';
 import { tellSlotFilled } from './secret-receipts.js';
 import { tellLinked } from './speaker-link.js';
 import { agentSwitchGate } from './switches.js';
-import { raiseTechnical } from './technical-channel.js';
 import { fireWaitReminders } from './wait-reminder.js';
 import { warmColdRooms, warmProjectRooms, warmRoomsOfDevice } from './warm.js';
 
@@ -53,7 +50,6 @@ export { mountSupportDoors } from './doors.js';
 export { droppedUnansweredOf } from './dropped-unanswered.js';
 export { forgetMemberships } from './health.js';
 export { provideSupportLivePorts } from './live-ports.js';
-export { masterAsksOf } from './master-ask.js';
 export { roomWriterUserId } from './ops-asker.js';
 export { debtLine, type ProductDebt } from './product-debt.js';
 export { readProductDebt } from './product-debt-read.js';
@@ -66,7 +62,6 @@ export { roomConductLines } from './room-conduct.js';
 export { unhandledMessagesOf } from './room-reads.js';
 export { supportRoutes } from './routes.js';
 export { RULE_CARD_RULE, ruleCheckOf, ruleFindingsOwed } from './rule-findings.js';
-export { provideIssueForecastReader } from './shared-picture.js';
 export { forgeSupportTool, SUPPORT_TOOL_READS } from './tool.js';
 /**
  * What a recorded item or a release came to, and each promise an environment answered (ISS-1012),
@@ -75,8 +70,6 @@ export { forgeSupportTool, SUPPORT_TOOL_READS } from './tool.js';
 export async function followSupportResults(): Promise<void> {
   await tellAllResults();
   await tellAllPromises();
-  // what waits on each project's owner goes to its agent to raise, once per item (ISS-1243)
-  await handAllOwnerOwed();
   await deliverReleaseNotes();
 }
 
@@ -107,7 +100,6 @@ export {
  */
 export async function recoverSupportRooms(): Promise<void> {
   for (const roomId of await settleInjects()) await deliverWaiting(roomId);
-  await timeOutAsks();
   await drainSupportRooms();
 }
 
@@ -118,8 +110,6 @@ export async function recoverSupportRooms(): Promise<void> {
  */
 export function registerSupportRooms(): void {
   provideSupportRoomHandler({ handle: handleSupportMessage, unbound: handleUnboundMessage });
-  // what waits on the owner is raised through the one door to his technical channel (ISS-1243 item 23)
-  provideTechnicalRaise(raiseTechnical);
   // a group an outside bot answers joins the channel agent only through its switch (REQ-77 BC-16)
   provideAgentSwitchGate(agentSwitchGate);
   provideAgentProjectsGate(agentProjectsGate);

@@ -1,10 +1,10 @@
 /**
  * @direct-test-of packages/core/src/support/master-tell.ts
- * @direct-test-of packages/core/src/support/master-ask-routes.ts
+ * @direct-test-of packages/core/src/support/session-routes.ts
  * @direct-test-of packages/core/src/support/screen.ts
  * @direct-test-of packages/core/src/support/grants.ts
  * @direct-test-of packages/core/src/support/turn-retry.ts
- * @direct-test-of packages/contracts/src/support-master-ask.ts
+ * @direct-test-of packages/contracts/src/support-master-tell.ts
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
