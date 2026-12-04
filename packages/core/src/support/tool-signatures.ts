@@ -8,10 +8,7 @@ import {
   SUPPORT_ROUTING_DECISIONS,
   SUPPORT_ROUTING_SIGNALS,
 } from '@forge/contracts/support';
-import {
-  CHANNEL_ROLES,
-  SUPPORT_FORGE_ACTS,
-} from '@forge/contracts/support-channel';
+import { CHANNEL_ROLES, SUPPORT_FORGE_ACTS } from '@forge/contracts/support-channel';
 
 export const SIGNATURES = [
   'search { query, project? }',
