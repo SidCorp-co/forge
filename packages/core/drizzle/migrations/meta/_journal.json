@@ -4495,6 +4495,13 @@
       "when": 1843948800000,
       "tag": "0706_a_semantic_judge_keeps_its_reading_per_reply_and_the_owner_calibrates_it",
       "breakpoints": true
+    },
+    {
+      "idx": 707,
+      "version": "7",
+      "when": 1844035200000,
+      "tag": "0707_a_verdict_is_kept_per_judge_text_and_a_calibration_reads_the_whole_reply",
+      "breakpoints": true
     }
   ]
 }

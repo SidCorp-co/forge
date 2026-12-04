@@ -9,9 +9,11 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../integrations/llm/index.js', () => ({ completeOnce: vi.fn() }));
 vi.mock('../db/client.js', () => ({ db: {} }));
 
-const { JUDGE_SYSTEM, judgeReplyText, parseReadings } = await import('./semantic-judge.js');
+const { JUDGE_SYSTEM, judgeReplyText, judgeTextVersion, parseReadings } = await import(
+  './semantic-judge.js'
+);
 const { semanticBreaches, isSemanticRule } = await import('./semantic-findings.js');
-const { agreementOf } = await import('./semantic-judge-store.js');
+const { agreementOf, wholeAgreementOf } = await import('./semantic-judge-store.js');
 
 const all = (verdict: 'pass' | 'fail', reason = 'planted'): SemanticReadings =>
   Object.fromEntries(SEMANTIC_TEST_NAMES.map((t) => [t, { verdict, reason }])) as SemanticReadings;
@@ -122,5 +124,84 @@ describe('the agreement with the owner’s labels', () => {
     expect(a.answer_first).toEqual({ n: 2, agree: 1, rate: 0.5 });
     expect(a.plain_language).toEqual({ n: 1, agree: 0, rate: 0 });
     expect(a.only_what_needed).toEqual({ n: 0, agree: 0, rate: null });
+  });
+});
+
+// ISS-1566 (calibration against the owner's labels, 2026-12-04). The served text is the contract: each
+// sentence below goes red when it is removed, and a stub that reads only what the served text tells it
+// stands for the model.
+describe('the served text applies the owner’s calibration', () => {
+  const INTERIM =
+    'Planted: not done yet, I am still waiting on the check and will report back when it is in.';
+  const DONE = 'Planted: done, the flag is on again.';
+  /** A model that applies only the rules its brief holds: with the interim rule served, an interim post fails answer_first. */
+  const obeying: import('./semantic-judge.js').JudgeModel = async ({ system, user }) => {
+    const interim = /not done yet|still waiting|will report back/.test(user);
+    const told = system.includes('An interim post');
+    const failFirst = interim && told;
+    return {
+      ok: true,
+      model: 'obeying-stub',
+      text: JSON.stringify({
+        ...all('pass'),
+        answer_first: { verdict: failFirst ? 'fail' : 'pass', reason: 'planted' },
+      }),
+    };
+  };
+
+  it('planted interim reply: answer_first fails it, and a done reply passes', async () => {
+    const interim = await judgeReplyText({ text: INTERIM, pictures: 0 }, obeying);
+    const done = await judgeReplyText({ text: DONE, pictures: 0 }, obeying);
+    expect(interim.ok && interim.readings.answer_first.verdict).toBe('fail');
+    expect(done.ok && done.readings.answer_first.verdict).toBe('pass');
+  });
+
+  it('serves the interim rule and no longer counts "not done" as an outcome', () => {
+    expect(JUDGE_SYSTEM).toContain(
+      'An interim post (not done yet, not checked yet, still waiting, will report back) holds no outcome and fails',
+    );
+    expect(JUDGE_SYSTEM).not.toContain('done, not done, or what the person must do');
+  });
+
+  it('serves the visual rule: a reply that explains no process or screen passes', () => {
+    expect(JUDGE_SYSTEM).toContain(
+      'A reply that explains no process and no screen passes this test, whatever it carries.',
+    );
+  });
+
+  it('keeps plain_language to the words a person reads', () => {
+    expect(JUDGE_SYSTEM).toContain('The words a person reads are plain');
+    expect(JUDGE_SYSTEM).toContain('Judge the words only, never the length, the order or the layout');
+  });
+
+  it('versions the text: any change to a sentence is a new version, the same text the same one', () => {
+    expect(judgeTextVersion(JUDGE_SYSTEM)).toBe(judgeTextVersion(JUDGE_SYSTEM));
+    expect(judgeTextVersion(`${JUDGE_SYSTEM} x`)).not.toBe(judgeTextVersion(JUDGE_SYSTEM));
+    expect(judgeTextVersion(JUDGE_SYSTEM)).toMatch(/^[0-9a-f]{12}$/);
+  });
+});
+
+describe('the whole-reply agreement is the calibrated figure', () => {
+  const only = (t: (typeof SEMANTIC_TEST_NAMES)[number], v: 'pass' | 'fail'): SemanticReadings => ({
+    ...all('pass'),
+    [t]: { verdict: v, reason: 'planted' },
+  });
+  it('planted labels pin the arithmetic: any test fail = fail, on the tests the owner labelled', () => {
+    const readings = new Map<string, SemanticReadings>([
+      ['r1', only('visual_when_explaining', 'fail')], // judge: fail
+      ['r2', all('pass')], // judge: pass
+      ['r3', only('plain_language', 'fail')], // judge: fail
+      ['r4', only('plain_language', 'fail')], // judge fails plain_language; owner labelled answer_first only
+    ]);
+    const labels = [
+      ...SEMANTIC_TEST_NAMES.map((test) => ({ replyId: 'r1', test, verdict: 'fail' as const })), // owner fail: agree
+      ...SEMANTIC_TEST_NAMES.map((test) => ({ replyId: 'r2', test, verdict: 'fail' as const })), // owner fail, judge pass
+      ...SEMANTIC_TEST_NAMES.map((test) => ({ replyId: 'r3', test, verdict: 'pass' as const })), // owner pass, judge fail
+      { replyId: 'r4', test: 'answer_first' as const, verdict: 'pass' as const }, // only its labelled test counts: agree
+      { replyId: 'r9', test: 'answer_first' as const, verdict: 'pass' as const }, // never read
+    ];
+    expect(wholeAgreementOf(labels, readings)).toEqual({ n: 4, agree: 2, rate: 0.5 });
+    expect(agreementOf(labels, readings).answer_first).toEqual({ n: 4, agree: 2, rate: 0.5 });
+    expect(wholeAgreementOf([], readings)).toEqual({ n: 0, agree: 0, rate: null });
   });
 });

@@ -5,15 +5,22 @@
 // run by a recorded act. `judgeMayReopen` is true only while the LATEST run is accepted: a newer run, made
 // on newer labels, takes the acceptance away until the owner accepts it again, and with no run at all the
 // judge only observes and warns. The owner has supplied no labels yet: nothing here invents one.
+//
+// A verdict is kept per reply AND the version of the judge text that read it (ISS-1566): a changed text
+// reads a reply again and the old verdict stays, and the daily findings, the calibration and the state
+// read the verdicts of the current text alone. The calibrated figure is the whole reply (any test fail =
+// fail, as the owner labels a reply as a whole); the four tests are its reasons.
 
 import type { SupportRefusalCode } from '@forge/contracts/support';
 import {
+  type JudgeAgreement,
   type JudgeAgreements,
   type JudgeCalibrationView,
   type JudgeStateView,
   SEMANTIC_TEST_NAMES,
   type SemanticReadings,
   type SemanticTest,
+  wholeVerdictOf,
 } from '@forge/contracts/support-judge';
 import { and, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -23,7 +30,7 @@ import {
   supportJudgeLabels,
   supportSemanticVerdicts,
 } from '../db/schema-support-judge.js';
-import { type JudgeModel, judgeReplyText } from './semantic-judge.js';
+import { JUDGE_SYSTEM, type JudgeModel, judgeReplyText, judgeTextVersion } from './semantic-judge.js';
 
 /** The rooms the users read: a support group and a channel agent's group, never an operations room. */
 const USER_ROOM_KINDS = ['support', 'agent'] as const;
@@ -60,6 +67,7 @@ async function unjudgedReplies(
   since: Date,
   until: Date,
   limit: number,
+  version: string,
 ): Promise<ReplyToJudge[]> {
   return db
     .select(replySelect)
@@ -72,14 +80,20 @@ async function unjudgedReplies(
         inArray(supportRooms.kind, [...USER_ROOM_KINDS]),
         gte(supportActions.createdAt, since),
         lt(supportActions.createdAt, until),
-        sql`not exists (select 1 from support_semantic_verdicts v where v.reply_action_id = ${supportActions.id})`,
+        sql`not exists (select 1 from support_semantic_verdicts v where v.reply_action_id = ${supportActions.id} and v.text_version = ${version})`,
       ),
     )
     .orderBy(supportActions.createdAt)
     .limit(limit);
 }
 
-async function keep(projectId: string, r: ReplyToJudge, readings: SemanticReadings, model: string) {
+async function keep(
+  projectId: string,
+  r: ReplyToJudge,
+  readings: SemanticReadings,
+  model: string,
+  version: string,
+) {
   await db
     .insert(supportSemanticVerdicts)
     .values({
@@ -88,6 +102,7 @@ async function keep(projectId: string, r: ReplyToJudge, readings: SemanticReadin
       room: r.room,
       repliedAt: r.at,
       verdicts: readings,
+      textVersion: version,
       model,
     })
     .onConflictDoNothing();
@@ -106,15 +121,17 @@ export async function judgeWindow(
   until: Date,
   model?: JudgeModel,
   limit: number = JUDGE_DAILY_MAX,
+  system: string = JUDGE_SYSTEM,
 ): Promise<JudgeRun> {
   const run: JudgeRun = { judged: 0, unjudged: [] };
-  for (const r of await unjudgedReplies(projectId, since, until, limit)) {
-    const read = await judgeReplyText({ text: r.text, pictures: r.pictures }, model);
+  const version = judgeTextVersion(system);
+  for (const r of await unjudgedReplies(projectId, since, until, limit, version)) {
+    const read = await judgeReplyText({ text: r.text, pictures: r.pictures }, model, system);
     if (!read.ok) {
       run.unjudged.push({ replyId: r.id, why: read.why });
       continue;
     }
-    await keep(projectId, r, read.readings, read.model);
+    await keep(projectId, r, read.readings, read.model, version);
     run.judged += 1;
   }
   return run;
@@ -122,11 +139,12 @@ export async function judgeWindow(
 
 const asReadings = (v: unknown) => v as SemanticReadings;
 
-/** The readings kept for the project's replies over `[since, until)`. */
+/** The readings the current judge text kept for the project's replies over `[since, until)`. */
 export async function readVerdicts(
   projectId: string,
   since: Date,
   until: Date,
+  system: string = JUDGE_SYSTEM,
 ): Promise<StoredVerdict[]> {
   const rows = await db
     .select()
@@ -134,6 +152,7 @@ export async function readVerdicts(
     .where(
       and(
         eq(supportSemanticVerdicts.projectId, projectId),
+        eq(supportSemanticVerdicts.textVersion, judgeTextVersion(system)),
         gte(supportSemanticVerdicts.repliedAt, since),
         lt(supportSemanticVerdicts.repliedAt, until),
       ),
@@ -157,9 +176,16 @@ async function latestCalibration(projectId: string) {
   return row ?? null;
 }
 
-/** Whether the judge may reopen an issue: the project's latest calibration run is accepted by the owner. */
-export async function judgeMayReopen(projectId: string): Promise<boolean> {
-  return Boolean((await latestCalibration(projectId))?.acceptedAt);
+/**
+ * Whether the judge may reopen an issue: the project's latest calibration run is accepted by the owner AND
+ * measured the judge text now served. A new text takes the acceptance away until it is measured and accepted.
+ */
+export async function judgeMayReopen(
+  projectId: string,
+  system: string = JUDGE_SYSTEM,
+): Promise<boolean> {
+  const latest = await latestCalibration(projectId);
+  return Boolean(latest?.acceptedAt) && latest?.textVersion === judgeTextVersion(system);
 }
 
 export type Refusal = { code: SupportRefusalCode; message: string };
@@ -244,9 +270,43 @@ export function agreementOf(
   return out;
 }
 
+const share = (n: number, agree: number): JudgeAgreement => ({
+  n,
+  agree,
+  rate: n === 0 ? null : agree / n,
+});
+
+/**
+ * The whole-reply agreement, the calibrated figure: the owner's verdict on a reply is a fail when any
+ * test he labelled for it failed, else a pass; the judge's is read the same way over those tests. A
+ * labelled reply the judge has not read counts in none.
+ */
+export function wholeAgreementOf(
+  labels: readonly { replyId: string; test: SemanticTest; verdict: 'pass' | 'fail' }[],
+  readings: ReadonlyMap<string, SemanticReadings>,
+): JudgeAgreement {
+  const byReply = new Map<string, { test: SemanticTest; verdict: 'pass' | 'fail' }[]>();
+  for (const l of labels) byReply.set(l.replyId, [...(byReply.get(l.replyId) ?? []), l]);
+  let n = 0;
+  let agree = 0;
+  for (const [replyId, mine] of byReply) {
+    const read = readings.get(replyId);
+    if (!read) continue;
+    const owner = wholeVerdictOf(
+      Object.fromEntries(mine.map((l) => [l.test, { verdict: l.verdict }])),
+    );
+    const judge = wholeVerdictOf(read, [...new Set(mine.map((l) => l.test))]);
+    n += 1;
+    if (owner === judge) agree += 1;
+  }
+  return share(n, agree);
+}
+
 const view = (r: typeof supportJudgeCalibrations.$inferSelect): JudgeCalibrationView => ({
   id: r.id,
+  whole: (r.wholeAgreement as JudgeAgreement | null) ?? null,
   agreement: r.agreement as JudgeAgreements,
+  textVersion: r.textVersion,
   samples: r.samples,
   computedAt: r.computedAt.toISOString(),
   acceptedAt: r.acceptedAt?.toISOString() ?? null,
@@ -261,6 +321,7 @@ const view = (r: typeof supportJudgeCalibrations.$inferSelect): JudgeCalibration
 export async function calibrate(
   projectId: string,
   model?: JudgeModel,
+  system: string = JUDGE_SYSTEM,
 ): Promise<
   | { ok: true; calibration: JudgeCalibrationView; unjudged: { replyId: string; why: string }[] }
   | { ok: false; refusal: Refusal }
@@ -283,12 +344,18 @@ export async function calibrate(
     };
   }
   const ids = [...new Set(labels.map((l) => l.replyId))];
+  const version = judgeTextVersion(system);
   const held = new Set(
     (
       await db
         .select({ id: supportSemanticVerdicts.replyActionId })
         .from(supportSemanticVerdicts)
-        .where(inArray(supportSemanticVerdicts.replyActionId, ids))
+        .where(
+          and(
+            inArray(supportSemanticVerdicts.replyActionId, ids),
+            eq(supportSemanticVerdicts.textVersion, version),
+          ),
+        )
     ).map((r) => r.id),
   );
   const unjudged: { replyId: string; why: string }[] = [];
@@ -298,25 +365,33 @@ export async function calibrate(
       unjudged.push({ replyId: id, why: 'the reply is no longer on record' });
       continue;
     }
-    const read = await judgeReplyText({ text: reply.text, pictures: reply.pictures }, model);
+    const read = await judgeReplyText(
+      { text: reply.text, pictures: reply.pictures },
+      model,
+      system,
+    );
     if (!read.ok) {
       unjudged.push({ replyId: id, why: read.why });
       continue;
     }
-    await keep(projectId, reply, read.readings, read.model);
+    await keep(projectId, reply, read.readings, read.model, version);
   }
   const rows = await db
     .select()
     .from(supportSemanticVerdicts)
-    .where(inArray(supportSemanticVerdicts.replyActionId, ids));
-  const agreement = agreementOf(
-    labels,
-    new Map(rows.map((r) => [r.replyActionId, asReadings(r.verdicts)])),
-  );
+    .where(
+      and(
+        inArray(supportSemanticVerdicts.replyActionId, ids),
+        eq(supportSemanticVerdicts.textVersion, version),
+      ),
+    );
+  const readings = new Map(rows.map((r) => [r.replyActionId, asReadings(r.verdicts)]));
+  const agreement = agreementOf(labels, readings);
+  const whole = wholeAgreementOf(labels, readings);
   const samples = SEMANTIC_TEST_NAMES.reduce((n, t) => n + agreement[t].n, 0);
   const [saved] = await db
     .insert(supportJudgeCalibrations)
-    .values({ projectId, agreement, samples })
+    .values({ projectId, agreement, wholeAgreement: whole, textVersion: version, samples })
     .returning();
   return {
     ok: true,
@@ -393,7 +468,15 @@ export async function acceptCalibration(p: {
 }
 
 /** The agreement read: the mode, the latest run, the labels per test and the replies the judge has read. */
-export async function readJudgeState(projectId: string): Promise<JudgeStateView> {
+export async function readJudgeState(
+  projectId: string,
+  system: string = JUDGE_SYSTEM,
+): Promise<JudgeStateView> {
+  const version = judgeTextVersion(system);
+  const current = and(
+    eq(supportSemanticVerdicts.projectId, projectId),
+    eq(supportSemanticVerdicts.textVersion, version),
+  );
   const latest = await latestCalibration(projectId);
   const labelRows = await db
     .select({ test: supportJudgeLabels.test, n: sql<number>`count(*)::int` })
@@ -408,15 +491,17 @@ export async function readJudgeState(projectId: string): Promise<JudgeStateView>
   const [{ n: judged } = { n: 0 }] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(supportSemanticVerdicts)
-    .where(eq(supportSemanticVerdicts.projectId, projectId));
+    .where(current);
   const recent = await db
     .select()
     .from(supportSemanticVerdicts)
-    .where(eq(supportSemanticVerdicts.projectId, projectId))
+    .where(current)
     .orderBy(desc(supportSemanticVerdicts.repliedAt))
     .limit(20);
   return {
-    mode: latest?.acceptedAt ? 'may_reopen' : 'observe_warn',
+    mode:
+      latest?.acceptedAt && latest.textVersion === version ? 'may_reopen' : 'observe_warn',
+    textVersion: version,
     latest: latest ? view(latest) : null,
     labels,
     judged,

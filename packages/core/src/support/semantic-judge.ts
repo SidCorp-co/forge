@@ -7,6 +7,7 @@
 // finds is observed and warned until the owner accepts a calibration (`semantic-judge-store.ts`); it
 // never refuses or rewrites a reply.
 
+import { createHash } from 'node:crypto';
 import {
   SEMANTIC_REASON_MAX,
   SEMANTIC_TEST_NAMES,
@@ -40,8 +41,17 @@ export const JUDGE_SYSTEM = [
   'You grade one reply a support assistant posted to a person in a chat room. You read the reply and the figures given, and decide four tests, each pass or fail, each with a reason of at most one short sentence.',
   ...SEMANTIC_TEST_NAMES.map((t) => `- ${t}: ${SEMANTIC_TESTS[t]}`),
   'Judge what the reply is, never how long it is: a long reply that opens with the outcome and holds only what the person needs passes.',
+  'Before visual_when_explaining, ask whether the reply explains a process or a screen. If it explains neither, that test is a pass and the number of pictures does not matter.',
+  'For plain_language read only the words a person reads: a reply is not unplain for its length, its order or its layout.',
   `Answer with one JSON object only, no other text: {"answer_first":{"verdict":"pass"|"fail","reason":"..."},"only_what_needed":{...},"visual_when_explaining":{...},"plain_language":{...}}. A reason is at most ${SEMANTIC_REASON_MAX} characters and quotes nothing the reply says word for word.`,
 ].join('\n');
+
+/**
+ * The version of a judge text: a verdict is kept per reply and version, so a changed text reads a reply
+ * again and the old verdict stays. A short hash of the whole served text, test sentences included.
+ */
+export const judgeTextVersion = (system: string = JUDGE_SYSTEM): string =>
+  createHash('sha256').update(system).digest('hex').slice(0, 12);
 
 export interface JudgedReply {
   text: string;
@@ -79,12 +89,13 @@ export function parseReadings(
   return { ok: true, readings: out };
 }
 
-/** One reply read against the four tests. */
+/** One reply read against the four tests, under `system` (the served text unless a test plants another). */
 export async function judgeReplyText(
   reply: JudgedReply,
   model: JudgeModel = deploymentJudgeModel,
+  system: string = JUDGE_SYSTEM,
 ): Promise<{ ok: true; readings: SemanticReadings; model: string } | { ok: false; why: string }> {
-  const answered = await model({ system: JUDGE_SYSTEM, user: userMessage(reply) });
+  const answered = await model({ system, user: userMessage(reply) });
   if (!answered.ok) return { ok: false, why: answered.why };
   const parsed = parseReadings(answered.text);
   return parsed.ok

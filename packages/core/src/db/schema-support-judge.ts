@@ -32,11 +32,13 @@ export const supportSemanticVerdicts = pgTable(
     room: text('room').notNull(),
     repliedAt: timestamp('replied_at', { withTimezone: true }).notNull(),
     verdicts: jsonb('verdicts').notNull(),
+    /** The version of the judge text that read the reply (`semantic-judge.ts:judgeTextVersion`). */
+    textVersion: text('text_version').notNull().default('legacy'),
     model: text('model').notNull(),
     judgedAt: timestamp('judged_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({
-    replyUq: uniqueIndex('support_semantic_verdicts_reply_uq').on(t.replyActionId),
+    replyUq: uniqueIndex('support_semantic_verdicts_reply_version_uq').on(t.replyActionId, t.textVersion),
     projectIdx: index('support_semantic_verdicts_project_idx').on(t.projectId, t.repliedAt),
   }),
 );
@@ -75,6 +77,10 @@ export const supportJudgeCalibrations = pgTable(
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
     agreement: jsonb('agreement').notNull(),
+    /** The whole-reply agreement (any test fail = fail); null on a run made before it was kept. */
+    wholeAgreement: jsonb('whole_agreement'),
+    /** The judge text version the run measured. */
+    textVersion: text('text_version').notNull().default('legacy'),
     samples: integer('samples').notNull(),
     computedAt: timestamp('computed_at', { withTimezone: true }).notNull().defaultNow(),
     acceptedAt: timestamp('accepted_at', { withTimezone: true }),

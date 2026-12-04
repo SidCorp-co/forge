@@ -11,7 +11,7 @@ import { db } from '../../src/db/client.js';
 import { supportReplyBarDays } from '../../src/db/schema-support-replay.js';
 import { runDailyBars } from '../../src/support/reply-bars-daily.js';
 import { semanticBreaches } from '../../src/support/semantic-findings.js';
-import type { JudgeModel } from '../../src/support/semantic-judge.js';
+import { JUDGE_SYSTEM, type JudgeModel } from '../../src/support/semantic-judge.js';
 import {
   acceptCalibration,
   calibrate,
@@ -218,6 +218,8 @@ describe('uncalibrated, the judge observes then warns and never reopens; calibra
     if (!run.ok) return;
     expect(run.calibration.agreement.answer_first).toEqual({ n: 3, agree: 3, rate: 1 });
     expect(run.calibration.agreement.plain_language.rate).toBeCloseTo(2 / 3);
+    // the whole reply: the owner fails replies 1 and 3, the judge only reply 1: two of three agree
+    expect(run.calibration.whole).toEqual({ n: 3, agree: 2, rate: 2 / 3 });
     expect(run.calibration.acceptedAt).toBeNull();
     // measured but not accepted: it still only warns
     expect(await judgeMayReopen(w.projectId)).toBe(false);
@@ -264,6 +266,48 @@ describe('uncalibrated, the judge observes then warns and never reopens; calibra
   it('a run that measured a test over no labelled reply cannot be accepted', async () => {
     const fresh = await createTestUserProjectWithLabelOnly();
     expect(fresh.refusal).toBe('SUPPORT_JUDGE_CALIBRATION_UNMEASURED');
+  });
+});
+
+describe('a verdict is kept per judge text (ISS-1566)', () => {
+  const newer = `${JUDGE_SYSTEM}\nPlanted newer sentence.`;
+  const strict: JudgeModel = async () => ({
+    ok: true,
+    model: 'stub-judge-2',
+    text: JSON.stringify(all('fail', 'newer text')),
+  });
+  const countOf = async (id: string) =>
+    (
+      await rows<{ n: number }>(
+        sql`SELECT count(*)::int AS n FROM support_semantic_verdicts WHERE reply_action_id = ${id}::uuid`,
+      )
+    )[0]?.n;
+
+  it('planted re-judge: a new text reads the reply again, keeps the old verdict, and each text reads its own', async () => {
+    const run = await judgeWindow(w.projectId, at(0), at(60), strict, 40, newer);
+    expect(run.judged).toBe(4);
+    expect(await countOf(replyIds[0] as string)).toBe(2);
+    // the same new text reads nothing again
+    expect((await judgeWindow(w.projectId, at(0), at(60), strict, 40, newer)).judged).toBe(0);
+    const current = await readVerdicts(w.projectId, at(0), at(60), newer);
+    expect(current).toHaveLength(4);
+    expect(current.every((v) => v.readings.answer_first.verdict === 'fail')).toBe(true);
+    // the served text still reads its own, untouched verdicts
+    const old = await readVerdicts(w.projectId, at(0), at(60));
+    expect(old).toHaveLength(3);
+    expect(old.filter((v) => v.readings.answer_first.verdict === 'fail')).toHaveLength(1);
+  });
+
+  it('the calibration reads the verdicts of the current text', async () => {
+    const run = await calibrate(w.projectId, strict, newer);
+    expect(run.ok).toBe(true);
+    if (!run.ok) return;
+    // the new text fails everything; the owner failed only the first reply's answer_first
+    expect(run.calibration.agreement.answer_first).toEqual({ n: 3, agree: 1, rate: 1 / 3 });
+    expect(run.calibration.whole).toEqual({ n: 3, agree: 2, rate: 2 / 3 });
+    expect(run.calibration.textVersion).not.toBe('legacy');
+    const state = await readJudgeState(w.projectId);
+    expect(state.textVersion).not.toBe(run.calibration.textVersion);
   });
 });
 
