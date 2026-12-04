@@ -165,7 +165,7 @@ createRoot(root).render(
           <IssueStuckBanner standing={stuck} className="rounded-md" />
         </Part>
         <Part name="parked">
-          <IssueStateHead standing={parked} forecast={undefined} panels={<IssueQuestions issueId="i1" parkedForInfo waitingKind="needs_resource" show="now" />} />
+          <IssueStateHead standing={parked} forecast={undefined} developer design={false} hasFiles={false} panels={<IssueQuestions issueId="i1" parkedForInfo waitingKind="needs_resource" show="now" />} />
         </Part>
         <Part name="notice">
           <CommentThread issueId="i1" comments={[notice]} members={undefined} readOnly />
