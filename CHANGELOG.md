@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.927] - 2026-12-04
+
+Records the room-card and nudge fixes that dev.926 served
+
+### Changed
+
+- **The room-card, edit-window and finished-nudge fixes are now recorded as released.** The 0.4.0-dev.926 cut that served them stopped before its record; this release records them and changes no behaviour.
+
 ## [0.4.0-dev.926] - 2026-12-04
 
 Finished nudge cases close, and room cards agree on one outcome post
