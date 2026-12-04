@@ -26,11 +26,18 @@ export function productionEnvironments(document: unknown): string[] {
     .map(([name]) => name);
 }
 
-export function ProductionRuling({ issue }: { issue: { id: string; projectId: string; status: string } }) {
+/**
+ * `projectRef` is the slug the page holds off its URL: the project document is read by it, in the page's
+ * first wave, not by `issue.projectId`, which exists only once the issue has answered and would send this
+ * read a wave behind every other (every project route takes the slug in place of the id, core
+ * `middleware/route-refs.ts`). Whether to offer the ruling is decided after, from the viewer, the status
+ * and what the document declares.
+ */
+export function ProductionRuling({ issue, projectRef }: { issue: { id: string; projectId: string; status: string }; projectRef: string }) {
   const t = useCopy();
   const viewer = useIssueViewer(issue.projectId);
   const offered = viewer.canManage && open(issue.status);
-  const documentQ = useProjectDocument(offered ? issue.projectId : undefined);
+  const documentQ = useProjectDocument(projectRef);
   const environments = productionEnvironments(documentQ.data?.document ?? null);
   const rulingsQ = useProductionRulings(issue.id, offered && environments.length > 0);
   const [giving, setGiving] = useState(false);

@@ -33,6 +33,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { isLiveRun, issueQueryKey, parseChecklist, runStatusChip } from "../derive";
 import { deriveQueuedStep } from "../waiting";
+import { useProjectDocument } from "@/features/project-config";
 import { isDesignItem, readsReadyToReview } from "../state-line";
 import { useActivity, useAttachments, type useIssue, useCreateComment } from "../detail-hooks";
 import { usePatchIssue, useProjectMembers } from "../hooks";
@@ -75,6 +76,9 @@ export function IssueDetailScreen({ projectId, slug, id }: IssueDetailScreenProp
   const attachmentsQ = useAttachments(canonicalId, projectId);
   const activityQ = useActivity(canonicalId, projectId);
   const membersQ = useProjectMembers(projectId);
+  // the rail's production ruling reads the project document by the slug: asked here, it leaves in the
+  // page's first wave instead of waiting for the issue to mount the rail (the page-waterfall test)
+  useProjectDocument(slug);
   const checklist = keyedChecklist(issue?.acceptanceCriteria);
   useRememberIssue(id, slug, issue?.displayId, issue?.title);
 

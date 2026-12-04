@@ -250,7 +250,7 @@ export function PropertiesRail({
       <EdgeRows edges={blockedBy} self={issue.id} slug={slug} label={t("issues.rail.waitsFor")} testId="rail-waits-for" edit={edit} />
       <EdgeRows edges={blocks} self={issue.id} slug={slug} label={t("issues.rail.holdsUp")} testId="rail-holds-up" />
       {/* a project admin's ruling for a production act on this open issue (ISS-1431); nobody else sees it */}
-      <ProductionRuling issue={issue} />
+      <ProductionRuling issue={issue} projectRef={slug} />
       {developer ? (
         <>
           <EdgeRows edges={parents} self={issue.id} slug={slug} label={t("issues.rail.parent")} />

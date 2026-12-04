@@ -50,7 +50,7 @@ describe("a production ruling on the issue page", () => {
   it("is given by a project admin through the issue's decision door, naming the act and the environment", async () => {
     const calls = core("admin");
     const user = userEvent.setup();
-    renderWithQuery(<ProductionRuling issue={issue()} />);
+    renderWithQuery(<ProductionRuling issue={issue()} projectRef="p1" />);
     await user.click(await screen.findByRole("button", { name: "Give ruling" }));
     const form = screen.getByTestId("give-ruling");
     const send = within(form).getByRole("button", { name: "Give ruling" });
@@ -76,7 +76,7 @@ describe("a production ruling on the issue page", () => {
   it("lists each standing ruling, not other decisions, and withdraws one with a reason", async () => {
     const calls = core("admin", ENVIRONMENTS, [RULING, PLAIN]);
     const user = userEvent.setup();
-    renderWithQuery(<ProductionRuling issue={issue()} />);
+    renderWithQuery(<ProductionRuling issue={issue()} projectRef="p1" />);
     const [row, ...rest] = await screen.findAllByTestId("production-ruling-row");
     expect(rest).toEqual([]);
     expect(row).toHaveTextContent("live");
@@ -104,29 +104,29 @@ describe("a production ruling on the issue page", () => {
       };
     });
     const user = userEvent.setup();
-    renderWithQuery(<ProductionRuling issue={issue()} />);
+    renderWithQuery(<ProductionRuling issue={issue()} projectRef="p1" />);
     await user.click(await screen.findByRole("button", { name: "Give ruling" }));
     await user.type(screen.getByRole("textbox", { name: "Act" }), "Set the key");
     await user.click(within(screen.getByTestId("give-ruling")).getByRole("button", { name: "Give ruling" }));
     expect(await screen.findByTestId("give-ruling-refusal")).toHaveTextContent("needs project.write");
   });
 
-  it("is not shown to a reader who does not admin the project, nor reads the project's document", async () => {
+  it("is not shown to a reader who does not admin the project, nor asks the decision door", async () => {
     const calls = core("member");
-    renderWithQuery(<ProductionRuling issue={issue()} />);
+    renderWithQuery(<ProductionRuling issue={issue()} projectRef="p1" />);
     await waitFor(() => expect(calls.some((c) => c.path.startsWith("/projects"))).toBe(true));
     expect(screen.queryByTestId("production-ruling")).toBeNull();
-    expect(calls.filter((c) => c.path.includes("/config") || c.path.includes("/events"))).toEqual([]);
+    expect(calls.filter((c) => c.path.includes("/events"))).toEqual([]);
   });
 
   it("is not shown on a closed issue, or where the project declares no production-tier environment", async () => {
     core("admin");
-    const { unmount } = renderWithQuery(<ProductionRuling issue={issue("closed")} />);
+    const { unmount } = renderWithQuery(<ProductionRuling issue={issue("closed")} projectRef="p1" />);
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByTestId("production-ruling")).toBeNull();
     unmount();
     const calls = core("admin", { stg: ENVIRONMENTS.stg });
-    renderWithQuery(<ProductionRuling issue={issue()} />);
+    renderWithQuery(<ProductionRuling issue={issue()} projectRef="p1" />);
     await waitFor(() => expect(calls.some((c) => c.path === "/projects/p1/config")).toBe(true));
     expect(screen.queryByTestId("production-ruling")).toBeNull();
     expect(calls.filter((c) => c.path.includes("/events"))).toEqual([]);
