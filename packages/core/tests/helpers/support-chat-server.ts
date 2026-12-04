@@ -9,7 +9,7 @@ import type { AddressInfo } from 'node:net';
 import { expect } from 'vitest';
 import type WebSocket from 'ws';
 import { WebSocketServer } from 'ws';
-import { changeLine, serveUpload } from './support-chat-lines.js';
+import { changeLine, confirmMedia, serveUpload, stageMedia } from './support-chat-lines.js';
 import { RealRocketChat } from './support-real-chat-server.js';
 
 export type { BotLine, ChatServer, Member } from './support-chat-types.js';
@@ -265,40 +265,16 @@ export class StandInRocketChat implements ChatServer {
   private limitSettings = () =>
     this.uploadLimit === null ? [] : [{ _id: 'FileUpload_MaxFileSize', value: this.uploadLimit }];
 
-  /** `rooms.media/:rid`: the file held for the bot, posted by nobody until it is confirmed. */
-  private async stageMedia(rid: string, raw: Buffer, type: string): Promise<[number, unknown]> {
-    if (this.mediaRefused) return [400, { success: false, error: 'error-file-too-large' }];
-    const form = await new Response(new Uint8Array(raw), {
-      headers: { 'content-type': type },
-    }).formData();
-    const file = form.get('file');
-    if (!(file instanceof Blob)) return [400, { success: false, error: 'No file uploaded' }];
-    const id = `F${randomUUID().slice(0, 12)}`;
-    this.media.set(id, {
-      rid,
-      name: (file as File).name,
-      mime: file.type,
-      bytes: Buffer.from(await file.arrayBuffer()),
-    });
-    return [200, { success: true, file: { _id: id, url: `/file-upload/${id}/x` } }];
-  }
+  private stageMedia = (rid: string, raw: Buffer, type: string) =>
+    stageMedia(this.media, this.mediaRefused, rid, raw, type);
 
-  /** `rooms.mediaConfirm/:rid/:fileId`: the held file posted as the bot's message, in `tmid` where given. */
-  private confirmMedia(rid: string, fileId: string, tmid: unknown): [number, unknown] {
-    const file = this.media.get(fileId);
-    if (!file || file.rid !== rid) return [400, { success: false, error: 'invalid-file' }];
-    const id = this.nextId();
-    this.lines.push({
-      id,
+  private confirmMedia = (rid: string, fileId: string, tmid: unknown) =>
+    confirmMedia(
+      { media: this.media, lines: this.lines, nextId: () => this.nextId() },
       rid,
-      text: '',
-      tmid: typeof tmid === 'string' ? tmid : null,
-      attachments: [],
-      file: { name: file.name, mime: file.mime, bytes: file.bytes },
-      at: Date.now(),
-    });
-    return [200, { success: true, message: { _id: id } }];
-  }
+      fileId,
+      tmid,
+    );
 
   /**
    * `who` posts `text` with pictures in the group, as Rocket.Chat records an upload: the files on

@@ -1,6 +1,7 @@
 // What the stand-in chat server (`support-chat-server.ts`) does with lines and files already held:
 // a member's upload served to the bot, and the bot's own line changed or removed (ISS-1238).
 
+import { randomUUID } from 'node:crypto';
 import type { ServerResponse } from 'node:http';
 import type { BotLine } from './support-chat-server.js';
 
@@ -42,4 +43,48 @@ export function changeLine(
   if (path.endsWith('chat.update')) line.text = String(body.text);
   else deleted.push(...lines.splice(at, 1));
   return [200, { success: true, message: { _id: line.id } }];
+}
+
+/** A file held for the bot by `rooms.media`, posted by nobody until it is confirmed. */
+export type HeldMedia = { rid: string; name: string; mime: string; bytes: Buffer };
+
+/** `rooms.media/:rid`: the file held for the bot, posted by nobody until it is confirmed. */
+export async function stageMedia(
+  media: Map<string, HeldMedia>,
+  refused: boolean,
+  rid: string,
+  raw: Buffer,
+  type: string,
+): Promise<[number, unknown]> {
+  if (refused) return [400, { success: false, error: 'error-file-too-large' }];
+  const form = await new Response(new Uint8Array(raw), {
+    headers: { 'content-type': type },
+  }).formData();
+  const file = form.get('file');
+  if (!(file instanceof Blob)) return [400, { success: false, error: 'No file uploaded' }];
+  const id = `F${randomUUID().slice(0, 12)}`;
+  const bytes = Buffer.from(await file.arrayBuffer());
+  media.set(id, { rid, name: (file as File).name, mime: file.type, bytes });
+  return [200, { success: true, file: { _id: id, url: `/file-upload/${id}/x` } }];
+}
+
+/** `rooms.mediaConfirm/:rid/:fileId`: the held file posted as the bot's next message, in `tmid` where given. */
+export function confirmMedia(
+  held: { media: ReadonlyMap<string, HeldMedia>; lines: BotLine[]; nextId: () => string },
+  rid: string,
+  fileId: string,
+  tmid: unknown,
+): [number, unknown] {
+  const file = held.media.get(fileId);
+  if (!file || file.rid !== rid) return [400, { success: false, error: 'invalid-file' }];
+  const { name, mime, bytes } = file;
+  const id = held.nextId();
+  const line = { id, rid, text: '', tmid: typeof tmid === 'string' ? tmid : null };
+  held.lines.push({
+    ...line,
+    attachments: [],
+    file: { name, mime, bytes },
+    at: Date.now(),
+  } as BotLine);
+  return [200, { success: true, message: { _id: id } }];
 }
