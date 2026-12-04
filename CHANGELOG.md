@@ -9,6 +9,25 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.918] - 2026-12-04
+
+Room agents speak once per case, in plain words; issue pages show deliverables
+
+### Changed
+
+- **A room agent checks a change can, may and need be made before it answers.** A master can correct an answered ask on the same ask, and supplier scope is read on every brand and the stg data first.
+- **The semantic judge is calibrated by the whole reply and versioned by its text.** An interim post now fails answer_first, a reply explaining no process or screen passes visual, and a verdict is kept per judge text version.
+- **A room agent's status-only post in a users' room is refused by name.** React, work the case, then posting the one outcome is the way on.
+- **A master now reaches a room only through its agent.** master-tells carries its facts and Forge uploads, technical-needs hands its need of the owner to the room's agent, and master-posts takes only a named report, never a file.
+- **An issue page now shows what the item delivers.** Pictures sit in a captioned gallery (name and group), html pages in a sandboxed viewer, a PDF previewed; added words are those captions. An uploaded .html is stored as text/html.
+
+### Fixed
+
+- **The daily rule check now visits every project that holds a rule.** It had visited only projects with a user room, so a project with an operations room alone recorded no card-less rule; the finding stays observe-only.
+- **A person a question waits on answers it from a room whose binding names no owner.** The refusal now names who it waits on and the step that gives the room an owner.
+- **A message in a project's recorded thread of an operations room now carries that project.** The room agent answers it or carries it to the project's master with ask_master, never silent as out of scope.
+- **A room post naming a box path, a file:// link or a localhost link is refused, and the refusal points to the record's web link.** Web-base links to a record pass whole. Daily reply bars count such posts.
+
 ## [0.4.0-dev.917] - 2026-12-04
 
 Room agents ask their master before saying they cannot, and replies are judged by rules
