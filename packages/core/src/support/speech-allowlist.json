@@ -573,5 +573,35 @@
     "file": "support/room-voice-scan.fixture.ts",
     "text": "The master handed it over to the team and the builder placed it again.",
     "why": "a sample reply the room-voice scan must refuse, kept as a fixture; not said to a person"
+  },
+  {
+    "file": "support/owner-ask-case.ts",
+    "text": "Close this thread with support.silent and tell him nothing",
+    "why": "text addressed to the agent in a brief: tells it to close the thread silently; speaks to no person"
+  },
+  {
+    "file": "support/reply-patterns.ts",
+    "text": "(?:raised|passed|handed|forwarded)",
+    "why": "a detector regex that matches a reply's holding phrases; it is matched against text, never said to anyone"
+  },
+  {
+    "file": "support/stall-wake.ts",
+    "text": "Say nothing to anyone while the work moves again",
+    "why": "text addressed to the agent in a wake brief: tells it to stay silent while work moves; speaks to no person"
+  },
+  {
+    "file": "support/stall-wake.ts",
+    "text": "support: work that stands still was not handed on",
+    "why": "a refusal or record label naming that stalled work was not handed on; states a fact, speaks to no one"
+  },
+  {
+    "file": "support/system-cards.ts",
+    "text": "a thread you were handed lists work that made no progress",
+    "why": "a card line addressed to the agent describing the thread it was handed; speaks to no person"
+  },
+  {
+    "file": "support/work-cards.ts",
+    "text": "then make the act yourself and tell its result",
+    "why": "card text addressed to the agent: it makes the act and reports the result after it exists; speaks to no one before"
   }
 ]
