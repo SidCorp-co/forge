@@ -1979,6 +1979,7 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_PERMISSION_TALK",
 	/** A room agent's post in a users' room that only says where the work stands; the one outcome is the post (ISS-1565). */
 	"SUPPORT_INTERIM_POST",
+	"SUPPORT_PROCESS_WORD",
 	/** A git credential asked by a session that is no channel agent in owner mode (ISS-765). */
 	"SUPPORT_GIT_NOT_OWNER_MODE",
 	/** A git credential asked for a repository other than the project's own (ISS-765). */
@@ -2384,6 +2385,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_ACT_DENIED: 403,
 	SUPPORT_PERMISSION_TALK: 400,
 	SUPPORT_INTERIM_POST: 400,
+	SUPPORT_PROCESS_WORD: 400,
 	SUPPORT_GIT_NOT_OWNER_MODE: 403,
 	SUPPORT_GIT_NOT_OWN_REPO: 403,
 	SUPPORT_CHECK_UNKNOWN: 404,

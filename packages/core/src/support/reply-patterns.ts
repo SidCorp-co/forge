@@ -5,6 +5,29 @@
 // database; no reply's words do.
 
 /**
+ * The words of our process a person in a users' room never reads (ISS-1561 6a, owner 2026-12-04): the
+ * release ledger, a record "taken", a verdict, the master, a landing, a branch, a commit, a session.
+ * Counted by the daily rule (`ledger_text`, which reads this inside `LEDGER_PATTERN`) and refused at the
+ * door in a users' room (`process-words.ts`); the technical thread is no users' room. In the subset
+ * Postgres and JavaScript both read: a letter class stands for the word boundary, and the words that
+ * are also a product's own ("Master CRM") are read only as the machinery's actor or name.
+ */
+const L = '(?:^|[^a-zà-ỹ0-9])'; // i18n-allow: the Vietnamese letters a word boundary stands for
+const R = '(?:$|[^a-zà-ỹ0-9])'; // i18n-allow: the Vietnamese letters a word boundary stands for
+export const PROCESS_WORDS_PATTERN = [
+  `${L}sổ\\s+phát\\s+hành${R}`, // i18n-allow: the Vietnamese phrasing being counted
+  `${L}ghi\\s+nhận${R}`, // i18n-allow: the Vietnamese phrasing being counted
+  `${L}bản\\s+ghi${R}`, // i18n-allow: the Vietnamese phrasing being counted
+  `${L}verdict${R}`,
+  `${L}landing${R}`,
+  `${L}commit${R}`,
+  `${L}phiên\\s+(?:làm\\s+việc|chạy|agent|master|xử\\s+lý)${R}`, // i18n-allow: the Vietnamese phrasing being counted
+  `${L}nhánh\\s+[a-z0-9]*[-_/][a-z0-9_/-]+`, // i18n-allow: the Vietnamese phrasing being counted
+  `${L}(?:hỏi|với|cho|bên|của|the|our)\\s+master${R}`, // i18n-allow: the Vietnamese phrasing being counted
+  `${L}master\\s+(?:đã|đang|sẽ|vừa|báo|nói|xác|trả|đọc|kiểm|bảo|said|has|is)${R}`, // i18n-allow: the Vietnamese phrasing being counted
+].join('|');
+
+/**
  * The phrases of a reply that opens on where it read, not on the outcome: the record the agent read, the
  * moment it read, a release's number (`0.14.0`, `v2.3`) or the release ledger. One source, read by
  * JavaScript and by Postgres alike (ARE: no word-boundary escapes, no lookaround), so the database counts
@@ -22,6 +45,7 @@ export const LEDGER_PATTERN = [
   'phiên\\s+bản\\s+[0-9]', // i18n-allow: the Vietnamese phrasing being counted
   'release\\s+ledger',
   'sổ\\s+release', // i18n-allow: the Vietnamese phrasing being counted
+  PROCESS_WORDS_PATTERN,
 ].join('|');
 
 /** A doubt about what the agent did not check, open or see: the line that is said once, last, and only where it changes what a person must do. */

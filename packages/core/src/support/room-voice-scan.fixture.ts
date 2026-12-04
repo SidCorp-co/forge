@@ -104,6 +104,11 @@ export const ALLOWED: readonly Allowed[] = [
     reason: 'the master-posts door: its refusals are read by the master that posts, never relayed',
   },
   {
+    file: 'support/process-words.ts',
+    reason:
+      'the refusal of a reply holding a word of our process, read by the agent that wrote it, never relayed',
+  },
+  {
     file: 'support/master-report.ts',
     reason: 'the refusal of a report no record backs, read by the master that posts, never relayed',
   },

@@ -26,6 +26,7 @@ import { readersOf, teamOnlyRoom } from './grants.js';
 import { interimPostRefusal } from './interim-post.js';
 import { no, type Outcome } from './outcome.js';
 import { permissionTalkRefusal } from './permission-talk.js';
+import { processWordRefusal } from './process-words.js';
 import { isCoreThread } from './rules.js';
 import { agreedFilingsIn, insertAction, type RoomRow, threadMembers } from './store.js';
 import { TOP_LEVEL } from './thread.js';
@@ -126,6 +127,8 @@ export async function screenForThread(
   if (talk) return talk;
   const interim = await interimPostRefusal(room, conversationId, thread, text, tool);
   if (interim) return interim;
+  const process = await processWordRefusal(room, conversationId, thread, text, tool);
+  if (process) return process;
   const filed = await agreedFilingsIn(room.id, thread);
   const verdict = await screenReplyAtDoor(door, {
     projectId: room.projectId,
