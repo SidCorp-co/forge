@@ -303,7 +303,9 @@ describe('the release replay counts the real replies against the owner’s compu
     expect(out.outcome?.report.verdict).toBe('pass');
     expect(out.reopened).toEqual(['owner-1534']);
     const reason = checks.get('run-1')?.reason ?? '';
-    expect(reason).toContain('reply rules breached over replies made on release 1.2.3 from its deploy');
+    expect(reason).toContain(
+      'reply rules breached over replies made on release 1.2.3 from its deploy',
+    );
     expect(reason).toContain('room room-b, rule ledger_text');
     expect(reason).not.toContain('room-a');
   });
