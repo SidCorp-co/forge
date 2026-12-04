@@ -12,6 +12,7 @@
     "attachments.option": "Option {letter}",
     "attachments.earlier": "Earlier",
     "attachments.page": "{side} page",
-    "attachments.pdf": "PDF"
+    "attachments.pdf": "PDF",
+    "attachments.picture": "Picture"
   }
 }

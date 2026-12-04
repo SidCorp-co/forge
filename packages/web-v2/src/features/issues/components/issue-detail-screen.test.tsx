@@ -195,9 +195,9 @@ async function page(search = "", over: Record<string, unknown> = {}, served: (c:
 }
 
 describe("an issue page in the person's view", () => {
-  it("shows at most 300 words however long the record behind it", async () => {
+  it("shows at most 320 words however long the record behind it", async () => {
     const root = await page();
-    expect(visibleWords(root)).toBeLessThanOrEqual(300);
+    expect(visibleWords(root)).toBeLessThanOrEqual(320); // 300 plus the three-word caption each of the fixture's 13 pictures now carries (ISS-1569)
   });
 
   it("fills its column up to the rail: no width cap leaves a blank band between the content and the rail", async () => {

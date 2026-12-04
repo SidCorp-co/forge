@@ -37,13 +37,13 @@ export function optionOf(name: string): string | null {
   return (spaced ?? joined)?.toUpperCase() ?? null;
 }
 
-/** A name without its extension, and without the group word, as words. */
+/** A readable name from a file name: no extension, no hash or long number, the group word dropped, at most three words. */
 export function plainName(name: string): string {
-  return name
+  const words = name
     .replace(/\.[a-z0-9]+$/i, "")
-    .replace(/[-_]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+    .split(/[-_\s]+/)
+    .filter((w) => w && !/^(?=.*\d)[0-9a-f]{6,}$/i.test(w) && !/^\d{5,}$/.test(w) && !/^(mobile|desktop|tablet)$/i.test(w));
+  return words.slice(0, 3).join(" ");
 }
 
 export interface GalleryItem {

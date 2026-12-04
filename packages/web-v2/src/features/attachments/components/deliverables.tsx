@@ -16,39 +16,31 @@ import { type DeliverableRow, type GalleryItem, galleryOf, kindOf, plainName, ty
 
 const sideWord = (t: Copy, side: Side) => t(`attachments.side.${side}`);
 
-/** A picture's label: the option it is, else its own name. */
-function labelOf(t: Copy, item: GalleryItem): string {
-  return item.option ? t("attachments.option", { letter: item.option }) : plainName(item.row.name);
+/** A picture's caption: what it is (its option, else a readable name from the file name), then its group. */
+function captionOf(t: Copy, item: GalleryItem): string {
+  const what = item.option ? t("attachments.option", { letter: item.option }) : plainName(item.row.name) || t("attachments.picture");
+  return item.side ? `${what} · ${sideWord(t, item.side)}` : what;
 }
 
-/** A picture's full name for the lightbox and a screen reader: the group and the label. */
-function fullNameOf(t: Copy, item: GalleryItem): string {
-  const label = labelOf(t, item);
-  return item.side ? `${sideWord(t, item.side)} · ${label}` : label;
-}
-
-/** `caption`: the label is drawn under the tile. A picture whose name says no option is named on hover and
- *  to a screen reader, not printed under every tile (a page of file names is the notebook it must not be);
- *  the folded earlier ones, opened on demand, print theirs. */
-function Tile({ item, onOpen, t, caption }: { item: GalleryItem; onOpen: () => void; t: Copy; caption: boolean }) {
+function Tile({ item, onOpen, t }: { item: GalleryItem; onOpen: () => void; t: Copy }) {
   const portrait = item.side === "mobile" || item.side === "tablet";
   return (
     <li className="min-w-0">
       <button type="button" onClick={onOpen} title={item.row.name} className="group block w-full min-w-0 text-left focus-visible:outline-none">
         <span className={`block overflow-hidden rounded-md border border-line bg-sunken transition-colors group-hover:border-line-strong group-focus-visible:shadow-focus ${portrait ? "aspect-3/5" : "aspect-16/10"}`}>
-          <AttachedImage src={coreFileUrl(item.row.url)} alt={fullNameOf(t, item)} name={item.row.name} className="size-full object-cover object-top" />
+          <AttachedImage src={coreFileUrl(item.row.url)} alt={captionOf(t, item)} name={item.row.name} className="size-full object-cover object-top" />
         </span>
-        {caption || item.option ? <span className="mt-1 block truncate text-12 text-muted">{labelOf(t, item)}</span> : null}
+        <span className="mt-1 line-clamp-2 block text-12 text-muted">{captionOf(t, item)}</span>
       </button>
     </li>
   );
 }
 
-function Grid({ items, open, t, wide, caption = false }: { items: GalleryItem[]; open: (item: GalleryItem) => void; t: Copy; wide: boolean; caption?: boolean }) {
+function Grid({ items, open, t, wide }: { items: GalleryItem[]; open: (item: GalleryItem) => void; t: Copy; wide: boolean }) {
   return (
     <ul className={`grid gap-3 ${wide ? "grid-cols-2 md:grid-cols-4" : "grid-cols-3 md:grid-cols-5"}`}>
       {items.map((item) => (
-        <Tile key={item.row.id} item={item} onOpen={() => open(item)} t={t} caption={caption} />
+        <Tile key={item.row.id} item={item} onOpen={() => open(item)} t={t} />
       ))}
     </ul>
   );
@@ -110,7 +102,7 @@ export function Deliverables({ rows, failed = false }: { rows: DeliverableRow[];
   const images = rows.filter((r) => kindOf(r) === "image");
   const gallery = galleryOf(images);
   const order = [...gallery.groups.flatMap((g) => g.items), ...gallery.earlier];
-  const lightbox: LightboxImage[] = order.map((i) => ({ id: i.row.id, name: fullNameOf(t, i), href: coreFileUrl(i.row.url) }));
+  const lightbox: LightboxImage[] = order.map((i) => ({ id: i.row.id, name: captionOf(t, i), href: coreFileUrl(i.row.url) }));
   const open = (item: GalleryItem) => setAt(order.indexOf(item));
   const viewer = viewerFiles(rows);
   const rest = rows.filter((r) => kindOf(r) === "other");
@@ -120,13 +112,12 @@ export function Deliverables({ rows, failed = false }: { rows: DeliverableRow[];
       <div className="grid gap-4">
         {gallery.groups.map((g) => (
           <div key={g.side ?? "all"} data-testid={`files-group-${g.side ?? "all"}`}>
-            {g.side ? <h3 className="mb-1.5 text-12-5 font-medium text-muted">{sideWord(t, g.side)}</h3> : null}
             <Grid items={g.items} open={open} t={t} wide={g.side === "desktop"} />
           </div>
         ))}
         {gallery.earlier.length > 0 ? (
           <Disclosure title={t("attachments.earlier")} count={gallery.earlier.length} testId="files-earlier">
-            <Grid items={gallery.earlier} open={open} t={t} wide={false} caption />
+            <Grid items={gallery.earlier} open={open} t={t} wide={false} />
           </Disclosure>
         ) : null}
       </div>

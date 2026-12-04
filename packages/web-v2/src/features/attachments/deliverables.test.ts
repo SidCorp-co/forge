@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type DeliverableRow, galleryOf, kindOf, optionOf, sideOf, viewerFiles } from "./deliverables";
+import { type DeliverableRow, galleryOf, kindOf, optionOf, plainName, sideOf, viewerFiles } from "./deliverables";
 
 const row = (name: string, createdAt = "2026-12-04T05:00:00Z", mime = "image/png"): DeliverableRow => ({ id: name, name, mime, size: 1, url: `/api/${name}`, createdAt });
 
@@ -17,6 +17,14 @@ describe("what a file is", () => {
     expect(optionOf("hphome-ui-options-mobile.html")).toBeNull();
     expect(sideOf("hphome-ui-options-mobile.html")).toBe("mobile");
     expect(sideOf("frame-login.png")).toBeNull();
+  });
+});
+
+describe("a readable name", () => {
+  it("drops the extension, a hash, a long number and the group word, and keeps three words", () => {
+    expect(plainName("login-screen-3fa9c2d1e7.png")).toBe("login screen");
+    expect(plainName("figcraft_frame_rooms_mobile_20261204.png")).toBe("figcraft frame rooms");
+    expect(plainName("qa-witness-evidence-screenshot-1.png")).toBe("qa witness evidence");
   });
 });
 

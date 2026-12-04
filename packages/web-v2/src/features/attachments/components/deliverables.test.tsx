@@ -11,10 +11,16 @@ describe("what an item delivers, on the page", () => {
   it("labels each picture by option and group, and folds the older ones", () => {
     renderWithQuery(<Deliverables rows={[row("option-a-mobile.png", NEW), row("option-b-mobile.png", NEW), row("option-a-desktop.png", NEW), row("frame-login.png", OLD)]} />);
     const mobile = screen.getByTestId("files-group-mobile");
-    expect(within(mobile).getByRole("heading", { name: "Mobile" })).toBeInTheDocument();
-    expect(within(mobile).getByAltText("Mobile · Option A")).toBeInTheDocument();
-    expect(within(screen.getByTestId("files-group-desktop")).getByAltText("Desktop · Option A")).toBeInTheDocument();
+    expect(within(mobile).getByText("Option A · Mobile")).toBeInTheDocument();
+    expect(within(screen.getByTestId("files-group-desktop")).getByText("Option A · Desktop")).toBeInTheDocument();
     expect(within(screen.getByTestId("files-earlier")).getByText("Earlier")).toBeInTheDocument();
+  });
+
+  it("captions every picture: a readable name with no extension or hash where its name says no option", () => {
+    renderWithQuery(<Deliverables rows={[row("login-screen-3fa9c2d1e7.png", NEW), row("a1b2c3d4e5f6.png", NEW)]} />);
+    expect(screen.getByText("login screen")).toBeInTheDocument();
+    expect(screen.getAllByRole("img")).toHaveLength(2);
+    expect(screen.getByText("Picture")).toBeInTheDocument();
   });
 
   it("draws nothing for no files, and says so once for a read that failed", () => {
