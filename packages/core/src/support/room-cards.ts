@@ -20,11 +20,7 @@ export const ROOM_ACT_CARDS = {
     situations: [
       {
         when: 'a message comes in',
-        do: "decide from its meaning which project it concerns (its head's `routing` before any guess) and what it needs, and record that with support.decide, one per message, a silence included",
-      },
-      {
-        when: "a message's head `routing` names a `threadProject`",
-        do: "that thread is the project's own, recorded on this room's binding: the message concerns that project, whatever name the person calls it by (an owner may say hphome for gwork); decide that project, and answer it or carry it to that project's master with support.ask_master, never silent",
+        do: "decide from its meaning which project it concerns (its head's `routing` before any guess) and what it needs, and record that with support.decide, one per message, a silence included; a head `routing.threadProject` is that project's own recorded thread, so the message concerns it whatever name the person uses (an owner may say hphome for gwork) and is answered or carried to its master with support.ask_master, never silent",
       },
       {
         when: 'a message is vague',
