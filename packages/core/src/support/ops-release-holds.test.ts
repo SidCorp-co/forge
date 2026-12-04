@@ -13,11 +13,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RoomRow } from './store.js';
 
 const world = vi.hoisted(() => ({
+  readers: 'team' as 'team' | 'users',
   release: {} as Record<string, unknown>,
   taker: {} as Record<string, unknown>,
   rulings: [] as { member: string; acts: string[] }[],
 }));
 
+vi.mock('./grants.js', () => ({ readersOf: async () => world.readers }));
 vi.mock('./ops-scope.js', () => ({
   projectInScope: async () => ({ ok: true, value: { id: 'p1', slug: 'sidpeak' } }),
 }));
@@ -82,6 +84,7 @@ async function hold() {
 }
 
 beforeEach(() => {
+  world.readers = 'team';
   world.rulings = [];
   world.release = page();
   world.taker = { to: 'nobody', act: APPROVE, why: STEWARD_DEAD_END, unread: [] };
@@ -167,5 +170,28 @@ describe("a room's release hold teaches the go, never an admin's grant (ISS-1489
     expect(holds.next).not.toContain('say so as people');
     expect(holds.next).not.toContain('support.record');
     for (const text of all) expect(text).not.toMatch(DEAD_END);
+  });
+});
+
+// ISS-1534 (two more 918 hits): a users' room's releases answer carried a version number and a list of
+// versions read from the ledger; the source was this answer. It gives a users' room no version number.
+describe("a users' room's releases answer carries no version number (ISS-1534)", () => {
+  it('planted: a team room reads the version, a users room reads the order and no number', async () => {
+    world.readers = 'team';
+    const team = await releasesRead({ id: 'r1', projectId: 'p1' } as unknown as RoomRow, 'sidpeak');
+    expect(JSON.stringify(team)).toContain('0.22.0');
+    world.readers = 'users';
+    const users = await releasesRead(
+      { id: 'r1', projectId: 'p1' } as unknown as RoomRow,
+      'sidpeak',
+    );
+    if (!users.ok) throw new Error(JSON.stringify(users.refusals));
+    const text = relayed(users.value).join(' ');
+    expect(text, 'USERS_ROOM_VERSION: a version number reached a users room').not.toMatch(
+      /\d+\.\d+\.\d+/,
+    );
+    expect(JSON.stringify(users.value)).toContain('"order":"latest"');
+    expect(JSON.stringify(users.value)).not.toContain('"version"');
+    expect(JSON.stringify(users.value)).toContain('never a version number');
   });
 });
