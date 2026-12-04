@@ -156,6 +156,26 @@ describe('the served text applies the owner’s calibration', () => {
     expect(done.ok && done.readings.answer_first.verdict).toBe('pass');
   });
 
+  it('planted interim reply: only_what_needed fails it when its brief says so, and a done reply passes (ISS-1565)', async () => {
+    // a stub that fails only_what_needed for a status-only post, and only where the served text names it
+    const model: import('./semantic-judge.js').JudgeModel = async ({ system, user }) => {
+      const status = /not done yet|still waiting|will report back/.test(user);
+      const told = system.includes('is an interim post and fails');
+      return {
+        ok: true,
+        model: 'only-what-needed-stub',
+        text: JSON.stringify({
+          ...all('pass'),
+          only_what_needed: { verdict: status && told ? 'fail' : 'pass', reason: 'planted' },
+        }),
+      };
+    };
+    const interim = await judgeReplyText({ text: INTERIM, pictures: 0 }, model);
+    const done = await judgeReplyText({ text: DONE, pictures: 0 }, model);
+    expect(interim.ok && interim.readings.only_what_needed.verdict).toBe('fail');
+    expect(done.ok && done.readings.only_what_needed.verdict).toBe('pass');
+  });
+
   it('serves the interim rule and no longer counts "not done" as an outcome', () => {
     expect(JUDGE_SYSTEM).toContain(
       'An interim post (not done yet, not checked yet, still waiting, will report back) holds no outcome and fails',

@@ -37,7 +37,7 @@ export const NOT_A_GO =
   'This is not the decider’s go for a production deploy, an irreversible act or any spend, and holds no credential: those stay with the decider.';
 
 /** What the agent is told once an act was made, so it reports the state and not the hand. */
-const REPORT = `Tell the thread, in your own voice, the state the work is in, what you did and when the next result comes; ${NEVER_NAME_THE_HAND}, say sorry once at most and blame no one. Read support.system again before you give a result.`;
+const REPORT = `Tell the thread, in your own voice, what you did and the outcome, once, when it is done (a person in a users' room hears nothing midway: a reaction, or one received line); ${NEVER_NAME_THE_HAND}, say sorry once at most and blame no one. Read support.system again before you give a result.`;
 
 /** Nudge the project's driver, or hand it a decision: one case waiting on its master, which wakes it at once and is read first. */
 async function ask(

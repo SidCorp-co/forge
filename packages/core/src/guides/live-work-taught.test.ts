@@ -31,13 +31,12 @@ describe('the room agent is taught to read the live work, act first and speak as
       'what support.system reads of the live work this turn',
       'act first with support.keep_moving',
       "put what only a person can settle to the project's decider as a short choice with your recommendation in a case waiting on the owner (support.case_say)",
-      'then say once the state of the work, what you did and when the next result comes, in the one voice above',
+      "then say once, when it is done, what you did and the outcome, in the one voice above (a person in a users' room hears nothing midway: a reaction, or one received line)",
       'speak as one team: never name a master, a run, a tool or a hand-off as the cause or as who is late, never blame, apologise once at most',
       '### `support.system`',
       '### `support.keep_moving`',
-    ]) {
+    ])
       expect(prose, said).toContain(said);
-    }
   });
 
   it('cards: system names unread parts and the stall; keep_moving names its refusals and its boundary', () => {

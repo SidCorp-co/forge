@@ -181,6 +181,6 @@ export function stallNoteOf(
   const lines = stalls.map((s, i) => `${i + 1}. ${s.what}, ${s.minutes} minutes: ${s.first}`);
   return {
     thread: last.thread,
-    note: `Work on this project has made no progress for ${SUPPORT_STALL_MINUTES} minutes or more.\n${lines.join('\n')}\nAct first with what each line names, read support.system again, then tell the thread once, in your own voice: the state of the work, what you did and when the next result comes; ${NEVER_NAME_THE_HAND}.`,
+    note: `Work on this project has made no progress for ${SUPPORT_STALL_MINUTES} minutes or more.\n${lines.join('\n')}\nAct first with what each line names, read support.system again, then tell the thread once, in your own voice: what you did and the outcome, once, when it is done (a person in a users' room hears nothing midway: a reaction, or one received line); ${NEVER_NAME_THE_HAND}.`,
   };
 }

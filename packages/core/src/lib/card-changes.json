@@ -1685,9 +1685,9 @@
     "by": "ISS-1535"
   },
   "support.keep_moving": {
-    "hash": "d5218a7307fc6010",
+    "hash": "81c1f4f5685648b1",
     "on": "2026-12-04",
-    "by": "ISS-1536"
+    "by": "ISS-1565"
   },
   "support.link": {
     "hash": "d3fcf711c0b0ffae",
@@ -1855,9 +1855,9 @@
     "by": "ISS-1536"
   },
   "support.system": {
-    "hash": "57f4e80ec778bbec",
+    "hash": "3039cfe9b1dc0cd1",
     "on": "2026-12-04",
-    "by": "ISS-1536"
+    "by": "ISS-1565"
   },
   "support.technical": {
     "hash": "15e7440756237c8e",

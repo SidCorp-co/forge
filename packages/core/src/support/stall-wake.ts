@@ -53,7 +53,7 @@ export function stallWakeNote(thread: string, slug: string, stalls: readonly Sta
     `Work on ${slug} has made no progress for ${SUPPORT_STALL_MINUTES} minutes or more, and no one asked you about it.`,
     lines.join('\n'),
     `Act first, in this thread (${thread}): make the act each line names, then read support.system again to see what it changed. Take an act only where the work still stands still after that read; one refused by name is read as what to do instead, never made again.`,
-    `Say nothing to anyone while the work moves again. Where what stands still is something only a person can settle, put it to the project's decider with support.ask_owner as a short choice with your recommendation, in plain words; where a person in a room is waiting on it, tell that thread once what state the work is in, what you did and when the next result comes, in your own voice; ${NEVER_NAME_THE_HAND}.`,
+    `Say nothing to anyone while the work moves again. Where what stands still is something only a person can settle, put it to the project's decider with support.ask_owner as a short choice with your recommendation, in plain words; where a person in a room is waiting on it, tell that thread once, when it is done, what you did and the outcome, in your own voice; ${NEVER_NAME_THE_HAND}.`,
   ].join('\n');
 }
 

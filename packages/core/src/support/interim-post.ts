@@ -4,10 +4,13 @@
 // stands ("not done yet", "not checked yet", "waiting on the team", "will report back") is refused
 // at the door by name, in a room the product's users read only: a team room and the technical
 // channel are no users' room, and a master's post never goes to one (`screen.ts`). The one thing a
-// midway post may do is ask a fact only the person holds, so a post that asks the reader anything
-// passes. The future-promise half is the reply screen's `no-empty-promise` rule
+// midway post may do is ask a fact only the person holds, ONCE: one question, and none asked already
+// in the thread since the person last wrote. A status beside a question is still a status. The future-promise half is the reply screen's `no-empty-promise` rule
 // (`messaging/text-rules.ts`), whose words this adds the status forms to, never replaces.
 
+import { and, desc, eq } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { supportActions } from '../db/schema-support.js';
 import { readersOf } from './grants.js';
 import { no, type Outcome } from './outcome.js';
 import { insertAction, type RoomRow } from './store.js';
@@ -48,17 +51,50 @@ const INTERIM: readonly RegExp[] = [
   ),
 ];
 
-/** A post that puts a question to the reader: the fact only they hold is asked, not an interim reported. */
-const ASKS_THE_READER = /[?？]/u;
-
-/** The words of the first interim status a post carries, or null where it carries none or asks. */
-export function interimPostIn(text: string): string | null {
-  if (ASKS_THE_READER.test(text)) return null;
+/** The sentences of a post, each with its closing mark: a question ends in a question mark. */
+const sentencesOf = (text: string): string[] => text.match(/[^.!?？\n]+[.!?？]*/gu) ?? [];
+const isQuestion = (sentence: string) => /[?？]\s*$/u.test(sentence.trim());
+const formIn = (text: string): string | null => {
   for (const form of INTERIM) {
     const found = form.exec(text);
     if (found) return found[0].trim();
   }
   return null;
+};
+
+/**
+ * The words of the first interim status a post carries, or null where it carries none. A question
+ * does not make a status an ask: a post whose statements report where the work stands is interim
+ * whatever it asks beside them ("not done yet, I will report back. Is that ok?"). The one exception is
+ * a question that is itself the fact only the reader holds, asked ONCE: a single question, and none
+ * asked already in this thread since the person last wrote (`askedSince`).
+ */
+export function interimPostIn(text: string, askedSince = 0): string | null {
+  const sentences = sentencesOf(text);
+  const statements = sentences.filter((x) => !isQuestion(x)).join(' ');
+  const questions = sentences.filter(isQuestion);
+  const stated = formIn(statements);
+  if (stated) return stated;
+  const asked = formIn(questions.join(' '));
+  if (asked && (questions.length > 1 || askedSince > 0)) return asked;
+  return null;
+}
+
+/** How many of its own posts in a thread already asked a question since the person last wrote there. */
+export async function questionsAskedSince(roomId: string, thread: string): Promise<number> {
+  const rows = await db
+    .select({ kind: supportActions.kind, input: supportActions.input })
+    .from(supportActions)
+    .where(and(eq(supportActions.roomId, roomId), eq(supportActions.thread, thread)))
+    .orderBy(desc(supportActions.createdAt), desc(supportActions.id))
+    .limit(40);
+  let asked = 0;
+  for (const row of rows) {
+    if (row.kind === 'message_in') break;
+    const text = (row.input as { text?: unknown } | null)?.text;
+    if (row.kind === 'reply' && typeof text === 'string' && /[?？]/u.test(text)) asked += 1;
+  }
+  return asked;
 }
 
 /**
@@ -74,9 +110,9 @@ export async function interimPostRefusal(
   tool: string,
 ): Promise<Outcome<never> | null> {
   if (tool !== 'reply') return null;
-  const quote = interimPostIn(text);
-  if (!quote) return null;
   if ((await readersOf(room)) !== 'users') return null;
+  const quote = interimPostIn(text, await questionsAskedSince(room.id, thread));
+  if (!quote) return null;
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,

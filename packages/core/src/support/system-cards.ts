@@ -19,7 +19,7 @@ export const SYSTEM_ACT_CARDS = {
       {
         when: 'someone asks where work stands, why nothing moved, or whether something is running',
         do: 'read support.system first and answer from it; a part named in `unread` was not read, so say you could not read it, never answer it from an earlier turn',
-        watch: `say the state of the work, what you did and when the next result comes; ${NEVER_NAME_THE_HAND}`,
+        watch: `say what you did and the outcome, once, when it is done (a person in a users' room hears nothing midway: a reaction, or one received line); ${NEVER_NAME_THE_HAND}`,
       },
       {
         when: 'a head or note hands you `stalls`: work that made no progress past the threshold',
@@ -60,7 +60,7 @@ export const SYSTEM_ACT_CARDS = {
       },
     ],
     practice: [
-      `Act first, then report once in your own voice: the state of the work, what you did, when the next result comes; ${NEVER_NAME_THE_HAND}.`,
+      `Act first, then report once, when it is done, in your own voice: what you did and the outcome; ${NEVER_NAME_THE_HAND}.`,
       'A question only a person can settle goes to the project’s decider as a short choice with your recommendation (support.case_say waiting on the owner, then support.ask_owner for that case), never left unasked.',
     ],
     example: {

@@ -5,7 +5,7 @@
 // release ledger and the latest deployment, errors on the live app, and what stands still. A part that
 // cannot be read is named in `unread` with why, never left out in silence and never answered stale.
 // What a record's words name an internal hand is made plain on the way (`room-read-words.ts`), and the
-// agent is told how to say it: the state of the work, what was done, when the next result comes.
+// agent is told how to say it: what was done and the outcome, once, when it is done.
 
 import type { MasterState } from '@forge/contracts/master-standing';
 import { SUPPORT_STALL_MINUTES, type SupportSystemRequest } from '@forge/contracts/support-system';
@@ -234,7 +234,7 @@ export async function systemRead(
       stalls: stalls ?? [],
       stallAfterMinutes: SUPPORT_STALL_MINUTES,
       unread,
-      say: `Say the state of the work, what you did and when the next result comes; ${NEVER_NAME_THE_HAND}. A part named in unread was not read: say you could not read it, never answer it from an earlier turn.`,
+      say: `Say what you did and the outcome, once, when it is done (a person in a users' room hears nothing midway: a reaction, or one received line); ${NEVER_NAME_THE_HAND}. A part named in unread was not read: say you could not read it, never answer it from an earlier turn.`,
     },
   };
 }

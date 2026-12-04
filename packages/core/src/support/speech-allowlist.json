@@ -451,8 +451,8 @@
   },
   {
     "file": "support/keep-moving.ts",
-    "text": "Tell the thread, in your own voice, the state the work is in",
-    "why": "outcome: told after the act is made and read again, once: the state, what was done and when the next result comes"
+    "text": "Tell the thread, in your own voice, what you did and the outcome, once, when it is done",
+    "why": "outcome: told after the act is made and read again, once: what was done and the outcome"
   },
   {
     "file": "support/stall.ts",

@@ -20,6 +20,22 @@ describe('interimPostIn', () => {
   });
 
   it.each([
+    // ISS-1565 c1 plants: a status with a patience question was let through by any "?"
+    'It is not done yet, I will report back. Is that ok?',
+    'Chưa xong, mình sẽ báo lại ạ. Anh đợi em chút nhé?', // i18n-allow: the Vietnamese interim post being policed
+    'Which store is the order from? Still checking the logs.',
+  ])('refuses the status with a question beside it %j', (text) => {
+    expect(interimPostIn(text)).not.toBeNull();
+  });
+
+  it('lets a fact only the person holds be asked once, and not twice in a post or a thread', () => {
+    const ask = 'Which store is the order from, as I am still checking it?';
+    expect(interimPostIn(ask)).toBeNull();
+    expect(interimPostIn(`${ask} And which day?`)).not.toBeNull();
+    expect(interimPostIn(ask, 1)).not.toBeNull();
+  });
+
+  it.each([
     'Order 1453760102901 was re-sent; press Sync again.',
     'Received, thank you.',
     'The supplier fixed it; it is live now.',

@@ -122,7 +122,7 @@ export const ROOM_SCENARIOS: readonly CardScenario[] = [
       'SidCRM room, sid-growth, 2026-12-02 02:43Z and 02:45Z: the decider and the owner asked; the agent read only the issue record (ISS-1516)',
     situation: 'the decider asks where the finished work is and why nothing moved',
     bad: 'chưa thấy bước nào đang chạy', // i18n-allow: a recorded room turn
-    good: 'read support.system, find the work stands still, wake it with support.keep_moving, then say the state of the work, what was done and when the next result comes',
+    good: 'read support.system, find the work stands still, wake it with support.keep_moving, then say what was done and the outcome, once, when it is done',
     teaches: [/support\.system/, /never answer it from an earlier turn/i],
   },
   {
