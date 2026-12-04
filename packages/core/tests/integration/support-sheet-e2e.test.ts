@@ -114,7 +114,7 @@ async function bindGoogle(agentAccess: 'all' | 'none'): Promise<void> {
 /** The range the last values call asked Google for. */
 const asked = () => {
   const last = google.filter((c) => c.url.includes('/values/')).at(-1);
-  return decodeURIComponent(String(last?.url.split('/values/')[1]).split('?')[0]);
+  return decodeURIComponent((last?.url.split('/values/')[1] ?? '').split('?')[0] ?? '');
 };
 
 type Acts = (args: Record<string, unknown>) => Promise<Record<string, unknown>>;
