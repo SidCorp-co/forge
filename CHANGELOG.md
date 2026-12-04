@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.925] - 2026-12-04
+
+A master's facts answered only by editing an old post now read edited, not silent
+
+### Fixed
+
+- **A master's facts that reach a room only as an edit now read `edited`, never `stayed_silent`.** The room agent is taught an edit corrects its own latest post within 10 minutes; new facts are a new post.
+
 ## [0.4.0-dev.924] - 2026-12-04
 
 Room agents speak once per case; masters hand facts, credentials survive re-mint

@@ -1,1 +1,0 @@
-**A master's facts that reach a room only as an edit now read `edited`, never `stayed_silent`.** The room agent is taught an edit corrects its own latest post within 10 minutes; new facts are a new post.
