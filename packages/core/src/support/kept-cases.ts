@@ -15,7 +15,7 @@ import {
   SUPPORT_KEPT_NOTE_MAX_ENTRIES,
   SUPPORT_KEPT_PREFIX,
 } from '@forge/contracts/support-keep';
-import { SUPPORT_PRECEDENT_PREFIX } from '@forge/contracts/support-master-ask';
+import { SUPPORT_PRECEDENT_PREFIX } from '@forge/contracts/support-master-tell';
 import { scrubLogText } from '@forge/observability';
 import { findRecords } from '../knowledge/index.js';
 import { logger } from '../lib/logger.js';
