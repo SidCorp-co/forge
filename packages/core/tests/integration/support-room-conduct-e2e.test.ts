@@ -10,7 +10,7 @@ import { projectDocumentSchema } from '../../src/project-config/schema.js';
 import { DEFAULT_GRANT, grantsOf } from '../../src/support/grants.js';
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
-import { reportKey } from '../helpers/master-report.js';
+import { reportKeyFor } from '../helpers/master-report.js';
 import { AgentWorld } from '../helpers/support-agent-world.js';
 import { code } from '../helpers/support-channel.js';
 
@@ -185,7 +185,7 @@ describe("a master's need goes to a door its own credential is accepted at", () 
     await setChannel(null);
     const asked = await w.hear(() => w.stand.say(w.stand.bob, 'is the prod log readable yet?'));
     const post = await api(w.owner, 'POST', `/api/projects/${w.projectId}/support/master-posts`, {
-      ...reportKey(),
+      ...(await reportKeyFor(w.projectId)),
       text: "I don't have permission to read the production logs yet.",
       rid: w.stand.rid,
       thread: asked.id,

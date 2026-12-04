@@ -9,7 +9,7 @@ vi.hoisted(() => {
 import { db } from '../../src/db/client.js';
 import { api, userToken } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
-import { reported } from '../helpers/master-report.js';
+import { reportedFor } from '../helpers/master-report.js';
 import { AgentWorld, agentBlock } from '../helpers/support-agent-world.js';
 import { type Act, code } from '../helpers/support-channel.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
@@ -37,8 +37,13 @@ let chat: StandInRocketChat;
 let owner = '';
 const CHECK = { name: 'morning-check', at: '01:30', ask: 'Read the supplier error counts today.' };
 
-const post = (body: unknown) =>
-  api(owner, 'POST', `/api/projects/${w.projectId}/support/master-posts`, reported(body));
+const post = async (body: unknown) =>
+  api(
+    owner,
+    'POST',
+    `/api/projects/${w.projectId}/support/master-posts`,
+    await reportedFor(w.projectId, body),
+  );
 const codeOf = (res: { body: unknown }) =>
   (res.body as { error?: { refusals?: { code: string }[] } }).error?.refusals?.[0]?.code;
 const topLines = (rid: string) => chat.linesIn(rid).filter((l) => !l.tmid);

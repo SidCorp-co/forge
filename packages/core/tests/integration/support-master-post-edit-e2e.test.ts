@@ -8,7 +8,7 @@ vi.hoisted(() => {
 
 import { api, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
-import { reported } from '../helpers/master-report.js';
+import { reportedFor } from '../helpers/master-report.js';
 import { AgentWorld, agentBlock } from '../helpers/support-agent-world.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 
@@ -37,8 +37,13 @@ const _PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
 
 const at = (projectId: string, messageId: string) =>
   `/api/projects/${projectId}/support/master-posts/${messageId}`;
-const post = (body: unknown) =>
-  api(owner, 'POST', `/api/projects/${w.projectId}/support/master-posts`, reported(body));
+const post = async (body: unknown) =>
+  api(
+    owner,
+    'POST',
+    `/api/projects/${w.projectId}/support/master-posts`,
+    await reportedFor(w.projectId, body),
+  );
 const edit = (messageId: string, text: string, token = owner, projectId = w.projectId) =>
   api(token, 'PATCH', at(projectId, messageId), { text });
 const remove = (messageId: string, token = owner, projectId = w.projectId) =>

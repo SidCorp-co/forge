@@ -15,7 +15,7 @@ import { editBotPost } from '../../src/support/post-edit-door.js';
 import { roomById } from '../../src/support/store.js';
 import { dropHeldTooLong, HELD_MESSAGE_MAX_AGE_MS } from '../../src/support/turn-retry.js';
 import { api } from '../helpers/api.js';
-import { addProjectMember, createTestUser, rows } from '../helpers/factories.js';
+import { addProjectMember, createTestRelease, createTestUser, rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld, type Turn } from '../helpers/support-world.js';
 
@@ -90,6 +90,10 @@ const roomId = async () => {
 
 beforeAll(async () => {
   await w.start();
+  // the releases its reports name: a report is one a record backs (ISS-1568)
+  for (const version of ['0.310.0', '0.311.0']) {
+    await createTestRelease(w.projectId, version, [], new Date());
+  }
   chat = w.chat as StandInRocketChat;
   // the owner's own group, as agenfold's: its agent answers him, and he is the binding's owner
   await w.bindTarget({
