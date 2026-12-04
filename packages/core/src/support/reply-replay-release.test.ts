@@ -279,6 +279,7 @@ describe('the release replay counts the real replies against the owner’s compu
     askOverLimit: 0,
     askWithoutRecommendation: 0,
     escalationPosts: 0,
+    placePosts: 0,
     coordinationPosts: 0,
     uninvestigatedOutcomes: 0,
     ...o,

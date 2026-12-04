@@ -91,6 +91,51 @@ const INTERNAL_CODES: readonly {
 ];
 
 /**
+ * Where a reader cannot follow a post (ISS-1567): a path on the box that wrote it, a `file://` link
+ * and a localhost address open nothing on a person's own device. One list for JavaScript and
+ * Postgres alike, in the subset both read (`support/reply-patterns.ts`: no word-boundary escape, no
+ * lookaround), so the screen refuses a post with the words the daily count reads. Group 1 is the
+ * place itself; the group before it only keeps a path off a longer word or a web address.
+ */
+const NOT_A_LINK = '[^\\s)\\]>"\']*';
+export const UNREACHABLE_PLACES: readonly { kind: string; source: string }[] = [
+  {
+    kind: 'box file path',
+    source: `(?:^|[^A-Za-z0-9_./:~-])((?:~|/(?:home|root|tmp|var|opt|usr|etc|mnt|srv|Users))/${NOT_A_LINK})`,
+  },
+  { kind: 'file link', source: `(?:^|[^A-Za-z0-9])(file://${NOT_A_LINK})` },
+  {
+    kind: 'localhost link',
+    source: `(?:^|[^A-Za-z0-9.-])((?:https?://(?:localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|\\[::1\\])(?::[0-9]+)?|(?:localhost|127\\.0\\.0\\.1):[0-9]+)(?:/${NOT_A_LINK})?)`,
+  },
+];
+
+/** The kinds of `UNREACHABLE_PLACES`: refused in any room, whoever reads it, for nobody can open one. */
+export const PLACE_KINDS: ReadonlySet<string> = new Set(UNREACHABLE_PLACES.map((p) => p.kind));
+
+/** The one pattern the database counts a post with: any of the places above (Postgres ARE). */
+export const UNREACHABLE_PLACE_PATTERN = UNREACHABLE_PLACES.map((p) => p.source).join('|');
+
+/** The way on a refusal of a place names: a link on the web base to the record the file is attached to. */
+export const PLACE_WAY_ON =
+  'To point at a file, attach it to its issue and link that record on the web base, [what it is](<base>/projects/<slug>/issues/<documentId>), never a box path, a file:// or a localhost address';
+
+/**
+ * `text` with each URL on the deployment's own web base blanked to spaces (ISS-1567): that link is the
+ * sanctioned way to point at a record, so the key or uuid in its path is no code shown. Only the own
+ * origin: a longer host (`base.evil.example`) or another site is read whole.
+ */
+export function withoutOwnLinks(text: string, webBase: string | undefined): string {
+  const base = webBase?.trim().replace(/\/+$/, '');
+  if (!base) return text;
+  const own = new RegExp(
+    `${base.replace(/[.*+?^$()|{}[\]\\]/g, '\\$&')}(?![A-Za-z0-9-]|\\.[A-Za-z0-9])(?:[/?#]${NOT_A_LINK})?`,
+    'gi',
+  );
+  return text.replace(own, (m) => ' '.repeat(m.length));
+}
+
+/**
  * The target of a link to one of Forge's own pages, written as a link with words of its own
  * (`[the release sign-off](https://forge.example/projects/shop/issues/<documentId>)`): the reader
  * sees the words and taps through, and never reads the target (ISS-1343). A bare address shows what
@@ -105,13 +150,15 @@ const shownOf = (text: string): string =>
 /**
  * The internal codes a text holds, each with the words that hold it, in the order of the kinds; an
  * issue key is one under `keyPrefixes` (`keyPrefixesOf`). A Forge link's target behind words of its
- * own is not read (`FORGE_LINK_TARGET`).
+ * own is not read (`FORGE_LINK_TARGET`), nor is a URL on the deployment's own `webBase`
+ * (`withoutOwnLinks`); a box path, a file link and a localhost link are read (`UNREACHABLE_PLACES`).
  */
 export function internalCodesIn(
   written: string,
   keyPrefixes: readonly string[],
+  webBase?: string,
 ): { kind: string; quote: string }[] {
-  const text = shownOf(written);
+  const text = shownOf(withoutOwnLinks(written, webBase));
   const found: { kind: string; quote: string }[] = [];
   const key = issueKeyRe(keyPrefixes);
   const kinds = key ? [{ kind: ISSUE_KEY, re: key }, ...INTERNAL_CODES] : INTERNAL_CODES;
@@ -121,12 +168,18 @@ export function internalCodesIn(
       found.push({ kind: named ? named(text, m.index, m[0].length) : kind, quote: m[0] });
     }
   }
+  for (const { kind, source } of UNREACHABLE_PLACES) {
+    for (const m of text.matchAll(new RegExp(source, 'gi'))) {
+      const quote = (m[1] as string).replace(/[.,;:!?]+$/, '');
+      if (!found.some((f) => f.quote === quote)) found.push({ kind, quote });
+    }
+  }
   return found;
 }
 
 /** The shape a post passes, said the same way by every refusal. */
 export const PLAIN_WORDS_SHAPE =
-  'Say it in plain words, with no issue key, MR or PR number, environment variable name, commit sha, room or thread id, uuid or credential word; an order number or a PO code such as PO001453760102901 may stay. Link a Forge item behind words of your own, [what it is](<base>/projects/<slug>/issues/<documentId>), never as a bare address';
+  'Say it in plain words, with no issue key, MR or PR number, environment variable name, commit sha, room or thread id, uuid or credential word; an order number or a PO code such as PO001453760102901 may stay. Point at a Forge record with a link on the web base, <base>/projects/<slug>/issues/<documentId>';
 
 /** The door for a product's own code read as an issue key, said by every refusal of one. */
 export const USER_FACING_CODES_DOOR =
@@ -137,13 +190,17 @@ export function internalCodeRefusals(
   text: string,
   where: string,
   keyPrefixes: readonly string[],
+  webBase?: string,
 ): MessageRefusal[] {
-  return internalCodesIn(text, keyPrefixes).map((c) => ({
+  return internalCodesIn(text, keyPrefixes, webBase).map((c) => ({
     rule: 'SUPPORT_INTERNAL_CODE',
     why: `${where}, and the message holds ${c.kind} "${c.quote}"`,
     quote: c.quote,
-    shape:
-      c.kind === ISSUE_KEY ? `${PLAIN_WORDS_SHAPE}. ${USER_FACING_CODES_DOOR}` : PLAIN_WORDS_SHAPE,
+    shape: PLACE_KINDS.has(c.kind)
+      ? PLACE_WAY_ON
+      : c.kind === ISSUE_KEY
+        ? `${PLAIN_WORDS_SHAPE}. ${USER_FACING_CODES_DOOR}`
+        : PLAIN_WORDS_SHAPE,
     example: 'Is the home page picture the one you approved last week?',
   }));
 }

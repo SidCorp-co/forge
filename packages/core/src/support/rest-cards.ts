@@ -46,7 +46,7 @@ export const SUPPORT_REST_CARDS = {
     practice: [
       'Read the thread first (`GET …/master-posts/threads/:thread`): post only on its own matter, and nothing the room agent or another master already said.',
       'A matter for the whole room goes in its report thread: name the room’s `reportThread` from the rooms read as `thread`, never an asker’s thread.',
-      'Attach the file to the issue first, then name its id in `attachments`.',
+      'Attach the file to the issue first, then name its id in `attachments`; a box path, file:// or localhost link is refused SUPPORT_INTERNAL_CODE, so link the record on the web base.',
     ],
     example: {
       text: 'The reorder fix is live in 1.31.1: a reorder right after checkout now shows this order.',

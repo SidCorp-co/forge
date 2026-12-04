@@ -155,7 +155,12 @@ async function speak(t: Turn): Promise<Spoken> {
     screen: async (segments) => {
       // no room shows an internal code in a question's thread (ISS-873): the same list the support screen refuses
       const codes = segments.flatMap((s) =>
-        internalCodeRefusals(s, "a question's thread is read by everyone in the room", keyPrefixes),
+        internalCodeRefusals(
+          s,
+          "a question's thread is read by everyone in the room",
+          keyPrefixes,
+          webBaseUrl(),
+        ),
       );
       if (codes.length > 0) return { ok: false, refusals: codes };
       return screenReplyAtDoor('chat-sync', {

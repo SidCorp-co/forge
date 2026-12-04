@@ -114,6 +114,7 @@ const ROOM = (over: Partial<RoomReplyMetrics> = {}): RoomReplyMetrics => ({
   askOverLimit: 0,
   askWithoutRecommendation: 0,
   escalationPosts: 0,
+  placePosts: 0,
   coordinationPosts: 0,
   uninvestigatedOutcomes: 0,
   ...over,

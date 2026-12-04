@@ -4,6 +4,7 @@ import {
   internalCodeRefusals,
   internalCodesIn,
   keyPrefixesOf,
+  UNREACHABLE_PLACE_PATTERN,
 } from './internal-codes.js';
 
 // ISS-1107: a token is an issue key only when its prefix is one Forge issues, never for its shape,
@@ -122,5 +123,92 @@ describe('internalCodesIn: a Forge link behind its own words (ISS-1343)', () => 
     expect(
       internalCodesIn('[the fix](https://git.example.co/shop/commit/30d310c)', prefixes),
     ).toEqual([{ kind: 'commit sha', quote: '30d310c' }]);
+  });
+});
+
+// ISS-1567: the gwork master's technical post named a path on its box and a file:// link the owner
+// could not open from the chat. A box path, a file link and a localhost link are internal text now;
+// the way on is the record's web link, and a URL on the deployment's own web base passes whole.
+describe('internalCodesIn: a place nobody in a room can open (ISS-1567)', () => {
+  const prefixes = keyPrefixesOf([], []);
+  const BOX = '/home/dev/forge-local-docs/ui-options/pick.html';
+  const FILE = 'file:///home/dev/forge-local-docs/ui-options/pick.html';
+  const LOCAL = 'http://127.0.0.1:8899/pick.html';
+  const kindsOf = (text: string, base?: string) =>
+    internalCodesIn(text, prefixes, base).map((c) => [c.kind, c.quote]);
+
+  it('planted red: a box path, a file link and a localhost link are each named', () => {
+    expect(kindsOf(`Mock-ups are at ${BOX} (or ${FILE}), served at ${LOCAL}.`)).toEqual([
+      ['box file path', BOX],
+      ['file link', FILE],
+      ['localhost link', LOCAL],
+    ]);
+  });
+
+  it.each([
+    ['~/notes/a.md', 'box file path'],
+    ['(see /tmp/judge/a.webm)', 'box file path'],
+    ['localhost:5173/projects', 'localhost link'],
+    ['http://localhost/app', 'localhost link'],
+    ['https://127.0.0.1:8443', 'localhost link'],
+  ])('reads %s', (text, kind) => {
+    expect(internalCodesIn(text, prefixes).map((c) => c.kind)).toEqual([kind]);
+  });
+
+  it('passes an ordinary web link, an order path, a word that holds localhost, and a plain slash', () => {
+    for (const text of [
+      'See https://example.com/home/news and https://shop.example/tmp/cart.',
+      'The localhost is where it runs, and a home/away match.',
+      'Use and/or, 24/7, 3/4 of /dev notes and the /api route.',
+    ]) {
+      expect(internalCodesIn(text, prefixes)).toEqual([]);
+    }
+  });
+
+  it('the refusal names the way on: the record’s web link', () => {
+    const [refusal] = internalCodeRefusals(`Open ${FILE}`, 'a post', prefixes);
+    expect(refusal?.rule).toBe('SUPPORT_INTERNAL_CODE');
+    expect(refusal?.shape).toMatch(/link that record on the web base/);
+  });
+
+  it('the database reads the same words: one Postgres-safe pattern, no lookaround or word escape', () => {
+    expect(UNREACHABLE_PLACE_PATTERN).not.toMatch(/\(\?<|\\b/);
+    const re = new RegExp(UNREACHABLE_PLACE_PATTERN, 'i');
+    expect([BOX, FILE, LOCAL].every((t) => re.test(`see ${t}`))).toBe(true);
+    expect(re.test('https://example.com/home/news')).toBe(false);
+  });
+});
+
+describe('internalCodesIn: a URL on the deployment’s own web base (ISS-1567)', () => {
+  const prefixes = keyPrefixesOf([], []);
+  const BASE = 'https://forge-dev.sidcorp.co';
+  const link = `${BASE}/projects/gwork/issues/ISS-351`;
+  const uuidLink = `${BASE}/projects/gwork/issues/62cf7301-4edc-41bc-835c-520ca58c5346`;
+
+  it('passes the link whole, key or uuid in its path, as a bare address and behind words', () => {
+    expect(internalCodesIn(`Open ${link} and ${uuidLink}.`, prefixes, BASE)).toEqual([]);
+    expect(internalCodesIn(`[the item](${link})`, prefixes, `${BASE}/`)).toEqual([]);
+  });
+
+  it('planted red: before the base is known the same post is refused, and a bare key beside the link still is', () => {
+    expect(internalCodesIn(`Open ${link}`, prefixes).map((c) => c.quote)).toContain('ISS-351');
+    expect(internalCodesIn(`Open ${link}, that is ISS-351.`, prefixes, BASE)).toEqual([
+      { kind: 'issue key', quote: 'ISS-351' },
+    ]);
+    expect(
+      internalCodesIn('Open 62cf7301-4edc-41bc-835c-520ca58c5346', prefixes, BASE).map(
+        (c) => c.kind,
+      ),
+    ).toContain('uuid');
+  });
+
+  it('reads another host, and a host that only starts with the base, whole', () => {
+    for (const other of [
+      'https://forge-dev.sidcorp.co.evil.example/projects/x/issues/ISS-351',
+      'https://git.example.co/projects/x/issues/ISS-351',
+      'https://forge-dev.sidcorp.com/projects/x/issues/ISS-351',
+    ]) {
+      expect(internalCodesIn(other, prefixes, BASE).map((c) => c.quote)).toContain('ISS-351');
+    }
   });
 });

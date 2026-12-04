@@ -30,7 +30,8 @@ import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { supportReplyVerdicts } from '../db/schema-support-verdicts.js';
-import { teamOnlyRoom } from './grants.js';
+import { UNREACHABLE_PLACE_PATTERN } from '../messaging/internal-codes.js';
+import { readCoordinationPosts } from './reply-coordination.js';
 import { readUninvestigatedOutcomes } from './reply-investigation.js';
 import {
   DECISION_PATTERN,
@@ -212,6 +213,8 @@ export interface ReplyRow {
   recommendations: number;
   /** The reply tells the person the matter was handed up or on (`ESCALATION_PATTERN`). */
   escalation: boolean;
+  /** The reply names a box path, a file link or a localhost link (`UNREACHABLE_PLACE_PATTERN`): a place nobody in a room can open (ISS-1567). */
+  place: boolean;
 }
 
 export interface RoomReplyMetrics {
@@ -237,6 +240,8 @@ export interface RoomReplyMetrics {
   /** Asks of a person with fewer recommendations than decisions, and replies that escalate in a users' room (ISS-1534). */
   askWithoutRecommendation: number;
   escalationPosts: number;
+  /** Posts naming a box path, a file link or a localhost link, which no reader can open (ISS-1567): none is allowed. */
+  placePosts: number;
   /** A master's words posted into this room, which the users read (ISS-1535): none is allowed. */
   coordinationPosts: number;
   /** Outcome posts with no tool-backed investigation in their turn (ISS-1535, `reply-investigation.ts`). */
@@ -304,6 +309,7 @@ export function roomReplyMetricsOf(
           (r) => r.decisions > 0 && r.recommendations < r.decisions,
         ).length,
         escalationPosts: rs.filter((r) => r.escalation).length,
+        placePosts: rs.filter((r) => r.place).length,
         coordinationPosts,
         uninvestigatedOutcomes: uninvestigated.get(room) ?? 0,
       };
@@ -321,6 +327,7 @@ export interface BarBreach {
     | 'ask_decisions'
     | 'ask_recommendation'
     | 'escalation_post'
+    | 'unreachable_place'
     | 'coordination_post'
     | 'no_investigation';
   detail: string;
@@ -381,6 +388,13 @@ export function barBreaches(rooms: readonly RoomReplyMetrics[]): BarBreach[] {
         room: m.room,
         rule: 'escalation_post',
         detail: `${m.escalationPosts} of ${m.replies} posts tell a person the matter was escalated, in a room the users read, which takes none: escalation goes through the case door`,
+      });
+    }
+    if (m.placePosts > 0) {
+      out.push({
+        room: m.room,
+        rule: 'unreachable_place',
+        detail: `${m.placePosts} of ${m.replies} posts name a box path, a file:// link or a localhost link, which no reader of the room can open: the record's web link is the way on`,
       });
     }
     if (m.coordinationPosts > 0) {
@@ -450,6 +464,7 @@ export async function readReplyRows(
       decisions: sql<number>`(select count(*)::int from regexp_matches(coalesce(${supportActions.input}->>'text', ''), ${DECISION_PATTERN}, 'g'))`,
       recommendations: sql<number>`(select count(*)::int from regexp_matches(coalesce(${supportActions.input}->>'text', ''), ${RECOMMENDATION_PATTERN}, 'gi'))`,
       escalation: sql<boolean>`coalesce(${supportActions.input}->>'text', '') ~* ${ESCALATION_PATTERN}`,
+      place: sql<boolean>`coalesce(${supportActions.input}->>'text', '') ~* ${UNREACHABLE_PLACE_PATTERN}`,
     })
     .from(supportActions)
     .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
@@ -476,40 +491,8 @@ export async function readReplyRows(
     decisions: r.decisions,
     recommendations: r.recommendations,
     escalation: r.escalation,
+    place: r.place,
   }));
-}
-
-/**
- * The rooms the users read where a master's words were posted over `[since, until)`, and how many
- * (ISS-1535). The master's post door refuses such a post by name (`master-post.ts`), so a row here is a
- * path that got round it: counted, never read, and named per room.
- */
-export async function readCoordinationPosts(
-  since: Date,
-  until: Date,
-  projectId?: string,
-): Promise<Map<string, number>> {
-  const rows = await db
-    .select({ room: supportRooms })
-    .from(supportActions)
-    .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
-    .where(
-      and(
-        eq(supportActions.tool, 'master_post'),
-        inArray(supportActions.kind, ['routed', 'announced']),
-        inArray(supportRooms.kind, [...USER_ROOM_KINDS]),
-        gte(supportActions.createdAt, since),
-        lt(supportActions.createdAt, until),
-        ...(projectId ? [eq(supportActions.projectId, projectId)] : []),
-      ),
-    );
-  const counts = new Map<string, number>();
-  for (const { room } of rows) {
-    // a channel agent's owner room is the team's: a master posts there by design
-    if (await teamOnlyRoom(room)) continue;
-    counts.set(room.rid, (counts.get(room.rid) ?? 0) + 1);
-  }
-  return counts;
 }
 
 /** Each user room's metrics over `[since, until)`. */

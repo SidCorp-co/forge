@@ -91,6 +91,7 @@ const row = (o: Partial<import('./reply-metrics.js').ReplyRow> = {}) => ({
   decisions: 0,
   recommendations: 0,
   escalation: false,
+  place: false,
   ...o,
 });
 
@@ -283,5 +284,15 @@ describe('per-room reply metrics and the computational rules (ISS-1534)', () => 
     expect(replyMetricsLine(replyMetricsOf({ ...base, rooms: broken }))).toContain(
       'room room-a, rule ledger_text',
     );
+  });
+});
+
+describe('a place nobody in a room can open (ISS-1567)', () => {
+  const rules = (o: Partial<ReturnType<typeof row>>) =>
+    barBreaches(roomReplyMetricsOf([row(o)])).map((b) => [b.room, b.rule]);
+
+  it('planted red: a post naming a box path, a file link or a localhost link is named unreachable_place', () => {
+    expect(rules({ place: true })).toEqual([['room-a', 'unreachable_place']]);
+    expect(rules({ place: false })).toEqual([]);
   });
 });

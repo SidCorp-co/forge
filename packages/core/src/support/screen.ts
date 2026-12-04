@@ -9,11 +9,14 @@
 import type { ProvenMessage } from '@forge/contracts/messaging';
 import { screened } from '../conversations/index.js';
 import { everyIssuePrefix } from '../issues/index.js';
+import { webBaseUrl } from '../lib/web-base-url.js';
 import { refusalsOf } from '../messaging/contract.js';
 import {
   ISSUE_KEY,
   internalCodesIn,
   keyPrefixesOf,
+  PLACE_KINDS,
+  PLACE_WAY_ON,
   PLAIN_WORDS_SHAPE,
   USER_FACING_CODES_DOOR,
 } from '../messaging/internal-codes.js';
@@ -83,10 +86,15 @@ export async function screenForThread(
   tool: string,
   sharedThread: string | null = null,
 ): Promise<Outcome<{ text: string; proof: ProvenMessage }>> {
-  const found = internalCodesIn(text, await keyPrefixesFor(room.projectId));
+  const found = internalCodesIn(text, await keyPrefixesFor(room.projectId), webBaseUrl());
+  // a box path, a file link and a localhost link open nothing for anyone in a room (ISS-1567): refused
+  // wherever the post goes, while the other codes are refused only where the reader may not see them
+  const places = found.filter((c) => PLACE_KINDS.has(c.kind));
   const barred =
-    found.length > 0 ? await codesBarredBecause(room, thread, tool, sharedThread) : null;
-  const codes = barred ? found : [];
+    found.length > places.length
+      ? await codesBarredBecause(room, thread, tool, sharedThread)
+      : null;
+  const codes = barred ? found : places;
   if (codes.length > 0) {
     await insertAction({
       roomId: room.id,
@@ -104,10 +112,14 @@ export async function screenForThread(
         ? ` To tell a room what came of work, hand its bot the facts: ${MASTER_TELL_DOOR}`
         : '';
     const ownCodes = codes.some((c) => c.kind === ISSUE_KEY) ? ` ${USER_FACING_CODES_DOOR}.` : '';
+    const onlyPlaces = codes.every((c) => PLACE_KINDS.has(c.kind));
+    const shape = onlyPlaces
+      ? `${PLACE_WAY_ON}.`
+      : `${PLAIN_WORDS_SHAPE}. Codes are shown only in a reply inside the thread of a team member who asked for the detail.${ownCodes}${codes.some((c) => PLACE_KINDS.has(c.kind)) ? ` ${PLACE_WAY_ON}.` : ''}`;
     return no(
       'SUPPORT_INTERNAL_CODE',
       '/text',
-      `nothing was posted: ${barred}, and the post holds ${codes.map((c) => `${c.kind} "${c.quote}"`).join(', ')}. ${PLAIN_WORDS_SHAPE}. Codes are shown only in a reply inside the thread of a team member who asked for the detail.${ownCodes}${viaBot}`,
+      `nothing was posted: ${barred ?? 'nobody in a room can open it'}, and the post holds ${codes.map((c) => `${c.kind} "${c.quote}"`).join(', ')}. ${shape}${viaBot}`,
     );
   }
   const talk = await permissionTalkRefusal(room, conversationId, thread, text, tool);

@@ -109,6 +109,24 @@ beforeAll(async () => {
     { kind: 'session' },
     { text: `Done. ${'All is in place. '.repeat(60)}` },
   );
+  // ISS-1567: a reply naming a box path, a file link and a localhost link (each a place nobody in a
+  // room can open) and a reply with an ordinary web link, which is none
+  const places: [string, string][] = [
+    ['t7', 'The mock-ups are in /home/dev/forge-local-docs/ui-options/a.html now.'],
+    ['t8', 'Open file:///home/dev/forge-local-docs/ui-options/a.html to see it.'],
+    ['t10', 'It runs at http://127.0.0.1:8899/index.html on my side.'],
+    ['t11', 'The page is https://example.com/home/news, see the part on prices.'],
+  ];
+  for (const [i, [thread, text]] of places.entries()) {
+    await put(
+      thread,
+      'message_in',
+      at(50 + i * 2),
+      { kind: 'member', key: `person-${thread}` },
+      { text: 'hi' },
+    );
+    await put(thread, 'reply', at(51 + i * 2), { kind: 'session' }, { text });
+  }
   // a master's post in the owner's room (`rid`) is the team's by design and counts nowhere
   await put(
     't3',
@@ -137,7 +155,7 @@ describe('the per-room reply figures are counted in the database (ISS-1534)', ()
     const rooms = await readRoomReplyMetrics(at(-1), at(60), w.projectId);
     const m = rooms.find((r) => r.room === rid);
     expect(m).toMatchObject({
-      replies: 10,
+      replies: 14,
       overLong: 2,
       p90Length: 700,
       images: 1,
@@ -151,6 +169,8 @@ describe('the per-room reply figures are counted in the database (ISS-1534)', ()
       askOverLimit: 1,
       askWithoutRecommendation: 1,
       escalationPosts: 1,
+      // three replies name a place no one can open; the ordinary web link is no place
+      placePosts: 3,
       // the owner's room takes a master's post by design
       coordinationPosts: 0,
     });
@@ -170,6 +190,7 @@ describe('the per-room reply figures are counted in the database (ISS-1534)', ()
       'ask_decisions',
       'ask_recommendation',
       'escalation_post',
+      'unreachable_place',
     ]);
     // length is read and never a rule: two replies over 600 characters, and neither is named
     expect(barBreaches(rooms).map((b) => b.rule)).not.toContain('over_long');
