@@ -1655,9 +1655,9 @@
     "by": "ISS-1588"
   },
   "support.feedback": {
-    "hash": "e2d2d96657ac3948",
-    "on": "2026-11-28",
-    "by": "ISS-1483"
+    "hash": "87f9f82ca2198ceb",
+    "on": "2026-12-04",
+    "by": "ISS-1592"
   },
   "support.file_text": {
     "hash": "a65d925c5a1fbbdf",
@@ -1790,14 +1790,14 @@
     "by": "ISS-1251"
   },
   "support.release_decision": {
-    "hash": "faa26b911032d02e",
-    "on": "2026-12-03",
-    "by": "ISS-1489"
+    "hash": "4bc87be83222e024",
+    "on": "2026-12-04",
+    "by": "ISS-1592"
   },
   "support.releases": {
-    "hash": "46137996260e1e4e",
+    "hash": "4a83196578302b0b",
     "on": "2026-12-04",
-    "by": "ISS-1532"
+    "by": "ISS-1592"
   },
   "support.render": {
     "hash": "4aa17dcbe9f68daf",
@@ -1820,9 +1820,9 @@
     "by": "ISS-1251"
   },
   "support.route": {
-    "hash": "d7bbd11ab52ee57b",
+    "hash": "a68171c1ef6f659a",
     "on": "2026-12-04",
-    "by": "ISS-1587"
+    "by": "ISS-1592"
   },
   "support.rule": {
     "hash": "72a69ccb206c9146",

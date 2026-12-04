@@ -351,7 +351,7 @@ describe('a release decider’s plain go in chat is recorded at once, never aske
     expect(guide).not.toContain('never approve or decide a draft yourself');
     expect(guide).toContain('support.release_decision');
     expect(guide).toContain(
-      'then your next reply gives what follows: what the release waits for now, read from support.releases',
+      'then your next reply gives what follows: live, not live yet, or when, read from support.releases',
     );
   });
 

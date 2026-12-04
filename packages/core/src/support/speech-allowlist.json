@@ -391,8 +391,13 @@
   },
   {
     "file": "support/work-cards.ts",
-    "text": "tell them where it stands, in p",
+    "text": "tell them that in plain words;",
     "why": "outcome, answer asked, or forbids telling it was handed on"
+  },
+  {
+    "file": "support/work-cards.ts",
+    "text": "tell the person only live, not",
+    "why": "outcome only (live, not live yet, or when); a reaction or one received line until then"
   },
   {
     "file": "support/work-cards.ts",
