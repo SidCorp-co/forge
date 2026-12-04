@@ -10,6 +10,7 @@
  * @direct-test-of packages/core/src/release-batch/releasing-recovery.ts
  * @direct-test-of packages/core/src/issues/release-claim.ts
  * @direct-test-of packages/core/src/release-batch/unclosed-hold.ts
+ * @direct-test-of packages/core/src/release-batch/run-ended.ts
  * @direct-test-of packages/core/src/release-batch/versions.ts
  * @direct-test-of packages/core/src/issues/release-hold-words.ts
  */
@@ -26,6 +27,7 @@ import {
 import { readRunFailure, shippedReleasesOf } from '../../src/pipeline/index.js';
 import { askQuestion } from '../../src/questions/index.js';
 import { finishReleaseBatch } from '../../src/release-batch/finish.js';
+import { runEnded } from '../../src/release-batch/run-ended.js';
 import { closeWorld, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import {
   addProjectMember,
@@ -140,6 +142,23 @@ describe('a release whose finish closed none of its roster ships awaiting live v
     `);
     expect(run?.status).toBe('completed');
     expect(run?.metadata.awaiting?.reason).toBe('awaiting live verdicts');
+    // the batch read says the same: shipped, with the reason beside it
+    const [row] = await rows<{
+      status: never;
+      releasedAt: Date | null;
+      finishedAt: Date | null;
+      metadata: Record<string, unknown>;
+    }>(sql`
+      SELECT status, release_released_at AS "releasedAt", finished_at AS "finishedAt", metadata
+        FROM pipeline_runs WHERE id = ${runId}
+    `);
+    const at = (v: unknown) => (v ? new Date(v as string) : null);
+    expect(
+      row && runEnded({ ...row, releasedAt: at(row.releasedAt), finishedAt: at(row.finishedAt) }),
+    ).toMatchObject({
+      state: 'shipped',
+      reason: 'awaiting live verdicts',
+    });
     expect(await fx.stored(asked)).toMatchObject({
       status: 'awaiting_release',
       claim: null,
