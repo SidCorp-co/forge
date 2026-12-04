@@ -35,7 +35,7 @@ export const SUPPORT_REST_CARDS = {
         when: 'a release line, a release check or other report goes in a team room’s thread',
         do: 'name it with `report`: "release <version>" of a release of this project, or "daily review <date>" of a day it fired; it updates only your own earlier post of that report',
         watch:
-          'a `report` no record backs is refused SUPPORT_MASTER_POST_NOT_A_REPORT, and any post in a thread a member wrote in SUPPORT_MASTER_POST_MEMBER_THREAD, naming master-tells: a master answers no one in a room',
+          'a `report` no record backs is refused SUPPORT_MASTER_POST_NOT_A_REPORT, and any post in a thread a member wrote in, your project’s own thread of an operations room included, SUPPORT_MASTER_POST_MEMBER_THREAD, naming master-tells: master-posts is a team-only report that holds only until a member writes in, and master-tells is how anything a member reads is told',
       },
       {
         when: 'your post landed in the wrong thread',

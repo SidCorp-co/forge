@@ -435,6 +435,9 @@ async function postAtTop(
     if (!report.ok) return report;
     to = report.value;
   }
+  // the project's own thread of an operations room is a member's too once one writes in it (ISS-1568):
+  // the words are then the room agent's, the same refusal a named thread a member wrote in takes
+  if (await memberWroteIn(room.id, to)) return memberThreadRefusal(room.rid, to);
   const posted = await postInThread({
     room,
     thread: to,

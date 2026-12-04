@@ -165,6 +165,44 @@ describe("a master's post in the shared operations room (ISS-934)", () => {
     expect(refusalOf(keyed)?.detail).not.toContain('top level of');
     expect(chat.linesIn(chat.rid).length).toBe(before);
   });
+
+  // ISS-1568 c1 (judge k923): the project's own thread took a master's report 201 after a member wrote in
+  // it; the words there are the room agent's, so master-posts refuses it whether the thread is named or not.
+  // Last in this block: the tests above post in THREAD, which a member writing in ends for them.
+  it('refuses the project’s own thread once a member wrote in it, named or not, posting nothing', async () => {
+    const [home] = await roomsOfProject(w.projectId);
+    const conversation = await openConversation({
+      adapter: 'rocketchat',
+      externalId: `seed-own-${THREAD}`,
+      shape: 'group',
+      projectId: w.projectId,
+      title: 'Support thread',
+    });
+    await insertAction({
+      roomId: String(home?.id),
+      projectId: w.projectId,
+      conversationId: conversation.id,
+      thread: THREAD,
+      kind: 'message_in',
+      actorKind: 'member',
+      actorKey: 'someone',
+      tool: null,
+      input: { text: 'synthetic' },
+    });
+    const before = chat.linesIn(chat.rid).length;
+    for (const body of [
+      { text: REVIEW, thread: THREAD },
+      { text: REVIEW, rid: chat.rid },
+      { text: REVIEW },
+    ]) {
+      const res = await post(body);
+      expect(refusalOf(res)?.code, JSON.stringify(res.body)).toBe(
+        'SUPPORT_MASTER_POST_MEMBER_THREAD',
+      );
+      expect(refusalOf(res)?.detail).toContain('master-tells');
+    }
+    expect(chat.linesIn(chat.rid).length).toBe(before);
+  });
 });
 
 // ISS-1242: Forge-Communicate is bound by forge alone, and a second binding naming its rid is refused

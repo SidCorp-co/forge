@@ -1,0 +1,1 @@
+**master-posts now refuses the project's own operations-room thread once a member wrote in it.** The refusal names master-tells; the dispatch guide, card, pass note and master skill say a thread takes a report only until a member writes in.

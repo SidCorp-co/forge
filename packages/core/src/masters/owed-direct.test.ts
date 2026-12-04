@@ -126,7 +126,11 @@ describe('masterWork under direct mode: the pass is told to build, not to dispat
       expect(nudge).toContain('(Telling a room what came of it)');
       // ISS-1568: master-posts is a team-only report, never an answer, a result or a need
       expect(nudge).toContain('only a team-only report, never an answer, a result or a need');
-      expect(nudge).toContain('no member wrote in the thread');
+      // judge k923: it holds only until a member writes in, the operations-room thread included
+      expect(nudge).toContain(
+        "only until a member writes in the thread, your project's own thread of an operations room included: from then master-tells is how anything a member reads is told",
+      );
+      expect(nudge).not.toContain('no member wrote in the thread');
       // ISS-1466: a users' room is told through its bot, never by the master's own words
       expect(nudge).toContain('support/master-tells -X POST');
       expect(nudge).toContain('you hand its bot the facts');

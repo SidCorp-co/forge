@@ -347,9 +347,15 @@ describe("the dispatch guide teaches a master to tell a users' room through the 
     expect(prose).toContain(
       'Answers, results and needs go through `master-tells` and `technical-needs`, never `master-posts`.',
     );
+    // judge k923: the operations-room thread holds a report only until a member writes in
     expect(prose).toContain(
-      'Master-posts is a team-only report: it takes a thread or room no member wrote in',
+      'Master-posts is a team-only report, and a thread takes it only until a member writes in',
     );
+    expect(prose).toContain(
+      'the first member message there ends it; from then the thread is refused',
+    );
+    expect(prose).toContain('`master-tells` is how anything a member reads is told');
+    expect(prose).not.toContain("it takes a thread or room no member wrote in (a room's report thread, your project's own thread");
     expect(prose).toContain('`SUPPORT_MASTER_POST_MEMBER_THREAD` whatever `report` it names');
   });
 
@@ -381,7 +387,7 @@ describe('the forge-master runner skill teaches master-posts as a team-only repo
   ).replace(/\s+/g, ' ');
   it('says answers, results and needs never go through master-posts', () => {
     expect(skill).toContain(
-      '`support/master-posts` is only a team-only report (release check, daily review) in a thread no member wrote in',
+      '`support/master-posts` is only a team-only report (release check, daily review), and a thread takes it only until a member writes in, your project\'s own operations-room thread included; anything a member reads is told with `master-tells`',
     );
   });
 });
