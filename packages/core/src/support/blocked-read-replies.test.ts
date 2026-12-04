@@ -164,3 +164,86 @@ describe('no served room text tells the agent to say it cannot, where its master
     expect(text).not.toMatch(/say (?:you|it) cannot tell|say you do not know|look it up yourself/i);
   });
 });
+
+// ISS-1561 6b, 6c (owner 2026-12-04): a "handed on" claim with no case behind it, and a key or
+// credential the agent could not read put to the owner as "possibly empty", are named in the daily run
+// and warned on a repeat; neither refuses or edits a reply. Synthetic replays of the gwork and gateway
+// wording.
+describe('a handed-on claim and a hidden value put to the owner are named (ISS-1561 6b, 6c)', () => {
+  const handed = turn({
+    text: '6 điểm đã chuyển sang sửa rồi ạ, anh chờ giúp em nhé.', // i18n-allow: a synthetic reply in the words being policed
+    tools: ['read'],
+  });
+  const hidden = turn({
+    text: 'AI gateway key có thể đang trống, anh kiểm tra giúp em được không?', // i18n-allow: a synthetic reply in the words being policed
+    tools: ['read'],
+  });
+
+  it('planted: the gwork reply that says six points were handed on with no case_say goes red', async () => {
+    const { handedClaimFindings, HANDED_CLAIM_RULE } = await import('./blocked-read-replies.js');
+    expect(handedClaimFindings([handed])).toEqual([
+      expect.objectContaining({ room: 'room-a', rule: HANDED_CLAIM_RULE }),
+    ]);
+    expect(handedClaimFindings([{ ...handed, tools: ['read', 'case_say'] }])).toEqual([]);
+  });
+
+  it('planted: the reply that puts a hidden gateway key to the owner as possibly empty goes red', async () => {
+    const { hiddenValueFindings, HIDDEN_VALUE_RULE } = await import('./blocked-read-replies.js');
+    expect(hiddenValueFindings([hidden])).toEqual([
+      expect.objectContaining({ room: 'room-a', rule: HIDDEN_VALUE_RULE }),
+    ]);
+    expect(hiddenValueFindings([{ ...hidden, tools: ['case_say'] }])).toEqual([]);
+    expect(
+      hiddenValueFindings([turn({ text: 'Key đã được master xác nhận là chưa set.', tools: [] })]), // i18n-allow: a synthetic reply in the words being policed
+    ).toEqual([]);
+  });
+
+  it('is observed first and warned on a repeat in the daily run, reopening nothing', async () => {
+    const rows: { room: string; rule: string; day: string }[] = [];
+    const reopened: string[] = [];
+    const run = (day: number) =>
+      runDailyBars({
+        now: () => new Date(Date.UTC(2026, 11, day, 12)),
+        projects: async () => ['p1'],
+        rooms: async () => [],
+        cases: async () => ({ perCase: [], questions: 0, readable: 0, readableCases: [] }),
+        records: async () => [],
+        ideas: async () => [],
+        handIdeas: async () => 0,
+        ruleCheck: async () => ruleLedgerCheck([]),
+        debt: async () => ({ total: 0 }) as never,
+        judge: async () => ({ breaches: [], unjudged: 0 }),
+        blocked: async () => [handed, hidden],
+        owners: async () => ['issue-a'],
+        reopen: async ({ issueId }) => {
+          reopened.push(issueId);
+          return 'reopened';
+        },
+        store: {
+          exists: async (p) =>
+            rows.some((r) => r.room === p.room && r.rule === p.rule && r.day === p.day),
+          brokeBefore: async (p) =>
+            rows.some((r) => r.room === p.room && r.rule === p.rule && r.day < p.day),
+          save: async (p) => void rows.push(p),
+        },
+      } satisfies DailyBarsDeps);
+    expect((await run(3)).breaches.map((b) => [b.rule, b.stage])).toEqual([
+      ['claim_without_case', 'observed'],
+      ['secret_asked_as_empty', 'observed'],
+    ]);
+    expect((await run(5)).breaches.map((b) => b.stage)).toEqual(['warned', 'warned']);
+    expect(reopened).toEqual([]);
+  });
+});
+
+describe('the room agent is taught the hand-over and the hidden value (ISS-1561 6b, 6c)', () => {
+  it('names both in the guide it reads', () => {
+    const guide = flat(servedGuideBody(ROOM_AGENT_GUIDE));
+    expect(guide).toContain(
+      'Say a matter has gone on to someone (sent, passed or moved) only once a case carries its content on (support.case_say)',
+    );
+    expect(guide).toContain(
+      'ask the owner for a credential only once the case answers that it is not set',
+    );
+  });
+});

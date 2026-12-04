@@ -33,6 +33,10 @@ import {
   BLOCKED_READ_RULE,
   type BlockedReadTurn,
   blockedReadFindings,
+  HANDED_CLAIM_RULE,
+  HIDDEN_VALUE_RULE,
+  handedClaimFindings,
+  hiddenValueFindings,
   readBlockedReadTurns,
 } from './blocked-read-replies.js';
 import {
@@ -86,6 +90,8 @@ export type DailyRule =
   | typeof IDEA_RULE
   | typeof RULE_CARD_RULE
   | typeof BLOCKED_READ_RULE
+  | typeof HANDED_CLAIM_RULE
+  | typeof HIDDEN_VALUE_RULE
   | SemanticRule;
 type Stage = (typeof REPLY_BAR_STAGES)[number];
 /**
@@ -102,7 +108,11 @@ const OBSERVE_ONLY: ReadonlySet<DailyRule> = new Set<DailyRule>([
  * The rules that observe the first time and warn on a repeat (REQ-117: observe, warn, reopen), and
  * reopen nothing until their owner's rule says when (ISS-1561: a "cannot" after a blocked read).
  */
-const WARN_ON_REPEAT: ReadonlySet<DailyRule> = new Set<DailyRule>([BLOCKED_READ_RULE]);
+const WARN_ON_REPEAT: ReadonlySet<DailyRule> = new Set<DailyRule>([
+  BLOCKED_READ_RULE,
+  HANDED_CLAIM_RULE,
+  HIDDEN_VALUE_RULE,
+]);
 export interface DailyBreach {
   room: string;
   rule: DailyRule;
@@ -322,9 +332,7 @@ export async function runDailyBars(deps: DailyBarsDeps = {}): Promise<DailyBarsO
         ...(debt ? [debt] : []),
         ...(quoted ? [quoted] : []),
         ...ideaFindings(ideas),
-        ...blockedReadFindings(
-          await (deps.blocked ?? readBlockedReadTurns)(projectId, since, until),
-        ),
+        ...(await roomTurnFindings(projectId)),
       ];
       if (ideas.length > 0) await (deps.handIdeas ?? handIdeasOwed)(ideas);
       await keep(projectId, found);
@@ -352,6 +360,15 @@ export async function runDailyBars(deps: DailyBarsDeps = {}): Promise<DailyBarsO
   return out;
 
   /** Records each finding not yet kept for today; a repeat of a reply bar reopens the owners first. */
+  async function roomTurnFindings(projectId: string): Promise<DailyBreach[]> {
+    const turns = await (deps.blocked ?? readBlockedReadTurns)(projectId, since, until);
+    return [
+      ...blockedReadFindings(turns),
+      ...handedClaimFindings(turns),
+      ...hiddenValueFindings(turns),
+    ] as DailyBreach[];
+  }
+
   async function keep(projectId: string, found: DailyBreach[]): Promise<void> {
     for (const b of found) {
       const key = { projectId, room: b.room, rule: b.rule, day };

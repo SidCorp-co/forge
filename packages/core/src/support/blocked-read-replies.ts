@@ -100,3 +100,58 @@ export async function readBlockedReadTurns(
     );
   return rows;
 }
+
+/** The rule a "handed on" claim no recorded case backs is named under (ISS-1561 6b). */
+export const HANDED_CLAIM_RULE = 'claim_without_case';
+/** The rule a value the agent could not read, put to the owner as "possibly empty", is named under (ISS-1561 6c). */
+export const HIDDEN_VALUE_RULE = 'secret_asked_as_empty';
+
+// "forwarded", "handed it on", "passed on": a claim that the matter
+// went to someone, which only a recorded case or hand-over (`support.case_say`) makes true.
+const HANDED =
+  /\b(?:forwarded|handed(?:\s+(?:it\s+)?(?:on|over|off))?|passed\s+(?:it\s+)?on)\b|(?:đã|đang)\s+(?:chuyển|gửi|giao)\b/iu; // i18n-allow: the Vietnamese words a room writes
+// a credential or key said to be "possibly empty / not set", put to the owner to check
+const POSSIBLY_EMPTY =
+  /(?:có\s+thể|không\s+rõ|chưa\s+rõ|possibly|maybe|might\s+be|may\s+be)[^.\n]{0,60}(?:trống|rỗng|chưa\s+(?:điền|có|set)|empty|blank|unset|not\s+set)/iu; // i18n-allow: the Vietnamese words a room writes
+const A_SECRET_VALUE = /\b(?:keys?|tokens?|credentials?|secrets?|gateway|api)\b|khóa|mật\s+khẩu/iu; // i18n-allow: the Vietnamese words a room writes
+
+const unbacked = (t: BlockedReadTurn): boolean =>
+  !t.masterAnswered && !t.tools.some((x) => CASE_TOOLS.includes(x));
+
+/** Whether a reply claims the matter was handed on. */
+export const claimsHandedOn = (text: string): boolean => HANDED.test(text);
+/** Whether a reply puts a key or credential to the owner as possibly empty. */
+export const asksOwnerAboutHiddenValue = (text: string): boolean =>
+  POSSIBLY_EMPTY.test(text) && A_SECRET_VALUE.test(text);
+
+function perRoom(
+  turns: readonly BlockedReadTurn[],
+  rule: string,
+  says: (text: string) => boolean,
+  what: string,
+): { room: string; rule: string; detail: string }[] {
+  const counts = new Map<string, number>();
+  for (const t of turns) {
+    if (!unbacked(t) || !says(t.text)) continue;
+    counts.set(t.room, (counts.get(t.room) ?? 0) + 1);
+  }
+  return [...counts].map(([room, n]) => ({ room, rule, detail: `${n} reply(ies) ${what}` }));
+}
+
+/** The rooms where a reply said it handed the matter on with no recorded case behind it, one finding per room. */
+export const handedClaimFindings = (turns: readonly BlockedReadTurn[]) =>
+  perRoom(
+    turns,
+    HANDED_CLAIM_RULE,
+    claimsHandedOn,
+    'claimed the matter had gone on with no support.case_say behind it; that is true once a case carries the content on, and the reply says it after',
+  );
+
+/** The rooms where a reply put a key or credential it could not read to the owner as "possibly empty". */
+export const hiddenValueFindings = (turns: readonly BlockedReadTurn[]) =>
+  perRoom(
+    turns,
+    HIDDEN_VALUE_RULE,
+    asksOwnerAboutHiddenValue,
+    'put a key or credential it could not read to the owner as possibly empty; ask in a case (support.case_say), answer with what came back, and ask the owner for a credential only once the case says it is not set',
+  );
