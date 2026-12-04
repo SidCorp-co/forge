@@ -1,0 +1,1 @@
+**A release no longer closes an issue that has no acceptance criteria.** The close is refused as CLOSE_NO_CRITERIA, naming the issue and how to give it criteria, and it stays at awaiting_release; a holder's close is refused the same way.

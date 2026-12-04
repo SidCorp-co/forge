@@ -41,6 +41,7 @@ export async function liveUnmetFault(
   byRelease: boolean,
 ): Promise<GuardFault | null> {
   const live = await listCriteria(ctx.executor, ctx.issue.id);
+  if (live.length === 0) return noCriteriaFault(ctx, byRelease);
   const routes = await criterionRoutesOf(
     live.map((c) => c.id),
     ctx.executor,
@@ -111,6 +112,29 @@ export async function liveUnmetFault(
       to: ctx.to,
       unmet: list.map(([criterion, why]) => ({ criterion, why })),
       pending,
+      byRelease,
+    },
+  };
+}
+
+/**
+ * "Every live criterion passed" is vacuously true of none (ISS-1583: a release closed two issues
+ * that had no criteria), so a close of an issue with no live criterion is refused by name, from
+ * every route this guard serves, and the issue stays where it is.
+ */
+function noCriteriaFault(ctx: GuardContext, byRelease: boolean): GuardFault {
+  const id = ctx.issue.id;
+  const who = byRelease
+    ? 'this release does not close it, and it waits at `awaiting_release`'
+    : 'this close is refused';
+  return {
+    code: 'CLOSE_NO_CRITERIA',
+    detail: `an issue closes only when its criteria are met, and issue ${id} has no live acceptance criterion, so nothing could be met: ${who}. The way on: give it criteria from the run holding it (\`PUT /api/issues/${id}/criteria\` { "criteria": [{ "statement": "<what a person can check>" }, …] }), judge each on the running build (\`POST /api/issues/${id}/verdicts\`), and close again.`,
+    details: {
+      from: ctx.from,
+      to: ctx.to,
+      liveCriteria: 0,
+      route: `PUT /api/issues/${id}/criteria`,
       byRelease,
     },
   };

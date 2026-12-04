@@ -70,6 +70,8 @@ export const ISSUE_TRANSITION_REFUSAL_CODES = [
 	"CLOSE_LIVE_CRITERION_UNMET",
 	/** A close of an issue whose criteria text holds words and no live criterion was read from it (ISS-1380). */
 	"CLOSE_CRITERIA_TEXT_UNREAD",
+	/** A close of an issue with no live criterion: nothing could be met, so a vacuous pass is refused (ISS-1583). */
+	"CLOSE_NO_CRITERIA",
 	/** `unmet` on a move whose target is not `closed`: only a close moves criteria out. */
 	"UNMET_NOT_APPLICABLE",
 	/** A holder's close of an issue that ships, with no release note recorded on it (ISS-1293). */

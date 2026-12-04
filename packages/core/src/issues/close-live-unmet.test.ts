@@ -8,12 +8,12 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('./criteria/store.js', () => ({
-  listCriteria: vi.fn(async () => [
-    { id: 'c1', n: 1, latest: { verdict: 'maybe', createdAt: '2030-01-01T00:00:00Z' } },
-    { id: 'c2', n: 2, latest: { verdict: 'pass', createdAt: '2030-01-01T00:00:00Z' } },
-  ]),
-}));
+const rows = vi.hoisted(() => ({ live: [] as unknown[] }));
+vi.mock('./criteria/store.js', () => ({ listCriteria: vi.fn(async () => rows.live) }));
+const MIXED = [
+  { id: 'c1', n: 1, latest: { verdict: 'maybe', createdAt: '2030-01-01T00:00:00Z' } },
+  { id: 'c2', n: 2, latest: { verdict: 'pass', createdAt: '2030-01-01T00:00:00Z' } },
+];
 vi.mock('./design-record.js', () => ({ criterionRoutesOf: vi.fn(async () => new Map()) }));
 vi.mock('./record-events/decision-read.js', () => ({ reasonedDecisionsOn: vi.fn(async () => []) }));
 vi.mock('./release-evidence.js', () => ({ reopenedAtOf: vi.fn(async () => new Map()) }));
@@ -28,7 +28,23 @@ const ctx = {
 } as never;
 
 describe('liveUnmetFault', () => {
+  it('refuses a close of an issue with no live criterion, by release or by the holder', async () => {
+    rows.live = [];
+    for (const byRelease of [true, false]) {
+      const fault = await liveUnmetFault(ctx, new Set(), byRelease);
+      expect(fault?.code).toBe('CLOSE_NO_CRITERIA');
+      expect(fault?.detail).toContain('no live acceptance criterion');
+      expect(fault?.detail).toContain('PUT /api/issues/i1/criteria');
+    }
+  });
+
+  it('lets an issue whose one live criterion passed close', async () => {
+    rows.live = [MIXED[1]];
+    expect(await liveUnmetFault(ctx, new Set(), true)).toBeNull();
+  });
+
   it('holds a verdict kind it has never heard of, and names it', async () => {
+    rows.live = MIXED;
     const fault = await liveUnmetFault(ctx, new Set(), false);
     expect(fault?.code).toBe('CLOSE_LIVE_CRITERION_UNMET');
     expect(fault?.detail).toContain('criterion 1');
@@ -37,6 +53,7 @@ describe('liveUnmetFault', () => {
   });
 
   it('lets it through once the holder moved that criterion out', async () => {
+    rows.live = MIXED;
     expect(await liveUnmetFault(ctx, new Set([1]), false)).toBeNull();
   });
 });
