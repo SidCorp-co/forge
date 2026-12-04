@@ -1,1 +1,1 @@
-**A status beside a question is still a status.** The interim-post door refuses a post that reports where the work stands even with a question, lets one question for a fact only the person holds through once per thread, and no served text asks for a midway state any more.
+**A status beside a question is still a status.** The interim-post door refuses a post that reports where the work stands even with a question, and no served text asks for a midway state.

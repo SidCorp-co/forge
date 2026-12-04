@@ -1,1 +1,1 @@
-**The issue page's picture gallery leads with the newest work.** A newer picture that names no group is no longer folded under older ones, a phone sheet named desktop reads as Mobile once it loads, and tiles load lazily so a page of full-size pictures no longer holds the first paint.
+**The issue page's picture gallery leads with the newest work.** A newer unnamed picture is no longer folded under older ones, a phone sheet reads as Mobile, and tiles load lazily.

@@ -1,1 +1,1 @@
-**A reply in a users' room no longer carries words of our process.** The release ledger, a verdict, the master, a landing, a branch, a commit or a session is refused by name, and the daily count reads the same words.
+**A reply in a users' room no longer carries words of our process.** A ledger, verdict, master, landing, branch, commit or session word is refused by name, and the daily count reads the same words.
