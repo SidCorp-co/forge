@@ -19,6 +19,7 @@ import { ShippedFailingBanner, shortSha } from "./release-bits";
 import { changeRequestItems, ReleaseMerges, ReleasePromotionBlock } from "./release-merges";
 import { VisualsOwed } from "./release-lines";
 import { ReleasePageActions } from "./release-page-actions";
+import { ReleaseHeld } from "./release-held";
 import { ReleaseProofBar } from "./release-proof";
 import { ReleaseRecord, ReleaseTagLine } from "./release-record";
 import { ReleaseReport } from "./release-report";
@@ -191,6 +192,7 @@ export function ReleasePage({ projectId, slug, version }: { projectId: string; s
               <ReleaseProofBar proof={releaseProofOf(r.verified)} />
               <NextStep r={r} />
               <ReleaseSites r={r} />
+              <ReleaseHeld r={r} />
               {r.continuedAs ? <ContinuedAs to={r.continuedAs} slug={slug} /> : null}
             </div>
             <QueryBoundary query={pageQ} loadingLabel={t("releases.page.loading")}>
