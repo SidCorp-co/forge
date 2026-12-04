@@ -1,3 +1,4 @@
+// @direct-test-of packages/runner/crates/runner-workspace/assets/forge-master-skill.md
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DISPATCH_GUIDE } from './dispatch-guide.js';
