@@ -32,7 +32,7 @@ describe('the served room-agent guide teaches one outcome and one Forge door (IS
     expect(WORK_ACT_CARDS.feedback.situations[0]?.do).toContain(
       'read support.feedback { project, key } and, once it has an outcome, tell them that in plain words; a reaction or one received line until then',
     );
-    expect(served).not.toContain('what the release waits for now, read from support.releases');
+    expect(served).not.toContain('what the release waits for now');
     expect(served).toContain(
       'then your next reply gives what follows: live, not live yet, or when',
     );
