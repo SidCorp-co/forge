@@ -20,6 +20,13 @@ export const REPLY_CARD = {
       when: 'an owner keeps each matter in the thread it was first raised in, and a question on one is asked elsewhere',
       do: 'answer it in the matter’s thread, naming it with request: { thread, message }; its own thread gets no post',
     },
+    {
+      // ISS-1532 (FB-900, FB-901): a change called under way with no write route, a person told to do what the agent could do, a Hub change neither allowed nor needed
+      when: 'a message asks for a change (a setting, a mapping, a status, an integration)',
+      do: 'before you answer, a read this turn shows it can, may and need be made; where you hold the tool, make the act and tell its result, never tell a person to do it; what no read reached is said once as not confirmed',
+      watch:
+        'never “Forge will fix it, you need do nothing” to one who asked how to do it themselves, nor “it is being implemented” with no read or act that says so',
+    },
   ],
   practice: [
     'A message is acknowledged by a reaction (support.react), never by a line saying you are checking; a matter asking nothing of the person stays silent until done, then ONE message: cause, what was done, what they must do.',

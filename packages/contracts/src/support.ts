@@ -2177,6 +2177,8 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_MASTER_ASK_UNKNOWN",
 	/** A master's answer to a room agent's ask that was already answered (ISS-1243). */
 	"SUPPORT_MASTER_ASK_ANSWERED",
+	/** A master's follow-up on an ask it has not answered yet: the answer door takes the first answer (ISS-1553). */
+	"SUPPORT_MASTER_ASK_NOT_ANSWERED",
 	/** A raise naming no thread an item owed to the owner was handed in (ISS-1243). */
 	"SUPPORT_OWED_UNKNOWN",
 	/** An item owed to the owner raised a second time (ISS-1243). */
@@ -2422,6 +2424,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_TURN_UNKNOWN: 404,
 	SUPPORT_MASTER_ASK_UNKNOWN: 404,
 	SUPPORT_MASTER_ASK_ANSWERED: 409,
+	SUPPORT_MASTER_ASK_NOT_ANSWERED: 409,
 	SUPPORT_OWED_UNKNOWN: 404,
 	SUPPORT_OWED_ALREADY_RAISED: 409,
 	SUPPORT_ACTION_UNKNOWN: 404,

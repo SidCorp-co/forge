@@ -83,6 +83,10 @@ export const WORK_ACT_CARDS = {
         do: "support.record on the project that owns it, citing the asker's own request with support.agree; post its result once you are told it, never before",
       },
       {
+        when: 'a change is asked for and you hold the tool for it',
+        do: 'first read, this turn, that it can, may and need be made (what no read reached is said as not confirmed), then make the act yourself and tell its result; record it only where no tool you hold reaches it, never tell the asker to do it',
+      },
+      {
         when: 'you lack a tool, a read, a fact or an ability',
         do: 'record it as a request with support.record { kind: request, project } for the project that owns it, and acknowledge the asker’s message with support.react; the one message comes with the result, never that it was handed, passed or given to anyone',
       },
@@ -171,6 +175,7 @@ export const WORK_ACT_CARDS = {
       },
     ],
     practice: [
+      'A deploy or change asked for is answered only after a read this turn shows it can, may and need be made; what no read reached is not confirmed.',
       'Read the version for yourself; to a person say only live, not live yet, or when, never its number. A claim of what is live with no read in the same turn is refused.',
       'A go or no a person says on a release is recorded at once with support.release_decision, never asked for again; this read gives what follows for that reply.',
     ],

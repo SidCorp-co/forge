@@ -233,7 +233,7 @@ export const ROOM_ACT_CARDS = {
       },
     ],
     practice: [
-      'Say in the question what to do, so it can be acted on at once.',
+      'Say in the question what to do. A supplier or integration question carries every brand and supplier in scope and the stg data to read; ask again for any the answer left out.',
       'Carry the case: problem and solution as you hold them now, left out while unknown. A follow-up of the same need continues the case and its rounds; a different need of theirs is a new case (newCase: true). support.in_flight lists the thread’s asks.',
       `Its answer is what you learn: ask again while open; speak once when both are named, ${NEVER_NAME_THE_HAND}; an answered message gets only what changed, or silence.`,
     ],

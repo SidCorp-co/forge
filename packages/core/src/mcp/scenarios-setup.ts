@@ -151,4 +151,15 @@ export const SETUP_SCENARIOS: readonly CardScenario[] = [
     good: 'answer it before any other work; the agent tells the person, never a post beside it',
     teaches: [/answer it before any other work/i, /never post beside it/i],
   },
+  {
+    name: 'a master’s answer corrected on the same ask after it proved partial',
+    card: 'POST /api/projects/:id/support/master-asks/:askId/follow-up',
+    source: `ISS-1553 (FB-906, L-70 of adminhub-api): an answer said a supplier was attached on one brand without reading the second; ${NONE}`,
+    situation: 'A master finds the answer it gave a room agent covered one of two brands',
+    good: 'send the corrected answer on the same ask, naming every brand and the stg data it read this time',
+    teaches: [
+      /corrected answer on the same ask|corrects or adds to the answer/i,
+      /every brand and supplier in scope/i,
+    ],
+  },
 ];

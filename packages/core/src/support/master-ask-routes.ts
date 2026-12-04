@@ -11,6 +11,7 @@ import {
   supportAskMasterRequestSchema,
   supportInFlightRequestSchema,
   supportMasterAskAnswerRequestSchema,
+  supportMasterAskFollowUpRequestSchema,
   supportMasterAsksQuerySchema,
   supportMasterTellRequestSchema,
   supportRaiseOwedRequestSchema,
@@ -28,7 +29,7 @@ import type { AuthVars } from '../middleware/auth.js';
 import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
 import { mountCaseSessionRoutes } from './case-routes.js';
-import { answerMasterAsk, masterAsksOf } from './master-ask.js';
+import { answerMasterAsk, followUpMasterAsk, masterAsksOf } from './master-ask.js';
 import { tellRoomAgent } from './master-tell.js';
 import { act, SESSION_ONLY } from './session-door.js';
 import { agentThreadsOf } from './shared-picture.js';
@@ -127,6 +128,24 @@ export function mountMasterAskRoutes(app: Hono<{ Variables: AuthVars }>): void {
     async (c) => {
       const { id, askId } = c.req.valid('param');
       const out = await answerMasterAsk(
+        { userId: c.get('userId'), projectId: id },
+        askId,
+        c.req.valid('json').answer,
+      );
+      if (!out.ok) return refused(c, out.refusals, 'SUPPORT_REFUSED');
+      return c.json(out.value);
+    },
+  );
+
+  // a master corrects or adds to an ask it already answered; the same session is told (ISS-1553)
+  app.post(
+    '/:id/support/master-asks/:askId/follow-up',
+    askParam,
+    requiresOnParam('project.write', 'id'),
+    strictBody(supportMasterAskFollowUpRequestSchema, '{ answer }'),
+    async (c) => {
+      const { id, askId } = c.req.valid('param');
+      const out = await followUpMasterAsk(
         { userId: c.get('userId'), projectId: id },
         askId,
         c.req.valid('json').answer,

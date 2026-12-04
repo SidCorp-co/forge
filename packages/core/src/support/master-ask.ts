@@ -324,7 +324,7 @@ export async function answerMasterAsk(
     return no(
       'SUPPORT_MASTER_ASK_ANSWERED',
       '/askId',
-      `ask ${askId} was already answered at ${row.answeredAt?.toISOString()}; the room's session has that answer. Nothing reached the room`,
+      `ask ${askId} was already answered at ${row.answeredAt?.toISOString()}; the room's session has that answer. To correct or add to it, send a follow-up on the same ask: POST /api/projects/${actor.projectId}/support/master-asks/${askId}/follow-up { answer }. Nothing reached the room`,
     );
   }
   const room = await roomById(answered.roomId);
@@ -352,4 +352,86 @@ export async function answerMasterAsk(
   });
   await deliverWaiting(room.id);
   return { ok: true, value: waited };
+}
+
+/** The tool a master's follow-up answer is recorded under. */
+export const FOLLOW_UP_TOOL = 'master_ask_follow_up';
+
+/**
+ * The note a master's follow-up on an answered ask reaches the room's session as (ISS-1553, L-70 of
+ * adminhub-api: a master's answer named a supplier's scope from one of two brands, and the answered ask
+ * could not be corrected). It corrects what the agent holds: the agent weighs it against what it
+ * already told the person, and says only what it changes, once. The ask, the first answer and the
+ * follow-up each stand in an untrusted frame, core's teaching alone outside (ISS-1425).
+ */
+export function masterFollowUpNote(question: string, first: string, followUp: string): string {
+  return `Your ask has a follow-up from the one who answered it: a correction or an addition.\n${markUntrusted(question, { source: 'your ask' })}\n${markUntrusted(first, { source: 'the first answer' })}\n${markUntrusted(followUp, { source: 'the follow-up' })}\nThe follow-up replaces what the first answer said where they differ. Hold the case against it again: whatever you told the person from the first answer and the follow-up changes, correct once, in your own words and in the language they write, to them in the second person, as what changed for them, never as an apology list or as who was wrong; where the follow-up changes nothing you told them, stay silent. Where it leaves the problem or the solution open, read or ask on (support.ask_master) before you tell them. ${NEVER_NAME_THE_HAND}, and never what the follow-up says as it is written. ${ALREADY_ANSWERED} ${OPENABLE_IN_CHAT}`;
+}
+
+/**
+ * The master corrects or adds to an answer it already gave: recorded with who and when beside the
+ * first answer, which stays as it was, and handed into the asking thread for the room's session, which
+ * tells the person what it changes. Nothing is posted. An ask of another project is refused
+ * `SUPPORT_MASTER_ASK_UNKNOWN`, one still waiting `SUPPORT_MASTER_ASK_NOT_ANSWERED`.
+ */
+export async function followUpMasterAsk(
+  actor: { userId: string; projectId: string },
+  askId: string,
+  answer: string,
+): Promise<Outcome<MasterAskView & { followUp: number }>> {
+  await requireCan(actorFor(actor.userId), 'project.write', projectResource(actor.projectId));
+  const [row] = await db
+    .select()
+    .from(supportMasterAsks)
+    .where(and(eq(supportMasterAsks.id, askId), eq(supportMasterAsks.projectId, actor.projectId)))
+    .limit(1);
+  if (!row) {
+    return no(
+      'SUPPORT_MASTER_ASK_UNKNOWN',
+      '/askId',
+      `no room agent made ask ${askId} of this project; GET /api/projects/${actor.projectId}/support/master-asks?state=all lists its asks. Nothing reached the room`,
+    );
+  }
+  if (row.answer === null || row.answeredAt === null) {
+    return no(
+      'SUPPORT_MASTER_ASK_NOT_ANSWERED',
+      '/askId',
+      `ask ${askId} has no answer yet, so there is nothing to correct; send the answer itself: POST /api/projects/${actor.projectId}/support/master-asks/${askId}/answer { answer }. Nothing reached the room`,
+    );
+  }
+  const room = await roomById(row.roomId);
+  if (!room) throw new Error(`support: the room of ask ${askId} is gone`);
+  const [{ n } = { n: 0 }] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.roomId, room.id),
+        eq(supportActions.tool, FOLLOW_UP_TOOL),
+        sql`${supportActions.input}->>'ask' = ${askId}`,
+      ),
+    );
+  const followUp = n + 1;
+  const [view] = await viewsOf([{ row, rid: room.rid, project: actor.projectId }], new Date());
+  if (!view) throw new Error(`support: ask ${askId} has no view`);
+  // `ask` marks it a master's answer: a turn that completes with it ends its hand-over, posted or not,
+  // and it is never handed again (`turn-retry.ts:isMasterAnswer`); it settles with the case's events
+  await recordCaseEvent({
+    roomId: room.id,
+    projectId: room.projectId,
+    conversationId: await knownThread(room, row.thread),
+    thread: row.thread,
+    kind: 'message_in',
+    actorKind: 'core',
+    tool: FOLLOW_UP_TOOL,
+    input: {
+      note: masterFollowUpNote(row.question, row.answer, answer),
+      ask: row.id,
+      followUp,
+      by: actor.userId,
+      answer,
+    },
+  });
+  await deliverWaiting(room.id);
+  return { ok: true, value: { ...view, followUp } };
 }

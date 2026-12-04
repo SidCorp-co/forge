@@ -420,3 +420,67 @@ describe("ISS-1301: a master's answer is handed to the room's session once", () 
     }
   }, 120_000);
 });
+
+describe('ISS-1553: a master corrects an answered ask', () => {
+  it('ISS-1553: a master corrects an answered ask on the same ask, and the same agent is handed it', async () => {
+    const { thread, out, notes } = await sessionDoes('Nhà cung cấp PGPrints gắn bên nào?', (t) => ({
+      action: 'ask_master',
+      thread: t,
+      question: 'Which brands is the PGPrints supplier attached to?',
+    }));
+    const askId = String(out.ask);
+    const base = `/api/projects/${w.projectId}/support/master-asks/${askId}`;
+    const first = 'PGPrints is attached on Brand A only.';
+    const fix =
+      'Corrected, read on both brands and on stg: on Brand B it is not attached to a service.';
+
+    // a follow-up on an ask still waiting is refused by name: the answer door takes the first answer
+    const early = await api(w.owner, 'POST', `${base}/follow-up`, { answer: fix });
+    expect(early.status).toBe(409);
+    expect(refusalCodes(early.body as Out)).toEqual(['SUPPORT_MASTER_ASK_NOT_ANSWERED']);
+
+    expect((await api(w.owner, 'POST', `${base}/answer`, { answer: first })).status).toBe(200);
+    await expect
+      .poll(() => notes.some((n) => n.thread === thread && n.text.includes(first)), {
+        timeout: 15_000,
+      })
+      .toBe(true);
+
+    // the second answer is still refused, and its refusal names the way to correct
+    const again = await api(w.owner, 'POST', `${base}/answer`, { answer: fix });
+    expect(refusalCodes(again.body as Out)).toEqual(['SUPPORT_MASTER_ASK_ANSWERED']);
+    expect(JSON.stringify(again.body)).toContain(`${base.slice(base.indexOf('/api'))}/follow-up`);
+
+    // the follow-up is accepted, numbered, and reaches the same thread beside the first answer
+    const followed = await api(w.owner, 'POST', `${base}/follow-up`, { answer: fix });
+    expect(followed.status, JSON.stringify(followed.body)).toBe(200);
+    expect(followed.body).toMatchObject({ id: askId, thread, followUp: 1, answer: first });
+    await expect
+      .poll(() => notes.some((n) => n.thread === thread && n.text.includes(fix)), {
+        timeout: 15_000,
+      })
+      .toBe(true);
+    const handed = notes.find((n) => n.thread === thread && n.text.includes(fix));
+    expect(inUntrustedFrame(handed?.text ?? '', fix)).toBe(true);
+    expect(handed?.text).toContain('Your ask has a follow-up');
+    expect(handed?.text).toContain(first);
+    expect(await w.linesIn(thread)).toEqual([]);
+    const second = await api(w.owner, 'POST', `${base}/follow-up`, { answer: `${fix} Again.` });
+    expect(second.body).toMatchObject({ followUp: 2 });
+
+    // wrong input and a stranger are refused by name
+    const unknown = await api(
+      w.owner,
+      'POST',
+      `/api/projects/${w.projectId}/support/master-asks/${randomUUID()}/follow-up`,
+      { answer: fix },
+    );
+    expect(unknown.status).toBe(404);
+    expect(refusalCodes(unknown.body as Out)).toEqual(['SUPPORT_MASTER_ASK_UNKNOWN']);
+    expect((await api(w.owner, 'POST', `${base}/follow-up`, { answer: '' })).status).toBe(400);
+    expect((await api(w.owner, 'POST', `${base}/follow-up`, { answer: fix, x: 1 })).status).toBe(
+      400,
+    );
+    expect((await api(w.stranger, 'POST', `${base}/follow-up`, { answer: fix })).status).toBe(403);
+  });
+});

@@ -605,9 +605,14 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/support/master-asks/:askId/answer": {
-    "hash": "0a095f86da710a22",
-    "on": "2026-11-28",
-    "by": "ISS-1483"
+    "hash": "0322046942a02d0f",
+    "on": "2026-12-04",
+    "by": "ISS-1532"
+  },
+  "POST /api/projects/:id/support/master-asks/:askId/follow-up": {
+    "hash": "67b813e6fb9fe25e",
+    "on": "2026-12-04",
+    "by": "ISS-1532"
   },
   "POST /api/projects/:id/support/master-posts": {
     "hash": "aa20413e2e26049d",
@@ -1565,9 +1570,9 @@
     "by": "ISS-1251"
   },
   "support.ask_master": {
-    "hash": "844707b88285bf16",
+    "hash": "347912e024947c46",
     "on": "2026-12-04",
-    "by": "ISS-1561"
+    "by": "ISS-1532"
   },
   "support.ask_owner": {
     "hash": "4008fae243f93c97",
@@ -1780,9 +1785,9 @@
     "by": "ISS-1251"
   },
   "support.record": {
-    "hash": "aab5778bfeb536c0",
-    "on": "2026-11-28",
-    "by": "ISS-1483"
+    "hash": "3ff3414da28dc11d",
+    "on": "2026-12-04",
+    "by": "ISS-1532"
   },
   "support.reference_add": {
     "hash": "4258d56c81b3aacd",
@@ -1810,9 +1815,9 @@
     "by": "ISS-1489"
   },
   "support.releases": {
-    "hash": "792ff8e097737029",
-    "on": "2026-12-03",
-    "by": "ISS-1534"
+    "hash": "46137996260e1e4e",
+    "on": "2026-12-04",
+    "by": "ISS-1532"
   },
   "support.render": {
     "hash": "4aa17dcbe9f68daf",

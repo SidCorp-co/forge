@@ -84,6 +84,14 @@ export const supportMasterAskAnswerRequestSchema = z.strictObject({
 });
 
 /**
+ * A master's corrected answer on an ask it already answered (ISS-1553), handed into the same
+ * session's thread as a follow-up of that ask; the first answer stays on record beside it.
+ */
+export const supportMasterAskFollowUpRequestSchema = z.strictObject({
+	answer: z.string().trim().min(1).max(4000),
+});
+
+/**
  * A master hands a room's bot plain facts for a thread (ISS-1466): the bot tells the room in its own
  * words and the room's language. The master never speaks in a room its product's people read.
  */
