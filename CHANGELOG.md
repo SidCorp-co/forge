@@ -9,6 +9,29 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.919] - 2026-12-04
+
+Room agents reply as one case, with cards, checked changes and feedback filing
+
+### Added
+
+- **A new room case starts from what was settled before.** The turn is handed the confirmed cases, common questions and agreed precedents that match first, support.keep takes confirmedBy, unconfirmed summaries stay leads, and each reuse is counted.
+- **A room agent can post a record's card and a decision's buttons on Rocket.Chat.** The card shows title, state, owner and link, coloured by state; a small table is allowed where it reads better than a list.
+- **A room agent can now read a Google Sheet a person links.** Read-only, through the service account, for rooms and masters; an unshared sheet gets one line naming the address to share it with, never a request to paste rows.
+
+### Changed
+
+- **Work that stands still is handed to a room agent with no one asking.** A timed wake gives it the stall to act on first, and a stalled run's job can be restarted, refused by name for a release.
+- **A room agent's ask of its master is a case.** The ask, raise-owed and in-flight acts and the master-ask doors refuse naming the case door; the owner is asked only for a waiting case; status counts cases by day.
+- **A file a master sends a room keeps its name.** The room sees the upload's own name or the one the master gives, a zip is accepted beside images and a PDF, and files up to 60 MB go through.
+- **Room agents and masters now file Forge feedback when a person complains or corrects them, on a Forge gap, and on an improvement worth keeping.** One signalKey per matter adds an occurrence; the room is told nothing.
+
+### Fixed
+
+- **A sheet read with a tab and a range reads that tab.** A bare range is read in the tab given beside it, and a range naming another tab is refused by name instead of reading the first tab.
+- **A room agent and a master's checkout can reach their routes again.** Their credentials are minted at the current grant epoch, so feedback and cases are no longer refused as older than the route.
+- **A contract change can no longer be filed by hand.** The feedback doors take only the kinds a person reports, and triaging a contract change with no provider version is refused by name, the kind correction being the way out.
+
 ## [0.4.0-dev.918] - 2026-12-04
 
 Room agents speak once per case, in plain words; issue pages show deliverables
