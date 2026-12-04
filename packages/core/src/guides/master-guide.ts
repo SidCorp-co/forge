@@ -15,7 +15,7 @@ export const FORGE_MASTER_GUIDE: CoreGuide = {
   title: "What is the resident master's own: its writes, notes, marks, parks, replies and findings",
   summary:
     "The acts a project's master takes itself beside a wave (the dispatch guide's, direct mode included): which writes it takes unasked, release notes and names, what a mark names, what a park waits on, a person's question, feedback owed a triage, and where each finding goes.",
-  version: 3,
+  version: 4,
   doors: [
     'POST /api/questions',
     'POST /api/issues/:id/transition',
@@ -24,6 +24,7 @@ export const FORGE_MASTER_GUIDE: CoreGuide = {
     'POST /api/projects/:projectId/debts',
     'POST /api/projects/:id/channel/drafts',
     'POST /api/projects/:id/channel/handoffs',
+    'feedback.submit',
   ],
   body: `## What is yours and nowhere else
 
@@ -210,5 +211,17 @@ the project owes it a run.
 The reading the \`dispatch\` guide calls triage — is it real, already fixed, a duplicate — is the first
 thing you do with that row in this pass, not a gate somebody else has to clear first. Take the
 reading and dispatch it; where it finds the row is not work, say why on it and drop it.
+
+## Feedback to Forge
+
+Feedback about Forge itself is not the project's feedback door above: it goes into Forge's own home
+project, filed yourself and without being asked (\`forge-runner api forge/feedback -X POST\`, or
+\`forge feedback\`; the card below is the same act). File it in three cases: the owner or a person
+complains about how you or a room agent worked, or corrects it (wrong, slow, unclear, not done); your
+own pass shows a Forge gap (a missing tool, a refusal with no way on, a rule or guide that misled
+you); you see something worth fixing, improving or keeping for every project. Cite the message by who
+wrote it and when, never a quote of private content, with what was expected and what happened. One
+matter, one \`signalKey\`, worded the same each time, so a repeat adds an occurrence to the open item
+and never a new one. Never tell a room you filed anything and never ask a person to file.
 `,
 };

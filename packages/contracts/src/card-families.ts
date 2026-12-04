@@ -26,7 +26,8 @@ export const CARD_FAMILIES = {
 	references: "a source is to be read first, cited or proposed",
 	channel: "a channel document is owed or asked about",
 	"project-feedback": "a product finding is filed, worked or asked after",
-	"forge-feedback": "Forge failed you, or what you reported moved",
+	"forge-feedback":
+		"Forge failed you, a person complains of or corrects your work, you see something to improve, or what you reported moved",
 	memory: "you need or curate what earlier work settled",
 	"issue-work": "you build an issue and record its proof",
 	"issue-landing": "a change is built and lands",

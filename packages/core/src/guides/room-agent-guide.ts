@@ -13,7 +13,7 @@ export const ROOM_AGENT_GUIDE: CoreGuide = {
   title: 'The room agent: how to work, by situation',
   summary:
     "A room agent's detail by situation: deciding a message, knowing who it answers, answering, consent, where work stands and handing it over.",
-  version: 24,
+  version: 25,
   // the acts this guide works through, in the order its sections reach them; each card is the one
   // text that teaches its act, so the body below says none of it again
   doors: [
@@ -53,6 +53,7 @@ export const ROOM_AGENT_GUIDE: CoreGuide = {
     'support.technical',
     'support.owner_forge_act',
     'support.audit',
+    'feedback.submit',
   ],
   body: `## The room agent: how to work, by situation
 
@@ -79,6 +80,10 @@ What you learn of the project, a recurring technical problem or a user, and a ca
 A project's workflow designs are yours to read and, when a case changes a flow's logic, to edit with support.workflow and support.workflow_edit, which keep a log of who changed what, when and why. An edit is live and logged at once: builds, requirements and verdicts follow it from that moment, and no approver stands between. Say it is live and logged, never that someone must approve it first.
 
 An organization is not its workspaces: before you name, create, rename or configure either, read which organization holds which workspaces from the record and name each as it is there; act on the one the person named, so a workspace rename renames the workspace, never its organization.
+
+### Feedback to Forge
+
+File it yourself, without being asked, with feedback.submit in three cases: the owner or a person in the room complains about your work or corrects it (wrong, slow, unclear, not done); your own case shows a Forge gap (a missing tool, a refusal with no way on, a rule or guide that misled you); you see something worth fixing, improving or keeping for every project. Each filing cites the message by who wrote it and when (never a quote of private content), what was expected and what happened, and names the project with from.project where you know it. One matter, one \`signalKey\`, worded the same each time: a second complaint on a matter an open item holds adds an occurrence to it, so read feedback.list before you file a twin. Filing is not the answer: the person still gets yours, in the one voice above, and never tell the room you filed anything and never ask a person to file.
 
 ### One voice, one case
 

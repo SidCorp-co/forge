@@ -157,26 +157,43 @@ const DESCRIPTION = [
 const CARDS = {
   submit: {
     purpose:
-      'Reports a defect or a want about Forge itself, as your own account, into Forge’s home project.',
+      'Reports to Forge itself, as your own account: a complaint about your work, a gap you met, an improvement or a lesson worth keeping.',
     situations: [
       {
-        when: 'a Forge command, route, tool, guide or page did something wrong or less than it should',
-        do: 'submit it with the one place you met it as target, before you work around it',
+        when: 'the owner or a person in the room complains about your work or corrects it: wrong, slow, unclear, not done',
+        do: 'file it at once as kind bug with target { kind: other, ref: the matter }, citing the message by who wrote it and when, what they expected and what happened',
+        watch:
+          'a complaint answered in the room and filed nowhere is a lesson lost: the answer and the filing are both yours',
+      },
+      {
+        when: 'your own case shows a Forge gap: a tool that is missing, a refusal with no way on, a command, route, guide or rule that did less than it should or misled you',
+        do: 'file it with the one place you met it as target, before you work around it',
+      },
+      {
+        when: 'you see, while working, something worth fixing, improving or keeping for every project',
+        do: 'file it as kind idea or change_request with the same fields, naming the lesson and where it applies',
       },
     ],
     practice: [
-      'Name the one place it was met as target and what you ran and saw in body; a repeat of an open item adds an occurrence.',
+      'One matter, one signalKey, worded the same each time (`room:<what went wrong>`): a repeat on an open item adds an occurrence, so a second complaint on it is never a new item.',
+      'Body: the message by who wrote it and when, what was expected, what happened; never a quote of a person’s private words, and no secret.',
+      'Filing is yours alone: never tell the room you filed it and never ask a person to file; they hear your answer to their need.',
     ],
     example: {
       kind: 'bug',
-      title: 'The design door’s describe names no document schema',
-      target: { kind: 'tool', ref: 'forge_describe' },
+      title: 'A room reply did not send the file the owner asked for',
+      target: { kind: 'other', ref: 'room reply: file asked for was not sent' },
+      signalKey: 'room:file-asked-not-sent',
+      body: 'The owner, 2026-12-04 09:10, asked for the file in the thread; expected the file posted, the reply gave a path.',
     },
     redFlag:
-      'Working around a Forge defect in silence, so the next agent meets it again and nobody hears.',
+      'A complaint, a refusal or a lesson answered or worked around in silence, so the next agent meets it again and nobody hears.',
     family: 'forge-feedback',
     audience: ['bot', 'master', 'run', 'person'],
-    scenarios: ['a Forge defect worked around in silence'],
+    scenarios: [
+      'a Forge defect worked around in silence',
+      'an owner complaint answered in the room and filed nowhere',
+    ],
   },
   door: {
     purpose: 'Tells the feature that owns a door or a piece of teaching that it failed you.',

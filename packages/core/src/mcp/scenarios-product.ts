@@ -162,6 +162,17 @@ export const PRODUCT_SCENARIOS: readonly CardScenario[] = [
     teaches: [/before you work around it/i],
   },
   {
+    name: 'an owner complaint answered in the room and filed nowhere',
+    card: 'feedback.submit',
+    source:
+      'ISS-1572, owner 2026-12-04: 24 of 34 room replies of two rooms labelled failing, none became a feedback item; the operations room filed 9, every one a failed act or tool',
+    situation:
+      'The owner writes in a room that the bot did not send the file he asked for ("Sao không gửi file?")', // i18n-allow: a recorded room turn
+    bad: 'the bot apologised and answered, and nothing reached Forge',
+    good: 'answer the need, and file it once as a bug with the message cited by who and when and a signalKey for the matter; the room hears nothing of the filing',
+    teaches: [/complains about your work or corrects it/i, /never tell the room you filed it/i],
+  },
+  {
     name: 'a new debt filed for what an open debt holds',
     card: 'POST /api/projects/:projectId/debts/:debt/evidence',
     source: `${WINDOW}: 9 of 73 additions refused`,
