@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.917] - 2026-12-04
+
+Room agents ask their master before saying they cannot, and replies are judged by rules
+
+### Changed
+
+- **A room reply is judged by rules and a calibrated reader, not by length.** One post per matter, no internal text, no escalation, three decisions each with a recommendation, no burst. The semantic read only warns until the owner accepts.
+- **A room agent asks support.ask_master before it answers "cannot".** A blocked read, missing permission or absent doc is a reason to ask, after a thread and notes search; the daily count observes a "cannot" with no ask.
+
 ## [0.4.0-dev.915] - 2026-12-04
 
 Held issues page, rule change log and case turns ship together
