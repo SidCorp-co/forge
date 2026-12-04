@@ -28,14 +28,17 @@ const ctx = {
 } as never;
 
 describe('liveUnmetFault', () => {
-  it('refuses a close of an issue with no live criterion, by release or by the holder', async () => {
+  it('refuses a close of an issue with no live criterion, by a release', async () => {
     rows.live = [];
-    for (const byRelease of [true, false]) {
-      const fault = await liveUnmetFault(ctx, new Set(), byRelease);
-      expect(fault?.code).toBe('CLOSE_NO_CRITERIA');
-      expect(fault?.detail).toContain('no live acceptance criterion');
-      expect(fault?.detail).toContain('PUT /api/issues/i1/criteria');
-    }
+    const fault = await liveUnmetFault(ctx, new Set(), true, true);
+    expect(fault?.code).toBe('CLOSE_NO_CRITERIA');
+    expect(fault?.detail).toContain('no live acceptance criterion');
+    expect(fault?.detail).toContain('PUT /api/issues/i1/criteria');
+  });
+
+  it("leaves the holder's close of a criteria-free issue to its own rules (ISS-1062 bare claim)", async () => {
+    rows.live = [];
+    expect(await liveUnmetFault(ctx, new Set(), false)).toBeNull();
   });
 
   it('lets an issue whose one live criterion passed close', async () => {

@@ -28,7 +28,12 @@ import {
   truncateAll,
 } from '../helpers/factories.js';
 import { A, C1, C2, markTrailWorld } from '../helpers/mark-trail-world.js';
-import { releaseWorld, seedProductionDeployTrigger, stubProbe } from '../helpers/release-world.js';
+import {
+  releaseWorld,
+  seedProductionDeployTrigger,
+  stubProbe,
+  verdictComment,
+} from '../helpers/release-world.js';
 
 const planted = vi.hoisted(() => ({ calls: 0 }));
 
@@ -96,10 +101,8 @@ async function shipped(version: string, commit: string, cutAgo: number): Promise
 
 /** An issue at the gate that landed `landedAgo` minutes ago and was marked merged just now. */
 async function markedLate(landedAgo: number): Promise<string> {
-  const id = await fx.insertIssue('awaiting_release');
-  await db.execute(
-    sql`UPDATE issues SET merged_commit_sha = ${A}, merged_at = ${minutesAgo(landedAgo)}::timestamptz WHERE id = ${id}`,
-  );
+  // a release closes only an issue with a live criterion that passed (ISS-1583)
+  const id = await fx.judgedRow(A, minutesAgo(landedAgo));
   await claim(id, A);
   return id;
 }
@@ -245,7 +248,12 @@ describe('the commit an agent states on its mark', () => {
 describe('a mark that says when its commit landed (ISS-1226)', () => {
   /** An issue at the gate, filed `filedAgo` minutes ago, carrying no mark yet. */
   async function unmarked(filedAgo: number): Promise<string> {
-    const id = await fx.insertIssue('awaiting_release', undefined, false);
+    const id = await fx.insertIssue('awaiting_release', undefined, false, ['ok']);
+    await fx.postVerdict(
+      id,
+      verdictComment(['criterion: 1\nverdict: pass\ncommit: ' + A + '\nevidence: judge.txt']),
+      'judge.txt',
+    );
     await db.execute(
       sql`UPDATE issues SET created_at = ${minutesAgo(filedAgo)}::timestamptz WHERE id = ${id}`,
     );

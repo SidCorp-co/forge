@@ -375,7 +375,7 @@ export async function inScopeGuard(
       (await criteriaTextUnread(ctx)) ??
       unmetUnread(ctx, 'a release claimed it') ??
       (await releaseCloseFailing(ctx, UNMET_DESTINATIONS)) ??
-      (await liveUnmetFault(ctx, new Set(), true))
+      (await liveUnmetFault(ctx, new Set(), true, true))
     );
   }
   // an adoption-only issue ships nothing either: the record it adopted is what landed (REQ-5 BC-17)

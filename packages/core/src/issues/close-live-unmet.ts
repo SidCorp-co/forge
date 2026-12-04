@@ -32,16 +32,18 @@ const MET = 'pass';
 
 /**
  * The refusal of a close over a live criterion with no standing pass, or over something pending on
- * the issue: each named, with the two ways on. `movedOut` is the criteria this close moves out in
+ * the issue: each named, with the two ways on. `refuseNone` (a release's close) also refuses an issue
+ * with no live criterion; the holder's close of one is the deliberate ISS-1062 bare claim. `movedOut` is the criteria this close moves out in
  * `unmet`; `byRelease` is a release's close, which moves nothing out.
  */
 export async function liveUnmetFault(
   ctx: GuardContext,
   movedOut: ReadonlySet<number>,
   byRelease: boolean,
+  refuseNone = false,
 ): Promise<GuardFault | null> {
   const live = await listCriteria(ctx.executor, ctx.issue.id);
-  if (live.length === 0) return noCriteriaFault(ctx, byRelease);
+  if (live.length === 0 && refuseNone) return noCriteriaFault(ctx, byRelease);
   const routes = await criterionRoutesOf(
     live.map((c) => c.id),
     ctx.executor,
