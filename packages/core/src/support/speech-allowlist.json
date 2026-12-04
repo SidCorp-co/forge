@@ -603,5 +603,15 @@
     "file": "support/work-cards.ts",
     "text": "then make the act yourself and tell its result",
     "why": "card text addressed to the agent: it makes the act and reports the result after it exists; speaks to no one before"
+  },
+  {
+    "file": "support/keep-act.ts",
+    "text": "kept as a lead: it is handed to later cases",
+    "why": "a result line addressed to the agent saying how a kept summary is reused later; speaks to no person and promises nothing"
+  },
+  {
+    "file": "support/kept-cases.ts",
+    "text": "What was settled before in this project, handed to you first",
+    "why": "brief text addressed to the agent: earlier settled answers it reads before reasoning; speaks to no person"
   }
 ]
