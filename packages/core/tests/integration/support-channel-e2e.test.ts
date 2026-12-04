@@ -278,9 +278,12 @@ describe('REQ-75 r6: nothing private kept, and one person mentioned', () => {
       'Never post a plan.',
       'Is the shop open on Sunday?',
       'Forge: a problem with Forge itself',
+      'a case for the project’s driver, support.case_say',
     ]) {
       expect(cold.turn.text, part).toContain(part);
     }
+    // ISS-1592: a Forge gap has one door for this credential, the driver's case, never a route
+    expect(cold.turn.text).not.toContain('support.route to forge');
   });
 });
 

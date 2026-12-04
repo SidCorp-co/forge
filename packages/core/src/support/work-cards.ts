@@ -171,7 +171,7 @@ export const WORK_ACT_CARDS = {
       },
       {
         when: 'someone asks why a release has not shipped',
-        do: "answer from support.releases' `holds` for it: what it waits for and since when (a person by name only where one owes it), and each issue not ready and why",
+        do: "read support.releases' `holds` for what the release waits for and each issue not ready; tell the person only live, not live yet, or when, and in a users' room a reaction or one received line until that outcome",
       },
     ],
     practice: [
@@ -255,7 +255,7 @@ export const WORK_ACT_CARDS = {
     situations: [
       {
         when: 'someone asks where a feedback item, or a report they made, stands',
-        do: 'read support.feedback { project, key } and tell them where it stands, in plain words',
+        do: 'read support.feedback { project, key } and, once it has an outcome, tell them that in plain words; a reaction or one received line until then',
       },
     ],
     practice: ['A project of your reach only; one outside it is refused OPS_OUT_OF_SCOPE.'],
@@ -294,7 +294,7 @@ export const WORK_ACT_CARDS = {
     situations: [
       {
         when: 'a person says go, or no with why, on a named release, in any words',
-        do: 'record it at once with support.release_decision { thread, message, project, version, decision }, reading the version from their words and support.releases, then your next reply gives what follows: what the release waits for now, read from support.releases',
+        do: 'record it at once with support.release_decision { thread, message, project, version, decision }, reading the version from their words and support.releases, then your next reply gives what follows: live, not live yet, or when, read from support.releases',
       },
     ],
     practice: [

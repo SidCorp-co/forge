@@ -240,7 +240,7 @@ export const ROOM_ACT_CARDS = {
   },
   route: {
     purpose:
-      'Sends a need where it belongs: a Forge problem to Forge, a technical act to one Technical member, a business rule to one Product member.',
+      'Sends a need where it belongs: a technical act to one Technical member, a business rule to one Product member.',
     situations: [
       {
         when: 'a need belongs to someone else',
@@ -254,9 +254,9 @@ export const ROOM_ACT_CARDS = {
     practice: ['Mention the one member the channel lists for that route, by username.'],
     example: {
       thread: THREAD,
-      to: 'forge',
-      title: 'support.agree answers that a just-filed record holds no feedback',
-      text: 'agree on proposal K7QX2M filed FB-12 in adminhub-fe, then answered “holds no feedback”.',
+      to: 'technical',
+      member: 'phatpt',
+      text: 'the stock sync host needs its key rotated before Friday; the person asking cannot do it.',
     },
     redFlag:
       'Posting the refusal code in the thread, or mentioning a member the channel does not list for that route.',
