@@ -44,7 +44,9 @@ async function world(): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   for (const row of tables as unknown as Array<{ table_name: string }>) {
     const r = await db.execute(
-      sql.raw(`SELECT count(*)::text AS n, coalesce(md5(string_agg(t::text, '' ORDER BY t::text)), '') AS h FROM "${row.table_name}" t`),
+      sql.raw(
+        `SELECT count(*)::text AS n, coalesce(md5(string_agg(t::text, '' ORDER BY t::text)), '') AS h FROM "${row.table_name}" t`,
+      ),
     );
     const first = (r as unknown as Array<{ n: string; h: string }>)[0];
     out[row.table_name] = `${first?.n}:${first?.h}`;
