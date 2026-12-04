@@ -11,7 +11,7 @@ import { and, eq, gt } from 'drizzle-orm';
 import { mintPat, revokeLiveTokens } from '../credentials/pat.js';
 import { turnTokenNameFor } from '../credentials/pat-format.js';
 import { patIsLive } from '../credentials/pat-live.js';
-import type { PatPermission } from '../credentials/pat-permissions.js';
+import { PAT_GRANT_EPOCH, type PatPermission } from '../credentials/pat-permissions.js';
 import {
   AGENT_TURN_MENU,
   mintTurnCredential,
@@ -188,6 +188,9 @@ export async function fencedSessionCredential(args: {
     projectIds: [args.projectId],
     scopes: ['read', 'write'],
     deviceId: args.deviceId,
+    // core mints this token itself, at the menu's current epoch (ISS-1577): the column's default of 1
+    // predated every route a room agent calls
+    grantEpoch: PAT_GRANT_EPOCH,
     expiresAt,
   });
   heldCredentials.set(args.sessionId, {
