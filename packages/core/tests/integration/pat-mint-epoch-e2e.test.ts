@@ -5,10 +5,13 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
+import { sql } from 'drizzle-orm';
 import { fencedSessionCredential } from '../../src/agent-sessions/index.js';
 import { verifyPat } from '../../src/credentials/pat.js';
 import { PAT_GRANT_EPOCH } from '../../src/credentials/pat-permissions.js';
+import { db } from '../../src/db/client.js';
 import { issueDeviceCredential } from '../../src/devices/credential.js';
+import { requeueStaleEpochCheckouts } from '../../src/devices/stale-epoch-requeue.js';
 import { issueWorkspaceCredential } from '../../src/devices/workspace-credential.js';
 import { api } from '../helpers/api.js';
 import {
@@ -20,6 +23,8 @@ import {
 
 // @direct-test-of packages/core/src/agent-sessions/session-credential.ts
 // @direct-test-of packages/core/src/devices/workspace-credential.ts
+// @direct-test-of packages/core/src/devices/stale-epoch-requeue.ts
+// @direct-test-of packages/core/src/devices/me-provisions.ts
 //
 // ISS-1577: a credential core mints for an agent is stamped at the menu's CURRENT grant epoch, never
 // at the column's default (1) or at the epoch of the pairing that authorised its box. A room agent's
@@ -62,5 +67,50 @@ describe('ISS-1577: the agent credentials core mints carry the current grant epo
     expect(await epochOf(token)).toBe(PAT_GRANT_EPOCH);
     const res = await api(token, 'GET', `/api/cases/${randomUUID()}`);
     expect(JSON.stringify(res.body)).not.toContain('PAT_GRANT_PREDATES_ROUTE');
+  });
+});
+
+// ISS-1577, the missing half: a checkout minted before the epoch rose is provisioned again by core's
+// own sweep, with nobody signed in. Epoch numbers only: no credential is read or printed here.
+describe('ISS-1577: a checkout credential below the current epoch is re-minted by the box sweep', () => {
+  const runnerStatus = async () =>
+    String(
+      (
+        (await db.execute(
+          sql`SELECT provision_status AS s FROM runners WHERE device_id = ${deviceId} AND project_id = ${projectId}`,
+        )) as unknown as { s: string }[]
+      )[0]?.s,
+    );
+  const tokenEpoch = async () =>
+    Number(
+      (
+        (await db.execute(
+          sql`SELECT grant_epoch AS e FROM personal_access_tokens WHERE device_id = ${deviceId} AND name LIKE 'workspace:%' AND revoked_at IS NULL`,
+        )) as unknown as { e: number }[]
+      )[0]?.e,
+    );
+
+  it('puts a ready checkout at epoch 2 back in the queue, re-mints it at the current epoch, and leaves a current one alone', async () => {
+    await issueWorkspaceCredential({ deviceId, projectId, holderUserId: agentId });
+    await db.execute(
+      sql`INSERT INTO runners (project_id, type, device_id, name, status, provision_status)
+          VALUES (${projectId}, 'claude-code', ${deviceId}, 'box', 'online', 'ready')
+          ON CONFLICT DO NOTHING`,
+    );
+    await db.execute(
+      sql`UPDATE runners SET provision_status = 'ready' WHERE device_id = ${deviceId}`,
+    );
+    // a current credential is no reason to provision again
+    expect(await requeueStaleEpochCheckouts(deviceId)).toBe(0);
+    expect(await runnerStatus()).toBe('ready');
+    await db.execute(
+      sql`UPDATE personal_access_tokens SET grant_epoch = 2 WHERE device_id = ${deviceId} AND name LIKE 'workspace:%' AND revoked_at IS NULL`,
+    );
+    expect(await tokenEpoch()).toBe(2);
+    expect(await requeueStaleEpochCheckouts(deviceId)).toBe(1);
+    expect(await runnerStatus()).toBe('queued');
+    // the provision the sweep then makes mints at the current epoch
+    await issueWorkspaceCredential({ deviceId, projectId, holderUserId: agentId });
+    expect(await tokenEpoch()).toBe(PAT_GRANT_EPOCH);
   });
 });

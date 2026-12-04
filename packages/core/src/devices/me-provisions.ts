@@ -13,6 +13,7 @@ import {
   provisionFailuresHeader,
 } from './provision-row.js';
 import { queuedProvisionRows } from './read.js';
+import { requeueStaleEpochCheckouts } from './stale-epoch-requeue.js';
 import { deviceHolderUserId, issueCheckoutCredential } from './workspace-credential.js';
 
 const DEVICE_OWN = requiresNoPermission(
@@ -24,6 +25,10 @@ export const deviceProvisionRoutes = new Hono<{ Variables: DeviceVars }>();
 deviceProvisionRoutes.get('/me/provisions', requireDevice(), DEVICE_OWN, noQuery, async (c) => {
   const device = c.get('device');
 
+  // the box's own sweep is what re-provisions a checkout whose credential predates the epoch (ISS-1577)
+  await requeueStaleEpochCheckouts(device.id).catch((err: unknown) =>
+    logger.warn({ err, deviceId: device.id }, 'provision: stale-epoch checkouts were not requeued'),
+  );
   const rows = await queuedProvisionRows(device.id);
   const credentialed = await devicesPorts().projectsWithHostCredential(
     rows.map((r) => r.projectId),

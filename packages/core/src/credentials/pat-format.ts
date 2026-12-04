@@ -39,7 +39,7 @@ const DEVICE_TOKEN_NAME_PREFIX = 'device:';
 
 export const deviceTokenNameFor = (deviceId: string) => `${DEVICE_TOKEN_NAME_PREFIX}${deviceId}`;
 
-const WORKSPACE_TOKEN_NAME_PREFIX = 'workspace:';
+export const WORKSPACE_TOKEN_NAME_PREFIX = 'workspace:';
 
 /**
  * The credential a box writes into one provisioned checkout's `.mcp.json`, so
