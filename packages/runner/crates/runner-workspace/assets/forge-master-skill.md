@@ -109,9 +109,8 @@ them, and a change to how masters work reaches you without a runner release.
 check, goes to the room's agent as facts (`POST projects/<projectId>/support/master-tells`
 `{ thread, facts, rid? }`, a need of the owner's by `support/technical-needs`, which is the same
 hand-over) and the agent tells him in one post of its own and carries his reply back to you.
-`support/master-posts` is only a team-only report (release check, daily review), until a member
-writes in the thread, your own operations room included; what a member reads goes by `master-tells`.
-See the dispatch guide, "Telling a room what came of it".
+`support/master-posts` is only a team-only report, until a member writes in the thread (your own
+operations room included); what a member reads goes by `master-tells`. See the dispatch guide.
 
 ## Reports are input; state has a source
 
