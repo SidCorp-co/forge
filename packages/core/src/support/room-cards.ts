@@ -30,7 +30,7 @@ export const ROOM_ACT_CARDS = {
     practice: [
       'Name the signals you used; a project the words alone suggest, against the thread’s and the sender’s history, is a low-confidence guess.',
       'decision silent is the message’s stated silence: no support.silent after it.',
-      'A head `routing.threadProject` is that project’s own recorded thread: the message concerns it whatever name the person uses (an owner may say hphome for gwork), and is answered or carried to its master with support.ask_master, never silent as out of scope.',
+      'A head `routing.threadProject` is that project’s own recorded thread: the message concerns it whatever name the person uses (an owner may say hphome for gwork), and is answered or carried on with support.ask_master, never silent as out of scope.',
     ],
     example: {
       thread: THREAD,
@@ -130,7 +130,7 @@ export const ROOM_ACT_CARDS = {
       'Posts nothing for a message you were handed and keeps why, so a silence is a recorded decision.',
     situations: [
       {
-        when: "a message is chatter or thanks, is for someone else (`to` others), or a Technical member already answered it; never one in a project's own thread (`routing.threadProject`) because the person names the project differently or you doubt the room's scope: that is answered, or carried to the project's master with support.ask_master",
+        when: "a message is chatter or thanks, is for someone else (`to` others), or a Technical member already answered it; never one in a project's own thread (`routing.threadProject`) because the person names the project differently or you doubt the room's scope: that is answered, or carried on with support.ask_master",
         do: 'support.silent { thread, message, reason }; never post to say you are not answering',
       },
       {
