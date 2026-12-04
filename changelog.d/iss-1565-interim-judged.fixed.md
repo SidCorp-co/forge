@@ -1,0 +1,1 @@
+**A progress post is refused by what it does, in any wording.** A room post that reports no result and no need is read by the judge and refused; the room-agent guide teaches a reaction or one received line, then one outcome post.

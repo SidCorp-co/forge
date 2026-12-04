@@ -11,8 +11,10 @@
 import { and, desc, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
+import { logger } from '../lib/logger.js';
 import { readersOf } from './grants.js';
 import { no, type Outcome } from './outcome.js';
+import { type JudgeModel, judgeInterimPost } from './semantic-judge.js';
 import { insertAction, type RoomRow } from './store.js';
 
 /** A letter boundary: `\b` is ASCII-only, and Vietnamese words end in letters it does not know. */
@@ -118,6 +120,27 @@ export async function questionsAskedSince(roomId: string, thread: string): Promi
 }
 
 /**
+ * What a post DOES, read by the model that already judges meaning here (`semantic-judge.ts`): the words
+ * of the reading's reason where the post reports no result and holds no need, null otherwise. The word
+ * forms above are only the cheap first line; a post is refused by this behaviour in whatever wording it
+ * comes. An unavailable or unreadable judge posts nothing wrong: the post goes, and the miss is logged
+ * by name (a post held for a model that is down would silence the room).
+ */
+export async function interimByJudge(text: string, model?: JudgeModel): Promise<string | null> {
+  let read: Awaited<ReturnType<typeof judgeInterimPost>>;
+  try {
+    read = await judgeInterimPost(text, model);
+  } catch (error) {
+    read = { ok: false, why: error instanceof Error ? error.message : String(error) };
+  }
+  if (!read.ok) {
+    logger.warn({ why: read.why }, 'support: interim post not read by the judge, post let through');
+    return null;
+  }
+  return read.interim ? read.reason || 'reports no result and no need' : null;
+}
+
+/**
  * Null where the post may go; otherwise the refusal, recorded on the thread with nothing posted,
  * naming the words and the four ways on. Only a room session's `reply` into a room the product's
  * users read is read: a team room, the technical channel and every other act are not.
@@ -128,10 +151,12 @@ export async function interimPostRefusal(
   thread: string,
   text: string,
   tool: string,
+  model?: JudgeModel,
 ): Promise<Outcome<never> | null> {
   if (tool !== 'reply') return null;
   if ((await readersOf(room)) !== 'users') return null;
-  const quote = interimPostIn(text, await questionsAskedSince(room.id, thread));
+  const asked = await questionsAskedSince(room.id, thread);
+  const quote = interimPostIn(text, asked) ?? (await interimByJudge(text, model));
   if (!quote) return null;
   await insertAction({
     roomId: room.id,

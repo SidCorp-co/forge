@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { interimPostIn } from './interim-post.js';
+import { interimByJudge, interimPostIn } from './interim-post.js';
+import { INTERIM_JUDGE_SYSTEM, type JudgeModel } from './semantic-judge.js';
 import { shippedRoomGuideBody } from './room-guide.js';
 import { SYSTEM_ACT_CARDS } from './system-cards.js';
 
@@ -78,5 +79,77 @@ describe('the room-agent guide teaches the interim-post door', () => {
     );
     expect(stalls).not.toContain('tell the thread once what state it is in and what you did');
     expect(moving).not.toContain('report the state, what you did and when the next result comes');
+  });
+});
+
+// ISS-1565 c1 (judge k923): a post is refused by what it DOES (no result, no need), read by the model
+// that judges meaning here, in whatever wording; the word forms above are only the cheap first line.
+// The stub stands for the model: it applies the rule only where the served brief holds it, and the
+// wordings below are in no list in the code (a plain progress post came back in a new wording each time).
+describe('interimByJudge: the behaviour, not a phrase list', () => {
+  const PROGRESS = [
+    'Bên mình vẫn đang làm.', // i18n-allow: the Vietnamese progress post being policed
+    'The fix is being worked on and should be ready this afternoon.',
+    'We have not heard back from the supplier yet.',
+    'Team kỹ thuật chưa phản hồi nên đơn vẫn nằm đó ạ.', // i18n-allow: the Vietnamese progress post being policed
+    'Things are moving along on our side, bear with the process.',
+    'Vụ này đang được xem xét, có tin em nhắn anh liền ạ.', // i18n-allow: the Vietnamese progress post being policed
+  ];
+  const ANSWERS = [
+    'Order 1453760102901 was re-sent; press Sync again.',
+    'Đơn đã gửi lại, anh bấm Sync lại giúp em ạ.', // i18n-allow: the Vietnamese outcome that passes
+    'Which store is the order from? I cannot find it without that.',
+    'Anh cho em xin mã đơn được không ạ?', // i18n-allow: the one needed question that passes
+    'Đã nhận ạ.', // i18n-allow: one short received line passes
+    'It cannot be changed after shipping; you can place a new order instead.',
+  ];
+  const model: JudgeModel = async ({ system, user }) => ({
+    ok: true,
+    model: 'interim-stub',
+    text: JSON.stringify({
+      interim: system.includes('It IS interim when it reports no result') && PROGRESS.some((p) => user.includes(p)),
+      reason: 'only says the work is under way',
+    }),
+  });
+
+  it.each(PROGRESS)('reads %j as an interim post', async (text) => {
+    expect(await interimByJudge(text, model)).toBe('only says the work is under way');
+  });
+
+  it.each(ANSWERS)('lets %j through: a result, a needed question or a received line', async (text) => {
+    expect(await interimByJudge(text, model)).toBeNull();
+  });
+
+  it('lets a post through, never guessing, when the judge is down or answers nothing readable', async () => {
+    expect(await interimByJudge(PROGRESS[0] ?? '', async () => ({ ok: false, why: 'down' }))).toBeNull();
+    expect(
+      await interimByJudge(PROGRESS[0] ?? '', async () => ({ ok: true, model: 'm', text: 'maybe' })),
+    ).toBeNull();
+    expect(
+      await interimByJudge(PROGRESS[0] ?? '', async () => {
+        throw new Error('network');
+      }),
+    ).toBeNull();
+  });
+
+  it('serves the brief that defines an interim post by behaviour, and what it is not', () => {
+    expect(INTERIM_JUDGE_SYSTEM).toContain('It IS interim when it reports no result and holds no need');
+    expect(INTERIM_JUDGE_SYSTEM).toContain(
+      'when it is one short line that only acknowledges receipt, or when it asks one question for a fact only the person holds',
+    );
+    expect(INTERIM_JUDGE_SYSTEM).toContain('however it is worded');
+  });
+});
+
+// ISS-1565 c2 (judge k923): the one-voice paragraph said to report the state and the next result
+describe('the one-voice paragraph teaches the one outcome post', () => {
+  const guide = shippedRoomGuideBody().split(/\s+/).join(' ');
+
+  it('says a reaction or one received line, then ONE outcome, never a midway state or a promised date', () => {
+    expect(guide).toContain(
+      "in a users' room acknowledge a message with a reaction or one short received line, then post ONE outcome when the work is done: never a midway state, never a date you promise",
+    );
+    expect(guide).not.toContain('say what state the work is in');
+    expect(guide).not.toContain('when the next result comes');
   });
 });

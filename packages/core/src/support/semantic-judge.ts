@@ -53,6 +53,40 @@ export const JUDGE_SYSTEM = [
 export const judgeTextVersion = (system: string = JUDGE_SYSTEM): string =>
   createHash('sha256').update(system).digest('hex').slice(0, 12);
 
+/**
+ * The brief for the door's one question (ISS-1565 c1): does a post only say work is under way, not done,
+ * waiting or will report, with no result and no need? The definition is the `only_what_needed` test's own
+ * sentence, so the judge's reading and the door's refusal never drift apart; the door reads this one
+ * verdict, never the other three tests, so a long or off-topic post is no interim post.
+ */
+export const INTERIM_JUDGE_SYSTEM = [
+  'You read one post a support assistant is about to send to a person in a chat room, in any language, and decide one thing: is it an interim post?',
+  `The rule: ${SEMANTIC_TESTS.only_what_needed}`,
+  'It IS interim when it reports no result and holds no need: it only says the work is under way, not done, waiting on someone, or that news will come, however it is worded, with or without a closing question that only asks the person to wait or agree.',
+  'It is NOT interim when it gives a result (what was done, found, or why it cannot be done and what the person can do), when it is one short line that only acknowledges receipt, or when it asks one question for a fact only the person holds that the work cannot go on without.',
+  'Answer with one JSON object only, no other text: {"interim":true|false,"reason":"..."}. The reason is at most one short sentence and quotes nothing the post says word for word.',
+].join('\n');
+
+/** The door's reading of one post: interim or not, or why no reading was made (never a guessed answer). */
+export async function judgeInterimPost(
+  text: string,
+  model: JudgeModel = deploymentJudgeModel,
+): Promise<{ ok: true; interim: boolean; reason: string } | { ok: false; why: string }> {
+  const answered = await model({ system: INTERIM_JUDGE_SYSTEM, user: `The post:\n${text}` });
+  if (!answered.ok) return { ok: false, why: answered.why };
+  const start = answered.text.indexOf('{');
+  const end = answered.text.lastIndexOf('}');
+  if (start < 0 || end <= start) return { ok: false, why: 'the answer holds no JSON object' };
+  try {
+    const raw = JSON.parse(answered.text.slice(start, end + 1)) as { interim?: unknown; reason?: unknown };
+    if (typeof raw.interim !== 'boolean') return { ok: false, why: 'the answer has no interim true or false' };
+    const reason = typeof raw.reason === 'string' ? raw.reason.trim().slice(0, SEMANTIC_REASON_MAX) : '';
+    return { ok: true, interim: raw.interim, reason };
+  } catch {
+    return { ok: false, why: 'the answer is not valid JSON' };
+  }
+}
+
 export interface JudgedReply {
   text: string;
   /** Pictures posted with the reply: a visual is judged on these. */
