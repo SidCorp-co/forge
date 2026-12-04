@@ -287,7 +287,7 @@ describe("a sibling project's master in the shared operations room (ISS-1242)", 
           .linesIn(chat.rid)
           .slice(before)
           .map((l) => l.tmid),
-      ).toEqual([MEMBER_THREAD]);
+      ).toEqual([MEMBER_THREAD, MEMBER_THREAD]);
     });
 
     it('refuses a thread it has no standing in, naming how to get one, and posts nothing', async () => {
