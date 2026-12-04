@@ -6,7 +6,7 @@
 import type { CaseOption } from '@forge/contracts/cases';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { memoizedPerId } from '../db/read-memo.js';
+import { memoizedPerProject } from '../db/read-memo.js';
 import { caseMessages, cases } from '../db/schema-cases.js';
 
 export interface CaseWaitingOnOwner {
@@ -22,10 +22,10 @@ export interface CaseWaitingOnOwner {
 /**
  * A project's cases that wait on its owner seat, with the wait that put each there; oldest first. Read
  * per project through the request's memo, so a person's twelve projects send two statements, not
- * twenty-four (`db/read-memo.ts:memoizedPerId`).
+ * twenty-four (`db/read-memo.ts:memoizedPerProject`: a read of every project at once is asked in the request's first wave, not held for the reads that may ask it later, ISS-1579).
  */
 export async function casesWaitingOnOwner(projectId: string): Promise<CaseWaitingOnOwner[]> {
-  const held = await memoizedPerId('casesWaitingOnOwner', [projectId], waitingOnOwnerRead);
+  const held = await memoizedPerProject('casesWaitingOnOwner', [projectId], waitingOnOwnerRead);
   return held.get(projectId) ?? [];
 }
 

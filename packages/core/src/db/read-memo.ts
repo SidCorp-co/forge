@@ -8,6 +8,7 @@ import {
   whenQuiet,
   withQueryTiming,
 } from './query-timing.js';
+import { keepSet, supersetHeld } from './read-memo-sets.js';
 import { isStepOf, learnPath, type Made, mayAsk, type Path, pathOf, stepOf } from './read-order.js';
 import { slotsOf } from './read-slots.js';
 
@@ -455,12 +456,13 @@ function perSet<V>(
   const set = [...unique].sort();
   const slot = `${key}\u0002${createHash('sha1').update(set.join(',')).digest('hex')}`;
   let held = memo.get(slot) as Promise<ReadonlyMap<string, V>> | undefined;
+  held ??= supersetHeld<V>(memo, key, set);
   if (!held) {
     held = Promise.resolve(read(set)).then((m) => {
       for (const v of m.values()) frozen(v);
       return m;
     });
-    memo.set(slot, held);
+    keepSet(memo, slot, key, set, held);
     held.catch(() => memo.delete(slot));
   }
   return held.then((m) => {

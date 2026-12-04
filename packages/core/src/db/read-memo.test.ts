@@ -278,6 +278,19 @@ describe('memoizedPerId', () => {
     ]);
   });
 
+  it('answers an ask whose ids an earlier ask held whole from that read, in a request that declared one project at most (ISS-1579)', async () => {
+    const r = perId();
+    await withReadMemo(async () => {
+      await memoizedPerId('k', ['a', 'b', 'c'], r.read);
+      const narrower = await memoizedPerId('k', ['c', 'a'], r.read);
+      expect([...narrower.keys()]).toEqual(['c', 'a']);
+      // ids the held read did not cover are read, and a different key never shares it
+      await memoizedPerId('k', ['a', 'd'], r.read);
+      await memoizedPerId('other', ['a'], r.read);
+    });
+    expect(r.asked).toEqual([['a', 'b', 'c'], ['a', 'd'], ['a']]);
+  });
+
   it("refuses a caller writing into an id's answer or its rows, so no other caller's answer changes", async () => {
     const r = perId();
     await withReadMemo(async () => {

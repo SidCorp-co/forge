@@ -1,0 +1,1 @@
+**Needs you, What's new and the attention read send fewer statements and waves.** A narrower ask whose ids an earlier ask held is answered from it, and a project's cases waiting on its owner are read in the request's first wave.
