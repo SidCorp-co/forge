@@ -35,6 +35,11 @@ export interface Allowed {
 
 export const ALLOWED: readonly Allowed[] = [
   {
+    phrase: 'waitOn: { role: master }',
+    reason:
+      'the seat name in the case door’s call, a code like an act name: the agent writes it into the call, never to a room (ISS-1587)',
+  },
+  {
     file: 'support/file-cards.ts',
     phrase: 'never said to be received, taken or handed on',
     reason:

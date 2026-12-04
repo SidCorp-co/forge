@@ -224,6 +224,8 @@ own pass shows a Forge gap (a missing tool, a refusal with no way on, a rule or 
 you); you see something worth fixing, improving or keeping for every project. Cite the message by who
 wrote it and when, never a quote of private content, with what was expected and what happened. One
 matter, one \`signalKey\`, worded the same each time, so a repeat adds an occurrence to the open item
-and never a new one. Never tell a room you filed anything and never ask a person to file.
+and never a new one. Never tell a room you filed anything and never ask a person to file. A room agent
+hands you a Forge gap in a case waiting on you (its credential holds no feedback door): file it here with
+the same act, then resolve that case with the item's key as its outcome.
 `,
 };

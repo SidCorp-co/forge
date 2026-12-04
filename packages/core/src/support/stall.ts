@@ -10,6 +10,7 @@ import { casesOwedMaster } from '../cases/index.js';
 import { listHeldJobs } from '../jobs/index.js';
 import { logger } from '../lib/logger.js';
 import { readMasterOwedNow, readMasterStanding } from '../masters/index.js';
+import { isKeepMovingTitle } from './keep-moving-title.js';
 import { supportLive } from './live-ports.js';
 import { NEVER_NAME_THE_HAND } from './room-voice.js';
 import type { ActionRow, RoomRow } from './store.js';
@@ -127,8 +128,12 @@ export async function stallsOf(projectId: string, now: Date = new Date()): Promi
     // a case left unanswered while the work itself moves is not a stall: its act would be one more
     // nudge, said into the same case, and the loop would repeat (FB-924, FB-925)
     if (await workMoves(projectId)) return [];
+    // a keep-moving case whose subject is done is no stall: the project owes nothing now, so the nudge
+    // has nothing left to ask for, and its opener withdraws it (ISS-1587, FB-930)
+    const owes = (await readMasterOwedNow(projectId)).work;
+    const subjectDone = owes.admissible + owes.owed === 0;
     const oldest = (await casesOwedMaster(projectId, now))
-      .filter((c) => c.why === 'waiting')
+      .filter((c) => c.why === 'waiting' && !(subjectDone && isKeepMovingTitle(c.title)))
       .sort((a, b) => b.sinceMs - a.sinceMs)[0];
     return oldest
       ? standing(

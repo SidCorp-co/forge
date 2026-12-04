@@ -62,6 +62,7 @@ export const SYSTEM_ACT_CARDS = {
     practice: [
       `Act first, then report once, when it is done, in your own voice: what you did and the outcome; ${NEVER_NAME_THE_HAND}.`,
       'A question only a person can settle goes to the project’s decider as a short choice with your recommendation (support.case_say waiting on the owner, then support.ask_owner for that case), never left unasked.',
+      'A nudge stays in the project’s keep-moving case while it waits on the driver; once the work it asked for is done, withdraw it with support.case_say { case, body, resolve: { outcome } } (the seat that opened it may, and nothing else of it).',
     ],
     example: {
       thread: THREAD,

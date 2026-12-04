@@ -201,6 +201,7 @@ async function lockedFacts(
           ? { role: row.waitingOnRole, projectId: row.waitingOnProjectId }
           : null,
       seats,
+      openedBy: row.openedByRole,
     },
   };
 }

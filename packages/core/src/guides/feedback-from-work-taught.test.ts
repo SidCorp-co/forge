@@ -15,6 +15,7 @@ import { CARD_FAMILIES } from '@forge/contracts/card-families';
 import { describe, expect, it } from 'vitest';
 import { doorCatalog, provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
+import { ROOM_ACT_CARDS } from '../support/room-cards.js';
 import { getGuide } from './registry.js';
 import { doorNamed, servedGuideBody } from './served.js';
 
@@ -58,8 +59,8 @@ describe('an agent files Forge feedback for a complaint, a gap and a lesson, not
     expect(guide).toContain('### Feedback to Forge');
     for (const said of [
       'without being asked',
-      'One matter, one `signalKey`',
-      'never tell the room you filed anything and never ask a person to file',
+      'One matter, one case',
+      'never tell the room you raised anything and never ask a person to file',
     ]) {
       expect(guide, said).toContain(said);
     }
@@ -77,5 +78,36 @@ describe('an agent files Forge feedback for a complaint, a gap and a lesson, not
     const line = CARD_FAMILIES['forge-feedback'];
     expect(line).toContain('complain');
     expect(line).toContain('improve');
+  });
+});
+
+// ISS-1587 (FB-930): the room agent's credential holds `projects:write` and no `forge-feedback:write`,
+// so `feedback.submit` was refused to its reader. What it reads names the door it holds: a case waiting
+// on the project's master (support.case_say), which the master files with feedback.submit.
+describe('what a room agent reads names a Forge-gap door its credential holds (ISS-1587)', () => {
+  const sourceOf = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+  const section = (text: string) =>
+    text.slice(text.indexOf('### Feedback to Forge')).split('### One voice')[0] ?? '';
+
+  it('the room agent guide section hands a Forge gap on in a case to the master, never feedback.submit', () => {
+    const body = section(served('room-agent'));
+    expect(body).toContain('support.case_say');
+    expect(body).toContain('waitOn: { role: master }');
+    expect(body).not.toContain('feedback.submit');
+  });
+
+  it('the room brief, the operations brief and the route card name the case, not feedback.submit', () => {
+    for (const text of [
+      sourceOf('../support/prompt.ts'),
+      sourceOf('../support/ops-prompt.ts'),
+      JSON.stringify(ROOM_ACT_CARDS.route),
+    ]) {
+      expect(text).not.toContain('feedback.submit');
+      expect(text).toContain('support.case_say');
+    }
+  });
+
+  it('the master guide says a room agent hands it a Forge gap in a case, and it files it', () => {
+    expect(served('forge-master')).toContain('A room agent hands you a Forge gap in a case');
   });
 });

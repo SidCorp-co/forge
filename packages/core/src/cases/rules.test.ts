@@ -212,6 +212,49 @@ describe('a case waiting on a seat', () => {
     }
   });
 
+  it('the seat that opened a case waiting on the master withdraws it, and only by resolving (ISS-1587)', () => {
+    const opened = facts({ state: 'waiting', waitingOn: seat('master'), openedBy: 'room_agent' });
+    expect(
+      sayMove(
+        opened,
+        seat('room_agent'),
+        say({ as: 'room_agent', resolve: { outcome: 'done' } }),
+        now,
+      ),
+    ).toMatchObject({ move: { move: 'resolve', state: 'resolved' } });
+    for (const req of [
+      say({ as: 'room_agent', waitOn: { role: 'master' } }),
+      say({ as: 'room_agent', followUpAt: '2026-12-04T10:00:00Z' }),
+    ]) {
+      expect(refused(sayMove(opened, seat('room_agent'), req, now))).toMatchObject({
+        code: 'CASE_NOT_YOURS_TO_MOVE',
+      });
+    }
+    // a case that waits on a person is never withdrawn by the opener, and a seat that did not open it cannot
+    const onOwner = facts({ state: 'waiting', waitingOn: seat('owner'), openedBy: 'room_agent' });
+    expect(
+      refused(
+        sayMove(
+          onOwner,
+          seat('room_agent'),
+          say({ as: 'room_agent', resolve: { outcome: 'x' } }),
+          now,
+        ),
+      ),
+    ).toMatchObject({ code: 'CASE_NOT_YOURS_TO_MOVE' });
+    const other = facts({ state: 'waiting', waitingOn: seat('master'), openedBy: 'owner' });
+    expect(
+      refused(
+        sayMove(
+          other,
+          seat('room_agent'),
+          say({ as: 'room_agent', resolve: { outcome: 'x' } }),
+          now,
+        ),
+      ),
+    ).toMatchObject({ code: 'CASE_NOT_YOURS_TO_MOVE' });
+  });
+
   it('another seat may still add to the log, and the case keeps waiting', () => {
     expect(sayMove(waiting, seat('room_agent'), say({ as: 'room_agent' }), now)).toMatchObject({
       move: { move: 'say', state: 'waiting', waitingOn: seat('master') },

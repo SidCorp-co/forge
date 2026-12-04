@@ -22,6 +22,7 @@ import { isRefusal } from '../lib/refusal.js';
 import { readMasterOwedNow, readMasterStanding } from '../masters/index.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
 import { caseAct } from './case-act.js';
+import { keepMovingTitle } from './keep-moving-title.js';
 import { supportLive } from './live-ports.js';
 import { type Asker, askerOf } from './ops-asker.js';
 import { namedProject } from './ops-scope.js';
@@ -39,9 +40,6 @@ export const NOT_A_GO =
 
 /** What the agent is told once an act was made, so it reports the state and not the hand. */
 const REPORT = `Tell the thread, in your own voice, what you did and the outcome, once, when it is done (a person in a users' room hears nothing midway: a reaction, or one received line); ${NEVER_NAME_THE_HAND}, say sorry once at most and blame no one. Read support.system again before you give a result.`;
-
-/** The title of the one case a project's keep-moving nudges and decisions are said in. */
-const keepMovingTitle = (slug: string) => `Keep ${slug}'s work moving`;
 
 /**
  * Nudge the project's driver, or hand it a decision: said in the project's one open keep-moving case

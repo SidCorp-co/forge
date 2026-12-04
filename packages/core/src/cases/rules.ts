@@ -26,6 +26,8 @@ export interface CaseFacts {
   state: CaseState;
   waitingOn: Seat | null;
   seats: readonly Seat[];
+  /** The seat that opened the case, where its row says (ISS-1587). */
+  openedBy?: Seat['role'] | undefined;
 }
 
 const refusal = (code: CaseRefusal['code'], path: string, detail: string): CaseRefusal => ({
@@ -165,7 +167,16 @@ export function sayMove(
     };
   }
   const moves = Boolean(req.waitOn || req.resolve || req.followUpAt);
-  if (facts.waitingOn && moves && !sameSeat(facts.waitingOn, as)) {
+  // the seat that opened a case waiting on the project's driver withdraws it by resolving it with its
+  // outcome (ISS-1587, FB-930): a nudge outlives the work it was said for, and nothing else of it moves.
+  // A case waiting on a person is never withdrawn so: his answer is his.
+  const withdraws =
+    facts.waitingOn?.role === 'master' &&
+    Boolean(req.resolve) &&
+    !req.waitOn &&
+    !req.followUpAt &&
+    facts.openedBy === as.role;
+  if (facts.waitingOn && moves && !withdraws && !sameSeat(facts.waitingOn, as)) {
     return {
       refusal: refusal(
         'CASE_NOT_YOURS_TO_MOVE',

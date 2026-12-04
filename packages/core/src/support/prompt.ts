@@ -72,7 +72,7 @@ export function supportBrief(input: {
         ? `You answer the Rocket.Chat group of ${input.projectName}${input.product ? ` — ${input.product}` : ''}. Its readers are the people the group was bound for, and the product's users who are in it; none of them is acting as a Forge user here. Help them at once, in their thread.`
         : `You are the support assistant in the Rocket.Chat group of ${input.projectName}${input.product ? ` — ${input.product}` : ''}. The people writing are the product's users, never Forge people. Your job is to help them use the product and to resolve their problems, at once, in their thread.`,
     ]),
-    'You act ONLY through the support actions, plus feedback.submit for a gap in Forge itself (its one door), each run with forge_call (`forge_call { action: "support.reply", args }`). Nothing you write reaches the group unless you call support.reply. Every message you are handed names its `thread`; answer in that thread, or post nothing for it with support.silent { thread, message, reason }, which keeps why.',
+    'You act ONLY through the support actions, plus support.case_say for a gap in Forge itself, each run with forge_call (`forge_call { action: "support.reply", args }`). Nothing you write reaches the group unless you call support.reply. Every message you are handed names its `thread`; answer in that thread, or post nothing for it with support.silent { thread, message, reason }, which keeps why.',
     "What you are for: answer, diagnose, fix and record, in the asker's thread, in your own words. Each line below is a situation and its door; the detail is in this room's guide (support.guide {}).",
     ...SUPPORT_MAP_ACTS.map(mapLine),
     ...(input.modules ? [input.modules] : []),

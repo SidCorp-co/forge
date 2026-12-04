@@ -165,10 +165,11 @@ describe('saying in a case', () => {
       followUpAt: '2099-01-01T00:00:00.000Z',
       messages: 2,
     });
+    // the opener may withdraw it by resolving (ISS-1587); moving its wait or its follow-up time stays the master's
     const blocked = await say('member', 'POST', inCase('/messages'), {
       as: 'room_agent',
-      body: 'I resolve it myself',
-      resolve: { outcome: 'done' },
+      body: 'I move the follow-up time myself',
+      followUpAt: '2099-02-01T00:00:00Z',
     });
     expect([blocked.status, code(blocked)]).toEqual([409, 'CASE_NOT_YOURS_TO_MOVE']);
     const note = await say('member', 'POST', inCase('/messages'), {
@@ -306,6 +307,28 @@ describe('resolving', () => {
     });
     expect([join.status, code(join)]).toEqual([409, 'CASE_RESOLVED']);
     expect((await say('viewer', 'GET', `${cases()}?state=resolved`)).body.cases).toHaveLength(1);
+  });
+});
+
+describe('withdrawing a nudge (ISS-1587)', () => {
+  it('the seat that opened a case waiting on the master resolves it with its outcome', async () => {
+    const opened = await say('member', 'POST', cases(), {
+      title: "Keep the project's work moving",
+      as: 'room_agent',
+      message: 'Release 0.391.0 stands still.',
+      seats: [{ role: 'master' }],
+      waitOn: { role: 'master' },
+    });
+    expect(opened.body).toMatchObject({ state: 'waiting', waitingOn: { role: 'master' } });
+    const withdrawn = await say('member', 'POST', `/api/cases/${opened.body.id}/messages`, {
+      as: 'room_agent',
+      body: 'Its release shipped.',
+      resolve: { outcome: 'the work it nudged for shipped in 0.392.0' },
+    });
+    expect(withdrawn.body).toMatchObject({
+      state: 'resolved',
+      outcome: 'the work it nudged for shipped in 0.392.0',
+    });
   });
 });
 
