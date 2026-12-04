@@ -412,7 +412,6 @@ describe('ISS-1517: work that stands still is handed to the agent by a timed wak
     await withKernelMarker(db, (tx) =>
       tx.execute(sql`UPDATE jobs SET status = 'cancelled' WHERE status IN ('held', 'dispatched')`),
     );
-    await db.execute(sql`DELETE FROM support_master_asks`);
     await w.settleWarm();
     const heard: { from: unknown; text: string }[] = [];
     w.box.model = async (turn) => {

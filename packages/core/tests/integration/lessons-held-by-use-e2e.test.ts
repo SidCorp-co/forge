@@ -129,7 +129,7 @@ describe('a confusion re-anchors a lesson its anchor does not describe (c4)', ()
       settle: {
         resolution: 'keep',
         sentence: null,
-        anchor: 'card:support.reply',
+        anchor: 'card:support.workflow',
         reason: 'Guess.',
       },
     });
