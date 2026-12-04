@@ -49,7 +49,7 @@ describe('ISS-1577: the agent credentials core mints carry the current grant epo
       deviceId,
       userId: agentId,
       projectId,
-      permissions: ['project.read'],
+      permissions: ['projects:read'],
     });
     expect(await epochOf(token)).toBe(PAT_GRANT_EPOCH);
     const res = await api(token, 'POST', '/api/forge/feedback', {});
