@@ -30,7 +30,12 @@ import {
   supportJudgeLabels,
   supportSemanticVerdicts,
 } from '../db/schema-support-judge.js';
-import { JUDGE_SYSTEM, type JudgeModel, judgeReplyText, judgeTextVersion } from './semantic-judge.js';
+import {
+  JUDGE_SYSTEM,
+  type JudgeModel,
+  judgeReplyText,
+  judgeTextVersion,
+} from './semantic-judge.js';
 
 /** The rooms the users read: a support group and a channel agent's group, never an operations room. */
 const USER_ROOM_KINDS = ['support', 'agent'] as const;
@@ -499,8 +504,7 @@ export async function readJudgeState(
     .orderBy(desc(supportSemanticVerdicts.repliedAt))
     .limit(20);
   return {
-    mode:
-      latest?.acceptedAt && latest.textVersion === version ? 'may_reopen' : 'observe_warn',
+    mode: latest?.acceptedAt && latest.textVersion === version ? 'may_reopen' : 'observe_warn',
     textVersion: version,
     latest: latest ? view(latest) : null,
     labels,

@@ -171,7 +171,9 @@ describe('the served text applies the owner’s calibration', () => {
 
   it('keeps plain_language to the words a person reads', () => {
     expect(JUDGE_SYSTEM).toContain('The words a person reads are plain');
-    expect(JUDGE_SYSTEM).toContain('Judge the words only, never the length, the order or the layout');
+    expect(JUDGE_SYSTEM).toContain(
+      'Judge the words only, never the length, the order or the layout',
+    );
   });
 
   it('versions the text: any change to a sentence is a new version, the same text the same one', () => {

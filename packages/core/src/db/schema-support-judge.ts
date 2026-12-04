@@ -38,7 +38,10 @@ export const supportSemanticVerdicts = pgTable(
     judgedAt: timestamp('judged_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({
-    replyUq: uniqueIndex('support_semantic_verdicts_reply_version_uq').on(t.replyActionId, t.textVersion),
+    replyUq: uniqueIndex('support_semantic_verdicts_reply_version_uq').on(
+      t.replyActionId,
+      t.textVersion,
+    ),
     projectIdx: index('support_semantic_verdicts_project_idx').on(t.projectId, t.repliedAt),
   }),
 );
