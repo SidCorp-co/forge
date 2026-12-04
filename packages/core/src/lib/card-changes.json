@@ -620,7 +620,7 @@
     "by": "ISS-1568"
   },
   "POST /api/projects/:id/support/master-tells": {
-    "hash": "edef5a60e545c14d",
+    "hash": "48ff48af276054df",
     "on": "2026-12-04",
     "by": "ISS-1568"
   },
