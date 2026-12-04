@@ -148,7 +148,7 @@ async function restartStalled(
     return no(
       'SUPPORT_MOVE_RUN_IS_RELEASE',
       '/job',
-      `${input.job} is a ${job.type} job, and a release's work is never sent again from chat: a deploy half made is not safe to run twice. Nothing was done. Say so, and put the question to the project's decider with support.case_say waiting on the owner`,
+      `${input.job} is a ${job.type} job, and a release's work is never sent again from chat: a deploy half made is not safe to run twice. Nothing was done. Say so, and put the question to the project's decider with support.case_say { title, body, waitOn: { role: owner }, options, recommendation }`,
     );
   }
   if (job.cancellationRequested) {

@@ -244,11 +244,11 @@ export const ROOM_ACT_CARDS = {
     situations: [
       {
         when: 'a need belongs to someone else',
-        do: 'support.route it: Forge itself to forge (filed as Forge feedback, nothing posted), a technical act to one Technical member, a business rule to one Product member, in the thread',
+        do: 'support.route it: a technical act to one Technical member, a business rule to one Product member, in the thread (a gap in Forge itself is feedback.submit, never a route)',
       },
       {
         when: 'Forge itself failed you or refused what it should have done',
-        do: 'support.route { to: forge } with what failed, react to the asker’s message with support.react and post ONE message when the answer is in; never post the refusal code',
+        do: 'feedback.submit with what failed (the one door for a gap in Forge), react to the asker’s message with support.react and post ONE message when the answer is in; never post the refusal code',
       },
     ],
     practice: ['Mention the one member the channel lists for that route, by username.'],
