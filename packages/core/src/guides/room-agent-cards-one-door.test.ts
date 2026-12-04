@@ -33,7 +33,9 @@ describe('the served room-agent guide teaches one outcome and one Forge door (IS
       'read support.feedback { project, key } and, once it has an outcome, tell them that in plain words; a reaction or one received line until then',
     );
     expect(served).not.toContain('what the release waits for now, read from support.releases');
-    expect(served).toContain('then your next reply gives what follows: live, not live yet, or when');
+    expect(served).toContain(
+      'then your next reply gives what follows: live, not live yet, or when',
+    );
   });
 
   it('the route card sends only a technical act or a business rule, and a Forge gap goes to the driver case', () => {
