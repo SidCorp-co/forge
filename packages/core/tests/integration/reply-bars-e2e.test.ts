@@ -114,7 +114,7 @@ beforeAll(async () => {
   const places: [string, string][] = [
     ['t7', 'The mock-ups are in /home/dev/forge-local-docs/ui-options/a.html now.'],
     ['t8', 'Open file:///home/dev/forge-local-docs/ui-options/a.html to see it.'],
-    ['t10', 'It runs at http://127.0.0.1:8899/index.html on my side.'],
+    ['t10', 'It runs at http://localhost:8899/index.html on my side.'],
     ['t11', 'The page is https://example.com/home/news, see the part on prices.'],
   ];
   for (const [i, [thread, text]] of places.entries()) {
