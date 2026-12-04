@@ -26,6 +26,7 @@ export const ROOM_AGENT_GUIDE: CoreGuide = {
     'support.reply',
     'support.silent',
     'support.react',
+    'support.edit',
     'support.image',
     'support.file_text',
     'support.attach_file',
