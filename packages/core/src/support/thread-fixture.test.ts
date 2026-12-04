@@ -166,9 +166,10 @@ describe('a rule break goes red naming the thread and the rule', () => {
   };
   const rulesOf = (f: ThreadFixture) => replayFindings('thread-under-test', f).map((x) => x.rule);
 
-  it('short', () => {
+  // owner 2026-12-04: length is no rule; a long, compliant reply is named by none
+  it('a long compliant reply breaks no rule', () => {
     const long = `${'The page loads and the form is there and we are looking at it. '.repeat(8)}`;
-    expect(rulesOf(broken(long))).toEqual(['short']);
+    expect(rulesOf(broken(long))).toEqual([]);
   });
 
   it('one voice', () => {

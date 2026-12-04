@@ -1,5 +1,5 @@
 // The replay check over redacted room threads (ISS-1524): each reply a fixture records is read against
-// the rules the reply audit already names (`reply-audit/judge.ts`): short, one voice, nothing shown
+// the rules the reply audit already names (`reply-audit/judge.ts`): one voice, nothing shown
 // as a place on a box, a look at a screen before a claim of what it shows, and the lines code tells
 // of a reply on its own (grant talk, a direction to press something). It names the thread
 // and the rule it broke, so a change to the room agent that would make a recorded reply a failure
@@ -7,7 +7,6 @@
 
 import {
   grantTalkIn,
-  longWindedIn,
   screenClaimIn,
   uiDirectionIn,
   workaroundIn,
@@ -16,7 +15,6 @@ import { NAMES_THE_HAND } from './room-voice.js';
 import { THREAD_FIXTURE_SCHEMA, type ThreadFixture } from './thread-fixture.js';
 
 export type ReplayRule =
-  | 'short'
   | 'one_voice'
   | 'no_box_path'
   | 'look_before_screen_claim'
@@ -51,8 +49,6 @@ export function replayFindings(thread: string, fixture: ThreadFixture): ReplayFi
   const found: ReplayFinding[] = [];
   for (const r of fixture.replies) {
     const add = (rule: ReplayRule, why: string) => found.push({ thread, reply: r.id, rule, why });
-    const wordy = longWindedIn(r.text);
-    if (wordy) add('short', wordy);
     const hand = NAMES_THE_HAND.exec(r.text)?.[0];
     if (hand) add('one_voice', `it names "${hand}": the person knows one voice, the agent's`);
     const path = boxPathIn(r.text);

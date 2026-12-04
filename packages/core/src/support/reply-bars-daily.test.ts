@@ -112,6 +112,8 @@ const ROOM = (over: Partial<RoomReplyMetrics> = {}): RoomReplyMetrics => ({
   overBudget: 0,
   correctionPosts: 0,
   askOverLimit: 0,
+  askWithoutRecommendation: 0,
+  escalationPosts: 0,
   coordinationPosts: 0,
   uninvestigatedOutcomes: 0,
   ...over,
@@ -153,6 +155,8 @@ const run = (
     blocked: async () => [],
     handIdeas: async () => 0,
     ruleCheck: async () => ruleLedgerCheck([]),
+    judge: async () => ({ breaches: [], unjudged: 0 }),
+    mayReopen: async () => false,
     store: m.store,
     debt: async () => productDebtOf(NO_DEBT),
     owners: async () => ['issue-a'],
@@ -173,18 +177,38 @@ describe('the daily run', () => {
     expect(reopened).toEqual([]);
   });
 
-  it('planted: each reply bar goes red naming its room and rule, observed the first day', async () => {
+  it('planted: each computational rule goes red naming its room and rule, observed the first day', async () => {
     const m = memory();
     const { outcome, reopened } = await run(m, 3, [
-      ROOM({ medianLength: 400, shareOverLong: 0.5, overLong: 5, ledgered: 2, maxBurst: 3 }),
+      ROOM({
+        ledgered: 2,
+        maxBurst: 3,
+        overBudget: 1,
+        askOverLimit: 1,
+        askWithoutRecommendation: 1,
+        escalationPosts: 1,
+      }),
     ]);
     expect(outcome.breaches.map((b) => [b.room, b.rule, b.stage]).sort()).toEqual([
+      ['room-a', 'ask_decisions', 'observed'],
+      ['room-a', 'ask_recommendation', 'observed'],
       ['room-a', 'burst', 'observed'],
+      ['room-a', 'escalation_post', 'observed'],
       ['room-a', 'ledger_text', 'observed'],
-      ['room-a', 'median_length', 'observed'],
-      ['room-a', 'over_long', 'observed'],
+      ['room-a', 'over_budget', 'observed'],
     ]);
     expect(reopened).toEqual([]);
+  });
+
+  // owner 2026-12-04: red before the fix, a median of 900 and every reply over 600 was two breaches
+  it('length is a diagnostic: a room of long, compliant replies is recorded nowhere, day after day', async () => {
+    const m = memory();
+    const long = ROOM({ medianLength: 900, p90Length: 2000, overLong: 10, shareOverLong: 1 });
+    expect((await run(m, 3, [long])).outcome.breaches).toEqual([]);
+    const next = await run(m, 4, [long]);
+    expect(next.outcome.breaches).toEqual([]);
+    expect(next.reopened).toEqual([]);
+    expect(m.rows).toEqual([]);
   });
 
   it('a repeat reopens the owning issue; the same day run again does nothing', async () => {
@@ -351,6 +375,55 @@ describe('the rule ledger check in the daily run', () => {
     const { outcome } = await run(m, 3, [], {
       ruleCheck: async () => ruleLedgerCheck([rule('zz-held', CARD)]),
     });
+    expect(outcome.breaches).toEqual([]);
+  });
+});
+
+// ISS-1534 / ISS-1540 (owner 2026-12-04): the semantic judge joins the ladder, observe then warn, and reopens
+// only once the owner has accepted its calibration.
+describe('the semantic judge in the daily run', () => {
+  const failing = async () => ({
+    breaches: [
+      {
+        room: 'room-a',
+        rule: 'semantic_answer_first' as const,
+        detail: '2 of 5 judged replies failed answer_first: it opens on how it found it',
+      },
+    ],
+    unjudged: 0,
+  });
+
+  it('planted: a failed test names the room and the test, observed, then warned, and an uncalibrated judge never reopens', async () => {
+    const m = memory();
+    const first = await run(m, 3, [], { judge: failing });
+    expect(first.outcome.breaches.map((b) => [b.room, b.rule, b.stage])).toEqual([
+      ['room-a', 'semantic_answer_first', 'observed'],
+    ]);
+    const second = await run(m, 4, [], { judge: failing });
+    expect(second.outcome.breaches.map((b) => b.stage)).toEqual(['warned']);
+    const third = await run(m, 5, [], { judge: failing });
+    expect(third.outcome.breaches.map((b) => b.stage)).toEqual(['warned']);
+    expect(third.reopened).toEqual([]);
+    expect(m.rows.map((r) => r.stage)).toEqual(['observed', 'warned', 'warned']);
+  });
+
+  it('a calibrated judge reopens the owning issue on a repeat, and still only observes the first day', async () => {
+    const m = memory();
+    const deps = { judge: failing, mayReopen: async () => true };
+    const first = await run(m, 3, [], deps);
+    expect(first.outcome.breaches.map((b) => b.stage)).toEqual(['observed']);
+    expect(first.reopened).toEqual([]);
+    const second = await run(m, 4, [], deps);
+    expect(second.outcome.breaches.map((b) => b.stage)).toEqual(['reopened']);
+    expect(second.reopened).toEqual(['issue-a']);
+  });
+
+  it('says how many replies the judge could not read, and counts none of them as a pass', async () => {
+    const m = memory();
+    const { outcome } = await run(m, 3, [], {
+      judge: async () => ({ breaches: [], unjudged: 3 }),
+    });
+    expect(outcome.unjudged).toBe(3);
     expect(outcome.breaches).toEqual([]);
   });
 });

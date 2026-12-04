@@ -86,11 +86,11 @@ export const supportReplayChecks = pgTable(
   }),
 );
 
-/** What a daily breach did: recorded and shown, or (a repeat) sent the owning issues back. */
-export const REPLY_BAR_STAGES = ['observed', 'reopened'] as const;
+/** What a daily breach did: recorded and shown, warned (a judge finding repeated while uncalibrated), or (a repeat) sent the owning issues back. */
+export const REPLY_BAR_STAGES = ['observed', 'warned', 'reopened'] as const;
 
 /**
- * One reply bar or case count a room broke on one day (ISS-1540): the first is `observed`, a repeat inside
+ * One reply rule or case count a room broke on one day (ISS-1540): the first is `observed`, a repeat inside
  * fourteen days is `reopened` with the issues it sent back. One row per project, room, rule and day, so a
  * rerun of the same day writes nothing. Holds counts and the rule's words, never a message.
  */
@@ -113,7 +113,7 @@ export const supportReplyBarDays = pgTable(
     dayUq: uniqueIndex('support_reply_bar_days_day_uq').on(t.projectId, t.room, t.rule, t.day),
     stageChk: check(
       'support_reply_bar_days_stage_chk',
-      sql`${t.stage} IN ('observed', 'reopened')`,
+      sql`${t.stage} IN ('observed', 'warned', 'reopened')`,
     ),
   }),
 );

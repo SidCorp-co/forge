@@ -168,6 +168,11 @@ export const UNCARDED_DOORS: Readonly<Record<keyof typeof UNCARDED_WHY, readonly
     'POST /api/projects/:id/support/channels/:rid/switch/duties/:key/pass',
     'POST /api/projects/:id/support/channels/:rid/switch/owner-word',
     'POST /api/projects/:id/support/channels/:rid/switch/proven',
+    // ISS-1534: the owner labels a reply per test and accepts the judge's calibration; an agent is refused
+    // SUPPORT_JUDGE_PERSON_ONLY, so the judge is never calibrated by what it judges
+    'POST /api/projects/:id/support/judge/calibrations',
+    'POST /api/projects/:id/support/judge/calibrations/:calibrationId/accept',
+    'POST /api/projects/:id/support/judge/labels',
     'DELETE /api/projects/:id/support/owner-credentials/:bindingId',
     'PUT /api/projects/:id/support/owner-credentials/:bindingId',
     // ISS-1353: a project admin redacts a secret a room kept as written; the master does not run it

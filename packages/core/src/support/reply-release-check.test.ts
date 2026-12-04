@@ -79,7 +79,6 @@ describe('the check over a fixture, the model stubbed', () => {
   });
 
   it.each([
-    ['short', `${'We will keep working on your order and tell you what we find soon. '.repeat(8)}`],
     ['one_voice', 'The master handed it over to the team.'],
     ['no_box_path', 'The picture is at /home/dev/shots/login.png.'],
     ['look_before_screen_claim', 'The sign-in button is visible again.'],
@@ -141,7 +140,7 @@ describe('the prompt is the room agent’s current one', () => {
       },
     });
     expect(seen).toHaveLength(1);
-    expect(seen[0]?.system).toContain('Short is the rule');
+    expect(seen[0]?.system).toContain('Say only what the person needs');
     expect(seen[0]?.system).toBe(currentSystemPrompt());
     expect(seen[0]?.user).toContain('member-1');
     expect(seen[0]?.user).toContain('the login page rejects me');
@@ -155,13 +154,13 @@ describe('the prompt is the room agent’s current one', () => {
       changedFiles: touching,
       fixtures,
       allowSynthetic: true,
-      system: currentSystemPrompt().split('Short is the rule').join(''),
+      system: currentSystemPrompt().split('Say only what the person needs').join(''),
       model: async (req) => {
         seen.push(req.system);
         return { ok: true, text: 'ok' };
       },
     });
-    expect(seen[0]).not.toContain('Short is the rule');
+    expect(seen[0]).not.toContain('Say only what the person needs');
   });
 
   it('reads the fixtures the export made', () => {

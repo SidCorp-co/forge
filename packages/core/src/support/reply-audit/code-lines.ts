@@ -307,25 +307,3 @@ export function workaroundIn(text: string): string | null {
   }
   return null;
 }
-
-/** The longest a prose paragraph runs, in characters: about 3 lines of a chat window. */
-export const PARAGRAPH_MAX_CHARS = 360;
-
-const LIST_ITEM = /^\s*(?:[-*\u2022]|\d+[.)])\s/u;
-
-/**
- * Why a reply is not short (ISS-1522, owner 2026-12-02: the agent is far too wordy): a prose
- * paragraph past about 3 lines. A list item is not prose. Null where it is short. It teaches the agent's next reply; it blocks none.
- */
-export function longWindedIn(text: string): string | null {
-  for (const block of text.split(/\n\s*\n/)) {
-    const lines = block.split('\n').filter((l) => l.trim() !== '');
-    if (lines.length === 0 || lines.every((l) => LIST_ITEM.test(l))) continue;
-    const proseLines = lines.filter((l) => !LIST_ITEM.test(l));
-    const prose = proseLines.join(' ');
-    if (prose.length > PARAGRAPH_MAX_CHARS || proseLines.length > 3) {
-      return `a paragraph runs ${prose.length} characters over ${proseLines.length} line(s): past about 3 lines, split it into bullets or numbered steps`;
-    }
-  }
-  return null;
-}

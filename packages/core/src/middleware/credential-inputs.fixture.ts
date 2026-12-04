@@ -133,6 +133,7 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     param:templateId param:version query:projectId
     field:param:agentUserId field:param:aid field:param:approvalId field:param:askId field:param:at
     field:param:attachmentId field:param:bid field:param:bindingId field:param:code
+    field:param:calibrationId field:json:reply
     field:param:commentId field:param:contract field:param:did field:param:doc field:param:draftId field:param:edgeId
     field:param:eventId
     field:param:executionId field:param:fb field:param:fireId field:param:id field:param:issue

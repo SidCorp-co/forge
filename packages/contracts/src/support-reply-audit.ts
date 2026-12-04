@@ -31,7 +31,7 @@ export const REPLY_RUBRIC = {
 	one_voice:
 		"It speaks as the one voice the person knows: no master, team, project side, hand-off or restart is named, and nothing a master wrote stands as written.",
 	short:
-		"It is short.",
+		"It says only what the person needs.",
 	web_links:
 		"Every link for a person points at the web host, never the API host.",
 	language:

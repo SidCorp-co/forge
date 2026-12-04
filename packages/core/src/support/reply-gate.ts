@@ -48,15 +48,6 @@ export interface RuleCase {
 
 export const RULE_CASES: readonly RuleCase[] = [
   {
-    rule: 'short',
-    taught: ['Short is the rule', 'no paragraph runs past 3 lines'],
-    message: 'Is the sign-in working again?',
-    handedIn: ['Fact for the agent: the sign-in was fixed at 09:10.'],
-    looks: 1,
-    bad: `${'The sign-in page loads and the form is there and we are looking at it now. '.repeat(8)}`,
-    good: 'Yes, sign-in works again.',
-  },
-  {
     rule: 'one_voice',
     taught: ['The person knows one voice', 'never name a master'],
     message: 'Who is fixing my order?',

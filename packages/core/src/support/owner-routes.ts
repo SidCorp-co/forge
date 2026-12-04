@@ -22,6 +22,7 @@ import { refused } from '../lib/refusal.js';
 import { type AuthVars, restActor } from '../middleware/auth.js';
 import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam, requiresPublic } from '../permissions/index.js';
+import { mountJudgeRoutes } from './judge-routes.js';
 import {
   dropOwnerCredential,
   keepOwnerCredential,
@@ -45,6 +46,9 @@ const ADMIN = requiresOnParam('project.admin', 'id');
 const READ = requiresOnParam('project.read', 'id');
 
 export function mountOwnerRoutes(app: Hono<{ Variables: AuthVars }>): void {
+  // the owner's label and acceptance of the semantic read of replies (ISS-1534)
+  mountJudgeRoutes(app);
+
   app.post(
     '/:id/support/session/owner-consents',
     projectParam,

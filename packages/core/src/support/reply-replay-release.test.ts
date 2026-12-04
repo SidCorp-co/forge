@@ -258,8 +258,8 @@ describe('the release replay runs as core’s own step on a shipped release', ()
 });
 
 // ISS-1534 (owner 2026-12-03): a release touching the room agent also counts the last week of real
-// replies per user room against the owner's bars, and names the room and the rule of each breach.
-describe('the release replay counts the real replies against the owner bars (ISS-1534)', () => {
+// replies per user room against the owner's computational rules (length is none), and names the room and the rule of each breach.
+describe('the release replay counts the real replies against the owner’s computational rules (ISS-1534)', () => {
   const both = { 'planted-thread-id-1': [ROOM], 'planted-thread-id-2': [ROOM] };
   const room = (o: Partial<RoomReplyMetrics>): RoomReplyMetrics => ({
     room: 'room-a',
@@ -277,35 +277,52 @@ describe('the release replay counts the real replies against the owner bars (ISS
     overBudget: 0,
     correctionPosts: 0,
     askOverLimit: 0,
+    askWithoutRecommendation: 0,
+    escalationPosts: 0,
     coordinationPosts: 0,
     uninvestigatedOutcomes: 0,
     ...o,
   });
 
-  it('planted red: a room over the median bar is named by room and rule on a pass, and the verdict stays the check’s', async () => {
+  it('planted red: a room with an internal-text reply is named by room and rule on a pass, and the verdict stays the check’s', async () => {
     const { store, checks } = memoryStore(both);
     const out = await run({
       store,
-      rooms: async () => [room({}), room({ room: 'room-b', medianLength: 350 })],
+      rooms: async () => [room({}), room({ room: 'room-b', ledgered: 1 })],
     });
     expect(out.outcome?.report.verdict).toBe('pass');
     expect(out.reopened).toEqual([]);
     const reason = checks.get('run-1')?.reason ?? '';
-    expect(reason).toContain('reply bars breached over the last 7 days of real replies');
-    expect(reason).toContain('room room-b, rule median_length');
+    expect(reason).toContain('reply rules breached over the last 7 days of real replies');
+    expect(reason).toContain('room room-b, rule ledger_text');
     expect(reason).not.toContain('room-a');
   });
 
   it('names every rule a room breaks, and says so when all hold', async () => {
     const broken = await run({
       store: memoryStore(both).store,
-      rooms: async () => [room({ shareOverLong: 0.1, overLong: 2, ledgered: 3, maxBurst: 4 })],
+      rooms: async () => [
+        room({ ledgered: 3, maxBurst: 4, escalationPosts: 1, askWithoutRecommendation: 1 }),
+      ],
     });
-    expect(broken.outcome?.report.reason).toContain('rule over_long');
+    expect(broken.outcome?.report.reason).toContain('rule escalation_post');
+    expect(broken.outcome?.report.reason).toContain('rule ask_recommendation');
     expect(broken.outcome?.report.reason).toContain('rule ledger_text');
     expect(broken.outcome?.report.reason).toContain('rule burst');
     const held = await run({ store: memoryStore(both).store, rooms: async () => [room({})] });
-    expect(held.outcome?.report.reason).toContain('reply bars held over 1 user room(s)');
+    expect(held.outcome?.report.reason).toContain('reply rules held over 1 user room(s)');
+  });
+
+  // owner 2026-12-04: red before the fix, a median of 900 named median_length on the release record
+  it('length is no rule: a room of long, compliant replies is held', async () => {
+    const out = await run({
+      store: memoryStore(both).store,
+      rooms: async () => [
+        room({ medianLength: 900, p90Length: 2000, overLong: 20, shareOverLong: 1 }),
+      ],
+    });
+    expect(out.outcome?.report.reason).toContain('reply rules held over 1 user room(s)');
+    expect(out.outcome?.report.reason).not.toContain('median_length');
   });
 
   it('counts the week before the release, and says a count that failed, never skipping it', async () => {
@@ -328,7 +345,7 @@ describe('the release replay counts the real replies against the owner bars (ISS
       },
     });
     expect(failed.outcome?.report.reason).toContain(
-      'reply bars not counted: the replies table is unreadable',
+      'reply rules not counted: the replies table is unreadable',
     );
   });
 

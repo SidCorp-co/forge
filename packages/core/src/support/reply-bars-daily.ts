@@ -1,11 +1,15 @@
-// The reply bars and the case counts, run DAILY per room on real replies (ISS-1540, REQ-117 BC-3). The
-// same bars the release replay counts (`reply-metrics.ts:barBreaches`, ISS-1534) are counted over the
-// last day, beside two counts read from the case record (`cases/question-counts.ts`): questions per case
-// and questions whose answer was already readable. No message is read here: the reply rows give counts
-// and the case counts name no body. A breach names the room and the rule and goes by one ladder: the
-// FIRST breach of a room and rule is recorded and shown (`observed`, a warning in the log and a row);
-// a REPEAT inside fourteen days sends the issues that own the room agent's work back to `reopen`
-// through the path the release replay uses (`reply-replay-ports.ts`). One row per project, room, rule and
+// The reply rules and the case counts, run DAILY per room on real replies (ISS-1540, REQ-117 BC-3). The
+// same computational rules the release replay counts (`reply-metrics.ts:barBreaches`, ISS-1534: one post
+// per matter per person turn, no internal text, no escalation, at most three decisions each with a
+// recommendation, no burst) are counted over the last day, beside two counts read from the case record
+// (`cases/question-counts.ts`): questions per case and questions whose answer was already readable. No
+// message is read for these: the reply rows give counts and the case counts name no body; a reply's
+// length is a diagnostic on the read and never a rule. A breach names the room and the rule and goes by
+// one ladder: the FIRST breach of a room and rule is recorded and shown (`observed`, a warning in the
+// log and a row); a REPEAT inside fourteen days sends the issues that own the room agent's work back to
+// `reopen` through the path the release replay uses (`reply-replay-ports.ts`). The semantic judge's
+// readings (`semantic-judge-store.ts`) join the same ladder as `semantic_<test>` findings, with one
+// difference: while the owner has not accepted a calibration a repeat is only `warned`, never a reopen. One row per project, room, rule and
 // day (`support_reply_bar_days`), so a rerun of a day writes and reopens nothing. Run by the daily
 // `support-replay-export` timer (`reply-replay-release.ts:replayExport`), no scheduler of its own.
 
@@ -18,7 +22,11 @@ import {
 import { db } from '../db/client.js';
 import { issues } from '../db/schema.js';
 import { supportRooms } from '../db/schema-support.js';
-import { supportReplayChecks, supportReplyBarDays } from '../db/schema-support-replay.js';
+import {
+  type REPLY_BAR_STAGES,
+  supportReplayChecks,
+  supportReplyBarDays,
+} from '../db/schema-support-replay.js';
 import { readRuleLedgerCheck } from '../knowledge/index.js';
 import { logger } from '../lib/logger.js';
 import {
@@ -53,6 +61,13 @@ import {
 import { roomAgentTouched } from './reply-release-check.js';
 import { supportReplay } from './reply-replay-ports.js';
 import { RULE_CARD_RULE, ruleCardFindings } from './rule-findings.js';
+import {
+  isSemanticRule,
+  type SemanticBreach,
+  type SemanticRule,
+  semanticBreaches,
+} from './semantic-findings.js';
+import { judgeMayReopen, judgeWindow, readVerdicts } from './semantic-judge-store.js';
 
 /** The case counts' bars, ours: a case asks at most this many questions a day, and none was readable. */
 export const CASE_BARS = { questionsPerCase: 3 } as const;
@@ -70,10 +85,12 @@ export type DailyRule =
   | typeof QUOTE_RULE
   | typeof IDEA_RULE
   | typeof RULE_CARD_RULE
-  | typeof BLOCKED_READ_RULE;
+  | typeof BLOCKED_READ_RULE
+  | SemanticRule;
+type Stage = (typeof REPLY_BAR_STAGES)[number];
 /**
  * The rules that observe and warn and never send an issue back, a repeat included (ISS-1541): product
- * debt is owed work the room agent is handed (ISS-1544), not a reply bar.
+ * debt is owed work the room agent is handed (ISS-1544), not a reply rule.
  */
 const OBSERVE_ONLY: ReadonlySet<DailyRule> = new Set<DailyRule>([
   'quoted_utterance',
@@ -120,7 +137,7 @@ export interface BarDayStore {
     rule: string;
     day: string;
     detail: string;
-    stage: 'observed' | 'reopened';
+    stage: Stage;
     reopened: string[];
   }): Promise<void>;
 }
@@ -143,6 +160,17 @@ export interface DailyBarsDeps {
   ruleCheck?: typeof readRuleLedgerCheck;
   /** The project's product debt (ISS-1544): recorded each day it is above zero, never a reopen. */
   debt?: (projectId: string) => Promise<ProductDebt>;
+  /**
+   * The semantic judge's findings for the window: it reads the replies not yet read, keeps the readings,
+   * and returns the rooms and tests the window's readings fail, with how many replies it could not read.
+   */
+  judge?: (
+    projectId: string,
+    since: Date,
+    until: Date,
+  ) => Promise<{ breaches: SemanticBreach[]; unjudged: number }>;
+  /** Whether the owner has accepted the judge's calibration: only then may its repeat reopen. */
+  mayReopen?: (projectId: string) => Promise<boolean>;
   /** The issues that own the room agent's work in this project: what a repeat sends back. */
   owners?: (projectId: string) => Promise<string[]>;
   reopen?: (input: { issueId: string; what: string }) => Promise<'reopened' | 'stays' | 'unknown'>;
@@ -154,11 +182,28 @@ export interface DailyBarsOutcome {
     projectId: string;
     room: string;
     rule: DailyRule;
-    stage: 'observed' | 'reopened';
+    stage: Stage;
     reopened: string[];
   }[];
   /** Rooms and rules already recorded for the day: nothing was done for them. */
   skipped: number;
+  /** Replies the semantic judge could not read today (said in the log, never counted as a pass). */
+  unjudged: number;
+}
+
+/** The default judge step: read what is unread, then the window's readings, as findings. */
+async function judgeDay(projectId: string, since: Date, until: Date) {
+  const run = await judgeWindow(projectId, since, until);
+  if (run.unjudged.length > 0) {
+    logger.error(
+      { projectId, unjudged: run.unjudged },
+      'support: the semantic judge could not read some replies',
+    );
+  }
+  return {
+    breaches: semanticBreaches(await readVerdicts(projectId, since, until)),
+    unjudged: run.unjudged.length,
+  };
 }
 
 export const dbBarDayStore: BarDayStore = {
@@ -243,7 +288,7 @@ export async function runDailyBars(deps: DailyBarsDeps = {}): Promise<DailyBarsO
   const since = new Date(until.getTime() - DAY_MS);
   const day = until.toISOString().slice(0, 10);
   const store = deps.store ?? dbBarDayStore;
-  const out: DailyBarsOutcome = { day, breaches: [], skipped: 0 };
+  const out: DailyBarsOutcome = { day, breaches: [], skipped: 0, unjudged: 0 };
   let failure: unknown = null;
   for (const projectId of await (deps.projects ?? projectsOf)(since, until)) {
     try {
@@ -262,8 +307,11 @@ export async function runDailyBars(deps: DailyBarsDeps = {}): Promise<DailyBarsO
         new Date(until.getTime() - IDEA_LOOKBACK_DAYS * DAY_MS),
         workingDayCutoff(until),
       );
+      const semantic = await (deps.judge ?? judgeDay)(projectId, since, until);
+      out.unjudged += semantic.unjudged;
       const found: DailyBreach[] = [
         ...barBreaches(rooms),
+        ...semantic.breaches,
         ...caseBreaches(facts),
         ...(debt ? [debt] : []),
         ...(quoted ? [quoted] : []),
@@ -281,8 +329,12 @@ export async function runDailyBars(deps: DailyBarsDeps = {}): Promise<DailyBarsO
           continue;
         }
         const repeat = !OBSERVE_ONLY.has(b.rule) && (await store.brokeBefore(key));
+        // a judge's repeat reopens only once the owner accepted its calibration; until then it warns
+        const calibrated =
+          !isSemanticRule(b.rule) || (await (deps.mayReopen ?? judgeMayReopen)(projectId));
+        const stage: Stage = !repeat ? 'observed' : calibrated ? 'reopened' : 'warned';
         const reopened: string[] = [];
-        if (repeat) {
+        if (stage === 'reopened') {
           const reopen = deps.reopen ?? supportReplay().reopenOnCheckFail;
           const what = `the room ${b.room} broke the reply rule ${b.rule} again in the daily count (${b.detail})`;
           for (const issueId of await (deps.owners ?? ownersOf)(projectId)) {
@@ -292,7 +344,7 @@ export async function runDailyBars(deps: DailyBarsDeps = {}): Promise<DailyBarsO
         await store.save({
           ...key,
           detail: b.detail,
-          stage: repeat ? 'reopened' : 'observed',
+          stage,
           reopened,
         });
         logger.warn(
@@ -300,7 +352,7 @@ export async function runDailyBars(deps: DailyBarsDeps = {}): Promise<DailyBarsO
             projectId,
             room: b.room,
             rule: b.rule,
-            stage: repeat ? 'reopened' : 'observed',
+            stage,
             reopened,
           },
           `support: room ${b.room} breaks the reply rule ${b.rule}: ${b.detail}`,
@@ -309,13 +361,13 @@ export async function runDailyBars(deps: DailyBarsDeps = {}): Promise<DailyBarsO
           projectId,
           room: b.room,
           rule: b.rule,
-          stage: repeat ? 'reopened' : 'observed',
+          stage,
           reopened,
         });
       }
     } catch (err) {
       failure = err;
-      logger.error({ err, projectId }, 'support: the daily reply bars could not be counted');
+      logger.error({ err, projectId }, 'support: the daily reply rules could not be counted');
     }
   }
   if (failure) throw failure;

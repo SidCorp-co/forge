@@ -4,12 +4,16 @@
 // rows' length and screen marks (`screen-claims.ts`) and the audit's verdicts, and reads no message
 // text: a reply's length is measured in the database and only the number comes back.
 //
-// ISS-1534 (owner 2026-12-03) adds the per-room half: each room's reply length (median and p90), the
-// share over 600 characters, the images a screen answer carried, the most replies to one person in
-// fifteen minutes, and the replies carrying a hedge or a ledger or version phrase. The phrases are
-// matched in the database (`~*`) and only a yes or no comes back, so no message is read here. The bars
-// the owner set are named below; `barBreaches` names the room and the rule of each one a room breaks.
-// A breach is named, never refused: nothing here blocks a reply or a room.
+// ISS-1534 (owner 2026-12-03) adds the per-room half: the images a screen answer carried, the most
+// replies to one person in fifteen minutes, and the replies carrying a hedge, a ledger or version
+// phrase, an escalation, or a decision with no recommendation. The phrases are matched in the database
+// (`~*`) and only a yes or no comes back, so no message is read here. The owner's ruling of 2026-12-04
+// (REQ-117) is that the character count is the wrong measure for a room reply: the rules below are
+// computational (one post per matter per person turn, no internal text, no escalation, at most three
+// decisions each with a recommendation, no burst over two in fifteen minutes), and a reply's length
+// (median, p90, share over 600 characters) is a DIAGNOSTIC figure on the read, never a rule, a finding
+// or a reopen. `barBreaches` names the room and the rule of each rule a room breaks. A breach is named,
+// never refused: nothing here blocks a reply or a room.
 //
 // ISS-1535 (owner 2026-12-03, REQ-111 and REQ-112) adds the posting half, measured per room and named
 // the same way: a post over the thread's budget (one post per thread per fifteen minutes unless the
@@ -28,6 +32,22 @@ import { supportActions, supportRooms } from '../db/schema-support.js';
 import { supportReplyVerdicts } from '../db/schema-support-verdicts.js';
 import { teamOnlyRoom } from './grants.js';
 import { readUninvestigatedOutcomes } from './reply-investigation.js';
+import {
+  DECISION_PATTERN,
+  ESCALATION_PATTERN,
+  HEDGE_PATTERN,
+  LEDGER_PATTERN,
+  RECOMMENDATION_PATTERN,
+} from './reply-patterns.js';
+
+export {
+  DECISION_PATTERN,
+  decisionsIn,
+  ESCALATION_PATTERN,
+  HEDGE_PATTERN,
+  LEDGER_PATTERN,
+  RECOMMENDATION_PATTERN,
+} from './reply-patterns.js';
 
 export interface ReplyMetrics {
   /** Messages members wrote, and replies the room agents posted, in the window. */
@@ -94,7 +114,7 @@ export function replyMetricsLine(m: ReplyMetrics): string {
   const perRoom =
     m.rooms.length === 0
       ? ''
-      : `; reply bars over ${m.rooms.length} user room(s): ${bars.length === 0 ? 'held' : breachLine(bars)}`;
+      : `; reply rules over ${m.rooms.length} user room(s): ${bars.length === 0 ? 'held' : breachLine(bars)}; reply length, a diagnostic and no rule: ${m.rooms.map((r) => `${r.room} median ${r.medianLength}, p90 ${r.p90Length}, ${r.overLong} of ${r.replies} over ${REPLY_BARS.longLength}`).join('; ')}`;
   return `${m.replies} replies to ${m.messages} messages (${per}); reply length median ${m.medianLength}, longest ${m.maxLength} characters; audit findings by rule over ${m.audited} audited replies: ${rules || 'none'}; screen claims ${m.screenClaims}, ${m.looked} with a look taken before${perRoom}`;
 }
 
@@ -156,60 +176,19 @@ export const replyMetricsLineOf = async (projectId: string, since: Date, until: 
 // ---------------------------------------------------------------------------------------------
 
 /**
- * The phrases of a reply that opens on where it read, not on the outcome: the record the agent read, the
- * moment it read, a release's number (`0.14.0`, `v2.3`) or the release ledger. One source, read by
- * JavaScript and by Postgres alike (ARE: no word-boundary escapes, no lookaround), so the database counts
- * a reply and a test counts a planted one with the same words.
+ * The rules the owner set (2026-12-04), as figures. Length is no rule: `longLength` only marks which
+ * replies the diagnostic share counts.
  */
-export const LEDGER_PATTERN = [
-  'theo\\s+bản\\s+ghi', // i18n-allow: the Vietnamese phrasing being counted
-  'bản\\s+ghi\\s+em\\s+đọc', // i18n-allow: the Vietnamese phrasing being counted
-  'em\\s+đã\\s+ghi\\s+nhận', // i18n-allow: the Vietnamese phrasing being counted
-  'according\\s+to\\s+the\\s+records?',
-  'as\\s+of\\s+[0-9]{1,2}:[0-9]{2}',
-  'lúc\\s+[0-9]{1,2}:[0-9]{2}', // i18n-allow: the Vietnamese phrasing being counted
-  '[0-9]+\\.[0-9]+\\.[0-9]+',
-  'v[0-9]+\\.[0-9]+',
-  'phiên\\s+bản\\s+[0-9]', // i18n-allow: the Vietnamese phrasing being counted
-  'release\\s+ledger',
-  'sổ\\s+release', // i18n-allow: the Vietnamese phrasing being counted
-].join('|');
-
-/** A doubt about what the agent did not check, open or see: the line that is said once, last, and only where it changes what a person must do. */
-export const HEDGE_PATTERN = [
-  'chưa\\s+(?:kiểm|xem|mở|xác\\s+nhận)', // i18n-allow: the Vietnamese phrasing being counted
-  'không\\s+(?:kiểm|xem|mở)\\s+được', // i18n-allow: the Vietnamese phrasing being counted
-  '(?:have|has|did|do)\\s*(?:not|n.t)\\s+(?:yet\\s+)?(?:checked?|looked|opened|seen|confirmed)',
-  'not\\s+(?:yet\\s+)?(?:checked|confirmed|verified)',
-].join('|');
-
-/** The bars: the owner's own, from the issue's criteria. */
 export const REPLY_BARS = {
-  /** Median reply length in a room, in characters, at most. */
-  medianLength: 250,
-  /** The share of a room's replies over `longLength`, at most. */
-  shareOverLong: 0.05,
+  /** The length a reply counts as long at, for the diagnostic share over it; never a bar. */
   longLength: 600,
   /** Replies to one person inside `burstMinutes`, at most. */
   burst: 2,
   burstMinutes: 15,
-  /** A room with fewer replies than this is counted but breaks no length bar: a median of two is no median. */
-  lengthFloor: 5,
   /** ISS-1535: a thread takes one post per this many minutes unless the person wrote again, and an ask holds at most this many decisions. */
   postBudgetMinutes: SUPPORT_POST_BUDGET_MINUTES,
   askDecisions: SUPPORT_ASK_DECISIONS_MAX,
 } as const;
-
-/**
- * A question mark that ends a sentence or a line: the one decision an ask puts to a person. One source,
- * read by JavaScript and by Postgres alike (ARE), so the database counts a reply's asks and a test
- * counts a planted one with the same pattern; a `?` inside an address is no ask.
- */
-export const DECISION_PATTERN = '\\?(?:\\s|$)';
-
-/** The decisions a reply asks of a person, as the database counts them. */
-export const decisionsIn = (text: string): number =>
-  (text.match(new RegExp(DECISION_PATTERN, 'g')) ?? []).length;
 
 /** One real reply as the rows hold it: its room, who it answered, when, and counts. Never its words. */
 export interface ReplyRow {
@@ -229,11 +208,16 @@ export interface ReplyRow {
   correction: boolean;
   /** The decisions the reply asks of a person: its question marks (`decisionsIn`). */
   decisions: number;
+  /** The recommendation marks it carries (`RECOMMENDATION_PATTERN`): a decision needs one each. */
+  recommendations: number;
+  /** The reply tells the person the matter was handed up or on (`ESCALATION_PATTERN`). */
+  escalation: boolean;
 }
 
 export interface RoomReplyMetrics {
   room: string;
   replies: number;
+  /** Length, a DIAGNOSTIC only (owner 2026-12-04): read, shown and never a rule, a finding or a reopen. */
   medianLength: number;
   p90Length: number;
   overLong: number;
@@ -250,6 +234,9 @@ export interface RoomReplyMetrics {
   overBudget: number;
   correctionPosts: number;
   askOverLimit: number;
+  /** Asks of a person with fewer recommendations than decisions, and replies that escalate in a users' room (ISS-1534). */
+  askWithoutRecommendation: number;
+  escalationPosts: number;
   /** A master's words posted into this room, which the users read (ISS-1535): none is allowed. */
   coordinationPosts: number;
   /** Outcome posts with no tool-backed investigation in their turn (ISS-1535, `reply-investigation.ts`). */
@@ -313,6 +300,10 @@ export function roomReplyMetricsOf(
         overBudget: rs.filter((r) => r.overBudget).length,
         correctionPosts: rs.filter((r) => r.correction).length,
         askOverLimit: rs.filter((r) => r.decisions > REPLY_BARS.askDecisions).length,
+        askWithoutRecommendation: rs.filter(
+          (r) => r.decisions > 0 && r.recommendations < r.decisions,
+        ).length,
+        escalationPosts: rs.filter((r) => r.escalation).length,
         coordinationPosts,
         uninvestigatedOutcomes: uninvestigated.get(room) ?? 0,
       };
@@ -323,37 +314,26 @@ export function roomReplyMetricsOf(
 export interface BarBreach {
   room: string;
   rule:
-    | 'median_length'
-    | 'over_long'
     | 'ledger_text'
     | 'burst'
     | 'over_budget'
     | 'correction_post'
     | 'ask_decisions'
+    | 'ask_recommendation'
+    | 'escalation_post'
     | 'coordination_post'
     | 'no_investigation';
   detail: string;
 }
 
-/** The bars each room breaks, named by room and rule; a room that breaks none is left out. */
+/**
+ * The rules each room breaks, named by room and rule; a room that breaks none is left out. A reply's
+ * length is no rule here: it is read as a diagnostic (`RoomReplyMetrics.medianLength`, `p90Length`,
+ * `shareOverLong`) and never named.
+ */
 export function barBreaches(rooms: readonly RoomReplyMetrics[]): BarBreach[] {
   const out: BarBreach[] = [];
   for (const m of rooms) {
-    const enough = m.replies >= REPLY_BARS.lengthFloor;
-    if (enough && m.medianLength > REPLY_BARS.medianLength) {
-      out.push({
-        room: m.room,
-        rule: 'median_length',
-        detail: `median ${m.medianLength} characters over ${m.replies} replies, the bar is ${REPLY_BARS.medianLength}`,
-      });
-    }
-    if (enough && m.shareOverLong > REPLY_BARS.shareOverLong) {
-      out.push({
-        room: m.room,
-        rule: 'over_long',
-        detail: `${m.overLong} of ${m.replies} replies over ${REPLY_BARS.longLength} characters, the bar is ${REPLY_BARS.shareOverLong * 100}%`,
-      });
-    }
     if (m.ledgered > 0) {
       out.push({
         room: m.room,
@@ -387,6 +367,20 @@ export function barBreaches(rooms: readonly RoomReplyMetrics[]): BarBreach[] {
         room: m.room,
         rule: 'ask_decisions',
         detail: `${m.askOverLimit} of ${m.replies} posts ask a person more than ${REPLY_BARS.askDecisions} decisions, the bar is ${REPLY_BARS.askDecisions}`,
+      });
+    }
+    if (m.askWithoutRecommendation > 0) {
+      out.push({
+        room: m.room,
+        rule: 'ask_recommendation',
+        detail: `${m.askWithoutRecommendation} of ${m.replies} posts ask a person a decision with no recommendation beside it, the bar is a recommendation for each decision`,
+      });
+    }
+    if (m.escalationPosts > 0) {
+      out.push({
+        room: m.room,
+        rule: 'escalation_post',
+        detail: `${m.escalationPosts} of ${m.replies} posts tell a person the matter was escalated, in a room the users read, which takes none: escalation goes through the case door`,
       });
     }
     if (m.coordinationPosts > 0) {
@@ -454,6 +448,8 @@ export async function readReplyRows(
               and w.created_at > p.created_at and w.created_at <= ${supportActions.createdAt}))`,
       correction: sql<boolean>`(${supportActions.output}->'correction') is not null`,
       decisions: sql<number>`(select count(*)::int from regexp_matches(coalesce(${supportActions.input}->>'text', ''), ${DECISION_PATTERN}, 'g'))`,
+      recommendations: sql<number>`(select count(*)::int from regexp_matches(coalesce(${supportActions.input}->>'text', ''), ${RECOMMENDATION_PATTERN}, 'gi'))`,
+      escalation: sql<boolean>`coalesce(${supportActions.input}->>'text', '') ~* ${ESCALATION_PATTERN}`,
     })
     .from(supportActions)
     .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
@@ -478,6 +474,8 @@ export async function readReplyRows(
     overBudget: r.overBudget,
     correction: r.correction,
     decisions: r.decisions,
+    recommendations: r.recommendations,
+    escalation: r.escalation,
   }));
 }
 

@@ -17,7 +17,6 @@ import { describe, expect, it } from 'vitest';
 import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.js';
 import { actCard } from './act-cards.js';
 import { earlierReadLine } from './dated-reads.js';
-import { longWindedIn, PARAGRAPH_MAX_CHARS } from './reply-audit/code-lines.js';
 import { type AuditedReply, codeFindings } from './reply-audit/judge.js';
 import { SHOW_HOW } from './room-conduct.js';
 
@@ -59,14 +58,16 @@ describe('the room agent looks first, shows the marked spot and reads every pict
     expect(guide).toContain('code you read is never told as if you had seen the screen');
   });
 
-  it('the guide, the cards and the brief line say a reply is short', () => {
+  it('the guide, the cards and the brief line say a reply holds only what the person needs, and count no length', () => {
     expect(guide).toContain(
-      'Short is the rule: a confirmation is one line, an explanation is bullets, a process is numbered steps or a small A → B → C flow, no paragraph runs past 3 lines, and a question you must ask comes as options with your recommendation',
+      'Say only what the person needs: a confirmation is one line, an explanation is bullets, a process or a screen is a picture or a small A → B → C flow with numbered steps',
     );
+    expect(guide).toContain('No length is counted');
     expect(situations('reply')).toContain(
-      'outcome first, five lines at most (a line, bullets or numbered steps)',
+      'outcome first, only what they need in plain words (a line, bullets or numbered steps, a picture for a screen)',
     );
-    expect(practice('audit')).toContain('short fails a paragraph past 3 lines, a reply past five');
+    expect(practice('audit')).toContain('short fails a reply with more than the person needs');
+    expect(practice('audit')).toContain('never for its length');
     expect(SHOW_HOW).toContain(
       'look first (support.look), post the marked picture, then numbered steps',
     );
@@ -99,37 +100,20 @@ describe('the room agent looks first, shows the marked spot and reads every pict
   });
 });
 
-describe('a reply that is not short is named by the audit, never blocked (ISS-1522)', () => {
+describe('a reply’s length is no finding of the audit (owner 2026-12-04)', () => {
   const para =
     'The supplier flag was switched off, which hides the tab, so the mapping cannot be created until it is on again and that needs the admin to change it in the supplier settings page after which the tab comes back and the button with it for everyone. '.repeat(
-      2,
+      4,
     );
 
-  it('names a paragraph past 3 lines, in prose or on four lines', () => {
-    expect(para.length).toBeGreaterThan(PARAGRAPH_MAX_CHARS);
-    expect(longWindedIn(para)).toMatch(/^a paragraph runs \d+ characters/);
-    expect(longWindedIn('a\nb\nc\nd')).toMatch(/over 4 line\(s\)/);
-  });
-
-  it('passes one line, bullets, numbered steps and a short paragraph beside a list', () => {
-    expect(longWindedIn('Done: the flag is on again.')).toBeNull();
-    expect(
-      longWindedIn(
-        `The tab is gone because:\n\n- the flag is off\n- the profile is old\n- ${'x'.repeat(400)}`,
-      ),
-    ).toBeNull();
-    expect(longWindedIn('1. Open Suppliers\n2. Switch the flag on\n3. Save')).toBeNull();
-  });
-
-  it('records it as the rubric’s short line, found by code, with why', () => {
+  // red before the fix: a paragraph past 3 lines was a `short` finding found by code
+  it('a long paragraph that is compliant yields no short finding, in the audit or the replay', () => {
     const reply: AuditedReply = {
       text: para,
       roomKind: 'support',
       apiHosts: [],
     } as unknown as AuditedReply;
-    expect(codeFindings(reply).filter((f) => f.line === 'short')).toEqual([
-      { line: 'short', why: expect.stringContaining('a paragraph runs'), by: 'code' },
-    ]);
-    expect(codeFindings({ ...reply, text: 'Done.' }).filter((f) => f.line === 'short')).toEqual([]);
+    expect(codeFindings(reply).filter((f) => f.line === 'short')).toEqual([]);
+    expect(codeFindings({ ...reply, text: 'a\nb\nc\nd\ne\nf' })).toEqual([]);
   });
 });

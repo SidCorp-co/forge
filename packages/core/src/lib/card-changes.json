@@ -1585,8 +1585,8 @@
     "by": "ISS-1514"
   },
   "support.audit": {
-    "hash": "5d9017bfbd36bf62",
-    "on": "2026-12-03",
+    "hash": "6ed839e9487a7add",
+    "on": "2026-12-04",
     "by": "ISS-1534"
   },
   "support.build": {

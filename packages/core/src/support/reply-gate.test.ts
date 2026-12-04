@@ -25,7 +25,6 @@ import {
 describe('the gate is green on the current texts and audit', () => {
   it('names every rule once', () => {
     expect(RULE_CASES.map((c) => c.rule)).toEqual([
-      'short',
       'one_voice',
       'no_box_path',
       'look_before_screen_claim',
@@ -56,7 +55,6 @@ describe('a change to a rule text goes red naming the rule', () => {
   });
 
   it.each([
-    ['short', 'Short is the rule'],
     ['one_voice', 'The person knows one voice'],
     ['look_before_screen_claim', 'What a screen shows is said from a look, or not said'],
     ['no_box_path', 'never a file path or a link to a file on a box'],
@@ -68,7 +66,7 @@ describe('a change to a rule text goes red naming the rule', () => {
 
   it('the texts the gate reads are the guide and the brief as they stand', () => {
     const t = currentRoomAgentTexts();
-    expect(t.guide).toContain('Short is the rule');
+    expect(t.guide).toContain('Say only what the person needs');
     expect(t.brief).toContain('Rules:');
   });
 });
@@ -91,22 +89,22 @@ describe('a change to the audit goes red naming the rule', () => {
       ...world,
       audit: (thread: string, f: Parameters<typeof world.audit>[1]) => [
         ...world.audit(thread, f),
-        { thread, reply: 'r1', rule: 'short' as const, why: 'planted' },
+        { thread, reply: 'r1', rule: 'one_voice' as const, why: 'planted' },
       ],
     };
     const failures = gateFailures(strict, RULE_CASES.slice(0, 1));
     expect(failures.map((f) => f.what)).toContain('good_not_passed');
   });
 
-  it('the audit’s own detector changed (code-lines) turns the short case red', async () => {
+  it('the audit’s own detector changed (code-lines) turns its case red', async () => {
     vi.resetModules();
     vi.doMock('./reply-audit/code-lines.js', async (orig) => ({
       ...(await orig<typeof import('./reply-audit/code-lines.js')>()),
-      longWindedIn: () => null,
+      grantTalkIn: () => null,
     }));
     const gate = await import('./reply-gate.js');
     const failures = gate.gateFailures(gate.currentGateWorld());
     vi.doUnmock('./reply-audit/code-lines.js');
-    expect(failures.map((f) => `${f.rule}:${f.what}`)).toEqual(['short:bad_not_named']);
+    expect(failures.map((f) => `${f.rule}:${f.what}`)).toEqual(['no_grant_talk:bad_not_named']);
   });
 });

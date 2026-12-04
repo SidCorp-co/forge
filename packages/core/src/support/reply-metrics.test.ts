@@ -10,9 +10,11 @@ const {
   breachLine,
   DECISION_PATTERN,
   decisionsIn,
+  ESCALATION_PATTERN,
   HEDGE_PATTERN,
   LEDGER_PATTERN,
   maxInWindow,
+  RECOMMENDATION_PATTERN,
   replyMetricsLine,
   replyMetricsOf,
   roomReplyMetricsOf,
@@ -73,7 +75,7 @@ describe('the reply metrics line', () => {
   });
 });
 
-// ISS-1534 (owner 2026-12-03): per-room figures and the bars, from counted rows alone.
+// ISS-1534 (owner 2026-12-03, ruled 2026-12-04): per-room figures and the computational rules, from counted rows alone; length is a diagnostic.
 const at = (min: number) => new Date(Date.UTC(2026, 11, 3, 6, min));
 const row = (o: Partial<import('./reply-metrics.js').ReplyRow> = {}) => ({
   room: 'room-a',
@@ -87,11 +89,13 @@ const row = (o: Partial<import('./reply-metrics.js').ReplyRow> = {}) => ({
   overBudget: false,
   correction: false,
   decisions: 0,
+  recommendations: 0,
+  escalation: false,
   ...o,
 });
 
-describe('per-room reply metrics and the owner bars (ISS-1534)', () => {
-  it('counts a room’s median, p90, share over 600, screen answers with a picture, hedges and ledger replies', () => {
+describe('per-room reply metrics and the computational rules (ISS-1534)', () => {
+  it('counts a room’s length diagnostics (median, p90, share over 600), screen answers with a picture, hedges and ledger replies', () => {
     const lengths = [100, 120, 200, 250, 300, 350, 400, 500, 650, 1200];
     const [m] = roomReplyMetricsOf(
       lengths.map((length, i) =>
@@ -139,15 +143,8 @@ describe('per-room reply metrics and the owner bars (ISS-1534)', () => {
   const five = (o: Partial<ReturnType<typeof row>> = {}) =>
     [0, 20, 40, 60, 80].map((min) => row({ at: at(min), ...o }));
 
-  it('names the room and the rule of each bar broken, and nothing for a room within them', () => {
+  it('names the room and the rule of each rule broken, and nothing for a room within them', () => {
     expect(breaches(five({ length: 250 }))).toEqual([]);
-    expect(breaches(five({ length: 251 })).map((b) => [b.room, b.rule])).toEqual([
-      ['room-a', 'median_length'],
-    ]);
-    const long = five({ length: 100 });
-    long[4] = row({ at: at(80), length: 601 });
-    // one of five over 600 is 20%: over the 5% bar; the median stays 100
-    expect(breaches(long).map((b) => b.rule)).toEqual(['over_long']);
     expect(breaches(five({ ledger: true })).map((b) => b.rule)).toEqual(['ledger_text']);
     const burst = [0, 5, 10].map((min) => row({ room: 'room-b', at: at(min) }));
     expect(breaches(burst).map((b) => [b.room, b.rule])).toEqual([['room-b', 'burst']]);
@@ -156,18 +153,20 @@ describe('per-room reply metrics and the owner bars (ISS-1534)', () => {
     );
   });
 
-  it('puts the share bar at 5%: exactly one in twenty is within it, one in nineteen is not', () => {
-    const rows = (n: number) =>
-      Array.from({ length: n }, (_, i) =>
-        row({ at: at(i * 30), asker: `u${i}`, length: i === 0 ? 700 : 100 }),
-      );
-    expect(breaches(rows(20))).toEqual([]);
-    expect(breaches(rows(19)).map((b) => b.rule)).toEqual(['over_long']);
-  });
-
-  it('leaves a room of fewer than five replies to the ledger and burst bars alone', () => {
-    expect(breaches([row({ length: 900 }), row({ at: at(30), length: 900 })])).toEqual([]);
-    expect(breaches([row({ ledger: true })]).map((b) => b.rule)).toEqual(['ledger_text']);
+  // owner 2026-12-04: the character count is the wrong measure. Red before the fix: a median of 400 and
+  // a share over 600 of 100% each named a rule, so a long but compliant room read as a breach.
+  it('length is no rule: a room of long, compliant replies breaks nothing, and the figures are still read', () => {
+    const rooms = roomReplyMetricsOf(five({ length: 900 }));
+    expect(rooms[0]).toMatchObject({
+      medianLength: 900,
+      p90Length: 900,
+      overLong: 5,
+      shareOverLong: 1,
+    });
+    expect(barBreaches(rooms)).toEqual([]);
+    expect(
+      replyMetricsLine(replyMetricsOf({ messages: 1, replies: [], verdicts: [], rooms })),
+    ).toContain('reply rules over 1 user room(s): held; reply length, a diagnostic and no rule:');
   });
 
   it('matches the ledger and hedge phrases the 109 replies carried, and not a plain outcome', () => {
@@ -220,11 +219,11 @@ describe('per-room reply metrics and the owner bars (ISS-1534)', () => {
     it('planted red: an ask of four decisions is named ask_decisions, and three are within the bar', () => {
       const asks = 'Which day? Which size? Which colour? Which paper?';
       expect(decisionsIn(asks)).toBe(4);
-      expect(breaches([row({ decisions: decisionsIn(asks) })]).map((b) => b.rule)).toEqual([
-        'ask_decisions',
-      ]);
+      expect(
+        breaches([row({ decisions: decisionsIn(asks), recommendations: 4 })]).map((b) => b.rule),
+      ).toEqual(['ask_decisions']);
       expect(decisionsIn('Which day? Which size? Which colour?')).toBe(3);
-      expect(breaches([row({ decisions: 3 })])).toEqual([]);
+      expect(breaches([row({ decisions: 3, recommendations: 3 })])).toEqual([]);
     });
 
     it('counts a question mark that ends a sentence or line, never one inside an address', () => {
@@ -242,16 +241,47 @@ describe('per-room reply metrics and the owner bars (ISS-1534)', () => {
     });
   });
 
+  describe('the recommendation and escalation rules (ISS-1534)', () => {
+    it('counts the recommendation marks and the escalation phrases with the patterns the database uses', () => {
+      const rec = new RegExp(RECOMMENDATION_PATTERN, 'gi');
+      expect('1. Today 2. Tomorrow, I recommend **tomorrow**'.match(rec)).toHaveLength(2);
+      expect('1. Today 2. Tomorrow'.match(rec)).toBeNull();
+      const esc = new RegExp(ESCALATION_PATTERN, 'i');
+      for (const text of [
+        'I escalated this to the team.',
+        'Em đã chuyển lên team rồi.', // i18n-allow: a recorded phrasing, planted
+        'I handed it over to the master.',
+      ]) {
+        expect(esc.test(text), text).toBe(true);
+      }
+      expect(esc.test('Your order is placed again.')).toBe(false);
+    });
+
+    it('planted red: a decision with no recommendation is named ask_recommendation, and one with it is not', () => {
+      expect(
+        breaches([row({ decisions: 2, recommendations: 1 })]).map((b) => [b.room, b.rule]),
+      ).toEqual([['room-a', 'ask_recommendation']]);
+      expect(breaches([row({ decisions: 2, recommendations: 2 })])).toEqual([]);
+      expect(breaches([row({ decisions: 0, recommendations: 0 })])).toEqual([]);
+    });
+
+    it('planted red: an escalation told in a users’ room is named escalation_post', () => {
+      expect(breaches([row({ escalation: true })]).map((b) => [b.room, b.rule])).toEqual([
+        ['room-a', 'escalation_post'],
+      ]);
+    });
+  });
+
   it('adds the bars to the daily line only where rooms were counted, naming a breach by room and rule', () => {
     const base = { messages: 1, replies: [], verdicts: [] };
-    expect(replyMetricsLine(replyMetricsOf(base))).not.toContain('reply bars');
+    expect(replyMetricsLine(replyMetricsOf(base))).not.toContain('reply rules');
     const held = roomReplyMetricsOf(five({ length: 100 }));
     expect(replyMetricsLine(replyMetricsOf({ ...base, rooms: held }))).toContain(
-      'reply bars over 1 user room(s): held',
+      'reply rules over 1 user room(s): held',
     );
-    const broken = roomReplyMetricsOf(five({ length: 400 }));
+    const broken = roomReplyMetricsOf(five({ ledger: true }));
     expect(replyMetricsLine(replyMetricsOf({ ...base, rooms: broken }))).toContain(
-      'room room-a, rule median_length',
+      'room room-a, rule ledger_text',
     );
   });
 });

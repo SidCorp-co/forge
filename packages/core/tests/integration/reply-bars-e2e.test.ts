@@ -89,6 +89,26 @@ beforeAll(async () => {
     { text: 'Correction: the paper is fixed.' },
     { correction: 'Correction:' },
   );
+  // ISS-1534 (owner 2026-12-04): an escalation told to a person, a decision that carries its
+  // recommendation (within the rule), and a long compliant reply (length is no rule)
+  await put('t4', 'message_in', at(40), { kind: 'member', key: 'person-4' }, { text: 'hi' });
+  await put('t4', 'reply', at(41), { kind: 'session' }, { text: 'I escalated this to the team.' });
+  await put('t5', 'message_in', at(42), { kind: 'member', key: 'person-5' }, { text: 'hi' });
+  await put(
+    't5',
+    'reply',
+    at(43),
+    { kind: 'session' },
+    { text: 'Which paper do you want? I recommend **matte**.' },
+  );
+  await put('t6', 'message_in', at(44), { kind: 'member', key: 'person-6' }, { text: 'hi' });
+  await put(
+    't6',
+    'reply',
+    at(45),
+    { kind: 'session' },
+    { text: `Done. ${'All is in place. '.repeat(60)}` },
+  );
   // a master's post in the owner's room (`rid`) is the team's by design and counts nowhere
   await put(
     't3',
@@ -117,8 +137,8 @@ describe('the per-room reply figures are counted in the database (ISS-1534)', ()
     const rooms = await readRoomReplyMetrics(at(-1), at(60), w.projectId);
     const m = rooms.find((r) => r.room === rid);
     expect(m).toMatchObject({
-      replies: 7,
-      overLong: 1,
+      replies: 10,
+      overLong: 2,
       p90Length: 700,
       images: 1,
       screenAnswers: 2,
@@ -129,6 +149,8 @@ describe('the per-room reply figures are counted in the database (ISS-1534)', ()
       overBudget: 3,
       correctionPosts: 1,
       askOverLimit: 1,
+      askWithoutRecommendation: 1,
+      escalationPosts: 1,
       // the owner's room takes a master's post by design
       coordinationPosts: 0,
     });
@@ -141,13 +163,16 @@ describe('the per-room reply figures are counted in the database (ISS-1534)', ()
         .filter((b) => b.room === rid)
         .map((b) => b.rule),
     ).toEqual([
-      'over_long',
       'ledger_text',
       'burst',
       'over_budget',
       'correction_post',
       'ask_decisions',
+      'ask_recommendation',
+      'escalation_post',
     ]);
+    // length is read and never a rule: two replies over 600 characters, and neither is named
+    expect(barBreaches(rooms).map((b) => b.rule)).not.toContain('over_long');
     // planted red: a master's post in the group the users read is named by that room and its rule
     const users = barBreaches(rooms).filter((b) => b.room === usersRid);
     expect(users.map((b) => b.rule)).toEqual(['coordination_post']);

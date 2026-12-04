@@ -6,7 +6,7 @@
 // pass, fail, not_run, not_required or error on the release run (`support_replay_checks`). A fail sends the room-agent issues
 // of the release back to `reopen` through the fail-reopen path (`reply-replay-ports.ts`), naming thread and rule.
 // A release that touched a room agent file also counts the last week of REAL replies per user room
-// (`reply-metrics.ts`, ISS-1534) against the owner's bars and names each room and rule it breaks in the
+// (`reply-metrics.ts`, ISS-1534) against the owner's computational rules (length is no rule) and names each room and rule it breaks in the
 // row's reason; those replies were written under the release before, so a breach is named, never a fail.
 // Nothing here reads a stored message outside the export, holds a credential or blocks a room: core
 // names the failure and a person or a master corrects it where the issue stands again.
@@ -58,7 +58,7 @@ export interface ReplayDeps {
 const BARS_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * The last week of real replies against the bars, in the words a release row keeps: a breach names each
+ * The last week of real replies against the rules, in the words a release row keeps: a breach names each
  * room and rule and leads the reason; held or unread says so after it. It only names, and a read that
  * failed is said, never skipped.
  */
@@ -75,18 +75,18 @@ async function withBars(
     note =
       breaches.length > 0
         ? {
-            lead: `reply bars breached over the last 7 days of real replies: ${breachLine(breaches)}`,
+            lead: `reply rules breached over the last 7 days of real replies: ${breachLine(breaches)}`,
           }
-        : { tail: `reply bars held over ${rooms.length} user room(s) in the last 7 days` };
+        : { tail: `reply rules held over ${rooms.length} user room(s) in the last 7 days` };
     if (breaches.length > 0) {
       logger.warn(
         { breaches },
-        'support: a user room breaks a reply bar the release replay counted',
+        'support: a user room breaks a reply rule the release replay counted',
       );
     }
   } catch (err) {
-    logger.error({ err }, 'support: the reply bars could not be counted for a release');
-    note = { tail: `reply bars not counted: ${err instanceof Error ? err.message : String(err)}` };
+    logger.error({ err }, 'support: the reply rules could not be counted for a release');
+    note = { tail: `reply rules not counted: ${err instanceof Error ? err.message : String(err)}` };
   }
   const reason = [note.lead, report.reason, note.tail].filter(Boolean).join('; ');
   return { ...report, reason: reason.length > 900 ? `${reason.slice(0, 899)}…` : reason };
@@ -116,7 +116,7 @@ export async function exportReplayThreads(deps: ReplayDeps = {}): Promise<Thread
 /**
  * The daily timer's run (`timer-registry.ts`): real room threads kept as redacted replay fixtures in
  * core's storage, and the releases shipped in the last three days that no replay row names, said in the
- * log: a release the handler never saw is a silence this makes visible. It then counts the reply bars
+ * log: a release the handler never saw is a silence this makes visible. It then counts the reply rules
  * and the case counts of the last day per room (`reply-bars-daily.ts`, ISS-1540).
  */
 export async function replayExport(): Promise<void> {
@@ -124,7 +124,7 @@ export async function replayExport(): Promise<void> {
   const bars = await runDailyBars();
   logger.info(
     { day: bars.day, breaches: bars.breaches.length, skipped: bars.skipped },
-    'support: the daily reply bars ran',
+    'support: the daily reply rules ran',
   );
 }
 

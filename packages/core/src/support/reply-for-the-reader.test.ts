@@ -33,7 +33,7 @@ const TAUGHT: Taught[] = [
   {
     surface: 'guide',
     sentence:
-      'A reply runs five lines at most; more only where they ask for it, and detail waits until they do.',
+      "Say only what the person needs: a confirmation is one line, an explanation is bullets, a process or a screen is a picture or a small A → B → C flow with numbered steps, in the plain words the person used and never the records' or the product's internal terms",
   },
   {
     surface: 'guide',
@@ -69,7 +69,7 @@ const TAUGHT: Taught[] = [
     surface: 'guide',
     sentence: 'with no clock time to a person, never who made it',
   },
-  { surface: 'card support.reply', sentence: 'outcome first, five lines at most' },
+  { surface: 'card support.reply', sentence: 'outcome first, only what they need in plain words' },
   { surface: 'card support.reply', sentence: 'Never its version, source or read time.' },
   {
     surface: 'card support.releases',
@@ -82,13 +82,12 @@ const TAUGHT: Taught[] = [
   },
   {
     surface: 'card support.audit',
-    sentence:
-      'a reply past five, or one opening on what you read or which version before the outcome',
+    sentence: 'or one opening on what you read or which version, never for its length',
   },
   { surface: 'card support.search', sentence: "keeping each hit's `cite` in the post's `why`" },
   {
     surface: 'brief line',
-    sentence: 'the outcome first, five lines at most; no version, source or read time',
+    sentence: 'the outcome first, only what they need; no version, source or read time',
   },
 ];
 
@@ -101,6 +100,11 @@ const GONE = [
   'said dated and never whose',
   '(dated)',
   'a few lines on what was asked',
+  // owner 2026-12-04: the character and line count is the wrong measure of a reply
+  'five lines at most',
+  'no paragraph runs past 3 lines',
+  'Short is the rule',
+  'a reply past five',
 ];
 
 const surfaces = (): Surface[] => [

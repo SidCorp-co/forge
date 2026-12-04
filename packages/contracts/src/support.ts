@@ -2187,6 +2187,20 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_ACTION_UNKNOWN",
 	/** A redaction of a member message already redacted (ISS-1353). */
 	"SUPPORT_ACTION_REDACTED",
+	/** A judge label naming no reply of the project in a room its users read (ISS-1534). */
+	"SUPPORT_JUDGE_REPLY_UNKNOWN",
+	/** A calibration asked with no owner label to measure the judge against (ISS-1534). */
+	"SUPPORT_JUDGE_NO_LABELS",
+	/** An acceptance naming no calibration run of the project (ISS-1534). */
+	"SUPPORT_JUDGE_CALIBRATION_UNKNOWN",
+	/** An acceptance of a run that is not the latest (ISS-1534). */
+	"SUPPORT_JUDGE_CALIBRATION_STALE",
+	/** An acceptance of a run already accepted (ISS-1534). */
+	"SUPPORT_JUDGE_CALIBRATION_ACCEPTED",
+	/** An acceptance of a run that measured a test over no labelled reply (ISS-1534). */
+	"SUPPORT_JUDGE_CALIBRATION_UNMEASURED",
+	/** A label or an acceptance made on an agent credential: they are the owner's own act (ISS-1534). */
+	"SUPPORT_JUDGE_PERSON_ONLY",
 ] as const;
 export type SupportRefusalCode = (typeof SUPPORT_REFUSAL_CODES)[number];
 
@@ -2318,6 +2332,13 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_LOOK_ENVIRONMENT_UNKNOWN: 400,
 	SUPPORT_LOOK_OUTSIDE_PROJECT: 403,
 	SUPPORT_LOOK_BOX_REFUSED: 409,
+	SUPPORT_JUDGE_REPLY_UNKNOWN: 404,
+	SUPPORT_JUDGE_NO_LABELS: 409,
+	SUPPORT_JUDGE_CALIBRATION_UNKNOWN: 404,
+	SUPPORT_JUDGE_CALIBRATION_STALE: 409,
+	SUPPORT_JUDGE_CALIBRATION_ACCEPTED: 409,
+	SUPPORT_JUDGE_CALIBRATION_UNMEASURED: 409,
+	SUPPORT_JUDGE_PERSON_ONLY: 403,
 	SUPPORT_LOOK_MARK_MISSED: 409,
 	SUPPORT_RENDER_SPEC_BAD: 400,
 	SUPPORT_RENDER_BOX_REFUSED: 409,
