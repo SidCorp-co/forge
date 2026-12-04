@@ -33,7 +33,7 @@ export const STALL_FIRST: Readonly<Record<StallKind, string>> = {
   driver_gone:
     'support.keep_moving { do: replace_master } while work waits; it refuses by name where none does',
   run_stuck:
-    'support.keep_moving { do: nudge, text } naming the work that stands still; where a job is listed beside it, support.keep_moving { do: redispatch, job, message } restarts that run (refused by name for a release, or a run that reads working)',
+    'support.keep_moving { do: nudge, text } naming the work that stands still; where a job is listed beside it, support.keep_moving { do: redispatch, job, message } sends that run again (refused by name for a release, or a run that reads working)',
   case_unanswered: 'support.keep_moving { do: nudge, text } repeating what is still needed',
   job_held: 'support.keep_moving { do: redispatch, job, message } with the job `system` lists',
 };

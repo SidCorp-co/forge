@@ -54,7 +54,7 @@ export const SYSTEM_ACT_CARDS = {
       },
       {
         when: 'nothing drives the work while work waits, or a held job stands',
-        do: 'support.keep_moving { do: replace_master } where support.system reads it gone, or { do: redispatch, job, message } with a held job it lists, or the job a stall names for a run that stands still (restarted only where the run reads stuck)',
+        do: 'support.keep_moving { do: replace_master } where support.system reads it gone, or { do: redispatch, job, message } with a held job it lists, or the job a stall names for a run that stands still (sent again only where the run reads stuck)',
         watch:
           'refused by name where unsafe: SUPPORT_MOVE_MASTER_SERVES, SUPPORT_MOVE_NOTHING_ADMISSIBLE, SUPPORT_MOVE_NO_BOX, SUPPORT_MOVE_JOB_UNKNOWN, SUPPORT_MOVE_JOB_NOT_HELD, SUPPORT_MOVE_RUN_IS_RELEASE, SUPPORT_MOVE_RUN_NOT_LIVE, SUPPORT_MOVE_RUN_NOT_STUCK, SUPPORT_MOVE_RUN_STOPPING; a refusal means nothing was done, so say so',
       },

@@ -41,7 +41,7 @@ export const supportKeepMovingRequestSchema = z
 		do: z
 			.enum(SUPPORT_KEEP_MOVING_DOS)
 			.describe(
-				"nudge: wake the master with `text`; decision: hand it what the room decided (`text`, and the `message` that decided it); replace_master: place one where none lives and work waits; redispatch: put the held `job` back on the queue, or restart a dispatched `job` whose run reads stuck, which core re-reads and refuses by name for a release or a run that is working (`message` asks)",
+				"nudge: wake the master with `text`; decision: hand it what the room decided (`text`, and the `message` that decided it); replace_master: place one where none lives and work waits; redispatch: put the held `job` back on the queue, or send a dispatched `job` again whose run reads stuck, which core re-reads and refuses by name for a release or a run that is working (`message` asks)",
 			),
 		text: z
 			.string()

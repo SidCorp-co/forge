@@ -109,7 +109,7 @@ async function replaceDriver(project: { id: string; slug: string }): Promise<Ops
 }
 
 /**
- * A dispatched job is restarted only where core's own standing reads its run stuck now (the one rule,
+ * A dispatched job is sent again only where core's own standing reads its run stuck now (the one rule,
  * `runs/standing-stuck.ts`), never on the agent's say, and never a release's: each other case is
  * refused by name with what to do instead. The jobs module ends it and places the next attempt.
  */
@@ -123,14 +123,14 @@ async function restartStalled(
     return no(
       'SUPPORT_MOVE_RUN_IS_RELEASE',
       '/job',
-      `${input.job} is a ${job.type} job, and a release's work is never restarted from chat: a deploy half made is not safe to run twice. Nothing was done. Say so, and put the question to the project's decider with support.raise_owed`,
+      `${input.job} is a ${job.type} job, and a release's work is never sent again from chat: a deploy half made is not safe to run twice. Nothing was done. Say so, and put the question to the project's decider with support.raise_owed`,
     );
   }
   if (job.cancellationRequested) {
     return no(
       'SUPPORT_MOVE_RUN_STOPPING',
       '/job',
-      `${input.job} is already being stopped, so it is not restarted. Nothing was done. Read support.system again in a minute`,
+      `${input.job} is already being stopped, so it is not sent again. Nothing was done. Read support.system again in a minute`,
     );
   }
   const live = await supportLive().listLiveRuns(project.id, 100);
@@ -139,21 +139,21 @@ async function restartStalled(
     return no(
       'SUPPORT_MOVE_RUN_NOT_LIVE',
       '/job',
-      `${input.job} belongs to no live run of ${project.slug} now, so there is nothing to restart. Nothing was done; support.system lists the runs that stand still under stalls`,
+      `${input.job} belongs to no live run of ${project.slug} now, so there is nothing to send again. Nothing was done; support.system lists the runs that stand still under stalls`,
     );
   }
   if (run.stuck.source !== 'stuck') {
     return no(
       'SUPPORT_MOVE_RUN_NOT_STUCK',
       '/job',
-      `the run of ${input.job} does not read stuck now (${run.stuck.detail}), so it is not restarted: it is working, or waiting on something other than the box. Nothing was done. Nudge the project's driver with support.keep_moving { do: nudge, text } if you want it looked at`,
+      `the run of ${input.job} does not read stuck now (${run.stuck.detail}), so it is not sent again: it is working, or waiting on something other than the box. Nothing was done. Nudge the project's driver with support.keep_moving { do: nudge, text } if you want it looked at`,
     );
   }
   return refusalsOf(() =>
     asAsker(who, project.id, async () => {
       const out = await restartStalledJob(input.job as string, {
         actorUserId: who.userId,
-        reason: `the run stood still (${run.stuck.detail}) and was restarted at the room's word (message ${input.message} in thread ${input.thread})`,
+        reason: `the run stood still (${run.stuck.detail}) and was sent again at the room's word (message ${input.message} in thread ${input.thread})`,
       });
       return {
         ok: true as const,
@@ -190,7 +190,7 @@ async function putBack(
     return no(
       'SUPPORT_MOVE_JOB_NOT_HELD',
       '/job',
-      `${input.job} is ${job.status}, so there is nothing to put back: only a held job is put back, and a dispatched one whose run reads stuck is restarted. Nothing was done`,
+      `${input.job} is ${job.status}, so there is nothing to put back: only a held job is put back, and a dispatched one whose run reads stuck is sent again. Nothing was done`,
     );
   }
   return refusalsOf(() =>
