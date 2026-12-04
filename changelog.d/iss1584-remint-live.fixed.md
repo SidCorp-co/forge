@@ -1,1 +1,0 @@
-**A re-mint no longer voids a live session's token.** The grant-epoch re-mint revoked the token a running master held, refusing it INVALID_TOKEN; while a session is live the earlier token now stays valid, bounded at seven days.

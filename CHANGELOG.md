@@ -9,6 +9,22 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.924] - 2026-12-04
+
+Room agents speak once per case; masters hand facts, credentials survive re-mint
+
+### Changed
+
+- **A release that closed none of its issues now reads shipped, awaiting live verdicts.** Its served build is live and its issues wait at the gate; only a deploy that did not come up still reads failed.
+
+### Fixed
+
+- **A progress post is refused by what it does, in any wording.** A room post with no result and no need is read by the judge and refused; the guide teaches a reaction or one received line, then one outcome.
+- **master-posts now refuses the project's own operations-room thread once a member wrote in it.** The refusal names master-tells; the dispatch guide, card, pass note and master skill say a thread takes a report only until a member writes in.
+- **The google-sheets guide and card now say what `truncated` reports.** It says rows were cut and the limit, never how many were left; the guide names the REST route a master reads a sheet through.
+- **A master's hand-over to a room's bot no longer answers told when nothing was posted.** The answer carries a tellId and a state (queued, woken, posted, stayed_silent, failed); a new route reads the outcome, and a silent turn is recorded.
+- **A re-mint no longer voids a live session's token.** The grant-epoch re-mint revoked the token a running master held, refusing it INVALID_TOKEN; while a session is live the earlier token now stays valid, bounded at seven days.
+
 ## [0.4.0-dev.923] - 2026-12-04
 
 Room agents speak once per case; releases no longer close issues without criteria
