@@ -1,1 +1,0 @@
-**The held-issues release page, rule change log and case turns folded under 0.4.0-dev.913 and 0.4.0-dev.914 now ship.** Neither release finished; their entries stand in those sections and this release carries them.

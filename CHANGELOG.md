@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.915] - 2026-12-04
+
+Held issues page, rule change log and case turns ship together
+
+### Fixed
+
+- **The held-issues release page, rule change log and case turns folded under 0.4.0-dev.913 and 0.4.0-dev.914 now ship.** Neither release finished; their entries stand in those sections and this release carries them.
+
 ## [0.4.0-dev.914] - 2026-12-04
 
 Release page names the issues its cut held
