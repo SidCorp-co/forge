@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { interimByJudge, interimPostIn } from './interim-post.js';
-import { INTERIM_JUDGE_SYSTEM, type JudgeModel } from './semantic-judge.js';
 import { shippedRoomGuideBody } from './room-guide.js';
+import { INTERIM_JUDGE_SYSTEM, type JudgeModel } from './semantic-judge.js';
 import { SYSTEM_ACT_CARDS } from './system-cards.js';
 
 // ISS-1565: what reads as an interim post and what is an outcome or an ask
@@ -107,7 +107,9 @@ describe('interimByJudge: the behaviour, not a phrase list', () => {
     ok: true,
     model: 'interim-stub',
     text: JSON.stringify({
-      interim: system.includes('It IS interim when it reports no result') && PROGRESS.some((p) => user.includes(p)),
+      interim:
+        system.includes('It IS interim when it reports no result') &&
+        PROGRESS.some((p) => user.includes(p)),
       reason: 'only says the work is under way',
     }),
   });
@@ -116,14 +118,23 @@ describe('interimByJudge: the behaviour, not a phrase list', () => {
     expect(await interimByJudge(text, model)).toBe('only says the work is under way');
   });
 
-  it.each(ANSWERS)('lets %j through: a result, a needed question or a received line', async (text) => {
-    expect(await interimByJudge(text, model)).toBeNull();
-  });
+  it.each(ANSWERS)(
+    'lets %j through: a result, a needed question or a received line',
+    async (text) => {
+      expect(await interimByJudge(text, model)).toBeNull();
+    },
+  );
 
   it('lets a post through, never guessing, when the judge is down or answers nothing readable', async () => {
-    expect(await interimByJudge(PROGRESS[0] ?? '', async () => ({ ok: false, why: 'down' }))).toBeNull();
     expect(
-      await interimByJudge(PROGRESS[0] ?? '', async () => ({ ok: true, model: 'm', text: 'maybe' })),
+      await interimByJudge(PROGRESS[0] ?? '', async () => ({ ok: false, why: 'down' })),
+    ).toBeNull();
+    expect(
+      await interimByJudge(PROGRESS[0] ?? '', async () => ({
+        ok: true,
+        model: 'm',
+        text: 'maybe',
+      })),
     ).toBeNull();
     expect(
       await interimByJudge(PROGRESS[0] ?? '', async () => {
@@ -133,7 +144,9 @@ describe('interimByJudge: the behaviour, not a phrase list', () => {
   });
 
   it('serves the brief that defines an interim post by behaviour, and what it is not', () => {
-    expect(INTERIM_JUDGE_SYSTEM).toContain('It IS interim when it reports no result and holds no need');
+    expect(INTERIM_JUDGE_SYSTEM).toContain(
+      'It IS interim when it reports no result and holds no need',
+    );
     expect(INTERIM_JUDGE_SYSTEM).toContain(
       'when it is one short line that only acknowledges receipt, or when it asks one question for a fact only the person holds',
     );

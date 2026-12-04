@@ -78,9 +78,14 @@ export async function judgeInterimPost(
   const end = answered.text.lastIndexOf('}');
   if (start < 0 || end <= start) return { ok: false, why: 'the answer holds no JSON object' };
   try {
-    const raw = JSON.parse(answered.text.slice(start, end + 1)) as { interim?: unknown; reason?: unknown };
-    if (typeof raw.interim !== 'boolean') return { ok: false, why: 'the answer has no interim true or false' };
-    const reason = typeof raw.reason === 'string' ? raw.reason.trim().slice(0, SEMANTIC_REASON_MAX) : '';
+    const raw = JSON.parse(answered.text.slice(start, end + 1)) as {
+      interim?: unknown;
+      reason?: unknown;
+    };
+    if (typeof raw.interim !== 'boolean')
+      return { ok: false, why: 'the answer has no interim true or false' };
+    const reason =
+      typeof raw.reason === 'string' ? raw.reason.trim().slice(0, SEMANTIC_REASON_MAX) : '';
     return { ok: true, interim: raw.interim, reason };
   } catch {
     return { ok: false, why: 'the answer is not valid JSON' };
