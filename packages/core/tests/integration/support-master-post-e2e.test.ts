@@ -272,6 +272,15 @@ describe("the master's result in the asker's own thread (ISS-871)", () => {
   // wrote in takes none of a master's words, a report included
   it('refuses a master answering the member in her own thread, whatever report it names', async () => {
     asked = await chat.sayIn(chat.rid, chat.alice, 'Nhờ master gửi lại PO 1453');
+    // the member's message is recorded as the stream delivers it: wait for it, as a real post comes after
+    await expect
+      .poll(async () => {
+        const [n] = await rows<{ n: number }>(sql`
+          SELECT count(*)::int AS n FROM support_actions
+           WHERE project_id = ${w.projectId}::uuid AND thread = ${asked} AND kind = 'message_in'`);
+        return n?.n;
+      })
+      .toBeGreaterThan(0);
     const before = chat.linesIn(chat.rid).length;
     const res = await post(owner, { text: RESULT, thread: asked });
     expect([res.status, codeOf(res)], JSON.stringify(res.body)).toEqual([

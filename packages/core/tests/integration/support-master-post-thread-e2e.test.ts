@@ -285,19 +285,21 @@ describe("a sibling project's master in the shared operations room (ISS-1242)", 
       await seedThread(MEMBER_THREAD, true);
     });
 
-    it('posts into a thread its members wrote in, whichever way the room is named', async () => {
+    // ISS-1568 c1: standing in a member's thread was a way for a master's own words into it; the
+    // words are the room agent's, so the thread is refused, a report included, naming master-tells
+    it('refuses a thread its members wrote in, whichever way the room is named, posting nothing', async () => {
       const before = chat.linesIn(chat.rid).length;
-      const asked = await postAs({ text: REVIEW, rid: chat.rid, thread: MEMBER_THREAD });
-      expect(asked.status, JSON.stringify(asked.body)).toBe(201);
-      expect(asked.body).toMatchObject({ rid: chat.rid, thread: MEMBER_THREAD });
-      const named = await postAs({ text: REVIEW, thread: MEMBER_THREAD });
-      expect(named.status, JSON.stringify(named.body)).toBe(201);
-      expect(
-        chat
-          .linesIn(chat.rid)
-          .slice(before)
-          .map((l) => l.tmid),
-      ).toEqual([MEMBER_THREAD, MEMBER_THREAD]);
+      for (const body of [
+        { text: REVIEW, rid: chat.rid, thread: MEMBER_THREAD },
+        { text: REVIEW, thread: MEMBER_THREAD },
+      ]) {
+        const res = await postAs(body);
+        expect(refusalOf(res)?.code, JSON.stringify(res.body)).toBe(
+          'SUPPORT_MASTER_POST_MEMBER_THREAD',
+        );
+        expect(refusalOf(res)?.detail).toContain('master-tells');
+      }
+      expect(chat.linesIn(chat.rid).length).toBe(before);
     });
 
     it('refuses a thread it has no standing in, naming how to get one, and posts nothing', async () => {

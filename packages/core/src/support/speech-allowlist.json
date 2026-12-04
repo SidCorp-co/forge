@@ -460,11 +460,6 @@
     "why": "outcome: told after the agent has acted and read again, once; the note speaks to the agent, never before the result exists"
   },
   {
-    "file": "support/system-cards.ts",
-    "text": "then tell the thread once what state it is in",
-    "why": "outcome: told after the act is made and read again, once"
-  },
-  {
     "file": "support/file-cards.ts",
     "text": "Answering about a file you were handed without reading it",
     "why": "teaches the agent the rule that a file it did not attach is never said to be received; speaks to no one"

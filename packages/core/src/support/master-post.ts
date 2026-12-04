@@ -354,7 +354,6 @@ async function postInNamedThread(
   const { at, conversationId } = found.value;
   const room = at.room;
   if (!at.team) return usersThreadRefusal(room.rid, input.thread);
-  if (await memberWroteIn(room.id, input.thread)) return memberThreadRefusal(room.rid, input.thread);
   if (!input.report) return notAReportRefusal(room.rid);
   const unreal = await reportRefusal(actor.projectId, room.rid, input.report);
   if (unreal) return unreal;
@@ -368,6 +367,8 @@ async function postInNamedThread(
     TOOL,
   );
   if (!admitted.ok) return admitted;
+  if (await memberWroteIn(room.id, input.thread))
+    return memberThreadRefusal(room.rid, input.thread);
   // one voice: it replaces the bot's answer to the current request rather than standing beside it (ISS-1243)
   const placed = await postInOneVoice({
     room,

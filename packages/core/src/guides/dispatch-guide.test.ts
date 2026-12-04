@@ -380,8 +380,7 @@ describe('the forge-master runner skill teaches master-posts as a team-only repo
   ).replace(/\s+/g, ' ');
   it('says answers, results and needs never go through master-posts', () => {
     expect(skill).toContain(
-      'Answers, results and needs never go through `support/master-posts`: it is a team-only report',
+      '`support/master-posts` is only a team-only report (release check, daily review) in a thread no member wrote in',
     );
-    expect(skill).toContain('refused in one a member wrote in');
   });
 });
