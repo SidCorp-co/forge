@@ -22,6 +22,12 @@ import { supportReplayChecks, supportReplyBarDays } from '../db/schema-support-r
 import { readRuleLedgerCheck } from '../knowledge/index.js';
 import { logger } from '../lib/logger.js';
 import {
+  BLOCKED_READ_RULE,
+  type BlockedReadTurn,
+  blockedReadFindings,
+  readBlockedReadTurns,
+} from './blocked-read-replies.js';
+import {
   handIdeasOwed,
   IDEA_LOOKBACK_DAYS,
   type IDEA_RULE,
@@ -30,12 +36,6 @@ import {
   type UnlinkedIdea,
   workingDayCutoff,
 } from './owner-ideas.js';
-import {
-  BLOCKED_READ_RULE,
-  type BlockedReadTurn,
-  blockedReadFindings,
-  readBlockedReadTurns,
-} from './blocked-read-replies.js';
 import { type ProductDebt, productDebtBreach } from './product-debt.js';
 import { readProductDebt } from './product-debt-read.js';
 import {

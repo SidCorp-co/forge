@@ -1565,9 +1565,9 @@
     "by": "ISS-1251"
   },
   "support.ask_master": {
-    "hash": "416dee41ccea3093",
-    "on": "2026-12-02",
-    "by": "ISS-1522"
+    "hash": "844707b88285bf16",
+    "on": "2026-12-04",
+    "by": "ISS-1561"
   },
   "support.ask_owner": {
     "hash": "4008fae243f93c97",
@@ -1705,9 +1705,9 @@
     "by": "ISS-1432"
   },
   "support.look": {
-    "hash": "c5d1f5aba7260003",
-    "on": "2026-12-03",
-    "by": "ISS-1526"
+    "hash": "edbdf0cd2dbc8a11",
+    "on": "2026-12-04",
+    "by": "ISS-1561"
   },
   "support.member": {
     "hash": "ea1a0787ef520344",
@@ -1820,9 +1820,9 @@
     "by": "ISS-1526"
   },
   "support.reply": {
-    "hash": "2df7b39d753b90e4",
-    "on": "2026-12-03",
-    "by": "ISS-1534"
+    "hash": "2ab62edc2eb7e629",
+    "on": "2026-12-04",
+    "by": "ISS-1561"
   },
   "support.requirements": {
     "hash": "793ed91dbfb6b6d7",

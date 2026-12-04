@@ -125,9 +125,7 @@ describe('the room agent is taught to work a blocked read with its master before
     expect(GUIDE).toContain(
       "raise ONE short choice with your recommendation in the project's technical thread (support.raise_owed, support.technical)",
     );
-    expect(GUIDE).toContain(
-      'never tell the person in the room to look it up themselves',
-    );
+    expect(GUIDE).toContain('never tell the person in the room to look it up themselves');
   });
 
   it('one post per turn, an acknowledgement is a reaction', () => {
