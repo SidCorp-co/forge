@@ -1680,7 +1680,7 @@
     "by": "ISS-1483"
   },
   "support.keep_moving": {
-    "hash": "f187bbacc860f24d",
+    "hash": "d5218a7307fc6010",
     "on": "2026-12-04",
     "by": "ISS-1536"
   },
@@ -1800,7 +1800,7 @@
     "by": "ISS-1526"
   },
   "support.reply": {
-    "hash": "5a88b3f82a555b33",
+    "hash": "fc2fb032eb6621b4",
     "on": "2026-12-04",
     "by": "ISS-1536"
   },
@@ -1845,9 +1845,9 @@
     "by": "ISS-1536"
   },
   "support.system": {
-    "hash": "402f6c867dc16901",
-    "on": "2026-12-02",
-    "by": "ISS-1518"
+    "hash": "57f4e80ec778bbec",
+    "on": "2026-12-04",
+    "by": "ISS-1536"
   },
   "support.technical": {
     "hash": "15e7440756237c8e",

@@ -57929,7 +57929,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "do": {
-                    "description": "nudge: wake the master with `text`; decision: hand it what the room decided (`text`, and the `message` that decided it); replace_master: place one where none lives and work waits; redispatch: put the held `job` back on the queue (`message` asks)",
+                    "description": "nudge: wake the master with `text`; decision: hand it what the room decided (`text`, and the `message` that decided it); replace_master: place one where none lives and work waits; redispatch: put the held `job` back on the queue, or send a dispatched `job` again whose run reads stuck, which core re-reads and refuses by name for a release or a run that is working (`message` asks)",
                     "enum": [
                       "nudge",
                       "decision",
@@ -60193,6 +60193,105 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "card": {
+                    "additionalProperties": false,
+                    "description": "a record's card posted under your text: its title, state (colour follows), owner and link",
+                    "properties": {
+                      "fields": {
+                        "description": "up to six more facts, each a short title and a value (a version, a date, a count)",
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "short": {
+                              "type": "boolean"
+                            },
+                            "title": {
+                              "maxLength": 40,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "value": {
+                              "maxLength": 200,
+                              "minLength": 1,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "title",
+                            "value"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 6,
+                        "type": "array"
+                      },
+                      "key": {
+                        "description": "its key, only where the room may read codes; a room that bars them refuses it, so name the record by its title",
+                        "maxLength": 40,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": [
+                          "issue",
+                          "release",
+                          "requirement"
+                        ],
+                        "type": "string"
+                      },
+                      "link": {
+                        "description": "where the person opens it",
+                        "format": "uri",
+                        "maxLength": 500,
+                        "type": "string"
+                      },
+                      "owner": {
+                        "description": "who holds it, by the name the room shows",
+                        "maxLength": 80,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "state": {
+                        "description": "where it stands, as a read this turn says (open, in progress, in review, shipped, blocked, closed); sets the card's colour",
+                        "maxLength": 60,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "title": {
+                        "description": "the record's title, in the room's words",
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "tone": {
+                        "description": "the colour: done (green), active (blue), waiting (amber), blocked (red); core reads it from English state words when omitted, so set it when the state is said in another language",
+                        "enum": [
+                          "done",
+                          "active",
+                          "waiting",
+                          "blocked"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "title",
+                      "state"
+                    ],
+                    "type": "object"
+                  },
+                  "choices": {
+                    "description": "the options of a question you ask, each a short label, drawn as buttons under your text; the text still lists them as numbered lines with your recommendation marked",
+                    "items": {
+                      "maxLength": 60,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 5,
+                    "minItems": 2,
+                    "type": "array"
+                  },
                   "request": {
                     "additionalProperties": false,
                     "description": "the request this post answers when it was asked in another thread of this room: post in the thread that keeps the matter, and its own thread gets no second post",
