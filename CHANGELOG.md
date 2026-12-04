@@ -9,6 +9,27 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.920] - 2026-12-04
+
+Room agents speak once, verify how-tos, and read screens fit their query ceilings
+
+### Changed
+
+- **A blocked read is handed on, never answered.** The search, project and sheet cards and the room brief tell the agent to ask in a case, and the daily rule warns on a repeat.
+- **A claim that a matter went on, and a hidden key put to the owner, are named.** The daily count names a reply saying it was sent on with no case behind it; the room guide teaches the case first.
+- **A reply in a users' room no longer carries words of our process.** A ledger, verdict, master, landing, branch, commit or session word is refused by name, and the daily count reads the same words.
+- **A status beside a question is still a status.** The interim-post door refuses a post that reports where the work stands even with a question, and no served text asks for a midway state.
+- **A master's report must be a real one.** A report names a release of the project or a day its daily review fired; any other string is refused by name, pointing at master-tells.
+- **A how-to must be walked or checked before it is sent.** The room guide and the master guide teach it, and the daily run flags a reply carrying steps with neither a screen walk nor a case behind its turn.
+
+### Fixed
+
+- **A releases answer to a users' room carries no version number.** The room reads each release by its place in the order and a line to say what changed, never a version or the release record.
+- **A link to an issue by its key passes the link rule.** A web-base link ending in the issue key is read as a link the web opens; a hash route, a bare number and a bare key stay refused.
+- **The issue page's picture gallery leads with the newest work.** A newer unnamed picture is no longer folded under older ones, a phone sheet reads as Mobile, and tiles load lazily.
+- **A nudge to a project's driver no longer opens a case each time.** It is said in the keep-moving case that stands, and a case unanswered while the work moves is not a stall.
+- **Needs you, What's new and attention send fewer statements and waves.** A narrower ask whose ids an earlier ask held is answered from it, and owner-waiting cases are read in the first wave.
+
 ## [0.4.0-dev.919] - 2026-12-04
 
 Room agents reply as one case, with cards, checked changes and feedback filing

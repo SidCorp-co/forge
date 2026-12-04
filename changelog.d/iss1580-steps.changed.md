@@ -1,1 +1,0 @@
-**A how-to must be walked or checked before it is sent.** The room guide and the master guide teach it, and the daily run flags a reply carrying steps with neither a screen walk nor a case behind its turn.
