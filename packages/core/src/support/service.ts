@@ -21,6 +21,8 @@ import { unreadLiveClaim } from './live-claims.js';
 import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
 import { lastPost, postedFacts } from './post-budget.js';
 import type { Refusal } from './refusals.js';
+import { choicesMissingInText, type ReplyCard, replyAttachments } from './reply-attachments.js';
+import { screenedCard } from './reply-card-screen.js';
 import { decisionsIn } from './reply-metrics.js';
 import { postReplyShots, stageReplyShots } from './reply-shots.js';
 import { limitsOf } from './rules.js';
@@ -154,6 +156,8 @@ export async function reply(
     turn?: string | null | undefined;
     request?: NamedRequest | undefined;
     shots?: string[] | undefined;
+    card?: ReplyCard | undefined;
+    choices?: string[] | undefined;
   },
 ): Promise<Outcome<{ messageId: string | null; posting?: string[] }>> {
   const conversationId = await knownThread(room, input.thread);
@@ -224,6 +228,17 @@ export async function reply(
     'reply',
   );
   if (!admitted.ok) return admitted;
+  // a card's words are screened as the reply's are, and scrubbed, before the chat draws them (ISS-1562)
+  const card = input.card
+    ? await screenedCard(
+        room,
+        conversationId,
+        input.thread,
+        await doorOf(room, asker.member),
+        input.card,
+      )
+    : null;
+  if (card && !card.ok) return card;
   // a look's shots are checked and staged before the text goes out (ISS-1386)
   const staged = await stageReplyShots(room, input.thread, input.shots);
   if (!staged.ok) return staged;
@@ -235,6 +250,7 @@ export async function reply(
     thread: input.thread,
     text,
     proof: admitted.value.proof,
+    attachments: replyAttachments({ card: card?.value, choices: input.choices }),
   });
   const marks = await replyMarksOf(text, input.turn);
   await insertAction({
@@ -250,6 +266,8 @@ export async function reply(
       ...(input.why ? { why: await scrubbedForRoom(room, input.why) } : {}),
       ...(elsewhere ? { request: elsewhere } : {}),
       ...(input.shots?.length ? { shots: input.shots } : {}),
+      ...(card ? { card: card.value } : {}),
+      ...(input.choices ? { choices: input.choices } : {}),
     },
     // what it claims a screen shows and the looks its turn took, and a correction (ISS-1356)
     output: marks,
@@ -264,6 +282,13 @@ export async function reply(
     decisions: decisionsIn(text),
     correction: Boolean(marks?.correction),
   });
+  // buttons a client may not draw: the options stand in the text too, said back as a fact (ISS-1562)
+  const unlisted = input.choices ? choicesMissingInText(text, input.choices) : [];
+  if (unlisted.length > 0) {
+    facts.push(
+      `Your text does not list ${unlisted.map((c) => `"${c}"`).join(', ')} as numbered lines, and a client that draws no buttons shows only the text: it stands, and a follow-up lists every option as "1. …" with your recommendation marked.`,
+    );
+  }
   return {
     ok: true,
     value: { messageId: posted.messageId, ...(facts.length > 0 ? { posting: facts } : {}) },

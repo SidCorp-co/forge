@@ -362,7 +362,7 @@ export async function postRoomMessage(
   roomId: string,
   text: string,
   tmid?: string,
-  attachments?: readonly RocketChatButtonAttachment[],
+  attachments?: readonly RocketChatAttachment[],
 ): Promise<string | null> {
   const res = await rcPost(auth, 'chat.postMessage', {
     roomId,
@@ -381,19 +381,33 @@ export async function postRoomMessage(
   return typeof id === 'string' ? id : null;
 }
 
+/** One button of an attachment: a `msg_in_chat_window` button posts its `msg` into the room as the person who pressed it. */
+export interface RocketChatAttachmentButton {
+  type: 'button';
+  text: string;
+  msg: string;
+  msg_in_chat_window: true;
+  msg_processing_type: 'sendMessage';
+}
+
 /**
- * A legacy attachment carrying buttons. A button with `msg_in_chat_window` posts its `msg` into the
- * room as the person who pressed it: the server, not the bot, says who that was.
+ * A legacy attachment, in the shape Rocket.Chat documents for `chat.postMessage` (ISS-1562): a colour
+ * bar, a title with its link, text, fields, pictures, and buttons. A button with `msg_in_chat_window`
+ * posts its `msg` into the room as the person who pressed it: the server, not the bot, says who that
+ * was. UI Kit blocks and polls need an App this server does not have and are not part of it.
  */
-export interface RocketChatButtonAttachment {
+export interface RocketChatAttachment {
+  color?: string;
+  title?: string;
+  title_link?: string;
   text?: string;
-  actions: {
-    type: 'button';
-    text: string;
-    msg: string;
-    msg_in_chat_window: true;
-    msg_processing_type: 'sendMessage';
-  }[];
+  fields?: { title: string; value: string; short?: boolean }[];
+  image_url?: string;
+  thumb_url?: string;
+  collapsed?: boolean;
+  ts?: string;
+  message_link?: string;
+  actions?: RocketChatAttachmentButton[];
 }
 
 /** Whether the bot is a member of a room, as the chat server says it (REQ-75 r5 BC-26). */

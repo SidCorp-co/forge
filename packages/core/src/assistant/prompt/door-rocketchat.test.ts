@@ -17,7 +17,8 @@ describe('the Rocket.Chat door teaches how to lay a reply out', () => {
     expect(text).toContain('no paragraph past 3 lines');
     expect(text).toContain('a question as numbered options, your recommendation marked');
     expect(text).toContain('*bold* only for the one thing to act on');
-    expect(text).toContain('no headers, no tables');
+    expect(text).toContain('no headers; a small table');
+    expect(text).not.toContain('no tables');
   });
 
   it('no longer carries the bare headers-only line beside it', () => {

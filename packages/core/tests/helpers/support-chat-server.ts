@@ -23,7 +23,7 @@ export interface BotLine {
   id: string;
   text: string;
   tmid: string | null;
-  attachments: { actions?: { text: string; msg: string }[] }[];
+  attachments: import('../../src/integrations/rocketchat/index.js').RocketChatAttachment[];
   /** The image a line posts, where it is one (`rooms.mediaConfirm`, ISS-1024). */
   file?: { name: string; mime: string; bytes: Buffer };
 }

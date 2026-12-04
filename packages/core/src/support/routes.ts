@@ -117,7 +117,7 @@ const ridProjectQuery = zValidator(
 const SHAPES = {
   search: '{ query, project? }',
   thread: '{ thread }',
-  reply: '{ thread, text, why?, request? }',
+  reply: '{ thread, text, why?, request?, shots?, card?, choices? }',
   silent: '{ thread, message?, reason }',
   run: '{ thread, tool, args? }',
   fix: '{ thread, tool, args?, asker }',

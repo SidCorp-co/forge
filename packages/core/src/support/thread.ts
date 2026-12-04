@@ -19,8 +19,8 @@ import {
   FIXED_REPLY_CONSTANT,
   namespaceFromServerUrl,
   type ReplySendProof,
+  type RocketChatAttachment,
   type RocketChatBindingConfig,
-  type RocketChatButtonAttachment,
   type RocketChatRestAuth,
   resolveRoomPostAuth,
   sendFixedReply,
@@ -127,7 +127,7 @@ export async function postInThread(input: {
   thread: string;
   text: string;
   proof?: ReplySendProof;
-  attachments?: readonly RocketChatButtonAttachment[];
+  attachments?: readonly RocketChatAttachment[];
 }): Promise<{ messageId: string | null; conversationId: string; text: string }> {
   const { auth, namespace } = await roomAuth(input.room);
   const conversation = await threadConversationOf(input.room, namespace, input.thread);

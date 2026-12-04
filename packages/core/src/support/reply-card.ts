@@ -12,9 +12,15 @@ export const REPLY_CARD = {
   situations: [
     {
       when: 'a message asks you something or reports a problem',
-      do: "post one result in the asker's thread with support.reply { thread, text, shots?, why }, in the language they wrote in, outcome first, only what they need in plain words (a line, bullets or numbered steps, a picture for a screen), mentioning at most one person, by username",
+      do: "post one result in the asker's thread with support.reply { thread, text, shots?, card?, choices?, why }, in the language they wrote in, outcome first, only what they need in plain words (a line, bullets or numbered steps, a picture for a screen), mentioning at most one person, by username",
       watch:
         'In a group the product’s users read, a Forge issue key, MR number, variable name, sha or credential word is refused SUPPORT_INTERNAL_CODE.',
+    },
+    {
+      // ISS-1562 (owner 2026-12-04): a status, an item or a choice had only prose and a bare list
+      when: 'you say where one record stands (an issue, a release, a requirement), or ask the person to choose',
+      do: 'add card { kind, title, state, tone?, owner?, link?, fields? } (colour follows state; tone where the state is not English); for a choice add choices: [label, …] (buttons) and keep the numbered lines in the text, recommendation marked',
+      watch: 'the card’s words are screened as your text is: where codes are barred leave key out',
     },
     {
       when: 'an owner keeps each matter in the thread it was first raised in, and a question on one is asked elsewhere',

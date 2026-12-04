@@ -1,7 +1,7 @@
 import type { ProvenMessage } from '@forge/contracts/messaging';
 import { scrubLogText } from '@forge/observability';
 import type { RocketChatDdpClient } from './ddp-client.js';
-import { postRoomMessage, type RocketChatButtonAttachment } from './rest-client.js';
+import { postRoomMessage, type RocketChatAttachment } from './rest-client.js';
 import type { RoomPostAuth } from './room-auth.js';
 import { type MessageChange, updateRoomMessage } from './room-media.js';
 
@@ -18,8 +18,8 @@ export type ReplyTransport =
       auth: RoomPostAuth;
       rid: string;
       tmid?: string | undefined;
-      /** Buttons posted under the text, code-authored like it (a support fix's confirm). */
-      attachments?: readonly RocketChatButtonAttachment[] | undefined;
+      /** What a line draws beside its words: a card, buttons (a decision's options, a support fix's confirm). */
+      attachments?: readonly RocketChatAttachment[] | undefined;
     };
 
 const MAX_REPLY_CHARS = 4500;

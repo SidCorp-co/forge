@@ -1151,9 +1151,101 @@ export const supportReplyRequestNamedSchema = z
 	.describe(
 		"the request this post answers when it was asked in another thread of this room: post in the thread that keeps the matter, and its own thread gets no second post",
 	);
+/** What a card is of (ISS-1562): one record a room reads the state of at a glance. */
+export const SUPPORT_REPLY_CARD_KINDS = [
+	"issue",
+	"release",
+	"requirement",
+] as const;
+/** How a card's colour reads where its state is said in the room's own language (ISS-1562). */
+export const SUPPORT_REPLY_CARD_TONES = [
+	"done",
+	"active",
+	"waiting",
+	"blocked",
+] as const;
+/**
+ * A record's card under a reply (ISS-1562): the chat draws its colour, title, state, owner and link
+ * as a block beside the words. Core only lays it out; the words and the state are the agent's, read
+ * this turn, and screened as the reply is.
+ */
+export const supportReplyCardSchema = z
+	.strictObject({
+		kind: z.enum(SUPPORT_REPLY_CARD_KINDS),
+		title: z
+			.string()
+			.trim()
+			.min(1)
+			.max(200)
+			.describe("the record's title, in the room's words"),
+		key: z
+			.string()
+			.trim()
+			.min(1)
+			.max(40)
+			.optional()
+			.describe(
+				"its key, only where the room may read codes; a room that bars them refuses it, so name the record by its title",
+			),
+		state: z
+			.string()
+			.trim()
+			.min(1)
+			.max(60)
+			.describe(
+				"where it stands, as a read this turn says (open, in progress, in review, shipped, blocked, closed); sets the card's colour",
+			),
+		tone: z
+			.enum(SUPPORT_REPLY_CARD_TONES)
+			.optional()
+			.describe(
+				"the colour: done (green), active (blue), waiting (amber), blocked (red); core reads it from English state words when omitted, so set it when the state is said in another language",
+			),
+		owner: z
+			.string()
+			.trim()
+			.min(1)
+			.max(80)
+			.optional()
+			.describe("who holds it, by the name the room shows"),
+		link: z
+			.url({ protocol: /^https?$/ })
+			.max(500)
+			.optional()
+			.describe("where the person opens it"),
+		fields: z
+			.array(
+				z.strictObject({
+					title: z.string().trim().min(1).max(40),
+					value: z.string().trim().min(1).max(200),
+					short: z.boolean().optional(),
+				}),
+			)
+			.max(6)
+			.optional()
+			.describe(
+				"up to six more facts, each a short title and a value (a version, a date, a count)",
+			),
+	})
+	.describe(
+		"a record's card posted under your text: its title, state (colour follows), owner and link",
+	);
+/**
+ * The options of a decision you ask (ISS-1562), drawn as buttons under the text. A press posts its
+ * option in the thread as the person who pressed it, so it reaches you as their message.
+ */
+export const supportReplyChoicesSchema = z
+	.array(z.string().trim().min(1).max(60))
+	.min(2)
+	.max(5)
+	.describe(
+		"the options of a question you ask, each a short label, drawn as buttons under your text; the text still lists them as numbered lines with your recommendation marked",
+	);
 export const supportReplyRequestSchema = z.strictObject({
 	thread: threadId,
 	text: z.string().trim().min(1).max(4000),
+	card: supportReplyCardSchema.optional(),
+	choices: supportReplyChoicesSchema.optional(),
 	why: supportWhySchema
 		.optional()
 		.describe(
