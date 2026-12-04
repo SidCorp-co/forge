@@ -256,6 +256,7 @@ describe('what the commit range ships adds to what the issues named (BC-7, BC-9)
     state: 'read',
     base: 'a'.repeat(40),
     head: HEAD,
+    unrecognisedMigrations: [],
     migrations: [
       'packages/core/drizzle/migrations/0477_preview.sql',
       'packages/core/drizzle/migrations/0478_page.sql',
@@ -359,6 +360,7 @@ describe('a read range is what the release ships, whatever its issues landed bef
     base: '4c9ea53'.padEnd(40, '0'),
     head: HEAD,
     migrations: [],
+    unrecognisedMigrations: [],
     contracts: [],
     dependencies: [],
     settings: [],

@@ -91,6 +91,7 @@ describe("the developer view's What it changes is the range's own (BC-9, J9 on 0
     base: '3b5e47c'.padEnd(40, '0'),
     head: '852dcfb'.padEnd(40, '0'),
     migrations: [M494],
+    unrecognisedMigrations: [],
     contracts: [],
     dependencies: [],
     settings: [],

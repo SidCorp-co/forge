@@ -1,3 +1,4 @@
+// @direct-test-of packages/core/src/release-batch/range-migrations.ts
 import { describe, expect, it } from 'vitest';
 import { type RangeChange, type RangeHost, rangeReads, shippedBetween } from './shipped-range.js';
 

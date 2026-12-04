@@ -147,6 +147,7 @@ function page(over: Partial<ReleasePage> = {}): ReleasePage {
 			base: "b".repeat(40),
 			head: BUILD,
 			migrations: [],
+			unrecognisedMigrations: [],
 			contracts: [],
 			dependencies: [],
 			settings: [],
