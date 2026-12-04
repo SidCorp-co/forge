@@ -9,6 +9,17 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.926] - 2026-12-04
+
+Finished nudge cases close, and room cards agree on one outcome post
+
+### Fixed
+
+- **A room agent asked for progress no longer posts a status.** Its issues and requirements cards now say a users' room gets a reaction or one received line until the one outcome post.
+- **The served room-agent guide now teaches the edit window.** Its support.edit card says an edit corrects only your latest post within the window and never carries new facts; new facts are a new post.
+- **A run whose issue has landed no longer reads stuck.** A run on an issue with a recorded merge, or at awaiting_release or closed, is finished, so it is not listed stuck and the stall alarm stays quiet.
+- **A finished nudge no longer keeps the stall alarm firing.** A room agent withdraws the keep-moving case it opened, the alarm skips it once nothing is owed, and a Forge gap goes in a case the project driver files.
+
 ## [0.4.0-dev.925] - 2026-12-04
 
 A master's facts answered only by editing an old post now read edited, not silent
