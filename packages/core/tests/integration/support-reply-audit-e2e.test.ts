@@ -496,7 +496,7 @@ describe("a master's facts handed in the turn count as its read (ISS-1430)", () 
                     ${`master-tell:${randomUUID()}`}, t.started_at
                FROM support_actions a JOIN support_session_turns t ON t.id = a.turn_id
               WHERE a.kind = 'reply' AND a.external_id = ${message}`).then(() => undefined);
-    const claim = 'The master checked at 02:05: the export flag is still off on staging.';
+    const claim = 'We checked at 02:05: the export flag is still off on staging.';
     const answered = await replyAndAudit('Is the export flag off?', claim, [], answerInTurnOf);
     expect(answered.audit?.body, JSON.stringify(answered.audit?.body)).toMatchObject({
       verdict: 'pass',
