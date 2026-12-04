@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.914] - 2026-12-04
+
+Release page names the issues its cut held
+
+### Fixed
+
+- **A release page names the issues its cut held.** The overview lists each by key and title with the criteria it waits on, the reason opens on demand, and a failed cut whose build is served reads Held.
+- **A release page keeps its held list inside the page.** A long title no longer widens the column past the screen, Why opens one plain line, and the refusal text lives only in the Technical drawer.
+
 ## [0.4.0-dev.913] - 2026-12-04
 
 Rule text edits logged, case events settle per turn, closes need passing criteria
