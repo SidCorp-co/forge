@@ -9,6 +9,23 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.922] - 2026-12-04
+
+Room agents speak once per case; a master's post stays out of member threads
+
+### Changed
+
+- **A master answers no member in her thread through master-posts.** A post into a thread a member wrote in is refused SUPPORT_MASTER_POST_MEMBER_THREAD, report or not, naming master-tells; the guide, skill and pass note teach it as a team-only report.
+- **The room agent is taught one door for a gap in Forge.** The prompts name feedback.submit, the cards no longer route a Forge gap, and the release refusal advises the case call that works.
+
+### Fixed
+
+- **A status wrapped as a question is still an interim post.** The reply door refuses "waiting on the team; anything else?" or "can you wait a bit?" in a users' room; two cards now teach the outcome as one post.
+- **A master can store the file it hands a room.** The upload ceiling defaults to the room's 60 MB and an issue attachment accepts a zip, so a 34 MB zip is no longer refused first.
+- **A sheet read says when it cut rows.** A tab longer than the row limit now reports `truncated`, which a request of exactly the limit could never show, through the door and the room act.
+- **A checkout whose credential predates the grant epoch is re-minted on its box's next provision sweep.** No bind, re-pair or signed-in person is needed after a deploy raises the epoch.
+- **A release no longer closes an issue that has no acceptance criteria.** The close is refused as CLOSE_NO_CRITERIA, naming the issue and how to give it criteria, and it stays at awaiting_release; a holder's close is refused the same way.
+
 ## [0.4.0-dev.920] - 2026-12-04
 
 Room agents speak once, verify how-tos, and read screens fit their query ceilings

@@ -1,1 +1,0 @@
-**A master answers no member in her thread through master-posts.** A post into a thread a member wrote in is refused SUPPORT_MASTER_POST_MEMBER_THREAD, report or not, naming master-tells; the guide, skill and pass note teach it as a team-only report.
