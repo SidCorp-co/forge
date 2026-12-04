@@ -1,0 +1,1 @@
+**A run whose issue has landed no longer reads stuck.** A run on an issue with a recorded merge, or at awaiting_release or closed, is finished, so it is not listed stuck and the stall alarm stays quiet.

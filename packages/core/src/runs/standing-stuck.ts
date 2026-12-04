@@ -287,10 +287,24 @@ function gateOverdueOf(f: RunFacts, ctx: StandingContext, derived: Derived): Stu
   };
 }
 
+/**
+ * Whether every issue the run carries is done: landed (a recorded merge) or at awaiting_release or
+ * closed. Nothing is left for its box to do, so a run that stands quiet on it is finished, not stuck
+ * (ISS-1587, FB-931).
+ */
+function carriedIssuesDone(f: RunFacts): boolean {
+  if (!f.issues?.length) return false;
+  return f.issues.every((k) => {
+    const status = f.statuses?.[k];
+    return Boolean(f.landedAt?.[k]) || status === 'awaiting_release' || status === 'closed';
+  });
+}
+
 export function stuckOf(f: RunFacts, ctx: StandingContext, derived: Derived): StuckReading | null {
   const runLive = f.run.status === 'running' || f.run.status === 'paused';
   if (!runLive) return null;
   if (derived.outcome !== null) return endedRootOf(f, derived);
+  if (carriedIssuesDone(f)) return null;
   if (derived.state === 'running') {
     return (
       boxExitedOf(f) ??
