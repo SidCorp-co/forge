@@ -5,6 +5,13 @@
     "attachments.imageFailed": "Couldn't load {name}",
     "attachments.imageFailedShort": "Couldn't load",
     "attachments.imageFailedAfter": "couldn't load",
-    "attachments.openOriginal": "Open original"
+    "attachments.openOriginal": "Open original",
+    "attachments.side.mobile": "Mobile",
+    "attachments.side.desktop": "Desktop",
+    "attachments.side.tablet": "Tablet",
+    "attachments.option": "Option {letter}",
+    "attachments.earlier": "Earlier",
+    "attachments.page": "{side} page",
+    "attachments.pdf": "PDF"
   }
 }

@@ -5,12 +5,14 @@ import type { ComponentProps } from "react";
 import { DetailLeadEnd, type RecordView, RecordViewSwitch } from "@/design";
 import { IssueBox } from "@/features/boxes";
 import { useIssueForecast } from "@/features/forecast";
+import { Deliverables } from "@/features/attachments";
 import { IssuePreview } from "@/features/previews";
 import { StewardNoteLines, useStewardNote } from "@/features/standing";
 import { settingsHref } from "@/features/project-settings";
 import { IssueQuestions } from "@/features/questions";
 import type { useActivity, useAttachments, useComments } from "../../detail-hooks";
 import type { useIssueStandingOf, useProjectMembers } from "../../hooks";
+import { isDesignItem } from "../../state-line";
 import type { IssueDetail } from "../../types";
 import { AwaitingReleaseBanner } from "../awaiting-release-banner";
 import { BlockerBanner } from "../blocker-banner";
@@ -51,6 +53,8 @@ export function IssuePageMain(props: {
   const developer = view === "developer";
   const standing = standingQ.data?.standing;
   const note = useStewardNote(projectId, "issue", issue.displayId);
+  const files = props.attachmentsQ.data ?? [];
+  const design = isDesignItem(issue);
   // a question the issue waits on is answered in Needs you, on the item it serves (REQ-68 BC-4, BC-9);
   // only the developer's view draws it here, as the record it is
   const panels = (
@@ -75,11 +79,13 @@ export function IssuePageMain(props: {
               <RecordViewSwitch view={view} onView={props.onView} />
             </div>
             <div data-highlight="waiting question">
-              {standing ? <IssueStateHead standing={standing} forecast={forecast} panels={panels} /> : panels}
+              {standing ? <IssueStateHead standing={standing} forecast={forecast} panels={panels} developer={developer} design={design} hasFiles={files.length > 0} /> : panels}
             </div>
-            {/* a stuck issue says why, then the steward's note on it (REQ-48 BC-5, BC-7) */}
+            {/* what the item delivers is the page's content, ahead of everything that records how it got there (ISS-1569) */}
+            <Deliverables rows={files} failed={props.attachmentsQ.isError} />
+            {/* a stuck issue says why (REQ-48 BC-5); the steward's note on it is the agent's narration, drawn in the developer's view only (ISS-1569) */}
             {standing ? <IssueStuckBanner standing={standing} developer={developer} className="mt-3 rounded-md" /> : null}
-            <StewardNoteLines note={note} slug={slug} />
+            {developer ? <StewardNoteLines note={note} slug={slug} /> : null}
             {developer && blocker ? (
               <div className="mt-3">
                 <BlockerBanner blocker={blocker} slug={slug} />

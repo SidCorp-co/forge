@@ -1,0 +1,63 @@
+// @direct-test-of ./deliverables.ts
+import { describe, expect, it } from "vitest";
+import { type DeliverableRow, galleryOf, kindOf, optionOf, sideOf, viewerFiles } from "./deliverables";
+
+const row = (name: string, createdAt = "2026-12-04T05:00:00Z", mime = "image/png"): DeliverableRow => ({ id: name, name, mime, size: 1, url: `/api/${name}`, createdAt });
+
+describe("what a file is", () => {
+  it("reads an html stored as text/plain by its extension, and a pdf by its type", () => {
+    expect(kindOf({ name: "a.html", mime: "text/plain" })).toBe("page");
+    expect(kindOf({ name: "a.HTM", mime: "text/html" })).toBe("page");
+    expect(kindOf({ name: "a.pdf", mime: "application/pdf" })).toBe("pdf");
+    expect(kindOf({ name: "a.csv", mime: "text/csv" })).toBe("other");
+  });
+
+  it("names an option and a side from the file name, never from a word that only starts like one", () => {
+    expect(optionOf("option-a-mobile.png")).toBe("A");
+    expect(optionOf("optionB_desktop.png")).toBe("B");
+    expect(optionOf("hphome-ui-options-mobile.html")).toBeNull();
+    expect(sideOf("hphome-ui-options-mobile.html")).toBe("mobile");
+    expect(sideOf("frame-login.png")).toBeNull();
+  });
+});
+
+describe("the gallery", () => {
+  const old = "2026-12-02T05:00:00Z";
+  const files = [
+    ...["a", "b"].map((l) => row(`option-${l}-desktop.png`)),
+    ...["b", "a"].map((l) => row(`option-${l}-mobile.png`)),
+    row("figcraft-frame-login.png", old),
+    row("option-a-mobile-old.png", old),
+  ];
+
+  it("groups by side, newest group first, options in letter order", () => {
+    const g = galleryOf(files);
+    expect(g.grouped).toBe(true);
+    expect(g.groups.map((x) => x.side)).toEqual(["mobile", "desktop"]);
+    expect(g.groups[0]?.items.map((i) => i.option)).toEqual(["A", "B"]);
+  });
+
+  it("folds what a newer file replaced and what names nothing, newest first", () => {
+    const g = galleryOf(files);
+    expect(g.earlier.map((i) => i.row.name).sort()).toEqual(["figcraft-frame-login.png", "option-a-mobile-old.png"]);
+  });
+
+  it("puts a group with a newer file before an older one whatever its side", () => {
+    const g = galleryOf([row("option-a-mobile.png", "2026-12-01T00:00:00Z"), row("option-a-desktop.png", "2026-12-03T00:00:00Z")]);
+    expect(g.groups.map((x) => x.side)).toEqual(["desktop", "mobile"]);
+  });
+
+  it("shows pictures that name nothing as one open gallery, none folded", () => {
+    const g = galleryOf([row("frame-1.png", "2026-12-01T00:00:00Z"), row("frame-2.png", "2026-12-02T00:00:00Z")]);
+    expect(g.grouped).toBe(false);
+    expect(g.earlier).toEqual([]);
+    expect(g.groups[0]?.items.map((i) => i.row.name)).toEqual(["frame-2.png", "frame-1.png"]);
+  });
+});
+
+describe("the viewer's files", () => {
+  it("lists pages before a pdf made at the same moment, mobile before desktop", () => {
+    const names = viewerFiles([row("x.pdf", undefined, "application/pdf"), row("p-desktop.html", undefined, "text/plain"), row("p-mobile.html", undefined, "text/plain"), row("a.png")]).map((r) => r.name);
+    expect(names).toEqual(["p-mobile.html", "p-desktop.html", "x.pdf"]);
+  });
+});

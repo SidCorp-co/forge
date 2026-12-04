@@ -84,8 +84,8 @@ describe("an issue that waits on a person's answer names no person and no act (I
     expect(cell.textContent).not.toContain("⟦");
   });
 
-  it(`its page's Now line says what it waits on and nothing a person does`, () => {
-    draw(<IssueStateHead standing={standing(owed("answer"), false)} forecast={undefined} />);
+  it(`its developer page's Now line says what it waits on and nothing a person does`, () => {
+    draw(<IssueStateHead standing={standing(owed("answer"), false)} forecast={undefined} developer design={false} hasFiles={false} />);
     const now = screen.getByTestId("issue-now");
     expect(now).toHaveTextContent(answer);
     expect(now.textContent).not.toMatch(PERSON_ACT);

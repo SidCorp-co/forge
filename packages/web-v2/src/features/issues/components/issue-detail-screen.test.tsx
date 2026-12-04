@@ -11,7 +11,7 @@
 // @direct-test-of packages/web-v2/src/features/standing/components/steward-note.tsx
 // @direct-test-of packages/web-v2/src/features/issues/components/requirement-property.tsx
 
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { railBeside } from "@/test/rail-beside";
@@ -59,7 +59,7 @@ const files = Array.from({ length: 13 }, (_, i) => ({
   issueId: ID,
   uploaderId: null,
   name: `qa-witness-evidence-screenshot-${i}.png`,
-  mime: "text/plain",
+  mime: "image/png",
   size: 2048 + i,
   url: `/api/attachments/f${i}/download`,
   createdAt: AT,
@@ -189,8 +189,8 @@ async function page(search = "", over: Record<string, unknown> = {}, served: (c:
   renderWithQuery(<IssueDetailScreen projectId={P} slug="forge" id="ISS-451" />);
   const screenEl = await screen.findByTestId("issue-detail");
   await screen.findByTestId("criterion-18-verdict");
-  await waitFor(() => expect(within(screenEl).queryByTestId("issue-now")).not.toBeNull());
-  await screen.findByTestId("details-files");
+  await waitFor(() => expect(within(screenEl).queryByTestId("issue-state-head")).not.toBeNull());
+  await screen.findByTestId("issue-files");
   return screenEl;
 }
 
@@ -206,16 +206,18 @@ describe("an issue page in the person's view", () => {
     for (let el: HTMLElement | null = main; el && el !== root; el = el.parentElement) expect(el.className).not.toMatch(/(^|\s)max-w-/);
   });
 
-  it("opens on Now and Done by, then the criteria rows, and holds the long record folded", async () => {
+  it("opens on one plain state line, then the files, then the criteria rows, and holds the long record folded", async () => {
     const root = await page();
     expect(within(root).queryByTestId("issue-needs-you")).toBeNull();
-    const order = ["issue-now", "issue-done-by", "view-criteria", "issue-details"].map((id) => within(root).getByTestId(id));
+    expect(within(root).queryByTestId("issue-now")).toBeNull();
+    const order = ["issue-state-line", "issue-files", "view-criteria", "issue-details"].map((id) => within(root).getByTestId(id));
     for (const [i, el] of order.slice(1).entries()) {
       expect(order[i]?.compareDocumentPosition(el) ?? 0).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     }
     // the plan is agent text: the developer view's (BC-7)
     expect(within(root).queryByTestId("details-plan")).toBeNull();
-    expect(within(root).getByTestId("details-files")).toHaveTextContent("13");
+    // the files are the page's own section, not a row of Details (ISS-1569)
+    expect(within(root).queryByTestId("details-files")).toBeNull();
     expect(within(root).queryByText(/Step 26/)).toBeNull();
     // the voided question is Activity's, never the top of the page
     expect(within(root).queryByText(/Which door should the refusal name first/)).toBeNull();
@@ -223,27 +225,35 @@ describe("an issue page in the person's view", () => {
 
   // REQ-43 r3 BC-17 (owner, 2026-11-10): the page opens on its progress drawn, the stage it has reached
   // as a step track, and its long text opens in a side drawer, never in place
-  it("draws its stage as a step track above the criteria, and keeps its description behind a drawer", async () => {
+  it("draws no step bar for a person (the line says where it stands), and keeps its description behind a drawer", async () => {
     const root = await page();
-    const track = within(within(root).getByTestId("issue-state-head")).getByTestId("step-bar");
-    expect(track.compareDocumentPosition(within(root).getByTestId("view-criteria")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(root).queryByTestId("step-bar")).toBeNull();
     expect(root.textContent).not.toContain("There is no checklist concept");
     await userEvent.click(within(root).getByTestId("details-description"));
     expect(await screen.findByTestId("issue-description")).toHaveTextContent("There is no checklist concept");
   });
 
   // ISS-1197 r2 (live judge, cf16fab7a0): Details > Activity grew the page from about 1.2k to 15.8k
-  // characters in place, and Files unfolded in place too. Each opens in a side drawer: a click adds
-  // nothing to the page and opens a dialog holding the record.
-  it.each(["files", "activity"])("opens %s in a side drawer, never in place", async (key) => {
+  // characters in place. It opens in a side drawer: a click adds nothing to the page and opens a dialog
+  // holding the record.
+  it("opens activity in a side drawer, never in place", async () => {
     const root = await page();
     const details = within(root).getByTestId("issue-details");
     const before = details.textContent ?? "";
-    await userEvent.click(within(within(root).getByTestId(`details-${key}`)).getAllByRole("button")[0]);
+    await userEvent.click(within(within(root).getByTestId("details-activity")).getAllByRole("button")[0]);
     const dialog = await screen.findByRole("dialog");
     expect(details.textContent).toBe(before);
     expect(details.contains(dialog)).toBe(false);
-    if (key === "files") expect(within(dialog).getAllByText(/\.(png|txt|log|pdf|json|md)/i).length).toBeGreaterThan(0);
+  });
+
+  // ISS-1569: what an item delivers is the page's content, not a collapsed row behind a drawer
+  it("draws its files on the page, labelled, with nothing to open first", async () => {
+    const root = await page();
+    const files = within(root).getByTestId("issue-files");
+    expect(within(files).getAllByRole("img").length).toBeGreaterThan(0);
+    expect(within(files).getAllByRole("button").length).toBeGreaterThan(0);
+    expect(within(root).queryByRole("dialog")).toBeNull();
+    expect(within(root).queryByTestId("details-files")).toBeNull();
   });
 
   // at the judge's 1440 width, the rail beside the page; the phone's one Facts row is DetailLayout's
@@ -271,8 +281,8 @@ describe("an issue page in the person's view", () => {
     expect(root.textContent).not.toMatch(/overwritten/);
   });
 
-  it("says the step once: Now says it, the badge and the bar do not (BC-5)", async () => {
-    const root = await page();
+  it("says the step once in the developer view: Now says it, the badge and the bar do not (BC-5)", async () => {
+    const root = await page("?view=developer");
     const now = within(root).getByTestId("issue-now");
     expect(now).toHaveTextContent("Build");
     const said = [...root.querySelectorAll("*")].filter((el) => el.children.length === 0 && !el.closest(".sr-only") && /\bBuild\b/.test(el.textContent ?? ""));
@@ -319,14 +329,14 @@ async function decisionPage(search = "") {
   renderWithQuery(<IssueDetailScreen projectId={P} slug="forge" id="ISS-451" />);
   const root = await screen.findByTestId("issue-detail");
   await screen.findByTestId("criterion-18-verdict");
-  await waitFor(() => expect(within(root).queryByTestId("issue-now")).not.toBeNull());
+  await waitFor(() => expect(within(root).queryByTestId("issue-state-head")).not.toBeNull());
   return root;
 }
 
 describe("an issue page whose question waits on a person", () => {
   it("draws neither the question nor an answer in the person's view: Needs you asks it on its item", async () => {
     const person = await decisionPage();
-    await screen.findByTestId("details-files");
+    await screen.findByTestId("issue-files");
     expect(within(person).queryByText("Drop or keep this draft?")).toBeNull();
     expect(within(person).queryByRole("button", { name: /Drop it|Keep it/ })).toBeNull();
     expect(within(person).queryByTestId("issue-needs-you")).toBeNull();
@@ -385,9 +395,14 @@ describe("an issue page draws no steward note the standing has moved past (ISS-6
     expect(root.textContent).not.toMatch(/must answer|Out of date/);
   });
 
-  it("a note the steward wrote on the standing as it stands is drawn", async () => {
-    const root = await page("", {}, serving(false));
-    expect(await within(root).findByTestId("steward-note")).toHaveTextContent("review again once they respond");
+  it("a note the steward wrote on the standing as it stands is drawn in the developer view, never in a person's", async () => {
+    const person = await page("", {}, serving(false));
+    await waitFor(() => expect(notes.length).toBeGreaterThan(0));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(within(person).queryByTestId("steward-note")).toBeNull();
+    cleanup();
+    const developer = await page("?view=developer", {}, serving(false));
+    expect(await within(developer).findByTestId("steward-note")).toHaveTextContent("review again once they respond");
   });
 });
 

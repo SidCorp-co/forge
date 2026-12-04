@@ -3,11 +3,11 @@
 // one short summary; in a person's view its body opens in a side drawer, never in place, as the
 // description does from the heading (REQ-43 r3 BC-17). The developer view prints every row open and
 // adds the ones only a developer reads (the plan, runs, mockups, memory: agent text, REQ-43 BC-7).
-// Past items (decided patterns, past decisions, retired criteria) sit in Activity (BC-8).
+// Past items (decided patterns, past decisions, retired criteria) sit in Activity (BC-8). The item's
+// files are not a row here: they are the page's lead, drawn by `Deliverables` (ISS-1569).
 
 import { type ReactNode, useState } from "react";
 import { DetailDrawer, Disclosure, DrawerFold, Markdown, ViewHeading } from "@/design";
-import { AttachmentList } from "@/features/attachments";
 import { IssueQuestions } from "@/features/questions";
 import { MockupList } from "@/features/mockups";
 import { StewardActs } from "@/features/standing";
@@ -93,12 +93,6 @@ export function IssueDetails({
               "plan",
             )
           : null}
-        {row(
-          "files",
-          t("issues.files.title"),
-          attachmentsQ.isError ? t("common.couldNotLoad") : files.length || t("issues.now.none"),
-          files.length > 0 ? <AttachmentList rows={files} /> : <p className="text-13 text-subtle">{t("issues.now.none")}</p>,
-        )}
         {row(
           "activity",
           t("issues.tab.activity"),

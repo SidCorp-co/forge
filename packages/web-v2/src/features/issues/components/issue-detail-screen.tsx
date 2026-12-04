@@ -33,6 +33,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { isLiveRun, issueQueryKey, parseChecklist, runStatusChip } from "../derive";
 import { deriveQueuedStep } from "../waiting";
+import { isDesignItem, readsReadyToReview } from "../state-line";
 import { useActivity, useAttachments, type useIssue, useCreateComment } from "../detail-hooks";
 import { usePatchIssue, useProjectMembers } from "../hooks";
 import { ISSUES_LIST, issuesHref } from "@/lib/routes/issues";
@@ -94,7 +95,8 @@ export function IssueDetailScreen({ projectId, slug, id }: IssueDetailScreenProp
 
   // The status, once, in the top bar, as a chip that moves nothing (REQ-68 BC-6): the run is not a
   // second chip, and the step is the stepper's under Now, so the chip does not say it too (REQ-43 BC-5).
-  const badge = <IssueStatusChip status={issue.status} />;
+  // a design item waiting for release has been drawn and waits to be looked at: a person's chip says so (ISS-1569)
+  const badge = <IssueStatusChip status={issue.status} ready={!developer && readsReadyToReview(issue.status, isDesignItem(issue))} />;
 
   return (
     <ReleaseApprovalProvider value={standingQ.data?.releaseApproval}>
@@ -167,9 +169,10 @@ export function IssueDetailScreen({ projectId, slug, id }: IssueDetailScreenProp
 }
 
 /** The issue's status as a chip, in this project's tone for it. */
-function IssueStatusChip({ status }: { status: IssueStatus }) {
+function IssueStatusChip({ status, ready }: { status: IssueStatus; ready: boolean }) {
+  const t = useCopy();
   const tone = useStatusTone(status);
-  return <StatusBadge family="issue" value={status} tone={tone} />;
+  return <StatusBadge family="issue" value={status} tone={tone} label={ready ? t("issues.stateLine.readyToReview") : undefined} />;
 }
 
 function keyedChecklist(acceptanceCriteria: string | null | undefined) {

@@ -73,7 +73,7 @@ const standing = {
 
 describe("the state head of a resource park", () => {
   it(`names who supplies it and asks the reader nothing`, () => {
-    renderWithQuery(<IssueStateHead standing={standing} forecast={undefined} />);
+    renderWithQuery(<IssueStateHead standing={standing} forecast={undefined} developer design={false} hasFiles={false} />);
     expect(screen.getByTestId("issue-now").textContent).toContain("Ana");
     expect(screen.queryByTestId("issue-needs-you")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
