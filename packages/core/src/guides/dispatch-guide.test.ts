@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DISPATCH_GUIDE } from './dispatch-guide.js';
 
@@ -340,6 +341,17 @@ describe("the dispatch guide teaches a master to tell a users' room through the 
     expect(prose).not.toContain("ask the room's owner to have a member write in it");
   });
 
+  // ISS-1568 c2 (judge k920b): master-posts is taught as a team-only report, never as a master's answer
+  it('teaches master-posts as a team-only report and the member thread as refused', () => {
+    expect(prose).toContain(
+      'Answers, results and needs go through `master-tells` and `technical-needs`, never `master-posts`.',
+    );
+    expect(prose).toContain(
+      'Master-posts is a team-only report: it takes a thread or room no member wrote in',
+    );
+    expect(prose).toContain('`SUPPORT_MASTER_POST_MEMBER_THREAD` whatever `report` it names');
+  });
+
   it('no longer lets a master post in a users room, nor carry a screen guide file there', () => {
     expect(prose).not.toContain("A room its users read** takes a master's words");
     expect(prose).not.toContain('A result for a room with no agent in the thread');
@@ -354,5 +366,22 @@ describe("the dispatch guide teaches a master to tell a users' room through the 
       '`fields` is a list of `{ key, value }` with keys `decision`, `why` and `until`',
     );
     expect(prose).not.toContain('fields: { decision, why');
+  });
+});
+
+// ISS-1568 c2: the forge-master skill (runner asset) teaches master-posts as a team-only report
+describe('the forge-master runner skill teaches master-posts as a team-only report', () => {
+  const skill = readFileSync(
+    new URL(
+      '../../../runner/crates/runner-workspace/assets/forge-master-skill.md',
+      import.meta.url,
+    ),
+    'utf8',
+  ).replace(/\s+/g, ' ');
+  it('says answers, results and needs never go through master-posts', () => {
+    expect(skill).toContain(
+      'Answers, results and needs never go through `support/master-posts`: it is a team-only report',
+    );
+    expect(skill).toContain('refused in one a member wrote in');
   });
 });

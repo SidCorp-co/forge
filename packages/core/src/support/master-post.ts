@@ -20,6 +20,9 @@
 // A master edits or deletes its own post within a window (ISS-1238, `master-post-edit.ts`).
 
 import type { SupportMasterPostRequest } from '@forge/contracts/support-channel';
+import { and, eq } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { supportActions } from '../db/schema-support.js';
 import { findBindingWithConnectionById } from '../integrations/index.js';
 import { fetchMessage } from '../integrations/rocketchat/index.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
@@ -215,6 +218,36 @@ function notAReportRefusal(rid: string): Outcome<never> {
   );
 }
 
+/** Whether a member wrote in the thread: a person asked or answered there, so the words are the agent's to say. */
+async function memberWroteIn(roomId: string, thread: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: supportActions.id })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.roomId, roomId),
+        eq(supportActions.thread, thread),
+        eq(supportActions.kind, 'message_in'),
+        eq(supportActions.actorKind, 'member'),
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
+}
+
+/**
+ * Why a master's post in a thread a member wrote in is refused, a report included (ISS-1568, owner
+ * 2026-12-04): a report only names a record, it never ties the words to it, so it cannot open a
+ * person's thread to the master's own words. Master-posts takes a team-only thread.
+ */
+function memberThreadRefusal(rid: string, thread: string): Outcome<never> {
+  return no(
+    'SUPPORT_MASTER_POST_MEMBER_THREAD',
+    '/thread',
+    `a member wrote in thread ${thread} of ${rid}, so a master answers there in no words of its own, whatever \`report\` it names: hand the room's bot the facts with master-tells (\`thread\`, \`facts\`), and the bot tells the person in one post, in its own voice. master-posts takes only a team-only thread, one no member wrote in (a report's own thread). Nothing was posted.`,
+  );
+}
+
 /** The room a top-level post names, or the project's one team room; a room the users read takes none. */
 function topLevelRoomOf(rooms: readonly Postable[], rid: string | undefined): Outcome<Postable> {
   const team = rooms.filter((r) => r.team);
@@ -321,6 +354,7 @@ async function postInNamedThread(
   const { at, conversationId } = found.value;
   const room = at.room;
   if (!at.team) return usersThreadRefusal(room.rid, input.thread);
+  if (await memberWroteIn(room.id, input.thread)) return memberThreadRefusal(room.rid, input.thread);
   if (!input.report) return notAReportRefusal(room.rid);
   const unreal = await reportRefusal(actor.projectId, room.rid, input.report);
   if (unreal) return unreal;

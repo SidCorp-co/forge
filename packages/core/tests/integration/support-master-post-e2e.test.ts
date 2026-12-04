@@ -267,16 +267,20 @@ describe("the master's result in the asker's own thread (ISS-871)", () => {
   const RESULT = 'Đã xong: đơn PO 1453 đã gửi lại cho nhà cung cấp, bạn kiểm tra giúp nhé.';
   let asked = '';
 
-  it('finds the room holding the thread and answers there, recorded as the caller’s', async () => {
+  // ISS-1568 c1 (judge k920b): a report named a real release and still let a master answer a member in
+  // her own thread in its own words; the words are never tied to the report, so a thread a member
+  // wrote in takes none of a master's words, a report included
+  it('refuses a master answering the member in her own thread, whatever report it names', async () => {
     asked = await chat.sayIn(chat.rid, chat.alice, 'Nhờ master gửi lại PO 1453');
+    const before = chat.linesIn(chat.rid).length;
     const res = await post(owner, { text: RESULT, thread: asked });
-    expect(res.status, JSON.stringify(res.body)).toBe(201);
-    expect(res.body).toMatchObject({ rid: chat.rid, thread: asked });
-    expect(w.threadLines(chat.rid, asked).map((l) => l.text)).toEqual([RESULT]);
-    const [act] = await rows<{ kind: string; thread: string; by: string }>(sql`
-      SELECT kind, thread, input->>'by' AS by FROM support_actions
-       WHERE project_id = ${w.projectId}::uuid AND tool = 'master_post' AND thread = ${asked}`);
-    expect(act).toEqual({ kind: 'routed', thread: asked, by: w.ownerId });
+    expect([res.status, codeOf(res)], JSON.stringify(res.body)).toEqual([
+      409,
+      'SUPPORT_MASTER_POST_MEMBER_THREAD',
+    ]);
+    expect(JSON.stringify(res.body)).toContain('master-tells');
+    expect(chat.linesIn(chat.rid)).toHaveLength(before);
+    expect(w.threadLines(chat.rid, asked)).toEqual([]);
   });
 
   it('refuses a thread no member wrote in, and one of another room than the named, posting nothing', async () => {

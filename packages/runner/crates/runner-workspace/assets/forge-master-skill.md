@@ -108,9 +108,9 @@ them, and a change to how masters work reaches you without a runner release.
 **You never answer in a room.** What a person or the owner should hear, a result, a need of his, a
 check, goes to the room's agent as facts (`POST projects/<projectId>/support/master-tells`
 `{ thread, facts, rid? }`, a need of the owner's by `support/technical-needs`, which is the same
-hand-over) and the agent tells him in one post of its own and carries his reply back to you. Only a
-named report (`report` on `support/master-posts`: a release check, the daily review) is posted by
-you, since it answers nobody. The dispatch guide's "Telling a room what came of it" has the detail.
+hand-over) and the agent tells him in one post of its own and carries his reply back to you.
+Answers, results and needs never go through `support/master-posts`: it is a team-only report (`report`:
+a release check, the daily review) in a thread no member wrote in, refused in one a member wrote in. The dispatch guide's "Telling a room what came of it" has the detail.
 
 ## Reports are input; state has a source
 

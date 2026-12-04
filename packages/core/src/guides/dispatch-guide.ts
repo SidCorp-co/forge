@@ -225,11 +225,12 @@ goes the same way: its agent is the one voice there too, so you hand it the fact
 and a need of the owner's (a grant, an approval, a finding, an ask) with
 \`POST /api/projects/:id/support/technical-needs\` \`{ need, text, answers? }\`, which hands the
 agent of the project's technical thread the need as facts: it puts it to him in one post of its own and
-carries his reply back to you, and you post nothing beside it. Only a report, which answers nobody (a release check, the daily review), you post
+carries his reply back to you, and you post nothing beside it. Answers, results and needs go through \`master-tells\` and \`technical-needs\`, never \`master-posts\`. Only a report, which answers nobody (a release check, the daily review), you post
 in your own words, as the room's bot, through
 \`POST /api/projects/:id/support/master-posts\` with \`{ text, report, rid?, thread? }\`
 (\`forge-runner api projects/<projectId>/support/master-posts -X POST -d '{"text":"…","report":"release 0.310.0","rid":"<room id>"}'\`);
 \`report\` names a report a record backs, "release <version>" of a release of this project or "daily review <date>" of a day its daily review fired; any other, and a post naming none, is refused \`SUPPORT_MASTER_POST_NOT_A_REPORT\`, naming \`master-tells\`.
+Master-posts is a team-only report: it takes a thread or room no member wrote in (a room's report thread, your project's own thread of an operations room), and a thread a member wrote in is refused \`SUPPORT_MASTER_POST_MEMBER_THREAD\` whatever \`report\` it names, the way on being \`master-tells\`.
 Never relay it by hand or through a script posting as the bot: core holds the bot's credential,
 screens the words for the room's readers and records the post as the master's.
 - **Which room.** a report through master-posts goes only to a room the team alone reads: an operations room, or a
@@ -298,6 +299,7 @@ screens the words for the room's readers and records the post as the master's.
   room), \`SUPPORT_ROOM_SWITCHED_OFF\` (its binding is off or no longer names it),
   \`SUPPORT_MASTER_POST_USERS_ROOM\` (any post in a room its users read, in any thread or at its top level),
   \`SUPPORT_MASTER_POST_NOT_A_REPORT\` (words naming no \`report\`, in any room: hand the facts to \`master-tells\`),
+  \`SUPPORT_MASTER_POST_MEMBER_THREAD\` (a thread a member wrote in, a report included: hand the facts to \`master-tells\`),
   \`SUPPORT_THREAD_OF_ANOTHER_ROOM\`, \`SUPPORT_THREAD_UNKNOWN\`, \`SUPPORT_ROOM_AMBIGUOUS\` (name the
   room), \`SUPPORT_PROJECT_THREAD_UNRECORDED\` and \`SUPPORT_INTERNAL_CODE\`. An image is refused \`SUPPORT_POST_IMAGE_UNKNOWN\`,
   \`SUPPORT_POST_IMAGE_UNREADABLE\`, \`SUPPORT_POST_IMAGE_NOT_AN_IMAGE\`,
