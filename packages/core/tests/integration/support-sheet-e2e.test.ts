@@ -68,7 +68,11 @@ beforeAll(async () => {
     }
     return json(200, {
       properties: { title: 'Feedback CRM' },
-      sheets: [{ properties: { title: 'Feedback', sheetId: 0 } }],
+      sheets: [
+        { properties: { title: 'Feedback', sheetId: 0 } },
+        { properties: { title: 'Feedback CRM', sheetId: 7 } },
+        { properties: { title: 'Master CRM', sheetId: 9 } },
+      ],
     });
   });
   await w.start();
@@ -106,6 +110,12 @@ async function bindGoogle(agentAccess: 'all' | 'none'): Promise<void> {
     config: {},
   });
 }
+
+/** The range the last values call asked Google for. */
+const asked = () => {
+  const last = google.filter((c) => c.url.includes('/values/')).at(-1);
+  return decodeURIComponent(String(last?.url.split('/values/')[1]).split('?')[0]);
+};
 
 type Acts = (args: Record<string, unknown>) => Promise<Record<string, unknown>>;
 
@@ -212,6 +222,67 @@ describe('a room agent reads a linked Google Sheet (ISS-1575)', () => {
       },
     );
     expect(extra.status).toBe(400);
+  });
+});
+
+describe('ISS-1575: a range read with a tab is read in that tab, never in the first one', () => {
+  const read = (body: Record<string, unknown>) =>
+    api(w.owner, 'POST', `/api/projects/${w.projectId}/integrations/google/sheet-reads`, {
+      link: SHARED,
+      ...body,
+    });
+  it('qualifies a bare range with the tab given beside it', async () => {
+    const res = await read({ tab: 'Feedback CRM', range: 'B1:G3' });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(asked()).toBe("'Feedback CRM'!B1:G3");
+  });
+
+  it('reads the whole tab for a tab alone, and a range that names the same tab as it is', async () => {
+    expect((await read({ tab: 'Feedback CRM' })).status).toBe(200);
+    expect(asked()).toMatch(/^'Feedback CRM'!A1:ZZ/);
+    expect((await read({ tab: 'Feedback CRM', range: "'Feedback CRM'!B1:G3" })).status).toBe(200);
+    expect(asked()).toBe("'Feedback CRM'!B1:G3");
+  });
+
+  it('refuses by name a range that names a different tab than `tab`, saying where and what is valid', async () => {
+    const before = google.length;
+    const res = await read({ tab: 'Feedback CRM', range: "'Master CRM'!B1:G3" });
+    expect(res.status, JSON.stringify(res.body)).toBe(400);
+    const said = JSON.stringify(res.body);
+    expect(said).toContain('GOOGLE_BAD_RANGE');
+    expect(said).toContain('Master CRM');
+    expect(said).toContain('Feedback CRM');
+    expect(said).toContain('Nothing was read');
+    expect(google.slice(before).some((c) => c.url.includes('/values/'))).toBe(false);
+  });
+
+  it('does the same for the room act, which shares the reader, and refuses the other tab by name', async () => {
+    const out = await inTurn('Đọc cột B đến G của tab Feedback CRM', async (act, thread) => {
+      const ok = await act({
+        action: 'sheet',
+        thread,
+        link: SHARED,
+        tab: 'Feedback CRM',
+        range: 'B1:G3',
+      });
+      const range = asked();
+      const other = await act({
+        action: 'sheet',
+        thread,
+        link: SHARED,
+        tab: 'Feedback CRM',
+        range: "'Master CRM'!B1:G3",
+      });
+      return { ok, range, other };
+    });
+    expect(out.ok.isError, JSON.stringify(out.ok)).toBe(false);
+    expect(out.range).toBe("'Feedback CRM'!B1:G3");
+    expect(JSON.stringify(out.other)).toContain('GOOGLE_BAD_RANGE');
+  });
+
+  it("reads a bare range given with no tab as it is, in the link's own tab", async () => {
+    expect((await read({ range: 'B1:G3' })).status).toBe(200);
+    expect(asked()).toBe('B1:G3');
   });
 });
 

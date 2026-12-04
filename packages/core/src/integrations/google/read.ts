@@ -117,6 +117,33 @@ function boundedRange(target: string, limit: number): string {
   return `${quoteTab(target)}!A1:ZZ${limit}`;
 }
 
+/** The tab a range names before its `!`, unquoted, or null where the range is bare. */
+function tabOfRange(range: string): string | null {
+  const at = range.lastIndexOf('!');
+  if (at < 0) return null;
+  const head = range.slice(0, at);
+  return head.startsWith("'") && head.endsWith("'") ? head.slice(1, -1).replace(/''/g, "'") : head;
+}
+
+/**
+ * The range a read asks Google for. A bare range given with `tab` is read in that tab; a range that
+ * names a different tab than `tab` is refused, never read in either (ISS-1575: the tab was dropped
+ * and the first tab read). A range with no `tab`, and a tab with no range, stand as they are.
+ */
+function qualifiedRange(range: string | undefined, tab: string | undefined): string | undefined {
+  if (!range) return tab;
+  if (!tab) return range;
+  const named = tabOfRange(range);
+  if (named === null) return `${quoteTab(tab)}!${range}`;
+  if (named !== tab) {
+    throw refuseGoogle(
+      'GOOGLE_BAD_RANGE',
+      `range ${range} names tab ${named} but \`tab\` is ${tab}: pass one tab. Valid: a bare range such as B1:G3 beside \`tab\`, or a range that names the same tab (${quoteTab(tab)}!B1:G3). Nothing was read.`,
+    );
+  }
+  return range;
+}
+
 function rethrow(err: unknown): never {
   if (err instanceof GoogleAuthError) {
     throw err.kind === 'rejected'
@@ -174,11 +201,11 @@ export async function readProjectSheet(request: SheetReadRequest): Promise<Googl
         `the link names tab gid=${gid}, which this spreadsheet does not hold: its tabs are ${sheet.sheetTitles.join(', ')}. Nothing was read.`,
       );
     }
-    const target = request.range ?? request.tab ?? byGid ?? sheet.tabs[0]?.title;
+    const target = qualifiedRange(request.range, request.tab) ?? byGid ?? sheet.tabs[0]?.title;
     if (!target) {
       throw refuseGoogle('GOOGLE_BAD_RANGE', `${spreadsheetId} holds no tab to read.`);
     }
-    if (request.tab && !request.range && !sheet.sheetTitles.includes(request.tab)) {
+    if (request.tab && !sheet.sheetTitles.includes(request.tab)) {
       throw refuseGoogle(
         'GOOGLE_BAD_RANGE',
         `${request.tab} is no tab of this spreadsheet: its tabs are ${sheet.sheetTitles.join(', ')}. Nothing was read.`,
