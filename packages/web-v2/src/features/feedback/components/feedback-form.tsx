@@ -1,5 +1,5 @@
 
-import { FEEDBACK_KINDS, FEEDBACK_LIMITS, FEEDBACK_SEVERITIES } from "@forge/contracts/feedback";
+import { FEEDBACK_LIMITS, FEEDBACK_REPORT_KINDS, FEEDBACK_SEVERITIES } from "@forge/contracts/feedback";
 import { useState } from "react";
 import { Button, enumLabel, Field, Input, NativeSelect, statusReading, Textarea, focusOnMount } from "@/design";
 import { placeRefusals } from "@/lib/api/field-refusals";
@@ -9,13 +9,13 @@ import { useSubmitGuard } from "@/lib/utils/use-submit-guard";
 import { StagedFileList } from "@/features/attachments";
 import { AttachFailed } from "../api";
 import { useAttachFeedback, useCreateFeedback } from "../hooks";
-import type { CreateFeedbackRequest, FeedbackKind, FeedbackSeverity } from "../types";
+import type { CreateFeedbackRequest, FeedbackReportKind, FeedbackSeverity } from "../types";
 import { useFeedbackStaging } from "./feedback-attachments";
 import { DraftDuplicates } from "./feedback-similar";
 import { type PickableTarget, TargetPicker } from "./target-picker";
 
 export interface FeedbackDraft {
-  kind: FeedbackKind;
+  kind: FeedbackReportKind;
   severity: FeedbackSeverity;
   targetType: PickableTarget;
   target: string;
@@ -52,7 +52,7 @@ export function FeedbackForm({
   const attach = useAttachFeedback(projectId);
   const staged = useFeedbackStaging(0);
   const submitting = useSubmitGuard();
-  const [kind, setKind] = useState<FeedbackKind>(draft.kind);
+  const [kind, setKind] = useState<FeedbackReportKind>(draft.kind);
   const [severity, setSeverity] = useState<FeedbackSeverity>(draft.severity);
   const [targetType, setTargetType] = useState<PickableTarget>(draft.targetType);
   const [target, setTarget] = useState(draft.target);
@@ -92,8 +92,8 @@ export function FeedbackForm({
           <Field label={t("feedback.form.kind")} error={refused.at("kind")}>
             <NativeSelect
               value={kind}
-              onChange={(e) => setKind(e.target.value as FeedbackKind)}
-              options={FEEDBACK_KINDS.filter((k) => k !== "contract_change").map((k) => ({ value: k, label: enumLabel("feedbackKind", k, language) }))}
+              onChange={(e) => setKind(e.target.value as FeedbackReportKind)}
+              options={FEEDBACK_REPORT_KINDS.map((k) => ({ value: k, label: enumLabel("feedbackKind", k, language) }))}
             />
           </Field>
         </div>

@@ -19,7 +19,7 @@ an agent's report about its own run: \`POST …/feedback/promote\` turns one of 
 into FB-n when it is product feedback after all.
 
 ### Filing
-- \`create\` takes a \`kind\` (\`bug\`, \`change_request\`, \`question\`, \`idea\`, \`contract_change\`), a
+- \`create\` takes a \`kind\` (\`bug\`, \`change_request\`, \`question\`, \`idea\`; core files \`contract_change\` itself), a
   \`title\`, and **exactly one** target: a \`requirement\`, \`issue\`, \`release\` or \`workflow\` of this
   project by reference, an \`endpoint\` it serves, or a \`screen\` named in words. Two targets is
   \`FEEDBACK_TARGET_NOT_ONE\`; a \`screen\` is where the item was seen, so \`whereSeen\` beside it is
@@ -106,7 +106,8 @@ reporter's confirm in the fix's preview does as theirs (below).
   and the draft it files delivers the criterion's requirement.
 - A person picks one of \`issue\`, \`revision\`, \`new_requirement\`, \`answer\`, \`duplicate\` or \`decline\`
   (Feedback triage r16 \`decide\`). A contract change takes the issue route
-  (\`FEEDBACK_ROUTE_TARGET_MISMATCH\` otherwise). A revision for an item about
+  (\`FEEDBACK_ROUTE_TARGET_MISMATCH\` otherwise), and one naming no provider contract version is
+  \`FEEDBACK_CONTRACT_UNNAMED\` until the triage's \`kind\` moves it off \`contract_change\`. A revision for an item about
   no agreed requirement, a suggestion that is not a revision_diff of that requirement, or a
   new-requirement route carried by a requirement that is not a draft is also \`FEEDBACK_ROUTE_TARGET_MISMATCH\`.
 - The route is written in the triage act, with what carries it: \`issue\` (\`issue\` to link one existing

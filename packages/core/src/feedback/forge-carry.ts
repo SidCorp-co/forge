@@ -6,7 +6,7 @@
  * carried once (`agent_report:<id>`), and each key's item once (`agent_report_signal:<key>`).
  */
 
-import { type FeedbackKind, feedbackKey } from '@forge/contracts/feedback';
+import { type FeedbackReportKind, feedbackKey } from '@forge/contracts/feedback';
 import type { CarryAgentReportsResult } from '@forge/contracts/forge-feedback';
 import { and, eq, inArray } from 'drizzle-orm';
 import { type CarriableReport, carriableReports } from '../agent-reports/index.js';
@@ -20,7 +20,7 @@ import { addOccurrenceIn } from './occurrences.js';
 import type { FeedbackActor } from './read.js';
 import { insertFeedbackIn, inTx, lockFeedback, preparedFeedback } from './service.js';
 
-const KIND_OF: Record<CarriableReport['kind'], FeedbackKind> = {
+const KIND_OF: Record<CarriableReport['kind'], FeedbackReportKind> = {
   bug: 'bug',
   suggestion: 'idea',
   learning: 'idea',

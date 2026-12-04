@@ -5,8 +5,8 @@
 
 import { z } from "zod";
 import {
-	FEEDBACK_KINDS,
 	FEEDBACK_LIMITS,
+	FEEDBACK_REPORT_KINDS,
 	FEEDBACK_SEVERITIES,
 	type FeedbackConfirmWaitMetView,
 	type FeedbackConfirmWaitView,
@@ -49,7 +49,7 @@ export type ForgeFeedbackFrom = z.infer<typeof forgeFeedbackFromSchema>;
 
 /** `POST /api/forge/feedback`, and `forge_feedback` action `submit`. */
 export const forgeFeedbackRequestSchema = z.strictObject({
-	kind: z.enum(FEEDBACK_KINDS),
+	kind: z.enum(FEEDBACK_REPORT_KINDS),
 	severity: z.enum(FEEDBACK_SEVERITIES).optional(),
 	title: titleText(FEEDBACK_LIMITS.title),
 	body: z.string().max(FEEDBACK_LIMITS.body).optional(),
@@ -66,7 +66,7 @@ export const forgeFeedbackRequestSchema = z.strictObject({
 	from: forgeFeedbackFromSchema.optional(),
 });
 export type ForgeFeedbackRequest = z.infer<typeof forgeFeedbackRequestSchema>;
-export const FORGE_FEEDBACK_SHAPE = `{ kind: ${FEEDBACK_KINDS.join(" | ")}, title, whereSeen (where in Forge: a page, a command, a route, a tool, a guide), body?, severity?: ${FEEDBACK_SEVERITIES.join(" | ")}, signalKey?, clientVersion?, from?: { project?, issue?, run? } (uuids), ${WRITTEN_LANG_SHAPE} }`;
+export const FORGE_FEEDBACK_SHAPE = `{ kind: ${FEEDBACK_REPORT_KINDS.join(" | ")}, title, whereSeen (where in Forge: a page, a command, a route, a tool, a guide), body?, severity?: ${FEEDBACK_SEVERITIES.join(" | ")}, signalKey?, clientVersion?, from?: { project?, issue?, run? } (uuids), ${WRITTEN_LANG_SHAPE} }`;
 
 /**
  * Where in Forge a report was met, as one field: `forge_feedback` takes it in place of `whereSeen`,

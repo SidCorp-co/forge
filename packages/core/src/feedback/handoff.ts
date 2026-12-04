@@ -16,7 +16,11 @@
  */
 
 import { createHash } from 'node:crypto';
-import { type FeedbackKind, type FeedbackSeverity, feedbackKey } from '@forge/contracts/feedback';
+import {
+  type FeedbackReportKind,
+  type FeedbackSeverity,
+  feedbackKey,
+} from '@forge/contracts/feedback';
 import { and, eq } from 'drizzle-orm';
 import { postIssueNotice } from '../comments/index.js';
 import type { Tx } from '../db/client.js';
@@ -42,7 +46,7 @@ export interface Handoff {
   via: string;
   actor: FeedbackActor;
   request: {
-    kind: FeedbackKind;
+    kind: FeedbackReportKind;
     title: string;
     whereSeen: string;
     body?: string | undefined;

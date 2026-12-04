@@ -5,7 +5,7 @@
 
 import { z } from "zod";
 import type { CapabilityCard, CardAudience } from "./capability-cards.js";
-import type { FeedbackKind } from "./feedback-terms.js";
+import type { FeedbackReportKind } from "./feedback.js";
 import { forgeFeedbackFromSchema } from "./forge-feedback.js";
 import type { RefusalStatuses } from "./refusal.js";
 import type { RunContextHow, RunContextSourceKind } from "./run-context.js";
@@ -155,7 +155,7 @@ export const DOOR_REPORT_VERDICTS = [
 export type DoorReportVerdict = (typeof DOOR_REPORT_VERDICTS)[number];
 
 /** The feedback kind each verdict files as. */
-export const DOOR_REPORT_KIND: Record<DoorReportVerdict, FeedbackKind> = {
+export const DOOR_REPORT_KIND: Record<DoorReportVerdict, FeedbackReportKind> = {
 	did_not_help: "bug",
 	unclear: "change_request",
 	missing: "idea",

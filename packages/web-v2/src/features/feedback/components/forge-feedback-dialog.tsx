@@ -2,7 +2,7 @@
 // signed-in person into Forge's own home project — never into the project the page belongs to. The
 // page it was opened on is where it was seen, and that project is where it came from.
 
-import { FEEDBACK_KINDS, FEEDBACK_LIMITS } from "@forge/contracts/feedback";
+import { FEEDBACK_LIMITS, FEEDBACK_REPORT_KINDS } from "@forge/contracts/feedback";
 import { useState } from "react";
 import { Button, Dialog, enumLabel, Field, Input, NativeSelect, Textarea, focusOnMount } from "@/design";
 import { useCurrentProject } from "@/features/projects";
@@ -13,7 +13,7 @@ import { Link, usePathname } from "@/lib/navigation/router";
 import { useLocationSearch } from "@/lib/utils/use-location-search";
 import { useSubmitGuard } from "@/lib/utils/use-submit-guard";
 import { useSubmitForgeFeedback } from "../hooks";
-import type { FeedbackKind, ForgeFeedbackFiled } from "../types";
+import type { FeedbackReportKind, ForgeFeedbackFiled } from "../types";
 
 const FIELDS = { title: ["/title"], kind: ["/kind"], body: ["/body"], where: ["/whereSeen", "/from"] } as const;
 
@@ -27,7 +27,7 @@ export function ForgeFeedbackForm({ clientVersion, onFiled, onCancel }: { client
   const submitting = useSubmitGuard();
   const project = useCurrentProject();
   const where = `${usePathname()}${useLocationSearch()}`;
-  const [kind, setKind] = useState<FeedbackKind>("bug");
+  const [kind, setKind] = useState<FeedbackReportKind>("bug");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const refused = placeRefusals(write.error, FIELDS);
@@ -54,8 +54,8 @@ export function ForgeFeedbackForm({ clientVersion, onFiled, onCancel }: { client
       <Field label={t("feedback.form.kind")} error={refused.at("kind")}>
         <NativeSelect
           value={kind}
-          onChange={(e) => setKind(e.target.value as FeedbackKind)}
-          options={FEEDBACK_KINDS.filter((k) => k !== "contract_change").map((k) => ({ value: k, label: enumLabel("feedbackKind", k, language) }))}
+          onChange={(e) => setKind(e.target.value as FeedbackReportKind)}
+          options={FEEDBACK_REPORT_KINDS.map((k) => ({ value: k, label: enumLabel("feedbackKind", k, language) }))}
         />
       </Field>
       <Field label={t("feedback.form.title")} error={refused.at("title")} required>

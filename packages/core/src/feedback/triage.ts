@@ -57,6 +57,7 @@ import { reportersOf, tellStepToReporters, withBell } from './reporters.js';
 import { NO_ROUTE, writeRouteIn } from './route-write.js';
 import {
   carriersNamed,
+  contractUnnamedRefusal,
   decideActRefusal,
   type Replan,
   refusal,
@@ -391,6 +392,9 @@ export async function triageIn(
       })
     : null;
   if (rule) return { refusals: [rule] };
+  // before anything is filed or written: a row naming no contract version cannot take the issue route
+  const unnamed = route === 'issue' ? contractUnnamedRefusal(row) : null;
+  if (unnamed) return { refusals: [unnamed] };
   await tx
     .update(feedback)
     .set({

@@ -311,6 +311,8 @@ export const FEEDBACK_REFUSAL_CODES = [
 	"FEEDBACK_TARGET_CORE_FILED",
 	"FEEDBACK_ROUTE_TARGET_MISMATCH",
 	"FEEDBACK_ROUTE_INCOMPLETE",
+	/** A contract change that names no provider contract version has no upgrade issue to wait on; the triage `kind` correction is the way out (ISS-1578). */
+	"FEEDBACK_CONTRACT_UNNAMED",
 	"FEEDBACK_CARRIER_REPEATED",
 	/** A triage naming the route and carriers the item already stands on writes nothing (ISS-833). */
 	"FEEDBACK_TRIAGE_UNCHANGED",
@@ -431,9 +433,18 @@ const feedbackTargetFields = {
 	node: nodeRefSchema.optional(),
 };
 
-/** `POST /api/projects/:id/feedback`. */
+/** The kinds a person reports; `contract_change` is core's own. */
+export const FEEDBACK_REPORT_KINDS = [
+	"bug",
+	"change_request",
+	"question",
+	"idea",
+] as const satisfies readonly Exclude<FeedbackKind, "contract_change">[];
+export type FeedbackReportKind = (typeof FEEDBACK_REPORT_KINDS)[number];
+
+/** `POST /api/projects/:id/feedback`: a person or agent files the kinds a person reports, never core's own `contract_change` (ISS-1578). */
 export const createFeedbackRequestSchema = z.strictObject({
-	kind: z.enum(FEEDBACK_KINDS),
+	kind: z.enum(FEEDBACK_REPORT_KINDS),
 	severity: z.enum(FEEDBACK_SEVERITIES).optional(),
 	title: titleText(FEEDBACK_LIMITS.title),
 	body: z.string().max(FEEDBACK_LIMITS.body).optional(),
@@ -443,15 +454,7 @@ export const createFeedbackRequestSchema = z.strictObject({
 	...feedbackTargetFields,
 });
 export type CreateFeedbackRequest = z.infer<typeof createFeedbackRequestSchema>;
-export const CREATE_FEEDBACK_SHAPE = `{ kind: ${FEEDBACK_KINDS.join(" | ")}, title, body?, severity?: ${FEEDBACK_SEVERITIES.join(" | ")}, whereSeen?, exactly one of requirement | issue | release | workflow | endpoint | mockup | screen, node?: { step } | { edge: { from, to, label? } } (with workflow only), ${WRITTEN_LANG_SHAPE} }`;
-
-/** The kinds a person reports; `contract_change` is core's own. */
-export const FEEDBACK_REPORT_KINDS = [
-	"bug",
-	"change_request",
-	"question",
-	"idea",
-] as const satisfies readonly Exclude<FeedbackKind, "contract_change">[];
+export const CREATE_FEEDBACK_SHAPE = `{ kind: ${FEEDBACK_REPORT_KINDS.join(" | ")}, title, body?, severity?: ${FEEDBACK_SEVERITIES.join(" | ")}, whereSeen?, exactly one of requirement | issue | release | workflow | endpoint | mockup | screen, node?: { step } | { edge: { from, to, label? } } (with workflow only), ${WRITTEN_LANG_SHAPE} }`;
 
 /**
  * A screenshot taken on the page a report was made from. `redacted` is the reporter's word that

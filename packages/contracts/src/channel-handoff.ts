@@ -4,8 +4,8 @@
 
 import { z } from "zod";
 import {
-	FEEDBACK_KINDS,
 	FEEDBACK_LIMITS,
+	FEEDBACK_REPORT_KINDS,
 	FEEDBACK_SEVERITIES,
 } from "./feedback.js";
 import { titleText } from "./title-text.js";
@@ -16,7 +16,7 @@ export const channelHandoffRequestSchema = z.strictObject({
 	to: z.uuid(),
 	/** The item of this project it is handed from: an issue (`ISS-12` or its uuid) or a feedback item (`FB-4`). */
 	item: z.string().trim().min(1).max(80),
-	kind: z.enum(FEEDBACK_KINDS),
+	kind: z.enum(FEEDBACK_REPORT_KINDS),
 	severity: z.enum(FEEDBACK_SEVERITIES).optional(),
 	title: titleText(FEEDBACK_LIMITS.title),
 	body: z.string().max(FEEDBACK_LIMITS.body).optional(),

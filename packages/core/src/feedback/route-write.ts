@@ -40,7 +40,12 @@ import {
   type TargetRequirement,
 } from './read.js';
 import { isRefusal, issueRefIn, requirementRefIn } from './refs.js';
-import { type RouteFacts, routeRuleRefusal, upgradeTargetRefusal } from './rules.js';
+import {
+  contractUnnamedRefusal,
+  type RouteFacts,
+  routeRuleRefusal,
+  upgradeTargetRefusal,
+} from './rules.js';
 import type { FeedbackChannel } from './service.js';
 import { duplicateRefusal } from './verb-rules.js';
 
@@ -210,11 +215,9 @@ async function upgradeWaitIn(
   userId: string,
 ): Promise<Refusal | null> {
   const { contractProviderProjectId, contractSlug, contractVersion } = row;
-  if (!contractProviderProjectId || !contractSlug || !contractVersion) {
-    throw new Error(
-      `${feedbackKey(row.fbSeq)} is a contract change naming no provider contract version, so its upgrade issue has nothing to wait on`,
-    );
-  }
+  const unnamed = contractUnnamedRefusal(row);
+  if (unnamed) return unnamed;
+  if (!contractProviderProjectId || !contractSlug || !contractVersion) return null;
   const refusal = upgradeTargetRefusal(
     issue,
     await liveWaitOn(tx, {

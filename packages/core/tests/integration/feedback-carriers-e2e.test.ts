@@ -353,3 +353,72 @@ describe('a contract change carried by several issues', () => {
     );
   });
 });
+
+describe('a contract change naming no provider contract version (ISS-1578)', () => {
+  const unnamed = async (): Promise<string> => {
+    const [made] = await rows<{ fb_seq: number }>(sql`
+      INSERT INTO feedback (project_id, fb_seq, kind, title, where_seen, reported_by, reporter_agency)
+      SELECT ${projectId}, coalesce(max(fb_seq), 0) + 1, 'contract_change', 'a ruling filed as a contract change',
+             'The board', min(reported_by::text)::uuid, 'human'
+        FROM feedback WHERE project_id = ${projectId}
+      RETURNING fb_seq`);
+    return `FB-${made?.fb_seq}`;
+  };
+
+  it('is not a kind the create door takes', async () => {
+    const r = await say('member', 'POST', at('/feedback'), {
+      kind: 'contract_change',
+      title: 'orders 2.0.0 breaks',
+      screen: 'The board',
+    });
+    expect(r.status, JSON.stringify(r.json)).toBe(400);
+    expect(JSON.stringify(r.json)).toContain('bug | change_request | question | idea');
+  });
+
+  it('is refused by name on an issue route, never a 500, on an existing issue and a filed one', async () => {
+    const fb = await unnamed();
+    const carrier = await issue('Carry the ruling');
+    const named = refusal(
+      await triage(fb, { answers: TRIAGE_ANSWERS, route: 'issue', issue: carrier.key }),
+    );
+    expect(named.code).toBe('FEEDBACK_CONTRACT_UNNAMED');
+    expect(named.detail).toContain('kind');
+    const filed = refusal(
+      await triage(fb, {
+        answers: TRIAGE_ANSWERS,
+        route: 'issue',
+        createIssue: { title: 'Carry it' },
+      }),
+    );
+    expect(filed.code).toBe('FEEDBACK_CONTRACT_UNNAMED');
+    expect((await read(fb)).route).toBeNull();
+  });
+
+  it('is moved off contract_change by the triage kind correction', async () => {
+    const fb = await unnamed();
+    const carrier = await issue('Carry the corrected ruling');
+    ok(
+      await triage(fb, {
+        answers: TRIAGE_ANSWERS,
+        route: 'issue',
+        issue: carrier.key,
+        kind: 'change_request',
+      }),
+    );
+    expect((await read(fb)).kind).toBe('change_request');
+  });
+
+  it('is not made by a kind correction onto contract_change either', async () => {
+    const fb = await file('A bug someone calls a contract change');
+    const carrier = await issue('Carry the miscalled bug');
+    const r = refusal(
+      await triage(fb, {
+        answers: TRIAGE_ANSWERS,
+        route: 'issue',
+        issue: carrier.key,
+        kind: 'contract_change',
+      }),
+    );
+    expect(r.code).toBe('FEEDBACK_CONTRACT_UNNAMED');
+  });
+});

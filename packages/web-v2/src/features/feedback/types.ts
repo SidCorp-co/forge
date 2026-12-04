@@ -7,6 +7,7 @@ export type {
   FeedbackEndpointsResponse,
   FeedbackEndpointView,
   FeedbackKind,
+  FeedbackReportKind,
   FeedbackListResponse,
   FeedbackMessageAudience,
   FeedbackMessagePreview,

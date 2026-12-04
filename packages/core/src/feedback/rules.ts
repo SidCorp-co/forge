@@ -14,7 +14,7 @@ import type {
   FeedbackTriage,
   FeedbackTriageRoute,
 } from '@forge/contracts/feedback';
-import { FEEDBACK_TRIAGE_ROUTES } from '@forge/contracts/feedback';
+import { FEEDBACK_REPORT_KINDS, FEEDBACK_TRIAGE_ROUTES } from '@forge/contracts/feedback';
 import { ISSUE_TERMINAL_STATUSES } from '@forge/contracts/issue-machine';
 import { isAgreedStatus } from '@forge/contracts/requirements';
 import type { SuggestionKind } from '@forge/contracts/suggestions';
@@ -400,6 +400,30 @@ export interface RouteFacts {
   targetRequirement: { id: string; key: string; status: string } | null;
   suggestion: { kind: SuggestionKind; requirementId: string | null } | null;
   routedRequirement: { key: string; status: string } | null;
+}
+
+/**
+ * A contract change names the provider's contract version its upgrade issue waits on; one filed with
+ * none (a row core did not file) cannot take the issue route, and the way out is the kind it was
+ * wrongly given (ISS-1578).
+ */
+export function contractUnnamedRefusal(
+  row: {
+    kind: FeedbackKind;
+    fbSeq: number;
+    contractProviderProjectId: string | null;
+    contractSlug: string | null;
+    contractVersion: string | null;
+  },
+  path = '/route',
+): FeedbackRefusal | null {
+  if (row.kind !== 'contract_change') return null;
+  if (row.contractProviderProjectId && row.contractSlug && row.contractVersion) return null;
+  return refusal(
+    'FEEDBACK_CONTRACT_UNNAMED',
+    path,
+    `FB-${row.fbSeq} is a contract change naming no provider contract version, so its upgrade issue has nothing to wait on; correct its kind (kind: ${FEEDBACK_REPORT_KINDS.join(' | ')}) in this triage.`,
+  );
 }
 
 // Feedback triage r16 `decide`: the route must fit the answers and the target. A contract change
