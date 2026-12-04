@@ -18,6 +18,7 @@ import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 // @direct-test-of packages/core/src/support/owner-ask.ts
 // @direct-test-of packages/core/src/support/technical-channel.ts
 // @direct-test-of packages/core/src/support/screen.ts
+// @direct-test-of packages/core/src/support/interim-post.ts
 // @direct-test-of packages/core/src/support/checks.ts
 // @direct-test-of packages/core/src/integrations/rocketchat/support-binding.ts
 //
@@ -279,6 +280,57 @@ describe("ISS-872: a post into a users' room holding an internal code is refused
     const [anchor, ...more] = topLines(chat.rid).slice(tops);
     expect([anchor?.text, more]).toEqual(['Báo cáo của trợ lý', []]);
     expect(w.threadLines(chat.rid, String(anchor?.id)).map((l) => l.text)).toEqual([PLAIN]);
+  });
+});
+
+// ISS-1565 (owner 2026-12-04): a person in a users' room hears one reply, the outcome; an interim
+// post is refused by name, a fact only they hold is asked once, and nothing else changes.
+describe("ISS-1565: an interim post in a users' room is refused, the outcome and an ask post", () => {
+  const INTERIM = [
+    'Chưa xong, mình sẽ báo lại ạ.', // i18n-allow: the Vietnamese interim post being policed
+    'The order is not checked yet, waiting on the supplier team.',
+    'It is still in progress, I will report back.',
+  ];
+
+  it('refuses each interim post by name with the way on, then posts the fact asked once and the outcome', async () => {
+    const outs: Record<string, unknown>[] = [];
+    let ask: Record<string, unknown> = {};
+    let outcome: Record<string, unknown> = {};
+    const before = allLines();
+    const asked = await w.hear(
+      () => chat.say(chat.bob, 'Đơn của tôi đâu rồi?'),
+      async (_t, act: Act, message) => {
+        for (const text of INTERIM) {
+          outs.push(await act({ action: 'reply', thread: message().thread, text }));
+        }
+        expect(allLines()).toBe(before);
+        ask = await act({
+          action: 'reply',
+          thread: message().thread,
+          text: 'Anh cho em xin mã đơn được không ạ?', // i18n-allow: the fact only the person holds, asked once
+        });
+        outcome = await act({
+          action: 'reply',
+          thread: message().thread,
+          text: 'Đơn đã được gửi lại, anh bấm Sync lại giúp em ạ.', // i18n-allow: the one outcome
+        });
+      },
+    );
+    for (const out of outs) {
+      expect(code(out), JSON.stringify(out)).toBe('SUPPORT_INTERIM_POST');
+      expect(JSON.stringify(out)).toContain('support.react');
+      expect(JSON.stringify(out)).toContain('support.ask_master');
+    }
+    expect(ask.isError, JSON.stringify(ask)).toBe(false);
+    const posted = w.threadLines(chat.rid, asked.id).map((l) => l.text);
+    expect(posted).toContain('Anh cho em xin mã đơn được không ạ?'); // i18n-allow: the fact only the person holds, asked once
+    expect(posted).not.toContain(INTERIM[0]);
+    const refused = await rows<{ output: { code: string } }>(
+      sql`SELECT output FROM support_actions WHERE kind = 'refused' AND thread = ${asked.id} AND output->>'code' = 'SUPPORT_INTERIM_POST'`,
+    );
+    expect(refused).toHaveLength(INTERIM.length);
+    // the outcome after an ask is held by the one-result rule or posts: it is never an interim refusal
+    expect(code(outcome)).not.toBe('SUPPORT_INTERIM_POST');
   });
 });
 

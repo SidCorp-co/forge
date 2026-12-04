@@ -20,6 +20,7 @@ import {
 import { screenReplyAtDoor } from '../messaging/reply-screen.js';
 import { readProjectDocument } from '../project-config/index.js';
 import { readersOf, teamOnlyRoom } from './grants.js';
+import { interimPostRefusal } from './interim-post.js';
 import { no, type Outcome } from './outcome.js';
 import { permissionTalkRefusal } from './permission-talk.js';
 import { isCoreThread } from './rules.js';
@@ -111,6 +112,8 @@ export async function screenForThread(
   }
   const talk = await permissionTalkRefusal(room, conversationId, thread, text, tool);
   if (talk) return talk;
+  const interim = await interimPostRefusal(room, conversationId, thread, text, tool);
+  if (interim) return interim;
   const filed = await agreedFilingsIn(room.id, thread);
   const verdict = await screenReplyAtDoor(door, {
     projectId: room.projectId,

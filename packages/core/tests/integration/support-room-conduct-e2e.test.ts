@@ -20,6 +20,7 @@ import { code } from '../helpers/support-channel.js';
 // @direct-test-of packages/contracts/src/support-technical.ts
 // @direct-test-of packages/core/tests/helpers/support-chat-server.ts
 // @direct-test-of packages/core/src/support/permission-talk.ts
+// @direct-test-of packages/core/src/support/interim-post.ts
 // @direct-test-of packages/core/src/support/screen.ts
 // @direct-test-of packages/core/src/support/act-deny.ts
 // @direct-test-of packages/core/src/support/grants.ts
@@ -150,6 +151,24 @@ describe('no permission talk in a work thread', () => {
       'SUPPORT_PERMISSION_TALK',
       'SUPPORT_PERMISSION_TALK',
     ]);
+  });
+});
+
+// ISS-1565: the interim-post door reads a users' room only; this world's room is read by the team
+describe('an interim post in a team room is untouched (ISS-1565)', () => {
+  it('posts a status line where only the team reads', async () => {
+    let out: Record<string, unknown> = {};
+    await w.hear(
+      () => w.stand.say(w.stand.bob, 'is the export done?'),
+      async (_t, act, message) => {
+        out = await act({
+          action: 'reply',
+          thread: message().thread,
+          text: 'The export is not done yet; it is still in progress.',
+        });
+      },
+    );
+    expect(out.isError, JSON.stringify(out)).toBe(false);
   });
 });
 
