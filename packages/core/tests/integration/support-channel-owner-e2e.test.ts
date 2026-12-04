@@ -203,7 +203,7 @@ describe('REQ-77 BC-11: agreed work and what the agent lacks reach Forge as reco
     expect(text).toContain(
       'When you lack a tool, a read, a fact or an ability: record it as a request with support.record',
     );
-    expect(text).toContain('support.route { to: forge }');
+    expect(text).toContain('feedback.submit');
   });
 });
 
