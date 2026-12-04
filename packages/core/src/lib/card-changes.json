@@ -605,7 +605,7 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/support/master-posts": {
-    "hash": "1f095b051c3779aa",
+    "hash": "0b9e0de71ae3f0a8",
     "on": "2026-12-04",
     "by": "ISS-1568"
   },
@@ -1685,7 +1685,7 @@
     "by": "ISS-1535"
   },
   "support.keep_moving": {
-    "hash": "81c1f4f5685648b1",
+    "hash": "b1ec5a0e17d2a266",
     "on": "2026-12-04",
     "by": "ISS-1565"
   },
@@ -1855,7 +1855,7 @@
     "by": "ISS-1536"
   },
   "support.system": {
-    "hash": "3039cfe9b1dc0cd1",
+    "hash": "bf8ba3ebc7b646f6",
     "on": "2026-12-04",
     "by": "ISS-1565"
   },

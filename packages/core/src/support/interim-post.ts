@@ -5,7 +5,7 @@
 // at the door by name, in a room the product's users read only: a team room and the technical
 // channel are no users' room, and a master's post never goes to one (`screen.ts`). The one thing a
 // midway post may do is ask a fact only the person holds, ONCE: one question, and none asked already
-// in the thread since the person last wrote. A status beside a question is still a status. The future-promise half is the reply screen's `no-empty-promise` rule
+// in the thread since the person last wrote. A status beside a question is still a status, whether set apart by a full stop or joined to it by a comma or semicolon. The future-promise half is the reply screen's `no-empty-promise` rule
 // (`messaging/text-rules.ts`), whose words this adds the status forms to, never replaces.
 
 import { and, desc, eq } from 'drizzle-orm';
@@ -51,6 +51,16 @@ const INTERIM: readonly RegExp[] = [
   ),
 ];
 
+/** A holding phrase: it asks the person to wait, which is a status however it is punctuated. */
+const HOLDING: readonly RegExp[] = [
+  /\b(?:wait|hold\s+on)\s+(?:a\s+|for\s+a\s+)?(?:bit|moment|while|little|second|minute)\b/i,
+  /\bbear\s+with\s+(?:me|us)\b/i,
+  new RegExp(
+    `${START}(?:đợi|chờ)\\s+(?:em|mình|tôi|bên\\s+mình)\\s+(?:chút|một\\s+chút|xíu|tí)(?![\\p{L}\\p{N}_])`, // i18n-allow: the Vietnamese "wait a bit" being policed
+    'iu',
+  ),
+];
+
 /** The sentences of a post, each with its closing mark: a question ends in a question mark. */
 const sentencesOf = (text: string): string[] => text.match(/[^.!?？\n]+[.!?？]*/gu) ?? [];
 const isQuestion = (sentence: string) => /[?？]\s*$/u.test(sentence.trim());
@@ -75,6 +85,16 @@ export function interimPostIn(text: string, askedSince = 0): string | null {
   const questions = sentences.filter(isQuestion);
   const stated = formIn(statements);
   if (stated) return stated;
+  for (const hold of HOLDING) {
+    const found = hold.exec(text);
+    if (found) return found[0].trim();
+  }
+  // a status joined to its question by a comma, semicolon or colon is a status, not what is asked
+  for (const question of questions) {
+    const cut = Math.max(...[',', ';', ':', '，'].map((c) => question.lastIndexOf(c)));
+    const leading = cut > 0 ? formIn(question.slice(0, cut)) : null;
+    if (leading) return leading;
+  }
   const asked = formIn(questions.join(' '));
   if (asked && (questions.length > 1 || askedSince > 0)) return asked;
   return null;

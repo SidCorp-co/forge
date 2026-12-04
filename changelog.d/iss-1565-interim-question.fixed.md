@@ -1,0 +1,1 @@
+**A status wrapped as a question is still an interim post.** The reply door refuses "waiting on the team; anything else?" or "can you wait a bit?" in a users' room; two cards now teach the outcome as one post.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { interimPostIn } from './interim-post.js';
 import { shippedRoomGuideBody } from './room-guide.js';
+import { SYSTEM_ACT_CARDS } from './system-cards.js';
 
 // ISS-1565: what reads as an interim post and what is an outcome or an ask
 describe('interimPostIn', () => {
@@ -24,6 +25,12 @@ describe('interimPostIn', () => {
     'It is not done yet, I will report back. Is that ok?',
     'Chưa xong, mình sẽ báo lại ạ. Anh đợi em chút nhé?', // i18n-allow: the Vietnamese interim post being policed
     'Which store is the order from? Still checking the logs.',
+    // ISS-1565 c1 (judge k920b): a status wrapped as ONE question was the exception
+    'We are waiting on the supplier team; anything else I can help with?',
+    'It is not done yet, can you wait a bit?',
+    'Chưa xong, mình sẽ báo lại ạ, anh đợi em chút nhé?', // i18n-allow: the Vietnamese interim post being policed
+    'Em đang chờ team dev phản hồi, anh đợi em chút được không ạ?', // i18n-allow: the Vietnamese interim post being policed
+    'Can you wait a bit?',
   ])('refuses the status with a question beside it %j', (text) => {
     expect(interimPostIn(text)).not.toBeNull();
   });
@@ -57,5 +64,19 @@ describe('the room-agent guide teaches the interim-post door', () => {
     );
     expect(guide).toContain('The one exception is a fact only they hold, asked once');
     expect(guide).not.toContain('or when they ask for progress');
+  });
+
+  // ISS-1565 c2 (judge k920b): the stalls and keep_moving cards taught a midway status post
+  it('teaches the outcome as the one post on the stalls and keep_moving cards', () => {
+    const stalls = JSON.stringify(SYSTEM_ACT_CARDS.system);
+    const moving = JSON.stringify(SYSTEM_ACT_CARDS.keep_moving);
+    expect(stalls).toContain(
+      'then post once, when it is done, what came of it: a person in a users’ room hears no state midway, only a reaction or one received line',
+    );
+    expect(moving).toContain(
+      'then say nothing midway: the outcome is the one post, and the person has a reaction or one received line until it',
+    );
+    expect(stalls).not.toContain('tell the thread once what state it is in and what you did');
+    expect(moving).not.toContain('report the state, what you did and when the next result comes');
   });
 });

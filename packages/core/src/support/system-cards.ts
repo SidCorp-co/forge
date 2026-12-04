@@ -23,7 +23,7 @@ export const SYSTEM_ACT_CARDS = {
       },
       {
         when: 'a head or note hands you `stalls`: work that made no progress past the threshold',
-        do: 'act first with support.keep_moving (each stall names its first act), read support.system again, then tell the thread once what state it is in and what you did',
+        do: 'act first with support.keep_moving (each stall names its first act), read support.system again, then post once, when it is done, what came of it: a person in a users’ room hears no state midway, only a reaction or one received line',
       },
       {
         when: 'a thread you were handed lists work that made no progress and no one asked (a timed wake)',
@@ -48,7 +48,7 @@ export const SYSTEM_ACT_CARDS = {
     situations: [
       {
         when: 'work stands still, or the room decides something the work waits on',
-        do: 'support.keep_moving { thread, do: nudge, text } to wake it with what is owed, or { do: decision, text, message } with the member’s message that decided it; then report the state, what you did and when the next result comes',
+        do: 'support.keep_moving { thread, do: nudge, text } to wake it with what is owed, or { do: decision, text, message } with the member’s message that decided it; then say nothing midway: the outcome is the one post, and the person has a reaction or one received line until it',
         watch:
           'a decision is made by a member allowed to write to the project, cited by their message; it is never the decider’s go for a production deploy, an irreversible act or money, and it never carries a password or key (refused SUPPORT_MOVE_CREDENTIAL)',
       },
