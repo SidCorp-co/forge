@@ -24,10 +24,21 @@ export function kindOf(row: Pick<DeliverableRow, "mime" | "name">): FileKind {
 }
 
 const SIDES: Side[] = ["mobile", "desktop", "tablet"];
+const SIDE_WORD: Record<string, Side> = { mobile: "mobile", phone: "mobile", iphone: "mobile", android: "mobile", desktop: "desktop", tablet: "tablet", ipad: "tablet" };
 
+/** The group a file name says, its first group word: a phone sheet named for the phone is Mobile, never Desktop. */
 export function sideOf(name: string): Side | null {
-  const hit = /(mobile|desktop|tablet)/i.exec(name)?.[1]?.toLowerCase();
-  return SIDES.find((s) => s === hit) ?? null;
+  const hit = /(mobile|desktop|tablet|iphone|android|phone|ipad)/i.exec(name)?.[1]?.toLowerCase();
+  return hit ? (SIDE_WORD[hit] ?? null) : null;
+}
+
+/** A group the picture's own shape says where its name says none or the other: a tall picture is a phone's, a wide one a desktop's. */
+export function sideFromShape(side: Side | null, width: number, height: number): Side | null {
+  if (!width || !height) return side;
+  const ratio = height / width;
+  if (ratio >= 1.3 && (side === null || side === "desktop")) return "mobile";
+  if (ratio <= 0.85 && (side === null || side === "mobile")) return "desktop";
+  return side;
 }
 
 /** "option-a-mobile.png" and "optionB_desktop.png" name an option letter; "options-mobile.html" names none. */
@@ -72,11 +83,16 @@ export function galleryOf(images: DeliverableRow[]): Gallery {
   const placed = items.filter((i) => i.option || i.side);
   if (placed.length === 0) return { groups: [{ side: null, items: [...items].sort((a, b) => newestFirst(a.row, b.row)) }], earlier: [], grouped: false };
 
-  const earlier = items.filter((i) => !(i.option || i.side));
+  // a picture naming no group is superseded only by a newer one: when it is newer than every placed one it
+  // leads (the old, placed files no longer hide the new work, ISS-1569), else it folds as before
+  const newestPlaced = placed.map((i) => i.row.createdAt).sort().at(-1) ?? "";
+  const unplaced = items.filter((i) => !(i.option || i.side));
+  const unplacedNew = unplaced.filter((i) => i.row.createdAt > newestPlaced);
+  const earlier = unplaced.filter((i) => !unplacedNew.includes(i));
   const seen = new Set<string>();
   const current: GalleryItem[] = [];
-  for (const item of [...placed].sort((a, b) => newestFirst(a.row, b.row))) {
-    const key = `${item.side ?? ""}/${item.option ?? item.row.name}`;
+  for (const item of [...placed, ...unplacedNew].sort((a, b) => newestFirst(a.row, b.row))) {
+    const key = `${item.side ?? ""}/${item.option ?? (plainName(item.row.name) || item.row.name)}`;
     if (seen.has(key)) earlier.push(item);
     else {
       seen.add(key);

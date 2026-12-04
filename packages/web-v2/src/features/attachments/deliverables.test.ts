@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type DeliverableRow, galleryOf, kindOf, optionOf, plainName, sideOf, viewerFiles } from "./deliverables";
+import { type DeliverableRow, galleryOf, kindOf, optionOf, plainName, sideFromShape, sideOf, viewerFiles } from "./deliverables";
 
 const row = (name: string, createdAt = "2026-12-04T05:00:00Z", mime = "image/png"): DeliverableRow => ({ id: name, name, mime, size: 1, url: `/api/${name}`, createdAt });
 
@@ -17,6 +17,16 @@ describe("what a file is", () => {
     expect(optionOf("hphome-ui-options-mobile.html")).toBeNull();
     expect(sideOf("hphome-ui-options-mobile.html")).toBe("mobile");
     expect(sideOf("frame-login.png")).toBeNull();
+  });
+
+  it("calls a phone sheet Mobile, not Desktop, by its name or its shape (ISS-1569 b)", () => {
+    expect(sideOf("hrm-iphone-comparison.png")).toBe("mobile");
+    expect(sideOf("rooms-ipad.png")).toBe("tablet");
+    expect(sideFromShape(null, 390, 844)).toBe("mobile");
+    expect(sideFromShape("desktop", 390, 844)).toBe("mobile");
+    expect(sideFromShape(null, 1440, 900)).toBe("desktop");
+    expect(sideFromShape("tablet", 820, 1180)).toBe("tablet");
+    expect(sideFromShape("mobile", 0, 0)).toBe("mobile");
   });
 });
 
@@ -52,6 +62,13 @@ describe("the gallery", () => {
   it("puts a group with a newer file before an older one whatever its side", () => {
     const g = galleryOf([row("option-a-mobile.png", "2026-12-01T00:00:00Z"), row("option-a-desktop.png", "2026-12-03T00:00:00Z")]);
     expect(g.groups.map((x) => x.side)).toEqual(["desktop", "mobile"]);
+  });
+
+  it("leads with a newer picture that names nothing, over older placed ones (ISS-1569 a)", () => {
+    const g = galleryOf([row("01-sign-in-desktop.png", "2026-12-01T00:00:00Z"), row("03-rooms-desktop.png", "2026-12-01T00:00:00Z"), row("hrm-new-sheet.png", "2026-12-04T00:00:00Z"), row("hrm-new-sheet.png-copy.png", "2026-12-01T00:00:00Z")]);
+    expect(g.groups[0]?.side).toBeNull();
+    expect(g.groups[0]?.items.map((i) => i.row.name)).toEqual(["hrm-new-sheet.png"]);
+    expect(g.earlier.map((i) => i.row.name)).toEqual(["hrm-new-sheet.png-copy.png"]);
   });
 
   it("shows pictures that name nothing as one open gallery, none folded", () => {

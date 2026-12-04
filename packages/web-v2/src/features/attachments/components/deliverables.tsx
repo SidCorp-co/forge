@@ -12,7 +12,7 @@ import { AttachedImage } from "./attached-image";
 import { AttachmentList } from "./attachment-list";
 import { HtmlAttachment } from "./html-attachment";
 import { ImageLightbox, type LightboxImage } from "./image-lightbox";
-import { type DeliverableRow, type GalleryItem, galleryOf, kindOf, plainName, type Side, sideOf, viewerFiles } from "../deliverables";
+import { type DeliverableRow, type GalleryItem, galleryOf, kindOf, plainName, type Side, sideFromShape, sideOf, viewerFiles } from "../deliverables";
 
 const sideWord = (t: Copy, side: Side) => t(`attachments.side.${side}`);
 
@@ -22,13 +22,16 @@ function captionOf(t: Copy, item: GalleryItem): string {
   return item.side ? `${what} · ${sideWord(t, item.side)}` : what;
 }
 
-function Tile({ item, onOpen, t }: { item: GalleryItem; onOpen: () => void; t: Copy }) {
+function Tile({ item: named, onOpen, t }: { item: GalleryItem; onOpen: () => void; t: Copy }) {
+  // the group is the name's until the picture loads, then its own shape corrects a phone sheet filed as desktop
+  const [shape, setShape] = useState<[number, number] | null>(null);
+  const item = shape ? { ...named, side: sideFromShape(named.side, shape[0], shape[1]) } : named;
   const portrait = item.side === "mobile" || item.side === "tablet";
   return (
     <li className="min-w-0">
       <button type="button" onClick={onOpen} title={item.row.name} className="group block w-full min-w-0 text-left focus-visible:outline-none">
         <span className={`block overflow-hidden rounded-md border border-line bg-sunken transition-colors group-hover:border-line-strong group-focus-visible:shadow-focus ${portrait ? "aspect-3/5" : "aspect-16/10"}`}>
-          <AttachedImage src={coreFileUrl(item.row.url)} alt={captionOf(t, item)} name={item.row.name} className="size-full object-cover object-top" />
+          <AttachedImage src={coreFileUrl(item.row.url)} alt={captionOf(t, item)} name={item.row.name} className="size-full object-cover object-top" lazy onSize={(w, h) => setShape([w, h])} />
         </span>
         <span className="mt-1 line-clamp-2 block text-12 text-muted">{captionOf(t, item)}</span>
       </button>

@@ -29,13 +29,17 @@ interface AttachedImageProps {
   sizes?: string;
   draggable?: boolean;
   style?: CSSProperties;
+  /** A tile in a gallery: fetched when it nears the screen and decoded off the main thread, so a page of full-size pictures does not hold the first paint. */
+  lazy?: boolean;
+  /** The picture's own size once it loaded. */
+  onSize?: (width: number, height: number) => void;
 }
 
 export function AttachedImage(props: AttachedImageProps) {
   return <Loaded key={props.src} {...props} />;
 }
 
-function Loaded({ src, alt, name, large = false, inline = false, onDark = false, className, width, height, sizes, draggable, style }: AttachedImageProps) {
+function Loaded({ src, alt, name, large = false, inline = false, onDark = false, className, width, height, sizes, draggable, style, lazy = false, onSize }: AttachedImageProps) {
   const t = useCopy();
   const [failed, setFailed] = useState(false);
   if (failed && inline) {
@@ -75,5 +79,19 @@ function Loaded({ src, alt, name, large = false, inline = false, onDark = false,
       </span>
     );
   }
-  return <img src={src} alt={alt} width={width} height={height} sizes={sizes} draggable={draggable} className={className} style={style} onError={() => setFailed(true)} />;
+  return (
+    <img
+      src={src}
+      alt={alt}
+      width={width}
+      height={height}
+      sizes={sizes}
+      draggable={draggable}
+      className={className}
+      style={style}
+      {...(lazy ? { loading: "lazy" as const, decoding: "async" as const } : {})}
+      onLoad={(e) => onSize?.(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)}
+      onError={() => setFailed(true)}
+    />
+  );
 }

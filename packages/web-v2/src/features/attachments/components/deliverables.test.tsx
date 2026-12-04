@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderWithQuery } from "@/test/render";
 import { Deliverables } from "./deliverables";
@@ -21,6 +21,18 @@ describe("what an item delivers, on the page", () => {
     expect(screen.getByText("login screen")).toBeInTheDocument();
     expect(screen.getAllByRole("img")).toHaveLength(2);
     expect(screen.getByText("Picture")).toBeInTheDocument();
+  });
+
+  it("fetches each tile lazily, and a tall picture named desktop is a phone sheet once it loads (ISS-1569 b, c)", () => {
+    renderWithQuery(<Deliverables rows={[row("rooms-desktop.png", NEW)]} />);
+    const img = screen.getByRole("img");
+    expect(img).toHaveAttribute("loading", "lazy");
+    expect(img).toHaveAttribute("decoding", "async");
+    expect(screen.getAllByText("rooms · Desktop").length).toBeGreaterThan(0);
+    Object.defineProperty(img, "naturalWidth", { value: 390 });
+    Object.defineProperty(img, "naturalHeight", { value: 844 });
+    fireEvent.load(img);
+    expect(screen.getAllByText("rooms · Mobile").length).toBeGreaterThan(0);
   });
 
   it("draws nothing for no files, and says so once for a read that failed", () => {
