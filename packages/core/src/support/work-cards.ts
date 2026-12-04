@@ -230,7 +230,7 @@ export const WORK_ACT_CARDS = {
     situations: [
       {
         when: 'someone asks how a piece of work is going',
-        do: "read support.issues { project, key } and answer from its notes and handoffs, which are internal records: say what happened in your own words, never name who did it and never quote a key, sha or code; a parked issue's `waiting` says what it waits for and a person's part in it",
+        do: "in a users' room a person who asks for progress gets a reaction or one short received line until the outcome, never a midway state; read support.issues { project, key } to give that one outcome from its notes and handoffs, which are internal records: say what happened in your own words, never name who did it and never quote a key, sha or code; a parked issue's `waiting` says what it waits for and a person's part in it, told only where that part is theirs to act on",
       },
       {
         when: 'someone names a mockup, file or picture attached to an issue',
@@ -238,13 +238,13 @@ export const WORK_ACT_CARDS = {
       },
       {
         when: 'someone asks whether one issue is fixed, done or live',
-        do: 'read that issue with support.issues { project, key } and answer for it alone: its status now, what its notes say works and what it waits on; awaiting release means merged and waiting for a release, neither live nor closed, and never a release status update in its place',
+        do: 'read that issue with support.issues { project, key } and, once there is an outcome, answer for it alone: its status now, what its notes say works and what it waits on, never as a progress post before the outcome (a reaction or one received line until then); awaiting release means merged and waiting for a release, neither live nor closed, and never a release status update in its place',
       },
     ],
     practice: ['It reads the same from any of your groups, over every project you follow.'],
     example: { project: 'epod', key: 'ISS-167' },
     redFlag:
-      'Answering how work goes from an issue’s status alone, where its notes, handoffs and `waiting` say what it waits for; repeating notes or handoffs as written, with who did it or a key, sha or code in it; telling a person an attached mockup cannot be read or does not exist without reading the issue’s `attachments`.',
+      'Posting an issue’s status or what it waits on as progress in a users’ room before the outcome; answering from an issue’s status alone, where its notes, handoffs and `waiting` say what it waits for; repeating notes or handoffs as written, with who did it or a key, sha or code in it; telling a person an attached mockup cannot be read or does not exist without reading the issue’s `attachments`.',
     family: 'room.facts',
     audience: ['bot'],
     scenarios: ['an issue’s state told from its notes and handoffs, the latest round named'],
