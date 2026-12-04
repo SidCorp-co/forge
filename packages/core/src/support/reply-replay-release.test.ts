@@ -20,6 +20,8 @@ const THREADS: ReplayThread[] = [
   { name: 'planted-one', thread: 'planted-thread-id-1', label: 'a planted thread' },
   { name: 'planted-two', thread: 'planted-thread-id-2', label: 'a second planted thread' },
 ];
+/** The deploy time of the build the planted release names (ISS-1596). */
+const SHIPPED_AT = new Date('2026-12-04T20:19:00.000Z');
 const ROOM_FILE = 'packages/core/src/guides/room-agent-guide.ts';
 
 /** An in-memory store: what the database would keep, with every save visible to the test. */
@@ -34,6 +36,7 @@ function memoryStore(rooms: Record<string, RoomRow[]>, terms: string[] = []) {
     fixtures: async () => [...fixtures].map(([name, fixture]) => ({ name, fixture })),
     checkedRun: async (r) => checks.has(r) && checks.get(r)?.verdict !== 'error',
     unreplayed: async () => unseen,
+    shippedAt: async () => SHIPPED_AT,
     saveCheck: async (i) =>
       void checks.set(i.runId, {
         verdict: i.report.verdict,
@@ -62,6 +65,7 @@ function run(
   },
 ) {
   const reopened: string[] = [];
+  const whats: string[] = [];
   const modelCalls: string[] = [];
   const model = deps.model ?? good;
   return replayOnShip(
@@ -71,17 +75,19 @@ function run(
       threads: THREADS,
       rooms: async () => [],
       pathsOf: async () => new Map(Object.entries(paths)),
-      reopen: async ({ issueId }) => {
+      reopen: async ({ issueId, what }) => {
         reopened.push(issueId);
+        whats.push(what);
         return 'reopened';
       },
+      ownerIssue: async (_project, seq) => `owner-${seq}`,
       ...deps,
       model: async (req) => {
         modelCalls.push(req.user);
         return model(req);
       },
     },
-  ).then((outcome) => ({ outcome, reopened, modelCalls }));
+  ).then((outcome) => ({ outcome, reopened, whats, modelCalls }));
 }
 
 describe('core exports the configured threads into its own storage', () => {
@@ -288,16 +294,16 @@ describe('the release replay counts the real replies against the owner’s compu
     ...o,
   });
 
-  it('planted red: a room with an internal-text reply is named by room and rule on a pass, and the verdict stays the check’s', async () => {
+  it('planted red: a room with an internal-text reply is named by room and rule on a pass, the verdict stays the check’s and only the rule’s owner is reopened', async () => {
     const { store, checks } = memoryStore(both);
     const out = await run({
       store,
       rooms: async () => [room({}), room({ room: 'room-b', ledgered: 1 })],
     });
     expect(out.outcome?.report.verdict).toBe('pass');
-    expect(out.reopened).toEqual([]);
+    expect(out.reopened).toEqual(['owner-1534']);
     const reason = checks.get('run-1')?.reason ?? '';
-    expect(reason).toContain('reply rules breached over the last 7 days of real replies');
+    expect(reason).toContain('reply rules breached over replies made on release 1.2.3 from its deploy');
     expect(reason).toContain('room room-b, rule ledger_text');
     expect(reason).not.toContain('room-a');
   });
@@ -329,9 +335,9 @@ describe('the release replay counts the real replies against the owner’s compu
     expect(out.outcome?.report.reason).not.toContain('median_length');
   });
 
-  it('counts the week before the release, and says a count that failed, never skipping it', async () => {
+  it('counts from the deploy of the build the release names until now, and says a count that failed, never skipping it', async () => {
     const seen: [Date, Date][] = [];
-    const now = new Date('2026-12-03T12:00:00Z');
+    const now = new Date('2026-12-05T12:00:00Z');
     await run({
       store: memoryStore(both).store,
       now: () => now,
@@ -340,8 +346,8 @@ describe('the release replay counts the real replies against the owner’s compu
         return [];
       },
     });
-    expect(seen[0]?.[0].toISOString()).toBe('2026-11-26T12:00:00.000Z');
-    expect(seen[0]?.[1].toISOString()).toBe('2026-12-03T12:00:00.000Z');
+    expect(seen[0]?.[0].toISOString()).toBe(SHIPPED_AT.toISOString());
+    expect(seen[0]?.[1].toISOString()).toBe('2026-12-05T12:00:00.000Z');
     const failed = await run({
       store: memoryStore(both).store,
       rooms: async () => {
@@ -366,5 +372,109 @@ describe('the release replay counts the real replies against the owner’s compu
       { 'issue-b': ['packages/web-v2/src/app.tsx'] },
     );
     expect(counted).toBe(0);
+  });
+});
+
+describe('a release replay judges only the replies made on the build it names (ISS-1596)', () => {
+  const both = { 'planted-thread-id-1': [ROOM], 'planted-thread-id-2': [ROOM] };
+  const PRE = new Date('2026-12-04T12:00:00Z');
+  const POST = new Date('2026-12-04T21:00:00Z');
+  const zero = {
+    room: 'room-a',
+    replies: 10,
+    medianLength: 100,
+    p90Length: 100,
+    overLong: 0,
+    shareOverLong: 0,
+    screenAnswers: 0,
+    screenAnswersWithImage: 0,
+    images: 0,
+    maxBurst: 1,
+    hedged: 0,
+    ledgered: 0,
+    overBudget: 0,
+    correctionPosts: 0,
+    askOverLimit: 0,
+    askWithoutRecommendation: 0,
+    escalationPosts: 0,
+    placePosts: 0,
+    coordinationPosts: 0,
+    uninvestigatedOutcomes: 0,
+    unpostedTells: 0,
+    editedTells: 0,
+    lateEdits: 0,
+  } as RoomReplyMetrics;
+  /** The replies table as the clock sees it: a breach is a reply made at `at`, counted only inside the window. */
+  const repliesAt = (at: Date, o: Partial<RoomReplyMetrics>) => async (since: Date, until: Date) =>
+    at >= since && at < until ? [{ ...zero, ...o }] : [{ ...zero }];
+
+  it('planted red: a breach made before the deploy is not in the reason and reopens nothing (red on the 7-day window)', async () => {
+    const { store, checks } = memoryStore(both);
+    const out = await run({
+      store,
+      now: () => new Date('2026-12-05T12:00:00Z'),
+      rooms: repliesAt(PRE, { ledgered: 5, maxBurst: 4 }),
+    });
+    expect(out.reopened).toEqual([]);
+    const reason = checks.get('run-1')?.reason ?? '';
+    expect(reason).not.toContain('ledger_text');
+    expect(reason).not.toContain('burst');
+    expect(reason).toContain('reply rules held');
+  });
+
+  it('planted red: a breach made after the deploy reopens the issue that owns its rule with the breach attached, never the carried issue', async () => {
+    const { store } = memoryStore(both);
+    const out = await run({
+      store,
+      now: () => new Date('2026-12-05T12:00:00Z'),
+      rooms: repliesAt(POST, { ledgered: 5, maxBurst: 4, uninvestigatedOutcomes: 2 }),
+    });
+    expect(out.outcome?.report.verdict).toBe('pass');
+    expect(out.reopened.sort()).toEqual(['owner-1534', 'owner-1535']);
+    expect(out.reopened).not.toContain('issue-a');
+    expect(out.outcome?.reopened.sort()).toEqual(['owner-1534', 'owner-1535']);
+    const whats = out.whats.join(' | ');
+    expect(whats).toContain('rule ledger_text');
+    expect(whats).toContain('rule no_investigation');
+    expect(whats).toContain('1.2.3');
+  });
+
+  it('the reason names the window and the build it counted', async () => {
+    const { store, checks } = memoryStore(both);
+    await run({ store, now: () => new Date('2026-12-05T12:00:00Z'), rooms: async () => [zero] });
+    const reason = checks.get('run-1')?.reason ?? '';
+    expect(reason).toContain('release 1.2.3');
+    expect(reason).toContain('2026-12-04T20:19:00.000Z');
+    expect(reason).toContain('2026-12-05T12:00:00.000Z');
+  });
+
+  it('a release whose deploy time is unknown counts nothing and says so', async () => {
+    const mem = memoryStore(both);
+    let counted = 0;
+    const out = await run({
+      store: { ...mem.store, shippedAt: async () => null },
+      rooms: async () => {
+        counted += 1;
+        return [{ ...zero, ledgered: 9 }];
+      },
+    });
+    expect(counted).toBe(0);
+    expect(out.reopened).toEqual([]);
+    expect(mem.checks.get('run-1')?.reason).toContain('no deploy time is known for release 1.2.3');
+  });
+
+  it('a failed check never carries the room bars in the reason it sends the carried issue back with', async () => {
+    const { store } = memoryStore(both);
+    const out = await run({
+      store,
+      model: wordy,
+      now: () => new Date('2026-12-05T12:00:00Z'),
+      rooms: repliesAt(POST, { ledgered: 5 }),
+    });
+    expect(out.outcome?.report.verdict).toBe('fail');
+    expect(out.reopened).toContain('issue-a');
+    const carried = out.whats.find((w) => w.includes('failed'));
+    expect(carried).toBeDefined();
+    expect(carried).not.toContain('ledger_text');
   });
 });

@@ -31,6 +31,8 @@ export interface ReplayStore {
   checkedRun(runId: string): Promise<boolean>;
   /** The versions of releases shipped since `since` that have no row at all: the handler never saw them. */
   unreplayed(since: Date): Promise<string[]>;
+  /** When the build the release run names was deployed (its ship stamp), or null where the run holds none. */
+  shippedAt(runId: string): Promise<Date | null>;
   saveCheck(input: {
     projectId: string;
     runId: string;
@@ -116,6 +118,15 @@ export const dbReplayStore: ReplayStore = {
       .orderBy(desc(pipelineRuns.releaseReleasedAt))
       .limit(10);
     return rows.flatMap((r) => (r.version ? [r.version] : []));
+  },
+
+  async shippedAt(runId) {
+    const [row] = await db
+      .select({ at: pipelineRuns.releaseReleasedAt })
+      .from(pipelineRuns)
+      .where(eq(pipelineRuns.id, runId))
+      .limit(1);
+    return row?.at ?? null;
   },
 
   async saveCheck({ projectId, runId, version, report, reopened }) {
