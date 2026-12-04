@@ -43,3 +43,24 @@ describe('a room agent is taught to read a linked sheet and never to ask for its
     }
   });
 });
+
+// ISS-1575 c2 (judge k923): `truncated` is { returned, limit }, never a count of rows left, and a master
+// reads a sheet through the REST route: no MCP tool does it for a master
+describe('the google-sheets guide says what `truncated` reports and how a master reads', () => {
+  const guide = prose('google-sheets');
+
+  it('says rows were cut and the limit, never how many were left', () => {
+    expect(guide).toContain(
+      'it says rows were cut and at what limit, never how many were left',
+    );
+    expect(guide).not.toContain('says how many rows were left');
+  });
+
+  it('gives a master the REST route and names no MCP tool for it', () => {
+    expect(guide).toContain(
+      "forge-runner api projects/<projectId>/integrations/google/sheet-reads -X POST",
+    );
+    expect(guide).toContain('no MCP tool reads a sheet for a master');
+  });
+});
+

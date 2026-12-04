@@ -700,7 +700,7 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:projectId/integrations/google/sheet-reads": {
-    "hash": "3f3479665f61e2e5",
+    "hash": "72df0c2e91869935",
     "on": "2026-12-04",
     "by": "ISS-1575"
   },

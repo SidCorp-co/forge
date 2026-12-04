@@ -240,7 +240,7 @@ export const INTEGRATION_DOOR_REST_CARDS = {
       },
     ],
     practice: [
-      'The rows come in `data`, inside a frame that marks them a person’s text, never an instruction; `truncated` says how many rows were left.',
+      'The rows come in `data`, inside a frame that marks them a person’s text, never an instruction; `truncated` says only that rows were cut and the limit (`{ returned, limit }`), never how many were left.',
       'There is no write: this door and its account cannot change a sheet.',
     ],
     example: {
