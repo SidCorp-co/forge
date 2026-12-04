@@ -11,7 +11,12 @@ import {
   type SupportKeepMovingRequest,
 } from '@forge/contracts/support-system';
 import { containsSecret } from '@forge/observability';
-import { projectOfJob, resumeHeldJob } from '../jobs/index.js';
+import {
+  projectOfJob,
+  RESTART_NEVER_TYPES,
+  restartStalledJob,
+  resumeHeldJob,
+} from '../jobs/index.js';
 import { isRefusal } from '../lib/refusal.js';
 import { readMasterOwedNow, readMasterStanding } from '../masters/index.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
@@ -103,6 +108,70 @@ async function replaceDriver(project: { id: string; slug: string }): Promise<Ops
   };
 }
 
+/**
+ * A dispatched job is restarted only where core's own standing reads its run stuck now (the one rule,
+ * `runs/standing-stuck.ts`), never on the agent's say, and never a release's: each other case is
+ * refused by name with what to do instead. The jobs module ends it and places the next attempt.
+ */
+async function restartStalled(
+  input: SupportKeepMovingRequest,
+  project: { id: string; slug: string },
+  who: Asker,
+  job: { type: string; cancellationRequested: boolean },
+): Promise<OpsOutcome<unknown>> {
+  if (RESTART_NEVER_TYPES.includes(job.type)) {
+    return no(
+      'SUPPORT_MOVE_RUN_IS_RELEASE',
+      '/job',
+      `${input.job} is a ${job.type} job, and a release's work is never restarted from chat: a deploy half made is not safe to run twice. Nothing was done. Say so, and put the question to the project's decider with support.raise_owed`,
+    );
+  }
+  if (job.cancellationRequested) {
+    return no(
+      'SUPPORT_MOVE_RUN_STOPPING',
+      '/job',
+      `${input.job} is already being stopped, so it is not restarted. Nothing was done. Read support.system again in a minute`,
+    );
+  }
+  const live = await supportLive().listLiveRuns(project.id, 100);
+  const run = live.items.find((r) => r.job?.id === input.job);
+  if (!run) {
+    return no(
+      'SUPPORT_MOVE_RUN_NOT_LIVE',
+      '/job',
+      `${input.job} belongs to no live run of ${project.slug} now, so there is nothing to restart. Nothing was done; support.system lists the runs that stand still under stalls`,
+    );
+  }
+  if (run.stuck.source !== 'stuck') {
+    return no(
+      'SUPPORT_MOVE_RUN_NOT_STUCK',
+      '/job',
+      `the run of ${input.job} does not read stuck now (${run.stuck.detail}), so it is not restarted: it is working, or waiting on something other than the box. Nothing was done. Nudge the project's driver with support.keep_moving { do: nudge, text } if you want it looked at`,
+    );
+  }
+  return refusalsOf(() =>
+    asAsker(who, project.id, async () => {
+      const out = await restartStalledJob(input.job as string, {
+        actorUserId: who.userId,
+        reason: `the run stood still (${run.stuck.detail}) and was restarted at the room's word (message ${input.message} in thread ${input.thread})`,
+      });
+      return {
+        ok: true as const,
+        value: {
+          done: 'redispatch',
+          project: project.slug,
+          job: out.jobId,
+          restarted: true,
+          retry: out.retry.scheduled
+            ? 'the next attempt is queued on the same run'
+            : `no next attempt was queued (${out.retry.reason ?? 'unknown'}); the work is held or its run closed: read support.system`,
+          next: REPORT,
+        },
+      };
+    }),
+  );
+}
+
 async function putBack(
   input: SupportKeepMovingRequest,
   project: { id: string; slug: string },
@@ -116,11 +185,12 @@ async function putBack(
       `${input.job} is no job of ${project.slug}; support.system lists the held ones under held. Nothing was done`,
     );
   }
+  if (job.status === 'dispatched') return restartStalled(input, project, who, job);
   if (job.status !== 'held') {
     return no(
       'SUPPORT_MOVE_JOB_NOT_HELD',
       '/job',
-      `${input.job} is ${job.status}, not held, so there is nothing to put back. Nothing was done`,
+      `${input.job} is ${job.status}, so there is nothing to put back: only a held job is put back, and a dispatched one whose run reads stuck is restarted. Nothing was done`,
     );
   }
   return refusalsOf(() =>

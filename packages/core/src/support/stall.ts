@@ -32,7 +32,8 @@ export const STALL_FIRST: Readonly<Record<StallKind, string>> = {
     'what it waits on is a person: put a short choice with your recommendation to the project’s decider (support.case_say waiting on the owner, with options, then support.ask_owner for that case), never leave it unasked',
   driver_gone:
     'support.keep_moving { do: replace_master } while work waits; it refuses by name where none does',
-  run_stuck: 'support.keep_moving { do: nudge, text } naming the work that stands still',
+  run_stuck:
+    'support.keep_moving { do: nudge, text } naming the work that stands still; where a job is listed beside it, support.keep_moving { do: redispatch, job, message } restarts that run (refused by name for a release, or a run that reads working)',
   case_unanswered: 'support.keep_moving { do: nudge, text } repeating what is still needed',
   job_held: 'support.keep_moving { do: redispatch, job, message } with the job `system` lists',
 };
@@ -51,12 +52,16 @@ const minutesSince = (iso: string, now: Date) =>
   Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000);
 
 /** A stall of `kind` standing since `since`, or none while it has stood less than the threshold. */
-function standing(kind: StallKind, since: string | null, what: string, now: Date): Stall[] {
+function standing(
+  kind: StallKind,
+  since: string | null,
+  what: string,
+  now: Date,
+  first: string = STALL_FIRST[kind],
+): Stall[] {
   if (!since) return [];
   const minutes = minutesSince(since, now);
-  return minutes >= SUPPORT_STALL_MINUTES
-    ? [{ kind, since, minutes, what, first: STALL_FIRST[kind] }]
-    : [];
+  return minutes >= SUPPORT_STALL_MINUTES ? [{ kind, since, minutes, what, first }] : [];
 }
 
 const driverKind = {
@@ -103,6 +108,9 @@ export async function stallsOf(projectId: string, now: Date = new Date()): Promi
             r.stuck.since,
             `${r.issue?.key ?? 'a build'} makes no progress`,
             now,
+            r.job && r.job.status === 'dispatched'
+              ? `${STALL_FIRST.run_stuck}; its job is ${r.job.id}`
+              : STALL_FIRST.run_stuck,
           )
         : [],
     );

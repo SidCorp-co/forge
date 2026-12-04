@@ -65,6 +65,7 @@ export {
 } from './queued-gates.js';
 export { NOT_PARKED } from './resident-session.js';
 export { resolveSessionMcpServers } from './resolve-job-mcp-servers.js';
+export { RESTART_NEVER_TYPES, restartStalledJob } from './restart-stalled.js';
 export { resumeHeldJob } from './resume-job.js';
 export { jobEventsRetention } from './retention.js';
 export { heartbeatBeatSql, heartbeatReapedSql } from './session-kinds.js';

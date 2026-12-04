@@ -52,6 +52,8 @@ describe('the room agent is taught to read the live work, act first and speak as
       'SUPPORT_MOVE_NOTHING_ADMISSIBLE',
       'SUPPORT_MOVE_NO_BOX',
       'SUPPORT_MOVE_JOB_NOT_HELD',
+      'SUPPORT_MOVE_RUN_IS_RELEASE',
+      'SUPPORT_MOVE_RUN_NOT_STUCK',
       'never the decider’s go for a production deploy, an irreversible act or money',
       'support.case_say waiting on the owner, then support.ask_owner for that case',
     ]) {

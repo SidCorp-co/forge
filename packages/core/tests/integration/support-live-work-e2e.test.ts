@@ -10,6 +10,8 @@
  * @direct-test-of packages/core/src/support/keep-moving.ts
  * @direct-test-of packages/core/src/support/live-work-act.ts
  * @direct-test-of packages/core/src/support/stall.ts
+ * @direct-test-of packages/core/src/support/stall-wake.ts
+ * @direct-test-of packages/core/src/jobs/restart-stalled.ts
  * @direct-test-of packages/core/src/support/live-ports.ts
  * @direct-test-of packages/core/src/support-ports.ts
  * @direct-test-of packages/core/src/runs/snapshot-read.ts
@@ -30,6 +32,8 @@ vi.hoisted(() => {
 import { db } from '../../src/db/client.js';
 import { withKernelMarker } from '../../src/db/kernel-marker.js';
 import { forgetStalls, refreshStalls } from '../../src/support/stall.js';
+import { handStalls, wakeOnStalls } from '../../src/support/stall-wake.js';
+import { roomsHoldingSessions } from '../../src/support/store.js';
 import { api } from '../helpers/api.js';
 import { addProjectMember, createTestIssue, createTestUser, rows } from '../helpers/factories.js';
 import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
@@ -370,5 +374,114 @@ describe('ISS-1516: the agent keeps the work moving, each act refused by name wh
     );
     expect(acts.some((a) => a.kind === 'operation')).toBe(true);
     expect(acts.some((a) => a.kind === 'refused')).toBe(true);
+  });
+});
+
+/** A dispatched job of a run the idle sweep marked stranded, so core's own rule reads the run stuck (or, with `stranded` false, working). */
+const runningJob = async (opts: { stranded: boolean; type?: string }): Promise<string> => {
+  const issue = await createTestIssue(w.projectId, w.ownerId, nextSeq++, {
+    status: 'in_progress',
+    createdAt: new Date(),
+  });
+  const runId = randomUUID();
+  const jobId = randomUUID();
+  const sessionId = randomUUID();
+  const hourAgo = new Date(Date.now() - 60 * 60_000).toISOString();
+  if (opts.stranded) {
+    await db.execute(sql`
+      UPDATE issues SET session_context = ${JSON.stringify({ strand: { at: hourAgo, status: 'in_progress', reason: 'no_live_session' } })}::jsonb
+      WHERE id = ${issue.id}`);
+  }
+  await withKernelMarker(db, async (tx) => {
+    await tx.execute(sql`
+      INSERT INTO pipeline_runs (id, project_id, issue_id, kind, status, started_at)
+      VALUES (${runId}, ${w.projectId}, ${issue.id}, 'issue', 'running', ${hourAgo})`);
+    await tx.execute(sql`
+      INSERT INTO agent_sessions (id, project_id, pipeline_run_id, kind, status, started_at, created_at)
+      VALUES (${sessionId}, ${w.projectId}, ${runId}, 'pipeline', 'running', ${hourAgo}, ${hourAgo})`);
+    await tx.execute(sql`
+      INSERT INTO jobs (id, project_id, issue_id, pipeline_run_id, agent_session_id, created_by, type, status, payload, queued_at, dispatched_at, acked_at)
+      VALUES (${jobId}, ${w.projectId}, ${issue.id}, ${runId}, ${sessionId}, ${w.ownerId}, ${opts.type ?? 'code'}, 'dispatched', '{}'::jsonb,
+              ${hourAgo}, ${hourAgo}, ${hourAgo})`);
+  });
+  return jobId;
+};
+
+describe('ISS-1517: work that stands still is handed to the agent by a timed wake, no one asking', () => {
+  it('hands the stall once as a task no member wrote, and none while nothing stands or once it was handed', async () => {
+    await withKernelMarker(db, (tx) =>
+      tx.execute(sql`UPDATE jobs SET status = 'cancelled' WHERE status IN ('held', 'dispatched')`),
+    );
+    await db.execute(sql`DELETE FROM support_master_asks`);
+    await w.settleWarm();
+    const heard: { from: unknown; text: string }[] = [];
+    w.box.model = async (turn) => {
+      for (const m of turn.messages) heard.push({ from: m.from, text: m.text });
+    };
+    const room = (await roomsHoldingSessions(w.projectId))[0];
+    if (!room) throw new Error('the room holds no session');
+    expect(await wakeOnStalls()).toBe(0);
+    expect(await handStalls(room)).toBe(false);
+
+    await heldJob(45 * 60_000);
+    expect(await wakeOnStalls()).toBe(1);
+    await expect
+      .poll(() => heard.some((m) => m.text.includes('no one asked')), { timeout: 20_000 })
+      .toBe(true);
+    const note = heard.find((m) => m.text.includes('no one asked'));
+    expect(note?.from).toBe('forge');
+    expect(note?.text).toContain('Act first');
+    expect(note?.text).toContain('support.keep_moving { do: redispatch, job, message }');
+    expect(note?.text).toContain('support.ask_owner');
+    expect(note?.text).toContain('never name a master');
+    // the same stall in the same round is handed once, by either door
+    expect(await handStalls(room)).toBe(false);
+    expect(await wakeOnStalls()).toBe(0);
+  });
+});
+
+describe('ISS-1517: a stalled running run can be restarted, refused by name where unsafe', () => {
+  it('restarts a dispatched job whose run reads stuck: the box is asked to stop it and the next attempt is queued', async () => {
+    const job = await runningJob({ stranded: true });
+    const out: Record<string, Out> = {};
+    await sessionDoes('Restart the stuck build', async ({ thread, message }, act) => {
+      out.restart = (await act({
+        action: 'keep_moving',
+        thread,
+        do: 'redispatch',
+        job,
+        message,
+      })) as Out;
+    });
+    expect(out.restart, JSON.stringify(out.restart)).toMatchObject({
+      done: 'redispatch',
+      job,
+      restarted: true,
+    });
+    const [old] = await rows<{ status: string }>(
+      sql`SELECT status FROM jobs WHERE id = ${job}::uuid`,
+    );
+    expect(old?.status).toBe('failed');
+    const next = await rows<{ status: string }>(
+      sql`SELECT status FROM jobs WHERE retry_of = ${job}::uuid`,
+    );
+    expect(next.map((r) => r.status)).toEqual(['queued']);
+  });
+
+  it('refuses a run that reads working, a release job and a job already over, by name, and leaves each as it was', async () => {
+    const working = await runningJob({ stranded: false });
+    const release = await runningJob({ stranded: true, type: 'release_batch' });
+    const outs: Record<string, Out> = {};
+    await sessionDoes('Restart the other builds too', async ({ thread, message }, act) => {
+      const base = { action: 'keep_moving', thread, do: 'redispatch', message };
+      outs.working = (await act({ ...base, job: working })) as Out;
+      outs.release = (await act({ ...base, job: release })) as Out;
+    });
+    expect(refusalCodes(outs.working as Out)).toContain('SUPPORT_MOVE_RUN_NOT_STUCK');
+    expect(refusalCodes(outs.release as Out)).toContain('SUPPORT_MOVE_RUN_IS_RELEASE');
+    const left = await rows<{ status: string }>(
+      sql`SELECT status FROM jobs WHERE id IN (${working}::uuid, ${release}::uuid)`,
+    );
+    expect(left.map((r) => r.status)).toEqual(['dispatched', 'dispatched']);
   });
 });

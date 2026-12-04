@@ -2143,6 +2143,14 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_MOVE_JOB_UNKNOWN",
 	/** The job to put back is not held, so there is nothing to put back (ISS-1516). */
 	"SUPPORT_MOVE_JOB_NOT_HELD",
+	/** The job to restart belongs to no live run of the project now (ISS-1517). */
+	"SUPPORT_MOVE_RUN_NOT_LIVE",
+	/** The run of the job to restart does not read stuck by core's own rule (ISS-1517). */
+	"SUPPORT_MOVE_RUN_NOT_STUCK",
+	/** The job to restart is a release's, whose work is never restarted from chat (ISS-1517). */
+	"SUPPORT_MOVE_RUN_IS_RELEASE",
+	/** The job to restart is already being stopped (ISS-1517). */
+	"SUPPORT_MOVE_RUN_STOPPING",
 	/** A look names an actor its environment's testing profile does not declare (ISS-1386). */
 	"SUPPORT_LOOK_ACTOR_UNKNOWN",
 	/** A reply names a shot no look of this room took in its thread (ISS-1386). */
@@ -2459,6 +2467,10 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_MOVE_CREDENTIAL: 400,
 	SUPPORT_MOVE_JOB_UNKNOWN: 404,
 	SUPPORT_MOVE_JOB_NOT_HELD: 409,
+	SUPPORT_MOVE_RUN_NOT_LIVE: 409,
+	SUPPORT_MOVE_RUN_NOT_STUCK: 409,
+	SUPPORT_MOVE_RUN_IS_RELEASE: 409,
+	SUPPORT_MOVE_RUN_STOPPING: 409,
 	SUPPORT_LOOK_ACTOR_UNKNOWN: 404,
 	SUPPORT_REPLY_SHOT_UNKNOWN: 404,
 	SUPPORT_REMINDER_NO_WEB: 503,

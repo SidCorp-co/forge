@@ -39,6 +39,7 @@ import { roomAccountGrant } from './room-grant.js';
 import { SUPPORT_SESSION_MARKER } from './rooms.js';
 import { tellSlotFilled } from './secret-receipts.js';
 import { tellLinked } from './speaker-link.js';
+import { wakeOnStalls } from './stall-wake.js';
 import { agentSwitchGate } from './switches.js';
 import { fireWaitReminders } from './wait-reminder.js';
 import { warmColdRooms, warmProjectRooms, warmRoomsOfDevice } from './warm.js';
@@ -71,6 +72,8 @@ export async function followSupportResults(): Promise<void> {
   await tellAllResults();
   await tellAllPromises();
   await deliverReleaseNotes();
+  // work that stands still past its threshold goes to the room agent, no one asking (ISS-1517)
+  await wakeOnStalls();
 }
 
 /**
@@ -90,6 +93,7 @@ export {
   noteReleaseShipped,
   recoverLostTurns,
   tellAllResults,
+  wakeOnStalls,
   warmColdRooms,
 };
 

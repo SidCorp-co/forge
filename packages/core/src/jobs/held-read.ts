@@ -47,11 +47,19 @@ export async function listHeldJobs(projectId: string): Promise<HeldJobRead[]> {
 }
 
 /** One job's project, or null where no job has this id: the room's act refuses a job of another project by name. */
-export async function projectOfJob(
-  jobId: string,
-): Promise<{ projectId: string; status: string } | null> {
+export async function projectOfJob(jobId: string): Promise<{
+  projectId: string;
+  status: string;
+  type: string;
+  cancellationRequested: boolean;
+} | null> {
   const [row] = await db
-    .select({ projectId: jobs.projectId, status: jobs.status })
+    .select({
+      projectId: jobs.projectId,
+      status: jobs.status,
+      type: jobs.type,
+      cancellationRequested: jobs.cancellationRequested,
+    })
     .from(jobs)
     .where(eq(jobs.id, jobId))
     .limit(1);

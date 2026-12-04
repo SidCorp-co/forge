@@ -25,6 +25,10 @@ export const SYSTEM_ACT_CARDS = {
         when: 'a head or note hands you `stalls`: work that made no progress past the threshold',
         do: 'act first with support.keep_moving (each stall names its first act), read support.system again, then tell the thread once what state it is in and what you did',
       },
+      {
+        when: 'a thread you were handed lists work that made no progress and no one asked (a timed wake)',
+        do: 'make the acts first, read support.system again, say nothing while the work moves, put what only a person can settle to the decider with support.ask_owner, and tell a room only where a person there waits on it',
+      },
     ],
     practice: [
       'Each call is a fresh read; read again before you give a result, never repeat one you read turns ago.',
@@ -50,9 +54,9 @@ export const SYSTEM_ACT_CARDS = {
       },
       {
         when: 'nothing drives the work while work waits, or a held job stands',
-        do: 'support.keep_moving { do: replace_master } where support.system reads it gone, or { do: redispatch, job, message } with a held job it lists',
+        do: 'support.keep_moving { do: replace_master } where support.system reads it gone, or { do: redispatch, job, message } with a held job it lists, or the job a stall names for a run that stands still (restarted only where the run reads stuck)',
         watch:
-          'refused by name where unsafe: SUPPORT_MOVE_MASTER_SERVES, SUPPORT_MOVE_NOTHING_ADMISSIBLE, SUPPORT_MOVE_NO_BOX, SUPPORT_MOVE_JOB_UNKNOWN, SUPPORT_MOVE_JOB_NOT_HELD; a refusal means nothing was done, so say so',
+          'refused by name where unsafe: SUPPORT_MOVE_MASTER_SERVES, SUPPORT_MOVE_NOTHING_ADMISSIBLE, SUPPORT_MOVE_NO_BOX, SUPPORT_MOVE_JOB_UNKNOWN, SUPPORT_MOVE_JOB_NOT_HELD, SUPPORT_MOVE_RUN_IS_RELEASE, SUPPORT_MOVE_RUN_NOT_LIVE, SUPPORT_MOVE_RUN_NOT_STUCK, SUPPORT_MOVE_RUN_STOPPING; a refusal means nothing was done, so say so',
       },
     ],
     practice: [
