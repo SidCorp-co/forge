@@ -90,6 +90,16 @@ export const ALLOWED: readonly Allowed[] = [
       'the refusals of the doors the case replaced, read by the caller that still held the old shape (a master, the orchestrator or an agent); a room never reads them',
   },
   {
+    file: 'support/master-tell.ts',
+    reason:
+      'the notes a master’s facts and need reach the room’s agent as: teaching for the agent, which says only its own words in the room',
+  },
+  {
+    file: 'support/master-technical-tell.ts',
+    reason:
+      'the need of the owner a master hands the technical thread’s agent, and its refusals, read by the master and the agent; the owner hears the agent’s own post',
+  },
+  {
     file: 'support/master-post.ts',
     reason: 'the master-posts door: its refusals are read by the master that posts, never relayed',
   },

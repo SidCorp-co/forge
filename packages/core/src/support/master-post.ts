@@ -479,7 +479,7 @@ export async function postAsMaster(actor: Actor, input: SupportMasterPostRequest
     // ... but also in a thread it has standing in there (ISS-1439)
     for (const at of shared) {
       if (input.rid && at.room.rid !== input.rid) continue;
-      if (await standingIn(actor.projectId, at.room, input.thread)) {
+      if (await standingIn(at.room, input.thread)) {
         return postInNamedThread(actor, [at], { ...input, thread: input.thread });
       }
     }

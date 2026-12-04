@@ -94,12 +94,12 @@ const RULES = [
   {
     rule: 'master-tells-card-reads-every-brand',
     text: rest('POST /api/projects/:id/support/master-tells'),
-    says: 'read every brand, supplier and the stg data this turn and name each read in the facts',
+    says: 'State what a supplier covers only after reading every brand, supplier and the stg data this turn',
   },
   {
     rule: 'master-tells-card-corrects-a-resolved-case',
     text: rest('POST /api/projects/:id/support/master-tells'),
-    says: 'correct a wrong one here once the case is resolved, else say again in the case',
+    says: 'correct a wrong fact here once the case is resolved, else say again in the case',
   },
 ];
 
