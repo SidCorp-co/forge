@@ -61,16 +61,20 @@ interface Unread {
 
 async function driverPart(projectId: string, now: Date) {
   const standing = await readMasterStanding(projectId);
+  const cases = await casesOwedMaster(projectId, now);
+  // each case waiting on the driver is an owed act too, so `waits` names it and the count has a name behind it
+  const caseWaits = cases
+    .filter((c) => c.why === 'waiting')
+    .map((c) => ({ on: c.id, act: 'answer the case that waits on the driver' }));
   const owes = await readMasterOwedNow(projectId).then(
     (r) => ({
       admissible: r.work.admissible,
       owed: r.work.owed,
       liveChecks: r.work.liveChecks,
-      waits: r.waits.slice(0, MOST),
+      waits: [...r.waits, ...caseWaits].slice(0, MOST),
     }),
     (err: unknown) => ({ unread: whyOf(err) }),
   );
-  const cases = await casesOwedMaster(projectId, now);
   return {
     liveness: LIVENESS[standing.state],
     state: standing.state,

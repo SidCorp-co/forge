@@ -71,6 +71,14 @@ const driverKind = {
   none: 'driver_gone',
 } as const;
 
+/** Whether the work moves now: its driver runs a pass, or a live run of the project is not stuck. */
+async function workMoves(projectId: string): Promise<boolean> {
+  const { state } = await readMasterStanding(projectId);
+  if (state === 'in_pass' || state === 'busy' || state === 'runs_out') return true;
+  const live = await supportLive().listLiveRuns(projectId, 50);
+  return live.items.some((r) => r.stuck.source !== 'stuck');
+}
+
 /**
  * What stands still on the project now, longest first. Each part is read on its own: one that cannot
  * be read is logged and left out, since a stall check never fails the turn it rides on, and the
@@ -116,6 +124,9 @@ export async function stallsOf(projectId: string, now: Date = new Date()): Promi
     );
   });
   await part('cases', async () => {
+    // a case left unanswered while the work itself moves is not a stall: its act would be one more
+    // nudge, said into the same case, and the loop would repeat (FB-924, FB-925)
+    if (await workMoves(projectId)) return [];
     const oldest = (await casesOwedMaster(projectId, now))
       .filter((c) => c.why === 'waiting')
       .sort((a, b) => b.sinceMs - a.sinceMs)[0];

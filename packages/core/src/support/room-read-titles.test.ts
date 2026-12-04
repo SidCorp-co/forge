@@ -121,6 +121,11 @@ function rawReads(file: string, source: string): Raw[] {
 /** Reads reviewed as safe: `at` is a fragment of the line, `why` is what makes it not an agent's words about a record. */
 const RAW_READS: { file: string; at: string; why: string }[] = [
   {
+    file: 'keep-moving.ts',
+    at: 'c.title === title',
+    why: "compared with the title this file itself gave the project's keep-moving case, to find that case: never said to anyone",
+  },
+  {
     file: 'reply-attachments.ts',
     at: 'card.title',
     why: "the agent's own card title or field, shown as the attachment the agent chose: no record's title, scrubbed for the room before it gets here",

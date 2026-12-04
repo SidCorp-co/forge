@@ -11,6 +11,7 @@ import {
   type SupportKeepMovingRequest,
 } from '@forge/contracts/support-system';
 import { containsSecret } from '@forge/observability';
+import { listCases } from '../cases/index.js';
 import {
   projectOfJob,
   RESTART_NEVER_TYPES,
@@ -39,28 +40,52 @@ export const NOT_A_GO =
 /** What the agent is told once an act was made, so it reports the state and not the hand. */
 const REPORT = `Tell the thread, in your own voice, what you did and the outcome, once, when it is done (a person in a users' room hears nothing midway: a reaction, or one received line); ${NEVER_NAME_THE_HAND}, say sorry once at most and blame no one. Read support.system again before you give a result.`;
 
-/** Nudge the project's driver, or hand it a decision: one case waiting on its master, which wakes it at once and is read first. */
+/** The title of the one case a project's keep-moving nudges and decisions are said in. */
+const keepMovingTitle = (slug: string) => `Keep ${slug}'s work moving`;
+
+/**
+ * Nudge the project's driver, or hand it a decision: said in the project's one open keep-moving case
+ * where one stands (the driver takes it as a new message, and the owed count does not grow), else in a
+ * new one waiting on its master, which wakes it at once and is read first.
+ */
 async function ask(
   room: RoomRow,
   input: SupportKeepMovingRequest,
-  project: { slug: string },
+  project: { id: string; slug: string },
   question: string,
 ) {
-  const opened = await caseAct(room, {
-    action: 'case_say',
-    project: project.slug,
-    title: `Keep ${project.slug}'s work moving`,
-    body: `In thread ${input.thread}: ${question}`,
-    waitOn: { role: 'master' },
-  });
+  const title = keepMovingTitle(project.slug);
+  const standing = (await listCases(project.id, { states: ['open', 'waiting'] })).find(
+    (c) => c.title === title,
+  );
+  const body = `In thread ${input.thread}: ${question}`;
+  // a case already waiting on the master takes the message in its log: only that seat's say moves it
+  const holds = standing?.waitingOn?.role === 'master';
+  const wait = { waitOn: { role: 'master' as const } };
+  const opened = await caseAct(
+    room,
+    standing
+      ? {
+          action: 'case_say',
+          project: project.slug,
+          case: standing.id,
+          body,
+          ...(holds ? {} : wait),
+        }
+      : { action: 'case_say', project: project.slug, title, body, ...wait },
+  );
   if (!opened.ok) return opened;
   return {
     ok: true as const,
     value: {
       done: input.do,
       project: project.slug,
-      case: (opened.value as { id: string }).id,
-      next: `Nothing was posted. The driver of the work was woken now and takes this case before other work; read it with support.case_read. ${REPORT}`,
+      case: standing ? standing.id : (opened.value as { id: string }).id,
+      next: `Nothing was posted. ${
+        holds
+          ? 'Your message is in the case the driver of the work already holds, and it reads it first'
+          : 'The driver of the work was woken now and takes this case before other work'
+      }; read it with support.case_read. ${REPORT}`,
     },
   };
 }
@@ -123,7 +148,7 @@ async function restartStalled(
     return no(
       'SUPPORT_MOVE_RUN_IS_RELEASE',
       '/job',
-      `${input.job} is a ${job.type} job, and a release's work is never sent again from chat: a deploy half made is not safe to run twice. Nothing was done. Say so, and put the question to the project's decider with support.raise_owed`,
+      `${input.job} is a ${job.type} job, and a release's work is never sent again from chat: a deploy half made is not safe to run twice. Nothing was done. Say so, and put the question to the project's decider with support.case_say waiting on the owner`,
     );
   }
   if (job.cancellationRequested) {

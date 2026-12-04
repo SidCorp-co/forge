@@ -377,6 +377,35 @@ describe('ISS-1516: the agent keeps the work moving, each act refused by name wh
   });
 });
 
+describe('FB-924, FB-925: a nudge is said in the keep-moving case that stands', () => {
+  // ISS-1577 extra fix (FB-924, FB-925): each nudge opened a case of its own, so the owed count the
+  // nudge was meant to clear grew with it; a nudge on an open keep-moving case is said in that case
+  it('says a second nudge in the keep-moving case that stands, and opens no second case', async () => {
+    const before = await asksCount();
+    const outs: Out[] = [];
+    await sessionDoes('Is the sync work moving yet?', async ({ thread }, act) => {
+      for (const text of ['Still waiting on the sync work.', 'Say what blocks the sync work.']) {
+        outs.push((await act({ action: 'keep_moving', thread, do: 'nudge', text })) as Out);
+      }
+    });
+    for (const out of outs) expect(out, JSON.stringify(out)).toMatchObject({ done: 'nudge' });
+    expect(await asksCount()).toBe(before);
+    expect(new Set(outs.map((o) => o.case)).size).toBe(1);
+    const [log] = await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM case_messages WHERE case_id = ${String(outs[0]?.case)}::uuid AND body LIKE '%Keep this work moving: Say what blocks%'`,
+    );
+    expect(log?.n).toBe(1);
+    // the case the count holds is named in `owes.waits`, not left a bare number
+    let read: Out = {};
+    await sessionDoes('Is it all named now?', async (_m, act) => {
+      read = (await act({ action: 'system' })) as Out;
+    });
+    const owes = ((read.structuredContent ?? read) as { master: { owes: { waits: unknown[] } } })
+      .master.owes;
+    expect(JSON.stringify(owes.waits)).toContain('answer the case that waits on the driver');
+  });
+});
+
 /** A dispatched job of a run the idle sweep marked stranded, so core's own rule reads the run stuck (or, with `stranded` false, working). */
 const runningJob = async (opts: { stranded: boolean; type?: string }): Promise<string> => {
   const issue = await createTestIssue(w.projectId, w.ownerId, nextSeq++, {

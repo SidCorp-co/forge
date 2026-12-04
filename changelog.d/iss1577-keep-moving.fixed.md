@@ -1,0 +1,1 @@
+**A nudge to a project's driver no longer opens a case each time.** It is said in the keep-moving case that stands, a case left unanswered while the work moves is not a stall, and `support.system` names each case an owed act waits on.
