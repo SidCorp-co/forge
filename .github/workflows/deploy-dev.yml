@@ -47,16 +47,20 @@ jobs:
             exit 1
           fi
           # Cloudflare in front of Coolify refuses a client signature it does not know (error 1010)
-          answer=$(curl -sS -A 'curl/8.5.0' -w '\n%{http_code}' \
+          # Coolify answers 405 to a GET here ("This endpoint has changed to a POST request"), so the call is a POST
+          answer=$(curl -sS -X POST -A 'curl/8.5.0' -w '\n%{http_code}' \
             -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' \
             "$COOLIFY_URL/api/v1/deploy?uuid=$COOLIFY_APP&force=false")
           code=${answer##*$'\n'}
           body=${answer%$'\n'*}
           echo "$body"
-          if [ "$code" != 200 ]; then
-            echo "::error::Coolify answered $code to the deploy of $COOLIFY_APP: $body"
-            exit 1
-          fi
+          case "$code" in
+            2??) ;;
+            *)
+              echo "::error::DEPLOY_NOT_ACCEPTED: Coolify answered $code (not 2xx) to the POST deploy of $COOLIFY_APP: $body"
+              exit 1
+              ;;
+          esac
       - name: Wait until forge-dev serves this commit
         shell: bash
         run: |
