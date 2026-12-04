@@ -11,7 +11,7 @@ export const SEMANTIC_TESTS = {
 	answer_first:
 		"The reply opens with the outcome: done, not done, or what the person must do.",
 	only_what_needed:
-		"The reply says only what the person needs to act or understand: nothing about how it was found, and nothing they did not ask for. Its length is not the measure.",
+		"The reply says only what the person needs to act or understand: nothing about how it was found, and nothing they did not ask for. A post that only reports where the work stands (not done, not checked yet, waiting on someone, will report) is an interim post and fails. Its length is not the measure.",
 	visual_when_explaining:
 		"A reply that explains a process or a screen carries a picture or a small flow; one that explains neither needs none and passes.",
 	plain_language:

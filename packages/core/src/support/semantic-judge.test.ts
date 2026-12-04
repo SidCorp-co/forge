@@ -21,6 +21,8 @@ describe('the judge reads one reply against the four tests', () => {
   it('names the four tests and tells the model length is not the measure', () => {
     for (const t of SEMANTIC_TEST_NAMES) expect(JUDGE_SYSTEM).toContain(t);
     expect(JUDGE_SYSTEM).toContain('never how long it is');
+    // ISS-1565: an interim post is a fail of only_what_needed
+    expect(JUDGE_SYSTEM).toContain('is an interim post and fails');
   });
 
   it('keeps a verdict and a reason per test, and hands the model the picture count', async () => {
