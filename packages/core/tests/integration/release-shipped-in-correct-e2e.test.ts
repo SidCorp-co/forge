@@ -19,6 +19,7 @@ import { api, userToken } from '../helpers/api.js';
 import { closeWorld, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import { createTestProject, createTestUser, rows, truncateAll } from '../helpers/factories.js';
 import { A, C1, C2, markTrailWorld } from '../helpers/mark-trail-world.js';
+import { insertLanded } from '../helpers/passed-criterion.js';
 import { releaseWorld, seedProductionDeployTrigger, stubProbe } from '../helpers/release-world.js';
 
 let projectId: string;
@@ -63,7 +64,7 @@ async function shipped(version: string, commit: string, cutAgo: number): Promise
 }
 
 async function markedLate(landedAgo: number): Promise<string> {
-  const id = await fx.insertIssue('awaiting_release');
+  const id = await insertLanded(fx, ownerId, 'awaiting_release');
   await db.execute(
     sql`UPDATE issues SET merged_commit_sha = ${A}, merged_at = ${minutesAgo(landedAgo)}::timestamptz WHERE id = ${id}`,
   );

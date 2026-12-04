@@ -22,6 +22,7 @@ import {
   seedIssueStatus,
   truncateAll,
 } from '../helpers/factories.js';
+import { givePassedCriterion } from '../helpers/passed-criterion.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 
 const merged = new Map<number, string>();
@@ -106,6 +107,7 @@ async function issue(seq: number, status: string, stamp = false): Promise<string
             ${JSON.stringify(NOTE)}::jsonb)
   `);
   if (stamp) await db.execute(sql`UPDATE issues SET merged_at = now() WHERE id = ${id}`);
+  if (status === 'awaiting_release') await givePassedCriterion(id, world.ownerId);
   await seedIssueStatus(id, status);
   return id;
 }
@@ -351,6 +353,8 @@ describe('BC-3: a reopen supersedes the local merge stamp, and the merge records
     expect(event?.payload.before.mergedAt).not.toBeNull();
 
     await seedIssueStatus(closed, 'in_progress');
+    // a pass recorded after the reopen: an earlier one is void, so the release's close needs this one
+    await givePassedCriterion(closed, world.ownerId);
     const waiting = await api(world.token, 'POST', `/api/issues/${closed}/transition`, {
       toStatus: 'awaiting_release',
     });

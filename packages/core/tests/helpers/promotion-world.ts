@@ -14,6 +14,7 @@ import {
   seedIssueStatus,
   truncateAll,
 } from './factories.js';
+import { givePassedCriterion } from './passed-criterion.js';
 import { seedProjectDocument } from './release-world.js';
 
 export const STG = 'release/stg';
@@ -84,6 +85,7 @@ export async function landedIssues(shas: readonly string[] = LANDED, after = 0):
                           merged_at, merged_commit_sha, merged_target)
       VALUES (${id}, ${world.projectId}, ${after + n + 1}, ${`issue ${after + n + 1}`}, 'in_progress', ${world.ownerId},
               ${JSON.stringify(NOTE)}::jsonb, now() - interval '1 hour', ${sha}, ${STG})`);
+    await givePassedCriterion(id, world.ownerId);
     await seedIssueStatus(id, 'awaiting_release');
     ids.push(id);
   }

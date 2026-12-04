@@ -17,6 +17,7 @@ import {
   seedIssueStatus,
   truncateAll,
 } from './factories.js';
+import { givePassedCriterion } from './passed-criterion.js';
 import { headShas, heads, mergeMessage, messages, resetPlanted } from './planted-gitlab-merges.js';
 import { seedProjectDocument } from './release-world.js';
 
@@ -74,6 +75,7 @@ export async function issue(seq: number, status: string, stamp = false): Promise
             ${JSON.stringify(NOTE)}::jsonb)
   `);
   if (stamp) await db.execute(sql`UPDATE issues SET merged_at = now() WHERE id = ${id}`);
+  if (status === 'awaiting_release') await givePassedCriterion(id, world.ownerId);
   await seedIssueStatus(id, status);
   return id;
 }

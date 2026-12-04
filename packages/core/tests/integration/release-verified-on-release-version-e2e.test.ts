@@ -42,7 +42,15 @@ import {
   statusOf,
   world,
 } from '../helpers/landed-world.js';
+import { passCriterionOne } from '../helpers/passed-criterion.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
+
+/** A roster filler: one criterion with a commit-judged pass, so the release's close accepts it (ISS-1583). */
+async function filler(seq: number): Promise<string> {
+  const id = await landedIssue(seq, F4, ['The filler change holds']);
+  await passCriterionOne(id, world.ownerId);
+  return id;
+}
 
 const reads = vi.hoisted(() => ({ n: 0 }));
 
@@ -112,7 +120,7 @@ describe('a release reads the criteria of the issues it carries, judged on a rel
     ]);
     await traced(req, iss1, 1, { 1: 'BC-1', 2: 'BC-2' });
     await recordRelease([iss1], '0.75.0');
-    await recordRelease([await landedIssue(2, F4, [])], '0.76.0');
+    await recordRelease([await filler(2)], '0.76.0');
     for (const n of [1, 2]) {
       await ok(
         api(world.token, 'POST', `/api/issues/${iss1}/verdicts`, {
@@ -124,12 +132,13 @@ describe('a release reads the criteria of the issues it carries, judged on a rel
         }),
       );
     }
-    await recordRelease([await landedIssue(3, F4, [])], '0.78.0');
+    await recordRelease([await filler(3)], '0.78.0');
 
     // 0.76.0 and the live 0.78.0 carry 0.75.0, but not ISS-1 on their own rosters: none of its criteria
+    // (the one criterion each counts is its own filler's)
     for (const version of ['0.76.0', '0.78.0']) {
       const release = await releaseOf(version);
-      expect(release.criteria, version).toMatchObject({ proven: 0, total: 0 });
+      expect(release.criteria, version).toMatchObject({ proven: 1, total: 1 });
       expect(release.issueCriteria.map((i) => i.key)).not.toContain('ISS-1');
     }
 
@@ -235,7 +244,7 @@ describe('a release reads the criteria of the issues it carries, judged on a rel
         }),
       );
     for (const n of [1, 2]) await judge(n, 'pass', '0.77.0');
-    await recordRelease([await landedIssue(60, F4, [])], '0.78.0');
+    await recordRelease([await filler(60)], '0.78.0');
     const failed = await judge(1, 'fail', '0.78.0');
     // the fail-reopen consumer, as `verdict.recorded` runs it
     await reopenOnFail({
@@ -257,9 +266,11 @@ describe('a release reads the criteria of the issues it carries, judged on a rel
     const iss = shipped.issueCriteria.find((i) => i.key === 'ISS-59');
     expect(iss?.criteria.map((c) => c.identity)).toEqual(['release 0.78.0', 'release 0.77.0']);
     // 0.78.0 and a later release carry 0.77.0, not ISS-59 on their own rosters: none of its criteria
-    await recordRelease([await landedIssue(61, F4, [])], '0.79.0');
+    await recordRelease([await filler(61)], '0.79.0');
     for (const version of ['0.78.0', '0.79.0']) {
-      expect((await releaseOf(version)).criteria, version).toMatchObject({ total: 0 });
+      const release = await releaseOf(version);
+      expect(release.criteria, version).toMatchObject({ total: 1 });
+      expect(release.issueCriteria.map((i) => i.key)).not.toContain('ISS-59');
     }
 
     // the release that ships the fix judges it anew: the void holds there
