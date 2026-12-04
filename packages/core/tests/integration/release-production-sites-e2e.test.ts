@@ -118,8 +118,11 @@ const call = async (method: 'GET' | 'POST', path: string, body?: unknown) => {
   return res.body as Doc;
 };
 
+/** An issue at the gate whose one live criterion passed at its commit, so a release closes it (ISS-1583). */
+const judged = () => fx.judgedRow(COMMIT, new Date(Date.now() - 60_000).toISOString());
+
 async function cut(): Promise<{ runId: string; version: string; issueId: string }> {
-  const issueId = await fx.insertIssue();
+  const issueId = await judged();
   const { runId, version } = await fx.claim([issueId]);
   return { runId, version: String(version), issueId };
 }
@@ -284,7 +287,7 @@ describe('a release over a production of two sites (ISS-1077)', () => {
   });
 
   it('a release recorded by hand over two sites names each, or is refused by the one it leaves out', async () => {
-    const issueId = await fx.insertIssue();
+    const issueId = await judged();
     const body = {
       issueIds: [issueId],
       version: '1.4.0',
@@ -373,7 +376,7 @@ describe('a production whose sites are deployed outside Forge (ISS-1139)', () =>
   });
 
   it('refuses a record leaving a site out, naming it as deployed outside Forge, then ships naming each', async () => {
-    const issueId = await fx.insertIssue();
+    const issueId = await judged();
     const body = {
       issueIds: [issueId],
       version: '2.1.0',

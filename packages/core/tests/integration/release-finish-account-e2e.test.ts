@@ -85,8 +85,11 @@ beforeEach(async () => {
 const send = (method: 'GET' | 'POST', path: string, body?: unknown) =>
   api(token, method, `/api/projects/${projectId}${path}`, body);
 
+/** An issue at the gate whose one live criterion passed at its commit, so a release closes it (ISS-1583). */
+const judged = () => fx.judgedRow(COMMIT, new Date(Date.now() - 60_000).toISOString());
+
 async function cut(): Promise<{ runId: string; version: string; issueId: string }> {
-  const issueId = await fx.insertIssue();
+  const issueId = await judged();
   const { runId, version } = await fx.claim([issueId]);
   return { runId, version: String(version), issueId };
 }
@@ -129,7 +132,7 @@ describe('a release run’s account goes on its finish and shows on its page (IS
   });
 
   it('shows the account a release recorded by hand took, in the same place', async () => {
-    const issueId = await fx.insertIssue();
+    const issueId = await judged();
     const account = 'Deployed 1.4.0 through the integration and watched /api/version report it.';
     const res = await send('POST', '/release-records', {
       issueIds: [issueId],

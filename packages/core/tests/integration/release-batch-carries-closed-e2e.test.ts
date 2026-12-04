@@ -44,11 +44,9 @@ afterAll(async () => {
   await closeWorld();
 });
 
-/** An issue landed and at the gate, its merge naming a commit. */
+/** An issue landed and at the gate, its merge naming a commit, its one live criterion judged pass there (ISS-1583). */
 async function atGate(): Promise<string> {
-  const id = await fx.insertIssue('awaiting_release');
-  await rows(sql`UPDATE issues SET merged_commit_sha = ${'cd34'.repeat(10)} WHERE id = ${id}`);
-  return id;
+  return fx.judgedRow('cd34'.repeat(10), new Date(Date.now() - 60_000).toISOString());
 }
 
 /** Closed met in scope by a project admin, no release carrying it. */

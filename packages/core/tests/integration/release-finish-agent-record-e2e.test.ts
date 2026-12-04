@@ -77,8 +77,9 @@ async function runOf(runId: string) {
 describe("a batch's finish closes on its agent's record (ISS-851)", () => {
   it('closes the roster where production declares a source probe, reading none', async () => {
     await fx.declareProduction({ baseUrl: 'http://coolify.invalid', targets: [] }, 'source');
-    const a = await fx.insertIssue('awaiting_release');
-    const b = await fx.insertIssue('awaiting_release');
+    // each closes on one live criterion judged pass at its commit (ISS-1583)
+    const a = await fx.judgedRow('c0'.repeat(20), new Date(Date.now() - 60_000).toISOString());
+    const b = await fx.judgedRow('c0'.repeat(20), new Date(Date.now() - 60_000).toISOString());
     const { runId, verification } = await fx.claim([a, b]);
     expect(verification).toBe('recorded');
 
@@ -96,7 +97,7 @@ describe("a batch's finish closes on its agent's record (ISS-851)", () => {
 
   it('closes the roster where production declares no probe, reading no deployment record', async () => {
     await fx.declareProduction({ baseUrl: 'http://coolify.invalid', targets: [] }, 'none');
-    const issue = await fx.insertIssue('awaiting_release');
+    const issue = await fx.judgedRow('c0'.repeat(20), new Date(Date.now() - 60_000).toISOString());
     const { runId } = await fx.claim([issue]);
 
     const result = await finishReleaseBatch(runId, actor());

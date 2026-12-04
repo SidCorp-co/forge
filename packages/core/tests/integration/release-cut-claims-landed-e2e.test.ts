@@ -96,11 +96,8 @@ async function shipped(version: string, commit: string, cutAgo: number): Promise
 
 /** An issue at the gate that landed `landedAgo` minutes ago; its mark is written separately. */
 async function landed(landedAgo: number): Promise<string> {
-  const id = await fx.insertIssue('awaiting_release');
-  await db.execute(
-    sql`UPDATE issues SET merged_commit_sha = ${A}, merged_at = ${minutesAgo(landedAgo)}::timestamptz WHERE id = ${id}`,
-  );
-  return id;
+  // its one live criterion passed at its commit, so a release closes it (ISS-1583)
+  return fx.judgedRow(A, minutesAgo(landedAgo));
 }
 
 /** The mark on `id`, written `ago` minutes ago. */

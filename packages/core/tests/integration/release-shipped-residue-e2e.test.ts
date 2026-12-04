@@ -19,8 +19,10 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { insertComment } from '../../src/comments/service.js';
 import { db } from '../../src/db/client.js';
 import { applyPullRequestEvent } from '../../src/integrations/source-host/projection.js';
+import { replaceCriteria } from '../../src/issues/criteria/service.js';
 import { askQuestion } from '../../src/questions/index.js';
 import { api, userToken } from '../helpers/api.js';
 import { closeWorld, settleOutbox, startQueue, testEnv } from '../helpers/ecosystem-world.js';
@@ -31,7 +33,7 @@ import {
   seedIssueStatus,
   truncateAll,
 } from '../helpers/factories.js';
-import { seedProjectDocument } from '../helpers/release-world.js';
+import { seedProjectDocument, verdictComment } from '../helpers/release-world.js';
 
 vi.mock('../../src/integrations/source-host/resolve.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/integrations/source-host/resolve.js')>()),
@@ -106,6 +108,21 @@ async function landedIssues(n: number): Promise<string[]> {
                           merged_at, merged_commit_sha, merged_target)
       VALUES (${id}, ${world.projectId}, ${i}, ${`issue ${i}`}, 'in_progress', ${world.ownerId},
               ${JSON.stringify(NOTE)}::jsonb, now() - interval '1 hour', ${`${i}`.padStart(40, 'd')}, ${STG})`);
+    // one live criterion, judged pass at its commit, so a release closes it (ISS-1583)
+    const commit = `${i}`.padStart(40, 'd');
+    await replaceCriteria(id, [{ n: 1, statement: 'the writer keeps the column' }]);
+    await db.execute(sql`
+      INSERT INTO issue_attachments (id, issue_id, uploader_id, name, path, mime, size)
+      VALUES (${randomUUID()}, ${id}, ${world.ownerId}, 'judge.txt', ${`uploads/${id}`}, 'text/plain', 64)`);
+    await insertComment({
+      issueId: id,
+      authorId: world.ownerId,
+      authorDeviceId: null,
+      body: verdictComment([
+        ['criterion: 1', 'verdict: pass', `commit: ${commit}`, 'evidence: judge.txt'].join('\n'),
+      ]),
+      parentId: null,
+    });
     await seedIssueStatus(id, 'awaiting_release');
     ids.push(id);
   }
