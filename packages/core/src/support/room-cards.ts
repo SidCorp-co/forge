@@ -224,6 +224,11 @@ export const ROOM_ACT_CARDS = {
         when: 'Forge refuses an act, or your role does not hold it',
         do: 'send the act with support.ask_master (a grant you need goes to support.technical); a refusal is a problem to solve, never a line to repeat',
       },
+      {
+        when: 'a read is blocked, a permission is missing or no doc is in your sources',
+        do: 'search the thread and your kept notes first (support.thread, support.search), then ask with support.ask_master what to read, call or grant: it reaches deeper than you; “cannot” is said only after that ask came back unable',
+        watch: 'never “please look it up yourself” to the person, and never a post that you cannot reach it',
+      },
     ],
     practice: [
       'Say in the question what to do, so it can be acted on at once.',

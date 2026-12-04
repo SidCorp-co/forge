@@ -150,6 +150,7 @@ const run = (
     cases: async () => ({ perCase: [], questions: 0, readable: 0, readableCases: [] }),
     records: async () => [],
     ideas: async () => [],
+    blocked: async () => [],
     handIdeas: async () => 0,
     ruleCheck: async () => ruleLedgerCheck([]),
     store: m.store,

@@ -1,0 +1,146 @@
+// @direct-test-of packages/core/src/support/blocked-read-replies.ts
+// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// ISS-1561 (owner ruling 2026-12-04, REQ-117): a room agent that answers "cannot / look it up yourself"
+// after one blocked read, without asking its master, is planted as synthetic replies and seen red naming
+// its rule; the text that teaches the other way is pinned sentence by sentence. The replay reads reply
+// records, which hold no search of a thread, so that sentence is pinned in the served text, not measured.
+
+import { ruleLedgerCheck } from '@forge/contracts/rule-card';
+import { describe, expect, it } from 'vitest';
+import { servedGuideBody } from '../guides/index.js';
+import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.js';
+import { provideDoorCatalog } from '../lib/door-catalog.js';
+import { servedDoorCatalog } from '../mcp/door-catalog.js';
+import { actCard } from './act-cards.js';
+import {
+  BLOCKED_READ_RULE,
+  type BlockedReadTurn,
+  blockedReadFindings,
+  saysCannot,
+} from './blocked-read-replies.js';
+import { type DailyBarsDeps, runDailyBars } from './reply-bars-daily.js';
+
+provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
+const flat = (s: string) => s.split(/\s+/).join(' ');
+
+const turn = (over: Partial<BlockedReadTurn> = {}): BlockedReadTurn => ({
+  room: 'room-a',
+  text: 'I could not open the vendor site or its docs, blocked from my machine; the project sources hold no doc on it; please look it up yourself.',
+  tools: ['read'],
+  masterAnswered: false,
+  ...over,
+});
+
+describe('a "cannot" after one blocked read with no ask of the master is named', () => {
+  it('planted: the synthetic reply goes red naming its room and rule', () => {
+    expect(blockedReadFindings([turn()])).toEqual([
+      expect.objectContaining({ room: 'room-a', rule: BLOCKED_READ_RULE }),
+    ]);
+  });
+
+  it('holds where the turn asked the master, or a master answer reached the thread first', () => {
+    expect(blockedReadFindings([turn({ tools: ['read', 'ask_master'] })])).toEqual([]);
+    expect(blockedReadFindings([turn({ masterAnswered: true })])).toEqual([]);
+  });
+
+  it('holds for a reply that says no such thing, and counts one finding per room', () => {
+    expect(blockedReadFindings([turn({ text: 'The export has the size column again.' })])).toEqual(
+      [],
+    );
+    const two = blockedReadFindings([turn(), turn(), turn({ room: 'room-b' })]);
+    expect(two.map((f) => f.room)).toEqual(['room-a', 'room-b']);
+    expect(two[0]?.detail).toMatch(/^2 reply/);
+  });
+
+  it('reads the same words in Vietnamese', () => {
+    expect(saysCannot('Mình không mở được trang đó, bạn tự tra giúp nhé.')).toBe(true); // i18n-allow: Vietnamese room text
+    expect(saysCannot('Đã có tài khoản test cho PGPrints.')).toBe(false); // i18n-allow: Vietnamese room text
+  });
+
+  it('is observed in the daily run and a repeat reopens nothing', async () => {
+    const rows: { room: string; rule: string; day: string }[] = [];
+    const reopened: string[] = [];
+    const run = (day: number) =>
+      runDailyBars({
+        now: () => new Date(Date.UTC(2026, 11, day, 12)),
+        projects: async () => ['p1'],
+        rooms: async () => [],
+        cases: async () => ({ perCase: [], questions: 0, readable: 0, readableCases: [] }),
+        records: async () => [],
+        ideas: async () => [],
+        handIdeas: async () => 0,
+        ruleCheck: async () => ruleLedgerCheck([]),
+        debt: async () => ({ total: 0 }) as never,
+        blocked: async () => [turn()],
+        owners: async () => ['issue-a'],
+        reopen: async ({ issueId }) => {
+          reopened.push(issueId);
+          return 'reopened';
+        },
+        store: {
+          exists: async (p) =>
+            rows.some((r) => r.room === p.room && r.rule === p.rule && r.day === p.day),
+          brokeBefore: async (p) =>
+            rows.some((r) => r.room === p.room && r.rule === p.rule && r.day < p.day),
+          save: async (p) => void rows.push(p),
+        },
+      } satisfies DailyBarsDeps);
+    const first = await run(3);
+    expect(first.breaches.map((b) => [b.room, b.rule, b.stage])).toEqual([
+      ['room-a', BLOCKED_READ_RULE, 'observed'],
+    ]);
+    const second = await run(5);
+    expect(second.breaches.map((b) => b.stage)).toEqual(['observed']);
+    expect(reopened).toEqual([]);
+  });
+});
+
+const GUIDE = flat(servedGuideBody(ROOM_AGENT_GUIDE));
+const cardText = (act: Parameters<typeof actCard>[0]) => flat(JSON.stringify(actCard(act)));
+
+// each sentence the room agent follows, pinned: removing one turns its test red
+describe('the room agent is taught to work a blocked read with its master before it answers', () => {
+  it('a blocked read, a missing permission or no doc in its sources is a reason to ask the master', () => {
+    expect(GUIDE).toContain(
+      'A blocked or refused read, a missing permission and "no doc in my sources" are reasons to call support.ask_master, never an answer',
+    );
+    expect(GUIDE).toContain(
+      'it reaches deeper than your tools (wider tools, a browser, the checkout, readable profiles, its earlier research)',
+    );
+  });
+
+  it('before asking anyone, it searches the thread history and its kept notes', () => {
+    expect(GUIDE).toContain(
+      "Before you ask anyone, search this thread's own history and your kept notes for the same subject (support.thread, support.search)",
+    );
+  });
+
+  it('a "cannot" is a worked conclusion, said after the master also could not', () => {
+    expect(GUIDE).toContain(
+      'A "cannot" reply is a worked conclusion: it follows a support.ask_master round on that need that came back unable',
+    );
+  });
+
+  it('then ONE choice with a recommendation goes to the technical thread, never "look it up yourself" to the person', () => {
+    expect(GUIDE).toContain(
+      "raise ONE short choice with your recommendation in the project's technical thread (support.raise_owed, support.technical)",
+    );
+    expect(GUIDE).toContain(
+      'never tell the person in the room to look it up themselves',
+    );
+  });
+
+  it('one post per turn, an acknowledgement is a reaction', () => {
+    expect(GUIDE).toContain('One post per turn; an acknowledgement is a reaction (support.react)');
+  });
+
+  it('the cards a blocked agent reads say the same, and not "say you cannot" alone', () => {
+    expect(cardText('ask_master')).toContain(
+      'a read is blocked, a permission is missing or no doc is in your sources',
+    );
+    expect(cardText('reply')).toContain(
+      'where you cannot look or read, ask with support.ask_master first, then one line naming what is missing',
+    );
+    expect(cardText('look')).toContain('ask with support.ask_master to look or to grant it first');
+  });
+});

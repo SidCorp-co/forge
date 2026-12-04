@@ -30,6 +30,12 @@ import {
   type UnlinkedIdea,
   workingDayCutoff,
 } from './owner-ideas.js';
+import {
+  BLOCKED_READ_RULE,
+  type BlockedReadTurn,
+  blockedReadFindings,
+  readBlockedReadTurns,
+} from './blocked-read-replies.js';
 import { type ProductDebt, productDebtBreach } from './product-debt.js';
 import { readProductDebt } from './product-debt-read.js';
 import {
@@ -63,7 +69,8 @@ export type DailyRule =
   | 'product_debt'
   | typeof QUOTE_RULE
   | typeof IDEA_RULE
-  | typeof RULE_CARD_RULE;
+  | typeof RULE_CARD_RULE
+  | typeof BLOCKED_READ_RULE;
 /**
  * The rules that observe and warn and never send an issue back, a repeat included (ISS-1541): product
  * debt is owed work the room agent is handed (ISS-1544), not a reply bar.
@@ -73,6 +80,7 @@ const OBSERVE_ONLY: ReadonlySet<DailyRule> = new Set<DailyRule>([
   'owner_idea_unlinked',
   'product_debt',
   RULE_CARD_RULE,
+  BLOCKED_READ_RULE,
 ]);
 export interface DailyBreach {
   room: string;
@@ -128,6 +136,8 @@ export interface DailyBarsDeps {
   ideas?: (projectId: string, from: Date, before: Date) => Promise<UnlinkedIdea[]>;
   /** Hands the agent each owed idea in its thread. */
   handIdeas?: (ideas: readonly UnlinkedIdea[]) => Promise<number>;
+  /** The replies of the day with their turn's tools (ISS-1561): a "cannot" with no ask of the master, observed. */
+  blocked?: (projectId: string, since: Date, until: Date) => Promise<BlockedReadTurn[]>;
   store?: BarDayStore;
   /** The project's rules with no spec card (ISS-1539): one finding each, observed, never a refusal. */
   ruleCheck?: typeof readRuleLedgerCheck;
@@ -258,6 +268,9 @@ export async function runDailyBars(deps: DailyBarsDeps = {}): Promise<DailyBarsO
         ...(debt ? [debt] : []),
         ...(quoted ? [quoted] : []),
         ...ideaFindings(ideas),
+        ...blockedReadFindings(
+          await (deps.blocked ?? readBlockedReadTurns)(projectId, since, until),
+        ),
         ...ruleCardFindings(await (deps.ruleCheck ?? readRuleLedgerCheck)(projectId)),
       ];
       if (ideas.length > 0) await (deps.handIdeas ?? handIdeasOwed)(ideas);
