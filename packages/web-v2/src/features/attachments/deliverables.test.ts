@@ -1,4 +1,3 @@
-// @direct-test-of ./deliverables.ts
 import { describe, expect, it } from "vitest";
 import { type DeliverableRow, galleryOf, kindOf, optionOf, sideOf, viewerFiles } from "./deliverables";
 

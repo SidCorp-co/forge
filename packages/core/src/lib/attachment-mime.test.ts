@@ -1,4 +1,3 @@
-// @direct-test-of ./attachment-mime.ts
 import { describe, expect, it } from 'vitest';
 import { mimeFromName, resolveAttachmentMime } from './attachment-mime.js';
 

@@ -605,12 +605,12 @@
     "issues.stateLine.done": "Done.",
     "issues.stateLine.answer": "Waiting on a person's answer.",
     "issues.stateLine.stuck": "Stuck.",
-    "issues.stateLine.reviewFiles": "Ready to review. Files are below.",
+    "issues.stateLine.reviewFiles": "Ready to review, files below.",
     "issues.stateLine.review": "Ready to review.",
-    "issues.stateLine.built": "Built, waiting for release. Nothing to do.",
-    "issues.stateLine.paused": "Paused. Nothing to do.",
-    "issues.stateLine.queued": "Queued. Nothing to do.",
-    "issues.stateLine.moving": "Being worked on. Nothing to do.",
+    "issues.stateLine.built": "Built, waiting for release, nothing to do.",
+    "issues.stateLine.paused": "Paused, nothing to do.",
+    "issues.stateLine.queued": "Queued, nothing to do.",
+    "issues.stateLine.moving": "Being worked on, nothing to do.",
     "issues.stateLine.readyToReview": "Ready to review"
   }
 }
