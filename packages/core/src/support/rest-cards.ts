@@ -10,13 +10,14 @@ import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 
 export const SUPPORT_REST_CARDS = {
   'POST /api/projects/:id/support/master-posts': {
-    purpose: 'Posts a result in a chat room as the room’s bot, in the master’s own words.',
+    purpose:
+      'Posts a named report (a release line, a check, the daily review) in a room only the team reads, as the room’s bot, in the master’s own words.',
     situations: [
       {
-        when: 'a room only the team reads should hear a result or a release line',
-        do: 'post it in the thread, naming rid and thread from the rooms read',
+        when: 'a room should hear a result, an answer or a need of the owner’s',
+        do: 'hand its bot the facts with `POST …/master-tells` (a need of the owner’s: `POST …/technical-needs`): the room’s agent is the one voice and tells it in one post',
         watch:
-          'a room its users read gets no words or files of yours, in any thread: it is refused SUPPORT_MASTER_POST_USERS_ROOM; hand its bot the facts (`POST …/master-tells`)',
+          'words naming no `report` are refused SUPPORT_MASTER_POST_NOT_A_REPORT in any room, and a room its users read refuses even a report: SUPPORT_MASTER_POST_USERS_ROOM',
       },
       {
         when: 'you name no thread',
@@ -31,13 +32,9 @@ export const SUPPORT_REST_CARDS = {
           'the cover and shots are the judges’ marks; pick no file of your own; a post naming `attachments` here is refused SUPPORT_MASTER_POST_FILE',
       },
       {
-        when: 'a release check or other report goes in a thread',
+        when: 'a release line, a release check or other report goes in a team room’s thread',
         do: 'name it with `report`: it updates only your own earlier post of that report',
-        watch: 'without `report` the post replaces the agent’s latest answer there',
-      },
-      {
-        when: 'a team room’s thread was already told the item’s result',
-        do: 'post only what it did not say, naming the message it follows up (`followsUp`), so it stands beside it',
+        watch: 'without `report` the post is refused: a master answers no one in a room',
       },
       {
         when: 'your post landed in the wrong thread',
@@ -45,11 +42,12 @@ export const SUPPORT_REST_CARDS = {
       },
     ],
     practice: [
-      'Read the thread first (`GET …/master-posts/threads/:thread`): post only on its own matter, and nothing the room agent or another master already said.',
-      'A matter for the whole room goes in its report thread: name the room’s `reportThread` from the rooms read as `thread`, never an asker’s thread.',
+      'Read the thread first (`GET …/master-posts/threads/:thread`): post nothing the room agent or another master already said.',
+      'A report goes in the room’s report thread: name the room’s `reportThread` from the rooms read as `thread`, never an asker’s thread.',
     ],
     example: {
       text: 'The reorder fix is live in 1.31.1: a reorder right after checkout now shows this order.',
+      report: 'release 1.31.1',
       rid: 'GENERAL',
       thread: 'q7XkP2mN9aB4cD8e',
     },
@@ -58,7 +56,7 @@ export const SUPPORT_REST_CARDS = {
     // forge, 2026-10-17..11-16: 13 of 29 posts refused, among them top-level posts in a users' room
     // (SUPPORT_POST_NEEDS_THREAD) and a second telling of one result (SUPPORT_MASTER_POST_ALREADY_TOLD)
     redFlag:
-      'Posting at a users’ room’s top level, or telling a thread a result it was already told.',
+      'Posting words in a room beside its agent, or at a users’ room’s top level, or telling a thread a result it was already told.',
     family: 'rooms',
     audience: ['master'],
     scenarios: [
@@ -68,27 +66,27 @@ export const SUPPORT_REST_CARDS = {
   },
   'POST /api/projects/:id/support/technical-needs': {
     purpose:
-      'Raises a need the master holds (a grant, an approval, a finding, an ask) in its project’s technical channel.',
+      'Hands the agent of its project’s technical thread a need the master holds (a grant, an approval, a finding, an ask); the agent puts it to the owner.',
     situations: [
       {
         when: 'a task the owner gave you needs a grant or an approval you do not hold',
-        do: 'raise it here in your own words to the channel’s reader, react to the asker’s message with support.react, and tell its thread once, when the answer is in',
+        do: 'hand it here as facts: what you need, why and what you recommend; the thread’s agent puts it to the owner in one post of its own and carries his reply back to you; react to the asker’s message with support.react, and tell its thread once, when the answer is in',
         watch:
           'a room post saying you lack it is refused SUPPORT_PERMISSION_TALK; support.technical is a room session’s door, refused to you',
       },
     ],
     practice: [
-      'Write to the reader in the channel’s language, in the second person.',
-      'A held raise names the person’s message: raise again with `answers` set to it.',
+      'Write facts for the agent, never the sentence the owner should read: it says it in his language and its own words.',
+      'The reply comes back through the agent; post nothing beside it. A direct-message channel has no thread to hand facts to, and is refused SUPPORT_TECHNICAL_CHANNEL_NOT_A_THREAD.',
     ],
     example: {
       need: 'permission',
-      text: 'Please grant me read access to the production logs for the outage you asked me to look into.',
+      text: 'I need read access to the production logs for the outage the owner asked me to look into; I recommend a read-only grant for a day.',
     },
     // FB-813 (sid-desk master, 2026-11-22T03:11Z): support.technical refused it
     // SUPPORT_NOT_THE_ROOM_SESSION and master-posts refused SUPPORT_PERMISSION_TALK pointing back there
     redFlag:
-      'Telling a room thread you lack a grant, or calling support.technical, which no master’s credential passes.',
+      'Telling a room thread you lack a grant, writing the owner’s sentence yourself, or calling support.technical, which no master’s credential passes.',
     family: 'rooms',
     audience: ['master'],
     scenarios: ['a master needing a grant sent between two doors that refuse it (FB-813)'],
@@ -202,7 +200,7 @@ export const SUPPORT_REST_CARDS = {
     ],
     practice: [
       'Read the thread first (`GET …/master-posts/threads/:thread`): hand over only what the bot did not already tell.',
-      'master-posts stays for a room only the team reads and for the daily review.',
+      'master-posts stays only for a named report (a release check, the daily review) in a room the team reads; a need of the owner’s hands over the same way, by `POST …/technical-needs`.',
       'Attach a file to its issue first and name its id in `attachments`; a box path, file:// or localhost link in the facts is refused SUPPORT_INTERNAL_CODE, so link the record on the web base.',
     ],
     example: {

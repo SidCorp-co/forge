@@ -8,6 +8,7 @@ vi.hoisted(() => {
 
 import { api, userToken } from '../helpers/api.js';
 import { createTestUser, rows } from '../helpers/factories.js';
+import { reported } from '../helpers/master-report.js';
 import { AgentWorld } from '../helpers/support-agent-world.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 
@@ -28,7 +29,7 @@ const w = new AgentWorld();
 let chat: StandInRocketChat;
 let owner = '';
 const post = (token: string, body: unknown) =>
-  api(token, 'POST', `/api/projects/${w.projectId}/support/master-posts`, body);
+  api(token, 'POST', `/api/projects/${w.projectId}/support/master-posts`, reported(body));
 const codeOf = (res: { body: unknown }) =>
   (res.body as { error?: { refusals?: { code: string }[] } }).error?.refusals?.[0]?.code;
 

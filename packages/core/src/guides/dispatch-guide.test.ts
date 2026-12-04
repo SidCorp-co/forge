@@ -201,7 +201,7 @@ describe("the dispatch guide names the doors of a room agent's ask and its open 
     );
     expect(section).toContain("handed into the asker's thread as a note by core as you move it");
     expect(section).toContain('master-asks/:askId/answer');
-    expect(section).toContain('A release line for a room only the team reads');
+    expect(section).toContain('Only a report, which answers nobody');
   });
 });
 
@@ -227,7 +227,7 @@ describe('the dispatch guide asks for no triage ritual', () => {
 describe('the dispatch guide names the room door a master posts its own results through', () => {
   it('names the door with its body and the rooms it takes', () => {
     expect(prose).toContain(
-      '`POST /api/projects/:id/support/master-posts` with `{ text, rid?, thread? }`',
+      '`POST /api/projects/:id/support/master-posts` with `{ text, report, rid?, thread? }`',
     );
     // ISS-1024: the images a post carries, named by their Forge uploads
     expect(prose).toContain('`{ target: issue | comment | session, attachmentId }`');
@@ -235,7 +235,7 @@ describe('the dispatch guide names the room door a master posts its own results 
       expect(prose).toContain(code);
     }
     expect(prose).toContain(
-      "master-posts takes only a room the team alone reads: an operations room, or a channel agent's owner room",
+      "a report through master-posts goes only to a room the team alone reads: an operations room, or a channel agent's owner room",
     );
     expect(prose).toContain(
       "A support room or any other group is its users', whatever its binding's `readers` says",
@@ -251,6 +251,19 @@ describe('the dispatch guide names the room door a master posts its own results 
     expect(prose).toContain('you never post in your own words');
     expect(prose).toContain('and the bot tells the person itself, in the room');
     expect(prose).toContain("whatever its binding's `readers` says");
+  });
+
+  // ISS-1568 (owner, 2026-12-04): a master answers no one in a room; the room's agent is the one voice
+  it('teaches that a need of the owner and every answer go to the agent, and only a named report is posted', () => {
+    expect(prose).toContain('goes the same way: its agent is the one voice there too');
+    expect(prose).toContain(
+      '`POST /api/projects/:id/support/technical-needs` `{ need, text, answers? }`',
+    );
+    expect(prose).toContain('carries his reply back to you, and you post nothing beside it');
+    expect(prose).toContain('Only a report, which answers nobody');
+    expect(prose).toContain('SUPPORT_MASTER_POST_NOT_A_REPORT');
+    expect(prose).not.toContain("Your post replaces the bot's answer to the current request");
+    expect(prose).not.toContain('`followsUp`');
   });
 
   // ISS-1468: a thread no member wrote in takes the facts too, so no result is left without a route
@@ -321,7 +334,7 @@ describe("the dispatch guide teaches a master to tell a users' room through the 
   it('teaches master-tells for a users room and master-posts for a team room', () => {
     expect(prose).toContain('you hand its bot the facts with `master-tells` and it says them');
     expect(prose).toContain(
-      "A release line for a room only the team reads (an operations room, an agent's owner room) and a daily review are the team's own: there you post in your own words",
+      'Only a report, which answers nobody (a release check, the daily review), you post in your own words',
     );
     expect(prose).toContain(
       "A file goes the same way: name the Forge uploads in `attachments` of the same call, and the room's agent posts them in the thread",

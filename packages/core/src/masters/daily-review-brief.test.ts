@@ -67,7 +67,9 @@ describe('the daily review brief', () => {
   it('names the project’s own Forge-Communicate thread, never the room’s top level', () => {
     expect(brief).toContain('thread XQHEiGjSv8HTytmpY of room rid-communicate');
     // the post names the thread it lands in, which the route takes beside the room (ISS-973)
-    expect(brief).toContain('/support/master-posts { text, rid, thread }');
+    expect(brief).toContain(
+      '/support/master-posts { text, report: "daily review <date>", rid, thread }',
+    );
     expect(brief).toMatch(/never at the room's top level/);
   });
 

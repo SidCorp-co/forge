@@ -1866,6 +1866,8 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_OWNER_QUESTION_UNKNOWN",
 	/** The project names no technical channel core can post in: no person for a direct message, or a shared thread where its organization binds no operations room of scope forge (ISS-1243, ISS-1271). */
 	"SUPPORT_TECHNICAL_CHANNEL_UNNAMED",
+	/** A master's need of its owner, where the technical channel is a direct message with no thread to hand an agent facts in (ISS-1568). */
+	"SUPPORT_TECHNICAL_CHANNEL_NOT_A_THREAD",
 	/** The technical channel could not be posted in: the direct room did not open, or the project's thread of the shared room could not be opened (ISS-1243, ISS-1271). */
 	"SUPPORT_TECHNICAL_CHANNEL_UNREACHABLE",
 	/** A morning reminder's post names a wait the record settled after the reminder was handed: leave it out (ISS-1343). */
@@ -1926,6 +1928,8 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_MASTER_POST_USERS_ROOM",
 	/** A master's post naming a file: a master carries none into a room, its agent posts what master-tells names (ISS-1568). */
 	"SUPPORT_MASTER_POST_FILE",
+	/** A master's words naming no report, in any room: a master answers no one in a room, its facts go to the room's agent (ISS-1568). */
+	"SUPPORT_MASTER_POST_NOT_A_REPORT",
 	/** A master's post into a users' thread already told a recorded item's result, naming no follow-up of it (ISS-969, FB-498). */
 	"SUPPORT_MASTER_POST_ALREADY_TOLD",
 	/** A master's post into a room its project held once, whose binding is switched off or no longer names it (ISS-943). */
@@ -2270,6 +2274,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_OWNER_RECORD_UNKNOWN: 404,
 	SUPPORT_OWNER_QUESTION_UNKNOWN: 404,
 	SUPPORT_TECHNICAL_CHANNEL_UNNAMED: 409,
+	SUPPORT_TECHNICAL_CHANNEL_NOT_A_THREAD: 409,
 	SUPPORT_TECHNICAL_CHANNEL_UNREACHABLE: 503,
 	SUPPORT_REMINDER_SETTLED: 409,
 	SUPPORT_REMINDER_DIRECT_NOT_OWED: 409,
@@ -2301,6 +2306,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_INTERNAL_CODE: 400,
 	SUPPORT_MASTER_POST_USERS_ROOM: 409,
 	SUPPORT_MASTER_POST_FILE: 409,
+	SUPPORT_MASTER_POST_NOT_A_REPORT: 409,
 	SUPPORT_MASTER_POST_ALREADY_TOLD: 409,
 	SUPPORT_ROOM_SWITCHED_OFF: 409,
 	SUPPORT_THREAD_OF_ANOTHER_ROOM: 409,

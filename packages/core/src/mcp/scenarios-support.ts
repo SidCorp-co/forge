@@ -14,9 +14,9 @@ export const SUPPORT_SCENARIOS: readonly CardScenario[] = [
     source:
       'FB-813, the sid-desk master 2026-11-22T03:11Z: support.technical refused SUPPORT_NOT_THE_ROOM_SESSION, master-posts refused SUPPORT_PERMISSION_TALK',
     situation: 'An owner-ordered production investigation needs a grant the master does not hold',
-    bad: 'the master called support.technical, then posted in the room that it lacked the permission',
-    good: 'raise it here in your own words to the channel’s reader, react to the asker’s message with support.react, and tell its thread once, when the answer is in',
-    teaches: [/raise it here/i, /refused to you/i],
+    bad: 'the master called support.technical, then posted in the room that it lacked the permission; once the door was open it wrote the owner’s sentence itself, in the room beside the agent (ISS-1568)',
+    good: 'hand it here as facts, what you need, why and what you recommend; the thread’s agent puts it to the owner in one post of its own and carries his reply back to you',
+    teaches: [/hand it here as facts/i, /refused to you/i, /one post of its own/i],
   },
   {
     name: 'a post naming no thread landed in the project’s thread beside a room agent’s ask (FB-832)',

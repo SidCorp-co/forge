@@ -103,9 +103,10 @@ export type SupportTechnicalRequest = z.infer<
 >;
 
 /**
- * A project master's twin of support.technical (ISS-1405): the same need, raised in its project's
- * technical channel under the master's own credential, which the room session's door refuses. No
- * thread: a master raises from no work thread.
+ * A project master's twin of support.technical (ISS-1405): the same need, handed as facts to the
+ * agent of its project's technical thread under the master's own credential, which the room
+ * session's door refuses (ISS-1568: a master posts in no room itself; the agent puts it to the owner
+ * and carries his reply back). No thread: a master raises from no work thread.
  */
 export const supportMasterTechnicalRequestSchema =
 	supportTechnicalRequestSchema.omit({ thread: true });

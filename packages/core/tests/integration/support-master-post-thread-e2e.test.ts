@@ -11,6 +11,7 @@ import { insertAction, roomsOfProject } from '../../src/support/store.js';
 import { api } from '../helpers/api.js';
 import { settleOutbox } from '../helpers/ecosystem-world.js';
 import { addProjectMember, createTestProject, rows } from '../helpers/factories.js';
+import { reported } from '../helpers/master-report.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
@@ -45,7 +46,7 @@ let slug = '';
 let bindingPath = '';
 
 const post = (body: unknown) =>
-  api(w.owner, 'POST', `/api/projects/${w.projectId}/support/master-posts`, body);
+  api(w.owner, 'POST', `/api/projects/${w.projectId}/support/master-posts`, reported(body));
 const refusalOf = (res: { body: unknown }) =>
   (res.body as { error?: { refusals?: { code: string; detail: string }[] } }).error?.refusals?.[0];
 
@@ -170,7 +171,7 @@ describe("a sibling project's master in the shared operations room (ISS-1242)", 
   let siblingId = '';
   let siblingSlug = '';
   const postAs = (body: unknown) =>
-    api(w.owner, 'POST', `/api/projects/${siblingId}/support/master-posts`, body);
+    api(w.owner, 'POST', `/api/projects/${siblingId}/support/master-posts`, reported(body));
 
   beforeAll(async () => {
     const [home] = await rows<{ org_id: string }>(

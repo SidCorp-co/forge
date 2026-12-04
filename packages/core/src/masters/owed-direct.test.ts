@@ -121,7 +121,7 @@ describe('masterWork under direct mode: the pass is told to build, not to dispat
   it('names the room door with its body on the nudge, in either mode', () => {
     for (const nudge of [direct.nudge, dispatch.nudge]) {
       expect(nudge).toContain(
-        '`forge-runner api projects/<projectId>/support/master-posts -X POST` with `{ text, rid?, thread? }`',
+        '`forge-runner api projects/<projectId>/support/master-posts -X POST` with `{ text, report, rid?, thread? }`',
       );
       expect(nudge).toContain('(Telling a room what came of it)');
       // ISS-1466: a users' room is told through its bot, never by the master's own words

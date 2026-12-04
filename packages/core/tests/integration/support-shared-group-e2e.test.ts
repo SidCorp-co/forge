@@ -21,6 +21,7 @@ import { tellUnanswered } from '../../src/support/turn-retry.js';
 import { api } from '../helpers/api.js';
 import { settleOutbox } from '../helpers/ecosystem-world.js';
 import { addProjectMember, bindTestRunner, createTestProject, rows } from '../helpers/factories.js';
+import { reportKey } from '../helpers/master-report.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
@@ -185,6 +186,7 @@ describe('a group two projects share on one bot (ISS-1220)', () => {
       });
       expect(told.status, JSON.stringify(told.body)).toBeLessThan(300);
       const posted = await api(w.owner, 'POST', `/api/projects/${projectId}/support/master-posts`, {
+        ...reportKey(),
         text: 'Noted by the desk',
         rid: chat.rid,
         thread,
@@ -206,6 +208,7 @@ describe('a group two projects share on one bot (ISS-1220)', () => {
     const lines = () => chat.linesIn(chat.rid).filter((l) => l.tmid === thread);
     expect(lines().map((l) => l.text)).toEqual([`Answered ${thread}`]);
     const posted = await api(w.owner, 'POST', `/api/projects/${w.projectId}/support/master-posts`, {
+      ...reportKey(),
       text: 'The courier left it at the front desk; ask there today.',
       rid: chat.rid,
       thread,

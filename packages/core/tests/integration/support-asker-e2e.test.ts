@@ -10,6 +10,7 @@ import { markUntrusted } from '../../src/lib/untrusted-text.js';
 import { SUPPORT_MEMBER_SOURCE, THREAD_BOT_SOURCE } from '../../src/support/thread-context.js';
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
+import { reportKey } from '../helpers/master-report.js';
 import { AgentWorld } from '../helpers/support-agent-world.js';
 import { code } from '../helpers/support-channel.js';
 
@@ -58,6 +59,7 @@ describe('the agent reads who is asking and the thread around a ruling', () => {
       },
     );
     const post = await api(w.owner, 'POST', `/api/projects/${w.projectId}/support/master-posts`, {
+      ...reportKey(),
       text: POST,
       rid: w.stand.rid,
       thread: opened.id,

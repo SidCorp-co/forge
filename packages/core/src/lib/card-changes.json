@@ -615,19 +615,19 @@
     "by": "ISS-1532"
   },
   "POST /api/projects/:id/support/master-posts": {
-    "hash": "00f9fc8de01bedbc",
+    "hash": "bee391f6b0e7416a",
     "on": "2026-12-04",
     "by": "ISS-1568"
   },
   "POST /api/projects/:id/support/master-tells": {
-    "hash": "4c54f167a3d0bd61",
+    "hash": "edef5a60e545c14d",
     "on": "2026-12-04",
     "by": "ISS-1568"
   },
   "POST /api/projects/:id/support/technical-needs": {
-    "hash": "a977de749a256f2e",
-    "on": "2026-11-26",
-    "by": "ISS-1475"
+    "hash": "87a0254873764096",
+    "on": "2026-12-04",
+    "by": "ISS-1568"
   },
   "POST /api/projects/:id/unarchive": {
     "hash": "a53de8b88d1bb254",

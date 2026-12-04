@@ -83,6 +83,6 @@ export async function permissionTalkRefusal(
   return no(
     'SUPPORT_PERMISSION_TALK',
     '/text',
-    `nothing was posted: the post tells the thread you lack a permission or wait on someone to grant one ("${quote}"). Raise that need with ${needDoorOf(tool)}, the project's technical channel, react to the asker's message with support.react, and tell this thread the answer once, when it is in.`,
+    `nothing was posted: the post tells the thread you lack a permission or wait on someone to grant one ("${quote}"). Hand that need over with ${needDoorOf(tool)}, which gives the agent of the project's technical thread the need as facts, react to the asker's message with support.react, and tell this thread the answer once, when it is in.`,
   );
 }

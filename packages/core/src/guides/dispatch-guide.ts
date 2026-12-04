@@ -198,14 +198,19 @@ the agent's turn there, and it tells the thread in the room's language and holds
 thread's earlier words, so write \`facts\` to stand alone. \`SUPPORT_THREAD_UNKNOWN\` names a thread the chat
 server does not hold in that room: check the id and \`rid\`. No route puts your words in a users' room
 instead. A file goes the same way: name the Forge uploads in \`attachments\` of the same call, and the
-room's agent posts them in the thread, whatever the room (see Images or a PDF). A release line for a
-room only the team reads (an operations room, an agent's owner room) and a daily review are the
-team's own: there you post in your own words, as the room's bot, through
-\`POST /api/projects/:id/support/master-posts\` with \`{ text, rid?, thread? }\`
-(\`forge-runner api projects/<projectId>/support/master-posts -X POST -d '{"text":"…","rid":"<room id>","thread":"<message id>"}'\`).
+room's agent posts them in the thread, whatever the room (see Images or a PDF). What you want a room only the team reads to hear, an operations room or an agent's owner room,
+goes the same way: its agent is the one voice there too, so you hand it the facts with \`master-tells\`,
+and a need of the owner's (a grant, an approval, a finding, an ask) with
+\`POST /api/projects/:id/support/technical-needs\` \`{ need, text, answers? }\`, which hands the
+agent of the project's technical thread the need as facts: it puts it to him in one post of its own and
+carries his reply back to you, and you post nothing beside it. Only a report, which answers nobody (a release check, the daily review), you post
+in your own words, as the room's bot, through
+\`POST /api/projects/:id/support/master-posts\` with \`{ text, report, rid?, thread? }\`
+(\`forge-runner api projects/<projectId>/support/master-posts -X POST -d '{"text":"…","report":"release 0.310.0","rid":"<room id>"}'\`);
+a post naming no \`report\` is refused \`SUPPORT_MASTER_POST_NOT_A_REPORT\`, naming \`master-tells\`.
 Never relay it by hand or through a script posting as the bot: core holds the bot's credential,
 screens the words for the room's readers and records the post as the master's.
-- **Which room.** master-posts takes only a room the team alone reads: an operations room, or a
+- **Which room.** a report through master-posts goes only to a room the team alone reads: an operations room, or a
   channel agent's owner room (the binding's \`agent.ownerRoom\`). A support room or any other group
   is its users', whatever its binding's \`readers\` says, and refuses a master's post. \`GET
   /api/projects/:id/support/rooms\` lists the project's rooms; \`rid\` names the room, and with none
@@ -225,14 +230,12 @@ screens the words for the room's readers and records the post as the master's.
   \`forge-runner api -i\` prints the HTTP status, to tell a 201 from a 200.
 - **Read the thread first.** \`GET /api/projects/:id/support/master-posts/threads/:thread?rid=\`
   shows its recent posts: who (a member, the room agent, a project's master, core), when, what.
-  Post only on that thread's own matter; a matter for the whole room goes to its report thread
+  A report goes to the room's report thread
   (name the room's \`reportThread\` from the rooms read as \`thread\`), never into an asker's thread. Say nothing when the room agent or another master already
-  said it. Your post replaces the bot's answer to the current request, so the thread reads one voice.
-- **Once per result.** Read the thread first and hand the bot only what it did not already tell;
-  in a team room, a post that follows up a result already told names that message, \`followsUp\`,
-  and stands beside it instead of replacing it.
-- **A report is not an answer.** A post in a thread replaces the bot's answer to the asker's current
-  request, so one voice stands. A release check or any other report names itself, \`report\`
+  said it.
+- **Once per result.** Read the thread first and hand the bot only what it did not already tell.
+- **A report is not an answer.** A master answers no one in a room: a post in a thread is the agent's
+  to write, from the facts you hand it. A release check or any other report names itself, \`report\`
   (\`"report":"release 0.310.0"\`): it replaces nobody's answer, updates in place only your own
   earlier post of that report in that thread within 30 minutes, and otherwise posts a new message.
 - **Images or a PDF.** A master posts no file itself: a post naming \`attachments\` is refused
@@ -272,6 +275,7 @@ screens the words for the room's readers and records the post as the master's.
 - **Refused by name, nothing posted:** \`SUPPORT_ROOM_UNKNOWN\` (no binding of the project names the
   room), \`SUPPORT_ROOM_SWITCHED_OFF\` (its binding is off or no longer names it),
   \`SUPPORT_MASTER_POST_USERS_ROOM\` (any post in a room its users read, in any thread or at its top level),
+  \`SUPPORT_MASTER_POST_NOT_A_REPORT\` (words naming no \`report\`, in any room: hand the facts to \`master-tells\`),
   \`SUPPORT_THREAD_OF_ANOTHER_ROOM\`, \`SUPPORT_THREAD_UNKNOWN\`, \`SUPPORT_ROOM_AMBIGUOUS\` (name the
   room), \`SUPPORT_PROJECT_THREAD_UNRECORDED\` and \`SUPPORT_INTERNAL_CODE\`. An image is refused \`SUPPORT_POST_IMAGE_UNKNOWN\`,
   \`SUPPORT_POST_IMAGE_UNREADABLE\`, \`SUPPORT_POST_IMAGE_NOT_AN_IMAGE\`,

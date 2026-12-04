@@ -200,6 +200,20 @@ function usersThreadRefusal(rid: string, thread: string): Outcome<never> {
   );
 }
 
+/**
+ * Why a master's words in a room the team reads are refused unless they are a named report (ISS-1568,
+ * owner 2026-12-04): no logic exists in which a master answers in a room directly; its facts go to the
+ * room's agent, which is the one voice. A report (the release it checked, the day's review) answers
+ * nobody, so it is the one post a master still makes itself.
+ */
+function notAReportRefusal(rid: string): Outcome<never> {
+  return no(
+    'SUPPORT_MASTER_POST_NOT_A_REPORT',
+    '/report',
+    `a master answers no one in ${rid} in its own words: hand the room's bot the facts with master-tells (\`thread\`, \`facts\`), and the bot tells the person, in one post, in its own voice. Only a report, which answers nobody (a release check, the daily review), is posted by a master, and it names itself: \`report\` (for example "release 0.310.0"). Nothing was posted.`,
+  );
+}
+
 /** The room a top-level post names, or the project's one team room; a room the users read takes none. */
 function topLevelRoomOf(rooms: readonly Postable[], rid: string | undefined): Outcome<Postable> {
   const team = rooms.filter((r) => r.team);
@@ -306,6 +320,7 @@ async function postInNamedThread(
   const { at, conversationId } = found.value;
   const room = at.room;
   if (!at.team) return usersThreadRefusal(room.rid, input.thread);
+  if (!input.report) return notAReportRefusal(room.rid);
   const text = await scrubbedForRoom(room, input.text);
   const admitted = await screenForThread(
     room,
@@ -367,8 +382,10 @@ async function postAtTop(
   at: Postable,
   given: string,
   thread: string | null,
+  report: string | undefined,
 ): Promise<Posted> {
   const room = at.room;
+  if (!report) return notAReportRefusal(room.rid);
   const text = await scrubbedForRoom(room, given);
   const admitted = await screenForThread(room, null, TOP_LEVEL, text, doorOf(at), TOOL, thread);
   if (!admitted.ok) return admitted;
@@ -392,7 +409,12 @@ async function postAtTop(
     kind: 'announced',
     actorKind: 'session',
     tool: TOOL,
-    input: { text, by: actor.userId, ...forOf(actor, room) },
+    input: {
+      text,
+      by: actor.userId,
+      ...forOf(actor, room),
+      report,
+    },
     externalId: posted.messageId,
   });
   return {
@@ -451,7 +473,7 @@ export async function postAsMaster(actor: Actor, input: SupportMasterPostRequest
   }
   if (input.thread) {
     const recording = await roomRecording(actor.projectId, rooms, input.rid, input.thread);
-    if (recording) return postAtTop(actor, recording, input.text, input.thread);
+    if (recording) return postAtTop(actor, recording, input.text, input.thread, input.report);
     // another project's shared operations room takes this project's posts in its own thread alone
     const shared = followed.filter((f) => isShared(f.room));
     // ... but also in a thread it has standing in there (ISS-1439)
@@ -472,5 +494,5 @@ export async function postAsMaster(actor: Actor, input: SupportMasterPostRequest
   // a shared operations room takes it in the project's own thread; any other in its report thread
   const to = await topLevelThreadOf(chosen.value.room, actor.projectId, true);
   if (!to.ok) return to;
-  return postAtTop(actor, chosen.value, input.text, to.value);
+  return postAtTop(actor, chosen.value, input.text, to.value, input.report);
 }
