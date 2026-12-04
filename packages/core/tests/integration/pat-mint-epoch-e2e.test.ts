@@ -56,7 +56,7 @@ describe('ISS-1577: the agent credentials core mints carry the current grant epo
     expect(JSON.stringify(res.body)).not.toContain('PAT_GRANT_PREDATES_ROUTE');
   });
 
-  it("a checkout token of a box paired at epoch 2 reaches GET /api/cases/:id, not PAT_GRANT_PREDATES_ROUTE", async () => {
+  it('a checkout token of a box paired at epoch 2 reaches GET /api/cases/:id, not PAT_GRANT_PREDATES_ROUTE', async () => {
     await issueDeviceCredential({ deviceId, holderUserId: ownerId, grantEpoch: 2 });
     const token = await issueWorkspaceCredential({ deviceId, projectId, holderUserId: agentId });
     expect(await epochOf(token)).toBe(PAT_GRANT_EPOCH);
