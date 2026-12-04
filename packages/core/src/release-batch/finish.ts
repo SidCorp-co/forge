@@ -13,6 +13,8 @@ import type { TransitionActor } from '../issues/index.js';
 import {
   cancelConcludedRun,
   closeRunIfOneShot,
+  readDeployHolds,
+  resolveDeployGate,
   stampReleaseShipped,
   writeRunMetadata,
 } from '../pipeline/index.js';
@@ -111,6 +113,17 @@ async function recordBeforeClose(
   await writeRunMetadata(runId, { merge: { verification: RECORDED_VERIFICATION }, touch: false });
 }
 
+/** What the run's ship says where its finish closed none of its roster (`metadata.awaiting`). */
+export const AWAITING_VERDICTS = 'awaiting live verdicts';
+
+/** Why a deploy this run dispatched did not come up, or null where none failed. */
+async function failedDeployOf(runId: string): Promise<string | null> {
+  const holds = await readDeployHolds(runId);
+  const gate = resolveDeployGate(holds);
+  if (gate.verdict !== 'failed') return null;
+  return gate.detail;
+}
+
 export async function finishReleaseBatch(
   runId: string,
   actor: TransitionActor,
@@ -141,12 +154,15 @@ export async function finishReleaseBatch(
 
   await options.onRosterClosed?.({ closed, failed });
 
-  // A release whose finish closed none of its roster did not ship it: the agent recorded it, but
-  // nothing here was closed into the release, so it reads `failed` and carries no ship
-  // stamp (ISS-811; agenfold's ISS-11 was the whole roster of seven releases, each stamped shipped
-  // and each closing nothing). A release that closed any of its roster did ship, and what it could
-  // not close is held below, so it is not cut again into the same refusal.
-  const shipsNone = claimed.length > 0 && closed.length === 0;
+  // A finish that closed none of its roster still shipped what it deployed: the agent recorded it
+  // and its build is served, so it reads shipped with closed 0 and `awaiting live verdicts`, its
+  // issues held at the gate as its residue until a record against the version closes them
+  // (ISS-1586; ISS-811 read it `failed`). Only a deploy this run dispatched that did not come up
+  // keeps it `failed`: there the served commit is not confirmed.
+  const deployFailure =
+    closed.length === 0 && claimed.length > 0 ? await failedDeployOf(runId) : null;
+  const unshipped = deployFailure !== null;
+  const awaitingVerdicts = claimed.length > 0 && closed.length === 0 && !unshipped;
   // what it could not close is the release's residue (`residue.ts`), closed into it by a later record
   await markResidue(
     runId,
@@ -159,7 +175,7 @@ export async function finishReleaseBatch(
   // aborted afterwards is still the one whose bytes are live. Stamped before the recovery below,
   // which reads it: a shipped run holds nothing, so an issue that did not close leaves the release
   // step unclaimed, where a person's cut can carry it.
-  if (!shipsNone) {
+  if (!unshipped) {
     if (fence) {
       await db.transaction(async (tx) => {
         await fence(tx);
@@ -174,24 +190,28 @@ export async function finishReleaseBatch(
     reason: 'the release finished but this issue could not be closed',
     actorUserId: actor.type === 'user' ? actor.id : undefined,
     comment: true,
-    recordedLive: shipsNone,
+    recordedLive: unshipped,
     fence,
   });
-  await holdResidue(runId, run?.releaseVersion ?? null, failed, { shipped: !shipsNone });
+  await holdResidue(runId, run?.releaseVersion ?? null, failed, { shipped: !unshipped });
   // a landing this release holds whose mark came after its cut, so its roster never named it, is
   // recorded as shipped in this release by its finish (ISS-888)
-  if (!shipsNone) await claimMarkedLate(runId, actor);
+  if (!unshipped) await claimMarkedLate(runId, actor);
 
   const result = { closed, failed };
   await options.onClosed?.(result);
-  if (shipsNone) {
+  if (deployFailure) {
     await closeRunIfOneShot(runId, 'failed', {
-      code: 'release_closed_none',
-      detail: `none of the ${claimed.length} rostered issues would close: ${failed
-        .map((f) => `${f.id} (${f.reason})`)
-        .join('; ')}`,
+      code: 'deploy_failed',
+      detail: `the finish closed none of the ${claimed.length} rostered issues, and a deploy it dispatched did not come up: ${deployFailure}`,
     });
   } else {
+    if (awaitingVerdicts) {
+      await writeRunMetadata(runId, {
+        merge: { awaiting: { reason: AWAITING_VERDICTS, issues: failed.map((f) => f.id) } },
+        touch: false,
+      });
+    }
     await closeRunIfOneShot(runId, 'completed');
   }
 

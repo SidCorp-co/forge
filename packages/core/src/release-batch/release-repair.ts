@@ -5,7 +5,8 @@
 // how it came to. Forge reads no probe and no deployment record here: the evidence is the person's
 // word, kept (owner rule `release-is-the-agents-record`). Since ISS-928 a release that closed any of
 // its roster, or whose promotion merged and deploy was recorded, ships with the rest as its residue
-// (`residue.ts`), so what this act still settles is a release that closed none of its roster.
+// (`residue.ts`), and since ISS-1586 so does a finish that closed none, `awaiting live verdicts`; what this act
+// still settles is a release whose deploy did not come up, or a record that closed none, that did ship.
 
 import type { ReleaseRepairView } from '@forge/contracts/releases';
 import { and, isNull, sql } from 'drizzle-orm';

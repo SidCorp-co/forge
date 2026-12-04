@@ -9,10 +9,10 @@ import { ReleaseTitle } from "./release-bits";
 import { heldBadgeOf } from "./release-held";
 import { ReleasePage } from "./release-page";
 
-/** A cut that held its issues while its build is served reads Held; core's release state stays what it is. */
+/** A shipped release that closed none of its issues reads Awaiting live verdicts; core's release state stays shipped. */
 function ReleaseBadge({ r }: { r: ReleaseDetail }) {
   const t = useCopy();
-  return heldBadgeOf(r) ? <StatusBadge family="releaseState" value={r.state} label={t("releases.held.title")} tone="blocked" /> : <StatusBadge family="releaseState" value={r.state} />;
+  return heldBadgeOf(r) ? <StatusBadge family="releaseState" value={r.state} label={t("releases.held.awaiting")} tone="blocked" /> : <StatusBadge family="releaseState" value={r.state} />;
 }
 
 export function ReleaseItemScreen({ projectId, slug, version }: { projectId: string; slug: string; version: string }) {

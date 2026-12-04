@@ -299,9 +299,9 @@ describe('release sweep (ISS-1117)', () => {
 
 describe('a finish that cannot close a roster issue does not get it cut again (ISS-811)', () => {
   // agenfold, 2026-10-30: ISS-11 held an open question, so each finish recorded it under `failed`
-  // and stamped the release shipped; the issue came back to the gate and the sweep cut it again,
+  // and stamped the release shipped (a finish that closes none now ships, ISS-1586); the issue came back to the gate and the sweep cut it again,
   // releases 0.8.0 to 0.14.0, each a release run that closed nothing.
-  it('cuts once, then holds the issue naming the question, and the release reads failed', async () => {
+  it('cuts once, then holds the issue naming the question, and the release reads shipped awaiting verdicts', async () => {
     const id = await waitingRow(1, [verdictBlock(1, 'pass')]);
     const { askQuestion } = await import('../../src/questions/index.js');
     const { finishReleaseBatch } = await import('../../src/release-batch/finish.js');
@@ -343,7 +343,8 @@ describe('a finish that cannot close a roster issue does not get it cut again (I
        WHERE project_id = ${projectId} AND release_version IS NOT NULL
     `);
     expect(runs).toHaveLength(1);
-    expect(runs[0]).toMatchObject({ shipped: null, status: 'failed' });
+    expect(runs[0]).toMatchObject({ status: 'completed' });
+    expect(runs[0]?.shipped).not.toBeNull();
 
     // the refusal clearing ends the hold: with the question voided the sweep cuts it again
     const { withKernelMarker } = await import('../../src/db/kernel-marker.js');

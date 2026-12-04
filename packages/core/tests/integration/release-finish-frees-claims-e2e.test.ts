@@ -23,7 +23,7 @@ import {
   setWorkStep,
   type TransitionActor,
 } from '../../src/issues/index.js';
-import { shippedReleasesOf } from '../../src/pipeline/index.js';
+import { readRunFailure, shippedReleasesOf } from '../../src/pipeline/index.js';
 import { askQuestion } from '../../src/questions/index.js';
 import { finishReleaseBatch } from '../../src/release-batch/finish.js';
 import { closeWorld, startQueue, testEnv } from '../helpers/ecosystem-world.js';
@@ -80,7 +80,8 @@ async function recordDeploy(runId: string): Promise<void> {
 
 /** An issue at the gate holding a question a person has not answered: `closed` refuses it. */
 async function askedAtTheGate(): Promise<string> {
-  const id = await fx.insertIssue('awaiting_release');
+  // judged on the served build, so the open question is the one thing that refuses its close
+  const id = await fx.judgedRow(SERVED, new Date(Date.now() - 60_000).toISOString());
   await askQuestion({
     id: randomUUID(),
     projectId,
@@ -122,8 +123,8 @@ async function endedHolding(issueId: string, shipped: boolean): Promise<string> 
   return id;
 }
 
-describe('a release whose finish closed none of its roster is failed, not shipped (ISS-811)', () => {
-  it('stamps no ship, ends the run failed, holds the issue and never reads shippedIn', async () => {
+describe('a release whose finish closed none of its roster ships awaiting live verdicts (ISS-1586)', () => {
+  it('stamps the ship, ends the run completed, holds the issue and says what it waits on', async () => {
     const asked = await askedAtTheGate();
     const { runId } = await fx.claim([asked]);
     await recordDeploy(runId);
@@ -133,24 +134,54 @@ describe('a release whose finish closed none of its roster is failed, not shippe
 
     expect(result.closed).toEqual([]);
     expect(result.failed.map((f) => f.id)).toEqual([asked]);
-    expect(await shippedAt(runId)).toBeNull();
-    const [run] = await rows<{ status: string }>(sql`
-      SELECT status FROM pipeline_runs WHERE id = ${runId}
+    expect(await shippedAt(runId)).not.toBeNull();
+    const [run] = await rows<{ status: string; metadata: { awaiting?: { reason: string } } }>(sql`
+      SELECT status, metadata FROM pipeline_runs WHERE id = ${runId}
     `);
-    expect(run?.status).toBe('failed');
+    expect(run?.status).toBe('completed');
+    expect(run?.metadata.awaiting?.reason).toBe('awaiting live verdicts');
     expect(await fx.stored(asked)).toMatchObject({
       status: 'awaiting_release',
       claim: null,
       step: null,
     });
     expect((await holdOf(asked))?.code).toBe('RELEASE_UNCLOSED_QUESTION');
+    // it ships with the issue as its residue: a record against the version closes it later
     expect((await shippedIn(asked)) ?? null).toBeNull();
+  });
+
+  it('still ends failed where a deploy the run dispatched failed, naming it', async () => {
+    const asked = await askedAtTheGate();
+    const { runId } = await fx.claim([asked]);
+    await recordDeploy(runId);
+    await db.execute(sql`
+      UPDATE pipeline_runs SET metadata = metadata || ${JSON.stringify({
+        __forge_deploy_confirm: {
+          'target:prod': {
+            bindingId: randomUUID(),
+            deploymentUuid: 'dep-1',
+            targetLabel: 'production',
+            status: 'failed',
+            deadlineAt: new Date(Date.now() + 60_000).toISOString(),
+            detail: 'the build exited 1',
+          },
+        },
+      })}::jsonb WHERE id = ${runId}`);
+
+    await finishReleaseBatch(runId, actor());
+
+    expect(await shippedAt(runId)).toBeNull();
+    const [run] = await rows<{ status: string; metadata: unknown }>(sql`
+      SELECT status, metadata FROM pipeline_runs WHERE id = ${runId}
+    `);
+    expect(run?.status).toBe('failed');
+    expect(readRunFailure(run?.metadata)).toMatchObject({ code: 'deploy_failed' });
   });
 });
 
 describe('a release that shipped lets go of what it could not close', () => {
   it('leaves the unclosed issue at the gate unclaimed, off its release step, and the next release claims it', async () => {
-    const closes = await fx.insertIssue('awaiting_release');
+    const closes = await fx.judgedRow(SERVED, new Date(Date.now() - 60_000).toISOString());
     const asked = await askedAtTheGate();
     const { runId } = await fx.claim([closes, asked]);
     expect(await fx.stored(asked)).toMatchObject({ claim: runId, step: 'release' });

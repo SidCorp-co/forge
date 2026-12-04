@@ -3,7 +3,7 @@
  * test per writer, each driving the writer itself against real Postgres and reading the failure back
  * the way the release page and the repair read it (`pipeline/run-failure.ts:readRunFailure`), and as
  * the run summary shows it (`GET /api/pipeline-runs/:id`, which read no failure at all): the finish
- * that closed none of its roster, the record that closed none, a deploy that failed under a close,
+ * that closed none of its roster under a failed deploy, the record that closed none, a deploy that failed under a close,
  * a cut that lost its claim, and the kernel's close of an unshipped release asked to end otherwise.
  * That no writer can drop the cause is the compiler's (`pipeline/run-end.test.ts`).
  *
@@ -99,15 +99,27 @@ async function askedAtTheGate(): Promise<string> {
 }
 
 describe('every failed end of a release run names its code and reason', () => {
-  it('a finish that closed none of its roster: release_closed_none, naming each refusal', async () => {
+  it('a finish that closed none of its roster while its deploy failed: deploy_failed, naming the deploy', async () => {
     const asked = await askedAtTheGate();
     const { runId } = await fx.claim([asked]);
+    await db.execute(sql`
+      UPDATE pipeline_runs SET metadata = metadata || ${JSON.stringify({
+        __forge_deploy_confirm: {
+          'target:prod': {
+            bindingId: randomUUID(),
+            deploymentUuid: 'dep-2',
+            targetLabel: 'production',
+            status: 'failed',
+            deadlineAt: new Date(Date.now() + 60_000).toISOString(),
+            detail: 'the build exited 1',
+          },
+        },
+      })}::jsonb WHERE id = ${runId}`);
     await finishReleaseBatch(runId, actor());
     const run = await ended(runId);
     expect(run).toMatchObject({ status: 'failed', released: null });
-    expect(run.failure).toMatchObject({ code: 'release_closed_none' });
-    expect(run.failure?.detail).toContain(asked);
-    expect(run.failure?.detail).toContain('open question');
+    expect(run.failure).toMatchObject({ code: 'deploy_failed' });
+    expect(run.failure?.detail).toContain('the build exited 1');
   });
 
   it('a record that closed none and stands on nothing else: release_record_incomplete', async () => {

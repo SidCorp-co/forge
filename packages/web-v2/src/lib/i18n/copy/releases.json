@@ -78,6 +78,7 @@
     "releases.gateHideIssues": "Hide the issues",
     "releases.gateOwes": "{who} owes it: {act}.",
     "releases.inTheWay": "What stands in the way",
+    "releases.held.awaiting": "Awaiting live verdicts",
     "releases.held.criteria.many": "Criteria {list}",
     "releases.held.criteria.one": "Criterion {list}",
     "releases.held.refusals": "Held at the gate",

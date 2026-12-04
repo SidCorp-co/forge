@@ -16,11 +16,11 @@ export function criteriaOf(reason: string): number[] {
 }
 
 /**
- * A cut that failed holding issues while its build is served reads as held, not failed: core's
- * `sites` says the version is running, and `held` names what the cut left behind.
+ * A release that shipped and closed none of its roster reads `Awaiting live verdicts` (ISS-1586):
+ * core ships it with closed 0, and `held` names what waits at the gate.
  */
-export function heldBadgeOf(r: Pick<ReleaseDetail, "state" | "sites"> & HeldRead): boolean {
-  return r.state === "failed" && (r.held?.length ?? 0) > 0 && r.sites.some((s) => s.state === "shipped");
+export function heldBadgeOf(r: Pick<ReleaseDetail, "state" | "issues"> & HeldRead): boolean {
+  return r.state === "shipped" && (r.held?.length ?? 0) > 0 && r.issues.length === 0;
 }
 
 /** The way on for a held issue, in plain words, from the refusal's code; the code is never shown. */

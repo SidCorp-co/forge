@@ -9,7 +9,6 @@ import { heldBadgeOf, ReleaseHeld, ReleaseHeldRefusals } from "./release-held";
 
 const REASON = "an issue closes only when every live criterion has a `pass` (criterion 3: its newest verdict is `short`; criterion 4: its newest verdict is `short`)";
 const held = (key: string, reason = REASON) => ({ key, title: `Title of ${key}`, code: "CLOSE_LIVE_CRITERION_UNMET", reason });
-const served = [{ name: "dev", state: "shipped", serves: "d379149", url: null }] as ReleaseDetail["sites"];
 
 describe("the issues a release cut held", () => {
   it("names each by key and title, the criteria it waits on short, the reason on demand", () => {
@@ -42,10 +41,10 @@ describe("the issues a release cut held", () => {
     expect(none.container).toBeEmptyDOMElement();
   });
 
-  it("reads a failed cut that held everything as held where its build is served, and failed where it is not", () => {
-    expect(heldBadgeOf({ state: "failed", held: [held("ISS-1")], sites: served })).toBe(true);
-    expect(heldBadgeOf({ state: "failed", held: [held("ISS-1")], sites: [{ ...served[0], state: "not_reached", serves: null }] as ReleaseDetail["sites"] })).toBe(false);
-    expect(heldBadgeOf({ state: "failed", held: [], sites: served })).toBe(false);
-    expect(heldBadgeOf({ state: "shipped", held: [held("ISS-1")], sites: served })).toBe(false);
+  it("reads a shipped release that closed none as awaiting live verdicts, and a failed or closing one as it is", () => {
+    expect(heldBadgeOf({ state: "shipped", held: [held("ISS-1")], issues: [] })).toBe(true);
+    expect(heldBadgeOf({ state: "shipped", held: [held("ISS-1")], issues: [{ key: "ISS-2" }] as ReleaseDetail["issues"] })).toBe(false);
+    expect(heldBadgeOf({ state: "shipped", held: [], issues: [] })).toBe(false);
+    expect(heldBadgeOf({ state: "failed", held: [held("ISS-1")], issues: [] })).toBe(false);
   });
 });

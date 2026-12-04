@@ -22,6 +22,8 @@ export interface ReleaseRunEnded {
   finish: string | null;
   /** The commit its finish records it shipped, or null where it names none. */
   commit: string | null;
+  /** Why a shipped release carried no close (`awaiting live verdicts`), or null where it carries one. */
+  reason: string | null;
 }
 
 const ENDED: ReadonlySet<PipelineRunStatus> = new Set(TERMINAL_PIPELINE_RUN_STATUSES);
@@ -52,6 +54,12 @@ export function endedAccount(
   };
 }
 
+/** Why the finish shipped with nothing closed (`finish.ts:AWAITING_VERDICTS`), or null where it did not. */
+function awaitingReasonOf(metadata: Record<string, unknown>): string | null {
+  const reason = (metadata.awaiting as { reason?: unknown } | undefined)?.reason;
+  return typeof reason === 'string' && reason.length > 0 ? reason : null;
+}
+
 /** How the run ended, or null while it runs. */
 export function runEnded(run: RunRecord): ReleaseRunEnded | null {
   const shipped = run.releasedAt !== null;
@@ -62,6 +70,7 @@ export function runEnded(run: RunRecord): ReleaseRunEnded | null {
     at: iso(run.releasedAt ?? run.finishedAt),
     finish: finish?.state ?? null,
     commit: finish?.commit ?? null,
+    reason: awaitingReasonOf(run.metadata),
   };
 }
 
