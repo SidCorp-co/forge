@@ -122,8 +122,8 @@ export const SUPPORT_SCENARIOS: readonly CardScenario[] = [
     source: 'ISS-775: four OrbitInternal duties named a box file, key or production host',
     situation: 'Someone asks what the product runs where',
     bad: 'the answer read a box file and a production host',
-    good: 'read support.project and answer from it, or say you cannot tell',
-    teaches: [/support\.project/, /say you cannot tell/i],
+    good: 'read support.project and answer from it, or hand it on in a case with support.case_say',
+    teaches: [/support\.project/, /hand it on in a case/i],
   },
   {
     name: 'a decider asked to say ok before her own request was filed: ISS-1229',

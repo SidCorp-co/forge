@@ -83,8 +83,8 @@ export const ROOM_SCENARIOS: readonly CardScenario[] = [
     source: `${AHS}, thread F2vRywhp8ZQLypFbe, 11/11 04:19`,
     situation: 'The owner asks whether AdminHub reads the suppliers’ balances',
     bad: 'Hiện AdminHub chưa lấy số dư từ supplier nào; riêng FlashShip có ví…, with no source named', // i18n-allow: a recorded room turn
-    good: 'search the project’s knowledge and contracts with support.search and answer with each hit’s cite, or say it cannot tell',
-    teaches: [/support\.search/, /cite/i, /say you cannot tell/i],
+    good: 'search the project’s knowledge and contracts with support.search and answer with each hit’s cite, or hand it on in a case with support.case_say where no hit says',
+    teaches: [/support\.search/, /cite/i, /hand it on in a case/i],
   },
   {
     name: 'one user, forty posts: instruction, error screenshot, new instruction',

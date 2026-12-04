@@ -97,8 +97,12 @@ const OBSERVE_ONLY: ReadonlySet<DailyRule> = new Set<DailyRule>([
   'owner_idea_unlinked',
   'product_debt',
   RULE_CARD_RULE,
-  BLOCKED_READ_RULE,
 ]);
+/**
+ * The rules that observe the first time and warn on a repeat (REQ-117: observe, warn, reopen), and
+ * reopen nothing until their owner's rule says when (ISS-1561: a "cannot" after a blocked read).
+ */
+const WARN_ON_REPEAT: ReadonlySet<DailyRule> = new Set<DailyRule>([BLOCKED_READ_RULE]);
 export interface DailyBreach {
   room: string;
   rule: DailyRule;
@@ -355,11 +359,16 @@ export async function runDailyBars(deps: DailyBarsDeps = {}): Promise<DailyBarsO
         out.skipped += 1;
         continue;
       }
-      const repeat = !OBSERVE_ONLY.has(b.rule) && (await store.brokeBefore(key));
+      const repeat =
+        (!OBSERVE_ONLY.has(b.rule) || WARN_ON_REPEAT.has(b.rule)) && (await store.brokeBefore(key));
       // a judge's repeat reopens only once the owner accepted its calibration; until then it warns
       const calibrated =
         !isSemanticRule(b.rule) || (await (deps.mayReopen ?? judgeMayReopen)(projectId));
-      const stage: Stage = !repeat ? 'observed' : calibrated ? 'reopened' : 'warned';
+      const stage: Stage = !repeat
+        ? 'observed'
+        : calibrated && !WARN_ON_REPEAT.has(b.rule)
+          ? 'reopened'
+          : 'warned';
       const reopened: string[] = [];
       if (stage === 'reopened') {
         const reopen = deps.reopen ?? supportReplay().reopenOnCheckFail;

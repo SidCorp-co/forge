@@ -179,7 +179,7 @@ export const ROOM_ACT_CARDS = {
     ],
     practice: [
       'The records are its terms, rules, knowledge, lessons and reference sources, in the find door’s ranks, a term found by any of its aliases; the API operations are a lookup of its current contracts, cited `openapi:`.',
-      'What the product can do is what its knowledge and project document say; where neither says it, say you cannot tell.',
+      'What the product can do is what its knowledge and project document say; where neither says it, that is a reason to hand it on in a case (support.case_say) for a deeper read, never an answer.',
     ],
     example: { query: 'order export size column', project: 'adminhub-api' },
     redFlag:

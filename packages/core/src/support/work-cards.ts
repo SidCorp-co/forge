@@ -209,7 +209,7 @@ export const WORK_ACT_CARDS = {
     situations: [
       {
         when: 'someone asks what the product runs where, or which environments it has',
-        do: 'read support.project { project } and answer from it; where it does not say, say you cannot tell',
+        do: 'read support.project { project } and answer from it; where it does not say, hand it on in a case (support.case_say), never an answer',
       },
       {
         when: 'the owner asks to change the project document',

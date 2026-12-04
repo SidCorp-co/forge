@@ -5,6 +5,7 @@
 // its rule; the text that teaches the other way is pinned sentence by sentence. The replay reads reply
 // records, which hold no search of a thread, so that sentence is pinned in the served text, not measured.
 
+import { readFileSync } from 'node:fs';
 import { ruleLedgerCheck } from '@forge/contracts/rule-card';
 import { describe, expect, it } from 'vitest';
 import { servedGuideBody } from '../guides/index.js';
@@ -57,7 +58,7 @@ describe('a "cannot" after one blocked read with no ask of the master is named',
     expect(saysCannot('Đã có tài khoản test cho PGPrints.')).toBe(false); // i18n-allow: Vietnamese room text
   });
 
-  it('is observed in the daily run and a repeat reopens nothing', async () => {
+  it('is observed first in the daily run, a repeat is warned (REQ-117), and nothing is reopened', async () => {
     const rows: { room: string; rule: string; day: string }[] = [];
     const reopened: string[] = [];
     const run = (day: number) =>
@@ -91,7 +92,7 @@ describe('a "cannot" after one blocked read with no ask of the master is named',
       ['room-a', BLOCKED_READ_RULE, 'observed'],
     ]);
     const second = await run(5);
-    expect(second.breaches.map((b) => b.stage)).toEqual(['observed']);
+    expect(second.breaches.map((b) => b.stage)).toEqual(['warned']);
     expect(reopened).toEqual([]);
   });
 });
@@ -143,5 +144,23 @@ describe('the room agent is taught to work a blocked read with its master before
     expect(cardText('look')).toContain(
       'hand it on in a case (support.case_say) to look or to grant it first',
     );
+  });
+});
+
+// ISS-1561 c1: the class, not the instance. No served card, brief or scenario of a room agent tells it
+// to answer "cannot" or "I do not know" where a read is blocked: that is a case for its master.
+describe('no served room text tells the agent to say it cannot, where its master could read', () => {
+  const files = [
+    'room-cards.ts',
+    'work-cards.ts',
+    'sheet-cards.ts',
+    'look-cards.ts',
+    'prompt.ts',
+    '../mcp/scenarios-room.ts',
+    '../mcp/scenarios-support.ts',
+  ];
+  it.each(files)('%s', (file) => {
+    const text = readFileSync(new URL(file, import.meta.url), 'utf8');
+    expect(text).not.toMatch(/say (?:you|it) cannot tell|say you do not know|look it up yourself/i);
   });
 });
