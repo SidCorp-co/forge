@@ -231,6 +231,12 @@ describe('ISSUE_LINK_SHAPE: an own-base link by issue key passes whole (ISS-1567
       await run(`Open ${BASE}/projects/gwork/issues/62cf7301-4edc-41bc-835c-520ca58c5346`),
     ).toEqual([]);
     expect(internalCodesIn(`[the item](${key})`, prefixes, BASE)).toEqual([]);
+    // issue-references-exist reads the same link as no malformed id, and no uuid to look up
+    const { extractIssueClaims } = await import('./issue-tokens.js');
+    expect(extractIssueClaims(`[the item](${key})`, prefixes)).toMatchObject({
+      malformedUrlIds: [],
+      urlIds: [],
+    });
   });
 
   it('keeps refusing a hash route and a bare number in the path, and a bare key in prose', async () => {
