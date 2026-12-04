@@ -155,3 +155,31 @@ export const hiddenValueFindings = (turns: readonly BlockedReadTurn[]) =>
     asksOwnerAboutHiddenValue,
     'put a key or credential it could not read to the owner as possibly empty; ask in a case (support.case_say), answer with what came back, and ask the owner for a credential only once the case says it is not set',
   );
+
+/** The rule a reply carrying how-to steps with neither a walk nor a checked answer behind it is named under (ISS-1580). */
+export const STEPS_UNVERIFIED_RULE = 'steps_unverified';
+
+// a numbered list, "step 2", or a press/click/tap on a named control: how-to steps
+const STEPS =
+  /(?:^|\n)\s*\d+[.)]\s+\S|\b(?:step|bước)\s+\d|\b(?:click|press|tap|bấm|nhấn|chọn)\b[^.\n]{0,30}\b(?:button|menu|tab|nút|mục)\b/iu; // i18n-allow: the Vietnamese words a room writes
+
+/** Whether a reply carries how-to steps. */
+export const carriesSteps = (text: string): boolean => STEPS.test(text);
+
+/** The acts that put the steps on the screen before they are sent: a walk of it. */
+const WALK_TOOLS: readonly string[] = ['look'];
+
+/**
+ * The rooms where a reply carried how-to steps with neither a `support.look` walk nor a case behind
+ * its turn (ISS-1580, owner 2026-12-04): flagged, never refused, observed first and warned on a repeat.
+ */
+export function stepsUnverifiedFindings(
+  turns: readonly BlockedReadTurn[],
+): { room: string; rule: string; detail: string }[] {
+  return perRoom(
+    turns.filter((t) => !t.tools.some((x) => WALK_TOOLS.includes(x))),
+    STEPS_UNVERIFIED_RULE,
+    carriesSteps,
+    'sent how-to steps with neither a support.look walk nor a case for a check against the code behind them; walk the journey as the testing actor, or ask in a case and say the steps were checked against the code',
+  );
+}

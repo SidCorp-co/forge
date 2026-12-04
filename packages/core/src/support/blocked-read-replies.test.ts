@@ -247,3 +247,35 @@ describe('the room agent is taught the hand-over and the hidden value (ISS-1561 
     );
   });
 });
+
+// ISS-1580 (owner 2026-12-04): a how-to reply earns its steps. A reply with steps and neither a
+// `support.look` walk nor a case behind its turn is flagged by name (observe, then warn), never refused.
+describe('how-to steps with neither a walk nor a checked answer are flagged (ISS-1580)', () => {
+  const steps =
+    'Anh vào menu Cài đặt, bấm nút Lưu, rồi bước 2 chọn tab Phòng.\n1. Mở trang\n2. Bấm Lưu'; // i18n-allow: a synthetic reply in the words being policed
+
+  it('planted: the reply with steps and no walk goes red naming its room and rule', async () => {
+    const { stepsUnverifiedFindings, STEPS_UNVERIFIED_RULE } = await import(
+      './blocked-read-replies.js'
+    );
+    expect(stepsUnverifiedFindings([turn({ text: steps, tools: ['read'] })])).toEqual([
+      expect.objectContaining({ room: 'room-a', rule: STEPS_UNVERIFIED_RULE }),
+    ]);
+  });
+
+  it('holds where the turn walked the screen, or asked in a case, and for a reply with no steps', async () => {
+    const { stepsUnverifiedFindings } = await import('./blocked-read-replies.js');
+    expect(stepsUnverifiedFindings([turn({ text: steps, tools: ['look'] })])).toEqual([]);
+    expect(stepsUnverifiedFindings([turn({ text: steps, tools: ['case_say'] })])).toEqual([]);
+    expect(stepsUnverifiedFindings([turn({ text: 'Đã sửa xong rồi ạ.', tools: [] })])).toEqual([]); // i18n-allow: a synthetic reply that passes
+  });
+
+  it('is taught in both guides', () => {
+    expect(flat(servedGuideBody(ROOM_AGENT_GUIDE))).toContain(
+      'A how-to is walked before it is sent',
+    );
+    expect(flat(servedGuideBody(ROOM_AGENT_GUIDE))).toContain(
+      'checked against the code and not walked',
+    );
+  });
+});

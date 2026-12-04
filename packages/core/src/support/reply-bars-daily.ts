@@ -38,6 +38,8 @@ import {
   handedClaimFindings,
   hiddenValueFindings,
   readBlockedReadTurns,
+  STEPS_UNVERIFIED_RULE,
+  stepsUnverifiedFindings,
 } from './blocked-read-replies.js';
 import {
   handIdeasOwed,
@@ -92,6 +94,7 @@ export type DailyRule =
   | typeof BLOCKED_READ_RULE
   | typeof HANDED_CLAIM_RULE
   | typeof HIDDEN_VALUE_RULE
+  | typeof STEPS_UNVERIFIED_RULE
   | SemanticRule;
 type Stage = (typeof REPLY_BAR_STAGES)[number];
 /**
@@ -112,6 +115,7 @@ const WARN_ON_REPEAT: ReadonlySet<DailyRule> = new Set<DailyRule>([
   BLOCKED_READ_RULE,
   HANDED_CLAIM_RULE,
   HIDDEN_VALUE_RULE,
+  STEPS_UNVERIFIED_RULE,
 ]);
 export interface DailyBreach {
   room: string;
@@ -366,6 +370,7 @@ export async function runDailyBars(deps: DailyBarsDeps = {}): Promise<DailyBarsO
       ...blockedReadFindings(turns),
       ...handedClaimFindings(turns),
       ...hiddenValueFindings(turns),
+      ...stepsUnverifiedFindings(turns),
     ] as DailyBreach[];
   }
 
