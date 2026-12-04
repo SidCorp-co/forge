@@ -14,10 +14,12 @@ import { AgentWorld, agentBlock } from '../helpers/support-agent-world.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 
 // @direct-test-of packages/core/src/support/master-post.ts
+// @direct-test-of packages/core/src/support/master-tell.ts
 // @direct-test-of packages/core/src/support/master-post-images.ts
 // @direct-test-of packages/core/src/integrations/rocketchat/room-media.ts
 // @direct-test-of packages/core/src/uploads/index.ts
 // @direct-test-of packages/contracts/src/support-channel.ts
+// @direct-test-of packages/contracts/src/support-master-ask.ts
 //
 // ISS-1024 (FB-526): the agenfold owner asked for his agent's release checks to reach his thread with
 // their screenshots, and a master's post carried text only. A post now names up to four images by
@@ -28,6 +30,11 @@ import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 // ISS-1238 (FB-643): the owner asked for a multi-step guide as one PDF in one message, and the door
 // took pictures only, so a master posted a tall PNG. A post now takes a PDF beside pictures, posted
 // the same way under a neutral name, at most `ROOM_DOCUMENT_CAPS.bytes`; any other type is refused.
+//
+// ISS-1568 (owner, 2026-12-04): the file capability moves with the voice. A master posts no file
+// itself (master-posts refuses `attachments`, SUPPORT_MASTER_POST_FILE); it names the uploads in
+// master-tells and the room's agent posts them in the thread, in a users' room too, through the same
+// check, stage and post path. Every case below goes through master-tells.
 //
 // The world binds the agent over two groups: rid, read by users, and rid2, the owner's room.
 
@@ -41,8 +48,19 @@ const JPEG = Buffer.from('ffd8ffe000104a464946', 'hex');
 const PDF = Buffer.from('%PDF-1.7\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n', 'latin1');
 const RESULT = 'Đã kiểm tra bản phát hành, ảnh chụp màn hình bên dưới.';
 
-const post = (body: unknown) =>
+let room2Thread = '';
+/** A master's files for `thread` (default: a thread of the owner's room), handed over as facts. */
+const post = (body: { text: string; thread?: string; rid?: string; attachments?: unknown }) =>
+  api(owner, 'POST', `/api/projects/${w.projectId}/support/master-tells`, {
+    thread: body.thread ?? room2Thread,
+    facts: body.text,
+    ...(body.rid ? { rid: body.rid } : {}),
+    attachments: body.attachments,
+  });
+const masterPost = (body: unknown) =>
   api(owner, 'POST', `/api/projects/${w.projectId}/support/master-posts`, body);
+/** The file lines of a thread: the agent's own words are its to write and no part of what is checked. */
+const filesIn = (rid: string, thread: string) => w.threadLines(rid, thread).filter((l) => l.file);
 const refusalsOf = (res: { body: unknown }) =>
   (res.body as { error?: { refusals?: { code: string; path: string; detail: string }[] } }).error
     ?.refusals ?? [];
@@ -74,16 +92,20 @@ beforeAll(async () => {
   });
   if (users.status >= 300) throw new Error(`binding users: ${JSON.stringify(users.body)}`);
   await w.settleWarm();
+  room2Thread = chat.wroteWhileAway(
+    chat.rid2,
+    chat.alice,
+    'Gửi tôi các tệp của bản phát hành?',
+    new Date(),
+    { bot: true },
+  );
 }, 120_000);
 
 afterAll(() => w.stop());
 
-describe("ISS-1024: a master's post carries images into the text's own thread", () => {
-  let asked = '';
-
-  it("posts the text then both images in the asker's thread, and the record names them", async () => {
-    // a thread of the owner's room, which only the team reads: a users' room takes none of a master's files
-    asked = await chat.sayIn(chat.rid2, chat.alice, 'Bản phát hành mới đã chạy chưa?');
+describe("ISS-1024, ISS-1568: the files a master names in master-tells are posted in the thread by the agent's door", () => {
+  it('posts both images in the thread under neutral names, and the record names them', async () => {
+    const asked = await chat.sayIn(chat.rid2, chat.alice, 'Bản phát hành mới đã chạy chưa?');
     const first = await attach(issueId, 'release-home.png', 'image/png', PNG);
     const second = await attach(issueId, 'release-cart.jpg', 'image/jpeg', JPEG);
     const res = await post({
@@ -91,125 +113,106 @@ describe("ISS-1024: a master's post carries images into the text's own thread", 
       thread: asked,
       attachments: [issueImage(first), issueImage(second)],
     });
-    expect(res.status, JSON.stringify(res.body)).toBe(201);
-    const lines = w.threadLines(chat.rid2, asked);
-    expect(lines.map((l) => [l.text, l.file?.mime ?? null])).toEqual([
-      [RESULT, null],
-      ['', 'image/png'],
-      ['', 'image/jpeg'],
-    ]);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const lines = filesIn(chat.rid2, asked);
+    expect(lines.map((l) => l.file?.mime)).toEqual(['image/png', 'image/jpeg']);
     expect(lines.every((l) => l.tmid === asked)).toBe(true);
-    expect(lines[1]?.file?.bytes.equals(PNG)).toBe(true);
-    expect(lines[2]?.file?.bytes.equals(JPEG)).toBe(true);
+    expect(lines[0]?.file?.bytes.equals(PNG)).toBe(true);
+    expect(lines[1]?.file?.bytes.equals(JPEG)).toBe(true);
     // the uploader's file names stay out of the room; the room sees neutral ones
-    expect(lines.slice(1).map((l) => l.file?.name)).toEqual(['image-1.png', 'image-2.jpg']);
+    expect(lines.map((l) => l.file?.name)).toEqual(['image-1.png', 'image-2.jpg']);
     expect(res.body).toMatchObject({
+      told: true,
       rid: chat.rid2,
       thread: asked,
       attachments: [
-        { attachmentId: first, messageId: lines[1]?.id },
-        { attachmentId: second, messageId: lines[2]?.id },
+        { attachmentId: first, messageId: lines[0]?.id },
+        { attachmentId: second, messageId: lines[1]?.id },
       ],
     });
-    const [act] = await rows<{ kind: string; attachments: unknown }>(sql`
-      SELECT kind, input->'attachments' AS attachments FROM support_actions
-       WHERE project_id = ${w.projectId}::uuid AND tool = 'master_post' AND thread = ${asked}`);
-    expect(act).toEqual({
-      kind: 'routed',
-      attachments: [
-        {
-          target: 'issue',
-          attachmentId: first,
-          name: 'release-home.png',
-          mime: 'image/png',
-          size: PNG.length,
-          messageId: lines[1]?.id,
-        },
-        {
-          target: 'issue',
-          attachmentId: second,
-          name: 'release-cart.jpg',
-          mime: 'image/jpeg',
-          size: JPEG.length,
-          messageId: lines[2]?.id,
-        },
-      ],
-    });
-  });
-
-  it("posts an image after a text naming no thread, both in the team room's report thread", async () => {
-    const shot = await attach(issueId, 'daily.png', 'image/png', PNG);
-    const res = await post({ text: RESULT, rid: chat.rid2, attachments: [issueImage(shot)] });
-    expect(res.status, JSON.stringify(res.body)).toBe(201);
-    // the top level holds only the thread's one anchor line (ISS-1224)
-    const top = chat.linesIn(chat.rid2).filter((l) => !l.tmid);
-    expect(top.map((l) => l.text)).toEqual(['Báo cáo của trợ lý']);
-    expect(res.body).toMatchObject({ thread: top[0]?.id });
-    const inThread = chat.linesIn(chat.rid2).filter((l) => l.tmid === top[0]?.id);
-    expect(inThread.map((l) => [l.text, l.file?.mime ?? null])).toEqual([
-      [RESULT, null],
-      ['', 'image/png'],
+    const [act] = await rows<{ attachments: unknown }>(sql`
+      SELECT input->'attachments' AS attachments FROM support_actions
+       WHERE project_id = ${w.projectId}::uuid AND tool = 'master_tell' AND thread = ${asked}`);
+    expect(act?.attachments).toEqual([
+      expect.objectContaining({ attachmentId: first, name: 'release-home.png', size: PNG.length }),
+      expect.objectContaining({
+        attachmentId: second,
+        name: 'release-cart.jpg',
+        size: JPEG.length,
+      }),
     ]);
   });
 });
 
-describe("ISS-1238: a master's post carries a PDF in one message", () => {
-  it("posts the text then the PDF in the asker's thread, under a neutral name, and records it", async () => {
+describe("ISS-1238, ISS-1568: a PDF goes in one message, in a users' room as well", () => {
+  it("posts the PDF in the asker's thread of the owner's room under a neutral name, and records it", async () => {
     const asked = await chat.sayIn(chat.rid2, chat.alice, 'Cho tôi xin hướng dẫn sử dụng?');
     const guide = await attach(issueId, 'Huong dan 12 buoc.pdf', 'application/pdf', PDF);
     const res = await post({ text: RESULT, thread: asked, attachments: [issueImage(guide)] });
-    expect(res.status, JSON.stringify(res.body)).toBe(201);
-    const lines = w.threadLines(chat.rid2, asked);
-    expect(lines.map((l) => [l.text, l.file?.name ?? null, l.file?.mime ?? null])).toEqual([
-      [RESULT, null, null],
-      ['', 'document-1.pdf', 'application/pdf'],
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const lines = filesIn(chat.rid2, asked);
+    expect(lines.map((l) => [l.file?.name, l.file?.mime])).toEqual([
+      ['document-1.pdf', 'application/pdf'],
     ]);
-    expect(lines[1]?.file?.bytes.equals(PDF)).toBe(true);
+    expect(lines[0]?.file?.bytes.equals(PDF)).toBe(true);
     expect(res.body).toMatchObject({
-      attachments: [{ attachmentId: guide, messageId: lines[1]?.id }],
+      attachments: [{ attachmentId: guide, messageId: lines[0]?.id }],
     });
-    const [act] = await rows<{ mime: string }>(sql`
-      SELECT input->'attachments'->0->>'mime' AS mime FROM support_actions
-       WHERE project_id = ${w.projectId}::uuid AND tool = 'master_post' AND thread = ${asked}`);
-    expect(act?.mime).toBe('application/pdf');
   });
 
-  it('numbers pictures and PDFs apart when one post carries both', async () => {
+  it('numbers pictures and PDFs apart when one hand-over carries both', async () => {
     const shot = await attach(issueId, 'step.png', 'image/png', PNG);
+    const guide = await attach(issueId, 'guide.pdf', 'application/pdf', PDF);
+    const res = await post({ text: RESULT, attachments: [issueImage(shot), issueImage(guide)] });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(filesIn(chat.rid2, room2Thread).map((l) => l.file?.name)).toEqual([
+      'image-1.png',
+      'document-1.pdf',
+    ]);
+  });
+
+  it("posts a PDF into a thread of a room its users read, which is the owner's case (ISS-1568)", async () => {
+    const asked = (await w.hear(() => chat.say(chat.bob, 'Cho tôi xin hướng dẫn sử dụng?'))).id;
     const guide = await attach(issueId, 'guide.pdf', 'application/pdf', PDF);
     const res = await post({
       text: RESULT,
-      rid: chat.rid2,
-      attachments: [issueImage(shot), issueImage(guide)],
+      thread: asked,
+      rid: chat.rid,
+      attachments: [issueImage(guide)],
     });
-    expect(res.status, JSON.stringify(res.body)).toBe(201);
-    const thread = (res.body as { thread: string }).thread;
-    expect(
-      w
-        .threadLines(chat.rid2, thread)
-        .slice(-2)
-        .map((l) => l.file?.name),
-    ).toEqual(['image-1.png', 'document-1.pdf']);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(filesIn(chat.rid, asked).map((l) => l.file?.mime)).toEqual(['application/pdf']);
   });
 });
 
-describe("ISS-1467: a users' room takes no file of a master's, in any thread", () => {
-  it("refuses a post with a PDF in the asker's thread by name, nothing posted", async () => {
-    const asked = (await w.hear(() => chat.say(chat.bob, 'Cho tôi xin hướng dẫn sử dụng?'))).id;
-    const guide = await attach(issueId, 'guide.pdf', 'application/pdf', PDF);
+// ISS-1568: the guard. Whatever a master names, however it asks, the one way its file reaches a room
+// is master-tells: the post door refuses `attachments` in every room, thread and shape, a report
+// included, and puts nothing on the chat server.
+describe('ISS-1568: a master carries no file by any route but master-tells', () => {
+  it('refuses master-posts naming attachments, reported or not, in a thread, at a top level and in a users room', async () => {
+    const shot = await attach(issueId, 'sneak.png', 'image/png', PNG);
     const lines = allLines();
     const staged = chat.media.size;
-    const res = await post({ text: RESULT, thread: asked, attachments: [issueImage(guide)] });
-    expect(res.status).toBe(409);
-    expect(refusalsOf(res).map((r) => r.code)).toEqual(['SUPPORT_MASTER_POST_USERS_ROOM']);
-    expect(refusalsOf(res)[0]?.detail).toContain('master-tells');
+    for (const body of [
+      { text: RESULT, rid: chat.rid2, thread: room2Thread, attachments: [issueImage(shot)] },
+      { text: RESULT, rid: chat.rid2, report: 'release 0.1.0', attachments: [issueImage(shot)] },
+      { text: RESULT, rid: chat.rid2, attachments: [issueImage(shot)] },
+      { text: RESULT, rid: chat.rid, report: 'release 0.1.0', attachments: [issueImage(shot)] },
+    ]) {
+      const res = await masterPost(body);
+      expect([res.status, refusalsOf(res)[0]?.code], JSON.stringify(res.body)).toEqual([
+        409,
+        'SUPPORT_MASTER_POST_FILE',
+      ]);
+      expect(refusalsOf(res)[0]?.detail).toContain('master-tells');
+    }
     expect(allLines(), 'nothing posted').toBe(lines);
     expect(chat.media.size, 'nothing uploaded').toBe(staged);
   });
 });
 
 describe('ISS-1024: an image the room cannot take is refused by name, nothing posted', () => {
-  const nothingPosted = async (body: Record<string, unknown>, at: string, codes: string[]) => {
+  const nothingPosted = async (body: Parameters<typeof post>[0], at: string, codes: string[]) => {
     const lines = allLines();
     const staged = chat.media.size;
     const res = await post(body);
@@ -334,25 +337,15 @@ describe('ISS-1024: an image the room cannot take is refused by name, nothing po
     expect(allLines()).toBe(lines);
   });
 
-  it("refuses images at a users' room's top level as it refuses the text, posting nothing", async () => {
-    const shot = await attach(issueId, 'top.png', 'image/png', PNG);
-    const lines = allLines();
-    const staged = chat.media.size;
-    const res = await post({ text: RESULT, rid: chat.rid, attachments: [issueImage(shot)] });
-    expect([res.status, refusalsOf(res)[0]?.code]).toEqual([409, 'SUPPORT_MASTER_POST_USERS_ROOM']);
-    expect(allLines()).toBe(lines);
-    expect(chat.media.size).toBe(staged);
-  });
-
   it('posts nothing when the chat server takes no upload, naming the image', async () => {
     const shot = await attach(issueId, 'refused.png', 'image/png', PNG);
     const lines = allLines();
     chat.mediaRefused = true;
     try {
-      const res = await post({ text: RESULT, rid: chat.rid2, attachments: [issueImage(shot)] });
+      const res = await post({ text: RESULT, attachments: [issueImage(shot)] });
       expect([res.status, refusalsOf(res)[0]?.code]).toEqual([503, 'SUPPORT_POST_IMAGE_UNPOSTED']);
       expect(refusalsOf(res)[0]?.detail).toContain('error-file-too-large');
-      expect(allLines(), 'the text waits on its images').toBe(lines);
+      expect(allLines(), 'the facts wait on their files').toBe(lines);
     } finally {
       chat.mediaRefused = false;
     }

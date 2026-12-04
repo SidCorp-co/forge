@@ -59,10 +59,9 @@ already cut.
 clip's still or a shot), the three leading lines, the criteria count, up to three more shots and the
 page's link, and \`visualsOwed\` (developer view) the screen lines no judge marked: each is a
 screen nobody showed in a box (${guideRef('boxes')}), so fix the brief or guide its builder and
-judge read, never refuse the work. Post it in the
-project's thread with \`support/master-posts\`, \`attachments: card.attachments\` and
-\`report: "release <version>"\`, in your own words and the owner's language: the cover's line first,
-the three lines, the count, the link. Without \`report\` the post replaces the agent's latest answer.
+judge read, never refuse the work. Hand it to the
+project's thread with \`support/master-tells\` (\`attachments: card.attachments\`), the cover's line, the
+three lines, the count and the link as facts: the room's bot writes the post and posts the files.
 
 **An outside call proven only against a simulation is not ready for the approval ask.** A release
 page line reading Simulated ran its send against a mock. First ask for the provider's test or

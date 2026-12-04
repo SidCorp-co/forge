@@ -48,8 +48,8 @@ export interface ReleaseCardPicture {
 /**
  * What a master's release post carries (ISS-1308): a cover (a clip's still, or a shot), the three
  * leading lines, the criteria count, up to three more shots and one link to the page. `attachments`
- * is the post's `attachments` as `support/master-posts` takes it, cover first; the words are the
- * master's own.
+ * is the `attachments` of `support/master-tells` as it takes them (ISS-1568: the room's agent posts
+ * the files), cover first; the lines are facts for the agent.
  */
 export interface ReleaseCard {
 	/** The cover picture; `seconds` is the length of the clip it is the still of, null for a shot. */

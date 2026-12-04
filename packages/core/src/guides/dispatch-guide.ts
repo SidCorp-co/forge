@@ -197,10 +197,11 @@ first message is the chat server's, the room's agent took none of it) takes the 
 the agent's turn there, and it tells the thread in the room's language and holds none of that
 thread's earlier words, so write \`facts\` to stand alone. \`SUPPORT_THREAD_UNKNOWN\` names a thread the chat
 server does not hold in that room: check the id and \`rid\`. No route puts your words in a users' room
-instead, and none carries a file there. A release line for a
+instead. A file goes the same way: name the Forge uploads in \`attachments\` of the same call, and the
+room's agent posts them in the thread, whatever the room (see Images or a PDF). A release line for a
 room only the team reads (an operations room, an agent's owner room) and a daily review are the
 team's own: there you post in your own words, as the room's bot, through
-\`POST /api/projects/:id/support/master-posts\` with \`{ text, rid?, thread?, attachments? }\`
+\`POST /api/projects/:id/support/master-posts\` with \`{ text, rid?, thread? }\`
 (\`forge-runner api projects/<projectId>/support/master-posts -X POST -d '{"text":"…","rid":"<room id>","thread":"<message id>"}'\`).
 Never relay it by hand or through a script posting as the bot: core holds the bot's credential,
 screens the words for the room's readers and records the post as the master's.
@@ -234,26 +235,26 @@ screens the words for the room's readers and records the post as the master's.
   request, so one voice stands. A release check or any other report names itself, \`report\`
   (\`"report":"release 0.310.0"\`): it replaces nobody's answer, updates in place only your own
   earlier post of that report in that thread within 30 minutes, and otherwise posts a new message.
-- **Images or a PDF.** \`attachments\` names up to four Forge uploads as \`{ target: issue | comment |
+- **Images or a PDF.** A master posts no file itself: a post naming \`attachments\` is refused
+  \`SUPPORT_MASTER_POST_FILE\`. \`attachments\` of \`master-tells\` names up to four Forge uploads as \`{ target: issue | comment |
   session, attachmentId }\`: attach the file to the issue first
   (\`POST /api/issues/:id/attachments\`), then name the id it answers. Each is a png, jpeg, gif or
   webp of at most ${ROOM_IMAGE_CAPS.bytes} bytes, or a PDF of at most ${ROOM_DOCUMENT_CAPS.bytes} bytes
-  (a guide of many steps goes as one PDF, not a tall picture), uploaded to this project, and follows
-  the text into the same room and thread under a neutral name. Any other type is refused.
+  (a guide of many steps goes as one PDF, not a tall picture), uploaded to this project: the room's agent posts them in the thread under a neutral name beside
+  its own words, and says in its own words what they are. Any other type is refused.
 - **A release post.** Post a release as a card: the release page's \`card\`
   (\`GET /api/projects/:id/releases/:version/page\`) names the cover picture and up to three more
   shots, already as \`attachments\`, the three leading lines, the criteria count and the page's
-  link. Write the words yourself in the owner's language, one line each, the link last.
+  link. Hand them to the room's bot with \`master-tells\` (\`attachments: card.attachments\`), with the
+  lines as facts: the bot writes the post.
 - **A screen guide a room asked for.** A channel assistant asks for one with a request record (a
   feedback filed from the asker's thread) when a person needs to see a screen it can only describe.
   It is answered in that thread, not by a landing: make the pictures with a browser on a
   non-production environment with test data, as the person sees the screen (the same labels, buttons
   and places), never with a customer's data; a guide of more than one step goes as one PDF with one
   picture per step, in one message, never one message per step. Attach it to the issue the request's
-  triage files. \`master-tells\` carries facts and no file, so the PDF does not reach a users' room
-  through it: hand the bot the steps in words (what to press, where) and say on the issue that the
-  file itself was not delivered, then close it only when its criteria are met in scope. Where the
-  asker's room is one only the team reads, post it with \`attachments\` in that thread.
+  triage files. Hand the bot the PDF with \`master-tells\` (\`attachments\`) and the steps in words (what
+  to press, where): it posts the file in the asker's thread and says what it shows.
 - **Editing or deleting your own post.** Within ${SUPPORT_MASTER_POST_EDIT_WINDOW_MS / 60_000} minutes of posting,
   \`PATCH /api/projects/:id/support/master-posts/:messageId { text }\` replaces its words, screened as
   the post was, and \`DELETE\` on the same path removes it with its images or PDF; \`messageId\` is
@@ -264,7 +265,7 @@ screens the words for the room's readers and records the post as the master's.
   \`SUPPORT_POST_EDIT_WINDOW_PASSED\`, \`SUPPORT_POST_DELETED\` and \`SUPPORT_POST_UNCHANGED\` (the
   chat server would not). A delete the chat server took for the post but not for a file of it is
   \`SUPPORT_POST_FILES_LEFT\`, naming the files left: the post stays deleted.
-- **A room its users read** gets no words of yours and no files, in any thread, the asker's
+- **A room its users read** gets no words of yours, in any thread, the asker's
   included: it is refused \`SUPPORT_MASTER_POST_USERS_ROOM\`, nothing posted. Instead you hand its bot the facts with \`master-tells\` and it says them. An operations room and a channel
   agent's owner room are the team's; any other room is its users', whatever its binding's
   \`readers\` says.

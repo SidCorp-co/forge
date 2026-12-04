@@ -6,8 +6,6 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
-import { randomUUID } from 'node:crypto';
-import { getStorage } from '../../src/integrations/index.js';
 import { api, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
 import { AgentWorld, agentBlock } from '../helpers/support-agent-world.js';
@@ -34,7 +32,7 @@ let owner = '';
 
 const FIRST = 'Bước 1: mở trang cài đặt.';
 const FIXED = 'Bước 1: mở trang Cài đặt ở góc phải.';
-const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+const _PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
 
 const at = (projectId: string, messageId: string) =>
   `/api/projects/${projectId}/support/master-posts/${messageId}`;
@@ -126,82 +124,6 @@ describe('ISS-1238: a master edits or deletes its own post within the window', (
     ]);
     expect(await roomState()).toBe(before);
     expect(w.threadLines(chat.rid2, asked).at(-1)?.text).toBe('Bạn vào trang Cài đặt nhé.');
-  });
-
-  it('deletes its post with the image it carried, and records the delete', async () => {
-    const { path } = await getStorage().put(`iss1238/${randomUUID()}/s.png`, PNG, 'image/png');
-    const [upload] = await rows<{ id: string }>(sql`
-      INSERT INTO issue_attachments (issue_id, uploader_id, name, path, mime, size)
-      VALUES (${w.issueId}, ${w.ownerId}, 's.png', ${path}, 'image/png', ${PNG.length}) RETURNING id`);
-    const res = await post({
-      text: FIRST,
-      rid: chat.rid2,
-      attachments: [{ target: 'issue', attachmentId: upload?.id }],
-    });
-    expect(res.status, JSON.stringify(res.body)).toBe(201);
-    const { messageId: id, attachments } = res.body as {
-      messageId: string;
-      attachments: { messageId: string }[];
-    };
-    const image = String(attachments[0]?.messageId);
-    expect(lineOf(image)?.file?.mime).toBe('image/png');
-    const gone = await remove(id);
-    expect(gone.status, JSON.stringify(gone.body)).toBe(200);
-    expect(gone.body).toMatchObject({ messageId: id, deleted: [id, image] });
-    expect([lineOf(id), lineOf(image)]).toEqual([undefined, undefined]);
-    expect(chat.deletedLines.map((l) => l.id).slice(-2)).toEqual([id, image]);
-    // [DELETED_LINE_KEPT] before the fix: a replay still read the words the room no longer shows
-    const stored = await rows<{ content: string }>(sql`
-      SELECT content FROM conversation_messages WHERE external_id = ${id} AND role = 'assistant'`);
-    expect(stored.map((r) => r.content)).toEqual(['(this post was deleted from the room)']);
-    const [act] = await rows<{ kind: string; input: Record<string, unknown> }>(sql`
-      SELECT kind, input FROM support_actions
-       WHERE external_id = ${id} AND tool = 'master_post_delete'`);
-    expect(act).toMatchObject({
-      kind: 'operation',
-      input: { messageId: id, by: w.ownerId, text: FIRST, deleted: [id, image] },
-    });
-    // deleted once: a second delete, or an edit, is refused by name, nothing changed
-    const state = await roomState();
-    expect(codeOf(await remove(id))).toBe('SUPPORT_POST_DELETED');
-    expect(codeOf(await edit(id, FIXED))).toBe('SUPPORT_POST_DELETED');
-    expect(await roomState()).toBe(state);
-  });
-
-  it('names a delete whose post went but whose image the chat server kept, never as unchanged', async () => {
-    const { path } = await getStorage().put(`iss1238/${randomUUID()}/k.png`, PNG, 'image/png');
-    const [upload] = await rows<{ id: string }>(sql`
-      INSERT INTO issue_attachments (issue_id, uploader_id, name, path, mime, size)
-      VALUES (${w.issueId}, ${w.ownerId}, 'k.png', ${path}, 'image/png', ${PNG.length}) RETURNING id`);
-    const res = await post({
-      text: FIRST,
-      rid: chat.rid2,
-      attachments: [{ target: 'issue', attachmentId: upload?.id }],
-    });
-    expect(res.status, JSON.stringify(res.body)).toBe(201);
-    const { messageId: id, attachments } = res.body as {
-      messageId: string;
-      attachments: { messageId: string }[];
-    };
-    const image = String(attachments[0]?.messageId);
-    chat.changesRefusedFor.add(image);
-    try {
-      const gone = await remove(id);
-      // planted on the door answering SUPPORT_POST_UNCHANGED, which says the post was not changed
-      expect([gone.status, codeOf(gone)], JSON.stringify(gone.body)).toEqual([
-        503,
-        'SUPPORT_POST_FILES_LEFT',
-      ]);
-      expect(detailOf(gone)).toContain(`message ${id} was deleted`);
-      expect(detailOf(gone)).toContain(image);
-      expect([lineOf(id), lineOf(image)?.id]).toEqual([undefined, image]);
-      const [act] = await rows<{ input: Record<string, unknown> }>(sql`
-        SELECT input FROM support_actions WHERE external_id = ${id} AND tool = 'master_post_delete'`);
-      expect(act?.input).toMatchObject({ deleted: [id], left: [expect.stringContaining(image)] });
-      expect(codeOf(await remove(id))).toBe('SUPPORT_POST_DELETED');
-    } finally {
-      chat.changesRefusedFor.delete(image);
-    }
   });
 });
 

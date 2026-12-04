@@ -227,7 +227,7 @@ describe('the dispatch guide asks for no triage ritual', () => {
 describe('the dispatch guide names the room door a master posts its own results through', () => {
   it('names the door with its body and the rooms it takes', () => {
     expect(prose).toContain(
-      '`POST /api/projects/:id/support/master-posts` with `{ text, rid?, thread?, attachments? }`',
+      '`POST /api/projects/:id/support/master-posts` with `{ text, rid?, thread? }`',
     );
     // ISS-1024: the images a post carries, named by their Forge uploads
     expect(prose).toContain('`{ target: issue | comment | session, attachmentId }`');
@@ -324,7 +324,7 @@ describe("the dispatch guide teaches a master to tell a users' room through the 
       "A release line for a room only the team reads (an operations room, an agent's owner room) and a daily review are the team's own: there you post in your own words",
     );
     expect(prose).toContain(
-      "No route puts your words in a users' room instead, and none carries a file there",
+      "A file goes the same way: name the Forge uploads in `attachments` of the same call, and the room's agent posts them in the thread",
     );
     expect(prose).not.toContain("ask the room's owner to have a member write in it");
   });
@@ -334,7 +334,7 @@ describe("the dispatch guide teaches a master to tell a users' room through the 
     expect(prose).not.toContain('A result for a room with no agent in the thread');
     expect(prose).not.toContain("A users' thread already told an item's result takes a post");
     expect(prose).not.toContain("post it with `attachments` in the asker's thread, then close");
-    expect(prose).toContain('`master-tells` carries facts and no file');
+    expect(prose).toContain('a post naming `attachments` is refused `SUPPORT_MASTER_POST_FILE`');
   });
 
   // ISS-1473: the decision door takes `fields` as a list of { key, value }, never an object

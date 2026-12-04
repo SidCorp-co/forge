@@ -1924,6 +1924,8 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_INTERNAL_CODE",
 	/** A master's top-level post into a room the product's users read (ISS-872). */
 	"SUPPORT_MASTER_POST_USERS_ROOM",
+	/** A master's post naming a file: a master carries none into a room, its agent posts what master-tells names (ISS-1568). */
+	"SUPPORT_MASTER_POST_FILE",
 	/** A master's post into a users' thread already told a recorded item's result, naming no follow-up of it (ISS-969, FB-498). */
 	"SUPPORT_MASTER_POST_ALREADY_TOLD",
 	/** A master's post into a room its project held once, whose binding is switched off or no longer names it (ISS-943). */
@@ -2298,6 +2300,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_READ_FAILED: 503,
 	SUPPORT_INTERNAL_CODE: 400,
 	SUPPORT_MASTER_POST_USERS_ROOM: 409,
+	SUPPORT_MASTER_POST_FILE: 409,
 	SUPPORT_MASTER_POST_ALREADY_TOLD: 409,
 	SUPPORT_ROOM_SWITCHED_OFF: 409,
 	SUPPORT_THREAD_OF_ANOTHER_ROOM: 409,

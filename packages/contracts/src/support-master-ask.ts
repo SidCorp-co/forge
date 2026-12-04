@@ -5,7 +5,12 @@
 // reads the agent's open threads and the promises made in them.
 
 import { z } from "zod";
-import { supportProjectSlugSchema, supportThreadIdSchema } from "./support.js";
+import {
+	ROOM_IMAGE_CAPS,
+	supportProjectSlugSchema,
+	supportThreadIdSchema,
+} from "./support.js";
+import { supportMasterPostAttachmentSchema } from "./support-channel.js";
 import { technicalAnswersSchema } from "./support-technical.js";
 
 /**
@@ -114,6 +119,14 @@ export const supportMasterTellRequestSchema = z.strictObject({
 		.max(200)
 		.optional()
 		.describe("the room, where the thread id alone does not name it"),
+	attachments: z
+		.array(supportMasterPostAttachmentSchema)
+		.min(1)
+		.max(ROOM_IMAGE_CAPS.perMessage)
+		.optional()
+		.describe(
+			"Forge uploads (images or a PDF) on an issue, comment or session the project holds: the room's agent posts them in the thread (ISS-1568), the only way a master's file reaches a room",
+		),
 });
 export type SupportMasterTellRequest = z.infer<
 	typeof supportMasterTellRequestSchema

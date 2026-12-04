@@ -173,4 +173,14 @@ export const ROOM_ACT_SCENARIOS: readonly CardScenario[] = [
       /never write the sentence the room should read/i,
     ],
   },
+  {
+    name: 'a master’s PDF for a room goes through its agent, never a post of its own (ISS-1568)',
+    card: 'POST /api/projects/:id/support/master-tells',
+    source:
+      'owner 2026-12-04 (ISS-1568): he wanted the HP HOME options PDF, a gwork upload, delivered into his thread, and only the master’s own post could carry a file',
+    situation: 'A document a Forge upload holds should reach a person in their thread',
+    bad: 'the master posted the file itself with its own words beside the room agent',
+    good: 'name each upload in `attachments` beside the facts, so the room’s agent posts the file in the thread and says what it shows',
+    teaches: [/name each upload in `attachments`/i, /agent posts them in the thread/i],
+  },
 ];

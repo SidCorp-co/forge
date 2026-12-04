@@ -26,8 +26,9 @@ export const SUPPORT_REST_CARDS = {
       },
       {
         when: 'a release you watched go live is to be told in the project’s thread',
-        do: 'post its page’s `card`: your own words in the owner’s language, `attachments: card.attachments`, `report: "release <version>"`',
-        watch: 'the cover and shots are the judges’ marks; pick no file of your own',
+        do: 'hand its page’s `card` to the room’s bot with `POST …/master-tells`: the lines as facts, `attachments: card.attachments`',
+        watch:
+          'the cover and shots are the judges’ marks; pick no file of your own; a post naming `attachments` here is refused SUPPORT_MASTER_POST_FILE',
       },
       {
         when: 'a release check or other report goes in a thread',
@@ -46,7 +47,6 @@ export const SUPPORT_REST_CARDS = {
     practice: [
       'Read the thread first (`GET …/master-posts/threads/:thread`): post only on its own matter, and nothing the room agent or another master already said.',
       'A matter for the whole room goes in its report thread: name the room’s `reportThread` from the rooms read as `thread`, never an asker’s thread.',
-      'Attach the file to the issue first, then name its id in `attachments`; a box path, file:// or localhost link is refused SUPPORT_INTERNAL_CODE, so link the record on the web base.',
     ],
     example: {
       text: 'The reorder fix is live in 1.31.1: a reorder right after checkout now shows this order.',
@@ -188,18 +188,26 @@ export const SUPPORT_REST_CARDS = {
           'never write the sentence the room should read; the bot restates it with no keys or shas',
       },
       {
+        when: 'a person should get a file, images or a PDF that a Forge upload already holds, in their thread',
+        do: 'name each upload in `attachments` (`{ target: issue | comment | session, attachmentId }`, at most four) beside the facts: the room’s agent posts them in the thread and says what they show',
+        watch:
+          'master-posts carries no file: it is refused SUPPORT_MASTER_POST_FILE; attach the file to the issue first',
+      },
+      {
         when: 'the thread is refused SUPPORT_THREAD_UNKNOWN: the chat server holds no such thread in that room',
         do: 'hand nothing and post nothing: check the thread id and rid; a thread no member wrote in takes the facts and the agent opens its turn there',
         watch:
-          'there is no route that puts your words in a users’ room instead, and none that carries a file to it: give the bot the steps in words',
+          'there is no route that puts your words in a users’ room instead; a file goes in `attachments` here, and the agent posts it',
       },
     ],
     practice: [
       'Read the thread first (`GET …/master-posts/threads/:thread`): hand over only what the bot did not already tell.',
       'master-posts stays for a room only the team reads and for the daily review.',
+      'Attach a file to its issue first and name its id in `attachments`; a box path, file:// or localhost link in the facts is refused SUPPORT_INTERNAL_CODE, so link the record on the web base.',
     ],
     example: {
       thread: 'q7XkP2mN9aB4cD8e',
+      attachments: [{ target: 'issue', attachmentId: '5b1f2a9e-3c4d-4e6f-8a7b-9c0d1e2f3a4b' }],
       facts:
         'The print fix is live for every site since this morning; the asker should print again.',
     },
@@ -209,7 +217,10 @@ export const SUPPORT_REST_CARDS = {
       'Posting your own report into a room its users read, or writing the facts as a message for the room.',
     family: 'rooms',
     audience: ['master'],
-    scenarios: ['a master hands the room’s bot facts, never the words for a users’ room: FB-866'],
+    scenarios: [
+      'a master hands the room’s bot facts, never the words for a users’ room: FB-866',
+      'a master’s PDF for a room goes through its agent, never a post of its own (ISS-1568)',
+    ],
   },
   'PUT /api/projects/:id/support/rooms/:roomId/report-thread': {
     purpose: 'Names the thread a room’s reports go to, for a person’s own report thread.',

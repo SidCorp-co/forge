@@ -160,7 +160,7 @@ export function mountMasterAskRoutes(app: Hono<{ Variables: AuthVars }>): void {
     '/:id/support/master-tells',
     projectParam,
     requiresOnParam('project.write', 'id'),
-    strictBody(supportMasterTellRequestSchema, '{ thread, facts, rid? }'),
+    strictBody(supportMasterTellRequestSchema, '{ thread, facts, rid?, attachments? }'),
     async (c) => {
       const out = await tellRoomAgent(
         { userId: c.get('userId'), projectId: c.req.valid('param').id },

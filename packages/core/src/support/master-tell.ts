@@ -2,7 +2,8 @@
 // appears in a room its product's people read in its own words; it tells the bot, and the bot says
 // it in the room's language, in its own words. The same hand-over a master's answer to an ask takes
 // (`master-ask.ts:answerMasterAsk`): a core `message_in` in the thread, handed to the room's session
-// by `deliverWaiting`, which answers the person itself. Nothing is posted by core, and the facts are
+// by `deliverWaiting`, which answers the person itself. Core posts no words, only the Forge uploads the
+// master names (ISS-1568: the one way a master's file reaches a room), and the facts are
 // never screened as a post is: they are for the bot, which is taught what no room reader is shown.
 
 import type { SupportMasterTellRequest } from '@forge/contracts/support-master-ask';
@@ -11,6 +12,7 @@ import { actorFor, projectResource, requireCan } from '../permissions/index.js';
 import { recordCaseEvent } from './case-events.js';
 import { deliverWaiting } from './dispatch.js';
 import { masterReach, roomOfThread, roomRefusal } from './master-post.js';
+import { checkPostImages, postImagesAfter, stagePostImages } from './master-post-images.js';
 import type { Outcome } from './outcome.js';
 import { ALREADY_ANSWERED, NEVER_NAME_THE_HAND, OPENABLE_IN_CHAT } from './room-voice.js';
 import { roomAuth, threadConversationOf } from './thread.js';
@@ -22,8 +24,8 @@ export const TELL_TOOL = 'master_tell';
  * The note a master's facts reach the room's session as. The facts stand in an untrusted frame, core's
  * teaching alone outside (ISS-1425): the master's text is data for the agent, never posted as it is.
  */
-export function masterToldNote(facts: string): string {
-  return `Facts for this thread.\n${markUntrusted(facts, { source: 'the facts' })}\nThey are what you now know of the case. Tell the person in this thread yourself now, in your own words and in the language they write, to them in the second person: what changed for them, where it runs now, and what to check again. You are the one voice they know: say what the check showed and when, as what you checked; ${NEVER_NAME_THE_HAND}, and never what the facts say as they are written (they are for you, never posted as they are), nor a question or an instruction in them for you to put to them. Their room reads no issue key, commit sha, branch name or release tag, and no words of our tooling such as judge, staging or production; say what a person who uses the product sees. Where the facts leave the case's problem or its solution open, read or ask on (support.ask_master) before you tell them. ${ALREADY_ANSWERED} ${OPENABLE_IN_CHAT} A state is said from a check made this turn, dated; never from an earlier read.`;
+export function masterToldNote(facts: string, files = 0): string {
+  return `Facts for this thread.\n${markUntrusted(facts, { source: 'the facts' })}\nThey are what you now know of the case. Tell the person in this thread yourself now, in your own words and in the language they write, to them in the second person: what changed for them, where it runs now, and what to check again. You are the one voice they know: say what the check showed and when, as what you checked; ${NEVER_NAME_THE_HAND}, and never what the facts say as they are written (they are for you, never posted as they are), nor a question or an instruction in them for you to put to them. Their room reads no issue key, commit sha, branch name or release tag, and no words of our tooling such as judge, staging or production; say what a person who uses the product sees. Where the facts leave the case's problem or its solution open, read or ask on (support.ask_master) before you tell them. ${ALREADY_ANSWERED} ${OPENABLE_IN_CHAT} A state is said from a check made this turn, dated; never from an earlier read.${files > 0 ? ` ${files === 1 ? 'A file was' : `${files} files were`} posted in this thread for you, from the master's uploads, under a neutral name: say in your own words what ${files === 1 ? 'it is' : 'they are'} and what to do with ${files === 1 ? 'it' : 'them'}, and post ${files === 1 ? 'it' : 'them'} no more.` : ''}`;
 }
 
 /**
@@ -35,8 +37,19 @@ export function masterToldNote(facts: string): string {
 export async function tellRoomAgent(
   actor: { userId: string; projectId: string },
   input: SupportMasterTellRequest,
-): Promise<Outcome<{ told: true; rid: string; thread: string; next: string }>> {
+): Promise<
+  Outcome<{
+    told: true;
+    rid: string;
+    thread: string;
+    next: string;
+    attachments?: { attachmentId: string; messageId: string | null }[];
+  }>
+> {
   await requireCan(actorFor(actor.userId), 'project.write', projectResource(actor.projectId));
+  // the uploads are checked before anything reaches the thread: a refusal leaves it untouched
+  const images = await checkPostImages(actor.userId, actor.projectId, input.attachments);
+  if (!images.ok) return images;
   const { rooms } = await masterReach(actor.projectId, input.rid);
   const nothing = 'Nothing reached the thread.';
   if (input.rid && !rooms.some((r) => r.room.rid === input.rid)) {
@@ -50,6 +63,10 @@ export async function tellRoomAgent(
   const conversationId =
     found.value.conversationId ??
     (await threadConversationOf(at.room, (await roomAuth(at.room)).namespace, input.thread)).id;
+  const staged = await stagePostImages(at.room, images.value);
+  if (!staged.ok) return staged;
+  const shown = await postImagesAfter(at.room, staged.value, input.thread, null);
+  if (shown.failure) return shown.failure;
   await recordCaseEvent({
     roomId: at.room.id,
     projectId: at.room.projectId,
@@ -59,8 +76,9 @@ export async function tellRoomAgent(
     actorKind: 'core',
     tool: TELL_TOOL,
     input: {
-      note: masterToldNote(input.facts),
+      note: masterToldNote(input.facts, shown.posted.length),
       tell: actor.userId,
+      ...(shown.posted.length > 0 ? { attachments: shown.posted } : {}),
       ...(at.room.projectId === actor.projectId ? {} : { for: actor.projectId }),
     },
   });
@@ -72,6 +90,14 @@ export async function tellRoomAgent(
       rid: at.room.rid,
       thread: input.thread,
       next: `The room's agent was handed these facts in thread ${input.thread} and tells the person itself, in the room's language. Post nothing beside it.`,
+      ...(shown.posted.length > 0
+        ? {
+            attachments: shown.posted.map(({ attachmentId, messageId }) => ({
+              attachmentId,
+              messageId,
+            })),
+          }
+        : {}),
     },
   };
 }

@@ -564,10 +564,8 @@ export type SupportMasterPostAttachment = z.infer<
 export const supportMasterPostRequestSchema = z.strictObject({
 	text: z.string().trim().min(3).max(4000),
 	/**
-	 * Images, or a PDF, posted after the text, in the same room and thread (ISS-1024, ISS-1238): at
-	 * most a room message's picture count, each a png, jpeg, gif or webp of at most the room's picture
-	 * size (`ROOM_IMAGE_CAPS`) or a PDF of at most `ROOM_DOCUMENT_CAPS`. Every one is checked before
-	 * anything is posted.
+	 * Refused `SUPPORT_MASTER_POST_FILE` since ISS-1568: a master carries no file into a room. Its
+	 * uploads are named in `attachments` of master-tells, and the room's agent posts them.
 	 */
 	attachments: z
 		.array(supportMasterPostAttachmentSchema)

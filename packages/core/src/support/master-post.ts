@@ -12,12 +12,11 @@
 // ISS-1467): a master hands its bot facts (`master-tell.ts`) and the bot says them. An operations room every project of the organization shares takes a
 // post naming no thread only in the project's own thread its binding records (ISS-934). No post of
 // a master lands at a room's top level (ISS-1224, owner 2026-11-12): one naming no thread goes in the
-// room's report thread, and where none can be opened it is refused by name. Images the post
-// names follow its text into the same room and thread, each checked before anything is posted
-// (ISS-1024, `master-post-images.ts`). A project a channel agent's binding names in `agent.projects`
+// room's report thread, and where none can be opened it is refused by name. A project a channel agent's binding names in `agent.projects`
 // posts into that agent's rooms as well, since the group cannot be bound to it a second time (ISS-1230),
 // and every project of the organization posts in its own recorded thread of an operations room another
 // project binds for all of them (`scope: forge`), and only there (ISS-1242).
+// A master carries no file: it names its uploads in master-tells (ISS-1568).
 // A master edits or deletes its own post within a window (ISS-1238, `master-post-edit.ts`).
 
 import type { SupportMasterPostRequest } from '@forge/contracts/support-channel';
@@ -26,13 +25,6 @@ import { fetchMessage } from '../integrations/rocketchat/index.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
 import { orgSiblingProjects } from '../projects/index.js';
 import { teamOnlyRoom } from './grants.js';
-import {
-  checkPostImages,
-  type PostedImage,
-  type PostImage,
-  postImagesAfter,
-  stagePostImages,
-} from './master-post-images.js';
 import { placedAs, postInOneVoice } from './one-voice.js';
 import { agentProjectSlugs } from './ops-scope.js';
 import { no, type Outcome } from './outcome.js';
@@ -64,7 +56,6 @@ type Posted = Outcome<{
   rid: string;
   messageId: string | null;
   thread?: string;
-  attachments?: { attachmentId: string; messageId: string | null }[];
   /** Whose answer the post replaced in place, so one voice stands in the thread (ISS-1243). */
   replaced?: 'agent' | 'master';
   updated?: true; // a report updated its own earlier post in place (ISS-1417)
@@ -74,16 +65,6 @@ type Posted = Outcome<{
 /** The project a post was made for, recorded where the room is another project's (ISS-1230). */
 const forOf = (actor: Actor, room: RoomRow) =>
   room.projectId === actor.projectId ? {} : { for: actor.projectId };
-
-/** What a post's record and answer say of its images: the record names each, never its bytes. */
-const recordedImages = (posted: readonly PostedImage[]) =>
-  posted.length > 0 ? { attachments: posted } : {};
-const answeredImages = (posted: readonly PostedImage[]) =>
-  posted.length > 0
-    ? {
-        attachments: posted.map(({ attachmentId, messageId }) => ({ attachmentId, messageId })),
-      }
-    : {};
 
 /** Every room the project's bindings answer now, of any kind, with who reads each. */
 export async function postableRoomsOf(projectId: string): Promise<Postable[]> {
@@ -183,6 +164,18 @@ export async function roomRefusal(
     'SUPPORT_ROOM_UNKNOWN',
     '/rid',
     `${rid} is no room a binding of this project names, nor one whose binding names this project in agent.projects, nor an operations room its organization shares${rooms.length ? `; its rooms are ${ridsOf(rooms)}` : ''}. ${nothing}`,
+  );
+}
+
+/**
+ * Why a master's post carries no file (ISS-1568, owner 2026-12-04): the room hears one voice, so a
+ * file reaches a room only through its agent, handed over with the facts (`master-tell.ts`).
+ */
+function noFileRefusal(): Outcome<never> {
+  return no(
+    'SUPPORT_MASTER_POST_FILE',
+    '/attachments',
+    "a master carries no file into a room itself: name the Forge uploads in `attachments` of master-tells (`POST /api/projects/:id/support/master-tells { thread, facts, attachments }`), and the room's agent posts them in the thread. Nothing was posted.",
   );
 }
 
@@ -307,7 +300,6 @@ async function postInNamedThread(
   actor: Actor,
   rooms: readonly Postable[],
   input: SupportMasterPostRequest & { thread: string },
-  images: readonly PostImage[],
 ): Promise<Posted> {
   const found = await roomOfThread(rooms, input.rid, input.thread);
   if (!found.ok) return found;
@@ -324,8 +316,6 @@ async function postInNamedThread(
     TOOL,
   );
   if (!admitted.ok) return admitted;
-  const staged = await stagePostImages(room, images);
-  if (!staged.ok) return staged;
   // one voice: it replaces the bot's answer to the current request rather than standing beside it (ISS-1243)
   const placed = await postInOneVoice({
     room,
@@ -337,7 +327,6 @@ async function postInNamedThread(
   });
   if (!placed.ok) return placed;
   const posted = placed.value;
-  const shown = await postImagesAfter(room, staged.value, input.thread, posted.messageId);
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,
@@ -350,13 +339,11 @@ async function postInNamedThread(
       text,
       by: actor.userId,
       ...forOf(actor, room),
-      ...recordedImages(shown.posted),
       ...(posted.replaced ? { replaced: posted.replaced } : {}),
       ...(input.report ? { report: input.report } : {}),
     },
     externalId: posted.messageId,
   });
-  if (shown.failure) return shown.failure;
   return {
     ok: true,
     value: {
@@ -364,7 +351,6 @@ async function postInNamedThread(
       messageId: posted.messageId,
       thread: input.thread,
       ...placedAs(posted),
-      ...answeredImages(shown.posted),
     },
   };
 }
@@ -372,7 +358,7 @@ async function postInNamedThread(
 /**
  * The master's post where a room's top level would take it (`thread.ts:topLevelThreadOf`, `to`):
  * its project's own thread of an operations room recording one, else (`thread` null) the report
- * thread of a room the team reads, opened once the post is screened and its images taken, so a
+ * thread of a room the team reads, opened once the post is screened, so a
  * refused post opens nothing (ISS-1224); never its top level. Screened as a top-level post is, as
  * everyone reads it, recorded as the master's and answered with which it went in (`landedIn`).
  */
@@ -381,14 +367,11 @@ async function postAtTop(
   at: Postable,
   given: string,
   thread: string | null,
-  images: readonly PostImage[],
 ): Promise<Posted> {
   const room = at.room;
   const text = await scrubbedForRoom(room, given);
   const admitted = await screenForThread(room, null, TOP_LEVEL, text, doorOf(at), TOOL, thread);
   if (!admitted.ok) return admitted;
-  const staged = await stagePostImages(room, images);
-  if (!staged.ok) return staged;
   let to = thread;
   if (!to) {
     const report = await reportThreadFor(room, [text]);
@@ -401,7 +384,6 @@ async function postAtTop(
     text: admitted.value.text,
     proof: admitted.value.proof,
   });
-  const shown = await postImagesAfter(room, staged.value, to, posted.messageId);
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,
@@ -410,10 +392,9 @@ async function postAtTop(
     kind: 'announced',
     actorKind: 'session',
     tool: TOOL,
-    input: { text, by: actor.userId, ...forOf(actor, room), ...recordedImages(shown.posted) },
+    input: { text, by: actor.userId, ...forOf(actor, room) },
     externalId: posted.messageId,
   });
-  if (shown.failure) return shown.failure;
   return {
     ok: true,
     value: {
@@ -421,7 +402,6 @@ async function postAtTop(
       messageId: posted.messageId,
       thread: to,
       landedIn: thread ? 'project-thread' : 'report-thread',
-      ...answeredImages(shown.posted),
     },
   };
 }
@@ -463,8 +443,7 @@ export async function masterReach(
  */
 export async function postAsMaster(actor: Actor, input: SupportMasterPostRequest): Promise<Posted> {
   await requireCan(actorFor(actor.userId), 'project.write', projectResource(actor.projectId));
-  const images = await checkPostImages(actor.userId, actor.projectId, input.attachments);
-  if (!images.ok) return images;
+  if (input.attachments?.length) return noFileRefusal();
   // a room whose binding names this project in agent.projects takes its master's posts too (ISS-1230)
   const { rooms, own, followed } = await masterReach(actor.projectId, input.rid);
   if (input.rid && !rooms.some((r) => r.room.rid === input.rid)) {
@@ -472,20 +451,20 @@ export async function postAsMaster(actor: Actor, input: SupportMasterPostRequest
   }
   if (input.thread) {
     const recording = await roomRecording(actor.projectId, rooms, input.rid, input.thread);
-    if (recording) return postAtTop(actor, recording, input.text, input.thread, images.value);
+    if (recording) return postAtTop(actor, recording, input.text, input.thread);
     // another project's shared operations room takes this project's posts in its own thread alone
     const shared = followed.filter((f) => isShared(f.room));
     // ... but also in a thread it has standing in there (ISS-1439)
     for (const at of shared) {
       if (input.rid && at.room.rid !== input.rid) continue;
       if (await standingIn(actor.projectId, at.room, input.thread)) {
-        return postInNamedThread(actor, [at], { ...input, thread: input.thread }, images.value);
+        return postInNamedThread(actor, [at], { ...input, thread: input.thread });
       }
     }
     const named = input.rid ? shared.find((f) => f.room.rid === input.rid) : undefined;
     if (named) return sharedThreadRefusal(actor.projectId, named.room, input.thread);
     const open = rooms.filter((r) => !shared.includes(r));
-    return postInNamedThread(actor, open, { ...input, thread: input.thread }, images.value);
+    return postInNamedThread(actor, open, { ...input, thread: input.thread });
   }
   // naming no room, a post goes to the project's own; a followed room takes one it names
   const chosen = topLevelRoomOf(input.rid ? rooms : own, input.rid);
@@ -493,5 +472,5 @@ export async function postAsMaster(actor: Actor, input: SupportMasterPostRequest
   // a shared operations room takes it in the project's own thread; any other in its report thread
   const to = await topLevelThreadOf(chosen.value.room, actor.projectId, true);
   if (!to.ok) return to;
-  return postAtTop(actor, chosen.value, input.text, to.value, images.value);
+  return postAtTop(actor, chosen.value, input.text, to.value);
 }

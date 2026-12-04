@@ -246,13 +246,13 @@ describe('a judge marks the release visual and a master posts the card (ISS-1308
   );
 
   it.each(['forge-master', 'dispatch'])(
-    "%s teaches posting the release page's card with its attachments, in the owner's language",
+    "%s teaches handing the release page's card with its attachments to the room bot (ISS-1568)",
     (slug) => {
       const text = prose(slug);
       expect(text).toMatch(/release post(?: is a card|\.\*\* Post a release as a card)/i);
       expect(text).toContain('`card`');
       expect(text).toMatch(/attachments(: card\.attachments)?/);
-      expect(text).toContain("owner's language");
+      expect(text).toContain('master-tells');
     },
   );
 });
