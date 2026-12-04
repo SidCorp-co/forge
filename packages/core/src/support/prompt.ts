@@ -26,7 +26,7 @@ import { ownerOwedNote } from './owner-owed.js';
 import { OWNER_MAP_ACTS, roomConductLines } from './room-conduct.js';
 import { titleWords } from './room-read-words.js';
 import { NEVER_NAME_THE_HAND } from './room-voice.js';
-import { type RoutingSignals, routingSignalsOf } from './routing-signals.js';
+import { type MessageRouting, routingSignalsOf } from './routing-signals.js';
 import { stallNoteOf } from './stall.js';
 import type { ActionRow, RoomRow } from './store.js';
 import { recentThreads, threadWritings } from './store.js';
@@ -279,7 +279,7 @@ export function turnMessages(
   rows: readonly ActionRow[],
   roles: ReadonlyMap<string, readonly string[]> = new Map(),
   origin: MessagesOrigin | null = null,
-  routing: ReadonlyMap<string, RoutingSignals> = new Map(),
+  routing: ReadonlyMap<string, MessageRouting> = new Map(),
 ): string {
   const where = origin ? { channel: origin.channel } : {};
   // a thread handed several messages in one turn says so on each, so one result covers them all

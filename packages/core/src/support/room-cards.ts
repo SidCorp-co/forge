@@ -23,6 +23,10 @@ export const ROOM_ACT_CARDS = {
         do: "decide from its meaning which project it concerns (its head's `routing` before any guess) and what it needs, and record that with support.decide, one per message, a silence included",
       },
       {
+        when: "a message's head `routing` names a `threadProject`",
+        do: "that thread is the project's own, recorded on this room's binding: the message concerns that project, whatever name the person calls it by (an owner may say hphome for gwork); decide that project, and answer it or carry it to that project's master with support.ask_master, never silent",
+      },
+      {
         when: 'a message is vague',
         do: 'gather on your own first (decision gather: the thread, the sender’s history, support.search and support.issues of the projects you follow); ask the person what you still need (decision ask), each question with the answer you recommend, only once that is exhausted',
       },
@@ -129,7 +133,7 @@ export const ROOM_ACT_CARDS = {
       'Posts nothing for a message you were handed and keeps why, so a silence is a recorded decision.',
     situations: [
       {
-        when: 'a message is chatter or thanks, is for someone else (`to` others), or a Technical member already answered it',
+        when: "a message is chatter or thanks, is for someone else (`to` others), or a Technical member already answered it; never one in a project's own thread (`routing.threadProject`) because the person names the project differently or you doubt the room's scope: that is answered, or carried to the project's master with support.ask_master",
         do: 'support.silent { thread, message, reason }; never post to say you are not answering',
       },
       {

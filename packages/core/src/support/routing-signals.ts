@@ -11,7 +11,7 @@ import { resolveSpeaker } from '../assistant/index.js';
 import { db } from '../db/client.js';
 import { projectsInScope } from './ops-scope.js';
 import type { ActionRow, RoomRow } from './store.js';
-import { roomAuth } from './thread.js';
+import { projectsOfRecordedThreads, roomAuth } from './thread.js';
 
 /** How many of a sender's past records, issues and thread projects a head carries. */
 const HISTORY_SHOWN = 5;
@@ -40,12 +40,24 @@ interface ThreadSignals {
   decidedProject: string | null;
 }
 
-/** The `routing` a member message's head carries. */
+/** The `routing` a member message's head carries in a room that routes between projects. */
 export interface RoutingSignals {
   roomProjects: string[];
   sender: SenderSignals;
   thread: ThreadSignals;
 }
+
+/**
+ * The `routing` a message carries in an operations room's recorded project thread (ISS-1564): the
+ * project the binding records that thread for, a fact core read and the agent weighs; the project
+ * an owner calls it by may differ from this slug.
+ */
+export interface ThreadProjectSignal {
+  threadProject: string;
+}
+
+/** What a message head's `routing` holds. */
+export type MessageRouting = RoutingSignals | ThreadProjectSignal;
 
 /**
  * The Forge account a chat sender is, read through the one link core keeps for it (`resolveSpeaker`:
@@ -153,16 +165,26 @@ async function threadSignalsOf(room: RoomRow, thread: string): Promise<ThreadSig
 
 /**
  * The routing signals of each member message of a turn, by its row id: read once per sender and
- * once per thread. An operations room routes nothing between projects, so it is handed none.
+ * once per thread. An operations room has no sender history to weigh; a message in a thread its
+ * binding records for a project is handed that project, read from the record and never guessed.
  */
 export async function routingSignalsOf(
   room: RoomRow,
   rows: readonly ActionRow[],
-): Promise<Map<string, RoutingSignals>> {
-  const out = new Map<string, RoutingSignals>();
+): Promise<Map<string, MessageRouting>> {
+  const out = new Map<string, MessageRouting>();
   const members = rows.filter((r) => r.actorKind === 'member' && r.actorKey);
-  if (room.kind === 'operations' || members.length === 0) return out;
+  if (members.length === 0) return out;
   const scope = await projectsInScope(room);
+  if (room.kind === 'operations') {
+    const recorded = await projectsOfRecordedThreads(room);
+    const inScope = new Set(scope.map((p) => p.slug));
+    for (const r of members) {
+      const slug = recorded.get(r.thread);
+      if (slug && inScope.has(slug)) out.set(r.id, { threadProject: slug });
+    }
+    return out;
+  }
   const roomProjects = scope.map((p) => p.slug);
   const { namespace } = await roomAuth(room);
   const senders = new Map<string, Promise<SenderSignals>>();

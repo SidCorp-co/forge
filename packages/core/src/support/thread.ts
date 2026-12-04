@@ -199,6 +199,22 @@ export async function projectThreadOfRoom(
 }
 
 /**
+ * The project each recorded thread of an operations room is, by thread id: the inverse of the
+ * binding's `operations.threads[rid]` (slug to thread). Empty for any other room or an inactive binding.
+ */
+export async function projectsOfRecordedThreads(room: RoomRow): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (room.kind !== 'operations') return out;
+  const pair = await findBindingWithConnectionById(room.bindingId);
+  if (!pair?.binding.active) return out;
+  const config = pair.binding.config as RocketChatBindingConfig | null;
+  for (const [slug, thread] of Object.entries(config?.operations?.threads?.[room.rid] ?? {})) {
+    if (typeof thread === 'string') out.set(thread, slug);
+  }
+  return out;
+}
+
+/**
  * Where a line bound for a room's top level lands (ISS-933, ISS-934): an operations room recording
  * the project's own thread takes it there; one every project of the organization shares (`forge`
  * scope) and recording none takes it nowhere, refused by name with the binding key that records it;

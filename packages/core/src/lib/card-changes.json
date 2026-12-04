@@ -1630,9 +1630,9 @@
     "by": "ISS-1483"
   },
   "support.decide": {
-    "hash": "dc9a1607d16ce48e",
-    "on": "2026-11-28",
-    "by": "ISS-1483"
+    "hash": "edf39bfcfe4e76c6",
+    "on": "2026-12-04",
+    "by": "ISS-1564"
   },
   "support.deploy": {
     "hash": "23f994d8a0991f0b",
@@ -1860,9 +1860,9 @@
     "by": "ISS-1483"
   },
   "support.silent": {
-    "hash": "d2c11967a9624ef6",
-    "on": "2026-11-16",
-    "by": "ISS-1251"
+    "hash": "572593fe6f0f38a1",
+    "on": "2026-12-04",
+    "by": "ISS-1564"
   },
   "support.system": {
     "hash": "402f6c867dc16901",
