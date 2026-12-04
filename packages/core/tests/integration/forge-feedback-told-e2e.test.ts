@@ -18,10 +18,12 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { insertComment } from '../../src/comments/service.js';
 import { mintPat } from '../../src/credentials/pat.js';
 import { PAT_GRANT_EPOCH } from '../../src/credentials/pat-permissions.js';
 import { db } from '../../src/db/client.js';
 import type { IssueStatus } from '../../src/db/schema.js';
+import { replaceCriteria } from '../../src/issues/criteria/service.js';
 import { accountActor } from '../../src/issues/index.js';
 import { closeRoster } from '../../src/release-batch/close-roster.js';
 import { releaseClaims } from '../../src/release-batch/releasing-recovery.js';
@@ -32,8 +34,10 @@ import {
   createTestProject,
   createTestUser,
   rows,
+  seedIssueStatus,
 } from '../helpers/factories.js';
 import { ago, issue, type World, world } from '../helpers/forecast-world.js';
+import { verdictComment } from '../helpers/release-world.js';
 import { TRIAGE_ANSWERS } from '../helpers/triage-answers.js';
 
 let w: World;
@@ -118,14 +122,34 @@ async function doorItem(key: string, pat = reporter.pat): Promise<Body> {
   return ok(await api(pat, 'GET', `/api/forge/feedback/${key}`));
 }
 
-/** An issue landed at a commit Forge observed, waiting for a release. */
+/**
+ * An issue landed at a commit Forge observed, waiting for a release. A release closes only an issue
+ * whose live criterion passed (ISS-1583), so its one criterion is written while it is in progress and
+ * judged at that commit before it reaches the gate.
+ */
 async function landed(): Promise<string> {
+  const commit = 'a'.repeat(40);
   const { id } = await issue(w, {
-    status: 'awaiting_release',
+    status: 'in_progress',
     createdAt: ago(30),
     mergedAt: ago(4),
   });
-  await db.execute(sql`UPDATE issues SET merged_commit_sha = ${'a'.repeat(40)} WHERE id = ${id}`);
+  await replaceCriteria(id, [{ n: 1, statement: 'the board sorts by age' }]);
+  await seedIssueStatus(id, 'awaiting_release');
+  await db.execute(sql`UPDATE issues SET merged_commit_sha = ${commit} WHERE id = ${id}`);
+  await db.execute(sql`
+    INSERT INTO issue_attachments (id, issue_id, uploader_id, name, path, mime, size)
+    VALUES (${randomUUID()}, ${id}, ${w.userId}, 'judge.txt', ${`uploads/${id}`}, 'text/plain', 64)
+  `);
+  await insertComment({
+    issueId: id,
+    authorId: w.userId,
+    authorDeviceId: null,
+    body: verdictComment([
+      ['criterion: 1', 'verdict: pass', `commit: ${commit}`, 'evidence: judge.txt'].join('\n'),
+    ]),
+    parentId: null,
+  });
   return id;
 }
 
