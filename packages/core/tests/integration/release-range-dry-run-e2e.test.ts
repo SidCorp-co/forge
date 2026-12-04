@@ -5,6 +5,7 @@
  * no row.
  *
  * @direct-test-of packages/core/src/release-batch/range-migrations.ts
+ * @direct-test-of packages/core/src/release-batch/range-dry-run.ts
  */
 
 import { sql } from 'drizzle-orm';
