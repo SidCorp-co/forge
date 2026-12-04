@@ -1,0 +1,33 @@
+import { screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { renderWithQuery } from "@/test/render";
+import { Deliverables } from "./deliverables";
+
+const row = (name: string, createdAt: string, mime = "image/png") => ({ id: name, name, mime, size: 10, url: `/api/a/${name}`, createdAt });
+const NEW = "2026-12-04T05:00:00Z";
+const OLD = "2026-12-02T05:00:00Z";
+
+describe("what an item delivers, on the page", () => {
+  it("labels each picture by option and group, and folds the older ones", () => {
+    renderWithQuery(<Deliverables rows={[row("option-a-mobile.png", NEW), row("option-b-mobile.png", NEW), row("option-a-desktop.png", NEW), row("frame-login.png", OLD)]} />);
+    const mobile = screen.getByTestId("files-group-mobile");
+    expect(within(mobile).getByRole("heading", { name: "Mobile" })).toBeInTheDocument();
+    expect(within(mobile).getByAltText("Mobile · Option A")).toBeInTheDocument();
+    expect(within(screen.getByTestId("files-group-desktop")).getByAltText("Desktop · Option A")).toBeInTheDocument();
+    expect(within(screen.getByTestId("files-earlier")).getByText("Earlier")).toBeInTheDocument();
+  });
+
+  it("draws nothing for no files, and says so once for a read that failed", () => {
+    const empty = renderWithQuery(<Deliverables rows={[]} />);
+    expect(empty.container).toBeEmptyDOMElement();
+    empty.unmount();
+    renderWithQuery(<Deliverables rows={[]} failed />);
+    expect(screen.getByTestId("issue-files")).toHaveTextContent("Couldn't load");
+  });
+
+  it("offers a viewer tab for each page and pdf, an html stored as text/plain among them", () => {
+    renderWithQuery(<Deliverables rows={[row("p-mobile.html", NEW, "text/plain"), row("p-desktop.html", NEW, "text/plain"), row("p.pdf", NEW, "application/pdf")]} />);
+    const viewer = screen.getByTestId("files-viewer");
+    expect(within(viewer).getAllByRole("button").map((b) => b.textContent)).toEqual(["Mobile page", "Desktop page", "PDF"]);
+  });
+});
