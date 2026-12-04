@@ -3,6 +3,7 @@
 // reversible signal at `RUN_STUCK_AFTER_MS`; failing a silent run stays the reapers' at their own clocks
 // each rule names the one row it stands on; a rule that cannot name its row does not fire
 
+import { ISSUE_RESOLVED_STATUSES } from '@forge/contracts/issue-machine';
 import type {
   RunDisagreement,
   RunHolder,
@@ -296,7 +297,9 @@ function carriedIssuesDone(f: RunFacts): boolean {
   if (!f.issues?.length) return false;
   return f.issues.every((k) => {
     const status = f.statuses?.[k];
-    return Boolean(f.landedAt?.[k]) || status === 'awaiting_release' || status === 'closed';
+    return (
+      Boolean(f.landedAt?.[k]) || (status !== undefined && ISSUE_RESOLVED_STATUSES.includes(status))
+    );
   });
 }
 

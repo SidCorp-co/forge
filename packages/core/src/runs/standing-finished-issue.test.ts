@@ -1,6 +1,7 @@
 // @direct-test-of packages/core/src/runs/standing-stuck.ts
 // ISS-1587 (FB-931): a run whose issue has landed, or reads awaiting_release or closed, has nothing
 // left to do on the box, so it is not read stuck and the stall alarm built on that reading stays quiet.
+import { ISSUE_RESOLVED_STATUSES } from '@forge/contracts/issue-machine';
 import { describe, expect, it } from 'vitest';
 import { stuckOf } from './standing-stuck.js';
 import type { Derived, RunFacts, StandingContext } from './standing-types.js';
@@ -59,7 +60,7 @@ describe('a run whose issue is done is not stuck', () => {
     expect(stuckOf(runOn({}), ctx, running)?.rule).toBe('silent');
   });
 
-  it.each(['awaiting_release', 'closed'] as const)('reads none for an issue at %s', (status) => {
+  it.each(ISSUE_RESOLVED_STATUSES)('reads none for an issue at %s', (status) => {
     expect(stuckOf(runOn({ statuses: { 'ISS-7': status } }), ctx, running)).toBeNull();
   });
 
