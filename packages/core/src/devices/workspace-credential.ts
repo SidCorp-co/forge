@@ -29,7 +29,11 @@ import {
   revokeRetiredTokens,
   supersedeNamedToken,
 } from '../credentials/pat.js';
-import { deviceTokenNameFor, workspaceTokenNameFor } from '../credentials/pat-format.js';
+import {
+  deviceTokenNameFor,
+  retiredWorkspaceTokenPrefixFor,
+  workspaceTokenNameFor,
+} from '../credentials/pat-format.js';
 import { PAT_GRANT_EPOCH } from '../credentials/pat-permissions.js';
 import { db } from '../db/client.js';
 import {
@@ -89,8 +93,6 @@ export async function workspaceHolderUserId(
   return row?.userId ?? null;
 }
 
-/** Between a checkout token's name and the id of the retired one a live session still holds. */
-const RETIRED_MARK = ' retired ';
 /** How long a retired checkout token outlives its re-mint at most: a session lives for days, not weeks. */
 const RETIRED_TOKEN_GRACE_S = 7 * 24 * 60 * 60;
 
@@ -130,8 +132,9 @@ export async function issueWorkspaceCredential(args: {
     // carries it; rewriting the checkout's file cannot reach it), so revoking that token here was
     // what refused the live master `INVALID_TOKEN` after a grant-epoch re-mint (ISS-1584). While a
     // session is live the earlier token is kept under a retired name, expiring on its own bound;
-    // with none, every earlier one is revoked as before.
-    const retiredPrefix = `${name}${RETIRED_MARK}`;
+    // with none, every earlier one is revoked as before. The session's end revokes them
+    // (`agent-sessions/retired-checkout-tokens.ts`); the expiry is only the outer bound.
+    const retiredPrefix = retiredWorkspaceTokenPrefixFor(args.deviceId, args.projectId);
     const [live] = await tx
       .select({ id: agentSessions.id })
       .from(agentSessions)

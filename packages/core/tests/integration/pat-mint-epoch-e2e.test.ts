@@ -5,12 +5,13 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
-import { sql } from 'drizzle-orm';
-import { fencedSessionCredential } from '../../src/agent-sessions/index.js';
+import { eq, sql } from 'drizzle-orm';
+import { fencedSessionCredential, transitionSessions } from '../../src/agent-sessions/index.js';
 import { verifyPat } from '../../src/credentials/pat.js';
 import { PAT_GRANT_EPOCH } from '../../src/credentials/pat-permissions.js';
 import { db } from '../../src/db/client.js';
 import { withKernelMarker } from '../../src/db/kernel-marker.js';
+import { agentSessions } from '../../src/db/schema.js';
 import { issueDeviceCredential } from '../../src/devices/credential.js';
 import { ensureMasterSession } from '../../src/devices/index.js';
 import { requeueStaleEpochCheckouts } from '../../src/devices/stale-epoch-requeue.js';
@@ -192,6 +193,40 @@ describe('ISS-1584: a re-mint does not void the token a live session holds', () 
     await endSessions(dev);
     await issueWorkspaceCredential({ deviceId: dev, projectId, holderUserId: agentId });
     expect(await liveOf(earlier)).toBe(false);
+  });
+
+  it('revokes the retired token when the session holding it ends, and refuses it by name', async () => {
+    const dev = await createTestDevice(ownerId);
+    await issueDeviceCredential({ deviceId: dev, holderUserId: ownerId });
+    const earlier = await issueWorkspaceCredential({
+      deviceId: dev,
+      projectId,
+      holderUserId: agentId,
+    });
+    const { sessionId } = await ensureMasterSession({
+      deviceId: dev,
+      projectId,
+      name: 'forge-master',
+    });
+    const fresh = await issueWorkspaceCredential({
+      deviceId: dev,
+      projectId,
+      holderUserId: agentId,
+    });
+    expect(await refusedInvalid(earlier)).toBe(false);
+    await db.transaction((tx) =>
+      transitionSessions(tx, {
+        to: 'completed',
+        where: eq(agentSessions.id, sessionId),
+        reason: 'test',
+        actor: { type: 'system' },
+        source: 'iss-1584-test',
+      }),
+    );
+    expect(await liveOf(earlier), 'the retired token outlived its session').toBe(false);
+    expect(await refusedInvalid(earlier)).toBe(true);
+    // the checkout's own current credential is not the retired one: it keeps working
+    expect(await liveOf(fresh)).toBe(true);
   });
 
   it('bounds a retired token by its own expiry', async () => {

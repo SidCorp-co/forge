@@ -50,6 +50,13 @@ export const WORKSPACE_TOKEN_NAME_PREFIX = 'workspace:';
 export const workspaceTokenNameFor = (deviceId: string, projectId: string) =>
   `${WORKSPACE_TOKEN_NAME_PREFIX}${deviceId}:${projectId}`;
 
+/**
+ * The prefix of the retired checkout tokens of one checkout: an earlier credential kept valid for a
+ * session that still holds it across a re-mint (ISS-1584), each named by this prefix and an id.
+ */
+export const retiredWorkspaceTokenPrefixFor = (deviceId: string, projectId: string) =>
+  `${workspaceTokenNameFor(deviceId, projectId)} retired `;
+
 const TURN_TOKEN_NAME_PREFIX = 'turn:';
 
 /**

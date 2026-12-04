@@ -19,6 +19,7 @@ import {
 } from '../lifecycle/index.js';
 import { assertRunAcceptsWork } from '../pipeline/index.js';
 import { agentSessionsPorts } from './ports.js';
+import { revokeRetiredCheckoutTokens } from './retired-checkout-tokens.js';
 import { fireTerminalSessionBridges, sessionCarriesBridgeMarker } from './terminal-effects.js';
 
 type SessionRow = MachineRow<'session'>;
@@ -92,6 +93,10 @@ export async function transitionSessions<K extends keyof SessionRow = keyof Sess
     afterWrite: async (tx, rows, from) => {
       await args.afterWrite?.(tx, rows, from);
       if (ending) {
+        await revokeRetiredCheckoutTokens(
+          tx,
+          rows.map((r) => r.id),
+        );
         await agentSessionsPorts().settleSessionFires(tx, {
           sessionIds: rows.map((r) => r.id),
           sessionStatus: args.to,
