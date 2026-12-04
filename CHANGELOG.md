@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.930] - 2026-12-04
+
+A release page lists Prisma migrations and names migration paths it cannot read
+
+### Fixed
+
+- **A release range now lists a Prisma migration it adds** (`prisma/migrations/<timestamp>_<name>/migration.sql`) as a migration, and names any other migration-like path it does not recognise instead of reading as no schema change.
+
 ## [0.4.0-dev.929] - 2026-12-04
 
 Room assistant guide gives one release answer and one Forge door
