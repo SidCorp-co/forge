@@ -71,6 +71,7 @@ describe('a "cannot" after one blocked read with no ask of the master is named',
         handIdeas: async () => 0,
         ruleCheck: async () => ruleLedgerCheck([]),
         debt: async () => ({ total: 0 }) as never,
+        judge: async () => ({ breaches: [], unjudged: 0 }),
         blocked: async () => [turn()],
         owners: async () => ['issue-a'],
         reopen: async ({ issueId }) => {
