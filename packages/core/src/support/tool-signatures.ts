@@ -10,7 +10,6 @@ import {
 } from '@forge/contracts/support';
 import {
   CHANNEL_ROLES,
-  CHANNEL_ROUTES,
   SUPPORT_FORGE_ACTS,
 } from '@forge/contracts/support-channel';
 
@@ -44,7 +43,7 @@ export const SIGNATURES = [
   `member { member, roles: (${CHANNEL_ROLES.join(' | ')})[], askFor?, message, thread? }`,
   'rule { thread, message, text }',
   'common_issue { threads, question, answer, feedback? }',
-  `route { thread, to: ${CHANNEL_ROUTES.join(' | ')}, member? (technical, product), title? (forge), text }`,
+  'route { thread, to: technical | product, member? (technical, product), title?, text }',
   'announce { text }',
   'ask_owner { thread, question, record?, forgeQuestion?, case? }',
   'answer_question { thread, forgeQuestion?, source | message, option? | answer? }',

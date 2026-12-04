@@ -53,6 +53,17 @@ describe("forge_support's description is rendered from the room acts' cards (ISS
   });
 });
 
+describe('the route signature offers one Forge door, the driver case, and no second (ISS-1595)', () => {
+  it('names technical and product as the targets, with no forge target and no forge note on title', () => {
+    // the description is what the agent reads; the to-forge code path stays live, only unsaid here
+    const entry = tool.actionEntries?.route ?? '';
+    expect(entry).toContain('route { thread, to: technical | product, member?');
+    for (const text of [tool.description, entry]) {
+      expect(text).not.toMatch(/forge \| technical|to: forge|title\? \(forge\)/);
+    }
+  });
+});
+
 describe('an act that names a message takes the thread a room-ambiguous refusal asks for (ISS-1361)', () => {
   it('lets every act whose request carries `message` carry `thread` too', () => {
     // SUPPORT_ROOM_AMBIGUOUS tells a channel agent to "name the thread you were handed": an act

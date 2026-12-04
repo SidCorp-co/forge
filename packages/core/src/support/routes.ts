@@ -142,7 +142,7 @@ const SHAPES = {
   member: '{ member, roles, askFor?, message }',
   rule: '{ thread, message, text }',
   commonIssue: '{ threads, question, answer, feedback? }',
-  route: '{ thread, to: forge | technical | product, member?, title?, text }',
+  route: '{ thread, to: technical | product, member?, text }',
   announce: '{ text }',
   askOwner: '{ thread, question, record?, forgeQuestion?, case? }',
   answerQuestion: '{ thread, forgeQuestion?, source | message, option? | answer? }',
