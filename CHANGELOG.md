@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.923] - 2026-12-04
+
+Room agents speak once per case; releases no longer close issues without criteria
+
+### Changed
+
+- **The changes listed under 0.4.0-dev.922 ship tagged under this version.** That release commit reached forge-dev, but its release stopped before a tag, so every entry in the 0.4.0-dev.922 section is released here.
+
 ## [0.4.0-dev.922] - 2026-12-04
 
 Room agents speak once per case; a master's post stays out of member threads
