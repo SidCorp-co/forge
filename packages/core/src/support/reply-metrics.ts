@@ -40,6 +40,7 @@ import {
   LEDGER_PATTERN,
   RECOMMENDATION_PATTERN,
 } from './reply-patterns.js';
+import { readUnpostedTells } from './reply-unposted-tells.js';
 
 export {
   DECISION_PATTERN,
@@ -246,6 +247,8 @@ export interface RoomReplyMetrics {
   coordinationPosts: number;
   /** Outcome posts with no tool-backed investigation in their turn (ISS-1535, `reply-investigation.ts`). */
   uninvestigatedOutcomes: number;
+  /** A master's hand-over the bot's turn ended with no post for (ISS-1585, `tell-outcome.ts`): none is allowed. */
+  unpostedTells: number;
 }
 
 /** The p-th percentile (nearest rank) of the lengths; zero with none. */
@@ -272,11 +275,14 @@ export function roomReplyMetricsOf(
   rows: readonly ReplyRow[],
   coordination: ReadonlyMap<string, number> = new Map(),
   uninvestigated: ReadonlyMap<string, number> = new Map(),
+  unposted: ReadonlyMap<string, number> = new Map(),
 ): RoomReplyMetrics[] {
   const byRoom = new Map<string, ReplyRow[]>();
   for (const r of rows) byRoom.set(r.room, [...(byRoom.get(r.room) ?? []), r]);
   // a room whose only trace is a master's post in it is counted too: that post is the breach
-  for (const room of coordination.keys()) if (!byRoom.has(room)) byRoom.set(room, []);
+  for (const room of [...coordination.keys(), ...unposted.keys()]) {
+    if (!byRoom.has(room)) byRoom.set(room, []);
+  }
   return [...byRoom]
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([room, rs]) => {
@@ -312,6 +318,7 @@ export function roomReplyMetricsOf(
         placePosts: rs.filter((r) => r.place).length,
         coordinationPosts,
         uninvestigatedOutcomes: uninvestigated.get(room) ?? 0,
+        unpostedTells: unposted.get(room) ?? 0,
       };
     });
 }
@@ -329,7 +336,8 @@ export interface BarBreach {
     | 'escalation_post'
     | 'unreachable_place'
     | 'coordination_post'
-    | 'no_investigation';
+    | 'no_investigation'
+    | 'tell_unposted';
   detail: string;
 }
 
@@ -409,6 +417,13 @@ export function barBreaches(rooms: readonly RoomReplyMetrics[]): BarBreach[] {
         room: m.room,
         rule: 'no_investigation',
         detail: `${m.uninvestigatedOutcomes} of ${m.replies} outcome posts stood with no look, read, ask or answer behind them in their turn, the bar is none`,
+      });
+    }
+    if (m.unpostedTells > 0) {
+      out.push({
+        room: m.room,
+        rule: 'tell_unposted',
+        detail: `${m.unpostedTells} hand-over(s) of facts to the bot ended its turn with nothing posted, the bar is none: read each at master-tells/:tellId, and give the bot the facts again`,
       });
     }
   }
@@ -505,5 +520,6 @@ export async function readRoomReplyMetrics(
     await readReplyRows(since, until, projectId),
     await readCoordinationPosts(since, until, projectId),
     await readUninvestigatedOutcomes(since, until, projectId, DECISION_PATTERN),
+    await readUnpostedTells(since, until, projectId),
   );
 }

@@ -24,6 +24,7 @@ import { mountCaseSessionRoutes } from './case-routes.js';
 import { tellRoomAgent } from './master-tell.js';
 import { mountRemovedDoors } from './removed-doors.js';
 import { act, SESSION_ONLY } from './session-door.js';
+import { mountMasterTellOutcomeRoute } from './tell-outcome.js';
 import { mountWorkflowSessionRoutes } from './workflow-routes.js';
 
 const projectParam = zValidator(
@@ -84,6 +85,9 @@ export function mountSessionRoutes(app: Hono<{ Variables: AuthVars }>): void {
       return c.json(out.value);
     },
   );
+
+  // what became of a hand-over: queued, woken, posted, stayed silent or failed (ISS-1585)
+  mountMasterTellOutcomeRoute(app);
 
   // the open threads of this project's rooms, with the promises, items and asks open in each
   app.get(

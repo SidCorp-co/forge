@@ -6,7 +6,10 @@
 // master names, under their own file name or the display name it passes (ISS-1568: the one way a master's file reaches a room), and the facts are
 // never screened as a post is: they are for the bot, which is taught what no room reader is shown.
 
-import type { SupportMasterTellRequest } from '@forge/contracts/support-master-tell';
+import type {
+  SupportMasterTellRequest,
+  SupportTellOutcome,
+} from '@forge/contracts/support-master-tell';
 import type { TechnicalNeed } from '@forge/contracts/support-technical';
 import { markUntrusted } from '../lib/untrusted-text.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
@@ -14,9 +17,19 @@ import { recordCaseEvent } from './case-events.js';
 import { deliverWaiting } from './dispatch.js';
 import { masterReach, roomOfThread, roomRefusal } from './master-post.js';
 import { checkPostImages, postImagesAfter, stagePostImages } from './master-post-images.js';
-import type { Outcome } from './outcome.js';
+import { no, type Outcome } from './outcome.js';
 import { ALREADY_ANSWERED, NEVER_NAME_THE_HAND, OPENABLE_IN_CHAT } from './room-voice.js';
+import { noteOffer, tellOutcomeOf } from './tell-outcome.js';
 import { roomAuth, threadConversationOf } from './thread.js';
+
+/** How long a hand-over's answer waits for the bot's turn to end, and how often it reads it (ISS-1585). */
+const TELL_WAIT_MS = 8_000;
+const TELL_POLL_MS = 150;
+/** The wait in force: the constant, or the whole milliseconds `SUPPORT_TELL_WAIT_MS` names where a test shortens it. */
+const tellWaitMs = (): number => {
+  const set = process.env.SUPPORT_TELL_WAIT_MS;
+  return set !== undefined && /^[0-9]+$/.test(set) ? Number(set) : TELL_WAIT_MS;
+};
 
 /** The tool a master's hand-over is recorded under. */
 export const TELL_TOOL = 'master_tell';
@@ -51,13 +64,12 @@ export async function tellRoomAgent(
   // a need of the owner's, handed to the technical thread's agent (`master-technical-tell.ts`)
   opts: { need?: TechnicalNeed } = {},
 ): Promise<
-  Outcome<{
-    told: true;
-    rid: string;
-    thread: string;
-    next: string;
-    attachments?: { attachmentId: string; messageId: string | null }[];
-  }>
+  Outcome<
+    SupportTellOutcome & {
+      next: string;
+      attachments?: { attachmentId: string; messageId: string | null }[];
+    }
+  >
 > {
   await requireCan(actorFor(actor.userId), 'project.write', projectResource(actor.projectId));
   // the uploads are checked before anything reaches the thread: a refusal leaves it untouched
@@ -80,7 +92,7 @@ export async function tellRoomAgent(
   if (!staged.ok) return staged;
   const shown = await postImagesAfter(at.room, staged.value, input.thread, null);
   if (shown.failure) return shown.failure;
-  await recordCaseEvent({
+  const recorded = await recordCaseEvent({
     roomId: at.room.id,
     projectId: at.room.projectId,
     conversationId,
@@ -95,14 +107,34 @@ export async function tellRoomAgent(
       ...(at.room.projectId === actor.projectId ? {} : { for: actor.projectId }),
     },
   });
-  await deliverWaiting(at.room.id);
+  // a hand-over that was not recorded reached no turn: the answer says so by name
+  if (!recorded) {
+    return no(
+      'SUPPORT_REFUSED',
+      '/facts',
+      `the facts could not be recorded in thread ${input.thread}, so no turn was opened. Nothing reached the thread.`,
+    );
+  }
+  const offered = await deliverWaiting(at.room.id);
+  await noteOffer(recorded.id, offered);
+  const first = await tellOutcomeOf(actor.projectId, recorded.id);
+  if (!first.ok) return first;
+  let outcome = first.value;
+  // a turn handed over runs for seconds: the answer waits a bounded while for it, so a quick post
+  // answers `told` and a slow turn answers `woken` with the route that reads its end
+  if (outcome.state === 'woken') {
+    const until = Date.now() + tellWaitMs();
+    while (outcome.state === 'woken' && Date.now() < until) {
+      await new Promise((r) => setTimeout(r, TELL_POLL_MS));
+      const read = await tellOutcomeOf(actor.projectId, recorded.id);
+      if (read.ok) outcome = read.value;
+    }
+  }
   return {
     ok: true,
     value: {
-      told: true,
-      rid: at.room.rid,
-      thread: input.thread,
-      next: `The room's agent was handed these facts in thread ${input.thread} and tells the person itself, in the room's language. Post nothing beside it.`,
+      ...outcome,
+      next: nextOf(outcome),
       ...(shown.posted.length > 0
         ? {
             attachments: shown.posted.map(({ attachmentId, messageId }) => ({
@@ -113,4 +145,21 @@ export async function tellRoomAgent(
         : {}),
     },
   };
+}
+
+/**
+ * What the master does next. `told` is true only once the bot posted: any other state is a hand-over
+ * still on its way or one that ended with nothing in the room, and the outcome route says which.
+ */
+function nextOf(o: SupportTellOutcome): string {
+  const read = `Read what became of it with ${o.outcome} (the \`tellId\` is ${o.tellId}).`;
+  switch (o.state) {
+    case 'posted':
+      return "The room's bot posted in the thread. Post nothing beside it.";
+    case 'queued':
+    case 'woken':
+      return `The facts are ${o.state === 'queued' ? 'recorded and waiting' : 'with the bot, whose turn has not ended'}; nothing has been posted yet, so this is not told. ${read} Post nothing beside it.`;
+    default:
+      return `Nothing was posted (${o.state}). ${read}`;
+  }
 }

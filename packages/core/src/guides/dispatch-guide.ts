@@ -212,7 +212,15 @@ as one. What you want said in a room its product's people read, which no hand-ov
 (a result you checked, a release that reached them), you never post in your own words: you hand
 the room's bot the facts, \`POST /api/projects/:id/support/master-tells\` \`{ thread, facts, rid? }\`
 (\`forge-runner api projects/<projectId>/support/master-tells -X POST -d '{"thread":"<message id>","facts":"…"}'\`),
-and the bot tells the person itself, in the room's language and its own words. Write \`facts\` for
+and the bot tells the person itself, in the room's language and its own words. The answer's
+\`told\` is true only once the bot posted in the thread. Any other answer carries a \`tellId\`, a
+\`state\` and a \`reason\`: \`queued\` (recorded, not yet handed to a turn), \`woken\` (the bot's turn runs),
+\`stayed_silent\` (the turn ended with no post: its own reason, or \`ended_without_post\`) or \`failed\`
+(its post was refused, \`refusal\` names it, or the hand-over was dropped). Read it again with
+\`GET /api/projects/:id/support/master-tells/:tellId\` until it is \`posted\` or ended, and never report a
+room told on any other state: hand the bot the facts again with what its refusal or silence shows
+was missing. A turn that ended with no post is on the room's record (\`tell_unposted\`) and counted in
+its reply bars. Write \`facts\` for
 the bot: what changed, where it runs now, what to check again, with the issue keys, shas and tooling
 words it is taught to leave out; never a draft for the room. A thread no member wrote in (the
 first message is the chat server's, the room's agent took none of it) takes the facts too: they open

@@ -147,6 +147,12 @@ export const SUPPORT_REST_CARDS = {
         watch:
           'there is no route that puts your words in a users’ room instead; a file goes in `attachments` here, and the agent posts it',
       },
+      {
+        when: 'the answer is not `told: true`',
+        do: 'nothing has been posted: read its `state` (queued, woken, stayed_silent or failed) and `reason`, and GET the `outcome` route with its `tellId` until the state is posted or ends; where the bot stayed silent or its post was refused, hand it the facts again with what was missing, or act on `refusal`',
+        watch:
+          '`told` is true only once the bot posted: a recorded hand-over is not a told one, and a turn that ended with no post is on the room’s record as tell_unposted',
+      },
     ],
     practice: [
       'Read the thread first (`GET …/master-posts/threads/:thread`): hand over only what the bot did not already tell. State what a supplier covers only after reading every brand, supplier and the stg data this turn; correct a wrong fact here once the case is resolved, else say again in the case.',
@@ -168,6 +174,7 @@ export const SUPPORT_REST_CARDS = {
     scenarios: [
       'a master hands the room’s bot facts, never the words for a users’ room: FB-866',
       'a master’s PDF for a room goes through its agent, never a post of its own (ISS-1568)',
+      'a hand-over the bot read and posted nothing for reads stayed_silent, never told: ISS-1585',
     ],
   },
   'PUT /api/projects/:id/support/rooms/:roomId/report-thread': {

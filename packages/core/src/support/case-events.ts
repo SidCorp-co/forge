@@ -16,7 +16,7 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
-import { insertAction, type NewAction } from './store.js';
+import { type ActionRow, insertAction, type NewAction } from './store.js';
 
 /**
  * How long a thread's events are quiet before they go as one turn. A master answers in rounds seconds
@@ -48,18 +48,19 @@ export const SETTLING = sql`((COALESCE(${supportActions.output}, '{}'::jsonb) ? 
 
 /**
  * Record an event for a case: a `message_in` of core held for the settle window, the thread's earlier
- * waiting events held to the same moment. Nothing is handed to a turn here.
+ * waiting events held to the same moment. Nothing is handed to a turn here. Answers the recorded row,
+ * or null where nothing was recorded.
  */
 export async function recordCaseEvent(
   action: NewAction & { kind: 'message_in' },
   now: Date = new Date(),
-): Promise<boolean> {
+): Promise<ActionRow | null> {
   const settleAt = new Date(now.getTime() + settleSeconds() * 1000);
   const row = await insertAction({
     ...action,
     output: { ...((action.output as object | null) ?? {}), [SETTLE_KEY]: settleAt.toISOString() },
   });
-  if (!row) return false;
+  if (!row) return null;
   // the quiet window: earlier events of the thread still waiting go out with this one, within the cap
   await db
     .update(supportActions)
@@ -79,7 +80,7 @@ export async function recordCaseEvent(
         sql`${supportActions.id} <> ${row.id}`,
       ),
     );
-  return true;
+  return row;
 }
 
 /**

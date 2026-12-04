@@ -174,6 +174,16 @@ export const ROOM_ACT_SCENARIOS: readonly CardScenario[] = [
     ],
   },
   {
+    name: 'a hand-over the bot read and posted nothing for reads stayed_silent, never told: ISS-1585',
+    card: 'POST /api/projects/:id/support/master-tells',
+    source:
+      'orchestrator 2026-12-04 (ISS-1585): the sidcorp-mail master’s urgent disk warning got `told: true` while the mail room thread received no bot post',
+    situation: 'A master handed a room’s bot facts and wants to know whether the person was told',
+    bad: 'the master read `told: true` as the person told, though the bot’s turn ended with no post',
+    good: 'read the hand-over’s state with its tellId: only `told: true` means the bot posted; a silent or refused turn is stayed_silent or failed and the facts go again',
+    teaches: [/`told` is true only once the bot posted/i, /tellId/, /stayed_silent/],
+  },
+  {
     name: 'a master’s PDF for a room goes through its agent, never a post of its own (ISS-1568)',
     card: 'POST /api/projects/:id/support/master-tells',
     source:

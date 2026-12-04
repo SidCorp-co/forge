@@ -2317,6 +2317,8 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_JUDGE_CALIBRATION_UNMEASURED",
 	/** A label or an acceptance made on an agent credential: they are the owner's own act (ISS-1534). */
 	"SUPPORT_JUDGE_PERSON_ONLY",
+	/** A master's tell id that names no hand-over of this project's (ISS-1585). */
+	"SUPPORT_TELL_UNKNOWN",
 ] as const;
 export type SupportRefusalCode = (typeof SUPPORT_REFUSAL_CODES)[number];
 
@@ -2339,6 +2341,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_ROOM_UNKNOWN: 404,
 	SUPPORT_NOT_THE_ROOM_SESSION: 403,
 	SUPPORT_THREAD_UNKNOWN: 404,
+	SUPPORT_TELL_UNKNOWN: 404,
 	SUPPORT_ASKER_NOT_IN_THREAD: 409,
 	SUPPORT_TOOL_UNDECLARED: 404,
 	SUPPORT_TOOL_KIND: 409,

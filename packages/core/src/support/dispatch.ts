@@ -61,6 +61,7 @@ import { agentMarkerOf } from './rooms.js';
 import { openSessionTurn } from './session-turns.js';
 import { threadHeldByAnother } from './shared-group.js';
 import { insertAction, type RoomRow, roomById, roomsOfSession } from './store.js';
+import { recordUnpostedTells } from './tell-outcome.js';
 import { lastSessionAct } from './turn-acts.js';
 import {
   dropHeldTooLong,
@@ -442,6 +443,10 @@ export async function onSupportTurnEnded(row: SessionRow): Promise<void> {
       await endRoomWait(roomId);
       // and what it left with nothing said is handed again, or recorded unanswered (ISS-1007)
       await retryUnansweredTurn(roomId, row);
+      // a master's hand-over the turn read and posted nothing for is put on the record (ISS-1585)
+      await recordUnpostedTells(roomId, row.updatedAt).catch((err) =>
+        logger.error({ err, roomId }, 'support: an unposted hand-over could not be recorded'),
+      );
     }
     // what the box refused to write into the turn now waits again, and goes with the rest
     await settleInjects(roomId);

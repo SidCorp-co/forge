@@ -55,3 +55,43 @@ export const supportMasterTellRequestSchema = z.strictObject({
 export type SupportMasterTellRequest = z.infer<
 	typeof supportMasterTellRequestSchema
 >;
+
+/**
+ * Where a master's hand-over stands (ISS-1585). `told` on the answer is true only for `posted`: the
+ * room's bot posted in the thread. Every other state says why nothing has been posted, and the turn's
+ * outcome is read with `GET /api/projects/:id/support/master-tells/:tellId`.
+ *
+ * - `queued`: recorded, not handed to a turn yet (a settle window, a back-off, no box, held for the
+ *   session's checkout); `reason` says which.
+ * - `woken`: handed to the bot's turn, which has not ended.
+ * - `posted`: the bot posted in the thread.
+ * - `stayed_silent`: the turn ended with no post; `reason` is the bot's own, or `ended_without_post`.
+ * - `failed`: nothing was posted because of a refusal (`refusal` names it) or because the hand-over was dropped.
+ */
+export const SUPPORT_TELL_STATES = [
+	"queued",
+	"woken",
+	"posted",
+	"stayed_silent",
+	"failed",
+] as const;
+export type SupportTellState = (typeof SUPPORT_TELL_STATES)[number];
+
+/** What a master's hand-over became: the answer of `master-tells` and of its outcome route. */
+export interface SupportTellOutcome {
+	/** The hand-over's id: the route `outcome` reads. */
+	tellId: string;
+	state: SupportTellState;
+	/** True only where `state` is `posted`. */
+	told: boolean;
+	rid: string;
+	thread: string;
+	/** Why the state stands where it does, for every state but `posted`. */
+	reason?: string;
+	/** The refusal's code, where `state` is `failed` for one. */
+	refusal?: string;
+	/** The chat message the bot posted, where the record holds one. */
+	messageId?: string;
+	/** The route that reads this hand-over's outcome. */
+	outcome: string;
+}

@@ -7,10 +7,10 @@
 
 import type { SupportMasterTechnicalRequest } from '@forge/contracts/support-technical';
 import { tellRoomAgent } from './master-tell.js';
-import { no, type Outcome } from './outcome.js';
+import { no } from './outcome.js';
 import { sharedThreadOf, technicalChannelOf } from './technical-channel.js';
 
-type Told = Outcome<{ told: true; rid: string; thread: string; next: string }>;
+type Told = Awaited<ReturnType<typeof tellRoomAgent>>;
 
 /** The facts a master's need hands the agent: what it needs, of whom it asks, and the message it answers. */
 function factsOf(input: SupportMasterTechnicalRequest): string {

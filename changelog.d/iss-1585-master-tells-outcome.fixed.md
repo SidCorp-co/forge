@@ -1,0 +1,1 @@
+**A master's hand-over to a room's bot no longer answers told when nothing was posted.** The answer carries a tellId and a state (queued, woken, posted, stayed_silent, failed); a new route reads the outcome, and a silent turn is recorded.
