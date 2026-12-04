@@ -19,7 +19,7 @@ import { ShippedFailingBanner, shortSha } from "./release-bits";
 import { changeRequestItems, ReleaseMerges, ReleasePromotionBlock } from "./release-merges";
 import { VisualsOwed } from "./release-lines";
 import { ReleasePageActions } from "./release-page-actions";
-import { ReleaseHeld } from "./release-held";
+import { ReleaseHeld, ReleaseHeldRefusals } from "./release-held";
 import { ReleaseProofBar } from "./release-proof";
 import { ReleaseRecord, ReleaseTagLine } from "./release-record";
 import { ReleaseReport } from "./release-report";
@@ -165,6 +165,7 @@ function TechnicalFold({ projectId, r, slug }: { projectId: string; r: ReleaseDe
             {r.head ? <p className="font-mono text-12 text-muted">{t("releases.technical.build", { sha: shortSha(r.head) })}</p> : null}
             <ReleaseTagLine r={r} />
             <ShippedFailingBanner r={r} />
+            <ReleaseHeldRefusals r={r} />
             <EndedAttempt r={r} slug={slug} />
             <ReleasePromotionBlock promotion={r.promotion} slug={slug} />
             <ReleaseMerges issues={r.issues} slug={slug} />
