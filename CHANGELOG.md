@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.931] - 2026-12-05
+
+Records the room-agent, credential and release-range fixes that dev.930 served
+
+### Changed
+
+- **The room-agent, credential re-mint and release-range fixes are now recorded as released.** 0.4.0-dev.930 served them without recording its roster; this release records those twenty issues and changes no behaviour.
+
 ## [0.4.0-dev.930] - 2026-12-04
 
 A release page lists Prisma migrations and names migration paths it cannot read
