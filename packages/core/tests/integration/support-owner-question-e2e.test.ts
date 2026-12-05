@@ -75,6 +75,16 @@ async function agentAsks(forgeQuestion: string, text: string) {
   return { thread: thread.id, out };
 }
 
+/**
+ * The bot's latest line in the technical channel: the ask. ISS-1609 reverses ISS-1246 on purpose: with
+ * one ask waiting, only a reply to it settles it, so the owner's answers below reply to this line.
+ */
+const lastAskId = (): string => {
+  const line = chat.linesIn(DM).at(-1);
+  if (!line) throw new Error('the agent posted no ask in the technical channel');
+  return line.id;
+};
+
 beforeAll(async () => {
   await w.openAgent();
   chat = w.stand;
@@ -133,7 +143,7 @@ describe("ISS-871: a master's question asked of the owner through the channel", 
     const id = await masterAsks('Resend PO 1453 now?');
     const { thread, out } = await agentAsks(id, 'can the master resend PO 1453?');
     expect(out, JSON.stringify(out)).toMatchObject({ isError: false, forgeQuestion: id });
-    const answer = await w.hear(() => chat.sayIn(DM, chat.alice, 'yes'));
+    const answer = await w.hear(() => chat.sayIn(DM, chat.alice, 'yes', lastAskId()));
     expect(answer.message.answersYourQuestion).toContain('may it resend PO 1453');
     await expect
       .poll(async () =>
@@ -167,11 +177,11 @@ describe("ISS-871: a master's question asked of the owner through the channel", 
     const id = await masterAsks('Resend PO 1460 now?');
     await agentAsks(id, 'can the master resend PO 1460?');
     // words naming none of a choice's options are not guessed into one
-    await w.hear(() => chat.sayIn(DM, chat.alice, 'hmm, maybe later'));
+    await w.hear(() => chat.sayIn(DM, chat.alice, 'hmm, maybe later', lastAskId()));
     expect((await question(id))?.status).toBe('open');
     // his reply in the channel is the answer: a fresh ask, then the plain option
     await agentAsks(id, 'once more: can the master resend PO 1460?');
-    await w.hear(() => chat.sayIn(DM, chat.alice, 'Yes'));
+    await w.hear(() => chat.sayIn(DM, chat.alice, 'Yes', lastAskId()));
     await expect.poll(async () => (await question(id))?.status).toBe('answered');
     expect((await question(id))?.steps.at(-1)).toMatchObject({
       chosenOptionId: 'yes',

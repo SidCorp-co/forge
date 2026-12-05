@@ -1,0 +1,126 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+vi.hoisted(() => {
+  process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
+  process.env.CORS_ORIGINS = 'https://web.forge.test';
+});
+
+import { sql } from 'drizzle-orm';
+import { openAsksOf } from '../../src/support/owner-answer.js';
+import { surfaceOwnerWaits } from '../../src/support/owner-wait-surface.js';
+import { insertAction, type RoomRow, roomsOfProject } from '../../src/support/store.js';
+import { sharedThreadOf } from '../../src/support/technical-channel.js';
+import { rows } from '../helpers/factories.js';
+import { AgentWorld } from '../helpers/support-agent-world.js';
+import { HOUR, reminderWorld } from '../helpers/wait-reminder-world.js';
+
+// ISS-1609 (REQ-120): a wait on the owner is put into his technical thread as facts once it has
+// stood a while, once per wait, by the same hand-over a master's tell takes; and, a DELIBERATE
+// REVERSAL of ISS-1246, a message of his that replies to the one ask waiting no longer settles it
+// unless it is a reply: it is his message in the technical thread, answered there.
+
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
+
+const w = new AgentWorld();
+const rw = reminderWorld(w);
+let ops = '';
+let tech = '';
+let seq = 0;
+
+beforeAll(async () => {
+  await rw.open();
+  ops = rw.state.ops;
+  const at = await sharedThreadOf(w.projectId, '/test');
+  if (!at.ok || at.value.kind !== 'thread') throw new Error(JSON.stringify(at));
+  tech = at.value.thread;
+}, 120_000);
+
+afterAll(() => w.stop());
+
+/** The turns' messages Forge handed the technical thread, as the box saw them. */
+const handedIn = (thread: string) =>
+  w.box.turns.flatMap((t) => t.messages).filter((m) => m.from === 'forge' && m.thread === thread);
+
+describe('ISS-1609: a wait on the owner is surfaced in his technical thread, once', () => {
+  it('hands the thread one line for a wait an hour old, and nothing again for the same wait', async () => {
+    const QUESTION = 'Move the nightly import to 02:00?';
+    const now = new Date();
+    await rw.ask(QUESTION, new Date(now.getTime() - HOUR));
+    await w.settleWarm();
+    const before = handedIn(tech).filter((m) => m.text.includes(QUESTION)).length;
+    expect(await surfaceOwnerWaits(now)).toBe(1);
+    await expect
+      .poll(() => handedIn(tech).filter((m) => m.text.includes(QUESTION)).length, {
+        timeout: 20_000,
+      })
+      .toBe(before + 1);
+    const text = handedIn(tech).find((m) => m.text.includes(QUESTION))?.text ?? '';
+    expect(text).toContain('Ship it');
+    // once per wait: a later sweep hands the same wait nowhere
+    expect(await surfaceOwnerWaits(new Date(now.getTime() + HOUR))).toBe(0);
+    await w.settleWarm();
+    expect(handedIn(tech).filter((m) => m.text.includes(QUESTION))).toHaveLength(before + 1);
+  });
+
+  it('hands nothing for a wait younger than the prompt window', async () => {
+    const now = new Date();
+    await rw.ask('Is the young one surfaced?', new Date(now.getTime() - 60_000));
+    expect(await surfaceOwnerWaits(now)).toBe(0);
+  });
+});
+
+describe('ISS-1609 reverses ISS-1246: one waiting ask is settled only by a reply to it', () => {
+  it('leaves the ask open and answers a non-reply in the technical thread; a reply still settles it', async () => {
+    const room = (await roomsOfProject(w.projectId)).find((r) => r.rid === w.stand.rid) as RoomRow;
+    const askId = `m-ask-${++seq}`;
+    await insertAction({
+      roomId: room.id,
+      projectId: room.projectId,
+      conversationId: null,
+      thread: 'T-asker',
+      kind: 'routed',
+      actorKind: 'session',
+      tool: 'ask_owner',
+      input: { question: 'May I rotate the key?', record: null, issueId: null },
+      output: {
+        owner: 'u-alice',
+        mentioned: true,
+        channel: 'thread',
+        rid: ops,
+        thread: tech,
+        messageId: askId,
+      },
+      externalId: askId,
+    });
+    let replied: Record<string, unknown> = {};
+    const heard = await w.hear(
+      () =>
+        w.stand.sayIn(ops, w.stand.alice, '@supportbot what is the status of the checkout?', tech),
+      async (_t, act, message) => {
+        replied = await act({
+          action: 'reply',
+          thread: String(message().thread),
+          text: 'Checked: the checkout holds.',
+        });
+      },
+    );
+    expect(replied.isError, JSON.stringify(replied)).toBe(false);
+    // a technical-thread turn, not the asker's thread
+    expect(heard.message.thread).toBe(tech);
+    expect((await openAsksOf(ops)).map((a) => a.externalId)).toContain(askId);
+    expect(
+      await rows(sql`SELECT 1 FROM support_actions WHERE room_id = ${room.id}::uuid
+        AND kind = 'routed' AND tool = 'owner_answer' AND input ->> 'ask' <> ''`),
+    ).toEqual([]);
+    // a reply to the ask's own line still settles it
+    const { settleOwnerAnswer } = await import('../../src/support/owner-answer.js');
+    const taken = await settleOwnerAnswer({
+      rid: ops,
+      thread: tech,
+      message: { id: 'm-reply-1', text: 'rotate it after 22:00', replyTo: askId },
+      author: { key: 'u-alice', label: 'alice' },
+    });
+    expect(taken).toBe('answered');
+    expect((await openAsksOf(ops)).map((a) => a.externalId)).not.toContain(askId);
+  });
+});

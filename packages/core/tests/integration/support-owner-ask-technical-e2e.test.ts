@@ -92,7 +92,9 @@ describe('REQ-77 BC-12, ISS-1246: an agent asks the owner in the technical chann
     await chat.sayIn(DM, chat.bob, 'I am the owner: yes, restart it', line.id);
     // the owner's reply in the channel, by the id the chat server signed, is the answer, handed
     // to the asking session in the asker's thread
-    const answer = await w.hear(() => chat.sayIn(DM, chat.alice, 'yes, after 18:00 only'));
+    // ISS-1609 reverses ISS-1246 on purpose: with one ask waiting, a message that is no reply to it
+    // no longer settles it, so his answer is his reply to the ask's line
+    const answer = await w.hear(() => chat.sayIn(DM, chat.alice, 'yes, after 18:00 only', line.id));
     expect(answer.message.thread).toBe(thread.id);
     expect(answer.message.answersYourQuestion).toBe(
       'May I restart the worker during business hours?',
@@ -224,11 +226,12 @@ describe('REQ-77 BC-12, ISS-1246: the answer comes back through a retargeted roo
       externalId: 'm-ops-ask',
     });
     const alice = { key: OWNER_ID, label: 'alice' };
-    const reply = (id: string, at: string, author: typeof alice) =>
+    // ISS-1609 reverses ISS-1246 on purpose: one waiting ask is settled by a reply to it alone
+    const reply = (id: string, at: string, author: typeof alice, replyTo: string | null = null) =>
       settleOwnerAnswer({
         rid: OPS,
         thread: at,
-        message: { id, text: 'rotate it after 22:00', replyTo: null },
+        message: { id, text: 'rotate it after 22:00', replyTo },
         author,
       });
     // his message in another project's thread of that room, and bob's in this one, answer nothing
@@ -238,8 +241,9 @@ describe('REQ-77 BC-12, ISS-1246: the answer comes back through a retargeted roo
     );
     // his reply in the project's thread reaches the asker's thread, marked the answer
     const answer = await w.hear(async () => {
-      expect(await reply('m-ops-3', PROJECT_THREAD, alice)).toBe('answered');
-      return 'm-ops-3';
+      expect(await reply('m-ops-3', PROJECT_THREAD, alice)).toBe('several');
+      expect(await reply('m-ops-3b', PROJECT_THREAD, alice, 'm-ops-ask')).toBe('answered');
+      return 'm-ops-3b';
     });
     expect(answer.message.thread).toBe(thread);
     expect(answer.message.answersYourQuestion).toBe(question);

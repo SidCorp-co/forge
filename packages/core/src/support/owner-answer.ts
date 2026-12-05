@@ -1,7 +1,8 @@
 // The owner's answer to an ask posted in the project's technical channel (ISS-1246; REQ-77 BC-12):
 // his reply there, by the id the chat server signed for its writer, reaches the asking session in the
 // asker's thread, marked the answer to that question, and is written on the issue and the Forge
-// question the ask named (ISS-871). Nobody else's message answers it, whatever it says.
+// question the ask named (ISS-871). Nobody else's message answers it, whatever it says, and a message
+// of his that replies to no ask answers none, even where only one waits (ISS-1609).
 
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { resolveSpeaker } from '../assistant/index.js';
@@ -76,16 +77,15 @@ export async function openAsksOf(rid: string): Promise<ActionRow[]> {
   );
 }
 
-/** How the owner's message was taken: as an answer, as an answer to none of several, or not at all. */
+/** How the owner's message was taken: as an answer, as an answer to none of the asks waiting, or not at all. */
 export type OwnerAnswerTaken = 'answered' | 'several' | false;
 
 /**
  * The owner's message in a room of the project's technical channel, `rid`, in thread `thread` (null
- * at top level): the answer to the ask it replies to, or to the one ask waiting where it was written.
- * Where several wait and it replies to none, it answers none, and nothing is written into any asking
- * room (ISS-1603).
+ * at top level): the answer to the ask it replies to. Where it replies to none, however many wait, it answers
+ * none, and nothing is written into any asking room (ISS-1603, ISS-1609).
  * `answered` when it was taken as an answer, and the room it was written in keeps it as context
- * alone; `several` when it answered none of the asks waiting, so the room it was written in takes it
+ * alone; `several` when it answered none of the asks waiting (one or more), so the room it was written in takes it
  * as any other message, a turn its own agent answers (ISS-1391: a new question of his there was
  * never a turn for anyone); false when no ask of his waits there. `author` is the chat server's
  * word: anyone but the owner the asking room's binding names answers nothing.
@@ -117,9 +117,13 @@ export async function settleOwnerAnswer(input: {
     const line = (a.output as AskedAt).messageId;
     return line !== null && (line === message.replyTo || line === thread);
   });
-  const answering = named.length > 0 ? named : his.length === 1 ? his : [];
-  // he replied to none of several: nothing is written into any asking room (ISS-1603). The message
-  // is his to the technical thread alone, one turn there, which is told what waits on him
+  // DELIBERATE REVERSAL of ISS-1246 (ISS-1609): with exactly one ask waiting, a message that does not
+  // reply to it used to settle it as its answer. It no longer does: a wrongly settled ask silently
+  // drops what the owner meant (a new question, or an answer to something else), while an ask left
+  // open costs one turn that reads it. Only a reply to the ask (its line, or its thread) settles it.
+  const answering = named;
+  // he replied to none of the asks waiting: nothing is written into any asking room (ISS-1603). The
+  // message is his to the technical thread alone, one turn there, which is told what waits on him
   // (`technical-owes.ts`) and settles the asks his words answer
   if (answering.length === 0) {
     if (here.every((a) => (a.output as AskedAt).channel === 'dm')) {
@@ -190,7 +194,7 @@ async function tellSeveralWait(
       actorKind: 'core',
       input: {
         // his words and the questions are data, framed, never core's sentence (ISS-1425)
-        note: `The owner wrote in the technical channel (message ${message.id}):\n${markUntrusted(message.text.slice(0, 400), { source: 'the owner, in the technical channel' })}\n${asks.length} questions wait for him there:\n${markUntrusted(questions, { source: 'the questions put to the owner' })}\nHis message replies to none of them, so it was recorded on none. Where his words answer one or more of yours, settle each as his citing message ${message.id}: support.answer_question { thread, forgeQuestion, message } for a question, support.release_decision for a release. Where you cannot tell which he means, ask him once in the technical channel with support.technical { need: "ask" }.`,
+        note: `The owner wrote in the technical channel (message ${message.id}):\n${markUntrusted(message.text.slice(0, 400), { source: 'the owner, in the technical channel' })}\n${asks.length === 1 ? '1 question waits' : `${asks.length} questions wait`} for him there:\n${markUntrusted(questions, { source: 'the questions put to the owner' })}\nHis message does not reply to ${asks.length === 1 ? 'it' : 'any of them'}, so it was recorded on none. Where his words answer one or more of yours, settle each as his citing message ${message.id}: support.answer_question { thread, forgeQuestion, message } for a question, support.release_decision for a release. Where you cannot tell which he means, ask him once in the technical channel with support.technical { need: "ask" }.`,
       },
       externalId: `owner-answer-several:${message.id}:${ask.id}`,
     });

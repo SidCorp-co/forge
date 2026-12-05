@@ -27,6 +27,7 @@ import { expireSupportFixes } from './fixes.js';
 import { handleSupportMessage, handleUnboundMessage } from './inbound.js';
 import { INJECT_INTENT, onInjectRefused, settleInjects } from './inject.js';
 import { recoverLostTurns } from './lost-turns.js';
+import { sweepOwnerWaits } from './owner-wait-surface.js';
 import { tellAllPromises } from './promise-watch.js';
 import { handQuestionToChannelAgent } from './question-task.js';
 import {
@@ -79,11 +80,14 @@ export async function followSupportResults(): Promise<void> {
 
 /**
  * The scheduled checks sweep (a process timer, every minute): each channel agent's checks due today,
- * and each project's morning reminder of what waits on a person (ISS-1343).
+ * each project's morning reminder of what waits on a person (ISS-1343), and the prompt of a wait on
+ * the owner into his technical thread (ISS-1609).
  */
 export async function fireScheduledChecks(): Promise<void> {
   await fireDueChecks();
   await fireWaitReminders();
+  // a wait on the owner reaches his technical thread soon after it begins, not only in the morning (ISS-1609)
+  await sweepOwnerWaits();
 }
 
 export {

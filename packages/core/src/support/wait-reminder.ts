@@ -112,7 +112,7 @@ export async function reminderRouteOf(projectId: string): Promise<Outcome<Remind
 }
 
 /** One wait as the agent is handed it: the record's facts, by name, never its words for him. */
-function waitLine(w: Wait, n: number, now: Date): string {
+export function waitLine(w: Wait, n: number, now: Date): string {
   const owes = w.owes
     .map((o) =>
       o.inThread === false
