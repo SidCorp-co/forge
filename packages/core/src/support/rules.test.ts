@@ -175,7 +175,7 @@ describe('a support binding is one group, and its tools are declared to read or 
   it('refuses a support binding naming two rooms, and keeps a team binding’s many', async () => {
     const two = await settleSupportRoom({
       bindingId: 'b',
-      config: { rids: ['r1', 'r2'], support: {} },
+      config: { rids: ['r1', 'r2'], support: { readers: 'users' } },
       held: null,
     });
     expect(two).toMatchObject({
@@ -185,7 +185,7 @@ describe('a support binding is one group, and its tools are declared to read or 
     expect(
       await settleSupportRoom({
         bindingId: 'b',
-        config: { rids: ['r1'], support: {} },
+        config: { rids: ['r1'], support: { readers: 'users' } },
         held: null,
       }),
     ).toMatchObject({ ok: true });

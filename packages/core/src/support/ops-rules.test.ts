@@ -86,7 +86,7 @@ describe('a binding attaching rooms', () => {
     expect(ops.ok).toBe(true);
     const support = await settleSupportRoom({
       bindingId: 'b',
-      config: { rids: ['r1', 'r2'], support: {} },
+      config: { rids: ['r1', 'r2'], support: { readers: 'users' } },
       held: null,
     });
     expect(support.ok ? null : support.refusals[0]?.code).toBe('SUPPORT_ROOM_NOT_ONE_GROUP');

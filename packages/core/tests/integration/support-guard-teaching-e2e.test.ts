@@ -91,7 +91,7 @@ describe('ISS-1602: every guard reads each draft and the refusal teaches the pas
         });
       },
     );
-    expect(JSON.stringify(refusalsOf(out))).not.toContain('MR or PR number');
+    expect(JSON.stringify(refusalsOf(out))).not.toContain('PR #123');
     expect(JSON.stringify(refusalsOf(out))).toContain(
       'environment variable name \\"VIRTUAL_MACHINES_KEY\\"',
     );
