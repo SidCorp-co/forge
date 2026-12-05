@@ -28,13 +28,15 @@ const REPLIES = [
   {
     rule: 'shown-not-promised',
     asked: 'Can you show me the design of the new order screen?',
-    failing: 'I will send the design once it is ready, the short version for now: it has three parts.',
+    failing:
+      'I will send the design once it is ready, the short version for now: it has three parts.',
     taught: 'is shown in this reply, never promised for later',
   },
   {
     rule: 'past-the-short-lines-to-carry-what-was-asked',
     asked: 'Decide these five things for me: A, B, C, D and E.',
-    failing: 'Three short lines: what exists today, how it got there, and that I will come back on A to E.',
+    failing:
+      'Three short lines: what exists today, how it got there, and that I will come back on A to E.',
     taught:
       "a reply may run past the persona's short lines only to carry what was asked, cutting the what-exists recap first",
   },
