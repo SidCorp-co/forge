@@ -88,12 +88,6 @@ export async function settleSupportRoom(args: {
       ],
     };
   }
-  const readersRefused = readersMissingRefusals(args.config, args.held, {
-    support,
-    agent,
-    answered,
-  });
-  if (readersRefused.length > 0) return { ok: false, refusals: readersRefused };
   const threadsRefused = projectThreadRefusals(args.config, answered);
   if (threadsRefused.length > 0) return { ok: false, refusals: threadsRefused };
   const roomsRefused = roomOverrideRefusals(args.config, { support, answered });
@@ -103,7 +97,11 @@ export async function settleSupportRoom(args: {
   const ownerRoomRefused = ownerRoomRefusals(args.config, { support, answered });
   if (ownerRoomRefused.length > 0) return { ok: false, refusals: ownerRoomRefused };
   // an operations binding attaches any number of rooms, each with a session of its own (BC-20)
-  if (!support) return { ok: true, config: args.config };
+  const readersSettled = (): Settled => {
+    const refusals = readersMissingRefusals(args.config, args.held, { support, agent, answered });
+    return refusals.length > 0 ? { ok: false, refusals } : { ok: true, config: args.config };
+  };
+  if (!support) return readersSettled();
   const rids = Array.isArray(args.config.rids) ? args.config.rids : [];
   if (rids.length !== 1) {
     return {
@@ -117,7 +115,7 @@ export async function settleSupportRoom(args: {
       ],
     };
   }
-  return { ok: true, config: args.config };
+  return readersSettled();
 }
 
 /**

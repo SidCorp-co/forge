@@ -70,7 +70,7 @@ describe('REQ-75: one group, one session, answered in its thread', () => {
         {
           projectId: w.projectId,
           role: 'service',
-          target: { provider: 'rocketchat', rids: [w.chat.rid, 'OTHER'], support: { readers: 'users' } },
+          target: { provider: 'rocketchat', rids: [w.chat.rid, 'OTHER'], support: {} },
         },
       ],
     });

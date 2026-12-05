@@ -419,11 +419,7 @@ describe('ISS-874: who may set the project set and the per-group settings', () =
           target: {
             provider: 'rocketchat',
             rids: [chat.rid],
-            agent: {
-              product: 'AdminHub FE',
-              readers: 'users',
-              grants: { abilities: ['file_items'] },
-            },
+            agent: { product: 'FE app', readers: 'users', grants: { abilities: ['file_items'] } },
           },
         },
       ],
