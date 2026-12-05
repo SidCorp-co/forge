@@ -4,7 +4,7 @@
 // (`case-answer.ts:tellCaseAnswer`: the recorded `message_in` plus `deliverWaiting`). It is once per
 // case by that hand-over's own id (`case-answer:<case>:<seq>`), so a second sweep, a redelivered event
 // or another core hands it nowhere, and a case the live path already handed is not handed again. A case
-// whose agent spoke in the asking thread after the answer (a reply, or a say in the case) is left alone,
+// whose agent said in that case after the answer is left alone (an act about another case in the thread is not),
 // and so is one whose last master move waits on another seat, which the agent has nothing to act on. Core posts nothing;
 // the agent speaks in its own words. Nothing of a case or its words is logged.
 
@@ -19,22 +19,21 @@ import { askingThread, tellCaseAnswer } from './case-answer.js';
 const SWEEP_LIMIT = 100;
 
 /**
- * Whether the room's session spoke in the thread after the time: it posted a reply, or said in a case.
- * A read, a check or any other act proves nothing about the answer, so it does not hold the wake back.
+ * Whether the room's session said in this case after the time. Only a `case_say` on this very case
+ * shows the agent took the answer up: a reply, a read or any act in the thread may be about another
+ * case, and no act of a plain reply names the case it answers. A second delivery the guard misses is
+ * a no-op by the hand-over id.
  */
-async function agentSpokeSince(roomId: string, thread: string, since: Date): Promise<boolean> {
+async function agentSaidInCaseSince(caseId: string, since: Date): Promise<boolean> {
   const [row] = await db
     .select({ id: supportActions.id })
     .from(supportActions)
     .where(
       and(
-        eq(supportActions.roomId, roomId),
-        eq(supportActions.thread, thread),
+        eq(supportActions.kind, 'operation'),
+        eq(supportActions.tool, 'case_say'),
         eq(supportActions.actorKind, 'session'),
-        or(
-          eq(supportActions.kind, 'reply'),
-          and(eq(supportActions.kind, 'operation'), eq(supportActions.tool, 'case_say')),
-        ),
+        sql`${supportActions.output} ->> 'case' = ${caseId}`,
         gt(supportActions.createdAt, since),
       ),
     )
@@ -66,7 +65,7 @@ export async function sweepStrandedAnswers(): Promise<number> {
   for (const c of stranded) {
     try {
       const asked = await askingThread(c.caseId);
-      if (!asked || (await agentSpokeSince(asked.roomId, asked.thread, c.at))) continue;
+      if (!asked || (await agentSaidInCaseSince(c.caseId, c.at))) continue;
       if (await tellCaseAnswer({ caseId: c.caseId, seq: c.seq })) handed += 1;
     } catch (err) {
       logger.error({ err, caseId: c.caseId }, 'support: a stranded case answer was not handed on');

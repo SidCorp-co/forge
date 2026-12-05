@@ -113,12 +113,12 @@ describe('ISS-1609: stranded case answers are handed on once', () => {
     }
   });
 
-  it('(c) leaves a case alone whose agent took a turn after the answer', async () => {
+  it('(c) leaves a case alone whose agent said in it after the answer', async () => {
     const asked = await askedCase('Còn nhãn A6 không?', 'A6 labels?');
     await strandAnswer(asked.id, 'master', 'A6 labels are in stock.');
     await rows(sql`
-      INSERT INTO support_actions (room_id, project_id, conversation_id, thread, kind, actor_kind, tool, created_at)
-      SELECT room_id, project_id, conversation_id, thread, 'operation', 'session', 'case_say', now() + interval '1 second'
+      INSERT INTO support_actions (room_id, project_id, conversation_id, thread, kind, actor_kind, tool, output, created_at)
+      SELECT room_id, project_id, conversation_id, thread, 'operation', 'session', 'case_say', output, now() + interval '1 second'
       FROM support_actions WHERE tool = 'case_say' AND output ->> 'case' = ${asked.id} LIMIT 1`);
     const notes = listen();
     try {
@@ -197,6 +197,22 @@ describe('ISS-1609: stranded case answers are handed on once', () => {
     try {
       expect(await sweepStrandedAnswers()).toBe(0);
       expect(notes.join('\n')).not.toContain('Owner decides on A3');
+    } finally {
+      w.box.idleTurnsAct = true;
+    }
+  });
+
+  it('(i) wakes a case whose thread saw a later session reply about another case', async () => {
+    const asked = await askedCase('Nhãn A2 còn không?', 'A2 labels?');
+    await strandAnswer(asked.id, 'master', 'A2 labels shipped today.');
+    await rows(sql`
+      INSERT INTO support_actions (room_id, project_id, conversation_id, thread, kind, actor_kind, input, created_at)
+      SELECT room_id, project_id, conversation_id, thread, 'reply', 'session', '{"text":"about another case"}'::jsonb, now() + interval '1 second'
+      FROM support_actions WHERE tool = 'case_say' AND output ->> 'case' = ${asked.id} LIMIT 1`);
+    const notes = listen();
+    try {
+      expect(await sweepStrandedAnswers()).toBe(1);
+      await expect.poll(() => notes.join('\n'), { timeout: 15_000 }).toContain('A2 labels shipped');
     } finally {
       w.box.idleTurnsAct = true;
     }
