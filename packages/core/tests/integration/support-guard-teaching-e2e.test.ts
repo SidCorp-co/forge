@@ -138,7 +138,7 @@ describe('ISS-1602: the third refused draft of a turn names the stated handoff',
     expect(details[1], details[1]).not.toContain('stop redrafting');
     expect(details[2], details[2]).toContain('stop redrafting');
     expect(details[2], details[2]).toContain('support.case_say');
-    expect(details[2], details[2]).toContain('never a reaction alone');
+    expect(details[2], details[2]).toContain('never on a reaction alone');
     expect(handoff.isError, JSON.stringify(handoff)).toBe(false);
     expect(passing.isError, JSON.stringify(passing)).toBe(false);
     expect(w.threadLines(chat.rid, asked.id).map((l) => l.text)).toContain(

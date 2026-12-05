@@ -126,7 +126,7 @@ describe('REQ-77 BC-13: a scheduled check posts one finding, and nothing when th
     const onSupport = await w.retarget({
       agent: undefined,
       outsideRids: undefined,
-      support: { ...agentBlock(), readers: undefined },
+      support: { ...agentBlock(), readers: 'users' },
     });
     expect(onSupport.status, JSON.stringify(onSupport.body)).toBeGreaterThanOrEqual(400);
     expect(JSON.stringify(onSupport.body)).toContain('SUPPORT_CHECK_NOT_AGENT');

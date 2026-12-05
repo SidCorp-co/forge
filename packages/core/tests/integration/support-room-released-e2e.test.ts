@@ -37,7 +37,7 @@ const w = new SupportWorld();
 let chat: StandInRocketChat;
 let other = '';
 const binding = { a: '', b: '' };
-const SUPPORT = { product: 'Catalog, the shop back office' };
+const SUPPORT = { product: 'Catalog, the shop back office', readers: 'users' };
 const JARVIS = { userId: 'u-jarvis', username: 'jarvis' };
 
 const setBinding = (id: string, active: boolean, config: Record<string, unknown>) =>

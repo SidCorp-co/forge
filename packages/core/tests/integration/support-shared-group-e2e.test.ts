@@ -105,7 +105,7 @@ beforeAll(async () => {
       {
         projectId: mail,
         role: 'service',
-        target: { provider: 'rocketchat', rids: [chat.rid], support: { product: 'Mail' } },
+        target: { provider: 'rocketchat', rids: [chat.rid], support: { product: 'Mail', readers: 'users' } },
       },
       {
         projectId: w.projectId,
@@ -113,7 +113,7 @@ beforeAll(async () => {
         target: {
           provider: 'rocketchat',
           rids: [chat.rid],
-          support: { product: 'Desk', answers: 'mentions' },
+          support: { product: 'Desk', answers: 'mentions', readers: 'users' },
         },
       },
     ],

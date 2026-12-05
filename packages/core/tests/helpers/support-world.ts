@@ -136,11 +136,11 @@ export class SupportWorld {
   async bind(
     support: Record<string, unknown> = {
       product: 'Catalog, the shop back office',
-      readers: 'users',
       grants: { abilities: ['read_checkout', 'file_items'] },
     },
   ): Promise<void> {
-    await this.bindTarget({ rids: [this.chat.rid], support });
+    // a bind names its readers (ISS-1602): a test that does not say takes a users' room
+    await this.bindTarget({ rids: [this.chat.rid], support: { readers: 'users', ...support } });
   }
 
   /**
