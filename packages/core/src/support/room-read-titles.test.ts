@@ -123,6 +123,26 @@ function rawReads(file: string, source: string): Raw[] {
 /** Reads reviewed as safe: `at` is a fragment of the line, `why` is what makes it not an agent's words about a record. */
 const RAW_READS: { file: string; at: string; why: string }[] = [
   {
+    file: 'case-answer.ts',
+    at: 'title: cases.title',
+    why: "selects the case's title only to hand it to caseAnswerNote, which words it through titleWords before the agent reads it",
+  },
+  {
+    file: 'case-answer.ts',
+    at: 'title: msg.title',
+    why: 'passes the selected title straight to caseAnswerNote, which words it through titleWords before the agent reads it',
+  },
+  {
+    file: 'room-search.ts',
+    at: 'SELECT c.id, c.title',
+    why: 'selects the case title in SQL; the hit built from it words the title through titleWords before the agent reads it',
+  },
+  {
+    file: 'room-search.ts',
+    at: 'sql`c.title`',
+    why: 'matches the search words against the case title in SQL; the title itself is never handed on from the match',
+  },
+  {
     file: 'stall.ts',
     at: 'isKeepMovingTitle(c.title)',
     why: "tells the project's keep-moving case from another by its title, to leave it out of the stalls: never said to anyone",

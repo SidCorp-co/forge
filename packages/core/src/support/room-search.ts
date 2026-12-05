@@ -10,6 +10,7 @@ import { type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { namedProject } from './ops-scope.js';
 import { no, type Outcome } from './outcome.js';
+import { titleWords } from './room-read-words.js';
 import type { SearchHit } from './search.js';
 import { type RoomRow, roomsOfProject } from './store.js';
 import { scrubbedForRoom } from './thread.js';
@@ -138,7 +139,7 @@ async function caseHits(room: RoomRow, patterns: string[]): Promise<SearchHit[]>
   }[];
   return found.map((f) => ({
     cite: `case:${f.id}`,
-    title: `${f.title} (${f.state})`,
-    excerpt: (f.body ?? f.outcome ?? f.title).slice(0, EXCERPT),
+    title: `${titleWords(f.title, 'case')} (${f.state})`,
+    excerpt: (f.body ?? f.outcome ?? titleWords(f.title, 'case')).slice(0, EXCERPT),
   }));
 }

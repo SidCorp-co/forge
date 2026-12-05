@@ -66,6 +66,7 @@ export const KIND_LABEL = {
   requirement: 'a requirement',
   release: 'a release',
   feedback: 'a feedback item',
+  case: 'a case',
   project: 'a project',
   step: 'a step',
   file: 'an attachment',
