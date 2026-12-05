@@ -1,0 +1,1 @@
+**The room-agent, credential re-mint and release-range fixes are now recorded as released.** 0.4.0-dev.930 served them without recording its roster; this release records those twenty issues and changes no behaviour.
