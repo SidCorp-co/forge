@@ -76,6 +76,12 @@ export const ALLOWED: readonly Allowed[] = [
   },
   {
     file: 'guides/room-agent-guide.ts',
+    phrase: 'name the master as who can do it',
+    reason:
+      'the rule itself, taught to the agent: only in the owner room does it say who holds an act it cannot make',
+  },
+  {
+    file: 'guides/room-agent-guide.ts',
     phrase: 'never "the AdminHub side"',
     reason: 'the rule as the guide teaches it, naming the phrase the agent must not say',
   },

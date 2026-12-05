@@ -40,6 +40,10 @@ export const CASE_ACT_CARDS = {
           'asking him in the technical channel too is support.ask_owner { thread, question, case }, once for that wait, and never without a case; a clarify round with your master is never put to him or to the room',
       },
       {
+        when: 'you are asked for an act you do not hold (join or bind a room)',
+        do: 'send it at once, support.case_say { title, body, thread, waitOn: { role: master } }, and in that same reply say you cannot make it yourself and that it is with the one who can; never drop it for another answer',
+      },
+      {
         when: 'the case is settled',
         do: 'support.case_say { case, body, resolve: { outcome } }: the outcome in a sentence you can give the person, which your own reply then carries once',
       },
