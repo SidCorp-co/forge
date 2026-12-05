@@ -14,7 +14,7 @@ export const REPLY_CARD = {
       when: 'a message asks you something or reports a problem',
       do: "post one result in the asker's thread with support.reply { thread, text, shots?, card?, choices?, why }, in the language they wrote in, outcome first, only what they need in plain words (a line, bullets or numbered steps, a picture for a screen), mentioning at most one person, by username",
       watch:
-        'In a group the product’s users read, a Forge issue key, MR number, variable name, sha or credential word is refused SUPPORT_INTERNAL_CODE.',
+        'In a group the product’s users read, a Forge issue key, variable name, sha or credential word is refused SUPPORT_INTERNAL_CODE.',
     },
     {
       // ISS-1562 (owner 2026-12-04): a status, an item or a choice had only prose and a bare list
