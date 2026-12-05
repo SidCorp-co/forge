@@ -128,10 +128,14 @@ describe('a status, result, gap, count or time is stated only from a read of thi
     expect(opening.split(CLASS).length).toBe(2);
   });
 
-  it('guide: the doubt line carries the same rule instead of a second one beside it', () => {
-    expect(prose).toContain(
-      'a status, result, gap, count or time you did not read or run this turn is not stated: say that you did not read it',
-    );
+  it('guide: the read-this-turn paragraph carries the rule once, none beside it in the doubt line', () => {
+    const RULE =
+      'A status, result, gap, count or time is stated only from a read or run of this turn: the status and scope of an MR from its diff and base, each gap of a test review re-checked against the code, a completion time from `date -u` or the CI log, never an estimate, a count from the read that gave it; what you did not read is not stated, and is said plainly as not confirmed now.';
+    // the class is named in the guide itself (the brief is not served to a reader of the guide), once
+    expect(prose).toContain(RULE);
+    expect(prose.split(RULE).length).toBe(2);
+    expect(prose).not.toContain('you did not read or run this turn is not stated');
+    expect(prose).not.toContain('the class is named in your brief');
     expect(prose).not.toContain('never a line on what you did not check, open or see');
     expect(prose).toContain('A how-to is walked before it is sent');
   });

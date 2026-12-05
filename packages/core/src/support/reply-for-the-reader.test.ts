@@ -21,6 +21,10 @@ import { WORK_ACT_CARDS } from './work-cards.js';
 const flat = (s: string): string => s.split(/\s+/).join(' ');
 
 type Surface = { name: string; text: string };
+/** ISS-1611: the one teaching of the read-this-turn class, in the guide's read-this-turn paragraph. */
+const MERGED_RULE =
+  'A status, result, gap, count or time is stated only from a read or run of this turn: the status and scope of an MR from its diff and base, each gap of a test review re-checked against the code, a completion time from `date -u` or the CI log, never an estimate, a count from the read that gave it; what you did not read is not stated, and is said plainly as not confirmed now.';
+
 type Taught = { surface: string; sentence: string };
 
 /** The sentences each surface must still say, and the ones no surface may say again. */
@@ -43,7 +47,7 @@ const TAUGHT: Taught[] = [
   {
     surface: 'guide',
     sentence:
-      'A doubt is said only where it changes what the person must do, once, as the last line; never a doubt beside a fact you hold; a status, result, gap, count or time you did not read or run this turn is not stated: say that you did not read it (the class is named in your brief).',
+      'A doubt is said only where it changes what the person must do, once, as the last line; never a doubt beside a fact you hold.',
   },
   {
     surface: 'guide',
@@ -65,6 +69,10 @@ const TAUGHT: Taught[] = [
       "A picture in place of words (a screen, a flow, numbers) is taught by the render tool's card",
   },
   { surface: 'guide', sentence: 'A check handed you this turn is said as what was checked' },
+  {
+    surface: 'guide',
+    sentence: MERGED_RULE,
+  },
   {
     surface: 'guide',
     sentence: 'with no clock time to a person, never who made it',
