@@ -11,6 +11,7 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import { turnStdoutLines } from '../agent-sessions/index.js';
 import { db } from '../db/client.js';
+import { agentSessions } from '../db/schema.js';
 import { supportActions } from '../db/schema-support.js';
 import { refused } from '../lib/refusal.js';
 import type { AuthVars } from '../middleware/auth.js';
@@ -370,6 +371,20 @@ function routingOf(acts: Awaited<ReturnType<typeof actsOf>>) {
     : { recorded: false as const, decisions, reads: 'no decision recorded' as const };
 }
 
+/**
+ * The model the room's session was started on (`agent-sessions/room-model.ts`), as the session row
+ * recorded it; null for a session started before it was recorded, which reads "not recorded". What
+ * each model spent in a turn is its `ended` step.
+ */
+async function modelOf(sessionId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ model: sql<string | null>`${agentSessions.metadata}->>'answeringModel'` })
+    .from(agentSessions)
+    .where(eq(agentSessions.id, sessionId))
+    .limit(1);
+  return row?.model ?? null;
+}
+
 /** The turn a room's action names, read for a project reader; null when no action of the room names it. */
 export async function turnRecordOf(
   viewer: string,
@@ -397,9 +412,14 @@ export async function turnRecordOf(
       .flatMap((data) => stepsOf((data as { line?: unknown } | null)?.line))
       .map((s) => scrubbed(room, s)),
   );
-  const [trigger, acts] = await Promise.all([triggerOf(room, span), actsOf(room, turnId)]);
+  const [trigger, acts, model] = await Promise.all([
+    triggerOf(room, span),
+    actsOf(room, turnId),
+    modelOf(span.sessionId),
+  ]);
   return {
     routing: routingOf(acts),
+    model,
     sessionId: span.sessionId,
     turnId,
     startedAt: span.startedAt.toISOString(),

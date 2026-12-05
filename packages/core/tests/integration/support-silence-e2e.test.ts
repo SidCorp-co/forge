@@ -215,8 +215,14 @@ describe('ISS-1029: a room action names its turn, and the turn keeps what the se
     const path = `/api/projects/${w.projectId}/support/rooms/${roomOf}/turns/${turn?.id}`;
     const got = await api(w.owner, 'GET', path);
     expect(got.status, JSON.stringify(got.body)).toBe(200);
-    const record = got.body.turn as { sessionId: string; steps: Record<string, unknown>[] };
+    const record = got.body.turn as {
+      sessionId: string;
+      model: string | null;
+      steps: Record<string, unknown>[];
+    };
     expect(record.sessionId).toBe(turn?.sessionId);
+    // the room record names the model the room's agent was started on (ISS-1605)
+    expect(record.model).toBe('claude-fable-5-2');
     expect(record.steps).toContainEqual({
       kind: 'called',
       tool: 'Bash',

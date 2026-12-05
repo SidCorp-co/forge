@@ -28,6 +28,7 @@ import { credentialOf, failUndelivered } from './chat-turn-unsent.js';
 import { stripSystemNoise } from './content-filter.js';
 import { agentSessionsPorts } from './ports.js';
 import { refuseSession } from './refusals.js';
+import { ROOM_AGENT_MODEL } from './room-model.js';
 import { seedTurn } from './session-events.js';
 import type { AgentSessionPatch } from './session-failure.js';
 import { readSessionModel } from './session-model.js';
@@ -275,7 +276,8 @@ interface TurnPlan {
   now: Date;
   claudeSessionId: string | null;
   resumable: boolean;
-  model: ReturnType<typeof readSessionModel>;
+  /** A tier or `default`, or for a support room's agent the one pinned model id (`room-model.ts`). */
+  model: ReturnType<typeof readSessionModel> | typeof ROOM_AGENT_MODEL;
   language: ContentLanguageView | null;
   /**
    * A chat door's turn, or an owner-mode channel agent's: the box runs it holding its turn token and
@@ -338,8 +340,13 @@ async function planTurn(args: DispatchChatTurnArgs): Promise<TurnPlan> {
   const claudeSessionId = args.claudeSessionId ?? session.claudeSessionId ?? null;
   // Claude Code keeps a conversation under the directory it ran in, so a moved one cannot resume
   const resumable = !!claudeSessionId && !migrated && !movedFrom;
-  const model =
-    args.model === undefined ? readSessionModel(session.metadata) : (args.model ?? 'default');
+  // a support room's agent runs on the one pinned model, whatever the caller or the row asks: with
+  // none named the box ran its own default (ISS-1605)
+  const model = keepResident
+    ? ROOM_AGENT_MODEL
+    : args.model === undefined
+      ? readSessionModel(session.metadata)
+      : (args.model ?? 'default');
   if (args.skillName && !isSlashCommandSkillName(args.skillName)) {
     throw new Error(`dispatchChatTurn: invalid skillName '${args.skillName}'`);
   }
@@ -396,7 +403,9 @@ function sessionPatch(
   if (plan.migrated || plan.movedFrom) patch.claudeSessionId = null;
 
   const metadata: Record<string, unknown> = { deviceId };
-  if (args.model !== undefined) metadata.model = args.model ?? 'default';
+  if (args.model !== undefined && !plan.keepResident) metadata.model = args.model ?? 'default';
+  // the room record reads which model answered from here
+  if (plan.keepResident) metadata.answeringModel = plan.model;
   if (language) {
     metadata[CONTENT_LANGUAGE_KEY] = contentLanguageRecord(language, 'chat', language.revision);
   }
