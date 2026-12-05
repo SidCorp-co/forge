@@ -1,0 +1,1 @@
+**doors.md lists a room's result under master-tells.** The master-posts card keeps only the team-only report situations; an answer, a release or an owner's need told to a room sit under master-tells and technical-needs.

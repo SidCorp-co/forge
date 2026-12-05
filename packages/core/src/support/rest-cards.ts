@@ -14,22 +14,10 @@ export const SUPPORT_REST_CARDS = {
       'Posts a named report (a release line, a check, the daily review) in a room only the team reads, as the room’s bot, in the master’s own words.',
     situations: [
       {
-        when: 'a room should hear a result, an answer or a need of the owner’s',
-        do: 'hand its bot the facts with `POST …/master-tells` (a need of the owner’s: `POST …/technical-needs`): the room’s agent is the one voice and tells it in one post',
-        watch:
-          'words naming no `report` are refused SUPPORT_MASTER_POST_NOT_A_REPORT in any room, and a room its users read refuses even a report: SUPPORT_MASTER_POST_USERS_ROOM',
-      },
-      {
         when: 'you name no thread',
         do: 'it lands in your project’s own thread of an operations room, or the report thread of any other room the team reads; a users’ room refuses it. The answer’s `thread` and `landedIn` say where it went',
         watch:
           'no master post goes at a room’s top level, where reports bury the room’s own talk (ISS-1224)',
-      },
-      {
-        when: 'a release you watched go live is to be told in the project’s thread',
-        do: 'hand its page’s `card` to the room’s bot with `POST …/master-tells`: the lines as facts, `attachments: card.attachments`',
-        watch:
-          'the cover and shots are the judges’ marks; pick no file of your own; a post naming `attachments` here is refused SUPPORT_MASTER_POST_FILE',
       },
       {
         when: 'a release line, a release check or other report goes in a team room’s thread',
@@ -74,6 +62,11 @@ export const SUPPORT_REST_CARDS = {
         do: 'hand it here as facts: what you need, why and what you recommend; the thread’s agent puts it to the owner in one post of its own and carries his reply back to you; react to the asker’s message with support.react, and tell its thread once, when the answer is in',
         watch:
           'a room post saying you lack it is refused SUPPORT_PERMISSION_TALK; support.technical is a room session’s door, refused to you',
+      },
+      {
+        when: 'a room should hear a need of the owner’s',
+        do: 'hand its facts here, never to `master-posts`: the technical thread’s agent is the one voice and puts it to the owner in one post',
+        watch: 'words naming no `report` are refused SUPPORT_MASTER_POST_NOT_A_REPORT in any room',
       },
     ],
     practice: [
@@ -136,6 +129,12 @@ export const SUPPORT_REST_CARDS = {
           'never write the sentence the room should read; the bot restates it with no keys or shas',
       },
       {
+        when: 'a room should hear an answer, or a release you watched go live is to be told in the project’s thread',
+        do: 'hand its page’s `card` to the room’s bot: the lines as facts, `attachments: card.attachments`',
+        watch:
+          'the cover and shots are the judges’ marks; pick no file of your own; master-posts takes no `attachments`: SUPPORT_MASTER_POST_FILE',
+      },
+      {
         when: 'a person should get a file, images or a PDF that a Forge upload already holds, in their thread',
         do: 'name each upload in `attachments` (`{ target: issue | comment | session, attachmentId }`, at most four) beside the facts: the room’s agent posts them in the thread and says what they show',
         watch:
@@ -151,12 +150,12 @@ export const SUPPORT_REST_CARDS = {
         when: 'the answer is not `told: true`',
         do: 'nothing has been posted: read its `state` (queued, woken, stayed_silent, edited or failed) and `reason`, and GET the `outcome` route with its `tellId` until the state is posted or ends; where the bot stayed silent or its post was refused, hand it the facts again with what was missing, or act on `refusal`',
         watch:
-          '`told` is true only once the bot posted: a recorded hand-over is not a told one, and a turn that ended with no post is on the room’s record as tell_unposted',
+          '`told` is true only once the bot posted: a recorded tell is not a told one, and a turn that ended with no post is on the room’s record as tell_unposted',
       },
     ],
     practice: [
       'Read the thread first (`GET …/master-posts/threads/:thread`): hand over only what the bot did not already tell. State what a supplier covers only after reading every brand, supplier and the stg data this turn; correct a wrong fact here once the case is resolved, else say again in the case.',
-      'master-posts stays only for a named report (a release check, the daily review) in a room the team reads; a need of the owner’s hands over the same way, by `POST …/technical-needs`.',
+      'master-posts stays only for a named report (a release check, the daily review) in a room the team reads; a need of the owner’s goes the same way, by `POST …/technical-needs`.',
       'Attach a file to its issue first and name its id in `attachments`; a box path, file:// or localhost link in the facts is refused SUPPORT_INTERNAL_CODE, so link the record on the web base.',
     ],
     example: {
