@@ -1,0 +1,97 @@
+/**
+ * ISS-1616: a cut whose head production builds is already tagged by the release before it started a
+ * run that could ship nothing, and only the job's own range report said so. The door refuses it by
+ * name before any run exists, naming the tag that holds the head.
+ *
+ * Planted through the app's own route against real Postgres: a shipped release holding a tag on
+ * the commit the head door reports. The cut is refused RELEASE_HEAD_ALREADY_TAGGED naming the tag,
+ * leaving no run and no claim; a head past the tag cuts; a head nobody could read cuts, since the run's
+ * range report reads it again.
+ *
+ * @direct-test-of packages/core/src/release-batch/head-already-tagged.ts
+ * @direct-test-of packages/core/src/release-batch/create.ts
+ */
+
+import { sql } from 'drizzle-orm';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { db } from '../../src/db/client.js';
+import { type ProductionHead, productionHead } from '../../src/release-batch/sweep-head.js';
+import { api, userToken } from '../helpers/api.js';
+import { createTestProject, createTestUser, rows, truncateAll } from '../helpers/factories.js';
+import { declareProductionDocument, releaseWorld } from '../helpers/release-world.js';
+
+const TAGGED = 'b0'.repeat(20);
+const PAST = 'a1'.repeat(20);
+
+let projectId: string;
+let ownerId: string;
+let token: string;
+let head: ProductionHead;
+const fx = releaseWorld(() => ({ projectId, ownerId }));
+
+beforeEach(async () => {
+  await truncateAll();
+  ownerId = (await createTestUser({ verified: true })).id;
+  projectId = (await createTestProject(ownerId)).id;
+  token = await userToken(ownerId);
+  await fx.seedReleaseRunner();
+  const bindingId = await fx.declareProduction({}, 'none');
+  await declareProductionDocument({ projectId, ownerId, bindingId, probes: 'none' });
+  const meta = {
+    source: 'release-batch',
+    finish: { requestId: 'r', state: 'finished', commit: TAGGED, version: 1 },
+    tag: {
+      state: 'tagged',
+      name: 'v0.0.9',
+      commit: TAGGED,
+      created: true,
+      on: null,
+      code: null,
+      reason: null,
+      at: '2026-12-05T00:00:00.000Z',
+    },
+  };
+  await db.execute(sql`
+    INSERT INTO pipeline_runs (id, project_id, kind, status, started_at, release_version, release_released_at, metadata)
+    VALUES (gen_random_uuid(), ${projectId}, 'system', 'completed', now() - interval '2 days', '0.0.9', now() - interval '2 days',
+            ${JSON.stringify(meta)}::jsonb)
+  `);
+  head = { branch: 'main', sha: TAGGED };
+  vi.spyOn(productionHead, 'read').mockImplementation(async () => head);
+});
+
+const cut = async () => {
+  const id = await fx.insertIssue();
+  return api(token, 'POST', `/api/projects/${projectId}/release-batches`, { issueIds: [id] });
+};
+
+const batchRuns = async () =>
+  (
+    await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM pipeline_runs WHERE project_id = ${projectId} AND metadata ->> 'source' = 'release-batch'`,
+    )
+  )[0]?.n;
+
+describe('the cut door refuses a head the previous release already tagged (ISS-1616)', () => {
+  it('refuses by name, naming the tag, before any run starts', async () => {
+    const r = await cut();
+
+    expect(r.status, JSON.stringify(r.body)).toBe(409);
+    const refusal = JSON.stringify(r.body);
+    expect(refusal).toContain('RELEASE_HEAD_ALREADY_TAGGED');
+    expect(refusal).toContain('v0.0.9');
+    expect(await batchRuns()).toBe(1);
+  });
+
+  it('cuts where the head is past the tag', async () => {
+    head = { branch: 'main', sha: PAST };
+    const r = await cut();
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+  });
+
+  it('cuts where nobody could read the head: the range report reads it again', async () => {
+    head = { why: 'no box holding a checkout is connected' };
+    const r = await cut();
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+  });
+});

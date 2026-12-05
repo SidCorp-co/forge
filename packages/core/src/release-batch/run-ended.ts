@@ -9,6 +9,8 @@
 import { TERMINAL_PIPELINE_RUN_STATUSES } from '@forge/contracts/run-machine';
 import { eq, inArray, or, type SQL } from 'drizzle-orm';
 import { issues, type PipelineRunStatus } from '../db/schema.js';
+import { NO_ABORT_RECORDED } from './abort-account.js';
+import { readAbortStamp } from './abort-stamp.js';
 import { readFinishRecord } from './finish-record.js';
 import { issueIdsOf } from './versions.js';
 
@@ -22,8 +24,14 @@ export interface ReleaseRunEnded {
   finish: string | null;
   /** The commit its finish records it shipped, or null where it names none. */
   commit: string | null;
-  /** Why a shipped release carried no close (`awaiting live verdicts`), or null where it carries one. */
+  /**
+   * Why it ended as it did: an aborted run's own abort reason (`abort-stamp.ts:AbortStamp`), said
+   * by name where the abort recorded none or the run was cancelled with no abort on record; why a
+   * shipped release carried no close (`awaiting live verdicts`); null where neither applies.
+   */
   reason: string | null;
+  /** Who aborted it, as the abort recorded (a user id); null where no abort recorded one. */
+  abortedBy: string | null;
 }
 
 const ENDED: ReadonlySet<PipelineRunStatus> = new Set(TERMINAL_PIPELINE_RUN_STATUSES);
@@ -60,17 +68,31 @@ function awaitingReasonOf(metadata: Record<string, unknown>): string | null {
   return typeof reason === 'string' && reason.length > 0 ? reason : null;
 }
 
+/** An unshipped run's abort account: the stamp's reason and author, or the name of what is missing (ISS-1616). */
+function abortedWhy(run: RunRecord): { reason: string | null; abortedBy: string | null } {
+  const stamp = readAbortStamp(run.metadata);
+  if (stamp) {
+    return {
+      reason: stamp.reason || 'This run was aborted with no reason recorded on its abort.',
+      abortedBy: stamp.by || null,
+    };
+  }
+  return { reason: run.status === 'cancelled' ? NO_ABORT_RECORDED : null, abortedBy: null };
+}
+
 /** How the run ended, or null while it runs. */
 export function runEnded(run: RunRecord): ReleaseRunEnded | null {
   const shipped = run.releasedAt !== null;
   if (!shipped && !ENDED.has(run.status)) return null;
   const finish = readFinishRecord(run.metadata);
+  const why = shipped ? { reason: null, abortedBy: null } : abortedWhy(run);
   return {
     state: shipped ? 'shipped' : (run.status as ReleaseRunEnded['state']),
     at: iso(run.releasedAt ?? run.finishedAt),
     finish: finish?.state ?? null,
     commit: finish?.commit ?? null,
-    reason: awaitingReasonOf(run.metadata),
+    reason: why.reason ?? awaitingReasonOf(run.metadata),
+    abortedBy: why.abortedBy,
   };
 }
 

@@ -27,6 +27,7 @@ import { resolveReleasePlan } from './channel.js';
 import { claimRoster } from './claim-conflicts.js';
 import { assertDeclaredGate, gateAtProduction } from './declared-gate.js';
 import { RELEASE_GATE_STATUS } from './gate.js';
+import { assertHeadNotTagged } from './head-already-tagged.js';
 import { landedOnTargetOf } from './landed-on-target.js';
 import { carryNaming } from './naming.js';
 import { RELEASE_BATCH_SKILL, releaseBranches } from './plan.js';
@@ -282,6 +283,7 @@ export async function createReleaseBatch(
   if (decl?.kind !== 'gated') throw blockerRefusal('NO_RELEASE_GATE');
   // the project's declared validation gate, read at the commit this release would put on production
   await assertDeclaredGate(projectId, gateAtProduction(decl));
+  await assertHeadNotTagged(projectId);
   const { defaultBranch, promotePlanned } = releaseBranches(decl.path);
   const deployPlanned = plan.channels.length > 0;
 

@@ -1212,6 +1212,8 @@ export const RELEASE_REFUSAL_CODES = [
 	"RELEASE_RANGE_NO_BASE",
 	/** A range report starting anywhere but the commit the release shipped before it served. */
 	"RELEASE_RANGE_BASE_MOVED",
+	/** A cut whose head production builds is already tagged by the release before it, so no run is started for it (ISS-1616). */
+	"RELEASE_HEAD_ALREADY_TAGGED",
 	/** A range report that names a file the reader reads and does not send it. */
 	"RELEASE_RANGE_FILE_MISSING",
 	/** A range report that sends a file the reader does not read, or one its changes do not name. */
@@ -1259,6 +1261,7 @@ export const RELEASE_REFUSAL_STATUSES = {
 	CLAIM_CONFLICT: 409,
 	RELEASE_RANGE_NO_BASE: 409,
 	RELEASE_RANGE_BASE_MOVED: 409,
+	RELEASE_HEAD_ALREADY_TAGGED: 409,
 	RELEASE_RANGE_OUTSIDE_ROSTER: 409,
 	RELEASE_VERSION_UNKNOWN: 404,
 	RELEASE_CARRY_PROVEN: 409,
