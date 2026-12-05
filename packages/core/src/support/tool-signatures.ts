@@ -11,8 +11,8 @@ import {
 import { CHANNEL_ROLES, SUPPORT_FORGE_ACTS } from '@forge/contracts/support-channel';
 
 export const SIGNATURES = [
-  'search { query, project? }',
-  'thread { thread }',
+  "search { query, project?, in?: 'rooms' | 'cases' }",
+  'thread { thread, room?, lines? }',
   'tools {}',
   'reply { thread, text, why?, request?: { thread, message }, shots?: [<a picture>], card?, choices? }',
   'silent { thread, message?, reason }',

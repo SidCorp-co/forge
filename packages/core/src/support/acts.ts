@@ -71,6 +71,7 @@ import { decideReleaseFromMessage } from './release-decision.js';
 import { type RenderActInput, renderAct } from './render-act.js';
 import { auditReply } from './reply-audit/audit.js';
 import { roomGuideOf } from './room-guide.js';
+import { searchProjectRecords } from './room-search.js';
 import { decideRouting } from './routing.js';
 import { search } from './search.js';
 import { secretLink } from './secret-link.js';
@@ -94,8 +95,18 @@ type ToolCall = { thread: string; tool: string; args?: SupportCallArgs | undefin
 
 export type SupportActInput =
   | OperationsActInput
-  | { action: 'search'; query: string; project?: string | undefined }
-  | { action: 'thread'; thread: string }
+  | {
+      action: 'search';
+      query: string;
+      project?: string | undefined;
+      in?: 'rooms' | 'cases' | undefined;
+    }
+  | {
+      action: 'thread';
+      thread: string;
+      room?: string | undefined;
+      lines?: number | undefined;
+    }
   | { action: 'tools' }
   | { action: 'reply'; thread: string; text: string; why?: string | undefined }
   | { action: 'silent'; thread: string; message?: string | undefined; reason: string }
@@ -284,9 +295,11 @@ async function act(
   if (isOwnAct(input)) return ownAct(room, input);
   switch (input.action) {
     case 'search':
-      return search(room, input.query, input.project);
+      return input.in
+        ? searchProjectRecords(room, input.in, input.query, input.project)
+        : search(room, input.query, input.project);
     case 'thread':
-      return readThread(room, input.thread);
+      return readThread(room, input.thread, { room: input.room, lines: input.lines });
     case 'tools':
       return listTools(room);
     case 'reply':

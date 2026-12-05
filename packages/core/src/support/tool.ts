@@ -245,6 +245,8 @@ const inputSchema = z.strictObject({
   // the build's narrower title comes first, so the wider one a record takes is the one shown
   ...supportBuildRequestSchema.partial().shape,
   ...supportSearchRequestSchema.partial().shape,
+  // a read of another bound group of the project's (ISS-1607): the fields the thread act takes beside its thread
+  ...supportThreadRequestSchema.pick({ room: true, lines: true }).shape,
   ...supportReplyRequestSchema.partial().shape,
   ...supportSilentRequestSchema.partial().shape,
   failed: supportAuditRequestSchema.shape.failed.optional(),

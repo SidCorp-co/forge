@@ -1,0 +1,29 @@
+// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/src/support/room-cards.ts
+import { describe, expect, it } from 'vitest';
+import { provideDoorCatalog } from '../lib/door-catalog.js';
+import { servedDoorCatalog } from '../mcp/door-catalog.js';
+import { ROOM_AGENT_GUIDE } from './room-agent-guide.js';
+import { servedGuideBody } from './served.js';
+
+provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
+
+// ISS-1607: a cold start hands a room agent 8 threads of 12 lines; the rest of its project's bound
+// rooms and cases is read and searched through the acts it already holds, and the served guide
+// teaches the verbs, or an agent asks a person to say again what a sibling room already holds.
+describe('the served room-agent guide teaches reading and searching the project rooms and cases', () => {
+  const served = () => servedGuideBody(ROOM_AGENT_GUIDE).split(/\s+/).join(' ');
+
+  it('teaches the search verbs over rooms and cases', () => {
+    expect(served()).toContain("support.search { query, in: 'rooms' }");
+    expect(served()).toContain("support.search { query, in: 'cases' }");
+  });
+
+  it('teaches reading a hit: a thread of another bound room, and how many lines', () => {
+    expect(served()).toContain('support.thread { thread, room, lines }');
+  });
+
+  it('says the reach is the project: another project, or the owner technical channel, is refused', () => {
+    expect(served()).toContain("your own project's groups and cases only");
+  });
+});

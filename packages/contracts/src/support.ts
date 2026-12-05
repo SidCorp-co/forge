@@ -1118,12 +1118,36 @@ export type SupportRedactRequest = z.infer<typeof supportRedactRequestSchema>;
 export const supportSearchRequestSchema = z.strictObject({
 	query: z.string().trim().min(2).max(300),
 	project: supportProjectSlugSchema.optional(),
+	in: z
+		.enum(["rooms", "cases"])
+		.optional()
+		.describe(
+			"search your own project's bound rooms' messages, or its cases, instead of its knowledge",
+		),
 });
 /** A channel agent's read of a project document (ISS-775): its home's, or a project it follows. */
 export const supportProjectRequestSchema = z.strictObject({
 	project: supportProjectSlugSchema.optional(),
 });
-export const supportThreadRequestSchema = z.strictObject({ thread: threadId });
+export const supportThreadRequestSchema = z.strictObject({
+	thread: threadId,
+	room: z
+		.string()
+		.trim()
+		.min(1)
+		.max(100)
+		.optional()
+		.describe(
+			"the group a thread of your own project's other bound rooms is in (a hit of support.search { in: 'rooms' } names it)",
+		),
+	lines: z
+		.number()
+		.int()
+		.min(1)
+		.max(200)
+		.optional()
+		.describe("how many of the latest lines, 60 where none"),
+});
 
 /**
  * A picture a member's message carries, read through Forge (ISS-1010): core fetches it from the

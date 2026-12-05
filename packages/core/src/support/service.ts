@@ -25,6 +25,7 @@ import { choicesMissingInText, type ReplyCard, replyAttachments } from './reply-
 import { screenedCard } from './reply-card-screen.js';
 import { decisionsIn } from './reply-metrics.js';
 import { postReplyShots, stageReplyShots } from './reply-shots.js';
+import { readableRoomOnRid } from './room-search.js';
 import { limitsOf } from './rules.js';
 import { type SessionDoor, screenForThread } from './screen.js';
 import { replyMarksOf } from './screen-claims.js';
@@ -44,21 +45,33 @@ export type { Outcome } from './outcome.js';
 export async function readThread(
   room: RoomRow,
   thread: string,
+  from: { room?: string | undefined; lines?: number | undefined } = {},
 ): Promise<
   Outcome<{ id: string | null; role: string; from: string | null; text: string; at: string }[]>
 > {
-  const conversationId = await knownThread(await roomReadingThread(room, thread), thread);
+  // a thread of another bound room of the project (ISS-1607): the project's own groups alone
+  let holder: RoomRow;
+  if (from.room && from.room !== room.rid) {
+    const named = await readableRoomOnRid(room, from.room);
+    if (!named.ok) return named;
+    holder = named.value;
+  } else {
+    holder = await roomReadingThread(room, thread);
+  }
+  const conversationId = await knownThread(holder, thread);
   if (!conversationId) return threadUnknown(thread);
-  const lines = await readMessages(conversationId, 60);
+  const lines = await readMessages(conversationId, from.lines ?? 60);
   return {
     ok: true,
-    value: lines.map((m) => ({
-      id: m.externalId,
-      role: m.role,
-      from: m.role === 'user' ? (m.authorLabel ?? m.authorKey ?? null) : null,
-      text: m.content,
-      at: m.createdAt.toISOString(),
-    })),
+    value: await Promise.all(
+      lines.map(async (m) => ({
+        id: m.externalId,
+        role: m.role,
+        from: m.role === 'user' ? (m.authorLabel ?? m.authorKey ?? null) : null,
+        text: holder === room ? m.content : await scrubbedForRoom(room, m.content),
+        at: m.createdAt.toISOString(),
+      })),
+    ),
   };
 }
 

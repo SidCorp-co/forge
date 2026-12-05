@@ -160,6 +160,10 @@ export const ROOM_ACT_CARDS = {
         when: 'you answer on mentions and a thread holds replies you were not handed',
         do: 'read the rest with support.thread before you answer',
       },
+      {
+        when: 'a search hit names another group of your project (`room:`), or the thread is longer than the 60 lines you get',
+        do: 'support.thread { thread, room, lines } reads it, `lines` up to 200',
+      },
     ],
     practice: ['Cite an earlier message by its id rather than asking the person to say it again.'],
     example: { thread: THREAD },
@@ -175,6 +179,10 @@ export const ROOM_ACT_CARDS = {
       {
         when: 'someone asks how the product works or what an API takes',
         do: "support.search { query, project } and answer from the hits in your own words, keeping each hit's `cite` in the post's `why`; a room read by the project's own people gets it in brackets",
+      },
+      {
+        when: 'what a person says may already sit in another group or a case of your project',
+        do: "support.search { query, in: 'rooms' } finds the line, support.search { query, in: 'cases' } the case (support.case_read { case } reads it), before you ask them again. These reach your own project's groups and cases only; another project's is refused by name, and no credential comes back",
       },
     ],
     practice: [
