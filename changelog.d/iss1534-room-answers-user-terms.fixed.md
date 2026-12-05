@@ -1,1 +1,0 @@
-**A users' room hears outcomes, not process.** Its releases answer gives only "not live yet" and who owes the next act, no version, wait time or count; read-only and debt-recorded wording is gone, and asked decisions carry a recommendation.

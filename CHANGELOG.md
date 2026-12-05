@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.937] - 2026-12-05
+
+Room agents answer in user terms, show cards, and file feedback on complaints
+
+### Fixed
+
+- **A users' room hears outcomes, not process.** Its releases answer gives only "not live yet" and who owes the next act, no version, wait time or count; read-only and debt-recorded wording is gone, and asked decisions carry a recommendation.
+
 ## [0.4.0-dev.936] - 2026-12-05
 
 Room assistant works one case per turn, posts once, and offers cards and buttons
