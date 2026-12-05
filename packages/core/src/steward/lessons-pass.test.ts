@@ -156,3 +156,49 @@ describe('the grouping places each lesson it drafts in a business module (ISS-12
     expect(read.proposals.map((p) => p.module)).toEqual(['execution', undefined]);
   });
 });
+
+// ISS-1613: a work request's own "do not edit the database directly" was taken for an agent's
+// mistake, then linked as a repeat of the lesson stating it (adminhub-api L-66), which filed it to
+// Forge. The grouper is taught both distinctions in the text it reads; each line is pinned alone.
+describe("the grouping does not take a work request's own rule for an agent's mistake (ISS-1613)", () => {
+  const request = (i: number, key: string, work: string) => ({
+    id: uuid(i),
+    source: 'feedback_triaged',
+    itemKind: 'feedback',
+    itemKey: key,
+    areaId: null,
+    reason: `${work}. Please do not edit the database directly, we use the status flow.`,
+  });
+  const prompt = groupingPrompt({
+    corrections: [
+      request(1, 'FB-91', 'Resync the balance of this account'),
+      request(2, 'FB-92', 'Restore the status of this purchase order'),
+      request(3, 'FB-102', 'Remove the refund on this order'),
+    ],
+    lessons: [
+      {
+        number: 66,
+        sentence: "Use the system's status flow rather than editing the database directly.",
+        status: 'approved',
+        scope: 'project',
+      },
+    ],
+    modules: [],
+  });
+
+  it('carries the three requests and the live lesson beside the teaching', () => {
+    for (const key of ['FB-91', 'FB-92', 'FB-102', 'L-66']) expect(prompt).toContain(key);
+  });
+
+  it('rejects a work request that names nothing an agent got wrong, and learns nothing from its rule', () => {
+    expect(prompt).toContain(
+      "A work request a person filed names nothing an agent got wrong unless it says so: reject it with that reason, and take no lesson from a rule it states as how the work must be done, which is the reporter's rule.",
+    );
+  });
+
+  it("links a repeat only where an agent did what the lesson forbids, never a request's own instruction", () => {
+    expect(prompt).toContain(
+      'only when it says an agent did what that lesson forbids; a correction that states the lesson as its own instruction follows it, so it is not linked',
+    );
+  });
+});
