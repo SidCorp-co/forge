@@ -43,7 +43,7 @@ const TAUGHT: Taught[] = [
   {
     surface: 'guide',
     sentence:
-      'A doubt is said only where it changes what the person must do, once, as the last line; never a line on what you did not check, open or see, and never a doubt beside a fact you hold.',
+      'A doubt is said only where it changes what the person must do, once, as the last line; never a doubt beside a fact you hold; a status, result, gap, count or time you did not read or run this turn is not stated: say that you did not read it (the class is named in your brief).',
   },
   {
     surface: 'guide',

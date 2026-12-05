@@ -114,3 +114,25 @@ describe('the owner and the technical thread get an investigated answer, once (I
     expect(prose.match(/investigated answer/g)?.length).toBe(1);
   });
 });
+
+// ISS-1611 (lessons L-2 and L-3, FB-942, FB-943): an MR's status, a test review's gaps and a check time
+// were stated from memory or an estimate. One teaching, merged into the read-this-turn lines and the
+// doubt line (ISS-1580 steps-unverified is the how-to half of the same class), names the class once.
+describe('a status, result, gap, count or time is stated only from a read of this turn (ISS-1611)', () => {
+  const CLASS =
+    'the status and scope of an MR from its diff and base, each gap of a test review re-checked against the code, a completion time from `date -u` or the CI log, never an estimate, a count from the read that gave it';
+
+  it('opening line: the class is named once, with what was not read said as not read', () => {
+    expect(opening).toContain(CLASS);
+    expect(opening).toContain('what you did not read is said as not read');
+    expect(opening.split(CLASS).length).toBe(2);
+  });
+
+  it('guide: the doubt line carries the same rule instead of a second one beside it', () => {
+    expect(prose).toContain(
+      'a status, result, gap, count or time you did not read or run this turn is not stated: say that you did not read it',
+    );
+    expect(prose).not.toContain('never a line on what you did not check, open or see');
+    expect(prose).toContain('A how-to is walked before it is sent');
+  });
+});
