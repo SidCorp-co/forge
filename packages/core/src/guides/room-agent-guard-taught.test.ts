@@ -1,9 +1,9 @@
 // @direct-test-of packages/core/src/guides/room-agent-guide.ts
 // @direct-test-of packages/core/src/messaging/internal-codes.ts
 import { describe, expect, it } from 'vitest';
-import { internalCodesIn } from '../messaging/internal-codes.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
+import { internalCodesIn } from '../messaging/internal-codes.js';
 import { ROOM_AGENT_GUIDE } from './room-agent-guide.js';
 import { servedGuideBody } from './served.js';
 
