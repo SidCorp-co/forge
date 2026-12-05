@@ -66,8 +66,8 @@ describe("the support room's save", () => {
   });
 
   it("writes no grant for a room with no ability ticked, and carries the limits the form does not edit", () => {
-    const block = supportBlockOf(stateOf(null, "r"), { limits: { messagesPerUserPerHour: 5 } });
-    expect(block).toEqual({ readers: "users", answers: "every-message", limits: { messagesPerUserPerHour: 5 } });
+    const block = supportBlockOf(stateOf(null, "r"), { limits: { messagesPerUserPerMinute: 5 } });
+    expect(block).toEqual({ readers: "users", answers: "every-message", limits: { messagesPerUserPerMinute: 5 } });
   });
 
   it("names the field the schema refuses: a host list for run_commands, a confirmer, the group", () => {

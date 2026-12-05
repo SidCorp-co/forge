@@ -25,8 +25,8 @@ export type SupportLimitsResolved = { [K in keyof typeof SUPPORT_LIMIT_DEFAULTS]
 export function limitsOf(config: SupportRoomConfig | null | undefined): SupportLimitsResolved {
   const set = config?.limits ?? {};
   return {
-    messagesPerUserPerHour:
-      set.messagesPerUserPerHour ?? SUPPORT_LIMIT_DEFAULTS.messagesPerUserPerHour,
+    messagesPerUserPerMinute:
+      set.messagesPerUserPerMinute ?? SUPPORT_LIMIT_DEFAULTS.messagesPerUserPerMinute,
     messageMaxChars: set.messageMaxChars ?? SUPPORT_LIMIT_DEFAULTS.messageMaxChars,
     responseMaxBytes: set.responseMaxBytes ?? SUPPORT_LIMIT_DEFAULTS.responseMaxBytes,
   };

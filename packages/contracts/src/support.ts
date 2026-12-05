@@ -18,19 +18,35 @@ import type { OperationsScope, SupportRoomKind } from "./support-operations.js";
 
 /** The limits a support group runs under unless its binding names its own. */
 export const SUPPORT_LIMIT_DEFAULTS = {
-	/** Messages one account may have answered in an hour; past it, one notice in each thread and silence. */
-	messagesPerUserPerHour: 30,
+	/**
+	 * Messages one account may write in the room within a minute, counted by the time each was written
+	 * (owner ruling 2026-12-05, ISS-1601); past it, one notice in each thread and silence. Owners,
+	 * project admins and declared deciders are never counted.
+	 */
+	messagesPerUserPerMinute: 30,
 	/** Longest message handed to the session; a longer one is cut and says so. */
 	messageMaxChars: 4000,
 	/** Bytes of a tool's answer handed back to the session. */
 	responseMaxBytes: 16_000,
 } as const;
 
-export const supportLimitsSchema = z.strictObject({
-	messagesPerUserPerHour: z.number().int().min(1).max(1000).optional(),
-	messageMaxChars: z.number().int().min(200).max(8000).optional(),
-	responseMaxBytes: z.number().int().min(1000).max(200_000).optional(),
-});
+/** The cap's retired per-hour field: refused by name, never reread as a per-minute figure (ISS-1601). */
+const RETIRED_HOURLY_CAP = "messagesPerUserPerHour";
+
+export const supportLimitsSchema = z.strictObject(
+	{
+		messagesPerUserPerMinute: z.number().int().min(1).max(600).optional(),
+		messageMaxChars: z.number().int().min(200).max(8000).optional(),
+		responseMaxBytes: z.number().int().min(1000).max(200_000).optional(),
+	},
+	{
+		error: (issue) =>
+			issue.code === "unrecognized_keys" &&
+			issue.keys.includes(RETIRED_HOURLY_CAP)
+				? `${RETIRED_HOURLY_CAP} is retired: the cap is per minute (owner ruling 2026-12-05), and an hourly figure is never read as a per-minute one; remove it, or set messagesPerUserPerMinute (1-600, default ${SUPPORT_LIMIT_DEFAULTS.messagesPerUserPerMinute})`
+				: undefined,
+	},
+);
 export type SupportLimits = z.infer<typeof supportLimitsSchema>;
 
 /**

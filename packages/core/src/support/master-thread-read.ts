@@ -37,7 +37,6 @@ const RECORDS_READ = 120;
 const CORE_LINES: Readonly<Record<string, string>> = {
   offline: LAST_RESORT_LINES.offline,
   turn_failed: STILL_QUEUED_LINE,
-  rate_limited: LAST_RESORT_LINES.rate_limited,
 };
 
 /** One post of the thread as a master reads it. */
@@ -97,7 +96,16 @@ function postOf(row: Row): (Omit<ThreadPost, 'project'> & { projectId?: string }
     const projectId = typeof forId === 'string' ? forId : row.roomProject;
     return text === null ? null : { by: 'master', projectId, at, text };
   }
-  const line = row.tool ? CORE_LINES[row.tool] : undefined;
+  // the cap's line names its account, so its record keeps the text it posted (ISS-1601)
+  const kept = field(row.output, 'line');
+  const line =
+    row.tool === 'limit'
+      ? typeof kept === 'string'
+        ? kept
+        : undefined
+      : row.tool
+        ? CORE_LINES[row.tool]
+        : undefined;
   if (row.kind === 'refused' && row.actorKind === 'core' && line) {
     return field(row.output, 'posted') === true ? { by: 'core', at, text: line } : null;
   }

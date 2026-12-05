@@ -27,9 +27,10 @@ describe('a proposal waits under a handle the session cites (BC-13, ISS-845)', (
 
 describe('a group runs under limits and threads (BC-11, BC-16)', () => {
   it('reads limits over their defaults', () => {
-    expect(limitsOf(null).messagesPerUserPerHour).toBe(30);
+    expect(limitsOf(null).messagesPerUserPerMinute).toBe(30);
+    expect(limitsOf({ limits: { messagesPerUserPerMinute: 5 } }).messagesPerUserPerMinute).toBe(5);
     expect(limitsOf({ limits: { messageMaxChars: 500 } })).toEqual({
-      messagesPerUserPerHour: 30,
+      messagesPerUserPerMinute: 30,
       messageMaxChars: 500,
       responseMaxBytes: 16_000,
     });
@@ -39,7 +40,7 @@ describe('a group runs under limits and threads (BC-11, BC-16)', () => {
   it('holds no limit on how many changes a member confirms, and refuses the old knob by name', () => {
     expect(Object.keys(limitsOf(null)).sort()).toEqual([
       'messageMaxChars',
-      'messagesPerUserPerHour',
+      'messagesPerUserPerMinute',
       'responseMaxBytes',
     ]);
     const refused = supportRoomConfigSchema.safeParse({ limits: { fixesPerUserPerDay: 1000 } });
@@ -51,6 +52,26 @@ describe('a group runs under limits and threads (BC-11, BC-16)', () => {
         path: ['limits'],
       }),
     ]);
+  });
+
+  // ISS-1601: the cap is per minute; an hourly figure is never reread as a per-minute one
+  it('refuses a binding still carrying the per-hour cap, naming the field and its replacement', () => {
+    const refused = supportRoomConfigSchema.safeParse({ limits: { messagesPerUserPerHour: 300 } });
+    expect(refused.success).toBe(false);
+    expect(refused.error?.issues).toEqual([
+      expect.objectContaining({
+        code: 'unrecognized_keys',
+        keys: ['messagesPerUserPerHour'],
+        path: ['limits'],
+        message: expect.stringContaining('messagesPerUserPerMinute'),
+      }),
+    ]);
+    expect(
+      supportRoomConfigSchema.safeParse({ limits: { messagesPerUserPerMinute: 0 } }).success,
+    ).toBe(false);
+    expect(
+      supportRoomConfigSchema.safeParse({ limits: { messagesPerUserPerMinute: 30 } }).success,
+    ).toBe(true);
   });
 
   it('cuts a long message and says where', () => {

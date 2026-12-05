@@ -192,7 +192,12 @@ export async function insertAction(action: NewAction, exec: Exec = db): Promise<
   return row ?? null;
 }
 
-/** The inbound messages one member sent in a room since a time, for the hourly limit. */
+/**
+ * The inbound messages one member wrote in a room since a time, for the per-minute cap, counted at
+ * the time each was written: the server's own timestamp its `message_in` keeps (`input.ts`), and the
+ * time core took it in only where it keeps none (ISS-1601). A room's backfilled history is taken in
+ * all at once, so counting it by the time core took it in made a bound room's old messages a burst.
+ */
 export async function memberMessagesSince(
   roomId: string,
   actorKey: string,
@@ -206,7 +211,7 @@ export async function memberMessagesSince(
         eq(supportActions.roomId, roomId),
         eq(supportActions.kind, 'message_in'),
         eq(supportActions.actorKey, actorKey),
-        gte(supportActions.createdAt, since),
+        sql`(CASE WHEN ${supportActions.input}->>'ts' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+(Z|[+-][0-9:]+)$' THEN (${supportActions.input}->>'ts')::timestamptz ELSE ${supportActions.createdAt} END) >= ${since.toISOString()}::timestamptz`,
       ),
     );
   return row?.n ?? 0;

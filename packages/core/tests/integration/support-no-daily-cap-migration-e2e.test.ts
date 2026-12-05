@@ -75,7 +75,7 @@ describe('0580: a support group counts no changes a day', () => {
       rids: ['GROUP1'],
       support: {
         product: 'Catalog, the shop back office',
-        limits: { fixesPerUserPerDay: 1000, messagesPerUserPerHour: 20 },
+        limits: { fixesPerUserPerDay: 1000, messageMaxChars: 900 },
       },
     });
     const agent = await binding('agent', {
@@ -100,7 +100,7 @@ describe('0580: a support group counts no changes a day', () => {
         rids: ['GROUP1'],
         support: {
           product: 'Catalog, the shop back office',
-          limits: { messagesPerUserPerHour: 20 },
+          limits: { messageMaxChars: 900 },
         },
       },
       revision: 2,

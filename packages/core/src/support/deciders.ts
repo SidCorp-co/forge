@@ -56,6 +56,21 @@ export async function deciderFor(
 }
 
 /**
+ * Whether a ruling of the project names `writer` as a decider of any act, by chat identity or by
+ * name (ISS-1601: a declared decider is never counted against a room's per-person cap). A ruling
+ * naming any member of the room (`*`) declares nobody in particular.
+ */
+export async function isDeclaredDecider(
+  projectId: string,
+  writer: { key?: string | null; label: string | null },
+): Promise<boolean> {
+  if (!writer.label && !writer.key) return false;
+  return (await rulingDecidersOf(projectId)).some(
+    (d) => d.member !== ANY_ROOM_MEMBER && namesWriter(d, writer),
+  );
+}
+
+/**
  * What the project's rulings declare of one chat identity (REQ-90 BC-15): the declarations naming
  * it, whatever act, so a refusal can say which acts it covers. Empty where it is declared for none.
  */

@@ -13,14 +13,23 @@ import { conversationLastResorts } from '../db/schema-conversations.js';
 
 export type LastResortKind = 'offline' | 'turn_failed' | 'rate_limited';
 
-export const LAST_RESORT_LINES: Readonly<Record<LastResortKind, string>> = {
-  offline:
-    'Trợ lý hiện chưa hoạt động. Tin nhắn của bạn đã được ghi lại và sẽ được trả lời ngay khi trợ lý hoạt động trở lại.', // i18n-allow: core's last-resort chat line, Vietnamese by owner ruling (ISS-875)
-  turn_failed:
-    'Trợ lý gặp sự cố nên chưa trả lời được tin nhắn này. Bạn vui lòng gửi lại sau ít phút nhé.', // i18n-allow: core's last-resort chat line, Vietnamese by owner ruling (ISS-875)
-  rate_limited:
-    'Bạn đã gửi khá nhiều tin nhắn trong một giờ qua. Bạn vui lòng đợi một lát nhé, các tin nhắn của bạn vẫn được ghi lại.', // i18n-allow: core's last-resort chat line, Vietnamese by owner ruling (ISS-875)
-};
+export const LAST_RESORT_LINES: Readonly<Record<Exclude<LastResortKind, 'rate_limited'>, string>> =
+  {
+    offline:
+      'Trợ lý hiện chưa hoạt động. Tin nhắn của bạn đã được ghi lại và sẽ được trả lời ngay khi trợ lý hoạt động trở lại.', // i18n-allow: core's last-resort chat line, Vietnamese by owner ruling (ISS-875)
+    turn_failed:
+      'Trợ lý gặp sự cố nên chưa trả lời được tin nhắn này. Bạn vui lòng gửi lại sau ít phút nhé.', // i18n-allow: core's last-resort chat line, Vietnamese by owner ruling (ISS-875)
+  };
+
+/**
+ * The `rate_limited` line, about the one account that wrote past the room's cap (ISS-1601): it names
+ * that account, so a thread where several people write never reads it as aimed at another, and says
+ * the span the cap counts over, a minute. `who` is the name the account writes under in the room.
+ */
+export function rateLimitedLine(who: string | null): string {
+  const name = who?.trim() ? who.trim() : 'bạn'; // i18n-allow: core's last-resort chat line, Vietnamese by owner ruling (ISS-875)
+  return `Chào ${name}, bạn đã gửi khá nhiều tin nhắn trong một phút qua. Bạn vui lòng đợi một lát nhé, các tin nhắn của bạn vẫn được ghi lại.`; // i18n-allow: core's last-resort chat line, Vietnamese by owner ruling (ISS-875, ISS-1601)
+}
 
 /**
  * The `turn_failed` line a support thread was told before ISS-1531, kept so a master reading an old
@@ -41,6 +50,16 @@ export interface LastResortPlace {
   venue: string;
 }
 
+/** The line a kind says on its own; the `rate_limited` line is about one account, so it is always handed in. */
+function defaultLineOf(kind: LastResortKind): string {
+  if (kind === 'rate_limited') {
+    throw new Error(
+      'the rate_limited last-resort line names an account: pass rateLimitedLine(who)',
+    );
+  }
+  return LAST_RESORT_LINES[kind];
+}
+
 /**
  * Claim the thread's one last-resort line: the line to post (`line`, the kind's own by default), or
  * null where the thread was already told one. Claimed before it is posted, so two paths racing to
@@ -49,7 +68,7 @@ export interface LastResortPlace {
 export async function claimLastResort(
   place: LastResortPlace,
   kind: LastResortKind,
-  line: string = LAST_RESORT_LINES[kind],
+  line: string = defaultLineOf(kind),
 ): Promise<string | null> {
   const rows = await db
     .insert(conversationLastResorts)

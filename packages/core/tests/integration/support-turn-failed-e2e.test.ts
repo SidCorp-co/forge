@@ -19,7 +19,11 @@ import {
   provideTerminalSessionBridge,
   sessionRowById,
 } from '../../src/agent-sessions/index.js';
-import { LAST_RESORT_LINES, STILL_QUEUED_LINE } from '../../src/conversations/last-resort.js';
+import {
+  LAST_RESORT_LINES,
+  rateLimitedLine,
+  STILL_QUEUED_LINE,
+} from '../../src/conversations/last-resort.js';
 import { db } from '../../src/db/client.js';
 import { supportActions } from '../../src/db/schema-support.js';
 import { onSupportTurnEnded } from '../../src/support/dispatch.js';
@@ -54,21 +58,21 @@ beforeAll(async () => {
 
 afterAll(() => w.stop());
 
-describe('ISS-875: a member past the hourly limit', () => {
+describe('ISS-875: a member past the per-minute cap', () => {
   it('is told once in each thread they write in, in the plain Vietnamese line, and the session is handed nothing more', async () => {
     await w.untilWarm();
     const limited = {
       product: 'Catalog, the shop back office',
       grants: { abilities: ['read_checkout', 'file_items'] },
     };
-    const held = await w.regrant({ ...limited, limits: { messagesPerUserPerHour: 1 } });
+    const held = await w.regrant({ ...limited, limits: { messagesPerUserPerMinute: 1 } });
     expect(held.status, JSON.stringify(held.body)).toBe(200);
     await w.settleWarm();
     const seen: string[] = [];
     w.box.model = async (turn) => {
       for (const m of turn.messages) seen.push(m.text);
     };
-    const limitLine = (l: { text: string }) => l.text === LAST_RESORT_LINES.rate_limited;
+    const limitLine = (l: { text: string }) => l.text === rateLimitedLine(w.chat.alice.username);
     // her first message this hour is handed on; the next ones are past a limit of one
     const first = await w.chat.say(w.chat.alice, 'Is the shop open?');
     await expect.poll(() => seen, { timeout: 15_000 }).toContain('Is the shop open?');

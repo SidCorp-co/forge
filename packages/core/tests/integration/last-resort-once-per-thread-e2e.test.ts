@@ -12,6 +12,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import {
   claimLastResort,
   LAST_RESORT_LINES,
+  rateLimitedLine,
   releaseLastResort,
 } from '../../src/conversations/last-resort.js';
 import {
@@ -31,7 +32,7 @@ describe('a thread is told one last-resort line', () => {
     const again = await import('../../src/conversations/last-resort.js');
     expect(await again.claimLastResort(place, 'offline')).toBeNull();
     expect(await claimLastResort(place, 'turn_failed')).toBeNull();
-    expect(await claimLastResort(place, 'rate_limited')).toBeNull();
+    expect(await claimLastResort(place, 'rate_limited', rateLimitedLine('alice'))).toBeNull();
   });
 
   it('each thread its own, and a line that could not be posted gives its claim back', async () => {
@@ -41,7 +42,9 @@ describe('a thread is told one last-resort line', () => {
     expect(await claimLastResort(two, 'turn_failed')).toBe(LAST_RESORT_LINES.turn_failed);
     expect(await claimLastResort({ ...one, adapter: 'widget' }, 'turn_failed')).not.toBeNull();
     await releaseLastResort(one);
-    expect(await claimLastResort(one, 'rate_limited')).toBe(LAST_RESORT_LINES.rate_limited);
+    expect(await claimLastResort(one, 'rate_limited', rateLimitedLine('alice'))).toBe(
+      rateLimitedLine('alice'),
+    );
   });
 
   it('two paths racing to tell one thread post one line', async () => {

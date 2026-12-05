@@ -1,12 +1,12 @@
 // A message in a support group or an operations room (REQ-75 BC-11, BC-13, BC-18, BC-20): recorded on its thread's conversation
 // and as a `message_in` action, marked received, and handed to the group's session — unless the
-// writer is past the hourly limit, who is told so once in the thread, or the room answers only mentions and the message is
+// writer is past the per-minute cap, who is told so once in the thread, or the room answers only mentions and the message is
 // neither one nor a reply in a thread the session has replied in (ISS-985), which is kept as the thread's context. A person's
 // answer to a proposal ("ok", "confirm …") is an ordinary message: the session cites it to `agree` (ISS-845).
 
 import type { SupportRoomConfig } from '@forge/contracts/support';
 import { pushProjectNow } from '../agent-sessions/index.js';
-import { appendMessagesIn } from '../conversations/index.js';
+import { appendMessagesIn, rateLimitedLine } from '../conversations/index.js';
 import { db } from '../db/client.js';
 import { meetRoomConfirmWaits } from '../feedback/index.js';
 import {
@@ -23,6 +23,7 @@ import { recordedFilesOf } from './files.js';
 import { answersOfConfig } from './grants.js';
 import { recordedImagesOf } from './images.js';
 import { tellLastResort, tellRoomNotice } from './last-resort.js';
+import { capReached } from './member-cap.js';
 import { settleOwnerAnswer } from './owner-answer.js';
 import { noteRoomMessage } from './room-replies.js';
 import { ensureSupportRoom } from './rooms.js';
@@ -31,12 +32,7 @@ import { flagSecret } from './secret-flag.js';
 import { type KeptHere, keepScreened, noneKept } from './secret-keep.js';
 import { type Screened, screenAlone, screenMessage } from './secret-screen.js';
 import { addressedInGroup, groupSharers, threadHeldByAnother } from './shared-group.js';
-import {
-  insertAction,
-  memberMessagesSince,
-  type RoomRow,
-  sessionRepliedInThread,
-} from './store.js';
+import { insertAction, type RoomRow, sessionRepliedInThread } from './store.js';
 import { senderAccount } from './temporary-account.js';
 import { roomAuth, threadConversationOf } from './thread.js';
 
@@ -237,7 +233,7 @@ async function takeIntoRoom(
   const conversation = await threadConversationOf(room, namespace, thread);
   const author = { key: m.userId, label: m.username ?? null };
   // a sender with no Forge account holds a temporary one from their first message (ISS-1243 item 10)
-  await senderAccount(
+  const account = await senderAccount(
     { source: 'rocketchat', namespace, externalId: author.key, label: author.label },
     room.kind === 'operations' ? undefined : room.projectId,
   );
@@ -287,11 +283,11 @@ async function takeIntoRoom(
   }
 
   const limits = limitsOf(config);
-  const hourAgo = new Date(Date.now() - 60 * 60_000);
-  if ((await memberMessagesSince(room.id, author.key, hourAgo)) >= limits.messagesPerUserPerHour) {
+  if (await capReached(room, config, author, account)) {
     await recordAndFlag(m, author, { deliver: false });
-    // the member is told once in this thread, in core's last-resort line (ISS-875)
-    const told = await tellLastResort(room, thread, 'rate_limited');
+    // the member is told once in this thread, in core's last-resort line naming them (ISS-875, ISS-1601)
+    const who = author.label ?? author.key;
+    const told = await tellLastResort(room, thread, 'rate_limited', who);
     if (told.posted) {
       await insertAction({
         roomId: room.id,
@@ -303,7 +299,11 @@ async function takeIntoRoom(
         actorKey: author.key,
         actorLabel: author.label,
         tool: 'limit',
-        output: { messagesPerUserPerHour: limits.messagesPerUserPerHour },
+        output: {
+          messagesPerUserPerMinute: limits.messagesPerUserPerMinute,
+          posted: true,
+          line: rateLimitedLine(who),
+        },
         externalId: told.messageId,
       });
     }
