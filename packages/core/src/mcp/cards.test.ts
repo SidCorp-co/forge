@@ -173,9 +173,10 @@ describe("a door's capability card (ISS-1251)", () => {
     const doors = [
       { id: 'feedback.door', surface: 'mcp' as const, summary: null, feature: 'f', card },
     ];
+    // ISS-1587: feedback.door is for a master and a run; a room's bot no longer carries it.
     const map = tier0Map(
       doors,
-      'bot',
+      'master',
       new Map([['feedback.door', ['when a refusal named no fix']]]),
     ).text;
     expect(map).toContain('- (proposed) when a refusal named no fix → feedback.door');
