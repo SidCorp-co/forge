@@ -164,7 +164,8 @@ describe("a project's door use counts each call against the catalog, the never-c
     // a room act's card teaches the room agent; the most called act is carried on its map (ISS-1251)
     expect(door(view, 'support.member').tiers).toEqual({ bot: 0 });
     // a card's door is in each audience's map it teaches, at Tier 0 (carried) or Tier 1 (found)
-    expect(Object.keys(door(view, 'feedback.door').tiers).sort()).toEqual(['bot', 'master', 'run']);
+    // a room agent holds no feedback door (ISS-1587): the door is taught to the master and a run only
+    expect(Object.keys(door(view, 'feedback.door').tiers).sort()).toEqual(['master', 'run']);
     // a REST write that does an MCP action's act counts on that act's one row, under its one card
     expect(door(view, 'project_feedback.submit')).toMatchObject({
       surface: 'mcp',
