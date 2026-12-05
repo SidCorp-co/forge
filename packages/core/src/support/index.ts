@@ -20,6 +20,7 @@ import { consume } from '../outbox/index.js';
 import { agentProjectsGate } from './agent-projects.js';
 import { briefGrantRefusals } from './brief-grant.js';
 import { registerSupportCaseAnswer } from './case-answer.js';
+import { sweepStrandedAnswers } from './case-answer-sweep.js';
 import { fireDueChecks } from './checks.js';
 import { sendDirectTurn } from './direct-turn.js';
 import { deliverWaiting, drainSupportRooms, onSupportTurnEnded } from './dispatch.js';
@@ -88,6 +89,15 @@ export async function fireScheduledChecks(): Promise<void> {
   await fireWaitReminders();
   // a wait on the owner reaches his technical thread soon after it begins, not only in the morning (ISS-1609)
   await sweepOwnerWaits();
+}
+
+/**
+ * The lost-turn recovery sweep (a process timer, also run at boot) and, with it, a master's answer that
+ * never reached its asking thread handed on, once per case (ISS-1609).
+ */
+export async function recoverLostWork(): Promise<void> {
+  await recoverLostTurns();
+  await sweepStrandedAnswers();
 }
 
 export {

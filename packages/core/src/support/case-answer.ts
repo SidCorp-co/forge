@@ -27,7 +27,7 @@ export function caseAnswerNote(c: { id: string; title: string }, body: string): 
 }
 
 /** The thread a room agent asked a case from: its latest `case_say` there, or null where none was made from a thread. */
-async function askingThread(caseId: string) {
+export async function askingThread(caseId: string) {
   const [row] = await db
     .select()
     .from(supportActions)

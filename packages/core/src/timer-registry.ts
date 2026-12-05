@@ -52,7 +52,7 @@ import {
   expireSupportFixes,
   fireScheduledChecks,
   followSupportResults,
-  recoverLostTurns,
+  recoverLostWork,
   recoverSupportRooms,
   replayExport,
   warmColdRooms,
@@ -266,7 +266,7 @@ function conversationDrains(): Timer[] {
       name: 'support.lost-turns',
       everyMs: 30_000,
       runAtStart: true,
-      run: recoverLostTurns,
+      run: recoverLostWork,
     },
     {
       // a room whose session is not resident on its box is warmed before anyone writes (BC-11)
