@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.940] - 2026-12-05
+
+Lessons review no longer counts a work request's own rule as an agent's mistake
+
+### Fixed
+
+- **A work request's own rule is no longer taken for an agent's mistake.** The lessons pass rejects such a request as no correction, and links a correction as a lesson's repeat only where an agent did what the lesson forbids.
+
 ## [0.4.0-dev.939] - 2026-12-05
 
 Room agents follow up master answers without false investigation flags
