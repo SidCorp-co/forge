@@ -1,4 +1,3 @@
-// @direct-test-of ./chat-turn.ts
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const SESSION_ID = '00000000-0000-4000-8000-000000000001';
