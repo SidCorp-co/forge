@@ -13,11 +13,12 @@ describe('the support.issues card agrees with the one-outcome rule', () => {
     );
     expect(going?.do).toContain('to give that one outcome');
   });
-  it('reads an issue status only once there is an outcome, never as a progress post', () => {
-    expect(fixed?.do).toContain('once there is an outcome, answer for it alone');
+  it('answers whether an issue is fixed, done or live with the outcome only, never its status or what it waits on', () => {
+    expect(fixed?.do).toContain('tell the person only live, not live yet, or when');
     expect(fixed?.do).toContain(
-      'never as a progress post before the outcome (a reaction or one received line until then)',
+      'never its status or what it waits on, and in a users’ room a reaction or one received line until that outcome',
     );
+    expect(fixed?.do).not.toContain('its status now');
   });
   it('names the progress post as the wrong way', () => {
     expect(WORK_ACT_CARDS.issues.redFlag).toContain(

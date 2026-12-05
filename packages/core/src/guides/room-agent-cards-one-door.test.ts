@@ -33,6 +33,14 @@ describe('the served room-agent guide teaches one outcome and one Forge door (IS
     expect(served).not.toContain('what it waits for and since when');
   });
 
+  it('a question whether one issue is fixed, done or live is told as the releases card tells it', () => {
+    expect(served).toContain(
+      'tell the person only live, not live yet, or when, in your own words; merged and awaiting release is not live yet, never its status or what it waits on, and in a users’ room a reaction or one received line until that outcome',
+    );
+    expect(served).not.toContain('its status now, what its notes say works and what it waits on');
+    expect(served).not.toContain('merged and waiting for a release');
+  });
+
   it('a feedback or release-decision reply is not a midway state', () => {
     // support.feedback is an ops read, served in no room-agent door list: its card is read as the
     // door catalog renders it into a guide, whitespace collapsed the same way

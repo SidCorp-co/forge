@@ -1,0 +1,1 @@
+**Asked if one issue is fixed, the room agent answers as the releases card says.** It tells a person only live, not live yet, or when, never its status or wait; until then a reaction or one received line.

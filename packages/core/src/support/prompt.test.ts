@@ -352,9 +352,11 @@ describe('every room agent brief carries the room conduct', () => {
       .situations.map((s) => `${s.when}: ${s.do}`)
       .join('\n');
     expect(issues).toContain('someone asks whether one issue is fixed, done or live');
-    expect(issues).toContain('answer for it alone');
-    expect(issues).toContain('awaiting release means merged and waiting for a release');
-    expect(issues).toContain('never a release status update in its place');
+    expect(issues).toContain('tell the person only live, not live yet, or when');
+    expect(issues).toContain(
+      'merged and awaiting release is not live yet, never its status or what it waits on',
+    );
+    expect(issues).not.toContain('its status now, what its notes say works');
   });
 
   // ISS-1440 (FB-837, L-185): the channel agent's opening says what the guide, the cards and the audit say
