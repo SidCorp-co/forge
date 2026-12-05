@@ -613,5 +613,15 @@
     "file": "support/work-cards.ts",
     "text": "Tell the person what you found in their terms; how you looked",
     "why": "card text addressed to the agent: it says what to tell the person after the result exists and what to leave out; speaks to no one before (ISS-1534)"
+  },
+  {
+    "file": "support/case-answer.ts",
+    "text": "The person in this thread is waiting on it and has not written since. Read the case",
+    "why": "brief text addressed to the agent: it says what to do once the master's answer exists and that it speaks for itself; speaks to no person before the result (ISS-1606)"
+  },
+  {
+    "file": "support/owner-wait-surface.ts",
+    "text": "support: a wait on the owner was not handed on",
+    "why": "an operator log line, read by no person in a room; reports that a hand-over failed (ISS-1609)"
   }
 ]
