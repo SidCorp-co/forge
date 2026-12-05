@@ -1,8 +1,9 @@
 /**
  * Migrations a release range carries that the drizzle journal does not name (ISS-1591): a Prisma
  * migration (`<dir>/prisma/migrations/<timestamp>_<name>/migration.sql`) added in the range is a
- * migration, and any other path under a `migrations/` directory that this reader does not recognise
- * is named, never read as no schema change.
+ * migration. Any other path under a migration-like directory (`migrations`, `migration`, `migrate`,
+ * `alembic/versions`), and a changed or removed Prisma migration, is named, never read as no
+ * schema change.
  */
 
 /** A Prisma migration's SQL, in its own timestamped folder. */
@@ -11,7 +12,8 @@ export const PRISMA_MIGRATION = /(^|\/)prisma\/migrations\/\d[^/]*\/migration\.s
 const PRISMA_LOCK = /(^|\/)prisma\/migrations\/migration_lock\.toml$/;
 /** Files drizzle keeps beside its journal: its `.sql` entries (named by the journal) and `meta/*.json`. */
 const DRIZZLE_OWN = /(^|\/)drizzle\/(migrations\/)?(meta\/[^/]+\.json|[^/]+\.sql)$/;
-const MIGRATION_LIKE = /(^|\/)migrations\//;
+/** A folder named migrations, migration or migrate (Rails, Flyway, Knex...), or Alembic's `versions`. */
+const MIGRATION_LIKE = /(^|\/)(migrations?|migrate)\/|(^|\/)alembic\/versions\//;
 
 interface Changed {
   readonly path: string;
@@ -27,17 +29,20 @@ export function prismaMigrationsOf(changes: readonly Changed[]): string[] {
   );
 }
 
-/** Paths under a `migrations/` directory that are neither a drizzle file nor a Prisma migration. */
+/**
+ * Paths under a migration-like directory that are neither a drizzle file nor an added Prisma
+ * migration, plus a Prisma migration the range changed or removed: `migrations` lists additions only.
+ */
 export function unrecognisedMigrationsOf(changes: readonly Changed[]): string[] {
   return sorted(
     changes
-      .map((c) => c.path)
       .filter(
-        (p) =>
+        ({ path: p, change }) =>
           MIGRATION_LIKE.test(p) &&
           !DRIZZLE_OWN.test(p) &&
-          !PRISMA_MIGRATION.test(p) &&
-          !PRISMA_LOCK.test(p),
-      ),
+          !PRISMA_LOCK.test(p) &&
+          (!PRISMA_MIGRATION.test(p) || change !== 'added'),
+      )
+      .map((c) => c.path),
   );
 }

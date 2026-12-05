@@ -1,0 +1,1 @@
+**A release range names Rails, Flyway and Alembic migrations.** Paths under `migrate`, `migration` or `alembic/versions`, and a changed or removed Prisma migration, now read as unrecognised migrations, never as no schema change.

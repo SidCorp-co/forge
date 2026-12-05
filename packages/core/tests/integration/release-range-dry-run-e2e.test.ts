@@ -75,6 +75,22 @@ describe('a release range dry run (ISS-1597)', () => {
     expect(await world()).toEqual(before);
   });
 
+  it('names Rails, Flyway and Alembic paths and a changed Prisma migration through the same classifier', async () => {
+    const odd = [
+      'alembic/versions/abc123_add_users.py',
+      'db/migrate/20261204101500_add_users.rb',
+      'prisma/migrations/20261101_old/migration.sql',
+      'src/main/resources/db/migration/V1__init.sql',
+    ];
+    const res = await post(owner, {
+      changes: [
+        ...odd.map((path) => ({ path, change: path.startsWith('prisma') ? 'removed' : 'added' })),
+      ],
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body).toEqual({ migrations: [], unrecognisedMigrations: odd });
+  });
+
   it('answers empty lists for a change list that touches no migration', async () => {
     const res = await post(owner, { changes: [{ path: 'src/a.ts', change: 'changed' }] });
     expect(res.status).toBe(200);

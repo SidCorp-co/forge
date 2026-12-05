@@ -268,4 +268,41 @@ describe('a migration the drizzle journal does not carry is never read as no sch
       unrecognisedMigrations: [...odd].sort(),
     });
   });
+
+  it('names Rails, Flyway and Alembic migration paths, never no schema change (ISS-1597)', async () => {
+    const other = [
+      'db/migrate/20261204101500_add_users.rb',
+      'src/main/resources/db/migration/V1__init.sql',
+      'alembic/versions/abc123_add_users.py',
+    ];
+    const read = await shippedBetween(
+      at(other.map((path) => ({ path, change: 'added' as const }))),
+      BASE,
+      HEAD,
+    );
+    expect(read).toMatchObject({
+      state: 'read',
+      migrations: [],
+      unrecognisedMigrations: [...other].sort(),
+    });
+  });
+
+  it('names a Prisma migration the range changed or removed, which no list held before (ISS-1597)', async () => {
+    const read = await shippedBetween(
+      at([
+        { path: PRISMA, change: 'changed' },
+        { path: 'admin-ui/prisma/migrations/20261101_old/migration.sql', change: 'removed' },
+      ]),
+      BASE,
+      HEAD,
+    );
+    expect(read).toMatchObject({
+      state: 'read',
+      migrations: [],
+      unrecognisedMigrations: [
+        PRISMA,
+        'admin-ui/prisma/migrations/20261101_old/migration.sql',
+      ].sort(),
+    });
+  });
 });
