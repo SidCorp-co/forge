@@ -178,7 +178,7 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:param:actId field:query:subject field:json:owner field:json:item field:json:attachTo field:json:job field:json:act field:json:mockup field:json:revises
     field:json:supersedes field:json:replaces field:json:updates field:param:rid field:param:ruleId
     field:param:username
-    field:json:member field:json:threads field:json:after field:json:check
+    field:json:member field:json:threads field:json:after field:json:check field:json:room
     field:json:actId field:json:spanId field:param:spanId
     field:json:fire field:json:covers field:json:profile field:param:debt
     field:param:n field:param:environment field:param:proposal field:param:variable field:json:environment
