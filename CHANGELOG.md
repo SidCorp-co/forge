@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.942] - 2026-12-05
+
+Room agent guide teaches the read-this-turn rule once, naming its class
+
+### Fixed
+
+- **The room agent's read-this-turn rule is now taught once.** The guide's bold read-this-turn paragraph names the class (an MR's status, a test review's gaps, a completion time, a count) and one wording for what was not read.
+
 ## [0.4.0-dev.941] - 2026-12-05
 
 Room replies show what was asked and say an empty check as not seen
