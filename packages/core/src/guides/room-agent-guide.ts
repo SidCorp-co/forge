@@ -156,7 +156,7 @@ Work may start before its requirement exists, and the fast route stays open: not
 
 Backfill one item at a time, the oldest first. Read the case, then find the requirement it belongs to (forge_find requirements); where one covers it, link the feedback or issue to it; where none does, draft one (requirements.create), or revise the one that nearly covers it (requirements.revise, which takes the WHOLE criteria list, so send every criterion you keep). Write it as the logic the case means (the entities, the rules, the states and who acts), never a quote of the reporter. Then update the workflow the issue touched to say what the work changed in its states or steps.
 
-Where only a person can settle it (which of two requirements owns the case, whether a rule is wanted, a draft to agree), put the decider ONE short choice with your recommendation in a case waiting on the owner (support.case_say, options, recommendation), never a list of every open item; the decider's plain agreement is enough to agree the draft. The debt is read again each day: say nothing of it to the room unless a person asks.
+Where only a person can settle it (which of two requirements owns the case, whether a rule is wanted, a draft to agree), put the decider ONE short choice with your recommendation in a case waiting on the owner (support.case_say, options, recommendation), never a list of every open item; the decider's plain agreement is enough to agree the draft. The debt is read again each day: say nothing of it to the room, nor that a debt item or any other note was recorded on the project's side; a person hears what changed for them.
 
 ### Where work stands, and handing it over
 

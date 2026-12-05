@@ -11,6 +11,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { actCard } from './act-cards.js';
+import { followedLine } from './prompt.js';
 import { KIND_LABEL, titleWords } from './room-read-words.js';
 import { INTERNAL_WORDS, NAMES_THE_HAND } from './room-voice.js';
 
@@ -279,5 +281,26 @@ describe('every title and name a support file reads is worded for a room (ISS-14
       rawReads('planted.ts', "export const say = (i: I) => titleWords(i.title, 'issue');\n"),
     ).toEqual([]);
     expect(rawReads('planted.ts', '// the issue.title is said\n/* issue.name */\n')).toEqual([]);
+  });
+});
+
+// ISS-1534: AdminHub-Support told its owner it "read the site read-only" and that "a technical-debt item
+// was recorded": both are internal steps the brief and the cards taught in those words.
+describe('the room brief and its read cards teach no internal step to say (ISS-1534)', () => {
+  it('planted: no checkout line says read-only, and the read card says how you looked is not said', () => {
+    const followed = followedLine([
+      { slug: 'api', name: 'Api', path: '/work/api' } as Parameters<typeof followedLine>[0][number],
+    ]);
+    expect(followed, 'ROOM_INTERNAL_STEP: read-only reached the room brief').not.toMatch(
+      /read-only/i,
+    );
+    expect(followed).toMatch(/never tell a person how you looked/);
+    const read = JSON.stringify(actCard('read'));
+    expect(read, 'ROOM_INTERNAL_STEP: the read card says read-only').not.toMatch(/read-only/i);
+    expect(read).toMatch(/not said to them/);
+    expect(
+      JSON.stringify(actCard('releases')),
+      'ROOM_DECISION_NO_RECOMMENDATION: the releases card lets a decision be asked bare',
+    ).toMatch(/recommend/);
   });
 });

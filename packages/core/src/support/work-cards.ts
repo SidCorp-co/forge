@@ -33,7 +33,7 @@ export const WORK_ACT_CARDS = {
   },
   read: {
     purpose:
-      'Runs a production read the room’s grant declares, by name and parameters, read-only; you get what it printed, scrubbed.',
+      'Runs a production read the room’s grant declares, by name and parameters; you get what it printed, scrubbed.',
     situations: [
       {
         when: 'a problem needs production logs or data to find its cause',
@@ -42,6 +42,7 @@ export const WORK_ACT_CARDS = {
     ],
     practice: [
       'Pick from the reads your brief lists: an undeclared read is refused SUPPORT_READ_UNDECLARED, an argument outside its pattern SUPPORT_READ_ARGS.',
+      'Tell the person what you found in their terms; how you looked (a read, a check, a checkout) and anything noted on the project’s side (a debt item, a record) are not said to them.',
     ],
     example: { name: 'orders_by_code', args: { code: 'RIV-68493' }, thread: THREAD },
     // ISS-1243 item 11: the adminhub bot said it could not read Catalog's logs or data (13/11 02:43),
@@ -171,13 +172,13 @@ export const WORK_ACT_CARDS = {
       },
       {
         when: 'someone asks why a release has not shipped',
-        do: "read support.releases' `holds` for what the release waits for and each issue not ready; tell the person only live, not live yet, or when, and in a users' room a reaction or one received line until that outcome",
+        do: "read support.releases' `holds` for what the release waits for; tell the person only live, not live yet, or when, never a wait time or a count of issues or criteria, and in a users' room a reaction or one received line until that outcome",
       },
     ],
     practice: [
       'A deploy or change asked for is answered only after a read this turn shows it can, may and need be made; what no read reached is not confirmed.',
       'Read the version for yourself; to a person say only live, not live yet, or when, never its number. A claim of what is live with no read in the same turn is refused.',
-      'A go or no a person says on a release is recorded at once with support.release_decision, never asked for again; this read gives what follows for that reply.',
+      'A go or no a person says on a release is recorded at once with support.release_decision, never asked for again; this read gives what follows for that reply. Where you ask anyone to decide, give the options and the one you recommend, with a reason.',
     ],
     example: { project: 'adminhub-api' },
     // ISS-1123 and ISS-1189: a release said live, or said missing, from memory with no read in the

@@ -13,7 +13,7 @@ import { getIssueContexts } from '../pipeline/index.js';
 import { holdsAnAct, listReleases } from '../release-batch/index.js';
 import { listRowsOf } from '../requirements/index.js';
 import { readersOf } from './grants.js';
-import { releaseHoldOf, UNSEEN } from './ops-release-holds.js';
+import { releaseHoldOf, UNSEEN, USERS_UNSEEN, withoutVersions } from './ops-release-holds.js';
 import { projectInScope, projectsInScope, type ScopedProject } from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
 import { waitingOf } from './ops-waiting.js';
@@ -139,13 +139,6 @@ export async function issuesRead(
 export const USERS_ROOM_RELEASES =
   'say what changed for the person and whether it is live now; never a version number, "release ledger", record or date you read it by';
 
-/** A release name without the version it may carry (`0.63.0`, `v2.1`). */
-const withoutVersions = (text: string): string =>
-  text
-    .replace(/\bv?\d+\.\d+(?:\.\d+)?(?:-[\w.]+)?\b/gi, '')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
-
 export async function releasesRead(room: RoomRow, slug: string): Promise<OpsOutcome<unknown>> {
   const project = await projectInScope(room, slug);
   if (!project.ok) return project;
@@ -166,9 +159,13 @@ export async function releasesRead(room: RoomRow, slug: string): Promise<OpsOutc
           ? withoutVersions(titleWords(r.name, 'release'))
           : titleWords(r.name, 'release')
         : r.name,
-      issueCount: r.issueCount,
-      // a release not yet shipped says what holds it, so a room is told whose act it waits on
-      ...(holdsAnAct(r) ? { holds: await releaseHoldOf(project.value.id, r.version) } : {}),
+      // a count of issues is the team's fact: a users' room reads whether it is live, never how many
+      ...(forUsers ? {} : { issueCount: r.issueCount }),
+      // a release not yet shipped says what holds it, so a room is told whose act it waits on; a users' room
+      // reads it in a person's terms, with no wait time, count or version (ISS-1534)
+      ...(holdsAnAct(r)
+        ? { holds: await releaseHoldOf(project.value.id, r.version, new Date(), forUsers) }
+        : {}),
     })),
   );
   return {
@@ -177,7 +174,7 @@ export async function releasesRead(room: RoomRow, slug: string): Promise<OpsOutc
       project: project.value.slug,
       releases,
       ...(forUsers ? { say: USERS_ROOM_RELEASES } : {}),
-      ...(releases.some((r) => 'holds' in r) ? { unseen: UNSEEN } : {}),
+      ...(releases.some((r) => 'holds' in r) ? { unseen: forUsers ? USERS_UNSEEN : UNSEEN } : {}),
     },
   };
 }

@@ -1765,9 +1765,9 @@
     "by": "ISS-1475"
   },
   "support.read": {
-    "hash": "3b3fe536972bb37d",
-    "on": "2026-11-16",
-    "by": "ISS-1251"
+    "hash": "01443383c20d65f0",
+    "on": "2026-12-05",
+    "by": "ISS-1534"
   },
   "support.record": {
     "hash": "3ff3414da28dc11d",
@@ -1800,9 +1800,9 @@
     "by": "ISS-1592"
   },
   "support.releases": {
-    "hash": "4a83196578302b0b",
-    "on": "2026-12-04",
-    "by": "ISS-1592"
+    "hash": "08387f8273abd547",
+    "on": "2026-12-05",
+    "by": "ISS-1534"
   },
   "support.render": {
     "hash": "4aa17dcbe9f68daf",

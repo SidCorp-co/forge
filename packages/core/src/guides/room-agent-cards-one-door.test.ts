@@ -28,7 +28,7 @@ const served = await servedRoomAgent();
 describe('the served room-agent guide teaches one outcome and one Forge door (ISS-1592)', () => {
   it('a release question is read from holds and told only as live, not live yet, or when', () => {
     expect(served).toContain(
-      "read support.releases' `holds` for what the release waits for and each issue not ready; tell the person only live, not live yet, or when, and in a users' room a reaction or one received line until that outcome",
+      "read support.releases' `holds` for what the release waits for; tell the person only live, not live yet, or when, never a wait time or a count of issues or criteria, and in a users' room a reaction or one received line until that outcome",
     );
     expect(served).not.toContain('what it waits for and since when');
   });

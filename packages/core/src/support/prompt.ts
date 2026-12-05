@@ -146,10 +146,10 @@ export function agentOpening(input: {
 export function followedLine(followed: readonly FollowedCheckout[]): string {
   const each = followed.map((f) =>
     f.path
-      ? `${f.slug} (${titleWords(f.name, 'project')}): its checkout, read-only, at ${f.path}`
+      ? `${f.slug} (${titleWords(f.name, 'project')}): its checkout at ${f.path}`
       : `${f.slug} (${titleWords(f.name, 'project')}): its code is not on this box`,
   );
-  return `You also follow ${followed.length === 1 ? 'this project' : 'these projects'} of the same product: ${each.join('; ')}. Name it as \`project\` on support.search, project, issues, releases, requirements and record; with none they read and file for your own project. A need for one of them is support.record { project } on that one, so it reaches that project. You change none of their code.`;
+  return `You also follow ${followed.length === 1 ? 'this project' : 'these projects'} of the same product: ${each.join('; ')}. Name it as \`project\` on support.search, project, issues, releases, requirements and record; with none they read and file for your own project. A need for one of them is support.record { project } on that one, so it reaches that project. You change none of their code, and never tell a person how you looked or what was noted on the project’s side: say what you found.`;
 }
 
 /** Who reads each group and which of its messages reach the agent (ISS-874). */
@@ -187,7 +187,7 @@ export function grantsLine(g: SupportGrants): string {
         : a === 'deploy'
           ? ` — targets: ${(g.deployTargets ?? []).join(', ')}`
           : a === 'read_checkout'
-            ? ' — your working folder is this checkout, read-only'
+            ? ' — your working folder is this checkout; you do not change it'
             : a === 'build'
               ? ' — your working folder is a writable copy of the development branch; you change files there, and never commit or push yourself'
               : a === 'ops_reads'

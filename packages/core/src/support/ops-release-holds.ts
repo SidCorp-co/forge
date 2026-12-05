@@ -48,6 +48,37 @@ export interface ReleaseHold {
 export const UNSEEN =
   'A deploy or release done outside Forge shows here only once it is recorded on the project, so a release waiting here does not mean nothing is happening. Say how long it has waited and what it waits for (and a person by name where one owes it), never that it is stuck or that nobody is working on it.';
 
+/**
+ * What a users' room reads of a release not yet live (ISS-1534): the outcome in a person's terms and who
+ * owes the next act, with no version, no wait time and no count of issues or criteria, which are the
+ * master's and operators' facts. A room agent that read them put them in its reply to the owner.
+ */
+export interface UsersReleaseHold {
+  live: false;
+  /** Always `not live yet`; the agent says when only where a person gave a date. */
+  outcome: string;
+  /** Who owes the next act where a person does; absent where it is delivery work nobody is asked for. */
+  waitsOn?: string;
+  /** What that person owes, without a version number. */
+  owes?: string;
+  approval: string;
+  next: string;
+}
+
+/** A release name or text without the version it may carry (`0.63.0`, `v2.1`). */
+export const withoutVersions = (text: string): string =>
+  text
+    .replace(/\bv?\d+\.\d+(?:\.\d+)?(?:-[\w.]+)?\b/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
+/**
+ * What Forge cannot read, said once beside every hold in a users' room: no wait time, no count, no
+ * internal step is said to the person.
+ */
+export const USERS_UNSEEN =
+  'A deploy or release done outside Forge shows here only once it is recorded on the project, so a release waiting here does not mean nothing is happening. Say whether it is live yet and, where a person owes the next act, who: never that it is stuck, how long it has waited, how many issues or criteria are open, or a version number.';
+
 const PROOF_WHY: Partial<Record<ReleaseProof, string>> = {
   failing: 'a criterion failed when it was judged',
   open: 'its criteria are not all judged yet',
@@ -156,7 +187,8 @@ export async function releaseHoldOf(
   projectId: string,
   version: string,
   now = new Date(),
-): Promise<ReleaseHold> {
+  forUsers = false,
+): Promise<ReleaseHold | UsersReleaseHold> {
   const r = await readRelease(projectId, version, null);
   const wait = r.waitingOn;
   const taker = await releaseTakerOf(projectId, wait, await heldStewardOf(projectId));
@@ -184,12 +216,21 @@ export async function releaseHoldOf(
     : approves
       ? `if the person speaking is the owner${deciders.length > 0 ? ` or one of ${deciders.join(', ')}` : ' or a declared decider'}, ${RECORD_THE_GO}; if not, say in plain words that ${deciders.length > 0 ? `${deciders.join(', ')} decide it` : 'the owner decides it and the project names no one else yet'}`
       : taker.to === 'master' || taker.to === 'system'
-        ? `it is waiting to ${owes} and nobody has to be asked: say that and how long, and ${route}`
+        ? `it is waiting to ${owes} and nobody has to be asked: say that, ${forUsers ? 'never how long, ' : 'and how long, and '}${route}`
         : taker.to === 'holders'
           ? `it is waiting on ${waitsOn} to ${owes}: say so as people; mention only the one the channel lists for it`
           : taker.to === 'nobody'
             ? `nobody on this project can ${owes} yet: say so plainly, and ${route}`
             : `it is waiting to ${owes}: nothing is owed by a person`;
+  if (forUsers) {
+    return {
+      live: false,
+      outcome: 'not live yet',
+      ...(waitsOn === NO_PERSON ? {} : { waitsOn, owes: withoutVersions(owes) }),
+      approval: withoutVersions(approvalOf(r, deciders)),
+      next: withoutVersions(next),
+    };
+  }
   return {
     waitsOn,
     owes,

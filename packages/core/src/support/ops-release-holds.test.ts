@@ -194,4 +194,44 @@ describe("a users' room's releases answer carries no version number (ISS-1534)",
     expect(JSON.stringify(users.value)).not.toContain('"version"');
     expect(JSON.stringify(users.value)).toContain('never a version number');
   });
+  it('planted: its hold carries no wait time, no count and no criteria-judged wording, and the room is told to give the outcome', async () => {
+    world.readers = 'users';
+    world.release = page({
+      contents: [
+        {
+          issues: [
+            { key: 'ISS-1', title: 'one', proof: 'open' },
+            { key: 'ISS-2', title: 'two', proof: 'unproven' },
+          ],
+        },
+      ],
+      gates: [
+        {
+          kind: 'blocker',
+          says: { sentence: said('standing.act.judgeCriteria') },
+          issues: ['ISS-1'],
+          owner: {
+            says: { who: said('standing.who.admins'), act: said('standing.act.judgeCriteria') },
+          },
+        },
+      ],
+    });
+    world.taker = { to: 'master', act: APPROVE, why: '', unread: [] };
+    const users = await releasesRead(
+      { id: 'r1', projectId: 'p1' } as unknown as RoomRow,
+      'sidpeak',
+    );
+    if (!users.ok) throw new Error(JSON.stringify(users.refusals));
+    const text = relayed(users.value).join(' ');
+    expect(
+      text,
+      'USERS_ROOM_RELEASE_PROCESS: a wait time, a version or a criteria count reached a users room',
+    ).not.toMatch(
+      /\d+\s+(minutes?|hours?|days?)|\d+\.\d+\.\d+|\bsince\b|not (all )?judged yet|still owed judged|ISS-\d+|issueCount/i,
+    );
+    expect(JSON.stringify(users.value)).toContain('"outcome":"not live yet"');
+    world.readers = 'team';
+    const team = await releasesRead({ id: 'r1', projectId: 'p1' } as unknown as RoomRow, 'sidpeak');
+    expect(JSON.stringify(team)).toMatch(/\d+ days?/);
+  });
 });
