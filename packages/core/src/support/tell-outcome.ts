@@ -108,7 +108,7 @@ async function derive(
     return {
       state: 'not_recorded',
       reason:
-        'this hand-over was made before outcomes were recorded, and nothing says whether the bot posted for it; read the thread, and hand the bot the facts again if unsure',
+        'this tell was made before outcomes were recorded, and nothing says whether the bot posted for it; read the thread, and tell the bot the facts again if unsure',
     };
   }
   const since = await db
