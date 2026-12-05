@@ -56,14 +56,27 @@ async function askedCase(text: string, title: string): Promise<{ id: string; thr
   return opened as unknown as { id: string; thread: string };
 }
 
-/** The world before ISS-1606: the answer is in the log and the case waits on the agent, with no event emitted. */
-async function strandAnswer(caseId: string, author: 'master' | 'room_agent', body: string) {
+/**
+ * The world before ISS-1606: the answer is in the log, with no event emitted. `waiting` leaves the case
+ * waiting on the agent; `open` is where a master's `say` to a waiting agent really leaves it.
+ */
+async function strandAnswer(
+  caseId: string,
+  author: 'master' | 'room_agent',
+  body: string,
+  as: { move?: 'say' | 'wait'; leaves?: 'waiting' | 'open' | 'waiting_owner' } = {},
+) {
+  const move = as.move ?? 'say';
+  const leaves = as.leaves ?? 'waiting';
   await rows(sql`
     WITH c AS (SELECT project_id, last_seq + 1 AS n FROM cases WHERE id = ${caseId}),
     m AS (INSERT INTO case_messages (case_id, seq, author_role, author_project_id, move, body)
-          SELECT ${caseId}, c.n, ${author}, c.project_id, 'say', ${body} FROM c RETURNING 1)
-    UPDATE cases SET last_seq = last_seq + 1, state = 'waiting', waiting_on_role = 'room_agent',
-      waiting_on_project_id = project_id WHERE id = ${caseId}`);
+          SELECT ${caseId}, c.n, ${author}, c.project_id, ${move}, ${body} FROM c RETURNING 1)
+    UPDATE cases SET last_seq = last_seq + 1,
+      state = CASE WHEN ${leaves} = 'open' THEN 'open' ELSE 'waiting' END,
+      waiting_on_role = CASE ${leaves} WHEN 'open' THEN NULL WHEN 'waiting_owner' THEN 'owner' ELSE 'room_agent' END,
+      waiting_on_project_id = CASE WHEN ${leaves} = 'open' THEN NULL ELSE project_id END
+    WHERE id = ${caseId}`);
 }
 
 function listen() {
@@ -123,6 +136,67 @@ describe('ISS-1609: stranded case answers are handed on once', () => {
     try {
       expect(await sweepStrandedAnswers()).toBe(0);
       expect(notes.join('\n')).not.toContain('Still checking A5');
+    } finally {
+      w.box.idleTurnsAct = true;
+    }
+  });
+
+  it('(e) hands on a master say that left the case open, waiting on no one', async () => {
+    const asked = await askedCase('Nhãn A4 còn không?', 'A4 labels?');
+    await strandAnswer(asked.id, 'master', 'A4 labels are back in stock.', { leaves: 'open' });
+    const notes = listen();
+    try {
+      expect(await sweepStrandedAnswers()).toBe(1);
+      await expect
+        .poll(() => notes.join('\n'), { timeout: 15_000 })
+        .toContain('A4 labels are back');
+    } finally {
+      w.box.idleTurnsAct = true;
+    }
+  });
+
+  it('(f) hands on a master wait that asks the agent for something', async () => {
+    const asked = await askedCase('Máy quét lỗi à?', 'Scanner broken?');
+    await strandAnswer(asked.id, 'master', 'Ask them which scanner model it is.', {
+      move: 'wait',
+    });
+    const notes = listen();
+    try {
+      expect(await sweepStrandedAnswers()).toBe(1);
+      await expect.poll(() => notes.join('\n'), { timeout: 15_000 }).toContain('which scanner');
+    } finally {
+      w.box.idleTurnsAct = true;
+    }
+  });
+
+  it('(g) is not stopped by an unrelated session act in the thread after the answer', async () => {
+    const asked = await askedCase('Giấy in hết chưa?', 'Paper out?');
+    await strandAnswer(asked.id, 'master', 'Paper was refilled this morning.');
+    await rows(sql`
+      INSERT INTO support_actions (room_id, project_id, conversation_id, thread, kind, actor_kind, tool, created_at)
+      SELECT room_id, project_id, conversation_id, thread, 'operation', 'session', 'read_item', now() + interval '1 second'
+      FROM support_actions WHERE tool = 'case_say' AND output ->> 'case' = ${asked.id} LIMIT 1`);
+    const notes = listen();
+    try {
+      expect(await sweepStrandedAnswers()).toBe(1);
+      await expect
+        .poll(() => notes.join('\n'), { timeout: 15_000 })
+        .toContain('Paper was refilled');
+    } finally {
+      w.box.idleTurnsAct = true;
+    }
+  });
+
+  it('(h) leaves alone a case whose master move waits on the owner, not on the agent', async () => {
+    const asked = await askedCase('Nhãn A3 có không?', 'A3 labels?');
+    await strandAnswer(asked.id, 'master', 'Owner decides on A3 supply.', {
+      move: 'wait',
+      leaves: 'waiting_owner',
+    });
+    const notes = listen();
+    try {
+      expect(await sweepStrandedAnswers()).toBe(0);
+      expect(notes.join('\n')).not.toContain('Owner decides on A3');
     } finally {
       w.box.idleTurnsAct = true;
     }

@@ -1,13 +1,14 @@
 // A master's answer given before ISS-1606 went live never reached its asking thread (ISS-1609, REQ-120):
-// the case waits on the room agent, its last move is the master's, and no turn followed. This sweep
+// the case's last move is the master's (a say that left it open, a wait on the agent, a resolve), and no turn followed. This sweep
 // finds each such case and hands its answer on by the one hand-over a live answer takes
 // (`case-answer.ts:tellCaseAnswer`: the recorded `message_in` plus `deliverWaiting`). It is once per
 // case by that hand-over's own id (`case-answer:<case>:<seq>`), so a second sweep, a redelivered event
 // or another core hands it nowhere, and a case the live path already handed is not handed again. A case
-// whose agent took any turn in the asking thread after the answer is left alone. Core posts nothing;
+// whose agent spoke in the asking thread after the answer (a reply, or a say in the case) is left alone,
+// and so is one whose last master move waits on another seat, which the agent has nothing to act on. Core posts nothing;
 // the agent speaks in its own words. Nothing of a case or its words is logged.
 
-import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, ne, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { caseMessages, cases } from '../db/schema-cases.js';
 import { supportActions } from '../db/schema-support.js';
@@ -17,7 +18,10 @@ import { askingThread, tellCaseAnswer } from './case-answer.js';
 /** The most cases one sweep hands on; the rest wait for the next one. */
 const SWEEP_LIMIT = 100;
 
-/** Whether the room's session took any act in the thread after the time. */
+/**
+ * Whether the room's session spoke in the thread after the time: it posted a reply, or said in a case.
+ * A read, a check or any other act proves nothing about the answer, so it does not hold the wake back.
+ */
 async function agentSpokeSince(roomId: string, thread: string, since: Date): Promise<boolean> {
   const [row] = await db
     .select({ id: supportActions.id })
@@ -27,6 +31,10 @@ async function agentSpokeSince(roomId: string, thread: string, since: Date): Pro
         eq(supportActions.roomId, roomId),
         eq(supportActions.thread, thread),
         eq(supportActions.actorKind, 'session'),
+        or(
+          eq(supportActions.kind, 'reply'),
+          and(eq(supportActions.kind, 'operation'), eq(supportActions.tool, 'case_say')),
+        ),
         gt(supportActions.createdAt, since),
       ),
     )
@@ -45,8 +53,9 @@ export async function sweepStrandedAnswers(): Promise<number> {
     )
     .where(
       and(
-        eq(cases.state, 'waiting'),
-        eq(cases.waitingOnRole, 'room_agent'),
+        // a master's say to a waiting agent leaves the case open and waiting on no one; only a master
+        // move that waits on another seat is not the agent's to act on
+        or(ne(cases.state, 'waiting'), eq(cases.waitingOnRole, 'room_agent')),
         inArray(caseMessages.authorRole, ['master', 'peer_master']),
         sql`NOT EXISTS (SELECT 1 FROM support_actions a WHERE a.external_id = 'case-answer:' || ${cases.id}::text || ':' || ${caseMessages.seq}::text AND a.kind = 'message_in')`,
       ),
