@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.936] - 2026-12-05
+
+Room assistant works one case per turn, posts once, and offers cards and buttons
+
+### Fixed
+
+- **A room agent is no longer taught the Forge feedback door.** The doors page lists feedback.submit and feedback.door for masters, runs and people only; a room agent's Forge gap goes through support.case_say, the door its credential holds.
+
 ## [0.4.0-dev.935] - 2026-12-05
 
 Doors page names master-tells and carries recorded room-assistant fixes
