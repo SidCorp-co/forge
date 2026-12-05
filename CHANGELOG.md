@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.941] - 2026-12-05
+
+Room replies show what was asked and say an empty check as not seen
+
+### Fixed
+
+- **A reply carries what was asked.** The room agent shows what a person asked to see in that reply and runs past its short lines only to carry it. A check that found nothing is "not seen", never "missing".
+
 ## [0.4.0-dev.940] - 2026-12-05
 
 Lessons review no longer counts a work request's own rule as an agent's mistake
