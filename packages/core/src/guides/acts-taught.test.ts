@@ -458,7 +458,7 @@ describe('a room agent says what a screen shows only from a look at it (ISS-1356
       'stays silent until it is DONE, then ONE message: the cause, what was done, what they must do',
       'One answer is one message, never split in two, and a later thought is folded into your next answer',
       'never made from numbers an earlier read gave',
-      'told on the same cadence: a reaction, no intermediate message, one report when done',
+      'the reaction is only the acknowledgement, and the post budget never leaves it unanswered',
     ]) {
       expect(answering).toContain(said);
     }

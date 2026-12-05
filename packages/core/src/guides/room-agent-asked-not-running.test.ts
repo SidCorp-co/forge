@@ -80,3 +80,37 @@ describe('the room agent tells an untested technical claim as expected, not as f
     );
   });
 });
+
+const opening = agentOpening({
+  projectName: 'P',
+  product: null,
+  channels: ['g1'],
+  ownerMode: false,
+}).join('\n');
+
+// ISS-1608 (REQ-120): the speed rules (a message never waits, a reaction and one report, one post per
+// fifteen minutes) applied to every asker alike, so the owner's and the technical thread's direct
+// questions got a reaction or a quick line where an investigated answer was owed. The brief and the
+// guide now teach investigate in full, answer once with the outcome, the reaction only acknowledging.
+describe('the owner and the technical thread get an investigated answer, once (ISS-1608)', () => {
+  it('opening line: a direct question of either is investigated in full and answered once', () => {
+    expect(opening).toContain(
+      'a direct question from the owner or the technical thread is investigated in full first, then answered once with the outcome',
+    );
+  });
+
+  it('opening line: the reaction only acknowledges it and the post budget never leaves it unanswered', () => {
+    expect(opening).toContain(
+      'a reaction only acknowledges it, and the post budget never leaves it unanswered',
+    );
+    expect(opening).not.toContain('A message must never wait on you');
+  });
+
+  it('guide: the same teaching in the one place the cadence is written, no second rule beside it', () => {
+    expect(prose).toContain(
+      'The owner and the technical thread get an investigated answer, never a quick one: a direct question from either is worked in full (the checkout, logs, data, tests) before you post, in a background subagent as long as it takes, then answered ONCE with the outcome; the reaction is only the acknowledgement, and the post budget never leaves it unanswered: an owner who asks is the person writing again.',
+    );
+    expect(prose).not.toContain('The owner on the technical channel is told on the same cadence');
+    expect(prose.match(/investigated answer/g)?.length).toBe(1);
+  });
+});
