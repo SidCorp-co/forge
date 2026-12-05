@@ -254,12 +254,12 @@ describe('ISS-874: a channel agent follows the projects its binding names', () =
     expect(links).toEqual([{ project_id: feId }]);
   });
 
-  it("is shown each followed project's checkout read-only and told where it is", async () => {
+  it("is shown each followed project's checkout path and told where it is", async () => {
     const turns = w.box.turns.filter((t) => t.confined);
     expect(turns.length).toBeGreaterThan(0);
     for (const t of turns) expect(t.siblingCheckouts, t.event).toEqual([FE_CHECKOUT]);
     const briefed = w.box.turns.find((t) => t.text.includes('You also follow'))?.text ?? '';
-    expect(briefed).toContain(`${FE} (AdminHub FE): its checkout, read-only, at ${FE_CHECKOUT}`);
+    expect(briefed).toContain(`${FE} (AdminHub FE): its checkout at ${FE_CHECKOUT}`);
   });
 
   it('runs its scheduled check over every project it follows', async () => {
