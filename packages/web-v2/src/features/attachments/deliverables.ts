@@ -32,12 +32,12 @@ export function sideOf(name: string): Side | null {
   return hit ? (SIDE_WORD[hit] ?? null) : null;
 }
 
-/** A group the picture's own shape says where its name says none or the other: a tall picture is a phone's, a wide one a desktop's. */
+/** The group a picture's own shape gives, only where its name says none: a tall picture is a phone's, a wide one a desktop's. A group the name gives is never overruled. */
 export function sideFromShape(side: Side | null, width: number, height: number): Side | null {
-  if (!width || !height) return side;
+  if (side || !width || !height) return side;
   const ratio = height / width;
-  if (ratio >= 1.3 && (side === null || side === "desktop")) return "mobile";
-  if (ratio <= 0.85 && (side === null || side === "mobile")) return "desktop";
+  if (ratio >= 1.3) return "mobile";
+  if (ratio <= 0.85) return "desktop";
   return side;
 }
 

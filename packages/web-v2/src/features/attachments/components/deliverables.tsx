@@ -23,7 +23,7 @@ function captionOf(t: Copy, item: GalleryItem): string {
 }
 
 function Tile({ item: named, onOpen, t }: { item: GalleryItem; onOpen: () => void; t: Copy }) {
-  // the group is the name's until the picture loads, then its own shape corrects a phone sheet filed as desktop
+  // the group is the name's until the picture loads, then its own shape places a picture whose name gives no group
   const [shape, setShape] = useState<[number, number] | null>(null);
   const item = shape ? { ...named, side: sideFromShape(named.side, shape[0], shape[1]) } : named;
   const portrait = item.side === "mobile" || item.side === "tablet";
@@ -68,7 +68,7 @@ function Pdf({ row }: { row: DeliverableRow }) {
 }
 
 function tabLabel(t: Copy, row: DeliverableRow): string {
-  if (kindOf(row) === "pdf") return t("attachments.pdf");
+  if (kindOf(row) === "pdf") return plainName(row.name) || t("attachments.pdf");
   const side = sideOf(row.name);
   return side ? t("attachments.page", { side: sideWord(t, side) }) : plainName(row.name);
 }

@@ -23,16 +23,31 @@ describe("what an item delivers, on the page", () => {
     expect(screen.getByText("Picture")).toBeInTheDocument();
   });
 
-  it("fetches each tile lazily, and a tall picture named desktop is a phone sheet once it loads (ISS-1569 b, c)", () => {
-    renderWithQuery(<Deliverables rows={[row("rooms-desktop.png", NEW)]} />);
+  it("fetches each tile lazily, and a picture naming no group takes its group from its shape once it loads (ISS-1569 b, c)", () => {
+    renderWithQuery(<Deliverables rows={[row("rooms.png", NEW)]} />);
     const img = screen.getByRole("img");
     expect(img).toHaveAttribute("loading", "lazy");
     expect(img).toHaveAttribute("decoding", "async");
-    expect(screen.getAllByText("rooms · Desktop").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/· (Mobile|Desktop)/)).toBeNull();
     Object.defineProperty(img, "naturalWidth", { value: 390 });
     Object.defineProperty(img, "naturalHeight", { value: 844 });
     fireEvent.load(img);
     expect(screen.getAllByText("rooms · Mobile").length).toBeGreaterThan(0);
+  });
+
+  it("keeps the group the file name gives when the picture's shape says the other (ISS-351 option sheets)", () => {
+    renderWithQuery(<Deliverables rows={[row("mobile-option-A.png", NEW), row("desktop-option-A.png", NEW)]} />);
+    const [phone, desk] = screen.getAllByRole("img");
+    // a phone sheet is a wide strip of screens, a desktop sheet a tall stack
+    Object.defineProperty(phone, "naturalWidth", { value: 2168 });
+    Object.defineProperty(phone, "naturalHeight", { value: 958 });
+    Object.defineProperty(desk, "naturalWidth", { value: 1408 });
+    Object.defineProperty(desk, "naturalHeight", { value: 3913 });
+    fireEvent.load(phone);
+    fireEvent.load(desk);
+    expect(within(screen.getByTestId("files-group-mobile")).getByText("Option A · Mobile")).toBeInTheDocument();
+    expect(within(screen.getByTestId("files-group-desktop")).getByText("Option A · Desktop")).toBeInTheDocument();
+    expect(screen.queryByText("Option A · Desktop", { selector: "[data-testid=files-group-mobile] *" })).toBeNull();
   });
 
   it("draws nothing for no files, and says so once for a read that failed", () => {
@@ -43,9 +58,9 @@ describe("what an item delivers, on the page", () => {
     expect(screen.getByTestId("issue-files")).toHaveTextContent("Couldn't load");
   });
 
-  it("offers a viewer tab for each page and pdf, an html stored as text/plain among them", () => {
-    renderWithQuery(<Deliverables rows={[row("p-mobile.html", NEW, "text/plain"), row("p-desktop.html", NEW, "text/plain"), row("p.pdf", NEW, "application/pdf")]} />);
+  it("offers a viewer tab for each page and pdf (a pdf by its readable name), an html stored as text/plain among them", () => {
+    renderWithQuery(<Deliverables rows={[row("p-mobile.html", NEW, "text/plain"), row("p-desktop.html", NEW, "text/plain"), row("doi-chieu-v7.pdf", NEW, "application/pdf")]} />);
     const viewer = screen.getByTestId("files-viewer");
-    expect(within(viewer).getAllByRole("button").map((b) => b.textContent)).toEqual(["Mobile page", "Desktop page", "PDF"]);
+    expect(within(viewer).getAllByRole("button").map((b) => b.textContent)).toEqual(["Mobile page", "Desktop page", "doi chieu v7"]);
   });
 });

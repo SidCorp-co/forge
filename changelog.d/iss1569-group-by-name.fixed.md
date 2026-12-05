@@ -1,0 +1,1 @@
+**A gallery picture keeps the group its file name gives.** A wide `mobile-option-A` sheet no longer reads Desktop, nor a tall `desktop-option-A` sheet Mobile; shape places only a picture whose name gives no group. A PDF tab shows its file name.

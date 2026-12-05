@@ -23,8 +23,11 @@ describe("what a file is", () => {
     expect(sideOf("hrm-iphone-comparison.png")).toBe("mobile");
     expect(sideOf("rooms-ipad.png")).toBe("tablet");
     expect(sideFromShape(null, 390, 844)).toBe("mobile");
-    expect(sideFromShape("desktop", 390, 844)).toBe("mobile");
     expect(sideFromShape(null, 1440, 900)).toBe("desktop");
+    // the name's group wins over the shape (ISS-351: mobile-option-A is 2168x958, desktop-option-A 1408x3913)
+    expect(sideFromShape(sideOf("mobile-option-A.png"), 2168, 958)).toBe("mobile");
+    expect(sideFromShape(sideOf("desktop-option-A.png"), 1408, 3913)).toBe("desktop");
+    expect(sideFromShape("desktop", 390, 844)).toBe("desktop");
     expect(sideFromShape("tablet", 820, 1180)).toBe("tablet");
     expect(sideFromShape("mobile", 0, 0)).toBe("mobile");
   });
