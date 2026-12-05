@@ -63,6 +63,91 @@ async function askedCase(text: string, title: string): Promise<{ id: string; thr
 const masterSays = (caseId: string, body: string) =>
   api(w.owner, 'POST', `/api/cases/${caseId}/messages`, { as: 'master', body });
 
+/** `alice` writes; the session asks to keep the work moving from that thread. Answers the thread. */
+async function nudgedFrom(text: string, nudge: string): Promise<{ thread: string; out: Out }> {
+  await w.settleWarm();
+  let seen: { thread: string; out: Out } | null = null;
+  w.box.model = async (turn, act) => {
+    for (const m of turn.messages) {
+      if (typeof m.from === 'string' || seen || !m.text.includes(text)) continue;
+      const out = (await act({
+        action: 'keep_moving',
+        thread: m.thread,
+        do: 'nudge',
+        text: nudge,
+      })) as Out;
+      seen = { thread: m.thread, out };
+    }
+  };
+  await chat.say(chat.alice, text);
+  await expect.poll(() => seen, { timeout: 20_000 }).not.toBeNull();
+  await w.settleWarm();
+  return seen as unknown as { thread: string; out: Out };
+}
+
+describe('ISS-1606: a case opened by keep_moving from a stall thread answers back into that thread', () => {
+  it('records the ask on its thread, so the master’s answer starts a turn there and core posts nothing', async () => {
+    const first = await nudgedFrom('Đơn đồng bộ đứng yên?', 'Land the finished sync work.');
+    const caseId = (first.out.case ??
+      (first.out.structuredContent as Out | undefined)?.case) as string;
+    expect(caseId, JSON.stringify(first.out)).toBeTruthy();
+    // the standing case takes a second nudge from another thread: the latest ask is the one answered
+    const second = await nudgedFrom('Vẫn chưa xong à?', 'Any word on the sync work?');
+    expect(second.thread).not.toBe(first.thread);
+    const before = await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM case_messages WHERE case_id = ${caseId}`,
+    );
+    const turns: { thread: string; members: string[]; notes: string[] }[] = [];
+    w.box.idleTurnsAct = false;
+    w.box.model = async (turn) => {
+      turns.push({
+        thread: turn.messages[0]?.thread ?? '',
+        members: turn.messages.filter((m) => typeof m.from !== 'string').map((m) => m.text),
+        notes: turn.messages.filter((m) => m.from === 'forge').map((m) => m.text),
+      });
+    };
+    try {
+      const said = await masterSays(caseId, 'The sync work lands in the next hour.');
+      expect(said.status, JSON.stringify(said.body)).toBe(200);
+      // the planted red: with no thread on the case_say, no hand-on is recorded and no turn starts
+      await expect.poll(() => turns.length, { timeout: 15_000 }).toBe(1);
+      expect(turns[0]?.members).toEqual([]);
+      expect(turns[0]?.thread).toBe(second.thread);
+      expect(turns[0]?.notes.join('\n')).toContain('lands in the next hour');
+      // the case holds its own record, unchanged by the hand-on: the two asks and the answer
+      const after = await rows<{ n: number }>(
+        sql`SELECT count(*)::int AS n FROM case_messages WHERE case_id = ${caseId}`,
+      );
+      expect(after[0]?.n).toBe((before[0]?.n ?? 0) + 1);
+      const posted = await rows<{ n: number }>(
+        sql`SELECT count(*)::int AS n FROM support_actions WHERE kind = 'reply' AND thread IN (${first.thread}, ${second.thread})`,
+      );
+      expect(posted[0]?.n).toBe(0);
+    } finally {
+      w.box.idleTurnsAct = true;
+    }
+  });
+
+  it('refuses an unknown thread by name and opens no case', async () => {
+    await w.settleWarm();
+    let out: Out = {};
+    w.box.model = async (turn, act) => {
+      for (const m of turn.messages) {
+        if (typeof m.from === 'string' || !m.text.includes('Một câu hỏi nữa')) continue;
+        out = (await act({
+          action: 'keep_moving',
+          thread: 'thread-nobody-wrote-in',
+          do: 'nudge',
+          text: 'Keep going.',
+        })) as Out;
+      }
+    };
+    await chat.say(chat.alice, 'Một câu hỏi nữa');
+    await expect.poll(() => Object.keys(out).length, { timeout: 20_000 }).toBeGreaterThan(0);
+    expect(JSON.stringify(out)).toContain('SUPPORT_THREAD_UNKNOWN');
+  });
+});
+
 describe('ISS-1606: a master answering a room agent’s case starts a turn in the asking thread', () => {
   it('hands the answer to the asking thread with no later message of the person', async () => {
     const asked = await askedCase('Máy in nhãn có hỏng không?', 'Label printer down?');

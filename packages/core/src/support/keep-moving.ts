@@ -66,11 +66,12 @@ async function ask(
       ? {
           action: 'case_say',
           project: project.slug,
+          thread: input.thread,
           case: standing.id,
           body,
           ...(holds ? {} : wait),
         }
-      : { action: 'case_say', project: project.slug, title, body, ...wait },
+      : { action: 'case_say', project: project.slug, thread: input.thread, title, body, ...wait },
   );
   if (!opened.ok) return opened;
   return {
