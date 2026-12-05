@@ -9,6 +9,17 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.933] - 2026-12-05
+
+Room agent works one case per turn; release range reads more migration folders
+
+### Fixed
+
+- **A gallery picture keeps the group its file name gives.** A wide `mobile-option-A` sheet no longer reads Desktop, nor a tall `desktop-option-A` sheet Mobile; shape places only pictures with no group in the name. PDF tabs show file names.
+- **A master's hand-over no longer reads posted because of an unrelated later reply.** A turn's end now records posted or edited, a reply counts only from the turn that took it, and a hand-over made before records reads `not_recorded`.
+- **Asked if one issue is fixed, the room agent answers as the releases card says.** It tells a person only live, not live yet, or when, never its status or wait; until then a reaction or one received line.
+- **A release range names Rails, Flyway and Alembic migrations.** Paths under `migrate`, `migration` or `alembic/versions`, and a changed or removed Prisma migration, now read as unrecognised migrations, never as no schema change.
+
 ## [0.4.0-dev.932] - 2026-12-05
 
 Room assistant answers per case, read-only release range dry run
