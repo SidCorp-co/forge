@@ -19,6 +19,7 @@ import { onBoxListening } from '../lib/ws-listening.js';
 import { consume } from '../outbox/index.js';
 import { agentProjectsGate } from './agent-projects.js';
 import { briefGrantRefusals } from './brief-grant.js';
+import { registerSupportCaseAnswer } from './case-answer.js';
 import { fireDueChecks } from './checks.js';
 import { sendDirectTurn } from './direct-turn.js';
 import { deliverWaiting, drainSupportRooms, onSupportTurnEnded } from './dispatch.js';
@@ -143,6 +144,8 @@ export function registerSupportRooms(): void {
  */
 export function registerSupportConsumers(): void {
   registerSupportResults();
+  // a master's say in a case reaches the thread its room agent asked from (ISS-1606)
+  registerSupportCaseAnswer();
   // a release reaching production, handed to each opted-in room's agent (ISS-854)
   registerSupportReleaseNotes();
   // a release that touched a room agent file replays its replies over the stored fixtures (ISS-1528)

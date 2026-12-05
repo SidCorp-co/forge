@@ -77,6 +77,7 @@ export const OUTBOX_EVENT_TYPES = [
 	"release.held",
 	"decision.settled",
 	"case.seatWoken",
+	"case.masterSaid",
 ] as const;
 export type OutboxEventType = (typeof OUTBOX_EVENT_TYPES)[number];
 
@@ -535,6 +536,17 @@ export interface OutboxEventPayloads
 		projectId: string;
 		seat: { role: string; projectId: string };
 		why: "waiting" | "follow_up";
+	};
+	/**
+	 * A master's seat said something in a case (ISS-1606): the room agent that asked it is told in the
+	 * thread it asked from, since `case_wait` holds a turn for seconds and a master answers in minutes.
+	 */
+	"case.masterSaid": {
+		caseId: string;
+		/** The case's own project. */
+		projectId: string;
+		/** The log number of the master's message. */
+		seq: number;
 	};
 	/** A person answered the last question holding an item's value check; the intake assistant drafts it again (REQ-65 BC-3). */
 	"intake.answered": {

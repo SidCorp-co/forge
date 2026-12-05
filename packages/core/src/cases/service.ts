@@ -286,6 +286,14 @@ export async function sayInCase(
     if (move.waitingOn && !(was && sameSeat(was, move.waitingOn))) {
       await emitSeatWoken(tx, caseId, locked.facts.projectId, move.waitingOn, 'waiting');
     }
+    // a master's say reaches the room agent that asked it, in the thread it asked from (ISS-1606)
+    if (as.seat.role === 'master' || as.seat.role === 'peer_master') {
+      await emitEvent(tx, 'case.masterSaid', {
+        caseId,
+        projectId: locked.facts.projectId,
+        seq,
+      });
+    }
     // his list reads again when a wait on him begins or ends
     const wasOwner = was?.role === 'owner';
     if (wasOwner !== (move.waitingOn?.role === 'owner')) {
