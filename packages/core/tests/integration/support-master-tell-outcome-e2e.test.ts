@@ -365,3 +365,106 @@ describe('ISS-1588: an edit of an earlier post is not a hand-over told', () => {
     );
   });
 });
+
+describe('ISS-1585: a later reply in the thread never moves a hand-over to posted', () => {
+  /** An unrelated member message in the thread that the bot answers with a post. */
+  async function laterReply(thread: string) {
+    const before = await postsIn(thread);
+    w.box.idleTurnsAct = true;
+    w.box.model = async (turn, act) => {
+      for (const m of turn.messages) {
+        if (typeof m.from === 'string') continue;
+        await act({ action: 'reply', thread: m.thread, text: 'Mình đã xem, bạn đợi chút nhé.' });
+      }
+    };
+    await chat.say(chat.alice, 'Còn gì nữa không ạ?', thread);
+    await expect.poll(() => postsIn(thread), { timeout: 20_000 }).toBeGreaterThan(before);
+    await w.settleWarm();
+  }
+
+  it('an edit-only hand-over keeps reading edited after an unrelated later reply, and counts once', async () => {
+    await w.settleWarm();
+    let first = '';
+    let early = '';
+    w.box.model = async (turn, act) => {
+      for (const m of turn.messages) {
+        if (typeof m.from === 'string' || early) continue;
+        early = m.thread;
+        first = String(
+          (await act({ action: 'reply', thread: m.thread, text: 'Cột size có trong file xuất.' }))
+            .messageId,
+        );
+      }
+    };
+    const thread = await chat.say(chat.alice, 'Cột size có trong file xuất không?');
+    await expect.poll(() => first, { timeout: 15_000 }).not.toBe('');
+    await w.settleWarm();
+    w.box.idleTurnsAct = false;
+    w.box.model = async (turn, act) => {
+      for (const m of turn.messages) {
+        if (m.from !== 'forge') continue;
+        await act({
+          action: 'edit',
+          thread: m.thread,
+          message: first,
+          text: 'Cột size có trong file xuất; chạy lại file cũ từ mục Sản phẩm.',
+        });
+      }
+    };
+    const answer = await tell(thread, 'Old exports need a re-run to carry the size column.');
+    expect(answer).toMatchObject({ told: false, state: 'edited' });
+    // the turn's end wrote its record, so the state is the turn's own
+    await expect
+      .poll(
+        async () =>
+          (
+            await rows<{ n: number }>(
+              sql`SELECT count(*)::int AS n FROM support_actions WHERE kind = 'refused' AND tool = 'tell_ended' AND output->>'tell' = ${String(answer.tellId)} AND output->>'state' = 'edited'`,
+            )
+          )[0]?.n,
+        { timeout: 10_000 },
+      )
+      .toBe(1);
+    await laterReply(thread);
+    expect(await outcomeOf(String(answer.tellId))).toMatchObject({ state: 'edited', told: false });
+    const [room] = await rows<{ project_id: string }>(
+      sql`SELECT project_id FROM support_rooms LIMIT 1`,
+    );
+    const metrics = await readRoomReplyMetrics(
+      new Date(Date.now() - 3_600_000),
+      new Date(Date.now() + 3_600_000),
+      room?.project_id,
+    );
+    expect(barBreaches(metrics).some((b) => b.rule === 'tell_edited')).toBe(true);
+  });
+
+  it('a hand-over from before outcomes were recorded reads not_recorded after a later reply, never posted', async () => {
+    const thread = await opened('Đơn 77 bao giờ giao?');
+    w.box.idleTurnsAct = false;
+    w.box.model = async () => {};
+    const answer = await tell(thread, 'Order 77 ships tomorrow.');
+    expect(answer).toMatchObject({ state: 'stayed_silent' });
+    // the record is made before the deploy that wrote records: take it away, and age the turn's end
+    await expect
+      .poll(
+        async () =>
+          (
+            await rows<{ n: number }>(
+              sql`SELECT count(*)::int AS n FROM support_actions WHERE tool = 'tell_unposted' AND output->>'tell' = ${String(answer.tellId)}`,
+            )
+          )[0]?.n,
+        { timeout: 10_000 },
+      )
+      .toBe(1);
+    await laterReply(thread);
+    await db.execute(
+      sql`DELETE FROM support_actions WHERE tool = 'tell_unposted' AND output->>'tell' = ${String(answer.tellId)}`,
+    );
+    await db.execute(
+      sql`UPDATE agent_sessions SET updated_at = now() - interval '10 minutes' WHERE id = (SELECT session_id FROM support_rooms LIMIT 1)`,
+    );
+    const read = await outcomeOf(String(answer.tellId));
+    expect(read, JSON.stringify(read)).toMatchObject({ state: 'not_recorded', told: false });
+    expect(read.reason).toContain('before outcomes were recorded');
+  });
+});

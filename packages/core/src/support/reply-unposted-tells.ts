@@ -11,6 +11,12 @@ import { EDIT_TOOL, SUPPORT_EDIT_WINDOW_MINUTES } from './edit-tool.js';
 /** The tool of the record a turn leaves when it ended with no post for a hand-over (`tell-outcome.ts`). */
 export const TELL_UNPOSTED = 'tell_unposted';
 
+/**
+ * The tool of the record a turn leaves for a hand-over it ended with a post or only an edit for
+ * (ISS-1585): the state is written when the turn ends, so a later reply in the thread cannot move it.
+ */
+export const TELL_ENDED = 'tell_ended';
+
 const USER_ROOM_KINDS = ['support', 'agent'] as const;
 
 /** The rooms the users read where a hand-over ended unposted over `[since, until)`, and how many. */
@@ -61,22 +67,13 @@ export async function readEditedTells(
     .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
     .where(
       and(
-        eq(supportActions.kind, 'message_in'),
-        eq(supportActions.tool, 'master_tell'),
+        eq(supportActions.kind, 'refused'),
+        eq(supportActions.tool, TELL_ENDED),
+        sql`${supportActions.output}->>'state' = 'edited'`,
         inArray(supportRooms.kind, [...USER_ROOM_KINDS]),
-        gte(supportActions.deliveredAt, since),
-        lt(supportActions.deliveredAt, until),
+        gte(supportActions.createdAt, since),
+        lt(supportActions.createdAt, until),
         ...(projectId ? [eq(supportActions.projectId, projectId)] : []),
-        sql`exists (
-          select 1 from support_actions e
-          where e.room_id = ${supportActions.roomId} and e.thread = ${supportActions.thread}
-            and e.kind = 'operation' and e.actor_kind = 'session' and e.tool = ${EDIT_TOOL}
-            and e.created_at >= ${supportActions.deliveredAt})`,
-        sql`not exists (
-          select 1 from support_actions p
-          where p.room_id = ${supportActions.roomId} and p.thread = ${supportActions.thread}
-            and p.created_at >= ${supportActions.deliveredAt}
-            and (p.kind = 'routed' or (p.kind = 'reply' and p.actor_kind = 'session')))`,
       ),
     );
   return countByRoom(rows);

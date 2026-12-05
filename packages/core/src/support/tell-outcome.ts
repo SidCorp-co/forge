@@ -14,7 +14,7 @@
 // nothing and decides nothing here: it only says what happened.
 
 import type { SupportTellOutcome, SupportTellState } from '@forge/contracts/support-master-tell';
-import { and, asc, eq, gte, lte, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { sessionRowById } from '../agent-sessions/index.js';
@@ -27,13 +27,16 @@ import { requiresOnParam } from '../permissions/index.js';
 import type { DeliverOutcome } from './dispatch.js';
 import { EDIT_TOOL } from './edit-tool.js';
 import { no, type Outcome } from './outcome.js';
-import { TELL_UNPOSTED } from './reply-unposted-tells.js';
+import { TELL_ENDED, TELL_UNPOSTED } from './reply-unposted-tells.js';
 import { type ActionRow, insertAction, type RoomRow, roomById } from './store.js';
 import { ANSWERED_ELSEWHERE } from './thread-answer.js';
 import { HELD_MESSAGE_MAX_AGE_MS } from './turn-retry.js';
 
 /** The tool a master's hand-over is recorded under (`master-tell.ts:TELL_TOOL`). */
 const TELL = 'master_tell';
+
+/** How long after a turn ends its record may still be on its way before a missing one is a missing one. */
+const RECORD_GRACE_MS = 60_000;
 
 /** The reason of a turn that ended with the facts read and nothing said, no stated silence in the thread. */
 export const ENDED_WITHOUT_POST = 'ended_without_post';
@@ -80,7 +83,13 @@ interface Derived {
  * until it is, a hand-over with no post yet is `woken`, and once it is, the same ledger reads as
  * silence or a refusal.
  */
-async function derive(row: ActionRow, room: RoomRow, ended: boolean): Promise<Derived> {
+async function derive(
+  row: ActionRow,
+  room: RoomRow,
+  ended: boolean,
+  endedAt?: Date,
+  settled = false,
+): Promise<Derived> {
   const recorded = await unpostedRecordOf(row.id);
   if (recorded) return recorded;
   const out = row.output as Field;
@@ -93,6 +102,15 @@ async function derive(row: ActionRow, room: RoomRow, ended: boolean): Promise<De
     };
   }
   if (!row.deliveredAt) return { state: 'queued', reason: queuedWhy(row, room) };
+  // a turn that ended writes a record for what it took; a hand-over with none, read after the turn
+  // ended long ago, predates the record, and a later reply in its thread proves nothing about it
+  if (settled) {
+    return {
+      state: 'not_recorded',
+      reason:
+        'this hand-over was made before outcomes were recorded, and nothing says whether the bot posted for it; read the thread, and hand the bot the facts again if unsure',
+    };
+  }
   const since = await db
     .select()
     .from(supportActions)
@@ -101,6 +119,9 @@ async function derive(row: ActionRow, room: RoomRow, ended: boolean): Promise<De
         eq(supportActions.roomId, row.roomId),
         eq(supportActions.thread, row.thread),
         gte(supportActions.createdAt, row.deliveredAt),
+        // a reply counts for this hand-over only from the turn that took it: one after that turn
+        // ended answers a later message, not these facts
+        ...(ended && endedAt ? [lte(supportActions.createdAt, endedAt)] : []),
         or(
           and(
             eq(supportActions.actorKind, 'session'),
@@ -185,17 +206,24 @@ async function unpostedRecordOf(tellId: string): Promise<Derived | null> {
     .where(
       and(
         eq(supportActions.kind, 'refused'),
-        eq(supportActions.tool, TELL_UNPOSTED),
+        inArray(supportActions.tool, [TELL_UNPOSTED, TELL_ENDED]),
         sql`${supportActions.output}->>'tell' = ${tellId}`,
       ),
     )
     .limit(1);
   if (!rec) return null;
   const state = str(fieldOf(rec.output, 'state')) as SupportTellState | undefined;
-  if (state !== 'stayed_silent' && state !== 'failed') return null;
+  if (state !== 'stayed_silent' && state !== 'failed' && state !== 'edited' && state !== 'posted')
+    return null;
   const refusal = str(fieldOf(rec.output, 'refusal'));
   const reason = str(fieldOf(rec.output, 'reason'));
-  return { state, ...(reason ? { reason } : {}), ...(refusal ? { refusal } : {}) };
+  const messageId = str(fieldOf(rec.output, 'messageId'));
+  return {
+    state,
+    ...(reason ? { reason } : {}),
+    ...(refusal ? { refusal } : {}),
+    ...(messageId ? { messageId } : {}),
+  };
 }
 
 function answerOf(
@@ -246,7 +274,10 @@ export async function tellOutcomeOf(
   if (!room) return unknown();
   const session = room.sessionId ? await sessionRowById(room.sessionId) : null;
   const ended = Boolean(row.deliveredAt) && session?.status !== 'running';
-  return { ok: true, value: answerOf(row, room, await derive(row, room, ended), projectId) };
+  const endedAt = ended ? session?.updatedAt : undefined;
+  const settled = Boolean(endedAt) && Date.now() - (endedAt as Date).getTime() > RECORD_GRACE_MS;
+  const d = await derive(row, room, ended, endedAt, settled);
+  return { ok: true, value: answerOf(row, room, d, projectId) };
 }
 
 /**
@@ -274,8 +305,8 @@ export async function recordUnpostedTells(roomId: string, endedAt: Date): Promis
   let recorded = 0;
   for (const row of taken) {
     if (fieldOf(row.output, 'dropped') || (await unpostedRecordOf(row.id))) continue;
-    const d = await derive(row, room, true);
-    if (d.state !== 'stayed_silent' && d.state !== 'failed') continue;
+    const d = await derive(row, room, true, endedAt);
+    if (d.state === 'woken' || d.state === 'queued') continue;
     await insertAction({
       roomId: room.id,
       projectId: room.projectId,
@@ -283,13 +314,14 @@ export async function recordUnpostedTells(roomId: string, endedAt: Date): Promis
       thread: row.thread,
       kind: 'refused',
       actorKind: 'core',
-      tool: TELL_UNPOSTED,
+      tool: d.state === 'edited' || d.state === 'posted' ? TELL_ENDED : TELL_UNPOSTED,
       input: { tell: row.id },
       output: {
         tell: row.id,
         state: d.state,
         ...(d.reason ? { reason: d.reason } : {}),
         ...(d.refusal ? { refusal: d.refusal } : {}),
+        ...(d.messageId ? { messageId: d.messageId } : {}),
         // the project whose master handed the facts, where it is not the room's own
         ...(fieldOf(row.input, 'for') ? { for: fieldOf(row.input, 'for') } : {}),
       },

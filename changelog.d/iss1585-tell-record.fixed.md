@@ -1,0 +1,1 @@
+**A master's hand-over no longer reads posted because of an unrelated later reply.** A turn's end now records posted or edited, a reply counts only from the turn that took it, and a hand-over made before records reads `not_recorded`.
