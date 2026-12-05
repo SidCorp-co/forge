@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.932] - 2026-12-05
+
+Room assistant answers per case, read-only release range dry run
+
+### Added
+
+- **A release range's migration reading has a read-only dry run.** `POST release-batches/range/dry-run` takes changed paths and answers `migrations` and `unrecognisedMigrations`, recording no range, tag or row; its card tells a judge to call it.
+
 ## [0.4.0-dev.931] - 2026-12-05
 
 Records the room-agent, credential and release-range fixes that dev.930 served
