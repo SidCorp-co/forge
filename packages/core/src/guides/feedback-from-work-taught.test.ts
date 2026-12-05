@@ -17,7 +17,7 @@ import { doorCatalog, provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { ROOM_ACT_CARDS } from '../support/room-cards.js';
 import { getGuide } from './registry.js';
-import { doorNamed, servedGuideBody } from './served.js';
+import { doorNamed, doorsPage, servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 
@@ -105,6 +105,14 @@ describe('what a room agent reads names a Forge-gap door its credential holds (I
       expect(text).not.toContain('feedback.submit');
       expect(text).toContain('support.case_say');
     }
+  });
+
+  it('the doors page "For a bot" lists no Forge-feedback door, and names the case for a Forge gap', () => {
+    const page = doorsPage(doorCatalog());
+    const bot = page.split('## For a bot')[1]?.split('## For a person')[0] ?? '';
+    expect(bot).not.toMatch(/→ `feedback\.(submit|door)`/);
+    expect(bot).toMatch(/Forge itself failed you.*`support\.route`/);
+    expect(page.split('## For a master')[1]).toContain('`feedback.submit`');
   });
 
   it('the master guide says a room agent hands it a Forge gap in a case, and it files it', () => {

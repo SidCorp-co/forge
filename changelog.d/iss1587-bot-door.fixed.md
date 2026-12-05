@@ -1,0 +1,1 @@
+**A room agent is no longer taught the Forge feedback door.** The doors page lists feedback.submit and feedback.door for masters, runs and people only; a room agent's Forge gap goes through support.case_say, the door its credential holds.

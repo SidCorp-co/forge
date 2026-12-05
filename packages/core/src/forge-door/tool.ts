@@ -189,7 +189,7 @@ const CARDS = {
     redFlag:
       'A complaint, a refusal or a lesson answered or worked around in silence, so the next agent meets it again and nobody hears.',
     family: 'forge-feedback',
-    audience: ['bot', 'master', 'run', 'person'],
+    audience: ['master', 'run', 'person'],
     scenarios: [
       'a Forge defect worked around in silence',
       'an owner complaint answered in the room and filed nowhere',
@@ -222,7 +222,7 @@ const CARDS = {
     redFlag:
       'Giving up on a door, or guessing around it, without saying so: the feature never learns it failed.',
     family: 'forge-feedback',
-    audience: ['bot', 'master', 'run'],
+    audience: ['master', 'run'],
     scenarios: ['a door report naming no door the catalog serves: DOOR_REPORT_UNKNOWN_DOOR'],
   },
   ...FEEDBACK_CARDS,
