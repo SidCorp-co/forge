@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.939] - 2026-12-05
+
+Room agents follow up master answers without false investigation flags
+
+### Fixed
+
+- **A reply behind a master's result or case answer handed into its thread no longer reads as having no investigation.** The measure counted only a master's ask or tell, so a handed-in result raised a false red.
+
 ## [0.4.0-dev.938] - 2026-12-05
 
 Room agents answer owners fully, read their rooms, and post cards
