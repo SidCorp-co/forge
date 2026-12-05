@@ -1,5 +1,6 @@
 import {
   answersOfBlock,
+  SUPPORT_READERS,
   type SupportAnswers,
   type SupportRoomConfig,
 } from '@forge/contracts/support';
@@ -87,6 +88,12 @@ export async function settleSupportRoom(args: {
       ],
     };
   }
+  const readersRefused = readersMissingRefusals(args.config, args.held, {
+    support,
+    agent,
+    answered,
+  });
+  if (readersRefused.length > 0) return { ok: false, refusals: readersRefused };
   const threadsRefused = projectThreadRefusals(args.config, answered);
   if (threadsRefused.length > 0) return { ok: false, refusals: threadsRefused };
   const roomsRefused = roomOverrideRefusals(args.config, { support, answered });
@@ -111,6 +118,34 @@ export async function settleSupportRoom(args: {
     };
   }
   return { ok: true, config: args.config };
+}
+
+/**
+ * A support or channel-agent block newly bound names who reads each group (ISS-1602): a team room and
+ * a users' room are read differently, and a default taken in silence made a team room a users' one.
+ * A group the agent's `rooms` names carries its own readers; a block the binding already held is not
+ * asked again, so changing another setting of an existing binding is unchanged.
+ */
+function readersMissingRefusals(
+  config: Record<string, unknown>,
+  held: Record<string, unknown> | null,
+  kinds: { support: boolean; agent: boolean; answered: readonly unknown[] },
+): BindingTargetRefusal[] {
+  type Block = { readers?: string; rooms?: Record<string, { readers?: string }> } | null;
+  const key = kinds.support ? 'support' : kinds.agent ? 'agent' : null;
+  if (!key) return [];
+  if (held?.[key] !== undefined && held[key] !== null) return [];
+  const block = config[key] as Block;
+  if (block?.readers !== undefined) return [];
+  const uncovered = kinds.answered.filter((rid) => !block?.rooms?.[String(rid)]?.readers);
+  if (key === 'agent' && kinds.answered.length > 0 && uncovered.length === 0) return [];
+  return [
+    {
+      code: 'SUPPORT_ROOM_READERS_MISSING',
+      path: `/${key}/readers`,
+      detail: `the \`${key}\` block names no \`readers\`, and a team room and a users' room read differently; set \`readers\` to one of ${SUPPORT_READERS.map((r) => `"${r}"`).join(', ')} ("users": the product's people read it, plain words only; "team": the team reads it, detail allowed)${key === 'agent' ? ', or name each group in `rooms`' : ''}`,
+    },
+  ];
 }
 
 /**

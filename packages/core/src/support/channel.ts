@@ -143,16 +143,20 @@ export async function mentionRefusal<T>(
     no<T>(
       'SUPPORT_MENTION_REFUSED',
       '/text',
-      `${why}; mention at most one person: ${whom}. Nothing was posted.`,
+      `${why}; delete the other @-names and mention at most one person: ${whom}. Nothing was posted.`,
     );
-  const broadcast = named.find((n) => BROADCAST.has(n));
-  if (broadcast) return refuse(`@${broadcast} notifies the whole channel`);
-  if (named.length > 1) return refuse(`it mentions ${named.length} people`);
+  const broadcasts = named.filter((n) => BROADCAST.has(n));
+  if (broadcasts.length > 0) {
+    return refuse(`${broadcasts.map((n) => `"@${n}"`).join(', ')} notifies the whole channel`);
+  }
+  if (named.length > 1) {
+    return refuse(`it mentions ${named.length} people (${named.map((n) => `"@${n}"`).join(', ')})`);
+  }
   const one = named[0] as string;
   if (asker && one === asker.toLowerCase()) return null;
   if (answersTo.has(one)) return null;
   if (await inRoomReach(room, thread, one)) return null;
-  return refuse(`@${one} is neither the thread's asker nor a member of this room`);
+  return refuse(`"@${one}" is neither the thread's asker nor a member of this room`);
 }
 
 async function membersAskable(room: RoomRow): Promise<MemberRow[]> {
@@ -461,7 +465,9 @@ export async function announce(
     return no(
       'SUPPORT_MENTION_REFUSED',
       '/text',
-      'an announcement is for everyone and mentions nobody; nothing was posted',
+      `an announcement is for everyone and mentions nobody (${mentionsIn(input.text)
+        .map((m) => `"@${m}"`)
+        .join(', ')}); delete the @-names, or answer in the person's thread. Nothing was posted.`,
     );
   }
   const text = await scrubbedForRoom(room, input.text);

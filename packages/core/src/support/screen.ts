@@ -23,10 +23,12 @@ import {
 import { screenReplyAtDoor } from '../messaging/reply-screen.js';
 import { readProjectDocument } from '../project-config/index.js';
 import { readersOf, teamOnlyRoom } from './grants.js';
+import { refusedDraftsSince, withHandoff } from './guard-teaching.js';
 import { interimPostRefusal } from './interim-post.js';
-import { no, type Outcome } from './outcome.js';
+import type { Outcome } from './outcome.js';
 import { permissionTalkRefusal } from './permission-talk.js';
 import { processWordRefusal } from './process-words.js';
+import { type Refusal, refusalOf } from './refusals.js';
 import { isCoreThread } from './rules.js';
 import { agreedFilingsIn, insertAction, type RoomRow, threadMembers } from './store.js';
 import { TOP_LEVEL } from './thread.js';
@@ -78,6 +80,16 @@ export async function keyPrefixesFor(projectId: string): Promise<readonly string
   return keyPrefixesOf(prefixes, held?.document.userFacingCodes ?? []);
 }
 
+/** The refusal `no` builds, as the list a screen collects. */
+const refusalsOfNo = (code: Refusal['code'], path: string, detail: string): Refusal[] => [
+  refusalOf(code, path, detail),
+];
+
+/**
+ * Every guard reads the draft and every one that tripped comes back in the one refusal (ISS-1602):
+ * `earlier` are the refusals a caller's own guard (a reply's mentions) already recorded for it. The
+ * third refused draft of a turn is told the stated handoff (`guard-teaching.ts`).
+ */
 export async function screenForThread(
   room: RoomRow,
   conversationId: string | null,
@@ -86,7 +98,9 @@ export async function screenForThread(
   door: SessionDoor,
   tool: string,
   sharedThread: string | null = null,
+  earlier: readonly Refusal[] = [],
 ): Promise<Outcome<{ text: string; proof: ProvenMessage }>> {
+  const refusals: Refusal[] = [...earlier];
   const found = internalCodesIn(text, await keyPrefixesFor(room.projectId), webBaseUrl());
   // a box path, a file link and a localhost link open nothing for anyone in a room (ISS-1567): refused
   // wherever the post goes, while the other codes are refused only where the reader may not see them
@@ -117,18 +131,18 @@ export async function screenForThread(
     const shape = onlyPlaces
       ? `${PLACE_WAY_ON}.`
       : `${PLAIN_WORDS_SHAPE}. Codes are shown only in a reply inside the thread of a team member who asked for the detail.${ownCodes}${codes.some((c) => PLACE_KINDS.has(c.kind)) ? ` ${PLACE_WAY_ON}.` : ''}`;
-    return no(
-      'SUPPORT_INTERNAL_CODE',
-      '/text',
-      `nothing was posted: ${barred ?? 'nobody in a room can open it'}, and the post holds ${codes.map((c) => `${c.kind} "${c.quote}"`).join(', ')}. ${shape}${viaBot}`,
+    refusals.push(
+      ...refusalsOfNo(
+        'SUPPORT_INTERNAL_CODE',
+        '/text',
+        `nothing was posted: ${barred ?? 'nobody in a room can open it'}, and the post holds ${codes.map((c) => `${c.kind} "${c.quote}"`).join(', ')}. ${shape}${viaBot}`,
+      ),
     );
   }
-  const talk = await permissionTalkRefusal(room, conversationId, thread, text, tool);
-  if (talk) return talk;
-  const interim = await interimPostRefusal(room, conversationId, thread, text, tool);
-  if (interim) return interim;
-  const process = await processWordRefusal(room, conversationId, thread, text, tool);
-  if (process) return process;
+  for (const guard of [permissionTalkRefusal, interimPostRefusal, processWordRefusal]) {
+    const out = await guard(room, conversationId, thread, text, tool);
+    if (out && !out.ok) refusals.push(...out.refusals);
+  }
   const filed = await agreedFilingsIn(room.id, thread);
   const verdict = await screenReplyAtDoor(door, {
     projectId: room.projectId,
@@ -139,24 +153,31 @@ export async function screenForThread(
     agreedRecords: filed.map((ref) => ({ kind: 'feedback', ref })),
   });
   const admitted = screened(text, door, verdict);
-  if (admitted?.proof) return { ok: true, value: { text, proof: admitted.proof } };
-  const why = refusalsOf(verdict).map(
-    (r) => `${r.rule}: ${r.why}${r.quote ? ` ("${r.quote}")` : ''} — ${r.shape}`,
-  );
-  await insertAction({
-    roomId: room.id,
-    projectId: room.projectId,
-    conversationId,
-    thread,
-    kind: 'refused',
-    actorKind: 'session',
-    tool,
-    input: { text, door },
-    output: { screen: why },
-  });
-  return no(
-    'SUPPORT_REPLY_REFUSED',
-    '/text',
-    `nothing was posted: ${why.join('; ') || 'the screen refused the reply'}. Rewrite it and reply again.`,
-  );
+  if (refusals.length === 0 && admitted?.proof) {
+    return { ok: true, value: { text, proof: admitted.proof } };
+  }
+  if (!admitted?.proof) {
+    const why = refusalsOf(verdict).map(
+      (r) => `${r.rule}: ${r.why}${r.quote ? ` ("${r.quote}")` : ''} — ${r.shape}`,
+    );
+    await insertAction({
+      roomId: room.id,
+      projectId: room.projectId,
+      conversationId,
+      thread,
+      kind: 'refused',
+      actorKind: 'session',
+      tool,
+      input: { text, door },
+      output: { screen: why },
+    });
+    refusals.push(
+      ...refusalsOfNo(
+        'SUPPORT_REPLY_REFUSED',
+        '/text',
+        `nothing was posted: ${why.join('; ') || 'the screen refused the reply'}. Rewrite it and reply again.`,
+      ),
+    );
+  }
+  return { ok: false, refusals: withHandoff(refusals, await refusedDraftsSince(room.id, thread)) };
 }

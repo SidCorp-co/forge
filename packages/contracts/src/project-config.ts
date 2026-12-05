@@ -97,6 +97,8 @@ const BINDING_TARGET_REFUSAL_CODES = [
 	"WIDGET_SITE_KEY_TAKEN",
 	"SUPPORT_ROOM_NOT_ONE_GROUP",
 	"SUPPORT_ROOM_TWO_KINDS",
+	/** A support or channel-agent block bound without `readers`, which a team room and a users' room read differently (ISS-1602). */
+	"SUPPORT_ROOM_READERS_MISSING",
 	"SUPPORT_GRANT_TARGET_UNKNOWN",
 	/** `owner_mode` granted on a block other than a channel agent's (REQ-77 BC-20). */
 	"SUPPORT_OWNER_MODE_NOT_AGENT",

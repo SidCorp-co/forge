@@ -230,8 +230,8 @@ export async function reply(
       input: { text },
       output: { refusals: mentions.ok ? [] : mentions.refusals },
     });
-    return mentions;
   }
+  // the mention guard's refusal rides with the screen's, so one refusal names every guard (ISS-1602)
   const admitted = await screenForThread(
     room,
     conversationId,
@@ -239,6 +239,8 @@ export async function reply(
     text,
     await doorOf(room, asker.member),
     'reply',
+    null,
+    mentions && !mentions.ok ? mentions.refusals : [],
   );
   if (!admitted.ok) return admitted;
   // a card's words are screened as the reply's are, and scrubbed, before the chat draws them (ISS-1562)

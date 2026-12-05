@@ -136,6 +136,7 @@ export class SupportWorld {
   async bind(
     support: Record<string, unknown> = {
       product: 'Catalog, the shop back office',
+      readers: 'users',
       grants: { abilities: ['read_checkout', 'file_items'] },
     },
   ): Promise<void> {
