@@ -603,5 +603,15 @@
     "file": "support/kept-cases.ts",
     "text": "What was settled before in this project, handed to you first",
     "why": "brief text addressed to the agent: earlier settled answers it reads before reasoning; speaks to no person"
+  },
+  {
+    "file": "support/technical-owes.ts",
+    "text": "What the owner owes in this project, shown because he wrote in its technical thread. Your reply to him is posted in THIS thread",
+    "why": "brief text addressed to the agent: it says where its reply to the owner is posted; speaks to no person and promises nothing (ISS-1603)"
+  },
+  {
+    "file": "support/work-cards.ts",
+    "text": "Tell the person what you found in their terms; how you looked",
+    "why": "card text addressed to the agent: it says what to tell the person after the result exists and what to leave out; speaks to no one before (ISS-1534)"
   }
 ]
