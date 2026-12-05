@@ -79,7 +79,7 @@ describe('ISS-1602: every guard reads each draft and the refusal teaches the pas
     expect(mention?.detail, JSON.stringify(out)).toContain('@channel');
   });
 
-  it('keeps an MR number and an environment variable name for the agent to judge, no regex refusal', async () => {
+  it('leaves an MR number to the agent, and still refuses an environment variable name with its span', async () => {
     let out: Record<string, unknown> = {};
     await w.hear(
       () => chat.say(chat.bob, 'Đã sửa chưa?'),
@@ -92,7 +92,9 @@ describe('ISS-1602: every guard reads each draft and the refusal teaches the pas
       },
     );
     expect(JSON.stringify(refusalsOf(out))).not.toContain('MR or PR number');
-    expect(JSON.stringify(refusalsOf(out))).not.toContain('environment variable name');
+    expect(JSON.stringify(refusalsOf(out))).toContain(
+      'environment variable name \\"VIRTUAL_MACHINES_KEY\\"',
+    );
   });
 });
 

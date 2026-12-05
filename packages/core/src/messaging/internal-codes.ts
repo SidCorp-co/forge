@@ -1,8 +1,8 @@
-// The internal codes no room's reader is shown (ISS-872, ISS-873): an issue key, a commit sha (or a
-// room id, thread id or uuid the same hex rule catches, each named as what it is) or a credential
-// word, and the places nobody can open. A pattern stays only for those (ISS-1602): an MR or PR number
-// and an environment variable's name are taught in the shape a refusal gives and in the room agent's
-// guide, and judged by the agent. One list, read by the support
+// The internal codes no room's reader is shown (ISS-872, ISS-873): an issue key, an environment
+// variable's name, a commit sha (or a room id, thread id or uuid the same hex rule catches, each
+// named as what it is) or a credential word, and the places nobody can open. A pattern stays only for
+// those (ISS-1602): an MR or PR number is taught in the shape a refusal gives and in the room
+// agent's guide, and judged by the agent; a variable's name is a credential's name, so it stays. One list, read by the support
 // session's screen (`support/screen.ts`) and by a chat room agent's question posts
 // (`assistant/chat-room/question-voice.ts`), each refusing by name with the one shape that passes.
 //
@@ -69,6 +69,11 @@ const INTERNAL_CODES: readonly {
   re: RegExp;
   named?: (text: string, at: number, length: number) => string;
 }[] = [
+  // upper snake case with at least one underscore, a wildcard segment included (VIRTUAL_MACHINES_*_KEY)
+  {
+    kind: 'environment variable name',
+    re: /(?<![A-Za-z0-9_])[A-Z][A-Z0-9]*(?:_(?:[A-Z0-9]+|\*))+(?![A-Za-z0-9_])/g,
+  },
   // 7 to 40 lower-case hex holding a letter and a digit: an order number is digits alone
   {
     kind: 'commit sha',

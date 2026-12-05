@@ -182,6 +182,11 @@ describe("ISS-872, ISS-1467: a master's post reaches a users' room in no thread"
 describe("ISS-872: a post into a users' room holding an internal code is refused by name", () => {
   const CASES: [string, string, string][] = [
     ['issue key', 'Lỗi này đã có ở ISS-89.', 'ISS-89'],
+    [
+      'environment variable name',
+      'Thiếu VIRTUAL_MACHINES_*_KEY trên máy.',
+      'VIRTUAL_MACHINES_*_KEY',
+    ],
     ['commit sha', 'Bản sửa là 3971924c4.', '3971924c4'],
     ['credential word', 'Cần đổi token của nhà cung cấp.', 'token'],
     ['credential word', 'Đang làm key rotation.', 'key rotation'],
