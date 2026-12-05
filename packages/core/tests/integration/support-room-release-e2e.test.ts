@@ -36,7 +36,7 @@ let chat: StandInRocketChat;
 let other = '';
 let connectionId = '';
 const binding = { a: '', b: '' };
-const SUPPORT = { product: 'Catalog, the shop back office' };
+const SUPPORT = { product: 'Catalog, the shop back office', readers: 'users' };
 
 interface Held {
   id: string;

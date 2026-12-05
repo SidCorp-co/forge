@@ -100,7 +100,49 @@ export async function screenForThread(
   sharedThread: string | null = null,
   earlier: readonly Refusal[] = [],
 ): Promise<Outcome<{ text: string; proof: ProvenMessage }>> {
-  const refusals: Refusal[] = [...earlier];
+  // Records are written lowest priority first (the reply screen, the guards, the internal codes), so
+  // the last refused record of a draft is its first refusal (`tell-outcome.ts` reads the last one).
+  const filed = await agreedFilingsIn(room.id, thread);
+  const verdict = await screenReplyAtDoor(door, {
+    projectId: room.projectId,
+    segments: [text],
+    toolCalls: [],
+    progress: null,
+    // a filing support.agree made in this thread grounds a reply naming its key (ISS-1235)
+    agreedRecords: filed.map((ref) => ({ kind: 'feedback', ref })),
+  });
+  const admitted = screened(text, door, verdict);
+  const screenRefusals: Refusal[] = [];
+  if (!admitted?.proof) {
+    const why = refusalsOf(verdict).map(
+      (r) => `${r.rule}: ${r.why}${r.quote ? ` ("${r.quote}")` : ''} — ${r.shape}`,
+    );
+    await insertAction({
+      roomId: room.id,
+      projectId: room.projectId,
+      conversationId,
+      thread,
+      kind: 'refused',
+      actorKind: 'session',
+      tool,
+      input: { text, door },
+      output: { screen: why },
+    });
+    screenRefusals.push(
+      ...refusalsOfNo(
+        'SUPPORT_REPLY_REFUSED',
+        '/text',
+        `nothing was posted: ${why.join('; ') || 'the screen refused the reply'}. Rewrite it and reply again.`,
+      ),
+    );
+  }
+  const taken: Refusal[][] = [];
+  for (const guard of [processWordRefusal, interimPostRefusal, permissionTalkRefusal]) {
+    const out = await guard(room, conversationId, thread, text, tool);
+    taken.push(out && !out.ok ? out.refusals : []);
+  }
+  const [process, interim, permission] = taken as [Refusal[], Refusal[], Refusal[]];
+  const codeRefusals: Refusal[] = [];
   const found = internalCodesIn(text, await keyPrefixesFor(room.projectId), webBaseUrl());
   // a box path, a file link and a localhost link open nothing for anyone in a room (ISS-1567): refused
   // wherever the post goes, while the other codes are refused only where the reader may not see them
@@ -131,7 +173,7 @@ export async function screenForThread(
     const shape = onlyPlaces
       ? `${PLACE_WAY_ON}.`
       : `${PLAIN_WORDS_SHAPE}. Codes are shown only in a reply inside the thread of a team member who asked for the detail.${ownCodes}${codes.some((c) => PLACE_KINDS.has(c.kind)) ? ` ${PLACE_WAY_ON}.` : ''}`;
-    refusals.push(
+    codeRefusals.push(
       ...refusalsOfNo(
         'SUPPORT_INTERNAL_CODE',
         '/text',
@@ -139,45 +181,16 @@ export async function screenForThread(
       ),
     );
   }
-  for (const guard of [permissionTalkRefusal, interimPostRefusal, processWordRefusal]) {
-    const out = await guard(room, conversationId, thread, text, tool);
-    if (out && !out.ok) refusals.push(...out.refusals);
-  }
-  const filed = await agreedFilingsIn(room.id, thread);
-  const verdict = await screenReplyAtDoor(door, {
-    projectId: room.projectId,
-    segments: [text],
-    toolCalls: [],
-    progress: null,
-    // a filing support.agree made in this thread grounds a reply naming its key (ISS-1235)
-    agreedRecords: filed.map((ref) => ({ kind: 'feedback', ref })),
-  });
-  const admitted = screened(text, door, verdict);
+  const refusals = [
+    ...earlier,
+    ...codeRefusals,
+    ...permission,
+    ...interim,
+    ...process,
+    ...screenRefusals,
+  ];
   if (refusals.length === 0 && admitted?.proof) {
     return { ok: true, value: { text, proof: admitted.proof } };
-  }
-  if (!admitted?.proof) {
-    const why = refusalsOf(verdict).map(
-      (r) => `${r.rule}: ${r.why}${r.quote ? ` ("${r.quote}")` : ''} — ${r.shape}`,
-    );
-    await insertAction({
-      roomId: room.id,
-      projectId: room.projectId,
-      conversationId,
-      thread,
-      kind: 'refused',
-      actorKind: 'session',
-      tool,
-      input: { text, door },
-      output: { screen: why },
-    });
-    refusals.push(
-      ...refusalsOfNo(
-        'SUPPORT_REPLY_REFUSED',
-        '/text',
-        `nothing was posted: ${why.join('; ') || 'the screen refused the reply'}. Rewrite it and reply again.`,
-      ),
-    );
   }
   return { ok: false, refusals: withHandoff(refusals, await refusedDraftsSince(room.id, thread)) };
 }
