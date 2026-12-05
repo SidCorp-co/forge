@@ -29,7 +29,7 @@ import { limitsOf } from './rules.js';
 import { type SessionDoor, screenForThread } from './screen.js';
 import { replyMarksOf } from './screen-claims.js';
 import { insertAction, type RoomRow } from './store.js';
-import { roomHoldingThread } from './technical-thread-room.js';
+import { roomReadingThread } from './technical-thread-room.js';
 import { actingThread, noteInThread, postInThread, scrubbedForRoom } from './thread.js';
 import { ANSWERED_ELSEWHERE } from './thread-answer.js';
 import { type NamedRequest, resultOwed } from './thread-requests.js';
@@ -47,7 +47,7 @@ export async function readThread(
 ): Promise<
   Outcome<{ id: string | null; role: string; from: string | null; text: string; at: string }[]>
 > {
-  const conversationId = await knownThread(await roomHoldingThread(room, thread), thread);
+  const conversationId = await knownThread(await roomReadingThread(room, thread), thread);
   if (!conversationId) return threadUnknown(thread);
   const lines = await readMessages(conversationId, 60);
   return {

@@ -45,7 +45,7 @@ export function openAsksQuery(rid: string) {
 }
 
 /** The asks posted in a room of the technical channel his reply has not answered yet, oldest first. */
-async function openAsksAt(rid: string): Promise<ActionRow[]> {
+export async function openAsksOf(rid: string): Promise<ActionRow[]> {
   const asks = await openAsksQuery(rid);
   if (asks.length === 0) return [];
   const rows = await db
@@ -82,7 +82,8 @@ export type OwnerAnswerTaken = 'answered' | 'several' | false;
 /**
  * The owner's message in a room of the project's technical channel, `rid`, in thread `thread` (null
  * at top level): the answer to the ask it replies to, or to the one ask waiting where it was written.
- * Where several wait and it replies to none, it answers none, and each asking session is told so.
+ * Where several wait and it replies to none, it answers none, and nothing is written into any asking
+ * room (ISS-1603).
  * `answered` when it was taken as an answer, and the room it was written in keeps it as context
  * alone; `several` when it answered none of the asks waiting, so the room it was written in takes it
  * as any other message, a turn its own agent answers (ISS-1391: a new question of his there was
@@ -96,7 +97,7 @@ export async function settleOwnerAnswer(input: {
   author: { key: string; label: string | null };
 }): Promise<OwnerAnswerTaken> {
   const { rid, thread, message, author } = input;
-  const open = await openAsksAt(rid);
+  const open = await openAsksOf(rid);
   if (open.length === 0) return false;
   // where it was written: the project's thread of the shared room, or the direct message itself
   const here = open.filter((a) => {
@@ -117,8 +118,13 @@ export async function settleOwnerAnswer(input: {
     return line !== null && (line === message.replyTo || line === thread);
   });
   const answering = named.length > 0 ? named : his.length === 1 ? his : [];
+  // he replied to none of several: nothing is written into any asking room (ISS-1603). The message
+  // is his to the technical thread alone, one turn there, which is told what waits on him
+  // (`technical-owes.ts`) and settles the asks his words answer
   if (answering.length === 0) {
-    await tellSeveralWait(rooms, his, message, author);
+    if (here.every((a) => (a.output as AskedAt).channel === 'dm')) {
+      await tellSeveralWait(rooms, his, message, author);
+    }
     return 'several';
   }
   for (const ask of answering) {
@@ -132,7 +138,9 @@ export async function settleOwnerAnswer(input: {
 }
 
 /**
- * The owner wrote where several of the asks wait, replying to none: settled on none by core, since
+ * The owner wrote in a DIRECT MESSAGE where several of the asks wait, replying to none (a direct
+ * message opens no turn of its own, so the asking sessions are the only ones to hear it; a technical
+ * THREAD of the shared room is a turn of its own and copies nothing into a room, ISS-1603): settled on none by core, since
  * one plain "ok" may answer several of them (FB-786). His message is kept on each asking room's
  * record, in its first waiting ask's thread, so its agent may cite it from there (ISS-1347), and each
  * asking session is told which questions wait and how to settle the ones his words answer.

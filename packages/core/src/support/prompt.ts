@@ -30,6 +30,7 @@ import { type MessageRouting, routingSignalsOf } from './routing-signals.js';
 import { stallNoteOf } from './stall.js';
 import type { ActionRow, RoomRow } from './store.js';
 import { recentThreads, threadWritings } from './store.js';
+import { technicalOwesNote } from './technical-owes.js';
 import { SUPPORT_MEMBER_SOURCE, THREAD_BOT_SOURCE } from './thread-context.js';
 import { threadConversation } from './thread-conversation.js';
 
@@ -338,12 +339,36 @@ function withStall(room: RoomRow, rows: readonly ActionRow[], messages: string):
   return `${messages}\n\n${JSON.stringify({ thread: stalled.thread, from: 'forge' })}\n${stalled.note}`;
 }
 
+/**
+ * A turn of the operations room holding a message in a project's own technical thread is shown what
+ * waits on its owner, in that thread's own turn (ISS-1603): the asks and cases are facts for the one
+ * turn that answers there, never a turn of the rooms that asked.
+ */
+async function withOwes(
+  room: RoomRow,
+  rows: readonly ActionRow[],
+  messages: string,
+): Promise<string> {
+  if (room.kind !== 'operations') return messages;
+  const threads = [...new Set(rows.filter((r) => r.actorKind === 'member').map((r) => r.thread))];
+  const notes: string[] = [];
+  for (const thread of threads) {
+    const note = await technicalOwesNote(room, thread);
+    if (note) notes.push(`${JSON.stringify({ thread, from: 'forge' })}\n${note}`);
+  }
+  return notes.length > 0 ? `${messages}\n\n${notes.join('\n\n')}` : messages;
+}
+
 /** A room's messages as its session reads them: a channel agent's with their group and what core read of them. */
 export async function roomMessages(room: RoomRow, rows: readonly ActionRow[]): Promise<string> {
   const roles = await writerRoles(room.projectId, room.rid);
   const routing = await routingSignalsOf(room, rows);
   if (room.kind !== 'agent') {
-    return withStall(room, rows, turnMessages(rows, roles, null, routing));
+    return withStall(
+      room,
+      rows,
+      await withOwes(room, rows, turnMessages(rows, roles, null, routing)),
+    );
   }
   const grants = grantsOf(await supportConfigOf(room));
   const messages = turnMessages(
