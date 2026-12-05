@@ -9,6 +9,16 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.943] - 2026-12-05
+
+Room agents answer in the asking thread, post cards, and report only what they read
+
+### Fixed
+
+- **The room-agent guide now names what the reply guards refuse.** Variable names, shas, box paths, file and localhost links, issue keys and credential words are refused by pattern; only MR or PR numbers are left to the agent.
+- **A master's answer to a keep-moving ask now reaches the thread it came from.** The ask is recorded on its thread, so the answer starts a turn there and the person hears it without writing again.
+- **Two operator log lines in the stranded-answer sweep are allowed in the speech check.** They are read by no one in a room; the speech sweep stays strict for every other text.
+
 ## [0.4.0-dev.942] - 2026-12-05
 
 Room agent guide teaches the read-this-turn rule once, naming its class
