@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.935] - 2026-12-05
+
+Doors page names master-tells and carries recorded room-assistant fixes
+
+### Fixed
+
+- **doors.md lists a room's result under master-tells.** The master-posts card keeps only the team-only report situations; an answer, a release or an owner's need told to a room sit under master-tells and technical-needs.
+
 ## [0.4.0-dev.933] - 2026-12-05
 
 Room agent works one case per turn; release range reads more migration folders
