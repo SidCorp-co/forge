@@ -16,6 +16,7 @@ import { markUntrusted } from '../lib/untrusted-text.js';
 import { consume } from '../outbox/index.js';
 import { recordCaseEvent } from './case-events.js';
 import { deliverWaiting } from './dispatch.js';
+import { RESULT_HAND_IN_PREFIXES } from './reply-investigation.js';
 import { titleWords } from './room-read-words.js';
 import { roomById } from './store.js';
 
@@ -67,7 +68,7 @@ export async function tellCaseAnswer(p: { caseId: string; seq: number }): Promis
     tool: CASE_ANSWER_TOOL,
     input: { note: caseAnswerNote({ id: p.caseId, title: msg.title }, msg.body), case: p.caseId },
     // a redelivered event records the same message once
-    externalId: `case-answer:${p.caseId}:${p.seq}`,
+    externalId: `${RESULT_HAND_IN_PREFIXES.caseAnswer}${p.caseId}:${p.seq}`,
   });
   if (!recorded) return false;
   await deliverWaiting(room.id).catch((err) =>

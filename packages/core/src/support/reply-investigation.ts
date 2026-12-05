@@ -20,6 +20,15 @@ const USER_ROOM_KINDS = ['support', 'agent'] as const;
 /** The tools whose act in a turn is an investigation besides a state read: a case said to a master. */
 const ASKING_TOOLS = ['case_say'] as const;
 
+/**
+ * The `external_id` prefixes of a core `message_in` that hands a master's result into a thread as a
+ * `note`: a followed item's result (`result.ts`, with its `result_told` act) and a case's answer
+ * (`case-answer.ts`, tool `case_answered`). Each is a master's answer handed to the agent, so each
+ * backs the outcome post that follows it, as a master's `ask` or `tell` does. Any other core note
+ * (a reminder, a receipt) is not an answer and backs nothing.
+ */
+export const RESULT_HAND_IN_PREFIXES = { result: 'result:', caseAnswer: 'case-answer:' } as const;
+
 /** The user rooms where an outcome post stood with no investigation behind it over `[since, until)`, by room name. */
 export async function readUninvestigatedOutcomes(
   since: Date,
@@ -31,6 +40,7 @@ export async function readUninvestigatedOutcomes(
     [...STATE_READ_TOOLS, ...ASKING_TOOLS].map((t) => sql`${t}`),
     sql`, `,
   );
+  const handIns = Object.values(RESULT_HAND_IN_PREFIXES).map((p) => sql`${`${p}%`}`);
   const rows = await db
     .select({ room: supportRooms.rid })
     .from(supportActions)
@@ -53,7 +63,8 @@ export async function readUninvestigatedOutcomes(
           select 1 from support_actions m
           where m.room_id = ${supportActions.roomId} and m.thread = ${supportActions.thread}
             and m.kind = 'message_in' and m.actor_kind = 'core'
-            and (m.input->>'ask' is not null or m.input->>'tell' is not null)
+            and (m.input->>'ask' is not null or m.input->>'tell' is not null
+              or (m.input->>'note' is not null and m.external_id like any (array[${sql.join(handIns, sql`, `)}])))
             and m.delivered_at <= ${supportActions.createdAt}
             and m.delivered_at > coalesce((
               select max(p.created_at) from support_actions p

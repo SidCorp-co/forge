@@ -161,4 +161,45 @@ describe('ISS-1535 part B: an outcome post with no investigation is measured and
     const after = await readRoomReplyMetrics(since, until, room?.project_id);
     expect(after.find((m) => m.room === room?.rid)?.uninvestigatedOutcomes).toBe(1);
   });
+
+  it('reads a reply behind a master result handed into its thread as investigated, and one behind any other core note as not', async () => {
+    const thread = await opened('Yêu cầu của tôi đến đâu rồi?');
+    const [room] = await rows<{ id: string; rid: string; project_id: string; session_id: string }>(
+      sql`SELECT id, rid, project_id, session_id FROM support_rooms LIMIT 1`,
+    );
+    const turn = (n: string) => `00000000-0000-4000-8000-00000000010${n}`;
+    const since = new Date(Date.now() - 3_600_000);
+    const until = new Date(Date.now() + 3_600_000);
+    const mine = async () =>
+      (await readRoomReplyMetrics(since, until, room?.project_id)).find((m) => m.room === room?.rid)
+        ?.uninvestigatedOutcomes ?? 0;
+    const handIn = (at: string, externalId: string, input: object, tool?: string) =>
+      db.execute(sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, external_id, delivered_at, created_at)
+        VALUES (${room?.id}::uuid, ${room?.project_id}::uuid, ${thread}, 'message_in', 'core', ${tool ?? null}, ${JSON.stringify(input)}::jsonb, ${externalId}, now() + ${at}::interval, now() + ${at}::interval)`);
+    const reply = (turnId: string, at: string, text: string) =>
+      db.execute(sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, session_id, turn_id, created_at)
+        VALUES (${room?.id}::uuid, ${room?.project_id}::uuid, ${thread}, 'reply', 'session', ${JSON.stringify({ text })}::jsonb, ${room?.session_id}::uuid, ${turnId}::uuid, now() + ${at}::interval)`);
+    const base = await mine();
+    // the live shape: the master's feedback result as a core note, a result_told act, one reply, no other act
+    await handIn('10 seconds', 'result:planted-1', {
+      note: 'Invented result: the item was triaged.',
+    });
+    await db.execute(sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, created_at)
+      VALUES (${room?.id}::uuid, ${room?.project_id}::uuid, ${thread}, 'result_told', 'core', '{}'::jsonb, now() + interval '10 seconds')`);
+    await reply(turn('1'), '11 seconds', 'Invented: it is triaged and filed.');
+    expect(await mine()).toBe(base);
+    // a case answer handed in is a master's answer too
+    await handIn(
+      '20 seconds',
+      'case-answer:planted:1',
+      { note: 'Invented answer.', case: 'c' },
+      'case_answered',
+    );
+    await reply(turn('2'), '21 seconds', 'Invented: the case is answered.');
+    expect(await mine()).toBe(base);
+    // negative: a core note that is neither (a reminder, a receipt) backs no outcome post
+    await handIn('30 seconds', 'other:planted-3', { note: 'Invented reminder.' });
+    await reply(turn('3'), '31 seconds', 'Invented: nothing to add.');
+    expect(await mine()).toBe(base + 1);
+  });
 });

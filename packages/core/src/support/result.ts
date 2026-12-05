@@ -13,6 +13,7 @@ import { consume } from '../outbox/index.js';
 import { recordCaseEvent } from './case-events.js';
 import { handOnRooms } from './dispatch.js';
 import { tellProjectPromises } from './promise-watch.js';
+import { RESULT_HAND_IN_PREFIXES } from './reply-investigation.js';
 import { resultNote } from './rules.js';
 import {
   advanceLink,
@@ -82,7 +83,7 @@ export async function tellProjectResults(projectId: string, handOn?: Set<string>
       kind: 'message_in',
       actorKind: 'core',
       input: { note },
-      externalId: `result:${link.feedbackId}`,
+      externalId: `${RESULT_HAND_IN_PREFIXES.result}${link.feedbackId}`,
       feedbackId: link.feedbackId,
     });
     await insertAction({
