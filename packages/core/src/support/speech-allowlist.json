@@ -623,5 +623,15 @@
     "file": "support/owner-wait-surface.ts",
     "text": "support: a wait on the owner was not handed on",
     "why": "an operator log line, read by no person in a room; reports that a hand-over failed (ISS-1609)"
+  },
+  {
+    "file": "support/case-answer-sweep.ts",
+    "text": "support: a stranded case answer was not handed on",
+    "why": "an operator log line, read by no person in a room; reports that a stranded case answer's hand-over failed (ISS-1609)"
+  },
+  {
+    "file": "support/case-answer-sweep.ts",
+    "text": "support: stranded case answers handed to their threads",
+    "why": "an operator log line, read by no person in a room; counts the answers the sweep handed on (ISS-1609)"
   }
 ]
