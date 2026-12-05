@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.944] - 2026-12-05
+
+Room agents answer in their thread, follow reply guards, file feedback, and post cards
+
+### Fixed
+
+- **The reply card no longer says an MR number is refused.** No guard reads one, and the room-agent guide already says so; the card now lists only the issue key, variable name, sha and credential word the guard refuses.
+
 ## [0.4.0-dev.943] - 2026-12-05
 
 Room agents answer in the asking thread, post cards, and report only what they read
