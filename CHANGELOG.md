@@ -9,6 +9,29 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.938] - 2026-12-05
+
+Room agents answer owners fully, read their rooms, and post cards
+
+### Added
+
+- **A room agent can now search and read its own project's other bound rooms and cases.** support.search takes `in: rooms | cases`, support.thread a `room` and `lines`; another project is refused by name.
+
+### Fixed
+
+- **A room agent asked for an act it does not hold, such as joining a room, now reads that it sends the ask in a case and says so in that same reply.** It no longer answers something else.
+- **A room's message cap is now 30 a minute per person, counted by when each message was written.** Binding a busy room no longer trips it, owners, admins and deciders are never counted, and the limit line names the person.
+- **A refused room reply now teaches the post that passes.** One refusal names every guard a draft tripped, with its quoted words; a third refused draft hands off through the case door. A bind without readers is refused by name.
+- **A message in a project's technical thread now opens one turn, in that thread.** It is no longer copied into every bound users' room; the turn is told what waits on the owner.
+- **A support room's agent now runs on one pinned model.** Before, the box default answered. The room's turn record names the model the session started on.
+- **A master's answer to a room agent's case now starts a turn in the thread that asked.** The person no longer has to write again to hear it; a running turn takes it instead of a second one.
+- **A room agent reads a case's title in a search result or an answer note in plain words.** A title that names an internal hand now reads as "a case".
+- **A room agent now investigates the owner's and the technical thread's direct questions in full and answers once with the outcome.** Its reaction only acknowledges, and the post budget never leaves such a question unanswered.
+- **A wait on the owner reaches his technical thread within minutes, once per wait.** Before, only the morning reminder showed it. A message that replies to no ask no longer settles a single waiting ask.
+- **A master answer given before the hand-over existed now reaches its asking thread.** A sweep at boot and every five minutes wakes that thread's agent with it, once per case, unless the agent already took a turn.
+- **A master's answer that left its case open now reaches the asking thread.** The sweep skipped it, and stood down for any reply in the thread; now only the agent's own say in that case holds it back.
+- **A room agent now states an MR's status, a test review's gaps, a completion time or a count only from what it read or ran this turn.** It says what it did not read.
+
 ## [0.4.0-dev.937] - 2026-12-05
 
 Room agents answer in user terms, show cards, and file feedback on complaints
