@@ -4537,6 +4537,13 @@
       "when": 1844467200000,
       "tag": "0712_a_master_pass_records_the_model_tier_it_ran_on",
       "breakpoints": true
+    },
+    {
+      "idx": 713,
+      "version": "7",
+      "when": 1844553600000,
+      "tag": "0713_a_live_criterion_is_a_watch_on_the_issue",
+      "breakpoints": true
     }
   ]
 }

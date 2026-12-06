@@ -115,8 +115,8 @@ async function heldKey(client: ReturnType<typeof buildClient>, target: CoolifyTa
 }
 
 /**
- * One outbound delivery per env write, written before the call and closed after it, as a deploy,
- * cancel and rollback are. It names the key, the application and the actor; no value, and on a
+ * One outbound delivery per env write, written before the call and closed after it, as a deploy
+ * and a cancel are. It names the key, the application and the actor; no value, and on a
  * failure Coolify's status and route, never its answer body.
  */
 async function audited(

@@ -602,7 +602,6 @@ export type InboundRefusalCode = Extract<
 /** The rules the Coolify commands refuse by name, in the one refusal envelope. */
 export const COOLIFY_REFUSAL_CODES = [
 	"COOLIFY_REFUSED",
-	"COOLIFY_ROLLBACK_IMAGE_UNLISTED",
 	"COOLIFY_INTEGRATION_UNRESOLVED",
 	"COOLIFY_TARGET_UNRESOLVED",
 	"COOLIFY_DEPLOYMENT_UNNAMED",

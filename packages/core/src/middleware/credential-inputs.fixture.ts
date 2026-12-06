@@ -130,6 +130,8 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:alerts field:query:job`,
   'a Google Sheet a person linked and the range read of it, read through core’s service account, never a credential (ISS-1575)': words`
     field:json:link field:json:range field:json:spreadsheetId field:json:tab`,
+  'the regular expressions a watch on an issue matches against what Forge already logs, never a credential (ISS-1638)': words`
+    field:json:badPattern field:json:expectedPattern`,
   [ROW_KEYS]: words`
     param:bindingId param:fb param:file param:id param:projectId param:provider param:questionId param:slug param:target
     param:templateId param:version query:projectId

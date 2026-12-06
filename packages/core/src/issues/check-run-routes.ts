@@ -14,12 +14,15 @@ import { strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnResolved } from '../permissions/index.js';
 import { issueChecksOf, recordChecks } from './check-runs.js';
 import { heldIssue, ISSUE_PROJECT, resolveIssueRouteRef } from './issue-route-ref.js';
+import { issueWatchRoutes } from './watches/watch-routes.js';
 
 const issueParam = z.object({ id: z.string().trim().min(1).max(200) });
 const scopeQuery = z.object({ projectId: z.uuid().optional() });
 
 export const issueCheckRunRoutes = new Hono<{ Variables: AuthVars }>();
 issueCheckRunRoutes.use('/:id/checks', requireAuth(), assertEmailVerified());
+// an issue's watches are mounted beside its checks (`watches/watch-routes.ts`, ISS-1638)
+issueCheckRunRoutes.route('/', issueWatchRoutes);
 
 /** GET /api/issues/:id/checks — every check recorded on the issue, and the time spent on each kind. */
 issueCheckRunRoutes.get(

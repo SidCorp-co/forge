@@ -182,11 +182,12 @@ export const UNCARDED_DOORS: Readonly<Record<keyof typeof UNCARDED_WHY, readonly
     'POST /api/projects/:id/support/secrets/requests/:ask/write-url',
     'DELETE /api/projects/:id/testing-profiles/:profileId',
     'PATCH /api/projects/:id/workflows/:workflow/comments/:comment',
+    // ISS-1638: the refusal that holds a close names this door, and `GET` lists the watches with their outcomes
+    'POST /api/issues/:id/watches',
     'POST /api/projects/:projectId/integrations/:id/confirm-prod-deploy',
     'POST /api/projects/:projectId/integrations/:id/rotate-secret',
     'POST /api/projects/:projectId/integrations/:id/test',
     'POST /api/projects/:projectId/integrations/coolify/applications',
-    'POST /api/projects/:projectId/integrations/coolify/rollback',
     'POST /api/projects/:projectId/integrations/github/connect',
     'POST /api/projects/:projectId/integrations/rocketchat/connection-rooms',
     'POST /api/projects/:projectId/integrations/rocketchat/rooms',

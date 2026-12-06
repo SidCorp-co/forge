@@ -468,18 +468,4 @@ describe('BC-13: a failed deploy raises a yolo project, and only a person lowers
     expect(lowered.raised).toBeNull();
     expect(lowered.changes[0]).toMatchObject({ profileTo: 'yolo', actorKind: 'agent' });
   });
-
-  it('a rolled-back release raises it too; a standard project is left as it is', async () => {
-    await failedDeploy();
-    expect((await gatesOf()).changes).toEqual([]);
-
-    expect((await setGates(owner, { profile: 'yolo' })).status).toBe(200);
-    await raiseOnIncident({
-      projectId,
-      cause: 'release_reverted',
-      ref: 'rollback of production to abc1234',
-      why: 'target production was rolled back',
-    });
-    expect((await gatesOf()).raised).toMatchObject({ cause: 'release_reverted' });
-  });
 });

@@ -30,11 +30,6 @@ export function releaseBranches(path: ReleasePath): ReleaseBranches {
   };
 }
 
-export type ReleaseRollback =
-  | { kind: 'manual'; text: string }
-  | { kind: 'coolify-image' }
-  | { kind: 'unrepresentable'; text: string };
-
 /** Where a channel's probes came from: the production environment's `verification.runtime`.
  *  `declared-unusable` is a declared probe a release cannot compare with the commit it ships,
  *  which `none` would make indistinguishable from declaring nothing (ISS-1286). */
@@ -59,8 +54,6 @@ export interface ReleaseChannel {
   /** How the kernel proves the deploy landed. `null` → nothing is proven. */
   verify: VerifyConfig | null;
   verifySource: VerifySource;
-  /** How this project gets back, or `null` when it declares no way. */
-  rollback: ReleaseRollback | null;
 }
 
 /** What a run may carry on its record: `recorded` where its agent's record is the release

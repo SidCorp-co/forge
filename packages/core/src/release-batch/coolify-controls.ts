@@ -1,11 +1,11 @@
 /**
- * ISS-925 — the Coolify controls beside `deploy`: stopping one, undoing one,
- * and knowing which application a target actually is.
+ * ISS-925 — the Coolify controls beside `deploy`: stopping one and knowing which application a
+ * target actually is.
  *
- * Forge reached 4 of Coolify's operations, and the three gaps that cost an
- * operator most were all reachable: a build that is making the wrong thing ran
- * to completion, a rollback was a paragraph somebody read under pressure, and a
- * deploy target was a uuid transcribed out of another browser tab.
+ * Forge reached 4 of Coolify's operations, and the gaps that cost an
+ * operator most were reachable: a build that is making the wrong thing ran
+ * to completion, and a deploy target was a uuid transcribed out of another browser tab. A release
+ * repairs forward (ISS-1638): no control here undoes a deploy.
  *
  * These live beside `commands.ts` rather than inside it because that module is
  * the deploy path and has its own size budget; both are called by the REST
@@ -19,7 +19,6 @@ import {
   CoolifyApiError,
   type CoolifyApplicationSummary,
   type CoolifyConfig,
-  type CoolifyRollbackImage,
   type CoolifySecrets,
   type CoolifyTarget,
   summarizeApplication,
@@ -37,7 +36,6 @@ import {
   resolveIntegrationRow,
 } from './coolify-commands.js';
 import { enqueueCoolifyConfirm } from './coolify-confirm.js';
-import { raiseOnIncident } from './gate-raise.js';
 import { liveActionNeedsHumanConfirm } from './release-coolify.js';
 
 /** A bound target with the identity Coolify reports for it. */
@@ -46,14 +44,6 @@ interface CoolifyTargetIdentity extends CoolifyApplicationSummary {
   label: string;
   /** `false` when Coolify does not list this `resourceUuid` at all. */
   found: boolean;
-}
-
-interface CoolifyRollbackImagesResult {
-  integrationId: string;
-  resourceUuid: string;
-  targetLabel: string;
-  current: string | null;
-  images: { tag: string; createdAt: string | null; isCurrent: boolean }[];
 }
 
 interface CoolifyControlOutcome {
@@ -105,8 +95,8 @@ function targetsOf(row: CoolifyIntegrationRow): CoolifyTarget[] {
 
 /**
  * The one target the caller means: an explicit `resourceUuid`, else the sole
- * target. Several targets and no name is ambiguous — a rollback picked for the
- * caller is a rollback of the wrong application.
+ * target. Several targets and no name is ambiguous — an application picked for the
+ * caller is the wrong application.
  */
 export function requireTarget(row: CoolifyIntegrationRow, resourceUuid?: string): CoolifyTarget {
   const targets = targetsOf(row);
@@ -170,111 +160,6 @@ export async function resolveCoolifyTargets(input: {
   };
 }
 
-export async function listCoolifyRollbackImages(input: {
-  projectId: string;
-  integrationId?: string | undefined;
-  resourceUuid?: string | undefined;
-}): Promise<CoolifyRollbackImagesResult> {
-  const row = await requireIntegration(input);
-  const target = requireTarget(row, input.resourceUuid);
-  const ctx = buildContextFromBinding<CoolifyConfig, CoolifySecrets>(row.pair);
-  const res = await buildClient(ctx).listRollbackImages(target.resourceUuid);
-  return {
-    integrationId: row.id,
-    resourceUuid: target.resourceUuid,
-    targetLabel: target.label,
-    current: res.current ?? null,
-    images: (res.images ?? [])
-      .filter((i): i is CoolifyRollbackImage & { tag: string } => typeof i.tag === 'string')
-      .map((i) => ({
-        tag: i.tag,
-        createdAt: i.created_at ?? null,
-        isCurrent: i.is_current === true,
-      })),
-  };
-}
-
-/**
- * The issue's business rule, enforced here because Coolify does not enforce it:
- * a rollback target Coolify no longer lists is refused BY NAME.
- */
-function assertRollbackTagListed(
-  images: { tag: string }[],
-  commit: string,
-  targetLabel: string,
-): void {
-  if (images.length === 0) {
-    throw refuseCoolify(
-      'COOLIFY_ROLLBACK_IMAGE_UNLISTED',
-      `Coolify listed no rollback images for ${targetLabel}, so "${commit}" cannot be confirmed to exist — refusing. An empty list also means the application's server was unreachable; check it before rolling back.`,
-    );
-  }
-  if (images.some((i) => i.tag === commit)) return;
-  throw refuseCoolify(
-    'COOLIFY_ROLLBACK_IMAGE_UNLISTED',
-    `rollback image "${commit}" is not listed by Coolify for ${targetLabel} — refusing. Coolify lists: ${images.map((i) => i.tag).join(', ')}`,
-  );
-}
-
-/**
- * Roll one target back to an image Coolify still lists. Audited and polled the
- * way a deploy is: an outbound delivery, then a `coolify.confirm` job on the
- * `deployment_uuid` Coolify hands back.
- */
-export async function runCoolifyRollback(input: {
-  projectId: string;
-  integrationId?: string | undefined;
-  resourceUuid?: string | undefined;
-  commit: string;
-}): Promise<CoolifyControlOutcome> {
-  const row = await requireIntegration(input);
-  const target = requireTarget(row, input.resourceUuid);
-  if (await liveActionNeedsHumanConfirm(input.projectId, row.pair.binding)) {
-    return pendingProd(row.id, 'rollback');
-  }
-
-  const listed = await listCoolifyRollbackImages({
-    projectId: input.projectId,
-    integrationId: row.id,
-    resourceUuid: target.resourceUuid,
-  });
-  assertRollbackTagListed(listed.images, input.commit, target.label);
-
-  const ctx = buildContextFromBinding<CoolifyConfig, CoolifySecrets>(row.pair);
-  const outcome = await performControl({
-    row,
-    eventName: 'deploy.rollback.requested',
-    payload: {
-      targetId: target.id,
-      targetLabel: target.label,
-      resourceUuid: target.resourceUuid,
-      commit: input.commit,
-    },
-    targetLabel: `${target.label} rollback`,
-    call: async () => {
-      const res = await buildClient(ctx).rollbackApplication({
-        resourceUuid: target.resourceUuid,
-        commit: input.commit,
-      });
-      if (!res.deployment_uuid) {
-        throw new Error(
-          `coolify rollback: accepted but queued nothing (${res.message ?? 'no message'}) — nothing was rolled back`,
-        );
-      }
-      return { deploymentUuid: res.deployment_uuid, detail: res.message };
-    },
-  });
-  if (outcome.performed) {
-    await raiseOnIncident({
-      projectId: input.projectId,
-      cause: 'release_reverted',
-      ref: `rollback of ${target.label} to ${input.commit}`,
-      why: `target \`${target.label}\` was rolled back to ${input.commit} (deployment ${outcome.deploymentUuid})`,
-    });
-  }
-  return outcome;
-}
-
 /**
  * Cancel a deployment this integration started. Nothing new confirms it:
  * Coolify reports `cancelled-by-user`, which `confirm.ts` already classifies as
@@ -328,7 +213,7 @@ function pendingProd(integrationId: string, action: string): CoolifyControlOutco
 
 /**
  * One outbound delivery per control action, written before the call and closed
- * after it, so cancel and rollback appear in the audit log the same way a
+ * after it, so a cancel appears in the audit log the same way a
  * deploy does rather than being the two actions nothing recorded.
  */
 async function performControl(args: {

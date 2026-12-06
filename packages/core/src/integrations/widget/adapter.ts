@@ -81,7 +81,6 @@ export const widgetIntegration = declareIntegration<WidgetConfig, WidgetSecrets>
     liveConfirmGate: false,
     hasDeliveryLog: false,
     multiBinding: true,
-    structuredRollback: false,
     agentPath: { kind: 'none' },
   },
   schemas: {

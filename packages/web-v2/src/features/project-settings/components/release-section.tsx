@@ -34,8 +34,6 @@ const KNOWLEDGE_GAPS: Partial<Record<Gap, { name: ProductCopyKey; placeholder: P
 const FIELD_GAPS: Partial<Record<Gap, { why: ProductCopyKey; act: ProductCopyKey; section: "delivery" | "connections"; anchor: string }>> = {
 	"release-target": { why: "settings.project.release.gap.releaseTarget", act: "settings.project.release.gap.toEnvironments", section: "delivery", anchor: "environments" },
 	"verify-probes": { why: "settings.project.release.gap.verifyProbes", act: "settings.project.release.gap.toProbes", section: "delivery", anchor: "environments" },
-	rollback: { why: "settings.project.release.gap.rollback", act: "settings.project.release.gap.toConnection", section: "connections", anchor: "integrations" },
-	"rollback-prose": { why: "settings.project.release.gap.rollbackProse", act: "settings.project.release.gap.toConnection", section: "connections", anchor: "integrations" },
 };
 
 function stateLine(r: ReleaseReadiness, t: Copy): string {
@@ -120,9 +118,6 @@ function ChannelDetails({ r }: { r: ReleaseReadiness }) {
 		<dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-3">
 			<Fact label={t("settings.project.release.fact.runner")}>
 				{!r.channelsRead ? unread : r.releaseRunnerLabel ? <span className="font-mono">{r.releaseRunnerLabel}</span> : t("settings.project.release.fact.anyRunner")}
-			</Fact>
-			<Fact label={t("settings.project.release.fact.rollback")}>
-				{!r.channelsRead ? unread : t(`settings.project.release.fact.rollbackMode.${r.rollbackMode ?? "none"}` as ProductCopyKey)}
 			</Fact>
 			<Fact label={t("settings.project.release.fact.proof")}>
 				{!r.channelsRead ? unread : r.hasVerify ? t("settings.project.release.fact.probe") : t("settings.project.release.fact.recordOnly")}

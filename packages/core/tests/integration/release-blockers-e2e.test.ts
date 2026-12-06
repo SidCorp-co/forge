@@ -68,7 +68,6 @@ async function seed(
     projectId: project.id,
     ownerId: user.id,
     config: over.bindingConfig ?? { releaseRunnerLabel: LABEL },
-    connectionConfig: { rollback: { mode: 'coolify-image' } },
     deploysFrom: 'production',
     probes: over.probes ?? 'source',
   });

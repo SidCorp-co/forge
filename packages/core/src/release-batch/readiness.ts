@@ -11,7 +11,7 @@ import {
   releaseBlockerSentence,
 } from './blockers.js';
 import { releaseRunnerLabelOf } from './channel.js';
-import type { ReleaseRollback, VerifySource } from './plan.js';
+import type { VerifySource } from './plan.js';
 import { waitingIssueIds } from './queries.js';
 import { gateViews } from './release-gates.js';
 import { readReleaseOwes } from './release-owes.js';
@@ -47,16 +47,12 @@ interface ReleaseReadiness {
   /** The production deploy binding's provider; empty when the project is not gated. */
   providers: string[];
   releaseRunnerLabel: string | null;
-  /** Verbatim rollback declaration; `null` when the channel performs it or none is declared. */
-  rollback: string | null;
-  /** How the declaration was read. `null` means abort-and-comment on failure. */
-  rollbackMode: ReleaseRollback['kind'] | null;
   hasVerify: boolean;
   /** Where the production environment's probes came from, in the same order as `providers`. */
   verifySources: VerifySource[];
   /** False where the declaration could not be READ: nothing here is then a reading. */
   declarationRead: boolean;
-  /** The same, for `providers`, the rollback, `hasVerify` and the label. */
+  /** The same, for `providers`, `hasVerify` and the label. */
   channelsRead: boolean;
   /** Everything still undeclared. Empty means settings has nothing to say. */
   gaps: ReleaseGapKey[];
@@ -94,7 +90,6 @@ export async function loadReleaseReadiness(projectId: string): Promise<ReleaseRe
   const held = await guarded('knowledge', blockers, () => selectAllSlugsFromKnowledge(projectId));
 
   const gaps = declarationGaps({ decl, channels: report.channels, row, held });
-  const first = channels[0] ?? null;
   const releaseRunnerLabel = releaseRunnerLabelOf(channels);
 
   const gated = decl?.kind === 'gated' ? decl : null;
@@ -118,8 +113,6 @@ export async function loadReleaseReadiness(projectId: string): Promise<ReleaseRe
     targetUndeclaredReason: decl?.kind === 'undeclared-target' ? decl.reason : null,
     providers: channels.map((c) => c.provider),
     releaseRunnerLabel,
-    rollback: first?.rollback && 'text' in first.rollback ? first.rollback.text : null,
-    rollbackMode: first?.rollback?.kind ?? null,
     hasVerify: channels.length > 0 && channels.every((c) => c.verify !== null),
     verifySources: channels.map((c) => c.verifySource),
     gaps,
@@ -179,8 +172,5 @@ function declarationGaps(input: GapInput): ReleaseGapKey[] {
   if (decl?.kind !== 'gated' || channels === null) return gaps;
 
   if (channels.some((c) => !c.verify)) gaps.push('verify-probes');
-  if (channels.some((c) => !c.rollback)) gaps.push('rollback');
-  else if (channels.some((c) => c.rollback?.kind === 'unrepresentable'))
-    gaps.push('rollback-prose');
   return gaps;
 }

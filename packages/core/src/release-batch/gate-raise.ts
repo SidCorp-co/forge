@@ -1,7 +1,7 @@
-// REQ-76 BC-13: a failed deploy or a rolled-back release on a yolo project raises it to standard
+// REQ-76 BC-13: a failed deploy on a yolo project raises it to standard
 // (`project-config/gates.ts:raiseAfterIncident`), and only a person lowers it again. Asked from the
-// two places a release goes wrong: the deploy settlement that fails a run, and a rollback Coolify
-// accepted. Any other profile is left as it is.
+// deploy settlement that fails a run (ISS-1638: nothing rolls a release back any more). Any other
+// profile is left as it is.
 
 import { eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -11,7 +11,7 @@ import { raiseAfterIncident } from '../project-config/index.js';
 
 export async function raiseOnIncident(input: {
   projectId: string;
-  cause: 'deploy_failed' | 'release_reverted';
+  cause: 'deploy_failed';
   ref: string;
   why: string;
 }): Promise<void> {
@@ -29,7 +29,7 @@ export async function raiseOnIncident(input: {
 /** The run's project, for a settlement that knows only the run. */
 export async function raiseOnRunIncident(
   runId: string,
-  cause: 'deploy_failed' | 'release_reverted',
+  cause: 'deploy_failed',
   why: string,
 ): Promise<void> {
   const [run] = await db

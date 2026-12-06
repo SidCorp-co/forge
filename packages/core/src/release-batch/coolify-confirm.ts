@@ -29,6 +29,7 @@ import { boss } from '../queue/boss.js';
 import { INTEGRATIONS_QUEUE_NAME } from '../queue/names.js';
 import { resolveReleaseChannels } from './channel.js';
 import { enqueueCoolifyHealthGate, healthGateFor } from './coolify-health-gate.js';
+import { openDeployBreakHotfixForRun } from './deploy-break-hotfix.js';
 import { raiseOnRunIncident } from './gate-raise.js';
 import { recordObservedShippedCommit } from './shipped-commit.js';
 import { deploymentConfirms, readLiveState } from './verify.js';
@@ -353,9 +354,21 @@ export async function applyDeploySettlement(
       'deploy_failed',
       `deploy of target \`${data.targetLabel}\` (deployment ${data.deploymentUuid}) failed: ${why}`,
     );
+    // the break is repaired forward by an urgent hotfix issue (ISS-1638); where it cannot be filed
+    // the run still settles failed, and its failure says so, never silently
+    const hotfix = await openDeployBreakHotfixForRun(data.runId, data.targetLabel, why).then(
+      () => '',
+      (err: unknown) => {
+        logger.error(
+          { err, runId: data.runId },
+          'coolify confirm: the deploy-break hotfix was not opened',
+        );
+        return ` Its urgent hotfix issue could not be opened: ${err instanceof Error ? err.message : String(err)}`;
+      },
+    );
     await closeRun(data.runId, 'failed', {
       code: 'deploy_failed',
-      detail: `deploy of target \`${data.targetLabel}\` (deployment ${data.deploymentUuid}) failed: ${why}`,
+      detail: `deploy of target \`${data.targetLabel}\` (deployment ${data.deploymentUuid}) failed: ${why}${hotfix}`,
     });
     return { settled: 'failed', closedRun: 'failed', detail: why };
   }

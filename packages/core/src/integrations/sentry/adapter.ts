@@ -95,7 +95,6 @@ export const sentryIntegration = declareIntegration<SentryConfig, SentrySecrets>
     liveConfirmGate: false,
     hasDeliveryLog: true,
     multiBinding: false,
-    structuredRollback: false,
     agentPath: {
       kind: 'direct-mcp',
       egressSurface: 'integration.credential',

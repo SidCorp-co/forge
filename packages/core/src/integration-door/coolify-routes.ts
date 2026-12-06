@@ -43,12 +43,10 @@ import {
   coolifyDeliveryStatus,
   listApplicationsForIntegration,
   listCoolifyIntegrations,
-  listCoolifyRollbackImages,
   refuseCoolify,
   resolveCoolifyTargets,
   runCoolifyCancel,
   runCoolifyDeploy,
-  runCoolifyRollback,
 } from '../release-batch/index.js';
 import { coolifyRefusal, given } from './coolify-access.js';
 import { registerCoolifyEnvRoutes } from './coolify-env-routes.js';
@@ -78,14 +76,6 @@ const cancelBodySchema = z
   })
   .strict();
 
-const rollbackBodySchema = z
-  .object({
-    integrationId: z.uuid().optional(),
-    resourceUuid: z.string().min(1).max(200).optional(),
-    commit: z.string().min(1).max(200),
-  })
-  .strict();
-
 const applicationsBodySchema = z.union([
   z.object({ integrationId: z.uuid() }).strict(),
   z.object({ baseUrl: z.string().url().max(500), apiToken: z.string().min(8).max(2000) }).strict(),
@@ -111,11 +101,6 @@ const runtimeLogsQuerySchema = z
     lines: linesSchema,
   })
   .strict();
-
-const rollbackImagesQuerySchema = z.object({
-  integrationId: z.string().optional(),
-  resourceUuid: z.string().optional(),
-});
 
 // Membership is refused before the input is read, so a stranger learns nothing from a 400.
 const projectMember = requiresOnParam('project.read', 'projectId');
@@ -157,7 +142,7 @@ export function registerCoolifyDeployRoutes(routes: Routes): void {
   registerSetupRoutes(routes);
 }
 
-/** Deploy, cancel and roll back, the env door, and the reads that show where they stand. */
+/** Deploy and cancel, the env door, and the reads that show where they stand. */
 function registerCommandRoutes(routes: Routes): void {
   registerLogRoutes(routes);
   registerCoolifyEnvRoutes(routes, answer);
@@ -198,30 +183,6 @@ function registerCommandRoutes(routes: Routes): void {
     (c) =>
       answer(c, () =>
         runCoolifyCancel({ projectId: c.req.param('projectId'), ...c.req.valid('json') }),
-      ),
-  );
-  routes.get(
-    '/:projectId/integrations/coolify/rollback-images',
-    projectMember,
-    zValidator('query', rollbackImagesQuerySchema),
-    (c) => {
-      const { integrationId, resourceUuid } = c.req.valid('query');
-      const projectId = c.req.param('projectId');
-      return answer(c, () =>
-        listCoolifyRollbackImages({
-          projectId,
-          ...given({ integrationId, resourceUuid }),
-        }),
-      );
-    },
-  );
-  routes.post(
-    '/:projectId/integrations/coolify/rollback',
-    coolifyRun,
-    zValidator('json', rollbackBodySchema),
-    (c) =>
-      answer(c, () =>
-        runCoolifyRollback({ projectId: c.req.param('projectId'), ...c.req.valid('json') }),
       ),
   );
 }

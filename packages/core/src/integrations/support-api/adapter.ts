@@ -93,7 +93,6 @@ export const supportApiIntegration = declareIntegration<SupportApiConfig, Suppor
     liveConfirmGate: false,
     hasDeliveryLog: false,
     multiBinding: true,
-    structuredRollback: false,
     agentPath: { kind: 'none' },
   },
   schemas: {

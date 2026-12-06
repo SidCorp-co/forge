@@ -112,7 +112,6 @@ export const rocketchatIntegration = declareIntegration<RocketChatConfig, Rocket
     liveConfirmGate: false,
     hasDeliveryLog: false,
     multiBinding: false,
-    structuredRollback: false,
     agentPath: { kind: 'none' },
   },
   schemas: {

@@ -395,9 +395,6 @@ export const coolifyIntegration = declareIntegration<CoolifyConfig, CoolifySecre
     liveConfirmGate: true,
     hasDeliveryLog: true,
     multiBinding: false,
-    // Coolify's API has a rollback endpoint, so a rollback here is an ACTION and not a note for a
-    // human — which is why the release batch refuses free text on a coolify channel.
-    structuredRollback: true,
     agentPath: {
       kind: 'permission',
       routes: ['/api/projects/:id/integrations/coolify'],

@@ -25,38 +25,6 @@ const coolifyTargetSchema = z
     ...(t.healthUrl ? { healthUrl: t.healthUrl } : {}),
   }));
 
-const COOLIFY_ROLLBACK_MODE = 'coolify-image' as const;
-
-const COOLIFY_ROLLBACK_PROSE_REFUSAL =
-  'rollback on a Coolify binding is an action, not a paragraph: Coolify exposes `GET /applications/{uuid}/rollback-images` and `POST /applications/{uuid}/rollback`, and Forge performs them. Send {"mode":"coolify-image"}. Free text is kept only for channels whose API cannot express a rollback (ISS-925).';
-
-/**
- * The Coolify override of `releaseChannelFields.rollback`. Written as a hand rolled refinement
- * rather than a zod object so the refusal of the OLD prose value is a sentence naming the
- * replacement, not `expected object, received string`.
- */
-const coolifyRollbackSchema = z
-  .unknown()
-  .superRefine((value, ctx) => {
-    if (value === undefined || value === null) return;
-    if (typeof value === 'string') {
-      ctx.addIssue({ code: 'custom', message: COOLIFY_ROLLBACK_PROSE_REFUSAL });
-      return;
-    }
-    const ok =
-      typeof value === 'object' &&
-      Object.keys(value).length === 1 &&
-      (value as { mode?: unknown }).mode === COOLIFY_ROLLBACK_MODE;
-    if (!ok) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'rollback must be exactly {"mode":"coolify-image"}',
-      });
-    }
-  })
-  .transform((value) => value as { mode: typeof COOLIFY_ROLLBACK_MODE } | undefined)
-  .optional();
-
 const TARGETS_ON_CONNECTION =
   "a Coolify connection carries no deploy target: the application a project deploys is its binding's (`PUT /api/projects/:id/bindings/:bindingId` with `target.applications`). Send this connection config without `targets`.";
 
@@ -67,7 +35,6 @@ export const coolifyConnectionConfigSchema = z.object({
   baseUrl: coolifyBaseUrl,
   targets: z.never({ error: TARGETS_ON_CONNECTION }).optional(),
   ...releaseChannelFields,
-  rollback: coolifyRollbackSchema,
 });
 
 export const coolifyConnectionPatchConfigSchema = coolifyConnectionConfigSchema.partial();
@@ -92,7 +59,6 @@ export const coolifyConfigSchema = z.object({
       }
     }),
   ...releaseChannelFields,
-  rollback: coolifyRollbackSchema,
 });
 
 export const coolifySecretsSchema = z.object({

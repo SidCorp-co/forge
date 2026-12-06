@@ -209,7 +209,6 @@ export const googleIntegration = declareIntegration<GoogleConfig, GoogleSecrets>
     liveConfirmGate: false,
     hasDeliveryLog: false,
     multiBinding: false,
-    structuredRollback: false,
     agentPath: {
       kind: 'core-mediated',
       routes: ['/api/projects/:id/integrations/google/sheet-reads'],

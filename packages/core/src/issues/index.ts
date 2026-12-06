@@ -357,6 +357,7 @@ export {
   waitingForReleaseSql,
 } from './waiting-for-release.js';
 export { waitingIssueIds } from './waiting-roster.js';
+export { settleWatches, unwitnessedWatchLine } from './watches/watch-settle.js';
 export {
   type Carriage,
   type ChangedPaths,

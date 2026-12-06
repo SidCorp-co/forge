@@ -103,7 +103,7 @@ const EXEC = ["assistant.exec"] as const;
 const ENV = ["env.manage"] as const;
 
 /**
- * Lower a gate profile Forge raised after a failed deploy or a rollback (REQ-76 BC-13; REQ-12 BC-20,
+ * Lower a gate profile Forge raised after a failed deploy (REQ-76 BC-13; REQ-12 BC-20,
  * ISS-823): a permission, never the writer's kind. Admin's by default; a member holds it only where
  * the project's grant names it, and a named token grant only where it names it.
  */

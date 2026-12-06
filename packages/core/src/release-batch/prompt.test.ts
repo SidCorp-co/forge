@@ -66,7 +66,6 @@ describe('the release prompt over production sites (ISS-1077)', () => {
     releaseRunnerLabel: null,
     verify: url ? { probes: [{ url: `${url}/version`, commitPath: 'version' }] } : null,
     verifySource: url ? ('environment' as const) : ('none' as const),
-    rollback: null,
   });
   const over = (channels: ReleasePlan['channels']) =>
     buildReleaseBatchPrompt({
@@ -143,7 +142,6 @@ describe('the release brief names the door that takes each thing it asks the run
           releaseRunnerLabel: null,
           verify: null,
           verifySource: 'none',
-          rollback: null,
         },
       ],
     },

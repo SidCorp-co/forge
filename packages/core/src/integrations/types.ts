@@ -278,12 +278,6 @@ export interface IntegrationCapabilities {
    * (`X-Gitlab-Token`) and is compared in constant time.
    */
   webhookVerification?: 'hmac-sha256' | 'shared-token';
-  /**
-   * True where this provider's API can express a rollback as a structured action rather than as
-   * prose for a human to carry out. Read by `release-batch/channel.ts`, which classified it with
-   * `provider === 'coolify'` until ISS-1071.
-   */
-  structuredRollback: boolean;
   /** How an agent reaches this provider, and at whose risk. */
   agentPath: AgentPath;
 }
@@ -469,7 +463,7 @@ export type StorefrontPageReading =
 /**
  * The theme the provider serves now — the one live tree, files read from its published surface by
  * path with their sha-256 — and when that surface was published (the snapshot it points at was
- * taken), so a rollback to an old snapshot reads as old.
+ * taken), so an old snapshot reads as old.
  */
 export type StorefrontThemeReading =
   | {

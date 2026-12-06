@@ -1,0 +1,100 @@
+// A watch is stored on the issue (ISS-1638). Wrong input is refused by name: an unreadable source, a
+// pattern Postgres cannot compile, a deadline already past, an issue that is not in the project.
+
+import { eq } from 'drizzle-orm';
+import { db } from '../../db/client.js';
+import { issues } from '../../db/schema.js';
+import { issueWatches, WATCH_SOURCES, type WatchSource } from '../../db/schema-issue-watches.js';
+import { refuser } from '../../lib/refusal.js';
+import { isReadableSource, READABLE_WATCH_SOURCES } from './watch-sources.js';
+
+export const refuseWatch = refuser<WatchRefusalCode>('WATCH_REFUSED');
+export type WatchRefusalCode =
+  | 'WATCH_REFUSED'
+  | 'WATCH_SOURCE_UNKNOWN'
+  | 'WATCH_SOURCE_NOT_READABLE'
+  | 'WATCH_PATTERN_INVALID'
+  | 'WATCH_DEADLINE_PAST'
+  | 'WATCH_ISSUE_UNKNOWN';
+
+export interface NewWatch {
+  issueId: string;
+  criterion?: number | undefined;
+  source: string;
+  scope?: { kind?: string | undefined } | undefined;
+  expectedPattern: string;
+  badPattern: string;
+  since?: Date | undefined;
+  deadline: Date;
+  createdBy: string;
+}
+
+async function assertCompiles(field: string, pattern: string): Promise<void> {
+  try {
+    // an empty-string match is the cheapest way to make Postgres compile the expression
+    await db.execute(sqlOf(pattern));
+  } catch {
+    throw refuseWatch(
+      'WATCH_PATTERN_INVALID',
+      `\`${field}\` is not a Postgres regular expression: ${JSON.stringify(pattern.slice(0, 80))}. Send a pattern \`~\` accepts, for example \`error|timeout\`.`,
+      field,
+    );
+  }
+}
+
+import { sql } from 'drizzle-orm';
+
+const sqlOf = (pattern: string) => sql`SELECT '' ~ ${pattern}`;
+
+/** Store a watch on an issue, or refuse it by name. */
+export async function addWatch(input: NewWatch, now: Date = new Date()) {
+  if (!(WATCH_SOURCES as readonly string[]).includes(input.source)) {
+    throw refuseWatch(
+      'WATCH_SOURCE_UNKNOWN',
+      `\`source\` ${JSON.stringify(input.source)} is not a source; valid: ${WATCH_SOURCES.join(', ')}.`,
+      'source',
+    );
+  }
+  if (!isReadableSource(input.source)) {
+    throw refuseWatch(
+      'WATCH_SOURCE_NOT_READABLE',
+      `core reads \`${input.source}\` nowhere yet, so a watch on it would stay silent forever and read as unwitnessed. Watch one of ${READABLE_WATCH_SOURCES.join(', ')}.`,
+      'source',
+    );
+  }
+  if (input.deadline.getTime() <= now.getTime()) {
+    throw refuseWatch(
+      'WATCH_DEADLINE_PAST',
+      '`deadline` is not in the future: a watch with no time to observe would be unwitnessed on arrival.',
+      'deadline',
+    );
+  }
+  await assertCompiles('expectedPattern', input.expectedPattern);
+  await assertCompiles('badPattern', input.badPattern);
+  const [issue] = await db
+    .select({ id: issues.id })
+    .from(issues)
+    .where(eq(issues.id, input.issueId))
+    .limit(1);
+  if (!issue) throw refuseWatch('WATCH_ISSUE_UNKNOWN', `issue ${input.issueId} does not exist.`);
+  const [row] = await db
+    .insert(issueWatches)
+    .values({
+      issueId: input.issueId,
+      criterion: input.criterion ?? null,
+      source: input.source as WatchSource,
+      scope: input.scope ?? {},
+      expectedPattern: input.expectedPattern,
+      badPattern: input.badPattern,
+      since: input.since ?? now,
+      deadline: input.deadline,
+      createdBy: input.createdBy,
+    })
+    .returning();
+  return row;
+}
+
+/** Every watch on the issue, newest first. */
+export async function watchesOf(issueId: string) {
+  return db.select().from(issueWatches).where(eq(issueWatches.issueId, issueId));
+}

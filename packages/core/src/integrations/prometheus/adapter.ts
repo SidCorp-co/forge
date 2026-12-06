@@ -198,7 +198,6 @@ export const prometheusIntegration = declareIntegration<Config, Secrets>({
     liveConfirmGate: false,
     hasDeliveryLog: false,
     multiBinding: false,
-    structuredRollback: false,
     agentPath: { kind: 'none' },
   },
   schemas: {

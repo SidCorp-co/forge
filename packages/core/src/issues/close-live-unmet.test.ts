@@ -1,7 +1,6 @@
 /**
- * The close guard reads a verdict kind as an unknown string (ISS-1538): only `pass` lets a criterion
- * through, so a kind added later holds by default. The column's CHECK refuses an unknown kind in a
- * database, so this plants it at the reader, where the e2e cannot.
+ * The close guard holds on a failing verdict and on what is pending, never on a criterion nobody has
+ * judged yet (ISS-1638: that criterion is a watch).
  *
  * @direct-test-of packages/core/src/issues/close-live-unmet.ts
  */
@@ -46,17 +45,26 @@ describe('liveUnmetFault', () => {
     expect(await liveUnmetFault(ctx, new Set(), true)).toBeNull();
   });
 
-  it('holds a verdict kind it has never heard of, and names it', async () => {
-    rows.live = MIXED;
+  it('never holds a close over a criterion nobody judged: it is a watch (ISS-1638)', async () => {
+    rows.live = [{ id: 'c3', n: 3, latest: null }];
+    expect(await liveUnmetFault(ctx, new Set(), true, true)).toBeNull();
+    expect(await liveUnmetFault(ctx, new Set(), false)).toBeNull();
+  });
+
+  it('still holds a close over a criterion whose newest verdict is a fail, and names it', async () => {
+    rows.live = [
+      { id: 'c4', n: 4, latest: { verdict: 'fail', createdAt: '2030-01-01T00:00:00Z' } },
+    ];
     const fault = await liveUnmetFault(ctx, new Set(), false);
     expect(fault?.code).toBe('CLOSE_LIVE_CRITERION_UNMET');
-    expect(fault?.detail).toContain('criterion 1');
-    expect(fault?.detail).toContain('`maybe`');
-    expect(fault?.detail).not.toContain('criterion 2:');
+    expect(fault?.detail).toContain('criterion 4');
+    expect(fault?.detail).toContain('/watches');
   });
 
   it('lets it through once the holder moved that criterion out', async () => {
-    rows.live = MIXED;
-    expect(await liveUnmetFault(ctx, new Set([1]), false)).toBeNull();
+    rows.live = [
+      { id: 'c4', n: 4, latest: { verdict: 'fail', createdAt: '2030-01-01T00:00:00Z' } },
+    ];
+    expect(await liveUnmetFault(ctx, new Set([4]), false)).toBeNull();
   });
 });

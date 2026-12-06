@@ -126,15 +126,13 @@ export interface ReleaseReadiness {
 	/** The production deploy binding's provider; empty when the project is not gated. */
 	providers: string[];
 	releaseRunnerLabel: string | null;
-	rollback: string | null;
-	rollbackMode: "manual" | "coolify-image" | "unrepresentable" | null;
 	hasVerify: boolean;
 	verifySources: ("environment" | "declared-unusable" | "none")[];
 	/** False where the declaration could not be READ, which makes every field
 	 *  below a fallback rather than a reading (ISS-1127). */
 	declarationRead: boolean;
 	/** False where the live bindings could not be READ, which makes providers,
-	 *  rollback, hasVerify and the runner label fallbacks (ISS-1127). */
+	 *  hasVerify and the runner label fallbacks (ISS-1127). */
 	channelsRead: boolean;
 	/** Every reason a release would be refused RIGHT NOW — the declarations, and
 	 *  also the roster and the fleet, which `gaps` never looked at. Empty here
@@ -149,8 +147,6 @@ export interface ReleaseReadiness {
 		| "test-commands"
 		| "release-procedure"
 		| "release-target"
-		| "rollback"
-		| "rollback-prose"
 		| "verify-probes"
 	)[];
 }

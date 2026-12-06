@@ -332,7 +332,6 @@ export const githubIntegration = declareIntegration<GitHubConfig, GitHubSecrets>
     multiBinding: false,
     webhookHeader: 'x-github-event',
     webhookSignatureHeader: 'x-hub-signature-256',
-    structuredRollback: false,
     agentPath: {
       kind: 'core-mediated',
       routes: [

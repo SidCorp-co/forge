@@ -84,8 +84,6 @@ const READINESS = {
   targetUndeclaredReason: null,
   providers: ["coolify"],
   releaseRunnerLabel: null,
-  rollback: null,
-  rollbackMode: "coolify-image",
   hasVerify: false,
   verifySources: ["none"],
   declarationRead: true,
@@ -93,7 +91,7 @@ const READINESS = {
   blockers: [],
   warnings: [],
   gates: [gate("RELEASE_ROSTER_EMPTY"), gate("RELEASE_POOL_EMPTY"), gate("RELEASE_RUNNER_PREFERENCE_UNMET")],
-  gaps: ["build-commands", "test-commands", "release-procedure", "release-target", "verify-probes", "rollback", "rollback-prose"],
+  gaps: ["build-commands", "test-commands", "release-procedure", "release-target", "verify-probes"],
 };
 
 const LIST = [{ id: P, slug: "hop", name: "Hop", orgId: "o1", orgName: "Acme", orgIsPersonal: false, createdBy: "u1", role: "admin", orgRole: "owner", archivedAt: null, createdAt: ago(9000) }];

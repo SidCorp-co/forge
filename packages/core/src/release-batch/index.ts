@@ -31,10 +31,8 @@ export {
 } from './coolify-commands.js';
 export {
   listApplicationsForIntegration,
-  listCoolifyRollbackImages,
   resolveCoolifyTargets,
   runCoolifyCancel,
-  runCoolifyRollback,
 } from './coolify-controls.js';
 export { deleteCoolifyEnv, listCoolifyEnv, setCoolifyEnv } from './coolify-env.js';
 export {

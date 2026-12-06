@@ -100,7 +100,7 @@ a step you could not complete, a procedure that does not fit what you actually f
   the language the project works in.
 - finish is idempotent: while an attempt is running, calling it again with the same \`commit\`
   answers that attempt; once it has finished, it answers the recorded outcome.
-- If the deploy comes up dead, REPAIR FORWARD. Never roll back, never revert a shared branch and
+- If the deploy comes up dead, REPAIR FORWARD. Never revert a shared branch and
   never restore an earlier build: from inside this session you cannot tell an outage you caused
   from one that was already there. Where you cannot repair forward, abort with the reason.
 - Leave no tree behind (ISS-1076). Once \`finish.state\` is \`finished\`, or once you abort, remove

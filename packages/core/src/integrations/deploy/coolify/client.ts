@@ -9,8 +9,6 @@ import type {
   CoolifyDeployResponse,
   CoolifyEnvKey,
   CoolifyResourceResponse,
-  CoolifyRollbackImagesResponse,
-  CoolifyRollbackResponse,
 } from './types.js';
 
 export class CoolifyApiError extends Error {
@@ -36,8 +34,6 @@ const ROUTE_ABILITIES: { match: RegExp; ability: string }[] = [
   { match: /^GET \/api\/v1\/resources\b/, ability: 'read' },
   { match: /^POST \/api\/v1\/deployments\/[^/]+\/cancel\b/, ability: 'deploy' },
   { match: /^GET \/api\/v1\/deployments\//, ability: 'read' },
-  { match: /^POST \/api\/v1\/applications\/[^/]+\/rollback\b/, ability: 'deploy' },
-  { match: /^GET \/api\/v1\/applications\/[^/]+\/rollback-images\b/, ability: 'read' },
   { match: /^GET \/api\/v1\/applications\/[^/]+\/logs\b/, ability: 'read' },
   { match: /^GET \/api\/v1\/applications\/[^/]+\/envs\b/, ability: 'read' },
   { match: /^(POST|PATCH|DELETE) \/api\/v1\/applications\/[^/]+\/envs\b/, ability: 'write' },
@@ -234,24 +230,6 @@ export class CoolifyClient {
     return this.request<CoolifyCancelResponse>(
       'POST',
       `/api/v1/deployments/${encodeURIComponent(deploymentUuid)}/cancel`,
-    );
-  }
-
-  async listRollbackImages(resourceUuid: string): Promise<CoolifyRollbackImagesResponse> {
-    return this.request<CoolifyRollbackImagesResponse>(
-      'GET',
-      `/api/v1/applications/${encodeURIComponent(resourceUuid)}/rollback-images`,
-    );
-  }
-
-  async rollbackApplication(input: {
-    resourceUuid: string;
-    commit: string;
-  }): Promise<CoolifyRollbackResponse> {
-    return this.request<CoolifyRollbackResponse>(
-      'POST',
-      `/api/v1/applications/${encodeURIComponent(input.resourceUuid)}/rollback`,
-      { commit: input.commit },
     );
   }
 

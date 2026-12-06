@@ -324,7 +324,6 @@ export const gitlabIntegration = declareIntegration<GitLabConfig, GitLabSecrets>
     webhookHeader: 'x-gitlab-event',
     webhookSignatureHeader: 'x-gitlab-token',
     webhookVerification: 'shared-token',
-    structuredRollback: false,
     agentPath: {
       kind: 'core-mediated',
       routes: [

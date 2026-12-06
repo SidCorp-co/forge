@@ -264,7 +264,6 @@ export const autoflowIntegration = declareIntegration<AutoflowConfig, AutoflowSe
     liveConfirmGate: false,
     hasDeliveryLog: false,
     multiBinding: true,
-    structuredRollback: false,
     agentPath: {
       kind: 'direct-mcp',
       egressSurface: 'integration.credential',

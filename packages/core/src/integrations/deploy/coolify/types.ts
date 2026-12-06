@@ -48,29 +48,6 @@ export interface CoolifyCancelResponse {
   status?: string;
 }
 
-/** One entry of `GET /api/v1/applications/{uuid}/rollback-images`. */
-export interface CoolifyRollbackImage {
-  tag?: string;
-  created_at?: string;
-  is_current?: boolean;
-}
-
-/**
- * Coolify v4 `GET /api/v1/applications/{uuid}/rollback-images`.
- */
-export interface CoolifyRollbackImagesResponse {
-  current?: string | null;
-  images?: CoolifyRollbackImage[];
-}
-
-/**
- * Coolify v4 `POST /api/v1/applications/{uuid}/rollback`.
- */
-export interface CoolifyRollbackResponse {
-  message?: string;
-  deployment_uuid?: string;
-}
-
 export interface CoolifyApplicationResponse {
   uuid: string;
   name?: string;

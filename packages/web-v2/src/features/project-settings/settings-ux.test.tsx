@@ -87,8 +87,6 @@ const readiness = (over: Partial<ReleaseReadiness> = {}): ReleaseReadiness => ({
   targetUndeclaredReason: null,
   providers: ["coolify"],
   releaseRunnerLabel: null,
-  rollback: null,
-  rollbackMode: null,
   hasVerify: true,
   verifySources: ["environment"],
   declarationRead: true,

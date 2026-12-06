@@ -1,6 +1,7 @@
 // The pipeline sweeper tick: every pass the work and execution kernels, the release domain and
 // notifications run once a minute, each isolated so one that throws cannot starve the rest.
 
+import { settleWatches } from './issues/index.js';
 import { type LoopMonitorResult, runLoopMonitor } from './jobs/index.js';
 import { reportFailure } from './lib/error-tracking.js';
 import { logger } from './lib/logger.js';
@@ -131,6 +132,8 @@ export async function runPipelineSweep(now: Date = new Date()): Promise<SweepRes
   const orphanedPauses = await runPass('resumeOrphanedPauses', () => resumeOrphanedPauses());
   const rejectionStreaks = await runPass('alarmRejectionStreaks', () => alarmRejectionStreaks());
 
+  // a live criterion is a watch (ISS-1638): each reads its source and writes its one outcome
+  await runPass('settleIssueWatches', () => settleWatches(now));
   const staleReleaseBatchClaims = await runPass('reapStaleReleaseBatchClaims', () =>
     reapStaleReleaseBatchClaims(),
   );

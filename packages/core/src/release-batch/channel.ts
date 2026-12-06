@@ -12,40 +12,11 @@ import {
   type RecordedVerification,
   type ReleaseChannel,
   type ReleasePlan,
-  type ReleaseRollback,
 } from './plan.js';
 import type { SiteChannel } from './release-sites.js';
 import type { VerifyConfig } from './verify.js';
 
 export type { RecordedVerification, ReleaseChannel } from './plan.js';
-
-/**
- * Read the production connection's stored `rollback` into what a release agent may act on.
- *
- * Prose on a COOLIFY binding is `unrepresentable`, not `manual`: Coolify
- * exposes a rollback API and Forge performs it, so a paragraph there is a
- * second path to the same outcome that nothing has verified is still true.
- */
-function classifyRollback(provider: string, raw: unknown): ReleaseRollback | null {
-  if (typeof raw === 'string') {
-    const text = raw.trim();
-    if (text.length === 0) return null;
-    // ISS-1071 — a declared capability, not a name. Free text against a channel whose API CAN
-    // express a rollback is a rollback nobody will perform, so it is refused; against one that
-    // cannot, prose for a human is the only thing there is.
-    return getIntegration(provider)?.capabilities.structuredRollback
-      ? { kind: 'unrepresentable', text }
-      : { kind: 'manual', text };
-  }
-  if (
-    typeof raw === 'object' &&
-    raw !== null &&
-    (raw as { mode?: unknown }).mode === 'coolify-image'
-  ) {
-    return { kind: 'coolify-image' };
-  }
-  return null;
-}
 
 /** A release proves the commit it shipped, so only a probe identifying the source can prove it. */
 export function releaseProbesOf(production: { verification?: EnvironmentSite['verification'] }): {
@@ -76,10 +47,6 @@ function channelsOf(decl: Extract<ReleaseDeclaration, { kind: 'gated' }>): Relea
       label: pair.binding.label,
       instructions: pair.binding.instructions ?? null,
       ...releaseProbesOf(site),
-      rollback: classifyRollback(
-        pair.binding.provider,
-        (pair.connection.config as Record<string, unknown> | null)?.rollback,
-      ),
       releaseRunnerLabel: typeof label === 'string' && label.length > 0 ? label : null,
     };
   });

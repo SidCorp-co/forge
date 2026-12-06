@@ -13,10 +13,9 @@ export const releaseChannelFields = {
    */
   releaseRunnerLabel: z.string().min(1).max(60).nullish(),
   verify: z.never({ error: VERIFY_MOVED }).optional(),
-  rollback: z.string().max(4000).nullish(),
 };
 
-export const RELEASE_CHANNEL_KEYS = ['releaseRunnerLabel', 'rollback'] as const;
+export const RELEASE_CHANNEL_KEYS = ['releaseRunnerLabel'] as const;
 
 /**
  * A key the caller sent as `null` is REMOVED, not stored as null. The

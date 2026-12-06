@@ -1,24 +1,21 @@
-// A close is an ALLOW-LIST (ISS-1538, REQ-117 BC-2), from every actor and every route (a release's
+// A close holds only on what is failing or pending (ISS-1638, owner 2026-12-06, REQ-122 BC-13): a
+// live criterion with no verdict never holds a close, from every actor and every route (a release's
 // close, a direct `transition`, the agent identity, the holder): one guard, in the same `in_scope`
-// reading, never a second path. Five holes were patched one verdict kind at a time (a decision's
-// criterion number, `short`, a verdict a reopen voided, a fail-only reading, `skipped`), so this reads
-// no kind at all: a close is permitted ONLY when
+// reading, never a second path. A criterion that cannot be judged before the ship becomes a WATCH
+// stored on the issue (`watches/watch-store.ts`), settled later by what Forge already logs; a
+// criterion nobody watches is still not a hold. A close is permitted unless
 //
-//   (a) every LIVE criterion stands on a `pass` recorded after the issue's latest reopen (one at or
-//       before it is void, whatever its kind), or the holder's own close moved it out in `unmet`
-//       (`movedOut`, never by a release); a criterion is live unless its design class is explicitly
-//       `code_property` (the review's against the diff, `issue-design.ts:JUDGE_OF_CLASS`), so an
-//       unclassed one is live; the close's own recorded pass (`close-verdicts.ts`) is the builder's
-//       word and never a running build's; and
-//   (b) nothing is pending on the issue as a whole: a `decision` record with an `until` still to come
-//       (a date ahead, or a condition until `record-events/settle.ts` records it met or withdrawn:
-//       `decision-read.ts:reasonedDecisionsOn` leaves a settled one out), an open question
+//   (a) a LIVE criterion's newest verdict is a `fail` recorded after the issue's latest reopen (one
+//       at or before it is void, whatever its kind), and the holder's own close did not move it out in
+//       `unmet` (`movedOut`, never by a release); a criterion is live unless its design class is
+//       explicitly `code_property`; or
+//   (b) something is pending on the issue as a whole: a `decision` record with an `until` still to
+//       come (a date ahead, or a condition until `record-events/settle.ts` records it met or
+//       withdrawn: `decision-read.ts:reasonedDecisionsOn` leaves a settled one out), an open question
 //       (`agent_questions`, `issue-coupling.ts:holdsOpenHumanQuestion`'s rows, any blocker kind) or a
 //       waiting reason (`issues.waiting_kind`, `apply-transition.ts`).
 //
-// Everything else is refused by name, and "not a pass" is the whole test: the verdict is read as an
-// unknown string, so a kind added later holds by default. A `skipped` is no pass; a criterion that
-// cannot be judged live leaves by the holder's `unmet` placement, never by a skip.
+// Everything else is refused by name; an unjudged criterion is no fault.
 
 import { sql } from 'drizzle-orm';
 import { listCriteria } from './criteria/store.js';
@@ -27,8 +24,8 @@ import { reasonedDecisionsOn } from './record-events/decision-read.js';
 import { reopenedAtOf } from './release-evidence.js';
 import type { GuardContext, GuardFault } from './transition-guards.js';
 
-/** The one verdict that lets a live criterion close: anything else, known or not, is not met. */
-const MET = 'pass';
+/** The one verdict that holds a live criterion's close: a criterion not judged yet is a watch, not a hold. */
+const FAILED = 'fail';
 
 /**
  * The refusal of a close over a live criterion with no standing pass, or over something pending on
@@ -57,21 +54,12 @@ export async function liveUnmetFault(
   for (const c of live) {
     if (movedOut.has(c.n) || routes.get(c.id)?.class === 'code_property') continue;
     const latest = c.latest;
-    if (latest === null) {
-      unmet.set(c.n, 'no verdict stands on it, and it can only be judged on the running build');
-    } else if (
-      reopenedAt !== undefined &&
-      new Date(latest.createdAt ?? 0).getTime() <= reopenedAt
-    ) {
-      unmet.set(
-        c.n,
-        `its newest verdict (\`${latest.verdict}\`) predates the issue's last reopen, so it was never judged on the build that shipped`,
-      );
-    } else if (String(latest.verdict) !== MET) {
-      unmet.set(
-        c.n,
-        `its newest verdict is \`${String(latest.verdict)}\`, and only a \`${MET}\` on the running build lets a close through`,
-      );
+    if (latest === null) continue;
+    // a verdict at or before the reopen judged the build the reopen rejected: it holds nothing
+    if (reopenedAt !== undefined && new Date(latest.createdAt ?? 0).getTime() <= reopenedAt)
+      continue;
+    if (String(latest.verdict) === FAILED) {
+      unmet.set(c.n, 'its newest verdict is `fail` on a build this issue shipped');
     }
   }
   const now = Date.now();
@@ -108,7 +96,7 @@ export async function liveUnmetFault(
     : 'this close is refused';
   return {
     code: 'CLOSE_LIVE_CRITERION_UNMET',
-    detail: `an issue closes only when every live criterion has a \`pass\` on the running build recorded after its last reopen and nothing is pending on it, and ${list.length + pending.length} still ${list.length + pending.length === 1 ? 'stands' : 'stand'} in the way (${each}): ${who}, from every actor. The way on: record each criterion's verdict on the live build (\`POST /api/issues/${ctx.issue.id}/verdicts\` with \`{"criterion":<n>,"verdict":"pass","reason":...,"identity":...}\`, judged on the running build, and the release record against its version closes it there), settle what is pending (answer the question; let a decision's date \`until\` pass; or end a decision holding on a condition by its settle door, \`POST /api/issues/${ctx.issue.id}/events/<decision id>/settle\` with \`{"why":...,"metBy":{"verdict"|"event"|"commit":...}}\`, or \`"outcome":"withdrawn"\` where it no longer stands: its author, a project admin or the judge may), or move a criterion out on the record by closing from \`awaiting_release\` as the run holding it (or a holder of \`releases.approve\` or \`project.admin\`) with \`unmet\` naming where it goes: an issue the next batch works (\`{"criterion":<n>,"to":{"issue":"<its key>"}}\`), a new issue filed for it first, or the requirement it serves (\`{"criterion":<n>,"to":"requirement"}\`). A \`skipped\` verdict is not a pass: a criterion that cannot be judged live leaves by that \`unmet\` placement.`,
+    detail: `an issue closes unless a live criterion fails on a build it shipped or something is pending on it, and ${list.length + pending.length} still ${list.length + pending.length === 1 ? 'stands' : 'stand'} in the way (${each}): ${who}, from every actor. The way on: fix a failing criterion and judge it again to a pass (\`POST /api/issues/${ctx.issue.id}/verdicts\`), settle what is pending (answer the question; let a decision's date \`until\` pass; or end a decision holding on a condition by its settle door, \`POST /api/issues/${ctx.issue.id}/events/<decision id>/settle\` with \`{"why":...,"metBy":{"verdict"|"event"|"commit":...}}\`, or \`"outcome":"withdrawn"\` where it no longer stands: its author, a project admin or the judge may), or move a criterion out on the record by closing from \`awaiting_release\` as the run holding it (or a holder of \`releases.approve\` or \`project.admin\`) with \`unmet\` naming where it goes: an issue the next batch works (\`{"criterion":<n>,"to":{"issue":"<its key>"}}\`), a new issue filed for it first, or the requirement it serves (\`{"criterion":<n>,"to":"requirement"}\`). A criterion that cannot be judged before the ship is not a hold: store it as a watch (\`POST /api/issues/${ctx.issue.id}/watches\`).`,
     details: {
       from: ctx.from,
       to: ctx.to,

@@ -23,7 +23,6 @@ export {
 } from './coolify/sent-deploys.js';
 export type {
   CoolifyConfig,
-  CoolifyRollbackImage,
   CoolifySecrets,
   CoolifyTarget,
 } from './coolify/types.js';

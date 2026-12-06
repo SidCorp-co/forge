@@ -38,7 +38,7 @@ interface StorefrontThemes {
    * exists yet — `customize_theme` has not run for this main.
    */
   draftThemeId: string | null;
-  /** Recent snapshots of the main theme, newest first — the rollback inputs. */
+  /** Recent snapshots of the main theme, newest first. */
   versions: StorefrontThemeVersion[];
 }
 

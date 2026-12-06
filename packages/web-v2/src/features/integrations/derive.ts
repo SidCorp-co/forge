@@ -19,7 +19,6 @@ const DEFAULT_CAPABILITIES: CardCapabilities = {
   liveConfirmGate: false,
   hasDeliveryLog: false,
   multiBinding: false,
-  structuredRollback: false,
 };
 
 /** Card key → provider; an environment-suffixed key and a bare one map to the same provider. */

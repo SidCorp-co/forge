@@ -153,7 +153,7 @@ async function failGate(data: CoolifyHealthGateJob, reason: string): Promise<Hea
       healthUrl: data.healthUrl,
       detail,
     },
-    'coolify health gate: the deploy never became healthy — the build that failed is still serving and NOTHING was rolled back; repair forward, or roll back by hand from the integration routes if that is the decision',
+    'coolify health gate: the deploy never became healthy — the build that failed is still serving; an urgent hotfix issue repairs forward',
   );
   await settle(data, 'failed', detail);
   return { verdict: 'unhealthy', reason: detail };
