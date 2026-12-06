@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.960] - 2026-12-06
+
+Release and steward jobs start again on busy projects
+
+### Fixed
+
+- **Release and steward jobs start again on busy projects.** Preparing a job read each chat call's session slowly and outran the box's wait; it is fast now, and a prepare still too slow is refused naming its slowest steps.
+
 ## [0.4.0-dev.959] - 2026-12-06
 
 Builders cut by scope, live criteria as watches, one door for a Forge gap
