@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.949] - 2026-12-06
+
+A room assistant that loses its Forge connection fails by name and restarts
+
+### Fixed
+
+- **A room session that lost its forge MCP server fails its turn by name.** packages/runner/crates/runner-agent/src/claude_code/room.rs closes it on `[MCP_DISCONNECTED]`, so core retries and tells the technical channel, and the next turn wakes a fresh session.
+- **The master skill is the same size on every platform.** `.gitattributes` pins packages/runner/crates/runner-workspace/assets/forge-master-skill.md to LF, so its size-cap test no longer fails on a Windows checkout where the file grew by its line count.
+
 ## [0.4.0-dev.948] - 2026-12-06
 
 The placement test and whole-tree oasdiff test run green again
