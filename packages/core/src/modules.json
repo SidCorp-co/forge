@@ -362,7 +362,7 @@
     "devices": {
       "kind": "kernel",
       "context": "execution",
-      "owns": ["deviceLoginCodes", "deviceRunLedger", "devices"],
+      "owns": ["deviceLoginCodes", "deviceRunLedger", "devices", "masterFailures"],
       "serves": [
         "issue-delivery#box",
         "issue-delivery#admissible",
@@ -810,7 +810,7 @@
     "masters": {
       "kind": "domain",
       "context": "execution",
-      "owns": ["masterPasses"],
+      "owns": ["masterPassCosts", "masterPasses", "masterStandDowns", "masterTokenDays"],
       "serves": ["REQ-15", "agent-run-standing#master"]
     },
     "mcp": {

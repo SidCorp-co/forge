@@ -31,7 +31,7 @@ export { recordDevicePluginVersion } from './plugin-version-record.js';
 export { ADMITTED_RUNNER } from './pool-admission.js';
 export { readRunnerPoolRead } from './pool-read-report.js';
 export type { BoxDemandRow } from './ports.js';
-export { provideDevicesPorts } from './ports.js';
+export { provideDevicesPorts, provideMasterFailurePorts } from './ports.js';
 export { runDevicePrune } from './prune.js';
 export { deviceOwnedBy, projectRunnerBuilds } from './read.js';
 export { openReviewRun, REVIEW_RUN_DECLARED } from './review-run.js';

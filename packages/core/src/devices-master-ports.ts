@@ -1,7 +1,7 @@
 // What the devices kernel asks of the layers above it to tell an owner of a failed master and wake the
 // masters of a project (ISS-1639), handed in with the rest of its ports by `execution-ports.ts`.
 
-import { provideMasterFailurePorts } from './devices/ports.js';
+import { provideMasterFailurePorts } from './devices/index.js';
 import { emitPipelineWedge, resolvePipelineWedge } from './pipeline/index.js';
 import { wakeMastersForProject } from './ws/index.js';
 

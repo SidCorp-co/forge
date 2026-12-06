@@ -15,3 +15,4 @@ export {
   readMasterStandingWithSlots,
 } from './read.js';
 export { readStandDown, standDownSaid } from './stand-down.js';
+export { markTokenDayTold, tokenDayLine, untoldTokenDays } from './token-meter.js';

@@ -2,7 +2,7 @@
 // the project's owner once. It sits apart from the health sweep so that sweep coordinates no more
 // modules than its own three parts need.
 
-import { markTokenDayTold, tokenDayLine, untoldTokenDays } from './masters/token-meter.js';
+import { markTokenDayTold, tokenDayLine, untoldTokenDays } from './masters/index.js';
 import { emitNotification } from './notifications/index.js';
 import { projectCreatorOf } from './projects/index.js';
 
