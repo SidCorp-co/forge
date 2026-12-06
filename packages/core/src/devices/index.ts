@@ -16,6 +16,7 @@ export {
   clearMasterFailures,
   masterFailureStands,
   openMasterFailure,
+  tellMasterFailure,
   tellStandingMasterFailures,
 } from './master-failures.js';
 export { reapDeadMasterHolds, reapSilentMasters } from './master-reaper.js';

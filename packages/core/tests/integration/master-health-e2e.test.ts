@@ -20,7 +20,7 @@ import { describe, expect, it } from 'vitest';
 import { mintPat } from '../../src/credentials/pat.js';
 import { db } from '../../src/db/client.js';
 import { withKernelMarker } from '../../src/db/kernel-marker.js';
-import { tellStandingMasterFailures } from '../../src/devices/index.js';
+import { openMasterFailure, tellMasterFailure, tellStandingMasterFailures } from '../../src/devices/index.js';
 import { tellTokenDays } from '../../src/master-health-sweep.js';
 import { untoldTokenDays } from '../../src/masters/token-meter.js';
 import { api } from '../helpers/api.js';
@@ -169,6 +169,25 @@ describe('ISS-1639: a master whose pane is gone is detected and its owner told o
     await verdict(b, { ...gone, restarting: 'the daemon is restarting' });
     await verdict(b, { ...gone, standing: 'stood_down', standDown: { by: 'o', why: null, agoSeconds: 5 } });
     expect(await failures(world.projectId)).toEqual([]);
+  });
+});
+
+describe('ISS-1639: two sweeps racing on one failure tell the owner once', () => {
+  it('claims told_at before telling, so a second sweep holding the same stale row tells nobody', async () => {
+    await seedLandedWorld();
+    const b = await box();
+    await declare(b, world.projectId);
+    const row = await openMasterFailure({
+      projectId: world.projectId,
+      deviceId: b.deviceId,
+      sessionId: null,
+      kind: 'mcp_disconnected',
+      detail: 'MCP server "forge" is not connected',
+    });
+    // both sweeps read the row before either told: the same unclaimed row in two hands
+    const told = await Promise.all([tellMasterFailure(row), tellMasterFailure(row)]);
+    expect(told.filter(Boolean)).toHaveLength(1);
+    expect(await openNotices(world.projectId)).toHaveLength(1);
   });
 });
 
