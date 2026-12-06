@@ -99,10 +99,18 @@ describe('a new thing wakes the master, one test per kind (ISS-1632, REQ-122 BC-
     expect(w.nudge).toContain('ISS-b');
   });
 
-  it('a new comment', () => {
-    const w = wake(standing, { ...none, comments: [{ issueKey: 'ISS-9', commentId: 'c1' }] });
+  it('a new comment, beside one already seen', () => {
+    const first = { issueKey: 'ISS-9', commentId: 'c1' };
+    const seen = workLines(standing, { ...none, comments: [first] }, false);
+    const w = wake(
+      standing,
+      { ...none, comments: [first, { issueKey: 'ISS-9', commentId: 'c2' }] },
+      FREE,
+      seen,
+    );
     expect(w.pass).toBe(true);
-    expect(w.nudge).toContain('ISS-9 comment c1');
+    expect(w.nudge).toContain('ISS-9 comment c2');
+    expect(w.nudge).not.toContain('comment c1');
   });
 
   it('a freed run slot, a child run ending', () => {
@@ -112,14 +120,17 @@ describe('a new thing wakes the master, one test per kind (ISS-1632, REQ-122 BC-
     expect(w.nudge).toContain('admissible issue');
   });
 
-  it('an owner answer, named with what it did', () => {
-    const owed = {
-      ...none,
-      answers: [{ issueKey: 'ISS-7', questionId: 'q1', outcome: null }],
-    } as unknown as Parameters<typeof masterWork>[1];
-    const w = wake(standing, owed);
+  it('an owner answer, named with what it did, beside one already seen', () => {
+    const answered = (...ids: string[]) =>
+      ({
+        ...none,
+        answers: ids.map((questionId) => ({ issueKey: 'ISS-7', questionId, outcome: null })),
+      }) as unknown as Parameters<typeof masterWork>[1];
+    const seen = workLines(standing, answered('q1'), false);
+    const w = wake(standing, answered('q1', 'q2'), FREE, seen);
     expect(w.pass).toBe(true);
-    expect(w.nudge).toContain('ISS-7 question q1');
+    expect(w.nudge).toContain('ISS-7 question q2');
+    expect(w.nudge).not.toContain('question q1');
   });
 
   it('a CI result landing on an issue is a change to it, named', () => {
