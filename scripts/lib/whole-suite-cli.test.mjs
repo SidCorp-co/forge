@@ -952,7 +952,11 @@ describe('a version a refused cut left on dev untagged is taken by the next cut 
 describe('step 1a reads the newest version heading without a pipe that can take SIGPIPE (ISS-1654)', () => {
   it('a CHANGELOG with more than 4 KiB of version headings: the cut gets past step 1a and lands', () => {
     const repo = repository();
-    const headings = Array.from({ length: 400 }, (_, n) => `## [1.0.${400 - n}-a-long-prerelease-name-to-pass-a-pipe-block] - 2026-01-01\n\n- **Old.** Old.\n`);
+    const headings = Array.from(
+      { length: 400 },
+      (_, n) =>
+        `## [1.0.${400 - n}-a-long-prerelease-name-to-pass-a-pipe-block] - 2026-01-01\n\n- **Old.** Old.\n`,
+    );
     writeFileSync(join(repo.work, 'CHANGELOG.md'), `# Changelog\n\n${headings.join('\n')}`);
     git(repo.work, 'add', '-A');
     git(repo.work, 'commit', '-q', '-m', 'many headings');
