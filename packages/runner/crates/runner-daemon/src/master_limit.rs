@@ -90,7 +90,52 @@ pub(crate) struct Decisive {
     pub verdict: Verdict,
 }
 
+/// The login failure as the turn that ENDS on it: the record's whole text is the one line Claude
+/// Code answers with once its login has run out (`Login expired · Please run /login`), and nothing
+/// else, so a reply that merely quotes the words is not it. Mirrors core's
+/// `support/login-failure-text.ts:loginFailedIn`.
+fn login_failure_text(record: &Value) -> Option<String> {
+    if record.get("type").and_then(Value::as_str) != Some("assistant") {
+        return None;
+    }
+    let blocks = record.get("message")?.get("content")?.as_array()?;
+    let mut whole = Vec::new();
+    for b in blocks {
+        if b.get("type").and_then(Value::as_str) != Some("text") {
+            return None;
+        }
+        whole.push(b.get("text").and_then(Value::as_str)?.trim());
+    }
+    let whole = whole.join("\n");
+    let line = whole.trim().trim_end_matches('.').to_lowercase();
+    let line = line.strip_prefix("api error").map_or(line.as_str(), |r| {
+        r.trim_start_matches(|c: char| {
+            c == ':' || c == ' ' || c.is_ascii_digit() || "·-–".contains(c)
+        })
+    });
+    let failure = line == "login expired"
+        || line == "please run /login"
+        || [
+            "login expired",
+            "not logged in",
+            "invalid api key",
+            "oauth token has expired",
+        ]
+        .iter()
+        .any(|p| {
+            line.strip_prefix(p).is_some_and(|r| {
+                r.trim_start_matches(|c: char| c == ' ' || "·-–:".contains(c))
+                    == "please run /login"
+                    && r.starts_with(|c: char| c == ' ' || "·-–:".contains(c))
+            })
+        });
+    failure.then_some(whole)
+}
+
 pub(crate) fn classify(record: &Value, now_unix: i64) -> Option<Verdict> {
+    if let Some(said) = login_failure_text(record) {
+        return Some(Verdict::Refused(Refusal::new(Reason::Auth, None, said)));
+    }
     if record.get("isApiErrorMessage").and_then(Value::as_bool) != Some(true) {
         return worked(record).then_some(Verdict::Worked);
     }
@@ -357,5 +402,36 @@ mod tests {
             Some(LimitRecord::Worked { ago_seconds: 120 })
         );
         assert_eq!(newest_wire(&[], now), None);
+    }
+
+    /// ISS-1634: ten masters sat on `Login expired` and no record read as a refusal, because the
+    /// line carries no 401 and no slug this binary knew. Its own text is the statement.
+    #[test]
+    fn a_login_expired_turn_is_an_auth_refusal_whatever_its_status_or_slug() {
+        let now = unix_seconds("2026-12-06T12:00:00Z").unwrap();
+        let text = r#""message":{"model":"<synthetic>","content":[{"type":"text","text":"Login expired · Please run /login"}]}"#;
+        for body in [
+            format!(r#""type":"assistant","isApiErrorMessage":true,"error":"unknown",{text}"#),
+            format!(r#""type":"assistant","isApiErrorMessage":true,"apiErrorStatus":400,{text}"#),
+            format!(r#""type":"assistant",{text}"#),
+        ] {
+            let d = record("2026-12-06T11:59:00.000Z", "l", &body, now);
+            assert_eq!(
+                newest_wire(&[d], now),
+                Some(LimitRecord::Refused {
+                    ago_seconds: 60,
+                    reason: "auth",
+                    resets_in_seconds: None,
+                    detail: "Login expired · Please run /login".into(),
+                }),
+                "{body}"
+            );
+        }
+        let quoted = r#""type":"assistant","message":{"model":"claude-x","content":[{"type":"text","text":"if it says Login expired, run /login"}]}"#;
+        let d = record("2026-12-06T11:59:00.000Z", "q", quoted, now);
+        assert_eq!(
+            newest_wire(&[d], now),
+            Some(LimitRecord::Worked { ago_seconds: 60 })
+        );
     }
 }
