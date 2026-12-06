@@ -129,10 +129,21 @@ describe('the release writer folds a tour line, and no digest', () => {
       'H',
       '0.4.0-dev.61',
     );
-    expect(taken).toBe(`${HEADER}## [0.4.0-dev.62] - d\n\nH\n\n### Fixed\n\n- **Old.** old\n- **New.** new\n`);
+    expect(taken).toBe(
+      `${HEADER}## [0.4.0-dev.62] - d\n\nH\n\n### Fixed\n\n- **Old.** old\n- **New.** new\n`,
+    );
     const prose = OLDER.replace('- **Old.** old', '- **Old.** old\n  a wrapped second line');
     expect(() =>
-      assembleRelease(HEADER + prose, [{ file: 'b.fixed.md', text: '**N.** n' }], 'v', 'd', 'H', '0.4.0-dev.61'),
-    ).toThrow('[0.4.0-dev.61] carries a line that is not a bullet under Fixed:   a wrapped second line');
+      assembleRelease(
+        HEADER + prose,
+        [{ file: 'b.fixed.md', text: '**N.** n' }],
+        'v',
+        'd',
+        'H',
+        '0.4.0-dev.61',
+      ),
+    ).toThrow(
+      '[0.4.0-dev.61] carries a line that is not a bullet under Fixed:   a wrapped second line',
+    );
   });
 });

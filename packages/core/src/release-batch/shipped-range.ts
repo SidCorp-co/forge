@@ -36,11 +36,11 @@ import { eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { pipelineRuns } from '../db/schema.js';
 import { writeRunMetadata } from '../pipeline/index.js';
+import { joinAtHead, splitCarried } from './range-join.js';
 import { changedOf, commitsOf } from './range-kept.js';
 import { prismaMigrationsOf, unrecognisedMigrationsOf } from './range-migrations.js';
 import { outsideSentence, readOutsideLandings, uncheckedOf } from './range-outside.js';
 import { refuseRelease } from './refuse.js';
-import { joinAtHead, splitCarried } from './range-join.js';
 import { followRangeHead } from './release-tag.js';
 import { shippedReleaseRuns } from './shipped-releases.js';
 
@@ -408,7 +408,12 @@ export async function recordRange(args: {
   const refused =
     heldOut.length > 0
       ? heldOut
-      : await joinAtHead({ projectId: args.projectId, runId: args.runId, head: report.head, joining });
+      : await joinAtHead({
+          projectId: args.projectId,
+          runId: args.runId,
+          head: report.head,
+          joining,
+        });
   if (refused.length > 0) {
     throw refuseRelease(
       'RELEASE_RANGE_OUTSIDE_ROSTER',

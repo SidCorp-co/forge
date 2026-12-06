@@ -190,7 +190,11 @@ function withRange(repo, plan = {}) {
       .split('\n')
       .filter(Boolean)
       .map((l) => JSON.parse(l))
-      .map(({ args, originHead }) => ({ args, originHead, head: args[args.indexOf('--head') + 1] }));
+      .map(({ args, originHead }) => ({
+        args,
+        originHead,
+        head: args[args.indexOf('--head') + 1],
+      }));
   return { stub, reports };
 }
 
@@ -845,7 +849,9 @@ describe('a dev cut reports its range before it pushes, and a refused range push
     expect(originVersion(repo, head)).toBe('0.4.0-dev.1');
     expect(versionOf(repo)).toBe('0.4.0-dev.1');
     const [asked] = reports();
-    expect(asked.args).toEqual(expect.arrayContaining(['release', 'range', ...RANGE_ARGS.slice(2)]));
+    expect(asked.args).toEqual(
+      expect.arrayContaining(['release', 'range', ...RANGE_ARGS.slice(2)]),
+    );
     expect(asked.args).toEqual(expect.arrayContaining(['--run', 'run-1']));
     expect(git(repo.work, 'log', '-1', '--format=%s', asked.head)).toBe('Release dev-v0.4.0-dev.2');
   });
