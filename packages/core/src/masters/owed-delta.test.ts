@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { masterWork, workLines } from './owed.js';
+import { masterWork } from './owed.js';
+import { workLines } from './work-lines.js';
 import { forgetWorkLines, rememberWorkLines, workLinesAt } from './work-lines-seen.js';
 
 // @direct-test-of packages/core/src/masters/work-lines-seen.ts
