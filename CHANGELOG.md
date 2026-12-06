@@ -9,6 +9,20 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.954] - 2026-12-06
+
+Owner DM stays out of rooms, shipped-head cuts refused, VISION trimmed to intent
+
+### Changed
+
+- **The vision is trimmed to intent.** docs/VISION.md merges its fourteen principles into ten and drops mechanism and history; packages/core/src/support/room-voice-scan.test.ts pins only the phrases that remain.
+
+### Fixed
+
+- **An owner's direct message with the bot reaches no room agent, and a settled question's ask no longer waits.** packages/core/src/support/owner-answer.ts settles only asks of the operations-room thread whose Forge question is still open.
+- **A failed room turn names why.** The "turn did not reach its box" text in `packages/core/src/support/dispatch.ts` now carries the database reason from `packages/core/src/support/error-text.ts`.
+- **A cut on a head a shipped release already holds is refused by name, not claimed into an empty draft.** packages/core/src/release-batch/head-already-tagged.ts refuses `RELEASE_HEAD_ALREADY_SHIPPED`, naming the shipped-in-records door.
+
 ## [0.4.0-dev.952] - 2026-12-06
 
 Room agents that lose Forge restart; vision names one voice per room
