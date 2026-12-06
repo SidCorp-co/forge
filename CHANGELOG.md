@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.950] - 2026-12-06
+
+A room assistant that loses Forge restarts; master skill size holds on Windows
+
+### Fixed
+
+- **Three integration test files read green again on a loaded whole-suite run.** packages/core/tests/integration/chat-turn-failure-e2e.test.ts and packages/core/tests/integration/mark-takes-agents-word-e2e.test.ts assert current behaviour; packages/core/tests/integration/support-file-attach-e2e.test.ts has a timeout fitting its own polls.
+
 ## [0.4.0-dev.949] - 2026-12-06
 
 A room assistant that loses its Forge connection fails by name and restarts
