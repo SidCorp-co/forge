@@ -119,7 +119,10 @@ function sessionMetadata(
  * brief a session that can still start, never the ended one (ISS-1258: steward job bace631e was
  * stamped `dispatched` on its failed session e1d4b5ef, so nothing ever ran it).
  */
-async function liveLinkedSession(agentSessionId: string | null, tx: Tx = db): Promise<string | null> {
+async function liveLinkedSession(
+  agentSessionId: string | null,
+  tx: Tx = db,
+): Promise<string | null> {
   if (!agentSessionId) return null;
   const [row] = await tx
     .select({ id: agentSessions.id })

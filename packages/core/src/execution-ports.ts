@@ -9,7 +9,6 @@ import { latestIssueCommentWith, postIssueNotice, postIssueNoticeOnce } from './
 import { registerConversationAgentBridge, resolveProjectHandle } from './conversations/index.js';
 import { db } from './db/client.js';
 import {
-  assertMasterSessionHeld,
   declaredRunElsewhere,
   declaredRunOfCall,
   deviceHolderUserId,
@@ -29,6 +28,7 @@ import {
   unansweredDocuments,
 } from './ecosystem/index.js';
 import { casesOwedPorts } from './execution-ports-cases.js';
+import { poolPreparePorts } from './execution-ports-pool.js';
 import { fileSignalFeedback, owedAgentConfirms, owedTriages } from './feedback/index.js';
 import { channelRunnerHead, cmpVersion } from './integrations/github/index.js';
 import {
@@ -152,8 +152,6 @@ import {
   masterHolds,
   openStewardAsks,
   releaseNamerOf,
-  revokeUnstartedJobTokens,
-  stewardJobCredential,
   stewardSlotDemand,
 } from './steward/index.js';
 import { acceptGateOf } from './suggestions/index.js';
@@ -360,9 +358,7 @@ export function provideExecutionPorts(): void {
     jobContext: JOB_CONTEXT,
     vault: { isVaultConfigured, decryptSecret },
     mcpServers: { applyGrantedMcpServers },
-    stewardJobCredential,
-    revokeUnstartedJobTokens,
-    assertMasterSessionHeld,
+    ...poolPreparePorts,
     currentBrief: currentOnboardingBrief,
     redispatchScheduleSessionOnFailover,
   });

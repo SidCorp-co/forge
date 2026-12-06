@@ -14,6 +14,7 @@
  * @direct-test-of packages/core/src/jobs/master-holds.ts
  * @direct-test-of packages/core/src/jobs/agent-session-link.ts
  * @direct-test-of packages/core/src/jobs/lifecycle-routes.ts
+ * @direct-test-of packages/core/src/jobs/job-queries.ts
  * @direct-test-of packages/core/src/steward/job.ts
  */
 
