@@ -99,6 +99,8 @@ async function claimDriveJob(): Promise<string> {
     jobId: job?.id as string,
     deviceId: w.deviceId,
     policy: policy as unknown as Parameters<typeof prepareClaimedJob>[0]['policy'],
+    // only a steward job's token is minted under its hold, so this job's is not read
+    hold: { sessionId: crypto.randomUUID(), heldAt: new Date() },
   });
   // the claim dispatches the job, which is what makes its session the box's one live run
   await kernel(sql`UPDATE jobs SET status = 'dispatched' WHERE id = ${job?.id}`);

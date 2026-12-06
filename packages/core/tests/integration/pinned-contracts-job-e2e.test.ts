@@ -151,6 +151,8 @@ async function claim(issueId: string): Promise<Prepared> {
     jobId: job?.id as string,
     deviceId: w.deviceId,
     policy: policy as unknown as Parameters<typeof prepareClaimedJob>[0]['policy'],
+    // only a steward job's token is minted under its hold, so this job's is not read
+    hold: { sessionId: crypto.randomUUID(), heldAt: new Date() },
   });
 }
 

@@ -25,7 +25,7 @@ import { atLeastVersion, CLAIM_MIN_RUNNER } from '../runners/index.js';
 import { ensureAgentSessionForJob } from './agent-session-link.js';
 import { loadDispatchHeader } from './dispatch-header.js';
 import { buildJobSystemPrompt } from './job-system-prompt.js';
-import { jobsPorts } from './ports.js';
+import { jobsPorts, type PrepareHold } from './ports.js';
 import { loadPriorAttempts, renderPriorAttemptsBlock } from './prior-attempts.js';
 import { injectAfterInvocation, injectTurnLevelRules } from './prompt-inject.js';
 import { finalizeResumeForDevice, resolveResumePolicy } from './resume-policy.js';
@@ -162,6 +162,8 @@ export async function prepareClaimedJob(args: {
   deviceId: string;
   /** The policy state the claim resolved before it held the job (`devices/claim.ts`). */
   policy: DispatchState;
+  /** The hold the claim took, which a steward job's token is minted under. */
+  hold: PrepareHold;
 }): Promise<PreparedJob> {
   const [job] = await db.select().from(jobs).where(eq(jobs.id, args.jobId)).limit(1);
   if (!job) throw new Error(`prepare: job ${args.jobId} not found`);
@@ -198,7 +200,7 @@ export async function prepareClaimedJob(args: {
   // a steward job acts as the project's steward account, whose token is minted now, at the claim
   const promptString =
     job.type === 'steward' && brief
-      ? `${brief}\n\n${await timedStep('steward token', () => jobsPorts().stewardJobCredential(job))}`
+      ? `${brief}\n\n${await timedStep('steward token', () => jobsPorts().stewardJobCredential(job, args.hold))}`
       : brief;
   const { model, revision, status, from, profile, qa } = args.policy;
   const issueKey =

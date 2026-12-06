@@ -1,5 +1,5 @@
 import { JOB_MACHINE, type JobStatus, OCCUPYING_JOB_STATUSES } from '@forge/contracts/job-machine';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { beatSession, transitionSessions } from '../agent-sessions/index.js';
 import { db, type Tx } from '../db/client.js';
 import { agentSessions, jobEvents, jobs, skills } from '../db/schema.js';
@@ -115,12 +115,20 @@ export async function finishJobFromRunner(args: {
   set: Partial<typeof jobs.$inferInsert>;
   reason: string;
   deviceId: string;
+  /** A queued job is failed only while this master session, or nobody, holds it (ISS-1651). */
+  heldBy?: string;
 }) {
   const [updated] = (
     await transition(db, JOB_MACHINE, {
       to: args.to,
       set: args.set,
-      where: and(eq(jobs.id, args.jobId), eq(jobs.status, args.from)),
+      where: and(
+        eq(jobs.id, args.jobId),
+        eq(jobs.status, args.from),
+        args.heldBy === undefined
+          ? undefined
+          : or(isNull(jobs.heldBy), eq(jobs.heldBy, args.heldBy)),
+      ),
       reason: args.reason,
       actor: { type: 'runner', id: args.deviceId },
       source: 'lifecycle',

@@ -21,6 +21,7 @@ const jobGateColumns = {
   killRequestedAt: jobs.killRequestedAt,
   killConfirmedAt: jobs.killConfirmedAt,
   cancellationRequested: jobs.cancellationRequested,
+  heldBy: jobs.heldBy,
 } as const;
 
 /** The shape every device/lifecycle gate handler works from. */
@@ -29,7 +30,7 @@ export type JobGateRow = {
 };
 
 /**
- * One job as the ingest and lifecycle GATES see it — the ten scalar columns
+ * One job as the ingest and lifecycle GATES see it — the eleven scalar columns
  * those handlers actually read, never the prompt or failure payloads.
  *
  * Authorisation belongs to the caller, as with {@link readJob}.

@@ -364,6 +364,8 @@ describe('c4: a claimed onboarding job is briefed with the method as it stands (
       jobId: retry,
       deviceId,
       policy: policy as unknown as Parameters<typeof prepareClaimedJob>[0]['policy'],
+      // only a steward job's token is minted under its hold, so this job's is not read
+      hold: { sessionId: crypto.randomUUID(), heldAt: new Date() },
     });
 
     expect(prepared.promptString).not.toContain('forge_onboarding');

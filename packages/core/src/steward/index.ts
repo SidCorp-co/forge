@@ -7,7 +7,7 @@ export { sweepDecisionUpkeep } from './decision-upkeep.js';
 export { dispatchStewardRuns } from './dispatch.js';
 export { stewardFactsVersion } from './facts-version.js';
 export { breakdownsHeldBySteward } from './holds.js';
-export { stewardJobCredential } from './job.js';
+export { revokeUnstartedJobTokens, stewardJobCredential } from './job.js';
 export { type LessonsPassTally, runLessonsPass } from './lessons-pass.js';
 export { type MasterAccounts, provideStewardPorts, provideStewardStandings } from './ports.js';
 export { runStewardReaskOnce } from './reask-once.js';

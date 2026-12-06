@@ -108,6 +108,12 @@ export interface ProducedMcpServer {
   bindingId: string;
 }
 
+/** The hold one prepare took: the session it holds the job for, stamped at `heldAt` (ISS-1651). */
+export interface PrepareHold {
+  sessionId: string;
+  heldAt: Date;
+}
+
 interface JobsPorts {
   /** The pipeline preamble one step's job runs under, measured per block. */
   buildPipelinePreamble(
@@ -132,7 +138,29 @@ interface JobsPorts {
    * The credential section a claimed `steward` job's brief ends with (REQ-48): the steward account's
    * token, minted at the claim so it is never stored with the job.
    */
-  stewardJobCredential(job: { id: string; projectId: string; payload: unknown }): Promise<string>;
+  stewardJobCredential(
+    job: { id: string; projectId: string; payload: unknown },
+    hold: PrepareHold,
+  ): Promise<string>;
+  /**
+   * Revoke, in the caller's transaction, every live steward token a job that never started was
+   * handed: a no-op for any other type (ISS-1651).
+   */
+  revokeUnstartedJobTokens(
+    tx: Db | Tx,
+    job: { id: string; projectId: string; type: string },
+  ): Promise<void>;
+  /**
+   * Refuses by name unless `sessionId` is a live master session on the box for the project: the
+   * session a box's pool prepare asks under, which is what lets it fail a queued job it could not
+   * prepare (ISS-1651).
+   */
+  assertMasterSessionHeld(args: {
+    deviceId: string;
+    sessionId: string;
+    projectId: string;
+    live: boolean;
+  }): Promise<void>;
   /**
    * The brief a job of a type whose method lives in core is given at its claim, written from the
    * method as it stands now (ISS-865); null where the type keeps the brief it was queued with. A

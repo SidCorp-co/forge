@@ -186,22 +186,24 @@ async function nextJobTokenName(tx: Tx, stewardId: string, jobId: string): Promi
 
 /**
  * The credential section a claimed steward job's brief ends with: the steward account's token for
- * this job, minted now under a name of its own beneath the job's, so the job's end revokes it. A job
- * prepared again (its answer lost, its hold given back, its pane restarted) is handed a new token and
- * leaves the earlier one live: a pane briefed with it may still be working the job, and nothing would
- * tell it its token was taken (ISS-1004, FB-511). Every one dies with the job, or at its own TTL. A
- * steward that cannot act is refused POOL_STEWARD_CANNOT_ACT, naming why.
+ * this job, minted now under a name of its own beneath the job's, so the job's end revokes it. It is
+ * minted only while this prepare's hold stands (`hold`), and the job's earlier tokens are revoked
+ * first: the job is still queued, so it never started and no pane works on them, and a job prepared
+ * again (its answer lost, its hold given back) holds one live token, never one per prepare
+ * (ISS-1651). A prepare whose hold was taken again meanwhile is refused POOL_HOLD_LOST and mints
+ * nothing. A steward that cannot act is refused POOL_STEWARD_CANNOT_ACT, naming why.
  */
-export async function stewardJobCredential(job: {
-  id: string;
-  projectId: string;
-  payload: unknown;
-}): Promise<string> {
+export async function stewardJobCredential(
+  job: { id: string; projectId: string; payload: unknown },
+  hold: { sessionId: string; heldAt: Date },
+): Promise<string> {
   const acts = jobActsOf(job);
   const stewardId = await stewardAccountOf(job.projectId);
   const credential = await db
     .transaction(async (tx) => {
       await lockPatName(tx, jobTokenName(job.id));
+      await assertHoldStands(tx, job.id, hold);
+      await revokeLiveJobTokens(tx, stewardId, job.id);
       return mintStewardCredential({
         projectId: job.projectId,
         stewardId,
@@ -225,6 +227,40 @@ export async function stewardJobCredential(job: {
     `  curl -sS -H "Authorization: Bearer ${credential.token}" -H 'content-type: application/json' ${base}/api/...`,
     "The token reaches this project alone, holds only the steward's grants, and is revoked when this job ends. Never write it anywhere.",
   ].join('\n');
+}
+
+/** The queued job still held under this prepare's stamp, its row locked to the mint; else refused. */
+async function assertHoldStands(
+  tx: Tx,
+  jobId: string,
+  hold: { sessionId: string; heldAt: Date },
+): Promise<void> {
+  const [held] = await tx
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(
+      and(
+        eq(jobs.id, jobId),
+        eq(jobs.status, 'queued'),
+        eq(jobs.heldBy, hold.sessionId),
+        eq(jobs.heldAt, hold.heldAt),
+      ),
+    )
+    .for('update');
+  if (held) return;
+  throw refuseClaim(
+    'POOL_HOLD_LOST',
+    `steward job ${jobId} is no longer held by this prepare (session ${hold.sessionId}), so no token was minted for it`,
+  );
+}
+
+/** Revoke every live token a steward job that never started was handed; any other job has none. */
+export async function revokeUnstartedJobTokens(
+  tx: Tx,
+  job: { id: string; projectId: string; type: string },
+): Promise<void> {
+  if (job.type !== 'steward') return;
+  await revokeLiveJobTokens(tx, await stewardAccountOf(job.projectId), job.id);
 }
 
 /** Revoke the job's steward tokens that are still live. */

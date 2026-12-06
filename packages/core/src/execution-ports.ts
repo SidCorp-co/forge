@@ -9,6 +9,7 @@ import { latestIssueCommentWith, postIssueNotice, postIssueNoticeOnce } from './
 import { registerConversationAgentBridge, resolveProjectHandle } from './conversations/index.js';
 import { db } from './db/client.js';
 import {
+  assertMasterSessionHeld,
   declaredRunElsewhere,
   declaredRunOfCall,
   deviceHolderUserId,
@@ -151,6 +152,7 @@ import {
   masterHolds,
   openStewardAsks,
   releaseNamerOf,
+  revokeUnstartedJobTokens,
   stewardJobCredential,
   stewardSlotDemand,
 } from './steward/index.js';
@@ -359,6 +361,8 @@ export function provideExecutionPorts(): void {
     vault: { isVaultConfigured, decryptSecret },
     mcpServers: { applyGrantedMcpServers },
     stewardJobCredential,
+    revokeUnstartedJobTokens,
+    assertMasterSessionHeld,
     currentBrief: currentOnboardingBrief,
     redispatchScheduleSessionOnFailover,
   });

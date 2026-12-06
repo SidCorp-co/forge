@@ -2,11 +2,11 @@
  * A steward job prepared twice (ISS-972, Sentry FORGE-DEV-CORE-2). The box's prepare mints the
  * steward account's token for the job into its brief, under the one name `steward job <jobId>`, and
  * `pat_user_name_uniq` keeps that name unique among live tokens. A prepare whose answer was lost, or
- * whose hold was released before the start, leaves that token live; the next prepare of the job must
+ * whose hold was released before the start, never started the job; the next prepare of the job must
  * still brief it with a working token, never fail the insert.
  *
- * - The second prepare answers 200 with a token that works, and the first one still works: a pane
- *   briefed with it may still be working the job (ISS-1004, FB-511), so only the job's end takes it.
+ * - The second prepare answers 200 with a token that works, and the first one no longer does: the
+ *   job never started, so no pane works on it, and the job holds one live token (ISS-1651).
  * - Each prepare's token has a name of its own under the job's, and the job's end revokes every one.
  * - A prepare whose steward cannot act on the project is refused by name, not INTERNAL_ERROR.
  * - A held job whose own session ended unstarted while its master lives is given back by the hold
@@ -142,7 +142,7 @@ const works = async (token: string) =>
   (await call(token, 'GET', `/api/projects/${projectId}`)).status === 200;
 
 describe('a steward job prepared twice (ISS-972)', () => {
-  it('briefs the second prepare with a working token, and leaves the first working', async () => {
+  it('briefs the second prepare with a working token, and revokes the first', async () => {
     const { jobId } = await stewardJob();
     const first = await prepare(jobId);
     expect(first.status, JSON.stringify(first.body)).toBe(200);
@@ -161,12 +161,12 @@ describe('a steward job prepared twice (ISS-972)', () => {
     const secondToken = briefToken(second.body);
     expect(secondToken).not.toBe(firstToken);
     expect(await works(secondToken)).toBe(true);
-    // ISS-1004: a pane briefed with the first may still be working the job; nothing tells it
-    expect(await works(firstToken)).toBe(true);
-    expect(await liveNamed(jobId)).toBe(2);
+    // ISS-1651: the job was given back unstarted, so no pane works on the first token
+    expect(await works(firstToken)).toBe(false);
+    expect(await liveNamed(jobId)).toBe(1);
   });
 
-  it("mints one token per prepare, and the job's end revokes every one", async () => {
+  it("mints one token per prepare, keeps one live, and the job's end revokes it", async () => {
     const { runId, jobId } = await stewardJob();
     let token = '';
     const earlier: string[] = [];
@@ -175,7 +175,7 @@ describe('a steward job prepared twice (ISS-972)', () => {
       expect(prepared.status, JSON.stringify(prepared.body)).toBe(200);
       if (token) earlier.push(token);
       token = briefToken(prepared.body);
-      expect(await liveNamed(jobId)).toBe(round + 1);
+      expect(await liveNamed(jobId)).toBe(1);
       if (round < 2) await giveBack(jobId);
     }
     const started = await call(boxPat, 'POST', '/api/devices/me/pool/start', { jobId, sessionId });

@@ -17,7 +17,12 @@ import { finishJobFromRunner } from './service.js';
 
 export async function failJobFromRunner(
   job: JobGateRow,
-  input: { error: string; salvage?: SalvageRecord | undefined },
+  input: {
+    error: string;
+    salvage?: SalvageRecord | undefined;
+    /** The master session whose box could not prepare this queued job (ISS-1651). */
+    preparedUnder?: string | undefined;
+  },
   deviceId: string,
 ) {
   const error = await scrubJobOutput([job.id], input.error);
@@ -41,9 +46,16 @@ export async function failJobFromRunner(
     jobId: job.id,
     from: job.status,
     to: 'failed',
-    set: { error, finishedAt: new Date(), ...salvageSet(input.salvage) },
+    set: {
+      error,
+      finishedAt: new Date(),
+      ...salvageSet(input.salvage),
+      // a queued job its box could not prepare leaves no hold behind it
+      ...(input.preparedUnder ? { heldBy: null, heldAt: null } : {}),
+    },
     reason: error,
     deviceId,
+    ...(input.preparedUnder ? { heldBy: input.preparedUnder } : {}),
   });
   if (!updated) throw refuseJob('INVALID_STATE', 'job state changed mid-request');
   settleTranscriptAndUsage(updated);

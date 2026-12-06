@@ -15,7 +15,8 @@ import {
   requiresOnResolved,
 } from '../permissions/index.js';
 import { cancelJob, settleConfirmedCancel } from './cancel-job.js';
-import { readJobGate } from './job-queries.js';
+import { type JobGateRow, readJobGate } from './job-queries.js';
+import { jobsPorts } from './ports.js';
 import { salvageSchema } from './prior-attempts.js';
 import { refuseJob } from './refusals.js';
 import { resumeHeldJob } from './resume-job.js';
@@ -31,7 +32,15 @@ const ackBodySchema = z
   .passthrough();
 
 const failBodySchema = z
-  .object({ error: z.string().max(10_000), salvage: salvageSchema.optional() })
+  .object({
+    error: z.string().max(10_000),
+    salvage: salvageSchema.optional(),
+    /**
+     * A queued job its box's prepares failed (ISS-1651): the master session they asked under, which
+     * is what lets the box fail a job never dispatched to it.
+     */
+    prepare: z.object({ sessionId: z.uuid() }).strict().optional(),
+  })
   .strict();
 
 const cancelBodySchema = z
@@ -67,6 +76,54 @@ const ON_DEVICE = requiresByRule(
   'jobs/lifecycle-routes.ts:assertJobOnDevice',
   'a paired device, on the job dispatched to it alone',
 );
+
+const ON_DEVICE_OR_PREPARED = requiresByRule(
+  'jobs/lifecycle-routes.ts:assertMayFail',
+  "a paired device, on the job dispatched to it, or a queued job its live master session for the job's project could not prepare",
+);
+
+/**
+ * Who may fail a job from a box: the box it was dispatched to, or, for a job still queued, the box
+ * whose master session for its project could not prepare it (ISS-1651), naming that session. A
+ * queued job failed without one is refused by name, never read as another box's.
+ */
+async function assertMayFail(
+  job: JobGateRow,
+  deviceId: string,
+  prepare: { sessionId: string } | undefined,
+): Promise<void> {
+  if (!prepare) {
+    if (job.status === 'queued') {
+      throw refuseJob(
+        'INVALID_STATE',
+        `job ${job.id} is queued, never dispatched: a box fails a job it could not prepare by naming the master session its prepares asked under, as \`prepare.sessionId\``,
+      );
+    }
+    assertJobOnDevice(job, deviceId);
+    if (!OCCUPYING_JOB_STATUSES.includes(job.status)) {
+      throw refuseJob('INVALID_STATE', 'job is not in a runnable state');
+    }
+    return;
+  }
+  if (job.status !== 'queued') {
+    throw refuseJob(
+      'JOB_NOT_QUEUED',
+      `job ${job.id} is ${job.status}: \`prepare\` fails only a queued job its box could not prepare; a job dispatched to this box is failed without it`,
+    );
+  }
+  await jobsPorts().assertMasterSessionHeld({
+    deviceId,
+    sessionId: prepare.sessionId,
+    projectId: job.projectId,
+    live: true,
+  });
+  if (job.heldBy !== null && job.heldBy !== prepare.sessionId) {
+    throw refuseJob(
+      'INVALID_STATE',
+      `job ${job.id} is held by master session ${job.heldBy}, not ${prepare.sessionId}, so this box cannot fail it`,
+    );
+  }
+}
 
 export const jobLifecycleDeviceRoutes = new Hono<{ Variables: DeviceVars }>();
 
@@ -123,21 +180,20 @@ jobLifecycleDeviceRoutes.post(
 jobLifecycleDeviceRoutes.post(
   '/:id/fail',
   requireDevice(),
-  ON_DEVICE,
+  ON_DEVICE_OR_PREPARED,
   zValidator('param', jobIdParamSchema),
   zValidator('json', failBodySchema),
   async (c) => {
     const { id } = c.req.valid('param');
-    const input = c.req.valid('json');
+    const { prepare, ...input } = c.req.valid('json');
     const device = c.get('device');
 
     const job = await loadJob(id);
-    assertJobOnDevice(job, device.id);
-    if (!OCCUPYING_JOB_STATUSES.includes(job.status)) {
-      throw refuseJob('INVALID_STATE', 'job is not in a runnable state');
-    }
+    await assertMayFail(job, device.id, prepare);
 
-    return c.json(await failJobFromRunner(job, input, device.id));
+    return c.json(
+      await failJobFromRunner(job, { ...input, preparedUnder: prepare?.sessionId }, device.id),
+    );
   },
 );
 

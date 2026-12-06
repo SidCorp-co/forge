@@ -5,6 +5,7 @@ import { jobs, terminalAgentSessionStatuses } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
 import { transition } from '../lifecycle/index.js';
 import { pushJobChanged } from './job-push.js';
+import { jobsPorts } from './ports.js';
 
 type JobRow = typeof jobs.$inferSelect;
 
@@ -41,7 +42,9 @@ function runRefusal(runStatus: string | null): HoldRefusal | null {
 /**
  * A master session takes a queued job off the pool: only while nobody holds it, no other job of
  * its issue is under way, and its run, share-locked for the caller's transaction, is `running` (a
- * paused run dispatches nothing). Every refusal names why.
+ * paused run dispatches nothing). Every refusal names why. The hold is stamped with the app's
+ * clock in whole milliseconds, so its holder can name it back exactly: a late step of a prepare whose
+ * hold was given back and taken again meanwhile finds it is no longer its own (ISS-1651).
  */
 export async function holdQueuedJob(
   tx: Tx,
@@ -52,7 +55,7 @@ export async function holdQueuedJob(
   if (refused) return refused;
   const [row] = await tx
     .update(jobs)
-    .set({ heldBy: sessionId, heldAt: sql`now()` })
+    .set({ heldBy: sessionId, heldAt: new Date() })
     .where(
       and(
         eq(jobs.id, jobId),
@@ -116,33 +119,47 @@ export async function dispatchHeldJob(args: {
 }
 
 /**
- * Give one held job back, if `sessionId` still holds it, in its own
- * transaction with the run share-locked: a job whose run still takes work goes back to the pool;
- * one whose run is over is settled `cancelled`, never re-queued under a closed run.
+ * Give one held job back, if `sessionId` still holds it (under the hold stamped at `heldAt`, where
+ * one is named), in its own transaction with the run share-locked: a job whose run still takes work
+ * goes back to the pool; one whose run is over is settled `cancelled`, never re-queued under a closed
+ * run. A held job was never started, so no pane works on a steward token a prepare minted for it:
+ * every one is revoked with the hold (ISS-1651), and the job's unstarted session stays linked for the
+ * next prepare to reuse.
  */
-export async function releaseJobHold(jobId: string, sessionId: string): Promise<boolean> {
+export async function releaseJobHold(
+  jobId: string,
+  sessionId: string,
+  opts: { heldAt?: Date } = {},
+): Promise<boolean> {
   return db.transaction(async (tx) => {
     const runStatus = await lockedRunStatus(tx, jobId);
-    const held = and(eq(jobs.id, jobId), eq(jobs.heldBy, sessionId));
+    const held = and(
+      eq(jobs.id, jobId),
+      eq(jobs.heldBy, sessionId),
+      opts.heldAt ? eq(jobs.heldAt, opts.heldAt) : undefined,
+    );
+    const given = { id: jobs.id, projectId: jobs.projectId, type: jobs.type };
+    let rows: Array<{ id: string; projectId: string; type: string }>;
     if (runStatus === null || runStatus === 'running' || runStatus === 'paused') {
-      const rows = await tx
-        .update(jobs)
-        .set({ heldBy: null, heldAt: null })
-        .where(held)
-        .returning({ id: jobs.id });
-      return rows.length > 0;
+      rows = await tx.update(jobs).set({ heldBy: null, heldAt: null }).where(held).returning(given);
+    } else {
+      rows = (
+        await transition(tx, JOB_MACHINE, {
+          to: 'cancelled',
+          from: 'queued',
+          set: { heldBy: null, heldAt: null, finishedAt: new Date() },
+          where: held,
+          reason: `run ${runStatus}: a hold under a closed run is settled, not given back`,
+          actor: { type: 'system' },
+          source: 'hold-release',
+          returning: ['id', 'projectId', 'type'],
+        })
+      ).rows as Array<{ id: string; projectId: string; type: string }>;
     }
-    const { rows } = await transition(tx, JOB_MACHINE, {
-      to: 'cancelled',
-      from: 'queued',
-      set: { heldBy: null, heldAt: null, finishedAt: new Date() },
-      where: held,
-      reason: `run ${runStatus}: a hold under a closed run is settled, not given back`,
-      actor: { type: 'system' },
-      source: 'hold-release',
-      returning: ['id'],
-    });
-    return rows.length > 0;
+    const [job] = rows;
+    if (!job) return false;
+    await jobsPorts().revokeUnstartedJobTokens(tx, job);
+    return true;
   });
 }
 

@@ -207,12 +207,13 @@ async function prepareWithin(
 
   const claimed = await timedStep('hold', () => holdFor(args));
   if (!claimed.ok) throw holdRefused(args.jobId, claimed, '');
+  const hold = { sessionId: args.sessionId, heldAt: heldAtOf(claimed.job) };
 
   let prepared: PreparedJob;
   let issueKey: string | null;
   try {
     prepared = await timedStep('brief', () =>
-      prepareClaimedJob({ jobId: claimed.job.id, deviceId: args.deviceId, policy }),
+      prepareClaimedJob({ jobId: claimed.job.id, deviceId: args.deviceId, policy, hold }),
     );
     issueKey =
       claimed.issSeq == null
@@ -221,11 +222,18 @@ async function prepareWithin(
     // a prepare its caller was already refused for never leaves the job held for nobody
     if (boundPassed(clock)) throw clock.overBound(clock);
   } catch (err) {
-    await releaseJobHold(claimed.job.id, args.sessionId);
+    // a prepare its box never received gives back what it took: its hold, and the token it minted
+    // (`jobs/master-holds.ts:releaseJobHold`), unless its hold was given back and taken anew by now
+    await releaseJobHold(claimed.job.id, args.sessionId, { heldAt: hold.heldAt });
     throw err;
   }
 
   return { ok: true, jobId: claimed.job.id, issueKey, prepared };
+}
+
+function heldAtOf(job: JobRow): Date {
+  if (!job.heldAt) throw new Error(`prepare: job ${job.id} was held with no hold stamp`);
+  return job.heldAt;
 }
 
 /** Hold the queued job for the master session, with the issue number its key is formatted from. */

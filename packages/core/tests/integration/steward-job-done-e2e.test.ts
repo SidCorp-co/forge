@@ -197,15 +197,22 @@ describe("a steward job ends by its run's done door (REQ-48 BC-1)", () => {
         SELECT count(*)::int AS n FROM personal_access_tokens
          WHERE name LIKE ${`steward job ${jobId} #%`} AND revoked_at IS NULL`);
     const { endRun } = await import('../../src/steward/runs-store.js');
-    const { stewardJobCredential } = await import('../../src/steward/job.js');
+    const { mintStewardCredential } = await import('../../src/steward/credential.js');
+    const { stewardAccountOf } = await import('../../src/steward/account.js');
     const { finalizeJobDone } = await import('../../src/jobs/index.js');
     const { db } = await import('../../src/db/client.js');
     const { jobs } = await import('../../src/db/schema.js');
     const { eq } = await import('drizzle-orm');
     const [job] = await db.select().from(jobs).where(eq(jobs.id, jobId));
     if (!job) throw new Error('the job row was not written');
-    // the box's claim mints the job's token into its brief
-    await stewardJobCredential(job);
+    // the box's claim minted the job's token into its brief, under the job's own name
+    await mintStewardCredential({
+      projectId,
+      stewardId: await stewardAccountOf(projectId),
+      acts: ['release_followthrough'],
+      ttlMs: 3_600_000,
+      name: `steward job ${jobId} #1`,
+    });
     expect((await live())[0]?.n).toBe(1);
     // the run and the job ended, and the revoke after them did not land
     await endRun(runId, { state: 'done' });

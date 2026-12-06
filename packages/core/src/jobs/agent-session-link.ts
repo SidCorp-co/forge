@@ -5,7 +5,7 @@ import {
   sessionAudienceById,
   transitionSessions,
 } from '../agent-sessions/index.js';
-import { db } from '../db/client.js';
+import { db, type Tx } from '../db/client.js';
 import {
   type AgentSessionStatus,
   agentSessions,
@@ -119,14 +119,14 @@ function sessionMetadata(
  * brief a session that can still start, never the ended one (ISS-1258: steward job bace631e was
  * stamped `dispatched` on its failed session e1d4b5ef, so nothing ever ran it).
  */
-async function liveLinkedSession(job: JobRow): Promise<string | null> {
-  if (!job.agentSessionId) return null;
-  const [row] = await db
+async function liveLinkedSession(agentSessionId: string | null, tx: Tx = db): Promise<string | null> {
+  if (!agentSessionId) return null;
+  const [row] = await tx
     .select({ id: agentSessions.id })
     .from(agentSessions)
     .where(
       and(
-        eq(agentSessions.id, job.agentSessionId),
+        eq(agentSessions.id, agentSessionId),
         notInArray(agentSessions.status, [...terminalAgentSessionStatuses]),
       ),
     )
@@ -138,7 +138,8 @@ async function liveLinkedSession(job: JobRow): Promise<string | null> {
  * The job's pipeline session, created `queued` and linked in one transaction under the run's
  * guard: a run that no longer takes work refuses it `RUN_NOT_ACCEPTING_WORK`, and every failure
  * reaches the caller. A linked session that has ended is replaced, never handed out again; it
- * stays on record under its own `metadata.jobId`.
+ * stays on record under its own `metadata.jobId`. A live one is reused, and two prepares of one
+ * job at once link one session, never two: the job's row is locked while the link is decided.
  *
  * It opens as a root. The master in `jobs.held_by` is the session the box held the job under, not
  * the process it runs in: the box starts a pool job in a pane of its own and supervises it there,
@@ -149,7 +150,7 @@ export async function ensureAgentSessionForJob(
   job: JobRow,
   context: { repoPath: string | null; resume: ResumeRecord },
 ): Promise<string> {
-  const linked = await liveLinkedSession(job);
+  const linked = await liveLinkedSession(job.agentSessionId);
   if (linked) return linked;
   const parentSession = await loadRetryParentSession(job);
   const issue = await loadIssueFacts(job);
@@ -161,8 +162,15 @@ export async function ensureAgentSessionForJob(
   // first write (routes.ts PATCH/send). Separates "waiting for worker"
   // from "actually streaming" so the sweeper can distinguish zombies.
   // ISS-101 — inherit the parent job's pipeline_run so the session shares its job's run lifecycle.
-  const inserted = await db.transaction(async (tx) => {
+  const linkedNow = await db.transaction(async (tx) => {
     await assertRunAcceptsWork(tx, job.pipelineRunId);
+    const [locked] = await tx
+      .select({ agentSessionId: jobs.agentSessionId })
+      .from(jobs)
+      .where(eq(jobs.id, job.id))
+      .for('update');
+    const raced = await liveLinkedSession(locked?.agentSessionId ?? null, tx);
+    if (raced) return { id: raced, created: false };
     const row = await insertSessionRow(tx, {
       projectId: job.projectId,
       userId: issue.ownerId,
@@ -179,15 +187,16 @@ export async function ensureAgentSessionForJob(
         : {}),
     });
     await tx.update(jobs).set({ agentSessionId: row.id }).where(eq(jobs.id, job.id));
-    return row;
+    return { id: row.id, created: true };
   });
+  if (!linkedNow.created) return linkedNow.id;
 
-  await broadcastSessionEvent(inserted.id, job.projectId, job.deviceId, 'agent-session.created', {
+  await broadcastSessionEvent(linkedNow.id, job.projectId, job.deviceId, 'agent-session.created', {
     title,
     issueId: job.issueId,
   });
 
-  return inserted.id;
+  return linkedNow.id;
 }
 
 /**
