@@ -26,7 +26,6 @@ import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 
 const w = new AgentWorld();
 let chat: StandInRocketChat;
-/** The project's technical channel: a direct message to the owner the binding names. */
 /** The shared operations room: the project's technical channel is its thread there (ISS-1623). */
 let DM = '';
 let owner = '';

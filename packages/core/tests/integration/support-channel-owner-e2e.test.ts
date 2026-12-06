@@ -31,8 +31,6 @@ import type { Member } from '../helpers/support-world.js';
 
 const w = new AgentWorld();
 let chat: StandInRocketChat;
-/** The project's technical channel: by default a direct message to the owner the binding names. */
-const _DM = 'D-alice';
 
 beforeAll(async () => {
   await w.openAgent();

@@ -2003,8 +2003,10 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_OWNER_RECORD_UNKNOWN",
 	/** An owner question's `forgeQuestion` names no open question of this project (ISS-871). */
 	"SUPPORT_OWNER_QUESTION_UNKNOWN",
-	/** The project names no technical channel core can post in: no person for a direct message, or a shared thread where its organization binds no operations room of scope forge (ISS-1243, ISS-1271). */
+	/** The project has no technical channel core can post in: no thread of a shared operations room of scope forge and no direct message it names, or a direct message naming no person (ISS-1243, ISS-1271, ISS-1623). */
 	"SUPPORT_TECHNICAL_CHANNEL_UNNAMED",
+	/** The project names a direct message as its technical channel where its organization shares an operations room: its thread there is the channel (ISS-1623, owner 2026-12-06). */
+	"SUPPORT_TECHNICAL_CHANNEL_DM_REFUSED",
 	/** A master's need of its owner, where the technical channel is a direct message with no thread to hand an agent facts in (ISS-1568). */
 	"SUPPORT_TECHNICAL_CHANNEL_NOT_A_THREAD",
 	/** The technical channel could not be posted in: the direct room did not open, or the project's thread of the shared room could not be opened (ISS-1243, ISS-1271). */
@@ -2425,6 +2427,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_OWNER_RECORD_UNKNOWN: 404,
 	SUPPORT_OWNER_QUESTION_UNKNOWN: 404,
 	SUPPORT_TECHNICAL_CHANNEL_UNNAMED: 409,
+	SUPPORT_TECHNICAL_CHANNEL_DM_REFUSED: 409,
 	SUPPORT_TECHNICAL_CHANNEL_NOT_A_THREAD: 409,
 	SUPPORT_TECHNICAL_CHANNEL_UNREACHABLE: 503,
 	SUPPORT_REMINDER_SETTLED: 409,

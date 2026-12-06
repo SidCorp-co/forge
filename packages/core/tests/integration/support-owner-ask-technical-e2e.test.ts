@@ -168,6 +168,54 @@ describe('REQ-77 BC-12, ISS-1246: an agent asks the owner in the technical chann
 });
 
 // The same flow once the room's binding is retargeted; these run after the two above, which need the first binding.
+// ISS-1623 (owner 2026-12-06): the owner's direct message with the bot is never the channel, so an
+// ask is refused by name where the project names one or has no thread, and nothing reaches it
+describe('ISS-1623: an ask of the owner never picks his direct message', () => {
+  const OWNER_DM = 'D-alice';
+  const setChannel = (dm: boolean) =>
+    db.execute(
+      dm
+        ? sql`UPDATE project_config_documents SET document = jsonb_set(document, '{technicalChannel}', '{"kind":"dm"}'::jsonb), revision = revision + 1 WHERE project_id = ${w.projectId}`
+        : sql`UPDATE project_config_documents SET document = document - 'technicalChannel', revision = revision + 1 WHERE project_id = ${w.projectId}`,
+    );
+
+  for (const [path, plant, refused] of [
+    [
+      'the project names a direct message',
+      () => setChannel(true),
+      'SUPPORT_TECHNICAL_CHANNEL_DM_REFUSED',
+    ],
+    ['the project has no thread', () => w.sharedRoomIs(false), 'SUPPORT_TECHNICAL_CHANNEL_UNNAMED'],
+  ] as const) {
+    it(`refuses by name where ${path}, posting nothing in his direct message or the shared room`, async () => {
+      const caseId = await w.ownerCase();
+      const dmBefore = chat.linesIn(OWNER_DM).length;
+      const sharedBefore = chat.linesIn(DM).length;
+      await plant();
+      let asked: Record<string, unknown> = {};
+      try {
+        await w.hear(
+          () => chat.say(chat.bob, `may the cache be flushed? (${path})`),
+          async (_t, act, message) => {
+            asked = await act({
+              action: 'ask_owner',
+              case: caseId,
+              thread: message().thread,
+              question: 'May I flush the cache tonight?',
+            });
+          },
+        );
+      } finally {
+        await setChannel(false);
+        await w.sharedRoomIs(true);
+      }
+      expect(code(asked), JSON.stringify(asked)).toBe(refused);
+      expect(chat.linesIn(OWNER_DM).length).toBe(dmBefore);
+      expect(chat.linesIn(DM).length).toBe(sharedBefore);
+    });
+  }
+});
+
 describe('REQ-77 BC-12, ISS-1246: the answer comes back through a retargeted room, and only the owner answers', () => {
   it('hands the answer to the asking session though the room answers only mentions', async () => {
     const granted = await w.retarget({

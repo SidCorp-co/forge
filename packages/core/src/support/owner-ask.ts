@@ -1,7 +1,8 @@
 // A channel agent's question to the owner, through the project's one technical channel (REQ-77
 // BC-12, ISS-1246; owner 2026-11-15: every ask of the owner goes there and nowhere else). The agent
 // asks from the thread the question arose in; the ask is posted in the technical channel alone (the
-// project's thread of the shared operations room by default, or a direct message, `technicalChannelOf`)
+// project's thread of the shared operations room, never the owner's direct message where the
+// organization shares that room, and refused by name where there is none, `technicalChannelOf`)
 // and recorded on the asker's thread naming where it went. The owner's reply there, by the id the
 // chat server signed for its writer, is the answer: a reply to the ask's own line answers that ask,
 // and any other message of his there answers the one ask waiting there. It reaches the asking session
@@ -154,8 +155,11 @@ export async function askOwner(
       `${notAnswerable}, so the owner's answer would be recorded nowhere; nothing was asked`,
     );
   }
+  // ISS-1623: a project with no thread, or a direct message beside the shared room, is refused by name
+  const channel = await technicalChannelOf(room.projectId, '/action');
+  if (!channel.ok) return channel;
   // in the shared thread the owner is named; a direct message is his alone
-  const shared = (await technicalChannelOf(room.projectId)).kind === 'thread';
+  const shared = channel.value.kind === 'thread';
   const username = shared ? await ownerUsername(room.projectId, owner) : null;
   // the question is the agent's own words, after a plain lead naming the project (ISS-1249), the
   // whole line screened; the owner's reply in the channel counts as the answer by the kernel rule

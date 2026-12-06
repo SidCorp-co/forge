@@ -21,16 +21,18 @@ function factsOf(input: SupportMasterTechnicalRequest): string {
 }
 
 /**
- * Hand the agent of the project's technical thread a need the master holds. A channel that is a
- * direct message has no thread to hand facts to, so it is refused by name, naming `master-tells`
- * and the thread it takes; nothing is posted either way.
+ * Hand the agent of the project's technical thread a need the master holds. A project with no
+ * thread, or naming a direct message beside its organization's shared room, is refused by name
+ * (ISS-1623); a direct message where the organization shares none has no thread to hand facts to,
+ * so it is refused by name too, naming `master-tells` and the thread it takes; nothing is posted.
  */
 export async function tellTechnicalNeed(
   actor: { userId: string; projectId: string },
   input: SupportMasterTechnicalRequest,
 ): Promise<Told> {
   const channel = await technicalChannelOf(actor.projectId);
-  if (channel.kind !== 'thread') {
+  if (!channel.ok) return channel;
+  if (channel.value.kind !== 'thread') {
     return no(
       'SUPPORT_TECHNICAL_CHANNEL_NOT_A_THREAD',
       '/need',

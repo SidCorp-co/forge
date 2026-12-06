@@ -35,7 +35,7 @@ import {
   createTestUser,
   rows,
 } from '../helpers/factories.js';
-import { AgentWorld } from '../helpers/support-agent-world.js';
+import { AgentWorld, OWNER_ID } from '../helpers/support-agent-world.js';
 import { code } from '../helpers/support-channel.js';
 import { inUntrustedFrame } from '../helpers/untrusted-frame.js';
 import { HOUR, linkOf, reminderWorld } from '../helpers/wait-reminder-world.js';
@@ -50,8 +50,8 @@ import { HOUR, linkOf, reminderWorld } from '../helpers/wait-reminder-world.js';
 // @direct-test-of packages/core/src/timer-registry.ts
 //
 // ISS-1343 (owner 2026-11-19): each morning every wait of a project open 12 hours or more is listed
-// in one post in the project's own thread of the operations room its organization shares (a direct
-// message to its owner where it binds none), written by that room's agent from what core hands it,
+// in one post in the project's own thread of the operations room its organization shares (never the
+// owner's direct message by default, ISS-1623), written by that room's agent from what core hands it,
 // every morning until the record settles it. A wait that can be written nowhere is refused by name
 // on the bell of whoever it waits on.
 
@@ -175,28 +175,6 @@ describe('ISS-1343: the morning reminder of what waits on a person', () => {
     expect((await answer(pending)).status).toBe(200);
   });
 
-  it('writes a direct message to the owner where the organization binds no shared room', async () => {
-    await ask('Turn on the weekend sale banner?', new Date(morning.getTime() - 20 * HOUR));
-    await db.execute(
-      sql`UPDATE integration_bindings SET active = false WHERE id = ${opsBinding}::uuid`,
-    );
-    try {
-      const day = new Date(morning.getTime() + 120 * HOUR);
-      const { handed, outs } = await runMorning(day, async (note) => ({
-        finding: `@alice [banner cuối tuần](${linkOf(note.text, 1)}) đang chờ anh.`,
-      }));
-      expect(handed[0]?.text).toContain("a direct message to the project's owner");
-      expect(outs.map(code)).toEqual([undefined]);
-      expect(w.stand.linesIn(DM).at(-1)?.text).toContain(
-        `${w.projectName} · @alice [banner cuối tuần](`,
-      );
-    } finally {
-      await db.execute(
-        sql`UPDATE integration_bindings SET active = true WHERE id = ${opsBinding}::uuid`,
-      );
-    }
-  });
-
   it('refuses by name, on the bell of whoever it waits on, a project whose waits can be written nowhere', async () => {
     const alone = await createTestProject(w.ownerId);
     await addProjectMember(alone.id, w.ownerId, 'owner');
@@ -223,7 +201,8 @@ describe('ISS-1343: the morning reminder of what waits on a person', () => {
        WHERE n.project_id = ${alone.id}::uuid AND n.type = 'ops_alert'`);
     expect(alerts).toHaveLength(1);
     expect(alerts[0]?.title).toContain('reminder not sent');
-    expect(alerts[0]?.body).toContain('SUPPORT_TECHNICAL_CHANNEL_UNREACHABLE');
+    // ISS-1623: no thread and no direct message named is no channel, never the owner's direct message
+    expect(alerts[0]?.body).toContain('SUPPORT_TECHNICAL_CHANNEL_UNNAMED');
   });
 
   it('refuses by name, on the bell of whoever it waits on, a morning whose waits have no web page to link', async () => {
@@ -259,6 +238,51 @@ describe('ISS-1343: the morning reminder of what waits on a person', () => {
     expect(alerts[0]?.title).toContain('reminder not sent');
     expect(alerts[0]?.body).toContain('SUPPORT_REMINDER_NO_WEB');
   });
+});
+
+// ISS-1623 (owner 2026-12-06): the owner's direct message with the bot is never the channel
+describe("ISS-1623: a morning reminder never picks the owner's direct message", () => {
+  for (const [path, offset, refused] of [
+    ['the organization binds no shared room', 120, 'SUPPORT_TECHNICAL_CHANNEL_UNNAMED'],
+    ['the project names a direct message', 288, 'SUPPORT_TECHNICAL_CHANNEL_DM_REFUSED'],
+  ] as const) {
+    it(`refuses by name on the bell, never writing to the owner's direct message, where ${path}`, async () => {
+      const banner = await ask(
+        `Turn on the weekend sale banner? (${path})`,
+        new Date(morning.getTime() - 20 * HOUR),
+      );
+      await db.execute(
+        offset === 120
+          ? sql`UPDATE integration_bindings SET active = false WHERE id = ${opsBinding}::uuid`
+          : sql`UPDATE project_config_documents SET document = jsonb_set(document, '{technicalChannel}', '{"kind":"dm"}'::jsonb), revision = revision + 1 WHERE project_id = ${w.projectId}`,
+      );
+      const dmBefore = w.stand.linesIn(DM).length;
+      // an earlier morning's alert still open would take this one in, so it is read as resolved
+      await db.execute(
+        sql`UPDATE notifications SET resolved_at = now() WHERE resolution_key = ${`wait-reminder-unreached:${w.projectId}`} AND resolved_at IS NULL`,
+      );
+      try {
+        const day = new Date(morning.getTime() + offset * HOUR);
+        const { handed } = await runMorning(day, async (note) => ({
+          finding: `@alice [banner cuối tuần](${linkOf(note.text, 1)}) đang chờ anh.`,
+        }));
+        expect(handed).toEqual([]);
+        expect(w.stand.linesIn(DM).length).toBe(dmBefore);
+        const alerts = await rows<{ body: string }>(sql`
+          SELECT body FROM notifications
+           WHERE project_id = ${w.projectId}::uuid AND type = 'ops_alert' AND body LIKE ${`%${refused}%`}`);
+        expect(alerts.length).toBeGreaterThan(0);
+      } finally {
+        await db.execute(
+          sql`UPDATE integration_bindings SET active = true WHERE id = ${opsBinding}::uuid`,
+        );
+        await db.execute(
+          sql`UPDATE project_config_documents SET document = document - 'technicalChannel', revision = revision + 1 WHERE project_id = ${w.projectId}`,
+        );
+        expect((await answer(banner)).status).toBe(200);
+      }
+    });
+  }
 });
 
 // a reminder's result: given back where its post did not go out, and taken where it names an open wait
@@ -314,7 +338,8 @@ describe('ISS-1343: the morning result, taken once its post went out', () => {
           const once = async () =>
             outs.push(await act({ action: 'check_result', check: m.thread, finding }));
           await once();
-          await channel(null);
+          // a direct message the project names, where its organization binds no shared room (ISS-1623)
+          await channel({ kind: 'dm', user: OWNER_ID });
           w.stand.topLevelRefused = true;
           await once();
           w.stand.topLevelRefused = false;

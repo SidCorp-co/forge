@@ -6,12 +6,15 @@ vi.hoisted(() => {
 });
 
 import { db } from '../../src/db/client.js';
+import { raiseLoginFailure } from '../../src/support/login-failed.js';
+import { tellTechnicalNeed } from '../../src/support/master-technical-tell.js';
 import { insertAction, roomsOfProject } from '../../src/support/store.js';
 import { postTechnical } from '../../src/support/technical-channel.js';
 import { api } from '../helpers/api.js';
 import { settleOutbox } from '../helpers/ecosystem-world.js';
 import { addProjectMember, createTestProject, rows } from '../helpers/factories.js';
 import { AgentWorld } from '../helpers/support-agent-world.js';
+import { code } from '../helpers/support-channel.js';
 
 // @direct-test-of packages/core/src/support/technical-channel.ts
 // @direct-test-of packages/core/src/support/project-thread.ts
@@ -22,12 +25,16 @@ import { AgentWorld } from '../helpers/support-agent-world.js';
 // @direct-test-of packages/core/src/support/technical-thread-room.ts
 // @direct-test-of packages/core/src/support/asker-read.ts
 // @direct-test-of packages/core/src/support/tool.ts
+// @direct-test-of packages/core/src/support/login-failed.ts
+// @direct-test-of packages/core/src/support/master-technical-tell.ts
 //
 // ISS-1271 (owner 2026-11-17: Forge-Communicate is SidCorp's default technical channel): a project
 // whose document names no technical channel raises in its own thread of the operations room its
 // organization shares, opened on its first need as the room's bot and recorded on that room's
-// binding, reused after, and opened once though two needs come at once. A direct message to the
-// owner is the channel only where the organization binds no such room, or where the project names one.
+// binding, reused after, and opened once though two needs come at once. ISS-1623 (owner 2026-12-06):
+// the owner's direct message with the bot is never the channel. A direct message the project names
+// where its organization shares the room is refused by name, and so is a project with no thread,
+// on every path that raises there; nothing falls back to the direct message.
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
@@ -111,6 +118,29 @@ async function raise(text: string) {
   return { out, thread: heard.id };
 }
 
+/** The two ways a direct message used to be picked (ISS-1623): the project names one, or no thread is bound. */
+const DM_NAMED = 'dm named';
+const NO_THREAD = 'no thread';
+
+/** Run `does` with the direct-message path planted, and put the shared room's channel back after. */
+async function planted<T>(path: string, does: () => Promise<T>): Promise<T> {
+  await db.execute(
+    path === DM_NAMED
+      ? sql`UPDATE project_config_documents SET document = jsonb_set(document, '{technicalChannel}', '{"kind":"dm"}'::jsonb), revision = revision + 1 WHERE project_id = ${w.projectId}`
+      : sql`UPDATE integration_bindings SET active = false WHERE id = ${opsBinding}::uuid`,
+  );
+  try {
+    return await does();
+  } finally {
+    await db.execute(
+      sql`UPDATE project_config_documents SET document = document - 'technicalChannel', revision = revision + 1 WHERE project_id = ${w.projectId}`,
+    );
+    await db.execute(
+      sql`UPDATE integration_bindings SET active = true WHERE id = ${opsBinding}::uuid`,
+    );
+  }
+}
+
 describe("ISS-1271: the organization's shared operations room is the default technical channel", () => {
   it("opens the project's thread there on its first need, records it on the binding, and posts the need in it", async () => {
     expect(await recorded()).toBeNull();
@@ -162,32 +192,21 @@ describe("ISS-1271: the organization's shared operations room is the default tec
     expect(w.threadLines(ops, String(opened[0]?.id))).toHaveLength(2);
   });
 
-  it('still sends a direct message where the project names one', async () => {
-    await db.execute(
-      sql`UPDATE project_config_documents SET document = jsonb_set(document, '{technicalChannel}', '{"kind":"dm"}'::jsonb), revision = revision + 1 WHERE project_id = ${w.projectId}`,
-    );
+  // ISS-1623 (owner 2026-12-06): the owner's direct message with the bot is never the channel
+  it('refuses by name a direct message the project names where its organization shares the room', async () => {
+    const dmBefore = w.stand.linesIn(DM).length;
     const opsBefore = w.stand.linesIn(ops).length;
-    const { out } = await raise('may I restart the worker?');
-    await db.execute(
-      sql`UPDATE project_config_documents SET document = document - 'technicalChannel', revision = revision + 1 WHERE project_id = ${w.projectId}`,
-    );
-    expect(out).toMatchObject({ channel: 'dm', rid: DM });
-    expect(w.stand.linesIn(DM).at(-1)?.text).toContain('may I restart the worker?');
+    const out = await planted(DM_NAMED, async () => (await raise('may I restart the worker?')).out);
+    expect(code(out), JSON.stringify(out)).toBe('SUPPORT_TECHNICAL_CHANNEL_DM_REFUSED');
+    expect(w.stand.linesIn(DM).length).toBe(dmBefore);
     expect(w.stand.linesIn(ops).length).toBe(opsBefore);
   });
 
-  it('sends a direct message to the owner where the organization binds no shared room', async () => {
-    await db.execute(
-      sql`UPDATE integration_bindings SET active = false WHERE id = ${opsBinding}::uuid`,
-    );
-    const opsBefore = w.stand.linesIn(ops).length;
-    const { out } = await raise('may I flush the cache?');
-    await db.execute(
-      sql`UPDATE integration_bindings SET active = true WHERE id = ${opsBinding}::uuid`,
-    );
-    expect(out).toMatchObject({ channel: 'dm', rid: DM });
-    expect(w.stand.linesIn(DM).at(-1)?.text).toContain('may I flush the cache?');
-    expect(w.stand.linesIn(ops).length).toBe(opsBefore);
+  it('refuses by name a project with no thread, never falling back to the owner’s direct message', async () => {
+    const dmBefore = w.stand.linesIn(DM).length;
+    const out = await planted(NO_THREAD, async () => (await raise('may I flush the cache?')).out);
+    expect(code(out), JSON.stringify(out)).toBe('SUPPORT_TECHNICAL_CHANNEL_UNNAMED');
+    expect(w.stand.linesIn(DM).length).toBe(dmBefore);
   });
 
   it("ISS-1359: the room agent reads a picture its owner posted in the project's technical thread, and no other thread's", async () => {
@@ -257,4 +276,50 @@ describe("ISS-1271: the organization's shared operations room is the default tec
       Buffer.from(withThread.content?.find((c) => c.type === 'image')?.data ?? '', 'base64'),
     ).toEqual(PNG);
   });
+});
+
+describe("ISS-1623: no path raising in the technical channel picks the owner's direct message", () => {
+  /** The agent room's session, its last turn ended on the login failure. */
+  async function loginFailedRoom() {
+    const room = (await roomsOfProject(w.projectId)).find((r) => r.rid === w.stand.rid);
+    if (!room?.sessionId) throw new Error('the agent room holds no session');
+    await db.execute(sql`
+      INSERT INTO agent_session_turns (agent_session_id, turn_index, role, content)
+      SELECT ${room.sessionId}::uuid, coalesce(max(turn_index), -1) + 1, 'assistant',
+             ${JSON.stringify({ value: { type: 'assistant', message: { content: [{ type: 'text', text: 'Login expired · Please run /login' }] } } })}::jsonb
+        FROM agent_session_turns WHERE agent_session_id = ${room.sessionId}::uuid`);
+    await db.execute(
+      sql`DELETE FROM support_actions WHERE room_id = ${room.id}::uuid AND tool = 'login_failed'`,
+    );
+    return { room, sessionId: room.sessionId };
+  }
+
+  for (const [path, refused] of [
+    [DM_NAMED, 'SUPPORT_TECHNICAL_CHANNEL_DM_REFUSED'],
+    [NO_THREAD, 'SUPPORT_TECHNICAL_CHANNEL_UNNAMED'],
+  ] as const) {
+    it(`login-failed: a room's login failure is recorded refused by name (${path}), nothing in the direct message`, async () => {
+      const { room, sessionId } = await loginFailedRoom();
+      const dmBefore = w.stand.linesIn(DM).length;
+      await planted(path, () => raiseLoginFailure(room, sessionId));
+      const [raised] = await rows<{ output: { raised: boolean; code?: string } }>(sql`
+        SELECT output FROM support_actions WHERE room_id = ${room.id}::uuid AND tool = 'login_failed'`);
+      expect(raised?.output).toMatchObject({ raised: false, code: refused });
+      expect(w.stand.linesIn(DM).length).toBe(dmBefore);
+    });
+
+    it(`master-technical-tell: a master's need is refused by name (${path}), never read as a direct-message channel`, async () => {
+      const dmBefore = w.stand.linesIn(DM).length;
+      const told = await planted(path, () =>
+        tellTechnicalNeed(
+          { userId: w.ownerId, projectId: w.projectId },
+          { need: 'approval', text: 'may the nightly import move to 02:00?' },
+        ),
+      );
+      expect(told.ok).toBe(false);
+      if (told.ok) return;
+      expect(told.refusals[0]?.code, JSON.stringify(told)).toBe(refused);
+      expect(w.stand.linesIn(DM).length).toBe(dmBefore);
+    });
+  }
 });

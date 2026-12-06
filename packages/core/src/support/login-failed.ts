@@ -63,6 +63,7 @@ export async function raiseLoginFailure(room: RoomRow, sessionId: string): Promi
     logger.error({ err, roomId: room.id }, 'support: raising a room login failure failed');
     return null;
   });
+  // ISS-1623: refused by name where there is no thread, recorded below, never sent to a direct message
   const channel = await technicalChannelOf(room.projectId);
   await insertAction({
     roomId: room.id,
@@ -72,7 +73,7 @@ export async function raiseLoginFailure(room: RoomRow, sessionId: string): Promi
     kind: 'operation',
     actorKind: 'core',
     tool: LOGIN_FAILED_TOOL,
-    input: { sessionId, channel: channel.kind },
+    input: { sessionId, channel: channel.ok ? channel.value.kind : null },
     output: raised?.ok
       ? { raised: true, ...raised.value }
       : {

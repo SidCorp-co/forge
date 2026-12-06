@@ -3,8 +3,10 @@
 // the hour the project document's `waitReminder` names (08:00 Asia/Ho_Chi_Minh by default), core
 // re-reads every wait of the project, and where any has stood 12 hours or more it hands them, once
 // that day, to the agent who writes in the project's technical channel: the operations room's
-// session for the project's thread there, else the project's own room's session for a direct message
-// to its owner (`technical-channel.ts:technicalChannelOf`). Core writes no word of the post (ISS-873):
+// session for the project's thread there, else, only where the organization binds no shared room and
+// the project names a direct message, the project's own room's session for it
+// (`technical-channel.ts:technicalChannelOf`; ISS-1623: never the owner's direct message by default,
+// nor beside the shared room, each refused by name). Core writes no word of the post (ISS-873):
 // the agent re-reads each, leaves out what the record already settles, and answers with
 // `support.check_result`, one post or none (`wait-reminder-post.ts`). A project whose waits have no
 // agent to write them is refused by name, on the bell of each person they wait on, never dropped.
@@ -39,7 +41,7 @@ import {
   type Wait,
 } from './wait-reminder-waits.js';
 
-/** Where a project's reminder is written: the shared room's thread, or a direct message to its owner. */
+/** Where a project's reminder is written: the shared room's thread, or a direct message the project names where its organization binds none. */
 export interface ReminderRoute {
   kind: 'thread' | 'dm';
   /** The room whose session writes it, and whose bot posts it. */
@@ -82,7 +84,9 @@ async function ownRoomOf(projectId: string): Promise<RoomRow | null> {
 
 /** Where the project's reminder is written, or the refusal naming why it can be written nowhere. */
 export async function reminderRouteOf(projectId: string): Promise<Outcome<ReminderRoute>> {
-  if ((await technicalChannelOf(projectId)).kind === 'thread') {
+  const channel = await technicalChannelOf(projectId, PATH);
+  if (!channel.ok) return channel;
+  if (channel.value.kind === 'thread') {
     const shared = await sharedRoomOf(projectId);
     if (!shared) {
       return no(

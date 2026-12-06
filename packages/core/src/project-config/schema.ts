@@ -369,7 +369,7 @@ export const projectDocumentSchema = z.strictObject({
   // the one channel every room agent of the project raises a permission or approval it needs, a
   // technical finding and an ask of the owner in, and nowhere else (ISS-1243, `support/technical-channel.ts`).
   // Absent is the project's own thread of the operations room its organization shares (ISS-1271),
-  // or a direct message to the owner the room's binding names where the organization binds none.
+  // and none where it binds none: never the owner's direct message, nor a named one beside that room (ISS-1623).
   technicalChannel: technicalChannelSchema.optional(),
   // the morning post in that channel listing every wait of the project open 12 hours or more, until
   // each is settled (ISS-1343, `support/wait-reminder.ts`). Absent is on at 08:00 Asia/Ho_Chi_Minh.

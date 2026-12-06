@@ -67,7 +67,8 @@ export async function surfaceOwnerWaits(now = new Date()): Promise<number> {
 
 async function surfaceProject(project: { id: string; slug: string }, now: Date): Promise<number> {
   // a direct message has no thread to hand facts to: its owner's morning reminder holds the wait
-  if ((await technicalChannelOf(project.id)).kind !== 'thread') return 0;
+  const channel = await technicalChannelOf(project.id);
+  if (!channel.ok || channel.value.kind !== 'thread') return 0;
   const waits = surfaceDue(await projectWaits(project.id, project.slug, null, now), now);
   if (waits.length === 0) return 0;
   if (!webBaseUrl()) {

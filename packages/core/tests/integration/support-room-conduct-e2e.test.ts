@@ -31,7 +31,8 @@ import { code } from '../helpers/support-channel.js';
 // @direct-test-of packages/core/src/support/routing-routes.ts
 //
 // ISS-1243 item 13 (owner 2026-11-15): a project names exactly one technical channel, its own thread
-// of the shared operations room (the default, ISS-1271) or a direct message to one person, and a room
+// of the shared operations room (the default, ISS-1271) or, where its organization binds none, a
+// direct message to one person it names (ISS-1623: never the owner's by default), and a room
 // agent raises every permission, approval, finding and ask of the owner there and nowhere else: the
 // asker's thread is posted nothing. A channel Forge cannot reach is refused by name.
 
@@ -63,19 +64,25 @@ async function raise(text: string, need = 'permission') {
 }
 
 describe('a room agent raises what it needs in the one technical channel, and nowhere else', () => {
-  it('names no channel: a direct message to the owner the binding names, nothing in the thread', async () => {
+  // ISS-1623 (owner 2026-12-06): the owner's direct message with the bot is never picked by default
+  it('names no channel where the organization binds no shared room: refused by name, nothing in his direct message or the thread', async () => {
     await setChannel(null);
+    const dmBefore = w.stand.linesIn('D-alice').length;
     const { out, thread } = await raise('I need the mailbox share grant for bob');
+    expect(code(out), JSON.stringify(out)).toBe('SUPPORT_TECHNICAL_CHANNEL_UNNAMED');
+    expect(w.stand.linesIn('D-alice')).toHaveLength(dmBefore);
+    expect(w.threadLines(w.stand.rid, thread)).toEqual([]);
+  });
+
+  it('a direct message to the person the project names, where its organization binds no shared room', async () => {
+    await setChannel({ kind: 'dm', user: w.stand.bob.userId });
+    const { out, thread } = await raise('the MX record is wrong for lighthouse', 'finding');
     expect(out.isError, JSON.stringify(out)).toBe(false);
-    expect(out.channel).toBe('dm');
-    // the owner is u-alice; the stand-in opens D-<username>
-    const dm = w.stand.linesIn('D-alice');
-    expect(dm.map((l) => l.text).join('\n')).toContain('I need the mailbox share grant for bob');
     // ISS-1249, ISS-1299: the project's name, then the agent's words with no template lead, no id
-    const project = w.projectName;
-    expect(dm.at(-1)?.text).toBe(`${project} · I need the mailbox share grant for bob`);
-    expect(dm.at(-1)?.text).not.toContain(thread);
-    expect(dm.at(-1)?.text).not.toContain(w.stand.rid);
+    const line = w.stand.linesIn('D-bob').at(-1)?.text;
+    expect(line).toBe(`${w.projectName} · the MX record is wrong for lighthouse`);
+    expect(line).not.toContain(thread);
+    expect(line).not.toContain(w.stand.rid);
     expect(w.threadLines(w.stand.rid, thread)).toEqual([]);
     const routed = await rows<{ tool: string; output: Record<string, unknown> }>(
       sql`SELECT tool, output FROM support_actions WHERE kind = 'routed' AND thread = ${thread}`,
@@ -83,16 +90,9 @@ describe('a room agent raises what it needs in the one technical channel, and no
     expect(routed).toEqual([
       expect.objectContaining({
         tool: 'technical',
-        output: expect.objectContaining({ channel: 'dm', rid: 'D-alice' }),
+        output: expect.objectContaining({ channel: 'dm', rid: 'D-bob' }),
       }),
     ]);
-  });
-
-  it('a direct message to the person the project names', async () => {
-    await setChannel({ kind: 'dm', user: w.stand.bob.userId });
-    const { out } = await raise('the MX record is wrong for lighthouse', 'finding');
-    expect(out.isError, JSON.stringify(out)).toBe(false);
-    expect(w.stand.linesIn('D-bob').at(-1)?.text).toContain('the MX record is wrong');
   });
 
   it('refuses by name a shared thread no binding records, and posts nothing anywhere', async () => {
@@ -182,7 +182,8 @@ describe("a master's need goes to a door its own credential is accepted at", () 
       ?.refusals?.[0];
 
   it('names the master’s technical door, and that exact call is refused by name where the channel has no thread', async () => {
-    await setChannel(null);
+    // a direct message the project names, where its organization binds no shared room (ISS-1623)
+    await setChannel({ kind: 'dm' });
     const asked = await w.hear(() => w.stand.say(w.stand.bob, 'is the prod log readable yet?'));
     const post = await api(w.owner, 'POST', `/api/projects/${w.projectId}/support/master-posts`, {
       ...(await reportKeyFor(w.projectId)),
@@ -254,7 +255,8 @@ describe('wide grants by default, with a deny list raised in the technical chann
   }
 
   it('refuses a production deploy and a data deletion by name, raising each in the technical channel', async () => {
-    await setChannel(null);
+    // a direct message the project names, where its organization binds no shared room (ISS-1623)
+    await setChannel({ kind: 'dm' });
     await setDoc('environments,dev,tier', 'production');
     const before = w.stand.linesIn('D-alice').length;
     const deploy = await tryAct({ action: 'deploy', target: w.devTarget });

@@ -341,7 +341,7 @@ describe("ISS-1565: an interim post in a users' room is refused, the outcome and
 });
 
 describe('ISS-1246: a question for the owner goes only to the technical channel', () => {
-  /** Where the project document names the technical channel; absent, a direct message to the owner. */
+  /** Where the project document names the technical channel; absent, the shared room's thread (ISS-1623). */
   const setChannel = (channel: Record<string, unknown> | null) =>
     db.execute(
       channel

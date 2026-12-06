@@ -3,12 +3,13 @@
 // and nowhere else, so a work thread is told only the answer, once. By default it is
 // the project's own thread of the operations room its organization shares (`scope: forge`; at
 // SidCorp, Forge-Communicate, owner 2026-11-17, ISS-1271), opened on its first need and recorded on
-// that room's binding (`project-thread.ts`). Only where the organization has no such room is it a
-// direct message to the owner the asking room's binding names. The project document's
-// `technicalChannel` overrides it: `{ kind: "dm", user? }` for a direct message, `{ kind: "thread" }`
-// for the shared room's thread, refused by name where the organization binds none. A channel that
-// cannot be reached is refused by name, naming the key that fixes it; nothing falls back to the
-// asker's thread.
+// that room's binding (`project-thread.ts`). The owner's direct message with the bot is never the
+// channel (ISS-1623, owner 2026-12-06): a project with no such thread is refused by name, never sent
+// to a direct message. The project document's `technicalChannel` names it explicitly:
+// `{ kind: "thread" }` for the shared room's thread, refused by name where the organization binds
+// none; `{ kind: "dm", user? }` only where the organization binds no shared room, refused by name
+// where it does. A channel that cannot be reached is refused by name, naming the key that fixes it;
+// nothing falls back to the asker's thread or to a direct message.
 
 import type { TechnicalChannel, TechnicalNeed } from '@forge/contracts/support-technical';
 import {
@@ -38,20 +39,39 @@ export const TECHNICAL = 'technical';
 
 /** Where the project document names the channel, said the same way by every refusal. */
 const KEY =
-  'the project document\'s `technicalChannel` ({ kind: "thread" } for its own thread of the shared operations room, or { kind: "dm", user } for a direct message)';
+  'the project document\'s `technicalChannel` ({ kind: "thread" } for its own thread of the shared operations room, or { kind: "dm", user } for a direct message where the organization binds none)';
 
 /**
- * The project's channel as it stands: the one its document names, else its thread of the operations
- * room its organization shares where one is bound, else a direct message to the owner.
+ * The project's channel as it stands (ISS-1623): the one its document names, else its thread of the
+ * operations room its organization shares. A direct message the document names where the
+ * organization shares such a room is refused by name, and a project with neither is refused by
+ * name: the owner's direct message is never picked for it.
  */
-export async function technicalChannelOf(projectId: string): Promise<TechnicalChannel> {
-  return (await configuredChannelOf(projectId)) ?? { kind: 'dm' };
+export async function technicalChannelOf(
+  projectId: string,
+  path = '/need',
+): Promise<Outcome<TechnicalChannel>> {
+  const named = (await readProjectDocument(projectId))?.document.technicalChannel;
+  const shared = await sharedRoomOf(projectId);
+  if (named?.kind === 'dm' && shared) {
+    return no(
+      'SUPPORT_TECHNICAL_CHANNEL_DM_REFUSED',
+      path,
+      `this project names a direct message as its technical channel, and its organization shares the operations room ${shared.rid}, whose project thread is the channel; a direct message is never the channel beside it. Remove ${KEY} or name { kind: "thread" }. Nothing was raised.`,
+    );
+  }
+  if (named) return { ok: true, value: named };
+  if (shared) return { ok: true, value: { kind: 'thread' } };
+  return no(
+    'SUPPORT_TECHNICAL_CHANNEL_UNNAMED',
+    path,
+    `this project has no technical channel: its organization binds no operations room of scope forge to hold its thread, and nothing falls back to the owner's direct message. Bind one, or name a direct message in ${KEY}. Nothing was raised.`,
+  );
 }
 
 /**
  * The channel the project has set up on Forge, or null where it has none (ISS-1531): the one its
- * document names, else its thread of the shared operations room. The direct message to the owner
- * `technicalChannelOf` falls back to is not a channel set up, so a notice core writes on its own
+ * document names, else its thread of the shared operations room. A notice core writes on its own
  * (`last-resort.ts`) reads this and says nothing where it is null.
  */
 export async function configuredChannelOf(projectId: string): Promise<TechnicalChannel | null> {
@@ -95,7 +115,7 @@ export async function sharedThreadOf(
     return no(
       'SUPPORT_TECHNICAL_CHANNEL_UNREACHABLE',
       path,
-      `this project's own thread of ${shared.rid}, the operations room its organization shares, could not be opened (${at.why}), so nothing was raised; try again, or name a direct message in ${KEY}.`,
+      `this project's own thread of ${shared.rid}, the operations room its organization shares, could not be opened (${at.why}), so nothing was raised; try again.`,
     );
   }
   return { ok: true, value: { kind: 'thread', room: shared, thread: at.thread } };
@@ -132,10 +152,11 @@ export async function destinationOf(
   path: string,
   projectId: string = room.projectId,
 ): Promise<Outcome<Destination>> {
-  const channel = await technicalChannelOf(projectId);
-  return channel.kind === 'thread'
+  const channel = await technicalChannelOf(projectId, path);
+  if (!channel.ok) return channel;
+  return channel.value.kind === 'thread'
     ? sharedThreadOf(projectId, path)
-    : directOf(room, channel, path);
+    : directOf(room, channel.value, path);
 }
 
 /**
@@ -215,8 +236,9 @@ export async function screenedTechnical(
   words: string,
   mention: string | null = null,
 ): Promise<Outcome<{ text: string }>> {
-  const channel = (await technicalChannelOf(room.projectId)).kind;
-  const line = await lineOf(room, channel, words, mention);
+  const channel = await technicalChannelOf(room.projectId, '/action');
+  if (!channel.ok) return channel;
+  const line = await lineOf(room, channel.value.kind, words, mention);
   const admitted = await screenForThread(
     room,
     at.conversationId,
