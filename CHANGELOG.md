@@ -9,6 +9,18 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.957] - 2026-12-06
+
+Master passes start fresh and small, cutting what each wake spends
+
+### Changed
+
+- **Each master pass is a fresh session on the model its work needs.** A pass that only reads state or triages runs on the small model, the pass record names the tier, and a closed pass ends its pane.
+
+### Fixed
+
+- **A master pane starts lighter.** Its nonprofit, store and document plugins are off and its tools load on demand, set in packages/runner/crates/runner-workspace/src/plugin_source.rs and packages/runner/crates/runner-workspace/src/bg_session/resident.rs.
+
 ## [0.4.0-dev.956] - 2026-12-06
 
 A master wakes only on change; agents request credentials by name
