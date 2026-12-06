@@ -21,6 +21,8 @@ pub use release::{Rearmed, RETIRED_HOLDER_REFUSAL};
 mod resume_choices;
 mod runs;
 mod schema;
+mod scope;
+pub use scope::ScopeBuilder;
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;

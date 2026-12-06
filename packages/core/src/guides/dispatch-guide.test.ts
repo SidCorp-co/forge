@@ -143,20 +143,20 @@ describe('the dispatch guide teaches batches by default', () => {
   });
 
   // ISS-1366 (FB-780, epod): a master declared a run, woke a finished builder with SendMessage,
-  // and its next dispatch was refused as undeclared. Both the declaration step and direct mode
-  // say a woken subagent takes no run, never to wake one while a declared run waits, and the way out.
-  it('never wakes a finished builder while a declared run waits, and names dispatching or closing first', () => {
+  // and its next dispatch was refused as undeclared. ISS-1637 keeps that rule for a declaration with
+  // no `--agent` and adds the way a resume is bound: a run declared for the builder by `--agent`.
+  it('never wakes a finished builder while a plain declared run waits, and resumes by a bound declaration', () => {
     const declare = prose.slice(prose.indexOf('### 6. Declare'), prose.indexOf('### 7. Fold'));
     const direct = prose.slice(prose.indexOf('### Direct mode'));
     for (const section of [declare, direct]) {
-      expect(section).toContain('woken with `SendMessage` takes');
       expect(section).toMatch(
-        /never wake (a finished one|one) while a (declared run|run you declared) waits for its dispatch/i,
+        /never wake (a finished one|a finished builder|a finished subagent|one) while (a declared run|a run you declared|such a run|one) waits for its dispatch/i,
       );
       expect(section).toContain('`forge-runner run close`');
+      expect(section).toContain('--agent');
     }
     expect(declare).toContain('dispatch first, or close the run you will not dispatch');
-    expect(direct).toContain('Dispatch the new builder first, or close the waiting run');
+    expect(direct).toContain('Close the waiting run');
     expect(declare).toContain('refused naming your latest run and the subagent holding it');
   });
 
@@ -391,5 +391,55 @@ describe('the forge-master runner skill teaches master-posts as a team-only repo
     expect(skill).toContain(
       '`support/master-posts` is only a team-only report, until a member writes in the thread (your own operations room included); what a member reads goes by `master-tells`',
     );
+  });
+});
+
+// ISS-1637: builders are cut by scope, so the guide, the skill and the pass text a master reads all
+// teach asking `run owner` first, live intake by resume, hand-over by cache window or half the context,
+// and one commit for a cluster, with no fixed token cap.
+describe('a master is taught to cut builders by scope (ISS-1637)', () => {
+  const skill = readFileSync(
+    new URL(
+      '../../../runner/crates/runner-workspace/assets/forge-master-skill.md',
+      import.meta.url,
+    ),
+    'utf8',
+  ).replace(/\s+/g, ' ');
+
+  it('asks whether a running builder owns the scope before it dispatches, in every text it reads', async () => {
+    expect(prose).toContain('A builder per scope, not per issue');
+    expect(prose).toContain('Ask before you dispatch');
+    expect(prose).toContain('`forge-runner run owner --scope <scope>');
+    expect(skill).toContain('Builders serve scopes');
+    expect(skill).toContain('`forge-runner run owner --scope <scope>`');
+    const { NUDGE, DIRECT_ORDER } = await import('../masters/pass-order.js');
+    expect(NUDGE).toContain('forge-runner run owner --scope <scope>');
+    expect(DIRECT_ORDER).toContain('forge-runner run owner --scope <scope>');
+    expect(DIRECT_ORDER).toContain('cut by scope');
+  });
+
+  it('hands a new, reopened or commented issue to the running builder by a resume that binds its run', () => {
+    expect(prose).toContain(
+      'An issue that is new, reopened or commented while a scope builder runs',
+    );
+    expect(prose).toContain('--scope <scope> --agent <its agent id>');
+    expect(prose).toContain('A resume makes no Agent call, so the declaration binds the run');
+    expect(prose).toContain('Never dispatch a second builder for a scope one holds');
+  });
+
+  it('hands over in two cases, the cache window and half the context, with no fixed token cap', () => {
+    expect(prose).toContain('idle past the prompt cache window (about 55 minutes)');
+    expect(prose).toContain('context has passed about half of its window');
+    expect(prose).toContain('a summary');
+    for (const text of [prose, skill]) expect(text).not.toMatch(/\b150\s?k\b|150,?000/i);
+  });
+
+  it('lands intertwined changes as one commit carrying every key, each issue marked at that sha', () => {
+    expect(prose).toContain('ends its subject in every key it carries');
+    expect(prose).toContain('the mark and the release roster take one sha for several issues');
+  });
+
+  it('keeps no forge-integrator text beside it', () => {
+    expect(`${prose} ${skill}`.toLowerCase()).not.toContain('forge-integrator');
   });
 });

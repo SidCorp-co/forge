@@ -139,6 +139,17 @@ async fn declare(
     cut: Option<Cut<'_>>,
     peer: Option<u32>,
 ) -> ClaimReply {
+    declare_for(ctl, key, tree, cut, peer, (None, None)).await
+}
+
+async fn declare_for(
+    ctl: &Arc<Control>,
+    key: &str,
+    tree: &Path,
+    cut: Option<Cut<'_>>,
+    peer: Option<u32>,
+    (scope, agent): (Option<&str>, Option<&str>),
+) -> ClaimReply {
     run_declare_as(
         ctl,
         &Holder::Legacy {
@@ -151,6 +162,8 @@ async fn declare(
             role: None,
             requirement: None,
             cut,
+            scope,
+            agent,
         },
         MASTER,
         peer,
@@ -351,4 +364,79 @@ async fn a_cut_the_ledger_refuses_is_taken_back() {
     );
     assert_eq!(git(&b.repo, &["branch", "--list", "iss-79"]), "");
     assert_eq!(runs(&ctl), 1);
+}
+
+/// ISS-1637 criterion 6: a scope builder resumed with a new issue takes its run at declaration, no
+/// Agent dispatch between, and two issues in turn bind both runs even while a plain declaration
+/// still waits for a dispatch that has not come. Before this, the waiting run refused every later
+/// declaration ("no subagent has bound it yet") and a resumed builder never bound any.
+#[tokio::test]
+async fn a_resumed_builder_binds_each_issue_in_turn_beside_an_unbound_declaration() {
+    let b = Box_::new();
+    let ctl = b.master_ctl();
+    let waiting = declare(&ctl, "ISS-90", &b.batch, None, Some(PEER)).await;
+    assert!(waiting.ok, "{waiting:?}");
+    let waiting_id = waiting.job_id.unwrap();
+    // the plain way still waits for its dispatch, and refuses another declaration meanwhile
+    let tree_a = b.repo.join(".claude/worktrees/iss-91");
+    let cut_a = Cut {
+        branch: "iss-91",
+        from: Some("main"),
+    };
+    let plain = declare(&ctl, "ISS-91", &tree_a, Some(cut_a), Some(PEER)).await;
+    assert!(
+        !plain.ok
+            && plain
+                .reason
+                .unwrap_or_default()
+                .contains("no subagent has bound it")
+    );
+
+    let mut bound = Vec::new();
+    for (n, key) in [(91, "ISS-91"), (92, "ISS-92")] {
+        let tree = b.repo.join(format!(".claude/worktrees/iss-{n}"));
+        let cut = Cut {
+            branch: Box::leak(format!("iss-{n}").into_boxed_str()),
+            from: Some("main"),
+        };
+        let reply = declare_for(
+            &ctl,
+            key,
+            &tree,
+            Some(cut),
+            Some(PEER),
+            (Some("web"), Some("builder-1")),
+        )
+        .await;
+        assert!(reply.ok, "{key}: {reply:?}");
+        let run_id = reply.job_id.unwrap();
+        {
+            let held = ctl.ledger.lock().unwrap();
+            let led = held.as_ref().unwrap();
+            let run = led.run_for_agent("builder-1").unwrap().unwrap();
+            assert_eq!(
+                run.run_id, run_id,
+                "{key} is not bound to the resumed builder"
+            );
+            led.end_run(&run_id, "master", "done").unwrap();
+        }
+        bound.push(run_id);
+    }
+    let held = ctl.ledger.lock().unwrap();
+    let led = held.as_ref().unwrap();
+    assert_eq!(
+        led.scope_builder(Some(PROJECT), "web")
+            .unwrap()
+            .unwrap()
+            .issues,
+        vec!["ISS-91", "ISS-92"]
+    );
+    assert_eq!(
+        led.unbound_run_for_master(MASTER, "boot-1")
+            .unwrap()
+            .unwrap()
+            .run_id,
+        waiting_id,
+        "a bound declaration took the run that waits for a dispatch"
+    );
 }

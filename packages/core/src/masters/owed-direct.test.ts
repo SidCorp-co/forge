@@ -80,7 +80,7 @@ describe('masterWork under direct mode: the pass is told to build, not to dispat
       "write each issue's criteria on its record before its build",
       // ISS-1243 item 22: subagents build, the master's session stays free for agents' asks;
       // ISS-1254: each in a tree of its own, never one tree shared
-      'hand every build part of the batch to general-purpose subagents, one worktree each, whose commits you fold into the batch branch',
+      'hand every build part of the batch to general-purpose subagents cut by scope (a module, code area or standard, not by issue: ask `forge-runner run owner --scope <scope>` before you dispatch, and send an issue of a scope a builder holds to that builder, never to a fresh one), one worktree each, whose commits you fold into the batch branch',
       "so your own pane stays free for triage, for a room agent's ask (it goes first) and for the landing; only a change too small to brief is built here",
       // ISS-1050: "its own tests" read as the whole suite, which a master ran before every landing
       "Land through the project's own landing route once the batch builds (typecheck included) and the tests related to its changed files pass",

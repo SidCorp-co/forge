@@ -146,6 +146,11 @@ pub(crate) struct Declaration<'a> {
     /// The branch to cut the tree on, where the box is to cut it for the run (`--cut`). `None`
     /// adopts a tree that already stands (ISS-1016).
     pub cut: Option<super::cut::Cut<'a>>,
+    /// What a scope builder owns (`--scope`): a module, code area or standard (ISS-1637).
+    pub scope: Option<&'a str>,
+    /// The builder this run is declared for (`--agent`), where the master resumes one rather than
+    /// dispatching a new subagent: a resume makes no Agent call, so the run is bound here.
+    pub agent: Option<&'a str>,
 }
 
 /// A graceful stop, as a CI agent drains for an upgrade: finish what is held,
@@ -235,6 +240,8 @@ pub(crate) async fn run_declare_as(
         role,
         requirement,
         cut,
+        scope,
+        agent,
     } = declared;
     // First, before anything is read or written: a drain that admits a run is
     // waiting on a queue it keeps refilling (ISS-1223). The permit is held to
@@ -311,7 +318,7 @@ pub(crate) async fn run_declare_as(
         },
         worktree_base: base,
     };
-    let mut reply = record_declaration(ctl, holder, template, session_id, peer);
+    let mut reply = record_declaration(ctl, holder, template, (scope, agent), session_id, peer);
     if let (false, Some((c, from))) = (reply.ok, cut_from) {
         super::cut::uncut_tree(from, worktree_path, c.branch).await;
     }
@@ -334,6 +341,7 @@ fn record_declaration(
     ctl: &Arc<Control>,
     holder: &Holder,
     template: runner_core::ledger::NewRun,
+    (scope, agent): (Option<&str>, Option<&str>),
     session_id: &str,
     peer: Option<u32>,
 ) -> ClaimReply {
@@ -357,7 +365,10 @@ fn record_declaration(
             let under = ctl
                 .masters
                 .while_declaring(&m.project, &m.pane, &m.session, |live| {
-                    (live.to_string(), led.create_run_group(new_run(live)))
+                    (
+                        live.to_string(),
+                        led.create_run_for(new_run(live), scope, agent),
+                    )
                 });
             match under {
                 Some(w) => w,
@@ -371,7 +382,7 @@ fn record_declaration(
         }
         Holder::Legacy { .. } => (
             session_id.to_string(),
-            led.create_run_group(new_run(session_id)),
+            led.create_run_for(new_run(session_id), scope, agent),
         ),
     };
     match written {
@@ -1066,6 +1077,8 @@ mod tree_tests {
                 role: None,
                 requirement: None,
                 cut: None,
+                scope: None,
+                agent: None,
             },
             MASTER,
             None,
@@ -1438,6 +1451,8 @@ mod tree_tests {
                 role: None,
                 requirement: None,
                 cut: None,
+                scope: None,
+                agent: None,
             },
             &session,
             None,

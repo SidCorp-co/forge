@@ -138,6 +138,7 @@ pub(crate) const ADDED_COLUMNS: &[(&str, &str, &str)] = &[
     ("runs", "release_rearmed_at", "INTEGER"),
     ("runs", "role", "TEXT"),
     ("runs", "requirement", "TEXT"),
+    ("runs", "scope", "TEXT"),
     ("runs", "claim_holder", "TEXT"),
     ("runs", "worktree_origin", "TEXT"),
     ("runs", "worktree_base", "TEXT"),

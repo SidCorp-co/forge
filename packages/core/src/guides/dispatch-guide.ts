@@ -22,7 +22,7 @@ export const DISPATCH_GUIDE: CoreGuide = {
   title: "Running a wave: a master's dispatch and fold",
   summary:
     "The method a project's master follows for one wave: read the order, triage each candidate, batch by files, give each run its tree and a brief, declare and record each dispatch, and fold what comes back — over REST and `forge-runner`; on a project that runs direct (not strict, fast delivery on), build, land, release and judge a whole batch at once instead.",
-  version: 22,
+  version: 23,
   body: `## Running a wave
 
 A wave is the set of runs one master pass sends out, and the fold is the reading of what came back.
@@ -84,6 +84,33 @@ bound on how many go out. Core still refuses a run whose design names a module o
 run holds, \`ISSUE_SCOPE_HELD\`, naming that run, until it ends. A judge run, declared over work that
 has landed, writes no code: it neither holds a scope nor waits on one.
 
+### 4b. A builder per scope, not per issue
+A builder is cut by **scope** — a module, a code area or a standard — and lives while work in that
+scope keeps coming. A fresh builder re-learns what a running one already holds, and each pays its own
+fixed-load read and its own push, so issues of one scope are served by one builder.
+- **Ask before you dispatch.** \`forge-runner run owner --scope <scope> [--project <id>]\` names the
+  scope's builder, how long it has been idle and how much of its window it holds, and says whether the
+  new work goes to it or to a fresh one. It is a reading, never a refusal. The scope is the issue's
+  module (its primary label) or the code area its files sit in.
+- **Live intake.** An issue that is new, reopened or commented while a scope builder runs, and touches
+  the same scope (same module, related files, same standard), goes to that builder: declare its run
+  \`forge-runner run declare --project <slug> --issue <key> --worktree <tree> --scope <scope> --agent <its agent id>\`
+  and wake it with \`SendMessage\`. A resume makes no Agent call, so the declaration binds the run to
+  the builder itself and no dispatch follows; a subagent answers to one open run, so \`run close\` the
+  run it has finished first. Never dispatch a second builder for a scope one holds.
+- **A fresh builder** is dispatched for a scope nobody holds: declare with \`--scope <scope>\` and give
+  it the whole scope in its brief, not the one issue that started it.
+- **Hand over, with a summary,** in two cases and no other: the builder has been idle past the prompt
+  cache window (about 55 minutes) and new scope work arrives, or its context has passed about half of
+  its window. \`run owner\` says which. Ask the builder for a summary of what it holds, close its runs,
+  and dispatch a fresh builder for the scope with that summary in the brief. Claude Code's auto-compact
+  stays the backstop; no fixed token count is a rule.
+- **Records stay per issue.** Each issue keeps its own criteria, verdicts, run and merge mark although
+  one builder and one push carry several. Intertwined changes land as one commit whose subject ends in
+  every key it carries, \`(<key>, <key>)\`, so a revert takes the cluster; changes that are naturally
+  separate stay separate commits. Mark each issue merged at that one sha: the mark and the release
+  roster take one sha for several issues.
+
 ### 5. A tree per run, and its brief
 - **The tree.** A worktree of its own inside the checkout, where the project's convention puts one
   (\`.claude/worktrees/<key>\` where it names none), on a branch named for the issue, cut from the
@@ -138,11 +165,11 @@ has landed, writes no code: it neither holds a scope nor waits on one.
    record of one dispatch.
 4. Dispatch through a shipped role, the brief as the whole message. A dispatch another hook refused
    started nothing and leaves the declaration for the next one. A second subagent on one
-   declaration is refused naming the run and the call it is promised to. A declaration is taken
-   only by the Agent call the box lets through: a finished subagent woken with \`SendMessage\` takes
-   no run on a runner built from 0.4.0-dev.754 on; an older runner still binds it to the
-   waiting run. Never wake a finished one while a declared run waits for its dispatch; dispatch first,
-   or close the run you will not dispatch (\`forge-runner run close\`) before you wake it. A
+   declaration is refused naming the run and the call it is promised to. A declaration with no
+   \`--agent\` is taken only by the Agent call the box lets through; never wake a finished subagent
+   while such a run waits for its dispatch: dispatch first, or close the run you will not dispatch
+   (\`forge-runner run close\`). A builder you resume takes a run declared with \`--agent <its id>\`
+   (§4b), bound at once, so a resume needs no dispatch and a waiting declaration blocks neither. A
    dispatch no run waits for is refused naming your latest run and the subagent holding it.
 
 ### 7. Fold
@@ -327,7 +354,7 @@ It works in batches, as §4 splits them:
    description: the merge check, the mark and every verdict read them there. A batch is never smaller
    than an issue: one issue is never split across releases, and a large issue is built whole, in as
    many commits and builders as its files need, and released once with the batch it lands in.
-2. Hand every build part to a general-purpose subagent: its issues, its tree, the batch branch and
+2. Hand every build part to a general-purpose subagent, one per scope (§4b): its issues, its tree, the batch branch and
    the standing rules. Each builder gets its own worktree and branch off the batch branch
    (\`git worktree add -b <batch-branch>-<part> <repo>/.claude/worktrees/<batch>-<part> <batch-branch>\`);
    no two builders share a tree. Fold each builder's commits into the batch branch (cherry-pick or
@@ -338,10 +365,11 @@ It works in batches, as §4 splits them:
    while it is built: a declare records the run and moves no status, and a dispatch on a declare alone
    leaves the issue at \`open\` until the landing is refused. The run is one of the
    project's subagent slots, and the box refuses a builder dispatched without one or as another role
-   than the one declared. Only that Agent call takes the run: a finished builder woken with
-   \`SendMessage\` takes none (on a runner built from 0.4.0-dev.754 on; an older runner binds
-   it to the waiting run), so never wake one while a run you declared waits for its dispatch.
-   Dispatch the new builder first, or close the waiting run (\`forge-runner run close\`) and
+   than the one declared. A run declared without \`--agent\` is taken only by the Agent call: never wake a
+   finished builder while one waits for its dispatch. Builders are cut by scope (§4b): ask
+   \`forge-runner run owner --scope <scope>\` first, and a running or finished builder that owns the
+   scope takes the new issue by \`run declare ... --scope <scope> --agent <its id>\` and a \`SendMessage\`,
+   bound at declaration, never a fresh Agent dispatch. Close the waiting run (\`forge-runner run close\`) and
    declare again once you need it. A dispatch the model API refuses for its model is sent again naming a model
    the box's account allows. Core opens a run only while the
    project may run another: its share of the box's subagents, and any slot other projects leave
@@ -363,8 +391,9 @@ It works in batches, as §4 splits them:
    to build (\`PATCH /api/issues/:id\` \`{ workState: { step: 'build' } }\`): a builder here writes
    none, and core moves it on itself only at a plan, the merge check and the mark.
 3. Land the batch once, by the route its project lands by, as soon as the merged batch compiles with
-   its typecheck and the tests covering the files it touched are green; each issue's key stays in its
-   own commit subject, so each mark reads its commit as that issue's. Where the project lands by change request (\`release.changeRequests\` on its
+   its typecheck and the tests covering the files it touched are green; each issue's key stays in a
+   commit subject, so each mark reads its commit as that issue's: a commit of intertwined changes ends
+   its subject in every key it carries, and each of those issues is marked at that one sha. Where the project lands by change request (\`release.changeRequests\` on its
    document, or a project rule that its branches change only through merged MRs), open one through
    core (\`POST /api/projects/:id/integrations/source/change-requests\`): its merge is the landing,
    and the marks wait for it. Push to the base branch only where the project lands by push; never

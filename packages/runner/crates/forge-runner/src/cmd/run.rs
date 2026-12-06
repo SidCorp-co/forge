@@ -16,6 +16,7 @@
 //! recorded when nothing is, which is the exact silence this issue exists to end.
 
 mod brief;
+mod owner;
 
 use clap::{Args as ClapArgs, Subcommand};
 use runner_core::judge_dir;
@@ -41,6 +42,9 @@ pub enum Command {
     /// Print the brief to dispatch a declared run with: its issues, project,
     /// base branch, tree, what the other trees hold, and the method it reads.
     Brief(BriefArgs),
+    /// Ask whether a running builder already owns a scope, before dispatching a new one, and
+    /// whether it keeps the scope or hands it over: a read of this box's ledger.
+    Owner(OwnerArgs),
 }
 
 #[derive(ClapArgs)]
@@ -79,6 +83,28 @@ pub struct DeclareArgs {
     /// The role the subagent for this run is dispatched as (e.g. qa). A qa or reviewer run may be declared over closed issues to judge them; any other role is refused a closed issue.
     #[arg(long)]
     pub role: Option<String>,
+    /// What the builder owns: a module, code area or standard. A builder lives while work in its
+    /// scope keeps coming; `run owner --scope` names it before a new one is dispatched.
+    #[arg(long)]
+    pub scope: Option<String>,
+    /// The builder (its agent id) the master resumes with this issue instead of dispatching a new
+    /// subagent: a resume makes no Agent call, so the run is bound to it here. Refused while that
+    /// agent still answers to an open run.
+    #[arg(long, value_name = "AGENT_ID")]
+    pub agent: Option<String>,
+}
+
+#[derive(ClapArgs)]
+pub struct OwnerArgs {
+    /// The scope to ask about: a module, code area or standard.
+    #[arg(long)]
+    pub scope: String,
+    /// The project's id, where this box's ledger holds runs of more than one.
+    #[arg(long)]
+    pub project: Option<String>,
+    /// The builder's context window in tokens, where it is not the default 200000 (a 1M model).
+    #[arg(long, default_value_t = runner_core::scope_handover::DEFAULT_WINDOW)]
+    pub window: u64,
 }
 
 #[derive(ClapArgs)]
@@ -255,6 +281,10 @@ pub async fn run(ctx: super::Ctx, args: Args) -> anyhow::Result<()> {
         println!("{}", brief::brief(&client, &o.run_id).await?);
         return Ok(());
     }
+    if let Command::Owner(o) = &args.cmd {
+        println!("{}", owner::answer(o)?);
+        return Ok(());
+    }
     let sock = socket()?;
     let token = session_tokens::token_from_env().map_err(|e| {
         anyhow::anyhow!("this pane carries no control capability: {e} — only a pane the daemon spawned can declare a run")
@@ -272,6 +302,8 @@ pub async fn run(ctx: super::Ctx, args: Args) -> anyhow::Result<()> {
                     requirement: o.requirement.as_deref(),
                     cut: o.cut.as_deref(),
                     from: o.from.as_deref(),
+                    scope: o.scope.as_deref(),
+                    agent: o.agent.as_deref(),
                 },
             )
             .await?
@@ -284,7 +316,7 @@ pub async fn run(ctx: super::Ctx, args: Args) -> anyhow::Result<()> {
             let run_id = named_on_this_box(&c.run_id)?;
             control::request_run_close(&sock, &token, &run_id, c.reason.as_deref()).await?
         }
-        Command::Release(_) | Command::Brief(_) => {
+        Command::Release(_) | Command::Brief(_) | Command::Owner(_) => {
             unreachable!("answered above, before the socket is opened")
         }
     };
@@ -323,7 +355,7 @@ pub async fn run(ctx: super::Ctx, args: Args) -> anyhow::Result<()> {
                 println!("at core: {at_core}");
             }
         }
-        Command::Release(_) | Command::Brief(_) => {
+        Command::Release(_) | Command::Brief(_) | Command::Owner(_) => {
             unreachable!("answered above, before the socket is opened")
         }
     }

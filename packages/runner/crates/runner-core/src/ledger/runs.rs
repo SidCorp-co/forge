@@ -2,6 +2,20 @@ use super::*;
 
 impl Ledger {
     pub fn create_run_group(&mut self, new: NewRun) -> Result<Run> {
+        self.create_run_for(new, None, None)
+    }
+
+    /// [`Self::create_run_group`] for a run a scope builder serves (ISS-1637): `scope` names what
+    /// the builder owns, and `agent_id` binds the run at declaration to a builder the master
+    /// resumes. A resume makes no Agent call, so no start would ever bind the run; and a run
+    /// bound here is never an unbound declaration, so it neither waits on one nor leaves one to
+    /// block the next.
+    pub fn create_run_for(
+        &mut self,
+        new: NewRun,
+        scope: Option<&str>,
+        agent_id: Option<&str>,
+    ) -> Result<Run> {
         match (new.issue_keys.is_empty(), new.requirement.is_some()) {
             (true, false) => {
                 return Err(Error::Other(
@@ -59,7 +73,15 @@ impl Ledger {
                 "ledger: worktree {path} is already held by live run {holder}"
             )));
         }
-        if let Some(pending) = Self::unbound_run_of(&tx, &new.master_session_id, &new.boot_id)? {
+        if let Some(agent) = agent_id {
+            if let Some(held) = Self::open_run_of_agent(&tx, agent)? {
+                return Err(Error::Other(format!(
+                    "ledger: subagent {agent} still answers to open run {held}, and a subagent answers to one open run: close that run (`forge-runner run close {held}`) before declaring this one for it"
+                )));
+            }
+        } else if let Some(pending) =
+            Self::unbound_run_of(&tx, &new.master_session_id, &new.boot_id)?
+        {
             return Err(Error::Other(format!(
                 "ledger: run {pending} is declared under this master and no subagent has bound it yet — close it before declaring another"
             )));
@@ -81,6 +103,11 @@ impl Ledger {
                 new.worktree_origin.wire(),
                 new.worktree_base
             ],
+        )
+        .map_err(sql_err)?;
+        tx.execute(
+            "UPDATE runs SET scope = ?2, agent_id = ?3 WHERE run_id = ?1",
+            params![new.run_id, scope, agent_id],
         )
         .map_err(sql_err)?;
         for key in &new.issue_keys {

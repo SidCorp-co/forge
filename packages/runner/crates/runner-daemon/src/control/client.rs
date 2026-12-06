@@ -12,6 +12,10 @@ pub struct Declare<'a> {
     pub cut: Option<&'a str>,
     /// The ref the cut starts from (`--from`).
     pub from: Option<&'a str>,
+    /// What a scope builder owns (`--scope`).
+    pub scope: Option<&'a str>,
+    /// The builder resumed for this run (`--agent`), which binds it at declaration.
+    pub agent: Option<&'a str>,
 }
 
 /// Declare a run from a pane, over the control socket.
@@ -30,6 +34,8 @@ pub async fn request_run_declare(
         ("requirement", d.requirement),
         ("cut", d.cut),
         ("from", d.from),
+        ("scope", d.scope),
+        ("agent", d.agent),
     ] {
         if let Some(value) = value {
             request[key] = serde_json::json!(value);

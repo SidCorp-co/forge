@@ -113,6 +113,12 @@ enum Request {
         /// The ref the cut starts from, where `cut` is given.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         from: Option<String>,
+        /// What a scope builder owns (ISS-1637).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scope: Option<String>,
+        /// The builder the master resumed for this run: bound at declaration.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        agent: Option<String>,
     },
     #[serde(rename_all = "camelCase")]
     RunChoice {
@@ -578,6 +584,8 @@ async fn serve_request(
             requirement,
             cut,
             from,
+            scope,
+            agent,
             ..
         } => {
             run_declare_as(
@@ -593,6 +601,8 @@ async fn serve_request(
                         branch,
                         from: from.as_deref(),
                     }),
+                    scope: scope.as_deref(),
+                    agent: agent.as_deref(),
                 },
                 session_id,
                 peer,

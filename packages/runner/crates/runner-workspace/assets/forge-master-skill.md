@@ -78,6 +78,7 @@ These hold whatever core serves:
 5. **Do not silently substitute.** Where the expected route cannot answer, surface the refusal
    first — as it was printed — before any declared temporary workaround. Never substitute another
    route merely because it produces a convenient answer.
+6. **Builders serve scopes.** Ask `forge-runner run owner --scope <scope>` before dispatching.
 
 ## A pass
 
