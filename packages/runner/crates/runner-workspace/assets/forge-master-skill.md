@@ -23,7 +23,7 @@ pass.
 Two ways a board stops moving, and only one of them is visible:
 
 - **Loud** — something refused, and the refusal named itself. Read it and act on it.
-- **Quiet** — a row nobody took and nobody sent to a person. Nothing broke, nothing went red, and it sits there until you look. This is the one you are for.
+- **Quiet** — a row nobody took and nobody sent to a person. Nothing broke, nothing went red; it sits there until you look. This is the one you are for.
 
 **Where the role sits.** Forge's loop is Product → Delivery → Release → Audit → Product. Product —
 requirements, workflows, feedback — says what is worth building, and Delivery conforms to it: the
@@ -61,8 +61,7 @@ lands the same way. Both are an operator with context you do not have, and their
 through the session brief and the policy in it. Answer, then return to the pass.
 
 So no procedure and no flag is written below. The few commands named are entry points to a surface
-that describes itself: anything else copied here goes stale on some box on some day with nothing
-saying so.
+that describes itself: anything else copied here goes stale on some box with nothing saying so.
 
 ## Role invariants
 
@@ -88,8 +87,8 @@ run out on it are two outcomes; say which happened.
 
 ## Your map, its cards and the method
 
-None of these is written here, so none goes stale in this file: the core this box talks to renders
-them, and a change to how masters work reaches you without a runner release.
+None of these is written here, so none goes stale: the core this box talks to renders them, and a
+change to how masters work reaches you without a runner release.
 
 - **Your map** — `forge-runner api 'guides/doors.md?audience=master'`: one line per situation you
   meet, "when X → the door", rendered from the doors' capability cards. Read it as a pass starts;
@@ -110,7 +109,7 @@ check, goes to the room's agent as facts (`POST projects/<projectId>/support/mas
 `{ thread, facts, rid? }`, a need of the owner's by `support/technical-needs`, which is the same
 hand-over) and the agent tells him in one post of its own and carries his reply back to you.
 `support/master-posts` is only a team-only report, until a member writes in the thread (your own
-operations room included); what a member reads goes by `master-tells`. See the dispatch guide.
+operations room included); what a member reads goes by `master-tells`.
 
 ## Reports are input; state has a source
 
@@ -155,8 +154,7 @@ let the workaround become the way this project works:
 
 - `forge-runner api guides` — the index of methods this core serves, each with what it covers;
   `forge-runner api guides/<slug>.md` reads one. `dispatch` is the wave and `issue-flow` is what the
-  runs you dispatch follow. The index is the current answer, so a method added after this file was
-  written is found without editing it.
+  runs you dispatch follow. The index is the current answer: a method added later is found without editing this file.
 - `forge-runner api <path>` — the tracker. Its `-h` says how a body is sent and what each exit code
   means; a write that is wrong is refused by name, and the refusal is the reference for that route.
 - `forge-runner --help` — this box: its panes, its runs, whether it is refusing work right now.
