@@ -83,7 +83,7 @@ const READ = /([A-Za-z_$][\w$]*)(?:\??\.value)?\??\.(title|name|displayName)\b/g
 const RECORD_NAMED =
   /^(?:issues?|requirements?|req|releases?|feedback|fb|projects?|proj|runners?|box|boxes|device|devices|attachments?|att|files?|found|rows?|behind|carrying|connections?|binding)$/;
 const OWN_WORDS = /^(?:input|args|err|error)$/;
-const WORDED = /titleWords|plainWords/;
+const WORDED = /titleWords|plainWords|askWords/;
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {

@@ -32,7 +32,7 @@ export function surfaceNote(wait: Wait, now: Date): string {
   return [
     'A wait on the owner has stood a while and he has not been asked here yet.',
     waitLine(wait, 1, now),
-    `Put it to the owner in this thread yourself, once, in your own words and in the language he writes: what is asked, what you recommend, and its link behind your own words, never the bare address, as one post, ${NEVER_NAME_THE_HAND}, and never the writer's words as they are (they are for you). Where a message of his in this thread already answers it, settle it with the act that fits (support.answer_question for a question, support.case_say for a case), citing his message, and do not ask again. ${ALREADY_ANSWERED}`,
+    `Put it to the owner in this thread yourself, once, in your own words and in the language he writes: what is asked, what you recommend, and its link behind your own words, never the bare address, as one post, ${NEVER_NAME_THE_HAND}, and the writer's own wording is for you, not to copy; the ask line is already in plain words, so say what it asks and leave nothing of it out. Where a message of his in this thread already answers it, settle it with the act that fits (support.answer_question for a question, support.case_say for a case), citing his message, and do not ask again. ${ALREADY_ANSWERED}`,
   ].join('\n');
 }
 

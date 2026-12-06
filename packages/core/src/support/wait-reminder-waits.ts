@@ -21,7 +21,7 @@ import { webBaseUrl } from '../lib/web-base-url.js';
 import { zonedClock } from '../lib/zoned-clock.js';
 import { namedHolders } from '../permissions/index.js';
 import { waitedToPropose } from '../questions/index.js';
-import { plainWords, titleWords } from './room-read-words.js';
+import { askWords, plainWords } from './room-read-words.js';
 
 /** One person a wait is on: their name, and the chat name they are mentioned by where one is known. */
 export interface Ower {
@@ -199,9 +199,7 @@ export async function projectWaits(
     return {
       id: d.id,
       ask:
-        d.entity === 'question'
-          ? titleWords(d.question, 'question')
-          : titleWords(d.title, 'decision'),
+        d.entity === 'question' ? askWords(d.question, 'question') : askWords(d.title, 'decision'),
       recommended: recommendedLabel ? plainWords(recommendedLabel, 'its recommended answer') : null,
       since: d.touchedAt,
       owes: owes.map((userId) => ({

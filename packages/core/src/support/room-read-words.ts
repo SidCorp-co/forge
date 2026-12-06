@@ -4,6 +4,7 @@
 // handles a person cannot follow.
 
 import { releaseNoteReferences } from '@forge/contracts/content-language';
+import { FILTERED, scrubLogText } from '@forge/observability';
 import { INTERNAL_WORDS, NAMES_THE_HAND, NEUTRAL_PARK } from './room-voice.js';
 
 /** The mark every internal record of the work carries in a room read, and the card line teaches the same. */
@@ -85,4 +86,86 @@ export const KIND_LABEL = {
  */
 export function titleWords(text: string, kind: keyof typeof KIND_LABEL): string {
   return plainWords(text, KIND_LABEL[kind]);
+}
+
+/** Stands in for an ask whose words are nothing but a credential: the ask is withheld, never repeated. */
+export const ASK_IS_A_CREDENTIAL =
+  'a question waiting on a person (its words held a credential, so they are withheld)';
+
+/**
+ * Each word of the machinery, said as a person would say what it is: the rules `NAMES_THE_HAND` and
+ * `INTERNAL_WORDS` withhold, with the plain thing each one stands for (ISS-1609). Order matters: the
+ * longer phrases go first.
+ */
+const PLAIN_FOR: readonly (readonly [RegExp, string | ((m: string) => string)])[] = [
+  [/\b(?:the |a |our )?(?:masters?|stewards?|orchestrators?|builders?|developers?)\b/gi, 'we'],
+  [/\b(?:the |an? |our )?(?:independent )?judges?\b/gi, 'the check'],
+  [/\bteams?\b/gi, 'group'],
+  [/\bhand-?(?:ed|s)?[ -]?(?:off|on|over)\b/gi, 'transfer'],
+  [/\brestart\w*/gi, 'start again'],
+  [/\breviewers?\b/gi, 'someone checking'],
+  [/\bQA\b/g, 'testing'],
+  [/\bengineering\b/gi, 'the technical work'],
+  [/\b(?:project|AdminHub|their|our|other) side\b/gi, 'there'],
+  [/\b(?:to|by|the|from) ops\b(?! tools?)/gi, 'us'],
+  // i18n-allow: the Vietnamese words for a hand, said as "we"
+  [
+    /(?<![\p{L}\p{N}_])(?:bên (?:AdminHub|kỹ thuật|phát triển|dev|vận hành|kia)|đội (?:ngũ )?(?:kỹ thuật|phát triển|vận hành|dev)|trợ lý nội bộ|kỹ thuật viên|lập trình viên|phía (?:kỹ thuật|dự án|bên kia)|chuyển (?:cho|sang) (?:đội|bên))(?![\p{L}\p{N}_])/giu, // i18n-allow: the Vietnamese words for a hand, said as "we"
+    'chúng tôi', // i18n-allow: the Vietnamese for "we"
+  ],
+  [/\bruns?\b/gi, (m) => (m.toLowerCase().endsWith('s') ? 'tasks' : 'task')],
+  [/\bjobs?\b/gi, (m) => (m.toLowerCase().endsWith('s') ? 'tasks' : 'task')],
+  [/\bForge\b/gi, 'the system'],
+  [/\bagents?\b/gi, (m) => (m.toLowerCase().endsWith('s') ? 'assistants' : 'assistant')],
+  [/\bpane\b/gi, 'screen'],
+  [
+    /\b(?:devices?|runners?|box(?:es)?)\b/gi,
+    (m) => (/(?:s|es)$/i.test(m) ? 'machines' : 'machine'),
+  ],
+  [/\bdialogs?\b/gi, 'prompt'],
+  [/\blease\b/gi, 'hold'],
+  [/\bdispatch\w*/gi, 'start'],
+  [/\bslots?\b/gi, 'place'],
+  [/\bsweep\w*/gi, 'check'],
+  [/\bsilent\b/gi, 'quiet'],
+];
+
+/** The plain word keeps the capital the machinery word began a sentence with. */
+const withCase = (said: string, was: string): string =>
+  /^\p{Lu}/u.test(was) ? `${said.charAt(0).toUpperCase()}${said.slice(1)}` : said;
+
+const machineryIn = (text: string): boolean =>
+  NAMES_THE_HAND.test(text) || INTERNAL_WORDS.test(text);
+
+/**
+ * A question or decision waiting on a person, as the agent that puts it to him may repeat it (ISS-1609):
+ * what he is asked, with a credential filtered, an issue key, sha or code said as "an item", and each
+ * word of the machinery said as the plain thing it stands for. `titleWords` swapped the WHOLE ask for
+ * its kind label when one such word appeared, so the owner got the link and not the question; here only
+ * the word changes. A sentence that still names machinery after that is left out of the rest, and the
+ * kind label stands only where nothing plain is left. An ask that is only a credential is withheld.
+ */
+export function askWords(text: string, kind: 'question' | 'decision'): string {
+  const scrubbed = scrubLogText(text);
+  const bare = scrubbed
+    .split(FILTERED)
+    .join(' ')
+    .replace(/[\w-]*(?:password|passwd|pwd|token|secret|key|credential|login|bearer)s?\b/gi, ' ')
+    .replace(/[\s\p{P}]+/gu, '');
+  if (scrubbed !== text && bare === '') return ASK_IS_A_CREDENTIAL;
+  let said = withoutReferences(scrubbed)
+    .replace(/\(?\bcommit \[reference\]\)?/gi, 'a change')
+    .split('[reference]')
+    .join('an item');
+  for (const [pattern, plain] of PLAIN_FOR) {
+    said = said.replace(pattern, (m) => withCase(typeof plain === 'string' ? plain : plain(m), m));
+  }
+  said = said.replace(/\s+/g, ' ').trim();
+  if (machineryIn(said)) {
+    said = (said.match(/[^.!?]+[.!?]*/g) ?? [])
+      .filter((part) => !machineryIn(part))
+      .join(' ')
+      .trim();
+  }
+  return said === '' ? KIND_LABEL[kind] : said;
 }
