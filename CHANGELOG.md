@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.948] - 2026-12-06
+
+The placement test and whole-tree oasdiff test run green again
+
+### Fixed
+
+- **A stale-epoch requeue is classified as placing nothing.** packages/core/src/devices/stale-epoch-requeue.ts reads the runners table only to requeue provisioning and picks no box, so the core placement test lists it and passes again.
+
 ## [0.4.0-dev.947] - 2026-12-06
 
 Master skill under its size cap; owner's cross-project room answers recorded
