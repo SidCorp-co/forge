@@ -410,6 +410,16 @@ async fn a_resumed_builder_binds_each_issue_in_turn_beside_an_unbound_declaratio
         .await;
         assert!(reply.ok, "{key}: {reply:?}");
         let run_id = reply.job_id.unwrap();
+        // the master wakes the builder with SendMessage: Claude Code fires SubagentStart for the
+        // resume, and the box hears it on the run declared for it, never the one that waits
+        bind_declared(
+            &ctl,
+            Some("builder-1"),
+            Some("general-purpose"),
+            MASTER,
+            runner_core::agent_activity::now_ms(),
+            None,
+        );
         {
             let held = ctl.ledger.lock().unwrap();
             let led = held.as_ref().unwrap();

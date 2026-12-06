@@ -2,7 +2,9 @@
  * ISS-1637 criterion 4, the release half: issues of one cluster landed as ONE commit are cut as one
  * release batch, each on the roster and claimed by the run, none refused for sharing the sha.
  *
- * @direct-test-of packages/core/src/release-batch/queries.ts
+ * @direct-test-of packages/core/src/release-batch/create.ts
+ * @direct-test-of packages/core/src/release-batch/claim-conflicts.ts
+ * @direct-test-of packages/core/src/issues/release-claim.ts
  */
 
 import { sql } from 'drizzle-orm';

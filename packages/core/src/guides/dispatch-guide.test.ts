@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DISPATCH_GUIDE } from './dispatch-guide.js';
+import { ISSUE_FLOW_GUIDE } from './issue-flow-guide.js';
 
 // read as prose, wherever a line wraps
 const prose = DISPATCH_GUIDE.body.split(/\s+/).join(' ');
@@ -437,6 +438,10 @@ describe('a master is taught to cut builders by scope (ISS-1637)', () => {
   it('lands intertwined changes as one commit carrying every key, each issue marked at that sha', () => {
     expect(prose).toContain('ends its subject in every key it carries');
     expect(prose).toContain('the mark and the release roster take one sha for several issues');
+    // the builder reads the issue-flow guide, which no longer says one key per commit
+    const flow = ISSUE_FLOW_GUIDE.body.split(/\s+/).join(' ');
+    expect(flow).toContain('ends its subject in every key it carries');
+    expect(flow).not.toContain('its key in its own commit subject');
   });
 
   it('keeps no forge-integrator text beside it', () => {

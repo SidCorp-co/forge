@@ -724,7 +724,7 @@ pub(crate) fn bind_declared(
                         Ok(Some(holder)) => {
                             heard(led, &holder.run_id);
                             tracing::warn!(
-                                "[control] subagent {child} started under master session {session_id} and still answers to open run {}, so run {} stays unbound: a subagent answers to one open run, and the master closes the one it is done with",
+                                "[control] subagent {child} started under master session {session_id} and answers to open run {} (declared for it, or the one it holds), so run {} stays unbound for the dispatch the gate lets through: a subagent answers to one open run",
                                 holder.run_id,
                                 run.run_id
                             )

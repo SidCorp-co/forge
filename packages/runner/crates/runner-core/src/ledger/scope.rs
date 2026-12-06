@@ -50,10 +50,24 @@ impl Ledger {
             )
             .optional()
             .map_err(sql_err)?;
-        let Some(run) = run else { return Ok(None) };
+        let Some(mut run) = run else { return Ok(None) };
         let Some(agent_id) = run.agent_id.clone() else {
             return Ok(None);
         };
+        // a run bound at declaration has heard no start yet: the builder writes one transcript
+        // across its runs, so the latest any of them heard is where its idle and context are read
+        if run.agent_transcript.is_none() {
+            run.agent_transcript = self
+                .conn
+                .query_row(
+                    "SELECT agent_transcript FROM runs WHERE agent_id = ?1
+                       AND agent_transcript IS NOT NULL ORDER BY created_at DESC, rowid DESC LIMIT 1",
+                    params![agent_id],
+                    |row| row.get::<_, String>(0),
+                )
+                .optional()
+                .map_err(sql_err)?;
+        }
         let mut stmt = self
             .conn
             .prepare(
@@ -121,6 +135,8 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!((owner.agent_id.as_str(), owner.running), ("agent-x", true));
+        led.note_subagent_started("r1", 1, Some("/t/agent-x.jsonl"))
+            .unwrap();
 
         // the builder finishes its first issue; a related one arrives and is handed to it
         led.end_run("r1", "master", "done").unwrap();
@@ -138,6 +154,12 @@ mod tests {
         assert_eq!(owner.agent_id, "agent-x");
         assert_eq!(owner.issues, vec!["ISS-1", "ISS-2"]);
         assert!(owner.running);
+        // bound at declaration, the run has heard no start: its idle and context read where the
+        // builder writes, from the run that did
+        assert_eq!(
+            owner.run.agent_transcript.as_deref(),
+            Some("/t/agent-x.jsonl")
+        );
         // another scope, and another project's same-named scope, are not this builder's
         assert!(led
             .scope_builder(Some("proj-1"), "platform")

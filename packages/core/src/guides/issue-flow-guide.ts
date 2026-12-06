@@ -25,7 +25,7 @@ export const ISSUE_FLOW_GUIDE: CoreGuide = {
   title: 'Taking one issue from open to awaiting_release',
   summary:
     'The method a run follows for one issue or a batch, every tracker act a REST call: read it whole, take it, write criteria (a plan where the work needs one), build in its own tree, prove it, land, mark the merge, move it to `awaiting_release`, and close it once its criteria are met in scope.',
-  version: 24,
+  version: 25,
   doors: [
     'POST /api/questions',
     'POST /api/issues/:id/transition',
@@ -418,7 +418,9 @@ naming its own rule before the green counts.
 
 ### 6. Land, mark, move
 A batch lands once, and its gate runs once over the batch: each issue in it is marked at that
-landing and moved, its key in its own commit subject so the mark reads the commit as its own.
+landing and moved, its key in a commit subject so the mark reads the commit as its own: a commit of
+intertwined changes for several issues ends its subject in every key it carries, \`(<key>, <key>)\`,
+so a revert takes them together, and each of those issues is marked at that one sha.
 1. Land onto the base branch by the project's route — the brief or the project's knowledge says
    which: a fast-forward, a pull request, a merge. A pull or merge request is opened through core,
    which holds the source host's credential and records what it opened:
