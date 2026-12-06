@@ -9,6 +9,24 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.959] - 2026-12-06
+
+Builders cut by scope, live criteria as watches, one door for a Forge gap
+
+### Added
+
+- **A master that fails without a word is told once.** A dead pane or lost Forge server tells the owner once, a re-login wakes only the failed masters, and passes record tokens with a daily line.
+
+### Changed
+
+- **One builder now serves a whole scope.** A master asks `forge-runner run owner --scope` before dispatching, hands new issues of that scope to the running builder, and replaces it only when idle or half full.
+- **A live criterion no longer holds a release close.** It becomes a watch stored on the issue (packages/core/src/issues/watches); the Coolify rollback door and every rollback path are deleted, and a broken deploy opens an urgent hotfix issue.
+
+### Fixed
+
+- **A wrong watch can be withdrawn or edited.** The run holding the issue withdraws a watch, which the sweep never reads again while the issue's history keeps it, or edits an open one; anyone else is refused by name.
+- **A stood-down project's replacement is refused by name.** replace_master names who stood it down, when and why, queues no run, and the stall reads stood_down; core also closes the empty runs one left.
+
 ## [0.4.0-dev.957] - 2026-12-06
 
 Master passes start fresh and small, cutting what each wake spends

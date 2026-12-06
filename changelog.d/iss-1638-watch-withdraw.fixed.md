@@ -1,1 +1,0 @@
-**A wrong watch can be withdrawn or edited.** The run holding the issue withdraws a watch, which the sweep never reads again while the issue's history keeps it, or edits an open one; anyone else is refused by name.
