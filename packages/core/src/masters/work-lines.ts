@@ -1,4 +1,5 @@
 import type { ReleaseEndedRunHold } from '@forge/contracts/releases';
+import type { CheckRollup } from '../integrations/source-host/projection-shape.js';
 import type { Admissible, Owed } from './owed.js';
 import { endedRunHoldsWork } from './owed-release-gate.js';
 import { standingActsWork } from './owed-standings.js';
@@ -54,8 +55,20 @@ export const issueLine = (a: Admissible): string => {
     .filter((r) => r.kind === GATING_KIND)
     .map((r) => `${r.dependsOnKey ?? ''}|${r.blockerStatus ?? ''}`)
     .sort();
-  return `issue:${a.issueId}|${a.status}|${gates.join(';')}`;
+  return `issue:${a.issueId}|${a.status}|${gates.join(';')}${ciOf(a)}`;
 };
+
+/**
+ * A pull request's settled CI result (none pending, at least one run) on the head it ran on: a result
+ * landing moves the line, so the master is woken over it, and a run still going moves nothing.
+ */
+function ciOf(a: Admissible): string {
+  const settled = (a.pullRequests as { headSha?: string; checks?: CheckRollup }[])
+    .filter((pr) => pr.checks && pr.checks.total > 0 && pr.checks.pending === 0)
+    .map((pr) => `${pr.headSha ?? ''}:${pr.checks && pr.checks.failure > 0 ? 'red' : 'green'}`)
+    .sort();
+  return settled.length === 0 ? '' : `|ci:${settled.join(',')}`;
+}
 
 export const SLOT_WAIT_LINE = 'run-slots:full';
 /** A slot freeing is a child run ending: the line that said the slots were full leaving is a change, not a removal. */

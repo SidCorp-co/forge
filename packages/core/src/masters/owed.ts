@@ -72,6 +72,8 @@ type MasterRead = {
   waits: OwedWait[];
   /** How many lines of work are new since the nudge the box echoed; null where that nudge's work is not known (ISS-1632). */
   added: number | null;
+  /** How long ago core first composed this digest, so a nudge that started no turn is retried a bounded while (ISS-1632). */
+  heldSeconds: number;
 };
 
 export type Admissible = Awaited<ReturnType<typeof readAdmissibleIssues>>['items'][number];
@@ -449,7 +451,7 @@ export async function readMasterWork(
     ...{ designApprovals, breakdownsDue, releaseNotes, warnedNotes, marks: merges.marks },
     ...{ landedWork, wedgedWork, releaseHolds, reviews },
   });
-  const before = lastDigest === null ? null : workLinesAt(projectId, lastDigest);
+  const before = lastDigest === null ? null : await workLinesAt(projectId, lastDigest);
   const admissibleNow = admissible.items.filter((a) => !standings.heldIssues.has(a.issueId));
   const owedNow: Owed = {
     designs,
@@ -492,11 +494,11 @@ export async function readMasterWork(
   const work = masterWork(admissibleNow, owedNow, mode, slots, before);
   const slotWait = mode === 'direct' && admissibleNow.length > 0 && slotsFull(slots);
   const lines = workLines(admissibleNow, owedNow, slotWait);
-  rememberWorkLines(projectId, work.digest, lines);
+  const heldSeconds = await rememberWorkLines(projectId, work.digest, lines);
   const added = before === null ? null : addedSince(before, lines).size;
   const waits = [
     ...releaseActs.map((r) => ({ on: r.version, act: r.act })),
     ...standingDue.map((a) => ({ on: a.subject.key, act: a.act })),
   ];
-  return { work, waits, added };
+  return { work, waits, added, heldSeconds };
 }

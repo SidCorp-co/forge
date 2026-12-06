@@ -3,11 +3,11 @@ import {
   MASTER_NUDGE_REFRESH_SECONDS,
   type MasterFacts,
   type MasterPassModel,
-  type MasterSinceNudge,
   type MasterVerdict,
 } from '@forge/contracts/master-verdict';
 import { type Said, say, sayEn, verbatim } from '@forge/contracts/said';
 import { subagentOver } from '../devices/index.js';
+import { retryOwed } from './nudge-retry.js';
 
 /**
  * An act a release's or an open item's standing waits on the master for, as a placement names it
@@ -35,13 +35,18 @@ export interface JudgedWork {
 export type MasterJudged = Omit<MasterFacts, 'work' | 'nudge'> & {
   work: MasterFacts['work'] & JudgedWork;
   /** `added`: how many lines of work are new since the nudge the box echoed; null where core cannot say (ISS-1632). */
-  nudge: MasterFacts['nudge'] & { digest: string; added?: number | null };
+  nudge: MasterFacts['nudge'] & {
+    digest: string;
+    added?: number | null;
+    /** Seconds since core first composed this digest: bounds the retry of a nudge that started no turn. */
+    heldSeconds?: number;
+  };
 };
 
 /** The box's facts joined to the work core read for the project. */
 export function judged(
   facts: MasterFacts,
-  work: JudgedWork & { digest: string; added?: number | null },
+  work: JudgedWork & { digest: string; added?: number | null; heldSeconds?: number },
 ): MasterJudged {
   return {
     ...facts,
@@ -52,7 +57,12 @@ export function judged(
       liveChecks: work.liveChecks,
       waits: work.waits,
     },
-    nudge: { ...facts.nudge, digest: work.digest, added: work.added ?? null },
+    nudge: {
+      ...facts.nudge,
+      digest: work.digest,
+      added: work.added ?? null,
+      heldSeconds: work.heldSeconds ?? 0,
+    },
   };
 }
 
@@ -369,18 +379,13 @@ export function deafVerdict(facts: MasterJudged, model: MasterPassModel = 'large
   };
 }
 
-/** A nudge that started no turn was not a pass, so the same work is asked again; a pass that ran and failed is not re-run on a board that did not change (ISS-1632). */
-function retryOwed(since: MasterSinceNudge): boolean {
-  return since === 'unreported' || since === 'no_turn';
-}
-
 /**
  * Whether the master is owed a nudge now. A changed digest waits for the open pass to close; a
  * limited master is asked again every refresh window whatever its pane says; the same work is asked
- * again only once the window has passed and the last nudge started no turn or ended in a failure.
+ * again only once the window has passed and the last nudge started no turn, a bounded number of times.
  */
 export function nudgeDue(facts: MasterJudged, passOpen: boolean): { due: boolean; because: Said } {
-  const { last, digest, since, added = null } = facts.nudge;
+  const { last, digest, since, added = null, heldSeconds = 0 } = facts.nudge;
   const windowPassed = last !== null && last.agoSeconds >= MASTER_NUDGE_REFRESH_SECONDS;
   const due = (d: boolean, s: Said) => ({ due: d, because: s });
   if (!passAsked(facts)) return due(false, say('masters.verdict.nudgeNothingOwed'));
@@ -397,7 +402,7 @@ export function nudgeDue(facts: MasterJudged, passOpen: boolean): { due: boolean
       ? due(false, say('masters.verdict.nudgeChangedOpen'))
       : due(true, say('masters.verdict.nudgeChanged'));
   }
-  if (windowPassed && retryOwed(since)) {
+  if (windowPassed && retryOwed(since, heldSeconds)) {
     return due(true, say('masters.verdict.nudgeRetry', { since }));
   }
   return due(false, say('masters.verdict.nudgeRead', { since }));

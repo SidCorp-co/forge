@@ -409,10 +409,14 @@ describe('keep: when a driven master is nudged', () => {
 
   it('the same work is asked again only past the window and only where the last nudge did not run', () => {
     expect(due({ last: last('d1', 299), since: 'no_turn' })).toBe(false);
-    for (const since of ['unreported', 'no_turn'] as const) {
-      expect(due({ last: last('d1', 300), since })).toBe(true);
-    }
-    for (const since of ['failed', 'working', 'awaiting_permission', 'ran'] as const) {
+    expect(due({ last: last('d1', 300), since: 'no_turn' })).toBe(true);
+    for (const since of [
+      'unreported',
+      'failed',
+      'working',
+      'awaiting_permission',
+      'ran',
+    ] as const) {
       expect(due({ last: last('d1', 300), since })).toBe(false);
     }
   });

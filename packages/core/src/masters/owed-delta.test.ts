@@ -1,9 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { masterWork } from './owed.js';
 import { workLines } from './work-lines.js';
-import { forgetWorkLines, rememberWorkLines, workLinesAt } from './work-lines-seen.js';
-
-// @direct-test-of packages/core/src/masters/work-lines-seen.ts
 
 const FREE = { held: 1, inUse: 0 };
 const none = {
@@ -62,8 +59,6 @@ const standing = [issue('a')];
 const before = workLines(standing, none, false);
 
 describe('a delta nudge (ISS-1632, REQ-122 BC-2)', () => {
-  beforeEach(forgetWorkLines);
-
   it('an unchanged board says nothing new and carries none of the standing method', () => {
     const full = masterWork(standing, none, 'dispatch', FREE);
     const delta = masterWork(standing, none, 'dispatch', FREE, before);
@@ -101,12 +96,5 @@ describe('a delta nudge (ISS-1632, REQ-122 BC-2)', () => {
     expect(masterWork(standing, owed, 'dispatch', FREE, had).nudge).toBe(
       'Pass. Nothing is new since your last pass.',
     );
-  });
-
-  it('remembers the lines a digest was composed over, and knows none it never saw', () => {
-    rememberWorkLines('p', 'd1', before);
-    expect(workLinesAt('p', 'd1')).toEqual(before);
-    expect(workLinesAt('p', 'zz')).toBeNull();
-    expect(workLinesAt('other', 'd1')).toBeNull();
   });
 });

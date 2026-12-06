@@ -4551,6 +4551,13 @@
       "when": 1844640000000,
       "tag": "0714_a_master_failure_is_told_once_and_a_pass_has_its_cost",
       "breakpoints": true
+    },
+    {
+      "idx": 715,
+      "version": "7",
+      "when": 1844726400000,
+      "tag": "0715_a_masters_last_seen_work_survives_a_restart",
+      "breakpoints": true
     }
   ]
 }

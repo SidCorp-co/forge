@@ -21,6 +21,7 @@ import * as journalSchema from './schema-journal.js';
 import * as masterCharterSchema from './schema-master-charter.js';
 import * as masterFailuresSchema from './schema-master-failures.js';
 import * as masterPassesSchema from './schema-master-passes.js';
+import * as masterWorkSeenSchema from './schema-master-work-seen.js';
 import * as memoryRevisionsSchema from './schema-memory-revisions.js';
 import * as memoryUpkeepSchema from './schema-memory-upkeep.js';
 import * as projectConfigSchema from './schema-project-config.js';
@@ -47,6 +48,7 @@ const schema = {
   ...masterCharterSchema,
   ...masterFailuresSchema,
   ...masterPassesSchema,
+  ...masterWorkSeenSchema,
   ...projectConfigSchema,
   ...questionsSchema,
   ...rateLimitsSchema,
