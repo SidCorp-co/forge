@@ -8946,6 +8946,38 @@
                                   }
                                 ]
                               },
+                              "tokens": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "cacheCreation": {
+                                    "maximum": 1000000000000,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "cacheRead": {
+                                    "maximum": 1000000000000,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "input": {
+                                    "maximum": 1000000000000,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "output": {
+                                    "maximum": 1000000000000,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "input",
+                                  "output",
+                                  "cacheRead",
+                                  "cacheCreation"
+                                ],
+                                "type": "object"
+                              },
                               "worked": {
                                 "type": "boolean"
                               }
@@ -9395,6 +9427,33 @@
                         ],
                         "type": "object"
                       },
+                      "mcpLost": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "agoMs": {
+                                "maximum": 315360000000,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "detail": {
+                                "maxLength": 1000,
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "detail",
+                              "agoMs"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "nudge": {
                         "additionalProperties": false,
                         "properties": {
@@ -9535,6 +9594,45 @@
                           "null"
                         ]
                       },
+                      "standDown": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "agoSeconds": {
+                                "maximum": 315360000,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "by": {
+                                "maxLength": 1000,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "why": {
+                                "anyOf": [
+                                  {
+                                    "maxLength": 1000,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "by",
+                              "why",
+                              "agoSeconds"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "standing": {
                         "enum": [
                           "proceed",
@@ -9649,6 +9747,91 @@
                   "facts"
                 ],
                 "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "description": "Undeclared. forge-core holds no response schema for this route, so this contract does not describe what it answers."
+          }
+        },
+        "x-forge-auth": [
+          "requireDevice"
+        ],
+        "x-forge-permission": {
+          "none": "a paired box acts for its own master session, on a project it serves; the service refuses one it does not hold"
+        },
+        "x-forge-validated": [
+          "json"
+        ]
+      }
+    },
+    "/api/devices/me/master-standing": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "by": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "op": {
+                        "const": "down",
+                        "type": "string"
+                      },
+                      "projectId": {
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "type": "string"
+                      },
+                      "why": {
+                        "maxLength": 1000,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "op",
+                      "projectId",
+                      "by",
+                      "why"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "op": {
+                        "const": "up",
+                        "type": "string"
+                      },
+                      "projectId": {
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "op",
+                      "projectId"
+                    ],
+                    "type": "object"
+                  }
+                ]
               }
             }
           },
