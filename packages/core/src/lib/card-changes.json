@@ -19,6 +19,11 @@
     "on": "2026-11-16",
     "by": "ISS-1251"
   },
+  "DELETE /api/issues/:id/watches/:watchId": {
+    "hash": "8563e26d4036d9db",
+    "on": "2026-12-06",
+    "by": "ISS-1638"
+  },
   "DELETE /api/projects/:id/bindings/:bindingId": {
     "hash": "13ac861879ba902d",
     "on": "2026-11-17",
@@ -78,6 +83,11 @@
     "hash": "853b0dadb8fa8c5f",
     "on": "2026-11-17",
     "by": "ISS-1251"
+  },
+  "PATCH /api/issues/:id/watches/:watchId": {
+    "hash": "57d24de82197e480",
+    "on": "2026-12-06",
+    "by": "ISS-1638"
   },
   "PATCH /api/projects/:id/requirements/:req": {
     "hash": "6a57a293abdcf5b7",
@@ -270,7 +280,7 @@
     "by": "ISS-1308"
   },
   "POST /api/issues/:id/watches": {
-    "hash": "95018f5c218e329a",
+    "hash": "ecf547edf6cb3ea8",
     "on": "2026-12-06",
     "by": "ISS-1638"
   },

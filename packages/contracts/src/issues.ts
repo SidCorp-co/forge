@@ -298,5 +298,13 @@ export const WATCH_REFUSAL_CODES = [
 	"WATCH_PATTERN_INVALID",
 	"WATCH_DEADLINE_PAST",
 	"WATCH_ISSUE_UNKNOWN",
+	/** No watch by that id stands on the issue, to withdraw or edit. */
+	"WATCH_UNKNOWN",
+	/** Withdrawing or editing a watch is the move of the run holding the issue. */
+	"WATCH_NOT_HOLDER",
+	/** A settled watch (tripped, passed, unwitnessed) keeps its outcome: withdraw it, never edit it. */
+	"WATCH_SETTLED",
+	/** An edit naming no field to change. */
+	"WATCH_EDIT_EMPTY",
 ] as const;
 export type WatchRefusalCode = (typeof WATCH_REFUSAL_CODES)[number];

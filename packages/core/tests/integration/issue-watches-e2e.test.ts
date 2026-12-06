@@ -3,12 +3,15 @@
  * (ISS-1638, REQ-122 BC-13 to BC-15): the expected behaviour in the log records a pass citing its
  * rows; the bad pattern reopens the issue by itself citing them; nothing by the deadline lists it
  * unwitnessed and blocks nothing. A watch no core table can read, a pattern Postgres cannot compile
- * and a deadline already past are refused by name when it is stored.
+ * and a deadline already past are refused by name when it is stored. The run holding the issue
+ * withdraws a wrong watch, which the sweep then never trips on (ISS-1536, 2026-12-06), or edits an
+ * open one; anyone else, an unknown watch and an edit of a tripped watch are refused by name.
  *
  * @direct-test-of packages/core/src/issues/watches/watch-store.ts
  * @direct-test-of packages/core/src/issues/watches/watch-settle.ts
  * @direct-test-of packages/core/src/issues/watches/watch-sources.ts
  * @direct-test-of packages/core/src/issues/watches/watch-routes.ts
+ * @direct-test-of packages/core/src/issues/watches/watch-edit.ts
  * @direct-test-of packages/core/src/db/schema-issue-watches.ts
  */
 
@@ -33,6 +36,18 @@ let sessionId = '';
 let seq = 0;
 let eventSeq = 0;
 let settle: typeof import('../../src/issues/watches/watch-settle.js');
+let holderPat = '';
+let otherPat = '';
+
+async function boxPat(name: string): Promise<string> {
+  const { mintPat } = await import('../../src/credentials/pat.js');
+  const agent = (await createTestUser({ kind: 'agent' })).id;
+  await addProjectMember(projectId, agent, 'member');
+  const deviceId = await createTestDevice(agent);
+  return (
+    await mintPat({ permissions: ['*'], userId: agent, name, deviceId, projectIds: [projectId] })
+  ).plaintext;
+}
 
 beforeAll(async () => {
   testEnv();
@@ -50,6 +65,8 @@ beforeAll(async () => {
     sql`SELECT id FROM agent_sessions WHERE pipeline_run_id = ${runId}`,
   );
   sessionId = s?.id ?? '';
+  holderPat = await boxPat('box-holder');
+  otherPat = await boxPat('box-other');
 }, 120_000);
 
 afterAll(async () => {
@@ -174,5 +191,100 @@ describe('each outcome, by a planted case', () => {
     const id = ((await watch(issue.id, { expectedPattern: 'stale-marker-eee' })).body as Doc).id;
     await settle.settleWatches();
     expect((await stored(id)).status).toBe('open');
+  });
+});
+
+const leased = async (issueId: string) => {
+  const r = await api(holderPat, 'PATCH', `/api/issues/${issueId}`, {
+    sessionContext: {
+      lease: { holder: 'watch-holder-run', renewedAt: new Date().toISOString(), minutes: 60 },
+    },
+  });
+  expect(r.status, JSON.stringify(r.body)).toBe(200);
+};
+
+const codesOf = (r: { body: unknown }): string[] =>
+  (((r.body as Doc).error?.refusals ?? []) as Doc[]).map((x) => String(x.code));
+
+const activity = (issueId: string, action: string) =>
+  rows<{ payload: Doc }>(sql`
+    SELECT payload FROM activity_log WHERE issue_id = ${issueId} AND action = ${action}`);
+
+describe('the holder withdraws or edits a watch; anyone else is refused by name', () => {
+  it('a withdrawn watch is never tripped by the sweep on the row its bad pattern matches', async () => {
+    const issue = await closedIssue();
+    await leased(issue.id);
+    const id = ((await watch(issue.id, { badPattern: 'withdrawn-marker-fff' })).body as Doc).id;
+    const r = await api(holderPat, 'DELETE', `/api/issues/${issue.id}/watches/${id}`);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    await logged('the room said withdrawn-marker-fff to the member');
+    const pass = await settle.settleWatches();
+    expect(pass.tripped).toBe(0);
+    expect(await statusOf(issue.id)).toBe('closed');
+    expect(await stored(id)).toBeUndefined();
+    const kept = await activity(issue.id, 'issue.watch.withdrawn');
+    expect(kept[0]?.payload.watch).toMatchObject({ id, badPattern: 'withdrawn-marker-fff' });
+  });
+
+  it('withdrawing a tripped watch keeps the reopen and its outcome on the record', async () => {
+    const issue = await closedIssue();
+    const id = ((await watch(issue.id, { badPattern: 'tripped-marker-ggg' })).body as Doc).id;
+    await logged('tripped-marker-ggg');
+    await settle.settleWatches();
+    await leased(issue.id);
+    const edit = await api(holderPat, 'PATCH', `/api/issues/${issue.id}/watches/${id}`, {
+      badPattern: 'something-else',
+    });
+    expect(codesOf(edit)).toEqual(['WATCH_SETTLED']);
+    const r = await api(holderPat, 'DELETE', `/api/issues/${issue.id}/watches/${id}`);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(await statusOf(issue.id)).toBe('reopen');
+    const kept = await activity(issue.id, 'issue.watch.withdrawn');
+    expect(kept[0]?.payload.watch).toMatchObject({ id, status: 'tripped' });
+    expect(JSON.stringify(kept[0]?.payload)).toContain('tripped-marker-ggg');
+  });
+
+  it('the holder edits an open watch, and the sweep reads the new pattern', async () => {
+    const issue = await closedIssue();
+    await leased(issue.id);
+    const id = ((await watch(issue.id, { badPattern: 'old-bad-hhh' })).body as Doc).id;
+    const r = await api(holderPat, 'PATCH', `/api/issues/${issue.id}/watches/${id}`, {
+      badPattern: 'new-bad-hhh',
+      scope: { kind: 'operation' },
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(await stored(id)).toMatchObject({ bad_pattern: 'new-bad-hhh', status: 'open' });
+    await logged('old-bad-hhh');
+    await settle.settleWatches();
+    expect((await stored(id)).status).toBe('open');
+    expect(await activity(issue.id, 'issue.watch.edited')).toHaveLength(1);
+  });
+
+  it.each([
+    ['a box that does not hold the issue', 'other', 'WATCH_NOT_HOLDER'],
+    ['a person while no run holds it', 'person', 'WATCH_NOT_HOLDER'],
+  ])('refuses %s by name, and keeps the watch', async (_name, who, code) => {
+    const issue = await closedIssue();
+    if (who === 'other') await leased(issue.id);
+    const id = ((await watch(issue.id)).body as Doc).id;
+    const caller = who === 'other' ? otherPat : token;
+    const del = await api(caller, 'DELETE', `/api/issues/${issue.id}/watches/${id}`);
+    expect(codesOf(del)).toEqual([code]);
+    const edit = await api(caller, 'PATCH', `/api/issues/${issue.id}/watches/${id}`, {
+      badPattern: 'x',
+    });
+    expect(codesOf(edit)).toEqual([code]);
+    expect((await stored(id)).status).toBe('open');
+  });
+
+  it('refuses an unknown watch and an empty edit by name', async () => {
+    const issue = await closedIssue();
+    await leased(issue.id);
+    const id = ((await watch(issue.id)).body as Doc).id;
+    const unknown = '00000000-0000-4000-8000-000000000000';
+    const del = await api(holderPat, 'DELETE', `/api/issues/${issue.id}/watches/${unknown}`);
+    expect(codesOf(del)).toEqual(['WATCH_UNKNOWN']);
+    const empty = await api(holderPat, 'PATCH', `/api/issues/${issue.id}/watches/${id}`, {});
+    expect(codesOf(empty)).toEqual(['WATCH_EDIT_EMPTY']);
   });
 });

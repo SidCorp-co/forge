@@ -23,7 +23,19 @@ export interface NewWatch {
   createdBy: string;
 }
 
-async function assertCompiles(field: string, pattern: string): Promise<void> {
+/** Refuse a deadline that is not ahead of `now`. */
+export function assertDeadlineAhead(deadline: Date, now: Date): void {
+  if (deadline.getTime() <= now.getTime()) {
+    throw refuseWatch(
+      'WATCH_DEADLINE_PAST',
+      '`deadline` is not in the future: a watch with no time to observe would be unwitnessed on arrival.',
+      'deadline',
+    );
+  }
+}
+
+/** Refuse a pattern Postgres cannot compile, naming its field. */
+export async function assertCompiles(field: string, pattern: string): Promise<void> {
   try {
     // an empty-string match is the cheapest way to make Postgres compile the expression
     await db.execute(sqlOf(pattern));
@@ -56,13 +68,7 @@ export async function addWatch(input: NewWatch, now: Date = new Date()) {
       'source',
     );
   }
-  if (input.deadline.getTime() <= now.getTime()) {
-    throw refuseWatch(
-      'WATCH_DEADLINE_PAST',
-      '`deadline` is not in the future: a watch with no time to observe would be unwitnessed on arrival.',
-      'deadline',
-    );
-  }
+  assertDeadlineAhead(input.deadline, now);
   await assertCompiles('expectedPattern', input.expectedPattern);
   await assertCompiles('badPattern', input.badPattern);
   const [issue] = await db

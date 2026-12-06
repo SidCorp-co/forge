@@ -4,7 +4,8 @@
 //                                over an expected one: the harm is the news);
 //   expected behaviour seen   -> `passed`, said on the issue with the rows;
 //   deadline came, nothing    -> `unwitnessed`, listed in the owner's daily line, blocking nothing.
-// Core runs no step on an agent's behalf here: it reads its own logs and says what they hold.
+// Core runs no step on an agent's behalf here: it reads its own logs and says what they hold. A
+// withdrawn watch is gone from the table (`watch-edit.ts`), so no pass reads it again.
 
 import { and, eq, gte, lt } from 'drizzle-orm';
 import { db } from '../../db/client.js';
@@ -69,7 +70,16 @@ export async function settleWatches(now: Date = new Date()): Promise<WatchSettle
       const [won] = await db
         .update(issueWatches)
         .set({ status: outcome, evidence: evidence.length > 0 ? evidence : null, settledAt: now })
-        .where(and(eq(issueWatches.id, w.id), eq(issueWatches.status, 'open')))
+        // a watch withdrawn or edited since it was read is not settled on what it no longer says
+        .where(
+          and(
+            eq(issueWatches.id, w.id),
+            eq(issueWatches.status, 'open'),
+            eq(issueWatches.expectedPattern, w.expectedPattern),
+            eq(issueWatches.badPattern, w.badPattern),
+            eq(issueWatches.deadline, w.deadline),
+          ),
+        )
         .returning({ id: issueWatches.id });
       if (!won) continue;
       out[outcome] += 1;

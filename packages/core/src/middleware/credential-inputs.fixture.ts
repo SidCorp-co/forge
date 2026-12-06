@@ -150,7 +150,7 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:param:requestId field:param:run field:param:runId field:param:runnerId
     field:param:scheduleId field:param:scope field:param:sessionId field:param:shareId
     field:param:sid field:param:skillId field:param:slug field:param:templateId
-    field:param:turnId field:param:userId field:param:version field:param:waitId
+    field:param:turnId field:param:userId field:param:version field:param:waitId field:param:watchId
     field:param:workflow field:param:workflowId field:param:roomId field:param:source
     field:query:assignee field:query:assigneeId field:query:connectionId field:query:createdBy
     field:query:deviceId field:query:installation_id field:query:integrationId field:query:issue

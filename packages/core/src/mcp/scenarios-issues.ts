@@ -19,6 +19,15 @@ export const ISSUE_SCENARIOS: readonly CardScenario[] = [
     teaches: [/store a watch instead of holding the close/i, /reopens the issue itself/i],
   },
   {
+    name: 'a watch tripped on prose naming a tool: ISS-1536',
+    card: 'DELETE /api/issues/:id/watches/:watchId',
+    source: 'ISS-1638 follow-up: ISS-1536 reopened itself on 2026-12-06 14:05Z and stayed tripped',
+    situation: 'A support_actions watch tripped on a reply that merely named the tool it watched',
+    bad: 'nothing could withdraw it, so the wrong watch held the issue reopened',
+    good: 'withdraw it by its watch id, then store one scoped to operation rows',
+    teaches: [/withdraw it by its watch id/i, /scope\.kind/i],
+  },
+  {
     name: 'a run naming the catalogued pattern its change follows',
     card: 'POST /api/issues/:id/patterns',
     source: `${USE}: 72 patterns named by runs, 1 refused`,
