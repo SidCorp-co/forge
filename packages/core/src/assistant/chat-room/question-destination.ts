@@ -26,6 +26,9 @@ import {
   resolveRoomPostAuth,
   roomForProject,
 } from '../../integrations/rocketchat/index.js';
+import { grantsOf, supportConfigOf } from '../../support/grants.js';
+import { projectThreadFor, sharedRoomOf } from '../../support/project-thread.js';
+import { roomsOfProject } from '../../support/store.js';
 import { parseRocketChatVenueId } from './port.js';
 
 /**
@@ -206,6 +209,9 @@ async function conversationDestination(
       `no active Rocket.Chat connection binds room ${venue.rid} under this project any more, so the conversation this question was asked in has no route back`,
     );
   }
+  if (await askedByOwner(input.projectId, origin)) {
+    return ownerDestination(input);
+  }
   if (input.step.sensitive === true) {
     return directDestination(input, origin, venue.namespace, connectionId);
   }
@@ -215,6 +221,62 @@ async function conversationDestination(
     rid: venue.rid,
     tmid: origin.anchorId,
     takeAnchor: origin.anchorId !== null,
+    direct: false,
+  };
+}
+
+/**
+ * Is the person whose conversation raised this round the owner a binding of the project names
+ * (its grant's `owner`, the chat account the server signs)?
+ */
+async function askedByOwner(projectId: string, origin: ConversationOrigin): Promise<boolean> {
+  if (!origin.askedByKey) return false;
+  for (const room of await roomsOfProject(projectId)) {
+    if (grantsOf(await supportConfigOf(room)).owner === origin.askedByKey) return true;
+  }
+  return false;
+}
+
+/**
+ * An owner's round goes to the project's own thread of the operations room its organization shares
+ * (ISS-1627, owner ruling 2026-12-06: the technical channel is Forge-Communicate), never to his
+ * direct message with the bot. That thread is shared, so a round marked private is refused rather
+ * than disclosed there, and nothing falls back to a direct room.
+ */
+async function ownerDestination(input: DestinationInput): Promise<QuestionDestination> {
+  if (input.step.sensitive === true) {
+    return unresolvable(
+      `round ${input.step.round} is private and was asked by the project's owner, whose rounds go to the project's thread of the shared operations room, which others read, and never to a direct message — it is not posted. A secret is entered by a person on the project's secrets page in Forge.`,
+    );
+  }
+  const shared = await sharedRoomOf(input.projectId);
+  if (!shared) {
+    return unresolvable(
+      "the owner's round goes to the project's own thread of the operations room its organization shares, and its organization binds no operations room of scope forge — bind one; the round is not posted anywhere else",
+    );
+  }
+  const at = await projectThreadFor(shared, input.projectId);
+  if (!at.ok) {
+    return unresolvable(
+      `the project's own thread of ${shared.rid}, the operations room its organization shares, could not be opened (${at.why}), so the owner's round is not posted`,
+    );
+  }
+  const [binding] = await db
+    .select({ connectionId: integrationBindings.connectionId })
+    .from(integrationBindings)
+    .where(eq(integrationBindings.id, shared.bindingId))
+    .limit(1);
+  if (!binding) {
+    return unresolvable(
+      `the operations room ${shared.rid} is bound by a binding that no longer exists, so the owner's round is not posted`,
+    );
+  }
+  return {
+    kind: 'room',
+    connectionId: binding.connectionId,
+    rid: shared.rid,
+    tmid: at.thread,
+    takeAnchor: false,
     direct: false,
   };
 }
@@ -253,6 +315,7 @@ async function isDirectRoomOf(
   rid: string,
 ): Promise<boolean> {
   if (input.origin?.kind !== 'conversation') return false;
+  if (await askedByOwner(input.projectId, input.origin)) return false;
   const auth = await resolveRoomPostAuth(connectionId, {
     source: 'rocketchat.question-destination',
     questionId: input.questionId,
