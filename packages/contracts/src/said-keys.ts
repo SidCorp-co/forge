@@ -3060,7 +3060,7 @@ export const SAID = {
 		en: "the work changed and its pass is still open",
 	},
 	"masters.verdict.nudgeOnlyGone": {
-		en: "the work changed only by items leaving it: nothing new to act on",
+		en: "the work only shrank: nothing new to act on",
 	},
 	"masters.verdict.nudgeChanged": {
 		en: "the work changed since its last nudge",
