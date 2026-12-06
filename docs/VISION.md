@@ -229,10 +229,10 @@ Grouped for recall. The **bold name** is the identifier — cite it, not the num
     names them. A project's master never speaks in a room. When the voice needs a fact from a
     project it asks that master directly and waits, then answers once with the real fact: never a
     guess followed by a hand-over to wait. Cases and issues are for work, never for reads. The
-    voice owns what the person needs as a case and keeps the work moving: it hands over a decision
+    voice owns what the person needs as a case and keeps the work moving: it wakes or nudges the project's team, hands over a decision
     the room made and brings a person in with a short choice only where one must decide; a case of
     small impact it settles with the master and tells the person the result, any other goes to the
-    owner with options. Forge-Communicate has such a session too, the owner's liaison, answering in
+    owner with options. It answers in its own words, an apology once at most. Forge-Communicate has such a session too, the owner's liaison, answering in
     each project's own thread. It grows in two ways: it understands the project a little more each
     time by keeping records and notes, and it takes on the owner's work gradually, as him, from his
     word under his grants. What he decides is kept as a precedent it applies to the same kind of
