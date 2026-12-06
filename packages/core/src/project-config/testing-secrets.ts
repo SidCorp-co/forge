@@ -1,5 +1,5 @@
 import type { TestingSecretsRefusalCode } from '@forge/contracts/project-config';
-import { JUDGING_JOB_TYPES, SELF_JOB } from '@forge/contracts/project-config';
+import { SELF_JOB } from '@forge/contracts/project-config';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { jobs } from '../db/schema.js';
@@ -58,24 +58,16 @@ export async function credentialJob(
   return { ok: true, jobId };
 }
 
-/** The job's row, where it is a judging job. */
+/** The job's row: any job of the project may read what its issue's environment grants (ISS-1635). */
 async function judgingJob(jobId: string) {
   const [job] = await db
-    .select({ projectId: jobs.projectId, type: jobs.type, issueId: jobs.issueId })
+    .select({ projectId: jobs.projectId, issueId: jobs.issueId })
     .from(jobs)
     .where(eq(jobs.id, jobId))
     .limit(1);
   if (!job) {
     return refuse(403, 'TESTING_SECRETS_FOREIGN_JOB', `job ${jobId} does not exist.`);
   }
-  if (!(JUDGING_JOB_TYPES as readonly string[]).includes(job.type)) {
-    return refuse(
-      422,
-      'TESTING_SECRETS_JOB_NOT_JUDGING',
-      `job ${jobId} is a \`${job.type}\` job, which judges no deployment; only ${JUDGING_JOB_TYPES.join(', ')} jobs read testing secrets.`,
-    );
-  }
-
   return { ok: true as const, job };
 }
 

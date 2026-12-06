@@ -635,14 +635,14 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/variables/proposals": {
-    "hash": "12a13f29b2e6980f",
-    "on": "2026-11-23",
-    "by": "ISS-1429"
+    "hash": "65421742db18c907",
+    "on": "2026-12-06",
+    "by": "ISS-1635"
   },
   "POST /api/projects/:id/variables/proposals/:proposal/decision": {
-    "hash": "f45fac2afa7ccb6d",
-    "on": "2026-11-17",
-    "by": "ISS-1251"
+    "hash": "62d9dff34950401f",
+    "on": "2026-12-06",
+    "by": "ISS-1635"
   },
   "POST /api/projects/:id/workflows/:workflow/builds": {
     "hash": "112e0db72320466f",

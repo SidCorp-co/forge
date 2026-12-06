@@ -122,7 +122,8 @@ export const updateVariableRequestSchema = z.strictObject({
 });
 export type UpdateVariableRequest = z.infer<typeof updateVariableRequestSchema>;
 
-export const VARIABLE_PROPOSAL_ACTS = ["set", "delete"] as const;
+/** `request`: an agent names a credential it needs and holds no value for; the approver grants it by giving the value (ISS-1635). */
+export const VARIABLE_PROPOSAL_ACTS = ["set", "delete", "request"] as const;
 export type VariableProposalAct = (typeof VARIABLE_PROPOSAL_ACTS)[number];
 
 /** `POST /api/projects/:id/variables/proposals`: a change an issue needs, held until decided (BC-6). */
@@ -145,6 +146,9 @@ export type VariableDecision = (typeof VARIABLE_DECISIONS)[number];
 export const decideVariableProposalRequestSchema = z.strictObject({
 	decision: z.enum(VARIABLE_DECISIONS),
 	reason: z.string().trim().min(1).max(REASON_TEXT_MAX),
+	/** Approving a `request` grants it: the value, with its type, is what the approver gives. */
+	value: value.optional(),
+	type: z.enum(VARIABLE_TYPES).optional(),
 });
 export type DecideVariableProposalRequest = z.infer<typeof decideVariableProposalRequestSchema>;
 

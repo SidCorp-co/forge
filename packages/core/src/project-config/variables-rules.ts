@@ -218,7 +218,7 @@ export function askRefusals(
           )
         : refusal(
             'VARIABLE_KEY_UNKNOWN',
-            `${key} is no variable of this project effective on environment \`${environment.name}\`; nothing was delivered.`,
+            `${key} is no variable of this project effective on environment \`${environment.name}\`; nothing was delivered. If the work needs it, ask for it: POST projects/<id>/variables/proposals { issue, act: "request", key, environment, reason } names the credential and why; a person holding env.manage grants it by giving the value, and a run reads it here after.`,
             `/key/${key}`,
           ),
     );

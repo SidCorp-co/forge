@@ -70,6 +70,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
     ],
     practice: [
       'An agent never writes a variable itself: this proposal is its one way.',
+      'A credential you need and hold no value for is requested, not guessed: act `request` with the key, environment and why, and no value; a person holding env.manage grants it by giving the value, and your run reads it after (VARIABLE_KEY_UNKNOWN names this).',
       'A set left without `protected` keeps the variable’s own; no proposal turns protection off (VARIABLE_PROPOSAL_UNPROTECTS).',
     ],
     example: {
@@ -206,7 +207,10 @@ export const PROJECT_CONFIG_REST_CARDS = {
         do: 'approve or reject it with why',
       },
     ],
-    practice: ['A proposal already decided is refused VARIABLE_PROPOSAL_DECIDED.'],
+    practice: [
+      'A proposal already decided is refused VARIABLE_PROPOSAL_DECIDED.',
+      'Approving a `request` grants it: send `value` and `type` with the decision; the grant is recorded as an approval of the request.',
+    ],
     example: { decision: 'approve', reason: 'Staging only; the value is not secret.' },
     // forge: both decisions in the window were the steward's, forbidden: a person decides
     redFlag: 'An agent approving its own or another agent’s proposal: the decision is a person’s.',

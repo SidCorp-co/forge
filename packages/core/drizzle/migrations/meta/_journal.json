@@ -4523,6 +4523,13 @@
       "when": 1844294400000,
       "tag": "0710_a_masters_say_in_a_case_tells_the_thread_that_asked",
       "breakpoints": true
+    },
+    {
+      "idx": 711,
+      "version": "7",
+      "when": 1844380800000,
+      "tag": "0711_a_credential_an_agent_needs_is_requested_by_name",
+      "breakpoints": true
     }
   ]
 }

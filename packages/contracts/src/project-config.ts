@@ -231,7 +231,6 @@ export const TESTING_SECRETS_REFUSAL_CODES = [
 	"TESTING_SECRETS_FOREIGN_RUN",
 	"TESTING_SECRETS_JOB_AMBIGUOUS",
 	"TESTING_SECRETS_FOREIGN_JOB",
-	"TESTING_SECRETS_JOB_NOT_JUDGING",
 	"TESTING_SECRETS_NO_PROJECT_DOCUMENT",
 	"TESTING_SECRETS_NOT_LANDED",
 	/** A judge run declared at a requirement, where nothing names the environment it judges: no delivering issue landed, no `delivery.judgedOn`, no production (ISS-975). */

@@ -111,15 +111,43 @@ export async function proposeVariable(
       '/value',
     );
   }
+  if (req.act === 'request' && (req.value !== undefined || req.type !== undefined)) {
+    throw refuse(
+      'VARIABLE_PROPOSAL_SHAPE',
+      'a request names a credential you need and holds no value for: it carries no value and no type, the person granting it gives both. To offer a value you hold, propose act `set`.',
+      '/value',
+    );
+  }
   if (req.value !== undefined) requireVault();
   const issueId = await issueOf(projectId, req.issue);
-  const environments = req.act === 'set' ? await declaredEnvironments(projectId) : [];
+  const environments = req.act !== 'delete' ? await declaredEnvironments(projectId) : [];
   const row = await db.transaction(async (tx) => {
     const held = await variableAt(tx, projectId, req.key, req.environment);
     if (req.act === 'delete' && !held) {
       throw refuse(
         'VARIABLE_NOT_FOUND',
         `this project holds no ${req.key} scoped to ${req.environment ?? 'every environment'}, so there is nothing to delete.`,
+        '/key',
+      );
+    }
+    if (req.act === 'request') {
+      throwAll(
+        writeRefusals(
+          {
+            key: req.key,
+            environment: req.environment,
+            type: 'plain',
+            protected: false,
+            value: undefined,
+          },
+          environments,
+        ).filter((r) => r.path === '/environment'),
+      );
+    }
+    if (req.act === 'request' && held) {
+      throw refuse(
+        'VARIABLE_EXISTS',
+        `this project already holds ${req.key} scoped to ${req.environment ?? 'every environment'}; nothing to request. A run reads it from its variables door.`,
         '/key',
       );
     }
@@ -202,9 +230,19 @@ export async function decideVariableProposal(
       proposedBy: proposal.proposedBy,
       reason: req.reason,
     };
-    if (req.decision === 'approve')
+    if (proposal.act === 'request' && req.decision === 'approve') {
+      await grantIn(tx, projectId, caller, proposal, environments, detail, req);
+    } else if (req.decision === 'approve') {
+      if (req.value !== undefined || req.type !== undefined) {
+        throw refuse(
+          'VARIABLE_PROPOSAL_SHAPE',
+          `proposal ${id} is a ${proposal.act}, whose value was proposed with it: only approving a request carries a value.`,
+          '/value',
+        );
+      }
       await approveIn(tx, projectId, caller, proposal, environments, detail);
-    else {
+    }
+    if (req.decision === 'reject') {
       await insertEvents(tx, [
         eventOf(caller, proposal, 'rejected', { newFingerprint: proposal.fingerprint, detail }),
       ]);
@@ -217,6 +255,48 @@ export async function decideVariableProposal(
     });
   });
   return proposalView(row);
+}
+
+/** Approving a request is the grant: the approver gives the value, recorded as an approval of the request (ISS-1635). */
+async function grantIn(
+  tx: Tx,
+  projectId: string,
+  caller: Caller,
+  proposal: ProposalRow,
+  environments: readonly DeclaredEnvironment[],
+  detail: Record<string, unknown>,
+  req: DecideVariableProposalRequest,
+): Promise<void> {
+  if (req.value === undefined || req.type === undefined) {
+    throw refuse(
+      'VARIABLE_PROPOSAL_SHAPE',
+      `proposal ${proposal.id} requests ${proposal.key}: granting it carries the value and its type; to refuse it, reject.`,
+      '/value',
+    );
+  }
+  requireVault();
+  const held = await variableAt(tx, projectId, proposal.key, proposal.environment);
+  if (held) {
+    throw refuse(
+      'VARIABLE_EXISTS',
+      `${proposal.key} is held now at that scope; reject the request, a run reads it.`,
+      '/decision',
+    );
+  }
+  const tier = environments.find((e) => e.name === proposal.environment)?.tier;
+  const input = {
+    key: proposal.key,
+    environment: proposal.environment,
+    type: req.type,
+    protected: tier === 'production',
+    value: req.value,
+  };
+  throwAll(writeRefusals(input, environments));
+  await setIn(tx, projectId, caller, input, {
+    create: 'approved',
+    update: 'approved',
+    detail: { ...detail, proposedAct: 'request' },
+  });
 }
 
 async function approveIn(
