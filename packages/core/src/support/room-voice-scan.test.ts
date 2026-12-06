@@ -448,8 +448,6 @@ describe('the one-team voice the room agent follows (ISS-1516)', () => {
       .split(/\s+/)
       .join(' ');
     expect(vision).toContain('speaks for one team');
-    expect(vision).toContain("wakes or nudges the project's team");
-    expect(vision).toContain('an apology once at most');
     expect(vision.split('**one-voice-owns-the-case**').length).toBe(2);
   });
 });

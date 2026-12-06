@@ -1,15 +1,8 @@
 # Forge — Vision
 
-> **Single source of truth for intent.** README, landing, GitHub description and product messaging
-> derive from §1; on contradiction, this document wins — update the others.
->
-> **Intent only.** No architecture, no components, no package names, no versions, no roadmap, no
-> current implementation status, no metric formulas — every one of those changes on its own clock
-> and has its own home. A change of direction edits THIS doc first, then its dependents, then
-> project memory.
->
-> **Cite principles by name, never by number** — `VISION: state-never-lies`, not `VISION №10`.
-> The numbers below are reading order and will move; the names are the identifiers and will not.
+> **Single source of truth for intent.** README, landing and GitHub description derive from §1; on
+> contradiction this document wins. **Intent only** — no architecture, versions, roadmap or status.
+> **Cite principles by name, never by number** — `VISION: state-never-lies`.
 
 ---
 
@@ -19,230 +12,83 @@
 accountable loop, on infrastructure the team controls.**
 
 An issue enters the right pipeline, agents execute wherever automation is safe, skills and project
-memory supply the context, evidence proves what happened, and the next decision reaches the
-participant with the judgment and the authority to make it.
-
-Forge does not remove humans from the loop. **It removes unnecessary human work and human
-bottlenecks.**
-
-### North star
+memory supply the context, evidence proves what happened, and the next decision reaches whoever has
+the judgment and authority to make it. Forge does not remove humans from the loop. **It removes
+unnecessary human work and human bottlenecks.**
 
 > **A team that truly understands its projects operates N of them through agents — watching and
 > deciding, not doing what agents can safely do.**
 
-The qualifier is **understanding + engagement**, not seniority or headcount. A developer's highest
-contribution is architecture, judgment, risk, complex debugging, and deciding when an agent must not
-proceed — not typing every change. A business user should create issues, clarify requirements and
-make product decisions without depending on a developer for each step.
-
-**The aim:** hand a whole outcome to an agent and get it into use with the least waiting. **The
-measure:** quality is read on real work by two figures together — delivery speed and release
-stability. Speed bought with unstable releases is not quality, and neither is stability bought with
-waiting (`measured-together-never-apart`).
+Quality is read on real work by two figures together: delivery speed and release stability.
 
 ### The loop
 
 **Product → Delivery → Release → Audit → Product**
 
-**Product leads, Delivery conforms.** The **Product** says what is worth building: requirements,
-workflows and feedback — what is wanted, how it should flow, and what its users say. It is made
-exact first, and where the build and the Product disagree, the Product is corrected and the build
-conforms. **Delivery** builds to it fast, in batches: an issue is one verifiable outcome, a batch is
-at least one whole issue, an issue is never split across releases, and a batch lands when it builds
-and the app answers. Verification follows the blast radius: narrow checks sit next to the fix, wide
-ones run on the integrated build at the release mark, and a change that touches shared logic,
-billing, permissions or data is checked wide early. A screen is proven by its builder using it as a
-person would, in a box, while building it; a unit test proves what no screen shows, and a render test
-pins only a rule a person cannot see. The fix does only what bounds its own impact or proves it; cleanup that can stand alone is recorded as debt for the Audit, never done inside the fix.
-An issue closes when its criteria are met in scope. **Release** puts each batch live once, and one
-live judge reads its criteria on the running build; released and confirmed on the target environment
-are marks on the release, never issue statuses, so "is it live" is read from the release and never
-from a closed issue. A criterion the live judge finds red goes into the next batch, never into a
-release of its own. **Audit** is its own job, not
-the tail of delivery: after a period of running it reads what landed and how it ran — debt, defects,
-logic left unsimplified, patterns that no longer fit, and real use — and what it finds returns to the
-Product as the next round's items and as lessons. Build fast first; once it runs, clean the debt while
-the product keeps running; then refactor and simplify.
-
-Forge is not a pipeline engine, an agent runner, a memory store or a dashboard in isolation. **The
-lifecycle makes skills and memory part of execution rather than optional context.** Evidence makes
-state trustworthy. Outcomes feed the next run. The dashboard exists for **control** — see, audit,
-intervene, know when a human must join. Speed is a side effect.
-
-### The leverage
-
-Software organizations scale by adding people because human attention is required at every stage.
-Forge changes the unit economics — from **more projects → more handoffs → more people** to **more
-projects → more agents → humans concentrated on judgment**. The organization does not become
-humanless; it becomes **less bottlenecked by human execution and coordination**.
+**Product** says what is worth building and leads; **Delivery** conforms, fast, in batches;
+**Release** puts each batch live once, read by a live judge; **Audit** reads what landed and how it
+ran, and returns what it finds to the Product.
 
 > **Agents decide and execute, on the record. Humans set policy.**
-
-An agent decides and records each decision — what it chose, the options, why, and the evidence — on
-the item that decision shapes: the requirement, the workflow, the design or the issue. A person is
-brought in only for a decision serious enough to need one — irreversible, real money, credentials,
-product direction — and the agent judges which decisions those are. A routine approval is a defect, not a safeguard:
-it puts a person back in the chain this loop exists to remove. How much control a project keeps is
-policy a person sets (`strict`), never the default (owner ruling, 2026-10-31). While a decision waits
-on a person, the agent goes on with the part that does not depend on it.
-
-**One agent may carry an outcome end to end**: it investigates, fixes, checks, and brings the fix to
-the integration mark. An independent reviewer or specialist comes in only where the kind of work
-needs one. **Authority widens by results**: when an agent reliably handles a step that used to need
-supervision, that step is loosened on the data and the permission is widened.
-
-Every product decision should strengthen the ability to operate more software with less unnecessary
-human work, while preserving correctness, accountability, and trust.
 
 ---
 
 ## 2. Why
 
-Existing tools cover slices. AI coding tools optimize individual execution. PM tools track issues
-without orchestrating. Monitoring detects without remediating. Agent frameworks give building
-blocks, not a trusted operating model. Humans move context, decisions and work between them by hand
-— and as project count grows, that coordination becomes the bottleneck.
-
-Forge exists to answer, continuously: what needs to happen · which pipeline handles it · can an
-agent safely execute it · what context does it need · what evidence is required · does this decision
-need a human · who has the authority and expertise to decide · can the lifecycle continue
-automatically afterwards.
-
-**Sequential handoffs become context-aware routing.**
-
-```mermaid
-flowchart LR
-  subgraph OLD["Today — a fixed human chain"]
-    direction LR
-    O1[Business] --> O2[PM] --> O3[Developer] --> O4[QA] --> O5[Architect] --> O6[Business]
-  end
-
-  subgraph FORGE["Forge — one loop, routed per decision"]
-    direction LR
-    I[Issue] --> F(( Forge ))
-    F --> A[Agent]
-    F --> B[Business]
-    F --> D[Developer]
-    F --> R[Architect]
-    A & B & D & R --> N[next decision]
-    N -.-> F
-  end
-```
-
-The vocabulary is older than the agents: **human task · candidate group · claim · skill-based
-routing · maker-checker · escalation**. Workflow and ITSM systems have assigned work by role and
-authority for years. What is new is that most of the work on the other side of the routing decision
-is now done by an agent, and the same lifecycle must hold both.
+Existing tools cover slices, and humans carry context between them by hand until that coordination
+becomes the bottleneck. Forge replaces the fixed human chain with one loop, routed per decision to
+whoever — agent or person — should make it.
 
 ---
 
 ## 3. Who
 
-**For:** teams delivering client software · internal product and engineering teams · organizations
-operating multiple projects · business users evolving product capabilities · developers and
-architects who want their time on judgment · privacy-bound teams that must keep execution
-credentials on their own infrastructure.
+**For:** teams delivering client software · product and engineering teams running several projects ·
+business users evolving a product · developers and architects who want their time on judgment ·
+privacy-bound teams that keep execution credentials on their own infrastructure.
 
-**Not for:** teams without a supported local agent runtime · chat-UI-first users wanting an
-assistant rather than a lifecycle system · enterprises expecting SSO/SOC2 maturity today · teams
-wanting another ticket tracker.
+**Not for:** teams without a supported local agent runtime · users wanting a chat assistant rather
+than a lifecycle system · enterprises expecting SSO/SOC2 maturity today · teams wanting another
+ticket tracker.
 
-Autonomy does not mean "humans are removed" — different work needs different participants, and the
-goal is never to eliminate a role. It is that **each role spends its time where its judgment has the
-highest leverage.**
-
-| Participant | Owns |
-|---|---|
-| **Agents** | deciding and doing the work, and recording every decision where it shapes the product |
-| **Developers / architects** | technical judgment, architecture, risk, complex debugging, constraints, decisions where wrong automation is costly |
-| **Business / product** | intent and policy: what is wanted, and how much control the project keeps |
+Agents do the work; developers and architects own technical judgment and risk; business and
+product own intent and how much control a project keeps.
 
 ---
 
 ## 4. Principles
 
-Grouped for recall. The **bold name** is the identifier — cite it, not the number.
-
-### Custody and trust
+The **bold name** is the identifier — cite it, not the number.
 
 1. **execution-stays-on-your-runners** — agents run on infrastructure the team controls, and the
-   accounts they run on stay there. What matters is custody, not where a machine physically sits.
-   Forge does hold the keys its own features need — the model API key set in the instance's
-   environment for assistant-mode chat, integration tokens — but it never runs a team's agents on its
-   own capacity.
-2. **trust-over-features** — correctness, recoverability, state integrity and safe operation
-   outrank feature breadth.
-3. **state-never-lies** — no state transition without evidence; no failure that isn't observable.
-   A silent wedge, false failure, phantom advance, fabricated evidence, plan-less approval or
-   unescalated stuck state is a kernel bug. Forge must always distinguish what happened · what was
-   verified · what failed · what may retry · what needs quarantine · what needs human judgment.
-4. **kernel-hard-policy-soft** — mechanism and policy are separated. The kernel owns strict
-   invariants (job · session · run · state · evidence · transition · retry · failure · escalation)
-   and guarantees safety: input that would break one is refused by name. Policy stays soft
-   (pipeline · skills · prompts · project config · gates · routing) so projects control behaviour.
-   Beyond the kernel, an agent is made able, never forced: it is given tools it calls when it judges
-   it needs them, taught how and when to use them in what it already reads, and what it did is shown
-   so a person can judge the teaching and improve it. Forge does not take a step on an agent's
-   behalf, fill in its work, rewrite or block its reply, or refuse a choice the project's policy
-   leaves to it; an agent that works the wrong way is answered with a better tool or clearer
-   teaching. Safety bars — a secret kept out of what a reader sees, a credential kept on its own
-   side — are the kernel's safety, not policy.
-
-### The unit of work
-
-5. **lifecycle-is-the-unit** — not the commit. A commit is an artifact inside the loop: the Product
-   that asked for it, the batch that delivered it, the release that put it live, and the audit that
-   read how it ran.
-6. **issue-is-the-currency** — every decision, execution, evidence and outcome traces to an issue.
-   No important work depends on chat folklore. An issue is one verifiable outcome: the agent splits
-   and groups the work inside it, and files a separate issue only for priority, a handoff or
-   independent tracking.
-7. **pipelines-configurable-not-prescribed** — Forge provides lifecycle primitives and guarantees;
-   projects define policy.
-8. **memory-must-be-trustworthy** — memory is part of the lifecycle's learning loop, not passive
-   storage. Its provenance, correctness, relevance and lifecycle are core system concerns.
-9. **requirement-leads-delivery** — the Product (requirements, workflows, feedback) says what is
-   expected, and it is made right first; Delivery conforms to it. Where what was built and what is
-   expected disagree, the requirement or the workflow is corrected and recorded, never left to drift
-   behind the code. An issue closes when the criteria it names are met in scope; a criterion it
-   cannot meet is moved out on the record first — to the next batch's issue, a new issue or the
-   requirement — so nothing unfinished is lost. Released and confirmed on the target environment are
-   marks on the release, read there and never from `closed`. Cleaning what the work left is the
-   Audit's, in the cleanup window, and never holds the landing.
-
-### Who acts
-
-10. **agents-and-humans-share-the-lifecycle** — not separate workflows. Who acts next follows
-    capability, context and authority, and authority widens on the record of results. An agent works
-    the lifecycle as a person does: with the tools it is given and the method it reads, on the
-    record.
-11. **route-judgment-not-bottlenecks** — not approval everywhere, not involvement nowhere: the
-    agent decides and records, and **brings a person in only for a decision serious enough to need
-    one** — irreversible, real money, credentials, product direction. A routine approval is a
-    bottleneck wearing the name of a safeguard.
-12. **measured-together-never-apart** — a single operating number is a number that can be gamed.
-    Driving interventions toward zero by no longer surfacing what needs one is `state-never-lies`
-    wearing an improving metric. No number is read alone.
-13. **one-voice-owns-the-case** — a person who asks for help knows one voice, the room's agent,
-    which speaks for one team and shows nothing behind it: no master, no other team, no hand-off,
-    no blame. That agent owns what the person needs as a case and keeps the project's work
-    moving: it sees how the work stands, wakes or nudges the project's team, hands over a decision
-    the room made, and brings a person in with a short choice only where one must decide. It goes
-    back and forth with the project's master, and with the owner where the owner decides, until
-    the problem and a solution are both named; the person sees only the agent, which then answers
-    in its own words: the state of the work, what has been done and when the next result comes,
-    an apology once at most. A case of small impact the agent and its master settle together, and
-    the agent tells the person the result; any other they bring to the owner with options.
-    The agent grows in two ways. It understands the project, its technical side, its recurring
-    problems and its people a little more each time, by keeping records and notes as it works.
-    And it grows into the owner's assistant: his own work moves to
-    it gradually (decisions, approvals, settings, follow-ups), and it does that work as him, from
-    his word, under his grants. What the owner decides is kept as a precedent it applies to the
-    same kind of case or scope without asking again, so it carries more of his work each time. It
-    still asks him where no precedent covers the case, or where the act is irreversible, real
-    money or credentials.
-14. **trust-gates-capability** — new capability ships only when the lifecycle it runs on is
-    trustworthy. Reach is earned by the kernel, not scheduled.
+   accounts they run on stay there. Forge never runs a team's agents on its own capacity.
+2. **trust-over-features** — correctness, recoverability and state integrity outrank feature
+   breadth, and new capability ships only once the lifecycle under it is trustworthy.
+3. **state-never-lies** — no state transition without evidence, and no failure that isn't
+   observable. A silent wedge, false failure, phantom advance or fabricated evidence is a kernel bug.
+4. **kernel-hard-policy-soft** — the kernel owns strict invariants (job, session, run, state,
+   evidence, transition, retry, escalation) and refuses input that would break one, by name.
+   Everything else is project policy. An agent is made able, never forced: it gets tools and
+   teaching, and a person can see how it worked.
+5. **issue-is-the-currency** — the lifecycle, not the commit, is the unit of work. Every decision,
+   execution and outcome traces to an issue, one verifiable outcome; no work lives in chat folklore.
+6. **memory-must-be-trustworthy** — memory is part of the learning loop, not storage; its
+   provenance, correctness and relevance are core concerns.
+7. **requirement-leads-delivery** — the Product says what is expected and is made right first;
+   Delivery conforms. Where they disagree the requirement is corrected on the record, never left to
+   drift behind the code. An issue closes when its criteria are met in scope; released and live are
+   marks on the release, never issue statuses.
+8. **route-judgment-not-bottlenecks** — agents and humans share one lifecycle, and who acts next
+   follows capability, context and authority. The agent decides and records, and brings a person in
+   only for what is irreversible, real money, credentials or product direction; a routine approval
+   is a bottleneck wearing the name of a safeguard.
+9. **measured-together-never-apart** — a single operating number can be gamed. Driving
+   interventions to zero by no longer surfacing what needs one is `state-never-lies` wearing an
+   improving metric.
+10. **one-voice-owns-the-case** — a person who asks for help knows one voice, the room's agent, which
+    speaks for one team and shows nothing behind it. It owns the case, keeps the work moving, and
+    brings a person in only where one must decide. It takes on the owner's work gradually, from his
+    word and precedents, asking where none covers the case.
 
 ---
 
@@ -250,39 +96,28 @@ Grouped for recall. The **bold name** is the identifier — cite it, not the num
 
 What Forge will not become, regardless of demand:
 
-- **Not a coding-agent replacement.** Forge orchestrates agents; it does not reimplement them.
-- **Not a chat UI.** The primary surface is a lifecycle a team can audit, not a conversation.
-- **Not a model provider.** Chat has two modes: assistant mode talks to a model directly with the
-  key set in the instance's environment, and agent mode runs on the team's runner. Forge supplies neither the model
-  nor the capacity agents execute on.
-- **Not a ticket tracker with automation bolted on**, and not an agent-framework abstraction layer.
+- **Not a coding-agent replacement**, a chat UI, or a model provider — the team brings the model
+  key and the runner capacity.
+- **Not a ticket tracker with automation bolted on**, nor an agent-framework abstraction layer.
 - **Not multi-tenant SaaS in core** — one instance, one tenant.
-- **Not an enterprise governance suite.** Organization and project roles exist because the lifecycle
-  needs them; SSO and audit-grade permissioning are a different product.
+- **Not an enterprise governance suite** — SSO and audit-grade permissioning are a different product.
 - **Not an attempt to automate every decision**, and never a design in which developers disappear.
 
-**Apache-2.0 core.** The core stays Apache-2.0 and self-hostable; commercial work lives in separate
-repositories.
-
-**Direction, not yet reached.** Routing by expertise and authority is the destination this document
-describes, and `route-judgment-not-bottlenecks` is the commitment to it. What is built today, and
-what is next, belong to the issue tracker — never here.
+The core stays Apache-2.0 and self-hostable.
 
 ---
 
 ## 6. Honest costs
 
-Boundaries says what Forge will not become. This says what it takes from a team that chooses it —
-the price of the commitments above, named by the principle that sets each one. A trade-off is priced or it is
-not taken, and a document that prices everything except itself has taken one unpriced.
+A trade-off is priced or it is not taken; this is what Forge takes from a team that chooses it.
 
 | The commitment | What it costs you |
 |---|---|
-| `execution-stays-on-your-runners` | you bring and pay for the model accounts and keys, and you keep a runner alive on infrastructure you own. There is no sign-in-and-go path, and when execution capacity runs out it is your fleet that is short |
-| One instance, one tenant | you install, upgrade, back up and monitor it, once per team. No shared plane absorbs an outage on your behalf, and nobody else's upgrade fixes your instance |
-| `issue-is-the-currency` | work that would have been a message becomes an issue with a state and an audit trail. On the day you only wanted a quick fix, that discipline is friction — and it is the product, not an accident of it |
-| `kernel-hard-policy-soft` | the policy is yours to write. Pipelines, skills, gates and routing are configuration, so a project nobody has configured runs a default that fits nobody exactly. The kernel will not guess on your behalf. And agents are taught, not fenced: one can take a wrong turn its teaching did not cover, and what that costs is reading what it did and fixing the teaching, not a wall that stops the next one |
-| `state-never-lies` | evidence takes time, and it is paid after the landing rather than before it. A batch that builds and passes the tests related to its changes lands, checked wide early only where it touches shared logic, billing, permissions or data; the whole suite runs after the push and a red is fixed forward in the next batch; a live judge reads the criteria on the running build and the release records it; and what the batch still owes is recorded as debt for the audit — never reported as released or confirmed before it is |
-| `route-judgment-not-bottlenecks` | agents will decide things you would have decided differently, and you are not asked first unless it is irreversible, real money, credentials or product direction. Every decision is recorded where it shapes the product, so it can be read and reversed; a project that wants a person on more of them sets `strict` and pays in waiting |
-| `trust-gates-capability` | capability whose value is obvious to you waits behind kernel work you did not ask for. Reach is earned rather than scheduled, which means asking for it does not move it |
-| Apache-2.0 core | nobody is contractually on the hook for it. No warranty, no support you have not arranged, and a fork you diverge is a fork you maintain — the licence that makes it yours to run is the licence that makes it yours to carry |
+| `execution-stays-on-your-runners` | you bring the model accounts and keep a runner alive on your own infrastructure; when capacity runs out, it is your fleet that is short |
+| One instance, one tenant | you install, upgrade, back up and monitor it, once per team |
+| `issue-is-the-currency` | work that would have been a message becomes an issue with an audit trail; for a quick fix that is friction, and it is the product |
+| `kernel-hard-policy-soft` | the policy is yours to write, and agents are taught, not fenced: one can take a wrong turn its teaching did not cover |
+| `state-never-lies` | evidence is paid after the landing, not before: the whole suite runs after the push and a red is fixed forward |
+| `route-judgment-not-bottlenecks` | agents will decide things you would have decided differently, and you are not asked first; every decision is recorded so it can be reversed |
+| `trust-over-features` | capability you want waits behind kernel work you did not ask for |
+| Apache-2.0 core | no warranty and no support you have not arranged; a fork you diverge is yours to maintain |
