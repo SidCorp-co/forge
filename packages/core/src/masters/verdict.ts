@@ -34,7 +34,7 @@ export interface JudgedWork {
 export type MasterJudged = Omit<MasterFacts, 'work' | 'nudge'> & {
   work: MasterFacts['work'] & JudgedWork;
   /** `added`: how many lines of work are new since the nudge the box echoed; null where core cannot say (ISS-1632). */
-  nudge: MasterFacts['nudge'] & { digest: string; added: number | null };
+  nudge: MasterFacts['nudge'] & { digest: string; added?: number | null };
 };
 
 /** The box's facts joined to the work core read for the project. */
@@ -388,7 +388,7 @@ function retryOwed(since: MasterSinceNudge): boolean {
  * again only once the window has passed and the last nudge started no turn or ended in a failure.
  */
 export function nudgeDue(facts: MasterJudged, passOpen: boolean): { due: boolean; because: Said } {
-  const { last, digest, since, added } = facts.nudge;
+  const { last, digest, since, added = null } = facts.nudge;
   const windowPassed = last !== null && last.agoSeconds >= MASTER_NUDGE_REFRESH_SECONDS;
   const due = (d: boolean, s: Said) => ({ due: d, because: s });
   if (!passAsked(facts)) return due(false, say('masters.verdict.nudgeNothingOwed'));
