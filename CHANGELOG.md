@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.956] - 2026-12-06
+
+A master wakes only on change; agents request credentials by name
+
+### Fixed
+
+- **Masters wake only on new work.** A master pass now starts only when something new arrived, and its nudge lists just what is new instead of repeating the standing guide text, so idle boards stop spending tokens.
+- **An agent can request a credential by name.** Act `request` on packages/core/src/project-config/variables-proposals.ts needs no value, the approver grants it by giving one, and any job may read its issue environment testing secrets.
+
 ## [0.4.0-dev.955] - 2026-12-06
 
 Owner question rounds go to the project thread, not a direct message
