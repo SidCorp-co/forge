@@ -41,6 +41,7 @@ import {
   undeliveredThreads,
   waitingMessages,
 } from './delivery.js';
+import { errorText } from './error-text.js';
 import { grantsOf, supportConfigOf } from './grants.js';
 import { leftToBoxProcess } from './hand-off.js';
 import { injectWaiting, settleInjects } from './inject.js';
@@ -361,8 +362,6 @@ async function holdWaiting(room: RoomRow, held: SessionRow): Promise<DeliverOutc
 
 const refusedAs = (err: unknown, code: string) =>
   err instanceof RefusalError && err.refusals.some((r) => r.code === code);
-
-const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /**
  * Tell the project's technical channel, once, that a thread's message has waited past the grace
