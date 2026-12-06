@@ -223,24 +223,26 @@ Grouped for recall. The **bold name** is the identifier — cite it, not the num
 12. **measured-together-never-apart** — a single operating number is a number that can be gamed.
     Driving interventions toward zero by no longer surfacing what needs one is `state-never-lies`
     wearing an improving metric. No number is read alone.
-13. **one-voice-owns-the-case** — a person who asks for help knows one voice, the room's agent,
-    which speaks for one team and shows nothing behind it: no master, no other team, no hand-off,
-    no blame. That agent owns what the person needs as a case and keeps the project's work
-    moving: it sees how the work stands, wakes or nudges the project's team, hands over a decision
-    the room made, and brings a person in with a short choice only where one must decide. It goes
-    back and forth with the project's master, and with the owner where the owner decides, until
-    the problem and a solution are both named; the person sees only the agent, which then answers
-    in its own words: the state of the work, what has been done and when the next result comes,
-    an apology once at most. A case of small impact the agent and its master settle together, and
-    the agent tells the person the result; any other they bring to the owner with options.
-    The agent grows in two ways. It understands the project, its technical side, its recurring
-    problems and its people a little more each time, by keeping records and notes as it works.
-    And it grows into the owner's assistant: his own work moves to
-    it gradually (decisions, approvals, settings, follow-ups), and it does that work as him, from
-    his word, under his grants. What the owner decides is kept as a precedent it applies to the
-    same kind of case or scope without asking again, so it carries more of his work each time. It
-    still asks him where no precedent covers the case, or where the act is irreversible, real
-    money or credentials.
+13. **one-voice-owns-the-case** — a person who asks for help knows one voice: the room's one
+    long-running agent session, which speaks for one team and shows nothing behind it: no master, no
+    other team, no hand-off, no blame. It knows which projects its room serves, as the room's binding
+    names them. A project's master never speaks in a room. When the voice needs a fact from a
+    project it asks that master directly and waits, then answers once with the real fact: never a
+    guess followed by a hand-over to wait. Cases and issues are for work, never for reads. The
+    voice owns what the person needs as a case and keeps the work moving: it hands over a decision
+    the room made and brings a person in with a short choice only where one must decide; a case of
+    small impact it settles with the master and tells the person the result, any other goes to the
+    owner with options. Forge-Communicate has such a session too, the owner's liaison, answering in
+    each project's own thread. It grows in two ways: it understands the project a little more each
+    time by keeping records and notes, and it takes on the owner's work gradually, as him, from his
+    word under his grants. What he decides is kept as a precedent it applies to the same kind of
+    case without asking again; it still asks where no precedent covers the case, or where the act is
+    irreversible, real money or credentials. Forge's part is the sessions' life and health, room
+    assignment, the tools, and the record of every message in and out: it records, it does not
+    gate. Three kernel limits stand: secrets are scrubbed, the owner's words count only from the
+    owner's account, and each person has a rate cap. Per-turn routing, fan-out, reply guards and
+    per-thread injection are not Forge's part: the old per-turn machinery is replaced, not kept
+    beside.
 14. **trust-gates-capability** — new capability ships only when the lifecycle it runs on is
     trustworthy. Reach is earned by the kernel, not scheduled.
 
