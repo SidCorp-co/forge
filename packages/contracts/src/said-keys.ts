@@ -2988,7 +2988,7 @@ export const SAID = {
 		vars: { model: "code" },
 	},
 	"masters.verdict.passEndedReplace": {
-		en: "its last pass ended and nothing it started still runs, so the next pass is a fresh session ({why})",
+		en: "last pass over, nothing running: fresh session next ({why})",
 		vars: { why: "said" },
 	},
 	"masters.verdict.replaceIdle": {
