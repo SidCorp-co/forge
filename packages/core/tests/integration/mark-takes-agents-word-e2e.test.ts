@@ -104,6 +104,20 @@ async function issue(projectId: string): Promise<{ id: string; seq: number }> {
   return { id, seq };
 }
 
+/**
+ * A release closes an issue only over a live criterion that has a pass (ISS-1583, CLOSE_NO_CRITERIA),
+ * so an issue the release is to close holds one criterion, judged passing on a build.
+ */
+async function criterionPassed(id: string): Promise<void> {
+  await rows(sql`
+    INSERT INTO issue_criteria (issue_id, n, statement, position)
+    VALUES (${id}, 1, 'the published page reads as written', 0)`);
+  await rows(sql`
+    INSERT INTO criterion_verdicts (criterion_id, issue_id, verdict, reason, author_agency, identity_kind, commit_sha)
+    SELECT id, issue_id, 'pass', 'pass on the live build', 'agent', 'commit', ${WHOLE}
+      FROM issue_criteria WHERE issue_id = ${id} AND n = 1 AND retired_at IS NULL`);
+}
+
 const mark = (by: typeof agent, id: string, body: Doc) =>
   by('POST', `/api/issues/${id}/merge`, body);
 const move = (id: string, toStatus: string) =>
@@ -259,6 +273,7 @@ describe('epod ISS-74 end to end: artifacts and a live reading, no commit (outco
 
     ok(await move(id, 'awaiting_release'));
     expect((await row(id))?.status).toBe('awaiting_release');
+    await criterionPassed(id);
     const recorded = ok(await release(gitProject, [id], '1.43.0'), 201);
     expect(recorded.closed).toEqual([id]);
     expect((await row(id))?.status).toBe('closed');
@@ -321,6 +336,7 @@ describe('a close rests on the mark alone (outcome 4)', () => {
     expect(r.json.error?.refusals?.[0]?.code ?? null).not.toBe('LANDING_REQUIRED');
     ok(r);
     ok(await move(id, 'awaiting_release'));
+    await criterionPassed(id);
     ok(await release(outsideGit, [id], '2.0.0'), 201);
     expect((await row(id))?.status).toBe('closed');
   });

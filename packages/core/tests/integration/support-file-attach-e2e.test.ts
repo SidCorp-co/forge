@@ -227,120 +227,133 @@ describe('ISS-1512: a chat upload that is not a picture is named and attached', 
   });
 });
 
+/**
+ * This one test waits on its own polls (15 s for the secret flag, 40 s for the reads) and takes about
+ * 25 s alone, so the 30 s default cut it off in the loaded whole-suite run (ISS-1624): its bound is the
+ * sum of what it waits for, not the default.
+ */
+const READ_TEST_TIMEOUT_MS = 90_000;
+
 describe('ISS-1514: a chat upload is read as text by a room agent, and one beside a secret is refused', () => {
-  it('returns a real docx, pdf and text file as text, hands any other type over as attach, refuses each failure by name, and refuses a secret-filtered message for both acts', async () => {
-    await w.settleWarm();
-    const issue = await createTestIssue(w.projectId, w.ownerId, 903, {
-      status: 'open',
-      createdAt: new Date(),
-    });
-    const out: Record<string, Answer> = {};
-    let rest: { status: number; body: Record<string, unknown> } | null = null;
-    let secretSeen = false;
-    w.box.model = async (turn, act) => {
-      for (const m of turn.messages) {
-        if (m.from === 'forge' || !m.files) continue;
-        if (m.text.includes('Secret')) {
-          if (secretSeen) continue;
-          secretSeen = true;
-          out.heldRead = (await act({ action: 'file_text', message: m.message, n: 1 })) as Answer;
-          out.heldAttach = (await act({
-            action: 'attach_file',
-            message: m.message,
-            n: 1,
-            attachTo: issue.key,
-          })) as Answer;
-          continue;
+  it(
+    'returns a real docx, pdf and text file as text, hands any other type over as attach, refuses each failure by name, and refuses a secret-filtered message for both acts',
+    async () => {
+      await w.settleWarm();
+      const issue = await createTestIssue(w.projectId, w.ownerId, 903, {
+        status: 'open',
+        createdAt: new Date(),
+      });
+      const out: Record<string, Answer> = {};
+      let rest: { status: number; body: Record<string, unknown> } | null = null;
+      let secretSeen = false;
+      w.box.model = async (turn, act) => {
+        for (const m of turn.messages) {
+          if (m.from === 'forge' || !m.files) continue;
+          if (m.text.includes('Secret')) {
+            if (secretSeen) continue;
+            secretSeen = true;
+            out.heldRead = (await act({ action: 'file_text', message: m.message, n: 1 })) as Answer;
+            out.heldAttach = (await act({
+              action: 'attach_file',
+              message: m.message,
+              n: 1,
+              attachTo: issue.key,
+            })) as Answer;
+            continue;
+          }
+          const read = (n: number) => act({ action: 'file_text', message: m.message, n });
+          if (m.text.includes('second') && !out.denied) {
+            out.denied = (await read(1)) as Answer;
+            out.gone = (await read(2)) as Answer;
+            out.big = (await read(3)) as Answer;
+            out.past = (await read(9)) as Answer;
+          } else if (m.text.includes('first') && !out.docx) {
+            out.docx = (await read(1)) as Answer;
+            out.pdf = (await read(2)) as Answer;
+            out.txt = (await read(3)) as Answer;
+            out.sheet = (await read(4)) as Answer;
+            out.foreign = (await act({ action: 'file_text', message: 'NoSuchMessage1' })) as Answer;
+            rest = await api(
+              turn.token,
+              'POST',
+              `/api/projects/${w.projectId}/support/session/file-texts`,
+              { message: m.message, n: 1 },
+            );
+          }
         }
-        const read = (n: number) => act({ action: 'file_text', message: m.message, n });
-        if (m.text.includes('second') && !out.denied) {
-          out.denied = (await read(1)) as Answer;
-          out.gone = (await read(2)) as Answer;
-          out.big = (await read(3)) as Answer;
-          out.past = (await read(9)) as Answer;
-        } else if (m.text.includes('first') && !out.docx) {
-          out.docx = (await read(1)) as Answer;
-          out.pdf = (await read(2)) as Answer;
-          out.txt = (await read(3)) as Answer;
-          out.sheet = (await read(4)) as Answer;
-          out.foreign = (await act({ action: 'file_text', message: 'NoSuchMessage1' })) as Answer;
-          rest = await api(
-            turn.token,
-            'POST',
-            `/api/projects/${w.projectId}/support/session/file-texts`,
-            { message: m.message, n: 1 },
-          );
-        }
-      }
-    };
-    const secret = await chat.sayWithImages(
-      w.chat.alice,
-      `Secret: ${'a1b2c3d4e5f60718'.repeat(2)}`,
-      [{ name: 'plan.docx', mime: DOCX, bytes: docx('beside a secret') }],
-    );
-    await expect
-      .poll(
-        async () =>
-          (
-            await rows(sql`SELECT 1 FROM support_actions
+      };
+      const secret = await chat.sayWithImages(
+        w.chat.alice,
+        `Secret: ${'a1b2c3d4e5f60718'.repeat(2)}`,
+        [{ name: 'plan.docx', mime: DOCX, bytes: docx('beside a secret') }],
+      );
+      await expect
+        .poll(
+          async () =>
+            (
+              await rows(sql`SELECT 1 FROM support_actions
                WHERE kind = 'secret_flagged' AND input->>'message' = ${secret.id}`)
-          ).length,
-        { timeout: 15_000 },
-      )
-      .toBe(1);
-    await chat.sayWithImages(w.chat.alice, 'Đọc giúp mình mấy file này, first', [
-      { name: 'plan.docx', mime: DOCX, bytes: docx('Quarterly plan for the CRM sync') },
-      { name: 'brief.pdf', mime: 'application/pdf', bytes: pdf('Supplier brief for Friday') },
-      { name: 'notes.txt', mime: 'text/plain', bytes: Buffer.from('line one\nline two') },
-      { name: 'sheet.xlsx', mime: 'application/vnd.ms-excel', bytes: Buffer.from('x') },
-    ]);
-    await chat.sayWithImages(w.chat.alice, 'và mấy file này nữa, second', [
-      { name: 'locked.docx', mime: DOCX, bytes: Buffer.from('x'), status: 403 },
-      { name: 'old.pdf', mime: 'application/pdf', bytes: Buffer.from('x'), status: 404 },
-      { name: 'huge.txt', mime: 'text/plain', bytes: Buffer.alloc(10_000_001, 97) },
-    ]);
-    await expect
-      .poll(() => Object.keys(out).length === 11 && rest !== null, { timeout: 40_000 })
-      .toBe(true);
+            ).length,
+          { timeout: 15_000 },
+        )
+        .toBe(1);
+      await chat.sayWithImages(w.chat.alice, 'Đọc giúp mình mấy file này, first', [
+        { name: 'plan.docx', mime: DOCX, bytes: docx('Quarterly plan for the CRM sync') },
+        { name: 'brief.pdf', mime: 'application/pdf', bytes: pdf('Supplier brief for Friday') },
+        { name: 'notes.txt', mime: 'text/plain', bytes: Buffer.from('line one\nline two') },
+        { name: 'sheet.xlsx', mime: 'application/vnd.ms-excel', bytes: Buffer.from('x') },
+      ]);
+      await chat.sayWithImages(w.chat.alice, 'và mấy file này nữa, second', [
+        { name: 'locked.docx', mime: DOCX, bytes: Buffer.from('x'), status: 403 },
+        { name: 'old.pdf', mime: 'application/pdf', bytes: Buffer.from('x'), status: 404 },
+        { name: 'huge.txt', mime: 'text/plain', bytes: Buffer.alloc(10_000_001, 97) },
+      ]);
+      await expect
+        .poll(() => Object.keys(out).length === 11 && rest !== null, { timeout: 40_000 })
+        .toBe(true);
 
-    // a real docx, pdf and text file come back as their text, framed as data
-    for (const [key, said] of [
-      ['docx', 'Quarterly plan for the CRM sync'],
-      ['pdf', 'Supplier brief for Friday'],
-      ['txt', 'line two'],
-    ] as const) {
-      expect(out[key]?.isError, JSON.stringify(out[key])).toBe(false);
-      expect(JSON.stringify(out[key]), key).toContain(said);
-      expect(out[key]).toMatchObject({ truncated: false });
-    }
-    // any other type is handed over as attach, never as read
-    expect(refusalCodes(out.sheet), JSON.stringify(out.sheet)).toEqual([
-      'SUPPORT_FILE_UNSUPPORTED',
-    ]);
-    expect(JSON.stringify(out.sheet)).toContain('support.attach_file');
-    // each failure is named
-    expect(refusalCodes(out.denied), JSON.stringify(out.denied)).toEqual(['SUPPORT_FILE_REFUSED']);
-    expect(JSON.stringify(out.denied)).toContain('answered 403');
-    expect(refusalCodes(out.gone), JSON.stringify(out.gone)).toEqual(['SUPPORT_FILE_GONE']);
-    expect(refusalCodes(out.big), JSON.stringify(out.big)).toEqual(['SUPPORT_FILE_TOO_LARGE']);
-    expect(refusalCodes(out.past), JSON.stringify(out.past)).toEqual(['SUPPORT_FILE_UNKNOWN']);
-    expect(refusalCodes(out.foreign), JSON.stringify(out.foreign)).toEqual([
-      'SUPPORT_MESSAGE_UNKNOWN',
-    ]);
-    // the REST twin answers the same read
-    const got = rest as unknown as { status: number; body: Record<string, unknown> };
-    expect(got.status, JSON.stringify(got.body)).toBe(200);
-    expect(JSON.stringify(got.body)).toContain('Quarterly plan for the CRM sync');
+      // a real docx, pdf and text file come back as their text, framed as data
+      for (const [key, said] of [
+        ['docx', 'Quarterly plan for the CRM sync'],
+        ['pdf', 'Supplier brief for Friday'],
+        ['txt', 'line two'],
+      ] as const) {
+        expect(out[key]?.isError, JSON.stringify(out[key])).toBe(false);
+        expect(JSON.stringify(out[key]), key).toContain(said);
+        expect(out[key]).toMatchObject({ truncated: false });
+      }
+      // any other type is handed over as attach, never as read
+      expect(refusalCodes(out.sheet), JSON.stringify(out.sheet)).toEqual([
+        'SUPPORT_FILE_UNSUPPORTED',
+      ]);
+      expect(JSON.stringify(out.sheet)).toContain('support.attach_file');
+      // each failure is named
+      expect(refusalCodes(out.denied), JSON.stringify(out.denied)).toEqual([
+        'SUPPORT_FILE_REFUSED',
+      ]);
+      expect(JSON.stringify(out.denied)).toContain('answered 403');
+      expect(refusalCodes(out.gone), JSON.stringify(out.gone)).toEqual(['SUPPORT_FILE_GONE']);
+      expect(refusalCodes(out.big), JSON.stringify(out.big)).toEqual(['SUPPORT_FILE_TOO_LARGE']);
+      expect(refusalCodes(out.past), JSON.stringify(out.past)).toEqual(['SUPPORT_FILE_UNKNOWN']);
+      expect(refusalCodes(out.foreign), JSON.stringify(out.foreign)).toEqual([
+        'SUPPORT_MESSAGE_UNKNOWN',
+      ]);
+      // the REST twin answers the same read
+      const got = rest as unknown as { status: number; body: Record<string, unknown> };
+      expect(got.status, JSON.stringify(got.body)).toBe(200);
+      expect(JSON.stringify(got.body)).toContain('Quarterly plan for the CRM sync');
 
-    // a file of a message whose text had a secret filtered is refused, for the read and the attach
-    expect(refusalCodes(out.heldRead), JSON.stringify(out.heldRead)).toEqual([
-      'SUPPORT_FILE_HELD_SECRET',
-    ]);
-    expect(refusalCodes(out.heldAttach), JSON.stringify(out.heldAttach)).toEqual([
-      'SUPPORT_FILE_HELD_SECRET',
-    ]);
-    expect(
-      await rows(sql`SELECT 1 FROM issue_attachments WHERE issue_id = ${issue.id}::uuid`),
-    ).toEqual([]);
-  });
+      // a file of a message whose text had a secret filtered is refused, for the read and the attach
+      expect(refusalCodes(out.heldRead), JSON.stringify(out.heldRead)).toEqual([
+        'SUPPORT_FILE_HELD_SECRET',
+      ]);
+      expect(refusalCodes(out.heldAttach), JSON.stringify(out.heldAttach)).toEqual([
+        'SUPPORT_FILE_HELD_SECRET',
+      ]);
+      expect(
+        await rows(sql`SELECT 1 FROM issue_attachments WHERE issue_id = ${issue.id}::uuid`),
+      ).toEqual([]);
+    },
+    READ_TEST_TIMEOUT_MS,
+  );
 });

@@ -194,17 +194,21 @@ describe('the turn is told the language the person asked in, from its first requ
     await turn(SPEC_ASK);
     expect(script.asked.length).toBeGreaterThanOrEqual(2);
     for (const asked of script.asked) {
-      expect(asked).toContain('Reply language: this message is written in Vietnamese.');
+      expect(asked).toContain(
+        'Reply language (a hint from the words of this message): it reads as Vietnamese.',
+      );
     }
   });
 
-  it('"chạy ISS-365", two words, is told as Vietnamese too', async () => {
+  it('"chạy giúp ISS-365", the production ask with its function word, is told as Vietnamese too', async () => {
     script.asked = [];
     script.requests = [
       { tool: { name: 'forge_knowledge', args: { action: 'list' } } },
       { text: 'ISS-365 đã đóng nên không chạy lại được.' }, // i18n-allow: the reply a Vietnamese turn gives
     ];
-    await turn('chạy ISS-365'); // i18n-allow: the production ask replayed as the test case
-    expect(script.asked[0]).toContain('Reply language: this message is written in Vietnamese.');
+    await turn('chạy giúp ISS-365'); // i18n-allow: the production ask replayed with its function word, as turn-context-language.test.ts has it
+    expect(script.asked[0]).toContain(
+      'Reply language (a hint from the words of this message): it reads as Vietnamese.',
+    );
   });
 });
