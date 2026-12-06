@@ -8,6 +8,7 @@ import {
 import { type Said, say, sayEn, verbatim } from '@forge/contracts/said';
 import { subagentOver } from '../devices/index.js';
 import { retryOwed } from './nudge-retry.js';
+import { retireBecause } from './retire-because.js';
 
 /**
  * An act a release's or an open item's standing waits on the master for, as a placement names it
@@ -225,26 +226,6 @@ export function idleStay(facts: MasterJudged): Said | null {
     return say('masters.verdict.childClosed', { m: minutes(children.lastClosedAgoSeconds) });
   }
   return null;
-}
-
-function retireBecause(facts: MasterJudged): Said {
-  const { noWorkForSeconds, pane, children } = facts.idle;
-  const declared =
-    children.total === 0
-      ? say('masters.verdict.noChildDeclared')
-      : say('masters.verdict.childrenClosed', {
-          n: children.total,
-          last:
-            children.lastClosedAgoSeconds === null
-              ? null
-              : say('masters.verdict.lastClosedAgo', { m: minutes(children.lastClosedAgoSeconds) }),
-        });
-  return say('masters.verdict.retire', {
-    event: String(pane?.lastEvent),
-    m: minutes(pane?.lastEventAgoSeconds ?? 0),
-    idle: minutes(noWorkForSeconds ?? 0),
-    declared,
-  });
 }
 
 /**

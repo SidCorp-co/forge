@@ -12,6 +12,7 @@ import { type GuideSlug, guideCall } from '../guides/index.js';
 import { agrees } from '../lib/plural.js';
 import { admissibleLine, type RunSlotsNow, runSlotsOf, slotsFull } from './admissible-line.js';
 import { lastFinishedPassStart } from './last-pass.js';
+import { actionableOwed } from './owed-actionable.js';
 import { type AnswerOwed, answersLine } from './owed-answers.js';
 import { casesLine } from './owed-cases.js';
 import { confirmsLine } from './owed-confirms.js';
@@ -357,7 +358,7 @@ function deltaNudge(
   before: readonly string[],
 ): string {
   const added = addedSince(before, workLines(admissible, owed, slotWait));
-  if (added.size === 0) return 'Pass. Nothing is new since your last pass.';
+  if (added.size === 0) return '';
   const newIssues = admissible.filter((a) => added.has(issueLine(a)));
   const issues =
     newIssues.length > 0 || added.has(SLOT_WAIT_LINE) || added.has(SLOT_FREED)
@@ -377,6 +378,8 @@ export async function readMasterWork(
   deviceId: string,
   projectId: string,
   lastDigest: string | null = null,
+  /** A nudge that began no pass, or a master held by its account's limit, was never told the work: it gets the whole of it, never a delta. */
+  whole = false,
 ): Promise<MasterRead> {
   const ports = mastersPorts();
   const [
@@ -451,9 +454,9 @@ export async function readMasterWork(
     ...{ designApprovals, breakdownsDue, releaseNotes, warnedNotes, marks: merges.marks },
     ...{ landedWork, wedgedWork, releaseHolds, reviews },
   });
-  const before = lastDigest === null ? null : await workLinesAt(projectId, lastDigest);
+  const before = lastDigest === null || whole ? null : await workLinesAt(projectId, lastDigest);
   const admissibleNow = admissible.items.filter((a) => !standings.heldIssues.has(a.issueId));
-  const owedNow: Owed = {
+  const owedNow: Owed = actionableOwed({
     designs,
     designApprovals,
     revisions,
@@ -489,7 +492,7 @@ export async function readMasterWork(
     releaseHolds,
     endedRunHolds,
     contentLanguage,
-  };
+  });
   // a row the master passed over with a decision that still holds is off the line (ISS-1297)
   const work = masterWork(admissibleNow, owedNow, mode, slots, before);
   const slotWait = mode === 'direct' && admissibleNow.length > 0 && slotsFull(slots);

@@ -56,7 +56,7 @@ describe('the work a master last saw survives a restart (ISS-1632)', () => {
     expect(next.heldSeconds).toBeGreaterThanOrEqual(0);
 
     const again = await fresh.readMasterWork(deviceId, projectId, next.work.digest);
-    expect(again.work.nudge).toBe('Pass. Nothing is new since your last pass.');
+    expect(again.work.nudge).toBe('');
   });
 
   it('a digest core never composed is an unknown delta: the whole standing text', async () => {

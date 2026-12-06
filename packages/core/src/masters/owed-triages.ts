@@ -35,7 +35,7 @@ export async function triagesTheMasterTakes(projectId: string): Promise<TriageOw
 /**
  * What the wake says of the items a master owes a triage: a fresh one it routes or proposes a route
  * for, and one carrying a proposed triage, which it accepts or rejects where its credential can
- * (ISS-1132), or routes itself where it can only route (ISS-1273).
+ * (ISS-1132). A proposed triage its credential cannot accept is no work of its own (ISS-1632).
  */
 export function triagesLine(triages: readonly TriageOwed[]): string {
   const fresh = triages.filter((t) => !t.proposed).map((t) => t.key);
@@ -44,16 +44,12 @@ export function triagesLine(triages: readonly TriageOwed[]): string {
       .filter((t) => t.proposed && (t.act ?? 'accept') === act)
       .map((t) => `${t.key} suggestion ${t.proposed}`);
   const decides = named('accept');
-  const routes = named('route');
   let line = '';
   if (fresh.length > 0) {
     line += ` ${fresh.length} feedback item${agrees(fresh.length, ' owes', 's owe')} a triage (${fresh.join(', ')}): read each (\`forge-runner api projects/<projectId>/feedback/<key>\`, and \`/similar\` for its nearest), then route it (\`forge-runner api projects/<projectId>/feedback/<key>/triage -X POST\`) or propose a \`feedback_triage\` suggestion (\`forge-runner api projects/<projectId>/suggestions -X POST\`); ${method} is how, and ${masterGuide}, its *Feedback owed a triage*, is when a master routes and when it proposes.`;
   }
   if (decides.length > 0) {
     line += ` ${decides.length} feedback item${agrees(decides.length, ' carries', 's carry')} a proposed triage that is yours to decide (${decides.join('; ')}): read the item and the suggestion, then accept it (\`forge-runner api projects/<projectId>/suggestions/<id>/accept -X POST\`) or reject it saying why (\`forge-runner api projects/<projectId>/suggestions/<id>/reject -X POST\`) and route the item yourself; ${method} is how.`;
-  }
-  if (routes.length > 0) {
-    line += ` ${routes.length} feedback item${agrees(routes.length, ' carries', 's carry')} a proposed triage your credential cannot accept (it holds no suggestions.approve) (${routes.join('; ')}): read the item and the suggestion, then route the item yourself (\`forge-runner api projects/<projectId>/feedback/<key>/triage -X POST\`), taking the suggestion's route where it fits, which retires the proposal; ${method} is how.`;
   }
   return line;
 }

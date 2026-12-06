@@ -54,7 +54,7 @@ import {
 import { recordStandDown } from './stand-down.js';
 import { paneFromFacts, storedPane } from './state.js';
 import { recordPassCost } from './token-meter.js';
-import { judged, masterVerdict, type OutdatedHold, outdatedHold } from './verdict.js';
+import { judged, limitHeld, masterVerdict, type OutdatedHold, outdatedHold } from './verdict.js';
 
 type Refused = { ok: false; refusals: MasterRefusal[] };
 
@@ -364,16 +364,26 @@ export async function judgeMaster(args: {
   // one reading of the project for the whole verdict: the releases the acts and the live checks are
   // read from, and every other fact two owed reads share, are each one statement under the memo
   const { work, waits, added, heldSeconds } = await withReadMemo(() =>
-    readMasterWork(args.deviceId, args.projectId, args.facts.nudge.last?.digest ?? null),
+    readMasterWork(
+      args.deviceId,
+      args.projectId,
+      args.facts.nudge.last?.digest ?? null,
+      args.facts.nudge.since === 'no_turn' || limitHeld(args.facts.limit),
+    ),
   );
   const facts = judged(args.facts, { ...work, waits, added, heldSeconds });
-  const verdict = masterVerdict(facts, {
+  const judgedVerdict = masterVerdict(facts, {
     runnerStatus: runner.status,
     exclusive: isExclusive(runner.capabilities),
     passOpen,
     model: work.model,
     archivedAt: runner.archivedAt?.toISOString() ?? null,
   });
+  // an empty delta is no line to type: a nudge with nothing to say starts no turn (ISS-1632)
+  const verdict =
+    judgedVerdict.act === 'keep' && judgedVerdict.nudge && work.nudge === ''
+      ? { ...judgedVerdict, nudge: false }
+      : judgedVerdict;
   if (master && verdict.act === 'keep') {
     await recordOutdated(master.id, master.outdated, outdatedHold(facts));
   }

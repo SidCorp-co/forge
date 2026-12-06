@@ -63,7 +63,7 @@ describe('a delta nudge (ISS-1632, REQ-122 BC-2)', () => {
     const full = masterWork(standing, none, 'dispatch', FREE);
     const delta = masterWork(standing, none, 'dispatch', FREE, before);
     expect(delta.digest).toBe(full.digest);
-    expect(delta.nudge).toBe('Pass. Nothing is new since your last pass.');
+    expect(delta.nudge).toBe('');
     expect(full.nudge.length).toBeGreaterThan(1000);
   });
 
@@ -93,8 +93,6 @@ describe('a delta nudge (ISS-1632, REQ-122 BC-2)', () => {
   it('a standing item named last pass is not new', () => {
     const owed = { ...none, comments: [{ issueKey: 'ISS-9', commentId: 'c1' }] };
     const had = workLines(standing, owed, false);
-    expect(masterWork(standing, owed, 'dispatch', FREE, had).nudge).toBe(
-      'Pass. Nothing is new since your last pass.',
-    );
+    expect(masterWork(standing, owed, 'dispatch', FREE, had).nudge).toBe('');
   });
 });

@@ -59,14 +59,12 @@ async function wakeOf(role: 'member' | 'admin', actsAs: string | null) {
 const ACCEPT = 'suggestions/<id>/accept';
 
 describe('a proposed feedback triage on a master’s wake (ISS-1273)', () => {
-  it('is never offered to accept by a master that cannot, which is told to route the item itself', async () => {
+  it('is never offered to accept by a master that cannot, and is no work of its own (ISS-1632)', async () => {
     const { line, paneToken } = await wakeOf('member', masterId);
     expect(line).not.toContain(ACCEPT);
     expect(line).not.toContain('yours to decide');
-    expect(line).toContain(
-      `your credential cannot accept (it holds no suggestions.approve) (${key} suggestion ${suggestion})`,
-    );
-    expect(line).toContain('feedback/<key>/triage -X POST');
+    expect(line).not.toContain(suggestion);
+    expect(line).not.toContain('feedback/<key>/triage -X POST');
 
     // no grant widened: that master's own credential is still refused the accept
     const accept = await api(
