@@ -8,7 +8,7 @@
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { issues, pipelineRuns } from '../db/schema.js';
-import { addVerdict } from '../issues/criteria/service.js';
+import { addVerdict } from '../issues/index.js';
 import { refuser } from '../lib/refusal.js';
 import { writeRunMetadata } from '../pipeline/index.js';
 

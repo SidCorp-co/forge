@@ -1,6 +1,7 @@
 // A watch is stored on the issue (ISS-1638). Wrong input is refused by name: an unreadable source, a
 // pattern Postgres cannot compile, a deadline already past, an issue that is not in the project.
 
+import type { WatchRefusalCode } from '@forge/contracts/issues';
 import { eq } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { issues } from '../../db/schema.js';
@@ -8,14 +9,7 @@ import { issueWatches, WATCH_SOURCES, type WatchSource } from '../../db/schema-i
 import { refuser } from '../../lib/refusal.js';
 import { isReadableSource, READABLE_WATCH_SOURCES } from './watch-sources.js';
 
-export const refuseWatch = refuser<WatchRefusalCode>('WATCH_REFUSED');
-export type WatchRefusalCode =
-  | 'WATCH_REFUSED'
-  | 'WATCH_SOURCE_UNKNOWN'
-  | 'WATCH_SOURCE_NOT_READABLE'
-  | 'WATCH_PATTERN_INVALID'
-  | 'WATCH_DEADLINE_PAST'
-  | 'WATCH_ISSUE_UNKNOWN';
+const refuseWatch = refuser<WatchRefusalCode>('WATCH_REFUSED');
 
 export interface NewWatch {
   issueId: string;

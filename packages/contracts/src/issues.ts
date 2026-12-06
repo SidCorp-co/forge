@@ -289,3 +289,14 @@ export type IssueUpdateRefusalCode =
 export const ISSUE_UPDATE_REFUSAL_STATUSES = {
 	STATUS_MOVES_BY_TRANSITION: 400,
 } as const satisfies RefusalStatuses<IssueUpdateRefusalCode>;
+
+/** The rules a watch on an issue is refused by, by name (ISS-1638). */
+export const WATCH_REFUSAL_CODES = [
+	"WATCH_REFUSED",
+	"WATCH_SOURCE_UNKNOWN",
+	"WATCH_SOURCE_NOT_READABLE",
+	"WATCH_PATTERN_INVALID",
+	"WATCH_DEADLINE_PAST",
+	"WATCH_ISSUE_UNKNOWN",
+] as const;
+export type WatchRefusalCode = (typeof WATCH_REFUSAL_CODES)[number];

@@ -126,14 +126,14 @@ describe('a release is judged once for its whole roster, on its served build', (
 const readers = (
   over: Partial<
     Record<
-      'health' | 'smoke' | 'sentry',
+      'health' | 'smoke' | 'errors',
       import('../../src/release-batch/post-deploy-window.js').WindowReading
     >
   >,
 ) => ({
   health: async () => over.health ?? { state: 'ok' as const },
   smoke: async () => over.smoke ?? { state: 'ok' as const },
-  sentry: async () => over.sentry ?? { state: 'ok' as const },
+  errors: async () => over.errors ?? { state: 'ok' as const },
 });
 const hotfixOf = async (runId: string) =>
   rows<{ priority: string }>(
@@ -151,7 +151,7 @@ describe('ten minutes after a ship, health, smoke and Sentry are weighed once', 
   it('a Sentry error first seen since the deploy files an urgent hotfix, once', async () => {
     const r = await shipped(11);
     const broke = readers({
-      sentry: { state: 'broke', detail: '1 error(s) first seen since the deploy: PX-1' },
+      errors: { state: 'broke', detail: '1 error(s) first seen since the deploy: PX-1' },
     });
     expect(
       (await pdw.weighPostDeployWindows(new Date(), broke, noReds)).broke,
@@ -173,7 +173,7 @@ describe('ten minutes after a ship, health, smoke and Sentry are weighed once', 
             ? { state: 'unread', detail: 'probe answered nothing' }
             : { state: 'ok' },
         smoke: async () => ({ state: 'ok' }),
-        sentry: async () => ({ state: 'ok' }),
+        errors: async () => ({ state: 'ok' }),
       },
       noReds,
     );

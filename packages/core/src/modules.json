@@ -660,6 +660,7 @@
         "criterionVerdicts",
         "issueAttachments",
         "issueCheckRuns",
+        "issueWatches",
         "issueContractWaits",
         "issueReadModelStale",
         "issueDesignCriteria",

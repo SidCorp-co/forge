@@ -35,11 +35,11 @@ export interface PostDeployFacts {
 export interface PostDeployReaders {
   health(f: PostDeployFacts): Promise<WindowReading>;
   smoke(f: PostDeployFacts): Promise<WindowReading>;
-  sentry(f: PostDeployFacts): Promise<WindowReading>;
+  errors(f: PostDeployFacts): Promise<WindowReading>;
 }
 
 /** What the three readings came to: what broke, what could not be read, and whether all are clear. Pure. */
-export function weighPostDeploy(readings: Record<'health' | 'smoke' | 'sentry', WindowReading>) {
+export function weighPostDeploy(readings: Record<'health' | 'smoke' | 'errors', WindowReading>) {
   const entries = Object.entries(readings) as Array<[string, WindowReading]>;
   const broke = entries.flatMap(([k, r]) => (r.state === 'broke' ? [`${k}: ${r.detail}`] : []));
   const unread = entries.flatMap(([k, r]) => (r.state === 'unread' ? [`${k}: ${r.detail}`] : []));
@@ -67,7 +67,7 @@ export const defaultPostDeployReaders: PostDeployReaders = {
           detail: `production now serves ${served.value.slice(0, 12)}, not this release`,
         };
   },
-  async sentry(f) {
+  async errors(f) {
     try {
       const listing = await readProjectSentryIssues({
         projectId: f.projectId,
@@ -136,12 +136,12 @@ export async function weighPostDeployWindows(
         commit: r.commit,
         releasedAt: r.releasedAt,
       };
-      const [health, smoke, sentry] = await Promise.all([
+      const [health, smoke, errors] = await Promise.all([
         readers.health(facts),
         readers.smoke(facts),
-        readers.sentry(facts),
+        readers.errors(facts),
       ]);
-      const weighed = weighPostDeploy({ health, smoke, sentry });
+      const weighed = weighPostDeploy({ health, smoke, errors });
       await writeRunMetadata(r.runId, {
         merge: {
           postDeploy: {

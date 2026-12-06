@@ -77,6 +77,7 @@ export { namedCriteriaOf } from './criteria/criterion-names.js';
 export { requirementRecordingSessionOf } from './criteria/recording-session.js';
 export { retieTracedCriteria } from './criteria/retie.js';
 export { servedCriteriaText } from './criteria/served-text.js';
+export { addVerdict } from './criteria/service.js';
 export {
   type CriterionWithVerdict,
   listCriteriaOf,
