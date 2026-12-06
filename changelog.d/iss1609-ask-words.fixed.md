@@ -1,1 +1,0 @@
-**A question waiting on the owner now reaches him in full.** Wording that named machinery replaced the whole question with a bare label; now only that word is said plainly, so he is told what he is asked.

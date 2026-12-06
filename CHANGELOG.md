@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.946] - 2026-12-06
+
+Room assistants answer in plain words, show cards, and reach the owner sooner
+
+### Fixed
+
+- **A question waiting on the owner now reaches him in full.** Wording that named machinery replaced the whole question with a bare label; now only that word is said plainly, so he is told what he is asked.
+
 ## [0.4.0-dev.945] - 2026-12-06
 
 Room agents answer in user terms, reach masters by case, and post cards
