@@ -6,7 +6,11 @@ import {
   provideSendRefusedListener,
   provideTerminalSessionBridge,
 } from '../agent-sessions/index.js';
-import { provideChannelAgentQuestions, provideSpeakerLinkedListener } from '../assistant/index.js';
+import {
+  provideChannelAgentQuestions,
+  provideOwnerRound,
+  provideSpeakerLinkedListener,
+} from '../assistant/index.js';
 import {
   provideAgentProjectsGate,
   provideAgentSwitchGate,
@@ -28,6 +32,7 @@ import { expireSupportFixes } from './fixes.js';
 import { handleSupportMessage } from './inbound.js';
 import { INJECT_INTENT, onInjectRefused, settleInjects } from './inject.js';
 import { recoverLostTurns } from './lost-turns.js';
+import { ownerRoundPort } from './owner-round.js';
 import { sweepOwnerWaits } from './owner-wait-surface.js';
 import { tellAllPromises } from './promise-watch.js';
 import { handQuestionToChannelAgent } from './question-task.js';
@@ -144,6 +149,8 @@ export function registerSupportRooms(): void {
   provideSpeakerLinkedListener(tellLinked);
   // a project's parked question goes to its channel agent as a task, never into a room (ISS-873)
   provideChannelAgentQuestions(handQuestionToChannelAgent);
+  // a round its project's owner is asked goes to the project's thread of the shared room (ISS-1627)
+  provideOwnerRound(ownerRoundPort);
   onBoxListening(() => {
     void recoverLostTurns().catch((err) =>
       logger.error({ err }, 'support: recovering lost turns on a box reconnect failed'),

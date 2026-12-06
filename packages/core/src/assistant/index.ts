@@ -24,6 +24,10 @@ export {
   type ChannelAgentRound,
   provideChannelAgentQuestions,
 } from './chat-room/question-delivery.js';
+export {
+  type OwnerRoundPort,
+  provideOwnerRound,
+} from './chat-room/question-destination.js';
 export { answerFromRecord, provideRecordAnswerer } from './chat-room/question-record.js';
 export { drainRoomWindows, registerRoomChat } from './chat-room/room-chat.js';
 export {

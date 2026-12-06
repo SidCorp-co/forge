@@ -26,9 +26,6 @@ import {
   resolveRoomPostAuth,
   roomForProject,
 } from '../../integrations/rocketchat/index.js';
-import { grantsOf, supportConfigOf } from '../../support/grants.js';
-import { projectThreadFor, sharedRoomOf } from '../../support/project-thread.js';
-import { roomsOfProject } from '../../support/store.js';
 import { parseRocketChatVenueId } from './port.js';
 
 /**
@@ -226,15 +223,34 @@ async function conversationDestination(
 }
 
 /**
- * Is the person whose conversation raised this round the owner a binding of the project names
- * (its grant's `owner`, the chat account the server signs)?
+ * What the support module knows of a project's owner and the shared operations room. It provides
+ * it at boot; an assistant booted without it knows no owner, so every round keeps its asker's
+ * own route.
  */
+export interface OwnerRoundPort {
+  /** Is `askedByKey` the owner a binding of the project names (its grant's `owner`)? */
+  askedByOwner(projectId: string, askedByKey: string): Promise<boolean>;
+  /** The project's own thread of the shared operations room, or why it cannot be had. */
+  threadOf(
+    projectId: string,
+  ): Promise<
+    | { ok: true; connectionId: string; rid: string; thread: string }
+    | { ok: false; reason: string }
+  >;
+}
+
+let ownerRound: OwnerRoundPort = {
+  askedByOwner: async () => false,
+  threadOf: async () => ({ ok: false, reason: 'no support module provides the shared room' }),
+};
+
+export function provideOwnerRound(port: OwnerRoundPort): void {
+  ownerRound = port;
+}
+
 async function askedByOwner(projectId: string, origin: ConversationOrigin): Promise<boolean> {
   if (!origin.askedByKey) return false;
-  for (const room of await roomsOfProject(projectId)) {
-    if (grantsOf(await supportConfigOf(room)).owner === origin.askedByKey) return true;
-  }
-  return false;
+  return ownerRound.askedByOwner(projectId, origin.askedByKey);
 }
 
 /**
@@ -249,32 +265,12 @@ async function ownerDestination(input: DestinationInput): Promise<QuestionDestin
       `round ${input.step.round} is private and was asked by the project's owner, whose rounds go to the project's thread of the shared operations room, which others read, and never to a direct message — it is not posted. A secret is entered by a person on the project's secrets page in Forge.`,
     );
   }
-  const shared = await sharedRoomOf(input.projectId);
-  if (!shared) {
-    return unresolvable(
-      "the owner's round goes to the project's own thread of the operations room its organization shares, and its organization binds no operations room of scope forge — bind one; the round is not posted anywhere else",
-    );
-  }
-  const at = await projectThreadFor(shared, input.projectId);
-  if (!at.ok) {
-    return unresolvable(
-      `the project's own thread of ${shared.rid}, the operations room its organization shares, could not be opened (${at.why}), so the owner's round is not posted`,
-    );
-  }
-  const [binding] = await db
-    .select({ connectionId: integrationBindings.connectionId })
-    .from(integrationBindings)
-    .where(eq(integrationBindings.id, shared.bindingId))
-    .limit(1);
-  if (!binding) {
-    return unresolvable(
-      `the operations room ${shared.rid} is bound by a binding that no longer exists, so the owner's round is not posted`,
-    );
-  }
+  const at = await ownerRound.threadOf(input.projectId);
+  if (!at.ok) return unresolvable(at.reason);
   return {
     kind: 'room',
-    connectionId: binding.connectionId,
-    rid: shared.rid,
+    connectionId: at.connectionId,
+    rid: at.rid,
     tmid: at.thread,
     takeAnchor: false,
     direct: false,
