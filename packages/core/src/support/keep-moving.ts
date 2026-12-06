@@ -102,7 +102,7 @@ async function replaceDriver(project: { id: string; slug: string }): Promise<Ops
     return no(
       'SUPPORT_MOVE_STOOD_DOWN',
       '/do',
-      `${project.slug}'s master is ${standDownSaid(down)}, so none is placed and no run was queued. Nothing was done. Put the choice to the project's decider with support.case_say waiting on the owner`,
+      `${project.slug} is ${standDownSaid(down)}, so none is placed and no run was queued. Nothing was done. Put the choice to the project's decider with support.case_say waiting on the owner`,
     );
   }
   const standing = await readMasterStanding(project.id);

@@ -4,6 +4,7 @@
 // token meter beside it records what each pass cost and flags the costly ones that did nothing.
 
 import { z } from "zod";
+import { REASON_NOTE_MAX } from "./reason-text.js";
 import type { MasterPassTokens } from "./master-standing.js";
 
 export const MASTER_FAILURE_KINDS = [
@@ -40,7 +41,7 @@ export const masterStandingRequestSchema = z.discriminatedUnion("op", [
 		op: z.literal("down"),
 		projectId: z.uuid(),
 		by: z.string().trim().min(1).max(200),
-		why: z.string().trim().min(1).max(1000),
+		why: z.string().trim().min(1).max(REASON_NOTE_MAX),
 	}),
 	z.strictObject({ op: z.literal("up"), projectId: z.uuid() }),
 ]);

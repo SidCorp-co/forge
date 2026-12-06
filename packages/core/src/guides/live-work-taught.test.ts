@@ -63,12 +63,12 @@ describe('the room agent is taught to read the live work, act first and speak as
 
   it('guide and card: a stood-down project is told to nobody and never given replace_master (ISS-1639)', () => {
     for (const said of [
-      'master.liveness` reads `stood_down`',
+      'the driver of the work reads `stood_down` in support.system',
       'tell nobody in a room about it, raise no alarm, and never call support.keep_moving { do: replace_master } for it',
     ])
       expect(prose, said).toContain(said);
     expect(JSON.stringify(SYSTEM_ACT_CARDS.keep_moving)).toContain(
-      'never where the master reads stood_down',
+      'never where the driver reads stood_down',
     );
     expect(STALL_FIRST.stood_down).toContain('refused by name while it is stood down');
   });

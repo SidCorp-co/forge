@@ -40,7 +40,7 @@ export const STALL_FIRST: Readonly<Record<StallKind, string>> = {
   driver_gone:
     'support.keep_moving { do: replace_master } while work waits; it refuses by name where none does',
   stood_down:
-    'put the choice to the project’s decider as a short choice with your recommendation (support.case_say waiting on the owner, with options, then support.ask_owner for that case): stand the master up, or leave the work waiting; support.keep_moving { do: replace_master } is refused by name while it is stood down',
+    'put the choice to the project’s decider as a short choice with your recommendation (support.case_say waiting on the owner, with options, then support.ask_owner for that case): lift the stand-down, or leave the work waiting; support.keep_moving { do: replace_master } is refused by name while it is stood down',
   run_stuck:
     'support.keep_moving { do: nudge, text } naming the work that stands still; where a job is listed beside it, support.keep_moving { do: redispatch, job, message } sends that run again (refused by name for a release, or a run that reads working)',
   case_unanswered: 'support.keep_moving { do: nudge, text } repeating what is still needed',
@@ -119,7 +119,7 @@ export async function stallsOf(projectId: string, now: Date = new Date()): Promi
     return standing(
       kind,
       down ? down.at : (standingNow.since ?? standingNow.lastPass?.endedAt ?? null),
-      down ? `${waiting}, and the project’s master is stood down` : waiting,
+      down ? `${waiting}, and its driver is stood down` : waiting,
       now,
       down
         ? `${STALL_FIRST.stood_down}; it was ${standDownSaid(down)}`

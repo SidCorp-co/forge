@@ -50,13 +50,13 @@ export const SYSTEM_ACT_CARDS = {
         when: 'work stands still, or the room decides something the work waits on',
         do: 'support.keep_moving { thread, do: nudge, text } to wake it with what is owed, or { do: decision, text, message } with the member’s message that decided it; then say nothing midway: the outcome is the one post, and the person has a reaction or one received line until it',
         watch:
-          'a decision is made by a member allowed to write to the project, cited by their message; it is never the decider’s go for a production deploy, an irreversible act or money, and it never carries a password or key (refused SUPPORT_MOVE_CREDENTIAL)',
+          'a decision is made by a member allowed to write to the project, cited by their message; it is never the decider’s go for a production deploy, an irreversible act or money, and it never carries a password or key (refused SUPPORT_MOVE_CREDENTIAL; a job that is not the project’s, a run not live or one being stopped: SUPPORT_MOVE_JOB_UNKNOWN, SUPPORT_MOVE_RUN_NOT_LIVE, SUPPORT_MOVE_RUN_STOPPING)',
       },
       {
         when: 'nothing drives the work while work waits, or a held job stands',
         do: 'support.keep_moving { do: replace_master } where support.system reads it gone, or { do: redispatch, job, message } with a held job it lists, or the job a stall names for a run that stands still (sent again only where the run reads stuck)',
         watch:
-          'never where the master reads stood_down (owner stopped it: tell nobody). Refused: SUPPORT_MOVE_MASTER_SERVES, SUPPORT_MOVE_NOTHING_ADMISSIBLE, SUPPORT_MOVE_STOOD_DOWN, SUPPORT_MOVE_NO_BOX, SUPPORT_MOVE_JOB_NOT_HELD, SUPPORT_MOVE_RUN_IS_RELEASE, SUPPORT_MOVE_RUN_NOT_STUCK, and others; nothing was done',
+          'never where the driver reads stood_down (owner stopped it: tell nobody). Refused: SUPPORT_MOVE_MASTER_SERVES, SUPPORT_MOVE_NOTHING_ADMISSIBLE, SUPPORT_MOVE_STOOD_DOWN, SUPPORT_MOVE_NO_BOX, SUPPORT_MOVE_JOB_NOT_HELD, SUPPORT_MOVE_RUN_IS_RELEASE, SUPPORT_MOVE_RUN_NOT_STUCK, and others; nothing was done',
       },
     ],
     practice: [
