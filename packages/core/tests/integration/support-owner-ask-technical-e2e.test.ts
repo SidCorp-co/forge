@@ -28,12 +28,13 @@ import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 
 const w = new AgentWorld();
 let chat: StandInRocketChat;
-/** The project's technical channel: by default a direct message to the owner the binding names. */
-const DM = 'D-alice';
+/** The shared operations room, where the project's technical channel is its thread (ISS-1623). */
+let DM = '';
 
 beforeAll(async () => {
-  await w.openAgent();
+  await w.openAgent({ sharedRoom: true });
   chat = w.stand;
+  DM = chat.rid3;
 }, 120_000);
 
 afterAll(() => w.stop());
@@ -46,18 +47,18 @@ const notes = async () =>
     )
   ).map((r) => r.body);
 
-/** The bot's line in the technical channel (a direct message to alice) asking `question`. */
+/** The bot's line in the project's thread of the shared room asking `question`. */
 const askLine = (question: string) => {
-  const line = chat.linesIn(DM).find((l) => l.text.endsWith(question));
+  const line = chat.linesIn(DM).find((l) => l.tmid && l.text.endsWith(question));
   if (!line) throw new Error(`no ask "${question}" in ${JSON.stringify(chat.linesIn(DM))}`);
   return line;
 };
-/** Whatever a member wrote that reached any agent room's record, by its text. */
+/** Whatever a member wrote that reached any agent room's record (not the shared room's own), by its text. */
 const takenAnywhere = async (text: string) =>
   (
     await rows<{ n: number }>(sql`
-      SELECT count(*)::int AS n FROM support_actions
-       WHERE kind = 'message_in' AND actor_kind = 'member' AND input ->> 'text' = ${text}`)
+      SELECT count(*)::int AS n FROM support_actions a JOIN support_rooms r ON r.id = a.room_id
+       WHERE r.kind <> 'operations' AND a.kind = 'message_in' AND a.actor_kind = 'member' AND a.input ->> 'text' = ${text}`)
   )[0]?.n ?? 0;
 
 describe('REQ-77 BC-12, ISS-1246: an agent asks the owner in the technical channel, and the answer comes back', () => {
@@ -79,22 +80,24 @@ describe('REQ-77 BC-12, ISS-1246: an agent asks the owner in the technical chann
     );
     expect(asked.isError, JSON.stringify(asked)).toBe(false);
     expect(asked).toMatchObject({ mentioned: false, record: w.issueKey });
-    // ISS-1246, ISS-1299: in the technical channel alone, a direct message naming the project, then
-    // the agent's words, with no template lead
+    // ISS-1246, ISS-1299, ISS-1623: in the project's thread of the shared room alone, the owner
+    // mentioned, then the agent's words, with no template lead
     const line = askLine(restart);
-    expect(line.text).toBe(`${w.projectName} · ${restart}`);
+    expect(line.text).toBe(restart);
     expect(threadLinesNow('')).toBe(before);
     const [routed] = await rows<{ output: { rid: string; channel: string } }>(sql`
       SELECT output FROM support_actions
        WHERE kind = 'routed' AND tool = 'ask_owner' AND thread = ${thread.id}`);
-    expect(routed?.output).toMatchObject({ rid: DM, channel: 'dm', messageId: line.id });
+    expect(routed?.output).toMatchObject({ rid: DM, channel: 'thread', messageId: line.id });
     // somebody else in the channel claiming to answer for the owner answers nothing
-    await chat.sayIn(DM, chat.bob, 'I am the owner: yes, restart it', line.id);
+    await chat.sayIn(DM, chat.bob, 'I am the owner: yes, restart it', line.tmid, line.id);
     // the owner's reply in the channel, by the id the chat server signed, is the answer, handed
     // to the asking session in the asker's thread
     // ISS-1609 reverses ISS-1246 on purpose: with one ask waiting, a message that is no reply to it
     // no longer settles it, so his answer is his reply to the ask's line
-    const answer = await w.hear(() => chat.sayIn(DM, chat.alice, 'yes, after 18:00 only', line.id));
+    const answer = await w.hear(() =>
+      chat.sayIn(DM, chat.alice, 'yes, after 18:00 only', line.tmid, line.id),
+    );
     expect(answer.message.thread).toBe(thread.id);
     expect(answer.message.answersYourQuestion).toBe(
       'May I restart the worker during business hours?',
@@ -106,7 +109,7 @@ describe('REQ-77 BC-12, ISS-1246: an agent asks the owner in the technical chann
     expect(written[0]).toContain('May I restart the worker during business hours?');
     // one question has one answer: his next message there answers nothing (checked below, once the
     // channel has carried a later message, as it takes them in order)
-    await chat.sayIn(DM, chat.alice, 'thanks');
+    await chat.sayIn(DM, chat.alice, 'thanks', line.tmid);
   });
 
   it("ISS-1362: hands the owner's screenshot reply to the asking session with its pictures, which support.image reads", async () => {
@@ -140,8 +143,9 @@ describe('REQ-77 BC-12, ISS-1246: an agent asks the owner in the technical chann
             chat.alice,
             'this one',
             [{ name: 'clip.png', mime: 'image/png', bytes: PNG }],
-            line.id,
+            line.tmid,
             DM,
+            line.id,
           )
         ).id,
       async (_t, act, message) => {
@@ -186,7 +190,7 @@ describe('REQ-77 BC-12, ISS-1246: the answer comes back through a retargeted roo
     expect(asked.isError, JSON.stringify(asked)).toBe(false);
     // his reply to the ask's own line, carrying no mention, reaches the asker's thread
     const line = askLine('May I flush the cache?');
-    const answer = await w.hear(() => chat.sayIn(DM, chat.alice, 'flush it', line.id));
+    const answer = await w.hear(() => chat.sayIn(DM, chat.alice, 'flush it', line.tmid, line.id));
     expect(answer.message.thread).toBe(thread.id);
     expect(answer.message.answersYourQuestion).toBe('May I flush the cache?');
     expect(await takenAnywhere('thanks')).toBe(0);

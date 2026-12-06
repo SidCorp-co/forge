@@ -42,7 +42,7 @@ export class AgentWorld extends ChannelWorld {
   readonly projectName = 'Catalog';
 
   /** The world started, bound as a channel agent over both groups, and its records seeded. */
-  async openAgent(): Promise<void> {
+  async openAgent(opts: { sharedRoom?: boolean } = {}): Promise<void> {
     await this.start();
     this.stand = this.chat as StandInRocketChat;
     this.devTarget = await seedDeployBinding(this.projectId, this.ownerId);
@@ -90,6 +90,7 @@ export class AgentWorld extends ChannelWorld {
     });
     this.issueKey = issue.key;
     this.issueId = issue.id;
+    if (opts.sharedRoom) await this.bindSharedRoom();
   }
 
   /** The brief the agent's session was last started with. */

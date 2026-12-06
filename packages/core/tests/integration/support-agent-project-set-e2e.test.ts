@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
-  // the bot's token and the product API's credential are sealed in the integration vault
+  // the bot's token and the product API's credential are sealed in the vault
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
@@ -35,7 +35,6 @@ import { refusalCodes, SupportWorld, type Turn } from '../helpers/support-world.
  * @direct-test-of packages/core/src/agent-sessions/chat-checkout.ts
  * @direct-test-of packages/core/src/support/master-post.ts
  */
-
 // ISS-874, for every channel agent rather than one bot. The trial (test group 6ae81413, 2026-11-02):
 // the AdminHub agent, bound on adminhub-api, was asked where the "mark valid" button of the order
 // detail page is, answered that the UI code was not on its side, and handed nothing to the
@@ -44,7 +43,6 @@ import { refusalCodes, SupportWorld, type Turn } from '../helpers/support-world.
 // workspace following its web project) proves the shape is general. One agent also hears every
 // message of a users' group and only mentions in a team group (`agent.rooms`), and one session
 // answers a group: a second binding of it is refused by name.
-
 const w = new SupportWorld();
 let chat: StandInRocketChat;
 const tag = randomUUID().slice(0, 6);
@@ -129,7 +127,6 @@ beforeAll(async () => {
   // a project of another organization, which no binding of this one may follow
   const outsideId = (await createTestProject(w.ownerId)).id;
   await db.execute(sql`UPDATE projects SET slug = ${OUTSIDE} WHERE id = ${outsideId}::uuid`);
-  // the box holds fe's checkout too, registered for fe
   const runner = await bindTestRunner(feId, w.box.deviceId);
   await db.execute(sql`UPDATE runners SET repo_path = ${FE_CHECKOUT} WHERE id = ${runner}::uuid`);
   await createTestIssue(feId, w.ownerId, 3, { status: 'in_progress', createdAt: new Date() });
@@ -294,6 +291,7 @@ describe("ISS-874: a question for the owner names any followed project's issue",
       }),
     );
     expect(set.status, JSON.stringify(set.body)).toBe(200);
+    await w.bindSharedRoom({ home: feId, rid: chat.rid4, settle: false });
     const outs: Record<string, unknown>[] = [];
     await onNextAsk(
       () => chat.sayIn(chat.rid2, chat.bob, `@supportbot ask the owner about the fe issue ${tag}`),
@@ -324,6 +322,7 @@ describe("ISS-874: a question for the owner names any followed project's issue",
     ]);
     expect(JSON.stringify(outs[0])).toContain(`${API}, ${FE}`);
     expect(refusalCodes(outs[1]), JSON.stringify(outs[1])).toEqual([]);
+    await w.sharedRoomIs(false); // ISS-1623
     const restored = await writeAgent(w.owner, agentBlock());
     expect(restored.status, JSON.stringify(restored.body)).toBe(200);
   });

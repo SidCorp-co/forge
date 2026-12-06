@@ -119,6 +119,86 @@ const reachedRooms = async (id: string) =>
      )})
        AND (a.external_id = ${id} OR a.external_id LIKE ${`owner-answer-several:${id}:%`})`);
 
+describe('ISS-1623: the owner’s DM with the bot is no technical channel', () => {
+  it('settles an ask whose Forge question is answered or void: his reply to its line reaches no room agent', async () => {
+    const room = agentRooms[0] as RoomRow;
+    const turnsBefore = w.box.turns.length;
+    for (const status of ['answered', 'void'] as const) {
+      const q = crypto.randomUUID();
+      await rows(sql`
+        INSERT INTO agent_questions (id, project_id, status, blocker_kind, steps)
+        VALUES (${q}::uuid, ${room.projectId}::uuid, ${status}, 'human',
+                ${JSON.stringify([{ round: 1, prompt: 'Done yet?' }])}::jsonb)`);
+      const id = `m-ask-closed-${status}`;
+      await insertAction({
+        roomId: room.id,
+        projectId: room.projectId,
+        conversationId: null,
+        thread: `T-closed-${status}`,
+        kind: 'routed',
+        actorKind: 'session',
+        tool: 'ask_owner',
+        input: { question: `Done yet (${status})?`, record: null, issueId: null, questionId: q },
+        output: {
+          owner: 'u-alice',
+          mentioned: true,
+          channel: 'thread',
+          rid: ops,
+          thread: tech,
+          messageId: tech,
+        },
+        externalId: id,
+      });
+      const said = await w.stand.sayIn(ops, w.stand.alice, `Sửa xong chưa (${status})`, tech);
+      await w.settleWarm();
+      const reached = await rows<{ n: number }>(sql`
+        SELECT count(*)::int AS n FROM support_actions
+         WHERE room_id = ${room.id}::uuid AND kind = 'message_in' AND external_id = ${said}`);
+      expect(reached[0]?.n, `${status} question's ask took his message`).toBe(0);
+    }
+    await w.settleWarm();
+    expect(w.box.turns.length).toBeGreaterThanOrEqual(turnsBefore);
+  });
+
+  it('reaches no room agent, even where an ask of his was left waiting in that DM', async () => {
+    const dm = 'D-alice';
+    const id = 'm-ask-dm-legacy';
+    for (const room of agentRooms) {
+      await insertAction({
+        roomId: room.id,
+        projectId: room.projectId,
+        conversationId: null,
+        thread: `T-dm-${room.rid}`,
+        kind: 'routed',
+        actorKind: 'session',
+        tool: 'ask_owner',
+        input: {
+          question: `Is the DM question for ${room.rid} settled?`,
+          record: null,
+          issueId: null,
+        },
+        output: {
+          owner: 'u-alice',
+          mentioned: false,
+          channel: 'dm',
+          rid: dm,
+          thread: null,
+          messageId: id,
+        },
+        externalId: `${id}-${room.rid}`,
+      });
+    }
+    const turnsBefore = w.box.turns.length;
+    const said = await w.stand.sayIn(dm, w.stand.alice, 'yes, go ahead');
+    await w.settleWarm();
+    const reached = await rows<{ n: number }>(sql`
+      SELECT count(*)::int AS n FROM support_actions
+       WHERE kind = 'message_in' AND (external_id = ${said} OR external_id LIKE ${`owner-answer-several:${said}:%`})`);
+    expect(reached[0]?.n).toBe(0);
+    expect(w.box.turns.slice(turnsBefore).filter((t) => t.messages.length > 0)).toEqual([]);
+  });
+});
+
 describe('ISS-1603: a technical-channel message opens one turn, in the technical thread', () => {
   it('answers the owner’s mention in the technical thread there, once, and opens nothing in either bound room', async () => {
     // two bound rooms each hold an ask of his in the technical thread, and he replies to neither

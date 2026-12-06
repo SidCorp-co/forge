@@ -25,7 +25,7 @@ import { fireDueChecks } from './checks.js';
 import { sendDirectTurn } from './direct-turn.js';
 import { deliverWaiting, drainSupportRooms, onSupportTurnEnded } from './dispatch.js';
 import { expireSupportFixes } from './fixes.js';
-import { handleSupportMessage, handleUnboundMessage } from './inbound.js';
+import { handleSupportMessage } from './inbound.js';
 import { INJECT_INTENT, onInjectRefused, settleInjects } from './inject.js';
 import { recoverLostTurns } from './lost-turns.js';
 import { sweepOwnerWaits } from './owner-wait-surface.js';
@@ -128,7 +128,7 @@ export async function recoverSupportRooms(): Promise<void> {
  * core lost while it was away (ISS-850); once at boot.
  */
 export function registerSupportRooms(): void {
-  provideSupportRoomHandler({ handle: handleSupportMessage, unbound: handleUnboundMessage });
+  provideSupportRoomHandler({ handle: handleSupportMessage });
   // a group an outside bot answers joins the channel agent only through its switch (REQ-77 BC-16)
   provideAgentSwitchGate(agentSwitchGate);
   provideAgentProjectsGate(agentProjectsGate);

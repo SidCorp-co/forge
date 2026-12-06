@@ -58,7 +58,7 @@ const FOUR = [
 ];
 
 beforeAll(async () => {
-  await w.openAgent();
+  await w.openAgent({ sharedRoom: true });
   chat = w.stand;
   owner = await userToken(w.ownerId);
   const users = await w.retarget({
@@ -89,6 +89,8 @@ describe('ISS-872: the binding names the owner room among its groups', () => {
     const readers = Object.fromEntries(
       (got.body.rooms as { rid: string; readers: string }[]).map((r) => [r.rid, r.readers]),
     );
+    // the shared operations room is the project's technical channel, no group of its agent
+    delete readers[chat.rid3];
     expect(readers).toEqual({ [chat.rid]: 'users', [chat.rid2]: 'team' });
   });
 });
@@ -339,7 +341,6 @@ describe("ISS-1565: an interim post in a users' room is refused, the outcome and
 });
 
 describe('ISS-1246: a question for the owner goes only to the technical channel', () => {
-  const DM = 'D-alice';
   /** Where the project document names the technical channel; absent, a direct message to the owner. */
   const setChannel = (channel: Record<string, unknown> | null) =>
     db.execute(
@@ -375,19 +376,19 @@ describe('ISS-1246: a question for the owner goes only to the technical channel'
     );
     expect(out.isError, JSON.stringify(out)).toBe(false);
     expect(allLines()).toBe(before);
-    // ISS-1249, ISS-1299: the project's name, then the agent's words, with no template lead
-    const project = w.projectName;
-    expect(chat.linesIn(DM).map((l) => l.text)).toEqual([
-      `${project} · Anh có đồng ý gửi lại đơn hôm nay không?`,
+    // ISS-1249, ISS-1299, ISS-1623: the agent's words in the project's thread, with no template lead
+    expect(w.sharedLines().map((l) => l.text)).toEqual([
+      'Anh có đồng ý gửi lại đơn hôm nay không?',
     ]);
-    expect(chat.linesIn(DM)[0]?.text).not.toContain(thread.id);
+    expect(w.sharedLines()[0]?.text).not.toContain(thread.id);
     expect(await asksRecorded()).toBe(1);
   });
 
   it('refuses by name, posting nothing, where the technical channel names no thread to post in', async () => {
+    await w.sharedRoomIs(false);
     await setChannel({ kind: 'thread' });
     let out: Record<string, unknown> = {};
-    const before = allLines() + chat.linesIn(DM).length;
+    const before = allLines() + w.sharedLines().length;
     await w.hear(
       () => chat.sayIn(chat.rid2, chat.alice, 'Có việc gì cần tôi quyết không?'),
       async (_t, act: Act, message) => {
@@ -400,9 +401,10 @@ describe('ISS-1246: a question for the owner goes only to the technical channel'
       },
     );
     await setChannel(null);
+    await w.sharedRoomIs(true);
     expect(code(out), JSON.stringify(out)).toBe('SUPPORT_TECHNICAL_CHANNEL_UNNAMED');
-    expect(JSON.stringify(out)).toContain('technicalChannel');
-    expect(allLines() + chat.linesIn(DM).length).toBe(before);
+    expect(JSON.stringify(out)).toContain('operations room');
+    expect(allLines() + w.sharedLines().length).toBe(before);
     expect(await asksRecorded()).toBe(1);
   });
 
@@ -427,6 +429,6 @@ describe('ISS-1246: a question for the owner goes only to the technical channel'
     );
     expect(out.isError, JSON.stringify(out)).toBe(false);
     expect(allLines()).toBe(before);
-    expect(chat.linesIn(DM).at(-1)?.text).toContain('Gửi lại đơn nhé?');
+    expect(w.sharedLines().at(-1)?.text).toContain('Gửi lại đơn nhé?');
   });
 });

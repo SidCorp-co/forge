@@ -30,7 +30,8 @@ import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 
 const w = new AgentWorld();
 let chat: StandInRocketChat;
-const DM = 'D-alice';
+/** The shared operations room: the project's technical channel is its thread there (ISS-1623). */
+let DM = '';
 let owner = '';
 type Json = Record<string, unknown>;
 type Decision = {
@@ -91,7 +92,8 @@ const view = async (caseId: string) =>
 const chatLines = () => chat.linesIn(DM).length + chat.linesIn(chat.rid).length;
 
 beforeAll(async () => {
-  await w.openAgent();
+  await w.openAgent({ sharedRoom: true });
+  DM = w.stand.rid3;
   chat = w.stand;
   owner = await userToken(w.ownerId);
 }, 120_000);
@@ -167,15 +169,15 @@ describe('Babo asks him once in the technical channel, and his reply there lands
     expect(code(outs.notYet)).toBe('SUPPORT_OWNER_QUESTION_UNKNOWN');
     expect(outs.first?.isError, JSON.stringify(outs.first)).toBe(false);
     expect(code(outs.second)).toBe('SUPPORT_OWNER_ALREADY_ASKED');
-    const line = chat.linesIn(DM).find((l) => l.text.endsWith(q));
+    const line = chat.linesIn(DM).find((l) => l.tmid && l.text.endsWith(q));
     expect(line, 'the one ask is in the technical channel').toBeDefined();
     expect(chat.linesIn(DM).filter((l) => l.text.includes(q))).toHaveLength(1);
     // his reply there is his say in the case, the same as an answer on its page
-    await w.hear(() => chat.sayIn(DM, chat.alice, 'Only the new ones', line?.id));
+    await w.hear(() => chat.sayIn(DM, chat.alice, 'Only the new ones', line?.tmid, line?.id));
     await expect.poll(async () => (await view(id)).state).toBe('open');
     expect((await view(id)).log.at(-1)).toMatchObject({
       by: { role: 'owner' },
-      body: 'Only the new ones',
+      body: expect.stringContaining('Only the new ones'),
     });
     expect(await caseDecision(owner, id)).toBeUndefined();
   });
@@ -199,7 +201,7 @@ describe('Babo asks him once in the technical channel, and his reply there lands
     // his later message in the channel answers none of the asks: the case is no longer waiting on him
     const taken = await settleOwnerAnswer({
       rid: DM,
-      thread: null,
+      thread: chat.linesIn(DM).find((l) => l.tmid)?.tmid ?? null,
       message: { id: 'late-ok', text: 'ok', replyTo: null },
       author: { key: OWNER_ID, label: 'alice' },
     });

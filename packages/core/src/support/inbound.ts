@@ -30,7 +30,7 @@ import { ensureSupportRoom } from './rooms.js';
 import { clipMessage, limitsOf, threadOf } from './rules.js';
 import { flagSecret } from './secret-flag.js';
 import { type KeptHere, keepScreened, noneKept } from './secret-keep.js';
-import { type Screened, screenAlone, screenMessage } from './secret-screen.js';
+import { type Screened, screenMessage } from './secret-screen.js';
 import { addressedInGroup, groupSharers, threadHeldByAnother } from './shared-group.js';
 import { insertAction, type RoomRow, sessionRepliedInThread } from './store.js';
 import { senderAccount } from './temporary-account.js';
@@ -84,21 +84,6 @@ function ownerReplyOf(m: RocketChatIncomingMessage) {
     },
     author: { key: m.userId, label: m.username ?? null },
   };
-}
-
-/**
- * A message in a room no binding names (ISS-1246): the owner's reply in the direct message that is
- * the project's technical channel, taken as the answer to the ask waiting there. False, and nothing
- * kept, for any other message, as before. A posted secret is scrubbed first, as in a bound room.
- */
-export async function handleUnboundMessage(input: {
-  m: RocketChatIncomingMessage;
-}): Promise<boolean> {
-  return (
-    (await settleOwnerAnswer(
-      ownerReplyOf({ ...input.m, text: screenAlone(input.m.text).text }),
-    )) !== false
-  );
 }
 
 export async function handleSupportMessage(input: {

@@ -32,6 +32,7 @@ import {
 } from './support-chat-server.js';
 import { ProductApi, SUPPORT_TOOLS } from './support-product-api.js';
 import { SessionBox, SUPPORT_BOX_CAPS } from './support-session-box.js';
+import { bindSharedRoom } from './support-shared-room.js';
 
 export type { BotLine, ChatServer, Member } from './support-chat-server.js';
 export { ProductApi, SUPPORT_TOOLS } from './support-product-api.js';
@@ -227,6 +228,33 @@ export class SupportWorld {
     });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     return String(res.body.id);
+  }
+
+  /** See `support-shared-room.ts`. */
+  async bindSharedRoom(
+    opts: { rid?: string; home?: string; settle?: boolean } = {},
+  ): Promise<string> {
+    return bindSharedRoom(this, opts);
+  }
+
+  /** The shared room's rid where a test bound it elsewhere than the stand's `rid3`. */
+  sharedRid = '';
+
+  /** The shared room's binding, once bound: a test turns it off to see a project with no such room. */
+  sharedBindingId = '';
+
+  /** Bind the shared room off or on again, as an organization that binds none, or one. */
+  async sharedRoomIs(on: boolean): Promise<void> {
+    await db.execute(
+      sql`UPDATE integration_bindings SET active = ${on} WHERE id = ${this.sharedBindingId}::uuid`,
+    );
+  }
+
+  /** What the bot wrote in threads of the shared operations room: the project's technical channel. */
+  sharedLines() {
+    return (this.chat as StandInRocketChat)
+      .linesIn((this.chat as StandInRocketChat).rid3)
+      .filter((l) => l.tmid);
   }
 
   /**

@@ -291,15 +291,19 @@ export class StandInRocketChat implements ChatServer {
       status?: number;
       url?: string;
     }[],
-    tmid?: string,
+    tmid?: string | null,
     /** Where it is posted: the group by default, or another room, such as the technical channel's. */
     rid: string = this.rid,
+    /** The message it quotes, as a reply to it. */
+    replyTo?: string,
   ): Promise<{ id: string; uploads: string[] }> {
     await expect.poll(() => this.subs.size, { timeout: 15_000 }).toBeGreaterThan(0);
     const id = this.nextId();
     const uploads: string[] = [];
     const files: { _id: string; name: string; type: string }[] = [];
     const attachments: Record<string, unknown>[] = [];
+    if (replyTo)
+      attachments.push({ message_link: `${this.serverUrl}/group/${rid}?msg=${replyTo}` });
     for (const img of images) {
       if (img.url) {
         attachments.push({ title: img.name, image_url: img.url, image_type: img.mime });
@@ -385,8 +389,14 @@ export class StandInRocketChat implements ChatServer {
   }
 
   /** `say` in the group `rid` (the second group, where a channel agent's binding names two). */
-  async sayIn(rid: string, who: Member, text: string, tmid?: string): Promise<string> {
-    return this.sayAt(Date.now(), who, text, tmid, rid);
+  async sayIn(
+    rid: string,
+    who: Member,
+    text: string,
+    tmid?: string | null,
+    replyTo?: string,
+  ): Promise<string> {
+    return this.sayAt(Date.now(), who, text, tmid ?? undefined, rid, replyTo);
   }
 
   private rooms(): string[] {
@@ -404,10 +414,11 @@ export class StandInRocketChat implements ChatServer {
     text: string,
     tmid?: string,
     rid: string = this.rid,
+    replyTo?: string,
   ): Promise<string> {
     await expect.poll(() => this.subs.size, { timeout: 15_000 }).toBeGreaterThan(0);
     const id = this.nextId();
-    this.push(this.messageOf(id, rid, who, text, tmid), ts);
+    this.push(this.messageOf(id, rid, who, text, tmid, replyTo), ts);
     return id;
   }
 
@@ -418,13 +429,24 @@ export class StandInRocketChat implements ChatServer {
   }
 
   /** A member's message as the stream carries it. */
-  private messageOf(id: string, rid: string, who: Member, text: string, tmid?: string) {
+  private messageOf(
+    id: string,
+    rid: string,
+    who: Member,
+    text: string,
+    tmid?: string,
+    replyTo?: string,
+  ) {
     const u = { _id: who.userId, username: who.username };
     return {
       _id: id,
       rid,
       msg: text,
       ...(tmid ? { tmid } : {}),
+      // a quoted message, as Rocket.Chat carries a reply to one: its permalink on an attachment
+      ...(replyTo
+        ? { attachments: [{ message_link: `${this.serverUrl}/group/${rid}?msg=${replyTo}` }] }
+        : {}),
       mentions: this.mentionsIn(text),
       u,
     };

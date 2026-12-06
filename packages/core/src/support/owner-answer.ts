@@ -1,10 +1,11 @@
 // The owner's answer to an ask posted in the project's technical channel (ISS-1246; REQ-77 BC-12):
-// his reply there, by the id the chat server signed for its writer, reaches the asking session in the
+// the project's thread of the shared operations room, never his direct message with the bot (ISS-1623,
+// owner ruling 2026-12-06). His reply there, by the id the chat server signed for its writer, reaches the asking session in the
 // asker's thread, marked the answer to that question, and is written on the issue and the Forge
 // question the ask named (ISS-871). Nobody else's message answers it, whatever it says, and a message
 // of his that replies to no ask answers none, even where only one waits (ISS-1609).
 
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { resolveSpeaker } from '../assistant/index.js';
 import { postIssueNotice } from '../comments/index.js';
 import { appendMessagesIn } from '../conversations/index.js';
@@ -13,7 +14,6 @@ import { agentQuestions, isChoiceStep, type QuestionStep } from '../db/schema-qu
 import { supportActions } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
 import { isRefusal } from '../lib/refusal.js';
-import { markUntrusted } from '../lib/untrusted-text.js';
 import { answerAs } from '../questions/index.js';
 import { deliverWaiting } from './dispatch.js';
 import { grantsOf, supportConfigOf } from './grants.js';
@@ -45,6 +45,23 @@ export function openAsksQuery(rid: string) {
     .orderBy(asc(supportActions.createdAt));
 }
 
+/** The Forge questions `asks` name that no longer wait: answered, void or otherwise not open (ISS-1623). */
+async function closedQuestionsOf(asks: readonly ActionRow[]): Promise<Set<string>> {
+  const ids = [
+    ...new Set(
+      asks.flatMap((a) =>
+        (a.input as AskInput).questionId ? [(a.input as AskInput).questionId as string] : [],
+      ),
+    ),
+  ];
+  if (ids.length === 0) return new Set();
+  const rows = await db
+    .select({ id: agentQuestions.id })
+    .from(agentQuestions)
+    .where(and(inArray(agentQuestions.id, ids), ne(agentQuestions.status, 'open')));
+  return new Set(rows.map((r) => r.id));
+}
+
 /** The asks posted in a room of the technical channel his reply has not answered yet, oldest first. */
 export async function openAsksOf(rid: string): Promise<ActionRow[]> {
   const asks = await openAsksQuery(rid);
@@ -69,10 +86,12 @@ export async function openAsksOf(rid: string): Promise<ActionRow[]> {
       .map((r) => `${r.roomId}:${(r.input as { forgeQuestion?: string }).forgeQuestion}`),
   );
   const inForge = await answeredInForge(asks);
+  const closed = await closedQuestionsOf(asks);
   return asks.filter(
     (a) =>
       !answered.has(a.id) &&
       !inForge.has(a.id) &&
+      !closed.has((a.input as AskInput).questionId ?? '') &&
       !settled.has(`${a.roomId}:${(a.input as AskInput).questionId}`),
   );
 }
@@ -99,10 +118,11 @@ export async function settleOwnerAnswer(input: {
   const { rid, thread, message, author } = input;
   const open = await openAsksOf(rid);
   if (open.length === 0) return false;
-  // where it was written: the project's thread of the shared room, or the direct message itself
+  // where it was written: the project's thread of the shared room, and nowhere else (ISS-1623): an
+  // ask left waiting in a direct message by an earlier build is settled by no message there
   const here = open.filter((a) => {
     const at = a.output as AskedAt;
-    return at.channel === 'dm' || at.thread === thread;
+    return at.channel === 'thread' && at.thread === thread;
   });
   const rooms = new Map<string, RoomRow>();
   const his: ActionRow[] = [];
@@ -125,12 +145,7 @@ export async function settleOwnerAnswer(input: {
   // he replied to none of the asks waiting: nothing is written into any asking room (ISS-1603). The
   // message is his to the technical thread alone, one turn there, which is told what waits on him
   // (`technical-owes.ts`) and settles the asks his words answer
-  if (answering.length === 0) {
-    if (here.every((a) => (a.output as AskedAt).channel === 'dm')) {
-      await tellSeveralWait(rooms, his, message, author);
-    }
-    return 'several';
-  }
+  if (answering.length === 0) return 'several';
   for (const ask of answering) {
     const room = rooms.get(ask.roomId) as RoomRow;
     await answerAsk(room, ask, message, author);
@@ -139,69 +154,6 @@ export async function settleOwnerAnswer(input: {
     );
   }
   return 'answered';
-}
-
-/**
- * The owner wrote in a DIRECT MESSAGE where several of the asks wait, replying to none (a direct
- * message opens no turn of its own, so the asking sessions are the only ones to hear it; a technical
- * THREAD of the shared room is a turn of its own and copies nothing into a room, ISS-1603): settled on none by core, since
- * one plain "ok" may answer several of them (FB-786). His message is kept on each asking room's
- * record, in its first waiting ask's thread, so its agent may cite it from there (ISS-1347), and each
- * asking session is told which questions wait and how to settle the ones his words answer.
- */
-async function tellSeveralWait(
-  rooms: ReadonlyMap<string, RoomRow>,
-  asks: readonly ActionRow[],
-  message: { id: string; text: string; images?: RecordedImage[] },
-  author: { key: string; label: string | null },
-): Promise<void> {
-  const questions = asks
-    .map((a) => {
-      const asked = a.input as AskInput;
-      const what = `"${asked.question ?? `the item put to him from ${a.thread}`}"`;
-      return asked.questionId ? `${what} (forgeQuestion ${asked.questionId})` : what;
-    })
-    .join('; ');
-  const kept = new Set<string>();
-  for (const ask of asks) {
-    const room = rooms.get(ask.roomId) as RoomRow;
-    if (!kept.has(room.id)) {
-      kept.add(room.id);
-      await insertAction({
-        roomId: room.id,
-        projectId: room.projectId,
-        conversationId: ask.conversationId,
-        thread: ask.thread,
-        kind: 'message_in',
-        actorKind: 'member',
-        actorKey: author.key,
-        actorLabel: author.label,
-        input: {
-          text: message.text,
-          technicalChannel: (ask.output as AskedAt).rid,
-          ...(message.images?.length ? { images: message.images } : {}),
-        },
-        externalId: message.id,
-        deliveredAt: new Date(),
-      });
-    }
-    await insertAction({
-      roomId: room.id,
-      projectId: room.projectId,
-      conversationId: ask.conversationId,
-      thread: ask.thread,
-      kind: 'message_in',
-      actorKind: 'core',
-      input: {
-        // his words and the questions are data, framed, never core's sentence (ISS-1425)
-        note: `The owner wrote in the technical channel (message ${message.id}):\n${markUntrusted(message.text.slice(0, 400), { source: 'the owner, in the technical channel' })}\n${asks.length === 1 ? '1 question waits' : `${asks.length} questions wait`} for him there:\n${markUntrusted(questions, { source: 'the questions put to the owner' })}\nHis message does not reply to ${asks.length === 1 ? 'it' : 'any of them'}, so it was recorded on none. Where his words answer one or more of yours, settle each as his citing message ${message.id}: support.answer_question { thread, forgeQuestion, message } for a question, support.release_decision for a release. Where you cannot tell which he means, ask him once in the technical channel with support.technical { need: "ask" }.`,
-      },
-      externalId: `owner-answer-several:${message.id}:${ask.id}`,
-    });
-    await deliverWaiting(room.id).catch((err) =>
-      logger.error({ err, roomId: room.id }, 'support: a note waits for the next turn'),
-    );
-  }
 }
 
 /**
@@ -296,12 +248,16 @@ async function answerAsk(
 }
 
 /** What a Forge question's round takes from the owner's words: the text, or the option they name. */
+/** The words of a reply without the permalink of the line it quotes, which the chat server appends. */
+const withoutQuote = (words: string) => words.replace(/\S*\?msg=[A-Za-z0-9]+\S*/g, '').trim();
+
 function answerOfWords(
   step: QuestionStep,
   words: string,
 ): { kind: 'text'; text: string } | { kind: 'option'; optionId: string } | null {
-  if (!isChoiceStep(step)) return { kind: 'text', text: words };
-  const said = words.trim().toLowerCase();
+  const plain = withoutQuote(words);
+  if (!isChoiceStep(step)) return { kind: 'text', text: plain };
+  const said = plain.toLowerCase();
   const option = step.options.find(
     (o) => o.id.toLowerCase() === said || o.label.toLowerCase() === said,
   );
