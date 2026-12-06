@@ -206,10 +206,7 @@ export const masterFactsSchema = z.strictObject({
 	 * so one such error is the pane's state. `agoMs` since it was written. Null where none was read
 	 * or no pane is up; absent from a box that predates it.
 	 */
-	mcpLost: z
-		.strictObject({ detail: text, agoMs: ageMs })
-		.nullable()
-		.optional(),
+	mcpLost: z.strictObject({ detail: text, agoMs: ageMs }).nullable().optional(),
 });
 export type MasterFacts = z.infer<typeof masterFactsSchema>;
 

@@ -2,13 +2,13 @@
 // edge master.declared; REQ-15 BC-6, ISS-106): the runner declares its slots and opens and closes each pass,
 // core stores them, and `GET /api/projects/:id/masters/standing` serves them so no screen guesses.
 
+import { z } from "zod";
 import {
 	MASTER_PASS_MODELS,
 	type MasterPassModel,
 	type MasterWork,
 } from "./master-verdict.js";
 import { type Said, say, sayEn } from "./said.js";
-import { z } from "zod";
 
 /** The path a `master.wake` frame points a master at. */
 export function masterCharterPath(projectId: string): string {
@@ -445,13 +445,19 @@ export interface MasterPassList {
 export const NO_MASTER_SLOTS = sayEn(say("overview.signal.noSlotsNote"));
 
 /** What a project's slots line says when no live master declared slots for it, or core's refusal of a box that declared none; null when one did. */
-export function slotsNoteSaid(standing: Pick<MasterStanding, "slots">): Said | null {
+export function slotsNoteSaid(
+	standing: Pick<MasterStanding, "slots">,
+): Said | null {
 	if (!standing.slots) return say("overview.signal.noSlotsNote");
-	return standing.slots.undeclared ? standing.slots.undeclared.says.detail : null;
+	return standing.slots.undeclared
+		? standing.slots.undeclared.says.detail
+		: null;
 }
 
 /** `slotsNoteSaid` in English. */
-export function slotsNoteOf(standing: Pick<MasterStanding, "slots">): string | null {
+export function slotsNoteOf(
+	standing: Pick<MasterStanding, "slots">,
+): string | null {
 	const s = slotsNoteSaid(standing);
 	return s ? sayEn(s) : null;
 }

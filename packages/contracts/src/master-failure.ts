@@ -4,8 +4,8 @@
 // token meter beside it records what each pass cost and flags the costly ones that did nothing.
 
 import { z } from "zod";
-import { REASON_NOTE_MAX } from "./reason-text.js";
 import type { MasterPassTokens } from "./master-standing.js";
+import { REASON_NOTE_MAX } from "./reason-text.js";
 
 export const MASTER_FAILURE_KINDS = [
 	"pane_dead",
