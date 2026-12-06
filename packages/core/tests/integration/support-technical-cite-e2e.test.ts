@@ -6,7 +6,9 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
+import { runWithPatScope } from '../../src/credentials/pat-scope.js';
 import { db } from '../../src/db/client.js';
+import { ownerRoleGap } from '../../src/support/kept-answers.js';
 import { namespaceFromServerUrl } from '../../src/integrations/rocketchat/namespace.js';
 import { answerHandedQuestion } from '../../src/support/question-task.js';
 import { questionThreadOf } from '../../src/support/rules.js';
@@ -18,6 +20,7 @@ import { settleOutbox } from '../helpers/ecosystem-world.js';
 import {
   addProjectMember,
   createTestIssue,
+  createTestUser,
   createTestProject,
   rows,
 } from '../helpers/factories.js';
@@ -341,6 +344,35 @@ describe("ISS-1347: the owner's word in the project's technical channel settles 
     });
     expect(out.ok, JSON.stringify(out)).toBe(true);
     expect((await question(id))?.steps.at(-1)).toMatchObject({ answeredBy: w.ownerId });
+  });
+
+  it("records his answer as his from the operations room under a token fenced to the room's project, the question being another project's (ISS-1618)", async () => {
+    const id = await parked('Gwork-shaped: which option?');
+    await plant('M-fenced', OWNER, 'Theo đề xuất làm');
+    // the room agent's token is fenced to the project of the room row (A); the question is B's
+    const out = await runWithPatScope({ projectIds: [shared.projectId], tokenId: randomUUID() }, () =>
+      answerHandedQuestion(shared, { thread: tech, forgeQuestion: id, message: 'M-fenced' }),
+    );
+    // [ownerRoleGap: "holds no role in this question's project"] before the fix: his role in B was read through A's fence
+    expect(out.ok, JSON.stringify(out)).toBe(true);
+    expect((await question(id))?.steps.at(-1)).toMatchObject({ answeredBy: w.ownerId });
+  });
+
+  it("still refuses a fenced answer of an account with no role in the question's project, by name", async () => {
+    const stranger = await createTestUser();
+    const gap = await runWithPatScope(
+      { projectIds: [shared.projectId], tokenId: randomUUID() },
+      () => ownerRoleGap(stranger.id, w.projectId),
+    );
+    expect(gap).toContain('holds no role in this question');
+    const id = await parked('Gwork-shaped: refused for another writer');
+    await plant('M-fenced-bob', { key: w.stand.bob.userId, label: 'bob' }, 'yes');
+    const out = await runWithPatScope({ projectIds: [shared.projectId], tokenId: randomUUID() }, () =>
+      answerHandedQuestion(shared, { thread: tech, forgeQuestion: id, message: 'M-fenced-bob' }),
+    );
+    expect(out.ok).toBe(false);
+    expect(JSON.stringify(out)).toContain('SUPPORT_ANSWER_NOT_THE_OWNER');
+    expect((await question(id))?.status).toBe('open');
   });
 
   it("decides a release on his go in the technical thread, cited from any thread the agent holds or by the channel's rid", async () => {

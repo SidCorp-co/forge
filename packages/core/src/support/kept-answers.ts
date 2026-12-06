@@ -54,7 +54,8 @@ export async function ownerSetupStep(projectId: string, what = 'his answer'): Pr
  * it holds one.
  */
 export async function ownerRoleGap(userId: string, projectId: string): Promise<string | null> {
-  if ((await permissionFactsOf(userId, projectId)).role) return null;
+  // his role is his account's own fact, never what the asking agent's token is fenced to reach (ISS-1618)
+  if ((await outsideTokenScope(() => permissionFactsOf(userId, projectId))).role) return null;
   return `the owner's chat account is Forge account ${userId}, which holds no role in this question's project, so his answer cannot be recorded as him there. A project admin adds that account to the project, or an admin corrects the naming; never ask him. Nothing was recorded.`;
 }
 

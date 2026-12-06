@@ -10,6 +10,7 @@
 import type { SupportAnswerQuestionRequest } from '@forge/contracts/support-channel';
 import { and, asc, eq } from 'drizzle-orm';
 import { answerFromRecord, type ChannelAgentRound, resolveSpeaker } from '../assistant/index.js';
+import { outsideTokenScope } from '../credentials/pat-scope.js';
 import { db } from '../db/client.js';
 import { agentQuestions, isChoiceStep } from '../db/schema-questions.js';
 import { supportActions } from '../db/schema-support.js';
@@ -248,13 +249,16 @@ async function answerAsOwner(
   const gap = await ownerRoleGap(speaker.userId, questionProject);
   if (gap) return no('SUPPORT_ANSWER_NOT_THE_OWNER', '/message', gap);
   try {
-    await answerAs({
-      questionId: handed.questionId,
-      answer,
-      round: handed.round,
-      userId: speaker.userId,
-      via: 'assistant',
-    });
+    // recorded as his own account, never under the token of the agent that cites him (ISS-1313, ISS-1618)
+    await outsideTokenScope(() =>
+      answerAs({
+        questionId: handed.questionId,
+        answer,
+        round: handed.round,
+        userId: speaker.userId,
+        via: 'assistant',
+      }),
+    );
   } catch (err) {
     if (isRefusal(err))
       return passedOn(
