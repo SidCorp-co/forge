@@ -8,8 +8,8 @@ vi.hoisted(() => {
 
 import { runWithPatScope } from '../../src/credentials/pat-scope.js';
 import { db } from '../../src/db/client.js';
-import { ownerRoleGap } from '../../src/support/kept-answers.js';
 import { namespaceFromServerUrl } from '../../src/integrations/rocketchat/namespace.js';
+import { ownerRoleGap } from '../../src/support/kept-answers.js';
 import { answerHandedQuestion } from '../../src/support/question-task.js';
 import { questionThreadOf } from '../../src/support/rules.js';
 import { insertAction, type RoomRow, roomsOfProject } from '../../src/support/store.js';
@@ -20,8 +20,8 @@ import { settleOutbox } from '../helpers/ecosystem-world.js';
 import {
   addProjectMember,
   createTestIssue,
-  createTestUser,
   createTestProject,
+  createTestUser,
   rows,
 } from '../helpers/factories.js';
 import { approvalOf, cutAndAsk } from '../helpers/release-approval.js';
@@ -350,8 +350,9 @@ describe("ISS-1347: the owner's word in the project's technical channel settles 
     const id = await parked('Gwork-shaped: which option?');
     await plant('M-fenced', OWNER, 'Theo đề xuất làm');
     // the room agent's token is fenced to the project of the room row (A); the question is B's
-    const out = await runWithPatScope({ projectIds: [shared.projectId], tokenId: randomUUID() }, () =>
-      answerHandedQuestion(shared, { thread: tech, forgeQuestion: id, message: 'M-fenced' }),
+    const out = await runWithPatScope(
+      { projectIds: [shared.projectId], tokenId: randomUUID() },
+      () => answerHandedQuestion(shared, { thread: tech, forgeQuestion: id, message: 'M-fenced' }),
     );
     // [ownerRoleGap: "holds no role in this question's project"] before the fix: his role in B was read through A's fence
     expect(out.ok, JSON.stringify(out)).toBe(true);
@@ -367,8 +368,10 @@ describe("ISS-1347: the owner's word in the project's technical channel settles 
     expect(gap).toContain('holds no role in this question');
     const id = await parked('Gwork-shaped: refused for another writer');
     await plant('M-fenced-bob', { key: w.stand.bob.userId, label: 'bob' }, 'yes');
-    const out = await runWithPatScope({ projectIds: [shared.projectId], tokenId: randomUUID() }, () =>
-      answerHandedQuestion(shared, { thread: tech, forgeQuestion: id, message: 'M-fenced-bob' }),
+    const out = await runWithPatScope(
+      { projectIds: [shared.projectId], tokenId: randomUUID() },
+      () =>
+        answerHandedQuestion(shared, { thread: tech, forgeQuestion: id, message: 'M-fenced-bob' }),
     );
     expect(out.ok).toBe(false);
     expect(JSON.stringify(out)).toContain('SUPPORT_ANSWER_NOT_THE_OWNER');
