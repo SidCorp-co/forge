@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.962] - 2026-12-06
+
+Room agents check before answering, master wakes only on change, and release cut fixes
+
+### Fixed
+
+- **A dev release cut no longer stops silently at its first step.** The cut script read the newest version heading through a pipe that broke once the changelog grew, and exited silently; it now reads it in one process.
+- **A failed runner release is said at the next release cut.** The release run's brief now names the failing test when the last runner-autorelease run ended red, so a runner change that reached no box no longer goes unnoticed.
+
 ## [0.4.0-dev.961] - 2026-12-06
 
 Room agents answer plainly, release cuts survive landings, and pool prepares stop piling up
