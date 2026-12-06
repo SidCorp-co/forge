@@ -1,5 +1,4 @@
 import type { ReleaseEndedRunHold } from '@forge/contracts/releases';
-import type { CheckRollup } from '../integrations/source-host/projection-shape.js';
 import type { Admissible, Owed } from './owed.js';
 import { endedRunHoldsWork } from './owed-release-gate.js';
 import { standingActsWork } from './owed-standings.js';
@@ -58,12 +57,15 @@ export const issueLine = (a: Admissible): string => {
   return `issue:${a.issueId}|${a.status}|${gates.join(';')}${ciOf(a)}`;
 };
 
+/** A pull request's check rollup, as the source host projects it. */
+type SettledChecks = { total: number; failure: number; pending: number };
+
 /**
  * A pull request's settled CI result (none pending, at least one run) on the head it ran on: a result
  * landing moves the line, so the master is woken over it, and a run still going moves nothing.
  */
 function ciOf(a: Admissible): string {
-  const settled = (a.pullRequests as { headSha?: string; checks?: CheckRollup }[])
+  const settled = (a.pullRequests as { headSha?: string; checks?: SettledChecks }[])
     .filter((pr) => pr.checks && pr.checks.total > 0 && pr.checks.pending === 0)
     .map((pr) => `${pr.headSha ?? ''}:${pr.checks && pr.checks.failure > 0 ? 'red' : 'green'}`)
     .sort();

@@ -810,7 +810,13 @@
     "masters": {
       "kind": "domain",
       "context": "execution",
-      "owns": ["masterPassCosts", "masterPasses", "masterStandDowns", "masterTokenDays"],
+      "owns": [
+        "masterPassCosts",
+        "masterPasses",
+        "masterStandDowns",
+        "masterTokenDays",
+        "masterWorkSeen"
+      ],
       "serves": ["REQ-15", "agent-run-standing#master"]
     },
     "mcp": {
