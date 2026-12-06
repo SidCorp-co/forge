@@ -20,7 +20,8 @@
  * reads the same way as one with one. A range not reported is `unread` with why, never an empty answer.
  *
  * Before the reading is kept and the tag owed, the head is weighed against the gate (ISS-962,
- * `range-outside.ts`): a head carrying the landing of a gate issue outside the roster is refused by
+ * `range-outside.ts`): the roster is taken at that head, so a gate issue landed during the cut joins it
+ * (ISS-1649, `range-join.ts`), a head carrying the landing of one held out of the roster is refused by
  * name, and a gate issue whose landing could not be placed is kept on the reading as `unchecked`.
  */
 
@@ -39,7 +40,8 @@ import { changedOf, commitsOf } from './range-kept.js';
 import { prismaMigrationsOf, unrecognisedMigrationsOf } from './range-migrations.js';
 import { outsideSentence, readOutsideLandings, uncheckedOf } from './range-outside.js';
 import { refuseRelease } from './refuse.js';
-import { oweReleaseTag } from './release-tag.js';
+import { joinAtHead, splitCarried } from './range-join.js';
+import { followRangeHead } from './release-tag.js';
 import { shippedReleaseRuns } from './shipped-releases.js';
 
 /** One file a range changed; a rename is its old path removed and its new one added. */
@@ -355,8 +357,10 @@ const KEY = 'range';
  * Keep what the release run reports its range ships (BC-7, BC-9), read by `shippedBetween`. Refused
  * by name, with nothing kept and no tag owed: a release with no release before it, a base that is not
  * the commit that release served, a file the reader reads that was not sent, one it does not read, and
- * a head carrying the landing of a gate issue outside the roster (ISS-962). A gate issue outside the
- * roster whose landing could not be placed is kept on the reading as `unchecked`, with why.
+ * a head carrying the landing of a gate issue held out of the roster or claimed by another run
+ * (ISS-962). A gate issue marked merged after the roster was taken, whose landing the head carries,
+ * joins the roster instead (`range-join.ts`, ISS-1649). A gate issue outside the roster whose landing
+ * could not be placed is kept on the reading as `unchecked`, with why.
  */
 export async function recordRange(args: {
   projectId: string;
@@ -397,11 +401,18 @@ export async function recordRange(args: {
     { runId: args.runId },
     report.base,
     report.head,
+    report.commits?.map((c) => c.sha),
   );
-  if (outside.carried.length > 0) {
+  // the roster is taken at this head: what landed during the cut joins it, what was held out refuses (ISS-1649)
+  const { joining, heldOut } = await splitCarried(args.runId, outside.carried);
+  const refused =
+    heldOut.length > 0
+      ? heldOut
+      : await joinAtHead({ projectId: args.projectId, runId: args.runId, head: report.head, joining });
+  if (refused.length > 0) {
     throw refuseRelease(
       'RELEASE_RANGE_OUTSIDE_ROSTER',
-      outsideSentence(report.head, args.version, outside.carried),
+      outsideSentence(report.head, args.version, refused),
       '/head',
     );
   }
@@ -417,8 +428,9 @@ export async function recordRange(args: {
     merge: { [KEY]: { ...read, ...changed, reportedAt: new Date().toISOString() } },
     touch: true,
   });
-  // the head the run reports is the commit it cut: its tag is owed there, before the deploy (REQ-63 BC-13)
-  await oweReleaseTag(args.runId, report.head, 'range');
+  // the head the run reports is the commit it cut: its tag is owed there, before the deploy (REQ-63 BC-13),
+  // and follows a later report on the head the cut merged onto, while the host has not put it
+  await followRangeHead(args.runId, report.head);
   return read;
 }
 

@@ -21,11 +21,42 @@ function bullet(f) {
 }
 
 /**
- * The record with a `## [version] - date` section built from `fragments` (`{ file, text }` each).
- * Refuses by name a fragment that is not one, an empty release, and a record still carrying
- * `## [Unreleased]` — its entries would be left behind under a heading nothing promotes any more.
+ * `record` without its `## [version]` section, and that section's bullets by `###` heading: a version
+ * a refused cut left on the branch with no tag, which the next cut takes in (ISS-1649). A line it
+ * cannot carry over (prose under a heading, an unknown heading) refuses by name rather than drop it.
  */
-export function assembleRelease(record, fragments, version, date, headline) {
+function takeSection(record, version) {
+  const lines = record.split('\n');
+  const start = lines.findIndex((l) => l.startsWith(`## [${version}]`));
+  if (start === -1) throw new Error(`the record holds no [${version}] section to take in`);
+  const next = lines.findIndex((l, i) => i > start && /^## \[/.test(l));
+  const end = next === -1 ? lines.length : next;
+  const taken = new Map();
+  let heading = null;
+  for (const line of lines.slice(start + 1, end)) {
+    const h = /^### (.+)$/.exec(line);
+    if (h) {
+      heading = h[1].trim();
+      if (!SECTIONS.includes(heading)) {
+        throw new Error(`[${version}] has a section \`${heading}\`, which no release lists`);
+      }
+    } else if (heading !== null && line.startsWith('- ')) {
+      taken.set(heading, [...(taken.get(heading) ?? []), line]);
+    } else if (heading !== null && line.trim() !== '') {
+      throw new Error(`[${version}] carries a line that is not a bullet under ${heading}: ${line}`);
+    }
+  }
+  return { record: [...lines.slice(0, start), ...lines.slice(end)].join('\n'), taken };
+}
+
+/**
+ * The record with a `## [version] - date` section built from `fragments` (`{ file, text }` each),
+ * and, where `untagged` names a version the record carries, that section's entries taken into it
+ * ahead of the fragments' and its heading removed. Refuses by name a fragment that is not one, an
+ * empty release, and a record still carrying `## [Unreleased]` — its entries would be left behind
+ * under a heading nothing promotes any more.
+ */
+export function assembleRelease(record, fragments, version, date, headline, untagged = null) {
   if (/^## \[Unreleased\]/m.test(record)) {
     throw new Error(
       `the record still carries \`## [Unreleased]\`; move its entries to ${FRAGMENT_DIR}/<name>.<section>.md and delete the heading`,
@@ -40,24 +71,27 @@ export function assembleRelease(record, fragments, version, date, headline) {
       bad.map((f) => `${FRAGMENT_DIR}/${f.file} ${f.problems.join('; ')}`).join('\n'),
     );
   }
+  const took = untagged ? takeSection(record, untagged) : { record, taken: new Map() };
   const blocks = SECTIONS.map((section) => {
     const entries = read
       .filter((f) => f.section === section)
       .sort((a, b) => a.file.localeCompare(b.file))
       .map((f) => bullet(f));
-    return entries.length > 0 ? `### ${section}\n\n${entries.join('\n')}\n\n` : '';
+    const all = [...(took.taken.get(section) ?? []), ...entries];
+    return all.length > 0 ? `### ${section}\n\n${all.join('\n')}\n\n` : '';
   }).join('');
   const section = `## [${version}] - ${date}\n\n${headline}\n\n${blocks}`;
-  const at = record.search(RELEASED);
-  if (at === -1) return `${record.replace(/\n*$/, '\n\n')}${section.replace(/\n+$/, '\n')}`;
-  return `${record.slice(0, at)}${section}${record.slice(at)}`;
+  const rest = took.record;
+  const at = rest.search(RELEASED);
+  if (at === -1) return `${rest.replace(/\n*$/, '\n\n')}${section.replace(/\n+$/, '\n')}`;
+  return `${rest.slice(0, at)}${section}${rest.slice(at)}`;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [path, dir, version, date, headline] = process.argv.slice(2);
+  const [path, dir, version, date, headline, untagged] = process.argv.slice(2);
   if (!path || !dir || !version || !date || !headline) {
     console.error(
-      'assemble-release: usage: assemble-release.mjs <record> <fragment-dir> <version> <date> <headline>',
+      'assemble-release: usage: assemble-release.mjs <record> <fragment-dir> <version> <date> <headline> [<untagged version to take in>]',
     );
     process.exit(2);
   }
@@ -77,7 +111,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     writeFileSync(
       path,
-      assembleRelease(readFileSync(path, 'utf8'), fragments, version, date, headline),
+      assembleRelease(
+        readFileSync(path, 'utf8'),
+        fragments,
+        version,
+        date,
+        headline,
+        untagged || null,
+      ),
     );
   } catch (err) {
     console.error(`assemble-release: ${err.message}`);

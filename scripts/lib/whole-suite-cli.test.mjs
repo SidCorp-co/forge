@@ -102,6 +102,32 @@ if ((m = /commits\\/([0-9a-f]+)\\/check-runs/.exec(path))) {
 } else { process.stderr.write('stub: no answer for ' + path); process.exit(1); }
 `;
 
+// The `forge-runner release range` the cut calls before it pushes (ISS-1649): it logs each call
+// with the head origin's branch stood at then, refuses where the plan says, and on the call
+// `plan.landOn` lands a commit on origin from another clone, as dev does while a cut runs.
+const RUNNER_STUB = `#!${process.execPath}
+const fs = require('node:fs');
+const { spawnSync } = require('node:child_process');
+const args = process.argv.slice(2);
+const plan = JSON.parse(fs.readFileSync(process.env.RUNNER_STUB, 'utf8'));
+const log = process.env.RUNNER_STUB + '.log';
+const n = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\\n').filter(Boolean).length + 1 : 1;
+const at = spawnSync('git', ['ls-remote', 'origin', 'refs/heads/' + plan.branch], { encoding: 'utf8' });
+const originHead = at.stdout.split(/\\s/)[0];
+fs.appendFileSync(log, JSON.stringify({ args, originHead }) + '\\n');
+if (plan.refuse) { process.stderr.write(plan.refuse); process.exit(1); }
+const move = plan.landOn === n ? plan.move : null;
+if (move) {
+  const git = (...a) => spawnSync('git', a, { cwd: move.cwd, encoding: 'utf8' });
+  git('pull', '-q', 'origin', move.branch);
+  fs.writeFileSync(move.cwd + '/' + move.file, move.content);
+  git('add', '-A');
+  git('commit', '-q', '-m', move.subject);
+  git('push', '-q', 'origin', move.branch);
+}
+console.log(JSON.stringify({ state: 'read' }));
+`;
+
 const made = [];
 afterEach(() => {
   for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
@@ -149,7 +175,23 @@ function repository(line = DEV) {
   mkdirSync(bin);
   writeFileSync(join(bin, 'gh'), STUB);
   chmodSync(join(bin, 'gh'), 0o755);
+  writeFileSync(join(bin, 'forge-runner'), RUNNER_STUB);
+  chmodSync(join(bin, 'forge-runner'), 0o755);
   return { top, work, bin, line, branch: line.branch };
+}
+
+/** The range report's plan (ISS-1649); every call it took, each with origin's head at that call. */
+function withRange(repo, plan = {}) {
+  const stub = join(repo.top, 'runner-plan.json');
+  writeFileSync(stub, JSON.stringify({ branch: repo.branch, ...plan }));
+  rmSync(`${stub}.log`, { force: true });
+  const reports = () =>
+    readFileSync(`${stub}.log`, { encoding: 'utf8', flag: 'a+' })
+      .split('\n')
+      .filter(Boolean)
+      .map((l) => JSON.parse(l))
+      .map(({ args, originHead }) => ({ args, originHead, head: args[args.indexOf('--head') + 1] }));
+  return { stub, reports };
 }
 
 function withStub(repo, plan) {
@@ -158,8 +200,11 @@ function withStub(repo, plan) {
   writeFileSync(stub, JSON.stringify(plan));
   rmSync(`${stub}.state`, { force: true });
   writeFileSync(log, '');
+  const range = join(repo.top, 'runner-plan.json');
+  if (!readFileSafe(range)) withRange(repo);
   const env = {
     PATH: `${repo.bin}:${dirname(process.execPath)}:${process.env.PATH}`,
+    RUNNER_STUB: range,
     GH_STUB: stub,
     GH_STUB_LOG: log,
     GITHUB_REPOSITORY: 'acme/forge',
@@ -183,11 +228,23 @@ const check = (name, status, conclusion, id = 1, runId = 900) => ({
   html_url: `https://github.com/acme/forge/actions/runs/${runId}/job/${id}`,
 });
 
+function readFileSafe(path) {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+/** A dev cut that pushes reports its range first, as a release run's procedure does (ISS-1649). */
+const RANGE_ARGS = ['--range-run', 'run-1', '--project-id', 'proj-1'];
+
 function cut(repo, env, ...extra) {
+  const range = repo.line === DEV && !extra.includes('--no-push') ? RANGE_ARGS : [];
   return sh(
     repo.work,
     'bash',
-    ['scripts/cut-release.sh', repo.line.next, '--headline', 'H', ...extra],
+    ['scripts/cut-release.sh', repo.line.next, '--headline', 'H', ...range, ...extra],
     env,
   );
 }
@@ -513,12 +570,12 @@ describe('a cut finishes on a branch that moves while its whole suite runs', () 
     expect(posts(calls())).toHaveLength(0);
   });
 
-  it('a landing between the merge and the push: refused by name, nothing pushed, and --at the cut commit then lands', () => {
+  it('a landing between the merge and the push: the release is merged onto the moved head again and lands (ISS-1649)', () => {
     const repo = repository(MAIN);
     const head = git(repo.work, 'rev-parse', 'HEAD');
     const other = lander(repo, 'late.txt');
     // The pre-push hook lands a commit on origin from another clone, as dev does at any moment, so
-    // the cut's push is no longer a fast-forward.
+    // the cut's first push is no longer a fast-forward; on the second there is nothing new to land.
     const hook = join(repo.work, '.git/hooks/pre-push');
     writeFileSync(
       hook,
@@ -536,23 +593,42 @@ describe('a cut finishes on a branch that moves while its whole suite runs', () 
     const green = { checkRuns: { [head]: [check('whole-suite', 'completed', 'success', 8, 902)] } };
     const { env } = withStub(repo, green);
     const r = cut(repo, env);
-    expect(r.status).toBe(1);
-    expect(r.stderr).toContain('origin/main did not take the release');
-    expect(r.stderr).toContain('Nothing was pushed');
-    expect(r.stderr).toContain(`Cut again with --at ${head}`);
-    expect(git(repo.top, '--git-dir=origin.git', 'log', '-1', '--format=%s', 'main')).toBe(
-      'ISS-78: a late landing',
-    );
-    expect(git(repo.work, 'rev-parse', 'main')).toBe(head);
-
-    rmSync(hook);
-    const again = cut(repo, env, '--at', head);
-    expect(again.stderr).toBe('');
-    expect(again.status).toBe(0);
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('main moved past');
     const tip = originHead(repo);
     expect(git(repo.work, 'log', '-1', '--format=%s', `${tip}^1`)).toBe('ISS-78: a late landing');
     expect(git(repo.work, 'rev-parse', `${tip}^2^`)).toBe(head);
     expect(tagOnOrigin(repo)).toBe(git(repo.work, 'rev-parse', `${tip}^2`));
+  });
+
+  it('a branch that keeps moving past every push: refused by name after the last attempt, nothing pushed', () => {
+    const repo = repository(MAIN);
+    const head = git(repo.work, 'rev-parse', 'HEAD');
+    const other = lander(repo, 'late.txt');
+    const hook = join(repo.work, '.git/hooks/pre-push');
+    writeFileSync(
+      hook,
+      [
+        '#!/usr/bin/env bash',
+        'unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE',
+        `cd '${other.cwd}'`,
+        'git pull -q origin main',
+        "date +%s%N >> late.txt && git add -A && git commit -q -m 'ISS-78: one more landing'",
+        'git push -q origin main',
+        '',
+      ].join('\n'),
+    );
+    chmodSync(hook, 0o755);
+    const green = { checkRuns: { [head]: [check('whole-suite', 'completed', 'success', 8, 902)] } };
+    const { env } = withStub(repo, green);
+    const r = cut(repo, { ...env, CUT_PUSH_ATTEMPTS: '2' });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('origin/main did not take the release');
+    expect(r.stderr).toContain('Nothing was pushed');
+    expect(r.stderr).toContain(`Cut again with --at ${head}`);
+    expect(git(repo.work, 'rev-parse', 'main')).toBe(head);
+    expect(git(repo.top, '--git-dir=origin.git', 'tag', '--list')).toBe('');
   });
 });
 
@@ -745,6 +821,125 @@ describe('a dev cut is a snapshot of what was served, not a gate (owner, 2026-10
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('RELEASE_SUITE_NOT_GREEN: the whole suite is red');
     expect(versionOf(repo)).toBe('0.4.0-rc.1');
+  });
+});
+
+/** The commit the dev line's version files name on origin at `rev`. */
+const originVersion = (repo, rev) =>
+  JSON.parse(git(repo.top, '--git-dir=origin.git', 'show', `${rev}:package.json`)).version;
+
+describe('a dev cut reports its range before it pushes, and a refused range pushes nothing (ISS-1649)', () => {
+  it('c3: a refused range leaves no commit on dev and no version bump, naming the refusal', () => {
+    const repo = repository(DEV);
+    const head = git(repo.work, 'rev-parse', 'HEAD');
+    const { env } = withStub(repo, {});
+    const { reports } = withRange(repo, {
+      refuse:
+        'POST /api/projects/proj-1/release-batches/run-1/range answered 409 Conflict: RELEASE_RANGE_OUTSIDE_ROSTER ISS-144 (landed at a939c3f)',
+    });
+    const r = cut(repo, env);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('RELEASE_RANGE_OUTSIDE_ROSTER ISS-144 (landed at a939c3f)');
+    expect(r.stderr).toContain('Nothing was pushed');
+    expect(originHead(repo)).toBe(head);
+    expect(originVersion(repo, head)).toBe('0.4.0-dev.1');
+    expect(versionOf(repo)).toBe('0.4.0-dev.1');
+    const [asked] = reports();
+    expect(asked.args).toEqual(expect.arrayContaining(['release', 'range', ...RANGE_ARGS.slice(2)]));
+    expect(asked.args).toEqual(expect.arrayContaining(['--run', 'run-1']));
+    expect(git(repo.work, 'log', '-1', '--format=%s', asked.head)).toBe('Release dev-v0.4.0-dev.2');
+  });
+
+  it('c3: a taken range is reported on the release commit while dev still stands where it was, then pushed', () => {
+    const repo = repository(DEV);
+    const head = git(repo.work, 'rev-parse', 'HEAD');
+    const { env } = withStub(repo, {});
+    const { reports } = withRange(repo);
+    const r = cut(repo, env);
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+    const [asked, ...more] = reports();
+    expect(more).toEqual([]);
+    expect(asked.originHead).toBe(head);
+    expect(originHead(repo)).toBe(asked.head);
+    expect(originVersion(repo, asked.head)).toBe('0.4.0-dev.2');
+  });
+
+  it('c3: a dev cut that would push with no range to report is refused before anything moves', () => {
+    const repo = repository(DEV);
+    const head = git(repo.work, 'rev-parse', 'HEAD');
+    const { env } = withStub(repo, {});
+    const r = sh(repo.work, 'bash', ['scripts/cut-release.sh', DEV.next, '--headline', 'H'], env);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('RELEASE_RANGE_UNCHECKED');
+    expect(versionOf(repo)).toBe('0.4.0-dev.1');
+    expect(originHead(repo)).toBe(head);
+    expect(git(repo.work, 'status', '--porcelain')).toBe('');
+  });
+
+  it('c2: a landing after the range was reported is merged in, reported again at the new head, and the cut lands', () => {
+    const repo = repository(DEV);
+    const head = git(repo.work, 'rev-parse', 'HEAD');
+    const { env } = withStub(repo, {});
+    const { reports } = withRange(repo, { landOn: 1, move: lander(repo) });
+    const r = cut(repo, env);
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+    const [first, second, ...more] = reports();
+    expect(more).toEqual([]);
+    expect(first.originHead).toBe(head);
+    expect(git(repo.work, 'log', '-1', '--format=%s', first.head)).toBe('Release dev-v0.4.0-dev.2');
+    const tip = originHead(repo);
+    expect(second.head).toBe(tip);
+    expect(git(repo.work, 'log', '-1', '--format=%s', `${tip}^1`)).toBe('ISS-77: a landing');
+    expect(git(repo.work, 'rev-parse', `${tip}^2`)).toBe(first.head);
+    expect(originVersion(repo, tip)).toBe('0.4.0-dev.2');
+    expect(r.stdout).toContain('dev moved past');
+  });
+});
+
+/** dev with the release `0.4.0-dev.1` cut, pushed and, where `tagged`, tagged on origin. */
+function devAfterRelease(tagged) {
+  const repo = repository(DEV);
+  writeFileSync(
+    join(repo.work, 'CHANGELOG.md'),
+    '# Changelog\n\n## [0.4.0-dev.1] - 2026-12-06\n\nOld\n\n### Added\n\n- **Old thing.** From the refused cut.\n',
+  );
+  git(repo.work, 'add', '-A');
+  git(repo.work, 'commit', '-q', '-m', 'Release dev-v0.4.0-dev.1');
+  git(repo.work, 'push', '-q', 'origin', 'dev');
+  if (tagged) {
+    git(repo.work, 'tag', 'dev-v0.4.0-dev.1');
+    git(repo.work, 'push', '-q', 'origin', 'dev-v0.4.0-dev.1');
+  }
+  return repo;
+}
+
+describe('a version a refused cut left on dev untagged is taken by the next cut (ISS-1649)', () => {
+  it('c4: the next cut folds the untagged version into its own, so no version on dev reads released with no tag', () => {
+    const repo = devAfterRelease(false);
+    const { env } = withStub(repo, {});
+    const r = cut(repo, env);
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+    const tip = originHead(repo);
+    const record = git(repo.top, '--git-dir=origin.git', 'show', `${tip}:CHANGELOG.md`);
+    expect(record).not.toContain('## [0.4.0-dev.1]');
+    const section = sectionAt(repo, tip);
+    expect(section).toContain('### Added\n\n- **Old thing.** From the refused cut.');
+    expect(section).toContain('### Fixed\n\n- **A thing works.** It did not.');
+    expect(r.stdout).toContain('takes 0.4.0-dev.1');
+  });
+
+  it('c4 boundary: a tagged version stays its own release', () => {
+    const repo = devAfterRelease(true);
+    const { env } = withStub(repo, {});
+    const r = cut(repo, env);
+    expect(r.status).toBe(0);
+    const tip = originHead(repo);
+    expect(sectionAt(repo, tip, '0.4.0-dev.1')).toContain('- **Old thing.** From the refused cut.');
+    expect(sectionAt(repo, tip)).not.toContain('Old thing');
+    expect(r.stdout).not.toContain('takes 0.4.0-dev.1');
   });
 });
 

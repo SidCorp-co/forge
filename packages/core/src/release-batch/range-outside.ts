@@ -13,9 +13,11 @@
 // Where no reader answers, or the issue's merge names no commit, the issue is `unchecked` with why,
 // kept on the range and named wherever it is read, never guessed either way.
 //
-// A carried issue refuses the report (`RELEASE_RANGE_OUTSIDE_ROSTER`) rather than being taken into the
-// release: the roster is what the release's notes, its criteria weighing and its approval were read
-// over, and an issue held out of it (ISS-144 was held for the next draft) has passed none of them.
+// A carried issue held out of the roster refuses the report (`RELEASE_RANGE_OUTSIDE_ROSTER`) rather
+// than being taken into the release: the roster is what the release's notes, its criteria weighing and
+// its approval were read over, and an issue held out of it (ISS-144 was held for the next draft) has
+// passed none of them. One marked merged after the roster was taken was never held out: the roster is
+// taken at the head the cut builds, so it joins (`range-join.ts`, ISS-1649).
 
 import type { ReleaseRangeUnchecked } from '@forge/contracts/release-page';
 import { and, eq, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
@@ -122,28 +124,50 @@ export async function outsideGateIssues(
 }
 
 /**
- * What `head` carries of the gate outside `roster`, read by the project's ancestry: the one rule both
- * the run's range report (`shipped-range.ts:recordRange`) and the sweep before its cut
- * (`sweep-head.ts:readSweepRange`) answer by.
+ * What `head` carries of the gate outside `roster`, read by the project's ancestry, or by `inRange`,
+ * the range's own commits, where its report lists them: the one rule both the run's range report
+ * (`shipped-range.ts:recordRange`) and the sweep before its cut (`sweep-head.ts:readSweepRange`)
+ * answer by.
  */
 export async function readOutsideLandings(
   projectId: string,
   roster: RangeRoster,
   base: string | null,
   head: string | { why: string },
+  inRange?: readonly string[],
 ): Promise<OutsideRead> {
-  return placeOutsideOf(projectId, await outsideGateIssues(projectId, roster), base, head);
+  const outside = await outsideGateIssues(projectId, roster);
+  return placeOutsideOf(projectId, outside, base, head, inRange);
 }
 
 /**
- * `placeOutside` asked through the project's ancestry reader. A head nobody could read places
- * nothing: each issue is unchecked, naming why.
+ * The range's own commits (`git log base..head`) as the answer to every pair (ISS-1649): a listed
+ * commit is in the head and not in the base; one not listed is not carried, so its base pair is
+ * answered in the base. A head reported before it is pushed is read this way, since neither the
+ * source host nor a box's checkout holds it yet.
+ */
+export function rangeAsk(head: string, inRange: readonly string[]): Ask {
+  const listed = new Set(inRange.map((c) => c.toLowerCase()));
+  const top = head.toLowerCase();
+  return async (pairs) =>
+    new Map(
+      pairs.map((p) => {
+        const has = listed.has(p.commit.toLowerCase());
+        return [pairKey(p), p.release.toLowerCase() === top ? has : !has];
+      }),
+    );
+}
+
+/**
+ * `placeOutside` asked through `inRange` where given, else the project's ancestry reader. A head
+ * nobody could read places nothing: each issue is unchecked, naming why.
  */
 export async function placeOutsideOf(
   projectId: string,
   outside: readonly OutsideIssue[],
   base: string | null,
   head: string | { why: string },
+  inRange?: readonly string[],
 ): Promise<OutsideRead> {
   if (outside.length === 0) return { carried: [], unchecked: [] };
   if (typeof head !== 'string') {
@@ -157,6 +181,7 @@ export async function placeOutsideOf(
       })),
     };
   }
+  if (inRange) return placeOutside(outside, base, head, rangeAsk(head, inRange));
   const source = await ancestrySourceFor(projectId);
   const ask = source.kind === 'none' ? { why: source.why } : source.reader.ask.bind(source.reader);
   return placeOutside(outside, base, head, ask);
@@ -191,6 +216,8 @@ export function outsideSentence(
     `${short(head)} carries the landing of ${n} ${agrees(n, 'issue', 'issues')} waiting at the release gate outside this release's roster: ${named}. ` +
     `Tagged there, ${tag} would ship ${agrees(n, 'it', 'them')} with no record, release note, criteria weighing or approval of ${agrees(n, 'it', 'them')}, so nothing is kept or tagged. ` +
     `Cut the release commit from a head that holds the roster's own landings and none of ${agrees(n, 'this', 'these')}, and report its range again; ` +
-    `where one landed below a roster landing, so no such head exists, do not deploy: abort this batch, and the next cut weighs ${agrees(n, 'it', 'them')} with the roster.`
+    `where one landed below a roster landing, so no such head exists, do not deploy: abort this batch, and the next cut weighs ${agrees(n, 'it', 'them')} with the roster. ` +
+    `${tag} stays untagged: where its release commit was not pushed, abort with "carried": [] and the next attempt wears ${tag} again; ` +
+    `where it was, name it in "carried", and the next attempt takes a new version that folds ${tag}'s entries.`
   );
 }

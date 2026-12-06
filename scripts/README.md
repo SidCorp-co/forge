@@ -1291,6 +1291,15 @@ with no run, every time, on a branch that lands several commits an hour, so it n
   time limit, a lost session) goes on waiting on the run it started instead of starting one on a
   newer head. A dispatch runs on the head, so `--at` on a commit with no run is refused.
 - **`--no-push` is a rehearsal**: it reads, refuses as a cut would, and starts and reruns nothing.
+- **The range is weighed before the push (ISS-1649).** `--range-run <runId> --project-id <id>` reports
+  the commit about to ship to that release run (`forge-runner release range`, or `FORGE_RUNNER_BIN`),
+  and only a range Forge takes is pushed, so a refused range leaves the branch and its version as
+  they were. A gate issue marked merged after the roster was taken, whose landing that commit carries,
+  joins the roster there (`packages/core/src/release-batch/range-join.ts`). Where the branch lands
+  again before the push takes, the release is merged onto the new head, reported there and pushed. A
+  dev cut that pushes without a run is refused `RELEASE_RANGE_UNCHECKED`.
+- **A dev version left on the branch with no tag is taken by the next cut.** Its entries fold into
+  the new version and its section goes, so no version on dev reads released with no tag (0.4.0-dev.959).
 - **A refused cut after a batch has claimed its roster.** With the wait, these are the refusals the
   gate and the landing still meet:
   - a red on a test;
@@ -1301,8 +1310,9 @@ with no run, every time, on a branch that lands several commits an hour, so it n
   - `--at` on a commit with no run that is no longer the head;
   - a release commit that does not merge onto the moved head;
   - a head that no longer holds the cut commit;
-  - a push the branch refused because it landed again after the merge, which puts the checkout back
-    on the cut commit and says to cut again with `--at` it.
+  - a push the branch still refused after `CUT_PUSH_ATTEMPTS` (3) merges onto its moving head, which
+    puts the checkout back on the cut commit and says to cut again with `--at` it;
+  - a range the release run did not take.
 
   Every one takes the same way out: a release run that aborts on it with `pushed: false`, `carried: []` and a person's blocker holds the roster, which stops an `on-land`
   project re-cutting it every sweep tick; a person then records which release shipped the held rows

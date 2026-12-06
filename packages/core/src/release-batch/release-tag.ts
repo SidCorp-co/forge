@@ -88,6 +88,21 @@ export async function oweReleaseTag(
  */
 export async function followShippedCommit(runId: string, commit: string): Promise<boolean> {
   if (await oweReleaseTag(runId, commit, 'finish')) return true;
+  return reaimTag(runId, commit, 'finish');
+}
+
+/**
+ * The tag follows the head a range report names (ISS-1649): a cut reports its range before it pushes,
+ * and where the branch moved before the push it merges onto the new head and reports again, so the
+ * tag the first report owed moves to the head that is pushed, while the host has not put it.
+ */
+export async function followRangeHead(runId: string, head: string): Promise<boolean> {
+  if (await oweReleaseTag(runId, head, 'range')) return true;
+  return reaimTag(runId, head, 'range');
+}
+
+/** Re-aim a tag owed `from` onto `commit`, where it names another commit and the host has not put it. */
+async function reaimTag(runId: string, commit: string, from: TagOwedFrom): Promise<boolean> {
   return db.transaction(async (tx) => {
     const [run] = await tx
       .select({ projectId: pipelineRuns.projectId, version: pipelineRuns.releaseVersion })
@@ -99,7 +114,7 @@ export async function followShippedCommit(runId: string, commit: string): Promis
     const owed: TagOwed = {
       name: releaseTagName(run.version),
       commit: to,
-      from: 'finish',
+      from,
       at: new Date().toISOString(),
     };
     const meta = sql`coalesce(${pipelineRuns.metadata}, '{}'::jsonb)`;
@@ -107,7 +122,7 @@ export async function followShippedCommit(runId: string, commit: string): Promis
       runId,
       {
         merge: { tagOwed: owed },
-        when: sql`${meta} -> 'tagOwed' ->> 'from' = 'finish'
+        when: sql`${meta} -> 'tagOwed' ->> 'from' = ${from}
           AND lower(${meta} -> 'tagOwed' ->> 'commit') IS DISTINCT FROM ${to}
           AND coalesce(${meta} -> 'tag' ->> 'state', '') <> 'tagged'`,
         touch: false,
