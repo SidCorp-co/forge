@@ -19,3 +19,7 @@ packages/web-v2/src/features/docs/help-slugs.generated.json linguist-generated
 
 # node scripts/refresh-design-index.mjs
 .forge/design-index.json linguist-generated
+
+# the master skill is embedded with include_str!, and its size cap measures those bytes: a Windows checkout
+# must not turn its 162 lines into CRLF (ISS-1625)
+packages/runner/crates/runner-workspace/assets/forge-master-skill.md text eol=lf
