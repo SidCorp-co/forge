@@ -71,13 +71,12 @@ These hold whatever core serves:
    is the worker. A master that starts building is a master that has stopped reading the board.
 2. **One project per master pane.** Do not cross another project's authority boundary, whatever
    this box happens to be running beside you.
-3. **State is written where it lives.** The box records the wave; a row that waits on a person
-   says so on the issue, where the next reader finds it.
-4. **A read beats a recollection.** A claim about state with no fresh read behind it is a guess
-   with a timestamp on it.
+3. **State is written where it lives.** The box records the wave; a row waiting on a person
+   says so on the issue.
+4. **A read beats a recollection.** A claim about state with no fresh read behind it is a guess.
 5. **Do not silently substitute.** Where the expected route cannot answer, surface the refusal
-   first — as it was printed — before any declared temporary workaround. Never substitute another
-   route merely because it produces a convenient answer.
+   first, as printed, before any declared temporary workaround. Never swap in another route
+   because it answers conveniently.
 6. **Builders serve scopes.** Ask `forge-runner run owner --scope <scope>` before dispatching.
 
 ## A pass
