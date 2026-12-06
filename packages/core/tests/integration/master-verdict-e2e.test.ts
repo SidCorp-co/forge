@@ -111,7 +111,7 @@ describe('POST /api/devices/me/master-session/verdict', () => {
     expect(answer.work).toMatchObject({ admissible: 0, owed: 0, issueKey: null });
   });
 
-  it('places a master where core reads work owed, resuming the conversation whose transcript the box holds', async () => {
+  it('places a master where core reads work owed, in a fresh session even where the box holds a transcript (ISS-1633)', async () => {
     ok(
       await say('owner', 'POST', `/api/projects/${projectId}/feedback`, {
         kind: 'bug',
@@ -122,7 +122,7 @@ describe('POST /api/devices/me/master-session/verdict', () => {
       201,
     );
     const answer = ok(await verdict({ projectId, runnerId, facts: facts() }));
-    expect(answer.verdict).toMatchObject({ act: 'place', resume: 'conv-1', nudge: true });
+    expect(answer.verdict).toMatchObject({ act: 'place', resume: null, nudge: true });
     expect(answer.work.owed).toBe(1);
     expect(answer.work.nudge).toContain('1 feedback item owes a triage');
     expect(answer.work.digest).toMatch(/^[0-9a-f]{32}$/);
