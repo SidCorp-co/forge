@@ -24,6 +24,8 @@
 mod client;
 pub use client::*;
 #[cfg(unix)]
+mod bind;
+#[cfg(unix)]
 mod cut;
 #[cfg(unix)]
 mod declare_open;
@@ -32,6 +34,8 @@ mod hooks;
 #[cfg(unix)]
 mod runs;
 pub const RESUME_CHOICES: &[&str] = &["continue", "restart", "leave"];
+#[cfg(unix)]
+use bind::*;
 #[cfg(unix)]
 use hooks::*;
 #[cfg(unix)]
