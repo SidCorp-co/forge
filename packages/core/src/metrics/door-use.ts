@@ -29,6 +29,8 @@ import { type DoorCatalog, doorNames, type Tier0Map, tier0Map } from '../lib/doo
 
 const DAY_MS = 86_400_000;
 
+const UUID_PATTERN = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
+
 /** What the logs cannot tell, said with every answer so a gap is not read as "nobody did it". */
 export const DOOR_USE_LIMITS = [
   'A REST read is logged nowhere, so a door here is an MCP action or a REST write; what a read returned is under reads.',
@@ -52,11 +54,13 @@ const sessionAgent = (session: SQL) =>
  * read off the token: its name's prefix, a turn token by its session, else its holder's kind.
  */
 function tokenAgent(): SQL {
-  const turn = sql`(CASE WHEN t.name LIKE ${`${SESSION_TURN_TOKEN_PREFIX}%`}
-    THEN substr(t.name, ${SESSION_TURN_TOKEN_PREFIX.length + 1}) END)`;
+  // the session id as a uuid, so each lookup is one index probe: compared as text, it scanned every
+  // session once a call, and a project's door map outran the pool prepare's bound (ISS-1650)
+  const turn = sql`(CASE WHEN t.name ~ ${`^${SESSION_TURN_TOKEN_PREFIX}${UUID_PATTERN}$`}
+    THEN substr(t.name, ${SESSION_TURN_TOKEN_PREFIX.length + 1})::uuid END)`;
   const room = sql`COALESCE(
-    'room:' || (SELECT r.kind FROM support_rooms r WHERE r.session_id::text = ${turn} LIMIT 1),
-    'session:' || (SELECT s.kind FROM agent_sessions s WHERE s.id::text = ${turn}))`;
+    'room:' || (SELECT r.kind FROM support_rooms r WHERE r.session_id = ${turn} LIMIT 1),
+    'session:' || (SELECT s.kind FROM agent_sessions s WHERE s.id = ${turn}))`;
   const named = TOKEN_HOLDER_PREFIXES.map(([prefix, holder]) =>
     prefix === SESSION_TURN_TOKEN_PREFIX
       ? sql`WHEN t.name LIKE ${`${prefix}%`} THEN COALESCE(${room}, ${holder})`

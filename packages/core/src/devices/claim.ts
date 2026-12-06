@@ -45,10 +45,12 @@ import {
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { logger } from '../lib/logger.js';
 import { type RefusalError, refusalCodeOf } from '../lib/refusal.js';
+import { boundPassed, type StepClock, timedStep } from '../lib/step-clock.js';
 import { capabilityRefusalFor, releaseLabelAllows } from '../runners/index.js';
 import { masterSessionOnDevice } from './master-session.js';
 import { runnerAdmission } from './pool-admission.js';
 import { devicesPorts } from './ports.js';
+import { withinPrepareBound } from './prepare-bound.js';
 import { refuseDevice } from './refusals.js';
 
 type JobRow = typeof jobs.$inferSelect;
@@ -134,16 +136,27 @@ export async function assertMasterSessionHeld(args: {
  * Refuses when another step for the same issue is already in flight, and when
  * a job was taken by whoever asked first. On success the job is still `queued`
  * and now HELD: the caller owes either a `startJobForMaster` or a release.
+ * Past its bound it is refused `POOL_PREPARE_OVER_BOUND`, naming each step's time
+ * (`prepare-bound.ts`).
  */
 export async function prepareJobForMaster(args: {
   jobId: string;
   deviceId: string;
   sessionId: string;
 }): Promise<PrepareResult> {
-  if (!(await canNameItsAgent(args.deviceId)))
+  return withinPrepareBound(args.jobId, (clock) => prepareWithin(args, clock));
+}
+
+async function prepareWithin(
+  args: { jobId: string; deviceId: string; sessionId: string },
+  clock: StepClock,
+): Promise<PrepareResult> {
+  if (!(await timedStep('runner version', () => canNameItsAgent(args.deviceId))))
     throw refusePool('POOL_RUNNER_TOO_OLD', RUNNER_TOO_OLD);
 
-  const admission = await runnerAdmission({ jobId: args.jobId, deviceId: args.deviceId });
+  const admission = await timedStep('admission', () =>
+    runnerAdmission({ jobId: args.jobId, deviceId: args.deviceId }),
+  );
   if (!admission.admitted) {
     throw refusePool(
       ADMISSION_REFUSAL[admission.reason],
@@ -151,27 +164,33 @@ export async function prepareJobForMaster(args: {
     );
   }
 
-  if (!(await releaseLabelAllows(args))) {
+  if (!(await timedStep('release label', () => releaseLabelAllows(args)))) {
     throw refusePool(
       'POOL_RELEASE_LABEL_MISSING',
       `job ${args.jobId} needs a release label this box's runner does not carry`,
     );
   }
 
-  const unmet = await capabilityRefusalFor(args);
+  const unmet = await timedStep('capabilities', () => capabilityRefusalFor(args));
   if (unmet) throw refusePool('POOL_CAPABILITY_UNMET', unmet);
 
-  const [job] = await db.select().from(jobs).where(eq(jobs.id, args.jobId)).limit(1);
+  const [job] = await timedStep('job', () =>
+    db.select().from(jobs).where(eq(jobs.id, args.jobId)).limit(1),
+  );
   if (!job) throw refusePool('POOL_NOT_FOUND', `no job ${args.jobId}`);
 
-  await assertMasterSessionHeld({
-    deviceId: args.deviceId,
-    sessionId: args.sessionId,
-    projectId: job.projectId,
-    live: true,
-  });
+  await timedStep('master session', () =>
+    assertMasterSessionHeld({
+      deviceId: args.deviceId,
+      sessionId: args.sessionId,
+      projectId: job.projectId,
+      live: true,
+    }),
+  );
 
-  const binding = await resolveRunnerForDevice(job.projectId, args.deviceId);
+  const binding = await timedStep('binding', () =>
+    resolveRunnerForDevice(job.projectId, args.deviceId),
+  );
   if (!binding.repoPath) {
     throw refusePool(
       'POOL_CHECKOUT_UNBOUND',
@@ -179,14 +198,39 @@ export async function prepareJobForMaster(args: {
     );
   }
 
-  if (await refusedForNoPrompt(job)) {
+  if (await timedStep('prompt check', () => refusedForNoPrompt(job))) {
     throw refusePool('POOL_NO_PROMPT', `job ${args.jobId} carries no prompt the pool can brief`);
   }
 
-  const policy = await policyStateFor(job);
-  await designGateFor(job);
+  const policy = await timedStep('policy', () => policyStateFor(job));
+  await timedStep('design gate', () => designGateFor(job));
 
-  const claimed = await db.transaction(async (tx) => {
+  const claimed = await timedStep('hold', () => holdFor(args));
+  if (!claimed.ok) throw holdRefused(args.jobId, claimed, '');
+
+  let prepared: PreparedJob;
+  let issueKey: string | null;
+  try {
+    prepared = await timedStep('brief', () =>
+      prepareClaimedJob({ jobId: claimed.job.id, deviceId: args.deviceId, policy }),
+    );
+    issueKey =
+      claimed.issSeq == null
+        ? null
+        : formatIssueRef(await activeIssuePrefix(claimed.job.projectId), claimed.issSeq);
+    // a prepare its caller was already refused for never leaves the job held for nobody
+    if (boundPassed(clock)) throw clock.overBound(clock);
+  } catch (err) {
+    await releaseJobHold(claimed.job.id, args.sessionId);
+    throw err;
+  }
+
+  return { ok: true, jobId: claimed.job.id, issueKey, prepared };
+}
+
+/** Hold the queued job for the master session, with the issue number its key is formatted from. */
+function holdFor(args: { jobId: string; sessionId: string }) {
+  return db.transaction(async (tx) => {
     const hold = await holdQueuedJob(tx, args.jobId, args.sessionId);
     if (!hold.ok) return hold;
     const keyRows = hold.job.issueId
@@ -200,29 +244,6 @@ export async function prepareJobForMaster(args: {
       issSeq: (keyRows[0]?.iss_seq as number | null) ?? null,
     } as const;
   });
-  if (!claimed.ok) throw holdRefused(args.jobId, claimed, '');
-
-  let prepared: PreparedJob;
-  try {
-    prepared = await prepareClaimedJob({
-      jobId: claimed.job.id,
-      deviceId: args.deviceId,
-      policy,
-    });
-  } catch (err) {
-    await releaseJobHold(claimed.job.id, args.sessionId);
-    throw err;
-  }
-
-  return {
-    ok: true,
-    jobId: claimed.job.id,
-    issueKey:
-      claimed.issSeq == null
-        ? null
-        : formatIssueRef(await activeIssuePrefix(claimed.job.projectId), claimed.issSeq),
-    prepared,
-  };
 }
 
 /**

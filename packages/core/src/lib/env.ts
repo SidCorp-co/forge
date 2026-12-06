@@ -77,6 +77,8 @@ const EnvSchema = z.object({
   RATE_LIMIT_MEMORY_WRITE_WINDOW_MS: z.coerce.number().int().positive().optional(),
   /** How long a collector window may keep collecting before it is due regardless of quiet (ISS-1086). */
   CONVERSATION_WINDOW_HOLD_MS: z.coerce.number().int().positive().optional(),
+  /** How long a pool prepare may run before it is refused by name (ISS-1650; under the box's 15 s wait). */
+  POOL_PREPARE_BOUND_MS: z.coerce.number().int().positive().max(14_000).optional(),
   RATE_LIMIT_MEMORY_SEARCH_MAX: z.coerce.number().int().positive().optional(),
   RATE_LIMIT_MEMORY_SEARCH_WINDOW_MS: z.coerce.number().int().positive().optional(),
   RATE_LIMIT_KNOWLEDGE_SEARCH_MAX: z.coerce.number().int().positive().optional(),

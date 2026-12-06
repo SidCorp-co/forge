@@ -20,6 +20,7 @@ import {
   projects,
 } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
+import { timedStep } from '../lib/step-clock.js';
 import { estimateTokens } from '../lib/token-estimator.js';
 import { NO_PROGRESS_ROUNDS } from '../pipeline/index.js';
 import { promotedBranch, readProjectDocument, readReleasePath } from '../project-config/index.js';
@@ -265,7 +266,9 @@ export async function buildPipelinePreambleStructured(
   // second time. With no step (chat / generic preview) there is no facts
   // block, so just read the branches.
   const step = opts?.step ?? null;
-  const factInputs = step ? await loadProjectFactInputs(projectId) : null;
+  const factInputs = step
+    ? await timedStep('project facts', () => loadProjectFactInputs(projectId))
+    : null;
   const project = factInputs?.branches ?? (await loadProjectBranches(projectId));
   const mandatory = mandatoryPreambleBlocks(step);
   const sections: Array<{ id: PreambleBlockId; body: string }> = [
@@ -289,14 +292,19 @@ export async function buildPipelinePreambleStructured(
   });
   let carried: RunContextSource[] = [];
   if (step && factInputs) {
-    const agreements = await agreementsBlock(projectId, opts?.issueId ?? null);
+    const agreements = await timedStep('agreements', () =>
+      agreementsBlock(projectId, opts?.issueId ?? null),
+    );
     const restated = agreements.view ? restatedRules(agreements.view) : undefined;
     const factsBlock = renderStageFactsText(factInputs, projectId, step, restated);
     if (factsBlock) sections.push({ id: 'forge-facts', body: factsBlock });
     // after the facts: the map depends on the issue, so the shared cacheable prefix stays whole
     if (agreements.body) sections.push({ id: 'working-agreements', body: agreements.body });
     // the run's Tier-0 map, ranked by what this project's agents called (ISS-1251)
-    sections.push({ id: 'door-map', body: await runDoorMap(projectId) });
+    sections.push({
+      id: 'door-map',
+      body: await timedStep('door map', () => runDoorMap(projectId)),
+    });
     carried = carriedIn(
       `${factsBlock}\n\n${agreements.body ?? ''}`,
       factInputs.alwaysInjectFacts,

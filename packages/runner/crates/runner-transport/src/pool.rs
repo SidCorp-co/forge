@@ -92,7 +92,8 @@ pub enum Refusal {
     /// retried. Carries the word core used (`run_paused`, `run_not_running`,
     /// `run_not_accepting_work`) and core's sentence.
     RunNotAccepting(&'static str, String),
-    Unknown(String),
+    /// A word this build does not know (`prepare_over_bound`, ISS-1650), with core's sentence.
+    Unknown(String, String),
 }
 
 impl Refusal {
@@ -117,7 +118,7 @@ impl Refusal {
                 };
                 Self::RunNotAccepting(word, detail.unwrap_or_default().to_string())
             }
-            other => Self::Unknown(other.to_string()),
+            other => Self::Unknown(other.to_string(), detail.unwrap_or_default().to_string()),
         }
     }
 
@@ -136,7 +137,7 @@ impl Refusal {
             Self::CheckoutUnbound(_) => "checkout_unbound",
             Self::ReleaseLabelMissing => "release_label_missing",
             Self::RunNotAccepting(word, _) => word,
-            Self::Unknown(raw) => raw,
+            Self::Unknown(raw, _) => raw,
         }
     }
 
@@ -152,6 +153,7 @@ impl Refusal {
             Self::RunNotAccepting(word, detail) if !detail.is_empty() => {
                 format!("{word}: {detail}")
             }
+            Self::Unknown(raw, detail) if !detail.is_empty() => format!("{raw}: {detail}"),
             other => other.as_str().to_string(),
         }
     }
@@ -409,6 +411,21 @@ mod refused_claim_tests {
         assert_eq!(
             Refusal::of(refused.reason.as_deref().unwrap(), None).as_str(),
             "run_paused"
+        );
+    }
+
+    #[test]
+    fn a_prepare_past_cores_bound_reads_back_with_what_was_slow() {
+        let body = r#"{"status":409,"detail":"job j was not prepared within its 10000 ms bound. Slowest steps: door map 9800 ms, still running.","error":{"code":"POOL_PREPARE_OVER_BOUND"}}"#;
+        let refused = refused_claim(body).expect("a POOL_ code is a claim refusal");
+        let refusal = Refusal::of(
+            refused.reason.as_deref().unwrap(),
+            refused.detail.as_deref(),
+        );
+        assert_eq!(refusal.as_str(), "prepare_over_bound");
+        assert_eq!(
+            refusal.describe(),
+            "prepare_over_bound: job j was not prepared within its 10000 ms bound. Slowest steps: door map 9800 ms, still running."
         );
     }
 }

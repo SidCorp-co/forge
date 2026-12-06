@@ -20,6 +20,7 @@ import { db } from '../db/client.js';
 import { devices, issues, jobs, runners } from '../db/schema.js';
 import { activeIssuePrefix } from '../issues/index.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
+import { timedStep } from '../lib/step-clock.js';
 import { atLeastVersion, CLAIM_MIN_RUNNER } from '../runners/index.js';
 import { ensureAgentSessionForJob } from './agent-session-link.js';
 import { loadDispatchHeader } from './dispatch-header.js';
@@ -171,7 +172,10 @@ export async function prepareClaimedJob(args: {
     throw new Error(checkoutUnboundMessage(job.projectId, args.deviceId, runner.id));
   }
 
-  const resume = finalizeResumeForDevice(await resolveResumePolicy({ job }), args.deviceId);
+  const resume = finalizeResumeForDevice(
+    await timedStep('resume', () => resolveResumePolicy({ job })),
+    args.deviceId,
+  );
 
   const [issueRow, issuePrefix] = await Promise.all([
     job.issueId
@@ -179,31 +183,36 @@ export async function prepareClaimedJob(args: {
       : Promise.resolve([]),
     activeIssuePrefix(job.projectId),
   ]);
-  const built = await buildJobSystemPrompt({
-    projectId: job.projectId,
-    issueId: job.issueId,
-    step: job.type,
-    policy: args.policy,
-    subject: `prepare refused job ${job.id}`,
-  });
+  const built = await timedStep('system prompt', () =>
+    buildJobSystemPrompt({
+      projectId: job.projectId,
+      issueId: job.issueId,
+      step: job.type,
+      policy: args.policy,
+      subject: `prepare refused job ${job.id}`,
+    }),
+  );
   const { systemPrompt, deniedTools } = built;
 
-  const brief = await promptStringFor(job, resume, systemPrompt);
+  const brief = await timedStep('job prompt', () => promptStringFor(job, resume, systemPrompt));
   // a steward job acts as the project's steward account, whose token is minted now, at the claim
   const promptString =
     job.type === 'steward' && brief
-      ? `${brief}\n\n${await jobsPorts().stewardJobCredential(job)}`
+      ? `${brief}\n\n${await timedStep('steward token', () => jobsPorts().stewardJobCredential(job))}`
       : brief;
   const { model, revision, status, from, profile, qa } = args.policy;
   const issueKey =
     issueRow[0]?.issSeq == null ? null : formatIssueRef(issuePrefix, issueRow[0].issSeq);
-  await db.update(jobs).set({ modelUsed: model }).where(eq(jobs.id, job.id));
-
-  const agentSessionId = await ensureAgentSessionForJob(
-    { ...job, runnerId: runner.id, deviceId: args.deviceId },
-    { repoPath, resume: resume.record },
-  );
-  await recordSessionContext(agentSessionId, built);
+  // the writes come last, as one step: past the prepare's bound none of them starts
+  const agentSessionId = await timedStep('session', async () => {
+    await db.update(jobs).set({ modelUsed: model }).where(eq(jobs.id, job.id));
+    const id = await ensureAgentSessionForJob(
+      { ...job, runnerId: runner.id, deviceId: args.deviceId },
+      { repoPath, resume: resume.record },
+    );
+    await recordSessionContext(id, built);
+    return id;
+  });
   jobsPorts().jobContext.recordCarried(
     {
       projectId: job.projectId,

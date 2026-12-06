@@ -25,6 +25,8 @@ export const POOL_CLAIM_REFUSAL_CODES = [
 	"POOL_CHECKOUT_UNBOUND",
 	/** A steward job whose steward account cannot be given a token for it: the reason is in the detail (ISS-972). */
 	"POOL_STEWARD_CANNOT_ACT",
+	/** A prepare that did not finish within core's bound, under the box's wait; the detail names each step's time (ISS-1650). */
+	"POOL_PREPARE_OVER_BOUND",
 ] as const;
 
 export type PoolClaimRefusalCode = (typeof POOL_CLAIM_REFUSAL_CODES)[number];
@@ -91,4 +93,5 @@ export const DEVICE_REFUSAL_STATUSES = {
 	POOL_RUN_PAUSED: 409,
 	POOL_RUN_NOT_RUNNING: 409,
 	POOL_STEWARD_CANNOT_ACT: 409,
+	POOL_PREPARE_OVER_BOUND: 409,
 } as const satisfies RefusalStatuses<DeviceRefusalCode>;
