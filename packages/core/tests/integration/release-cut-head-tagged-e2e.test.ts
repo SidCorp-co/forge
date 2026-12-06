@@ -83,6 +83,24 @@ describe('the cut door refuses a head the previous release already tagged (ISS-1
     expect(await batchRuns()).toBe(1);
   });
 
+  // ISS-1629: the release MR merged first, so production serves the merge commit the previous release
+  // shipped (its finish commit), which is past the commit its tag names. A cut then claimed the named
+  // issues into a new draft and said nothing, leaving the shipped release with an empty roster.
+  it('refuses by name a head the previous release already shipped, naming the way on (merge first, cut after)', async () => {
+    await db.execute(
+      sql`UPDATE pipeline_runs SET metadata = jsonb_set(metadata, '{finish,commit}', ${JSON.stringify(PAST)}::jsonb) WHERE project_id = ${projectId}`,
+    );
+    head = { branch: 'main', sha: PAST };
+    const r = await cut();
+
+    expect(r.status, JSON.stringify(r.body)).toBe(409);
+    const refusal = JSON.stringify(r.body);
+    expect(refusal).toContain('RELEASE_HEAD_ALREADY_SHIPPED');
+    expect(refusal).toContain('0.0.9');
+    expect(refusal).toContain('shipped-in-records');
+    expect(await batchRuns()).toBe(1);
+  });
+
   it('cuts where the head is past the tag', async () => {
     head = { branch: 'main', sha: PAST };
     const r = await cut();
