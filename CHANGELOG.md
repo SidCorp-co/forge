@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.945] - 2026-12-06
+
+Room agents answer in user terms, reach masters by case, and post cards
+
+### Fixed
+
+- **An aborted release shows why.** Its state read now carries the abort reason and who aborted, or says none was recorded. A cut whose head the previous release already tagged is refused at the door, naming the tag.
+
 ## [0.4.0-dev.944] - 2026-12-05
 
 Room agents answer in their thread, follow reply guards, file feedback, and post cards
