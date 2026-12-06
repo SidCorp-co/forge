@@ -9,6 +9,19 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.955] - 2026-12-06
+
+Owner question rounds go to the project thread, not a direct message
+
+### Changed
+
+- **VISION is shorter.** `docs/VISION.md` now gives each principle its name and one sentence, and drops the Why section, loop mechanics, release marks, decision list and costs table.
+
+### Fixed
+
+- **A master stuck on Login expired is now reported.** Its turn reads as an auth refusal in packages/runner/crates/runner-daemon/src/master_limit.rs:classify, so core raises its one runner-auth alarm instead of staying silent.
+- **A question round asked of a project's owner goes to its thread of the shared operations room, not his direct message.** packages/core/src/assistant/chat-room/question-destination.ts refuses a private owner round by name.
+
 ## [0.4.0-dev.954] - 2026-12-06
 
 Owner DM stays out of rooms, shipped-head cuts refused, VISION trimmed to intent
