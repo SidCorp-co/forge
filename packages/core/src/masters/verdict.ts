@@ -407,9 +407,7 @@ export function nudgeDue(facts: MasterJudged, passOpen: boolean): { due: boolean
  * Every placement is a fresh session: a pass reads its brief from Forge's records and no earlier
  * conversation, so the history one pane accumulates is never re-read by the next (REQ-122 BC-3).
  */
-function resumeOf(_facts: MasterJudged): string | null {
-  return null;
-}
+const resumeOf = (_facts: MasterJudged): null => null;
 
 function placeVerdict(facts: MasterJudged, model: MasterPassModel): MasterVerdict {
   if (!workWaits(facts)) {
