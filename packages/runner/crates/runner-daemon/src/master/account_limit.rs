@@ -14,6 +14,21 @@ pub(crate) fn account_record(
     master_limit::newest_record(&tail, now_unix)
 }
 
+/// Whether the pane this daemon placed at `placed_at_ms` has met the tool error that says its
+/// `forge` server is not connected (ISS-1639). A pane this daemon did not place has no placement to
+/// read since, so it says nothing rather than read a record an earlier pane wrote.
+pub(crate) fn mcp_lost_record(
+    transcript: Option<&std::path::Path>,
+    placed_at_ms: Option<i64>,
+    now_ms: i64,
+) -> Option<runner_transport::master_verdict::McpLost> {
+    let tail = master_limit::read_tail(transcript?)?;
+    let (detail, at, millis) = master_limit::forge_lost_since(&tail, placed_at_ms? / 1000)?;
+    let ago_ms = u64::try_from(now_ms.saturating_sub(at.saturating_mul(1000) + i64::from(millis)))
+        .unwrap_or(0);
+    Some(runner_transport::master_verdict::McpLost { detail, ago_ms })
+}
+
 pub(crate) async fn report_account_limit(
     client: &CoreClient,
     said: &[master_limit::Decisive],

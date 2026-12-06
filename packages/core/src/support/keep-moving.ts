@@ -19,7 +19,12 @@ import {
   resumeHeldJob,
 } from '../jobs/index.js';
 import { isRefusal } from '../lib/refusal.js';
-import { readMasterOwedNow, readMasterStanding } from '../masters/index.js';
+import {
+  readMasterOwedNow,
+  readMasterStanding,
+  readStandDown,
+  standDownSaid,
+} from '../masters/index.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
 import { caseAct } from './case-act.js';
 import { keepMovingTitle } from './keep-moving-title.js';
@@ -90,6 +95,16 @@ async function ask(
 }
 
 async function replaceDriver(project: { id: string; slug: string }): Promise<OpsOutcome<unknown>> {
+  // an owner's stand-down is refused by name before anything is woken or queued: the box places none
+  // while it stands, so a wake would leave an empty run behind and the work no nearer a driver
+  const down = await readStandDown(project.id);
+  if (down) {
+    return no(
+      'SUPPORT_MOVE_STOOD_DOWN',
+      '/do',
+      `${project.slug}'s master is ${standDownSaid(down)}, so none is placed and no run was queued. Nothing was done. Put the choice to the project's decider with support.case_say waiting on the owner`,
+    );
+  }
   const standing = await readMasterStanding(project.id);
   if (standing.state !== 'none' && standing.state !== 'silent') {
     return no(

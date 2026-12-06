@@ -300,6 +300,111 @@ pub(crate) fn newest_wire(
     })
 }
 
+/// The error Claude Code answers every call to a server that dropped after it connected, and
+/// never reconnects in that process. Mirrors the room lane's `FORGE_NOT_CONNECTED`.
+const FORGE_NOT_CONNECTED: &str = "MCP server \"forge\" is not connected";
+
+/// The tool error that said `forge` is not connected, if this `user` record carries one.
+fn forge_not_connected(record: &Value) -> Option<String> {
+    if record.get("type").and_then(Value::as_str) != Some("user")
+        || record.get("isSidechain").and_then(Value::as_bool) == Some(true)
+    {
+        return None;
+    }
+    let blocks = record.get("message")?.get("content")?.as_array()?;
+    blocks.iter().find_map(|b| {
+        if b.get("type").and_then(Value::as_str) != Some("tool_result")
+            || b.get("is_error").and_then(Value::as_bool) != Some(true)
+        {
+            return None;
+        }
+        let text = match b.get("content")? {
+            Value::String(s) => s.clone(),
+            Value::Array(parts) => parts
+                .iter()
+                .filter_map(|p| p.get("text").and_then(Value::as_str))
+                .collect::<Vec<_>>()
+                .join(" "),
+            _ => return None,
+        };
+        text.contains(FORGE_NOT_CONNECTED)
+            .then(|| clamp_detail(&text, Reason::Auth))
+    })
+}
+
+/// The newest record written at or after `since_unix` (the pane's placement) whose tool error says
+/// the pane's `forge` server is not connected: its text and when it was written, Unix seconds with
+/// milliseconds. A server that dropped never reconnects inside that pane, so one such record since
+/// the placement is the pane's state; a record before it belongs to a pane that is gone.
+pub(crate) fn forge_lost_since(tail: &str, since_unix: i64) -> Option<(String, i64, u32)> {
+    tail.lines().rev().find_map(|line| {
+        let record = serde_json::from_str::<Value>(line).ok()?;
+        let detail = forge_not_connected(&record)?;
+        let ts = record.get("timestamp").and_then(Value::as_str)?;
+        let at = unix_seconds(ts)?;
+        (at >= since_unix).then(|| (detail, at, subsecond_millis(ts)))
+    })
+}
+
+/// What the assistant records of `tail` dated at or after `opened_at` billed, once per message id
+/// (each content block is a record of its own and repeats its message's usage), the master's own
+/// messages only: a subagent's are its own run's. `None` where nothing was billed.
+pub(crate) fn tokens_since(
+    tail: &str,
+    opened_at: i64,
+) -> Option<runner_transport::master::PassTokens> {
+    let mut by_message: std::collections::HashMap<String, [u64; 4]> =
+        std::collections::HashMap::new();
+    for line in tail.lines() {
+        let Ok(record) = serde_json::from_str::<Value>(line) else {
+            continue;
+        };
+        if record.get("type").and_then(Value::as_str) != Some("assistant")
+            || record.get("isSidechain").and_then(Value::as_bool) == Some(true)
+        {
+            continue;
+        }
+        let Some(at) = record
+            .get("timestamp")
+            .and_then(Value::as_str)
+            .and_then(unix_seconds)
+        else {
+            continue;
+        };
+        if at < opened_at {
+            continue;
+        }
+        let Some(message) = record.get("message") else {
+            continue;
+        };
+        let (Some(id), Some(usage)) = (
+            message.get("id").and_then(Value::as_str),
+            message.get("usage"),
+        ) else {
+            continue;
+        };
+        let n = |k: &str| usage.get(k).and_then(Value::as_u64).unwrap_or(0);
+        by_message.insert(
+            id.to_string(),
+            [
+                n("input_tokens"),
+                n("output_tokens"),
+                n("cache_read_input_tokens"),
+                n("cache_creation_input_tokens"),
+            ],
+        );
+    }
+    let total = by_message.values().fold([0u64; 4], |t, u| {
+        [t[0] + u[0], t[1] + u[1], t[2] + u[2], t[3] + u[3]]
+    });
+    (total.iter().sum::<u64>() > 0).then_some(runner_transport::master::PassTokens {
+        input: total[0],
+        output: total[1],
+        cache_read: total[2],
+        cache_creation: total[3],
+    })
+}
+
 fn unix_seconds(ts: &str) -> Option<i64> {
     let bytes = ts.as_bytes();
     if bytes.len() < 20
@@ -432,6 +537,76 @@ mod tests {
         assert_eq!(
             newest_wire(&[d], now),
             Some(LimitRecord::Worked { ago_seconds: 60 })
+        );
+    }
+
+    /// ISS-1639: a pane whose `forge` server dropped answers every call with one tool error and never
+    /// reconnects in that process, so one such record since the placement is the pane's state.
+    #[test]
+    fn a_forge_not_connected_tool_error_since_the_placement_is_a_lost_server() {
+        let lost = r#"{"type":"user","timestamp":"2026-12-06T11:00:00.500Z","message":{"content":[{"type":"tool_result","is_error":true,"content":"MCP server \"forge\" is not connected"}]}}"#;
+        let placed = unix_seconds("2026-12-06T10:00:00Z").unwrap();
+        let (detail, at, millis) = forge_lost_since(lost, placed).expect("the error reads");
+        assert!(detail.contains("is not connected"));
+        assert_eq!(at, unix_seconds("2026-12-06T11:00:00Z").unwrap());
+        assert_eq!(millis, 500);
+        // the same record written before the pane was placed belongs to a pane that is gone
+        let later = unix_seconds("2026-12-06T11:30:00Z").unwrap();
+        assert_eq!(forge_lost_since(lost, later), None);
+        // a reply that merely quotes the words, or a different server, or a call that worked, is not it
+        for quiet in [
+            r#"{"type":"assistant","timestamp":"2026-12-06T11:00:00Z","message":{"content":[{"type":"text","text":"MCP server \"forge\" is not connected"}]}}"#,
+            r#"{"type":"user","timestamp":"2026-12-06T11:00:00Z","message":{"content":[{"type":"tool_result","is_error":true,"content":"MCP server \"sentry\" is not connected"}]}}"#,
+            r#"{"type":"user","timestamp":"2026-12-06T11:00:00Z","message":{"content":[{"type":"tool_result","content":"MCP server \"forge\" is not connected"}]}}"#,
+            r#"{"type":"user","isSidechain":true,"timestamp":"2026-12-06T11:00:00Z","message":{"content":[{"type":"tool_result","is_error":true,"content":"MCP server \"forge\" is not connected"}]}}"#,
+        ] {
+            assert_eq!(forge_lost_since(quiet, placed), None, "{quiet}");
+        }
+    }
+
+    /// ISS-1639: a pass's tokens are the assistant messages since it opened, each counted once however
+    /// many records repeat its usage, and a subagent's messages are not the master's.
+    #[test]
+    fn tokens_are_counted_once_per_message_since_the_pass_opened() {
+        let rec = |at: &str, id: &str, sidechain: bool, i: u64, o: u64, cr: u64, cc: u64| {
+            format!(
+                r#"{{"type":"assistant","isSidechain":{sidechain},"timestamp":"{at}","message":{{"id":"{id}","usage":{{"input_tokens":{i},"output_tokens":{o},"cache_read_input_tokens":{cr},"cache_creation_input_tokens":{cc}}}}}}}"#
+            )
+        };
+        let tail = [
+            rec(
+                "2026-12-06T09:00:00Z",
+                "before",
+                false,
+                9_000,
+                9_000,
+                9_000,
+                9_000,
+            ),
+            rec("2026-12-06T10:00:01Z", "a", false, 10, 20, 300, 40),
+            rec("2026-12-06T10:00:02Z", "a", false, 10, 20, 300, 40),
+            rec("2026-12-06T10:00:03Z", "b", false, 1, 2, 3, 4),
+            rec(
+                "2026-12-06T10:00:04Z",
+                "child",
+                true,
+                5_000,
+                5_000,
+                5_000,
+                5_000,
+            ),
+        ]
+        .join("\n");
+        let opened = unix_seconds("2026-12-06T10:00:00Z").unwrap();
+        let t = tokens_since(&tail, opened).expect("billed");
+        assert_eq!(
+            (t.input, t.output, t.cache_read, t.cache_creation),
+            (11, 22, 303, 44)
+        );
+        assert_eq!(tokens_since("", opened), None);
+        assert_eq!(
+            tokens_since(&tail, unix_seconds("2026-12-06T11:00:00Z").unwrap()),
+            None
         );
     }
 }

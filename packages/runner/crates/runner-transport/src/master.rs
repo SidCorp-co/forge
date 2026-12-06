@@ -129,6 +129,20 @@ pub struct PassHooks {
 pub struct PassRecord {
     pub worked: bool,
     pub refusal: Option<PassRefusal>,
+    /// What the turn used, once per message the account billed; left out where
+    /// the conversation could not be read (ISS-1639).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tokens: Option<PassTokens>,
+}
+
+/// A pass's tokens as its conversation's own assistant records count them.
+#[derive(Debug, Clone, Copy, Default, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PassTokens {
+    pub input: u64,
+    pub output: u64,
+    pub cache_read: u64,
+    pub cache_creation: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -282,6 +296,25 @@ pub async fn report_pane(client: &CoreClient, session_id: &str, pane: &PaneFacts
     Ok(())
 }
 
+/// Tell core the owner stood the project's master down (`Some((by, why))`) or lifted it (`None`), the
+/// moment the box records it (ISS-1639): core holds the fact, so it never reads the project's driver
+/// as gone. A core that predates the route answers 404, which the caller says and goes on from.
+pub async fn report_standing(
+    client: &CoreClient,
+    project_id: &str,
+    down: Option<(&str, &str)>,
+) -> Result<()> {
+    let body = match down {
+        Some((by, why)) => {
+            serde_json::json!({ "op": "down", "projectId": project_id, "by": by, "why": why })
+        }
+        None => serde_json::json!({ "op": "up", "projectId": project_id }),
+    };
+    let req = client.post("/api/devices/me/master-standing").json(&body);
+    status::send_within(req, "master-standing", CALL_DEADLINE).await?;
+    Ok(())
+}
+
 pub async fn report_limit(
     client: &CoreClient,
     reason: &str,
@@ -386,6 +419,7 @@ mod tests {
                     reason: "usage_limit",
                     detail: "limit".into(),
                 }),
+                tokens: None,
             },
         };
         assert_eq!(

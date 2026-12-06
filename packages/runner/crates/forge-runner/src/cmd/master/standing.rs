@@ -89,6 +89,30 @@ answers.",
     )
 }
 
+/// Tell core what was just recorded here. The ledger is the box's own record and already holds it, so
+/// a core that cannot be reached is said once and the box's sweep carries the same fact on its next
+/// verdict (`standDown`), which is how core learned it before this route existed.
+async fn tell_core(ctx: &Ctx, project_id: &str, down: Option<(&str, &str)>) {
+    let told = async {
+        let cfg = Config::load()?;
+        let (Some(core_url), Some(token)) =
+            (ctx.resolve_core_url(&cfg), cred_store::load_device_token()?)
+        else {
+            anyhow::bail!("this box is not logged in");
+        };
+        runner_transport::master::report_standing(
+            &CoreClient::new(core_url, token),
+            project_id,
+            down,
+        )
+        .await
+        .map_err(anyhow::Error::from)
+    };
+    if let Err(e) = told.await {
+        println!("Core was not told ({e}); it learns the stand-down from this box's next sweep.");
+    }
+}
+
 pub(crate) async fn stand_down(ctx: &Ctx, a: StandDownArgs, why: &str) -> anyhow::Result<()> {
     let led = open_ledger()?;
     let project_id = project_for_slug(ctx, &led, &a.slug).await?;
@@ -96,6 +120,7 @@ pub(crate) async fn stand_down(ctx: &Ctx, a: StandDownArgs, why: &str) -> anyhow
     let by = whoami();
 
     led.stand_down_master(&project_id, &a.slug, &by, why)?;
+    tell_core(ctx, &project_id, Some((&by, why))).await;
     println!(
         "{} is stood down: this box places no master for it and nudges none, on every sweep and \
 across restarts, until `forge-runner master stand-up {}`.",
@@ -173,6 +198,7 @@ pub(crate) async fn stand_up(ctx: &Ctx, a: StandUpArgs, why: &str) -> anyhow::Re
         led.forget_master_conversation(&project_id)?;
     }
     let lifted = led.stand_up_master(&project_id, &whoami(), why)?;
+    tell_core(ctx, &project_id, None).await;
     if lifted {
         println!(
             "{} is stood up. It is placed again on the same terms as any other project — \

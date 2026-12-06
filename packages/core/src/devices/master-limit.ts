@@ -9,6 +9,7 @@ import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { type RunnerLimitReason, runners } from '../db/schema.js';
 import { clearRunnerLimit, type RunnerLimit, stampRunnerLimit } from '../runners/index.js';
+import { openLoginFailures, wakeFailedLogins } from './master-failures.js';
 
 interface MasterLimitReport {
   reason: RunnerLimitReason;
@@ -74,6 +75,9 @@ export async function recordMasterLimit(
   const runner = await anyRunnerOfDevice(deviceId);
   if (!runner) return null;
   await stampRunnerLimit(runner.id, runner.projectId, masterRefusalLimit(report, new Date()));
+  // an expired login fails every master this box holds: each is a row, so the wake after the
+  // re-login names the ones that failed (ISS-1639); the runner's auth alarm already told the owner
+  if (report.reason === 'auth') await openLoginFailures(deviceId, report.detail);
   return { runnerId: runner.id };
 }
 
@@ -85,6 +89,8 @@ export async function clearMasterLimit(deviceId: string): Promise<{ runnerId: st
   const runner = await anyRunnerOfDevice(deviceId);
   if (!runner) return null;
   await clearRunnerLimit(runner.id, runner.projectId);
+  // the login is back: wake the masters whose login failed, and no other (ISS-1639)
+  await wakeFailedLogins(deviceId);
   return { runnerId: runner.id };
 }
 

@@ -49,6 +49,7 @@ describe('the room agent is taught to read the live work, act first and speak as
       'SUPPORT_MOVE_CREDENTIAL',
       'SUPPORT_MOVE_MASTER_SERVES',
       'SUPPORT_MOVE_NOTHING_ADMISSIBLE',
+      'SUPPORT_MOVE_STOOD_DOWN',
       'SUPPORT_MOVE_NO_BOX',
       'SUPPORT_MOVE_JOB_NOT_HELD',
       'SUPPORT_MOVE_RUN_IS_RELEASE',
@@ -58,6 +59,18 @@ describe('the room agent is taught to read the live work, act first and speak as
     ]) {
       expect(move, said).toContain(said);
     }
+  });
+
+  it('guide and card: a stood-down project is told to nobody and never given replace_master (ISS-1639)', () => {
+    for (const said of [
+      'master.liveness` reads `stood_down`',
+      'tell nobody in a room about it, raise no alarm, and never call support.keep_moving { do: replace_master } for it',
+    ])
+      expect(prose, said).toContain(said);
+    expect(JSON.stringify(SYSTEM_ACT_CARDS.keep_moving)).toContain(
+      'never where the master reads stood_down',
+    );
+    expect(STALL_FIRST.stood_down).toContain('refused by name while it is stood down');
   });
 
   it('every kind of stall names the first act to make', () => {

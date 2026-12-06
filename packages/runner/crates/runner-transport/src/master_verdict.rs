@@ -17,6 +17,11 @@ pub struct Facts {
     pub terminal: bool,
     /// `proceed`, `stood_down` or `unreadable`.
     pub standing: &'static str,
+    /// Who stood the master down, why and how long ago, while `standing` is
+    /// `stood_down`; left out otherwise, so a core that predates it is not
+    /// sent a key it refuses (ISS-1639).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stand_down: Option<StandDown>,
     /// `absent` or `alive`.
     pub pane: &'static str,
     /// `current`, `stale` or `unknown`; `None` where no pane is up or it was
@@ -40,6 +45,29 @@ pub struct Facts {
     /// key it refuses (ISS-859).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub arrival: Option<Arrival>,
+    /// The tool error that said the pane's `forge` server is not connected,
+    /// read off its conversation since the pane was placed; left out where none
+    /// was read (ISS-1639).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mcp_lost: Option<McpLost>,
+}
+
+/// The open stand-down episode as the ledger holds it.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct StandDown {
+    pub by: String,
+    /// `None` for an episode recorded with no reason.
+    pub why: Option<String>,
+    pub ago_seconds: u64,
+}
+
+/// A pane whose `forge` server dropped: what its tool error said, and when.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct McpLost {
+    pub detail: String,
+    pub ago_ms: u64,
 }
 
 /// What a box heard from a pane it placed; whether that is dead on arrival is core's.

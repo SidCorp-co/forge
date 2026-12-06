@@ -12,6 +12,12 @@ export {
 export { assertDeviceBoundToProject } from './device-project.js';
 export { readDialogsAnswered, readRunGate } from './gate-report.js';
 export { OCCUPYING } from './load.js';
+export {
+  clearMasterFailures,
+  masterFailureStands,
+  openMasterFailure,
+  tellStandingMasterFailures,
+} from './master-failures.js';
 export { reapDeadMasterHolds, reapSilentMasters } from './master-reaper.js';
 export {
   ensureMasterSession,

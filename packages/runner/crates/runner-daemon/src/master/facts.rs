@@ -40,6 +40,18 @@ pub(crate) fn standing_wire(read: &StandingRead) -> &'static str {
     }
 }
 
+/// The open stand-down episode in the words core keeps it in: who, why, and how long ago.
+pub(crate) fn stand_down_wire(read: &StandingRead, now_unix: i64) -> Option<wire::StandDown> {
+    match read {
+        StandingRead::Known(Some(s)) if s.stands() => Some(wire::StandDown {
+            by: s.stood_down_by.clone(),
+            why: s.why.clone(),
+            ago_seconds: u64::try_from(now_unix.saturating_sub(s.stood_down_at)).unwrap_or(0),
+        }),
+        _ => None,
+    }
+}
+
 impl Capability {
     pub(crate) fn wire(&self) -> &'static str {
         match self {
@@ -374,6 +386,7 @@ pub(crate) fn facts_of(
         restarting: seen.restarting.clone(),
         terminal: resident::host_available(),
         standing: standing_wire(&seen.standing),
+        stand_down: stand_down_wire(&seen.standing, master_limit::now_unix()),
         pane: if seen.pane_alive { "alive" } else { "absent" },
         capability: seen.adopted.as_ref().map(|a| a.capability.wire()),
         servers_readable: seen.servers.as_ref().map(std::result::Result::is_ok),
@@ -393,6 +406,7 @@ pub(crate) fn facts_of(
         limit,
         nudge,
         arrival: None,
+        mcp_lost: None,
     }
 }
 
@@ -439,5 +453,40 @@ mod tests {
             "other"
         );
         assert_eq!(limit_facts(None, None, None, now).hooks, "unheard");
+    }
+
+    fn standing(up: Option<i64>) -> MasterStanding {
+        MasterStanding {
+            episode: 1,
+            project_id: "p".into(),
+            slug: "epod".into(),
+            stood_down_at: T0,
+            stood_down_by: "chuongld".into(),
+            why: Some("four writes are outstanding".into()),
+            stood_up_at: up,
+            stood_up_by: None,
+            stood_up_why: None,
+            told_at: None,
+        }
+    }
+
+    /// ISS-1639: a replacement asked of a stood-down project is refused naming who, why and since
+    /// when, so the box says it with every verdict it asks for while the episode stands, and says
+    /// nothing once it is lifted, unread, or never recorded.
+    #[test]
+    fn the_open_stand_down_is_sent_with_who_why_and_how_long_ago() {
+        let open = StandingRead::Known(Some(standing(None)));
+        let sent = stand_down_wire(&open, T0 + 90).expect("an open episode is sent");
+        assert_eq!(sent.by, "chuongld");
+        assert_eq!(sent.why.as_deref(), Some("four writes are outstanding"));
+        assert_eq!(sent.ago_seconds, 90);
+        assert_eq!(standing_wire(&open), "stood_down");
+        for quiet in [
+            StandingRead::Known(Some(standing(Some(T0 + 10)))),
+            StandingRead::Known(None),
+            StandingRead::Unreadable("no ledger".into()),
+        ] {
+            assert_eq!(stand_down_wire(&quiet, T0 + 90), None);
+        }
     }
 }

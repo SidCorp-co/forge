@@ -14,7 +14,7 @@ import { readProjectSentryIssues, sentryReadTargets } from '../integrations/sent
 import { listUnlandedWork } from '../issues/index.js';
 import { listHeldJobs } from '../jobs/index.js';
 import { isRefusal } from '../lib/refusal.js';
-import { readMasterOwedNow, readMasterStanding } from '../masters/index.js';
+import { readMasterOwedNow, readMasterStanding, readStandDown } from '../masters/index.js';
 import { readDeployment } from './ability-acts.js';
 import { grantsOf, supportConfigOf } from './grants.js';
 import { supportLive } from './live-ports.js';
@@ -27,7 +27,7 @@ import { stallsOf } from './stall.js';
 import type { RoomRow } from './store.js';
 
 /** How the project's driver reads to a person: it runs, waits for work, is blocked on someone, or is gone. */
-const LIVENESS: Readonly<Record<MasterState, 'running' | 'idle' | 'blocked' | 'gone'>> = {
+const LIVENESS: Readonly<Record<MasterState, 'running' | 'idle' | 'blocked' | 'gone' | 'stood_down'>> = {
   in_pass: 'running',
   busy: 'running',
   runs_out: 'running',
@@ -75,8 +75,14 @@ async function driverPart(projectId: string, now: Date) {
     }),
     (err: unknown) => ({ unread: whyOf(err) }),
   );
+  // an owner's stand-down is why nothing drives the work: it reads stood_down, never gone, so no
+  // room agent alarms anyone or asks for a replacement (ISS-1639)
+  const down = standing.state === 'none' || standing.state === 'silent' || standing.state === 'idle'
+    ? await readStandDown(projectId)
+    : null;
   return {
-    liveness: LIVENESS[standing.state],
+    liveness: down ? ('stood_down' as const) : LIVENESS[standing.state],
+    standDown: down ? { by: down.by, since: down.at, why: down.why } : null,
     state: standing.state,
     since: standing.since,
     minutes: minutesSince(standing.since, now),

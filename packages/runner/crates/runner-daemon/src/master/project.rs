@@ -136,18 +136,21 @@ fn facts_for(
         reported.as_ref(),
         agent_activity::now_ms(),
     );
+    let transcript = seen.pane_alive.then(|| {
+        reported
+            .as_ref()
+            .and_then(|a| a.transcript.clone())
+            .map(std::path::PathBuf::from)
+            .or_else(|| {
+                seen.stored_conversation
+                    .as_deref()
+                    .and_then(|c| conversation_transcript(&resolved.repo_path, c))
+            })
+    });
+    let transcript = transcript.flatten();
     let arrival = seen
         .pane_alive
         .then(|| {
-            let transcript = reported
-                .as_ref()
-                .and_then(|a| a.transcript.clone())
-                .map(std::path::PathBuf::from)
-                .or_else(|| {
-                    seen.stored_conversation
-                        .as_deref()
-                        .and_then(|c| conversation_transcript(&resolved.repo_path, c))
-                });
             arrival_facts(
                 masters,
                 activity,
@@ -158,8 +161,19 @@ fn facts_for(
             )
         })
         .flatten();
+    let mcp_lost = seen
+        .pane_alive
+        .then(|| {
+            mcp_lost_record(
+                transcript.as_deref(),
+                masters.placed_at_ms(&runner.project_id),
+                agent_activity::now_ms(),
+            )
+        })
+        .flatten();
     wire::Facts {
         arrival,
+        mcp_lost,
         ..facts_of(seen, work, judged, idle, limit, nudge, &resolved.repo_path)
     }
 }

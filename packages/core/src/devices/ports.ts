@@ -115,6 +115,19 @@ interface DevicesPorts {
   boxDemand(executor: Pick<Tx, 'execute'>, deviceId: string): Promise<BoxDemandRow[]>;
   /** A heartbeat stored the device's box health: allocate its waiting boxes and reconcile what it holds. */
   boxHealthBeat(deviceId: string): Promise<void>;
+  /** Wake the masters placed for the project, as an arriving issue does (ISS-1639: after a re-login). */
+  wakeMasters(projectId: string): Promise<unknown>;
+  /** Tell the project's owner of a failure, once per `entityId` while it stands (ISS-1639). */
+  tellOwner(notice: {
+    projectId: string;
+    entityId: string;
+    reason: string;
+    title: string;
+    summary: string;
+    nextStep: string;
+  }): Promise<void>;
+  /** The failure `entityId` named ended: its notice reads resolved. */
+  untellOwner(entityId: string): Promise<unknown>;
 }
 
 /** One box the slot rule reads: who asked, what mode, where it stands, and when it was told to start. */

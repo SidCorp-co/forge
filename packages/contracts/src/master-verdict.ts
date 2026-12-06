@@ -86,6 +86,20 @@ export const masterFactsSchema = z.strictObject({
 	terminal: z.boolean(),
 	/** The owner's stand-down as the box ledger records it. */
 	standing: z.enum(["proceed", "stood_down", "unreadable"]),
+	/**
+	 * Who stood the project's master down, why, and how long ago, as the box ledger holds the open
+	 * episode (ISS-1639): set only while `standing` is `stood_down`, so core can name it where a
+	 * replacement is asked for. `why` is null for an episode recorded with none. Absent from a box
+	 * that predates it.
+	 */
+	standDown: z
+		.strictObject({
+			by: text,
+			why: z.string().trim().max(TEXT_MAX).nullable(),
+			agoSeconds: age,
+		})
+		.nullable()
+		.optional(),
 	pane: z.enum(["absent", "alive"]),
 	/** Whether this box can hear the pane: null where no pane is up, or the box did not register it (stood down, standing unread, restarting, runner not taking work). */
 	capability: z.enum(["current", "stale", "unknown"]).nullable(),
@@ -186,6 +200,16 @@ export const masterFactsSchema = z.strictObject({
 		})
 		.nullable()
 		.optional(),
+	/**
+	 * The tool error that said the pane's `forge` server is not connected (ISS-1639), read off its
+	 * conversation after the pane was placed: a server that dropped never reconnects in that process,
+	 * so one such error is the pane's state. `agoMs` since it was written. Null where none was read
+	 * or no pane is up; absent from a box that predates it.
+	 */
+	mcpLost: z
+		.strictObject({ detail: text, agoMs: ageMs })
+		.nullable()
+		.optional(),
 });
 export type MasterFacts = z.infer<typeof masterFactsSchema>;
 
@@ -195,7 +219,7 @@ export const masterVerdictRequestSchema = z.strictObject({
 	facts: masterFactsSchema,
 });
 export const MASTER_VERDICT_SHAPE =
-	"{ projectId: uuid, runnerId: uuid (the runner row being swept), facts: { restarting, terminal, standing, pane, capability, serversReadable, work, conversation, placement, holding, turn, idle, limit, nudge, arrival? } } — see @forge/contracts/master-verdict masterFactsSchema";
+	"{ projectId: uuid, runnerId: uuid (the runner row being swept), facts: { restarting, terminal, standing, pane, capability, serversReadable, work, conversation, placement, holding, turn, idle, limit, nudge, arrival?, standDown?, mcpLost? } } — see @forge/contracts/master-verdict masterFactsSchema";
 
 /** Why no pane is placed, none ended and none nudged. */
 export const MASTER_WITHHOLD_REASONS = [

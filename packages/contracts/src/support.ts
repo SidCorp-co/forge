@@ -2190,6 +2190,8 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_MOVE_MASTER_SERVES",
 	/** No work waits on a master, so none is placed or woken (ISS-1516). */
 	"SUPPORT_MOVE_NOTHING_ADMISSIBLE",
+	/** The project's owner stood its master down, so none is placed and no run is queued (ISS-1639). */
+	"SUPPORT_MOVE_STOOD_DOWN",
 	/** No box of the project heard the wake, so nothing was woken (ISS-1516). */
 	"SUPPORT_MOVE_NO_BOX",
 	/** The hand-over carries a credential, which is never sent in chat (ISS-1516). */
@@ -2524,6 +2526,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_SHEET_NOT_READ: 409,
 	SUPPORT_MOVE_MASTER_SERVES: 409,
 	SUPPORT_MOVE_NOTHING_ADMISSIBLE: 409,
+	SUPPORT_MOVE_STOOD_DOWN: 409,
 	SUPPORT_MOVE_NO_BOX: 503,
 	SUPPORT_MOVE_CREDENTIAL: 400,
 	SUPPORT_MOVE_JOB_UNKNOWN: 404,

@@ -17,11 +17,14 @@ import {
   type MasterVerdictAnswer,
   masterVerdictRequestSchema,
 } from '@forge/contracts/master-verdict';
+import { masterStandingRequestSchema, MASTER_STANDING_SHAPE } from '@forge/contracts/master-failure';
 import { Hono } from 'hono';
 import { refused } from '../lib/refusal.js';
 import { type DeviceVars, requireDevice } from '../middleware/require-device.js';
 import { strictBody } from '../middleware/zod-validator.js';
 import { requiresNoPermission } from '../permissions/index.js';
+import { reportStandDown, reportStandUp } from './stand-down.js';
+import { assertDeviceBoundToProject } from '../devices/index.js';
 import {
   declareMasterSession,
   judgeMaster,
@@ -137,5 +140,26 @@ deviceMasterRoutes.post(
       facts: body.facts,
     });
     return c.json(answer satisfies MasterVerdictAnswer);
+  },
+);
+
+// the owner's stand-down and stand-up, told by the box the moment it records them (ISS-1639): core
+// reads the stand-down as a fact it holds, so the stall reader, the system read and a replacement
+// asked of the project all say stood down and not that the driver is gone
+deviceMasterRoutes.post(
+  '/me/master-standing',
+  requireDevice(),
+  BOX_OWN,
+  strictBody(masterStandingRequestSchema, MASTER_STANDING_SHAPE),
+  async (c) => {
+    const body = c.req.valid('json');
+    const deviceId = c.get('device').id;
+    await assertDeviceBoundToProject(deviceId, body.projectId);
+    if (body.op === 'down') {
+      await reportStandDown({ deviceId, projectId: body.projectId, by: body.by, why: body.why });
+    } else {
+      await reportStandUp({ deviceId, projectId: body.projectId });
+    }
+    return c.json({ projectId: body.projectId, op: body.op });
   },
 );

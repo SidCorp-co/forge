@@ -9,7 +9,12 @@ import { SUPPORT_STALL_MINUTES } from '@forge/contracts/support-system';
 import { casesOwedMaster } from '../cases/index.js';
 import { listHeldJobs } from '../jobs/index.js';
 import { logger } from '../lib/logger.js';
-import { readMasterOwedNow, readMasterStanding } from '../masters/index.js';
+import {
+  readMasterOwedNow,
+  readMasterStanding,
+  readStandDown,
+  standDownSaid,
+} from '../masters/index.js';
 import { isKeepMovingTitle } from './keep-moving-title.js';
 import { supportLive } from './live-ports.js';
 import { NEVER_NAME_THE_HAND } from './room-voice.js';
@@ -19,6 +24,7 @@ export const STALL_KINDS = [
   'driver_idle',
   'driver_blocked',
   'driver_gone',
+  'stood_down',
   'run_stuck',
   'case_unanswered',
   'job_held',
@@ -33,6 +39,8 @@ export const STALL_FIRST: Readonly<Record<StallKind, string>> = {
     'what it waits on is a person: put a short choice with your recommendation to the project’s decider (support.case_say waiting on the owner, with options, then support.ask_owner for that case), never leave it unasked',
   driver_gone:
     'support.keep_moving { do: replace_master } while work waits; it refuses by name where none does',
+  stood_down:
+    'put the choice to the project’s decider as a short choice with your recommendation (support.case_say waiting on the owner, with options, then support.ask_owner for that case): stand the master up, or leave the work waiting; support.keep_moving { do: replace_master } is refused by name while it is stood down',
   run_stuck:
     'support.keep_moving { do: nudge, text } naming the work that stands still; where a job is listed beside it, support.keep_moving { do: redispatch, job, message } sends that run again (refused by name for a release, or a run that reads working)',
   case_unanswered: 'support.keep_moving { do: nudge, text } repeating what is still needed',
@@ -65,6 +73,9 @@ function standing(
   return minutes >= SUPPORT_STALL_MINUTES ? [{ kind, since, minutes, what, first }] : [];
 }
 
+/** The states a stand-down explains: no driver runs, or one left undriven stands idle. */
+const STOOD_DOWN_STATES: ReadonlySet<string> = new Set(['none', 'silent', 'idle']);
+
 const driverKind = {
   idle: 'driver_idle',
   waiting_person: 'driver_blocked',
@@ -96,16 +107,23 @@ export async function stallsOf(projectId: string, now: Date = new Date()): Promi
   };
   await part('driver', async () => {
     const standingNow = await readMasterStanding(projectId);
-    const kind = driverKind[standingNow.state as keyof typeof driverKind];
+    // an owner's stand-down is the cause where no driver runs, and not a driver that went missing
+    // (ISS-1639): none is placed until it is lifted, so no act of the room's places one
+    const down = STOOD_DOWN_STATES.has(standingNow.state) ? await readStandDown(projectId) : null;
+    const kind = down ? 'stood_down' : driverKind[standingNow.state as keyof typeof driverKind];
     if (!kind) return [];
     // work waits on a driver only where core counts some admissible or owed to it
     const { work } = await readMasterOwedNow(projectId);
     if (work.admissible + work.owed === 0) return [];
+    const waiting = `${work.admissible} items ready to take and ${work.owed} owed an act`;
     return standing(
       kind,
-      standingNow.since ?? standingNow.lastPass?.endedAt ?? null,
-      `${work.admissible} items ready to take and ${work.owed} owed an act`,
+      down ? down.at : (standingNow.since ?? standingNow.lastPass?.endedAt ?? null),
+      down ? `${waiting}, and the project’s master is stood down` : waiting,
       now,
+      down
+        ? `${STALL_FIRST.stood_down}; it was ${standDownSaid(down)}`
+        : STALL_FIRST[kind as StallKind],
     );
   });
   await part('runs', async () => {

@@ -144,6 +144,18 @@ export const MASTER_PANE_DOINGS = [
 ] as const;
 export type MasterPaneDoing = (typeof MASTER_PANE_DOINGS)[number];
 
+const TOKENS_MAX = 1_000_000_000_000;
+const tokenCount = z.number().int().min(0).max(TOKENS_MAX);
+
+/** What a pass's turn used, as its conversation's own assistant records count it. */
+export const masterPassTokensSchema = z.strictObject({
+	input: tokenCount,
+	output: tokenCount,
+	cacheRead: tokenCount,
+	cacheCreation: tokenCount,
+});
+export type MasterPassTokens = z.infer<typeof masterPassTokensSchema>;
+
 /** What the box holds about one open pass, for core to judge whether and how it ended. */
 export const masterPassFactsSchema = z.strictObject({
 	openedBy: z.enum(MASTER_PASS_OPENERS),
@@ -169,6 +181,8 @@ export const masterPassFactsSchema = z.strictObject({
 	record: z.strictObject({
 		worked: z.boolean(),
 		refusal: masterPassRefusalSchema.nullable(),
+		/** The tokens the account billed the turn, once per message (ISS-1639); absent from a box that predates it. */
+		tokens: masterPassTokensSchema.optional(),
 	}),
 });
 export type MasterPassFacts = z.infer<typeof masterPassFactsSchema>;

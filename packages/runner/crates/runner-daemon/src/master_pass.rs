@@ -89,6 +89,7 @@ pub(crate) fn pass_facts(
                 .refusal
                 .clone()
                 .map(|(reason, detail)| master_api::PassRefusal { reason, detail }),
+            tokens: turn.tokens,
         },
     }
 }
@@ -196,6 +197,8 @@ pub(crate) struct TurnRecord {
     pub worked: bool,
     /// The newest refusal the account wrote at or after the pass opened.
     pub refusal: Option<(&'static str, String)>,
+    /// What the turn billed, counted from the same records (ISS-1639); `None` where none was.
+    pub tokens: Option<master_api::PassTokens>,
 }
 
 /// Every decisive record in `tail` dated at or after `opened_at`, folded into
@@ -219,6 +222,7 @@ pub(crate) fn turn_since(tail: &str, opened_at: i64, now_unix: i64) -> TurnRecor
             _ => {}
         }
     }
+    turn.tokens = crate::master_limit::tokens_since(tail, opened_at);
     turn
 }
 
@@ -320,6 +324,7 @@ async fn settle_unrecorded(
         record: master_api::PassRecord {
             worked: false,
             refusal: None,
+            tokens: None,
         },
     };
     master_api::settle_pass(client, session_id, pass_id, &facts).await

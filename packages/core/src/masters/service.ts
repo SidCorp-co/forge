@@ -51,6 +51,9 @@ import {
   slotsUndeclaredRefusal,
 } from './rules.js';
 import { paneFromFacts, storedPane } from './state.js';
+import { noteMasterHealth } from './health.js';
+import { recordStandDown } from './stand-down.js';
+import { recordPassCost } from './token-meter.js';
 import { judged, masterVerdict, type OutdatedHold, outdatedHold } from './verdict.js';
 
 type Refused = { ok: false; refusals: MasterRefusal[] };
@@ -214,6 +217,7 @@ export async function settleMasterPass(args: {
     const closed = row && (await readClosedPass(tx, { sessionId: master.id, passId: row.id }));
     if (!closed)
       throw new Error(`settleMasterPass: pass ${args.passId} was read open and closed nothing`);
+    await recordPassCost(tx, args.passId, args.facts.record.tokens);
     await pushProjectNow(tx, master.projectId, 'master');
     return { ok: true, settled: { pass: closed, because: end.because } };
   });
@@ -373,6 +377,23 @@ export async function judgeMaster(args: {
   if (master && verdict.act === 'keep') {
     await recordOutdated(master.id, master.outdated, outdatedHold(facts));
   }
+  await recordStandDown({
+    deviceId: args.deviceId,
+    projectId: args.projectId,
+    standing: facts.standing,
+    standDown: facts.standDown,
+  });
+  await noteMasterHealth({
+    deviceId: args.deviceId,
+    projectId: args.projectId,
+    masterId: master?.id ?? null,
+    facts,
+    record: {
+      runnerStatus: runner.status,
+      exclusive: isExclusive(runner.capabilities),
+      archivedAt: runner.archivedAt?.toISOString() ?? null,
+    },
+  });
   return { verdict, work };
 }
 

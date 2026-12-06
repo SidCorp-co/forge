@@ -4544,6 +4544,13 @@
       "when": 1844553600000,
       "tag": "0713_a_live_criterion_is_a_watch_on_the_issue",
       "breakpoints": true
+    },
+    {
+      "idx": 714,
+      "version": "7",
+      "when": 1844640000000,
+      "tag": "0714_a_master_failure_is_told_once_and_a_pass_has_its_cost",
+      "breakpoints": true
     }
   ]
 }
