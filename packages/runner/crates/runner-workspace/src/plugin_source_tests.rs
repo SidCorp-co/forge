@@ -307,3 +307,33 @@ fn a_pane_is_refused_when_the_checkout_no_longer_holds_its_plugin() {
     assert!(err.starts_with("[PLUGIN_CHECKOUT_GONE]"), "{err}");
     assert!(err.contains("no pane is started"), "{err}");
 }
+
+#[test]
+fn a_master_turns_off_the_plugins_nothing_on_the_box_uses_and_keeps_the_ones_its_work_needs() {
+    let s = Scratch::new();
+    let claude = s.0.join("claude");
+    write(
+        &claude.join("plugins").join("installed_plugins.json"),
+        r#"{"version":2,"plugins":{"claude-for-nonprofits@marketplace":[],"forge-codemap@forge":[],"typescript-lsp@official":[]}}"#,
+    );
+    write(
+        &claude.join("settings.json"),
+        r#"{"enabledPlugins":{"shopify@x":true,"forge-codemap@forge":true,"claude-docs@y":true}}"#,
+    );
+    let base = PluginLaunch {
+        dirs: vec![],
+        disabled: vec!["forge@forge-local".to_string()],
+    };
+    let master = master_launch_from(base.clone(), Some(&claude));
+    assert_eq!(
+        master.disabled,
+        vec![
+            "claude-docs@y",
+            "claude-for-nonprofits@marketplace",
+            "forge@forge-local",
+            "shopify@x"
+        ]
+    );
+    // a pane that is not a master is not touched, and no config dir leaves the launch as it was
+    assert_eq!(master_launch_from(base.clone(), None), base);
+}

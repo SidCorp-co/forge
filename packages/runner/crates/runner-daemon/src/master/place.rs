@@ -238,8 +238,10 @@ async fn start_session(
     mcp_config: Option<&std::path::Path>,
 ) -> std::result::Result<resident::Placed, String> {
     let name = t.seen.pane_name.as_str();
-    let plugins = runner_workspace::plugin_source::pane_launch()
+    let plugins = runner_workspace::plugin_source::master_launch()
         .map_err(|why| format!("could not start {name}: {why}"))?;
+    let env = runner_workspace::bg_session::resident::master_load_env(env);
+    let env = env.as_slice();
     let brief = brief_for(t, carry, mcp_config, true);
     let work = || work_held(&t.resolved.repo_path, carry.conversation, carry.inherited);
     let place = resident::Place {

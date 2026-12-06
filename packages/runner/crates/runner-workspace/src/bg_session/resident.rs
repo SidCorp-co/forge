@@ -138,6 +138,27 @@ pub async fn deliver_when_up(session_id: &str, text: &str, priority: Priority) -
     }
 }
 
+/// Settings env that keeps a master's fixed load small (ISS-1633): `ENABLE_TOOL_SEARCH` defers
+/// every MCP tool behind a search so only the ones the pass calls are loaded, and the account's
+/// claude.ai connectors (a store, documents, mail, meetings) are not attached to a pane that
+/// serves one project through the servers that project declares in its own MCP config.
+pub const MASTER_LOAD_ENV: &[(&str, &str)] = &[
+    ("ENABLE_TOOL_SEARCH", "true"),
+    ("ENABLE_CLAUDEAI_MCP_SERVERS", "false"),
+];
+
+/// `env` with [`MASTER_LOAD_ENV`] added where the project's own environment does not already
+/// name the variable: a value the project set is the project's.
+pub fn master_load_env(env: &[(String, String)]) -> Vec<(String, String)> {
+    let mut out = env.to_vec();
+    for (k, v) in MASTER_LOAD_ENV {
+        if !out.iter().any(|(name, _)| name == k) {
+            out.push(((*k).to_string(), (*v).to_string()));
+        }
+    }
+    out
+}
+
 /// What a master is placed with.
 pub struct Place<'a> {
     pub name: &'a str,
@@ -257,4 +278,23 @@ pub fn launch_identity(
     argv.extend(plugins_off.iter().map(|p| format!("off:{p}")));
     argv.push(format!("crossSessionInbound:{}", "accept"));
     argv
+}
+
+#[cfg(test)]
+mod load_env_tests {
+    use super::*;
+
+    #[test]
+    fn a_master_defers_its_tools_and_drops_account_connectors_unless_the_project_set_them() {
+        let own = vec![("ENABLE_TOOL_SEARCH".to_string(), "auto".to_string())];
+        let got = master_load_env(&own);
+        assert!(got.contains(&("ENABLE_TOOL_SEARCH".to_string(), "auto".to_string())));
+        assert!(!got.contains(&("ENABLE_TOOL_SEARCH".to_string(), "true".to_string())));
+        assert!(got.contains(&(
+            "ENABLE_CLAUDEAI_MCP_SERVERS".to_string(),
+            "false".to_string()
+        )));
+        let empty = master_load_env(&[]);
+        assert_eq!(empty.len(), MASTER_LOAD_ENV.len());
+    }
 }

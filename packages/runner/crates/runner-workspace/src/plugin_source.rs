@@ -361,6 +361,36 @@ pub fn pane_launch() -> Result<PluginLaunch, String> {
     )
 }
 
+/// Plugins no master here uses: nonprofit-sector tooling and the store, document and meeting
+/// connectors that ride in with an account's plugin set. A master turns them off so their tool
+/// and skill lists are not part of its fixed load (ISS-1633); every plugin a project's work
+/// needs (forge, codemap, the LSPs, the project's own) is absent from this list and stays on.
+pub const MASTER_UNUSED_PLUGINS: &[&str] = &[
+    "claude-for-nonprofits",
+    "shopify",
+    "shopify-ai-toolkit",
+    "claude-docs",
+    "hyperframes",
+];
+
+/// `launch` with the registered plugins named in [`MASTER_UNUSED_PLUGINS`] turned off too:
+/// what a master pane takes, where `pane_launch` is what every pane takes.
+pub fn master_launch_from(mut launch: PluginLaunch, claude_dir: Option<&Path>) -> PluginLaunch {
+    if let Some(dir) = claude_dir {
+        launch
+            .disabled
+            .extend(registered_ids(dir, MASTER_UNUSED_PLUGINS));
+        launch.disabled.sort();
+        launch.disabled.dedup();
+    }
+    launch
+}
+
+/// The launch a master pane this daemon spawns takes now.
+pub fn master_launch() -> Result<PluginLaunch, String> {
+    pane_launch().map(|l| master_launch_from(l, crate::plugin_sync::claude_config_dir().as_deref()))
+}
+
 /// One `name@checkout version head` line per plugin `source` serves, for a digest of what a pane
 /// loads: it moves when the checkout's HEAD or a plugin's version does.
 pub fn identity(source: &PluginSource) -> Vec<String> {

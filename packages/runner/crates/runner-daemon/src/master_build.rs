@@ -75,7 +75,8 @@ impl Inputs {
         }) {
             map.insert("hooks".to_string(), digest(hooks.as_bytes()));
         }
-        let mut env: Vec<String> = handed.env.iter().map(|(k, v)| format!("{k}={v}")).collect();
+        let load = runner_workspace::bg_session::resident::master_load_env(handed.env);
+        let mut env: Vec<String> = load.iter().map(|(k, v)| format!("{k}={v}")).collect();
         env.sort();
         map.insert("env".to_string(), digest(env.join("\0").as_bytes()));
         if let Some(servers) = handed.servers {
@@ -90,7 +91,7 @@ impl Inputs {
         }
         let config = runner_workspace::mcp::config::session_path(handed.slug);
         let source = runner_workspace::plugin_source::installed();
-        let launch = runner_workspace::plugin_source::pane_launch();
+        let launch = runner_workspace::plugin_source::master_launch();
         let argv = match &launch {
             Ok(plugins) => runner_workspace::bg_session::resident::launch_identity(
                 Some(&config),
