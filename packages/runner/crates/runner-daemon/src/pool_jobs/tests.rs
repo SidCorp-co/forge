@@ -90,6 +90,9 @@ impl Report for NoReport {
     async fn fail(&self, _job_id: &str, _error: &str) -> Result<bool> {
         unreachable!()
     }
+    async fn fail_unprepared(&self, _job_id: &str, _session_id: &str, _error: &str) -> Result<()> {
+        unreachable!("no prepare fails here")
+    }
     async fn kill_ack(&self, _job_id: &str, _outcome: &str) -> Result<()> {
         unreachable!()
     }
@@ -315,6 +318,9 @@ impl Report for Failures {
     async fn fail(&self, job_id: &str, error: &str) -> Result<bool> {
         self.0.lock().unwrap().push((job_id.into(), error.into()));
         Ok(true)
+    }
+    async fn fail_unprepared(&self, _job_id: &str, _session_id: &str, _error: &str) -> Result<()> {
+        unreachable!("no prepare fails here")
     }
     async fn kill_ack(&self, _job_id: &str, _outcome: &str) -> Result<()> {
         Ok(())

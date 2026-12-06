@@ -83,6 +83,9 @@ impl Report for ScriptedCore {
         self.log.lock().unwrap().push(format!("fail {job_id}"));
         Ok(true)
     }
+    async fn fail_unprepared(&self, _job_id: &str, _session_id: &str, _error: &str) -> Result<()> {
+        unreachable!("no prepare fails here")
+    }
     async fn kill_ack(&self, job_id: &str, outcome: &str) -> Result<()> {
         let held = match &self.registry {
             Some(r) => format!(" (holding {})", r.count()),

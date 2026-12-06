@@ -10,12 +10,22 @@ pub(crate) type Seen = Arc<Mutex<Vec<(String, String)>>>;
 
 /// A core answering each request with the status and JSON body `answer` gives for its path.
 pub(crate) async fn fake_core(answer: fn(&str) -> (u16, &'static str)) -> (CoreClient, Seen) {
+    fake_core_silent_on(None, answer).await
+}
+
+/// [`fake_core`], recording but never answering a request whose path starts with `silent`: a core
+/// that took the call and never replied.
+pub(crate) async fn fake_core_silent_on(
+    silent: Option<&'static str>,
+    answer: fn(&str) -> (u16, &'static str),
+) -> (CoreClient, Seen) {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let seen: Seen = Arc::new(Mutex::new(Vec::new()));
     let log = seen.clone();
     tokio::spawn(async move {
+        let mut unanswered = Vec::new();
         while let Ok((mut sock, _)) = listener.accept().await {
             let mut buf = Vec::new();
             let mut chunk = [0u8; 4096];
@@ -42,6 +52,10 @@ pub(crate) async fn fake_core(answer: fn(&str) -> (u16, &'static str)) -> (CoreC
                         break;
                     }
                 }
+            }
+            if silent.is_some_and(|s| path.starts_with(s)) {
+                unanswered.push(sock);
+                continue;
             }
             let (status, reply) = answer(&path);
             let head = format!(

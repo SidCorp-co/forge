@@ -21,6 +21,9 @@ mod cancel;
 pub use cancel::*;
 mod pane_end;
 pub use pane_end::*;
+mod prepare_retry;
+use prepare_retry::{prepare_counted, Next};
+pub use prepare_retry::{PrepareFailures, PREPARE_ATTEMPTS, PREPARE_BACKOFF_MS};
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -65,6 +68,10 @@ pub enum Took {
     /// Every claimable job retries an attempt whose pane still stands on this box, so none is
     /// taken until that pane has ended (ISS-1351).
     EarlierAttemptRuns(String),
+    /// Every claimable job waits out the backoff after a prepare that failed (ISS-1651).
+    PrepareWaiting(String),
+    /// The job's prepares are spent, and it was failed to core by name, or will be told again.
+    PrepareGaveUp(String),
 }
 
 /// The four boundaries a claim crosses: the pool it reads, the terminal a
@@ -285,6 +292,15 @@ async fn claimable_entry(
     let Some(first) = entries.first().map(|e| e.job_id.clone()) else {
         return Err(Took::NothingClaimable);
     };
+    let now = now_ms();
+    registry.prepares.forget_stale(now);
+    let entries: Vec<PoolEntry> = entries
+        .into_iter()
+        .filter(|e| registry.prepares.next(&e.job_id, now) != Next::Wait)
+        .collect();
+    if entries.is_empty() {
+        return Err(Took::PrepareWaiting(first));
+    }
     first_not_behind_a_running_attempt(ports.panes, registry, entries)
         .await
         .ok_or(Took::EarlierAttemptRuns(first))
@@ -316,7 +332,8 @@ pub async fn take_one(
         return Took::NoMasterSession(entry.job_id);
     };
 
-    let prepared = match prepare(pool_ports, &entry.job_id, session_id, project_id).await {
+    let counted = prepare_counted(ports, registry, &entry.job_id, session_id, project_id);
+    let prepared = match counted.await {
         Ok(prepared) => prepared,
         Err(not_taken) => return not_taken,
     };

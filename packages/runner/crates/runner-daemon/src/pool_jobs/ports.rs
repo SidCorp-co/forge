@@ -84,6 +84,9 @@ pub trait Report: Send + Sync {
     async fn progress(&self, job_id: &str, runtime_state: Option<&str>) -> Result<Standing>;
     /// `Ok(false)` means core has answered that the job is no longer this box's.
     async fn fail(&self, job_id: &str, error: &str) -> Result<bool>;
+    /// That this box could not prepare a queued job within its bounded attempts (ISS-1651), naming
+    /// the master session they asked under. An `Err` carries core's refusal, by code and sentence.
+    async fn fail_unprepared(&self, job_id: &str, session_id: &str, error: &str) -> Result<()>;
     /// That the job's process is over by this box's hand (`killed`) or was never here
     /// (`not_found`), answering a `job.cancel`. An `Err` is an ack core did not take.
     async fn kill_ack(&self, job_id: &str, outcome: &str) -> Result<()>;
@@ -221,6 +224,10 @@ impl Report for CoreReport<'_> {
             Err(e) if events::is_disowned(&e) => Ok(false),
             Err(e) => Err(e),
         }
+    }
+
+    async fn fail_unprepared(&self, job_id: &str, session_id: &str, error: &str) -> Result<()> {
+        lifecycle::fail_unprepared(self.client, job_id, session_id, error).await
     }
 
     async fn kill_ack(&self, job_id: &str, outcome: &str) -> Result<()> {

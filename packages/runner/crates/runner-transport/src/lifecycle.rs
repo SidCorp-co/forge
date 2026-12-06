@@ -36,6 +36,20 @@ pub async fn fail_with_salvage(
     send(client, &path, body).await
 }
 
+/// Fail a queued job this box could not prepare (ISS-1651): the same `/fail` door, naming the master
+/// session its prepares asked under, which is what lets core take a failure for a job never
+/// dispatched to this box. A refusal comes back with core's code and sentence.
+pub async fn fail_unprepared(
+    client: &CoreClient,
+    job_id: &str,
+    session_id: &str,
+    error: &str,
+) -> Result<()> {
+    let path = format!("/api/jobs/{job_id}/fail");
+    let body = serde_json::json!({ "error": error, "prepare": { "sessionId": session_id } });
+    send(client, &path, body).await
+}
+
 /// ISS-785 — answer a `job.cancel` frame with the real outcome (`"killed"` or
 /// `"not_found"`). Core's kill-before-reap gate treats `not_found` as
 /// positive confirmation the job is safe to fail-and-retry (no process exists

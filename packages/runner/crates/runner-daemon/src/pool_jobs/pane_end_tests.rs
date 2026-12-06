@@ -94,6 +94,9 @@ impl Report for Core {
             .push(format!("fail {job_id}: {error}"));
         Ok(true)
     }
+    async fn fail_unprepared(&self, _job_id: &str, _session_id: &str, _error: &str) -> Result<()> {
+        unreachable!("no prepare fails here")
+    }
     async fn kill_ack(&self, job_id: &str, outcome: &str) -> Result<()> {
         self.log
             .lock()

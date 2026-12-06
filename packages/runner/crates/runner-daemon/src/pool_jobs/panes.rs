@@ -83,6 +83,8 @@ pub struct JobPanes {
     /// the process each pane runs, the job panes no slot holds, and the panes waiting to idle
     /// (ISS-1351).
     pub(crate) reads: Mutex<PaneReads>,
+    /// The failed prepares of each job, which bound how often it is asked for again (ISS-1651).
+    pub prepares: PrepareFailures,
 }
 
 impl Default for JobPanes {
@@ -100,6 +102,7 @@ impl JobPanes {
             unsessioned: Mutex::new(std::collections::HashSet::new()),
             projects: Mutex::new(HashMap::new()),
             reads: Mutex::new(PaneReads::default()),
+            prepares: PrepareFailures::default(),
         }
     }
 
