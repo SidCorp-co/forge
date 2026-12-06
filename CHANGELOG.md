@@ -9,6 +9,18 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.961] - 2026-12-06
+
+Room agents answer plainly, release cuts survive landings, and pool prepares stop piling up
+
+### Fixed
+
+- **A master is woken only on work it can act on, and an unchanged board sends nothing.** A proposed triage it cannot accept and a rule awaiting its owner's spec card are not its work.
+- **A master is no longer woken on a board nothing changed on.** Only a nudge that started no turn is retried, a bounded while; a CI result wakes the master, and what it last saw survives a restart.
+- **A landing during a release cut no longer aborts it.** The roster is taken at the head the cut builds, the range is checked before the push, and an untagged version left behind is taken by the next cut.
+- **A job a box cannot prepare is failed by name, not asked for forever.** The box tries three times with growing waits, then tells Forge why; an abandoned prepare leaves no hold, session or token behind.
+- **The technical channel never falls back to the owner's direct message.** Raises, asks, morning reminders, login-failure notices and masters' needs without a project thread, or naming a direct message beside the shared room, are refused by name.
+
 ## [0.4.0-dev.960] - 2026-12-06
 
 Release and steward jobs start again on busy projects

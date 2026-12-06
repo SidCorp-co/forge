@@ -1,1 +1,0 @@
-**The technical channel never falls back to the owner's direct message.** Raises, asks, morning reminders, login-failure notices and masters' needs without a project thread, or naming a direct message beside the shared room, are refused by name.
