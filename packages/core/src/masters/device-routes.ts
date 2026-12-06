@@ -73,6 +73,7 @@ deviceMasterRoutes.post(
         verb: body.verb,
         issueKey: body.issueKey ?? null,
         trigger: body.trigger ?? 'nudge',
+        model: body.model ?? null,
       });
       if (!opened.ok) return refused(c, opened.refusals, 'MASTER_REFUSED');
       return c.json({ pass: opened.pass } satisfies MasterPassResponse, 201);

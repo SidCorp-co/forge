@@ -5,6 +5,9 @@ use super::*;
 /// stand-down its project has just come out of.
 pub(crate) struct Carryover<'a> {
     pub(crate) conversation: Option<&'a str>,
+    /// The tier core says this session starts on: `small` runs on the small model, anything else
+    /// on the box's default.
+    pub(crate) model: Option<&'a str>,
     pub(crate) inherited: &'a [InheritedRun],
     /// Set only for a pane placed after a stand-down was lifted, so a resumed
     /// conversation is not told merely that it is master again (ISS-1118), and
@@ -252,6 +255,7 @@ async fn start_session(
         plugin_dirs: &plugins.dirs,
         plugins_off: &plugins.disabled,
         resume: carry.conversation,
+        model: runner_workspace::bg_session::resident::model_for_tier(carry.model),
         brief: &brief,
         work: &work,
     };

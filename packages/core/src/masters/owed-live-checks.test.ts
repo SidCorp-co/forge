@@ -142,7 +142,7 @@ function judged(liveChecks: number, over: Partial<MasterJudged> = {}): MasterJud
     holding: { kind: 'nothing' },
     turn: { kind: 'ended' },
     idle: {
-      noWorkForSeconds: 0,
+      noWorkForSeconds: null,
       pane: { doing: 'idle', lastEvent: 'stop', lastEventAgoSeconds: 0 },
       children: { total: 0, unfinished: [], lastClosedAgoSeconds: null },
     },

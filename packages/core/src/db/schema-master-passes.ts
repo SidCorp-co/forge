@@ -5,6 +5,7 @@ import {
   type MasterPassRefusal,
   type MasterPassSkip,
 } from '@forge/contracts/master-standing';
+import { MASTER_PASS_MODELS } from '@forge/contracts/master-verdict';
 import { sql } from 'drizzle-orm';
 import {
   check,
@@ -41,6 +42,8 @@ export const masterPasses = pgTable(
     parked: text('parked').array().notNull().default(sql`ARRAY[]::text[]`),
     refusal: jsonb('refusal').$type<MasterPassRefusal>(),
     closeReason: text('close_reason', { enum: MASTER_PASS_CLOSE_REASONS }),
+    // the tier the pass's session was started on (REQ-122 BC-5); null where the box did not say
+    model: text('model', { enum: MASTER_PASS_MODELS }),
   },
   (t) => ({
     oneOpenPerSessionUq: uniqueIndex('master_passes_one_open_uq')
@@ -51,6 +54,10 @@ export const masterPasses = pgTable(
     verbChk: check(
       'master_passes_verb_chk',
       sql`${t.verb} IN (${sql.raw(MASTER_VERBS.map((v) => `'${v}'`).join(', '))})`,
+    ),
+    modelChk: check(
+      'master_passes_model_chk',
+      sql`${t.model} IS NULL OR ${t.model} IN (${sql.raw(MASTER_PASS_MODELS.map((v) => `'${v}'`).join(', '))})`,
     ),
     triggerChk: check(
       'master_passes_trigger_chk',

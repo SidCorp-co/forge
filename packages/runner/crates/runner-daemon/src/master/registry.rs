@@ -7,6 +7,9 @@ pub struct Masters(pub(crate) Arc<Mutex<Registry>>);
 #[derive(Default)]
 pub(crate) struct Registry {
     pub(crate) live: HashMap<String, MasterState>,
+    /// The tier each project's master session was started on (`small` or `large`), which its
+    /// passes are recorded under; absent for a session this daemon did not start.
+    pub(crate) models: HashMap<String, String>,
     /// What the last sweep read as this box's projects.
     pub(crate) served: Served,
     /// Why each project's master pane was not placed on the last sweep.
@@ -369,6 +372,25 @@ impl Masters {
     pub(crate) fn last_nudge(&self, project_id: &str) -> Option<Nudge> {
         let reg = self.0.lock().expect("masters poisoned");
         reg.live.get(project_id).and_then(|m| m.last_nudge.clone())
+    }
+
+    /// Record the tier the project's master session was just started on.
+    pub(crate) fn note_model(&self, project_id: &str, model: Option<String>) {
+        let mut reg = self.0.lock().expect("masters poisoned");
+        match model {
+            Some(m) => reg.models.insert(project_id.to_string(), m),
+            None => reg.models.remove(project_id),
+        };
+    }
+
+    /// The tier the project's master session was started on, where this daemon started it.
+    pub(crate) fn model_of(&self, project_id: &str) -> Option<String> {
+        self.0
+            .lock()
+            .expect("masters poisoned")
+            .models
+            .get(project_id)
+            .cloned()
     }
 
     /// Record a nudge core asked for: the work it was about, now, and the

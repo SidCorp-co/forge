@@ -33,6 +33,8 @@ impl Turn<'_> {
 /// How a pane core placed is placed.
 pub(crate) struct Placing {
     pub(crate) resume: Option<String>,
+    /// The tier core says the session starts on.
+    pub(crate) model: Option<String>,
     pub(crate) nudge: bool,
     /// Whether this turn ended a deaf pane to make room for it.
     pub(crate) ended_deaf: bool,
@@ -67,11 +69,13 @@ pub(crate) async fn obey(
         Verdict::Place {
             resume,
             nudge,
+            model,
             because,
         } => {
             tracing::info!("[master] {}: core places its master: {because}", t.slug());
             let placing = Placing {
                 resume,
+                model,
                 nudge,
                 ended_deaf: false,
             };
@@ -81,6 +85,7 @@ pub(crate) async fn obey(
             reason,
             resume,
             nudge,
+            model,
             because,
         } => {
             if let Some(ended_deaf) =
@@ -88,6 +93,7 @@ pub(crate) async fn obey(
             {
                 let placing = Placing {
                     resume,
+                    model,
                     nudge,
                     ended_deaf,
                 };
@@ -334,7 +340,7 @@ async fn end_for_replacement(
     let (masters, project_id, slug) = (t.masters(), t.project_id(), t.slug());
     let name = &t.seen.pane_name;
     match (reason, t.seen.adopted.as_ref()) {
-        ("outdated", _) => {
+        ("outdated" | "pass_ended", _) => {
             if let Err(e) = resident::kill(name).await {
                 if masters.note_outdated(project_id, Some(format!("unkillable: {because}"))) {
                     tracing::error!(
@@ -431,6 +437,7 @@ async fn place(
     let placed_with = Mutex::new(None);
     let carry = Carryover {
         conversation: placing.resume.as_deref(),
+        model: placing.model.as_deref(),
         inherited: &inherited,
         lifted: lifted.as_ref(),
         stood_down_told: &told,
@@ -445,6 +452,9 @@ async fn place(
         deaf,
     };
     let pane = place_pane(t, &session, &carry, placing.ended_deaf, &ports).await;
+    if started.load(std::sync::atomic::Ordering::Relaxed) {
+        t.masters().note_model(project_id, placing.model.clone());
+    }
     let new = matches!(pane, PaneState::ColdStarted | PaneState::Resumed);
     if new && started.load(std::sync::atomic::Ordering::Relaxed) {
         let with = placed_with.lock().expect("placement sink poisoned").take();

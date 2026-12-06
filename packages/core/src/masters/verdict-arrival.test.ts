@@ -62,7 +62,7 @@ describe('dead on arrival: a placed pane that never reported', () => {
 
   it('is ended and placed again once the window has passed, named', () => {
     const v = masterVerdict(unheard(), online);
-    expect(v).toMatchObject({ act: 'replace', reason: 'dead_on_arrival', resume: 'conv-1' });
+    expect(v).toMatchObject({ act: 'replace', reason: 'dead_on_arrival', resume: null });
     expect(v.because).toContain('forge-master-catalog');
   });
 

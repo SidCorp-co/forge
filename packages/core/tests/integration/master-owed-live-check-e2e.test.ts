@@ -175,7 +175,7 @@ describe('ISS-1200: a live verdict owed on the latest shipped release is master 
     expect(owing.verdict).toMatchObject({
       act: 'replace',
       reason: 'outdated',
-      resume: 'conv-1200',
+      resume: null,
       nudge: true,
     });
     expect(owing.work.nudge).toContain('1.48.0');

@@ -380,6 +380,11 @@ pub fn master_launch_from(mut launch: PluginLaunch, claude_dir: Option<&Path>) -
         launch
             .disabled
             .extend(registered_ids(dir, MASTER_UNUSED_PLUGINS));
+        // an account's synced plugins are in no installed list, yet load their servers and skills
+        // into every pane (measured: `claude-for-nonprofits@synced` held 59k deferred tokens)
+        launch
+            .disabled
+            .extend(MASTER_UNUSED_PLUGINS.iter().map(|n| format!("{n}@synced")));
         launch.disabled.sort();
         launch.disabled.dedup();
     }

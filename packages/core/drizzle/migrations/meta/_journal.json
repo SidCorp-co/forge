@@ -4530,6 +4530,13 @@
       "when": 1844380800000,
       "tag": "0711_a_credential_an_agent_needs_is_requested_by_name",
       "breakpoints": true
+    },
+    {
+      "idx": 712,
+      "version": "7",
+      "when": 1844467200000,
+      "tag": "0712_a_master_pass_records_the_model_tier_it_ran_on",
+      "breakpoints": true
     }
   ]
 }

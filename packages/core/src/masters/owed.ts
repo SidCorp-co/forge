@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { contentLanguageName } from '@forge/contracts/content-language';
 import type { MasterMode } from '@forge/contracts/master-mode';
-import type { MasterWork } from '@forge/contracts/master-verdict';
+import type { MasterPassModel, MasterWork } from '@forge/contracts/master-verdict';
 import {
   RELEASE_NAME_WORDS_MAX,
   RELEASE_NOTE_TITLE_WORDS_MAX,
@@ -294,6 +294,23 @@ export function contentLanguageLine(tag: string): string {
 }
 
 /**
+ * The tier a pass on this work runs on (REQ-122 BC-5): `small` where nothing is admissible and
+ * everything owed is a read of state or a triage (a triage, a confirm, a comment, an answer, a
+ * question, an unhandled room message), `large` for code, landing, release and every decision.
+ */
+export function passModel(admissible: Admissible[], owed: Owed): MasterPassModel {
+  const total = count(owed);
+  const reads =
+    owed.triages.length +
+    owed.confirms.length +
+    owed.comments.length +
+    owed.answers.length +
+    owed.questions.length +
+    (owed.unhandledRoomMessages ?? []).length;
+  return admissible.length === 0 && total > 0 && total === reads ? 'small' : 'large';
+}
+
+/**
  * The work a project's master is owed, composed into what a pass is asked about. Under `direct` the
  * pass is told to build rather than dispatch, and a new pane's first brief is told the same, since a
  * pane placed for issues alone is otherwise briefed with no line of core's at all.
@@ -314,6 +331,7 @@ export function masterWork(
     admissible: admissible.length,
     owed: owedCount,
     liveChecks: owed.liveChecks.length,
+    model: passModel(admissible, owed),
     digest: workDigest(admissible, owed, slotWait),
     nudge:
       before === null

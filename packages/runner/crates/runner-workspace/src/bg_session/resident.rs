@@ -159,6 +159,15 @@ pub fn master_load_env(env: &[(String, String)]) -> Vec<(String, String)> {
     out
 }
 
+/// The model a pass on the tier `tier` is started on: the small model for `small`, and the box's
+/// default (none named) for `large` and for a core that names no tier (REQ-122 BC-5).
+pub fn model_for_tier(tier: Option<&str>) -> Option<&'static str> {
+    match tier {
+        Some("small") => Some("haiku"),
+        _ => None,
+    }
+}
+
 /// What a master is placed with.
 pub struct Place<'a> {
     pub name: &'a str,
@@ -170,6 +179,8 @@ pub struct Place<'a> {
     pub plugins_off: &'a [String],
     /// The conversation it continues, where it has one.
     pub resume: Option<&'a str>,
+    /// The `--model` it starts on, or `None` for the box's own default.
+    pub model: Option<&'a str>,
     /// What it is told first: its launch prompt, or the first message of a woken conversation.
     pub brief: &'a str,
     /// What holds its conversation beyond its own turn, read before a tmux pane holding it is
@@ -236,6 +247,7 @@ pub async fn place(p: &Place<'_>) -> Result<Placed, String> {
         mcp_config: p.mcp_config.map(Path::to_path_buf),
         plugin_dirs: p.plugin_dirs.to_vec(),
         prompt: Some(p.brief.to_string()),
+        model: p.model.map(str::to_string),
         // what makes the owner's relayed word the owner's, and a teammate's "approved" nothing (B4)
         append_system_prompt: Some(super::relay::SESSION_AUTHORITY.to_string()),
         ..BgLaunch::default()
@@ -296,5 +308,17 @@ mod load_env_tests {
         )));
         let empty = master_load_env(&[]);
         assert_eq!(empty.len(), MASTER_LOAD_ENV.len());
+    }
+}
+
+#[cfg(test)]
+mod tier_tests {
+    use super::*;
+
+    #[test]
+    fn a_pass_that_only_reads_runs_on_the_small_model_and_every_other_on_the_boxs_default() {
+        assert_eq!(model_for_tier(Some("small")), Some("haiku"));
+        assert_eq!(model_for_tier(Some("large")), None);
+        assert_eq!(model_for_tier(None), None);
     }
 }

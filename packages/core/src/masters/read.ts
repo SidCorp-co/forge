@@ -21,6 +21,7 @@ import type {
   MasterVerb,
   MasterWaitingOn,
 } from '@forge/contracts/master-standing';
+import type { MasterPassModel } from '@forge/contracts/master-verdict';
 import { saidSchema, say, sayEn } from '@forge/contracts/said';
 import { LIVE_SESSION_STATUSES } from '@forge/contracts/session-machine';
 import type { MasterServing } from '@forge/contracts/steward';
@@ -60,6 +61,7 @@ interface PassRow {
   verb: MasterVerb;
   issue_key: string | null;
   trigger: MasterPassTrigger;
+  model?: MasterPassModel | null;
   started_at: string | Date;
   ended_at: string | Date | null;
   dispatched: string[];
@@ -73,7 +75,7 @@ interface PassRow {
   recovers_reason?: MasterPassRecovery['reason'] | null;
 }
 
-export const PASS_COLUMNS = sql`id, master_session_id, verb, issue_key, trigger, started_at, ended_at, dispatched, skipped, parked, refusal, close_reason`;
+export const PASS_COLUMNS = sql`id, master_session_id, verb, issue_key, trigger, model, started_at, ended_at, dispatched, skipped, parked, refusal, close_reason`;
 
 // ISS-276 / FB-87: the account printed 19:30Z and answered at 16:42Z. The first pass that ran after
 // refused passes on the same box is the recovery: the refused passes of this project on that box
@@ -114,6 +116,7 @@ export function openPassOf(row: PassRow): MasterOpenPass {
     startedAt: iso(row.started_at),
     issueKey: row.issue_key,
     trigger: row.trigger,
+    model: row.model ?? null,
   };
 }
 

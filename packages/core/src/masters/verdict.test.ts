@@ -150,26 +150,24 @@ describe('place: no pane is up', () => {
     });
   });
 
-  it('resumes a conversation whose transcript is on the box, and starts cold otherwise', () => {
-    expect(masterVerdict(facts(), online)).toMatchObject({ act: 'place', resume: 'conv-1' });
-    for (const transcript of ['absent', 'unlocatable'] as const) {
+  it('starts every placement as a fresh session, whatever conversation is recorded', () => {
+    expect(masterVerdict(facts(), online)).toMatchObject({
+      act: 'place',
+      resume: null,
+      model: 'large',
+    });
+    for (const transcript of ['present', 'absent', 'unlocatable'] as const) {
       const v = masterVerdict(
         facts({ conversation: { id: 'conv-1', transcript, elsewhere: 'none' } }),
         online,
       );
       expect(v).toMatchObject({ act: 'place', resume: null });
     }
-    expect(
-      masterVerdict(
-        facts({ conversation: { id: null, transcript: 'absent', elsewhere: 'none' } }),
-        online,
-      ),
-    ).toMatchObject({ act: 'place', resume: null });
   });
 });
 
 describe('retire: an idle master', () => {
-  it('retires a master with no work, no job pane and an hour of quiet on every signal', () => {
+  it('retires a master with no work, no job pane and nothing running, the moment its pass has ended', () => {
     const v = masterVerdict(alive({ work: noWork, idle: quietHour }), online);
     expect(v.act).toBe('retire');
     expect(v.because).toContain('all 2 child run(s) it declared are closed');
@@ -177,21 +175,20 @@ describe('retire: an idle master', () => {
 
   it('keeps it for each signal that is not quiet', () => {
     const stays: Partial<MasterJudged>[] = [
-      { idle: { ...quietHour, noWorkForSeconds: HOUR - 1 } },
       { idle: { ...quietHour, noWorkForSeconds: null } },
       { idle: { ...quietHour, children: { ...quietHour.children, unfinished: ['r1'] } } },
       { idle: { ...quietHour, pane: null } },
       { idle: { ...quietHour, pane: { ...quietHour.pane, doing: 'awaiting_children' } } },
-      { idle: { ...quietHour, pane: { ...quietHour.pane, lastEventAgoSeconds: HOUR - 1 } } },
-      {
-        idle: { ...quietHour, children: { ...quietHour.children, lastClosedAgoSeconds: 60 } },
-      },
       { work: { ...noWork, jobPanes: 1 }, idle: quietHour },
       { work: { ...noWork, poolWaits: true }, idle: quietHour },
     ];
     for (const over of stays) {
       expect(masterVerdict(alive({ work: noWork, ...over }), online).act).not.toBe('retire');
     }
+    // a pass still open is not a pass that ended: its pane is not closed under it
+    expect(
+      masterVerdict(alive({ work: noWork, idle: quietHour }), { ...online, passOpen: true }).act,
+    ).not.toBe('retire');
   });
 });
 
@@ -204,9 +201,9 @@ describe('outdated: replace once nothing it holds is working', () => {
     },
   };
 
-  it('replaces, resuming its conversation, and names the runs its successor inherits', () => {
+  it('replaces with a fresh session, and names the runs its successor inherits', () => {
     const v = masterVerdict(alive({ ...outdated, holding: holds([], ['r1 (ISS-1)']) }), online);
-    expect(v).toMatchObject({ act: 'replace', reason: 'outdated', resume: 'conv-1', nudge: true });
+    expect(v).toMatchObject({ act: 'replace', reason: 'outdated', resume: null, nudge: true });
     expect(v.because).toContain('r1 (ISS-1)');
   });
 
@@ -215,20 +212,15 @@ describe('outdated: replace once nothing it holds is working', () => {
       alive({
         ...outdated,
         work: noWork,
-        idle: { ...quietHour, noWorkForSeconds: 0 },
+        idle: { ...quietHour, noWorkForSeconds: null },
         holding: holds(['r2 (ISS-2)'], ['r1']),
         turn: { kind: 'in_turn', what: 'its hooks say a turn is running' },
         conversation: { id: null, transcript: 'absent', elsewhere: 'none' },
       }),
       online,
     );
-    expect(v).toMatchObject({ act: 'keep', nudge: false, drain: false });
-    for (const said of [
-      'no admissible work',
-      'r2 (ISS-2)',
-      'a turn is running',
-      'no conversation recorded',
-    ]) {
+    expect(v).toMatchObject({ act: 'keep', nudge: false, drain: true });
+    for (const said of ['no admissible work', 'r2 (ISS-2)', 'a turn is running']) {
       expect(v.because).toContain(said);
     }
     expect(v.because).not.toContain('r1');
@@ -292,15 +284,6 @@ describe('outdated: kept and driven while it holds runs, draining toward its rep
     expect(v).toMatchObject({ act: 'keep', nudge: true, drain: true });
   });
 
-  it('does not drain a pane whose successor would start cold, since nothing would replace it', () => {
-    const v = masterVerdict(
-      alive({ ...busy, conversation: { id: null, transcript: 'absent', elsewhere: 'none' } }),
-      online,
-    );
-    expect(v).toMatchObject({ act: 'keep', nudge: true, drain: false });
-    expect(v.because).toContain('no conversation recorded');
-  });
-
   it('a current master is never drained', () => {
     expect(masterVerdict(alive({ work: { ...noWork, owed: 1 } }), online)).toMatchObject({
       act: 'keep',
@@ -356,13 +339,13 @@ describe('deaf: a pane the box cannot hear', () => {
     expect(masterVerdict(alive({ capability: 'stale' }), online)).toMatchObject({
       act: 'replace',
       reason: 'deaf',
-      resume: 'conv-1',
+      resume: null,
     });
   });
 
   it('is left with no work, unreadable servers, or its conversation possibly elsewhere', () => {
     for (const over of [
-      { work: noWork },
+      { work: noWork, idle: { ...quietHour, noWorkForSeconds: null } },
       { serversReadable: false },
       {
         conversation: { id: 'c', transcript: 'present' as const, elsewhere: 'unreadable' as const },

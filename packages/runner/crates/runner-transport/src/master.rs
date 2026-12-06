@@ -152,14 +152,18 @@ pub async fn open_pass(
     verb: &str,
     issue_key: Option<&str>,
     trigger: &str,
+    model: Option<&str>,
 ) -> std::result::Result<String, PassError> {
-    let body = serde_json::json!({
+    let mut body = serde_json::json!({
         "op": "open",
         "sessionId": session_id,
         "verb": verb,
         "issueKey": issue_key,
         "trigger": trigger,
     });
+    if let Some(model) = model {
+        body["model"] = model.into();
+    }
     pass_call(client, body).await.map(|r| r.pass.id)
 }
 

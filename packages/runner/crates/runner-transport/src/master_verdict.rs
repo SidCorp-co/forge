@@ -176,6 +176,9 @@ pub enum Verdict {
     Place {
         resume: Option<String>,
         nudge: bool,
+        /// The tier the session starts on: `small` or `large`; absent from a core that names none.
+        #[serde(default)]
+        model: Option<String>,
         because: String,
     },
     /// End the standing pane, then place its successor as `Place` does.
@@ -183,6 +186,8 @@ pub enum Verdict {
         reason: String,
         resume: Option<String>,
         nudge: bool,
+        #[serde(default)]
+        model: Option<String>,
         because: String,
     },
     /// End the pane and close its session: it is idle.
@@ -242,6 +247,21 @@ pub async fn verdict(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_placement_carries_the_tier_core_chose_and_an_older_core_names_none() {
+        let small: Verdict = serde_json::from_str(
+            r#"{"act":"place","resume":null,"nudge":true,"model":"small","because":"x"}"#,
+        )
+        .expect("a placement with a tier decodes");
+        assert!(
+            matches!(small, Verdict::Place { model: Some(m), resume: None, .. } if m == "small")
+        );
+        let older: Verdict =
+            serde_json::from_str(r#"{"act":"place","resume":null,"nudge":true,"because":"x"}"#)
+                .expect("a placement with none decodes");
+        assert!(matches!(older, Verdict::Place { model: None, .. }));
+    }
 
     #[test]
     fn an_act_this_build_does_not_know_is_refused_rather_than_read_as_another() {

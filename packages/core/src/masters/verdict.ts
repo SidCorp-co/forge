@@ -2,6 +2,7 @@ import {
   MASTER_IDLE_BEFORE_RETIRE_SECONDS,
   MASTER_NUDGE_REFRESH_SECONDS,
   type MasterFacts,
+  type MasterPassModel,
   type MasterSinceNudge,
   type MasterVerdict,
 } from '@forge/contracts/master-verdict';
@@ -64,6 +65,8 @@ export interface MasterRecord {
   /** The runner's `exclusive` mark: a box reserved for work that declares what it needs takes no master (ISS-1494). */
   exclusive: boolean;
   passOpen: boolean;
+  /** The tier a pass on the work read this sweep runs on; `large` where the caller names none. */
+  model?: MasterPassModel;
   archivedAt: string | null;
 }
 
@@ -234,21 +237,6 @@ function retireBecause(facts: MasterJudged): Said {
   });
 }
 
-/** Why the successor of a replaced pane could not resume its conversation, or null where it could. */
-function unresumable(facts: MasterJudged): Said | null {
-  const { id, transcript } = facts.conversation;
-  if (id === null) {
-    return say('masters.verdict.noConversation');
-  }
-  if (transcript === 'absent') {
-    return say('masters.verdict.noTranscript', { id });
-  }
-  if (transcript === 'unlocatable') {
-    return say('masters.verdict.noHome', { id });
-  }
-  return null;
-}
-
 /**
  * What an outdated pane's replacement waits on: every reason that holds against it, named, and
  * whether it drains. A pane drains, taking no new run, wherever its successor could resume its
@@ -319,19 +307,22 @@ export function outdatedHold(facts: MasterJudged): OutdatedHold | null {
   if (holding.kind === 'unknown') heldBy.push(verbatim(holding.why));
   if (turn.kind === 'in_turn') heldBy.push(verbatim(turn.what));
   if (turn.kind === 'unknown') heldBy.push(say('masters.verdict.heldTurnUnknown'));
-  const cold = unresumable(facts);
-  if (cold) heldBy.push(cold);
-  return { why, heldBy, drain: cold === null };
+  return { why, heldBy, drain: true };
 }
 
 /** An outdated pane nothing holds is replaced, resuming its conversation; null where something holds it. */
-function outdatedReplace(facts: MasterJudged, hold: OutdatedHold): MasterVerdict | null {
+function outdatedReplace(
+  facts: MasterJudged,
+  hold: OutdatedHold,
+  model: MasterPassModel,
+): MasterVerdict | null {
   if (hold.heldBy.length > 0) return null;
   const inherited = heldRuns(facts.holding).over;
   return {
     act: 'replace',
     reason: 'outdated',
-    resume: facts.conversation.id,
+    resume: resumeOf(facts),
+    model,
     nudge: passAsked(facts),
     ...because(
       inherited.length === 0
@@ -353,7 +344,7 @@ function outdatedKept(hold: OutdatedHold): Said {
 }
 
 /** A pane the box cannot hear is ended only where a successor would be placed in its stead. */
-export function deafVerdict(facts: MasterJudged): MasterVerdict {
+export function deafVerdict(facts: MasterJudged, model: MasterPassModel = 'large'): MasterVerdict {
   const left = !workWaits(facts)
     ? say('masters.verdict.deafNoWork')
     : facts.serversReadable !== true
@@ -372,6 +363,7 @@ export function deafVerdict(facts: MasterJudged): MasterVerdict {
     act: 'replace',
     reason: 'deaf',
     resume: resumeOf(facts),
+    model,
     nudge: passAsked(facts),
     ...because(say('masters.verdict.deafReplace')),
   };
@@ -411,11 +403,15 @@ export function nudgeDue(facts: MasterJudged, passOpen: boolean): { due: boolean
   return due(false, say('masters.verdict.nudgeRead', { since }));
 }
 
-function resumeOf(facts: MasterJudged): string | null {
-  return facts.conversation.transcript === 'present' ? facts.conversation.id : null;
+/**
+ * Every placement is a fresh session: a pass reads its brief from Forge's records and no earlier
+ * conversation, so the history one pane accumulates is never re-read by the next (REQ-122 BC-3).
+ */
+function resumeOf(_facts: MasterJudged): string | null {
+  return null;
 }
 
-function placeVerdict(facts: MasterJudged): MasterVerdict {
+function placeVerdict(facts: MasterJudged, model: MasterPassModel): MasterVerdict {
   if (!workWaits(facts)) {
     return {
       act: 'withhold',
@@ -441,17 +437,9 @@ function placeVerdict(facts: MasterJudged): MasterVerdict {
   return {
     act: 'place',
     resume,
+    model,
     nudge: passAsked(facts),
-    ...because(
-      waitsNamed(
-        facts,
-        resume !== null
-          ? say('masters.verdict.placeResume', { id: resume })
-          : facts.conversation.id === null
-            ? say('masters.verdict.placeColdNone')
-            : say('masters.verdict.placeColdNoTranscript', { id: facts.conversation.id }),
-      ),
-    ),
+    ...because(waitsNamed(facts, say('masters.verdict.placeFresh', { model }))),
   };
 }
 
@@ -475,7 +463,7 @@ export const DEAD_ON_ARRIVAL_SECONDS = 300;
  * A pane placed and not heard from inside the window is ended and placed again, once: a second dead
  * arrival in a row is left standing and said, since placing a third would only repeat it.
  */
-function deadOnArrival(facts: MasterJudged): MasterVerdict | null {
+function deadOnArrival(facts: MasterJudged, model: MasterPassModel): MasterVerdict | null {
   const arrival = facts.arrival;
   if (!arrival || arrival.heard || arrival.placedAgoSeconds < DEAD_ON_ARRIVAL_SECONDS) return null;
   const vars = { pane: arrival.pane, m: minutes(arrival.placedAgoSeconds) };
@@ -490,6 +478,7 @@ function deadOnArrival(facts: MasterJudged): MasterVerdict | null {
     act: 'replace',
     reason: 'dead_on_arrival',
     resume: resumeOf(facts),
+    model,
     nudge: passAsked(facts),
     ...because(say('masters.verdict.deadOnArrival', vars)),
   };
@@ -521,20 +510,48 @@ export function masterVerdict(facts: MasterJudged, record: MasterRecord): Master
   return liveChecksWait(facts, judgeMaster(facts, record));
 }
 
+/**
+ * Whether the pane's last pass is over and nothing it started still runs: its turn ran and ended, no
+ * pass is open, it holds no run and no child is unfinished. Work owed after that is a new pass, and
+ * a new pass is a new session, so the pane is replaced rather than nudged again.
+ */
+function passSpent(facts: MasterJudged, record: MasterRecord): boolean {
+  if (record.passOpen || facts.nudge.since !== 'ran') return false;
+  if (facts.idle.children.unfinished.length > 0 || facts.idle.pane?.doing !== 'idle') return false;
+  if (facts.turn.kind !== 'ended' || facts.holding.kind === 'unknown') return false;
+  return heldRuns(facts.holding).working.length === 0;
+}
+
 function judgeMaster(facts: MasterJudged, record: MasterRecord): MasterVerdict {
   const held = withheld(facts, record);
   if (held) return held;
-  if (facts.pane === 'absent') return placeVerdict(facts);
-  if (!workWaits(facts) && facts.work.jobPanes === 0 && idleStay(facts) === null) {
+  const model = record.model ?? 'large';
+  if (facts.pane === 'absent') return placeVerdict(facts, model);
+  if (
+    !record.passOpen &&
+    !workWaits(facts) &&
+    facts.work.jobPanes === 0 &&
+    idleStay(facts) === null
+  ) {
     return { act: 'retire', ...because(retireBecause(facts)) };
   }
-  const dead = deadOnArrival(facts);
+  const dead = deadOnArrival(facts, model);
   if (dead) return dead;
   const outdated = outdatedHold(facts);
-  const replace = outdated ? outdatedReplace(facts, outdated) : null;
+  const replace = outdated ? outdatedReplace(facts, outdated, model) : null;
   if (replace) return replace;
-  if (facts.capability === 'stale') return deafVerdict(facts);
+  if (facts.capability === 'stale') return deafVerdict(facts, model);
   const nudge = nudgeDue(facts, record.passOpen);
+  if (!outdated && nudge.due && passSpent(facts, record)) {
+    return {
+      act: 'replace',
+      reason: 'pass_ended',
+      resume: resumeOf(facts),
+      model,
+      nudge: true,
+      ...because(say('masters.verdict.passEndedReplace', { why: nudge.because })),
+    };
+  }
   if (!outdated) return { act: 'keep', nudge: nudge.due, drain: false, ...because(nudge.because) };
   return {
     act: 'keep',

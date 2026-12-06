@@ -6,8 +6,16 @@ import { z } from "zod";
 import { runSubagentSchema } from "./run-verdict.js";
 import type { Said } from "./said.js";
 
-/** How long a master must have had no work, no turn and no child close before it is retired. */
-export const MASTER_IDLE_BEFORE_RETIRE_SECONDS = 60 * 60;
+/**
+ * How long a master must have had no work, no turn and no child close before it is retired. Zero:
+ * a pass is a fresh session and ends with its turn, so a pane whose pass closed with nothing owed
+ * and nothing running is closed at once, and the next pass starts a new one (REQ-122 BC-3).
+ */
+export const MASTER_IDLE_BEFORE_RETIRE_SECONDS = 0;
+
+/** The tier a pass runs on: `small` for a pass that only reads state or triages, `large` for code and decisions (REQ-122 BC-5). */
+export const MASTER_PASS_MODELS = ["small", "large"] as const;
+export type MasterPassModel = (typeof MASTER_PASS_MODELS)[number];
 /** How long after a nudge the same work, or a limited master, is asked again. */
 export const MASTER_NUDGE_REFRESH_SECONDS = 5 * 60;
 
@@ -217,6 +225,7 @@ export const MASTER_REPLACE_REASONS = [
 	"deaf",
 	"outdated",
 	"dead_on_arrival",
+	"pass_ended",
 ] as const;
 export type MasterReplaceReason = (typeof MASTER_REPLACE_REASONS)[number];
 
@@ -234,12 +243,19 @@ export interface MasterVerdictSays {
 
 export type MasterVerdict = (
 	| { act: "withhold"; reason: MasterWithholdReason; because: string }
-	| { act: "place"; resume: string | null; nudge: boolean; because: string }
+	| {
+			act: "place";
+			resume: string | null;
+			nudge: boolean;
+			model: MasterPassModel;
+			because: string;
+	  }
 	| {
 			act: "replace";
 			reason: MasterReplaceReason;
 			resume: string | null;
 			nudge: boolean;
+			model: MasterPassModel;
 			because: string;
 	  }
 	| { act: "retire"; because: string }
@@ -260,6 +276,8 @@ export interface MasterWork {
 	nudge: string;
 	/** What a first pass owes, for the brief of a pane placed now; empty where nothing is owed. */
 	owedLine: string;
+	/** The tier a pass on this work runs on: `small` where it only reads state or triages. */
+	model: MasterPassModel;
 	/** The issue a pass opened on this work is about: the one admissible issue, where nothing else is owed. */
 	issueKey: string | null;
 }

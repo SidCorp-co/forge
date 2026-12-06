@@ -2,7 +2,11 @@
 // edge master.declared; REQ-15 BC-6, ISS-106): the runner declares its slots and opens and closes each pass,
 // core stores them, and `GET /api/projects/:id/masters/standing` serves them so no screen guesses.
 
-import type { MasterWork } from "./master-verdict.js";
+import {
+	MASTER_PASS_MODELS,
+	type MasterPassModel,
+	type MasterWork,
+} from "./master-verdict.js";
 import { type Said, say, sayEn } from "./said.js";
 import { z } from "zod";
 
@@ -182,6 +186,8 @@ export const masterPassRequestSchema = z.discriminatedUnion("op", [
 			.nullable()
 			.optional(),
 		trigger: z.enum(MASTER_PASS_TRIGGERS).optional(),
+		/** The tier the pane the pass runs in was started on, where this box knows it. */
+		model: z.enum(MASTER_PASS_MODELS).optional(),
 	}),
 	z.strictObject({
 		op: z.literal("settle"),
@@ -190,7 +196,7 @@ export const masterPassRequestSchema = z.discriminatedUnion("op", [
 		facts: masterPassFactsSchema,
 	}),
 ]);
-export const MASTER_PASS_SHAPE = `{ op: "open", sessionId: uuid, verb: ${MASTER_VERBS.join(" | ")}, issueKey?: string | null, trigger?: ${MASTER_PASS_TRIGGERS.join(" | ")} (default nudge) } or { op: "settle", sessionId: uuid, passId: uuid (the id the open answered), facts: { openedBy: ${MASTER_PASS_OPENERS.join(" | ")}, served, openedAgoMs, hooks, writtenAgoMs, dispatched, record } } — see @forge/contracts/master-standing masterPassFactsSchema`;
+export const MASTER_PASS_SHAPE = `{ op: "open", sessionId: uuid, verb: ${MASTER_VERBS.join(" | ")}, issueKey?: string | null, trigger?: ${MASTER_PASS_TRIGGERS.join(" | ")} (default nudge), model?: ${MASTER_PASS_MODELS.join(" | ")} } or { op: "settle", sessionId: uuid, passId: uuid (the id the open answered), facts: { openedBy: ${MASTER_PASS_OPENERS.join(" | ")}, served, openedAgoMs, hooks, writtenAgoMs, dispatched, record } } — see @forge/contracts/master-standing masterPassFactsSchema`;
 
 /**
  * What the master's pane hooks say now, sent on the master's beat whether or not a pass is open
@@ -270,6 +276,8 @@ export interface MasterOpenPass {
 	startedAt: string;
 	issueKey: string | null;
 	trigger: MasterPassTrigger;
+	/** The tier its session was started on; null for a pass opened where the box did not say. */
+	model?: MasterPassModel | null;
 }
 
 /**

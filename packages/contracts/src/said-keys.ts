@@ -2954,17 +2954,6 @@ export const SAID = {
 		en: "{n} job pane(s) still running",
 		vars: { n: "count" },
 	},
-	"masters.verdict.noConversation": {
-		en: "no conversation recorded: a successor would start cold",
-	},
-	"masters.verdict.noTranscript": {
-		en: "conversation {id} has no transcript: a successor would start cold",
-		vars: { id: "code" },
-	},
-	"masters.verdict.noHome": {
-		en: "no home directory to find conversation {id}'s transcript",
-		vars: { id: "code" },
-	},
 	"masters.verdict.placementUnreadable": {
 		en: "its placement record is unreadable here ({why})",
 		vars: { why: "text" },
@@ -2993,6 +2982,14 @@ export const SAID = {
 	"masters.verdict.inherited": {
 		en: "{name} — {ended}",
 		vars: { name: "name", ended: "text" },
+	},
+	"masters.verdict.placeFresh": {
+		en: "work waits; starting a fresh session on the {model} model",
+		vars: { model: "code" },
+	},
+	"masters.verdict.passEndedReplace": {
+		en: "its last pass ended and nothing it started still runs, so the next pass is a fresh session ({why})",
+		vars: { why: "said" },
 	},
 	"masters.verdict.replaceIdle": {
 		en: "outdated ({why}) and holds no run and no turn",
@@ -3081,17 +3078,6 @@ export const SAID = {
 	},
 	"masters.verdict.conversationUnaskable": {
 		en: "its pane exited over a background session the box cannot check",
-	},
-	"masters.verdict.placeResume": {
-		en: "work waits; resuming conversation {id}",
-		vars: { id: "code" },
-	},
-	"masters.verdict.placeColdNone": {
-		en: "work waits; starting cold, as no conversation is recorded for it",
-	},
-	"masters.verdict.placeColdNoTranscript": {
-		en: "work waits; starting cold: conversation {id} has no transcript",
-		vars: { id: "code" },
 	},
 	"masters.refusal.slotsUndeclared": {
 		en: "send maxJobPanes, a whole number from 1 to {max}; core holds no default (runner {version})",

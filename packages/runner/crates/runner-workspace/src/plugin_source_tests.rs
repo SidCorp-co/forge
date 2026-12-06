@@ -328,9 +328,14 @@ fn a_master_turns_off_the_plugins_nothing_on_the_box_uses_and_keeps_the_ones_its
     assert_eq!(
         master.disabled,
         vec![
+            "claude-docs@synced",
             "claude-docs@y",
             "claude-for-nonprofits@marketplace",
+            "claude-for-nonprofits@synced",
             "forge@forge-local",
+            "hyperframes@synced",
+            "shopify-ai-toolkit@synced",
+            "shopify@synced",
             "shopify@x"
         ]
     );

@@ -11,7 +11,11 @@ import type {
   MasterSessionResponse,
   MasterVerb,
 } from '@forge/contracts/master-standing';
-import type { MasterFacts, MasterVerdictAnswer } from '@forge/contracts/master-verdict';
+import type {
+  MasterFacts,
+  MasterPassModel,
+  MasterVerdictAnswer,
+} from '@forge/contracts/master-verdict';
 import { ORG_ACTIVITY_LANE_MINUTES } from '@forge/contracts/org-activity';
 import { sayEn } from '@forge/contracts/said';
 import { scrubSecretsDeep } from '@forge/observability';
@@ -130,6 +134,7 @@ export async function openMasterPass(args: {
   verb: MasterVerb;
   issueKey: string | null;
   trigger: MasterPassTrigger;
+  model: MasterPassModel | null;
 }): Promise<OpenPassOutcome> {
   return db.transaction(async (tx) => {
     await lockMasterPasses(tx, args.sessionId);
@@ -150,8 +155,8 @@ export async function openMasterPass(args: {
     if (open) return { ok: false, refusals: [open] };
     const [row] = rowsOf<Parameters<typeof openPassOf>[0]>(
       await tx.execute(sql`
-        INSERT INTO master_passes (project_id, master_session_id, verb, issue_key, trigger)
-        VALUES (${master.projectId}, ${master.id}, ${args.verb}, ${args.issueKey}, ${args.trigger})
+        INSERT INTO master_passes (project_id, master_session_id, verb, issue_key, trigger, model)
+        VALUES (${master.projectId}, ${master.id}, ${args.verb}, ${args.issueKey}, ${args.trigger}, ${args.model})
         RETURNING ${PASS_COLUMNS}`),
     );
     if (!row) throw new Error('openMasterPass: the insert returned no row');
@@ -362,6 +367,7 @@ export async function judgeMaster(args: {
     runnerStatus: runner.status,
     exclusive: isExclusive(runner.capabilities),
     passOpen,
+    model: work.model,
     archivedAt: runner.archivedAt?.toISOString() ?? null,
   });
   if (master && verdict.act === 'keep') {

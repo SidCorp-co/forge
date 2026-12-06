@@ -470,7 +470,15 @@ async fn open_unprompted(
     ) else {
         return;
     };
-    match master_api::open_pass(client, session_id, NUDGE_VERB, None, UNPROMPTED).await {
+    match master_api::open_pass(
+        client,
+        session_id,
+        NUDGE_VERB,
+        None,
+        UNPROMPTED,
+        masters.model_of(project_id).as_deref(),
+    )
+    .await {
         Ok(pass_id) => {
             let row = MasterPass {
                 project_id: project_id.to_string(),
@@ -591,6 +599,7 @@ pub(crate) async fn open_for_nudge(
         NUDGE_VERB,
         nudged.issue_key,
         BY_NUDGE,
+        masters.model_of(nudged.project_id).as_deref(),
     )
     .await;
     match opened {
