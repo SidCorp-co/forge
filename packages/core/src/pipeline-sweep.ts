@@ -47,6 +47,7 @@ import {
   readServedAncestry,
   type ServedAncestryPassResult,
   sweepAutomaticReleases,
+  weighPostDeployWindows,
 } from './release-batch/index.js';
 
 export interface SweepResult {
@@ -134,6 +135,8 @@ export async function runPipelineSweep(now: Date = new Date()): Promise<SweepRes
 
   // a live criterion is a watch (ISS-1638): each reads its source and writes its one outcome
   await runPass('settleIssueWatches', () => settleWatches(now));
+  // ten minutes after a ship: health, smoke and Sentry; a break files its urgent hotfix (ISS-1638)
+  await runPass('weighPostDeployWindows', () => weighPostDeployWindows(now));
   const staleReleaseBatchClaims = await runPass('reapStaleReleaseBatchClaims', () =>
     reapStaleReleaseBatchClaims(),
   );

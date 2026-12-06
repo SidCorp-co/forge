@@ -9,7 +9,7 @@
 //       at or before it is void, whatever its kind), and the holder's own close did not move it out in
 //       `unmet` (`movedOut`, never by a release); a criterion is live unless its design class is
 //       explicitly `code_property`; or
-//   (b) something is pending on the issue as a whole: a `decision` record with an `until` still to
+//   (b) something is pending on the issue as a whole: its own `tests` check newest red, a `decision` record with an `until` still to
 //       come (a date ahead, or a condition until `record-events/settle.ts` records it met or
 //       withdrawn: `decision-read.ts:reasonedDecisionsOn` leaves a settled one out), an open question
 //       (`agent_questions`, `issue-coupling.ts:holdsOpenHumanQuestion`'s rows, any blocker kind) or a
@@ -83,6 +83,20 @@ export async function liveUnmetFault(
   }>;
   if (Number(wait?.open_questions ?? 0) > 0) {
     pending.push('an open question stands on the issue and is not yet answered');
+  }
+  // (b) the issue's own test: its newest recorded `tests` check is red, so the change it ships is not
+  // green at the build it lands in (ISS-1638, REQ-122 BC-12); none recorded holds nothing back
+  const [own] = (await ctx.executor.execute(sql`
+    SELECT result, head_sha FROM issue_check_runs
+     WHERE issue_id = ${ctx.issue.id}::uuid AND kind = 'tests'
+     ORDER BY started_at DESC, created_at DESC LIMIT 1`)) as unknown as Array<{
+    result?: string;
+    head_sha?: string;
+  }>;
+  if (own?.result === 'fail') {
+    pending.push(
+      `its own test is red at \`${String(own.head_sha ?? '').slice(0, 12)}\`: record it green at the build that ships (\`POST /api/issues/${ctx.issue.id}/checks\`) and the close goes through`,
+    );
   }
   if (wait?.kind) pending.push(`it waits on a reason still recorded (\`${wait.kind}\`)`);
   if (unmet.size === 0 && pending.length === 0) return null;

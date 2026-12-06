@@ -9,6 +9,16 @@ const USE = 'forge door use, 2026-08-19..11-17';
 
 export const ISSUE_SCENARIOS: readonly CardScenario[] = [
   {
+    name: 'issues held for a live week instead of watched: ISS-1638',
+    card: 'POST /api/issues/:id/watches',
+    source:
+      'ISS-1638, owner 2026-12-06: ISS-1534 to ISS-1536 sat at awaiting_release for a live week',
+    situation: 'A criterion can only be seen on live traffic, such as what a room agent says',
+    bad: 'the issue was held open until a person judged the criterion live',
+    good: 'store the criterion as a watch with its patterns and deadline, and let the close go',
+    teaches: [/store a watch instead of holding the close/i, /reopens the issue itself/i],
+  },
+  {
     name: 'a run naming the catalogued pattern its change follows',
     card: 'POST /api/issues/:id/patterns',
     source: `${USE}: 72 patterns named by runs, 1 refused`,

@@ -9,6 +9,29 @@ const USE = 'forge door use, 2026-08-19..11-17';
 
 export const RELEASE_SCENARIOS: readonly CardScenario[] = [
   {
+    name: 'issues held at awaiting_release for dev to stop moving: ISS-1638',
+    card: 'POST /api/projects/:projectId/releases/:version/roster-judgement',
+    source:
+      'ISS-1638, owner 2026-12-06: dev deploys on every push, so the wait for it to stop moving never ended',
+    situation: 'A release is live and its roster is waiting to be judged',
+    bad: 'each issue was left at awaiting_release until dev served the commit it was judged on',
+    good: 'judge the whole roster once, at the commit the release shipped, in one call',
+    teaches: [
+      /one verdict per issue criterion you sampled/i,
+      /Nothing waits for dev to stop moving/i,
+    ],
+  },
+  {
+    name: 'a destructive migration shipped with no dry run against a copy: REQ-122 BC-14',
+    card: 'POST /api/projects/:projectId/releases/harm-check',
+    source:
+      'REQ-122 BC-14, owner 2026-12-06: only harm that cannot be undone is checked before a ship',
+    situation: 'A release carries a migration that drops or rewrites data',
+    bad: 'the migration ran first on production and live traffic showed what it destroyed',
+    good: 'send the changed files to the harm check and run a destructive migration against a copy first',
+    teaches: [/dryRunRequired/, /Only these three block a ship/i],
+  },
+  {
     name: 'a release finished while its approval still waited: RELEASE_AWAITING_APPROVAL',
     card: 'POST /api/projects/:projectId/release-batches/:runId/finish',
     source: `${USE}: 137 of 590 finishes refused, most RELEASE_AWAITING_APPROVAL or RELEASE_SITE_UNDECLARED`,

@@ -13,6 +13,7 @@ import { db } from '../db/client.js';
 import { terminalAgentSessionStatuses } from '../db/schema.js';
 import { masterSilentSql } from '../devices/index.js';
 import { guideRef } from '../guides/index.js';
+import { unwitnessedWatchLine } from '../issues/index.js';
 import { mastersPorts } from './ports.js';
 
 const rowsOf = <T>(r: unknown) => [...(r as Iterable<T>)];
@@ -78,6 +79,8 @@ export function dailyReviewBrief(args: {
   sentryTargets: readonly string[] | null;
   /** The day's reply metrics line (`support/reply-metrics.ts:replyMetricsLine`), carried in the review (ISS-1524). */
   replyMetrics?: string | undefined;
+  /** The watches that reached their deadline with nothing observed (`issues/watches/watch-settle.ts:unwitnessedWatchLine`, ISS-1638): the owner's line, blocking nothing. */
+  unwitnessedWatches?: string | null | undefined;
 }): string {
   const at = (path: string) => `/api/projects/${args.projectId}${path}`;
   const facts = [
@@ -102,6 +105,11 @@ export function dailyReviewBrief(args: {
     ...(args.replyMetrics
       ? [
           `Reply metrics (ISS-1524, counted from the reply and audit records, no message read): ${args.replyMetrics}. Carry it as one line in the report, in your own words; a rule that fails often, or replies that run long, is a finding for the room agent's guide, fixed in the text it reads.`,
+        ]
+      : []),
+    ...(args.unwitnessedWatches
+      ? [
+          `Watches (ISS-1638): ${args.unwitnessedWatches} Carry it as one line in the report, in your own words: a watch nobody saw is an expectation to re-aim or retire, never a block.`,
         ]
       : []),
     postLine(at('/support/master-posts'), args.slug, args.threads),
@@ -159,6 +167,11 @@ export async function deliverDailyReview(args: {
       until: args.at,
       threads: args.threads,
       sentryTargets: args.sentryTargets,
+      unwitnessedWatches: await unwitnessedWatchLine(
+        new Date(args.at.getTime() - DAILY_REVIEW_WINDOW_MS),
+        args.at,
+        args.projectId,
+      ),
       replyMetrics: await mastersPorts().replyMetricsLine(
         args.projectId,
         new Date(args.at.getTime() - DAILY_REVIEW_WINDOW_MS),

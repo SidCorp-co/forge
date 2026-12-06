@@ -1,6 +1,7 @@
 // The capability card of the settle door (ISS-1538), kept beside the issue cards it is spread into.
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
+import { WATCH_CARDS } from './watches/watch-cards.js';
 
 export const SETTLE_CARDS = {
   'POST /api/issues/:id/events/:eventId/settle': {
@@ -30,4 +31,6 @@ export const SETTLE_CARDS = {
     audience: ['master', 'run'],
     scenarios: ['a condition decision held an issue and nobody recorded it met: ISS-1538'],
   },
+  // the watch door's card rides with the settle door's (ISS-1638)
+  ...WATCH_CARDS,
 } satisfies Record<string, CapabilityCardBody>;

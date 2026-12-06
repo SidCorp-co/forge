@@ -5,7 +5,8 @@ import { RELEASES_SHIPPED_MAX } from '@forge/contracts/releases';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { loadProjectAccess } from '../lib/authz.js';
-import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/auth.js';
+import { RefusalError, refused } from '../lib/refusal.js';
+import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../middleware/auth.js';
 import { notFound } from '../middleware/route-errors.js';
 import { invalid, noQuery, zValidator } from '../middleware/zod-validator.js';
 import { requiresByRule, requiresOnParam } from '../permissions/index.js';
@@ -17,6 +18,7 @@ import {
 } from './approvals.js';
 import { releaseViewerOf } from './cut-as.js';
 import { decideDraftApproval } from './draft-approval.js';
+import { irreversibleHarmIn } from './irreversible-harm.js';
 import { nameReleaseAs } from './naming.js';
 import { findReleaseBatchRun } from './queries.js';
 import { rangeDryRun } from './range-dry-run.js';
@@ -24,6 +26,7 @@ import { listReleases, listShippedReleases } from './release-list-read.js';
 import { readRelease } from './release-read.js';
 import { repairRelease } from './release-repair.js';
 import type { ViewerFacts } from './release-view.js';
+import { judgeRoster } from './roster-judgement.js';
 
 export const releaseVersionRoutes = new Hono<{ Variables: AuthVars }>();
 releaseVersionRoutes.use('/:projectId/releases', requireAuth(), assertEmailVerified());
@@ -247,4 +250,85 @@ releaseVersionRoutes.post(
     ),
   ),
   (c) => c.json(rangeDryRun(c.req.valid('json').changes)),
+);
+
+const rosterJudgementSchema = z.strictObject({
+  commit: z.string().min(7).max(64),
+  verdicts: z
+    .array(
+      z.strictObject({
+        issue: z.string().min(1).max(100),
+        criterion: z.number().int().positive(),
+        verdict: z.enum(['pass', 'short', 'fail', 'skipped']),
+        reason: z.string().min(1).max(REASON_PARAGRAPH_MAX),
+      }),
+    )
+    .max(500),
+});
+
+// A release is judged once for its whole roster at the commit it shipped (ISS-1638, REQ-122 BC-11).
+releaseVersionRoutes.post(
+  '/:projectId/releases/:version/roster-judgement',
+  versionParam,
+  requiresOnParam('project.write', 'projectId'),
+  zValidator(
+    'json',
+    rosterJudgementSchema,
+    invalid(
+      'the request is { commit: <the commit the release shipped>, verdicts: [{ issue, criterion, verdict, reason }] }',
+      'ROSTER_JUDGEMENT_SHAPE',
+    ),
+  ),
+  async (c) => {
+    const { projectId, version } = c.req.valid('param');
+    const body = c.req.valid('json');
+    try {
+      const out = await judgeRoster({
+        projectId,
+        version,
+        commit: body.commit,
+        verdicts: body.verdicts,
+        author: {
+          userId: c.get('userId'),
+          deviceId: c.get('patDeviceId') ?? null,
+          agency: restActor(c).agency,
+        },
+      });
+      return c.json(out, 201);
+    } catch (err) {
+      if (err instanceof RefusalError) return refused(c, err.refusals, 'ROSTER_JUDGEMENT_REFUSED');
+      throw err;
+    }
+  },
+);
+
+const harmCheckSchema = z.strictObject({
+  files: z
+    .array(z.strictObject({ path: z.string().min(1).max(500), content: z.string().max(400_000) }))
+    .min(1)
+    .max(200),
+});
+
+// Before a ship, only irreversible harm is read (ISS-1638, REQ-122 BC-14): a tool the release run calls
+// with the change it ships. It writes nothing and holds nothing: the run decides.
+releaseVersionRoutes.post(
+  '/:projectId/releases/harm-check',
+  projectParam,
+  requiresOnParam('project.write', 'projectId'),
+  zValidator(
+    'json',
+    harmCheckSchema,
+    invalid(
+      'the request is { files: [{ path, content }] }: the change the release ships',
+      'HARM_CHECK_SHAPE',
+    ),
+  ),
+  (c) => {
+    const harms = irreversibleHarmIn(c.req.valid('json').files);
+    return c.json({
+      harms,
+      blocks: harms.length > 0,
+      dryRunRequired: harms.some((h) => h.kind === 'destructive-data'),
+    });
+  },
 );

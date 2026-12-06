@@ -135,4 +135,22 @@ describe("the daily review brief's Sentry reads", () => {
     expect(brief).toContain('PUT /api/projects/p-1/modules/placements { type, ref, module }');
     expect(brief).toContain('leave one you are unsure of');
   });
+
+  // ISS-1638: a watch nobody saw by its deadline is the owner's line, and blocks nothing
+  it('carries the watches that reached their deadline unwitnessed, only when there are some', () => {
+    const withWatches = dailyReviewBrief({
+      projectId: 'p-1',
+      slug: 'adminhub-api',
+      since: new Date('2026-11-01T01:00:00Z'),
+      until: new Date('2026-11-02T01:00:00Z'),
+      threads: [],
+      sentryTargets: null,
+      unwitnessedWatches:
+        '1 watch reached the deadline with nothing observed: ISS-5 c2 (room_turns). They block nothing.',
+    });
+    expect(withWatches).toContain(
+      'Watches (ISS-1638): 1 watch reached the deadline with nothing observed: ISS-5 c2',
+    );
+    expect(brief).not.toContain('Watches (ISS-1638)');
+  });
 });

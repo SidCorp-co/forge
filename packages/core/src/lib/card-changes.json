@@ -269,6 +269,11 @@
     "on": "2026-11-18",
     "by": "ISS-1308"
   },
+  "POST /api/issues/:id/watches": {
+    "hash": "95018f5c218e329a",
+    "on": "2026-12-06",
+    "by": "ISS-1638"
+  },
   "POST /api/jobs/:id/cancel": {
     "hash": "4d79adfe28402c0b",
     "on": "2026-11-17",
@@ -768,6 +773,16 @@
     "hash": "32a72e85f446dcab",
     "on": "2026-11-17",
     "by": "ISS-1251"
+  },
+  "POST /api/projects/:projectId/releases/:version/roster-judgement": {
+    "hash": "ba01510bf474db00",
+    "on": "2026-12-06",
+    "by": "ISS-1638"
+  },
+  "POST /api/projects/:projectId/releases/harm-check": {
+    "hash": "42a3980a5c03c4e8",
+    "on": "2026-12-06",
+    "by": "ISS-1638"
   },
   "POST /api/projects/:projectId/shipped-in-records": {
     "hash": "39e151cc760be58e",

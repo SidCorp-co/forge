@@ -9,6 +9,52 @@ import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 const ISSUE = '6f1c2a0e-5b7d-4c1e-9a3f-2d8e4b6c7a10';
 
 export const RELEASE_REST_CARDS = {
+  'POST /api/projects/:projectId/releases/:version/roster-judgement': {
+    purpose:
+      'Judges a shipped release once for its whole roster, at the commit it shipped, in one call.',
+    situations: [
+      {
+        when: 'a release is live and its roster is to be judged',
+        do: 'send the commit it shipped and one verdict per issue criterion you sampled, once',
+        watch: 'a commit that is not the release’s own, or a second call, is refused by name',
+      },
+    ],
+    practice: [
+      'Each verdict is the ordinary verdict door’s: a fail reopens its issue.',
+      'Nothing waits for dev to stop moving: the judgement is on this release’s build, never a later one.',
+    ],
+    example: {
+      commit: 'c82e7d7c3a339c5035efea3bcbb8b6f45c9510ee',
+      verdicts: [
+        { issue: 'ISS-1', criterion: 1, verdict: 'pass', reason: 'seen on the served build' },
+      ],
+    },
+    redFlag: 'Judging each issue on whatever build dev serves by the time you get to it.',
+    family: 'release',
+    audience: ['master'],
+    scenarios: ['issues held at awaiting_release for dev to stop moving: ISS-1638'],
+  },
+  'POST /api/projects/:projectId/releases/harm-check': {
+    purpose:
+      'Reads the change a release ships for harm that cannot be undone: a leaked secret, a movement of money, destroyed data.',
+    situations: [
+      {
+        when: 'before a release ships',
+        do: 'send the changed files; a destructive migration answers dryRunRequired, so run it first against a copy',
+      },
+    ],
+    practice: [
+      'Only these three block a ship. Auth, permissions and what Babo says are watches after the ship.',
+      'The answer writes and holds nothing: the run decides.',
+    ],
+    example: {
+      files: [{ path: 'packages/core/drizzle/migrations/0800_x.sql', content: 'DROP TABLE old;' }],
+    },
+    redFlag: 'Waiting on live traffic to learn what a destructive migration would have done.',
+    family: 'release',
+    audience: ['master', 'run'],
+    scenarios: ['a destructive migration shipped with no dry run against a copy: REQ-122 BC-14'],
+  },
   'POST /api/projects/:projectId/release-records': {
     purpose: 'Records a release the agent made outside a release run, under its explicit version.',
     situations: [

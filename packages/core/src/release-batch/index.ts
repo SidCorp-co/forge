@@ -83,6 +83,7 @@ export {
   runCutAs,
   unnamedReleases,
 } from './naming.js';
+export { weighPostDeployWindows } from './post-deploy-window.js';
 export { promotionPinnedFor } from './promotion-standing.js';
 export {
   provideReleaseBatchPorts,
