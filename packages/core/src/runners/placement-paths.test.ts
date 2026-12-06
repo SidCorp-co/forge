@@ -50,6 +50,8 @@ const PLACES_NOTHING: Record<string, string> = {
   'devices/pool-admission.ts': 'whether a device is admitted to a project, before the pool read',
   'devices/read.ts': 'the device and runner lists screens read',
   'devices/review-run.ts': 'a run a person declares on a box they name',
+  'devices/stale-epoch-requeue.ts':
+    'the ready checkouts of one device whose credential predates the grant epoch, put back in the provision queue',
   'devices/run-ledger.ts': "one box's session registry",
   'health/project-health.ts': 'the health reads over a project',
   'health/service.ts': 'the liveness probe',
