@@ -32,6 +32,7 @@ import { closeDb, db } from './db/client.js';
 import { storedEmbeddingDim } from './db/reembed-vectors.js';
 import { needsYouViewerOf, readNeedsYouDecisions } from './development/index.js';
 import { recordDevicePluginVersion } from './devices/index.js';
+import { provideMasterFailureWiring } from './devices-master-ports.js';
 import {
   contractHolding,
   contractVersionReads,
@@ -276,6 +277,7 @@ provideProjectConfigPorts({
 registerReportQueries();
 provideReportPorts();
 provideSupportPorts();
+provideMasterFailureWiring();
 provideStandingPorts();
 provideChatTools(CHAT_PROVIDED_TOOLS);
 provideTranscriptFindPort({ transcriptThroughFind });

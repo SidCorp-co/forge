@@ -10,11 +10,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { afterCommit, db } from '../db/client.js';
 import { agentSessions, pipelineRuns } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
-import {
-  broadcastSessionEvent,
-  SWEEP_SESSION_COLUMNS,
-  transitionSessions,
-} from './ports.js';
+import { broadcastSessionEvent, SWEEP_SESSION_COLUMNS, transitionSessions } from './ports.js';
 import { closeRunIfOneShotInTx } from './runs.js';
 
 /** How long nothing may have held a run before it reads empty: a placement is not that slow. */
@@ -94,9 +90,13 @@ export async function reapStoodDownEmptyRuns(
       });
       if (closed) reaped += 1;
     } catch (err) {
-      logger.error({ err, runId: row.id }, 'stood-down-reap: closing an empty run failed (skipped)');
+      logger.error(
+        { err, runId: row.id },
+        'stood-down-reap: closing an empty run failed (skipped)',
+      );
     }
   }
-  if (reaped > 0) logger.info({ reaped }, 'stood-down-reap: empty runs of stood-down projects closed');
+  if (reaped > 0)
+    logger.info({ reaped }, 'stood-down-reap: empty runs of stood-down projects closed');
   return { reaped };
 }

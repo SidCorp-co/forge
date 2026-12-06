@@ -12,7 +12,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { terminalAgentSessionStatuses } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
-import { devicesPorts } from './ports.js';
+import { masterFailurePorts } from './ports.js';
 
 const TERMINAL = sql.raw(terminalAgentSessionStatuses.map((s) => `'${s}'`).join(', '));
 const rowsOf = <T>(r: unknown) => [...(r as Iterable<T>)];
@@ -91,7 +91,7 @@ export async function clearMasterFailures(args: {
          AND kind = ${args.kind} AND cleared_at IS NULL
       RETURNING id`),
   );
-  for (const c of cleared) await devicesPorts().untellOwner(failureEntityId(c.id));
+  for (const c of cleared) await masterFailurePorts().untellOwner(failureEntityId(c.id));
   return cleared.length;
 }
 
@@ -155,7 +155,7 @@ export async function tellMasterFailure(failure: MasterFailureRow): Promise<bool
       project: who?.project ?? 'a project',
       box: who?.box ?? 'its box',
     });
-    await devicesPorts().tellOwner({
+    await masterFailurePorts().tellOwner({
       projectId: failure.projectId,
       entityId: failureEntityId(failure.id),
       reason: `${failure.kind}:${failure.detail}`,
@@ -232,10 +232,10 @@ export async function wakeFailedLogins(deviceId: string): Promise<string[]> {
   );
   const woken: string[] = [];
   for (const f of failed) {
-    await devicesPorts().untellOwner(failureEntityId(f.id));
+    await masterFailurePorts().untellOwner(failureEntityId(f.id));
     if (woken.includes(f.project_id)) continue;
     try {
-      await devicesPorts().wakeMasters(f.project_id);
+      await masterFailurePorts().wakeMasters(f.project_id);
       woken.push(f.project_id);
     } catch (err) {
       logger.error({ err, projectId: f.project_id }, 'master-failures: the re-login wake failed');

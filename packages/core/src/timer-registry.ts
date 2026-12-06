@@ -28,7 +28,7 @@ import { builderFactsTick } from './issues/index.js';
 import { releaseHeldJobs, runStaleSweep } from './jobs/index.js';
 import { runKnowledgeEmbeddingBackfill } from './knowledge/index.js';
 import { logger } from './lib/logger.js';
-import { runMasterHealthSweep } from './master-health-sweep.js';
+import { masterHealthTimer } from './master-health-sweep.js';
 import { runConsolidationSweep, runEmbeddingBackfill, runMemoryDecay } from './memory/index.js';
 import { pruneOutbox } from './outbox/index.js';
 import { backfillPhaseJournal, runReconcilerOnce, runRetentionSweep } from './pipeline/index.js';
@@ -375,28 +375,15 @@ export function coreTimers(): Timer[] {
       kind: 'cluster',
       name: 'master-hold-reaper',
       cron: '* * * * *',
-      // Masters first: closing one returns its own holds and its children's leases; the hold
-      // sweep then catches a hold whose master row is gone, or whose job's own session ended unstarted.
+      // Masters first: closing one returns its holds and leases; then holds whose master row is gone.
       run: async () => {
         const closed = await reapSilentMasters();
         if (closed > 0) logger.info({ closed }, 'master-reaper: sweep closed silent masters');
         const released = await reapDeadMasterHolds();
-        if (released > 0)
-          logger.info({ released }, 'master-reaper: sweep returned holds to the pool');
+        if (released > 0) logger.info({ released }, 'master-reaper: holds returned to the pool');
       },
     },
-    {
-      // what a master's health asks of core, each part isolated: the failures that have stood told
-      // once, the empty runs a stand-down left closed, each finished day's one token line (ISS-1639)
-      kind: 'cluster',
-      name: 'master-health',
-      cron: '* * * * *',
-      run: async () => {
-        const out = await runMasterHealthSweep();
-        if (out.failuresTold + out.runsReaped + out.daysTold > 0)
-          logger.info(out, 'master-health: sweep');
-      },
-    },
+    masterHealthTimer,
     {
       kind: 'cluster',
       name: 'run-session-reaper',

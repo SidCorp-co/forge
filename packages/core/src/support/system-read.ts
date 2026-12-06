@@ -27,7 +27,9 @@ import { stallsOf } from './stall.js';
 import type { RoomRow } from './store.js';
 
 /** How the project's driver reads to a person: it runs, waits for work, is blocked on someone, or is gone. */
-const LIVENESS: Readonly<Record<MasterState, 'running' | 'idle' | 'blocked' | 'gone' | 'stood_down'>> = {
+const LIVENESS: Readonly<
+  Record<MasterState, 'running' | 'idle' | 'blocked' | 'gone' | 'stood_down'>
+> = {
   in_pass: 'running',
   busy: 'running',
   runs_out: 'running',
@@ -77,9 +79,10 @@ async function driverPart(projectId: string, now: Date) {
   );
   // an owner's stand-down is why nothing drives the work: it reads stood_down, never gone, so no
   // room agent alarms anyone or asks for a replacement (ISS-1639)
-  const down = standing.state === 'none' || standing.state === 'silent' || standing.state === 'idle'
-    ? await readStandDown(projectId)
-    : null;
+  const down =
+    standing.state === 'none' || standing.state === 'silent' || standing.state === 'idle'
+      ? await readStandDown(projectId)
+      : null;
   return {
     liveness: down ? ('stood_down' as const) : LIVENESS[standing.state],
     standDown: down ? { by: down.by, since: down.at, why: down.why } : null,

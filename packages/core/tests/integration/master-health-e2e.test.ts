@@ -20,7 +20,11 @@ import { describe, expect, it } from 'vitest';
 import { mintPat } from '../../src/credentials/pat.js';
 import { db } from '../../src/db/client.js';
 import { withKernelMarker } from '../../src/db/kernel-marker.js';
-import { openMasterFailure, tellMasterFailure, tellStandingMasterFailures } from '../../src/devices/index.js';
+import {
+  openMasterFailure,
+  tellMasterFailure,
+  tellStandingMasterFailures,
+} from '../../src/devices/index.js';
 import { tellTokenDays } from '../../src/master-health-sweep.js';
 import { untoldTokenDays } from '../../src/masters/token-meter.js';
 import { api } from '../helpers/api.js';
@@ -59,13 +63,15 @@ async function box(also: string[] = []): Promise<Box> {
 }
 
 const declare = async (b: Box, projectId: string): Promise<string> =>
-  (await ok(
-    api(b.token, 'POST', '/api/devices/me/master-session', {
-      projectId,
-      name: `forge-master-${projectId.slice(0, 4)}`,
-      maxJobPanes: 1,
-    }),
-  )).sessionId as string;
+  (
+    await ok(
+      api(b.token, 'POST', '/api/devices/me/master-session', {
+        projectId,
+        name: `forge-master-${projectId.slice(0, 4)}`,
+        maxJobPanes: 1,
+      }),
+    )
+  ).sessionId as string;
 
 /** The facts of a master serving its project: a pane up and nothing wrong, `over` where a test plants. */
 const facts = (over: Doc = {}): Doc => ({
@@ -167,7 +173,11 @@ describe('ISS-1639: a master whose pane is gone is detected and its owner told o
     await verdict(b, gone);
     await declare(b, world.projectId);
     await verdict(b, { ...gone, restarting: 'the daemon is restarting' });
-    await verdict(b, { ...gone, standing: 'stood_down', standDown: { by: 'o', why: null, agoSeconds: 5 } });
+    await verdict(b, {
+      ...gone,
+      standing: 'stood_down',
+      standDown: { by: 'o', why: null, agoSeconds: 5 },
+    });
     expect(await failures(world.projectId)).toEqual([]);
   });
 });
@@ -302,7 +312,9 @@ describe('ISS-1639: tokens are recorded per pass, project and day; a costly pass
     const b = await box();
     const sessionId = await declare(b, world.projectId);
 
-    const idle = await aPass(b, sessionId, { record: { worked: true, refusal: null, tokens: BIG } });
+    const idle = await aPass(b, sessionId, {
+      record: { worked: true, refusal: null, tokens: BIG },
+    });
     const dispatched = await aPass(b, sessionId, {
       dispatched: ['ISS-1'],
       record: { worked: true, refusal: null, tokens: BIG },
@@ -329,7 +341,11 @@ describe('ISS-1639: tokens are recorded per pass, project and day; a costly pass
     });
     // a cheap pass that did nothing is not costly; a box that sends no tokens leaves no cost
     const cheap = await aPass(b, sessionId, {
-      record: { worked: true, refusal: null, tokens: { input: 10, output: 5, cacheRead: 0, cacheCreation: 0 } },
+      record: {
+        worked: true,
+        refusal: null,
+        tokens: { input: 10, output: 5, cacheRead: 0, cacheCreation: 0 },
+      },
     });
     const uncounted = await aPass(b, sessionId, {});
 

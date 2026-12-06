@@ -1,4 +1,8 @@
 import {
+  MASTER_STANDING_SHAPE,
+  masterStandingRequestSchema,
+} from '@forge/contracts/master-failure';
+import {
   MASTER_DIALOG_SHAPE,
   MASTER_PANE_SHAPE,
   MASTER_PASS_SHAPE,
@@ -17,14 +21,12 @@ import {
   type MasterVerdictAnswer,
   masterVerdictRequestSchema,
 } from '@forge/contracts/master-verdict';
-import { masterStandingRequestSchema, MASTER_STANDING_SHAPE } from '@forge/contracts/master-failure';
 import { Hono } from 'hono';
+import { assertDeviceBoundToProject } from '../devices/index.js';
 import { refused } from '../lib/refusal.js';
 import { type DeviceVars, requireDevice } from '../middleware/require-device.js';
 import { strictBody } from '../middleware/zod-validator.js';
 import { requiresNoPermission } from '../permissions/index.js';
-import { reportStandDown, reportStandUp } from './stand-down.js';
-import { assertDeviceBoundToProject } from '../devices/index.js';
 import {
   declareMasterSession,
   judgeMaster,
@@ -33,6 +35,7 @@ import {
   recordMasterPane,
   settleMasterPass,
 } from './service.js';
+import { reportStandDown, reportStandUp } from './stand-down.js';
 
 export const deviceMasterRoutes = new Hono<{ Variables: DeviceVars }>();
 

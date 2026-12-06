@@ -68,13 +68,7 @@ import { liveChecksOf, provideMastersPorts } from './masters/index.js';
 import { foreignScriptChars } from './memory/index.js';
 import { emitNotification, tellSessionPrompt } from './notifications/index.js';
 import { currentOnboardingBrief } from './onboarding/index.js';
-import {
-  emitPipelineWedge,
-  landedWorkOwed,
-  resolvePipelineWedge,
-  shippedReleasesOf,
-  wedgedWorkOwed,
-} from './pipeline/index.js';
+import { landedWorkOwed, shippedReleasesOf, wedgedWorkOwed } from './pipeline/index.js';
 import { registerRoomBridge } from './previews/index.js';
 import {
   actingSecretRefsOfSession,
@@ -423,21 +417,6 @@ export function provideExecutionPorts(): void {
     stewardSlotDemand,
     boxDemand,
     boxHealthBeat,
-    wakeMasters: (projectId) =>
-      wakeMastersForProject({ projectId, issueId: null, status: 'open' }),
-    tellOwner: (notice) =>
-      emitPipelineWedge({
-        projectId: notice.projectId,
-        hop: 'heartbeat',
-        entity: 'runner',
-        entityId: notice.entityId,
-        reason: notice.reason,
-        action: notice.nextStep,
-        title: notice.title,
-        summary: notice.summary,
-        nextStep: notice.nextStep,
-      }),
-    untellOwner: resolvePipelineWedge,
   });
 
   provideSocketAskers();

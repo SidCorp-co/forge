@@ -40,6 +40,7 @@ import {
 } from '../devices/index.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { isExclusive } from '../runners/index.js';
+import { noteMasterHealth } from './health.js';
 import { readMasterWork } from './owed.js';
 import { passEnd } from './pass-end.js';
 import { openPassOf, PASS_COLUMNS, readClosedPass, readOpenPass, storedOutdated } from './read.js';
@@ -50,9 +51,8 @@ import {
   sessionEndedRefusal,
   slotsUndeclaredRefusal,
 } from './rules.js';
-import { paneFromFacts, storedPane } from './state.js';
-import { noteMasterHealth } from './health.js';
 import { recordStandDown } from './stand-down.js';
+import { paneFromFacts, storedPane } from './state.js';
 import { recordPassCost } from './token-meter.js';
 import { judged, masterVerdict, type OutdatedHold, outdatedHold } from './verdict.js';
 

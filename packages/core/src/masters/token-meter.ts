@@ -5,10 +5,7 @@
 // dispatched no run, moved no issue and wrote no decision between its start and its end. The owner
 // is told one line a day for each project a master spent tokens on.
 
-import {
-  MASTER_COSTLY_PASS_TOKENS,
-  weighTokens,
-} from '@forge/contracts/master-failure';
+import { MASTER_COSTLY_PASS_TOKENS, weighTokens } from '@forge/contracts/master-failure';
 import type { MasterPassTokens } from '@forge/contracts/master-standing';
 import { sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
@@ -109,7 +106,11 @@ export async function markTokenDayTold(projectId: string, day: string): Promise<
 }
 
 const compact = (n: number) =>
-  n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${Math.round(n / 1_000)}k` : `${n}`;
+  n >= 1_000_000
+    ? `${(n / 1_000_000).toFixed(1)}M`
+    : n >= 1_000
+      ? `${Math.round(n / 1_000)}k`
+      : `${n}`;
 
 /** The one line a day: what the master spent, and what of it bought nothing. */
 export function tokenDayLine(d: TokenDay): { title: string; body: string } {

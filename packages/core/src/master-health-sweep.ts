@@ -8,6 +8,7 @@ import { markTokenDayTold, tokenDayLine, untoldTokenDays } from './masters/token
 import { emitNotification } from './notifications/index.js';
 import { reapStoodDownEmptyRuns } from './pipeline/index.js';
 import { projectCreatorOf } from './projects/index.js';
+import type { Timer } from './schedules/index.js';
 
 /** Tell the owner each finished day's line once: the notice carries a key, so a repeat is held back. */
 export async function tellTokenDays(now: Date = new Date()): Promise<number> {
@@ -45,7 +46,23 @@ export async function runMasterHealthSweep(
   };
   return {
     failuresTold: await part('tell-failures', () => tellStandingMasterFailures(now), 0),
-    runsReaped: await part('reap-stood-down', async () => (await reapStoodDownEmptyRuns(now)).reaped, 0),
+    runsReaped: await part(
+      'reap-stood-down',
+      async () => (await reapStoodDownEmptyRuns(now)).reaped,
+      0,
+    ),
     daysTold: await part('token-days', () => tellTokenDays(now), 0),
   };
 }
+
+/** What a master's health asks of core each minute: failures told, empty runs closed, token lines said (ISS-1639). */
+export const masterHealthTimer: Timer = {
+  kind: 'cluster',
+  name: 'master-health',
+  cron: '* * * * *',
+  run: async () => {
+    const out = await runMasterHealthSweep();
+    if (out.failuresTold + out.runsReaped + out.daysTold > 0)
+      logger.info(out, 'master-health: sweep');
+  },
+};

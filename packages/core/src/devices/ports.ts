@@ -115,6 +115,10 @@ interface DevicesPorts {
   boxDemand(executor: Pick<Tx, 'execute'>, deviceId: string): Promise<BoxDemandRow[]>;
   /** A heartbeat stored the device's box health: allocate its waiting boxes and reconcile what it holds. */
   boxHealthBeat(deviceId: string): Promise<void>;
+}
+
+/** What the devices kernel needs to tell an owner of a failed master and wake a project's masters (ISS-1639). */
+export interface MasterFailurePorts {
   /** Wake the masters placed for the project, as an arriving issue does (ISS-1639: after a re-login). */
   wakeMasters(projectId: string): Promise<unknown>;
   /** Tell the project's owner of a failure, once per `entityId` while it stands (ISS-1639). */
@@ -143,3 +147,10 @@ export interface BoxDemandRow {
 const slot = portSlot<DevicesPorts>('devices', 'provideDevicesPorts');
 export const provideDevicesPorts = slot.provide;
 export const devicesPorts = slot.get;
+
+const failureSlot = portSlot<MasterFailurePorts>(
+  'devices master failures',
+  'provideMasterFailurePorts',
+);
+export const provideMasterFailurePorts = failureSlot.provide;
+export const masterFailurePorts = failureSlot.get;
