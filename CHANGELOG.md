@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.952] - 2026-12-06
+
+Room agents that lose Forge restart; vision names one voice per room
+
+### Changed
+
+- **The vision names one voice per room.** docs/VISION.md says each room has one long-running assistant session as its only voice, asking the project's master directly for facts, and drops the per-turn machinery it replaces.
+
 ## [0.4.0-dev.950] - 2026-12-06
 
 A room assistant that loses Forge restarts; master skill size holds on Windows
