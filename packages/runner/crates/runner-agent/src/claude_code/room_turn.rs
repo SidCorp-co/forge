@@ -80,6 +80,36 @@ pub(crate) struct Tally {
     queued: u32,
     duration_ms: Option<u64>,
     usage_limit: Option<String>,
+    /// The tool error that said the session's `forge` server is not connected (ISS-1622).
+    forge_down: Option<String>,
+}
+
+/// The error Claude Code answers every call to a server that dropped after it connected, and
+/// never reconnects in that process.
+const FORGE_NOT_CONNECTED: &str = "MCP server \"forge\" is not connected";
+
+/// The text of a `tool_result` block that is an error naming `forge` as not connected, if this
+/// `user` line carries one.
+fn forge_not_connected(line: &Value) -> Option<String> {
+    let blocks = line.get("message")?.get("content")?.as_array()?;
+    blocks.iter().find_map(|b| {
+        if b.get("type").and_then(Value::as_str) != Some("tool_result")
+            || b.get("is_error").and_then(Value::as_bool) != Some(true)
+        {
+            return None;
+        }
+        let text = match b.get("content")? {
+            Value::String(s) => s.clone(),
+            Value::Array(parts) => parts
+                .iter()
+                .filter_map(|p| p.get("text").and_then(Value::as_str))
+                .collect::<Vec<_>>()
+                .join(" "),
+            _ => return None,
+        };
+        text.contains(FORGE_NOT_CONNECTED)
+            .then(|| text.chars().take(300).collect())
+    })
 }
 
 impl Tally {
@@ -117,7 +147,12 @@ impl Tally {
                 }
                 Some(line.clone())
             }
-            Some("user") if !sidechain(line) => Some(line.clone()),
+            Some("user") if !sidechain(line) => {
+                if self.forge_down.is_none() {
+                    self.forge_down = forge_not_connected(line);
+                }
+                Some(line.clone())
+            }
             _ => None,
         }
     }
@@ -131,6 +166,11 @@ impl Tally {
         self.usage_limit.as_deref()
     }
 
+    /// The tool error that said `forge` is not connected, where this turn met one.
+    pub(crate) fn forge_down(&self) -> Option<&str> {
+        self.forge_down.as_deref()
+    }
+
     pub(crate) fn usage(&self) -> Usage {
         self.usage.values().fold(Usage::default(), |t, u| Usage {
             input: t.input + u.input,
@@ -140,14 +180,18 @@ impl Tally {
         })
     }
 
+    fn failed(&self) -> bool {
+        self.usage_limit.is_some() || self.forge_down.is_some()
+    }
+
     /// The `result` line the headless stream ended a turn with, made from what the transcript and
     /// the status line said, and naming where each figure came from.
     pub(crate) fn result_line(&self, session_id: &str, cost: &Cost) -> Value {
         let u = self.usage();
         let mut line = json!({
             "type": "result",
-            "subtype": if self.usage_limit.is_some() { "error_during_execution" } else { "success" },
-            "is_error": self.usage_limit.is_some(),
+            "subtype": if self.failed() { "error_during_execution" } else { "success" },
+            "is_error": self.failed(),
             "session_id": session_id,
             "num_turns": self.messages.len(),
             "usage": {

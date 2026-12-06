@@ -674,7 +674,14 @@ impl Watch {
             {
                 continue;
             }
-            self.close_turn(&mut r, &tx).await;
+            if self.close_turn(&mut r, &tx).await {
+                // its forge server dropped and Claude Code never reconnects one in the same
+                // process: the session is closed, and the next turn wakes a fresh one (ISS-1622)
+                if let Some(s) = self.rooms.lock().await.remove(&self.id) {
+                    end_room(&self.id, s, "its forge MCP server is not connected").await;
+                }
+                return;
+            }
         }
     }
 
@@ -737,22 +744,28 @@ impl Watch {
         }
     }
 
-    async fn close_turn(&self, r: &mut Reading, tx: &mpsc::Sender<RunnerEvent>) {
+    /// Closes the turn; true where it ended because the session's `forge` server is not connected.
+    async fn close_turn(&self, r: &mut Reading, tx: &mpsc::Sender<RunnerEvent>) -> bool {
         let cost = turn_cost(r.cost_base, r.cost_after);
         let _ = tx
             .send(RunnerEvent::Stdout(r.tally.result_line(&self.sid, &cost)))
             .await;
-        let verdict = match r.tally.usage_limit() {
-            Some(msg) => RunnerEvent::Failed {
+        let forge_down = r.tally.forge_down().map(str::to_string);
+        let verdict = match (r.tally.usage_limit(), &forge_down) {
+            (Some(msg), _) => RunnerEvent::Failed {
                 error: format!("[USAGE_LIMIT] {msg}"),
             },
-            None => RunnerEvent::Done,
+            (None, Some(msg)) => RunnerEvent::Failed {
+                error: format!("[MCP_DISCONNECTED] the session lost its forge server mid-session, so its turn could not act: {msg}"),
+            },
+            (None, None) => RunnerEvent::Done,
         };
         self.end_turn(verdict, tx).await;
         r.cost_base = r.cost_after;
         r.tally.next_turn();
         r.stop_at = None;
         r.cost_after = None;
+        forge_down.is_some()
     }
 
     async fn state(&self) -> Option<(bool, mpsc::Sender<RunnerEvent>)> {
