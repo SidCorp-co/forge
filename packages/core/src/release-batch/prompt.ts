@@ -25,6 +25,8 @@ interface BuildReleaseBatchPromptArgs {
   plan: ReleasePlan;
   /** False where no box eligible to release carries the declared label. */
   releaseRunnerPreferenceMet: boolean;
+  /** The line a red last runner release run is said in (`runner-autorelease.ts`); empty where none is owed. */
+  runnerAutorelease?: string;
 }
 
 /**
@@ -103,7 +105,7 @@ ${channelLines}
 
 ### Issues in this batch (${issues.length})
 ${roster}
-${renderMarkedCommits(issues)}${renderReach(projectId, runId)}${ATTEMPT_IDENTITY}${renderMethod()}${renderProcedure(plan)}
+${renderMarkedCommits(issues)}${args.runnerAutorelease ? `\n${args.runnerAutorelease}\n` : ''}${renderReach(projectId, runId)}${ATTEMPT_IDENTITY}${renderMethod()}${renderProcedure(plan)}
 Start by reading the batch context: \`forge-runner api ${releaseBatchPath(projectId, runId)}\`.
 `;
 }

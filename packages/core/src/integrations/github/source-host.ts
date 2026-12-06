@@ -28,6 +28,7 @@ import { type CompareFile, readCompareFiles } from './compare-pages.js';
 import { MERGE_METHODS, mergeGitHubPullRequest } from './merge.js';
 import { tagGitHubCommit } from './tags.js';
 import { GITHUB_API_BASE, type GitHubConfig, type GitHubSecrets } from './types.js';
+import { readLastWorkflowRun } from './workflow-runs.js';
 
 /** Whether two commits carry one tree: GitHub names each commit's tree by its git object id. */
 export async function githubSameTree(
@@ -229,6 +230,7 @@ function githubSourceHostOf(
     diff: (args) => readPullRequestDiff(agent(), args),
     checkJobs: (args) => readCheckRunJobs(agent(), args),
     checkLog: (args) => readCheckRunLog(agent(), args),
+    lastWorkflowRun: (args) => readLastWorkflowRun(client, args),
     comment: (args) => writePullRequestComment(agent(), args),
     openChangeRequest: (args) => openPullRequest(agent(), args),
     requestReview: (args) => requestReview(agent(), args),

@@ -254,6 +254,9 @@ function gitlabSourceHostOf(client: GitLabClient): SourceHost {
     ...gitlabChangeRequestVerbs(client),
     merge: (args) => mergeGitLabMergeRequest(client, args),
     tagCommit: (args) => tagGitLabCommit(client, args),
+    // GitLab runs one pipeline per commit and names no workflow, so a repository on it has none of
+    // any name: the answer the face gives for a workflow a repository does not hold
+    lastWorkflowRun: async () => null,
   };
 }
 

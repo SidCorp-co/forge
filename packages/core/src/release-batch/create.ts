@@ -39,6 +39,7 @@ import { askProviderLiveGate } from './provider-live.js';
 import { RECORDED_VERIFICATION } from './recorded.js';
 import { blockerRefusal, reasonOf, refuseRelease } from './refuse.js';
 import { recoverStrandedReleasing } from './releasing-recovery.js';
+import { readRunnerAutoreleaseLine } from './runner-autorelease.js';
 import { RELEASE_UNSTARTED_DEADLINE_MS } from './unstarted-recovery.js';
 import { cutReleaseVersion, givenVersionOrRefuse } from './version-store.js';
 
@@ -317,6 +318,8 @@ export async function createReleaseBatch(
 
   const batchPrefix = await activeIssuePrefix(projectId);
   const marked = await markedCommitsOf(issueIds);
+  // a red last runner release run is said to the run, never held on (ISS-1655)
+  const runnerAutorelease = await readRunnerAutoreleaseLine(projectId, defaultBranch);
   const promptString = buildReleaseBatchPrompt({
     runId: run.id,
     projectId,
@@ -324,6 +327,7 @@ export async function createReleaseBatch(
     path: decl.path,
     plan,
     releaseRunnerPreferenceMet: preferenceMet,
+    runnerAutorelease,
     issues: issueRows.map((r) => ({
       id: r.id,
       displayId: r.issSeq != null ? formatIssueRef(batchPrefix, r.issSeq) : r.id,

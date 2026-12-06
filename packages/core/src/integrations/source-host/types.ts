@@ -88,6 +88,26 @@ export interface CheckJob {
   detailsUrl: string | null;
 }
 
+/**
+ * The last completed run of one named workflow on a branch (ISS-1655): a workflow that runs after
+ * the merge gates nothing, so its conclusion is read here. Each failed job carries the id `checkLog`
+ * takes, and the step that failed where the host names one.
+ */
+export interface HostWorkflowRun {
+  workflow: string;
+  branch: string;
+  commit: string;
+  conclusion: string | null;
+  url: string | null;
+  completedAt: string | null;
+  failedJobs: {
+    name: string;
+    checkRunId: number | null;
+    step: string | null;
+    url: string | null;
+  }[];
+}
+
 /** The jobs of one check, each readable at `checks/:jobId/log`; `truncated` where the list filled the read's cap, so more may stand. */
 export interface CheckJobs {
   checkId: number;
@@ -227,6 +247,12 @@ export interface SourceHost {
   checkJobs(args: { checkId: number }): Promise<CheckJobs>;
   /** One job's log by the id `checkJobs` names; a GitLab pipeline id is refused by name. */
   checkLog(args: { checkRunId: number; lines?: number }): Promise<CheckLog>;
+  /**
+   * The last completed run of the workflow `workflow` (its file name) on `branch`, or null where the
+   * repository has no workflow of that name or it has not completed a run there. A host that names
+   * no workflows (GitLab runs one pipeline per commit) has none of any name, and answers null.
+   */
+  lastWorkflowRun(args: { workflow: string; branch: string }): Promise<HostWorkflowRun | null>;
   comment(args: { number: number; body: string }): Promise<WrittenComment>;
   openChangeRequest(args: {
     head: string;
