@@ -33,11 +33,15 @@ export interface JudgedWork {
  */
 export type MasterJudged = Omit<MasterFacts, 'work' | 'nudge'> & {
   work: MasterFacts['work'] & JudgedWork;
-  nudge: MasterFacts['nudge'] & { digest: string };
+  /** `added`: how many lines of work are new since the nudge the box echoed; null where core cannot say (ISS-1632). */
+  nudge: MasterFacts['nudge'] & { digest: string; added: number | null };
 };
 
 /** The box's facts joined to the work core read for the project. */
-export function judged(facts: MasterFacts, work: JudgedWork & { digest: string }): MasterJudged {
+export function judged(
+  facts: MasterFacts,
+  work: JudgedWork & { digest: string; added?: number | null },
+): MasterJudged {
   return {
     ...facts,
     work: {
@@ -47,7 +51,7 @@ export function judged(facts: MasterFacts, work: JudgedWork & { digest: string }
       liveChecks: work.liveChecks,
       waits: work.waits,
     },
-    nudge: { ...facts.nudge, digest: work.digest },
+    nudge: { ...facts.nudge, digest: work.digest, added: work.added ?? null },
   };
 }
 
@@ -373,8 +377,9 @@ export function deafVerdict(facts: MasterJudged): MasterVerdict {
   };
 }
 
+/** A nudge that started no turn was not a pass, so the same work is asked again; a pass that ran and failed is not re-run on a board that did not change (ISS-1632). */
 function retryOwed(since: MasterSinceNudge): boolean {
-  return since === 'unreported' || since === 'no_turn' || since === 'failed';
+  return since === 'unreported' || since === 'no_turn';
 }
 
 /**
@@ -383,7 +388,7 @@ function retryOwed(since: MasterSinceNudge): boolean {
  * again only once the window has passed and the last nudge started no turn or ended in a failure.
  */
 export function nudgeDue(facts: MasterJudged, passOpen: boolean): { due: boolean; because: Said } {
-  const { last, digest, since } = facts.nudge;
+  const { last, digest, since, added } = facts.nudge;
   const windowPassed = last !== null && last.agoSeconds >= MASTER_NUDGE_REFRESH_SECONDS;
   const due = (d: boolean, s: Said) => ({ due: d, because: s });
   if (!passAsked(facts)) return due(false, say('masters.verdict.nudgeNothingOwed'));
@@ -394,6 +399,8 @@ export function nudgeDue(facts: MasterJudged, passOpen: boolean): { due: boolean
       : due(false, say('masters.verdict.nudgeLimitInside'));
   }
   if (last.digest !== digest) {
+    // work that only left the board (an item done, an answer read) is nothing to act on (ISS-1632)
+    if (added === 0) return due(false, say('masters.verdict.nudgeOnlyGone'));
     return passOpen
       ? due(false, say('masters.verdict.nudgeChangedOpen'))
       : due(true, say('masters.verdict.nudgeChanged'));

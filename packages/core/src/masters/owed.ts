@@ -12,6 +12,7 @@ import { type GuideSlug, guideCall } from '../guides/index.js';
 import { agrees } from '../lib/plural.js';
 import { admissibleLine, type RunSlotsNow, runSlotsOf, slotsFull } from './admissible-line.js';
 import { lastFinishedPassStart } from './last-pass.js';
+import { rememberWorkLines, workLinesAt } from './work-lines-seen.js';
 import { type AnswerOwed, answersLine } from './owed-answers.js';
 import { casesLine } from './owed-cases.js';
 import { confirmsLine } from './owed-confirms.js';
@@ -59,7 +60,12 @@ import {
 import type { OwedWait } from './verdict.js';
 
 /** The work, beside every act of it a release or an item waits on the master for (ISS-1278). */
-type MasterRead = { work: MasterWork; waits: OwedWait[] };
+type MasterRead = {
+  work: MasterWork;
+  waits: OwedWait[];
+  /** How many lines of work are new since the nudge the box echoed; null where that nudge's work is not known (ISS-1632). */
+  added: number | null;
+};
 
 /** The edge kind that gates dispatch, the one whose blocker's state changes what a master can take. */
 const GATING_KIND = 'blocks';
@@ -266,54 +272,107 @@ function count(owed: Owed): number {
   return Object.values(lists).reduce((n, items) => n + items.length, 0);
 }
 
+/** Each owed list's items as the digest names them: the line an item is, or the lines (an ended run's issues). */
+type ItemOf<T> = T extends readonly (infer I)[] ? I : never;
+type OwedKeys = {
+  [K in keyof Owed]?: (item: ItemOf<NonNullable<Owed[K]>>) => string | string[];
+};
+const OWED_KEYS: OwedKeys = {
+  designs: (d) => `design:${d.workflowId}#r${d.revision}`,
+  designApprovals: (d) => `design-approval:${d.workflowId}#r${d.revision}`,
+  revisions: (r) => `revision:${r.key}#r${r.revision}`,
+  breakdowns: (b) => `breakdown:${b.key}`,
+  triages: (t) => `triage:${t.key}${t.proposed ? `|${t.proposed}:${t.act}` : ''}`,
+  confirms: (c) => `confirm:${c.feedbackId}`,
+  comments: (c) => `comment:${c.commentId}`,
+  answers: (a) => `answer:${a.questionId}|${a.outcome?.kind ?? ''}`,
+  stewardAsks: (a) => `steward-ask:${a.actId}`,
+  questions: (q) => `question:${q.id}`,
+  landedWork: (l) => `landed-work:${l.issueId}|${l.mergedAt}`,
+  wedgedWork: (w) => `wedged-work:${w.issueId}|${w.since}`,
+  marks: (m) => `mark:${m.issueId}|${m.commit}`,
+  filings: (f) => `filing:${f.commit}`,
+  recordings: (r) => `filing-record:${r.issueId}|${r.release ?? ''}`,
+  requests: (r) => `request:${r.kind}:${r.key}`,
+  carriers: (c) => `carrier:${c.key}`,
+  intakeFailures: (f) => `intake-failed:${f.key}|${f.code}`,
+  unhandledRoomMessages: (u) => `room-unhandled:${u.rid}|${u.code}`,
+  cases: (c) => `case:${c.id}|${c.why}|${c.messages}`,
+  ruleFindings: (r) => `rule-card:${r.slug}`,
+  reviews: (r) => `review:${r.issueId}|${r.status}|${r.criteria.join(',')}`,
+  liveChecks: (c) => `live-check:${c.version}|${c.issueId}`,
+  releaseHolds: (h) => `release-hold:${h.issueId}|${h.code}`,
+  endedRunHolds: (h) => endedRunHoldsWork([h]),
+  documents: (d) => `document:${d.id}`,
+  builderRuns: (r) => `builder-run:${r.id}`,
+  // the gate's identity: the reason and the issue it names, so a note owed reads the same every sweep
+  releaseNotes: (r) => `release-note:${r.issueId}`,
+  warnedNotes: (n) => `warned-note:${n.issueId}|${n.problems.join(';')}`,
+  // the next merge, so each merge made moves the digest and the master is asked for the one after
+  releaseMerges: (m) => `release-merge:${m.runId}|${m.next.number}`,
+  releaseApprovals: (r) => `release-approval:${r.runId}`,
+  releaseActs: (a) => `release-act:${a.version}|${a.key}`,
+  standingActs: (a) => standingActsWork([a])[0] ?? '',
+};
+
+const issueLine = (a: Admissible): string => {
+  const gates = a.relations
+    .filter((r) => r.kind === GATING_KIND)
+    .map((r) => `${r.dependsOnKey ?? ''}|${r.blockerStatus ?? ''}`)
+    .sort();
+  return `issue:${a.issueId}|${a.status}|${gates.join(';')}`;
+};
+
+const SLOT_WAIT_LINE = 'run-slots:full';
+/** A slot freeing is a child run ending: the line that said the slots were full leaving is a change, not a removal. */
+const SLOT_FREED = 'run-slots:freed';
+
+function addedSince(before: readonly string[], lines: readonly string[]): Set<string> {
+  const had = new Set(before);
+  const now = new Set(lines);
+  const added = new Set(lines.filter((l) => !had.has(l)));
+  if (had.has(SLOT_WAIT_LINE) && !now.has(SLOT_WAIT_LINE)) added.add(SLOT_FREED);
+  return added;
+}
+
+const keysOf = (list: readonly unknown[] | undefined, key: (i: never) => string | string[]) =>
+  (list ?? []).flatMap((i) => key(i as never));
+
 /** One line per thing a master is owed, so the digest moves exactly when the work does. */
-function workLines(admissible: Admissible[], owed: Owed, slotWait: boolean): string[] {
-  const wait = slotWait ? ['run-slots:full'] : [];
-  const issues = admissible.map((a) => {
-    const gates = a.relations
-      .filter((r) => r.kind === GATING_KIND)
-      .map((r) => `${r.dependsOnKey ?? ''}|${r.blockerStatus ?? ''}`)
-      .sort();
-    return `issue:${a.issueId}|${a.status}|${gates.join(';')}`;
-  });
-  const ids = [
-    ...owed.designs.map((d) => `design:${d.workflowId}#r${d.revision}`),
-    ...owed.designApprovals.map((d) => `design-approval:${d.workflowId}#r${d.revision}`),
-    ...owed.revisions.map((r) => `revision:${r.key}#r${r.revision}`),
-    ...owed.breakdowns.map((b) => `breakdown:${b.key}`),
-    ...owed.triages.map((t) => `triage:${t.key}${t.proposed ? `|${t.proposed}:${t.act}` : ''}`),
-    ...owed.confirms.map((c) => `confirm:${c.feedbackId}`),
-    ...owed.comments.map((c) => `comment:${c.commentId}`),
-    ...owed.answers.map((a) => `answer:${a.questionId}|${a.outcome?.kind ?? ''}`),
-    ...owed.stewardAsks.map((a) => `steward-ask:${a.actId}`),
-    ...owed.questions.map((q) => `question:${q.id}`),
-    ...owed.landedWork.map((l) => `landed-work:${l.issueId}|${l.mergedAt}`),
-    ...owed.wedgedWork.map((w) => `wedged-work:${w.issueId}|${w.since}`),
-    ...owed.marks.map((m) => `mark:${m.issueId}|${m.commit}`),
-    ...owed.filings.map((f) => `filing:${f.commit}`),
-    ...owed.recordings.map((r) => `filing-record:${r.issueId}|${r.release ?? ''}`),
-    ...owed.requests.map((r) => `request:${r.kind}:${r.key}`),
-    ...owed.carriers.map((c) => `carrier:${c.key}`),
-    ...owed.intakeFailures.map((f) => `intake-failed:${f.key}|${f.code}`),
-    ...(owed.unhandledRoomMessages ?? []).map((u) => `room-unhandled:${u.rid}|${u.code}`),
-    ...(owed.cases ?? []).map((c) => `case:${c.id}|${c.why}|${c.messages}`),
-    ...(owed.ruleFindings ?? []).map((r) => `rule-card:${r.slug}`),
-    ...owed.reviews.map((r) => `review:${r.issueId}|${r.status}|${r.criteria.join(',')}`),
-    ...owed.liveChecks.map((c) => `live-check:${c.version}|${c.issueId}`),
-    ...owed.releaseHolds.map((h) => `release-hold:${h.issueId}|${h.code}`),
-    ...endedRunHoldsWork(owed.endedRunHolds),
-    ...owed.documents.map((d) => `document:${d.id}`),
-    ...owed.builderRuns.map((r) => `builder-run:${r.id}`),
-    // the gate's identity: the reason and the issue it names, so a note owed reads the same every sweep
-    ...owed.releaseNotes.map((r) => `release-note:${r.issueId}`),
-    ...owed.warnedNotes.map((n) => `warned-note:${n.issueId}|${n.problems.join(';')}`),
-    // the next merge, so each merge made moves the digest and the master is asked for the one after
-    ...owed.releaseMerges.map((m) => `release-merge:${m.runId}|${m.next.number}`),
-    ...owed.releaseApprovals.map((r) => `release-approval:${r.runId}`),
-    ...owed.releaseActs.map((a) => `release-act:${a.version}|${a.key}`),
-    ...standingActsWork(owed.standingActs),
-  ];
-  return [...wait, ...issues, ...ids].sort();
+export function workLines(admissible: Admissible[], owed: Owed, slotWait: boolean): string[] {
+  const wait = slotWait ? [SLOT_WAIT_LINE] : [];
+  const ids = Object.entries(OWED_KEYS).flatMap(([list, key]) =>
+    keysOf(owed[list as keyof Owed] as readonly unknown[] | undefined, key as never),
+  );
+  return [...wait, ...admissible.map(issueLine), ...ids].sort();
+}
+
+/**
+ * The owed work cut to the items whose line is in `added` (ISS-1632): what a delta nudge names. A list
+ * the digest does not key (a standing, unkeyed item) is left out, since it never moves a pass; an
+ * ended run keeps only the issues that are new.
+ */
+export function onlyAdded(owed: Owed, added: ReadonlySet<string>): Owed {
+  const out: Record<string, unknown> = { ...owed };
+  for (const list of Object.keys(owed) as (keyof Owed)[]) {
+    const value = owed[list];
+    if (!Array.isArray(value)) continue;
+    const key = OWED_KEYS[list] as ((i: never) => string | string[]) | undefined;
+    if (!key) {
+      out[list] = [];
+      continue;
+    }
+    out[list] = value.filter((i) => [key(i as never)].flat().some((k) => added.has(k)));
+    if (list === 'endedRunHolds') {
+      out[list] = (value as ReleaseEndedRunHold[])
+        .map((h) => ({
+          ...h,
+          issues: h.issues.filter((i) => added.has(`ended-run-hold:${h.runId}|${h.act}|${i.issueId}`)),
+        }))
+        .filter((h) => h.issues.length > 0);
+    }
+  }
+  return out as unknown as Owed;
 }
 
 /** The work's digest, equality only; `slotWait` moves it as the rows wait or a slot frees (ISS-1297). */
@@ -343,20 +402,47 @@ export function masterWork(
   owed: Owed,
   mode: MasterMode,
   slots: RunSlotsNow,
+  before: readonly string[] | null = null,
 ): MasterWork {
   const owedCount = count(owed);
   const line = owedLine(owed);
   const only = admissible.length === 1 && owedCount === 0 ? admissible[0] : undefined;
   const direct = mode === 'direct';
+  const slotWait = direct && admissible.length > 0 && slotsFull(slots);
   return {
     admissible: admissible.length,
     owed: owedCount,
     liveChecks: owed.liveChecks.length,
-    digest: workDigest(admissible, owed, direct && admissible.length > 0 && slotsFull(slots)),
-    nudge: `${direct ? `${DIRECT_NUDGE}${admissibleLine(admissible, slots)}` : NUDGE}${line}${contentLanguageLine(owed.contentLanguage)}`,
+    digest: workDigest(admissible, owed, slotWait),
+    nudge:
+      before === null
+        ? `${direct ? `${DIRECT_NUDGE}${admissibleLine(admissible, slots)}` : NUDGE}${line}${contentLanguageLine(owed.contentLanguage)}`
+        : deltaNudge(admissible, owed, direct, slots, slotWait, before),
     owedLine: direct ? `${DIRECT_ORDER}${admissibleLine(admissible, slots)}${line}` : line,
     issueKey: only?.issueKey ?? null,
   };
+}
+
+/**
+ * The nudge to a pane that already holds the standing method (ISS-1632, REQ-122 BC-2): only what is
+ * new since the work its last nudge was about. The method is named by its guide, never typed again.
+ */
+function deltaNudge(
+  admissible: Admissible[],
+  owed: Owed,
+  direct: boolean,
+  slots: RunSlotsNow,
+  slotWait: boolean,
+  before: readonly string[],
+): string {
+  const added = addedSince(before, workLines(admissible, owed, slotWait));
+  if (added.size === 0) return 'Pass. Nothing is new since your last pass.';
+  const newIssues = admissible.filter((a) => added.has(issueLine(a)));
+  const issues =
+    newIssues.length > 0 || added.has(SLOT_WAIT_LINE) || added.has(SLOT_FREED)
+      ? admissibleLine(direct ? admissible : newIssues, slots)
+      : '';
+  return `Pass. New since your last pass (the method you hold stands, ${method('dispatch')}):${issues}${owedLine(onlyAdded(owed, added))}`;
 }
 
 /**
@@ -366,7 +452,11 @@ export function masterWork(
  * judge owes that owe it a turn, and the live verdicts its latest shipped release owes.
  * A read that fails fails the verdict, which the box says and acts on nothing: none is skipped.
  */
-export async function readMasterWork(deviceId: string, projectId: string): Promise<MasterRead> {
+export async function readMasterWork(
+  deviceId: string,
+  projectId: string,
+  lastDigest: string | null = null,
+): Promise<MasterRead> {
   const ports = mastersPorts();
   const [
     admissible,
@@ -440,52 +530,54 @@ export async function readMasterWork(deviceId: string, projectId: string): Promi
     ...{ designApprovals, breakdownsDue, releaseNotes, warnedNotes, marks: merges.marks },
     ...{ landedWork, wedgedWork, releaseHolds, reviews },
   });
-  const work = masterWork(
-    // a row the master passed over with a decision that still holds is off the line (ISS-1297)
-    admissible.items.filter((a) => !standings.heldIssues.has(a.issueId)),
-    {
-      designs,
-      designApprovals,
-      revisions,
-      breakdowns: breakdownsDue,
-      triages,
-      confirms,
-      comments: comments.items,
-      documents: channel.documents,
-      builderRuns: channel.builderRuns,
-      releaseNotes,
-      warnedNotes,
-      unnamedReleases,
-      releaseMerges,
-      releaseApprovals,
-      releaseActs,
-      standingActs: standingDue,
-      answers,
-      stewardAsks,
-      questions,
-      landedWork,
-      wedgedWork,
-      marks: merges.marks,
-      filings: merges.filings,
-      recordings: merges.recordings,
-      requests,
-      carriers,
-      intakeFailures,
-      unhandledRoomMessages,
-      cases: (await ports.casesOwed?.(projectId)) ?? [],
-      ruleFindings: (await ports.ruleFindingsOwed?.(projectId)) ?? [],
-      reviews,
-      ...liveChecks,
-      releaseHolds,
-      endedRunHolds,
-      contentLanguage,
-    },
-    mode,
-    slots,
-  );
+  const before = lastDigest === null ? null : workLinesAt(projectId, lastDigest);
+  const admissibleNow = admissible.items.filter((a) => !standings.heldIssues.has(a.issueId));
+  const owedNow: Owed = {
+    designs,
+    designApprovals,
+    revisions,
+    breakdowns: breakdownsDue,
+    triages,
+    confirms,
+    comments: comments.items,
+    documents: channel.documents,
+    builderRuns: channel.builderRuns,
+    releaseNotes,
+    warnedNotes,
+    unnamedReleases,
+    releaseMerges,
+    releaseApprovals,
+    releaseActs,
+    standingActs: standingDue,
+    answers,
+    stewardAsks,
+    questions,
+    landedWork,
+    wedgedWork,
+    marks: merges.marks,
+    filings: merges.filings,
+    recordings: merges.recordings,
+    requests,
+    carriers,
+    intakeFailures,
+    unhandledRoomMessages,
+    cases: (await ports.casesOwed?.(projectId)) ?? [],
+    ruleFindings: (await ports.ruleFindingsOwed?.(projectId)) ?? [],
+    reviews,
+    ...liveChecks,
+    releaseHolds,
+    endedRunHolds,
+    contentLanguage,
+  };
+  // a row the master passed over with a decision that still holds is off the line (ISS-1297)
+  const work = masterWork(admissibleNow, owedNow, mode, slots, before);
+  const slotWait = mode === 'direct' && admissibleNow.length > 0 && slotsFull(slots);
+  const lines = workLines(admissibleNow, owedNow, slotWait);
+  rememberWorkLines(projectId, work.digest, lines);
+  const added = before === null ? null : addedSince(before, lines).size;
   const waits = [
     ...releaseActs.map((r) => ({ on: r.version, act: r.act })),
     ...standingDue.map((a) => ({ on: a.subject.key, act: a.act })),
   ];
-  return { work, waits };
+  return { work, waits, added };
 }

@@ -38,7 +38,7 @@ function facts(over: Partial<MasterJudged> = {}): MasterJudged {
       children: { total: 0, unfinished: [], lastClosedAgoSeconds: null },
     },
     limit: { refusal: null, hooks: 'unheard', turnStartedAgoMs: null },
-    nudge: { digest: 'd1', last: null, since: 'unreported' },
+    nudge: { digest: 'd1', last: null, since: 'unreported', added: null },
     ...over,
   };
 }
@@ -411,7 +411,10 @@ describe('keep: when a driven master is nudged', () => {
     extra: Partial<MasterJudged> = {},
     open = false,
   ) =>
-    nudgeDue(alive({ nudge: { digest: 'd1', last: null, since: 'ran', ...over }, ...extra }), open)
+    nudgeDue(
+      alive({ nudge: { digest: 'd1', last: null, since: 'ran', added: null, ...over }, ...extra }),
+      open,
+    )
       .due;
 
   it('nudges a master never nudged about owed work, and not one owed nothing', () => {
@@ -426,12 +429,19 @@ describe('keep: when a driven master is nudged', () => {
 
   it('the same work is asked again only past the window and only where the last nudge did not run', () => {
     expect(due({ last: last('d1', 299), since: 'no_turn' })).toBe(false);
-    for (const since of ['unreported', 'no_turn', 'failed'] as const) {
+    for (const since of ['unreported', 'no_turn'] as const) {
       expect(due({ last: last('d1', 300), since })).toBe(true);
     }
-    for (const since of ['working', 'awaiting_permission', 'ran'] as const) {
+    // ISS-1632: a pass that ran and failed is not re-run on a board that did not change
+    for (const since of ['failed', 'working', 'awaiting_permission', 'ran'] as const) {
       expect(due({ last: last('d1', 300), since })).toBe(false);
     }
+  });
+
+  it('work that only left the board starts no pass; one new line does (ISS-1632)', () => {
+    expect(due({ last: last('d0', 0), added: 0 })).toBe(false);
+    expect(due({ last: last('d0', 0), added: 1 })).toBe(true);
+    expect(due({ last: last('d0', 0), added: null })).toBe(true);
   });
 
   it('a limited master is asked every window, even with no work and a pass open', () => {
@@ -449,7 +459,7 @@ describe('keep: when a driven master is nudged', () => {
 
   it('the verdict carries the decision', () => {
     expect(
-      masterVerdict(alive({ nudge: { digest: 'd1', last: last('d1', 0), since: 'ran' } }), online),
+      masterVerdict(alive({ nudge: { digest: 'd1', last: last('d1', 0), since: 'ran', added: null } }), online),
     ).toMatchObject({
       act: 'keep',
       nudge: false,
