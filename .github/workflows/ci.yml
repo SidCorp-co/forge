@@ -772,7 +772,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-workspace
+      # `oasdiff-yaml.test.ts` declares itself whole-tree and runs the pinned binary, skipping
+      # where OASDIFF_BIN names none; without it this run executes no case in it (ISS-1619).
+      - run: pnpm --filter @forge/core oasdiff:fetch
       - run: node scripts/check-whole-tree-gates.mjs --run
+        env:
+          OASDIFF_BIN: ${{ github.workspace }}/packages/core/node_modules/.cache/oasdiff/oasdiff
 
   # ───────────────────────────────────────────────────────────────────────
   # The merge check, dev's whole gate (Issue to release r20 `rule-merge`; REQ-36 BC-9, BC-15, BC-17;

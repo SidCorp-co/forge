@@ -72,6 +72,8 @@ const CI_COVERAGE = {
     "verify's scripts/check-runner-gates.mjs for the lockfile, fmt and clippy when packages/runner changed, and pnpm test:changed / pnpm merge-check for the touched modules' own tests — the runner's whole suite runs in this job on main and in a whole-suite run, never in verify (ISS-472)",
   'node scripts/check-whole-tree-gates.mjs --run':
     'verify, the declarations half; pnpm test runs the declared files themselves',
+  'pnpm --filter @forge/core oasdiff:fetch':
+    'the whole-tree job fetches the pinned oasdiff its declared oasdiff-yaml.test.ts runs (ISS-1619); locally `pnpm --filter @forge/core oasdiff:fetch` then OASDIFF_BIN, never part of verify',
   'node scripts/build-images.mjs':
     'pnpm images, which verify does NOT run — it needs a docker daemon',
   'Cross-target clippy for Windows and macOS':
