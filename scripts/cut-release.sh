@@ -135,7 +135,8 @@ grep -q '^## \[Unreleased\]' "$RECORD" && die "$RECORD still carries \`## [Unrel
 # its entries into [$NEW] and removing its section (the fold, below), and says so.
 UNTAGGED=''
 if [ "$RELEASE_BRANCH" = dev ]; then
-  PREV=$(sed -n 's/^## \[\([^]]*\)\].*/\1/p' "$RECORD" | head -n 1)
+  # one process, no pipe: `sed | head -n 1` under pipefail exits 141 once the headings pass a pipe block (ISS-1654)
+  PREV=$(sed -n '/^## \[/{s/^## \[\([^]]*\)\].*/\1/p;q;}' "$RECORD")
   if [[ "$PREV" == *-dev.* ]] && [ -z "$(git ls-remote --tags origin "refs/tags/dev-v$PREV")" ]; then
     UNTAGGED=$PREV
   fi
