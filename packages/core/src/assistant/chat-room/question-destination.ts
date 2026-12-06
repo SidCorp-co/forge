@@ -234,8 +234,7 @@ export interface OwnerRoundPort {
   threadOf(
     projectId: string,
   ): Promise<
-    | { ok: true; connectionId: string; rid: string; thread: string }
-    | { ok: false; reason: string }
+    { ok: true; connectionId: string; rid: string; thread: string } | { ok: false; reason: string }
   >;
 }
 
