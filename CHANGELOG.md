@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.947] - 2026-12-06
+
+Master skill under its size cap; owner's cross-project room answers recorded
+
+### Fixed
+
+- **The owner's own answer in the operations room is recorded again.** His role in the question's project was read through the asking agent's project fence, so an admin there read as holding no role.
+- **The runner's tests pass again.** The master skill had grown past its 10,000-byte cap, so `cargo test` failed on every platform; it is trimmed back under it with every rule kept.
+
 ## [0.4.0-dev.946] - 2026-12-06
 
 Room assistants answer in plain words, show cards, and reach the owner sooner
