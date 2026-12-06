@@ -4,34 +4,9 @@
 
 import { tellStandingMasterFailures } from './devices/index.js';
 import { logger } from './lib/logger.js';
-import { markTokenDayTold, tokenDayLine, untoldTokenDays } from './masters/token-meter.js';
-import { emitNotification } from './notifications/index.js';
+import { tellTokenDays } from './master-token-days.js';
 import { reapStoodDownEmptyRuns } from './pipeline/index.js';
-import { projectCreatorOf } from './projects/index.js';
 import type { Timer } from './schedules/index.js';
-
-/** Tell the owner each finished day's line once: the notice carries a key, so a repeat is held back. */
-export async function tellTokenDays(now: Date = new Date()): Promise<number> {
-  let told = 0;
-  for (const day of await untoldTokenDays(now)) {
-    const owner = await projectCreatorOf(day.projectId);
-    if (owner) {
-      const line = tokenDayLine(day);
-      await emitNotification({
-        userId: owner,
-        projectId: day.projectId,
-        type: 'ops_alert',
-        severity: day.wasted > 0 ? 'warning' : 'info',
-        title: line.title,
-        body: line.body,
-        dedupeKey: `master-tokens:${day.projectId}:${day.day}`,
-      });
-      told += 1;
-    }
-    await markTokenDayTold(day.projectId, day.day);
-  }
-  return told;
-}
 
 export async function runMasterHealthSweep(
   now: Date = new Date(),

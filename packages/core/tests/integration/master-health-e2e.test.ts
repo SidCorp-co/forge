@@ -13,6 +13,7 @@
  * @direct-test-of packages/core/src/devices/master-limit.ts
  * @direct-test-of packages/core/src/masters/token-meter.ts
  * @direct-test-of packages/core/src/master-health-sweep.ts
+ * @direct-test-of packages/core/src/master-token-days.ts
  */
 
 import { sql } from 'drizzle-orm';
@@ -25,7 +26,7 @@ import {
   tellMasterFailure,
   tellStandingMasterFailures,
 } from '../../src/devices/index.js';
-import { tellTokenDays } from '../../src/master-health-sweep.js';
+import { tellTokenDays } from '../../src/master-token-days.js';
 import { untoldTokenDays } from '../../src/masters/token-meter.js';
 import { api } from '../helpers/api.js';
 import {
