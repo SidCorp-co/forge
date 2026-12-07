@@ -1,0 +1,1 @@
+**A wrongful close or reopen now has a way back.** `POST /api/issues/:id/undo` returns a closed issue to `awaiting_release` and a reopened one to `closed`, for the holder or an admin, mark and notes kept, no builder dispatched.

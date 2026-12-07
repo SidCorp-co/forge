@@ -26,6 +26,7 @@ import { recordEventRoutes } from './record-events/routes.js';
 import { withRecoveryHint } from './recovery-move.js';
 import { refuseLegacyStatusFields } from './status-input.js';
 import { refuseUnknownTransitionKeys, transitionBodySchema } from './transition-body.js';
+import { issueUndoRoutes } from './undo-routes.js';
 
 /** Cap on the number of dependents named in a single `issue.unblockCascade`
  *  event payload. Anything above is summarised as `+N more` on the toast. */
@@ -160,6 +161,7 @@ transitionRoutes.use('*', requireAuth(), assertEmailVerified());
 transitionRoutes.route('/', issueParkRoutes);
 transitionRoutes.route('/', issueChecklistRoutes);
 transitionRoutes.route('/', recordEventRoutes);
+transitionRoutes.route('/', issueUndoRoutes);
 
 transitionRoutes.post(
   '/:id/transition',

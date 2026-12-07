@@ -27,10 +27,8 @@ import { archivedAmong, archiveRefusalForTransition } from './archive.js';
 import { issueChecklistRecord } from './checklist-record.js';
 import { type MovedCriterion, postMovedOut, type UnmetInput } from './close-in-scope.js';
 import { closeRecordsVerdicts, recordCloseVerdicts } from './criteria/close-verdicts.js';
-import { designCheckOf } from './design-record.js';
 import { expireBlocksEdgesOnDrop, type UnblockedDependent } from './drop-cascade.js';
 import { postDropUnblockNotices } from './drop-unblock.js';
-import { issueGateOf } from './gates.js';
 import { supersedeMergeOnReopen } from './merge-record.js';
 import {
   type AwaitedDesignRef,
@@ -39,7 +37,6 @@ import {
   type ParkQuestion,
 } from './park-question.js';
 import { repointPark, repointsPark } from './park-repoint.js';
-import { planCheckpointHolds, unplannedForBuild } from './plan-checkpoint.js';
 import {
   postIssueNotice,
   readJudge,
@@ -52,6 +49,7 @@ import { moveOf, recordMove } from './record-events/kernel-records.js';
 import { refuseOffRecoveryEdge } from './recovery-move.js';
 import { reopenCauseOf } from './reopen-cause.js';
 import { aboutsItem, stallsOfMove } from './stalls.js';
+import { stepAfter } from './step-after.js';
 import { edgeFault, reasonFault } from './transition-faults.js';
 import { type GuardCode, issueGuards, readIssueMoveFacts } from './transition-guards.js';
 import {
@@ -60,6 +58,7 @@ import {
   postTransitionReasonComment,
   requiresAuthoredReason,
 } from './transition-reason.js';
+import type { UndoAct } from './undo-guard.js';
 import { readWorkState, setLeftStatus, setWorkStep } from './work-state.js';
 
 const TERMINAL_FOR_DISPATCH = new Set<IssueStatus>(ISSUE_DISPATCH_TERMINAL_STATUSES);
@@ -150,6 +149,8 @@ interface ApplyStatusTransitionOptions {
    * the record in the close's transaction, and named on the issue. Refused on any other move.
    */
   unmet?: readonly UnmetInput[] | undefined;
+  /** Set only by the undo door (`undo-routes.ts`, ISS-1653): the wrongful close or reopen taken back. */
+  undo?: UndoAct | undefined;
 }
 
 export interface StatusTransitionResult {
@@ -176,35 +177,6 @@ export interface StatusTransitionResult {
 }
 
 const authorOf = (actor: TransitionActor) => (actor.type === 'user' ? actor.id : actor.ownerId);
-
-/**
- * The step a move leaves the run at. A claim from the backlog, or a holder's take from draft, starts
- * at triage, from the plan checkpoint or a reopen at build where the issue's design passes the
- * design check, its plan is written against the requirement it delivers (`plan-checkpoint.ts`), and, where gate plan_approval is enforced, the issue passed approved since its plan
- * was last written (`plan-checkpoint.ts`), else at design (issue-lifecycle design-check: nothing
- * else reaches build); a park keeps the step it paused, and its return finds it there; every other
- * status holds no step.
- */
-async function stepAfter(
-  issue: TransitionIssueRow,
-  from: IssueStatus,
-  to: IssueStatus,
-  held: WorkStep | null,
-): Promise<WorkStep | null> {
-  if (PARK_STATUSES.includes(to)) return held;
-  if (to === 'in_progress') {
-    if (PARK_STATUSES.includes(from)) return held;
-    if (from === 'open' || from === 'draft') return 'triage';
-    if (!(await designCheckOf(db, issue)).passed) return 'design';
-    const design = await issueGateOf(issue.projectId, 'design_record');
-    if (design.mode === 'enforce' && (await unplannedForBuild(db, issue.id, 'build')) !== null) {
-      return 'design';
-    }
-    const gate = await issueGateOf(issue.projectId, 'plan_approval');
-    return (await planCheckpointHolds(db, issue.id, gate)) ? 'build' : 'design';
-  }
-  return null;
-}
 
 /**
  * THE issue state-machine writer. Every surface — REST `/transition`, the reconciler, the release batch — routes through here so
@@ -419,6 +391,7 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
         recoveringRunId: options.recoveringRunId,
         failReturned,
         closeMoves,
+        undo: options.undo,
       }),
       beforeWrite: async (tx) => {
         const archiveRefusal = await archiveRefusalForTransition(tx, issue.id, toStatus);
@@ -492,7 +465,7 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
         }
         // the close is its builder's verdict where the project judges its own work (D2): each
         // traced criterion it did not move out, holding no verdict, is recorded passing at its landing
-        if (toStatus === 'closed' && closeRecordsVerdicts(closeJudge)) {
+        if (toStatus === 'closed' && !options.undo && closeRecordsVerdicts(closeJudge)) {
           await recordCloseVerdicts(tx, issue.id, { userId: by, agency: actorAgency(actor) });
         }
         if (toStatus === 'dropped') {

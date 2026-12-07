@@ -68,6 +68,11 @@
  *   closed, from       it from this status and is routed past it now            ILLEGAL_TRANSITION,
  *   reopen             (`fail-return.ts`, ISS-760); to closed, a design-only     REOPEN_CRITERIA_NOT_PASSING,
  *                      issue's delivered design closes it too                   REOPEN_FAIL_UNOWNED
+ *   awaiting_release,  the undo act of a wrongful close, from closed, or of a      UNDO_ONLY_BY_ACT,
+ *   closed, from       wrongful reopen, from reopen, made by the run that held    UNDO_NOT_REOPENED_FROM_CLOSE,
+ *   closed, reopen     it or a holder of `releases.approve` or `project.admin`    NOT_THE_HOLDER,
+ *                      through `undo-routes.ts` only; the merge mark and the      MERGE_NOT_RECORDED
+ *                      release notes stay as they were (ISS-1653)
  *   dropped            a reason                                                  VOID_REASON_REQUIRED
  */
 
@@ -132,6 +137,7 @@ import {
 } from './run-holder.js';
 import { isBlankPlan } from './transition-evidence.js';
 import { edgeFault, quote } from './transition-faults.js';
+import { type UndoAct, undoFault, undoNote } from './undo-guard.js';
 import { issueHolder } from './work-state.js';
 
 export type GuardCode = Exclude<
@@ -435,6 +441,8 @@ function entryGuardsOf(to: IssueStatus): readonly string[] {
 }
 
 type IssueGuardContext = Omit<GuardContext, 'from' | 'to' | 'executor'> & {
+  /** Set only by the undo door: the act this move is. The edges it takes refuse any move without it. */
+  undo?: UndoAct | undefined;
   /** The run a recovery move hands the issue back from: its own hold is the one ending. */
   recoveringRunId?: string | null | undefined;
   /** Where the `fail_routed` guard leaves the note its move posts, once it lets the move go back. */
@@ -451,6 +459,14 @@ export function issueGuards(base: IssueGuardContext): Record<IssueGuard, Guard<'
     to: input.to,
     executor: input.tx,
   });
+  // the undo act's guard (`undo-guard.ts`): the holder or an admin, and the notice its move posts
+  const undoRefusal = async (ctx: GuardContext, want: UndoAct) => {
+    const fault = await undoFault(ctx, base.undo, want, async () =>
+      notTheHolder(ctx, await runHoldersOf(ctx.executor, ctx.issue)),
+    );
+    if (!fault && base.failReturned) base.failReturned.note = undoNote(want, ctx.to);
+    return refusalOf(fault);
+  };
   const guards: Record<IssueGuard, Guard<'issue'>> = {
     admit: async () => {
       const denied = permissionRefusal(
@@ -492,10 +508,13 @@ export function issueGuards(base: IssueGuardContext): Record<IssueGuard, Guard<'
     filing_released: async (input) =>
       refusalOf(await filingReleasedGuard(ctxOf(input), base.facts.filing ?? null)),
     not_releasing: (input) => releaseClaimRefusal(input.tx, input.row.id),
+    undone: async (input) => undoRefusal(ctxOf(input), 'close'),
     // back the way a requirement-level fail's reopen came (ISS-760); the edge to `closed` is also a
     // design-only issue's close from `reopen`, answered as from any other live status
     fail_routed: async (input) => {
       const ctx = ctxOf(input);
+      // a wrongful reopen taken back to `closed` is the undo act's, whatever the design says
+      if (base.undo === 'reopen' && input.to === 'closed') return undoRefusal(ctx, 'reopen');
       if (input.to === 'closed' && (await readDesignDelivery(ctx)).designOnly) {
         return refusalOf(await designDeliveredGuard(ctx));
       }

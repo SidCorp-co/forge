@@ -95,6 +95,12 @@ export const ISSUE_TRANSITION_REFUSAL_CODES = [
 	"REOPEN_CRITERIA_NOT_PASSING",
 	/** The move back from `reopen`: no other issue owns what the failed BC lacks. */
 	"REOPEN_FAIL_UNOWNED",
+	/** The way back from a wrongful close or reopen (ISS-1653): the issue is not at the status the act undoes. */
+	"UNDO_NOT_APPLICABLE",
+	/** The way back from a wrongful reopen: the issue's latest reopen did not come from `closed`. */
+	"UNDO_NOT_REOPENED_FROM_CLOSE",
+	/** The edge a wrongful close's undo takes, sent through the transition door instead of the undo door. */
+	"UNDO_ONLY_BY_ACT",
 	/** A body key the move does not take, `note` among them: named, with the keys it does (ISS-566). */
 	"TRANSITION_FIELD_UNKNOWN",
 	/** `cause` or `evidence` on a move whose target is not `reopen`: only a reopen names a cause (ISS-927). */
@@ -264,6 +270,7 @@ export const ISSUE_GUARDS = [
 	"not_releasing",
 	"fail_routed",
 	"filing_released",
+	"undone",
 ] as const;
 export type IssueGuard = (typeof ISSUE_GUARDS)[number];
 
@@ -336,6 +343,7 @@ export const ISSUE_MACHINE = defineMachine({
 		"16f5e49d",
 		"b65627cc",
 		"a7a32987",
+		"c32a2a12",
 	],
 	design: { flow: "issue-lifecycle", revision: 27 },
 	states: ISSUE_STATUSES,
@@ -486,6 +494,16 @@ export const ISSUE_MACHINE = defineMachine({
 
 		// a design-only issue's deliverable is its approved design revisions: it closes on them, and
 		// from awaiting_release the `released` guard takes the same delivery as its release
+		// a wrongful close undone (ISS-1653): by the undo door's named act, never from a menu; the
+		// holder or an admin makes it, and the merge mark and release notes stay as the close left them
+		{
+			from: "closed",
+			to: "awaiting_release",
+			act: "close.undone",
+			permission: MOVE,
+			guards: ["undone", "merged"],
+		},
+
 		...fromEach(DESIGN_CLOSABLE_STATUSES, "closed", {
 			act: "design.delivered",
 			permission: MOVE,
@@ -560,6 +578,8 @@ export function issueMovesFrom(
 			(e) =>
 				!e.guards.includes("fail_routed") || (designOnly && e.to === "closed"),
 		)
+		// a wrongful close's undo is the undo door's named act (ISS-1653), never a menu's
+		.filter((e) => !e.guards.includes("undone"))
 		// an owed filing's close is its release's, made by the shipped-in record and never from a menu
 		.filter(
 			(e) =>
