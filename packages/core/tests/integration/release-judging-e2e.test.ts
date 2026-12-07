@@ -139,7 +139,9 @@ describe('a release is judged once for its whole roster, on its served build', (
     );
     expect(row?.release_batch_run_id).toBeNull();
     const old = await shipped(30, true);
-    await rows(sql`UPDATE pipeline_runs SET metadata = metadata - 'roster' WHERE id = ${old.runId}`);
+    await rows(
+      sql`UPDATE pipeline_runs SET metadata = metadata - 'roster' WHERE id = ${old.runId}`,
+    );
     expect(
       JSON.stringify(
         (

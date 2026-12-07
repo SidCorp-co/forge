@@ -1,1 +1,1 @@
-A release's roster is kept on its run, so the one roster judgement can judge a shipped release instead of finding it empty.
+**A shipped release can now be judged once for its whole roster.** The roster is kept on the release run, so the judgement no longer finds it empty after the ship.

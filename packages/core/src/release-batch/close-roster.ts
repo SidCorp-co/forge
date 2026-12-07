@@ -4,8 +4,8 @@
 
 import { sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
-import { pipelineRuns } from '../db/schema.js';
 import type { IssueStatus } from '../db/schema.js';
+import { pipelineRuns } from '../db/schema.js';
 import type { TransitionActor } from '../issues/index.js';
 import { transitionIssueStatus } from '../issues/index.js';
 import { logger } from '../lib/logger.js';
@@ -88,7 +88,10 @@ export async function closeRoster(
  * which issues a shipped release carried; this record can, and the one roster judgement reads it
  * (`roster-judgement.ts:judgeRoster`). A later close into the same release adds to it.
  */
-export async function recordRoster(runId: string, claimed: readonly { id: string }[]): Promise<void> {
+export async function recordRoster(
+  runId: string,
+  claimed: readonly { id: string }[],
+): Promise<void> {
   if (claimed.length === 0) return;
   const ids = JSON.stringify(claimed.map((c) => c.id));
   await db.execute(sql`
