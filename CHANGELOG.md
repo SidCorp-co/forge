@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.968] - 2026-12-07
+
+Room agent answers, master credentials, builder cap and runner pool fixes
+
+### Fixed
+
+- **The release harm check no longer reads a SQL comment as a statement.** A migration note such as a commented rollback DROP TABLE is no longer flagged destructive-data.
+
 ## [0.4.0-dev.967] - 2026-12-07
 
 Rocket.Chat record cards, master testing-credential requests, builder cap as a project setting
