@@ -26,6 +26,8 @@ interface ResolvedTestingSecrets {
   jobId: string | null;
   /** The declared run that read them, by core's session and run ids. */
   run?: { session: string; id: string };
+  /** The project's master, where it read outside any job or run (ISS-1659). */
+  master?: { session: string };
   /** The environment judged; null for a review run whose profile no one environment names. */
   environment: string | null;
   profileId: string;

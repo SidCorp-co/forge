@@ -28,6 +28,7 @@ import { refuser } from '../lib/refusal.js';
 import type { PatPrincipal } from '../middleware/require-pat.js';
 import type { ActingSecretDeclaration } from './acting-secrets-schema.js';
 import { keptEntries, keptEntry } from './kept-secrets.js';
+import { projectTestingSecretRefsOfSession } from './master-testing-secrets.js';
 import { type DeclaredRunRead, projectConfigPorts } from './ports.js';
 import { readProjectSecrets } from './secret-read.js';
 import { actingSecretDoor } from './secret-value-door.js';
@@ -181,7 +182,7 @@ async function declarationFor(
   if (naming.length > 0) {
     throw refuse(
       'ACTING_SECRET_TESTING_PROFILE_NAMES',
-      `testing profile ${naming.map((p) => `\`${p.profileId}\``).join(', ')} names ${ref}, so it judges landed work and is read only at the testing door, under that door's rule; an acting secret is one no testing profile names. Nothing was read.`,
+      `testing profile ${naming.map((p) => `\`${p.profileId}\``).join(', ')} names ${ref}, so it is read at the testing door, not this one: the project's master asks \`GET /api/jobs/self/testing-profiles/<profile>/secrets?actor=<name>&environment=<environment naming the profile>\`, and project config grants it and records the read (ISS-1659). An acting secret is one no testing profile names. Nothing was read.`,
     );
   }
   const declared = await actingDeclarations(projectId);
@@ -339,7 +340,7 @@ export async function readActingSecretRecord(projectId: string): Promise<ActingS
 }
 
 /**
- * The refs each session read at the acting door, by project, from the audit rows: what the scrubber
+ * The refs each session read at the acting door, or as a master at the testing door, by project, from the audit rows: what the scrubber
  * takes back out of what that session posts, after a restart too.
  */
 export async function actingSecretRefsOfSession(
@@ -360,5 +361,10 @@ export async function actingSecretRefsOfSession(
     refs.add(r.key);
     byProject.set(r.projectId, refs);
   }
-  return [...byProject].map(([projectId, refs]) => ({ projectId, refs: [...refs] }));
+  // and what a master read of a testing profile outside any run (ISS-1659)
+  const testing = await projectTestingSecretRefsOfSession(sessionId);
+  return [
+    ...[...byProject].map(([projectId, refs]) => ({ projectId, refs: [...refs] })),
+    ...testing,
+  ];
 }

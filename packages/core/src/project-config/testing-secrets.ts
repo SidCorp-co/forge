@@ -5,6 +5,7 @@ import { db } from '../db/client.js';
 import { jobs } from '../db/schema.js';
 import type { PatPrincipal } from '../middleware/require-pat.js';
 import { judgedEnvironment, profileNotNamedSaid } from './judged-environment.js';
+import { resolveForMaster } from './master-testing-secrets.js';
 import { projectConfigPorts } from './ports.js';
 import { resolveForRequirementRun } from './requirement-run-secrets.js';
 import { resolveForReviewRun } from './review-run-secrets.js';
@@ -81,6 +82,8 @@ export async function resolveTestingSecrets(args: {
   asked: SecretChoice | null;
   /** The environment the caller names to read (ISS-1407): taken for an issue with nothing landed. */
   environment?: string | null;
+  /** The project a master reads for, where its credential names none (ISS-1659). */
+  project?: string | null;
 }): Promise<TestingSecretsOutcome> {
   const { principal, profileId } = args;
   if (args.jobId !== SELF_JOB && principal.deviceId) {
@@ -96,6 +99,21 @@ export async function resolveTestingSecrets(args: {
   }
   const own = await credentialJob(principal, args.jobId);
   if (!own.ok) {
+    // a master outside any job or run asks by name; project config grants (ISS-1659)
+    if (
+      principal.deviceId &&
+      args.jobId === SELF_JOB &&
+      own.refusal.code === 'TESTING_SECRETS_NOT_A_JOB_CREDENTIAL'
+    ) {
+      const master = await resolveForMaster({
+        principal: { ...principal, deviceId: principal.deviceId },
+        profileId,
+        asked: args.asked,
+        environment: args.environment ?? null,
+        project: args.project ?? null,
+      });
+      if (master) return master;
+    }
     if (principal.deviceId) return boxCallRefusal(own, args.jobId);
     return args.jobId === SELF_JOB ? own : boxlessCallRefusal(own, principal, args);
   }
@@ -174,7 +192,7 @@ export function boxCallRefusal(refused: Refused, asked: string): Refused {
     return refuse(
       403,
       'TESTING_SECRETS_NOT_A_JOB_CREDENTIAL',
-      `${refused.refusal.message} Under a box's credential \`self\` names no job; call with the declared run's id in place of \`self\`. Sent with \`forge-runner api\` from inside a declared run's own checkout, \`self\` arrives here as that run's id; it arrived as \`self\`, so the call came from no checkout an open run on this box was declared over, or from a runner that does not name the run.`,
+      `${refused.refusal.message} A master outside any job or run asks as itself, under the box's credential of a live master of the project: \`environment=<name>\` of an environment whose \`testing\` names the profile (and \`project=<uuid>\` where the credential names no one project). Project config grants it and the grant is recorded. Under a box's credential \`self\` names no job; call with the declared run's id in place of \`self\`. Sent with \`forge-runner api\` from inside a declared run's own checkout, \`self\` arrives here as that run's id; it arrived as \`self\`, so the call came from no checkout an open run on this box was declared over, or from a runner that does not name the run.`,
     );
   }
   return refuse(

@@ -77,6 +77,9 @@ const choiceQuery = z.strictObject({
     .string()
     .regex(/^[a-z][a-z0-9-]{0,62}$/)
     .optional(),
+  // the project a master reads for, where its credential names none (ISS-1659): a master outside any
+  // job or declared run, under a box credential that is fenced to no one project
+  project: z.uuid().optional(),
 });
 
 /** The one secret the query names, null where it names none, or the refusal of more than one. */
@@ -113,7 +116,7 @@ jobTestingSecretsRoutes.get(
     'query',
     choiceQuery,
     invalid(
-      'the query names one secret, once: actor=<actor name> or service=<service name> as the testing profile declares them, or ref=secret://<scope>/<name> (both parts ^[a-z][a-z0-9-]{0,62}$) or var://<KEY> the profile names; and, for a declared run over an issue with nothing landed, environment=<environment name> (^[a-z][a-z0-9-]{0,62}$) it reads',
+      'the query names one secret, once: actor=<actor name> or service=<service name> as the testing profile declares them, or ref=secret://<scope>/<name> (both parts ^[a-z][a-z0-9-]{0,62}$) or var://<KEY> the profile names; and environment=<environment name> (^[a-z][a-z0-9-]{0,62}$) it reads, for a declared run over an issue with nothing landed or a master outside any run; and, for a master under a box credential that names no one project, project=<project uuid>',
       'SECRET_REF_SHAPE',
     ),
   ),
@@ -133,6 +136,7 @@ jobTestingSecretsRoutes.get(
       profileId,
       asked,
       environment: query.environment ?? null,
+      project: query.project ?? null,
     });
     if (!outcome.ok) {
       const { status, code, message, details } = outcome.refusal;
