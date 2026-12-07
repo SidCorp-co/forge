@@ -2,7 +2,9 @@
 // finish, a change-request settle and a shipped-in record share (`shipped-in.ts`), kept apart from
 // `finish.ts` so a shipped-in record made at a finish imports no cycle.
 
-import type { Tx } from '../db/client.js';
+import { sql } from 'drizzle-orm';
+import { db, type Tx } from '../db/client.js';
+import { pipelineRuns } from '../db/schema.js';
 import type { IssueStatus } from '../db/schema.js';
 import type { TransitionActor } from '../issues/index.js';
 import { transitionIssueStatus } from '../issues/index.js';
@@ -40,6 +42,7 @@ export async function closeRoster(
   actor: TransitionActor,
   fence: RosterFence,
 ): Promise<RosterCloseResult> {
+  await recordRoster(runId, claimed);
   const closed: string[] = [];
   const failed: UnclosedIssue[] = [];
 
@@ -77,4 +80,25 @@ export async function closeRoster(
     }
   }
   return { closed, failed };
+}
+
+/**
+ * The release's roster, written on the run itself before any issue closes (ISS-1638, REQ-122 BC-11).
+ * An issue's claim on the run is let go as the run completes, so the claim cannot say afterwards
+ * which issues a shipped release carried; this record can, and the one roster judgement reads it
+ * (`roster-judgement.ts:judgeRoster`). A later close into the same release adds to it.
+ */
+export async function recordRoster(runId: string, claimed: readonly { id: string }[]): Promise<void> {
+  if (claimed.length === 0) return;
+  const ids = JSON.stringify(claimed.map((c) => c.id));
+  await db.execute(sql`
+    UPDATE ${pipelineRuns}
+    SET metadata = jsonb_set(
+      coalesce(metadata, '{}'::jsonb), '{roster}',
+      (SELECT coalesce(jsonb_agg(DISTINCT v), '[]'::jsonb) FROM (
+         SELECT jsonb_array_elements(coalesce(metadata->'roster', '[]'::jsonb)) AS v
+         UNION SELECT jsonb_array_elements(${ids}::jsonb)
+       ) u))
+    WHERE id = ${runId}
+  `);
 }

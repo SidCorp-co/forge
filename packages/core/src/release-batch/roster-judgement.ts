@@ -5,7 +5,7 @@
 // reopens its issue as any fail does. A second call for the same release is refused by name, and a
 // commit that is not the release's own is refused by name: the verdict would count on no release.
 
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { issues, pipelineRuns } from '../db/schema.js';
 import { addVerdict } from '../issues/index.js';
@@ -16,6 +16,7 @@ export type RosterJudgementCode =
   | 'ROSTER_JUDGEMENT_REFUSED'
   | 'ROSTER_RELEASE_NOT_SHIPPED'
   | 'ROSTER_NOT_RELEASE_HEAD'
+  | 'ROSTER_NOT_RECORDED'
   | 'ROSTER_ALREADY_JUDGED'
   | 'ROSTER_ISSUE_NOT_ROSTERED'
   | 'ROSTER_JUDGEMENT_EMPTY';
@@ -67,6 +68,7 @@ export async function judgeRoster(input: RosterJudgementInput) {
   }
   const meta = (run.metadata ?? {}) as {
     finish?: { commit?: string };
+    roster?: string[];
     rosterJudgement?: { at: string };
   };
   const shipped = meta.finish?.commit?.trim().toLowerCase() ?? '';
@@ -84,10 +86,20 @@ export async function judgeRoster(input: RosterJudgementInput) {
       `release ${input.version} was judged once for its whole roster at ${meta.rosterJudgement.at}; a later finding is a verdict on its own issue, or a watch.`,
     );
   }
+  // the roster is the run's own record, written as its finish closes it: an issue's claim is let go
+  // as the run completes, so it names nothing of a shipped release
+  const recorded = meta.roster ?? [];
+  if (recorded.length === 0) {
+    throw refuse(
+      'ROSTER_NOT_RECORDED',
+      `release ${input.version} recorded no roster on its run (it shipped before a run kept one), so there is no issue list to judge it against; judge each issue with its own verdict.`,
+      'version',
+    );
+  }
   const roster = await db
     .select({ id: issues.id, issSeq: issues.issSeq, projectId: issues.projectId })
     .from(issues)
-    .where(eq(issues.releaseBatchRunId, run.id));
+    .where(and(eq(issues.projectId, input.projectId), inArray(issues.id, recorded)));
   const byRef = new Map<string, (typeof roster)[number]>();
   for (const r of roster) {
     byRef.set(r.id, r);

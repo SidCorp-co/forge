@@ -56,7 +56,7 @@ afterAll(async () => {
 });
 
 /** A shipped release run of one rostered issue with one live criterion; `agoMin` minutes since it shipped. */
-async function shipped(agoMin: number) {
+async function shipped(agoMin: number, realShip = false) {
   ver += 1;
   const version = `0.9.${ver}`;
   const runId = randomUUID();
@@ -75,6 +75,16 @@ async function shipped(agoMin: number) {
   await rows(
     sql`INSERT INTO issue_criteria (issue_id, n, statement, position) VALUES (${issue.id}, 1, 'it works', 0)`,
   );
+  // what a real ship leaves: the finish closes the roster, then the run's claims are let go, so no
+  // issue still points at the run (ISS-1638 c1: the roster must be on the run, not on the claims)
+  if (!realShip) return { version, runId, issue };
+  const { closeRoster } = await import('../../src/release-batch/close-roster.js');
+  const { releaseRunClaims } = await import('../../src/issues/index.js');
+  const claimed = [
+    { id: issue.id, status: 'awaiting_release' as const, reopenCount: 0, projectId },
+  ];
+  await closeRoster(claimed, runId, { type: 'user', id: userId, agency: 'human' }, undefined);
+  await releaseRunClaims(runId);
   return { version, runId, issue };
 }
 
@@ -83,7 +93,7 @@ const judge = (version: string, body: Doc) =>
 
 describe('a release is judged once for its whole roster, on its served build', () => {
   it('records every verdict at the shipped commit and refuses a second judgement', async () => {
-    const r = await shipped(30);
+    const r = await shipped(30, true);
     const ok = await judge(r.version, {
       commit: SHA,
       verdicts: [
@@ -103,7 +113,7 @@ describe('a release is judged once for its whole roster, on its served build', (
   });
 
   it('refuses another build, an issue off the roster and an unshipped release by name', async () => {
-    const r = await shipped(30);
+    const r = await shipped(30, true);
     const one = [{ issue: r.issue.key, criterion: 1, verdict: 'pass', reason: 'x' }];
     expect(
       JSON.stringify((await judge(r.version, { commit: 'f'.repeat(40), verdicts: one })).body),
@@ -120,6 +130,26 @@ describe('a release is judged once for its whole roster, on its served build', (
     expect(
       await rows(sql`SELECT 1 FROM criterion_verdicts WHERE issue_id = ${r.issue.id}`),
     ).toHaveLength(0);
+  });
+
+  it('judges a shipped release whose issues no longer point at its run, and names a run that kept no roster', async () => {
+    const r = await shipped(30, true);
+    const [row] = await rows<{ release_batch_run_id: string | null }>(
+      sql`SELECT release_batch_run_id FROM issues WHERE id = ${r.issue.id}`,
+    );
+    expect(row?.release_batch_run_id).toBeNull();
+    const old = await shipped(30, true);
+    await rows(sql`UPDATE pipeline_runs SET metadata = metadata - 'roster' WHERE id = ${old.runId}`);
+    expect(
+      JSON.stringify(
+        (
+          await judge(old.version, {
+            commit: SHA,
+            verdicts: [{ issue: old.issue.key, criterion: 1, verdict: 'pass', reason: 'x' }],
+          })
+        ).body,
+      ),
+    ).toContain('ROSTER_NOT_RECORDED');
   });
 });
 
