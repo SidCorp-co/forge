@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.963] - 2026-12-07
+
+A wrongly closed or reopened issue can be put back by a named undo
+
+### Fixed
+
+- **A wrongful close or reopen now has a way back.** `POST /api/issues/:id/undo` returns a closed issue to `awaiting_release` and a reopened one to `closed`, for the holder or an admin, mark and notes kept, no builder dispatched.
+
 ## [0.4.0-dev.962] - 2026-12-06
 
 Room agents check before answering, master wakes only on change, and release cut fixes
