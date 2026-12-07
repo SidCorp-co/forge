@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.964] - 2026-12-07
+
+Room assistant answers in plain terms, safer job starts, undoable closes
+
+### Fixed
+
+- **A shipped release can now be judged once for its whole roster.** The roster is kept on the release run, so the judgement no longer finds it empty after the ship.
+- **A room_turns watch now reads only what the room agent sent a person.** Inbound notes injected into the room no longer match its patterns, so a criterion about what a person reads is no longer tripped by them (ISS-1534).
+
 ## [0.4.0-dev.963] - 2026-12-07
 
 A wrongly closed or reopened issue can be put back by a named undo
