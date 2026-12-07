@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.965] - 2026-12-07
+
+Room assistant answers, issue undo, release cut and harm-check fixes
+
+### Fixed
+
+- **A test file's credential-looking literal no longer blocks a release.** The harm check names it as a test literal to check by eye; vendor-format keys still block anywhere.
+
 ## [0.4.0-dev.964] - 2026-12-07
 
 Room assistant answers in plain terms, safer job starts, undoable closes
