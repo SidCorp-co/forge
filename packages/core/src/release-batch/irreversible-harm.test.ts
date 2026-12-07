@@ -42,6 +42,22 @@ describe('irreversibleHarmIn', () => {
     ]);
   });
 
+  it('reads no statement in a SQL comment, and keeps the line of a real one after it', () => {
+    expect(
+      kinds(
+        'drizzle/migrations/0804_b.sql',
+        'CREATE TABLE t (id uuid);\n-- ROLLBACK: DROP TABLE t;\n/* TRUNCATE t;\n*/',
+      ),
+    ).toEqual([]);
+    const [h] = irreversibleHarmIn([
+      {
+        path: 'drizzle/migrations/0805_c.sql',
+        content: '-- note\n/* a\nb */\nDROP TABLE old;',
+      },
+    ]);
+    expect(h).toMatchObject({ kind: 'destructive-data', line: 4 });
+  });
+
   it('lets additive migrations, bounded writes, auth changes and plain code through', () => {
     expect(
       kinds(

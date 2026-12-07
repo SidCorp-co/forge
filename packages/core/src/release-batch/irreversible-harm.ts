@@ -56,6 +56,13 @@ const DESTRUCTIVE_SQL: Array<[RegExp, string]> = [
 
 const isMigration = (path: string) => /(^|\/)migrations?\/[^/]*\.sql$/i.test(path);
 
+// A comment states no statement (`-- ROLLBACK: DROP TABLE x;` is a note): blank it, keeping every
+// newline so a harm's line number still points at the file.
+const withoutSqlComments = (sql: string) =>
+  sql
+    .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '))
+    .replace(/--[^\n]*/g, (c) => ' '.repeat(c.length));
+
 /** What the change would do that cannot be undone. Pure. */
 export function irreversibleHarmIn(files: readonly HarmFile[]): Harm[] {
   const out: Harm[] = [];
@@ -90,10 +97,11 @@ export function irreversibleHarmIn(files: readonly HarmFile[]): Harm[] {
       }
     });
     if (isMigration(f.path)) {
+      const sql = withoutSqlComments(f.content);
       for (const [re, what] of DESTRUCTIVE_SQL) {
-        const m = re.exec(f.content);
+        const m = re.exec(sql);
         if (m) {
-          const line = f.content.slice(0, m.index).split('\n').length;
+          const line = sql.slice(0, m.index).split('\n').length;
           out.push({
             kind: 'destructive-data',
             path: f.path,
