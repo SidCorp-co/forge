@@ -26,7 +26,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { memoizedRead } from '../db/read-memo.js';
 import { devices, issues } from '../db/schema.js';
-import { judgesOnly } from '../issues/issue-resting.js';
+import { judgesOnly } from '../issues/index.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { canonicalIssueKey } from '../lib/issue-ref.js';
 import { isRefusal } from '../lib/refusal.js';
