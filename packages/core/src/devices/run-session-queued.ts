@@ -29,6 +29,7 @@ import {
   lockRunForClose,
   writeRunMetadata,
 } from '../pipeline/index.js';
+import { limitRefusals } from './run-slots.js';
 import { SESSION_SILENCE_TIMEOUT_S } from './session-silence.js';
 
 /** The refusal a queued declaration waits behind: `{code, gate, detail, at, attempts}`. */
@@ -75,7 +76,7 @@ export const declarationLockKey = (deviceId: string, boxRunId: string) => `${dev
 export function queueableRefusal(
   err: unknown,
 ): { code: string; gate: string; detail: string } | null {
-  if (!isRefusal(err)) return null;
+  if (!isRefusal(err) || limitRefusals.has(err)) return null;
   for (const r of err.refusals) {
     const gate = QUEUED_BEHIND[r.code];
     if (gate) return { code: r.code, gate, detail: r.detail };

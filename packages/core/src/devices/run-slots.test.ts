@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  builderLimitRefusal,
   LENT_RUN_CEILING,
   lendFor,
   lendIdleSlots,
@@ -138,5 +139,30 @@ describe('lendIdleSlots', () => {
   it('lends nothing on a box with no declared capacity or no free slot', () => {
     expect(lentTo([share('a', 1, 1, 9)], 0)).toEqual({ a: 0 });
     expect(lentTo([share('a', 2, 2, 9), share('b', 2, 2, 9)], 4)).toEqual({ a: 0, b: 0 });
+  });
+});
+
+// ISS-1662: the project's own builder limit names its setting and holds by the cap and the mode
+describe('builderLimitRefusal', () => {
+  const critical = [{ key: 'ISS-1', priority: 'critical' }];
+  const medium = [{ key: 'ISS-2', priority: 'medium' }];
+
+  it('refuses a builder over the cap, naming the setting, and admits one under it', () => {
+    const limit = { max: 1, urgentOnly: false };
+    expect(builderLimitRefusal(limit, { runs: 1, issues: critical })).toContain(
+      'delivery.builders.max',
+    );
+    expect(builderLimitRefusal(limit, { runs: 0, issues: medium })).toBeNull();
+  });
+
+  it('refuses a medium, low or unprioritised declaration under the mode, naming the setting', () => {
+    const limit = { max: null, urgentOnly: true };
+    for (const priority of ['medium', 'low', null]) {
+      expect(
+        builderLimitRefusal(limit, { runs: 0, issues: [{ key: 'ISS-3', priority }] }),
+      ).toContain('delivery.builders.urgentOnly');
+    }
+    expect(builderLimitRefusal(limit, { runs: 0, issues: [] })).toContain('names no issue');
+    expect(builderLimitRefusal(limit, { runs: 3, issues: critical })).toBeNull();
   });
 });

@@ -29,6 +29,12 @@ export const deliveryPolicySchema = z.strictObject({
 	verdictsRequired: z.boolean().optional(),
 	judgedOn: z.string().regex(ENVIRONMENT_NAME).optional(),
 	fast: z.boolean().optional(),
+	builders: z
+		.strictObject({
+			max: z.number().int().min(1).optional(),
+			urgentOnly: z.boolean().optional(),
+		})
+		.optional(),
 });
 
 type DeliveryPolicy = z.infer<typeof deliveryPolicySchema>;
@@ -43,6 +49,26 @@ const FAST_DELIVERY_DEFAULT = true;
 export const fastDeliveryOf = (
 	delivery: DeliveryPolicy | null | undefined,
 ): boolean => delivery?.fast ?? FAST_DELIVERY_DEFAULT;
+
+/**
+ * The builder limit a project sets for itself (ISS-1662): `max` caps its concurrent builder runs and
+ * turns off both lends (`core devices/run-slots.ts:lendIdleSlots`, `lendFor`); `urgentOnly` admits only
+ * a critical or high issue as a builder declaration. Null where neither is set: no limit, lends as before.
+ */
+export interface BuilderLimit {
+	max: number | null;
+	urgentOnly: boolean;
+}
+
+export const BUILDER_LIMIT_SETTING = "delivery.builders";
+
+export const builderLimitOf = (
+	delivery: DeliveryPolicy | null | undefined,
+): BuilderLimit | null => {
+	const max = delivery?.builders?.max ?? null;
+	const urgentOnly = delivery?.builders?.urgentOnly ?? false;
+	return max === null && !urgentOnly ? null : { max, urgentOnly };
+};
 
 /** The environment a release's criteria are proven on, or null where commit verdicts prove them. */
 export const judgedOnOf = (

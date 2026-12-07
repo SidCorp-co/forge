@@ -81,6 +81,7 @@ import {
   policyGapOf,
   policyRefusal,
   policyRefusalOf,
+  readBuilderLimit,
   readContentLanguage,
   readDeclaredSource,
   readEffectivePolicy,
@@ -179,7 +180,6 @@ import {
 } from './workflows/index.js';
 import { boxIsListening, sendToBoxNow, wakeMastersForProject } from './ws/index.js';
 
-/** Forge's git relay URL for a repository whose binding reaches git only through it (REQ-73 BC-5), else null. */
 /**
  * Each draft filed for an owed merge and marked at it, with the oldest shipped release cut after the
  * merge landed (ISS-774): read from Forge's rows, never the repository, so it is the release the
@@ -210,7 +210,6 @@ async function checkoutRemoteOf(projectId: string, repository: string): Promise<
   return (await relayRemoteOf(projectId, repository)) ?? remoteOf(repository);
 }
 
-/** What the testing-secrets door reads and writes for a declared run, where no job holds it, and the door a person declares a review run at. */
 /** The refs a declared run's session read, on the issues it judges and on a requirement it judges. */
 const secretRefsReadBy = async (sessionId: string) => [
   ...(await runSecretRefsOfSession(sessionId)),
@@ -415,6 +414,7 @@ export function provideExecutionPorts(): void {
       (await resolveProjectHandle(tx, projectId)).userId,
     requirementIdOf: (projectId, ref) => requirementIdIn(db, projectId, ref),
     stewardSlotDemand,
+    readBuilderLimit,
     boxDemand,
     boxHealthBeat,
   });

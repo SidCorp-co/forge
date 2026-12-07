@@ -3,7 +3,11 @@
 // And where a landed change reaches production (REQ-79 r4 BC-5): on land, or by a person's promotion
 // (`release-path.ts:deploysOnLandOf`), read from the same document.
 
-import { fastDeliveryOf } from '@forge/contracts/delivery-policy';
+import {
+  type BuilderLimit,
+  builderLimitOf,
+  fastDeliveryOf,
+} from '@forge/contracts/delivery-policy';
 import { deploysOnLandOf } from './release-path.js';
 import { readProjectDocument } from './service.js';
 
@@ -21,4 +25,9 @@ export async function readDeliveryShape(
     fast: fastDeliveryOf(held?.document.delivery),
     onLand: deploysOnLandOf(held?.document),
   };
+}
+
+/** The project's own builder limit (`delivery.builders`, ISS-1662), or null where it sets none. */
+export async function readBuilderLimit(projectId: string): Promise<BuilderLimit | null> {
+  return builderLimitOf((await readProjectDocument(projectId))?.document.delivery);
 }

@@ -34,6 +34,7 @@ import {
   createTestUser,
 } from '../helpers/factories.js';
 import { healthy } from '../helpers/forge-box-world.js';
+import { seedProjectDocument } from '../helpers/release-world.js';
 
 type Say = (who: string, method: string, path: string, body?: unknown) => Promise<Reply>;
 let say: Say;
@@ -45,6 +46,8 @@ let c = '';
 let waitBox = '';
 let d = '';
 let lendBox = '';
+let e = '';
+let capBox = '';
 
 async function issue(projectId: string, seq: number, priority = 'medium'): Promise<void> {
   await db.execute(sql`
@@ -90,6 +93,18 @@ beforeAll(async () => {
   ] as const) {
     await issue(d, seq, priority);
   }
+  // ISS-1662's box: room for two runs and idle slots to lend, one project holding a builder limit
+  e = (await createTestProject(ownerId)).id;
+  capBox = await createTestDevice(ownerId, { maxSubagents: 2 });
+  await bindTestRunner(e, capBox);
+  for (const [seq, priority] of [
+    [1, 'medium'],
+    [2, 'medium'],
+    [3, 'critical'],
+    [4, 'high'],
+  ] as const) {
+    await issue(e, seq, priority);
+  }
   const mint = async (deviceId: string, name: string) =>
     (
       await mintPat({
@@ -97,7 +112,7 @@ beforeAll(async () => {
         userId: ownerId,
         name,
         deviceId,
-        projectIds: [a, b, c, d],
+        projectIds: [a, b, c, d, e],
       })
     ).plaintext;
   say = requester(app, {
@@ -105,6 +120,7 @@ beforeAll(async () => {
     lone: await mint(lone, 'lone'),
     waitBox: await mint(waitBox, 'waitBox'),
     lendBox: await mint(lendBox, 'lendBox'),
+    capBox: await mint(capBox, 'capBox'),
     person: await userToken(ownerId),
   }) as Say;
 }, 120_000);
@@ -433,5 +449,45 @@ describe('a run lent past the slots for urgent work', () => {
     expect(detail(stale)).toContain("this device's box health was last reported");
     expect(codes(await open('lendBox', d, 'ISS-3'))).toEqual(['RUN_SLOT_UNAVAILABLE']);
     expect((await close(build, 'lendBox')).status).toBe(200);
+  });
+});
+
+// ISS-1662: a project's own builder limit caps its builder runs, turns both lends off and holds a
+// declaration to critical or high; a steward job is no builder and is admitted beside one.
+describe('a builder limit on the project document', () => {
+  // the real project-v1 schema parses the document, so a `builders` it refuses fails here
+  const setLimit = (builders: Doc | undefined) =>
+    seedProjectDocument(e, ownerId, {
+      environments: {},
+      extra: { delivery: builders ? { builders } : {} },
+    });
+  let first = '';
+
+  it('refuses a second builder and a medium declaration by name, with a steward job admitted beside one builder', async () => {
+    await setLimit({ max: 1, urgentOnly: true });
+    // a medium issue is refused by the mode, naming the setting, while no builder runs
+    const medium = await preflight('capBox', e, 'ISS-1');
+    expect(codes(medium)).toEqual(['RUN_SLOT_UNAVAILABLE']);
+    expect(detail(medium)).toContain('delivery.builders.urgentOnly');
+    const opened = await open('capBox', e, 'ISS-3');
+    expect(opened.status, detail(opened)).toBe(200);
+    first = (opened.json as Doc).sessionId;
+    // the box has a free slot and the issue is critical, yet the cap holds, and neither lend gives one
+    const second = await preflight('capBox', e, 'ISS-4');
+    expect(codes(second)).toEqual(['RUN_SLOT_UNAVAILABLE']);
+    expect(detail(second)).toContain('delivery.builders.max');
+    expect((await open('capBox', e, 'ISS-4')).status).toBe(422);
+    const { refuseRunWithoutSlot } = await import('../../src/devices/run-slots-read.js');
+    // a steward, release or judge pool job names no issue: not a builder, admitted beside the one
+    await expect(
+      refuseRunWithoutSlot({ deviceId: capBox, projectId: e, yieldToQueued: true }),
+    ).resolves.toBeNull();
+  });
+
+  it('lifts both with one setting change and no code edit', async () => {
+    await setLimit(undefined);
+    const medium = await preflight('capBox', e, 'ISS-1');
+    expect(medium.status, detail(medium)).toBe(200);
+    expect((await close(first, 'capBox')).status).toBe(200);
   });
 });

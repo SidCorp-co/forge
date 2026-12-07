@@ -38,6 +38,7 @@
 
 import type { BoxCost, BoxHealthReport } from '@forge/contracts/box-wire';
 import type { BoxMode, BoxQueuePlace } from '@forge/contracts/boxes';
+import { BUILDER_LIMIT_SETTING, type BuilderLimit } from '@forge/contracts/delivery-policy';
 
 export interface SlotDemand {
   projectId: string;
@@ -240,6 +241,32 @@ export function lendFor(ask: LendAsk): Lend {
       `lent one run past the project's ${ask.slots} slot(s) for ${named}: the box has room ` +
       `(CPU pressure ${h.cpu.pressureSomeAvg10}% of a ${h.cpu.ceiling}% ceiling)`,
   };
+}
+
+/**
+ * Refusals the project's own builder limit made: no slot is short, so neither a master's wait nor a
+ * queued declaration is kept for one, and a steward job yields to nothing (ISS-1662).
+ */
+export const limitRefusals = new WeakSet<object>();
+
+/**
+ * Why a builder declaration is refused by the project's own limit (`delivery.builders`, ISS-1662),
+ * or null where it is admitted. `runs` are the project's run sessions holding a slot, never a steward
+ * job's: steward, release and judge pool jobs are not builders and never come here. A limit also
+ * turns both lends off, so this is the whole of what a limited project may run past its share.
+ */
+export function builderLimitRefusal(
+  limit: BuilderLimit,
+  ask: { runs: number; issues: readonly { key: string; priority: string | null }[] },
+): string | null {
+  if (limit.max !== null && ask.runs >= limit.max) {
+    return `${BUILDER_LIMIT_SETTING}.max on the project document caps it at ${limit.max} builder run(s) and ${ask.runs} are in use, with no idle slot or urgent run lent past it; remove or raise ${BUILDER_LIMIT_SETTING}.max to lift it`;
+  }
+  if (limit.urgentOnly && !ask.issues.some((i) => URGENT_PRIORITIES.has(i.priority ?? ''))) {
+    const named = ask.issues.map((i) => `${i.key} (${i.priority ?? 'none'})`).join(', ');
+    return `${BUILDER_LIMIT_SETTING}.urgentOnly on the project document admits only a critical or high issue as a builder declaration, and this one names ${named || 'no issue'}; set ${BUILDER_LIMIT_SETTING}.urgentOnly to false or remove it to lift it`;
+  }
+  return null;
 }
 
 /** Why a box of `cost` does not start now, or null where it fits. */

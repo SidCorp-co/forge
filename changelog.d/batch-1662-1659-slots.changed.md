@@ -1,0 +1,1 @@
+**A project can cap its own builder runs.** `delivery.builders` in the project document: `max` turns off both lends, `urgentOnly` admits only critical or high issues; a refused declaration names the setting.

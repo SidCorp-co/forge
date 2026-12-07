@@ -19,6 +19,7 @@ import {
   RUN_SESSION_KIND,
 } from '@forge/contracts/agent-sessions';
 import { BOX_MODES } from '@forge/contracts/boxes';
+import type { BuilderLimit } from '@forge/contracts/delivery-policy';
 import type { MasterSubagentSlots } from '@forge/contracts/master-standing';
 import { STARTED_SESSION_STATUSES } from '@forge/contracts/session-machine';
 import { and, eq, inArray, sql } from 'drizzle-orm';
@@ -36,9 +37,11 @@ import { endSlotWait, freshSlotWait, recordSlotWait } from './run-slot-wait.js';
 import {
   type BoxAsk,
   type BoxPlan,
+  builderLimitRefusal,
   type Lend,
   lendFor,
   lendIdleSlots,
+  limitRefusals,
   type SlotDemand,
   slotsFor,
   URGENT_PRIORITIES,
@@ -63,6 +66,8 @@ export interface ProjectSlots {
   /** Its admissible issues nobody has started. */
   waiting: number;
   urgent: boolean;
+  /** The project's own builder limit (`delivery.builders`, ISS-1662): its lends are off while set. */
+  builderLimit: BuilderLimit | null;
 }
 
 export interface BoxSlots {
@@ -151,14 +156,24 @@ export async function readBoxSlots(
       };
     }),
   );
-  const lent = lendIdleSlots(shares, capacity ?? 0);
+  const limits = new Map(
+    await Promise.all(
+      demands.map(
+        async (d) => [d.projectId, await devicesPorts().readBuilderLimit(d.projectId)] as const,
+      ),
+    ),
+  );
+  const lentAll = lendIdleSlots(shares, capacity ?? 0);
+  // a project with a builder limit is lent no idle slot (ISS-1662)
+  const lentTo = (id: string) => (limits.get(id) ? 0 : (lentAll.get(id) ?? 0));
   return {
     capacity,
     projects: demands.map((d) => ({
       projectId: d.projectId,
       wants: d.wants,
-      slots: (slots.get(d.projectId) ?? 0) + (lent.get(d.projectId) ?? 0),
-      lent: lent.get(d.projectId) ?? 0,
+      slots: (slots.get(d.projectId) ?? 0) + lentTo(d.projectId),
+      lent: lentTo(d.projectId),
+      builderLimit: limits.get(d.projectId) ?? null,
       inUse: inUse.get(d.projectId) ?? 0,
       waiting: waiting.get(d.projectId)?.n ?? 0,
       urgent: d.urgent,
@@ -389,10 +404,32 @@ export async function refuseRunWithoutSlot(args: {
   const mine = box.projects.find((p) => p.projectId === args.projectId);
   if (!mine) throw new Error('refuseRunWithoutSlot: the declaring project was not allocated');
   let lent: string | null = null;
+  // the project's own builder limit holds a declaration over issues first; a steward job names none (ISS-1662)
+  if (mine.builderLimit && args.issueSeqs) {
+    const [runs, declared] = await Promise.all([
+      inUseByProject(args.tx ?? db, args.deviceId),
+      declaredIssues(args.tx ?? db, args.projectId, args.issueSeqs),
+    ]);
+    const why = builderLimitRefusal(mine.builderLimit, {
+      runs: runs.get(args.projectId) ?? 0,
+      issues: declared,
+    });
+    if (why) {
+      const refusal = refuseDevice(
+        'RUN_SLOT_UNAVAILABLE',
+        `project ${args.projectId} sets a builder limit: ${why}. No run is opened and nothing running is stopped; ` +
+          'declare this run again when a run closes (`forge-runner run close`) or the limit is lifted.',
+        '/projectId',
+      );
+      limitRefusals.add(refusal);
+      throw refusal;
+    }
+  }
   if (mine.inUse >= mine.slots) {
-    const lend = args.issueSeqs
-      ? await lendNow(args.tx ?? db, args.deviceId, args.projectId, mine, args.issueSeqs)
-      : null;
+    const lend =
+      args.issueSeqs && !mine.builderLimit
+        ? await lendNow(args.tx ?? db, args.deviceId, args.projectId, mine, args.issueSeqs)
+        : null;
     if (!lend?.lent) throw slotRefusal(args.projectId, box, mine, lend);
     lent = lend.why;
   }
@@ -441,7 +478,10 @@ export async function refuseDeclarationWithoutSlot(args: {
       issueSeqs: args.issueSeqs,
     });
   } catch (err) {
-    if (isRefusal(err, 'RUN_SLOT_UNAVAILABLE')) await recordSlotWait(args);
+    // a builder limit leaves no wait: the steward need not yield a slot that no run is owed
+    if (isRefusal(err, 'RUN_SLOT_UNAVAILABLE') && !limitRefusals.has(err as object)) {
+      await recordSlotWait(args);
+    }
     throw err;
   }
 }

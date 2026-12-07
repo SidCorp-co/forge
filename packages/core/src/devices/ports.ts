@@ -3,6 +3,7 @@
 // only inside a call, never at import.
 
 import type { BoxMode, BoxState } from '@forge/contracts/boxes';
+import type { BuilderLimit } from '@forge/contracts/delivery-policy';
 import type { GateId, ResolvedGate } from '@forge/contracts/gate-profiles';
 import type { PolicyRefusalCode } from '@forge/contracts/project-config';
 import type { Tx } from '../db/client.js';
@@ -111,6 +112,8 @@ interface DevicesPorts {
     executor: Pick<Tx, 'execute'>,
     deviceId: string,
   ): Promise<Map<string, { live: number; waiting: number; urgent: boolean }>>;
+  /** The project's own builder limit (`delivery.builders`, ISS-1662), or null where it sets none. */
+  readBuilderLimit(projectId: string): Promise<BuilderLimit | null>;
   /** Every Forge Box on the device that is not closed or failed (ISS-1276), for the slot rule. */
   boxDemand(executor: Pick<Tx, 'execute'>, deviceId: string): Promise<BoxDemandRow[]>;
   /** A heartbeat stored the device's box health: allocate its waiting boxes and reconcile what it holds. */
