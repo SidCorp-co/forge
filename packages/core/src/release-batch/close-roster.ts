@@ -3,13 +3,14 @@
 // `finish.ts` so a shipped-in record made at a finish imports no cycle.
 
 import { sql } from 'drizzle-orm';
-import { db, type Tx } from '../db/client.js';
+import type { Tx } from '../db/client.js';
 import type { IssueStatus } from '../db/schema.js';
 import { pipelineRuns } from '../db/schema.js';
 import type { TransitionActor } from '../issues/index.js';
 import { transitionIssueStatus } from '../issues/index.js';
 import { logger } from '../lib/logger.js';
 import { isRefusal } from '../lib/refusal.js';
+import { writeRunMetadata } from '../pipeline/run-records.js';
 import { refuseLostReleaseClaim } from './claim-conflicts.js';
 import { FENCE_LOST, reasonOf, refusalCodeOf, type UnclosedIssue } from './refuse.js';
 
@@ -94,14 +95,13 @@ export async function recordRoster(
 ): Promise<void> {
   if (claimed.length === 0) return;
   const ids = JSON.stringify(claimed.map((c) => c.id));
-  await db.execute(sql`
-    UPDATE ${pipelineRuns}
-    SET metadata = jsonb_set(
-      coalesce(metadata, '{}'::jsonb), '{roster}',
+  await writeRunMetadata(runId, {
+    touch: false,
+    value: sql`jsonb_set(
+      coalesce(${pipelineRuns.metadata}, '{}'::jsonb), '{roster}',
       (SELECT coalesce(jsonb_agg(DISTINCT v), '[]'::jsonb) FROM (
-         SELECT jsonb_array_elements(coalesce(metadata->'roster', '[]'::jsonb)) AS v
+         SELECT jsonb_array_elements(coalesce(${pipelineRuns.metadata}->'roster', '[]'::jsonb)) AS v
          UNION SELECT jsonb_array_elements(${ids}::jsonb)
-       ) u))
-    WHERE id = ${runId}
-  `);
+       ) u))`,
+  });
 }
