@@ -45,6 +45,7 @@ export const RELEASE_REST_CARDS = {
     ],
     practice: [
       'Only these three block a ship. Auth, permissions and what Babo says are watches after the ship.',
+      'A credential-like literal in a test file is graded below a leaked secret: it is named as a test literal, never blocks, and is yours to check by eye. A vendor-format key (private key, AWS, GitHub, Slack, sk-) blocks anywhere.',
       'The answer writes and holds nothing: the run decides.',
     ],
     example: {

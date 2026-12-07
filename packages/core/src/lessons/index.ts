@@ -3,6 +3,7 @@ export {
   anchorMet,
   invalidateForLanding,
   invalidateLessonsForChange,
+  TEST_PATH,
 } from './anchors.js';
 export { recordApplied, recordAppliedFromText } from './applied.js';
 export {

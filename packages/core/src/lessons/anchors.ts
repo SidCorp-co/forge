@@ -45,7 +45,7 @@ const pathMeets = (anchor: string, changed: string) => {
 };
 
 /** A test or a test's fixture: a file the build serves nothing from. */
-const TEST_PATH = /(^|\/)(tests?|__tests__)\/|\.(test|spec|fixture)\.[cm]?[jt]sx?$/;
+export const TEST_PATH = /(^|\/)(tests?|__tests__)\/|\.(test|spec|fixture)\.[cm]?[jt]sx?$/;
 
 /** What of the change meets the anchor, as named; empty where nothing does. */
 export function anchorMet(

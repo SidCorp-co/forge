@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { irreversibleHarmIn } from './irreversible-harm.js';
+import { harmBlocks, irreversibleHarmIn } from './irreversible-harm.js';
 
 const kinds = (path: string, content: string) =>
   irreversibleHarmIn([{ path, content }]).map((h) => h.kind);
@@ -53,5 +53,19 @@ describe('irreversibleHarmIn', () => {
       kinds('drizzle/migrations/0804_b.sql', 'UPDATE users SET plan = 1 WHERE plan IS NULL;'),
     ).toEqual([]);
     expect(kinds('src/auth/guard.ts', 'if (!user.canWrite) throw new Error("no");')).toEqual([]);
+  });
+
+  it('grades a generic credential literal in a test file below a leaked secret, and never blocks on it (ISS-1658)', () => {
+    const lit = 'api_key = "abcdefghijklmnopqrstuvwxyz012345"';
+    const vendor = "const k = 'AKIAABCDEFGHIJKLMNOP';";
+    expect(kinds('src/a.test.ts', lit)).toEqual(['test-literal']);
+    expect(kinds('src/__tests__/a.ts', lit)).toEqual(['test-literal']);
+    expect(irreversibleHarmIn([{ path: 'src/a.spec.ts', content: lit }]).some(harmBlocks)).toBe(
+      false,
+    );
+    expect(kinds('src/a.ts', lit)).toEqual(['leaked-secret']);
+    expect(irreversibleHarmIn([{ path: 'src/a.ts', content: lit }]).every(harmBlocks)).toBe(true);
+    expect(kinds('src/a.test.ts', vendor)).toEqual(['leaked-secret']);
+    expect(kinds('src/a.test.ts', '-----BEGIN RSA PRIVATE KEY-----')).toEqual(['leaked-secret']);
   });
 });

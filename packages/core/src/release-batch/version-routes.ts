@@ -18,7 +18,7 @@ import {
 } from './approvals.js';
 import { releaseViewerOf } from './cut-as.js';
 import { decideDraftApproval } from './draft-approval.js';
-import { irreversibleHarmIn } from './irreversible-harm.js';
+import { harmBlocks, irreversibleHarmIn } from './irreversible-harm.js';
 import { nameReleaseAs } from './naming.js';
 import { findReleaseBatchRun } from './queries.js';
 import { rangeDryRun } from './range-dry-run.js';
@@ -327,7 +327,7 @@ releaseVersionRoutes.post(
     const harms = irreversibleHarmIn(c.req.valid('json').files);
     return c.json({
       harms,
-      blocks: harms.length > 0,
+      blocks: harms.some(harmBlocks),
       dryRunRequired: harms.some((h) => h.kind === 'destructive-data'),
     });
   },

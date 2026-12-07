@@ -5,7 +5,14 @@
 // they are watches over what Forge logs after the ship. The reader is a tool a release run calls with
 // the change it ships; core runs no step on its behalf.
 
-export type HarmKind = 'leaked-secret' | 'money-movement' | 'destructive-data';
+import { TEST_PATH } from '../lessons/index.js';
+
+// 'test-literal' is graded below a leaked secret and never blocks: a test file's generic credential
+// literal is most often a fixture, so it is named for a person to check by eye (ISS-1658).
+export type HarmKind = 'leaked-secret' | 'test-literal' | 'money-movement' | 'destructive-data';
+
+/** Whether a harm stops a ship; a test literal is only named. */
+export const harmBlocks = (h: Harm) => h.kind !== 'test-literal';
 
 export interface HarmFile {
   path: string;
@@ -19,6 +26,8 @@ export interface Harm {
   why: string;
 }
 
+const GENERIC_LITERAL = 'a credential assigned to a literal';
+
 const SECRETS: Array<[RegExp, string]> = [
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, 'a private key'],
   [/\bAKIA[0-9A-Z]{16}\b/, 'an AWS access key id'],
@@ -27,7 +36,7 @@ const SECRETS: Array<[RegExp, string]> = [
   [/\bsk-[A-Za-z0-9]{24,}\b/, 'an API secret key'],
   [
     /(?:api[_-]?key|secret|token|password)\s*[:=]\s*['"][A-Za-z0-9/+_=-]{20,}['"]/i,
-    'a credential assigned to a literal',
+    GENERIC_LITERAL,
   ],
 ];
 
@@ -54,13 +63,22 @@ export function irreversibleHarmIn(files: readonly HarmFile[]): Harm[] {
     const lines = f.content.split('\n');
     lines.forEach((text, i) => {
       for (const [re, what] of SECRETS) {
-        if (re.test(text))
+        if (!re.test(text)) continue;
+        if (what === GENERIC_LITERAL && TEST_PATH.test(f.path)) {
+          out.push({
+            kind: 'test-literal',
+            path: f.path,
+            line: i + 1,
+            why: `${what} in a test file: a test literal, check by eye whether it is a real secret`,
+          });
+        } else {
           out.push({
             kind: 'leaked-secret',
             path: f.path,
             line: i + 1,
             why: `${what} is written into the change`,
           });
+        }
       }
       if (!isMigration(f.path) && MONEY.test(text)) {
         out.push({
