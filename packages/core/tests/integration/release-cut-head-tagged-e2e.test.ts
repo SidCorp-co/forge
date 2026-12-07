@@ -80,6 +80,9 @@ describe('the cut door refuses a head the previous release already tagged (ISS-1
     const refusal = JSON.stringify(r.body);
     expect(refusal).toContain('RELEASE_HEAD_ALREADY_TAGGED');
     expect(refusal).toContain('v0.0.9');
+    // ISS-1673: the way out for roster issues the previous release already shipped
+    expect(refusal).toContain('shipped-in-records');
+    expect(refusal).toContain('version: \\"0.0.9\\"');
     expect(await batchRuns()).toBe(1);
   });
 

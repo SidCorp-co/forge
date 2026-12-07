@@ -40,7 +40,7 @@ export async function assertHeadNotTagged(projectId: string): Promise<void> {
   if (tagged && on !== null && head.sha === on) {
     throw refuseRelease(
       'RELEASE_HEAD_ALREADY_TAGGED',
-      `The head production builds, ${head.sha.slice(0, 7)} of \`${head.branch}\`, is already tagged \`${tagged.name}\` by the release before this one (${previous.version}), so a release cut now has nothing past it to ship and no run was started. Land the work this roster waits on, then cut again.`,
+      `The head production builds, ${head.sha.slice(0, 7)} of \`${head.branch}\`, is already tagged \`${tagged.name}\` by the release before this one (${previous.version}), so a release cut now has nothing past it to ship and no run was started. Where a roster issue's work is in ${previous.version}, its agent records it: POST /api/projects/${projectId}/shipped-in-records { issueId, version: "${previous.version}", evidence }. Otherwise land the work this roster waits on, then cut again.`,
     );
   }
   const holder = [...shipped].reverse().find((r) => r.commit === head.sha);
