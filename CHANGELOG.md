@@ -9,6 +9,18 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.967] - 2026-12-07
+
+Rocket.Chat record cards, master testing-credential requests, builder cap as a project setting
+
+### Changed
+
+- **A project can cap its own builder runs.** `delivery.builders` in the project document: `max` turns off both lends, `urgentOnly` admits only critical or high issues; a refused declaration names the setting.
+
+### Fixed
+
+- **A master outside any job or run can now read the project's testing credentials.** It names the actor and environment; project config grants the read, which is recorded. No live master, or a wrong environment, is refused by name.
+
 ## [0.4.0-dev.965] - 2026-12-07
 
 Room assistant answers, issue undo, release cut and harm-check fixes

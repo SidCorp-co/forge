@@ -1,1 +1,0 @@
-**A master outside any job or run can now read the project's testing credentials.** It names the actor and environment; project config grants the read, which is recorded. No live master, or a wrong environment, is refused by name.
