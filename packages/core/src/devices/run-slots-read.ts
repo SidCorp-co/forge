@@ -41,7 +41,6 @@ import {
   type Lend,
   lendFor,
   lendIdleSlots,
-  limitRefusals,
   type SlotDemand,
   slotsFor,
   URGENT_PRIORITIES,
@@ -273,6 +272,12 @@ export async function readBoxAllocation(
 export function readBoxSlotsForView(deviceId: string): Promise<BoxSlots> {
   return memoizedRead(`runSlots:${deviceId}`, () => readBoxSlots(deviceId));
 }
+
+/**
+ * Refusals the project's own builder limit made: no slot is short, so neither a master's wait nor a
+ * queued declaration is kept for one, and a steward job yields to nothing (ISS-1662).
+ */
+export const limitRefusals = new WeakSet<object>();
 
 function slotRefusal(projectId: string, box: BoxSlots, mine: ProjectSlots, lend: Lend | null) {
   const withWork = box.projects.filter((p) => p.slots > 0).length;

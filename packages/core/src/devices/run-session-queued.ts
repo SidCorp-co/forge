@@ -29,7 +29,7 @@ import {
   lockRunForClose,
   writeRunMetadata,
 } from '../pipeline/index.js';
-import { limitRefusals } from './run-slots.js';
+import { limitRefusals } from './run-slots-read.js';
 import { SESSION_SILENCE_TIMEOUT_S } from './session-silence.js';
 
 /** The refusal a queued declaration waits behind: `{code, gate, detail, at, attempts}`. */

@@ -244,12 +244,6 @@ export function lendFor(ask: LendAsk): Lend {
 }
 
 /**
- * Refusals the project's own builder limit made: no slot is short, so neither a master's wait nor a
- * queued declaration is kept for one, and a steward job yields to nothing (ISS-1662).
- */
-export const limitRefusals = new WeakSet<object>();
-
-/**
  * Why a builder declaration is refused by the project's own limit (`delivery.builders`, ISS-1662),
  * or null where it is admitted. `runs` are the project's run sessions holding a slot, never a steward
  * job's: steward, release and judge pool jobs are not builders and never come here. A limit also
