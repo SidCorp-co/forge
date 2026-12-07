@@ -127,6 +127,7 @@ deviceRunSessionRoutes.post(
       issueKeys: body.issueKeys,
       issueSeqs,
       ...(body.requirement ? { requirement: body.requirement } : {}),
+      ...(body.role ? { role: body.role } : {}),
     });
     return c.json({ ok: true as const, ...(lent ? { lent } : {}) });
   },

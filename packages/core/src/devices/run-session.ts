@@ -277,7 +277,7 @@ export async function openRunSession(args: {
         queued = winner;
       }
       // under the box's slot lock (two opens cannot both take its last slot); a lent run says why
-      const slot = await takeRunSlot(tx, args, canonical.seqs, metadata);
+      const slot = await takeRunSlot(tx, args, canonical.seqs, metadata, args.role);
       if (queued) {
         await promoteQueuedDeclaration(tx, queued, slot.metadata);
         if (takes) {

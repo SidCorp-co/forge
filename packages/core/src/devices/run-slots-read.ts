@@ -27,6 +27,7 @@ import { db, type Tx } from '../db/client.js';
 import { memoizedRead } from '../db/read-memo.js';
 import { devices, issues } from '../db/schema.js';
 import { lockXact } from '../lib/advisory-lock.js';
+import { judgesOnly } from '../issues/issue-resting.js';
 import { canonicalIssueKey } from '../lib/issue-ref.js';
 import { isRefusal } from '../lib/refusal.js';
 import { readAdmissibleIssues } from './admissible.js';
@@ -76,6 +77,30 @@ export interface BoxSlots {
 }
 
 type Executor = Pick<Tx, 'select' | 'execute'>;
+
+/**
+ * The project's builder runs holding a slot on this box: a run declared as `qa` or `reviewer` judges
+ * and is no builder, so the builder limit never counts it (ISS-1662).
+ */
+async function builderRunsOf(
+  executor: Executor,
+  deviceId: string,
+  projectId: string,
+): Promise<number> {
+  const [row] = (await executor.execute(sql`
+    SELECT count(*)::int AS runs
+      FROM agent_sessions s LEFT JOIN pipeline_runs r ON r.id = s.pipeline_run_id
+     WHERE s.device_id = ${deviceId}
+       AND s.project_id = ${projectId}
+       AND s.kind = ${RUN_SESSION_KIND}
+       AND s.status IN (${sql.join(
+         HOLDING.map((h) => sql`${h}`),
+         sql`, `,
+       )})
+       AND NOT (COALESCE(r.metadata ->> 'role', '') ~ '^([a-z][a-z0-9-]*:)?(qa|reviewer)$')
+  `)) as unknown as Array<{ runs: number }>;
+  return Number(row?.runs ?? 0);
+}
 
 async function inUseByProject(executor: Executor, deviceId: string): Promise<Map<string, number>> {
   const rows = (await executor.execute(sql`
@@ -389,6 +414,9 @@ export async function refuseRunWithoutSlot(args: {
   /** The issues a master's declaration names: with every slot in use, one critical or high among
    *  them may be lent one run past them (ISS-1420). Work core starts on its own names none. */
   issueSeqs?: readonly number[];
+  /** The role the declaration is dispatched as: a judge (`qa`, `reviewer`) is no builder and is never
+   *  held by the project's builder limit (ISS-1662). */
+  role?: string;
 }): Promise<string | null> {
   if (args.yieldToQueued) {
     const owed = await slotOwedTo(args.deviceId, args.projectId);
@@ -410,13 +438,14 @@ export async function refuseRunWithoutSlot(args: {
   if (!mine) throw new Error('refuseRunWithoutSlot: the declaring project was not allocated');
   let lent: string | null = null;
   // the project's own builder limit holds a declaration over issues first; a steward job names none (ISS-1662)
-  if (mine.builderLimit && args.issueSeqs) {
+  const judges = args.role !== undefined && judgesOnly(args.role);
+  if (mine.builderLimit && args.issueSeqs && !judges) {
     const [runs, declared] = await Promise.all([
-      inUseByProject(args.tx ?? db, args.deviceId),
+      builderRunsOf(args.tx ?? db, args.deviceId, args.projectId),
       declaredIssues(args.tx ?? db, args.projectId, args.issueSeqs),
     ]);
     const why = builderLimitRefusal(mine.builderLimit, {
-      runs: runs.get(args.projectId) ?? 0,
+      runs,
       issues: declared,
     });
     if (why) {
@@ -453,12 +482,14 @@ export async function takeRunSlot(
   run: { deviceId: string; projectId: string },
   issueSeqs: readonly number[],
   metadata: Record<string, unknown>,
+  role?: string,
 ): Promise<{ metadata: Record<string, unknown>; said: { lent?: string } }> {
   const lent = await refuseRunWithoutSlot({
     deviceId: run.deviceId,
     projectId: run.projectId,
     tx,
     issueSeqs,
+    ...(role ? { role } : {}),
   });
   if (!lent) return { metadata, said: {} };
   return { metadata: { ...metadata, [RUN_LENT_METADATA_KEY]: lent }, said: { lent } };
@@ -475,12 +506,14 @@ export async function refuseDeclarationWithoutSlot(args: {
   issueKeys: readonly string[];
   issueSeqs: readonly number[];
   requirement?: string;
+  role?: string;
 }): Promise<string | null> {
   try {
     return await refuseRunWithoutSlot({
       deviceId: args.deviceId,
       projectId: args.projectId,
       issueSeqs: args.issueSeqs,
+      ...(args.role ? { role: args.role } : {}),
     });
   } catch (err) {
     // a builder limit leaves no wait: the steward need not yield a slot that no run is owed

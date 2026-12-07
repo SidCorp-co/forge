@@ -246,7 +246,8 @@ export function lendFor(ask: LendAsk): Lend {
 /**
  * Why a builder declaration is refused by the project's own limit (`delivery.builders`, ISS-1662),
  * or null where it is admitted. `runs` are the project's run sessions holding a slot, never a steward
- * job's: steward, release and judge pool jobs are not builders and never come here. A limit also
+ * job's or a judge's: steward, release and judge pool jobs are not builders, and a run declared as `qa` or
+ * `reviewer` is held by no limit (`run-slots-read.ts:refuseRunWithoutSlot`). A limit also
  * turns both lends off, so this is the whole of what a limited project may run past its share.
  */
 export function builderLimitRefusal(

@@ -477,6 +477,22 @@ describe('a builder limit on the project document', () => {
     expect(codes(second)).toEqual(['RUN_SLOT_UNAVAILABLE']);
     expect(detail(second)).toContain('delivery.builders.max');
     expect((await open('capBox', e, 'ISS-4')).status).toBe(422);
+    // a judge is no builder: with max 1 and one builder in use, a qa or reviewer declaration is admitted
+    // (a medium issue too), while the same declaration as a builder role stays refused
+    for (const role of ['qa', 'forge:reviewer']) {
+      const judge = await say('capBox', 'POST', '/api/devices/me/run-sessions/preflight', {
+        projectId: e,
+        issueKeys: ['ISS-2'],
+        role,
+      });
+      expect(judge.status, detail(judge)).toBe(200);
+    }
+    const builder = await say('capBox', 'POST', '/api/devices/me/run-sessions/preflight', {
+      projectId: e,
+      issueKeys: ['ISS-2'],
+      role: 'forge:runner',
+    });
+    expect(codes(builder)).toEqual(['RUN_SLOT_UNAVAILABLE']);
     const { refuseRunWithoutSlot } = await import('../../src/devices/run-slots-read.js');
     // a steward, release or judge pool job names no issue: not a builder, admitted beside the one
     await expect(
