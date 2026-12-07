@@ -1,0 +1,1 @@
+**A room_turns watch now reads only what the room agent sent a person.** Inbound notes injected into the room no longer match its patterns, so a criterion about what a person reads is no longer tripped by them (ISS-1534).

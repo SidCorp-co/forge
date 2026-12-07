@@ -51,7 +51,7 @@ export async function readWatchRows(
   } else {
     const kinds =
       args.source === 'room_turns'
-        ? sql`a.kind IN ('message_in', 'reply')`
+        ? sql`a.kind = 'reply'`
         : args.scope.kind
           ? sql`a.kind = ${args.scope.kind}`
           : sql`true`;

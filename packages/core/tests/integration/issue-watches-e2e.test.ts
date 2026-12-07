@@ -15,6 +15,7 @@
  * @direct-test-of packages/core/src/db/schema-issue-watches.ts
  */
 
+import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { api, userToken } from '../helpers/api.js';
@@ -164,6 +165,43 @@ describe('each outcome, by a planted case', () => {
     await logged('both-good-ccc and both-bad-ccc');
     await settle.settleWatches();
     expect((await stored(id)).status).toBe('tripped');
+  });
+
+  it('a room_turns watch reads the agent reply, never the inbound note injected into the room', async () => {
+    const connectionId = randomUUID();
+    await rows(sql`INSERT INTO integration_connections (id, owner_type, owner_id, provider, config)
+      VALUES (${connectionId}, 'user', ${userId}, 'rocketchat', '{}'::jsonb)`);
+    const [binding] = await rows<{ id: string }>(sql`
+      INSERT INTO integration_bindings (project_id, connection_id, provider, role, config, label)
+      VALUES (${projectId}, ${connectionId}, 'rocketchat', 'service', '{"rids":["GROUP1"]}'::jsonb, 'support')
+      RETURNING id`);
+    const [room] = await rows<{ id: string }>(sql`
+      INSERT INTO support_rooms (project_id, binding_id, connection_id, rid, principal_user_id)
+      VALUES (${projectId}, ${String(binding?.id)}, ${connectionId}, 'GROUP1', ${userId})
+      RETURNING id`);
+    const put = (kind: string, text: string) =>
+      rows(sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input)
+        VALUES (${String(room?.id)}, ${projectId}, 't-room-turns', ${kind}, 'core',
+                ${JSON.stringify({ text })}::jsonb)`);
+    const issue = await closedIssue();
+    const id = (
+      (
+        await watch(issue.id, {
+          source: 'room_turns',
+          expectedPattern: 'never-matches-zzz',
+          badPattern: 'ledger-badge-ddd',
+        })
+      ).body as Doc
+    ).id;
+    await put('message_in', 'Facts for this thread: ledger-badge-ddd v0.14.0');
+    await settle.settleWatches();
+    expect((await stored(id)).status).toBe('open');
+    await put('reply', 'Theo bản ghi: ledger-badge-ddd v0.14.0');
+    await settle.settleWatches();
+    const row = await stored(id);
+    expect(row.status).toBe('tripped');
+    expect(JSON.stringify(row.evidence)).toContain('Theo bản ghi');
+    expect(JSON.stringify(row.evidence)).not.toContain('Facts for this thread');
   });
 
   it('nothing by the deadline lists it unwitnessed and blocks nothing', async () => {
