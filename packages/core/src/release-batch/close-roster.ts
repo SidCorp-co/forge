@@ -10,7 +10,7 @@ import type { TransitionActor } from '../issues/index.js';
 import { transitionIssueStatus } from '../issues/index.js';
 import { logger } from '../lib/logger.js';
 import { isRefusal } from '../lib/refusal.js';
-import { writeRunMetadata } from '../pipeline/run-records.js';
+import { writeRunMetadata } from '../pipeline/index.js';
 import { refuseLostReleaseClaim } from './claim-conflicts.js';
 import { FENCE_LOST, reasonOf, refusalCodeOf, type UnclosedIssue } from './refuse.js';
 
