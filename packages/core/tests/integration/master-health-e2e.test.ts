@@ -314,7 +314,7 @@ describe('ISS-1639: tokens are recorded per pass, project and day; a costly pass
     const sessionId = await declare(b, world.projectId);
 
     const idle = await aPass(b, sessionId, {
-      record: { worked: true, refusal: null, tokens: BIG },
+      record: { worked: true, refusal: null, tokens: { ...BIG, firstCall: 90_000 } },
     });
     const dispatched = await aPass(b, sessionId, {
       dispatched: ['ISS-1'],
@@ -345,18 +345,30 @@ describe('ISS-1639: tokens are recorded per pass, project and day; a costly pass
       record: {
         worked: true,
         refusal: null,
-        tokens: { input: 10, output: 5, cacheRead: 0, cacheCreation: 0 },
+        tokens: { input: 10, output: 5, cacheRead: 0, cacheCreation: 0, firstCall: 20_000 },
       },
     });
     const uncounted = await aPass(b, sessionId, {});
 
     const cost = async (id: string) =>
       (
-        await rows<{ weighed: string; did_nothing: boolean; costly: boolean }>(
-          sql`SELECT weighed, did_nothing, costly FROM master_pass_costs WHERE pass_id = ${id}::uuid`,
+        await rows<{
+          weighed: string;
+          did_nothing: boolean;
+          costly: boolean;
+          first_call: string | null;
+        }>(
+          sql`SELECT weighed, did_nothing, costly, first_call FROM master_pass_costs WHERE pass_id = ${id}::uuid`,
         )
       )[0];
-    expect(await cost(idle)).toMatchObject({ weighed: '650000', did_nothing: true, costly: true });
+    expect(await cost(idle)).toMatchObject({
+      weighed: '650000',
+      did_nothing: true,
+      costly: true,
+      first_call: '90000',
+    });
+    // a box older than the field leaves the first call unknown, never zero
+    expect((await cost(dispatched))?.first_call).toBeNull();
     expect(await cost(dispatched)).toMatchObject({ did_nothing: false, costly: false });
     expect(await cost(opened.pass.id)).toMatchObject({ did_nothing: false, costly: false });
     expect(await cost(cheap)).toMatchObject({ did_nothing: true, costly: false });
@@ -367,7 +379,7 @@ describe('ISS-1639: tokens are recorded per pass, project and day; a costly pass
     const tomorrow = new Date(Date.now() + 24 * 60 * 60_000);
     const days = await untoldTokenDays(tomorrow);
     expect(days).toHaveLength(1);
-    expect(days[0]).toMatchObject({ projectId: world.projectId, passes: 4, wasted: 1 });
+    expect(days[0]).toMatchObject({ projectId: world.projectId, passes: 4, wasted: 1, heavy: 1 });
     expect(await tellTokenDays(tomorrow)).toBe(1);
     expect(await tellTokenDays(tomorrow)).toBe(0);
     const lines = await rows<{ title: string; body: string }>(
@@ -377,5 +389,6 @@ describe('ISS-1639: tokens are recorded per pass, project and day; a costly pass
     );
     expect(lines).toHaveLength(1);
     expect(lines[0]?.body).toContain('1 costly pass moved no issue and wrote no decision');
+    expect(lines[0]?.body).toContain('1 opened over 40k tokens before any work');
   });
 });

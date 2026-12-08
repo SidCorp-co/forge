@@ -143,6 +143,9 @@ pub struct PassTokens {
     pub output: u64,
     pub cache_read: u64,
     pub cache_creation: u64,
+    /// What the pass's first model call read in (input, cache read and cache creation): a pass is a
+    /// fresh session, so this is the fixed load its master carries plus the brief.
+    pub first_call: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]

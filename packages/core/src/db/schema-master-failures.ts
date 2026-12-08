@@ -84,11 +84,17 @@ export const masterPassCosts = pgTable(
     tokensCacheRead: bigint('tokens_cache_read', { mode: 'number' }).notNull(),
     tokensCacheCreation: bigint('tokens_cache_creation', { mode: 'number' }).notNull(),
     weighed: bigint('weighed', { mode: 'number' }).notNull(),
+    // what the pass's first call read in; null where the box did not say
+    firstCall: bigint('first_call', { mode: 'number' }),
     didNothing: boolean('did_nothing').notNull(),
     costly: boolean('costly').notNull(),
   },
   (t) => ({
     projectDayIdx: index('master_pass_costs_project_day_idx').on(t.projectId, t.day),
+    firstCallChk: check(
+      'master_pass_costs_first_call_chk',
+      sql`${t.firstCall} IS NULL OR ${t.firstCall} >= 0`,
+    ),
     nonnegChk: check(
       'master_pass_costs_nonneg_chk',
       sql`${t.tokensInput} >= 0 AND ${t.tokensOutput} >= 0 AND ${t.tokensCacheRead} >= 0 AND ${t.tokensCacheCreation} >= 0 AND ${t.weighed} >= 0`,

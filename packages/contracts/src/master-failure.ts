@@ -29,6 +29,12 @@ export function weighTokens(t: MasterPassTokens): number {
 	return t.input + t.output + t.cacheCreation + Math.round(t.cacheRead / 10);
 }
 
+/**
+ * A master's fixed load, with its brief, is at most this many tokens at the first call of a pass
+ * (REQ-122 criterion 4: 30-40k or less); a pass that opens heavier is counted in the owner's day.
+ */
+export const MASTER_FIXED_LOAD_TOKENS = 40_000;
+
 /** A pass weighing at least this much (`weighTokens`) and doing nothing is flagged to the owner. */
 export const MASTER_COSTLY_PASS_TOKENS = 400_000;
 

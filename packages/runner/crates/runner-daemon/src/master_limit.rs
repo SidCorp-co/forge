@@ -355,6 +355,8 @@ pub(crate) fn tokens_since(
 ) -> Option<runner_transport::master::PassTokens> {
     let mut by_message: std::collections::HashMap<String, [u64; 4]> =
         std::collections::HashMap::new();
+    // (when, prompt size) of the earliest billed message: the pass's first call
+    let mut first: Option<(i64, u64)> = None;
     for line in tail.lines() {
         let Ok(record) = serde_json::from_str::<Value>(line) else {
             continue;
@@ -384,6 +386,11 @@ pub(crate) fn tokens_since(
             continue;
         };
         let n = |k: &str| usage.get(k).and_then(Value::as_u64).unwrap_or(0);
+        let prompt =
+            n("input_tokens") + n("cache_read_input_tokens") + n("cache_creation_input_tokens");
+        if first.is_none_or(|(t, _)| at < t) {
+            first = Some((at, prompt));
+        }
         by_message.insert(
             id.to_string(),
             [
@@ -402,6 +409,7 @@ pub(crate) fn tokens_since(
         output: total[1],
         cache_read: total[2],
         cache_creation: total[3],
+        first_call: first.map_or(0, |(_, p)| p),
     })
 }
 
@@ -603,6 +611,9 @@ mod tests {
             (t.input, t.output, t.cache_read, t.cache_creation),
             (11, 22, 303, 44)
         );
+        // the first call is the earliest master message since the pass opened: not the one before it,
+        // not the subagent's, not the last (ISS-1680)
+        assert_eq!(t.first_call, 350);
         assert_eq!(tokens_since("", opened), None);
         assert_eq!(
             tokens_since(&tail, unix_seconds("2026-12-06T11:00:00Z").unwrap()),

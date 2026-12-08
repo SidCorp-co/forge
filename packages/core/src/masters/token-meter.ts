@@ -5,7 +5,11 @@
 // dispatched no run, moved no issue and wrote no decision between its start and its end. The owner
 // is told one line a day for each project a master spent tokens on.
 
-import { MASTER_COSTLY_PASS_TOKENS, weighTokens } from '@forge/contracts/master-failure';
+import {
+  MASTER_COSTLY_PASS_TOKENS,
+  MASTER_FIXED_LOAD_TOKENS,
+  weighTokens,
+} from '@forge/contracts/master-failure';
 import type { MasterPassTokens } from '@forge/contracts/master-standing';
 import { sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
@@ -49,9 +53,9 @@ export async function recordPassCost(
   const costly = weighed >= MASTER_COSTLY_PASS_TOKENS && read.did_nothing;
   await tx.execute(sql`
     INSERT INTO master_pass_costs (pass_id, project_id, day, tokens_input, tokens_output,
-                                   tokens_cache_read, tokens_cache_creation, weighed, did_nothing, costly)
+                                   tokens_cache_read, tokens_cache_creation, weighed, first_call, did_nothing, costly)
     VALUES (${passId}, ${read.project_id}, ${read.day}::date, ${tokens.input}, ${tokens.output},
-            ${tokens.cacheRead}, ${tokens.cacheCreation}, ${weighed}, ${read.did_nothing}, ${costly})
+            ${tokens.cacheRead}, ${tokens.cacheCreation}, ${weighed}, ${tokens.firstCall ?? null}, ${read.did_nothing}, ${costly})
     ON CONFLICT (pass_id) DO NOTHING`);
   return { costly, didNothing: read.did_nothing };
 }
@@ -64,6 +68,8 @@ export interface TokenDay {
   passes: number;
   tokens: number;
   wasted: number;
+  /** Passes whose first call read in more than the fixed load a master is held to. */
+  heavy: number;
 }
 
 /** Every project day before `now`'s UTC day that holds a cost and has not been told, oldest first. */
@@ -76,10 +82,12 @@ export async function untoldTokenDays(now: Date = new Date()): Promise<TokenDay[
     passes: number;
     tokens: string | number;
     wasted: number;
+    heavy: number;
   }>(
     await db.execute(sql`
       SELECT c.project_id, pr.name, c.day::text AS day, count(*)::int AS passes,
-             sum(c.weighed) AS tokens, (count(*) FILTER (WHERE c.costly))::int AS wasted
+             sum(c.weighed) AS tokens, (count(*) FILTER (WHERE c.costly))::int AS wasted,
+             (count(*) FILTER (WHERE c.first_call > ${MASTER_FIXED_LOAD_TOKENS}))::int AS heavy
         FROM master_pass_costs c
         JOIN projects pr ON pr.id = c.project_id
        WHERE c.day < ${today}::date
@@ -95,6 +103,7 @@ export async function untoldTokenDays(now: Date = new Date()): Promise<TokenDay[
     passes: r.passes,
     tokens: Number(r.tokens),
     wasted: r.wasted,
+    heavy: r.heavy,
   }));
 }
 
@@ -112,14 +121,19 @@ const compact = (n: number) =>
       ? `${Math.round(n / 1_000)}k`
       : `${n}`;
 
-/** The one line a day: what the master spent, and what of it bought nothing. */
+/** The one line a day: what the master spent, what of it bought nothing, and any pass that opened heavy. */
 export function tokenDayLine(d: TokenDay): { title: string; body: string } {
   const spent = `${d.passes} ${d.passes === 1 ? 'pass' : 'passes'}, ${compact(d.tokens)} tokens`;
+  const idle =
+    d.wasted > 0
+      ? `${d.wasted} costly ${d.wasted === 1 ? 'pass' : 'passes'} moved no issue and wrote no decision`
+      : 'none was costly and idle';
+  const heavy =
+    d.heavy > 0
+      ? `; ${d.heavy} opened over ${compact(MASTER_FIXED_LOAD_TOKENS)} tokens before any work`
+      : '';
   return {
     title: `${d.projectName}: master spent ${compact(d.tokens)} tokens on ${d.day}`,
-    body:
-      d.wasted > 0
-        ? `${spent}; ${d.wasted} costly ${d.wasted === 1 ? 'pass' : 'passes'} moved no issue and wrote no decision.`
-        : `${spent}; none was costly and idle.`,
+    body: `${spent}; ${idle}${heavy}.`,
   };
 }

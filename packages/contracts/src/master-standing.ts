@@ -153,6 +153,11 @@ export const masterPassTokensSchema = z.strictObject({
 	output: tokenCount,
 	cacheRead: tokenCount,
 	cacheCreation: tokenCount,
+	/**
+	 * What the pass's first model call read in (input, cache read and cache creation): a pass is a fresh
+	 * session, so this is its fixed load plus the brief. Left out by a box older than this field.
+	 */
+	firstCall: tokenCount.optional(),
 });
 export type MasterPassTokens = z.infer<typeof masterPassTokensSchema>;
 
