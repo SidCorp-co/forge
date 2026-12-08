@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.988] - 2026-12-08
+
+A project's builder cap is a setting; idle slots and urgent work are lent runs
+
+### Fixed
+
+- **A builder limit now holds builder runs only.** Steward, release and judge runs neither count against the limited project's share nor are refused by it, so a high builder is admitted while none runs.
+- **A builder limit no longer blocks a critical or high builder behind a steward or judge job.** The urgent lend now applies under the limit, which still counts builders only.
+
 ## [0.4.0-dev.986] - 2026-12-08
 
 Room replies stay in user terms: a screen-claim word inside another word is no claim
