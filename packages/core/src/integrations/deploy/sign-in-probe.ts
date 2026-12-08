@@ -62,6 +62,9 @@ export interface SignInBody {
   password: string;
   template?: Record<string, unknown>;
   tokenPath?: string;
+  /** The Origin a browser would sign in from (ISS-1576): sent as the login request's `Origin`, for
+   * an app whose sign-in refuses a request from no approved origin. */
+  signInOrigin?: string;
   /** The browser session the secret describes (ISS-1145): each `localStorage` key and the JSON
    * pointer into the answer its value is read at; the probe confirms each resolves. */
   storage?: Record<string, string>;
@@ -168,7 +171,11 @@ export async function signInAt(secret: SignInBody, url: URL): Promise<SignedIn> 
     res = await fetch(url, {
       method: 'POST',
       redirect: 'manual',
-      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json',
+        ...(secret.signInOrigin !== undefined && { origin: secret.signInOrigin }),
+      },
       body: JSON.stringify(signInBody(secret)),
       signal: AbortSignal.timeout(SIGN_IN_TIMEOUT_MS),
     });

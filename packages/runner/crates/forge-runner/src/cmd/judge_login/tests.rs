@@ -155,6 +155,18 @@ fn respond(answers: Answers, line: &str, headers: &str, body: &str) -> String {
             ),
         };
     }
+    if line.starts_with("POST /api/guarded/login ") {
+        // an app whose sign-in refuses a request from no approved browser Origin (ISS-1576)
+        let sent: Value = serde_json::from_str(body).unwrap_or(Value::Null);
+        if !headers.contains("origin: https://web.forge.test") {
+            return http("403 Forbidden", &[], r#"{"code":"UNTRUSTED_ORIGIN"}"#);
+        }
+        return if sent == json!({ "email": EMAIL, "password": PASSWORD }) {
+            http("200 OK", &[], &json!({ "token": TOKEN }).to_string())
+        } else {
+            http("401 Unauthorized", &[], r#"{"code":"INVALID_CREDENTIALS"}"#)
+        };
+    }
     if line.starts_with("GET /api/me ") {
         let bearer = headers.contains(&format!("authorization: Bearer {TOKEN}"));
         let cookie = headers
@@ -558,6 +570,60 @@ fn refusals(api: &str, redirecting: &str) -> Vec<(&'static str, Value, &'static 
             "core answered no deployment",
         ),
     ]
+}
+
+#[tokio::test]
+async fn a_sign_in_origin_is_sent_as_the_logins_origin_and_a_login_without_it_is_refused() {
+    let (api, seen) = stub(Answers::TokenAndCookies).await;
+    let root = Scratch::new("sign-in-origin");
+    let guarded = |extra: Value| {
+        let mut o = json!({
+            "loginRoute": "/api/guarded/login",
+            "email": EMAIL,
+            "password": PASSWORD,
+        });
+        for (k, v) in extra.as_object().unwrap() {
+            o[k] = v.clone();
+        }
+        answer(&api, &secret(o))
+    };
+    let err = login_into(&guarded(json!({})), &root.0.join("bare"), "dev", "member")
+        .await
+        .unwrap_err();
+    assert!(
+        err.contains("403") && err.contains("UNTRUSTED_ORIGIN"),
+        "{err}"
+    );
+
+    let named = guarded(json!({ "signInOrigin": "https://web.forge.test" }));
+    login_into(&named, &root.0.join("named"), "dev", "member")
+        .await
+        .unwrap_or_else(|e| panic!("named: {e}"));
+    let sent = seen.lock().unwrap().clone();
+    assert!(!sent[0].headers.contains("origin:"), "{sent:?}");
+    assert!(
+        sent[1].headers.contains("origin: https://web.forge.test"),
+        "{sent:?}"
+    );
+
+    for bad in [
+        "https://web.forge.test/",
+        "http://web.forge.test",
+        "web.forge.test",
+    ] {
+        let err = login_into(
+            &guarded(json!({ "signInOrigin": bad })),
+            &root.0.join("bad"),
+            "dev",
+            "member",
+        )
+        .await
+        .unwrap_err();
+        assert!(
+            err.contains("`signInOrigin` is the origin a browser signs in from"),
+            "{bad}: {err}"
+        );
+    }
 }
 
 #[tokio::test]

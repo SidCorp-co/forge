@@ -47,7 +47,8 @@ use serde_json::{json, Map, Value};
 mod described;
 mod storage;
 use described::{
-    bearer_of, login_body_refusal, sign_in_body, token_path_refusal, GRAPHQL_SET, SIGN_IN_KEYS,
+    bearer_of, login_body_refusal, sign_in_body, sign_in_origin_refusal, token_path_refusal,
+    GRAPHQL_SET, SIGN_IN_KEYS,
 };
 pub(crate) use storage::state_says;
 
@@ -85,6 +86,7 @@ pub(crate) struct Secret {
     storage_origin: Option<String>,
     body: Option<Value>,
     token_path: Option<String>,
+    sign_in_origin: Option<String>,
 }
 
 impl Secret {
@@ -256,6 +258,7 @@ pub(crate) fn parse_secret(value: &str) -> Result<Secret, String> {
     for (key, refusal) in SIGN_IN_KEYS.iter().zip([
         login_body_refusal as fn(&Value) -> Option<String>,
         token_path_refusal,
+        sign_in_origin_refusal,
     ]) {
         if let Some(why) = o.get(*key).and_then(refusal) {
             return Err(format!("the secret{kind}'s {why}"));
@@ -274,6 +277,10 @@ pub(crate) fn parse_secret(value: &str) -> Result<Secret, String> {
         body: o.get(SIGN_IN_KEYS[0]).cloned(),
         token_path: o
             .get(SIGN_IN_KEYS[1])
+            .and_then(Value::as_str)
+            .map(str::to_string),
+        sign_in_origin: o
+            .get(SIGN_IN_KEYS[2])
             .and_then(Value::as_str)
             .map(str::to_string),
     })
@@ -472,7 +479,11 @@ pub(crate) async fn sign_in(
         .map_err(|e| format!("no HTTP client could be built ({e})"))?;
     let body = sign_in_body(secret);
     // forge-dev is judged at the deployment a rollover answers 503 for, like core (ISS-1022).
-    let resp = rollover::send_builder(http.post(url.clone()).json(&body), ROLLOVER)
+    let mut request = http.post(url.clone()).json(&body);
+    if let Some(origin) = &secret.sign_in_origin {
+        request = request.header("origin", origin);
+    }
+    let resp = rollover::send_builder(request, ROLLOVER)
         .await
         .map_err(|e| {
             format!(

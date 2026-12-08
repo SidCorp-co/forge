@@ -35,6 +35,7 @@ import {
   SIGN_IN_KEYS,
   STORAGE_KEYS,
   sessionKeysRefusal,
+  signInOriginRefusal,
   signInUrl,
   storageKeyRefusal,
   storageOriginRefusal,
@@ -213,8 +214,8 @@ export async function writeSecret(input: {
   };
 }
 
-/** The keys a merge may set on a stored secret: the sign-in route (ISS-1140), the body and token
- * pointer of a sign-in the secret describes (ISS-1141), and the browser session it describes
+/** The keys a merge may set on a stored secret: the sign-in route (ISS-1140), the body, token
+ * pointer and Origin of a sign-in the secret describes (ISS-1141, ISS-1576), and the browser session it describes
  * (ISS-1145) with the origin it is written for (ISS-1146). */
 export const MERGEABLE_SECRET_KEYS = ['loginRoute', ...SIGN_IN_KEYS, ...STORAGE_KEYS] as const;
 
@@ -232,6 +233,7 @@ const MERGE_CHECKS: Record<
   },
   loginBody: { code: 'SECRET_LOGIN_BODY_INVALID', why: loginBodyRefusal },
   tokenPath: { code: 'SECRET_TOKEN_PATH_INVALID', why: tokenPathRefusal },
+  signInOrigin: { code: 'SECRET_SIGN_IN_ORIGIN_INVALID', why: signInOriginRefusal },
   storageKey: { code: 'SECRET_STORAGE_INVALID', why: storageKeyRefusal },
   storage: { code: 'SECRET_STORAGE_INVALID', why: storageRefusal },
   storageOrigin: { code: 'SECRET_STORAGE_INVALID', why: storageOriginRefusal },

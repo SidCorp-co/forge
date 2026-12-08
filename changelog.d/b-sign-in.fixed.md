@@ -1,0 +1,1 @@
+**A testing secret can name the Origin its login is made from.** `signInOrigin` is sent as the `Origin` of the write-time sign-in probe and of `forge-runner judge-login`, so an app that refuses a sign-in from no approved origin accepts it.

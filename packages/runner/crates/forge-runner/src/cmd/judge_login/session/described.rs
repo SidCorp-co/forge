@@ -1,15 +1,17 @@
 //! The sign-in a secret describes when it is no `{<account field>, password}` POST (ISS-1141,
 //! epod's GraphQL mutation): `loginBody`, the JSON object sent as the body with each whole leaf
-//! `$account` or `$password` replaced, and `tokenPath`, the JSON pointer the token is read at; and
+//! `$account` or `$password` replaced, `tokenPath`, the JSON pointer the token is read at, and
+//! `signInOrigin` (ISS-1576), the Origin the login request is sent with; and
 //! the read of a 2xx answer's bearer, which refuses a GraphQL `errors` array without reading it.
 
+use reqwest::Url;
 use serde_json::{json, Map, Value};
 
 use super::{shown, Secret, TOKEN_PATHS};
 
 /// The keys a secret describes a sign-in with beyond its route (ISS-1141). Core reads the same keys
 /// (`project-config/actor-sign-in.ts`: `SIGN_IN_KEYS`), held equal by its test.
-pub(super) const SIGN_IN_KEYS: [&str; 2] = ["loginBody", "tokenPath"];
+pub(super) const SIGN_IN_KEYS: [&str; 3] = ["loginBody", "tokenPath", "signInOrigin"];
 /// The merge that describes a GraphQL sign-in, as a refusal naming the door shows it. Core names the
 /// same (`actor-sign-in.ts`: `GRAPHQL_SET`), held equal by its test.
 pub(super) const GRAPHQL_SET: &str = r#"{"set":{"loginRoute":"https://<host>/graphql","loginBody":{"query":"mutation Login($email: String!, $password: String!) { login(email: $email, password: $password) { access_token } }","variables":{"email":"$account","password":"$password"}},"tokenPath":"/data/login/access_token"}}"#;
@@ -98,6 +100,25 @@ pub(crate) fn token_path_refusal(path: &Value) -> Option<String> {
     (!ok).then(|| {
         "`tokenPath` is a JSON pointer to the token in the sign-in's answer, such as \
          `/data/login/access_token`"
+            .to_string()
+    })
+}
+
+/// Why `v` is no `signInOrigin` (ISS-1576); none where it is one: an https origin, or http to this
+/// machine alone, written as its own origin is (no path, not even `/`, no user part, query or
+/// fragment). Core reads it alike (`actor-sign-in.ts`: `signInOriginRefusal`).
+pub(crate) fn sign_in_origin_refusal(v: &Value) -> Option<String> {
+    let ok = v.as_str().filter(|s| s.len() <= 256).is_some_and(|s| {
+        Url::parse(s).is_ok_and(|u| {
+            let loopback = matches!(u.host_str(), Some("127.0.0.1" | "localhost" | "[::1]"));
+            (u.scheme() == "https" || (u.scheme() == "http" && loopback))
+                && u.origin().ascii_serialization() == s
+        })
+    });
+    (!ok).then(|| {
+        "`signInOrigin` is the origin a browser signs in from, sent as the login request's Origin: \
+         `https://<host>[:<port>]`, or `http://` to this machine alone, with no path, user part, \
+         query or fragment, such as `https://admin.example.com`"
             .to_string()
     })
 }

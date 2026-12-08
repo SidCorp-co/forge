@@ -231,6 +231,57 @@ describe('the keys a secret describes its sign-in with (ISS-1141)', () => {
   });
 });
 
+// ISS-1576: SID Growth's login admits only its web origin and answers 403 UNTRUSTED_ORIGIN to a
+// request with none; its API lives on another host. `signInOrigin` names the Origin a browser sends.
+describe('the Origin a sign-in is made from (ISS-1576)', () => {
+  const WEB = 'https://growth.example.test';
+  const API = 'https://growth-api.example.test/api/v1/auth/login';
+  const SECRET = { email: 'qa@example.test', password: 'Pw-1576-Corr3ct', loginRoute: API };
+
+  function guardedLogin() {
+    const origins: (string | null)[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      const origin = new Headers(init?.headers).get('origin');
+      origins.push(origin);
+      return origin === WEB
+        ? Response.json({ token: 'session-1576' })
+        : Response.json({ code: 'UNTRUSTED_ORIGIN' }, { status: 403 });
+    });
+    return origins;
+  }
+
+  it('is refused without the key and answers a session with it', async () => {
+    const origins = guardedLogin();
+    const bare = parseActorSecret(JSON.stringify(SECRET));
+    if ('why' in bare) throw new Error(bare.why);
+    const refused = await trySignIn(bare.secret, new URL(API));
+    expect(refused).toMatchObject({ answer: 'refused', status: 403, code: 'UNTRUSTED_ORIGIN' });
+    const named = parseActorSecret(JSON.stringify({ ...SECRET, signInOrigin: WEB }));
+    if ('why' in named) throw new Error(named.why);
+    expect((await trySignIn(named.secret, new URL(API))).answer).toBe('signs-in');
+    expect(origins).toEqual([null, WEB]);
+  });
+
+  it('refuses a signInOrigin that is no origin, by name', () => {
+    for (const bad of [
+      `${WEB}/`,
+      `${WEB}/app`,
+      'http://growth.example.test',
+      'growth.example.test',
+      7,
+    ]) {
+      const parsed = parseActorSecret(JSON.stringify({ ...SECRET, signInOrigin: bad }));
+      expect('why' in parsed ? parsed.why : 'parsed', String(bad)).toContain(
+        '`signInOrigin` is the origin a browser signs in from',
+      );
+    }
+  });
+
+  it('is a key core and judge-login both hold', () => {
+    expect(SIGN_IN_KEYS).toContain('signInOrigin');
+  });
+});
+
 // ISS-1145: epod's admin restores a browser session from five localStorage keys, every one of them
 // in the sign-in's answer once the mutation selects them.
 const STORAGE_RS = fileURLToPath(

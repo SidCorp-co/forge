@@ -275,6 +275,13 @@ describe('a secret gains loginRoute without its value being read or retyped (ISS
       ],
       [{ set: { loginBody: 'x' } }, 'dev', 'judge', 422, 'SECRET_LOGIN_BODY_INVALID'],
       [{ set: { tokenPath: 'data.login' } }, 'dev', 'judge', 422, 'SECRET_TOKEN_PATH_INVALID'],
+      [
+        { set: { signInOrigin: 'https://x.test/path' } },
+        'dev',
+        'judge',
+        422,
+        'SECRET_SIGN_IN_ORIGIN_INVALID',
+      ],
       [{ set: { storage: 'auth_token' } }, 'dev', 'judge', 422, 'SECRET_STORAGE_INVALID'],
       [{ set: { storage: {} } }, 'dev', 'judge', 422, 'SECRET_STORAGE_INVALID'],
       [

@@ -14,7 +14,9 @@
  * - optional, for a sign-in that is no `{<account field>, password}` POST (ISS-1141, epod's GraphQL
  *   mutation): `loginBody`, a JSON object sent as the body, whose string leaves that are exactly
  *   `$account` or `$password` become the account and password; and `tokenPath`, the JSON pointer
- *   the answer's token is read at in place of `TOKEN_PATHS`.
+ *   the answer's token is read at in place of `TOKEN_PATHS`; and `signInOrigin` (ISS-1576), the
+ *   Origin a browser signs in from, sent on the login request for an app that refuses a sign-in
+ *   from no approved origin (a web origin that differs from the API host's).
  * - optional, for an app that restores its session from `localStorage` (ISS-1145, epod's admin):
  *   `storage`, a map from a key to a JSON pointer into the sign-in's answer, which the probe
  *   confirms resolves; and `storageKey`, shorthand for `{<key>: <the token>}`.
@@ -40,7 +42,7 @@ const FIELDS_SAID = `${ACCOUNT_FIELDS.slice(0, -1)
 /** The keys a secret describes a sign-in with beyond its route (ISS-1141). judge-login reads the
  * same keys (`judge_login/session/described.rs`: `SIGN_IN_KEYS`), held equal by
  * `actor-sign-in.test.ts`. */
-export const SIGN_IN_KEYS = ['loginBody', 'tokenPath'] as const;
+export const SIGN_IN_KEYS = ['loginBody', 'tokenPath', 'signInOrigin'] as const;
 
 /** The keys a secret describes the browser session with (ISS-1145), and the origin it is written
  * for (ISS-1146). judge-login reads the same keys (`judge_login/session/storage.rs`:
@@ -130,10 +132,10 @@ export function storageRefusal(map: unknown): string | null {
   return null;
 }
 
-/** Why `origin` is no `storageOrigin`; null where it is one: an https origin, or http to this
+/** Why `origin` is no origin a key may name; null where it is one: an https origin, or http to this
  * machine alone, written as its own origin is (no path, not even `/`, no user part, query or
- * fragment). judge-login reads it alike (`judge_login/session/storage.rs`: `storage_origin_refusal`). */
-export function storageOriginRefusal(origin: unknown): string | null {
+ * fragment). */
+function originIssue(origin: unknown): boolean {
   let url: URL | null = null;
   try {
     url = typeof origin === 'string' && origin.length <= 256 ? new URL(origin) : null;
@@ -141,13 +143,30 @@ export function storageOriginRefusal(origin: unknown): string | null {
     url = null;
   }
   const loopback = url !== null && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
-  const ok =
+  return !(
     url !== null &&
     (url.protocol === 'https:' || (url.protocol === 'http:' && loopback)) &&
-    url.origin === origin;
-  return ok
-    ? null
-    : '`storageOrigin` is the origin the browser session is written for: `https://<host>[:<port>]`, or `http://` to this machine alone, with no path, user part, query or fragment, such as `https://admin.example.com`';
+    url.origin === origin
+  );
+}
+
+const ORIGIN_SHAPE =
+  '`https://<host>[:<port>]`, or `http://` to this machine alone, with no path, user part, query or fragment, such as `https://admin.example.com`';
+
+/** Why `origin` is no `storageOrigin`; null where it is one. judge-login reads it alike
+ * (`judge_login/session/storage.rs`: `storage_origin_refusal`). */
+export function storageOriginRefusal(origin: unknown): string | null {
+  return originIssue(origin)
+    ? `\`storageOrigin\` is the origin the browser session is written for: ${ORIGIN_SHAPE}`
+    : null;
+}
+
+/** Why `origin` is no `signInOrigin` (ISS-1576); null where it is one. judge-login reads it alike
+ * (`judge_login/session/described.rs`: `sign_in_origin_refusal`). */
+export function signInOriginRefusal(origin: unknown): string | null {
+  return originIssue(origin)
+    ? `\`signInOrigin\` is the origin a browser signs in from, sent as the login request's Origin: ${ORIGIN_SHAPE}`
+    : null;
 }
 
 /** Why the secret's `storageKey`, `storage` and `storageOrigin` cannot stand together or alone;
@@ -174,7 +193,7 @@ export function sessionKeysRefusal(o: Record<string, unknown>): string | null {
   return null;
 }
 
-/** Why the secret's `loginBody` or `tokenPath` is unusable; null where neither is named or both are usable. */
+/** Why the secret's `loginBody`, `tokenPath` or `signInOrigin` is unusable; null where none is named or all are usable. */
 function signInKeysRefusal(o: Record<string, unknown>): string | null {
   if (o.loginBody !== undefined) {
     const why = loginBodyRefusal(o.loginBody);
@@ -182,6 +201,10 @@ function signInKeysRefusal(o: Record<string, unknown>): string | null {
   }
   if (o.tokenPath !== undefined) {
     const why = tokenPathRefusal(o.tokenPath);
+    if (why) return why;
+  }
+  if (o.signInOrigin !== undefined) {
+    const why = signInOriginRefusal(o.signInOrigin);
     if (why) return why;
   }
   return sessionKeysRefusal(o);
@@ -295,6 +318,7 @@ export function parseActorSecret(
       route: target,
       ...(obj.loginBody !== undefined && { template: obj.loginBody as Record<string, unknown> }),
       ...(obj.tokenPath !== undefined && { tokenPath: obj.tokenPath as string }),
+      ...(obj.signInOrigin !== undefined && { signInOrigin: obj.signInOrigin as string }),
       ...(obj.storage !== undefined && { storage: obj.storage as Record<string, string> }),
       ...(obj.storageKey !== undefined && { storageKey: obj.storageKey as string }),
       ...(obj.storageOrigin !== undefined && { storageOrigin: obj.storageOrigin as string }),
