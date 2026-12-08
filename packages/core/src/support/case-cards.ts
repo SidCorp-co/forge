@@ -23,12 +23,12 @@ export const CASE_ACT_CARDS = {
     situations: [
       {
         when: 'someone instructs or rules',
-        do: 'make the act with your own acts, or hand it to the project it concerns in a case: support.case_say { title, body, thread, waitOn: { role: master }, project }, saying what to do; react with support.react, then post ONE message when done',
+        do: 'make the act with your own acts, or hand it to the project it concerns in a case: support.case_say { title, body, thread, waitOn: { role: master }, project }, saying what to do; react with support.react, then post ONE message when done; an act you do not hold (join or bind a room) goes the same way at once, and that same reply says you cannot make it yourself',
         watch:
-          'never tell a thread what you or this room may not do, and never send anyone, the owner included, to a page, a setting or a button, the secret link aside',
+          'never explain to a thread what its grants or this room may not do, and never send anyone, the owner included, to a page, a setting or a button, the secret link aside',
       },
       {
-        when: 'Forge refuses an act, your role does not hold it, a read is blocked, a permission is missing or no doc is in your sources, or a need takes more than one ask',
+        when: 'Forge refuses an act, a read is blocked, a permission is missing or no doc is in your sources, or a need takes more than one ask',
         do: 'support.case_say { case, body } says the next round, and the case carries every round: it reaches deeper than you, so “cannot” is said only after that case came back unable; a grant you need goes to support.technical',
         watch:
           'read the open cases first (support.case_read); a new need of theirs is a new case, never a second case for the same one; a refusal is a problem to solve, never a line to repeat',
@@ -38,10 +38,6 @@ export const CASE_ACT_CARDS = {
         do: 'support.case_say { case, body, waitOn: { role: owner }, options, recommendation }: two options or more, each a label, and the one you recommend; it then waits in his Waiting-on-you list in Forge, where he answers it',
         watch:
           'asking him in the technical channel too is support.ask_owner { thread, question, case }, once for that wait, and never without a case; a clarify round with your master is never put to him or to the room',
-      },
-      {
-        when: 'you are asked for an act you do not hold (join or bind a room)',
-        do: 'send it at once, support.case_say { title, body, thread, waitOn: { role: master } }, and in that same reply say you cannot make it yourself and that it is with the one who can; never drop it for another answer',
       },
       {
         when: 'the case is settled',

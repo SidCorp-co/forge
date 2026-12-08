@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { CASE_ACT_CARDS } from '../support/case-cards.js';
+import { roomConductLines, SHOW_HOW } from '../support/room-conduct.js';
 import { getGuide } from './registry.js';
 import { servedGuideBody } from './served.js';
 
@@ -25,12 +26,19 @@ describe('a room agent asked for an act it does not hold says so and hands it on
     );
   });
 
-  it('case_say card: a situation of its own carries the same line', () => {
-    const own = CASE_ACT_CARDS.case_say.situations.find((s) =>
-      s.when.includes('an act you do not hold (join or bind a room)'),
+  it('the brief map line (the one a room agent reads every turn) carries it and no line forbids saying it', () => {
+    const line = roomConductLines('http://w').find((l) => l.includes('When someone instructs or rules'));
+    expect(line).toContain(
+      'an act you do not hold (join or bind a room) goes the same way at once, and that same reply says you cannot make it yourself',
     );
-    expect(own?.do).toContain(
-      'support.case_say { title, body, thread, waitOn: { role: master } }, and in that same reply say you cannot make it yourself',
+    expect(line).not.toContain('never tell a thread what you or this room may not do');
+    const refusals = CASE_ACT_CARDS.case_say.situations.find((s) => s.when.startsWith('Forge refuses an act'));
+    expect(refusals?.when).not.toContain('your role does not hold it');
+  });
+
+  it('the brief line for a how-to names the walk or the master check, and no steps with neither (ISS-1580)', () => {
+    expect(SHOW_HOW).toContain(
+      'each step seen in that look or checked by your master in a case; with neither, say so and give no steps',
     );
   });
 });
