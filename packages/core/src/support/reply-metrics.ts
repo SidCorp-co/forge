@@ -31,24 +31,27 @@ import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { supportReplyVerdicts } from '../db/schema-support-verdicts.js';
 import { UNREACHABLE_PLACE_PATTERN } from '../messaging/internal-codes.js';
+import { maxInWindow } from './reply-burst.js';
 import { readCoordinationPosts } from './reply-coordination.js';
 import { readUninvestigatedOutcomes } from './reply-investigation.js';
+import { ledgerSql, questionSql } from './reply-ledger-sql.js';
 import {
   DECISION_PATTERN,
   ESCALATION_PATTERN,
   HEDGE_PATTERN,
-  LEDGER_PATTERN,
   RECOMMENDATION_PATTERN,
 } from './reply-patterns.js';
 import { type TellRule, tellBreaches } from './reply-tell-bars.js';
 import { readTellCounts, type TellCounts, tellRooms } from './reply-unposted-tells.js';
 
+export { maxInWindow } from './reply-burst.js';
 export {
   DECISION_PATTERN,
   decisionsIn,
   ESCALATION_PATTERN,
   HEDGE_PATTERN,
   LEDGER_PATTERN,
+  ledgerIn,
   RECOMMENDATION_PATTERN,
 } from './reply-patterns.js';
 
@@ -198,6 +201,8 @@ export interface ReplyRow {
   room: string;
   /** The person it answered (the latest member message before it in its thread), or its thread where none is known. */
   asker: string;
+  /** The message it answered: a burst is replies to ONE message (ISS-1534); the asker where none is known. */
+  question?: string;
   at: Date;
   length: number;
   images: number;
@@ -231,7 +236,7 @@ export interface RoomReplyMetrics {
   screenAnswers: number;
   screenAnswersWithImage: number;
   images: number;
-  /** The most replies to one person inside any `REPLY_BARS.burstMinutes`. */
+  /** The most replies to one message of a person inside any `REPLY_BARS.burstMinutes`. */
   maxBurst: number;
   hedged: number;
   ledgered: number;
@@ -262,18 +267,6 @@ const percentile = (xs: readonly number[], p: number): number => {
   return s[Math.min(s.length - 1, Math.max(0, Math.ceil(p * s.length) - 1))] as number;
 };
 
-/** The most replies to one person inside any window of `minutes`: sorted times, a sliding window. */
-export function maxInWindow(times: readonly Date[], minutes: number): number {
-  const t = times.map((d) => d.getTime()).sort((a, b) => a - b);
-  const span = minutes * 60_000;
-  let best = 0;
-  for (let i = 0, j = 0; i < t.length; i += 1) {
-    while ((t[i] as number) - (t[j] as number) > span) j += 1;
-    best = Math.max(best, i - j + 1);
-  }
-  return best;
-}
-
 /** Each room's metrics from its reply rows, rooms in the order their names sort. */
 export function roomReplyMetricsOf(
   rows: readonly ReplyRow[],
@@ -295,7 +288,10 @@ export function roomReplyMetricsOf(
       const coordinationPosts = coordination.get(room) ?? 0;
       const screens = rs.filter((r) => r.screen);
       const byPerson = new Map<string, Date[]>();
-      for (const r of rs) byPerson.set(r.asker, [...(byPerson.get(r.asker) ?? []), r.at]);
+      for (const r of rs) {
+        const key = r.question ?? r.asker;
+        byPerson.set(key, [...(byPerson.get(key) ?? []), r.at]);
+      }
       return {
         room,
         replies: rs.length,
@@ -457,13 +453,14 @@ export async function readReplyRows(
       images: sql<number>`(case when jsonb_typeof(${supportActions.input}->'shots') = 'array' then jsonb_array_length(${supportActions.input}->'shots') else 0 end)::int`,
       screen: sql<boolean>`(${supportActions.output}->'screen') is not null`,
       hedge: sql<boolean>`coalesce(${supportActions.input}->>'text', '') ~* ${HEDGE_PATTERN}`,
-      ledger: sql<boolean>`coalesce(${supportActions.input}->>'text', '') ~* ${LEDGER_PATTERN}`,
+      ledger: ledgerSql(),
       asker: sql<string | null>`(
         select m.actor_key from support_actions m
         where m.room_id = ${supportActions.roomId} and m.thread = ${supportActions.thread}
           and m.kind = 'message_in' and m.actor_kind = 'member'
           and m.created_at <= ${supportActions.createdAt}
         order by m.created_at desc limit 1)`,
+      question: questionSql(),
       // ISS-1535: a post inside the budget of the agent's previous post in its thread, no message of the person between
       overBudget: sql<boolean>`exists (
         select 1 from support_actions p
@@ -495,6 +492,7 @@ export async function readReplyRows(
   return rows.map((r) => ({
     room: r.room,
     asker: r.asker ?? `thread:${r.thread}`,
+    ...(r.question ? { question: r.question } : {}),
     at: r.at,
     length: r.length,
     images: r.images,

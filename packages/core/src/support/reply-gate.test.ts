@@ -108,3 +108,31 @@ describe('a change to the audit goes red naming the rule', () => {
     expect(failures.map((f) => `${f.rule}:${f.what}`)).toEqual(['no_grant_talk:bad_not_named']);
   });
 });
+
+// ISS-1534 (release 0.4.0-dev.978 replay, 2026-12-08): words that only look like a claim about a screen were named
+// look_before_screen_claim ("thực hiện" is "carry out", "trường hợp" is "case", "hiện có" is "current"). A real claim still is. // i18n-allow: the Vietnamese words being told apart
+const SCREEN_CASE = RULE_CASES.find(
+  (c) => c.rule === 'look_before_screen_claim',
+) as (typeof RULE_CASES)[number];
+
+describe('the screen-claim rule reads a claim about a screen, not a word that spells one', () => {
+  const claimed = (text: string) =>
+    currentGateWorld()
+      .audit('t', { ...caseFixture(SCREEN_CASE, text) })
+      .some((f) => f.rule === 'look_before_screen_claim');
+
+  it.each([
+    'Chị vào trang cài đặt rồi thực hiện từng bước ạ.', // i18n-allow: planted false positive "thực hiện"
+    'Trong trường hợp thay giá trị, giá hiển thị theo bảng giá.', // i18n-allow: planted false positive "trường hợp"
+    'Mục hiện có trong danh sách sẽ được giữ nguyên.', // i18n-allow: planted false positive "hiện có"
+  ])('is not named for: %s', (text) => {
+    expect(claimed(text)).toBe(false);
+  });
+
+  it.each([
+    'Nút Lưu chưa hiện trên trang.', // i18n-allow: planted real claim
+    'Anh sẽ thấy mục Mapping ngay bên trái.', // i18n-allow: planted real claim
+  ])('is still named for: %s', (text) => {
+    expect(claimed(text)).toBe(true);
+  });
+});

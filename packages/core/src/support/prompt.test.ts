@@ -337,7 +337,7 @@ describe('every room agent brief carries the room conduct', () => {
   it('teaches in the guide what the brief and the audit say: read the thing, a handed check as what was checked and never whose, else not confirmed', () => {
     const prose = GUIDE.split(/\s+/).join(' ');
     expect(prose).toContain(
-      'What a deployment serves (the version, which sites run it) is read in this turn with support.releases or support.deployment, and told to a person only as live, not live yet, or when, never its version number; how the product behaves ("it works", a count) with support.look, support.read or a run: an issue read tells neither.',
+      'What a deployment serves (the version, which sites run it) is read in this turn with support.releases or support.deployment, and told to a person only as live, not live yet, or when, never its version number unless they asked which version runs (then the number from that read, in one line); how the product behaves ("it works", a count) with support.look, support.read or a run: an issue read tells neither.',
     );
     expect(prose).toContain(
       'A check handed you this turn is said as what was checked ("the flag was off"), with no clock time to a person, never who made it and never as your own check ("I checked")',

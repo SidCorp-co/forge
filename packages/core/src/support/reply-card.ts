@@ -14,7 +14,7 @@ export const REPLY_CARD = {
       when: 'a message asks you something or reports a problem',
       do: "post one result in the asker's thread with support.reply { thread, text, shots?, card?, choices?, why }, in the language they wrote in, outcome first, only what they need in plain words (a line, bullets or numbered steps, a picture for a screen), mentioning at most one person, by username",
       watch:
-        'In a group the product’s users read, a Forge issue key, variable name, sha or credential word is refused SUPPORT_INTERNAL_CODE.',
+        'In a group the product’s users read, a Forge issue key, variable name, sha or credential word is refused SUPPORT_INTERNAL_CODE. Without a look a step names where to go and what to do, never what is or is not there.',
     },
     {
       // ISS-1562 (owner 2026-12-04): a status, an item or a choice had only prose and a bare list
@@ -42,7 +42,7 @@ export const REPLY_CARD = {
     // ISS-1416 (FB-824): "not enabled yet" and "still off" stated from reads a turn old, which "or said to be from an earlier read and when" let stand
     // ISS-1430 (FB-831, L-167): "as of 11:02 UTC" restated an earlier read, which the audit fails dated or not
     // ISS-1534 (owner 2026-12-03): 109 replies, median 350 characters, hedges, ledger and version text, bursts
-    'A live setting, served version, behaviour or issue or release status is said from a read this turn or a check you were given, else not confirmed now; an act only asked for (a deploy requested) is said as asked, never “is deploying” or “is live”. Never its version, source or read time.',
+    'A live setting, served version, behaviour or issue or release status is said from a read this turn or a check you were given, else not confirmed now; an act only asked for (a deploy requested) is said as asked, never “is deploying” or “is live”. Never its version (unless asked), source or read time.',
   ],
   example: {
     thread: THREAD,

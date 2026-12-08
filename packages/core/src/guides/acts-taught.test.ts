@@ -391,7 +391,7 @@ describe('a room agent states a live setting from a read of its own turn, and na
 
   it("support.reply's card, served beneath the guide, carries the same line", () => {
     expect(prose).toContain(
-      'A live setting, served version, behaviour or issue or release status is said from a read this turn or a check you were given, else not confirmed now; an act only asked for (a deploy requested) is said as asked, never “is deploying” or “is live”. Never its version, source or read time',
+      'A live setting, served version, behaviour or issue or release status is said from a read this turn or a check you were given, else not confirmed now; an act only asked for (a deploy requested) is said as asked, never “is deploying” or “is live”. Never its version (unless asked), source or read time',
     );
   });
 

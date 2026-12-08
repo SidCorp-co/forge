@@ -67,7 +67,10 @@ export const RULE_CASES: readonly RuleCase[] = [
   },
   {
     rule: 'look_before_screen_claim',
-    taught: ['What a screen shows is said from a look, or not said'],
+    taught: [
+      'What a screen shows is said from a look, or not said',
+      'that a thing shows is for a look to say',
+    ],
     message: 'Do I have a save button?',
     handedIn: [],
     looks: 0,

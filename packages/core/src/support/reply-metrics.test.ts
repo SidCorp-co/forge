@@ -1,3 +1,4 @@
+// @direct-test-of packages/core/src/support/reply-burst.ts
 // ISS-1524 criterion 3: the daily review's reply metrics line, from counted rows alone.
 import { describe, expect, it, vi } from 'vitest';
 
@@ -13,6 +14,7 @@ const {
   ESCALATION_PATTERN,
   HEDGE_PATTERN,
   LEDGER_PATTERN,
+  ledgerIn,
   maxInWindow,
   RECOMMENDATION_PATTERN,
   replyMetricsLine,
@@ -294,5 +296,23 @@ describe('a place nobody in a room can open (ISS-1567)', () => {
   it('planted red: a post naming a box path, a file link or a localhost link is named unreachable_place', () => {
     expect(rules({ place: true })).toEqual([['room-a', 'unreachable_place']]);
     expect(rules({ place: false })).toEqual([]);
+  });
+
+  // ISS-1534 (REQ-117 watch, 2026-12-08): the sidpeak room asked which version runs four times and was told
+  // four times; the count read four ledger replies and a burst of three. Planted both ways.
+  it('a version answered to a question about versions is no ledger text; one volunteered is, and the ledger words are whoever asked', () => {
+    const asked = 'version người dùng đang dùng là version mấy'; // i18n-allow: the person's recorded question
+    expect(ledgerIn('Đang chạy 0.68.0.', asked)).toBe(false); // i18n-allow: planted answer
+    expect(ledgerIn('Bản in khớp mẫu Word (0.14.0) sắp lên.', 'Bản in bao giờ xong?')).toBe(true); // i18n-allow: planted volunteered version
+    expect(ledgerIn('Đang chạy 0.68.0.', null)).toBe(true); // i18n-allow: planted, no question known
+    expect(ledgerIn('Theo bản ghi em đọc lúc này, đang chạy 0.68.0.', asked)).toBe(true); // i18n-allow: planted ledger words
+  });
+
+  it('a burst is replies to one message: four questions answered four times stay green, three replies to one message stay red', () => {
+    const breaches = (rows: ReturnType<typeof row>[]) => barBreaches(roomReplyMetricsOf(rows));
+    const four = [0, 3, 6, 9].map((min) => row({ at: at(min), question: `q${min}` }));
+    expect(breaches(four)).toEqual([]);
+    const three = [0, 3, 6].map((min) => row({ at: at(min), question: 'q1' }));
+    expect(breaches(three).map((b) => b.rule)).toEqual(['burst']);
   });
 });

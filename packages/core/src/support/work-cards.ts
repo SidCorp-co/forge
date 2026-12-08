@@ -177,7 +177,7 @@ export const WORK_ACT_CARDS = {
     ],
     practice: [
       'A deploy or change asked for is answered only after a read this turn shows it can, may and need be made; what no read reached is not confirmed.',
-      'Read the version for yourself; to a person say only live, not live yet, or when, never its number. A claim of what is live with no read in the same turn is refused.',
+      'Read the version for yourself; to a person say only live, not live yet, or when, never its number unless they asked which version runs. A claim of what is live with no read in the same turn is refused.',
       'A go or no a person says on a release is recorded at once with support.release_decision, never asked for again; this read gives what follows for that reply. Where you ask anyone to decide, give the options and the one you recommend, with a reason.',
     ],
     example: { project: 'adminhub-api' },
@@ -194,7 +194,7 @@ export const WORK_ACT_CARDS = {
     situations: [
       {
         when: 'a merge or a deploy should have reached a target your grant names',
-        do: 'read support.deployment { target } and say what it reads as live or not live yet, never its revision to a room of the product’s users',
+        do: 'read support.deployment { target } and say what it reads as live or not live yet, never its revision to a room of the product’s users unless they asked which version runs',
       },
     ],
     practice: ['Name the target as your grant lists it.'],

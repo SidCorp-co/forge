@@ -28,25 +28,55 @@ export const PROCESS_WORDS_PATTERN = [
 ].join('|');
 
 /**
- * The phrases of a reply that opens on where it read, not on the outcome: the record the agent read, the
- * moment it read, a release's number (`0.14.0`, `v2.3`) or the release ledger. One source, read by
- * JavaScript and by Postgres alike (ARE: no word-boundary escapes, no lookaround), so the database counts
- * a reply and a test counts a planted one with the same words.
+ * A release's number (`0.14.0`, `v2.3`). Part of the ledger phrases (`LEDGER_PATTERN`) unless the person
+ * asked which version runs (`ledgerIn`). One source, read by JavaScript and by Postgres alike (ARE: no
+ * word-boundary escapes, no lookaround), so the database counts a reply and a test counts a planted one
+ * with the same words.
  */
-export const LEDGER_PATTERN = [
+export const VERSION_PATTERN = [
+  '[0-9]+\\.[0-9]+\\.[0-9]+',
+  'v[0-9]+\\.[0-9]+',
+  'phiên\\s+bản\\s+[0-9]', // i18n-allow: the Vietnamese phrasing being counted
+].join('|');
+
+/**
+ * What marks a person's message as asking which version or build is running (ISS-1534, ISS-1535: the
+ * 2026-12-08 sidpeak room asked four times and was told, which the rule read as four ledger replies). A
+ * reply that names a version to a person who asked for it is the answer; one that volunteers it is the
+ * ledger. In the subset Postgres and JavaScript both read.
+ */
+export const VERSION_QUESTION_PATTERN = [
+  'version',
+  'phiên\\s+bản', // i18n-allow: the Vietnamese phrasing being counted
+  'which\\s+build',
+  'build\\s+(?:nào|số)', // i18n-allow: the Vietnamese phrasing being counted
+].join('|');
+
+/** The ledger phrases that are no version number: counted whoever asked. */
+export const LEDGER_WORDS_PATTERN = [
   'theo\\s+bản\\s+ghi', // i18n-allow: the Vietnamese phrasing being counted
   'bản\\s+ghi\\s+em\\s+đọc', // i18n-allow: the Vietnamese phrasing being counted
   'em\\s+đã\\s+ghi\\s+nhận', // i18n-allow: the Vietnamese phrasing being counted
   'according\\s+to\\s+the\\s+records?',
   'as\\s+of\\s+[0-9]{1,2}:[0-9]{2}',
   'lúc\\s+[0-9]{1,2}:[0-9]{2}', // i18n-allow: the Vietnamese phrasing being counted
-  '[0-9]+\\.[0-9]+\\.[0-9]+',
-  'v[0-9]+\\.[0-9]+',
-  'phiên\\s+bản\\s+[0-9]', // i18n-allow: the Vietnamese phrasing being counted
   'release\\s+ledger',
   'sổ\\s+release', // i18n-allow: the Vietnamese phrasing being counted
   PROCESS_WORDS_PATTERN,
 ].join('|');
+
+/** Every phrase of a reply that opens on where it read: the words, and a version number whoever asked. */
+export const LEDGER_PATTERN = `${LEDGER_WORDS_PATTERN}|${VERSION_PATTERN}`;
+
+/**
+ * Whether a reply carries ledger or version text, given the message it answers: the words always, a
+ * version number only where the person did not ask which version runs. The database counts the same
+ * (`reply-metrics.ts:readReplyRows`), so a test and a count agree.
+ */
+export const ledgerIn = (reply: string, question: string | null): boolean =>
+  new RegExp(LEDGER_WORDS_PATTERN, 'i').test(reply) ||
+  (new RegExp(VERSION_PATTERN, 'i').test(reply) &&
+    !(question !== null && new RegExp(VERSION_QUESTION_PATTERN, 'i').test(question)));
 
 /** A doubt about what the agent did not check, open or see: the line that is said once, last, and only where it changes what a person must do. */
 export const HEDGE_PATTERN = [

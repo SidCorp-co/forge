@@ -56,7 +56,8 @@ const TAUGHT: Taught[] = [
   },
   {
     surface: 'guide',
-    sentence: 'and told to a person only as live, not live yet, or when, never its version number',
+    sentence:
+      'and told to a person only as live, not live yet, or when, never its version number unless they asked which version runs (then the number from that read, in one line);',
   },
   {
     surface: 'guide',
@@ -77,16 +78,42 @@ const TAUGHT: Taught[] = [
     surface: 'guide',
     sentence: 'with no clock time to a person, never who made it',
   },
+  // ISS-1534, ISS-1535 (release 0.4.0-dev.978 replay, 2026-12-08): replies that said what a screen shows with no look, an outcome
+  // that said "I read the record" with no read in its turn, and a case answer that posted anew inside the budget
+  {
+    surface: 'guide',
+    sentence:
+      'Without a look a step names where to go and what to do ("open Mapping, then set the field"), never what is there or not there ("you will see", "the item shows", "the button is not showing"): that a thing shows is for a look to say.',
+  },
+  {
+    surface: 'guide',
+    sentence:
+      'Every outcome you post follows a read, a look, a search or a case answer made in the same turn: saying you read or checked something never stands in for the read',
+  },
+  {
+    surface: 'guide',
+    sentence:
+      'a case answer that lands inside those fifteen minutes with the person silent is an edit of your last post (support.edit) where it changes it, else it stays in the case',
+  },
+  {
+    surface: 'card support.reply',
+    sentence:
+      'Without a look a step names where to go and what to do, never what is or is not there.',
+  },
   { surface: 'card support.reply', sentence: 'outcome first, only what they need in plain words' },
-  { surface: 'card support.reply', sentence: 'Never its version, source or read time.' },
+  {
+    surface: 'card support.reply',
+    sentence: 'Never its version (unless asked), source or read time.',
+  },
   {
     surface: 'card support.releases',
     sentence:
-      'Read the version for yourself; to a person say only live, not live yet, or when, never its number.',
+      'Read the version for yourself; to a person say only live, not live yet, or when, never its number unless they asked which version runs.',
   },
   {
     surface: 'card support.deployment',
-    sentence: 'as live or not live yet, never its revision to a room of the product’s users',
+    sentence:
+      'as live or not live yet, never its revision to a room of the product’s users unless they asked which version runs',
   },
   {
     surface: 'card support.audit',
@@ -95,7 +122,8 @@ const TAUGHT: Taught[] = [
   { surface: 'card support.search', sentence: "keeping each hit's `cite` in the post's `why`" },
   {
     surface: 'brief line',
-    sentence: 'the outcome first, only what they need; no version, source or read time',
+    sentence:
+      'the outcome first, only what they need; no version unless asked, source or read time',
   },
 ];
 

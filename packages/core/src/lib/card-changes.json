@@ -1670,8 +1670,8 @@
     "by": "ISS-1251"
   },
   "support.deployment": {
-    "hash": "86a320ab693c03e6",
-    "on": "2026-12-03",
+    "hash": "52e94a78b604946e",
+    "on": "2026-12-08",
     "by": "ISS-1534"
   },
   "support.draft_feedback": {
@@ -1835,8 +1835,8 @@
     "by": "ISS-1592"
   },
   "support.releases": {
-    "hash": "08387f8273abd547",
-    "on": "2026-12-05",
+    "hash": "5b8c0bad01a4c71d",
+    "on": "2026-12-08",
     "by": "ISS-1534"
   },
   "support.render": {
@@ -1845,9 +1845,9 @@
     "by": "ISS-1526"
   },
   "support.reply": {
-    "hash": "926e6bb60b48b036",
-    "on": "2026-12-05",
-    "by": "ISS-1602"
+    "hash": "7e64fa1acb0a7b09",
+    "on": "2026-12-08",
+    "by": "ISS-1534"
   },
   "support.requirements": {
     "hash": "0a5f5e7d74c1f645",
