@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.974] - 2026-12-08
+
+A gathered owner message stays owed until its thread is answered
+
+### Fixed
+
+- **A message a room agent gathered on stays owed until its thread is answered.** Core hands it back on each turn, naming it, and a reply that only relays a master report (`report` on master-tells) answers nobody (ISS-1685).
+
 ## [0.4.0-dev.973] - 2026-12-08
 
 Room agents give only verified how-to steps; release roster corrections and clearer refusals

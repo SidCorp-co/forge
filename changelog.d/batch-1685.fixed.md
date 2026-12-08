@@ -1,1 +1,0 @@
-**A message a room agent gathered on stays owed until its thread is answered.** Core hands it back on each turn, naming it, and a reply that only relays a master report (`report` on master-tells) answers nobody (ISS-1685).
