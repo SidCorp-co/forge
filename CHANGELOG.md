@@ -9,6 +9,18 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.976] - 2026-12-08
+
+Room sessions wait on masters; capped masters get one nudge and are restarted
+
+### Fixed
+
+- **A room session waiting on a master it asked is not restarted for it.** A message whose session asked a project's master and has no facts yet reads as unanswered only after an hour.
+- **A project master can record a release roster correction and repair.** Outside strict, `roster-corrections` and `repair` take the master the way the cut and the record do, and name project.admin to a person without it.
+- **A provider usage limit is posted once in the shared channel, not in every failing room's thread.** One post when it starts, with the provider's reset time, and one when it lifts; other failures still go to their project thread.
+- **A master behind its account limit holds one queued nudge, not one per window.** The one nudge names where to read what is owed, so the pane reads the board at delivery, not stale queued text.
+- **A master pane whose Forge connection dropped is now ended and placed again, once.** Supervision only told the owner before; the owner is now told once, only if the replacement loses the connection too. Needs the runner upgraded to act.
+
 ## [0.4.0-dev.974] - 2026-12-08
 
 A gathered owner message stays owed until its thread is answered

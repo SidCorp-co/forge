@@ -1,1 +1,0 @@
-**A provider usage limit is posted once in the shared channel, not in every failing room's thread.** One post when it starts, with the provider's reset time, and one when it lifts; other failures still go to their project thread.
