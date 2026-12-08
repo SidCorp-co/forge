@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.985] - 2026-12-08
+
+Room release replay counts only its own build's replies
+
+### Fixed
+
+- **The release replay counts only the replies made on its own build.** A later release now ends the window, an asking phrasing is no screen claim, and a thread two rooms hold can be pinned to one room.
+
 ## [0.4.0-dev.984] - 2026-12-08
 
 Room agent replies stay in user terms; release replay counts reply-card-only changes
