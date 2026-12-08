@@ -8,6 +8,7 @@ import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { SETTLING } from './case-events.js';
 import type { ActionRow } from './store.js';
+import { reportHandedAt } from './thread-answer.js';
 
 /**
  * Take every undelivered inbound message of a room for one turn, oldest first, recording how it
@@ -304,10 +305,12 @@ export async function giveBackInjected(ids: readonly string[]): Promise<void> {
 /**
  * The session posted in `thread` at `at`: every message of the thread it had been handed and not yet
  * answered is answered now, its latency read from its Rocket.Chat timestamp (its receipt where the
- * server sent none).
+ * server sent none). A reply that only relays a report (`thread-answer.ts:reportHandedAt`) answers
+ * nothing handed before the report (ISS-1685).
  */
 export async function settleLatency(roomId: string, thread: string, at: Date): Promise<void> {
   const iso = at.toISOString();
+  const relayed = await reportHandedAt(roomId, thread, at);
   await db
     .update(supportActions)
     .set({
@@ -324,6 +327,7 @@ export async function settleLatency(roomId: string, thread: string, at: Date): P
         eq(supportActions.kind, 'message_in'),
         sql`${supportActions.deliveredAt} IS NOT NULL`,
         sql`${supportActions.createdAt} <= ${iso}::timestamptz`,
+        relayed ? gte(supportActions.deliveredAt, relayed) : undefined,
         sql`NOT (COALESCE(${supportActions.output}, '{}'::jsonb) ? 'latencyMs')`,
         // a message dropped for its age was never answered (ISS-1105)
         sql`NOT (COALESCE(${supportActions.output}, '{}'::jsonb) ? 'dropped')`,

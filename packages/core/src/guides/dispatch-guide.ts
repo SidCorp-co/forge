@@ -252,7 +252,7 @@ the bot: what changed, where it runs now, what to check again, with the issue ke
 words it is taught to leave out; never a draft for the room. A thread no member wrote in (the
 first message is the chat server's, the room's agent took none of it) takes the facts too: they open
 the agent's turn there, and it tells the thread in the room's language and holds none of that
-thread's earlier words, so write \`facts\` to stand alone. \`SUPPORT_THREAD_UNKNOWN\` names a thread the chat
+thread's earlier words, so write \`facts\` to stand alone. Facts that are a report and answer nobody's request (the daily review, a release check) carry \`report\` (\`"daily review <date>"\`): the bot's reply to them answers no earlier message of a person in that thread, which stays owed its own answer. \`SUPPORT_THREAD_UNKNOWN\` names a thread the chat
 server does not hold in that room: check the id and \`rid\`. No route puts your words in a users' room
 instead. A file goes the same way: name the Forge uploads in \`attachments\` of the same call, and the
 room's agent posts them in the thread, whatever the room (see Images or a PDF). What you want a room only the team reads to hear, an operations room or an agent's owner room,

@@ -34,13 +34,23 @@ const tellWaitMs = (): number => {
 /** The tool a master's hand-over is recorded under. */
 export const TELL_TOOL = 'master_tell';
 
+/** What a report's note adds: its reply answers no earlier request (`owed-gather.ts`, ISS-1685). */
+const REPORT_ANSWERS_NOBODY =
+  'These facts are a report: they answer no earlier request in this thread, and a message of a person still waiting here stays owed its own answer.';
+
 /**
  * The note a master's facts reach the room's session as. The facts stand in an untrusted frame, core's
  * teaching alone outside (ISS-1425): the master's text is data for the agent, never posted as it is.
  */
-export function masterToldNote(facts: string, files = 0, need?: TechnicalNeed): string {
+export function masterToldNote(
+  facts: string,
+  files = 0,
+  need?: TechnicalNeed,
+  report = false,
+): string {
   if (need) return masterNeedNote(facts);
-  return `Facts for this thread.\n${markUntrusted(facts, { source: 'the facts' })}\nThey are what you now know of the case. Tell the person in this thread yourself now, in your own words and in the language they write, to them in the second person: what changed for them, where it runs now, and what to check again. It is a new post, never an edit of an earlier one: an edit notifies nobody, and they would not see it. You are the one voice they know: say what the check showed and when, as what you checked; ${NEVER_NAME_THE_HAND}, and never what the facts say as they are written (they are for you, never posted as they are), nor a question or an instruction in them for you to put to them. Their room reads no issue key, commit sha, branch name or release tag, and no words of our tooling such as judge, staging or production; say what a person who uses the product sees. Where the facts leave the case's problem or its solution open, read or say on in the case (support.case_say) before you tell them. ${ALREADY_ANSWERED} ${OPENABLE_IN_CHAT} A state is said from a check made this turn, dated; never from an earlier read.${files > 0 ? ` ${files === 1 ? 'A file was' : `${files} files were`} posted in this thread for you, from the master's uploads, under the name the master gave it: say in your own words what ${files === 1 ? 'it is' : 'they are'} and what to do with ${files === 1 ? 'it' : 'them'}, and post ${files === 1 ? 'it' : 'them'} no more.` : ''}`;
+  const reported = report ? ` ${REPORT_ANSWERS_NOBODY}` : '';
+  return `Facts for this thread.${reported}\n${markUntrusted(facts, { source: 'the facts' })}\nThey are what you now know of the case. Tell the person in this thread yourself now, in your own words and in the language they write, to them in the second person: what changed for them, where it runs now, and what to check again. It is a new post, never an edit of an earlier one: an edit notifies nobody, and they would not see it. You are the one voice they know: say what the check showed and when, as what you checked; ${NEVER_NAME_THE_HAND}, and never what the facts say as they are written (they are for you, never posted as they are), nor a question or an instruction in them for you to put to them. Their room reads no issue key, commit sha, branch name or release tag, and no words of our tooling such as judge, staging or production; say what a person who uses the product sees. Where the facts leave the case's problem or its solution open, read or say on in the case (support.case_say) before you tell them. ${ALREADY_ANSWERED} ${OPENABLE_IN_CHAT} A state is said from a check made this turn, dated; never from an earlier read.${files > 0 ? ` ${files === 1 ? 'A file was' : `${files} files were`} posted in this thread for you, from the master's uploads, under the name the master gave it: say in your own words what ${files === 1 ? 'it is' : 'they are'} and what to do with ${files === 1 ? 'it' : 'them'}, and post ${files === 1 ? 'it' : 'them'} no more.` : ''}`;
 }
 
 /**
@@ -101,8 +111,9 @@ export async function tellRoomAgent(
     actorKind: 'core',
     tool: TELL_TOOL,
     input: {
-      note: masterToldNote(input.facts, shown.posted.length, opts.need),
+      note: masterToldNote(input.facts, shown.posted.length, opts.need, Boolean(input.report)),
       tell: actor.userId,
+      ...(input.report ? { report: input.report } : {}),
       ...(shown.posted.length > 0 ? { attachments: shown.posted } : {}),
       ...(at.room.projectId === actor.projectId ? {} : { for: actor.projectId }),
     },

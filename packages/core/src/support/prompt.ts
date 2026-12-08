@@ -21,6 +21,7 @@ import { filesHeadOf } from './files.js';
 import { grantsOf, supportConfigOf } from './grants.js';
 import { imagesHeadOf } from './images.js';
 import { paramTakes } from './ops-read-args.js';
+import { gatherOwedNote, gatherOwedOf } from './owed-gather.js';
 import { answersOf } from './owner-answer.js';
 import { ownerOwedNote } from './owner-owed.js';
 import { OWNER_MAP_ACTS, roomConductLines } from './room-conduct.js';
@@ -361,6 +362,20 @@ async function withOwes(
 
 /** A room's messages as its session reads them: a channel agent's with their group and what core read of them. */
 export async function roomMessages(room: RoomRow, rows: readonly ActionRow[]): Promise<string> {
+  return withGatherOwed(room, await roomMessagesOf(room, rows));
+}
+
+/** The messages with, after them, each gather-decided message of the room still unanswered (ISS-1685). */
+async function withGatherOwed(room: RoomRow, messages: string): Promise<string> {
+  const owed = await gatherOwedOf(room);
+  if (owed.length === 0) return messages;
+  const notes = owed.map(
+    (o) => `${JSON.stringify({ thread: o.thread, from: 'forge' })}\n${gatherOwedNote(o)}`,
+  );
+  return `${messages}\n\n${notes.join('\n\n')}`;
+}
+
+async function roomMessagesOf(room: RoomRow, rows: readonly ActionRow[]): Promise<string> {
   const roles = await writerRoles(room.projectId, room.rid);
   const routing = await routingSignalsOf(room, rows);
   if (room.kind !== 'agent') {

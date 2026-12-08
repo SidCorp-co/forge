@@ -4,7 +4,8 @@
 // copy, so a release-check report read as the owner's answer on the day, and a reply in another
 // thread naming the request left it on the owed line.
 
-import { and, eq, isNull, or, type SQL, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, lte, or, type SQL, sql } from 'drizzle-orm';
+import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 
 /** The tool a master's post is recorded under (`master-post.ts:TOOL`). */
@@ -30,3 +31,36 @@ export const answersThread: SQL =
     and(eq(supportActions.kind, 'routed'), eq(supportActions.tool, MASTER_POST), notAReport),
     and(eq(supportActions.kind, 'routed'), eq(supportActions.tool, ANSWERED_ELSEWHERE)),
   ) ?? sql`false`;
+
+/**
+ * When a report was handed to the thread's session, if the last thing handed up to `before` was one
+ * (ISS-1685): a master's facts named `report` (the daily review, a release check). A reply made in
+ * that turn relays the report and answers no message handed before it, so such a message keeps its
+ * wait and its latency unstamped; null where the last hand held anything else, or nothing.
+ */
+export async function reportHandedAt(
+  roomId: string,
+  thread: string,
+  before: Date,
+): Promise<Date | null> {
+  const handed = await db
+    .select({ at: supportActions.deliveredAt, input: supportActions.input })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.roomId, roomId),
+        eq(supportActions.thread, thread),
+        eq(supportActions.kind, 'message_in'),
+        lte(supportActions.deliveredAt, before),
+      ),
+    )
+    .orderBy(desc(supportActions.deliveredAt))
+    .limit(20);
+  const last = handed[0]?.at;
+  if (!last) return null;
+  const together = handed.filter((h) => h.at?.getTime() === last.getTime());
+  const allReports = together.every((h) =>
+    Boolean((h.input as { report?: unknown } | null)?.report),
+  );
+  return allReports ? last : null;
+}

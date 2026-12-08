@@ -11,7 +11,9 @@ import { newQueryTiming, withQueryTiming } from '../../src/db/query-timing.js';
 import { issueWorkspaceCredential } from '../../src/devices/workspace-credential.js';
 import { readMasterOwedNow } from '../../src/masters/owed-read.js';
 import { mastersPorts } from '../../src/masters/ports.js';
+import { settleLatency } from '../../src/support/delivery.js';
 import { editBotPost } from '../../src/support/post-edit-door.js';
+import { roomMessages } from '../../src/support/prompt.js';
 import { roomById } from '../../src/support/store.js';
 import { dropHeldTooLong, HELD_MESSAGE_MAX_AGE_MS } from '../../src/support/turn-retry.js';
 import { api } from '../helpers/api.js';
@@ -23,6 +25,9 @@ import { SupportWorld, type Turn } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/report-post.ts
 // @direct-test-of packages/core/src/support/dropped-unanswered.ts
 // @direct-test-of packages/core/src/support/thread-answer.ts
+// @direct-test-of packages/core/src/support/owed-gather.ts
+// @direct-test-of packages/core/src/support/delivery.ts
+// @direct-test-of packages/core/src/support/master-tell.ts
 // @direct-test-of packages/core/src/support/one-voice.ts
 // @direct-test-of packages/core/src/support/master-post.ts
 // @direct-test-of packages/core/src/masters/owed-read.ts
@@ -259,5 +264,76 @@ describe("ISS-1417: an owner's message no turn took is listed for the master", (
       VALUES (${id}::uuid, ${w.projectId}, 'owner-thread-1417', 'reply', 'session',
               '{"text": "Em gửi anh hướng dẫn."}'::jsonb, 'reply-1417')`);
     expect(await owed()).toEqual([]);
+  });
+});
+
+describe('ISS-1685: an owner message the agent gathered on is owed until its thread is answered', () => {
+  const THREAD = 'owner-thread-1685';
+  const OWED = 'message owner-msg-1685';
+
+  it('stays owed through a failed taking turn and a silent retry, and a report relay answers nothing', async () => {
+    const id = await roomId();
+    const room = await roomById(id);
+    if (!room) throw new Error('no room');
+    const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+    // the 2026-12-03 sequence: his message is handed and decided gather; the gathered answers are
+    // handed (the turn taking them failed, so only the last stays waiting); the retry stays silent
+    await rows(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, input, output, external_id, delivered_at, created_at)
+      VALUES (${id}::uuid, ${w.projectId}, ${THREAD}, 'message_in', 'member', ${chat.alice.userId},
+              '{"text": "Bốn quyết định của anh", "addressed": "you"}'::jsonb, '{"path": "start"}'::jsonb,
+              'owner-msg-1685', ${ago(600_000)}::timestamptz, ${ago(600_000)}::timestamptz)`);
+    await rows(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, created_at)
+      VALUES (${id}::uuid, ${w.projectId}, ${THREAD}, 'routing_decided', 'session',
+              '{"decision": "gather", "message": "owner-msg-1685", "signals": ["thread"], "confidence": "high", "why": "one reply when results are in"}'::jsonb,
+              ${ago(590_000)}::timestamptz)`);
+    await rows(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, output, delivered_at, created_at)
+      VALUES (${id}::uuid, ${w.projectId}, ${THREAD}, 'message_in', 'core', 'master_tell',
+              '{"note": "Facts for this thread. the last answer"}'::jsonb, '{"path": "start", "tries": 1}'::jsonb,
+              ${ago(300_000)}::timestamptz, ${ago(300_000)}::timestamptz)`);
+    const handed = async () =>
+      rows<never>(sql`SELECT * FROM support_actions WHERE room_id = ${id}::uuid AND thread = ${THREAD}
+        AND kind = 'message_in' AND actor_kind = 'core' ORDER BY created_at`);
+    const asRows = async () => (await handed()) as never as Parameters<typeof roomMessages>[1];
+    // [GATHER_OWED_BY_NOTHING] before the fix: the retry's turn text never named his message
+    expect(await roomMessages(room, await asRows())).toContain(OWED);
+    // a silent retry leaves it owed: nothing answered, so the next turn is handed it again
+    expect(await roomMessages(room, await asRows())).toContain(OWED);
+
+    // a daily review's facts are handed, and the session's reply relays them
+    await rows(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, output, delivered_at, created_at)
+      VALUES (${id}::uuid, ${w.projectId}, ${THREAD}, 'message_in', 'core', 'master_tell',
+              '{"note": "Facts for this thread. the day", "report": "daily review 2026-12-04"}'::jsonb, '{"path": "send"}'::jsonb,
+              ${ago(2_000)}::timestamptz, ${ago(2_000)}::timestamptz)`);
+    await rows(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, external_id)
+      VALUES (${id}::uuid, ${w.projectId}, ${THREAD}, 'reply', 'session', '{"text": "Tổng kết ngày."}'::jsonb, 'relay-1685')`);
+    await settleLatency(id, THREAD, new Date());
+    const stamped = async () =>
+      (
+        await rows<{
+          latency: string | null;
+        }>(sql`SELECT output->>'latencyMs' AS latency FROM support_actions
+          WHERE room_id = ${id}::uuid AND external_id = 'owner-msg-1685'`)
+      )[0]?.latency;
+    // [RELAY_STAMPED_LATENCY] before the fix: the relay answered his message and stamped its latency
+    expect(await stamped()).toBeNull();
+    expect(await roomMessages(room, await asRows())).toContain(OWED);
+
+    // facts for his request are handed after the report and the session answers them: owed no more
+    await rows(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, output, delivered_at, created_at)
+      VALUES (${id}::uuid, ${w.projectId}, ${THREAD}, 'message_in', 'core', 'master_tell',
+              '{"note": "Facts for this thread. the rulings"}'::jsonb, '{"path": "send"}'::jsonb,
+              ${ago(1_000)}::timestamptz, ${ago(1_000)}::timestamptz)`);
+    await rows(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, external_id)
+      VALUES (${id}::uuid, ${w.projectId}, ${THREAD}, 'reply', 'session', '{"text": "Bốn quyết định đã xong."}'::jsonb, 'answer-1685')`);
+    await settleLatency(id, THREAD, new Date());
+    expect(await stamped()).not.toBeNull();
+    expect(await roomMessages(room, await asRows())).not.toContain(OWED);
   });
 });

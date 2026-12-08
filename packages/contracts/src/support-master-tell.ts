@@ -43,6 +43,15 @@ export const supportMasterTellRequestSchema = z.strictObject({
 		.max(200)
 		.optional()
 		.describe("the room, where the thread id alone does not name it"),
+	report: z
+		.string()
+		.trim()
+		.min(1)
+		.max(120)
+		.optional()
+		.describe(
+			'name it where the facts are a report that answers nobody\'s request (a release check, the daily review): "daily review <date>". A reply the bot makes of it does not answer a person\'s earlier message in the thread',
+		),
 	attachments: z
 		.array(supportMasterPostAttachmentSchema)
 		.min(1)
