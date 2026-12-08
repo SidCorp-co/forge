@@ -23,5 +23,6 @@ export const ROCKETCHAT_BINDING_CONFIG_KEYS = [
   'operations',
   'agent',
   'outsideRids',
+  'roomSession',
   ...RELEASE_CHANNEL_KEYS,
 ] as const;

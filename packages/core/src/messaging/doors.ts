@@ -82,6 +82,12 @@ export const DOORS: readonly DoorPolicy[] = [
     ending: 'refusal',
     why: "a Rocket.Chat operations room's session, or a support group bound with `readers: team` (REQ-75 r5), posting into a thread whose readers are the team a project admin bound the room for — issue keys, file paths, statuses and release names are what they ask for, so `public:report`'s `no-developer-detail` would refuse the answer itself; the reader `web-chat-reply` argues for. A refusal for `support-reply`'s reason: the session is on the line when it calls `forge_support reply` (REQ-75 BC-20)",
   },
+  {
+    id: 'room-session-reply',
+    cell: 'room-session:chat',
+    ending: 'refusal',
+    why: "a room's one long-running session (ISS-1678, REQ-121) posting into the room it voices: the kernel holds only the secret scrub, so the cell has the one rule `no-redacted-secret`. A refusal, because the session is on the line when it replies and writes again; nothing is posted for a refused reply",
+  },
 ];
 
 const byId = new Map<DoorId, DoorPolicy>(DOORS.map((d) => [d.id, d]));

@@ -6,7 +6,13 @@
  * `doors.ts` for why (ISS-997).
  */
 
-import { NO_ROLE, ROLE_HOLDER, ROLE_PRODUCT, ROLE_TECHNICAL } from './audiences.js';
+import {
+  NO_ROLE,
+  ROLE_HOLDER,
+  ROLE_PRODUCT,
+  ROLE_TECHNICAL,
+  ROOM_SESSION_READER,
+} from './audiences.js';
 import { ISSUE_KEYS_EXIST, ISSUE_REFERENCES_EXIST, STATUS_MATCHES_THE_ROW } from './claim-rules.js';
 import { type Audience, type CellId, type CellSpec, cellId, type Intent } from './contract.js';
 import { CREATION_CLAIMS_GROUNDED } from './creation-claims-rule.js';
@@ -35,6 +41,13 @@ function cell(audience: Audience, intent: Intent, rules: CellSpec['rules']): Cel
 }
 
 const SHIPPED: readonly CellSpec[] = [
+  /**
+   * A room session's reply (ISS-1678, VISION kernel-hard-policy-soft): the one thing the kernel
+   * refuses in it is a secret. Tone, detail, promises and figures are the session's own, taught in
+   * what it reads and read afterwards on the room's record, never gated.
+   */
+  cell(ROOM_SESSION_READER, 'chat', [NO_REDACTED_SECRET]),
+
   /** A question put to somebody who can answer it. */
   cell(ROLE_HOLDER, 'ask', [
     NON_EMPTY,

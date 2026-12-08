@@ -417,6 +417,32 @@ export const supportProjectSlugSchema = z
 	.max(100)
 	.describe("a project you follow, by slug; your home project when omitted");
 
+/** How long a member's message may stand unanswered by a room session before Forge restarts it. */
+export const ROOM_SESSION_DEFAULTS = {
+	unansweredMinutes: 10,
+	/** Restarts that fail in a row before the owner is told (ISS-1678). */
+	restartsBeforeOwnerTold: 3,
+} as const;
+
+/**
+ * A binding's `roomSession` (ISS-1678, REQ-121): its rooms are voiced by one long-running Claude
+ * session that asks the named projects' masters for facts. `projects` are the slugs the room serves
+ * (its home included when it serves it), `unansweredMinutes` the wait after which an unanswered
+ * message restarts the session. A room under it keeps in the kernel only secret scrubbing, owner
+ * words from the owner's own account and the per-person rate cap (`room-session-reply` door).
+ */
+export const roomSessionSchema = z.strictObject({
+	projects: z
+		.array(supportProjectSlugSchema)
+		.min(1, "name the projects this room serves: at least one slug")
+		.max(20)
+		.refine((p) => new Set(p).size === p.length, {
+			message: "a project is named once",
+		}),
+	unansweredMinutes: z.number().int().min(1).max(240).optional(),
+});
+export type RoomSessionConfig = z.infer<typeof roomSessionSchema>;
+
 export const supportRoomConfigSchema = z.strictObject({
 	/** What the product is, in a sentence or two, for the session's brief. */
 	product: z.string().trim().min(3).max(600).optional(),
@@ -2074,6 +2100,8 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_MASTER_POST_NOT_A_REPORT",
 	/** A master's post into a thread a member wrote in, a report included: the words are the room agent's, handed over with master-tells (ISS-1568). */
 	"SUPPORT_MASTER_POST_MEMBER_THREAD",
+	/** A master's post into a room its one room session voices, a report included: the session asks the master and says it itself (ISS-1678). */
+	"SUPPORT_MASTER_POST_ROOM_SESSION",
 	/** A master's post into a users' thread already told a recorded item's result, naming no follow-up of it (ISS-969, FB-498). */
 	"SUPPORT_MASTER_POST_ALREADY_TOLD",
 	/** A master's post into a room its project held once, whose binding is switched off or no longer names it (ISS-943). */
@@ -2463,6 +2491,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_MASTER_POST_FILE: 409,
 	SUPPORT_MASTER_POST_NOT_A_REPORT: 409,
 	SUPPORT_MASTER_POST_MEMBER_THREAD: 409,
+	SUPPORT_MASTER_POST_ROOM_SESSION: 409,
 	SUPPORT_MASTER_POST_ALREADY_TOLD: 409,
 	SUPPORT_ROOM_SWITCHED_OFF: 409,
 	SUPPORT_THREAD_OF_ANOTHER_ROOM: 409,

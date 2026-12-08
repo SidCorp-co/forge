@@ -29,6 +29,7 @@ import type { Outcome } from './outcome.js';
 import { permissionTalkRefusal } from './permission-talk.js';
 import { processWordRefusal } from './process-words.js';
 import { type Refusal, refusalOf } from './refusals.js';
+import { roomSessionOf } from './room-session-config.js';
 import { isCoreThread } from './rules.js';
 import { agreedFilingsIn, insertAction, type RoomRow, threadMembers } from './store.js';
 import { TOP_LEVEL } from './thread.js';
@@ -37,7 +38,7 @@ import { TOP_LEVEL } from './thread.js';
 export const MASTER_TELL_DOOR =
   '`POST /api/projects/:id/support/master-tells` with `{ thread, facts, rid? }`; the bot tells the room in its own words.';
 
-export type SessionDoor = 'support-reply' | 'operations-reply';
+export type SessionDoor = 'support-reply' | 'operations-reply' | 'room-session-reply';
 
 /** The acts that answer a member in their own thread; every other act (a question, an announcement, a finding) is plain words. */
 const MEMBER_REPLY_TOOLS: ReadonlySet<string> = new Set(['reply', 'route', 'master_post']);
@@ -100,6 +101,9 @@ export async function screenForThread(
   sharedThread: string | null = null,
   earlier: readonly Refusal[] = [],
 ): Promise<Outcome<{ text: string; proof: ProvenMessage }>> {
+  // a room one room session voices keeps only the secret screen: no guard, no internal-code bar (ISS-1678)
+  if (await roomSessionOf(room))
+    return screenForRoomSession(room, conversationId, thread, text, tool);
   // Records are written lowest priority first (the reply screen, the guards, the internal codes), so
   // the last refused record of a draft is its first refusal (`tell-outcome.ts` reads the last one).
   const filed = await agreedFilingsIn(room.id, thread);
@@ -193,4 +197,50 @@ export async function screenForThread(
     return { ok: true, value: { text, proof: admitted.proof } };
   }
   return { ok: false, refusals: withHandoff(refusals, await refusedDraftsSince(room.id, thread)) };
+}
+
+/**
+ * A room session's reply (ISS-1678, REQ-121 BC-6): screened at `room-session-reply`, whose one rule is
+ * the secret scrub, and nothing else. The process-word, interim-post and permission guards, the
+ * internal-code bar and the audience rules of the other doors are not read: the session answers in
+ * its own words and the room's record shows what it said. A refused draft is recorded like any other.
+ */
+async function screenForRoomSession(
+  room: RoomRow,
+  conversationId: string | null,
+  thread: string,
+  text: string,
+  tool: string,
+): Promise<Outcome<{ text: string; proof: ProvenMessage }>> {
+  const door = 'room-session-reply';
+  const verdict = await screenReplyAtDoor(door, {
+    projectId: room.projectId,
+    segments: [text],
+    toolCalls: [],
+    progress: null,
+  });
+  const admitted = screened(text, door, verdict);
+  if (admitted?.proof) return { ok: true, value: { text, proof: admitted.proof } };
+  const why = refusalsOf(verdict).map(
+    (r) => `${r.rule}: ${r.why}${r.quote ? ` ("${r.quote}")` : ''} — ${r.shape}`,
+  );
+  await insertAction({
+    roomId: room.id,
+    projectId: room.projectId,
+    conversationId,
+    thread,
+    kind: 'refused',
+    actorKind: 'session',
+    tool,
+    input: { text, door },
+    output: { screen: why },
+  });
+  return {
+    ok: false,
+    refusals: refusalsOfNo(
+      'SUPPORT_REPLY_REFUSED',
+      '/text',
+      `nothing was posted: ${why.join('; ')}. Say where the secret is kept, never its value, and reply again.`,
+    ),
+  };
 }

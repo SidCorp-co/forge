@@ -344,6 +344,24 @@ async function agentProjectRefusals(
   });
 }
 
+/** A binding's `roomSession.projects`: each a project of the home's organization the writer may name (ISS-1678). */
+async function roomSessionProjectRefusals(
+  args: VerifyBindingTargetArgs,
+): Promise<BindingTargetRefusal[]> {
+  const named =
+    (args.config.roomSession as { projects?: string[] } | null | undefined)?.projects ?? [];
+  if (named.length === 0) return [];
+  const held =
+    (args.held?.roomSession as { projects?: string[] } | null | undefined)?.projects ?? [];
+  return agentProjectsGate().refusals({
+    projectId: args.projectId,
+    userId: args.userId,
+    named,
+    held,
+    block: 'roomSession',
+  });
+}
+
 /**
  * A group the binding held in `outsideRids`, answered by a bot outside Forge, joins the channel agent
  * only through its switch (REQ-77 BC-16): the support domain names what still stands before it.
@@ -390,6 +408,8 @@ export async function verifySupportGrant(
   if (twice.length > 0) return twice;
   const following = await agentProjectRefusals(args);
   if (following.length > 0) return following;
+  const serving = await roomSessionProjectRefusals(args);
+  if (serving.length > 0) return serving;
   const switching = await switchRefusals(args);
   if (switching.length > 0) return switching;
   const contradicting = await briefRefusals(args);

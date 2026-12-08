@@ -1,4 +1,4 @@
-import type { SupportRoomConfig } from '@forge/contracts/support';
+import type { RoomSessionConfig, SupportRoomConfig } from '@forge/contracts/support';
 import type { ChatRole, OperationsRoomConfig } from '@forge/contracts/support-operations';
 
 export interface RocketChatConfig extends Record<string, unknown> {
@@ -26,4 +26,6 @@ export interface RocketChatBindingConfig extends Record<string, unknown> {
   agent?: SupportRoomConfig;
   /** Groups an agent outside Forge answers: Forge keeps each one's channel record only (REQ-75 r6). */
   outsideRids?: string[];
+  /** Present, one long-running session voices every room the binding names (ISS-1678). */
+  roomSession?: RoomSessionConfig;
 }

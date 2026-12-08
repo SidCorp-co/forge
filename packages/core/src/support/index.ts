@@ -44,6 +44,7 @@ import {
 import { registerSupportReplay } from './reply-replay-release.js';
 import { registerSupportResults, tellAllResults } from './result.js';
 import { roomAccountGrant } from './room-grant.js';
+import { superviseRoomSessions } from './room-session-watch.js';
 import { SUPPORT_SESSION_MARKER } from './rooms.js';
 import { tellSlotFilled } from './secret-receipts.js';
 import { tellLinked } from './speaker-link.js';
@@ -103,6 +104,8 @@ export async function fireScheduledChecks(): Promise<void> {
 export async function recoverLostWork(): Promise<void> {
   await recoverLostTurns();
   await sweepStrandedAnswers();
+  // a room session down, or a message left unanswered past its minutes, is restarted (ISS-1678)
+  await superviseRoomSessions();
 }
 
 export {

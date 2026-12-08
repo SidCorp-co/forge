@@ -11,6 +11,7 @@ import {
 	ROOM_IMAGE_CAPS,
 	SUPPORT_PROPOSAL_KINDS,
 	supportProjectSlugSchema,
+	roomSessionSchema,
 	supportRoomConfigSchema,
 	supportThreadIdSchema,
 } from "./support.js";
@@ -102,6 +103,8 @@ export const rocketchatBindingTargetShape = {
 	operations: operationsRoomConfigSchema.optional(),
 	agent: supportRoomConfigSchema.optional(),
 	outsideRids: outsideRidsSchema.optional(),
+	/** One long-running session voices every room the binding names (ISS-1678). */
+	roomSession: roomSessionSchema.optional(),
 };
 
 export const channelRolesSchema = z

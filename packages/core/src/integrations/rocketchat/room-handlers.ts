@@ -85,9 +85,15 @@ export interface AgentProjectsGate {
     named: readonly string[];
     /** The slugs the binding held before this write: kept ones are not asked for again. */
     held: readonly string[];
+    /** Whose list it is: `agent.projects` (the default) or `roomSession.projects`, which may name the home (ISS-1678). */
+    block?: 'agent' | 'roomSession';
   }): Promise<
     {
-      code: 'SUPPORT_AGENT_PROJECT_UNKNOWN' | 'SUPPORT_AGENT_PROJECT_NOT_ADMIN';
+      code:
+        | 'SUPPORT_AGENT_PROJECT_UNKNOWN'
+        | 'SUPPORT_AGENT_PROJECT_NOT_ADMIN'
+        | 'ROOM_SESSION_PROJECT_UNKNOWN'
+        | 'ROOM_SESSION_PROJECT_NOT_ADMIN';
       path: string;
       detail: string;
     }[]

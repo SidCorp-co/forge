@@ -16,7 +16,8 @@ export type DoorId =
 	| "web-agent-completion"
 	| "widget-chat-reply"
 	| "support-reply"
-	| "operations-reply";
+	| "operations-reply"
+	| "room-session-reply";
 
 declare const admittedByADoor: unique symbol;
 

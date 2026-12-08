@@ -114,6 +114,10 @@ const BINDING_TARGET_REFUSAL_CODES = [
 	"SUPPORT_AGENT_PROJECT_UNKNOWN",
 	/** The writer adds a project to `agent.projects` they are not an admin of (ISS-874). */
 	"SUPPORT_AGENT_PROJECT_NOT_ADMIN",
+	/** A `roomSession.projects` slug that is no project of the home's organization (ISS-1678). */
+	"ROOM_SESSION_PROJECT_UNKNOWN",
+	/** The writer names a project in `roomSession.projects` they are not an admin of (ISS-1678). */
+	"ROOM_SESSION_PROJECT_NOT_ADMIN",
 	/** `projects` on a block other than a channel agent's (ISS-874). */
 	"SUPPORT_AGENT_PROJECTS_NOT_AGENT",
 	/** A room's persona and its grants or rulings state contradicting rules for who agrees to one act (REQ-90 BC-11). */

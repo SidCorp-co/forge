@@ -21,7 +21,7 @@ const FIELDS: Readonly<Record<string, readonly string[]>> = {
   gitlab: ['projectPath', 'projectId'],
   sentry: [],
   google: ['defaultSpreadsheetId'],
-  rocketchat: ['rids', 'support', 'operations', 'agent', 'outsideRids'],
+  rocketchat: ['rids', 'support', 'operations', 'agent', 'outsideRids', 'roomSession'],
   'support-api': ['tools', 'ownerSignIn'],
   agent: [],
   prometheus: ['scrape', 'probe', 'agent', 'rules'],

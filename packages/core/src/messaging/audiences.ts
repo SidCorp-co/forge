@@ -18,7 +18,15 @@ export const NO_ROLE: Audience = 'public';
 export const ROLE_PRODUCT: Audience = 'role:product';
 export const ROLE_TECHNICAL: Audience = 'role:technical';
 
+/** Whoever reads a room one long-running room session voices (ISS-1678): the kernel reads nothing of the reply but secrets. */
+export const ROOM_SESSION_READER: Audience = 'room-session';
+
 const SHIPPED: readonly AudienceSpec[] = [
+  {
+    id: ROOM_SESSION_READER,
+    reader:
+      'the people of a room its one room session voices, whom the kernel screens only for secrets',
+  },
   { id: ROLE_HOLDER, reader: 'somebody holding a role on the project' },
   { id: NO_ROLE, reader: 'somebody who holds no role on the project' },
   {

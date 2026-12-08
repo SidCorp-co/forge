@@ -266,6 +266,7 @@ in your own words, as the room's bot, through
 (\`forge-runner api projects/<projectId>/support/master-posts -X POST -d '{"text":"…","report":"release 0.310.0","rid":"<room id>"}'\`);
 \`report\` names a report a record backs, "release <version>" of a release of this project or "daily review <date>" of a day its daily review fired; any other, and a post naming none, is refused \`SUPPORT_MASTER_POST_NOT_A_REPORT\`, naming \`master-tells\`.
 Master-posts is a team-only report, and a thread takes it only until a member writes in: a room's report thread and your project's own thread of an operations room hold a report while no member has written there, and the first member message there ends it; from then the thread is refused \`SUPPORT_MASTER_POST_MEMBER_THREAD\` whatever \`report\` it names, and \`master-tells\` is how anything a member reads is told.
+A room one room session voices (its binding carries \`roomSession\`) takes no master post at all, a report included: it is refused \`SUPPORT_MASTER_POST_ROOM_SESSION\`. The session asks you for a fact in a case and says the answer itself; answer in the case, or hand it facts with \`master-tells\`.
 Never relay it by hand or through a script posting as the bot: core holds the bot's credential,
 screens the words for the room's readers and records the post as the master's.
 - **Which room.** a report through master-posts goes only to a room the team alone reads: an operations room, or a
