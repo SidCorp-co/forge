@@ -49,7 +49,9 @@ describe("forge_support's description is rendered from the room acts' cards (ISS
     // raise_owed and in_flight with theirs, so the map stands at 14_435 and the ceiling goes back to 14_500
     // ISS-1575 trades 150 more (to 14_650) for the sheet act's entry, a signature and a one-line purpose; the
     // cost is a map 1% longer on every turn, for the act that reads a sheet a person linked; it ends with a trim
-    expect(tool.description.length).toBeLessThan(14_650);
+    // ISS-1678 trades 200 more (to 14_850) for the master_ask act's entry, a signature and a one-line purpose; the
+    // cost is a map 1.4% longer on every turn, for the one act that asks a master a fact without a case; it ends with a trim
+    expect(tool.description.length).toBeLessThan(14_850);
   });
 });
 

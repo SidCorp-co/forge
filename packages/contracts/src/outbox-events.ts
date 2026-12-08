@@ -78,6 +78,7 @@ export const OUTBOX_EVENT_TYPES = [
 	"decision.settled",
 	"case.seatWoken",
 	"case.masterSaid",
+	"roomAsk.asked",
 ] as const;
 export type OutboxEventType = (typeof OUTBOX_EVENT_TYPES)[number];
 
@@ -547,6 +548,16 @@ export interface OutboxEventPayloads
 		projectId: string;
 		/** The log number of the master's message. */
 		seq: number;
+	};
+	/**
+	 * A room session asked a project's master a fact directly (ISS-1678): the master is woken into its
+	 * pane; the durable half is `support/room-ask-owed.ts`, read on the next box sweep.
+	 */
+	"roomAsk.asked": {
+		/** The project whose master is asked. */
+		projectId: string;
+		/** The `master_ask` action row. */
+		askId: string;
 	};
 	/** A person answered the last question holding an item's value check; the intake assistant drafts it again (REQ-65 BC-3). */
 	"intake.answered": {

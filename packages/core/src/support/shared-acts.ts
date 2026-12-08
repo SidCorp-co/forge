@@ -66,4 +66,6 @@ export const SHARED_ACTS = new Set<SupportActInput['action']>([
   'case_say',
   'case_read',
   'case_wait',
+  // and asks a project's master a fact directly, where a room session voices it (ISS-1678)
+  'master_ask',
 ]);

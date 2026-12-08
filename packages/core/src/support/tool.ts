@@ -38,6 +38,7 @@ import {
   supportCaseReadRequestSchema,
   supportCaseSayRequestSchema,
   supportCaseWaitRequestSchema,
+  supportMasterAskRequestSchema,
 } from '@forge/contracts/support-case';
 import {
   CHANNEL_ROUTES,
@@ -215,6 +216,7 @@ export const SUPPORT_ACT_REQUESTS = {
   case_say: supportCaseSayRequestSchema,
   case_read: supportCaseReadRequestSchema,
   case_wait: supportCaseWaitRequestSchema,
+  master_ask: supportMasterAskRequestSchema,
 } as const satisfies Record<(typeof ACTIONS)[number], z.ZodType>;
 
 /** Each action's request as `forge_describe` answers it, its entry below naming exactly these (ISS-1033). */

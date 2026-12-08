@@ -5,6 +5,9 @@
 // @direct-test-of packages/core/src/support/agent-projects.ts
 // @direct-test-of packages/core/src/support/master-post-room-session.ts
 // @direct-test-of packages/core/src/support/master-post-refusals.ts
+// @direct-test-of packages/core/src/support/master-ask-act.ts
+// @direct-test-of packages/core/src/support/room-ask-owed.ts
+// @direct-test-of packages/core/src/masters/owed-room-asks.ts
 // @direct-test-of packages/core/src/integrations/binding-target-types.ts
 // @direct-test-of packages/core/src/integrations/rocketchat/schemas.ts
 // @direct-test-of packages/core/src/integrations/rocketchat/types.ts
@@ -16,6 +19,7 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
+import { roomAsksOwed } from '../../src/support/room-ask-owed.js';
 import { keepRoomSession, oldestUnanswered } from '../../src/support/room-session-watch.js';
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
@@ -154,4 +158,53 @@ describe('Forge keeps a room session alive', () => {
       .toBeNull();
     expect(await keepRoomSession(roomId, new Date(Date.now() + 60_000))).toBe('healthy');
   }, 60_000);
+});
+
+describe('a room session asks a project master directly, with no case behind a read', () => {
+  it('records the question, owes it to the master until its facts reach the thread, and opens no case', async () => {
+    await w.settleWarm();
+    const answers: Record<string, unknown>[] = [];
+    let armed = true;
+    w.box.turnEnd = 'completed';
+    w.box.failWith = null;
+    w.box.model = async (turn, act) => {
+      for (const m of turn.messages) {
+        if (m.from === 'forge' || !armed) continue;
+        armed = false;
+        answers.push(
+          await act({
+            action: 'master_ask',
+            project: slug,
+            thread: m.thread,
+            question: 'Which version is live?',
+          }),
+          await act({
+            action: 'master_ask',
+            project: 'not-served-slug',
+            thread: m.thread,
+            question: 'Which version is live?',
+          }),
+        );
+      }
+    };
+    const asked = await w.chat.say(w.chat.alice, 'Which version is live?');
+    await expect.poll(() => answers.length, { timeout: 30_000 }).toBe(2);
+    expect(JSON.stringify(answers[0])).toContain('asked');
+    expect(refusalCodes(answers[1])).toContain('SUPPORT_MASTER_ASK_NOT_SERVED');
+    const owed = await roomAsksOwed(w.projectId);
+    expect(owed.map((o) => [o.thread, o.question])).toEqual([[asked, 'Which version is live?']]);
+    const [{ n } = { n: -1 }] = await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM cases WHERE project_id = ${w.projectId}::uuid`,
+    );
+    expect(n).toBe(0);
+    // the master answers by handing the thread the fact: the question is then no longer owed
+    w.box.model = async () => {};
+    const told = await api(w.owner, 'POST', `/api/projects/${w.projectId}/support/master-tells`, {
+      thread: asked,
+      rid: w.chat.rid,
+      facts: 'Version 1.2.3 is live.',
+    });
+    expect(told.status, JSON.stringify(told.body)).toBeLessThan(300);
+    expect(await roomAsksOwed(w.projectId)).toEqual([]);
+  }, 90_000);
 });

@@ -32,6 +32,7 @@ const OWED_KEYS: OwedKeys = {
   intakeFailures: (f) => `intake-failed:${f.key}|${f.code}`,
   unhandledRoomMessages: (u) => `room-unhandled:${u.rid}|${u.code}`,
   cases: (c) => `case:${c.id}|${c.why}|${c.messages}`,
+  roomAsks: (a) => `room-ask:${a.id}`,
   ruleFindings: (r) => `rule-card:${r.slug}`,
   reviews: (r) => `review:${r.issueId}|${r.status}|${r.criteria.join(',')}`,
   liveChecks: (c) => `live-check:${c.version}|${c.issueId}`,

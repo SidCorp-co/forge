@@ -31,6 +31,7 @@ import {
   releasesTheMasterNames,
 } from './owed-release-gate.js';
 import { reviewsLine } from './owed-reviews.js';
+import { roomAsksLine } from './owed-room-asks.js';
 import { ruleFindingsLine } from './owed-rules.js';
 import { standingActsDue, standingActsLine } from './owed-standings.js';
 import { stewardAsksLine } from './owed-steward-asks.js';
@@ -50,6 +51,7 @@ import {
   type ReleaseHoldOwed,
   type ReleaseMergeOwed,
   type ReviewOwed,
+  type RoomAskOwed,
   type RuleFindingOwed,
   type StandingActOwed,
   type StewardAsk,
@@ -140,6 +142,7 @@ export interface Owed {
   /** Member messages a room could not take in the last day, per room and cause (ISS-1046). */
   unhandledRoomMessages?: UnhandledRoomMessages[];
   cases?: CaseOwed[];
+  roomAsks?: RoomAskOwed[];
   ruleFindings?: RuleFindingOwed[];
   reviews: ReviewOwed[];
   /** Issues the latest shipped release closed, each owing its live verdict (ISS-1200). */
@@ -209,6 +212,7 @@ function wedgeLandedLine(landed: Owed['landedWork']): string {
 export function owedLine(owed: Owed): string {
   let line =
     casesLine(owed.cases) +
+    roomAsksLine(owed.roomAsks) +
     ruleFindingsLine(owed.ruleFindings) +
     returnedLine(owed) +
     approvalsLine(owed.designApprovals) +
@@ -486,6 +490,7 @@ export async function readMasterWork(
     intakeFailures,
     unhandledRoomMessages,
     cases: (await ports.casesOwed?.(projectId)) ?? [],
+    roomAsks: (await ports.roomAsksOwed?.(projectId)) ?? [],
     ruleFindings: (await ports.ruleFindingsOwed?.(projectId)) ?? [],
     reviews,
     ...liveChecks,

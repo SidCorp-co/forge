@@ -30,6 +30,15 @@ export interface CaseOwed {
   sinceMs: number;
 }
 
+/** A direct question a room session put to this master, still unanswered (ISS-1678, `masters/owed-room-asks.ts`). */
+export interface RoomAskOwed {
+  id: string;
+  rid: string;
+  thread: string;
+  question: string;
+  sinceMs: number;
+}
+
 /** A rule the daily run found with no spec card, still standing (ISS-1539, `masters/owed-rules.ts`). */
 export interface RuleFindingOwed {
   slug: string;
@@ -319,6 +328,8 @@ export interface MastersPorts {
   unhandledRoomMessagesOwed?(projectId: string): Promise<UnhandledRoomMessages[]>;
   /** A room agent's asks of this master still unanswered, oldest first (ISS-1243). */
   casesOwed?(projectId: string): Promise<CaseOwed[]>;
+  /** The direct questions room sessions asked this master and it has not yet answered, oldest first (ISS-1678). */
+  roomAsksOwed?(projectId: string): Promise<RoomAskOwed[]>;
   /** The rules the daily run found with no spec card and that still hold none (ISS-1539). */
   ruleFindingsOwed?(projectId: string): Promise<RuleFindingOwed[]>;
   /**

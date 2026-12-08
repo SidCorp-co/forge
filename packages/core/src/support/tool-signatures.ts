@@ -79,5 +79,6 @@ export const SIGNATURES = [
   'case_say { case | title, body, thread?, waitOn?, options?, recommendation?, followUpAt?, resolve?, project? }',
   'case_read { case?, after?, project? }',
   'case_wait { case, after, project? }',
+  'master_ask { project, thread, question } (a project fact asked of its master, no case)',
   'secret_link { thread, why, project?, kind: variable, environment (null: every environment), key | kind: testing, profile, actor | service | kind: integration, provider; shape?: value | file | mailbox | signin | { fields }, example?, presign? }',
 ];

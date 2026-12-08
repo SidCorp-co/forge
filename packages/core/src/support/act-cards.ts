@@ -16,6 +16,7 @@ import { EDIT_ACT_CARDS } from './edit-cards.js';
 import { FILE_ACT_CARDS } from './file-cards.js';
 import { KEEP_ACT_CARDS } from './keep-cards.js';
 import { LOOK_ACT_CARDS } from './look-cards.js';
+import { MASTER_ASK_ACT_CARDS } from './master-ask-cards.js';
 import { OPS_ACT_CARDS } from './ops-cards.js';
 import { REACT_ACT_CARDS } from './react-cards.js';
 import { REFERENCE_ACT_CARDS } from './reference-cards.js';
@@ -38,6 +39,7 @@ export const SUPPORT_ACT_CARDS: Readonly<Partial<Record<SupportAction, Capabilit
   ...TERM_ACT_CARDS,
   ...KEEP_ACT_CARDS,
   ...CASE_ACT_CARDS,
+  ...MASTER_ASK_ACT_CARDS,
   ...EDIT_ACT_CARDS,
   ...WORKFLOW_ACT_CARDS,
   ...SECRET_ACT_CARDS,

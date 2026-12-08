@@ -326,6 +326,19 @@ export function registerMasterWakeSubscribers(): void {
     },
   });
 
+  // a room session's direct question to a master (ISS-1678): the wake only brings the sweep sooner,
+  // what the master owes is read by core on it (`support/room-ask-owed.ts`)
+  consume('roomAsk.asked', {
+    name: 'master-wake',
+    handle: async (p) => {
+      await publishWake(p.projectId, {
+        projectId: p.projectId,
+        source: 'agent_ask',
+        askId: p.askId,
+      });
+    },
+  });
+
   consume('feedback.filed', {
     name: 'master-wake',
     handle: async (p) => {

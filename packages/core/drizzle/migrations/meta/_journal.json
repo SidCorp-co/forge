@@ -4572,6 +4572,13 @@
       "when": 1844899200000,
       "tag": "0717_a_pass_records_what_its_first_call_read_in",
       "breakpoints": true
+    },
+    {
+      "idx": 718,
+      "version": "7",
+      "when": 1844985600000,
+      "tag": "0718_a_room_session_asks_a_master_a_fact_directly",
+      "breakpoints": true
     }
   ]
 }

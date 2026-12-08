@@ -45,6 +45,25 @@ export const CASE_SCENARIOS: readonly CardScenario[] = [
     teaches: [/case_wait \{ case, after \}/, /On timedOut the case still waits/i],
   },
   {
+    name: 'a room agent guessed a project fact and handed the person over to the master afterwards',
+    card: 'support.master_ask',
+    source:
+      'ISS-1678, 2026-12-08 (REQ-121: rooms answer through per-turn injection and give worse answers than a plain session; a project fact is asked of its master directly, never guessed first)',
+    situation: 'A person asks which version of a project is live, a fact only its master holds',
+    bad: 'the agent guessed a version, posted it, and then opened a case so the master could correct it',
+    good: 'ask the master the one fact, end the turn with nothing posted, and tell the person once when its facts arrive as the next turn',
+    teaches: [/master_ask \{ project, thread, question \}/, /never open a case for a read/i],
+  },
+  {
+    name: 'a room agent opened a case for a plain read',
+    card: 'support.master_ask',
+    source: 'ISS-1678, 2026-12-08 (REQ-121: no case or issue is opened for a read)',
+    situation: 'A person asks what an export contains, and the room session needs one fact',
+    bad: 'the agent opened a case with a title and a wait on the master for a single read',
+    good: 'ask the master directly, one question for the one fact, naming the thread',
+    teaches: [/one question per fact/i, /never open a case for a read/i],
+  },
+  {
     name: 'an owner attached to a master pane to answer a case (list)',
     card: 'cases.list',
     source: `${ISSUE}: the owner, translated: he has to attach straight to hphome’s master session to interact`,

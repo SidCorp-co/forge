@@ -1729,6 +1729,11 @@
     "on": "2026-12-04",
     "by": "ISS-1536"
   },
+  "support.master_ask": {
+    "hash": "26f7af94a5689c39",
+    "on": "2026-12-08",
+    "by": "ISS-1678"
+  },
   "support.member": {
     "hash": "ea1a0787ef520344",
     "on": "2026-11-16",
