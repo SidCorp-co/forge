@@ -9,6 +9,19 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.973] - 2026-12-08
+
+Room agents give only verified how-to steps; release roster corrections and clearer refusals
+
+### Added
+
+- **A shipped release's roster is corrected in one audited call.** `POST /api/projects/:id/releases/:version/roster-corrections` corrects it, and a cut over a tagged head names it (ISS-1671, ISS-1594).
+- **A room session asks a project master a fact directly.** `master_ask` records the question on the thread and wakes the master, who answers with `master-tells`; no case or issue is opened for a read.
+
+### Fixed
+
+- **A pending decision no longer holds a release's close.** A decision with a pending `until` no longer holds an issue at `awaiting_release`, and a refusal hold that guard raised clears itself once it no longer stands, so a release closes its roster on health and each issue's own green test (ISS-1682).
+
 ## [0.4.0-dev.972] - 2026-12-08
 
 Room agents: one voicing session per room, honest how-to steps, retired rollback
