@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.981] - 2026-12-08
+
+Room agents answer from the roster, return master answers to their thread, and post once
+
+### Fixed
+
+- **A second post to one message is now named in the room reply check.** The room reply facts count flow answers with their pictures, and the turn tells the agent one post per matter, later words edit it.
+
 ## [0.4.0-dev.980] - 2026-12-08
 
 Room agents file Forge feedback, answer who holds a role, and return case answers
