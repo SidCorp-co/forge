@@ -9,6 +9,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { agentQuestions } from '../db/schema-questions.js';
 import { releaseHolds } from '../db/schema-release-ledger.js';
+import { liveUnmetFault } from '../issues/close-live-unmet.js';
 import {
   clearReleaseHolds,
   RELEASE_UNCLOSED_QUESTION,
@@ -94,4 +95,49 @@ export async function clearAnsweredQuestionHolds(
   const ids = rows.map((r) => r.issueId);
   await clearReleaseHolds(ids, now);
   return ids;
+}
+
+/** The words `close-live-unmet.ts:liveUnmetFault` opens its refusal with. */
+const LIVE_UNMET_PHRASE = 'an issue closes unless a live criterion fails';
+
+/**
+ * Take off the refusal holds whose refusal was the close guard's and no longer stands (ISS-1682):
+ * a hold written by a guard that has since been narrowed (a decision's `until`, ISS-1638) would wait
+ * on a person for a refusal nothing now raises. The same guard a release's close runs is asked
+ * again; a hold it still faults, or one it cannot ask, stays. Returns the issues it released.
+ */
+export async function clearStaleRefusalHolds(
+  issueIds: readonly string[],
+  now: Date = new Date(),
+): Promise<string[]> {
+  if (issueIds.length === 0) return [];
+  const rows = await db
+    .select({ issueId: releaseHolds.issueId })
+    .from(releaseHolds)
+    .where(
+      and(
+        inArray(releaseHolds.issueId, [...issueIds]),
+        eq(releaseHolds.code, RELEASE_UNCLOSED_REFUSED),
+        isNull(releaseHolds.clearedAt),
+        // only a refusal the close guard raised: any other stays for a person
+        sql`${releaseHolds.reason} like ${`%${LIVE_UNMET_PHRASE}%`}`,
+      ),
+    );
+  const stale: string[] = [];
+  for (const { issueId } of rows) {
+    const fault = await liveUnmetFault(
+      {
+        issue: { id: issueId },
+        from: 'awaiting_release',
+        to: 'closed',
+        executor: db,
+      } as unknown as Parameters<typeof liveUnmetFault>[0],
+      new Set(),
+      true,
+      true,
+    );
+    if (fault === null) stale.push(issueId);
+  }
+  await clearReleaseHolds(stale, now);
+  return stale;
 }

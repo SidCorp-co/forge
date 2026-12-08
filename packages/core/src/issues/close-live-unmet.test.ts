@@ -14,7 +14,11 @@ const MIXED = [
   { id: 'c2', n: 2, latest: { verdict: 'pass', createdAt: '2030-01-01T00:00:00Z' } },
 ];
 vi.mock('./design-record.js', () => ({ criterionRoutesOf: vi.fn(async () => new Map()) }));
-vi.mock('./record-events/decision-read.js', () => ({ reasonedDecisionsOn: vi.fn(async () => []) }));
+vi.mock('./record-events/decision-read.js', () => ({
+  reasonedDecisionsOn: vi.fn(async () => [
+    { why: 'waits on a live turn', until: new Date('2099-01-01'), condition: null },
+  ]),
+}));
 vi.mock('./release-evidence.js', () => ({ reopenedAtOf: vi.fn(async () => new Map()) }));
 
 import { liveUnmetFault } from './close-live-unmet.js';
@@ -49,6 +53,11 @@ describe('liveUnmetFault', () => {
     rows.live = [{ id: 'c3', n: 3, latest: null }];
     expect(await liveUnmetFault(ctx, new Set(), true, true)).toBeNull();
     expect(await liveUnmetFault(ctx, new Set(), false)).toBeNull();
+  });
+
+  it("never holds a close over an agent's decision with a pending `until` (ISS-1682)", async () => {
+    rows.live = [MIXED[1]];
+    expect(await liveUnmetFault(ctx, new Set(), true, true)).toBeNull();
   });
 
   it('still holds a close over a criterion whose newest verdict is a fail, and names it', async () => {

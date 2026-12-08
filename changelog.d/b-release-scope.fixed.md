@@ -1,0 +1,1 @@
+A decision with a pending `until` no longer holds an issue at `awaiting_release`, and a refusal hold that guard raised clears itself once it no longer stands, so a release closes its roster on health and each issue's own green test (ISS-1682).

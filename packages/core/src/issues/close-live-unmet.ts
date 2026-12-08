@@ -9,18 +9,20 @@
 //       at or before it is void, whatever its kind), and the holder's own close did not move it out in
 //       `unmet` (`movedOut`, never by a release); a criterion is live unless its design class is
 //       explicitly `code_property`; or
-//   (b) something is pending on the issue as a whole: its own `tests` check newest red, a `decision` record with an `until` still to
-//       come (a date ahead, or a condition until `record-events/settle.ts` records it met or
-//       withdrawn: `decision-read.ts:reasonedDecisionsOn` leaves a settled one out), an open question
+//   (b) something is pending on the issue as a whole: its own `tests` check newest red, an open question
 //       (`agent_questions`, `issue-coupling.ts:holdsOpenHumanQuestion`'s rows, any blocker kind) or a
 //       waiting reason (`issues.waiting_kind`, `apply-transition.ts`).
+//
+// A `decision` record with an `until` is an agent's note on when it will look again, never a hold
+// (ISS-1682, REQ-122 BC-12: an issue closes on health and its own green test): four issues of
+// 0.4.0-dev.972 stayed `awaiting_release` on such notes, each of them a live criterion that is a
+// watch.
 //
 // Everything else is refused by name; an unjudged criterion is no fault.
 
 import { sql } from 'drizzle-orm';
 import { listCriteria } from './criteria/store.js';
 import { criterionRoutesOf } from './design-record.js';
-import { reasonedDecisionsOn } from './record-events/decision-read.js';
 import { reopenedAtOf } from './release-evidence.js';
 import type { GuardContext, GuardFault } from './transition-guards.js';
 
@@ -62,17 +64,7 @@ export async function liveUnmetFault(
       unmet.set(c.n, 'its newest verdict is `fail` on a build this issue shipped');
     }
   }
-  const now = Date.now();
-  const decisions = (await reasonedDecisionsOn([ctx.issue.id])).filter(
-    (d) => d.condition !== null || (d.until !== null && d.until.getTime() > now),
-  );
   const pending: string[] = [];
-  const holding = decisions[0];
-  if (holding) {
-    pending.push(
-      `a decision with a pending \`until\` holds the issue (${holding.why.slice(0, 120)})`,
-    );
-  }
   const [wait] = (await ctx.executor.execute(sql`
     SELECT i.waiting_kind AS kind,
            (SELECT count(*)::int FROM agent_questions q
@@ -110,7 +102,7 @@ export async function liveUnmetFault(
     : 'this close is refused';
   return {
     code: 'CLOSE_LIVE_CRITERION_UNMET',
-    detail: `an issue closes unless a live criterion fails on a build it shipped or something is pending on it, and ${list.length + pending.length} still ${list.length + pending.length === 1 ? 'stands' : 'stand'} in the way (${each}): ${who}, from every actor. The way on: fix a failing criterion and judge it again to a pass (\`POST /api/issues/${ctx.issue.id}/verdicts\`), settle what is pending (answer the question; let a decision's date \`until\` pass; or end a decision holding on a condition by its settle door, \`POST /api/issues/${ctx.issue.id}/events/<decision id>/settle\` with \`{"why":...,"metBy":{"verdict"|"event"|"commit":...}}\`, or \`"outcome":"withdrawn"\` where it no longer stands: its author, a project admin or the judge may), or move a criterion out on the record by closing from \`awaiting_release\` as the run holding it (or a holder of \`releases.approve\` or \`project.admin\`) with \`unmet\` naming where it goes: an issue the next batch works (\`{"criterion":<n>,"to":{"issue":"<its key>"}}\`), a new issue filed for it first, or the requirement it serves (\`{"criterion":<n>,"to":"requirement"}\`). A criterion that cannot be judged before the ship is not a hold: store it as a watch (\`POST /api/issues/${ctx.issue.id}/watches\`).`,
+    detail: `an issue closes unless a live criterion fails on a build it shipped or something is pending on it, and ${list.length + pending.length} still ${list.length + pending.length === 1 ? 'stands' : 'stand'} in the way (${each}): ${who}, from every actor. The way on: fix a failing criterion and judge it again to a pass (\`POST /api/issues/${ctx.issue.id}/verdicts\`), settle what is pending (answer the question; record the issue's own test green at the build that ships), or move a criterion out on the record by closing from \`awaiting_release\` as the run holding it (or a holder of \`releases.approve\` or \`project.admin\`) with \`unmet\` naming where it goes: an issue the next batch works (\`{"criterion":<n>,"to":{"issue":"<its key>"}}\`), a new issue filed for it first, or the requirement it serves (\`{"criterion":<n>,"to":"requirement"}\`). A criterion that cannot be judged before the ship is not a hold: store it as a watch (\`POST /api/issues/${ctx.issue.id}/watches\`).`,
     details: {
       from: ctx.from,
       to: ctx.to,

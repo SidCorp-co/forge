@@ -70,7 +70,7 @@ import { readServingNow } from './serving-reading.js';
 import { shippedInHold, shippedInOwed } from './shipped-in.js';
 import { shippedReleaseRuns } from './shipped-releases.js';
 import { headCarriesHeldHold, readSweepRange } from './sweep-head.js';
-import { clearAnsweredQuestionHolds } from './unclosed-hold.js';
+import { clearAnsweredQuestionHolds, clearStaleRefusalHolds } from './unclosed-hold.js';
 
 const CANDIDATE_CURSOR_KEY = 'release-sweep';
 const CANDIDATE_PAGE_LIMIT = 200;
@@ -426,6 +426,7 @@ async function sweepProject(
   result.shippedInOwed += owed.size;
   // a finish's refusal that was an open question ends with it: the row is weighed again below
   await clearAnsweredQuestionHolds(gate);
+  await clearStaleRefusalHolds(gate);
   const blocked = await heldFromUnattendedCut(gate.filter((id) => !owed.has(id)));
   const base = { projectId, now, result };
   for (const [id, o] of owed)
