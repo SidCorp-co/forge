@@ -1,1 +1,1 @@
-A shipped release's roster can be corrected in one call, `POST /api/projects/:id/releases/:version/roster-corrections`, recording who and why, and a cut refused because every issue it names already landed at or before the tagged head now points at that call instead of advising more work (ISS-1671, ISS-1594).
+A shipped release's roster is corrected by `POST /api/projects/:id/releases/:version/roster-corrections`, and a cut over a tagged head names it (ISS-1671, ISS-1594).

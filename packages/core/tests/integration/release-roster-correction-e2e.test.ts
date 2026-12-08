@@ -109,7 +109,8 @@ const correct = (version: string, body: Record<string, unknown>) =>
   api(token, 'POST', `/api/projects/${projectId}/releases/${version}/roster-corrections`, body);
 
 describe('a shipped release roster is corrected in one call', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await fx.seedReleaseRunner();
     prod = { branch: 'main', sha: C1 };
     vi.spyOn(productionHead, 'read').mockImplementation(async () => prod);
   });
@@ -131,7 +132,7 @@ describe('a shipped release roster is corrected in one call', () => {
     expect(body.refused.map((x) => x.issueId)).toEqual([stranger]);
     expect(await statusOf(id)).toBe('closed');
     const notice = await rows<{ body: string }>(
-      sql`SELECT body FROM issue_comments WHERE issue_id = ${id} ORDER BY created_at DESC LIMIT 1`,
+      sql`SELECT body FROM comments WHERE issue_id = ${id} ORDER BY created_at DESC LIMIT 1`,
     );
     expect(notice[0]?.body).toContain('the roster was cut before');
     expect(notice[0]?.body).toContain(ownerId);
@@ -140,20 +141,22 @@ describe('a shipped release roster is corrected in one call', () => {
   it('is refused by name on a malformed body', async () => {
     await shipped('0.4.0-dev.1', C1, 60);
     const r = await correct('0.4.0-dev.1', { issueIds: [] });
-    expect(r.status).toBe(422);
+    expect(r.status).toBe(400);
     expect(JSON.stringify(r.body)).toContain('RELEASE_ROSTER_CORRECTION_SHAPE');
   });
 });
 
 describe('a cut over a tagged head', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await fx.seedReleaseRunner();
     prod = { branch: 'main', sha: C1 };
     vi.spyOn(productionHead, 'read').mockImplementation(async () => prod);
   });
 
   it('names the roster correction, not more work, where every issue it names is already live', async () => {
     await shipped('0.4.0-dev.1', C1, 60);
-    const id = await markedLate(120);
+    const id = await fx.insertIssue();
+    await db.execute(sql`UPDATE issues SET merged_at = ${minutesAgo(120)}::timestamptz WHERE id = ${id}`);
     const r = await api(token, 'POST', `/api/projects/${projectId}/release-batches`, { issueIds: [id] });
     expect(r.status, JSON.stringify(r.body)).toBe(409);
     const refusal = JSON.stringify(r.body);

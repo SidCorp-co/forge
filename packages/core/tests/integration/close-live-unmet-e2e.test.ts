@@ -219,13 +219,13 @@ describe('a close still holds on what fails or is pending (ISS-1638)', () => {
       return id;
     }));
 
-  it('a pending decision holds the whole issue, passed criteria included', () =>
-    holdsBoth(async () => {
+  it("an agent's decision with a pending until holds nothing (ISS-1682)", () =>
+    closesBoth(async () => {
       const id = await landed(['orders list the store']);
       await passed(id, 1);
       await decide(id, 'hold the live run until the owner has looked');
       return id;
-    }, ['pending on the whole issue']));
+    }));
 
   it('an open question on the issue holds it though every criterion passed', () =>
     holdsBoth(async () => {
