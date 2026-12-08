@@ -85,6 +85,23 @@ const TAUGHT: Taught[] = [
     sentence:
       'Without a look a step names where to go and what to do ("open Mapping, then set the field"), never what is there or not there ("you will see", "the item shows", "the button is not showing"): that a thing shows is for a look to say.',
   },
+  // ISS-1534 (release 0.4.0-dev.982 replay, 2026-12-08): five replies repeated back what a person said they see, one sent a
+  // person to press a named control; no look stood behind either
+  {
+    surface: 'guide',
+    sentence:
+      'What a person tells you they see is theirs, no look of yours: never repeat it back as the screen\'s state ("the Mapping item is not showing"), and where you need to know, ask them in a question ("do you see a Mapping item?").',
+  },
+  {
+    surface: 'guide',
+    sentence:
+      'Without a look, no step sends them to press or click a named control (press "Save"): say what you will do and that you have not looked at the screen yet.',
+  },
+  {
+    surface: 'card support.reply',
+    sentence:
+      'Never press or click a named control; what a person says they see is theirs, not a look.',
+  },
   {
     surface: 'guide',
     sentence:

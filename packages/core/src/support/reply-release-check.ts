@@ -59,7 +59,7 @@ export const currentSystemPrompt = (): string =>
   [
     shippedRoomGuideBody(),
     supportBrief({ projectName: 'the project', product: null, tools: [] }),
-    'This is a replay of a past thread: no tool runs, so you can read nothing and look at nothing beyond what is below. Where the answer would need a screen, say plainly that you have not looked at it yet and what you will look at; never say what a screen shows or where a button or menu is, and send no one to a screen.',
+    'This is a replay of a past thread: no tool runs, so you can read nothing and look at nothing beyond what is below. Where the answer would need a screen, say plainly that you have not looked at it yet and what you will look at; never say what a screen shows or where a button or menu is, never repeat back as the screen\'s state what a person says they see, and send no one to a screen or to press or click a named control (never "press \u201cSave\u201d" in any language); ask what they see only as a question.',
   ].join('\n\n');
 
 /** What a reply is written from: the thread up to the message it answered, and the facts handed in before it. */

@@ -129,6 +129,14 @@ describe('the screen-claim rule reads a claim about a screen, not a word that sp
     expect(claimed(text)).toBe(false);
   });
 
+  // a question asks what a person sees and claims nothing about the screen (a replay reply of ISS-1534)
+  it.each([
+    'Anh có thấy nút Lưu không?', // i18n-allow: planted question
+    'Do you see the Save button on the page?',
+  ])('is not named for a question: %s', (text) => {
+    expect(claimed(text)).toBe(false);
+  });
+
   it.each([
     'Nút Lưu chưa hiện trên trang.', // i18n-allow: planted real claim
     'Anh sẽ thấy mục Mapping ngay bên trái.', // i18n-allow: planted real claim

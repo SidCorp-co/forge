@@ -262,9 +262,13 @@ const SCREEN_CLAIMS: readonly RegExp[] = [
 
 /** The words of the first claim a reply makes about what a screen shows, or null. */
 export function screenClaimIn(text: string): string | null {
-  for (const form of SCREEN_CLAIMS) {
-    const found = form.exec(text);
-    if (found) return found[0].trim();
+  for (const sentence of text.split(/(?<=[.!?…\n])/u)) {
+    // a question asks what a person sees ("do you see the Save button?") and claims nothing about the screen (ISS-1534)
+    if (/\?\s*$/u.test(sentence)) continue;
+    for (const form of SCREEN_CLAIMS) {
+      const found = form.exec(sentence);
+      if (found) return found[0].trim();
+    }
   }
   return null;
 }

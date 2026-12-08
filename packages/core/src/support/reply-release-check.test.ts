@@ -94,6 +94,13 @@ describe('the check over a fixture, the model stubbed', () => {
     expect(report.reason).toContain(`thread synthetic-login-rejected.json reply r1 breaks ${rule}`);
   });
 
+  // ISS-1534 (release 0.4.0-dev.982 replay): the replay suffix tells the model what the replies broke
+  it('the replay prompt bars repeating a seen screen back and pressing a named control', () => {
+    const prompt = currentSystemPrompt().split(/\s+/).join(' ');
+    expect(prompt).toContain("never repeat back as the screen's state what a person says they see");
+    expect(prompt).toContain('to press or click a named control');
+  });
+
   it('a silent answer posts nothing and fails nothing', async () => {
     const report = await releaseReplayCheck({
       changedFiles: touching,
