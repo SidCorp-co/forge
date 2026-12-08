@@ -9,6 +9,17 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.970] - 2026-12-08
+
+Room agents check how-to steps; testing secrets name their sign-in Origin
+
+### Fixed
+
+- **A testing secret can name the Origin its login is made from.** `signInOrigin` is sent as the `Origin` of the write-time sign-in probe and of `forge-runner judge-login`, so an app that refuses a sign-in from no approved origin accepts it.
+- **The builder limit no longer holds back judges.** A qa or reviewer run is admitted beside the limit's builders and is never counted as one, so judging and building stop blocking each other.
+- **A cut refused for a head already tagged now names the way out.** It points roster issues whose work the previous release shipped at the shipped-in-records door with that release's version.
+- **A room assistant says when it cannot do an ask.** Asked to join or bind a room, it says so in that reply and hands the ask on; it sends how-to steps only once walked or checked.
+
 ## [0.4.0-dev.968] - 2026-12-07
 
 Room agent answers, master credentials, builder cap and runner pool fixes
