@@ -1,0 +1,1 @@
+**A second post to one message is now named in the room reply check.** The room reply facts count flow answers with their pictures, and the turn tells the agent one post per matter, later words edit it.
