@@ -190,7 +190,12 @@ releaseVersionRoutes.post(
   repairBody,
   async (c) => {
     const { projectId, version } = c.req.valid('param');
-    await requireReleaseActAs(projectId, c.get('userId'), restActor(c).agency, 'repairing a release');
+    await requireReleaseActAs(
+      projectId,
+      c.get('userId'),
+      restActor(c).agency,
+      'repairing a release',
+    );
     const { reason, evidence } = c.req.valid('json');
     const done = await repairRelease({
       projectId,

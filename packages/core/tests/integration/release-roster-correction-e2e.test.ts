@@ -22,13 +22,9 @@ import {
   rows,
   truncateAll,
 } from '../helpers/factories.js';
-import { declareControls } from '../helpers/project-controls.js';
 import { A, C1, C2, markTrailWorld } from '../helpers/mark-trail-world.js';
-import {
-  releaseWorld,
-  seedProductionDeployTrigger,
-  stubProbe,
-} from '../helpers/release-world.js';
+import { declareControls } from '../helpers/project-controls.js';
+import { releaseWorld, seedProductionDeployTrigger, stubProbe } from '../helpers/release-world.js';
 
 const planted = vi.hoisted(() => ({ calls: 0 }));
 
@@ -88,7 +84,16 @@ async function shipped(version: string, commit: string, cutAgo: number): Promise
   const meta = {
     source: 'release-batch',
     finish: { requestId: randomUUID(), state: 'finished', commit, version: 1 },
-    tag: { state: 'tagged', name: `v${version}`, commit, created: true, on: null, code: null, reason: null, at },
+    tag: {
+      state: 'tagged',
+      name: `v${version}`,
+      commit,
+      created: true,
+      on: null,
+      code: null,
+      reason: null,
+      at,
+    },
   };
   await db.execute(sql`
     INSERT INTO pipeline_runs (id, project_id, kind, status, started_at, created_at, release_version,
@@ -159,8 +164,12 @@ describe('a cut over a tagged head', () => {
   it('names the roster correction, not more work, where every issue it names is already live', async () => {
     await shipped('0.4.0-dev.1', C1, 60);
     const id = await fx.insertIssue();
-    await db.execute(sql`UPDATE issues SET merged_at = ${minutesAgo(120)}::timestamptz WHERE id = ${id}`);
-    const r = await api(token, 'POST', `/api/projects/${projectId}/release-batches`, { issueIds: [id] });
+    await db.execute(
+      sql`UPDATE issues SET merged_at = ${minutesAgo(120)}::timestamptz WHERE id = ${id}`,
+    );
+    const r = await api(token, 'POST', `/api/projects/${projectId}/release-batches`, {
+      issueIds: [id],
+    });
     expect(r.status, JSON.stringify(r.body)).toBe(409);
     const refusal = JSON.stringify(r.body);
     expect(refusal).toContain('RELEASE_HEAD_ALREADY_TAGGED');
@@ -171,7 +180,9 @@ describe('a cut over a tagged head', () => {
   it('still advises landing work where an issue it names is not already live', async () => {
     await shipped('0.4.0-dev.1', C1, 60);
     const id = await fx.insertIssue();
-    const r = await api(token, 'POST', `/api/projects/${projectId}/release-batches`, { issueIds: [id] });
+    const r = await api(token, 'POST', `/api/projects/${projectId}/release-batches`, {
+      issueIds: [id],
+    });
     expect(r.status).toBe(409);
     expect(JSON.stringify(r.body)).toContain('land the work this roster waits on');
   });
