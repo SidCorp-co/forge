@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RoomReplyMetrics } from './reply-metrics.js';
 import { type ReplayDeps, replayOnShip } from './reply-replay-release.js';
-import type { ReplayStore } from './reply-replay-store.js';
+import type { PreviousReplay, ReplayStore } from './reply-replay-store.js';
 import type { ReplayThread } from './reply-replay-threads.js';
 import type { RoomRow } from './store.js';
 import { SYNTHETIC_ROWS } from './thread-fixture.fixture.js';
@@ -27,7 +27,11 @@ const zero = {
   maxBurst: 0,
 } as unknown as RoomReplyMetrics;
 
-function memory(rooms: RoomRow[], next: Date | null = null) {
+function memory(
+  rooms: RoomRow[],
+  next: Date | null = null,
+  previous: PreviousReplay | null = null,
+) {
   const checks = new Map<string, { reason: string }>();
   const fixtures = new Map<string, unknown>();
   const store: ReplayStore = {
@@ -39,6 +43,7 @@ function memory(rooms: RoomRow[], next: Date | null = null) {
     unreplayed: async () => [],
     shippedAt: async () => SHIPPED,
     nextShippedAfter: async () => next,
+    previousReplay: async () => previous,
     saveCheck: async (i) => void checks.set(i.runId, { reason: i.report.reason }),
   };
   return { store, checks, fixtures };
@@ -79,7 +84,11 @@ describe('a release counts the replies of its own build only', () => {
   });
 
   it('a breach made before the next release shipped still reopens its owner', async () => {
-    const mem = memory([ROOM], NEXT);
+    const mem = memory([ROOM], NEXT, {
+      version: '1.2.2',
+      findings: [],
+      barBreaches: [{ room: 'room-a', rule: 'ledger_text' }],
+    });
     expect(await ship(mem.store, repliesAt(new Date('2026-12-05T02:00:00Z')))).toEqual([
       'owner-1534',
     ]);

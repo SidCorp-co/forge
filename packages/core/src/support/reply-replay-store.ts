@@ -3,7 +3,7 @@
 // release check alone, read by the release check alone, inside core's process: no route, tool or
 // door reads a row out, so the access grant over them is core's own.
 
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { pipelineRuns } from '../db/schema.js';
 import { knowledgeEntries } from '../db/schema-knowledge.js';
@@ -35,13 +35,34 @@ export interface ReplayStore {
   shippedAt(runId: string): Promise<Date | null>;
   /** When the next release of the same project shipped after this run's, or null where none has: the upper bound of this build's own replies. */
   nextShippedAfter(runId: string): Promise<Date | null>;
+  /**
+   * The replay that came just before this run's in the same project and ran (pass, fail or not_run), as it was
+   * kept, or null where there is none: what a repeat is read against (ISS-1534).
+   */
+  previousReplay(projectId: string, runId: string): Promise<PreviousReplay | null>;
   saveCheck(input: {
     projectId: string;
     runId: string;
     version: string;
     report: ReleaseReplayReport;
     reopened: string[];
+    /** The reply-rule breaches this replay counted; unset where it counted none. */
+    barBreaches?: RecordedBreach[];
   }): Promise<void>;
+}
+
+/** A reply-rule breach as a replay row keeps it: the room and the rule, the two a repeat is matched on. */
+export interface RecordedBreach {
+  room: string;
+  rule: string;
+}
+
+export interface PreviousReplay {
+  version: string;
+  /** The `thread` and `rule` of each finding the previous replay drew. */
+  findings: { thread: string; rule: string }[];
+  /** Null where the previous replay counted no reply rules. */
+  barBreaches: RecordedBreach[] | null;
 }
 
 export const dbReplayStore: ReplayStore = {
@@ -153,7 +174,28 @@ export const dbReplayStore: ReplayStore = {
     return next?.at ?? null;
   },
 
-  async saveCheck({ projectId, runId, version, report, reopened }) {
+  async previousReplay(projectId, runId) {
+    const [row] = await db
+      .select()
+      .from(supportReplayChecks)
+      .where(
+        and(
+          eq(supportReplayChecks.projectId, projectId),
+          ne(supportReplayChecks.runId, runId),
+          inArray(supportReplayChecks.verdict, ['pass', 'fail', 'not_run']),
+        ),
+      )
+      .orderBy(desc(supportReplayChecks.checkedAt))
+      .limit(1);
+    if (!row) return null;
+    return {
+      version: row.version,
+      findings: (row.findings as { thread: string; rule: string }[]) ?? [],
+      barBreaches: (row.barBreaches as RecordedBreach[] | null) ?? null,
+    };
+  },
+
+  async saveCheck({ projectId, runId, version, report, reopened, barBreaches }) {
     await db
       .insert(supportReplayChecks)
       .values({
@@ -167,6 +209,7 @@ export const dbReplayStore: ReplayStore = {
         replies: report.replies,
         findings: report.findings,
         reopened,
+        barBreaches: barBreaches ?? null,
       })
       .onConflictDoUpdate({
         target: supportReplayChecks.runId,
@@ -178,6 +221,7 @@ export const dbReplayStore: ReplayStore = {
           replies: report.replies,
           findings: report.findings,
           reopened,
+          barBreaches: barBreaches ?? null,
           checkedAt: sql`now()`,
         },
       });

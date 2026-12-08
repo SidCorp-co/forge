@@ -74,6 +74,8 @@ export const supportReplayChecks = pgTable(
     replies: integer('replies').notNull().default(0),
     findings: jsonb('findings').notNull().default(sql`'[]'::jsonb`),
     reopened: uuid('reopened').array().notNull().default(sql`'{}'::uuid[]`),
+    /** The reply-rule breaches (`{room, rule}`) the replay counted over its build's window; null where it counted none (ISS-1534: a repeat is read from the previous row). */
+    barBreaches: jsonb('bar_breaches'),
     checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({

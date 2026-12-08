@@ -7,89 +7,19 @@
 // reopening the issues the release named, a missing fixture giving not_run by its configured name.
 import { describe, expect, it, vi } from 'vitest';
 import type { RoomReplyMetrics } from './reply-metrics.js';
-import { exportAndNameUnseen, type ReplayDeps, replayOnShip } from './reply-replay-release.js';
-import type { ReplayStore } from './reply-replay-store.js';
-import type { ReplayThread } from './reply-replay-threads.js';
-import type { RoomRow } from './store.js';
-import { SYNTHETIC_ROWS } from './thread-fixture.fixture.js';
-import type { ThreadFixture, ThreadRow } from './thread-fixture.js';
+import {
+  memoryStore,
+  ROOM,
+  readPlanted,
+  roomMetrics,
+  run,
+  SHIPPED_AT,
+  THREADS,
+  wordy,
+} from './reply-replay-release.fixture.js';
+import { exportAndNameUnseen } from './reply-replay-release.js';
+import type { PreviousReplay } from './reply-replay-store.js';
 import { exportConfiguredThreads } from './thread-fixture-export.js';
-
-const ROOM = { id: 'room-1', projectId: 'project-1', kind: 'support' } as unknown as RoomRow;
-const THREADS: ReplayThread[] = [
-  { name: 'planted-one', thread: 'planted-thread-id-1', label: 'a planted thread' },
-  { name: 'planted-two', thread: 'planted-thread-id-2', label: 'a second planted thread' },
-];
-/** The deploy time of the build the planted release names (ISS-1596). */
-const SHIPPED_AT = new Date('2026-12-04T20:19:00.000Z');
-const ROOM_FILE = 'packages/core/src/guides/room-agent-guide.ts';
-
-/** An in-memory store: what the database would keep, with every save visible to the test. */
-function memoryStore(rooms: Record<string, RoomRow[]>, terms: string[] = []) {
-  const fixtures = new Map<string, ThreadFixture>();
-  const checks = new Map<string, { verdict: string; reason: string; reopened: string[] }>();
-  const unseen: string[] = [];
-  const store: ReplayStore = {
-    roomsOfThread: async (t) => rooms[t] ?? [],
-    termsOf: async () => terms,
-    saveFixture: async (i) => void fixtures.set(i.name, i.fixture),
-    fixtures: async () => [...fixtures].map(([name, fixture]) => ({ name, fixture })),
-    checkedRun: async (r) => checks.has(r) && checks.get(r)?.verdict !== 'error',
-    unreplayed: async () => unseen,
-    shippedAt: async () => SHIPPED_AT,
-    nextShippedAfter: async () => null,
-    saveCheck: async (i) =>
-      void checks.set(i.runId, {
-        verdict: i.report.verdict,
-        reason: i.report.reason,
-        reopened: i.reopened,
-      }),
-  };
-  return { store, fixtures, checks, unseen };
-}
-
-const readPlanted = async (): Promise<ThreadRow[]> => SYNTHETIC_ROWS;
-const good = async () => ({
-  ok: true as const,
-  text: 'Your account is unlocked; try signing in again.',
-});
-const wordy = async () => ({
-  ok: true as const,
-  text: `${'Here is a long account of what I looked at and why. '.repeat(30)}Open /home/dev/app/logs to see it.`,
-});
-
-function run(
-  deps: Partial<ReplayDeps> & { store: ReplayStore },
-  paths: Record<string, string[]> = {
-    'issue-a': [ROOM_FILE],
-    'issue-b': ['packages/web-v2/src/app.tsx'],
-  },
-) {
-  const reopened: string[] = [];
-  const whats: string[] = [];
-  const modelCalls: string[] = [];
-  const model = deps.model ?? good;
-  return replayOnShip(
-    { projectId: 'project-1', runId: 'run-1', version: '1.2.3', issueIds: Object.keys(paths) },
-    {
-      read: readPlanted,
-      threads: THREADS,
-      rooms: async () => [],
-      pathsOf: async () => new Map(Object.entries(paths)),
-      reopen: async ({ issueId, what }) => {
-        reopened.push(issueId);
-        whats.push(what);
-        return 'reopened';
-      },
-      ownerIssue: async (_project, seq) => `owner-${seq}`,
-      ...deps,
-      model: async (req) => {
-        modelCalls.push(req.user);
-        return model(req);
-      },
-    },
-  ).then((outcome) => ({ outcome, reopened, whats, modelCalls }));
-}
 
 describe('core exports the configured threads into its own storage', () => {
   it('writes a masked fixture per thread; no planted secret, address or thread id is in what it keeps', async () => {
@@ -214,8 +144,15 @@ describe('the release replay runs as core’s own step on a shipped release', ()
     expect(out.reopened).toEqual([]);
   });
 
-  it('planted red: a reply that breaks a rule fails the run, naming thread and rule, and reopens only the issue that touched the room agent', async () => {
-    const { store, checks } = memoryStore(both);
+  it('planted red: a reply that breaks a rule fails the run, naming thread and rule, and reopens only the issue that touched the room agent once the same thread and rule are on the previous replay too', async () => {
+    const first = memoryStore(both);
+    const once = await run({ store: first.store, model: wordy });
+    expect(once.outcome?.report.verdict).toBe('fail');
+    // a first sighting is a warning in the report and reopens nothing
+    expect(once.reopened).toEqual([]);
+    expect(first.checks.get('run-1')?.reopened).toEqual([]);
+    expect(first.checks.get('run-1')?.reason).toContain('warning only, first sighting');
+    const { store, checks } = memoryStore(both, [], first.saved[0] ?? null);
     const out = await run({ store, model: wordy });
     expect(out.outcome?.report.verdict).toBe('fail');
     const reason = checks.get('run-1')?.reason ?? '';
@@ -254,7 +191,9 @@ describe('the release replay runs as core’s own step on a shipped release', ()
   });
 
   it('a redelivery of the same ship runs and reopens nothing twice', async () => {
-    const { store } = memoryStore(both);
+    const earlier = memoryStore(both);
+    await run({ store: earlier.store, model: wordy });
+    const { store } = memoryStore(both, [], earlier.saved[0] ?? null);
     const first = await run({ store, model: wordy });
     const again = await run({ store, model: wordy });
     expect(first.reopened).toEqual(['issue-a']);
@@ -268,38 +207,16 @@ describe('the release replay runs as core’s own step on a shipped release', ()
 // replies per user room against the owner's computational rules (length is none), and names the room and the rule of each breach.
 describe('the release replay counts the real replies against the owner’s computational rules (ISS-1534)', () => {
   const both = { 'planted-thread-id-1': [ROOM], 'planted-thread-id-2': [ROOM] };
-  const room = (o: Partial<RoomReplyMetrics>): RoomReplyMetrics => ({
-    room: 'room-a',
-    replies: 20,
-    medianLength: 150,
-    p90Length: 300,
-    overLong: 0,
-    shareOverLong: 0,
-    screenAnswers: 0,
-    screenAnswersWithImage: 0,
-    flowAnswers: 0,
-    flowAnswersWithImage: 0,
-    maxPostsPerMessage: 0,
-    images: 0,
-    maxBurst: 1,
-    hedged: 0,
-    ledgered: 0,
-    overBudget: 0,
-    correctionPosts: 0,
-    askOverLimit: 0,
-    askWithoutRecommendation: 0,
-    escalationPosts: 0,
-    placePosts: 0,
-    coordinationPosts: 0,
-    uninvestigatedOutcomes: 0,
-    unpostedTells: 0,
-    editedTells: 0,
-    lateEdits: 0,
-    ...o,
-  });
+  /** The previous replay of the project: room-b broke the internal-text rule on it too. */
+  const PREV_LEDGER_B: PreviousReplay = {
+    version: '1.2.2',
+    findings: [],
+    barBreaches: [{ room: 'room-b', rule: 'ledger_text' }],
+  };
+  const room = roomMetrics;
 
   it('planted red: a room with an internal-text reply is named by room and rule on a pass, the verdict stays the check’s and only the rule’s owner is reopened', async () => {
-    const { store, checks } = memoryStore(both);
+    const { store, checks } = memoryStore(both, [], PREV_LEDGER_B);
     const out = await run({
       store,
       rooms: async () => [room({}), room({ room: 'room-b', ledgered: 1 })],
@@ -416,6 +333,15 @@ describe('a release replay judges only the replies made on the build it names (I
   /** The replies table as the clock sees it: a breach is a reply made at `at`, counted only inside the window. */
   const repliesAt = (at: Date, o: Partial<RoomReplyMetrics>) => async (since: Date, until: Date) =>
     at >= since && at < until ? [{ ...zero, ...o }] : [{ ...zero }];
+  /** The project's previous replay: this room broke the same three rules on it. */
+  const PREV_POST: PreviousReplay = {
+    version: '1.2.2',
+    findings: [],
+    barBreaches: ['ledger_text', 'burst', 'no_investigation'].map((rule) => ({
+      room: zero.room,
+      rule,
+    })),
+  };
 
   it('planted red: a breach made before the deploy is not in the reason and reopens nothing (red on the 7-day window)', async () => {
     const { store, checks } = memoryStore(both);
@@ -432,7 +358,7 @@ describe('a release replay judges only the replies made on the build it names (I
   });
 
   it('planted red: a breach made after the deploy reopens the issue that owns its rule with the breach attached, never the carried issue', async () => {
-    const { store } = memoryStore(both);
+    const { store } = memoryStore(both, [], PREV_POST);
     const out = await run({
       store,
       now: () => new Date('2026-12-05T12:00:00Z'),
@@ -473,7 +399,9 @@ describe('a release replay judges only the replies made on the build it names (I
   });
 
   it('a failed check never carries the room bars in the reason it sends the carried issue back with', async () => {
-    const { store } = memoryStore(both);
+    const first = memoryStore(both);
+    await run({ store: first.store, model: wordy });
+    const { store } = memoryStore(both, [], first.saved[0] ?? null);
     const out = await run({
       store,
       model: wordy,

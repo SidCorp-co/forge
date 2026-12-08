@@ -91,9 +91,18 @@ const wordy = async () => ({
 });
 
 describe('a failed replay sends the release’s room-agent issues back, and keeps its conclusion', () => {
-  it('reopens the issue that touched the room agent, not the one that did not, and keeps fail on the run', async () => {
+  it('a first fail only warns; the same thread and rule failing again reopens the issue that touched the room agent, not the one that did not, and keeps fail on the run', async () => {
     const touched = await landed([ROOM_FILE]);
     const other = await landed(['packages/web-v2/src/app.tsx']);
+    const firstRun = randomUUID();
+    const first = await replayOnShip(
+      { projectId: w.projectId, runId: firstRun, version: '9.9.8', issueIds: [touched, other] },
+      { store: storeWith([planted()]), model: wordy, threads: THREADS },
+    );
+    expect(first?.report.verdict).toBe('fail');
+    expect(first?.reopened).toEqual([]);
+    expect(await statusOf(touched)).toBe('awaiting_release');
+    expect((await replayCheckOfRun(firstRun))?.reason).toContain('warning only, first sighting');
     const runId = randomUUID();
     const out = await replayOnShip(
       { projectId: w.projectId, runId, version: '9.9.9', issueIds: [touched, other] },
