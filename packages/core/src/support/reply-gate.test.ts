@@ -125,6 +125,7 @@ describe('the screen-claim rule reads a claim about a screen, not a word that sp
     'Chị vào trang cài đặt rồi thực hiện từng bước ạ.', // i18n-allow: planted false positive "thực hiện"
     'Trong trường hợp thay giá trị, giá hiển thị theo bảng giá.', // i18n-allow: planted false positive "trường hợp"
     'Mục hiện có trong danh sách sẽ được giữ nguyên.', // i18n-allow: planted false positive "hiện có"
+    'Trường dữ liệu cũng đã hoàn thiện.', // i18n-allow: planted false positive, "hoàn thiện" holds "hiện" inside a word
   ])('is not named for: %s', (text) => {
     expect(claimed(text)).toBe(false);
   });

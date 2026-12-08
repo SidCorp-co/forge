@@ -249,7 +249,7 @@ const SCREEN_THING_EN =
  */
 const SCREEN_CLAIMS: readonly RegExp[] = [
   new RegExp(
-    `${START}${SCREEN_THING_VI}\\s+(?:(?!(?<![\\p{L}])(?:để|nhằm)\\s)[^.!?\\n]){0,80}?(?:(?<!thực\\s+)hiện(?!\\s+(?:có|tại|nay|giờ|thời))|hiển\\s+thị|xuất\\s+hiện|bị\\s+ẩn|ẩn\\s+đi|đang\\s+ẩn|nằm\\s+(?:ở|trong|dưới|trên))(?![\\p{L}\\p{N}_])`, // i18n-allow: the Vietnamese phrasing being recorded
+    `${START}${SCREEN_THING_VI}\\s+(?:(?!(?<![\\p{L}])(?:để|nhằm)\\s)[^.!?\\n]){0,80}?(?:(?<![\\p{L}])(?<!thực\\s+)hiện(?!\\s+(?:có|tại|nay|giờ|thời))|hiển\\s+thị|xuất\\s+hiện|bị\\s+ẩn|ẩn\\s+đi|đang\\s+ẩn|nằm\\s+(?:ở|trong|dưới|trên))(?![\\p{L}\\p{N}_])`, // i18n-allow: the Vietnamese phrasing being recorded
     'iu',
   ),
   new RegExp(`${START}(?:sẽ\\s+)?thấy\\s+(?:ngay\\s+)?${SCREEN_THING_VI}(?![\\p{L}\\p{N}_])`, 'iu'), // i18n-allow: the Vietnamese phrasing being recorded
