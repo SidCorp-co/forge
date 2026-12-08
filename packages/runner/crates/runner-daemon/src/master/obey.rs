@@ -340,7 +340,7 @@ async fn end_for_replacement(
     let (masters, project_id, slug) = (t.masters(), t.project_id(), t.slug());
     let name = &t.seen.pane_name;
     match (reason, t.seen.adopted.as_ref()) {
-        ("outdated" | "pass_ended", _) => {
+        ("outdated" | "pass_ended" | "mcp_disconnected", _) => {
             if let Err(e) = resident::kill(name).await {
                 if masters.note_outdated(project_id, Some(format!("unkillable: {because}"))) {
                     tracing::error!(

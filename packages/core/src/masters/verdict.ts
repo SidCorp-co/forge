@@ -7,6 +7,7 @@ import {
 } from '@forge/contracts/master-verdict';
 import { type Said, say, sayEn, verbatim } from '@forge/contracts/said';
 import { subagentOver } from '../devices/index.js';
+import { mcpLostVerdict } from './mcp-lost.js';
 import { retryOwed } from './nudge-retry.js';
 import { retireBecause } from './retire-because.js';
 
@@ -76,6 +77,8 @@ export interface MasterRecord {
   /** The runner's `exclusive` mark: a box reserved for work that declares what it needs takes no master (ISS-1494). */
   exclusive: boolean;
   passOpen: boolean;
+  /** A pane of an earlier session already lost its forge server and was ended for it: a second loss is not restarted again (ISS-1689). */
+  mcpRestarted?: boolean;
   /** The tier a pass on the work read this sweep runs on; `large` where the caller names none. */
   model?: MasterPassModel;
   archivedAt: string | null;
@@ -525,6 +528,8 @@ function judgeMaster(facts: MasterJudged, record: MasterRecord): MasterVerdict {
   ) {
     return { act: 'retire', ...because(retireBecause(facts)) };
   }
+  const lost = mcpLostVerdict(facts, record.mcpRestarted === true, model, passAsked(facts));
+  if (lost) return lost;
   const dead = deadOnArrival(facts, model);
   if (dead) return dead;
   const outdated = outdatedHold(facts);

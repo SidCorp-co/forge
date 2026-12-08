@@ -26,7 +26,7 @@ export async function noteMasterHealth(args: {
   projectId: string;
   masterId: string | null;
   facts: Pick<MasterFacts, 'pane' | 'restarting' | 'standing' | 'terminal' | 'mcpLost'>;
-  record: Pick<MasterRecord, 'runnerStatus' | 'exclusive' | 'archivedAt'>;
+  record: Pick<MasterRecord, 'runnerStatus' | 'exclusive' | 'archivedAt' | 'mcpRestarted'>;
   now?: Date;
 }): Promise<void> {
   const { deviceId, projectId, masterId, facts, record } = args;
@@ -57,9 +57,11 @@ export async function noteMasterHealth(args: {
       detail: facts.mcpLost.detail,
       ...(args.now ? { now: args.now } : {}),
     });
-    // a dropped server does not wait out a grace: it never comes back inside that pane
-    await tellStandingMasterFailures(args.now);
-  } else {
+    // the first loss is restarted by the verdict and told to nobody; the owner is told once, when the
+    // replacement lost its server too (ISS-1689)
+    if (record.mcpRestarted) await tellStandingMasterFailures(args.now);
+  } else if (facts.pane === 'alive') {
+    // the row stands through the restart, so the replacement's loss reads as a second one
     await clearMasterFailures({ ...key, kind: 'mcp_disconnected' });
   }
 }

@@ -202,24 +202,39 @@ describe('ISS-1639: two sweeps racing on one failure tell the owner once', () =>
   });
 });
 
-describe('ISS-1639: a master whose forge server dropped is detected and its owner told once', () => {
-  it('opens the failure at the verdict that carries the tool error, tells at once, once, and clears with the pane that no longer has it', async () => {
+describe('ISS-1689: a master whose forge server dropped is restarted once and its owner told once', () => {
+  it('replaces the pane at the first loss without telling, and tells once when the replacement lost it too', async () => {
     await seedLandedWorld();
     const b = await box();
     await declare(b, world.projectId);
     const lost = { mcpLost: { detail: 'MCP server "forge" is not connected', agoMs: 4000 } };
 
-    await verdict(b, lost);
-    await verdict(b, lost);
+    const first = await verdict(b, lost);
+    expect(first.verdict).toMatchObject({ act: 'replace', reason: 'mcp_disconnected' });
     const [row] = await failures(world.projectId);
     expect(row?.kind).toBe('mcp_disconnected');
-    expect(row?.told_at).not.toBeNull();
+    expect(row?.told_at).toBeNull();
+    expect(await openNotices(world.projectId)).toEqual([]);
+
+    // the replacement is another session: the row names the one that was ended
+    const [ended] = await rows<{ id: string }>(
+      sql`INSERT INTO agent_sessions (kind, status, project_id, device_id, pipeline_run_id)
+          SELECT 'chat', 'completed', project_id, device_id, pipeline_run_id FROM agent_sessions
+           WHERE project_id = ${world.projectId}::uuid AND kind = 'master' LIMIT 1 RETURNING id`,
+    );
+    await db.execute(
+      sql`UPDATE master_failures SET session_id = ${ended?.id}::uuid WHERE project_id = ${world.projectId}::uuid`,
+    );
+    const second = await verdict(b, lost);
+    expect(second.verdict).toMatchObject({ act: 'leave', reason: 'mcp_disconnected' });
+    await verdict(b, lost);
     expect(await failures(world.projectId)).toHaveLength(1);
+    expect((await failures(world.projectId))[0]?.told_at).not.toBeNull();
     expect(await openNotices(world.projectId)).toEqual([
       expect.stringContaining('lost its Forge connection'),
     ]);
 
-    // the next pane carries a connected server: nothing is read of it
+    // a pane that carries a connected server clears it
     await verdict(b);
     expect((await failures(world.projectId))[0]?.cleared_at).not.toBeNull();
     expect(await openNotices(world.projectId)).toEqual([]);

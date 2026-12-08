@@ -37,6 +37,7 @@ import {
   ensureMasterSession,
   setMaxJobPanes,
   setMaxSubagents,
+  standingFailureSession,
 } from '../devices/index.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { isExclusive } from '../runners/index.js';
@@ -361,6 +362,17 @@ export async function judgeMaster(args: {
       ),
     )
     .limit(1);
+  const lostBefore =
+    master && args.facts.mcpLost
+      ? await standingFailureSession({
+          projectId: args.projectId,
+          deviceId: args.deviceId,
+          kind: 'mcp_disconnected',
+        })
+      : null;
+  // a loss standing from an earlier session means that pane was already ended for it (ISS-1689)
+  const mcpRestarted =
+    !!lostBefore?.stands && !!lostBefore.sessionId && lostBefore.sessionId !== master?.id;
   const passOpen = master ? (await readOpenPass(db, master.id)) !== null : false;
   // one reading of the project for the whole verdict: the releases the acts and the live checks are
   // read from, and every other fact two owed reads share, are each one statement under the memo
@@ -381,6 +393,7 @@ export async function judgeMaster(args: {
     runnerStatus: runner.status,
     exclusive: isExclusive(runner.capabilities),
     passOpen,
+    mcpRestarted,
     model: work.model,
     archivedAt: runner.archivedAt?.toISOString() ?? null,
   });
@@ -407,6 +420,7 @@ export async function judgeMaster(args: {
       runnerStatus: runner.status,
       exclusive: isExclusive(runner.capabilities),
       archivedAt: runner.archivedAt?.toISOString() ?? null,
+      mcpRestarted,
     },
   });
   return { verdict, work: toType };

@@ -3043,6 +3043,12 @@ export const SAID = {
 	"masters.verdict.deafReplace": {
 		en: "its pane holds a replaced session's capability: every declaration refused",
 	},
+	"masters.verdict.mcpLostReplace": {
+		en: "its pane's forge server is not connected and never reconnects inside that pane: ended and placed again, once",
+	},
+	"masters.verdict.mcpLostAgain": {
+		en: "its replacement pane's forge server is not connected either: left standing for a person",
+	},
 	"masters.verdict.nudgeNothingOwed": { en: "nothing is owed a pass" },
 	"masters.verdict.nudgeNever": {
 		en: "it has not been nudged about this work",

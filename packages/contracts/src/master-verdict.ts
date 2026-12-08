@@ -238,6 +238,7 @@ export const MASTER_LEAVE_REASONS = [
 	"stood_down",
 	"deaf",
 	"dead_on_arrival",
+	"mcp_disconnected",
 ] as const;
 export type MasterLeaveReason = (typeof MASTER_LEAVE_REASONS)[number];
 
@@ -247,6 +248,7 @@ export const MASTER_REPLACE_REASONS = [
 	"outdated",
 	"dead_on_arrival",
 	"pass_ended",
+	"mcp_disconnected",
 ] as const;
 export type MasterReplaceReason = (typeof MASTER_REPLACE_REASONS)[number];
 

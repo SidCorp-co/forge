@@ -17,6 +17,7 @@ export {
   clearMasterFailures,
   masterFailureStands,
   openMasterFailure,
+  standingFailureSession,
   tellMasterFailure,
   tellStandingMasterFailures,
 } from './master-failures.js';

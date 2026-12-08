@@ -71,7 +71,7 @@ export async function openMasterFailure(args: {
       VALUES (${args.projectId}, ${args.deviceId}, ${args.sessionId}, ${args.kind}, ${args.detail},
               ${now}::timestamptz, ${args.told ? now : null}::timestamptz)
       ON CONFLICT (project_id, device_id, kind) WHERE cleared_at IS NULL
-      DO UPDATE SET detail = EXCLUDED.detail, session_id = COALESCE(EXCLUDED.session_id, master_failures.session_id)
+      DO UPDATE SET detail = EXCLUDED.detail, session_id = COALESCE(master_failures.session_id, EXCLUDED.session_id)
       RETURNING id, project_id, device_id, kind, detail, detected_at, told_at`),
   );
   if (!row) throw new Error('openMasterFailure: the upsert returned no row');
@@ -111,6 +111,22 @@ export async function masterFailureStands(args: {
   return found.length > 0;
 }
 
+/** The session a standing failure of `kind` was first read on, or null where none stands (or it names none). */
+export async function standingFailureSession(args: {
+  projectId: string;
+  deviceId: string;
+  kind: MasterFailureKind;
+}): Promise<{ stands: boolean; sessionId: string | null }> {
+  const [found] = rowsOf<{ session_id: string | null }>(
+    await db.execute(sql`
+      SELECT session_id FROM master_failures
+       WHERE project_id = ${args.projectId} AND device_id = ${args.deviceId}
+         AND kind = ${args.kind} AND cleared_at IS NULL
+       LIMIT 1`),
+  );
+  return { stands: found !== undefined, sessionId: found?.session_id ?? null };
+}
+
 const WORDS: Record<
   MasterFailureKind,
   (who: { project: string; box: string }) => { title: string; summary: string; nextStep: string }
@@ -123,7 +139,7 @@ const WORDS: Record<
   mcp_disconnected: ({ project, box }) => ({
     title: `The master of ${project} lost its Forge connection`,
     summary: `The master on ${box} can no longer reach Forge from its pane, so its calls fail and it cannot act. A dropped connection does not come back inside the same pane.`,
-    nextStep: `End the master's pane on ${box} so a fresh one is placed with the connection.`,
+    nextStep: `Core ended that pane once and its replacement lost the connection too: check Forge's reach from ${box}, then end the pane with \`forge-runner master kill\`.`,
   }),
   login_expired: ({ project, box }) => ({
     title: `The master of ${project} is signed out`,
