@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.989] - 2026-12-08
+
+Room agent replies stay in user terms, without release, wait or count talk
+
+### Fixed
+
+- **A release replay reopens a reply-rule breach only when the same room and rule also broke on the previous replay.** A first breach is a warning in the replay report and reopens nothing.
+
 ## [0.4.0-dev.988] - 2026-12-08
 
 A project's builder cap is a setting; idle slots and urgent work are lent runs
