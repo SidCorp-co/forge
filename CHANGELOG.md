@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.984] - 2026-12-08
+
+Room agent replies stay in user terms; release replay counts reply-card-only changes
+
+### Fixed
+
+- **The base is green again.** Three master verdict lines fit the copy budget, the release hold reads the issues face, the reply-rule test names its ninth rule, and the published contracts match the code.
+- **A release replay now counts a change to the room agent's reply card, and a one-post-per-message or hand-over breach reopens its owner.** Before, the card alone counted as no room-agent change, and those rules reopened no issue.
+
 ## [0.4.0-dev.983] - 2026-12-08
 
 Room agent stops describing screens it has not looked at
