@@ -9,6 +9,26 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.972] - 2026-12-08
+
+Room agents: one voicing session per room, honest how-to steps, retired rollback
+
+### Added
+
+- **A room can be voiced by one session Forge keeps alive.** A binding's `roomSession` names its projects; the kernel holds only the secret scrub, masters never post there, and a down or silent session is restarted.
+
+### Changed
+
+- **A master's fixed load is now measured on every pass.** The pass's cost row keeps what its first model call read in, and the owner's daily line counts passes that opened over 40k tokens.
+
+### Fixed
+
+- **A master outside any job or run can now read the project's environment variables.** It asks as itself with the project; the variable's protection and the environment's tier decide, and the read is recorded. No live master is refused.
+
+### Removed
+
+- **A project can no longer declare how a release is undone.** A write naming `rollback` is refused ROLLBACK_RETIRED, the setting is gone from the screen, and stored documents lose the key. A broken deploy is repaired forward.
+
 ## [0.4.0-dev.971] - 2026-12-08
 
 Product debt on project status; room agents file feedback and say what they cannot do

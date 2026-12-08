@@ -1,1 +1,0 @@
-**A room can be voiced by one session Forge keeps alive.** A binding's `roomSession` names its projects; the kernel holds only the secret scrub, masters never post there, and a down or silent session is restarted.
