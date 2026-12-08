@@ -362,7 +362,8 @@ export function deafVerdict(facts: MasterJudged, model: MasterPassModel = 'large
 
 /**
  * Whether the master is owed a nudge now. A changed digest waits for the open pass to close; a
- * limited master is asked again every refresh window whatever its pane says; the same work is asked
+ * limited master is asked again every refresh window whatever its pane says, but holds at most one
+ * nudge queued behind its refusal (ISS-1688); the same work is asked
  * again only once the window has passed and the last nudge started no turn, a bounded number of times.
  */
 export function nudgeDue(facts: MasterJudged, passOpen: boolean): { due: boolean; because: Said } {
@@ -372,6 +373,11 @@ export function nudgeDue(facts: MasterJudged, passOpen: boolean): { due: boolean
   if (!passAsked(facts)) return due(false, say('masters.verdict.nudgeNothingOwed'));
   if (last === null) return due(true, say('masters.verdict.nudgeNever'));
   if (limitHeld(facts.limit)) {
+    // a nudge typed after the refusal is queued behind the pane's capped turn and delivered when it lifts:
+    // a second one would only be read again beside it (ISS-1688)
+    if (facts.limit.refusal && last.agoSeconds * 1000 < facts.limit.refusal.agoMs) {
+      return due(false, say('masters.verdict.nudgeLimitQueued'));
+    }
     return windowPassed
       ? due(true, say('masters.verdict.nudgeLimitPassed'))
       : due(false, say('masters.verdict.nudgeLimitInside'));

@@ -3050,6 +3050,9 @@ export const SAID = {
 	"masters.verdict.nudgeLimitPassed": {
 		en: "it sits behind its account limit and the refresh window has passed",
 	},
+	"masters.verdict.nudgeLimitQueued": {
+		en: "it sits behind its account limit and one nudge is already queued for it",
+	},
 	"masters.verdict.nudgeLimitInside": {
 		en: "it sits behind its account limit and was asked inside the window",
 	},

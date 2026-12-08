@@ -41,6 +41,7 @@ import {
 import { lockXact } from '../lib/advisory-lock.js';
 import { isExclusive } from '../runners/index.js';
 import { noteMasterHealth } from './health.js';
+import { limitNudge } from './limit-nudge.js';
 import { readMasterWork } from './owed.js';
 import { passEnd } from './pass-end.js';
 import { openPassOf, PASS_COLUMNS, readClosedPass, readOpenPass, storedOutdated } from './read.js';
@@ -371,6 +372,10 @@ export async function judgeMaster(args: {
       args.facts.nudge.since === 'no_turn' || limitHeld(args.facts.limit),
     ),
   );
+  // a nudge queued behind a capped pane is read when the cap lifts: it names where to read what is owed, not the work as of now (ISS-1688)
+  const toType = limitHeld(args.facts.limit)
+    ? { ...work, nudge: limitNudge(args.projectId) }
+    : work;
   const facts = judged(args.facts, { ...work, waits, added, heldSeconds });
   const judgedVerdict = masterVerdict(facts, {
     runnerStatus: runner.status,
@@ -381,7 +386,7 @@ export async function judgeMaster(args: {
   });
   // an empty delta is no line to type: a nudge with nothing to say starts no turn (ISS-1632)
   const verdict =
-    judgedVerdict.act === 'keep' && judgedVerdict.nudge && work.nudge === ''
+    judgedVerdict.act === 'keep' && judgedVerdict.nudge && toType.nudge === ''
       ? { ...judgedVerdict, nudge: false }
       : judgedVerdict;
   if (master && verdict.act === 'keep') {
@@ -404,7 +409,7 @@ export async function judgeMaster(args: {
       archivedAt: runner.archivedAt?.toISOString() ?? null,
     },
   });
-  return { verdict, work };
+  return { verdict, work: toType };
 }
 
 /**
