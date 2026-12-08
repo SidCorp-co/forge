@@ -506,11 +506,11 @@ describe('a builder limit on the project document', () => {
     expect(medium.status, detail(medium)).toBe(200);
     expect((await close(first, 'capBox')).status).toBe(200);
   });
-  it('lends a critical declaration past a slot a judge holds, the cap counting builders only (ISS-1662)', async () => {
+  it('holds no steward or judge run against the builder cap or its share, and admits a high builder while none runs (ISS-1662)', async () => {
     await setLimit({ max: 1, urgentOnly: true });
     await db.execute(sql`UPDATE devices SET box_health = ${JSON.stringify(healthy())}::jsonb,
                    box_health_at = now() WHERE id = ${capBox}`);
-    // the box gives the project 2 slots: two judges hold both, and no builder runs
+    // two judges hold both of the project's slots, and no builder runs
     const judges: string[] = [];
     for (let n = 0; n < 2; n += 1) {
       const judge = await say('capBox', 'POST', '/api/devices/me/run-sessions', {
@@ -523,11 +523,27 @@ describe('a builder limit on the project document', () => {
       expect(judge.status, detail(judge)).toBe(200);
       judges.push((judge.json as Doc).sessionId);
     }
-    // every slot is held by a non-builder: a critical declaration is lent one, a medium is not
-    const critical = await preflight('capBox', e, 'ISS-4');
-    expect(critical.status, detail(critical)).toBe(200);
-    expect((critical.json as Doc).lent).toContain('lent one run past');
-    expect(codes(await preflight('capBox', e, 'ISS-1'))).toEqual(['RUN_SLOT_UNAVAILABLE']);
+    // another judge over a medium issue and a steward job are admitted: the builder setting holds neither
+    const medium = await say('capBox', 'POST', '/api/devices/me/run-sessions/preflight', {
+      projectId: e,
+      issueKeys: ['ISS-1'],
+      role: 'qa',
+    });
+    expect(medium.status, detail(medium)).toBe(200);
+    const { refuseRunWithoutSlot } = await import('../../src/devices/run-slots-read.js');
+    await expect(
+      refuseRunWithoutSlot({ deviceId: capBox, projectId: e, yieldToQueued: true }),
+    ).resolves.toBeNull();
+    // a high builder is admitted while no builder runs; a medium one is refused by the mode, naming it
+    const high = await say('capBox', 'POST', '/api/devices/me/run-sessions/preflight', {
+      projectId: e,
+      issueKeys: ['ISS-4'],
+      role: 'forge:runner',
+    });
+    expect(high.status, detail(high)).toBe(200);
+    const lowBuilder = await preflight('capBox', e, 'ISS-1');
+    expect(codes(lowBuilder)).toEqual(['RUN_SLOT_UNAVAILABLE']);
+    expect(detail(lowBuilder)).toContain('delivery.builders.urgentOnly');
     for (const j of judges) expect((await close(j, 'capBox')).status).toBe(200);
     await setLimit(undefined);
   });

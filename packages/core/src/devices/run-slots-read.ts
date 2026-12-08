@@ -66,7 +66,7 @@ export interface ProjectSlots {
   /** Its admissible issues nobody has started. */
   waiting: number;
   urgent: boolean;
-  /** The project's own builder limit (`delivery.builders`, ISS-1662): its lends are off while set. */
+  /** The project's own builder limit (`delivery.builders`, ISS-1662): it caps builder runs only; steward and judge runs are held by neither it nor its share. */
   builderLimit: BuilderLimit | null;
 }
 
@@ -188,8 +188,9 @@ export async function readBoxSlots(
     ),
   );
   const lentAll = lendIdleSlots(shares, capacity ?? 0);
-  // a project with a builder limit is lent no idle slot (ISS-1662)
-  const lentTo = (id: string) => (limits.get(id) ? 0 : (lentAll.get(id) ?? 0));
+  // a builder limit caps builder runs at the door (`refuseRunWithoutSlot`, `builderLimitRefusal`), so idle
+  // slots are lent as to any project: switching them off would starve its steward and judge runs (ISS-1662)
+  const lentTo = (id: string) => lentAll.get(id) ?? 0;
   return {
     capacity,
     projects: demands.map((d) => ({
@@ -439,11 +440,17 @@ export async function refuseRunWithoutSlot(args: {
   let lent: string | null = null;
   // the project's own builder limit holds a declaration over issues first; a steward job names none (ISS-1662)
   const judges = args.role !== undefined && judgesOnly(args.role);
-  if (mine.builderLimit && args.issueSeqs && !judges) {
+  const limited = mine.builderLimit !== null;
+  const builder = args.issueSeqs !== undefined && !judges;
+  // under a limit the share is a builders' share: a steward, release or judge run neither counts against it
+  // nor is refused by it (ISS-1662), so only builder runs are read and compared below
+  let inUse = mine.inUse;
+  if (mine.builderLimit && builder && args.issueSeqs) {
     const [runs, declared] = await Promise.all([
       builderRunsOf(args.tx ?? db, args.deviceId, args.projectId),
       declaredIssues(args.tx ?? db, args.projectId, args.issueSeqs),
     ]);
+    inUse = runs;
     const why = builderLimitRefusal(mine.builderLimit, {
       runs,
       issues: declared,
@@ -459,11 +466,17 @@ export async function refuseRunWithoutSlot(args: {
       throw refusal;
     }
   }
-  if (mine.inUse >= mine.slots) {
-    // a builder limit that admitted this declaration already bounds the builders; the slot in use may be
-    // a steward, release or judge job (no builder), so the critical-or-high lend still applies
+  if (limited && !builder) {
+    // no builder: neither the limit nor its share governs it
+  } else if (inUse >= mine.slots) {
     const lend = args.issueSeqs
-      ? await lendNow(args.tx ?? db, args.deviceId, args.projectId, mine, args.issueSeqs)
+      ? await lendNow(
+          args.tx ?? db,
+          args.deviceId,
+          args.projectId,
+          { ...mine, inUse },
+          args.issueSeqs,
+        )
       : null;
     if (!lend?.lent) throw slotRefusal(args.projectId, box, mine, lend);
     lent = lend.why;
