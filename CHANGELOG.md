@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.982] - 2026-12-08
+
+Room assistant replies keep to user terms, without versions, waits or counts
+
+### Fixed
+
+- **The room agent's guide and edit card now agree.** A reply edits its last post within ten minutes to correct or complete it; a new fact is a new post, since an edit notifies nobody.
+
 ## [0.4.0-dev.981] - 2026-12-08
 
 Room agents answer from the roster, return master answers to their thread, and post once
