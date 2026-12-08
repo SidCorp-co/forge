@@ -191,6 +191,7 @@ describe('the per-room reply figures are counted in the database (ISS-1534)', ()
       'ask_recommendation',
       'escalation_post',
       'unreachable_place',
+      'post_per_message',
     ]);
     // length is read and never a rule: two replies over 600 characters, and neither is named
     expect(barBreaches(rooms).map((b) => b.rule)).not.toContain('over_long');

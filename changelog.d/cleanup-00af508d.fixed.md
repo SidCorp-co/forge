@@ -1,0 +1,1 @@
+**The base is green again.** Three master verdict lines fit the copy budget, the release hold reads the issues face, the reply-rule test names its ninth rule, and the published contracts match the code.

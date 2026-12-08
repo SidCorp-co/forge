@@ -3044,10 +3044,10 @@ export const SAID = {
 		en: "its pane holds a replaced session's capability: every declaration refused",
 	},
 	"masters.verdict.mcpLostReplace": {
-		en: "its pane's forge server is not connected and never reconnects inside that pane: ended and placed again, once",
+		en: "its pane's forge server stays disconnected: ended and placed again once",
 	},
 	"masters.verdict.mcpLostAgain": {
-		en: "its replacement pane's forge server is not connected either: left standing for a person",
+		en: "its replacement pane's forge server is disconnected too: left for a person",
 	},
 	"masters.verdict.nudgeNothingOwed": { en: "nothing is owed a pass" },
 	"masters.verdict.nudgeNever": {
@@ -3057,7 +3057,7 @@ export const SAID = {
 		en: "it sits behind its account limit and the refresh window has passed",
 	},
 	"masters.verdict.nudgeLimitQueued": {
-		en: "it sits behind its account limit and one nudge is already queued for it",
+		en: "it sits behind its account limit; one nudge is queued",
 	},
 	"masters.verdict.nudgeLimitInside": {
 		en: "it sits behind its account limit and was asked inside the window",

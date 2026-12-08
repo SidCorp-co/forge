@@ -9,7 +9,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { agentQuestions } from '../db/schema-questions.js';
 import { releaseHolds } from '../db/schema-release-ledger.js';
-import { liveUnmetFault } from '../issues/close-live-unmet.js';
+import { liveUnmetFault } from '../issues/index.js';
 import {
   clearReleaseHolds,
   RELEASE_UNCLOSED_QUESTION,
