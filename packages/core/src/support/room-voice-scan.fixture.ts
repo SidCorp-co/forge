@@ -35,6 +35,58 @@ export interface Allowed {
 
 export const ALLOWED: readonly Allowed[] = [
   {
+    file: 'support/master-ask-act.ts',
+    reason:
+      'the door a room session asks its master a fact through: its refusals and its next-step note teach the session, which says only its own words in the room (ISS-1678)',
+  },
+  {
+    file: 'support/master-ask-cards.ts',
+    reason:
+      'the card of the master-ask door, read by the room session that calls it; it never reaches a room (ISS-1678)',
+  },
+  {
+    file: 'support/master-post-refusals.ts',
+    reason:
+      'the refusals of the master-posts door, read by the master that posts, never relayed (ISS-1678)',
+  },
+  {
+    file: 'support/master-post-room-session.ts',
+    reason:
+      'the master-posts door’s refusal for a room a room session voices, read by the master, never relayed (ISS-1678)',
+  },
+  {
+    file: 'support/agent-projects.ts',
+    phrase: 'ask its master and read its facts',
+    reason:
+      'the refusal of a project binding, read by the admin or agent that wrote it, never relayed (ISS-1678)',
+  },
+  {
+    file: 'support/case-act.ts',
+    phrase: 'so the master’s answer comes back to it',
+    reason: 'the case card’s teaching for the agent that opens a case, never said to a room',
+  },
+  {
+    file: 'support/room-session-watch.ts',
+    phrase: 'restarts in a row',
+    reason: 'the keep-alive notice the owner reads after failed restarts, never a room (ISS-1678)',
+  },
+  {
+    file: 'support/room-session-watch.ts',
+    phrase: 'and Forge restarts it no more until it answers',
+    reason: 'the keep-alive notice the owner reads after failed restarts, never a room (ISS-1678)',
+  },
+  {
+    file: 'support/tool-signatures.ts',
+    phrase: '(a project fact asked of its master, no case)',
+    reason: 'the tool signature the agent reads; a signature is no sentence said to a room',
+  },
+  {
+    file: 'support/room-conduct.ts',
+    phrase: 'checked by your master in a case',
+    reason:
+      'the how-to rule taught to the agent: it says what a step was seen or checked in, never that a master did it',
+  },
+  {
     phrase: 'waitOn: { role: master }',
     reason:
       'the seat name in the case door’s call, a code like an act name: the agent writes it into the call, never to a room (ISS-1587)',
