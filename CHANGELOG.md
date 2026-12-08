@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.979] - 2026-12-08
+
+Room agents answer role holders from the roster; case answers return to their thread
+
+### Fixed
+
+- **Two reds that held every release's close are cleared.** The issue undo door has its card, the watch edit card its red flag and scenario, and the owed-line read may record seen work.
+
 ## [0.4.0-dev.978] - 2026-12-08
 
 Room agents answer from the roster, return master answers to their thread
