@@ -460,10 +460,11 @@ export async function refuseRunWithoutSlot(args: {
     }
   }
   if (mine.inUse >= mine.slots) {
-    const lend =
-      args.issueSeqs && !mine.builderLimit
-        ? await lendNow(args.tx ?? db, args.deviceId, args.projectId, mine, args.issueSeqs)
-        : null;
+    // a builder limit that admitted this declaration already bounds the builders; the slot in use may be
+    // a steward, release or judge job (no builder), so the critical-or-high lend still applies
+    const lend = args.issueSeqs
+      ? await lendNow(args.tx ?? db, args.deviceId, args.projectId, mine, args.issueSeqs)
+      : null;
     if (!lend?.lent) throw slotRefusal(args.projectId, box, mine, lend);
     lent = lend.why;
   }

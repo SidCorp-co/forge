@@ -248,7 +248,7 @@ export function lendFor(ask: LendAsk): Lend {
  * or null where it is admitted. `runs` are the project's run sessions holding a slot, never a steward
  * job's or a judge's: steward, release and judge pool jobs are not builders, and a run declared as `qa` or
  * `reviewer` is held by no limit (`run-slots-read.ts:refuseRunWithoutSlot`). A limit also
- * turns both lends off, so this is the whole of what a limited project may run past its share.
+ * lets the declaration past the share only by the critical-or-high lend, so this is the whole of what a limited project may run past its share.
  */
 export function builderLimitRefusal(
   limit: BuilderLimit,
