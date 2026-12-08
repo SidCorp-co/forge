@@ -85,9 +85,9 @@
     "by": "ISS-1251"
   },
   "PATCH /api/issues/:id/watches/:watchId": {
-    "hash": "57d24de82197e480",
-    "on": "2026-12-06",
-    "by": "ISS-1638"
+    "hash": "efd6c8522341eca9",
+    "on": "2026-12-08",
+    "by": "ISS-1698"
   },
   "PATCH /api/projects/:id/requirements/:req": {
     "hash": "6a57a293abdcf5b7",
@@ -273,6 +273,11 @@
     "hash": "2ae82719507b511e",
     "on": "2026-11-23",
     "by": "ISS-1429"
+  },
+  "POST /api/issues/:id/undo": {
+    "hash": "f38e6c0aae59fdbd",
+    "on": "2026-12-08",
+    "by": "ISS-1698"
   },
   "POST /api/issues/:id/verdicts": {
     "hash": "0c864300a8d0830e",

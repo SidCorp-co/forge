@@ -163,6 +163,9 @@ async function statementsOf(fn: () => Promise<unknown>): Promise<string[]> {
 const WRITES =
   /\b(insert\s+into|update\s+"?\w+"?\s+set|delete\s+from|truncate|for\s+update|pg_advisory_(?:xact_)?lock)\b/i;
 
+/** The one write a read of the owed line makes: the digest it composed over, kept for the next nudge's delta (ISS-1632). */
+const SEEN_WORK = /\bmaster_work_seen\b/i;
+
 /** What the project's master holds, which a read must leave as it found it: its session and its passes. */
 const masterStateOf = () =>
   rows<{ id: string }>(sql`
@@ -174,7 +177,7 @@ const masterStateOf = () =>
 /**
  * The owed line a judge reads (ISS-1421): `GET masters/owed` on the credential a checkout on the
  * project's box carries, which is what a declared `--role qa` run's pane sends; the read changes
- * nothing its master holds, and the composer under it sends no write statement.
+ * nothing its master holds, and the composer under it sends no write statement but the seen-work record.
  */
 async function owedLineAsAJudge(): Promise<{ owedLine: string }> {
   const agent = await createTestUser({ kind: 'agent' });
@@ -198,7 +201,8 @@ async function owedLineAsAJudge(): Promise<{ owedLine: string }> {
   expect(await masterStateOf()).toEqual(before);
   const sent = await statementsOf(() => readMasterOwedNow(w.projectId));
   expect(sent.length).toBeGreaterThan(0);
-  expect(sent.filter((text) => WRITES.test(text))).toEqual([]);
+  // ISS-1698: the read records what it composed (master_work_seen, ISS-1632) and writes nothing else
+  expect(sent.filter((text) => WRITES.test(text) && !SEEN_WORK.test(text))).toEqual([]);
   const body = read.body as {
     device: { id: string };
     sessionId: string | null;

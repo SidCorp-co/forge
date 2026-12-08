@@ -28,6 +28,26 @@ export const ISSUE_SCENARIOS: readonly CardScenario[] = [
     teaches: [/withdraw it by its watch id/i, /scope\.kind/i],
   },
   {
+    name: 'an open watch with a pattern too wide, edited in place: ISS-1638',
+    card: 'PATCH /api/issues/:id/watches/:watchId',
+    source: 'ISS-1638 follow-up: a watch whose bad pattern was too wide, still open',
+    situation: 'An open support_actions watch has a bad pattern that would trip on prose',
+    bad: 'the watch was withdrawn and a whole new one stored to change one pattern',
+    good: 'send only the changed fields to the watch, such as a badPattern and scope.kind operation',
+    teaches: [/send only the fields to change/i, /scope a support_actions watch by `scope\.kind`/i],
+  },
+  {
+    name: 'a wrongful close taken back by the undo act: ISS-1653',
+    card: 'POST /api/issues/:id/undo',
+    source:
+      'ISS-1653: a close that did not meet its criteria had no way back but a refused transition',
+    situation:
+      'An issue was closed without its criteria met and the transition door refuses the way back',
+    bad: 'the issue was moved back through the transition door and refused',
+    good: 'send the undo act close with the reason it was wrong',
+    teaches: [/send `act` close or reopen with the `reason`/i, /the way back is this door only/i],
+  },
+  {
     name: 'a run naming the catalogued pattern its change follows',
     card: 'POST /api/issues/:id/patterns',
     source: `${USE}: 72 patterns named by runs, 1 refused`,

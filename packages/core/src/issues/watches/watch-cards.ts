@@ -69,7 +69,9 @@ export const WATCH_CARDS = {
       'Scope a support_actions watch by `scope.kind`: `operation` rows are tool calls.',
     ],
     example: { badPattern: 'internal error', scope: { kind: 'operation' } },
+    redFlag: 'Withdrawing and re-storing a whole watch to change one pattern an open watch takes.',
     family: 'issue-work',
     audience: ['run', 'master'],
+    scenarios: ['an open watch with a pattern too wide, edited in place: ISS-1638'],
   },
 } satisfies Record<string, CapabilityCardBody>;
