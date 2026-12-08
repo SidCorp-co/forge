@@ -9,3 +9,14 @@ export const CUTS_BY_MASTER_ACT = requiresByRule(
   "project.admin, which outside strict the project's master holds too (REQ-79 r6 BC-17)",
   { permission: 'project.read', param: 'projectId' },
 );
+
+/**
+ * The acts that settle a release's record after its cut (a repair to shipped, a roster correction;
+ * ISS-1681, FB-997): the same project.admin, held by the master outside strict as the cut and the
+ * record are. Each handler meets `cut-as.ts:requireReleaseActAs` before it writes.
+ */
+export const SETTLES_BY_MASTER_ACT = requiresByRule(
+  'permissions/master-acts.ts:requireMasterAct',
+  "project.admin, which outside strict the project's master holds too (REQ-79 r6 BC-17, ISS-1681)",
+  { permission: 'project.read', param: 'projectId' },
+);

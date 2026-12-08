@@ -16,7 +16,8 @@ import {
   parseDecision,
   requestApproval,
 } from './approvals.js';
-import { releaseViewerOf } from './cut-as.js';
+import { releaseViewerOf, requireReleaseActAs } from './cut-as.js';
+import { SETTLES_BY_MASTER_ACT } from './declarations.js';
 import { decideDraftApproval } from './draft-approval.js';
 import { harmBlocks, irreversibleHarmIn } from './irreversible-harm.js';
 import { nameReleaseAs } from './naming.js';
@@ -185,10 +186,11 @@ const repairBody = zValidator(
 releaseVersionRoutes.post(
   '/:projectId/releases/:version/repair',
   versionParam,
-  requiresOnParam('project.admin'),
+  SETTLES_BY_MASTER_ACT,
   repairBody,
   async (c) => {
     const { projectId, version } = c.req.valid('param');
+    await requireReleaseActAs(projectId, c.get('userId'), restActor(c).agency, 'repairing a release');
     const { reason, evidence } = c.req.valid('json');
     const done = await repairRelease({
       projectId,
@@ -355,10 +357,16 @@ const rosterCorrectionBody = zValidator(
 releaseVersionRoutes.post(
   '/:projectId/releases/:version/roster-corrections',
   versionParam,
-  requiresOnParam('project.admin'),
+  SETTLES_BY_MASTER_ACT,
   rosterCorrectionBody,
   async (c) => {
     const { projectId, version } = c.req.valid('param');
+    await requireReleaseActAs(
+      projectId,
+      c.get('userId'),
+      restActor(c).agency,
+      "correcting a release's roster",
+    );
     return c.json(
       await correctRoster({ projectId, version, userId: c.get('userId'), ...c.req.valid('json') }),
       201,

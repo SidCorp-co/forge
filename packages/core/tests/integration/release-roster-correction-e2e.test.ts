@@ -5,6 +5,7 @@
  *
  * @direct-test-of packages/core/src/release-batch/roster-correction.ts
  * @direct-test-of packages/core/src/release-batch/head-already-tagged.ts
+ * @direct-test-of packages/core/src/release-batch/version-routes.ts
  */
 
 import { randomUUID } from 'node:crypto';
@@ -12,14 +13,16 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { type ProductionHead, productionHead } from '../../src/release-batch/sweep-head.js';
-import { api, userToken } from '../helpers/api.js';
+import { api, patToken, userToken } from '../helpers/api.js';
 import { closeWorld, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import {
+  addProjectMember,
   createTestProject,
   createTestUser,
   rows,
   truncateAll,
 } from '../helpers/factories.js';
+import { declareControls } from '../helpers/project-controls.js';
 import { A, C1, C2, markTrailWorld } from '../helpers/mark-trail-world.js';
 import {
   releaseWorld,
@@ -171,5 +174,65 @@ describe('a cut over a tagged head', () => {
     const r = await api(token, 'POST', `/api/projects/${projectId}/release-batches`, { issueIds: [id] });
     expect(r.status).toBe(409);
     expect(JSON.stringify(r.body)).toContain('land the work this roster waits on');
+  });
+});
+
+describe("the project's master settles a release roster (ISS-1681, FB-997)", () => {
+  let master: string;
+  let member: string;
+  beforeEach(async () => {
+    await fx.seedReleaseRunner();
+    prod = { branch: 'main', sha: C1 };
+    vi.spyOn(productionHead, 'read').mockImplementation(async () => prod);
+    const masterId = (await createTestUser({ kind: 'agent' })).id;
+    await addProjectMember(projectId, masterId, 'member');
+    master = await patToken(masterId, [projectId], 'master');
+    const memberId = (await createTestUser({ verified: true })).id;
+    await addProjectMember(projectId, memberId, 'member');
+    member = await userToken(memberId);
+  });
+
+  const as = (t: string, v: string, body: Record<string, unknown>) =>
+    api(t, 'POST', `/api/projects/${projectId}/releases/${v}/roster-corrections`, body);
+  const body = (id: string) => ({
+    issueIds: [id],
+    reason: 'the roster was cut before this was marked merged',
+    evidence: 'git merge-base --is-ancestor A C1: yes',
+  });
+  const repair = (t: string) =>
+    api(t, 'POST', `/api/projects/${projectId}/releases/0.4.0-dev.1/repair`, {
+      outcome: 'shipped',
+      reason: 'x',
+      evidence: 'y',
+    });
+
+  it('takes the correction from the master, a member and agent holding no project.admin', async () => {
+    await shipped('0.4.0-dev.1', C1, 60);
+    const id = await markedLate(120);
+    const r = await as(master, '0.4.0-dev.1', body(id));
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect((r.body as { settled: string[] }).settled).toEqual([id]);
+  });
+
+  it('refuses a person holding the same role, by name', async () => {
+    await shipped('0.4.0-dev.1', C1, 60);
+    const r = await as(member, '0.4.0-dev.1', body(await markedLate(120)));
+    expect(r.status).toBe(403);
+    expect(JSON.stringify(r.body)).toContain('project.admin');
+  });
+
+  it('refuses the master on a strict project, which asked for control', async () => {
+    await shipped('0.4.0-dev.1', C1, 60);
+    const id = await markedLate(120);
+    await declareControls(projectId, ownerId, { gates: { profile: 'strict' } });
+    const r = await as(master, '0.4.0-dev.1', body(id));
+    expect(r.status).toBe(403);
+    expect(JSON.stringify(r.body)).toContain('strict');
+  });
+
+  it('lets the master reach the repair of a shipped release, and refuses a member', async () => {
+    await shipped('0.4.0-dev.1', C1, 60);
+    expect((await repair(master)).status).not.toBe(403);
+    expect((await repair(member)).status).toBe(403);
   });
 });
