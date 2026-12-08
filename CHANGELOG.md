@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.980] - 2026-12-08
+
+Room agents file Forge feedback, answer who holds a role, and return case answers
+
+### Fixed
+
+- **Room replies read as an answer, not a log.** The room agent says what a screen shows only after a look and posts only after a read. A version told to someone who asked no longer counts as a breach.
+
 ## [0.4.0-dev.979] - 2026-12-08
 
 Room agents answer role holders from the roster; case answers return to their thread
