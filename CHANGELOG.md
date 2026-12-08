@@ -9,6 +9,16 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.978] - 2026-12-08
+
+Room agents answer from the roster, return master answers to their thread
+
+### Fixed
+
+- **The release check of room replies tells the model it has looked at no screen.** A replayed reply no longer claims what a screen shows or sends a person to one (ISS-1678).
+- **A case a room agent opens must name its thread.** A case opened with no thread, or one nobody wrote in, is now refused by name, so a master's answer always has a thread to come back to (ISS-1695).
+- **A room agent now answers a "who holds this role" question with the member's name.** It states a role holder or a bar only from the roster or mission read in the same turn, else says it is unchecked (ISS-1696).
+
 ## [0.4.0-dev.976] - 2026-12-08
 
 Room sessions wait on masters; capped masters get one nudge and are restarted
