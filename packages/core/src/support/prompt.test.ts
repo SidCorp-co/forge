@@ -438,8 +438,9 @@ describe('the room brief is a map of situations', () => {
       expect(line).toMatch(/^- When [^:]+: /);
     }
     // 5,000 until ISS-1328 c5's show-how line; 5,200 until ISS-1480's dead-tools line; 5,550 until
-    // ISS-1508's "not done"; 5,600 for ISS-1534's outcome-first answer line (about 30 characters)
-    expect(brief.length).toBeLessThan(5_800);
+    // ISS-1508's "not done"; 5,600 for ISS-1534's outcome-first answer line (about 30 characters);
+    // 5,900 for ISS-1580/ISS-1600: the how-to's walk-or-check and the act not held, said where it is read every turn
+    expect(brief.length).toBeLessThan(5_900);
     expect(ROOM_AGENT_GUIDE.body).toContain('### Reading a message');
   });
 

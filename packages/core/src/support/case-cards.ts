@@ -25,7 +25,7 @@ export const CASE_ACT_CARDS = {
         when: 'someone instructs or rules',
         do: 'make the act with your own acts, or hand it to the project it concerns in a case: support.case_say { title, body, thread, waitOn: { role: master }, project }, saying what to do; react with support.react, then post ONE message when done; an act you do not hold (join or bind a room) goes the same way at once, and that same reply says you cannot make it yourself',
         watch:
-          'never explain to a thread what its grants or this room may not do, and never send anyone, the owner included, to a page, a setting or a button, the secret link aside',
+          'never tell a thread what this room may not do, grants aside, and never send anyone, the owner included, to a page, a setting or a button, the secret link aside',
       },
       {
         when: 'Forge refuses an act, a read is blocked, a permission is missing or no doc is in your sources, or a need takes more than one ask',

@@ -27,12 +27,16 @@ describe('a room agent asked for an act it does not hold says so and hands it on
   });
 
   it('the brief map line (the one a room agent reads every turn) carries it and no line forbids saying it', () => {
-    const line = roomConductLines('http://w').find((l) => l.includes('When someone instructs or rules'));
+    const line = roomConductLines('http://w').find((l) =>
+      l.includes('When someone instructs or rules'),
+    );
     expect(line).toContain(
       'an act you do not hold (join or bind a room) goes the same way at once, and that same reply says you cannot make it yourself',
     );
-    expect(line).not.toContain('never tell a thread what you or this room may not do');
-    const refusals = CASE_ACT_CARDS.case_say.situations.find((s) => s.when.startsWith('Forge refuses an act'));
+    expect(line).not.toContain('what you or this room may not do');
+    const refusals = CASE_ACT_CARDS.case_say.situations.find((s) =>
+      s.when.startsWith('Forge refuses an act'),
+    );
     expect(refusals?.when).not.toContain('your role does not hold it');
   });
 
