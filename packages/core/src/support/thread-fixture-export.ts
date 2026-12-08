@@ -113,7 +113,18 @@ export async function exportConfiguredThreads(
   const out: ThreadExportReport[] = [];
   for (const t of deps.threads ?? REPLAY_THREADS) {
     try {
-      const rooms = await store.roomsOfThread(t.thread);
+      const held = await store.roomsOfThread(t.thread);
+      const rooms = t.room ? held.filter((r) => r.id === t.room) : held;
+      if (t.room && held.length > 0 && rooms.length === 0) {
+        out.push(
+          nothing(
+            t,
+            'thread_not_found',
+            `the room pinned for the configured thread ${t.name} does not hold it`,
+          ),
+        );
+        continue;
+      }
       const room = rooms[0];
       if (!room) {
         out.push(nothing(t, 'thread_not_found', `no room holds the configured thread ${t.name}`));

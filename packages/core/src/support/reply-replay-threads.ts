@@ -9,6 +9,8 @@ export interface ReplayThread {
   name: string;
   /** The thread's id as the room stores it (`support_actions.thread`). */
   thread: string;
+  /** The id of the room the export reads it from, for a thread two rooms hold; unset, a thread held by several rooms is refused by name. */
+  room?: string;
   /** What the thread is, in the exporter's words (masked like any text in the fixture). */
   label: string;
 }

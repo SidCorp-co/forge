@@ -37,6 +37,7 @@ function memoryStore(rooms: Record<string, RoomRow[]>, terms: string[] = []) {
     checkedRun: async (r) => checks.has(r) && checks.get(r)?.verdict !== 'error',
     unreplayed: async () => unseen,
     shippedAt: async () => SHIPPED_AT,
+    nextShippedAfter: async () => null,
     saveCheck: async (i) =>
       void checks.set(i.runId, {
         verdict: i.report.verdict,

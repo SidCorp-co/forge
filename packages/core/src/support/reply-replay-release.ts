@@ -6,7 +6,7 @@
 // pass, fail, not_run, not_required or error on the release run (`support_replay_checks`). A fail sends the room-agent issues
 // of the release back to `reopen` through the fail-reopen path (`reply-replay-ports.ts`), naming thread and rule.
 // A release that touched a room agent file also counts the REAL replies made on the build it names, from its
-// deploy until now (`reply-release-bars.ts`, ISS-1534, ISS-1596), against the owner's computational rules
+// deploy until now, or until the next release shipped (`reply-release-bars.ts`, ISS-1534, ISS-1596), against the owner's computational rules
 // (length is no rule), and names the window, build, room and rule in the row's reason. A breach is never the
 // check's verdict: it reopens the issue that owns its rule, and no issue the release merely carries.
 // Nothing here reads a stored message outside the export, holds a credential or blocks a room: core
@@ -216,13 +216,26 @@ export async function replayOnShip(
       expected: threads.map((t) => t.name),
       ...(deps.system ? { system: deps.system } : {}),
     });
-    const until = (deps.now ?? (() => new Date()))();
-    const bars = await countReleaseBars({
-      version: p.version,
-      since: await store.shippedAt(p.runId),
-      until,
-      ...(deps.rooms ? { rooms: deps.rooms } : {}),
-    });
+    const now = (deps.now ?? (() => new Date()))();
+    const since = await store.shippedAt(p.runId);
+    // a later release of the project ends this build's window: replies made on it are its own (ISS-1534)
+    const next = await store.nextShippedAfter(p.runId);
+    const until = next && next < now ? next : now;
+    const bars =
+      since && until <= since
+        ? {
+            breaches: [],
+            window: null,
+            note: {
+              tail: `reply rules not counted: the window of release ${p.version} is empty (its deploy ${since.toISOString()}, the next release shipped ${until.toISOString()}), so nothing is reopened`,
+            },
+          }
+        : await countReleaseBars({
+            version: p.version,
+            since,
+            until,
+            ...(deps.rooms ? { rooms: deps.rooms } : {}),
+          });
     const settled = withUnexported(checked, exported);
     const report = withBarsNote(settled, bars.note);
     const reopened: string[] = [];

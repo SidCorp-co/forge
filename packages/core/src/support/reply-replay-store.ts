@@ -3,7 +3,7 @@
 // release check alone, read by the release check alone, inside core's process: no route, tool or
 // door reads a row out, so the access grant over them is core's own.
 
-import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { pipelineRuns } from '../db/schema.js';
 import { knowledgeEntries } from '../db/schema-knowledge.js';
@@ -33,6 +33,8 @@ export interface ReplayStore {
   unreplayed(since: Date): Promise<string[]>;
   /** When the build the release run names was deployed (its ship stamp), or null where the run holds none. */
   shippedAt(runId: string): Promise<Date | null>;
+  /** When the next release of the same project shipped after this run's, or null where none has: the upper bound of this build's own replies. */
+  nextShippedAfter(runId: string): Promise<Date | null>;
   saveCheck(input: {
     projectId: string;
     runId: string;
@@ -127,6 +129,28 @@ export const dbReplayStore: ReplayStore = {
       .where(eq(pipelineRuns.id, runId))
       .limit(1);
     return row?.at ?? null;
+  },
+
+  async nextShippedAfter(runId) {
+    const [run] = await db
+      .select({ at: pipelineRuns.releaseReleasedAt, projectId: pipelineRuns.projectId })
+      .from(pipelineRuns)
+      .where(eq(pipelineRuns.id, runId))
+      .limit(1);
+    if (!run?.at) return null;
+    const [next] = await db
+      .select({ at: pipelineRuns.releaseReleasedAt })
+      .from(pipelineRuns)
+      .where(
+        and(
+          eq(pipelineRuns.projectId, run.projectId),
+          isNotNull(pipelineRuns.releaseVersion),
+          gt(pipelineRuns.releaseReleasedAt, run.at),
+        ),
+      )
+      .orderBy(asc(pipelineRuns.releaseReleasedAt))
+      .limit(1);
+    return next?.at ?? null;
   },
 
   async saveCheck({ projectId, runId, version, report, reopened }) {

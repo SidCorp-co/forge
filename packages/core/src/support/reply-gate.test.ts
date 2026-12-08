@@ -129,6 +129,17 @@ describe('the screen-claim rule reads a claim about a screen, not a word that sp
     expect(claimed(text)).toBe(false);
   });
 
+  // a purpose asks for a look, it does not claim one (ISS-1534, the 2026-12-09 replay)
+  it('is not named for a purpose phrasing', () => {
+    expect(
+      claimed('Em cần màn hình thực tế để xác nhận phần mapping và 4 biến thể đã hiện.'), // i18n-allow: planted false positive, a purpose
+    ).toBe(false);
+  });
+
+  it('is still named for a claim that spells the same words without a purpose', () => {
+    expect(claimed('Màn hình thực tế đã hiện phần mapping và 4 biến thể.')).toBe(true); // i18n-allow: planted genuine claim
+  });
+
   // a question asks what a person sees and claims nothing about the screen (a replay reply of ISS-1534)
   it.each([
     'Anh có thấy nút Lưu không?', // i18n-allow: planted question

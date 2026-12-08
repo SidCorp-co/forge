@@ -236,7 +236,7 @@ export function actClaimIn(text: string): string | null {
 
 /** The things of a screen a claim names, in Vietnamese and English. */
 // "trường hợp" is "case", "thực hiện" is "carry out", "hiện có/tại" is "current": none is a field or a thing // i18n-allow: the Vietnamese words being told apart
-// that shows (ISS-1534, the 2026-12-08 replay named them as claims about a screen)
+// that shows (ISS-1534, the 2026-12-08 replay named them as claims about a screen). A purpose ("để", "nhằm": "a screen to confirm it showed") asks for a look and claims none. // i18n-allow: the Vietnamese words being told apart
 const SCREEN_THING_VI =
   '(?:mục|nút|ô|trường(?!\\s+hợp)|trang|tab|menu|màn\\s+hình|cột|biểu\\s+mẫu|form)'; // i18n-allow: the Vietnamese words for the things of a screen
 const SCREEN_THING_EN =
@@ -249,7 +249,7 @@ const SCREEN_THING_EN =
  */
 const SCREEN_CLAIMS: readonly RegExp[] = [
   new RegExp(
-    `${START}${SCREEN_THING_VI}\\s+[^.!?\\n]{0,80}?(?:(?<!thực\\s+)hiện(?!\\s+(?:có|tại|nay|giờ|thời))|hiển\\s+thị|xuất\\s+hiện|bị\\s+ẩn|ẩn\\s+đi|đang\\s+ẩn|nằm\\s+(?:ở|trong|dưới|trên))(?![\\p{L}\\p{N}_])`, // i18n-allow: the Vietnamese phrasing being recorded
+    `${START}${SCREEN_THING_VI}\\s+(?:(?!(?<![\\p{L}])(?:để|nhằm)\\s)[^.!?\\n]){0,80}?(?:(?<!thực\\s+)hiện(?!\\s+(?:có|tại|nay|giờ|thời))|hiển\\s+thị|xuất\\s+hiện|bị\\s+ẩn|ẩn\\s+đi|đang\\s+ẩn|nằm\\s+(?:ở|trong|dưới|trên))(?![\\p{L}\\p{N}_])`, // i18n-allow: the Vietnamese phrasing being recorded
     'iu',
   ),
   new RegExp(`${START}(?:sẽ\\s+)?thấy\\s+(?:ngay\\s+)?${SCREEN_THING_VI}(?![\\p{L}\\p{N}_])`, 'iu'), // i18n-allow: the Vietnamese phrasing being recorded
