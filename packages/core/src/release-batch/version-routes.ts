@@ -25,8 +25,8 @@ import { rangeDryRun } from './range-dry-run.js';
 import { listReleases, listShippedReleases } from './release-list-read.js';
 import { readRelease } from './release-read.js';
 import { repairRelease } from './release-repair.js';
-import { correctRoster } from './roster-correction.js';
 import type { ViewerFacts } from './release-view.js';
+import { correctRoster } from './roster-correction.js';
 import { judgeRoster } from './roster-judgement.js';
 
 export const releaseVersionRoutes = new Hono<{ Variables: AuthVars }>();

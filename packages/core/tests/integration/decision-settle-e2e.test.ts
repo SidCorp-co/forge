@@ -152,24 +152,20 @@ const settle = (who: string, issueId: string, eventId: string, body: unknown) =>
 
 const codeOf = (res: Reply) => String((res.json as { code?: unknown }).code);
 
-/** The one hold, twice: a direct close and a release both refuse while it stands. */
-async function heldBoth(issueId: string, releaseIssueId: string): Promise<void> {
-  const refused = await close(issueId);
-  expect(refused.status).toBe(422);
-  expect(JSON.stringify(refused.json)).toContain('pending on the whole issue');
-  expect(JSON.stringify(refused.json)).toContain('/settle');
-  expect(await statusOf(issueId)).toBe('awaiting_release');
-  const r = await release(releaseIssueId);
-  expect(r.closed).toEqual([]);
-  expect(r.failed.map((f) => f.id)).toEqual([releaseIssueId]);
+/** The decision holds nothing (ISS-1682): a direct close and a release both go through while it stands. */
+async function holdsNothing(issueId: string, releaseIssueId: string): Promise<void> {
+  const closed = await close(issueId);
+  expect(closed.status).toBe(200);
+  expect(await statusOf(issueId)).toBe('closed');
+  expect((await release(releaseIssueId)).closed).toEqual([releaseIssueId]);
 }
 
-describe('a condition decision holds a close until it is settled', () => {
-  it('holds a direct close and a release; the author settles it, and both then close', async () => {
+describe('a condition decision holds no close, and is still settled', () => {
+  it('holds neither a direct close nor a release; the author still settles it', async () => {
     const direct = await landed();
     const viaRelease = await landed();
     const decisions = [await decide(direct, CONDITION), await decide(viaRelease, CONDITION)];
-    await heldBoth(direct, viaRelease);
+    await holdsNothing(direct, viaRelease);
 
     const verdict = await judged(direct);
     const res = await settle('author', direct, decisions[0] as string, {
@@ -185,11 +181,8 @@ describe('a condition decision holds a close until it is settled', () => {
         { key: 'withdraws', value: decisions[0] },
       ]),
     );
-    expect(JSON.stringify((await close(direct)).json)).not.toContain('CLOSE_LIVE_CRITERION_UNMET');
-    expect(await statusOf(direct)).toBe('closed');
 
     ok(await settle('author', viaRelease, decisions[1] as string, { why: 'looked' }), 201);
-    expect((await release(viaRelease)).closed).toEqual([viaRelease]);
 
     // never deleted: the log keeps the decision
     const kept = ok(
@@ -199,11 +192,10 @@ describe('a condition decision holds a close until it is settled', () => {
     expect(kept.items).toHaveLength(1);
   });
 
-  it('a withdrawn one frees both closes the same, by an admin who is not its author', async () => {
+  it('a withdrawn one is recorded by an admin who is not its author, and nothing held the close', async () => {
     const direct = await landed();
     const viaRelease = await landed();
     const decisions = [await decide(direct, CONDITION), await decide(viaRelease, CONDITION)];
-    await heldBoth(direct, viaRelease);
     for (const [i, id] of [direct, viaRelease].entries()) {
       const res = await settle('owner', id, decisions[i] as string, {
         outcome: 'withdrawn',
@@ -214,8 +206,7 @@ describe('a condition decision holds a close until it is settled', () => {
         expect.arrayContaining([{ key: 'outcome', value: 'withdrawn' }]),
       );
     }
-    expect(JSON.stringify((await close(direct)).json)).not.toContain('CLOSE_LIVE_CRITERION_UNMET');
-    expect((await release(viaRelease)).closed).toEqual([viaRelease]);
+    await holdsNothing(direct, viaRelease);
   });
 
   it('the judge who recorded a verdict on the issue may settle it', async () => {
@@ -230,13 +221,13 @@ describe('a condition decision holds a close until it is settled', () => {
 });
 
 describe('a settle is refused by name, and writes nothing', () => {
-  it('a caller who is no author, admin or judge: DECISION_SETTLE_NOT_ALLOWED, and the hold stands', async () => {
+  it('a caller who is no author, admin or judge: DECISION_SETTLE_NOT_ALLOWED, and nothing is written', async () => {
     const id = await landed();
     const decision = await decide(id, CONDITION);
     const res = await settle('stranger', id, decision, { why: 'not mine to settle' });
     expect(res.status).toBe(403);
     expect(codeOf(res)).toBe('DECISION_SETTLE_NOT_ALLOWED');
-    expect((await close(id)).status).toBe(422);
+    expect((await close(id)).status).toBe(200);
   });
 
   it('a second settle: DECISION_ALREADY_SETTLED', async () => {
@@ -279,19 +270,18 @@ describe('a settle is refused by name, and writes nothing', () => {
       400,
     );
     expect((await settle('author', id, decision, {})).status).toBe(400);
-    expect((await close(id)).status).toBe(422);
   });
 });
 
 describe('a date lapses by itself; a condition is listed with its age until it is settled', () => {
-  it('a past date holds nothing and a date to come holds, with no settle either way', async () => {
+  it('neither a past date nor a date to come holds a close', async () => {
     const lapsed = await landed();
     await decide(lapsed, '2020-01-01');
     expect(JSON.stringify((await close(lapsed)).json)).not.toContain('CLOSE_LIVE_CRITERION_UNMET');
     expect(await statusOf(lapsed)).toBe('closed');
     const ahead = await landed();
     await decide(ahead, '2099-01-01');
-    expect((await close(ahead)).status).toBe(422);
+    expect((await close(ahead)).status).toBe(200);
   });
 
   it('the standing read lists the pending condition decision with when it was recorded, and drops it once settled', async () => {
