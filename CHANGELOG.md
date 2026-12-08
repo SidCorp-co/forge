@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.983] - 2026-12-08
+
+Room agent stops describing screens it has not looked at
+
+### Fixed
+
+- **The room agent stops describing screens it has not looked at.** Its guide and reply card bar repeating a person's seen screen back and pressing a named control; a question about what they see is no claim.
+
 ## [0.4.0-dev.982] - 2026-12-08
 
 Room assistant replies keep to user terms, without versions, waits or counts
