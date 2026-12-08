@@ -1,5 +1,5 @@
-// The run door of a project's environment variables (REQ-80 BC-8): a declared run, or a running
-// job, receives the effective variables of the environment it targets, the way a GitLab pipeline
+// The run door of a project's environment variables (REQ-80 BC-8): a declared run, a running
+// job, or the project's live master asking as itself outside both (ISS-1681), receives the effective variables of the environment it targets, the way a GitLab pipeline
 // receives its CI/CD variables. It names its run the way the testing-profile door does
 // (`testing-secrets.ts`), under its own credential; every delivery is audited by key and
 // fingerprint, and each secret or file value is handed to the scrubber for that run's output. A
@@ -23,6 +23,7 @@ import { peopleOf } from '../lib/people.js';
 import { RefusalError, refuser } from '../lib/refusal.js';
 import type { PatPrincipal } from '../middleware/require-pat.js';
 import { namedHolders } from '../permissions/index.js';
+import { masterProjectOf } from './master-testing-secrets.js';
 import { projectConfigPorts } from './ports.js';
 import { environmentsOf } from './release-path.js';
 import { readProjectConfig } from './service.js';
@@ -56,9 +57,46 @@ interface CallingRun {
   scrubKey: string;
 }
 
+/**
+ * The project's live master reading outside any job or run (ISS-1681, REQ-122 BC-56): the box's
+ * credential of a live master of the project, asking as itself with `self`. It reads what a run
+ * working no issue reads, so the project's own config decides the rest: a variable's `protected`
+ * flag, the environment's tier and `deploysFrom`. Null where the caller is no live master of a
+ * project it reaches, and the door keeps its refusal then.
+ */
+async function masterRun(
+  principal: PatPrincipal & { deviceId: string },
+  named: string | null,
+): Promise<CallingRun | null> {
+  const projectId = masterProjectOf(principal, named);
+  if (!projectId) return null;
+  const session = await projectConfigPorts().liveMasterSessionOf({
+    deviceId: principal.deviceId,
+    projectId,
+  });
+  if (!session) return null;
+  return {
+    projectId,
+    issueIds: [],
+    view: { kind: 'master', session },
+    scrubKey: session,
+  };
+}
+
+/** What a box's credential asking as `self` is told when it is no job, no declared run and no live master. */
+function noMasterRefusal(refused: Refused, project: string | null): Refused {
+  const named = project ? `project ${project}` : 'the project the credential names';
+  return refuseRun(
+    403,
+    'TESTING_SECRETS_NOT_A_JOB_CREDENTIAL',
+    `${refused.refusal.message} A master outside any job or run reads a project's variables as itself, under the box's credential of a live master of the project: this box holds none of ${named}${project ? '' : ' (pass `project=<uuid>` where the credential names no one project)'}. A declared run names itself in place of \`self\`. Nothing was delivered.`,
+  );
+}
+
 async function callingRun(
   principal: PatPrincipal,
   asked: string,
+  project: string | null,
 ): Promise<Refused | { ok: true; run: CallingRun }> {
   if (asked !== SELF_JOB && principal.deviceId) {
     const declared = await projectConfigPorts().declaredRunOfCall(principal, asked);
@@ -83,6 +121,15 @@ async function callingRun(
   }
   const own = await credentialJob(principal, asked);
   if (!own.ok) {
+    if (
+      principal.deviceId &&
+      asked === SELF_JOB &&
+      own.refusal.code === 'TESTING_SECRETS_NOT_A_JOB_CREDENTIAL'
+    ) {
+      const master = await masterRun({ ...principal, deviceId: principal.deviceId }, project);
+      if (master) return { ok: true, run: master };
+      return noMasterRefusal(own, project);
+    }
     if (principal.deviceId) return boxCallRefusal(own, asked);
     if (asked !== SELF_JOB) {
       return boxlessCallRefusal(own, principal, { jobId: asked, profileId: '<profile>' });
@@ -173,8 +220,10 @@ export async function deliverRunVariables(args: {
   asked: string;
   environment: string;
   keys: readonly string[] | null;
+  /** The project a master reads for, where its credential names none (ISS-1681). */
+  project?: string | null;
 }): Promise<Refused | { ok: true; delivered: RunVariablesView }> {
-  const calling = await callingRun(args.principal, args.asked);
+  const calling = await callingRun(args.principal, args.asked, args.project ?? null);
   if (!calling.ok) return calling;
   const { run } = calling;
   const held = await readProjectConfig(run.projectId);

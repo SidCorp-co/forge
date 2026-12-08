@@ -227,8 +227,12 @@ jobVariableRoutes.get(
     'query',
     z.strictObject({
       key: z.union([z.string().regex(KEY), z.array(z.string().regex(KEY)).min(1)]).optional(),
+      // the project a master reads for, where its box credential names none (ISS-1681)
+      project: z.uuid().optional(),
     }),
-    invalid('the only query is key, repeated as needed, each an environment variable name'),
+    invalid(
+      'the query is key, repeated as needed, each an environment variable name, and, for a master under a box credential that names no one project, project=<project uuid>',
+    ),
   ),
   requiresByRule(
     'project-config/variables-run-door.ts:deliverRunVariables',
@@ -236,13 +240,14 @@ jobVariableRoutes.get(
   ),
   async (c) => {
     const { id, environment } = c.req.valid('param');
-    const { key } = c.req.valid('query');
+    const { key, project } = c.req.valid('query');
     const principal = await jobCredential(c);
     const outcome = await deliverRunVariables({
       principal,
       asked: id,
       environment,
       keys: key === undefined ? null : [key].flat(),
+      project: project ?? null,
     });
     if (!outcome.ok) {
       // the run door's own refusals, answered as the testing-profile door answers them

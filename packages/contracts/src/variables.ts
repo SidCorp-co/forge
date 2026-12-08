@@ -219,7 +219,10 @@ export interface VariableProposalView {
 /** What a run receives for the environment it targets (BC-8). */
 export interface RunVariablesView {
 	environment: string;
-	run: { kind: "job"; id: string } | { kind: "run"; id: string; session: string };
+	run:
+		| { kind: "job"; id: string }
+		| { kind: "run"; id: string; session: string }
+		| { kind: "master"; session: string };
 	variables: { key: string; type: VariableType; value: string }[];
 	/** Protected keys this run is not given, said rather than silently left out. */
 	withheld: string[];
