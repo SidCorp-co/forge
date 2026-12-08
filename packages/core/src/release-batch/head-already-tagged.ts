@@ -31,7 +31,8 @@ async function landedBy(issueIds: readonly string[], cutAt: Date): Promise<boole
     .from(issues)
     .where(inArray(issues.id, [...issueIds]));
   return (
-    rows.length === issueIds.length && rows.every((r) => r.at !== null && r.at.getTime() <= cutAt.getTime())
+    rows.length === issueIds.length &&
+    rows.every((r) => r.at !== null && r.at.getTime() <= cutAt.getTime())
   );
 }
 

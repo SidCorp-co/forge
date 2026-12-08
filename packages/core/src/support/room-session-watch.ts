@@ -19,6 +19,7 @@ import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
 import { tellRoomNotice } from './last-resort.js';
+import { ENDED } from './room-session.js';
 import { roomSessionOf } from './room-session-config.js';
 import { letGoOfEndedSession, roomIsBound } from './rooms.js';
 import { insertAction, type RoomRow, roomById, roomsHoldingSessions } from './store.js';
@@ -129,7 +130,7 @@ export async function oldestUnanswered(
 async function faultOf(room: RoomRow, minutes: number, now: Date): Promise<Fault | null> {
   const session = room.sessionId ? await sessionRowById(room.sessionId) : null;
   if (!session) return { kind: 'down', detail: 'the room holds no session' };
-  if (['failed', 'cancelled', 'cancelled_stale'].includes(session.status)) {
+  if (ENDED.has(session.status)) {
     return {
       kind: 'down',
       detail: `the session is ${session.status}${session.failureReason ? ` (${session.failureReason})` : ''}`,

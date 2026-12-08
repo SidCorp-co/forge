@@ -58,7 +58,11 @@ export async function roomWithSession(roomId: string): Promise<RoomRow | null> {
 }
 
 /** The ends a room's session takes no turn after. */
-const ENDED: ReadonlySet<AgentSessionStatus> = new Set(['failed', 'cancelled', 'cancelled_stale']);
+export const ENDED: ReadonlySet<AgentSessionStatus> = new Set([
+  'failed',
+  'cancelled',
+  'cancelled_stale',
+]);
 
 /**
  * The causes a turn ends on that a retry in the same checkout meets again, so the room does not
