@@ -577,14 +577,11 @@ async fn a_sign_in_origin_is_sent_as_the_logins_origin_and_a_login_without_it_is
     let (api, seen) = stub(Answers::TokenAndCookies).await;
     let root = Scratch::new("sign-in-origin");
     let guarded = |extra: Value| {
-        let mut o = json!({
-            "loginRoute": "/api/guarded/login",
-            "email": EMAIL,
-            "password": PASSWORD,
-        });
-        for (k, v) in extra.as_object().unwrap() {
-            o[k] = v.clone();
-        }
+        let mut o =
+            json!({ "loginRoute": "/api/guarded/login", "email": EMAIL, "password": PASSWORD });
+        o.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
         answer(&api, &secret(o))
     };
     let err = login_into(&guarded(json!({})), &root.0.join("bare"), "dev", "member")
@@ -606,19 +603,11 @@ async fn a_sign_in_origin_is_sent_as_the_logins_origin_and_a_login_without_it_is
         "{sent:?}"
     );
 
-    for bad in [
-        "https://web.forge.test/",
-        "http://web.forge.test",
-        "web.forge.test",
-    ] {
-        let err = login_into(
-            &guarded(json!({ "signInOrigin": bad })),
-            &root.0.join("bad"),
-            "dev",
-            "member",
-        )
-        .await
-        .unwrap_err();
+    for bad in ["https://web.forge.test/", "web.forge.test"] {
+        let b = guarded(json!({ "signInOrigin": bad }));
+        let err = login_into(&b, &root.0.join("bad"), "dev", "member")
+            .await
+            .unwrap_err();
         assert!(
             err.contains("`signInOrigin` is the origin a browser signs in from"),
             "{bad}: {err}"

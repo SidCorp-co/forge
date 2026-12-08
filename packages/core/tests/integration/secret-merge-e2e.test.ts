@@ -307,7 +307,7 @@ describe('a secret gains loginRoute without its value being read or retyped (ISS
     const unknown = await patch('dev', 'judge', { set: { password: 'x', label: 'y' } });
     expect(refusalsOf(unknown).map((r) => r.path)).toEqual(['/set/label', '/set/password']);
     expect(refusalsOf(unknown)[0]?.detail).toContain(
-      '`loginRoute`, `loginBody`, `tokenPath`, `storageKey`, `storage`, `storageOrigin`',
+      '`loginRoute`, `loginBody`, `tokenPath`, `signInOrigin`, `storageKey`, `storage`, `storageOrigin`',
     );
     expect(await stored('secret://dev/judge')).toEqual(STORED);
     expect(seen).toEqual([]);
