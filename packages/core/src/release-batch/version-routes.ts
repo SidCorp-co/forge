@@ -25,6 +25,7 @@ import { rangeDryRun } from './range-dry-run.js';
 import { listReleases, listShippedReleases } from './release-list-read.js';
 import { readRelease } from './release-read.js';
 import { repairRelease } from './release-repair.js';
+import { correctRoster } from './roster-correction.js';
 import type { ViewerFacts } from './release-view.js';
 import { judgeRoster } from './roster-judgement.js';
 
@@ -330,5 +331,37 @@ releaseVersionRoutes.post(
       blocks: harms.some(harmBlocks),
       dryRunRequired: harms.some((h) => h.kind === 'destructive-data'),
     });
+  },
+);
+
+// The issues a shipped release's head already holds but its roster omitted, recorded as shipped in
+// it with who and why (ISS-1671, ISS-1594): each is settled as a shipped-in record would, and one the
+// record refuses is named in `refused`.
+const rosterCorrectionBody = zValidator(
+  'json',
+  z
+    .object({
+      issueIds: z.array(z.uuid()).min(1).max(200),
+      reason: z.string().trim().min(1).max(REASON_PARAGRAPH_MAX),
+      evidence: z.string().trim().min(10).max(REASON_PARAGRAPH_MAX),
+    })
+    .strict(),
+  invalid(
+    'the correction is { issueIds, reason, evidence }: the issues the release omitted (1 to 200), why its roster was incomplete, and the git command and answer showing its head holds them',
+    'RELEASE_ROSTER_CORRECTION_SHAPE',
+  ),
+);
+
+releaseVersionRoutes.post(
+  '/:projectId/releases/:version/roster-corrections',
+  versionParam,
+  requiresOnParam('project.admin'),
+  rosterCorrectionBody,
+  async (c) => {
+    const { projectId, version } = c.req.valid('param');
+    return c.json(
+      await correctRoster({ projectId, version, userId: c.get('userId'), ...c.req.valid('json') }),
+      201,
+    );
   },
 );
