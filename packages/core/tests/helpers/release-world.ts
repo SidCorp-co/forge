@@ -61,7 +61,6 @@ export async function seedProjectDocument(
     validation: { gate: opts.gate ?? { type: 'none' } },
     environments: opts.environments,
     promotions,
-    rollback: { strategy: 'revert-and-redeploy' },
     execution: {
       plugin: {
         source: 'SidCorp-co/forge-plugin',

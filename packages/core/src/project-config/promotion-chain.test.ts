@@ -20,7 +20,6 @@ function document(
     validation: { gate: { type: 'none' } },
     environments: { prod: { tier: 'production', deploysFrom, deployment: { mode: 'external' } } },
     promotions,
-    rollback: { strategy: 'none' },
     execution: { plugin: { source: 'o/p', ref: 'a'.repeat(40) } },
   });
 }

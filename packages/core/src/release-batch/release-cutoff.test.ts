@@ -114,7 +114,6 @@ function document(release: Record<string, unknown> | undefined) {
     validation: { gate: { type: 'none' } },
     environments: {},
     promotions: [],
-    rollback: { strategy: 'none' },
     execution: { plugin: { source: 'o/p', ref: 'a'.repeat(40) } },
     ...(release ? { release } : {}),
   };

@@ -86,7 +86,6 @@ export const CONFIG_GROUP_WORDS: Record<string, string> = {
   validation: 'how a change is checked before it lands',
   environments: 'the project\u2019s environments',
   promotions: 'how changes move from one branch to the next',
-  rollback: 'how a release is undone',
   plan: 'whether a plan needs approval',
   release: 'how the project\u2019s releases run',
   surfaces: 'how changed files are sorted by area',

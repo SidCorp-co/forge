@@ -24,7 +24,6 @@ const TIERS = ["production", "staging", "preview", "dev"] as const;
 const TRIGGERS = ["on-land", "on-request", "provider"] as const;
 const ISOLATIONS = ["worktree", "branch", "remote-draft", "none"] as const;
 const GATES = ["none", "github-check", "gitlab-pipeline"] as const;
-const ROLLBACKS = ["revert-and-redeploy", "redeploy-previous", "restore-previous-theme", "none"] as const;
 const VIA = ["merge", "cherry-pick"] as const;
 const EXTERNAL = "external";
 
@@ -385,7 +384,6 @@ function ReleasePathGroup({ draft, off }: { draft: DocumentDraft; off: boolean }
 					</div>
 				}
 			/>
-			<ChoiceSetting draft={draft} path={["rollback", "strategy"]} options={optionsOf(t, "settings.project.delivery.rollback", ROLLBACKS)} label={t("settings.project.delivery.rollbackLabel")} disabled={off} />
 			<SwitchSetting draft={draft} path={["release", "changeRequests"]} fallback={false} label={t("settings.project.delivery.releaseChangeRequests")} disabled={off} />
 		</SettingsGroup>
 	);

@@ -170,7 +170,6 @@ function configDescribe(): Record<string, ActionDescribe> {
           validation: { gate: { type: 'none' } },
           environments: {},
           promotions: [],
-          rollback: { strategy: 'revert-and-redeploy' },
           execution: { plugin: { source: 'SidCorp-co/forge-plugin', ref: '<plugin sha>' } },
         },
       },

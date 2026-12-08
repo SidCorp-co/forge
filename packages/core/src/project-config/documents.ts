@@ -6,8 +6,8 @@ import { jsonPointer as pointer } from '../lib/refusal.js';
 import { TOOL_PATTERN } from './policy-schema.js';
 import type { ConfigRefusal } from './rules.js';
 
-const BINDING_ROLLBACK_MOVED =
-  "rollback is not a binding's: how a release is undone is the project document's `rollback.strategy` (`PUT /api/projects/:id/config`).";
+const ROLLBACK_RETIRED =
+  'rollback is retired: a release is never undone. A deploy that breaks health, smoke or Sentry within about ten minutes opens an urgent hotfix issue and is repaired forward (ISS-1682). Drop the key.';
 
 export interface ApiRefusal extends Omit<ConfigRefusal, 'code'> {
   code: ProjectConfigRefusalCode;
@@ -37,11 +37,11 @@ function issueRefusals(
 ): ApiRefusal[] {
   if (issue.code === 'unrecognized_keys') {
     return issue.keys.map((key): ApiRefusal => {
-      if (key === 'rollback' && issue.path[0] === 'target') {
+      if (key === 'rollback' && (issue.path.length === 0 || issue.path[0] === 'target')) {
         return {
-          code: 'BINDING_ROLLBACK_MOVED',
+          code: 'ROLLBACK_RETIRED',
           path: pointer([...issue.path, key]),
-          detail: BINDING_ROLLBACK_MOVED,
+          detail: ROLLBACK_RETIRED,
         };
       }
       if (issue.path.length === 0 && owned.has(key)) {

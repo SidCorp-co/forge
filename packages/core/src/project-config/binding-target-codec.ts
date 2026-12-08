@@ -39,9 +39,6 @@ const FIELDS: Readonly<Record<string, readonly string[]>> = {
 
 const RELEASE_RUNNER_LABEL = 'releaseRunnerLabel';
 
-const ROLLBACK_MOVED_TO =
-  "the project document's `rollback.strategy` (`PUT /api/projects/:id/config`)";
-
 function pick(source: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const key of keys) if (source[key] !== undefined) out[key] = source[key];
@@ -107,7 +104,7 @@ export function decodeTarget(row: Pick<StoredBinding, 'provider' | 'config' | 'l
   if ('rollback' in config) {
     return {
       ok: false,
-      reason: `this ${row.provider} binding still holds a \`rollback\`, which binding-v1 removed: how a release is undone is ${ROLLBACK_MOVED_TO}. The stored text is kept for the read-only export (ISS-16)`,
+      reason: `this ${row.provider} binding still holds a \`rollback\`, which no longer exists: a release is never undone, a broken deploy is repaired forward (ISS-1682). The stored text is kept for the read-only export (ISS-16)`,
       wouldDrop: true,
     };
   }

@@ -29,7 +29,6 @@ const PROJECT_KEYS = [
   'validation',
   'environments',
   'promotions',
-  'rollback',
   'execution',
 ] as const satisfies readonly (keyof ProjectDocument)[];
 

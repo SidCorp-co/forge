@@ -24,7 +24,6 @@ const parse = (steward: unknown) =>
       prod: { tier: 'production', deploysFrom: 'main', deployment: { mode: 'external' } },
     },
     promotions: [],
-    rollback: { strategy: 'none' },
     execution: { plugin: { source: 'o/p', ref: 'a'.repeat(40) } },
     ...(steward === undefined ? {} : { steward }),
   });

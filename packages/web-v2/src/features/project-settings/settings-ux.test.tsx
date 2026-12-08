@@ -31,7 +31,6 @@ const DOC = {
   validation: { gate: { type: "none" } },
   environments: {},
   promotions: [],
-  rollback: { strategy: "none" },
   execution: { plugin: { source: "SidCorp-co/forge-plugin", ref: "a".repeat(40) } },
 };
 const READ: V1Read = { declared: true, revision: 6, document: DOC };

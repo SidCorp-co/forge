@@ -11,7 +11,6 @@ export function projectTemplate(project: { id: string; slug: string; name: strin
 		validation: { gate: { type: "none" } },
 		environments: {},
 		promotions: [],
-		rollback: { strategy: "none" },
 		execution: { plugin: { source: "SidCorp-co/forge-plugin", ref: "" } },
 	};
 }

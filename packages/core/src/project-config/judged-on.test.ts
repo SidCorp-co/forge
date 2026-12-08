@@ -25,7 +25,6 @@ function document(delivery: Record<string, unknown> | undefined): ProjectDocumen
       prod: { tier: 'production', deploysFrom: 'dev', deployment: { mode: 'external' } },
     },
     promotions: [],
-    rollback: { strategy: 'none' },
     execution: { plugin: { source: 'o/p', ref: 'a'.repeat(40) } },
     ...(delivery ? { delivery } : {}),
   });

@@ -243,14 +243,6 @@ export const projectDocumentSchema = z.strictObject({
       )
       .max(5),
   ),
-  rollback: z.strictObject({
-    strategy: z.enum([
-      'revert-and-redeploy',
-      'redeploy-previous',
-      'restore-previous-theme',
-      'none',
-    ]),
-  }),
   // plan approval held as a project rule: `required` makes the kernel refuse a move into
   // `approved` by an actor without plans.approve (`issues/transition-guards.ts:planGuard`, refusal
   // PERMISSION_FORBIDDEN); absent is not required, and a run's own plan checkpoint is enough.

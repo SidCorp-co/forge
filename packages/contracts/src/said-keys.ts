@@ -1354,7 +1354,7 @@ export const SAID = {
 		vars: { ref: "name" },
 	},
 	"standing.risk.dataRemoved": {
-		en: "{ref} is removed: a rollback does not restore its data",
+		en: "{ref} is removed together with its data",
 		vars: { ref: "name" },
 	},
 	"standing.who.baOrOwner": { en: "BA or owner" },

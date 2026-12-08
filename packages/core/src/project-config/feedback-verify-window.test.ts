@@ -23,7 +23,6 @@ const withFeedback = (feedback: unknown) =>
       },
     },
     promotions: [],
-    rollback: { strategy: 'none' },
     execution: { plugin: { source: 'o/p', ref: 'a'.repeat(40) } },
     feedback,
   });

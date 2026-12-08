@@ -35,7 +35,6 @@ const PROJECT_DOC = {
   validation: { gate: { type: "none" } },
   environments: { dev: { tier: "dev", url: "https://hop.dev.example", testing: "dev-accounts" }, stg: { tier: "staging", testing: "dev-accounts" } },
   promotions: [],
-  rollback: { strategy: "none" },
   execution: { plugin: { source: "SidCorp-co/forge-plugin", ref: "a".repeat(40) } },
 };
 const PROJECT: V1Read = { declared: true, revision: 6, document: PROJECT_DOC };

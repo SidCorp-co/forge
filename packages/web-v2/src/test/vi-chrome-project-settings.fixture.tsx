@@ -40,7 +40,6 @@ const DOC = {
     beta: { tier: "staging", deployment: { mode: "external" } },
   },
   promotions: [{ from: "dev", to: "main", via: "merge" }],
-  rollback: { strategy: "redeploy-previous" },
   plan: { approval: { required: true } },
   release: { approval: { required: true } },
   approvals: { agree: true, designs: true },
