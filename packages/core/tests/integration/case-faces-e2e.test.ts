@@ -98,6 +98,7 @@ describe('the room agent and an MCP client work one case', () => {
         const { thread } = message();
         said = await act({
           action: 'case_say',
+          thread,
           title: 'CSV export drops the size column',
           body: 'A user’s export lacks the size column for products with no variants. Is it the variant join?',
           waitOn: { role: 'master' },
@@ -233,6 +234,7 @@ describe('each refusal answers by name through the face that met it', () => {
       async (_t, act, message) => {
         opened = await act({
           action: 'case_say',
+          thread: message().thread,
           title: 'Which shipping rate applies',
           body: 'Which rate?',
           waitOn: { role: 'master' },

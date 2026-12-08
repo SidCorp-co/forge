@@ -22,7 +22,7 @@ import {
 import { namedProject } from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
 import { refusalsOf } from './ops-writes.js';
-import { knownThread, no } from './outcome.js';
+import { knownThread, no, threadUnknown } from './outcome.js';
 import { asRoomAgent } from './reference-acts.js';
 import { insertAction, type RoomRow } from './store.js';
 
@@ -52,7 +52,7 @@ export async function caseAct(room: RoomRow, input: CaseActInput): Promise<OpsOu
     asRoomAgent(room, projectId, async () => {
       switch (input.action) {
         case 'case_say':
-          return recordHandOn(room, input, await say(actor, projectId, input));
+          return recordHandOn(room, input, await say(room, actor, projectId, input));
         case 'case_read':
           return read(actor, projectId, input);
         case 'case_wait':
@@ -63,6 +63,7 @@ export async function caseAct(room: RoomRow, input: CaseActInput): Promise<OpsOu
 }
 
 async function say(
+  room: RoomRow,
   actor: CaseActor,
   projectId: string,
   input: Extract<CaseActInput, { action: 'case_say' }>,
@@ -86,6 +87,16 @@ async function say(
       'name the case to say in (`case`), or open a new one with its `title`: case_say { case, body } | case_say { title, body, waitOn? }',
     );
   }
+  // a case no thread asked from has nowhere to hand a master's answer back to: opening one silently was the
+  // gap (ISS-1695), so the opening names the thread it arose in, and that thread is one a member wrote in
+  if (!input.thread) {
+    return no(
+      'SUPPORT_REFUSED',
+      '/thread',
+      'a case opened from a room carries the thread the need arose in, so the master’s answer comes back to it: case_say { title, body, thread, waitOn? }',
+    );
+  }
+  if (!(await knownThread(room, input.thread))) return threadUnknown(input.thread);
   if (input.resolve) {
     return no(
       'SUPPORT_REFUSED',

@@ -209,3 +209,46 @@ describe('ISS-1606: a master answering a room agent’s case starts a turn in th
     }
   });
 });
+
+describe('ISS-1695: a case opened from a room is refused by name where it carries no asking thread', () => {
+  async function tryOpen(text: string, thread: (m: { thread: string }) => string | undefined) {
+    await w.settleWarm();
+    let out: Out | null = null;
+    w.box.model = async (turn, act) => {
+      for (const m of turn.messages) {
+        if (typeof m.from === 'string' || out || !m.text.includes(text)) continue;
+        const at = thread(m);
+        out = (await act({
+          action: 'case_say',
+          ...(at ? { thread: at } : {}),
+          title: `Case without a thread ${text}`,
+          body: 'The person asks about the printer.',
+          waitOn: { role: 'master' },
+        })) as Out;
+      }
+    };
+    await chat.say(chat.alice, text);
+    await expect.poll(() => out, { timeout: 20_000 }).not.toBeNull();
+    await w.settleWarm();
+    return JSON.stringify(out);
+  }
+
+  it('refuses a case opened with no thread, naming /thread, and opens none', async () => {
+    const out = await tryOpen('Hỏi không có luồng 1', () => undefined);
+    expect(out).toContain('SUPPORT_REFUSED');
+    expect(out).toContain('/thread');
+    const n = await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM cases WHERE title = 'Case without a thread Hỏi không có luồng 1'`,
+    );
+    expect(n[0]?.n).toBe(0);
+  });
+
+  it('refuses a case opened from a thread nobody wrote in, and opens none', async () => {
+    const out = await tryOpen('Hỏi không có luồng 2', () => 'thread-nobody-wrote-in');
+    expect(out).toContain('SUPPORT_THREAD_UNKNOWN');
+    const n = await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM cases WHERE title = 'Case without a thread Hỏi không có luồng 2'`,
+    );
+    expect(n[0]?.n).toBe(0);
+  });
+});
