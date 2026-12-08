@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.986] - 2026-12-08
+
+Room replies stay in user terms: a screen-claim word inside another word is no claim
+
+### Fixed
+
+- **A reply saying a field is complete is no longer taken for a screen claim.** The screen-claim rule read "hiện" inside "hoàn thiện" (complete) and flagged it.
+
 ## [0.4.0-dev.985] - 2026-12-08
 
 Room release replay counts only its own build's replies
