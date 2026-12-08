@@ -22,4 +22,14 @@ describe('the served room-agent guide teaches the edit window', () => {
     );
     expect(served).toContain('anything new, such as the facts of a tell, is a new post');
   });
+  // ISS-1534 c1 (judge, served build 8812ee10f): the guide said fifteen minutes, the card ten and
+  // "never new facts"; one rule, said alike on both surfaces.
+  it('says the same window and the same new-fact bar as the card, and no other window for an edit', () => {
+    const served = servedGuideBody(ROOM_AGENT_GUIDE).split(/\s+/).join(' ');
+    const words: Record<number, string> = { 10: 'ten' };
+    expect(served).toContain(
+      `lands within ${words[SUPPORT_EDIT_WINDOW_MINUTES]} minutes of your last post (the edit window) with the person silent is an edit of that post (support.edit) where it corrects or completes it, never where it carries a new fact`,
+    );
+    expect(served).not.toMatch(/inside those fifteen minutes[^.]*edit/);
+  });
 });

@@ -93,7 +93,7 @@ const TAUGHT: Taught[] = [
   {
     surface: 'guide',
     sentence:
-      'a case answer that lands inside those fifteen minutes with the person silent is an edit of your last post (support.edit) where it changes it, else it stays in the case',
+      'a case answer that lands within ten minutes of your last post (the edit window) with the person silent is an edit of that post (support.edit) where it corrects or completes it, never where it carries a new fact',
   },
   {
     surface: 'card support.reply',
