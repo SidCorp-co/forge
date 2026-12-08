@@ -31,10 +31,11 @@ import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { supportReplyVerdicts } from '../db/schema-support-verdicts.js';
 import { UNREACHABLE_PLACE_PATTERN } from '../messaging/internal-codes.js';
-import { maxInWindow } from './reply-burst.js';
+import { maxInWindow, median, percentile } from './reply-burst.js';
 import { readCoordinationPosts } from './reply-coordination.js';
 import { readUninvestigatedOutcomes } from './reply-investigation.js';
 import { ledgerSql, questionSql } from './reply-ledger-sql.js';
+import { type MessageRule, maxPostsPerMessage, messageBreaches } from './reply-message-bars.js';
 import {
   DECISION_PATTERN,
   ESCALATION_PATTERN,
@@ -51,8 +52,8 @@ export {
   DECISION_PATTERN,
   decisionsIn,
   ESCALATION_PATTERN,
-  isFlowAnswer,
   HEDGE_PATTERN,
+  isFlowAnswer,
   LEDGER_PATTERN,
   ledgerIn,
   RECOMMENDATION_PATTERN,
@@ -74,15 +75,6 @@ export interface ReplyMetrics {
   /** Each user room's own figures (ISS-1534); none where the caller counted none. */
   rooms: RoomReplyMetrics[];
 }
-
-const median = (xs: readonly number[]): number => {
-  if (xs.length === 0) return 0;
-  const s = [...xs].sort((a, b) => a - b);
-  const mid = Math.floor(s.length / 2);
-  return s.length % 2
-    ? (s[mid] as number)
-    : Math.round(((s[mid - 1] as number) + (s[mid] as number)) / 2);
-};
 
 /** The metrics from the counted rows: lengths and screen marks of replies, and the audit's failed lines per verdict. */
 export function replyMetricsOf(input: {
@@ -270,13 +262,6 @@ export interface RoomReplyMetrics {
   lateEdits: number;
 }
 
-/** The p-th percentile (nearest rank) of the lengths; zero with none. */
-const percentile = (xs: readonly number[], p: number): number => {
-  if (xs.length === 0) return 0;
-  const s = [...xs].sort((a, b) => a - b);
-  return s[Math.min(s.length - 1, Math.max(0, Math.ceil(p * s.length) - 1))] as number;
-};
-
 /** Each room's metrics from its reply rows, rooms in the order their names sort. */
 export function roomReplyMetricsOf(
   rows: readonly ReplyRow[],
@@ -302,9 +287,6 @@ export function roomReplyMetricsOf(
         const key = r.question ?? r.asker;
         byPerson.set(key, [...(byPerson.get(key) ?? []), r.at]);
       }
-      const perMessage = new Map<string, number>();
-      for (const r of rs)
-        if (r.question) perMessage.set(r.question, (perMessage.get(r.question) ?? 0) + 1);
       return {
         room,
         replies: rs.length,
@@ -317,7 +299,7 @@ export function roomReplyMetricsOf(
         images: rs.reduce((n, r) => n + r.images, 0),
         flowAnswers: rs.filter((r) => r.flow).length,
         flowAnswersWithImage: rs.filter((r) => r.flow && r.images > 0).length,
-        maxPostsPerMessage: Math.max(0, ...perMessage.values()),
+        maxPostsPerMessage: maxPostsPerMessage(rs),
         maxBurst: Math.max(
           0,
           ...[...byPerson.values()].map((ts) => maxInWindow(ts, REPLY_BARS.burstMinutes)),
@@ -348,7 +330,7 @@ export interface BarBreach {
     | 'ledger_text'
     | 'burst'
     | 'over_budget'
-    | 'post_per_message'
+    | MessageRule
     | 'correction_post'
     | 'ask_decisions'
     | 'ask_recommendation'
@@ -380,13 +362,6 @@ export function barBreaches(rooms: readonly RoomReplyMetrics[]): BarBreach[] {
         room: m.room,
         rule: 'burst',
         detail: `${m.maxBurst} replies to one person in ${REPLY_BARS.burstMinutes} minutes, the bar is ${REPLY_BARS.burst}`,
-      });
-    }
-    if (m.maxPostsPerMessage > 1) {
-      out.push({
-        room: m.room,
-        rule: 'post_per_message',
-        detail: `${m.maxPostsPerMessage} posts answered one message of a person, the bar is one: a later word edits that post (support.edit)`,
       });
     }
     if (m.overBudget > 0) {
@@ -445,7 +420,7 @@ export function barBreaches(rooms: readonly RoomReplyMetrics[]): BarBreach[] {
         detail: `${m.uninvestigatedOutcomes} of ${m.replies} outcome posts stood with no look, read, ask or answer behind them in their turn, the bar is none`,
       });
     }
-    out.push(...tellBreaches(m));
+    out.push(...messageBreaches(m), ...tellBreaches(m));
   }
   return out;
 }
