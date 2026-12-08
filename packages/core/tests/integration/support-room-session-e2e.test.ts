@@ -20,7 +20,11 @@ vi.hoisted(() => {
 });
 
 import { roomAsksOwed } from '../../src/support/room-ask-owed.js';
-import { keepRoomSession, oldestUnanswered } from '../../src/support/room-session-watch.js';
+import {
+  keepRoomSession,
+  oldestUnanswered,
+  unansweredMessages,
+} from '../../src/support/room-session-watch.js';
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
 import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
@@ -203,6 +207,50 @@ describe('a room session asks a project master directly, with no case behind a r
       thread: asked,
       rid: w.chat.rid,
       facts: 'Version 1.2.3 is live.',
+    });
+    expect(told.status, JSON.stringify(told.body)).toBeLessThan(300);
+    expect(await roomAsksOwed(w.projectId)).toEqual([]);
+  }, 90_000);
+});
+
+describe('a session waiting on a master it asked is no fault', () => {
+  it('holds the restart for the ask window, then reads the wait as unanswered again', async () => {
+    await w.settleWarm();
+    let armed = true;
+    w.box.turnEnd = 'completed';
+    w.box.failWith = null;
+    w.box.model = async (turn, act) => {
+      for (const m of turn.messages) {
+        if (m.from === 'forge' || !armed) continue;
+        armed = false;
+        await act({
+          action: 'master_ask',
+          project: slug,
+          thread: m.thread,
+          question: 'Is it live?',
+        });
+      }
+    };
+    const thread = await w.chat.say(w.chat.alice, 'Is it live?');
+    await expect.poll(() => armed, { timeout: 30_000 }).toBe(false);
+    await expect
+      .poll(async () => (await roomAsksOwed(w.projectId)).some((o) => o.thread === thread), {
+        timeout: 10_000,
+      })
+      .toBe(true);
+    const at = (min: number) => new Date(Date.now() + min * 60_000);
+    // 20 minutes on: past the room's 10, inside the master's 60, so nothing is unanswered
+    expect((await unansweredMessages(roomId, 10, at(20))).map((u) => u.thread)).not.toContain(
+      thread,
+    );
+    // 70 minutes on: the master has not answered, so the wait is a fault again
+    expect((await unansweredMessages(roomId, 10, at(70))).map((u) => u.thread)).toContain(thread);
+    // the master's facts end the wait
+    w.box.model = async () => {};
+    const told = await api(w.owner, 'POST', `/api/projects/${w.projectId}/support/master-tells`, {
+      thread,
+      rid: w.chat.rid,
+      facts: 'Yes, it is live.',
     });
     expect(told.status, JSON.stringify(told.body)).toBeLessThan(300);
     expect(await roomAsksOwed(w.projectId)).toEqual([]);

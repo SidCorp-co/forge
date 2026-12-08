@@ -72,7 +72,10 @@ export function keepDecision(facts: KeepFacts, now: Date): Kept {
   return 'restarted';
 }
 
-const UNANSWERED_SQL = (roomId: string, cutoff: Date, floor: Date) => sql`
+// A message whose session asked a project's master (`master_ask`) and whose facts have not come
+// (`master_tell`) is waiting on the master, not on the session: it is no fault for
+// `ROOM_SESSION_DEFAULTS.masterAskMinutes`, after which an unanswered ask reads as one again.
+const UNANSWERED_SQL = (roomId: string, cutoff: Date, floor: Date, askFloor: Date) => sql`
   SELECT a.thread, a.input, a.created_at
     FROM support_actions a JOIN support_rooms r ON r.id = a.room_id
    WHERE a.room_id = ${roomId} AND a.kind = 'message_in' AND a.actor_kind = 'member'
@@ -80,31 +83,47 @@ const UNANSWERED_SQL = (roomId: string, cutoff: Date, floor: Date) => sql`
      AND a.created_at <= ${cutoff.toISOString()}::timestamptz
      AND a.created_at > ${floor.toISOString()}::timestamptz
      AND NOT EXISTS (
+       SELECT 1 FROM support_actions k
+        WHERE k.room_id = a.room_id AND k.thread = a.thread AND k.tool = 'master_ask'
+          AND k.created_at > a.created_at
+          AND k.created_at > ${askFloor.toISOString()}::timestamptz
+          AND NOT EXISTS (
+            SELECT 1 FROM support_actions t
+             WHERE t.room_id = k.room_id AND t.thread = k.thread AND t.tool = 'master_tell'
+               AND t.created_at > k.created_at))
+     AND NOT EXISTS (
        SELECT 1 FROM support_actions JOIN support_rooms h ON h.id = support_actions.room_id
         WHERE h.rid = r.rid AND support_actions.thread = a.thread
           AND support_actions.created_at > a.created_at AND ${answersThread})
    ORDER BY a.created_at ASC
 `;
 
-/** The oldest member message that waits on an answer and has waited past `minutes`, or null. */
+/** Every member message that waits on an answer and has waited past `minutes`, oldest first. */
+export async function unansweredMessages(
+  roomId: string,
+  minutes: number,
+  now: Date,
+): Promise<{ at: Date; thread: string }[]> {
+  const cutoff = new Date(now.getTime() - minutes * 60_000);
+  const floor = new Date(now.getTime() - STALE_AFTER_MS);
+  const askFloor = new Date(now.getTime() - ROOM_SESSION_DEFAULTS.masterAskMinutes * 60_000);
+  const rows = (await db.execute(UNANSWERED_SQL(roomId, cutoff, floor, askFloor))) as unknown as {
+    thread: string;
+    input: unknown;
+    created_at: Date | string;
+  }[];
+  return rows
+    .filter((row) => waitsOnAnswer({ thread: row.thread, input: row.input as never }))
+    .map((row) => ({ at: new Date(row.created_at), thread: row.thread }));
+}
+
+/** The oldest of them, or null. */
 export async function oldestUnanswered(
   roomId: string,
   minutes: number,
   now: Date,
 ): Promise<{ at: Date; thread: string } | null> {
-  const cutoff = new Date(now.getTime() - minutes * 60_000);
-  const floor = new Date(now.getTime() - STALE_AFTER_MS);
-  const rows = (await db.execute(UNANSWERED_SQL(roomId, cutoff, floor))) as unknown as {
-    thread: string;
-    input: unknown;
-    created_at: Date | string;
-  }[];
-  for (const row of rows) {
-    if (waitsOnAnswer({ thread: row.thread, input: row.input as never })) {
-      return { at: new Date(row.created_at), thread: row.thread };
-    }
-  }
-  return null;
+  return (await unansweredMessages(roomId, minutes, now))[0] ?? null;
 }
 
 async function faultOf(room: RoomRow, minutes: number, now: Date): Promise<Fault | null> {

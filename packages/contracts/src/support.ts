@@ -422,6 +422,8 @@ export const ROOM_SESSION_DEFAULTS = {
 	unansweredMinutes: 10,
 	/** Restarts that fail in a row before the owner is told (ISS-1678). */
 	restartsBeforeOwnerTold: 3,
+	/** How long a message whose session asked a master (`master_ask`) waits on the master before it reads as unanswered. */
+	masterAskMinutes: 60,
 } as const;
 
 /**

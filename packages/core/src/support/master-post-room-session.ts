@@ -28,7 +28,7 @@ export async function withoutRoomSessionRooms(
     no(
       'SUPPORT_MASTER_POST_ROOM_SESSION',
       input.rid ? '/rid' : '/thread',
-      `${rid} is voiced by its one room session, so a master never posts there, in any thread or at its top level, a report included: the session asks you for the facts it needs in a case and says them itself. Answer in the case (or hand it facts with master-tells), and read the room's record to see what it said. Nothing was posted.`,
+      `${rid} is voiced by its one room session, so a master never posts there, in any thread or at its top level, a report included: the session asks you for the facts it needs directly (\`master_ask\`, listed as owed to you) and says them itself. Hand it the facts with master-tells (\`thread\`, \`facts\`, \`rid\`), and read the room's record to see what it said. Nothing was posted.`,
     );
   const named = reach.rooms.find((r) => voiced.has(r.room.id) && r.room.rid === input.rid);
   if (named) return refuse(named.room.rid);
