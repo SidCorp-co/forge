@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.971] - 2026-12-08
+
+Product debt on project status; room agents file feedback and say what they cannot do
+
+### Fixed
+
+- **The product debt note is proven in the turn it is handed in.** A cold turn carries it after the brief and a resident turn ahead of the new messages, once a day while debt is above zero.
+
 ## [0.4.0-dev.970] - 2026-12-08
 
 Room agents check how-to steps; testing secrets name their sign-in Origin
