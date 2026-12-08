@@ -21,7 +21,8 @@ const BAR_OWNER_SEQ: Partial<Record<BarBreach['rule'], number>> = {
   // ISS-1534: no internal text in a person-facing reply, no burst
   ledger_text: 1534,
   burst: 1534,
-  // ISS-1535: one post per matter, an ask's decisions each with a recommendation, an outcome that looked first
+  // ISS-1535: one post per matter and per message, an ask's decisions each with a recommendation, an outcome that looked first
+  post_per_message: 1535,
   over_budget: 1535,
   correction_post: 1535,
   ask_decisions: 1535,
@@ -30,6 +31,10 @@ const BAR_OWNER_SEQ: Partial<Record<BarBreach['rule'], number>> = {
   coordination_post: 1535,
   unreachable_place: 1535,
   no_investigation: 1535,
+  // ISS-1585: a hand-over's tell is posted and not edited; ISS-1588: no late edit
+  tell_unposted: 1585,
+  tell_edited: 1585,
+  late_edit: 1588,
 };
 
 export const barOwnerSeq = (rule: BarBreach['rule']): number | null => BAR_OWNER_SEQ[rule] ?? null;

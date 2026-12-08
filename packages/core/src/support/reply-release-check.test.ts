@@ -1,5 +1,6 @@
 // @direct-test-of packages/core/src/support/reply-release-check.ts
 // @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/src/support/reply-release-bars.ts
 // ISS-1524 (orchestrator ruling 2026-12-02): the release check regenerates replies with the CURRENT
 // prompt over the exported fixtures and judges them with the same audit. Proven end to end on the
 // synthetic fixture with a stubbed model: a good reply passes, each planted bad reply fails naming
@@ -9,6 +10,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import type { BarBreach } from './reply-metrics.js';
+import { barOwnerSeq } from './reply-release-bars.js';
 import {
   currentSystemPrompt,
   type ReplayModel,
@@ -49,6 +52,34 @@ describe('which release needs the check', () => {
       'packages/core/src/support/act-cards.ts',
       'packages/core/tests/fixtures/room-threads/x.json',
     ]);
+  });
+
+  it('a release changing only the reply card requires the replay (ISS-1534 criterion 3)', () => {
+    expect(roomAgentTouched(['packages/core/src/support/reply-card.ts'])).toEqual([
+      'packages/core/src/support/reply-card.ts',
+    ]);
+  });
+
+  it('every reply rule has an owner issue, so its breach reopens one; none is left ownerless (ISS-1534)', () => {
+    const owners: Record<BarBreach['rule'], number> = {
+      ledger_text: 1534,
+      burst: 1534,
+      over_budget: 1535,
+      post_per_message: 1535,
+      correction_post: 1535,
+      ask_decisions: 1535,
+      ask_recommendation: 1535,
+      escalation_post: 1535,
+      unreachable_place: 1535,
+      coordination_post: 1535,
+      no_investigation: 1535,
+      tell_unposted: 1585,
+      tell_edited: 1585,
+      late_edit: 1588,
+    };
+    for (const [rule, seq] of Object.entries(owners)) {
+      expect(barOwnerSeq(rule as BarBreach['rule']), rule).toBe(seq);
+    }
   });
 
   it('a release touching none is not_required and calls no model', async () => {
