@@ -111,7 +111,7 @@ export async function retryOrTell(
   room: RoomRow,
   taken: readonly ActionRow[],
   cause: string,
-  opts: { at?: Date; now?: Date } = {},
+  opts: { at?: Date; now?: Date; accountLimit?: boolean } = {},
 ): Promise<void> {
   const now = opts.now ?? new Date();
   const back = await giveBackFailed(
@@ -149,6 +149,8 @@ export async function retryOrTell(
     room,
     taken.filter((m) => spent.has(m.id)),
     `${MAX_TRIES} tries ran out; the last: ${cause}`,
+    now,
+    opts.accountLimit ?? false,
   );
   // the drain re-offers a room whose back-off ended; this wakes it on time without waiting a tick
   const soonest = Math.min(
@@ -169,13 +171,15 @@ export async function retryOrTell(
  * whether the notice was sent and why not where it was not (no channel set up, already told).
  * A message held past the bound is not reported here (`dropHeldTooLong` records it), one some
  * failure was already reported for is not reported again, and a room told while it still waits is
- * not told twice.
+ * not told twice. Where `accountLimit` is set, the failure is the provider's account-wide usage limit:
+ * the room is told nothing here, and the record names why (`noticeWhy: 'account-limit'`).
  */
 export async function tellUnanswered(
   room: RoomRow,
   taken: readonly ActionRow[],
   reason: string,
   now: Date = new Date(),
+  accountLimit = false,
 ): Promise<void> {
   const told = await toldFailed(
     room.id,
@@ -190,8 +194,10 @@ export async function tellUnanswered(
     if (await threadHeldByAnother(room, thread)) held.add(thread);
   }
   const waiting = left.filter((m) => waitsOnAnswer(m) && !held.has(m.thread));
+  // an account-wide provider limit is one event, told once in the shared channel by
+  // `account-limit.ts` (ISS-1687): no project's technical thread is told it per room
   const said =
-    waiting.length > 0
+    waiting.length > 0 && !accountLimit
       ? await tellRoomNotice(room, 'turn_failed', `its assistant's turn failed (${reason})`)
       : null;
   const sent = said?.posted ? said : null;
@@ -215,7 +221,7 @@ export async function tellUnanswered(
         noticeSent: Boolean(sent),
         noticeId: sent?.messageId ?? null,
         // why the notice was not sent, where it was not: told already, no channel set up (ISS-1531)
-        noticeWhy: said && !said.posted ? said.why : null,
+        noticeWhy: accountLimit ? 'account-limit' : said && !said.posted ? said.why : null,
       },
     });
   }

@@ -80,15 +80,17 @@ export async function claimLastResort(
 
 /**
  * Give a thread's claim back: its line could not be posted, or the agent has since answered in it,
- * so a later case may tell the thread again.
+ * so a later case may tell the thread again. True where a claim was held, so one caller alone ends it.
  */
-export async function releaseLastResort(place: LastResortPlace): Promise<void> {
-  await db
+export async function releaseLastResort(place: LastResortPlace): Promise<boolean> {
+  const gone = await db
     .delete(conversationLastResorts)
     .where(
       and(
         eq(conversationLastResorts.adapter, place.adapter),
         eq(conversationLastResorts.venue, place.venue),
       ),
-    );
+    )
+    .returning({ venue: conversationLastResorts.venue });
+  return gone.length > 0;
 }

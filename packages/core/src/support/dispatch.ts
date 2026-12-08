@@ -26,6 +26,7 @@ import { forgeReads } from '../integrations/index.js';
 import { resolveSessionRepoPathForDevice } from '../lib/device-pool.js';
 import { logger } from '../lib/logger.js';
 import { RefusalError } from '../lib/refusal.js';
+import { endedOnUsageLimit, tellAccountLimit, tellAccountLimitLifted } from './account-limit.js';
 import { briefNews, coldBrief } from './brief-told.js';
 import { buildBaseOf, buildKeyOf } from './build.js';
 import { onlySettling } from './case-events.js';
@@ -436,6 +437,13 @@ export async function onSupportTurnEnded(row: SessionRow): Promise<void> {
     }
     if (!COMPLETED.has(row.status)) await retryFailedTurn(roomId, row);
     else {
+      // a completed turn also ends the box's provider usage limit, told once in the shared room
+      // (ISS-1687)
+      if (asked) {
+        await tellAccountLimitLifted(asked, row).catch((err) =>
+          logger.error({ err, roomId }, 'support: the usage limit lifting could not be told'),
+        );
+      }
       // a completed turn shows the fault cleared: what waited out a back-off goes with the next
       // turn, and a later break is told to the room again (ISS-1105)
       await endBackOff(roomId);
@@ -502,5 +510,19 @@ export async function retryFailedTurn(
   if (holding && !taken.some((m) => m.id === holding)) return;
   // the reason, never the detail: a detail can carry the turn's own prompt, members' words included
   const why = row.failureReason ? ` (${row.failureReason})` : '';
-  await retryOrTell(room, taken, `the session's turn ended ${row.status} before it answered${why}`);
+  const accountLimit = endedOnUsageLimit(row);
+  // an account-wide provider limit is told once in the shared room, never in a project's thread (ISS-1687)
+  if (accountLimit && taken.length > 0) {
+    await tellAccountLimit(room, row).catch((err) =>
+      logger.error({ err, roomId }, 'support: the usage limit could not be told'),
+    );
+  }
+  await retryOrTell(
+    room,
+    taken,
+    `the session's turn ended ${row.status} before it answered${why}`,
+    {
+      accountLimit,
+    },
+  );
 }

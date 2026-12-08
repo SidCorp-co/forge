@@ -272,10 +272,11 @@ export async function postForTopLevel(input: {
 }
 
 /**
- * Post one line at the channel's top level, outside any thread (REQ-75 r6 BC-39), reached only
- * through {@link postForTopLevel}. Recorded on the channel's top-level conversation.
+ * Post one line at the channel's top level, outside any thread (REQ-75 r6 BC-39), reached through
+ * {@link postForTopLevel}, and by `account-limit.ts` for the one line an account-wide provider limit
+ * says in the shared operations room (ISS-1687). Recorded on the channel's top-level conversation.
  */
-async function postTopLevel(input: {
+export async function postTopLevel(input: {
   room: RoomRow;
   text: string;
   proof: ReplySendProof;
