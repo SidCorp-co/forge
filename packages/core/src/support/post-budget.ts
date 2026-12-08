@@ -27,7 +27,7 @@ const minutesAgo = (at: Date, now: Date) =>
 
 /** The note: the limits once, then each thread the agent posted in lately and where its budget stands. */
 export function postingNote(recent: readonly RecentPost[], now: Date): string {
-  const lead = `Posting, as facts: a thread takes one post per ${SUPPORT_POST_BUDGET_MINUTES} minutes unless the person wrote again; an ask to a person holds at most ${SUPPORT_ASK_DECISIONS_MAX} decisions, each with its options and a recommendation; a correction edits your own post (support.edit), never a new one. Nothing is refused: breaches are counted per room.`;
+  const lead = `Posting, as facts: a thread takes one post per ${SUPPORT_POST_BUDGET_MINUTES} minutes unless the person wrote again; an ask to a person holds at most ${SUPPORT_ASK_DECISIONS_MAX} decisions, each with its options and a recommendation; a person's message gets one post for each matter in it, and a later word for it edits that post (support.edit), never a new one; a correction edits your own post the same way. Nothing is refused: breaches are counted per room.`;
   if (recent.length === 0) return lead;
   const lines = recent.map((r) => {
     const ago = minutesAgo(r.at, now);

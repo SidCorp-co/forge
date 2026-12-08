@@ -38,6 +38,8 @@ import { ledgerSql, questionSql } from './reply-ledger-sql.js';
 import {
   DECISION_PATTERN,
   ESCALATION_PATTERN,
+  FLOW_STEP_PATTERN,
+  FLOW_STEPS_MIN,
   HEDGE_PATTERN,
   RECOMMENDATION_PATTERN,
 } from './reply-patterns.js';
@@ -49,6 +51,7 @@ export {
   DECISION_PATTERN,
   decisionsIn,
   ESCALATION_PATTERN,
+  isFlowAnswer,
   HEDGE_PATTERN,
   LEDGER_PATTERN,
   ledgerIn,
@@ -208,6 +211,8 @@ export interface ReplyRow {
   images: number;
   /** The reply said what a screen shows. */
   screen: boolean;
+  /** The reply walks through a flow: three numbered steps or more (`isFlowAnswer`). */
+  flow: boolean;
   hedge: boolean;
   ledger: boolean;
   /** A post inside the thread's posting budget of the agent's previous post, with no message of the person between (ISS-1535). */
@@ -236,6 +241,11 @@ export interface RoomReplyMetrics {
   screenAnswers: number;
   screenAnswersWithImage: number;
   images: number;
+  /** Replies that walk through a flow (numbered steps), and how many of those carried a picture (ISS-1534). */
+  flowAnswers: number;
+  flowAnswersWithImage: number;
+  /** The most reply posts to one message of a person, whenever they came: one is the rule (ISS-1535, one post per message, a later word edits it). */
+  maxPostsPerMessage: number;
   /** The most replies to one message of a person inside any `REPLY_BARS.burstMinutes`. */
   maxBurst: number;
   hedged: number;
@@ -292,6 +302,9 @@ export function roomReplyMetricsOf(
         const key = r.question ?? r.asker;
         byPerson.set(key, [...(byPerson.get(key) ?? []), r.at]);
       }
+      const perMessage = new Map<string, number>();
+      for (const r of rs)
+        if (r.question) perMessage.set(r.question, (perMessage.get(r.question) ?? 0) + 1);
       return {
         room,
         replies: rs.length,
@@ -302,6 +315,9 @@ export function roomReplyMetricsOf(
         screenAnswers: screens.length,
         screenAnswersWithImage: screens.filter((r) => r.images > 0).length,
         images: rs.reduce((n, r) => n + r.images, 0),
+        flowAnswers: rs.filter((r) => r.flow).length,
+        flowAnswersWithImage: rs.filter((r) => r.flow && r.images > 0).length,
+        maxPostsPerMessage: Math.max(0, ...perMessage.values()),
         maxBurst: Math.max(
           0,
           ...[...byPerson.values()].map((ts) => maxInWindow(ts, REPLY_BARS.burstMinutes)),
@@ -332,6 +348,7 @@ export interface BarBreach {
     | 'ledger_text'
     | 'burst'
     | 'over_budget'
+    | 'post_per_message'
     | 'correction_post'
     | 'ask_decisions'
     | 'ask_recommendation'
@@ -363,6 +380,13 @@ export function barBreaches(rooms: readonly RoomReplyMetrics[]): BarBreach[] {
         room: m.room,
         rule: 'burst',
         detail: `${m.maxBurst} replies to one person in ${REPLY_BARS.burstMinutes} minutes, the bar is ${REPLY_BARS.burst}`,
+      });
+    }
+    if (m.maxPostsPerMessage > 1) {
+      out.push({
+        room: m.room,
+        rule: 'post_per_message',
+        detail: `${m.maxPostsPerMessage} posts answered one message of a person, the bar is one: a later word edits that post (support.edit)`,
       });
     }
     if (m.overBudget > 0) {
@@ -452,6 +476,7 @@ export async function readReplyRows(
       length: sql<number>`coalesce(char_length(${supportActions.input}->>'text'), 0)::int`,
       images: sql<number>`(case when jsonb_typeof(${supportActions.input}->'shots') = 'array' then jsonb_array_length(${supportActions.input}->'shots') else 0 end)::int`,
       screen: sql<boolean>`(${supportActions.output}->'screen') is not null`,
+      flow: sql<boolean>`(select count(*) from regexp_matches(coalesce(${supportActions.input}->>'text', ''), ${FLOW_STEP_PATTERN}, 'g')) >= ${FLOW_STEPS_MIN}`,
       hedge: sql<boolean>`coalesce(${supportActions.input}->>'text', '') ~* ${HEDGE_PATTERN}`,
       ledger: ledgerSql(),
       asker: sql<string | null>`(
@@ -497,6 +522,7 @@ export async function readReplyRows(
     length: r.length,
     images: r.images,
     screen: r.screen,
+    flow: r.flow,
     hedge: r.hedge,
     ledger: r.ledger,
     overBudget: r.overBudget,

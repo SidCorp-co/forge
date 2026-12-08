@@ -13,6 +13,7 @@ describe('the posting note a turn opens with', () => {
   it('states the budget, the decision limit and the edit option once, with no thread when none was posted in', () => {
     const note = postingNote([], NOW);
     expect(note).toContain('one post per 15 minutes unless the person wrote again');
+    expect(note).toContain('one post for each matter in it, and a later word for it edits that post');
     expect(note).toContain('at most 3 decisions');
     expect(note).toContain('support.edit');
     expect(note).toContain('Nothing is refused');

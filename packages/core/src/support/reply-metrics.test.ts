@@ -11,6 +11,7 @@ const {
   breachLine,
   DECISION_PATTERN,
   decisionsIn,
+  isFlowAnswer,
   ESCALATION_PATTERN,
   HEDGE_PATTERN,
   LEDGER_PATTERN,
@@ -86,6 +87,7 @@ const row = (o: Partial<import('./reply-metrics.js').ReplyRow> = {}) => ({
   length: 200,
   images: 0,
   screen: false,
+  flow: false,
   hedge: false,
   ledger: false,
   overBudget: false,
@@ -126,6 +128,19 @@ describe('per-room reply metrics and the computational rules (ISS-1534)', () => 
       ledgered: 1,
       maxBurst: 1,
     });
+  });
+
+  it('tells a flow answer by its numbered steps and counts the pictures it carried (ISS-1534)', () => {
+    const walk = 'Open Mapping.\n1. Pick the field\n2. Press Save\n3. Check it again';
+    expect(isFlowAnswer(walk)).toBe(true);
+    expect(isFlowAnswer('Done.\n1. Pick A\n2. Pick B')).toBe(false);
+    expect(isFlowAnswer('Price 1. 2. 3. is no step list')).toBe(false);
+    const [m] = roomReplyMetricsOf([
+      row({ flow: isFlowAnswer(walk), images: 1, at: at(0) }),
+      row({ flow: isFlowAnswer(walk), images: 0, at: at(30) }),
+      row({ flow: false, images: 1, at: at(60) }),
+    ]);
+    expect(m).toMatchObject({ flowAnswers: 2, flowAnswersWithImage: 1, images: 2 });
   });
 
   it('counts replies per person in any fifteen minutes, and two people are two counts', () => {
@@ -308,11 +323,19 @@ describe('a place nobody in a room can open (ISS-1567)', () => {
     expect(ledgerIn('Theo bản ghi em đọc lúc này, đang chạy 0.68.0.', asked)).toBe(true); // i18n-allow: planted ledger words
   });
 
+  it('two posts to one message break post_per_message however far apart; two messages answered once each stay green (ISS-1535)', () => {
+    const breaches = (rows: ReturnType<typeof row>[]) => barBreaches(roomReplyMetricsOf(rows));
+    const twice = [row({ question: 'm1', at: at(0) }), row({ question: 'm1', at: at(300) })];
+    expect(breaches(twice).map((b) => b.rule)).toEqual(['post_per_message']);
+    const once = [row({ question: 'm1', at: at(0) }), row({ question: 'm2', at: at(300) })];
+    expect(breaches(once)).toEqual([]);
+  });
+
   it('a burst is replies to one message: four questions answered four times stay green, three replies to one message stay red', () => {
     const breaches = (rows: ReturnType<typeof row>[]) => barBreaches(roomReplyMetricsOf(rows));
     const four = [0, 3, 6, 9].map((min) => row({ at: at(min), question: `q${min}` }));
     expect(breaches(four)).toEqual([]);
     const three = [0, 3, 6].map((min) => row({ at: at(min), question: 'q1' }));
-    expect(breaches(three).map((b) => b.rule)).toEqual(['burst']);
+    expect(breaches(three).map((b) => b.rule)).toEqual(['burst', 'post_per_message']);
   });
 });

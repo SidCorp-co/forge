@@ -119,3 +119,16 @@ export const DECISION_PATTERN = '\\?(?:\\s|$)';
 /** The decisions a reply asks of a person, as the database counts them. */
 export const decisionsIn = (text: string): number =>
   (text.match(new RegExp(DECISION_PATTERN, 'g')) ?? []).length;
+
+/**
+ * A numbered step on a line of its own: three of them make the reply a walk through a flow (ISS-1534,
+ * the picture-per-flow-answer count). One source for JavaScript and Postgres (ARE).
+ */
+export const FLOW_STEP_PATTERN = '(^|\\n)[ \\t]*[0-9]+[.)][ \\t]';
+
+/** Numbered steps that make a reply a flow answer. */
+export const FLOW_STEPS_MIN = 3;
+
+/** Whether a reply walks through a flow: at least `FLOW_STEPS_MIN` numbered steps, as the database counts them. */
+export const isFlowAnswer = (text: string): boolean =>
+  (text.match(new RegExp(FLOW_STEP_PATTERN, 'g')) ?? []).length >= FLOW_STEPS_MIN;
