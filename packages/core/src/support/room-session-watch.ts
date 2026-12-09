@@ -14,17 +14,18 @@
 // Core posts nothing in the room, and says nothing to anyone while a restart is still working.
 
 import { ROOM_SESSION_DEFAULTS } from '@forge/contracts/support';
-import { and, desc, eq, gt, max, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, max, sql } from 'drizzle-orm';
 import { sessionRowById } from '../agent-sessions/index.js';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
+import { supportSessionTurns } from '../db/schema-support-turns.js';
 import { logger } from '../lib/logger.js';
 import { tellRoomNotice } from './last-resort.js';
 import { ENDED } from './room-session.js';
 import { keptMinutesOf } from './room-session-config.js';
 import { letGoOfEndedSession, roomIsBound } from './rooms.js';
 import { insertAction, type RoomRow, roomById, roomsHoldingSessions } from './store.js';
-import { answersThread } from './thread-answer.js';
+import { settlesThread } from './thread-answer.js';
 import { waitsOnAnswer } from './turn-retry.js';
 import { warmSupportRoom } from './warm.js';
 
@@ -96,7 +97,7 @@ const UNANSWERED_SQL = (roomId: string, cutoff: Date, floor: Date, askFloor: Dat
      AND NOT EXISTS (
        SELECT 1 FROM support_actions JOIN support_rooms h ON h.id = support_actions.room_id
         WHERE h.rid = r.rid AND support_actions.thread = a.thread
-          AND support_actions.created_at > a.created_at AND ${answersThread})
+          AND support_actions.created_at > a.created_at AND ${settlesThread})
    ORDER BY a.created_at ASC
 `;
 
@@ -128,6 +129,40 @@ export async function oldestUnanswered(
   return (await unansweredMessages(roomId, minutes, now))[0] ?? null;
 }
 
+/**
+ * A session that is working now is no fault: its turn opened inside the wait, or it posted or acted
+ * inside it. A restart would cut that turn (ISS-1678). A turn open longer than the wait is the
+ * stalled one the keeper exists for, and still reads as a fault.
+ */
+async function sessionIsLive(room: RoomRow, sessionId: string, minutes: number, now: Date) {
+  const since = new Date(now.getTime() - minutes * 60_000);
+  const [turn] = await db
+    .select({ id: supportSessionTurns.id })
+    .from(supportSessionTurns)
+    .where(
+      and(
+        eq(supportSessionTurns.sessionId, sessionId),
+        isNull(supportSessionTurns.endedAt),
+        gt(supportSessionTurns.startedAt, since),
+      ),
+    )
+    .limit(1);
+  if (turn) return true;
+  const [acted] = await db
+    .select({ id: supportActions.id })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.roomId, room.id),
+        eq(supportActions.actorKind, 'session'),
+        gt(supportActions.createdAt, since),
+        sql`${supportActions.createdAt} <= ${now.toISOString()}::timestamptz`,
+      ),
+    )
+    .limit(1);
+  return Boolean(acted);
+}
+
 async function faultOf(room: RoomRow, minutes: number, now: Date): Promise<Fault | null> {
   const session = room.sessionId ? await sessionRowById(room.sessionId) : null;
   if (!session) return { kind: 'down', detail: 'the room holds no session' };
@@ -138,7 +173,7 @@ async function faultOf(room: RoomRow, minutes: number, now: Date): Promise<Fault
     };
   }
   const waiting = await oldestUnanswered(room.id, minutes, now);
-  if (waiting) {
+  if (waiting && !(await sessionIsLive(room, session.id, minutes, now))) {
     const waited = Math.floor((now.getTime() - waiting.at.getTime()) / 60_000);
     return {
       kind: 'unanswered',

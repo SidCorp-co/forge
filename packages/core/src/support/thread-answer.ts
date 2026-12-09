@@ -33,6 +33,18 @@ export const answersThread: SQL =
   ) ?? sql`false`;
 
 /**
+ * What settles a member's message for the room-session keeper (ISS-1678): an answer, or the
+ * session's stated silence (`silent`, which `routing.ts:decideRouting` also records for a silent
+ * decision, so a reacted-to message the session chose to leave is settled). The keeper must not
+ * read a settled message as one nobody answered.
+ */
+export const settlesThread: SQL =
+  or(
+    answersThread,
+    and(eq(supportActions.kind, 'silent'), eq(supportActions.actorKind, 'session')),
+  ) ?? sql`false`;
+
+/**
  * When a report was handed to the thread's session, if the last thing handed up to `before` was one
  * (ISS-1685): a master's facts named `report` (the daily review, a release check). A reply made in
  * that turn relays the report and answers no message handed before it, so such a message keeps its

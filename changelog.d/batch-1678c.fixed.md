@@ -1,0 +1,1 @@
+**A healthy room session is no longer restarted.** A message it settled with a stated silence counts as answered, a session mid-turn is left alone, and the owner is told only of sessions that really failed.
