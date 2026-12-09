@@ -16,7 +16,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { transitionSessions } from '../agent-sessions/index.js';
 import { db } from '../db/client.js';
 import { agentSessions } from '../db/schema.js';
-import { sweepEndedIssueLeases } from '../issues/issue-lease.js';
+import { sweepEndedIssueLeases } from '../issues/index.js';
 import { logger } from '../lib/logger.js';
 import { closeRunIfOneShotInTx, lockRunForClose } from '../pipeline/index.js';
 import { SESSION_SILENCE_TIMEOUT_S } from './session-silence.js';
