@@ -85,6 +85,8 @@ export function codeFindings(reply: AuditedReply): ReplyFinding[] {
   if (stale) found.push({ line: 'accurate', why: stale, by: 'code' });
   const unseen = unseenScreenClaim(reply);
   if (unseen) found.push({ line: 'accurate', why: unseen, by: 'code' });
+  const done = changeDoneClaim(reply);
+  if (done) found.push({ line: 'accurate', why: done, by: 'code' });
   const unlanded = unlandedActClaim(reply);
   if (unlanded) found.push({ line: 'accurate', why: unlanded, by: 'code' });
   if (reply.reads?.answeredBefore) {
@@ -150,6 +152,23 @@ function staleStateClaim(reply: AuditedReply): string | null {
     if (claim) return why(claim, BEHAVIOUR_READ);
   }
   return null;
+}
+
+// A change stated as made or as Forge's to fix (ISS-1532, ISS-1676): past-tense claims of a change.
+const CHANGE_DONE =
+  /\b(?:i(?:'ve| have)?\s+(?:fixed|changed|updated|enabled|disabled|set|added|removed|deployed)|(?:it|this|that)\s+(?:is|has been|was)\s+(?:now\s+)?(?:fixed|changed|updated|enabled|deployed)|(?:fixed|done)\s+(?:now|already))\b|đã\s+(?:sửa|cập nhật|bật|tắt|triển khai|xử lý xong)/iu; // i18n-allow: the Vietnamese past tense of a change
+
+/**
+ * Why a reply states a change as done with no read or check in its turn (ISS-1676): a change is stated
+ * only after the can, may and need check of this turn, or said plainly not checked. Null where it
+ * states none, or its turn read (`thisTurn`), or no turn is on the record.
+ */
+function changeDoneClaim(reply: AuditedReply): string | null {
+  if (!reply.reads || reply.reads.thisTurn || reply.reads.masterAnswered) return null;
+  const claim = assertedStateClaimIn(reply.text, [CHANGE_DONE]);
+  return claim
+    ? `it says "${claim}" and this turn read nothing to check it: check what can, may and needs to change now, or say plainly it is not checked`
+    : null;
 }
 
 /**
