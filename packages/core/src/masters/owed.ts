@@ -23,6 +23,7 @@ import {
   requestsLine,
   unhandledRoomLine,
 } from './owed-drafts.js';
+import { admissibleNotHeld } from './owed-held.js';
 import { liveChecksLine, readLiveChecks } from './owed-live-checks.js';
 import {
   recordingsLine,
@@ -459,7 +460,7 @@ export async function readMasterWork(
     ...{ landedWork, wedgedWork, releaseHolds, reviews },
   });
   const before = lastDigest === null || whole ? null : await workLinesAt(projectId, lastDigest);
-  const admissibleNow = admissible.items.filter((a) => !standings.heldIssues.has(a.issueId));
+  const admissibleNow = admissibleNotHeld(admissible.items, standings);
   const owedNow: Owed = actionableOwed({
     designs,
     designApprovals,

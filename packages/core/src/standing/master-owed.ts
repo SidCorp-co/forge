@@ -87,10 +87,15 @@ async function newestDecisions(
  * issue's, feedback item's or workflow's newest decision is read by the same rule against when its
  * wait began, so one recorded after it with a date to come or a condition holds it.
  */
-async function heldIds(items: readonly ItemStanding[], now: Date): Promise<Set<string>> {
+async function heldIds(
+  items: readonly ItemStanding[],
+  now: Date,
+): Promise<{ held: Set<string>; byCondition: Set<string> }> {
   const held = new Set(
     items.filter((i) => i.waitingOn.says.rule.key === HELD_RULE).map((i) => i.subject.id),
   );
+  // held where no date ends the hold: the decision's `until` names a condition (ISS-1706)
+  const byCondition = new Set<string>();
   for (const kind of ['issue', 'feedback', 'workflow'] as const) {
     const ofKind = items.filter((i) => i.subject.kind === kind);
     const newest = await newestDecisions(
@@ -99,10 +104,13 @@ async function heldIds(items: readonly ItemStanding[], now: Date): Promise<Set<s
     );
     for (const i of ofKind) {
       const d = newest.get(i.subject.id) ?? null;
-      if (heldByDecision(d, new Date(i.since), now)) held.add(i.subject.id);
+      const hold = heldByDecision(d, new Date(i.since), now);
+      if (!hold) continue;
+      held.add(i.subject.id);
+      if (!d?.until) byCondition.add(i.subject.id);
     }
   }
-  return held;
+  return { held, byCondition };
 }
 
 /**
@@ -131,12 +139,18 @@ export interface MasterStandingsOwed {
    * until a date or while a condition holds is listed again once the date passes or its wait moves.
    */
   heldIssues: ReadonlySet<string>;
+  /**
+   * The held issues whose decision names a condition, no date: no clock ever ends such a hold, and
+   * with no master left to settle it none can (ISS-1706), so a critical or high one is never
+   * withheld by it (`masters/owed.ts:admissibleNotHeld`).
+   */
+  conditionHeldIssues: ReadonlySet<string>;
 }
 
 /** Every open item whose standing waits on the master, with the act it names, as the standing read orders them. */
 export async function masterStandingsOwed(projectId: string): Promise<MasterStandingsOwed> {
   const waits = (await openStandings(projectId)).filter((i) => waitNamesMaster(i.waitingOn));
-  const held = await heldIds(waits, new Date());
+  const { held, byCondition } = await heldIds(waits, new Date());
   const acts = waits
     .filter((i) => counted(i) && !held.has(i.subject.id))
     .map((i) => ({
@@ -149,5 +163,6 @@ export async function masterStandingsOwed(projectId: string): Promise<MasterStan
       .filter((i) => i.subject.kind === 'issue' && held.has(i.subject.id))
       .map((i) => i.subject.id),
   );
-  return { acts, heldIssues };
+  const conditionHeldIssues = new Set([...heldIssues].filter((id) => byCondition.has(id)));
+  return { acts, heldIssues, conditionHeldIssues };
 }
