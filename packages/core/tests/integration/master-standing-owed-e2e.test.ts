@@ -20,10 +20,18 @@
  * ISS-1297 (FB-720): an admissible row the master passed over with such a decision is off its line
  * until the date passes, and while every run slot of the project is in use the line asks no build.
  *
+ * ISS-1706: read through `readMasterWork` (the sweep), a critical or high issue a condition-only
+ * decision holds is still listed, a medium one under it and a high one under a dated hold are not, and
+ * a critical or high issue a pass ended over, no run declared and no decision since, is named passed over.
+ * @direct-test-of packages/core/src/masters/owed-held.ts
+ * @direct-test-of packages/core/src/masters/passed-over.ts
+ * @direct-test-of packages/core/src/standing/master-owed.ts
+ *
  * ISS-1401 (FB-810): a question owed to the master or a peer is off the owed-questions line while a
  * decision on its issue, recorded after it was asked, holds by a date to come or a condition.
  */
 
+import { randomUUID } from 'node:crypto';
 import { type MasterFacts, masterFactsSchema } from '@forge/contracts/master-verdict';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -361,6 +369,106 @@ describe('the admissible line asks only what the master can take now (ISS-1297)'
     expect(freed.work.nudge).toContain(`1 admissible issue is open for you to build`);
     expect(freed.work.nudge).toContain(`${key} ${id}`);
     expect(freed.work.digest).not.toBe(full.work.digest);
+  });
+});
+
+describe('a condition-only hold never withholds an urgent issue, and a silent pass is named (ISS-1706)', () => {
+  beforeEach(async () => {
+    await seedProjectDocument(world.projectId, world.ownerId, {
+      environments: {
+        dev: { tier: 'production', deploysFrom: 'main', deployment: { mode: 'external' } },
+      },
+    });
+  });
+
+  const issueOf = (seq: number, priority: 'high' | 'critical' | 'medium') =>
+    createTestIssue(world.projectId, world.ownerId, seq, {
+      status: 'open',
+      createdAt: hourAgo(),
+      priority,
+    });
+  const decide = async (id: string, until: string) =>
+    ok(
+      await say('POST', `/api/issues/${id}/events`, {
+        kind: 'decision',
+        contract: 1,
+        fields: passOver(until),
+      }),
+      201,
+    );
+
+  it('lists a high issue a condition-only decision holds, and holds a medium one under the same decision', async () => {
+    const high = await issueOf(1, 'high');
+    const crit = await issueOf(2, 'critical');
+    const medium = await issueOf(3, 'medium');
+    for (const i of [high, crit, medium]) await decide(i.id, 'the batch in flight lands');
+    const answer = await sweep('alive');
+    expect(answer.work.admissible, answer.verdict.because).toBe(2);
+    expect(answer.work.nudge).toContain(`${high.key} ${high.id}`);
+    expect(answer.work.nudge).toContain(`${crit.key} ${crit.id}`);
+    expect(answer.work.nudge ?? '').not.toContain(medium.key);
+  });
+
+  it('holds a high issue under a dated hold until its date', async () => {
+    const high = await issueOf(1, 'high');
+    const nextWeek = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
+    await decide(high.id, nextWeek);
+    const held = await sweep('alive');
+    expect(held.work.admissible, held.verdict.because).toBe(0);
+    expect(held.work.nudge ?? '').not.toContain(high.key);
+  });
+
+  /** A master session whose last pass ended `turn_ended` with `dispatched` runs declared, an hour ago. */
+  async function endedPass(dispatched: string[], closeReason = 'turn_ended'): Promise<void> {
+    const runId = randomUUID();
+    const session = randomUUID();
+    await db.execute(sql`
+      INSERT INTO pipeline_runs (id, project_id, kind, status, started_at, metadata)
+      VALUES (${runId}, ${world.projectId}, 'system', 'running', now() - interval '2 hours', '{}'::jsonb)`);
+    await db.execute(sql`
+      INSERT INTO agent_sessions (id, project_id, device_id, pipeline_run_id, kind, status, started_at, created_at, last_heartbeat_at)
+      VALUES (${session}, ${world.projectId}, ${world.deviceId}, ${runId}, 'master', 'running', now() - interval '2 hours',
+              now() - interval '2 hours', now() - interval '10 seconds')`);
+    await db.execute(sql`
+      INSERT INTO master_passes (project_id, master_session_id, verb, started_at, ended_at, close_reason, dispatched)
+      VALUES (${world.projectId}, ${session}, 'dispatch', now() - interval '90 minutes', now() - interval '80 minutes',
+              ${closeReason}, ${sql.raw(`ARRAY[${dispatched.map((d) => `'${d}'`).join(',')}]::text[]`)})`);
+  }
+
+  it('names a high issue the last pass ended over with no run and no decision, and the digest moves', async () => {
+    const high = await issueOf(1, 'high');
+    const medium = await issueOf(2, 'medium');
+    const before = await sweep('alive');
+    expect(before.work.nudge).not.toContain('Your last pass ended');
+    await endedPass([]);
+    const after = await sweep('alive');
+    expect(after.work.nudge).toContain(
+      `Your last pass ended with ${high.key} admissible and urgent`,
+    );
+    expect(after.work.nudge).not.toMatch(new RegExp(`ended with[^.]*${medium.key}`));
+    expect(after.work.digest).not.toBe(before.work.digest);
+  });
+
+  it('names none where the pass was abandoned rather than ending its turn', async () => {
+    await issueOf(1, 'high');
+    await endedPass([], 'abandoned_quiet');
+    expect((await sweep('alive')).work.nudge).not.toContain('Your last pass ended');
+  });
+
+  it('names none where the pass declared a run', async () => {
+    await issueOf(1, 'high');
+    await endedPass(['run-1']);
+    expect((await sweep('alive')).work.nudge).not.toContain('Your last pass ended');
+  });
+
+  it('names none once a decision is recorded on the issue since the pass began', async () => {
+    const high = await issueOf(1, 'high');
+    await endedPass([]);
+    expect((await sweep('alive')).work.nudge).toContain(`ended with ${high.key}`);
+    await decide(high.id, 'the batch in flight lands');
+    const said = await sweep('alive');
+    expect(said.work.nudge).toContain(`${high.key} ${high.id}`);
+    expect(said.work.nudge).not.toContain('Your last pass ended');
   });
 });
 
