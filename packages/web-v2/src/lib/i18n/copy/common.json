@@ -77,6 +77,7 @@
     "common.facts": "Facts",
     "common.failureCause.agent_exited_without_result": "Agent exited without a result",
     "common.failureCause.agent_killed": "Agent killed",
+    "common.failureCause.agent_forge_disconnected": "Agent lost its Forge connection",
     "common.failureCause.agent_skill_missing": "Agent skill missing",
     "common.failureCause.agent_startup_failed": "Agent failed to start",
     "common.failureCause.attachment_unreadable": "Attachment unreadable",

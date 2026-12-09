@@ -2678,6 +2678,9 @@ export const SAID = {
 		en: "The agent exited without a result",
 	},
 	"overview.hold.cause.failure.agentKilled": { en: "The agent was killed" },
+	"overview.hold.cause.failure.agentForgeDisconnected": {
+		en: "The agent lost its Forge connection mid-session",
+	},
 	"overview.hold.cause.failure.agentStoppedOnQuestion": {
 		en: "The agent stopped on a question",
 	},

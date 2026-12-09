@@ -43,6 +43,7 @@ import {
   waitingMessages,
 } from './delivery.js';
 import { errorText } from './error-text.js';
+import { tellForgeDropped } from './forge-dropped.js';
 import { grantsOf, supportConfigOf } from './grants.js';
 import { leftToBoxProcess } from './hand-off.js';
 import { injectWaiting, settleInjects } from './inject.js';
@@ -515,6 +516,11 @@ export async function retryFailedTurn(
   if (accountLimit && taken.length > 0) {
     await tellAccountLimit(room, row).catch((err) =>
       logger.error({ err, roomId }, 'support: the usage limit could not be told'),
+    );
+  }
+  if (taken.length > 0) {
+    await tellForgeDropped(room, row).catch((err) =>
+      logger.error({ err, roomId }, 'support: the dropped forge server could not be told'),
     );
   }
   await retryOrTell(

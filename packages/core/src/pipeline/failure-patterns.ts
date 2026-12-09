@@ -90,6 +90,9 @@ export const STOPPED_ON_QUESTION_PATTERNS: ReadonlyArray<RegExp> = [/\bstopped o
 /** What a job pane's own refused credential leads its ending with (the runner's `job_exit::CREDENTIAL_REFUSED`). */
 export const CREDENTIAL_REFUSED_TOKEN = '[CREDENTIAL_REFUSED]';
 
+/** The runner's end for a room session whose forge server dropped mid-session (`claude_code/room.rs`, ISS-1665). */
+export const FORGE_DISCONNECTED_TOKEN = '[MCP_DISCONNECTED]';
+
 export const CC_STARTUP_PATTERNS: ReadonlyArray<RegExp> = [
   /\bunknown command\b/i,
   /skill[ _-]?registration/i,
@@ -112,6 +115,7 @@ export const CAUSE_RULES: ReadonlyArray<CauseRule> = [
     test: (t) => STOPPED_ON_QUESTION_PATTERNS.some((p) => p.test(t)),
   },
   { cause: 'agent_startup_failed', test: (t) => t.includes('[MCP_INIT_FAILED]') },
+  { cause: 'agent_forge_disconnected', test: (t) => t.includes(FORGE_DISCONNECTED_TOKEN) },
   { cause: 'agent_killed', test: (t) => t.includes('[SIGNAL_KILLED]') },
   {
     cause: 'agent_exited_without_result',

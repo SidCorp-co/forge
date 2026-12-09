@@ -368,6 +368,7 @@ export const ENUM_LABELS = {
 		agent_skill_missing: "Agent skill missing",
 		agent_exited_without_result: "Agent exited without a result",
 		agent_killed: "Agent killed",
+		agent_forge_disconnected: "Agent lost its Forge connection",
 		skill_not_synced: "Skill not synced",
 		workspace_preflight_failed: "Workspace preflight failed",
 		workspace_disk_full: "Workspace disk full",
