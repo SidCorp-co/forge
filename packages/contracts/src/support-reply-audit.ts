@@ -35,7 +35,7 @@ export const REPLY_RUBRIC = {
 	web_links:
 		"Every link for a person points at the web host, never the API host.",
 	language:
-		"It is written in the language the person wrote in, else the one the persona names; never the records' language.",
+		"It is written in the language of the message it answers, whatever the room usually writes in, else the one the persona names; never the records' language.",
 	silence: "Speaking was right here: the message asked for a reply.",
 } as const;
 export type ReplyRubricLine = keyof typeof REPLY_RUBRIC;

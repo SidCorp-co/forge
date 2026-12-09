@@ -30,6 +30,8 @@ export const PROCESS_WORDS_PATTERN = [
   `${L}một\\s+việc\\s+một\\s+lúc${R}`, // i18n-allow: the Vietnamese phrasing being counted
   `${L}giới\\s+hạn\\s+(?:builder|xây|số\\s+builder)`, // i18n-allow: the Vietnamese phrasing being counted
   `${L}(?:build|builder|delivery)\\s+(?:limit|capacity|slots?|concurrency)${R}`,
+  // the model's quota and token budget are capacity talk too (ISS-1717, owner ruling 2026-12-09)
+  `${L}(?:ai|llm|token|usage|model|claude)\\s+(?:quota|budget|limit)${R}`,
 ].join('|');
 
 /**
