@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { pilotBindingGaps } from './room-session-config.js';
 import {
+  ASK_EXCERPT_CHARS,
+  askNote,
   askState,
   DOWN_RESTART_GAP_MS,
   type Fault,
@@ -215,5 +217,19 @@ describe('a pilot room binds exactly one room session naming its projects', () =
     expect(pilotBindingGaps([{ rid: 'C', bindings: [bound('b4', { projects: ['x'] })] }])).toEqual(
       [],
     );
+  });
+});
+
+// ISS-1726 (criterion 1): the ask names the stale message, its writer, its time and a bounded excerpt.
+describe('the keeper ask note carries the message it names (rule: ask-carries-the-message)', () => {
+  const written = { writer: 'alice', at: new Date('2026-12-09T08:00:00Z'), text: 'x'.repeat(900) };
+  it('names the writer, the time and a bounded excerpt', () => {
+    const note = askNote({ thread: 't1', message: 'm1', minutes: 10, written });
+    expect(note).toContain('written by alice at 2026-12-09T08:00:00.000Z');
+    expect(note).toContain('x'.repeat(ASK_EXCERPT_CHARS));
+    expect(note).not.toContain('x'.repeat(ASK_EXCERPT_CHARS + 1));
+  });
+  it('still names the thread where the message is unknown', () => {
+    expect(askNote({ thread: 't1', message: null, minutes: 10, written: null })).toContain('t1');
   });
 });

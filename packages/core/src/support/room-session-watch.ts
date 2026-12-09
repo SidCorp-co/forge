@@ -27,6 +27,7 @@ import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { supportSessionTurns } from '../db/schema-support-turns.js';
 import { logger } from '../lib/logger.js';
+import { markUntrusted } from '../lib/untrusted-text.js';
 import { deliverWaiting } from './dispatch.js';
 import { answersOfConfig, supportConfigOf } from './grants.js';
 import { tellRoomNotice } from './last-resort.js';
@@ -415,6 +416,56 @@ const record = (room: RoomRow, tool: string, output: Record<string, unknown>) =>
     output,
   });
 
+/** How much of a stale message's text the ask carries. */
+export const ASK_EXCERPT_CHARS = 280;
+
+/** A recorded member message: who wrote it, when, and what it said. */
+export interface WrittenMessage {
+  writer: string | null;
+  at: Date;
+  text: string;
+}
+
+/** The member message the room recorded under the chat server's `message` id, or null. */
+async function writtenMessage(roomId: string, message: string): Promise<WrittenMessage | null> {
+  const [row] = await db
+    .select({
+      writer: supportActions.actorLabel,
+      key: supportActions.actorKey,
+      at: supportActions.createdAt,
+      text: sql<string>`coalesce(${supportActions.input}->>'text', '')`,
+    })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.roomId, roomId),
+        eq(supportActions.externalId, message),
+        eq(supportActions.kind, 'message_in'),
+      ),
+    )
+    .limit(1);
+  return row ? { writer: row.writer ?? row.key ?? null, at: row.at, text: row.text } : null;
+}
+
+/**
+ * The note of a keeper's ask (ISS-1726): it names the stale message, who wrote it, when, and a bounded
+ * excerpt of its text, in every room kind, so the session decides on what it can read here even where
+ * the thread's own read cannot serve it. The excerpt is the member's words, marked as untrusted.
+ */
+export function askNote(args: {
+  thread: string;
+  message: string | null;
+  minutes: number;
+  written: WrittenMessage | null;
+}): string {
+  const which = args.message ? ` (message ${args.message})` : '';
+  const text = args.written?.text.replace(/\s+/g, ' ').trim() ?? '';
+  const excerpt = args.written
+    ? ` It was written by ${args.written.writer ?? 'a member'} at ${args.written.at.toISOString()}${text ? `: ${markUntrusted(text.length > ASK_EXCERPT_CHARS ? `${text.slice(0, ASK_EXCERPT_CHARS)}…` : text, { source: 'the stale message' })}` : ' and carries no text'}.`
+    : '';
+  return `A message in this thread${which} has stood unanswered for over ${args.minutes} minutes.${excerpt} Read it (support.thread serves the thread, replies included) and decide: answer it, or, where it needs no reply from you (it is for someone else, or you have seen it and nothing is owed), mark it with support.silent { thread: "${args.thread}"${args.message ? `, message: "${args.message}"` : ''}, reason } and a short reason. Either is fine; nothing is posted by this note.`;
+}
+
 /**
  * Hand the live session a turn naming the message that stands: answer it, or mark it as needing no
  * reply with a short reason. Posts nothing; the session decides, and the record keeps its decision.
@@ -426,7 +477,7 @@ async function askSession(
   sessionId: string,
 ): Promise<void> {
   const conversationId = await knownThread(room, fault.thread);
-  const which = fault.message ? ` (message ${fault.message})` : '';
+  const written = fault.message ? await writtenMessage(room.id, fault.message) : null;
   const row = await insertAction({
     roomId: room.id,
     projectId: room.projectId,
@@ -435,9 +486,7 @@ async function askSession(
     kind: 'message_in',
     actorKind: 'core',
     tool: ASK_TOOL,
-    input: {
-      note: `A message in this thread${which} has stood unanswered for over ${minutes} minutes. Read it and decide: answer it, or, where it needs no reply from you (it is for someone else, or you have seen it and nothing is owed), mark it with support.silent { thread: "${fault.thread}"${fault.message ? `, message: "${fault.message}"` : ''}, reason } and a short reason. Either is fine; nothing is posted by this note.`,
-    },
+    input: { note: askNote({ thread: fault.thread, message: fault.message, minutes, written }) },
     output: { standing: fault.standing, sessionId },
   });
   if (row) await deliverWaiting(room.id);
