@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.990] - 2026-12-09
+
+An owner message a room agent gathered on stays owed until answered
+
+### Fixed
+
+- **The owner's message in a project's technical thread is owed too.** His message there that a room agent gathered on, or that was dropped, is handed back or listed for the master though the operations room names no owner (ISS-1685).
+
 ## [0.4.0-dev.989] - 2026-12-08
 
 Room agent replies stay in user terms, without release, wait or count talk
