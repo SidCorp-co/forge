@@ -238,18 +238,6 @@ describe('per-room reply metrics and the computational rules (ISS-1534)', () => 
       expect(decisionsIn('Ok?\nAnd this?')).toBe(2);
     });
 
-    it('counts the settled records handed into each room (ISS-1717), a room with only reuse included, and names no breach for it', () => {
-      const rooms = roomReplyMetricsOf(
-        [],
-        new Map(),
-        new Map(),
-        undefined,
-        new Map([['room-r', 3]]),
-      );
-      expect(rooms).toMatchObject([{ room: 'room-r', replies: 0, reuseHits: 3 }]);
-      expect(barBreaches(rooms)).toEqual([]);
-    });
-
     it('planted red: a master’s post in a room the users read is named coordination_post by its room, even with no reply', () => {
       const rooms = roomReplyMetricsOf([], new Map([['room-z', 2]]));
       expect(rooms).toMatchObject([{ room: 'room-z', replies: 0, coordinationPosts: 2 }]);
@@ -352,5 +340,11 @@ describe('flow answers and posts to one message (ISS-1534, ISS-1535)', () => {
     expect(breaches(twice).map((b) => b.rule)).toEqual(['post_per_message']);
     const once = [row({ question: 'm1', at: at(0) }), row({ question: 'm2', at: at(300) })];
     expect(breaches(once)).toEqual([]);
+  });
+
+  it('counts the settled records handed into each room (ISS-1717), a room with only reuse included, and names no breach for it', () => {
+    const rooms = roomReplyMetricsOf([], new Map(), new Map(), undefined, new Map([['room-r', 3]]));
+    expect(rooms).toMatchObject([{ room: 'room-r', replies: 0, reuseHits: 3 }]);
+    expect(barBreaches(rooms)).toEqual([]);
   });
 });

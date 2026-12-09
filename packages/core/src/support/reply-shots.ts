@@ -39,7 +39,8 @@ async function lookPictures(room: RoomRow, thread: string, shots: readonly strin
 
 /** The upload of the project `id` names, with the kind it is stored under, or null where none holds it. */
 async function uploadOf(id: string) {
-  for (const target of ['issue', 'comment', 'session'] as const) {
+  // never `session`: that is where a look's own picture lives, and a look of another thread is not this reply's to show
+  for (const target of ['issue', 'comment'] as const) {
     const att = await loadAttachment(target, id);
     if (att) return { target, mime: att.mime };
   }

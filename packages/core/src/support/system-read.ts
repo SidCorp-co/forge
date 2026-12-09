@@ -75,7 +75,7 @@ async function driverPart(projectId: string, now: Date) {
           admissible: named.ok.work.admissible,
           owed: named.ok.work.owed,
           liveChecks: named.ok.work.liveChecks,
-          waits: named.ok.waits.slice(0, MOST),
+          waits: named.ok.waits.slice(0, MOST).map(({ on, act }) => ({ on, act })),
         }
       : { unread: whyOf(named.err) };
   // an owner's stand-down is why nothing drives the work: it reads stood_down, never gone, so no

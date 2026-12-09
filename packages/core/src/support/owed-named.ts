@@ -13,7 +13,7 @@ type OwedRead = Awaited<ReturnType<typeof readMasterOwedNow>>;
 export interface NamedOwed {
   work: OwedRead['work'];
   /** Every act the driver is owed that has a name: the release and item waits, then the cases that wait on it. */
-  waits: ReadonlyArray<OwedRead['waits'][number] | { on: string; act: string }>;
+  waits: ReadonlyArray<OwedRead['waits'][number] | { on: string; act: string; nudge?: true }>;
   /** The cases waiting on the driver's seat, keep-moving ones included: the read's own counts. */
   cases: CaseOwedRow[];
 }
@@ -21,8 +21,14 @@ export interface NamedOwed {
 export async function namedOwed(projectId: string, now: Date): Promise<NamedOwed> {
   const cases = await casesOwedMaster(projectId, now);
   const read = await readMasterOwedNow(projectId);
+  // the keep-moving case is listed (it waits on the driver, and `owes` names it) but marked as the
+  // nudge itself: the stall never counts it as an act to clear (ISS-1581)
   const caseWaits = cases
-    .filter((c) => c.why === 'waiting' && !isKeepMovingTitle(c.title))
-    .map((c) => ({ on: c.id, act: 'answer the case that waits on the driver' }));
+    .filter((c) => c.why === 'waiting')
+    .map((c) => ({
+      on: c.id,
+      act: 'answer the case that waits on the driver',
+      ...(isKeepMovingTitle(c.title) ? { nudge: true as const } : {}),
+    }));
   return { work: read.work, waits: [...(read.waits ?? []), ...caseWaits], cases };
 }

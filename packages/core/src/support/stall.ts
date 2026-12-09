@@ -113,11 +113,11 @@ export async function stallsOf(projectId: string, now: Date = new Date()): Promi
     const down = STOOD_DOWN_STATES.has(standingNow.state) ? await readStandDown(projectId) : null;
     const kind = down ? 'stood_down' : driverKind[standingNow.state as keyof typeof driverKind];
     if (!kind) return [];
-    // work waits on a driver only where core counts some admissible or owed to it, and an owed act is
-    // counted only where `system` names it (`owed-named.ts`): a stall over acts nobody can name has
+    // work waits on a driver only where core counts some admissible or owed to it, and an idle driver's
+    // owed act is counted only where `system` names it (`owed-named.ts`): a stall over acts nobody can name has
     // nothing for the room agent to nudge (ISS-1590), and the nudge's own case is no act it counts
     const { work, waits } = await namedOwed(projectId, now);
-    const owed = waits.length;
+    const owed = kind === 'driver_idle' ? waits.filter((w) => !('nudge' in w)).length : work.owed;
     if (work.admissible + owed === 0) return [];
     const waiting = `${work.admissible} items ready to take and ${owed} owed an act`;
     return standing(
