@@ -387,6 +387,12 @@ describe('the keeper reads what settles a message and what is a live turn', () =
     w.box.finishTurns = false;
     try {
       expect(await keepRoomSession(roomId, at(wait + 5))).toBe('asked');
+      // the ask opened a turn of its own on the box, which never ends it: the stalled turn stays the
+      // one open, past the wait, and no turn ended since the ask
+      await rows(
+        sql`DELETE FROM support_session_turns WHERE session_id = ${first}::uuid AND id <> ${turnId}::uuid`,
+      );
+      await rows(sql`UPDATE support_session_turns SET ended_at = NULL WHERE id = ${turnId}::uuid`);
       expect(await keepRoomSession(roomId, at(2 * wait + 8))).toBe('restarted');
     } finally {
       w.box.finishTurns = true;
