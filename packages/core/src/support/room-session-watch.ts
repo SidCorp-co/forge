@@ -1,9 +1,10 @@
-// Forge keeps a room session alive (ISS-1678, REQ-121 BC-5). For each room its binding gives a
-// `roomSession`, one pass reads two faults: the session is down (none declared, or it ended, failed
-// or was cancelled), or a member's message stands unanswered past the binding's minutes
-// (`roomSession.unansweredMinutes`, default `ROOM_SESSION_DEFAULTS`). A session that has lost its
-// MCP connection is alive on its box and answers nothing, so it reads as the second fault: Forge has
-// no other signal of it for a chat session, and names none it cannot read.
+// Forge keeps a room session alive (ISS-1678, REQ-121 BC-5). For each room holding a session, whether
+// or not its binding names a `roomSession` (the default minutes then apply), one pass reads two
+// faults: the session is down (none declared, or it ended, failed or was cancelled), or a member's
+// message stands unanswered past the binding's minutes (`roomSession.unansweredMinutes`, default
+// `ROOM_SESSION_DEFAULTS`). A session that has lost its MCP connection is alive on its box and
+// answers nothing, so it reads as the second fault: Forge has no other signal of it for a chat
+// session, and names none it cannot read.
 //
 // A fault restarts the session (it is let go of and the room is warmed, which declares a new one),
 // recorded on the room as `room_session_restart`. A restart that did not end the fault is a failed
@@ -20,7 +21,7 @@ import { supportActions } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
 import { tellRoomNotice } from './last-resort.js';
 import { ENDED } from './room-session.js';
-import { roomSessionOf } from './room-session-config.js';
+import { keptMinutesOf } from './room-session-config.js';
 import { letGoOfEndedSession, roomIsBound } from './rooms.js';
 import { insertAction, type RoomRow, roomById, roomsHoldingSessions } from './store.js';
 import { answersThread } from './thread-answer.js';
@@ -196,20 +197,20 @@ const record = (room: RoomRow, tool: string, output: Record<string, unknown>) =>
     output,
   });
 
-/** One pass over one room: read it, decide, act, record. Rooms without a `roomSession` are old Babo's and untouched. */
+/** One pass over one room: read it, decide, act, record. A binding without a `roomSession` keeps its session on the default minutes. */
 export async function keepRoomSession(
   roomId: string,
   now: Date = new Date(),
 ): Promise<Kept | null> {
   const room = await roomById(roomId);
   if (!room || !(await roomIsBound(room))) return null;
-  const terms = await roomSessionOf(room);
-  if (!terms) return null;
-  const fault = await faultOf(room, terms.unansweredMinutes, now);
+  const minutes = await keptMinutesOf(room);
+  if (minutes === null) return null;
+  const fault = await faultOf(room, minutes, now);
   const history = await historyOf(room.id);
   const restartsStand = history.failedRestarts > 0 || history.ownerTold;
   const verdict = keepDecision(
-    { fault, unansweredMinutes: terms.unansweredMinutes, restartsStand, ...history },
+    { fault, unansweredMinutes: minutes, restartsStand, ...history },
     now,
   );
   if (verdict === 'recovered') {
@@ -238,7 +239,7 @@ export async function keepRoomSession(
   return verdict;
 }
 
-/** The sweep (a process timer): every room a binding's `roomSession` voices is read and kept. */
+/** The sweep (a process timer): every room holding a session is read and kept, `roomSession` named or not. */
 export async function superviseRoomSessions(now: Date = new Date()): Promise<number> {
   let acted = 0;
   for (const room of await roomsHoldingSessions()) {

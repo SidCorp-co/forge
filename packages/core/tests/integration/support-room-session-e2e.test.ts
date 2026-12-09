@@ -19,6 +19,7 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
+import { ROOM_SESSION_DEFAULTS } from '@forge/contracts/support';
 import { roomAsksOwed } from '../../src/support/room-ask-owed.js';
 import {
   keepRoomSession,
@@ -254,5 +255,30 @@ describe('a session waiting on a master it asked is no fault', () => {
     });
     expect(told.status, JSON.stringify(told.body)).toBeLessThan(300);
     expect(await roomAsksOwed(w.projectId)).toEqual([]);
+  }, 90_000);
+});
+
+describe('a binding that names no roomSession keeps its session all the same', () => {
+  it('restarts a running session that took a member message and posted nothing, on the default minutes', async () => {
+    // the SidCRM room of ISS-1678's reopening: running, messages injected and settled, nothing posted
+    const put = await w.retarget({ roomSession: undefined });
+    expect(put.status, JSON.stringify(put.body)).toBe(200);
+    await w.settleWarm();
+    w.box.model = async () => {};
+    w.box.turnEnd = 'completed';
+    const before = (await toolsOf('room_session_restart')).length;
+    const first = await sessionOfRoom();
+    await w.chat.say(w.chat.alice, 'Did you take the task?');
+    await new Promise((r) => setTimeout(r, 2_000));
+    // inside the default wait nothing is a fault; past it the session is restarted
+    const at = (min: number) => new Date(Date.now() + min * 60_000);
+    expect(await keepRoomSession(roomId, at(ROOM_SESSION_DEFAULTS.unansweredMinutes - 5))).toBe(
+      'healthy',
+    );
+    expect(await keepRoomSession(roomId, at(ROOM_SESSION_DEFAULTS.unansweredMinutes + 5))).toBe(
+      'restarted',
+    );
+    expect(await toolsOf('room_session_restart')).toHaveLength(before + 1);
+    expect(await sessionOfRoom()).not.toBe(first);
   }, 90_000);
 });

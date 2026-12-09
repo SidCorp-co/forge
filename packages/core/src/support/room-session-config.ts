@@ -35,3 +35,19 @@ export async function roomSessionOf(
   if (!pair?.binding.active) return null;
   return roomSessionTermsOf(pair.binding.config);
 }
+
+/**
+ * How long a message may stand unanswered in `room` before Forge restarts the session that holds it
+ * (ISS-1678): the binding's `roomSession.unansweredMinutes`, and `ROOM_SESSION_DEFAULTS` where the
+ * binding names no `roomSession`. A session is kept whoever voices the room: a room that is old Babo's
+ * for its guards and scrub still has a session that can hang with a member's message unanswered, and
+ * nothing else reads that. Null only where the room's binding is gone or off.
+ */
+export async function keptMinutesOf(room: Pick<RoomRow, 'bindingId'>): Promise<number | null> {
+  const pair = await findBindingWithConnectionById(room.bindingId);
+  if (!pair?.binding.active) return null;
+  return (
+    roomSessionTermsOf(pair.binding.config)?.unansweredMinutes ??
+    ROOM_SESSION_DEFAULTS.unansweredMinutes
+  );
+}
