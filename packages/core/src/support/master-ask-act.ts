@@ -26,7 +26,7 @@ export async function masterAskAct(
     return no(
       'SUPPORT_MASTER_ASK_NOT_SERVED',
       '/action',
-      'this room is not voiced by a room session (its binding carries no `roomSession`), so it asks a master in a case: support.case_say { title, body, waitOn: { role: master } }',
+      'this room is not voiced by a room session (its binding carries no `roomSession`), so it asks a master in a case: support.case_say { title, body, thread, waitOn: { role: master } }',
     );
   }
   if (!terms.projects.includes(input.project)) {

@@ -119,6 +119,7 @@ describe('ISS-1602: the third refused draft of a turn names the stated handoff',
           action: 'case_say',
           title: 'An order the person asked about',
           body: 'Drafts to the person were held back by the room guards; the order needs the master to read it.',
+          thread,
           waitOn: { role: 'master' },
         });
         // the draft the first refusal's advice describes: the span gone, plain words, one outcome

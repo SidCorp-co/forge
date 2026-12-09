@@ -516,7 +516,7 @@ describe('ISS-1517: a stalled running run can be restarted, refused by name wher
       })) as Out;
     });
     expect(JSON.stringify(outs.release)).toContain(
-      'support.case_say { title, body, waitOn: { role: owner }, options, recommendation }',
+      'support.case_say { title, body, thread, waitOn: { role: owner }, options, recommendation }',
     );
     expect(JSON.stringify(outs.release)).not.toContain('raise_owed');
     expect((outs.advised as Out).isError, JSON.stringify(outs.advised)).toBe(false);

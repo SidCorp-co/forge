@@ -256,7 +256,7 @@ export const ROOM_ACT_CARDS = {
       },
       {
         when: 'Forge itself failed you or refused what it should have done',
-        do: 'support.case_say { title, body, waitOn: { role: master } } with what failed (the driver files it with Forge; your credential holds no feedback door), react to the asker’s message with support.react and post ONE message when the answer is in; never post the refusal code',
+        do: 'support.case_say { title, body, thread, waitOn: { role: master } } with what failed (the driver files it with Forge; your credential holds no feedback door), react to the asker’s message with support.react and post ONE message when the answer is in; never post the refusal code',
       },
     ],
     practice: ['Mention the one member the channel lists for that route, by username.'],

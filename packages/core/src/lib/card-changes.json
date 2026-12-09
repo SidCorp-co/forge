@@ -1780,9 +1780,9 @@
     "by": "ISS-1561"
   },
   "support.projects": {
-    "hash": "3f1982ceff4c0b67",
-    "on": "2026-12-04",
-    "by": "ISS-1536"
+    "hash": "0c0eede3c4fcd4e7",
+    "on": "2026-12-09",
+    "by": "ISS-1717"
   },
   "support.promise": {
     "hash": "d4d19bd86e8bf4cb",
@@ -1830,9 +1830,9 @@
     "by": "ISS-1251"
   },
   "support.release_decision": {
-    "hash": "4bc87be83222e024",
-    "on": "2026-12-04",
-    "by": "ISS-1592"
+    "hash": "180439e404d927b4",
+    "on": "2026-12-09",
+    "by": "ISS-1717"
   },
   "support.releases": {
     "hash": "5b8c0bad01a4c71d",
@@ -1860,9 +1860,9 @@
     "by": "ISS-1251"
   },
   "support.route": {
-    "hash": "a68171c1ef6f659a",
-    "on": "2026-12-04",
-    "by": "ISS-1592"
+    "hash": "46fcb2082fe9b3ea",
+    "on": "2026-12-09",
+    "by": "ISS-1717"
   },
   "support.rule": {
     "hash": "72a69ccb206c9146",

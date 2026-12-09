@@ -37,7 +37,7 @@ const refusalDetail = (out: Json | undefined): string =>
 
 describe('an act the case door replaced is refused by name, naming the case door', () => {
   for (const [action, names] of [
-    ['ask_master', 'support.case_say { title, body, waitOn'],
+    ['ask_master', 'support.case_say { title, body, thread, waitOn'],
     ['raise_owed', 'support.ask_owner { thread, question, case }'],
     ['in_flight', 'support.case_read'],
   ] as const) {

@@ -30,7 +30,7 @@ export async function refusedDraftsSince(roomId: string, thread: string): Promis
 
 /** The sentence a refusal of the third draft ends on: the stated handoff, by the door that exists. */
 export const HANDOFF_LINE =
-  'This is the third draft refused in this turn: stop redrafting. End the turn by stating the need in a case, never on a reaction alone: support.case_say { title, body, waitOn: { role: master } } says what the person asked and what held your drafts back (support.ask_owner where only the owner decides), then post the one short line the refusals above allow, or a reaction beside it.';
+  'This is the third draft refused in this turn: stop redrafting. End the turn by stating the need in a case, never on a reaction alone: support.case_say { title, body, thread, waitOn: { role: master } } says what the person asked and what held your drafts back (support.ask_owner where only the owner decides), then post the one short line the refusals above allow, or a reaction beside it.';
 
 /**
  * `refusals` with the handoff added to the last one once `drafts` reaches the third; unchanged before.

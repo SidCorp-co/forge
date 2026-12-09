@@ -89,7 +89,7 @@ async function say(
     return no(
       'SUPPORT_REFUSED',
       '/case',
-      'name the case to say in (`case`), or open a new one with its `title`: case_say { case, body } | case_say { title, body, waitOn? }',
+      'name the case to say in (`case`), or open a new one with its `title`: case_say { case, body } | case_say { title, body, thread, waitOn? }',
     );
   }
   // a case no thread asked from has nowhere to hand a master's answer back to: opening one silently was the

@@ -202,7 +202,7 @@ describe('REQ-77 BC-11: agreed work and what the agent lacks reach Forge as reco
       'When you lack a tool, a read, a fact or an ability: record it as a request with support.record',
     );
     // ISS-1587: a room agent's credential holds no feedback door, so a Forge gap is a case to the driver
-    expect(text).toContain('support.case_say { title, body, waitOn: { role: master } }');
+    expect(text).toContain('support.case_say { title, body, thread, waitOn: { role: master } }');
   });
 });
 

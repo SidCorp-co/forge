@@ -18,6 +18,7 @@ import { settleLatency } from './delivery.js';
 import { readersOf } from './grants.js';
 import { endLastResortWait } from './last-resort.js';
 import { unreadLiveClaim } from './live-claims.js';
+import { operationsThreadLines } from './operations-thread-read.js';
 import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
 import { lastPost, postedFacts } from './post-budget.js';
 import type { Refusal } from './refusals.js';
@@ -57,6 +58,21 @@ export async function readThread(
     holder = named.value;
   } else {
     holder = await roomReadingThread(room, thread);
+  }
+  // an operations room's thread is read from the room's record, replies and all (ISS-1726)
+  if (holder.kind === 'operations') {
+    const recorded = await operationsThreadLines(holder, thread, from.lines ?? 60);
+    if (recorded.length > 0) {
+      return {
+        ok: true,
+        value:
+          holder === room
+            ? recorded
+            : await Promise.all(
+                recorded.map(async (l) => ({ ...l, text: await scrubbedForRoom(room, l.text) })),
+              ),
+      };
+    }
   }
   const conversationId = await knownThread(holder, thread);
   if (!conversationId) return threadUnknown(thread);

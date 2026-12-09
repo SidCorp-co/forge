@@ -13,7 +13,7 @@ import { requiresPublic } from '../permissions/index.js';
 /** Where the case door takes each removed act, as the refusal says it. */
 const REMOVED_ACTS: Readonly<Record<string, string>> = {
   ask_master:
-    'a room agent asks its master in a case: support.case_say { title, body, waitOn: { role: master } } opens it and support.case_say { case, body } says the next round; the master answers in the case, and the answer comes back to your support.case_wait or support.case_read (a master that hands you facts for a thread does it with master-tells)',
+    'a room agent asks its master in a case: support.case_say { title, body, thread, waitOn: { role: master } } opens it and support.case_say { case, body } says the next round; the master answers in the case, and the answer comes back to your support.case_wait or support.case_read (a master that hands you facts for a thread does it with master-tells)',
   raise_owed:
     'what waits on the owner is on his Needs-you list in Forge, and a case that needs his decision waits on his seat: support.case_say { case, body, waitOn: { role: owner }, options, recommendation }; ask him in the technical channel too, once for that wait, with support.ask_owner { thread, question, case }',
   in_flight:
