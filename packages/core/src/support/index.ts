@@ -70,6 +70,7 @@ export { replayExport } from './reply-replay-release.js';
 export { SUPPORT_REST_CARDS } from './rest-cards.js';
 export { type RoomAskOwed, roomAsksOwed } from './room-ask-owed.js';
 export { roomConductLines } from './room-conduct.js';
+export { reviewLineOf } from './room-pilot-report.js';
 export { unhandledMessagesOf } from './room-reads.js';
 export { supportRoutes } from './routes.js';
 export { RULE_CARD_RULE, ruleCheckOf, ruleFindingsOwed } from './rule-findings.js';
