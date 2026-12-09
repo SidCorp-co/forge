@@ -1,1 +1,0 @@
-**The master work read is now proven to keep claimable high issues.** A test drives readMasterWork and goes red without the ISS-1706 fix, so a project with high work is never again read as owing nothing.

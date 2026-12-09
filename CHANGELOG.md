@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.992] - 2026-12-09
+
+Proof that high-priority work always keeps a master
+
+### Changed
+
+- **The master work read is now proven to keep claimable high issues.** A test drives readMasterWork and goes red without the ISS-1706 fix, so a project with high work is never again read as owing nothing.
+
 ## [0.4.0-dev.991] - 2026-12-09
 
 High-priority work always gets a master
