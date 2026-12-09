@@ -9,6 +9,18 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.991] - 2026-12-09
+
+High-priority work always gets a master
+
+### Changed
+
+- **A master pass that ends over a critical or high issue in silence is named to the next pass.** The next nudge lists each such issue, asks for a run or a recorded reason, and moves the work digest.
+
+### Fixed
+
+- **A project with a critical or high issue no longer goes without a master.** A decision holding it by a condition, not a date, hid it from the master's read; now only a dated decision holds it.
+
 ## [0.4.0-dev.990] - 2026-12-09
 
 An owner message a room agent gathered on stays owed until answered
