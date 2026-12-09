@@ -335,6 +335,8 @@ async function recordInbound(
           text,
           ...(m.ts ? { ts: m.ts } : {}),
           ...(opts.addressed ? { addressed: opts.addressed } : {}),
+          // kept as the thread's context, handed to no turn: no one's wait (ISS-1678)
+          ...(opts.deliver ? {} : { context: true }),
           // the pictures it carries, which the session reads through support.image (ISS-1010)
           ...recordedImagesOf(m.images),
           // and every other upload, which attach_file carries to an item (ISS-1512)

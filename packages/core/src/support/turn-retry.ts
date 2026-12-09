@@ -17,7 +17,8 @@
 // 12-hour-old chatter at once in epod's sid-catalog.
 
 import { logger } from '../lib/logger.js';
-import { dropWaitingBefore, giveBackFailed, toldFailed } from './delivery.js';
+import { mentionsIn } from './channel.js';
+import { dropWaitingBefore, giveBackFailed, toldFailedAnywhere } from './delivery.js';
 import { deliverWaiting } from './dispatch.js';
 import { tellRoomNotice } from './last-resort.js';
 import { isCoreThread } from './rules.js';
@@ -83,7 +84,38 @@ export async function dropHeldTooLong(room: RoomRow, now: Date = new Date()): Pr
  */
 export function waitsOnAnswer(m: Pick<ActionRow, 'thread' | 'input'>): boolean {
   if (m.thread === TOP_LEVEL || isCoreThread(m.thread)) return false;
-  return (m.input as { addressed?: unknown } | null)?.addressed !== 'others';
+  return !addressedElsewhere(m.input);
+}
+
+/** Names that reach everyone in the room, so they address no one else. */
+const EVERYONE = new Set(['all', 'here']);
+
+/**
+ * Whether a recorded message is for someone other than this room's session (ISS-1678): the server
+ * parsed a mention of someone but the bot (`addressed: 'others'`), it was kept as context only
+ * (`context`), or its text names a person or agent the server did not parse (`@jarvis` where no such
+ * user exists) and does not name the bot. A message that names the bot is `addressed: 'you'`.
+ */
+export function addressedElsewhere(input: unknown): boolean {
+  const i = (input ?? {}) as { addressed?: unknown; context?: unknown; text?: unknown };
+  if (i.context === true || i.addressed === 'others') return true;
+  if (i.addressed === 'you' || typeof i.text !== 'string') return false;
+  return mentionsIn(i.text).some((n) => !EVERYONE.has(n.toLowerCase()));
+}
+
+/**
+ * Whether the room's session owes this message an answer (ISS-1678): it waits on one, and it names
+ * the bot, or the room answers every message (`answers: every-message`). In a room answering only
+ * mentions, a message naming nobody is the room's talk.
+ */
+export function owesAnswer(
+  m: Pick<ActionRow, 'thread' | 'input'>,
+  answers: 'every-message' | 'mentions',
+): boolean {
+  if (!waitsOnAnswer(m)) return false;
+  return (
+    answers === 'every-message' || (m.input as { addressed?: unknown } | null)?.addressed === 'you'
+  );
 }
 
 /**
@@ -181,10 +213,27 @@ export async function tellUnanswered(
   now: Date = new Date(),
   accountLimit = false,
 ): Promise<void> {
-  const told = await toldFailed(
-    room.id,
-    taken.map((m) => m.id),
-  );
+  // once per message: this process's in-flight tellings (two tries racing) and any room's record of it
+  const fresh = taken.filter((m) => !TELLING.has(m.id));
+  for (const m of fresh) TELLING.add(m.id);
+  try {
+    await tellFresh(room, fresh, reason, now, accountLimit);
+  } finally {
+    for (const m of fresh) TELLING.delete(m.id);
+  }
+}
+
+/** Messages whose failure is being told right now by this process. */
+const TELLING = new Set<string>();
+
+async function tellFresh(
+  room: RoomRow,
+  taken: readonly ActionRow[],
+  reason: string,
+  now: Date,
+  accountLimit: boolean,
+): Promise<void> {
+  const told = await toldFailedAnywhere(room.id, taken);
   const left = taken.filter((m) => !told.has(m.id) && !heldTooLong(m, now));
   if (left.length === 0) return;
   // a thread another binding of a shared group holds is that session's to answer: this one posts no
