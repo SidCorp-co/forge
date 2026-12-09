@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.996] - 2026-12-09
+
+Room sessions waiting on their master are kept alive, not restarted
+
+### Fixed
+
+- **A hung room session is restarted even where its binding names no roomSession.** The keeper skipped such rooms, so a member waited 7.5 hours; the default wait now applies.
+
 ## [0.4.0-dev.995] - 2026-12-09
 
 Masters are told Forge Box is their browser for screen checks
