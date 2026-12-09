@@ -1,7 +1,7 @@
 // A room agent reacts to a message of its own thread (ISS-1475; owner 2026-11-26): the acknowledgement
 // that replaces a line saying "I am checking". Core reacts with the received emoji on arrival
 // (`inbound.ts`); this is the agent's own act, for a message a member wrote in a thread of its group
-// (or its project's technical thread). The emoji is one of a short set the request schema holds, a
+// (or its project's technical thread). The emoji is any well-formed name (the chat server refuses one it does not have, reported by name), a
 // message outside the thread is refused by name, and a repeat of the same reaction on the same message
 // is a no-op. Core posts no text and composes nothing: the act is taught by its card and the guide.
 
@@ -36,6 +36,7 @@ export async function reactAct(
       `${input.message} is no member's message in thread ${input.thread}; react only to one as it carries \`message\` in what you were handed`,
     );
   }
+  const emoji = input.emoji.replace(/^:|:$/g, '');
   const earlier = await db
     .select({ output: supportActions.output })
     .from(supportActions)
@@ -47,16 +48,16 @@ export async function reactAct(
         eq(supportActions.externalId, input.message),
       ),
     );
-  if (earlier.some((r) => (r.output as { emoji?: string } | null)?.emoji === input.emoji)) {
+  if (earlier.some((r) => (r.output as { emoji?: string } | null)?.emoji === emoji)) {
     return { ok: true, value: { reacted: true, already: true } };
   }
   const { auth } = await roomAuth(at);
-  const ok = await reactToMessage(auth, input.message, input.emoji, true);
+  const ok = await reactToMessage(auth, input.message, emoji, true);
   if (!ok) {
     return no(
       'SUPPORT_REACT_UNPOSTED',
       '/emoji',
-      `the chat server did not take the ${input.emoji} reaction on ${input.message}; nothing was set`,
+      `the chat server did not take the :${emoji}: reaction on ${input.message}, most likely because it has no emoji of that name; nothing was set, so pick a name it has (hourglass_flowing_sand, white_check_mark, thumbsup) or none`,
     );
   }
   await insertAction({
@@ -67,7 +68,7 @@ export async function reactAct(
     kind: 'operation',
     actorKind: 'session',
     tool: REACT_TOOL,
-    output: { emoji: input.emoji },
+    output: { emoji },
     externalId: input.message,
   });
   return { ok: true, value: { reacted: true, already: false } };

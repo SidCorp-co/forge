@@ -37,7 +37,7 @@ describe('ISS-1475: support.react', () => {
         done.first = await act({ ...react, emoji: 'hourglass_flowing_sand' });
         done.repeat = await act({ ...react, emoji: 'hourglass_flowing_sand' });
         done.outside = await act({ ...react, message: other || 'NoSuchMessage1', emoji: 'eyes' });
-        done.emoji = await act({ ...react, emoji: 'rocket' });
+        done.emoji = await act({ ...react, emoji: 'not an emoji!' });
       }
     };
     other = await w.chat.say(w.chat.alice, 'a message in the other thread');
@@ -46,7 +46,7 @@ describe('ISS-1475: support.react', () => {
     expect(done.first?.isError, JSON.stringify(done.first)).toBe(false);
     expect(done.repeat?.isError, JSON.stringify(done.repeat)).toBe(false);
     expect(JSON.stringify(done.repeat)).toContain('"already":true');
-    // the message of another thread and the shape outside the set are refused by name
+    // the message of another thread and a malformed emoji name are refused by name
     expect(JSON.stringify(done.outside)).toContain('SUPPORT_REACT_MESSAGE_UNKNOWN');
     expect(done.emoji?.isError).toBe(true);
     // the stand-in chat server records each reaction it takes

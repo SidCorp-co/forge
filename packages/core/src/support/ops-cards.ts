@@ -250,7 +250,7 @@ export const OPS_ACT_CARDS = {
     situations: [
       {
         when: 'a member asks what a project is meant to do, or which requirement waits on whom',
-        do: 'read support.requirements { project } and answer from each requirement’s state and whom it waits on, once there is an outcome to give; until then a reaction or one received line',
+        do: 'read support.requirements { project } and answer from each requirement’s state and whom it waits on, once there is an outcome to give; until then a reaction, and one line of what is known where they ask',
       },
     ],
     practice: ['Name a requirement by its key and title as the member reads it.'],

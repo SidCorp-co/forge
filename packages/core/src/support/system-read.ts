@@ -248,7 +248,7 @@ export async function systemRead(
       stalls: stalls ?? [],
       stallAfterMinutes: SUPPORT_STALL_MINUTES,
       unread,
-      say: `Say what you did and the outcome, once, when it is done (a person in a users' room hears nothing midway: a reaction, or one received line); ${NEVER_NAME_THE_HAND}. A part named in unread was not read: say you could not read it, never answer it from an earlier turn.`,
+      say: `Say what you did and the outcome, once, when it is done (a person in a users' room hears nothing midway but a reaction, and one who asks where it stands gets one line of what is known or what they must do); ${NEVER_NAME_THE_HAND}. A part named in unread was not read: say you could not read it, never answer it from an earlier turn.`,
     },
   };
 }

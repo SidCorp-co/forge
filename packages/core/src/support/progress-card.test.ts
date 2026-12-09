@@ -16,7 +16,7 @@ describe('the support.issues card agrees with the one-outcome rule', () => {
   it('answers whether an issue is fixed, done or live with the outcome only, never its status or what it waits on', () => {
     expect(fixed?.do).toContain('tell the person only live, not live yet, or when');
     expect(fixed?.do).toContain(
-      'never its status or what it waits on, and in a users’ room a reaction or one received line until that outcome',
+      'never its status or what it waits on, and in a users’ room a reaction until that outcome, and one line of what is known where they ask',
     );
     expect(fixed?.do).not.toContain('its status now');
   });
@@ -27,7 +27,7 @@ describe('the support.issues card agrees with the one-outcome rule', () => {
   });
   it('reads a requirement for its state and wait, never as a progress report', () => {
     expect(JSON.stringify(OPS_ACT_CARDS.requirements)).toContain(
-      'state and whom it waits on, once there is an outcome to give; until then a reaction or one received line',
+      'state and whom it waits on, once there is an outcome to give; until then a reaction, and one line of what is known where they ask',
     );
   });
 });

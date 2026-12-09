@@ -92,6 +92,40 @@ export async function judgeInterimPost(
   }
 }
 
+/**
+ * The brief for the one exception to the interim door (ISS-1727): the person's latest message chases or
+ * asks where the work stands, and the post answers it in one honest line of what is known or what they
+ * must do. A bare "in progress" or "checking" with nothing known is still no answer.
+ */
+export const CHASE_ANSWER_JUDGE_SYSTEM = [
+  'You read the latest message a person wrote in a chat room and the post a support assistant is about to send back, in any language, and decide one thing: does the post answer a chase?',
+  'It DOES when the person asks where the work stands or presses for news, and the post is one short honest line that carries something known (what has been done, what the work waits for, what the person can do meanwhile, or when it is known).',
+  'It does NOT when the person asked for no progress, or when the post only says it is being checked or is in progress with nothing known.',
+  'Answer with one JSON object only, no other text: {"answersChase":true|false,"reason":"..."}.',
+].join('\n');
+
+/** True only where the post answers the person's chase; any failure to read is false, so the door's refusal stands. */
+export async function judgeChaseAnswer(
+  text: string,
+  asked: string,
+  model: JudgeModel = deploymentJudgeModel,
+): Promise<boolean> {
+  try {
+    const answered = await model({
+      system: CHASE_ANSWER_JUDGE_SYSTEM,
+      user: `The person's latest message:\n${asked}\n\nThe post:\n${text}`,
+    });
+    if (!answered.ok) return false;
+    const start = answered.text.indexOf('{');
+    const end = answered.text.lastIndexOf('}');
+    if (start < 0 || end <= start) return false;
+    const raw = JSON.parse(answered.text.slice(start, end + 1)) as { answersChase?: unknown };
+    return raw.answersChase === true;
+  } catch {
+    return false;
+  }
+}
+
 export interface JudgedReply {
   text: string;
   /** Pictures posted with the reply: a visual is judged on these. */

@@ -19,11 +19,11 @@ export const SYSTEM_ACT_CARDS = {
       {
         when: 'someone asks where work stands, why nothing moved, or whether something is running',
         do: 'read support.system first and answer from it; a part named in `unread` was not read, so say you could not read it, never answer it from an earlier turn',
-        watch: `say what you did and the outcome, once, when it is done (a person in a users' room hears nothing midway: a reaction, or one received line); ${NEVER_NAME_THE_HAND}`,
+        watch: `say what you did and the outcome, once, when it is done (a person in a users' room hears nothing midway but a reaction, and one who asks where it stands gets one line of what is known or what they must do); ${NEVER_NAME_THE_HAND}`,
       },
       {
         when: 'a head or note hands you `stalls`: work that made no progress past the threshold',
-        do: 'act first with support.keep_moving (each stall names its first act), read support.system again, then post once, when it is done, what came of it: a person in a users’ room hears no state midway, only a reaction or one received line',
+        do: 'act first with support.keep_moving (each stall names its first act), read support.system again, then post once, when it is done, what came of it: a person in a users’ room hears no state midway, only a reaction, and one line of what is known where they ask',
       },
       {
         when: 'a thread you were handed lists work that made no progress and no one asked (a timed wake)',
@@ -48,7 +48,7 @@ export const SYSTEM_ACT_CARDS = {
     situations: [
       {
         when: 'work stands still, or the room decides something the work waits on',
-        do: 'support.keep_moving { thread, do: nudge, text } to wake it with what is owed, or { do: decision, text, message } with the member’s message that decided it; then say nothing midway: the outcome is the one post, and the person has a reaction or one received line until it',
+        do: 'support.keep_moving { thread, do: nudge, text } to wake it with what is owed, or { do: decision, text, message } with the member’s message that decided it; then say nothing midway: the outcome is the one post, and the person has a reaction until it, and one line of what is known where they ask',
         watch:
           'a decision is made by a member allowed to write to the project, cited by their message; it is never the decider’s go for a production deploy, an irreversible act or money, and it never carries a password or key (refused SUPPORT_MOVE_CREDENTIAL; a job that is not the project’s, a run not live or one being stopped: SUPPORT_MOVE_JOB_UNKNOWN, SUPPORT_MOVE_RUN_NOT_LIVE, SUPPORT_MOVE_RUN_STOPPING)',
       },

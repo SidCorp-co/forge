@@ -1,5 +1,6 @@
-// No interim post in a users' room (ISS-1565, owner ruling 2026-12-04): a person's message gets a
-// reaction or at most one short "received" line, the case is worked to the end with the master (ask,
+// No unasked interim post in a users' room (ISS-1565, owner ruling 2026-12-04; ISS-1727: a chase is
+// answered at once in one line of what is known, read by the judge, never by a phrase): a person's message gets a
+// reaction, the case is worked to the end with the master (ask,
 // wait, finish), and then ONE reply carries the outcome. A post that only reports where the work
 // stands ("not done yet", "not checked yet", "waiting on the team", "will report back") is refused
 // at the door by name, in a room the product's users read only: a team room and the technical
@@ -14,7 +15,7 @@ import { supportActions } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
 import { readersOf } from './grants.js';
 import { no, type Outcome } from './outcome.js';
-import { type JudgeModel, judgeInterimPost } from './semantic-judge.js';
+import { type JudgeModel, judgeChaseAnswer, judgeInterimPost } from './semantic-judge.js';
 import { insertAction, type RoomRow } from './store.js';
 
 /** A letter boundary: `\b` is ASCII-only, and Vietnamese words end in letters it does not know. */
@@ -120,6 +121,25 @@ export async function questionsAskedSince(roomId: string, thread: string): Promi
 }
 
 /**
+ * The person's latest message of a thread when the room has not answered it yet, else null: the ask a
+ * post is read against (ISS-1727), so an honest line of what is known, sent to a chase, is no interim post.
+ */
+export async function unansweredMessageIn(roomId: string, thread: string): Promise<string | null> {
+  const rows = await db
+    .select({ kind: supportActions.kind, input: supportActions.input })
+    .from(supportActions)
+    .where(and(eq(supportActions.roomId, roomId), eq(supportActions.thread, thread)))
+    .orderBy(desc(supportActions.createdAt), desc(supportActions.id))
+    .limit(40);
+  for (const row of rows) {
+    if (row.kind === 'reply') return null;
+    const text = (row.input as { text?: unknown } | null)?.text;
+    if (row.kind === 'message_in' && typeof text === 'string' && text.trim()) return text;
+  }
+  return null;
+}
+
+/**
  * What a post DOES, read by the model that already judges meaning here (`semantic-judge.ts`): the words
  * of the reading's reason where the post reports no result and holds no need, null otherwise. The word
  * forms above are only the cheap first line; a post is refused by this behaviour in whatever wording it
@@ -158,6 +178,9 @@ export async function interimPostRefusal(
   const asked = await questionsAskedSince(room.id, thread);
   const quote = interimPostIn(text, asked) ?? (await interimByJudge(text, model));
   if (!quote) return null;
+  // a chase answered by one line of what is known is a value, not a status (ISS-1727)
+  const chase = await unansweredMessageIn(room.id, thread);
+  if (chase && (await judgeChaseAnswer(text, chase, model))) return null;
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,
@@ -172,6 +195,6 @@ export async function interimPostRefusal(
   return no(
     'SUPPORT_INTERIM_POST',
     '/text',
-    `nothing was posted: the post only says where the work stands ("${quote}"), and a person in a users' room hears ONE reply, the outcome. Acknowledge their message with a reaction (support.react) or one short received line; work the need to the end in a case (support.case_say, then support.case_wait); then post the one outcome here. The only post before it is a question for a fact only they hold, asked once.`,
+    `nothing was posted: the post only says where the work stands ("${quote}"), and a person in a users' room hears ONE reply, the outcome. Acknowledge their message with a reaction (support.react); work the need to the end in a case (support.case_say, then support.case_wait); then post the one outcome here. The posts before it are a question for a fact only they hold, asked once, and, where they chase, one line of what is known or what they must do.`,
   );
 }

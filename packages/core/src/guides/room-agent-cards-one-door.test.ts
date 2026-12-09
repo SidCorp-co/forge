@@ -28,14 +28,14 @@ const served = await servedRoomAgent();
 describe('the served room-agent guide teaches one outcome and one Forge door (ISS-1592)', () => {
   it('a release question is read from holds and told only as live, not live yet, or when', () => {
     expect(served).toContain(
-      "read support.releases' `holds` for what the release waits for; tell the person only live, not live yet, or when, never a wait time or a count of issues or criteria, and in a users' room a reaction or one received line until that outcome",
+      "read support.releases' `holds` for what the release waits for; tell the person only live, not live yet, or when, never a wait time or a count of issues or criteria, and in a users' room a reaction until that outcome, and one line of what is known where they ask",
     );
     expect(served).not.toContain('what it waits for and since when');
   });
 
   it('a question whether one issue is fixed, done or live is told as the releases card tells it', () => {
     expect(served).toContain(
-      'tell the person only live, not live yet, or when, in your own words; merged and awaiting release is not live yet, never its status or what it waits on, and in a users’ room a reaction or one received line until that outcome',
+      'tell the person only live, not live yet, or when, in your own words; merged and awaiting release is not live yet, never its status or what it waits on, and in a users’ room a reaction until that outcome, and one line of what is known where they ask',
     );
     expect(served).not.toContain('its status now, what its notes say works and what it waits on');
     expect(served).not.toContain('merged and waiting for a release');
@@ -47,7 +47,7 @@ describe('the served room-agent guide teaches one outcome and one Forge door (IS
     const door = doorNamed(doorCatalog(), 'support.feedback');
     if (!door) throw new Error('no support.feedback door');
     expect(cardText(door, 3).replace(/\s+/g, ' ')).toContain(
-      'read support.feedback { project, key } and, once it has an outcome, tell them that in plain words; a reaction or one received line until then',
+      'read support.feedback { project, key } and, once it has an outcome, tell them that in plain words; a reaction until then, and one line of what is known where they ask',
     );
     expect(served).not.toContain('what the release waits for now');
     expect(served).toContain(

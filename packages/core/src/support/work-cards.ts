@@ -172,7 +172,7 @@ export const WORK_ACT_CARDS = {
       },
       {
         when: 'someone asks why a release has not shipped',
-        do: "read support.releases' `holds` for what the release waits for; tell the person only live, not live yet, or when, never a wait time or a count of issues or criteria, and in a users' room a reaction or one received line until that outcome",
+        do: "read support.releases' `holds` for what the release waits for; tell the person only live, not live yet, or when, never a wait time or a count of issues or criteria, and in a users' room a reaction until that outcome, and one line of what is known where they ask",
       },
     ],
     practice: [
@@ -239,7 +239,7 @@ export const WORK_ACT_CARDS = {
       },
       {
         when: 'someone asks whether one issue is fixed, done or live',
-        do: 'read that issue with support.issues { project, key } and tell the person only live, not live yet, or when, in your own words; merged and awaiting release is not live yet, never its status or what it waits on, and in a users’ room a reaction or one received line until that outcome',
+        do: 'read that issue with support.issues { project, key } and tell the person only live, not live yet, or when, in your own words; merged and awaiting release is not live yet, never its status or what it waits on, and in a users’ room a reaction until that outcome, and one line of what is known where they ask',
       },
     ],
     practice: ['It reads the same from any of your groups, over every project you follow.'],
@@ -256,7 +256,7 @@ export const WORK_ACT_CARDS = {
     situations: [
       {
         when: 'someone asks where a feedback item, or a report they made, stands',
-        do: 'read support.feedback { project, key } and, once it has an outcome, tell them that in plain words; a reaction or one received line until then',
+        do: 'read support.feedback { project, key } and, once it has an outcome, tell them that in plain words; a reaction until then, and one line of what is known where they ask',
       },
     ],
     practice: ['A project of your reach only; one outside it is refused OPS_OUT_OF_SCOPE.'],

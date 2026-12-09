@@ -15,7 +15,7 @@ export const REACT_ACT_CARDS = {
         when: 'a message needs work before you can answer, and the asker owes nothing meanwhile',
         do: 'react with support.react { thread, message, emoji: hourglass_flowing_sand }, stay silent while you work, and post ONE message when it is done: the cause, what was done, what they must do',
         watch:
-          'a message of another thread is refused SUPPORT_REACT_MESSAGE_UNKNOWN; only eyes, hourglass_flowing_sand, white_check_mark and thumbsup are taken, and core already set eyes on the incoming message, so use hourglass_flowing_sand; the same reaction twice sets nothing the second time',
+          'a message of another thread is refused SUPPORT_REACT_MESSAGE_UNKNOWN; any emoji the chat server has is taken (an emoji it lacks is refused SUPPORT_REACT_UNPOSTED, so choose another), and core already set eyes on the incoming message, so choose another that fits the room, hourglass_flowing_sand by default; the same reaction twice sets nothing the second time',
       },
     ],
     practice: [

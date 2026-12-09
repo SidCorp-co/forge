@@ -66,7 +66,7 @@ describe('ISS-1717 ruling 3 and ISS-1565, ISS-1666: short, state-first, answered
     'a check-in in the room is answered in the turn it arrives, never by ending the turn before you reply',
     'a reply that reports where work stands keeps to the lines a person acts on, its unchecked or reported-only results in one line',
     'Its first line is the outcome: done, not done, or what they must do',
-    'any other post before that one ("not done", "not checked yet", "waiting on the supplier", "will report")',
+    'any other unasked post before that one ("not done", "not checked yet", "waiting on the supplier", "will report")',
   ])('the guide says: %s', (words) => {
     expect(guide).toContain(words);
   });

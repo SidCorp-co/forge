@@ -397,7 +397,7 @@
   {
     "file": "support/work-cards.ts",
     "text": "tell the person only live, not",
-    "why": "outcome only (live, not live yet, or when); a reaction or one received line until then"
+    "why": "outcome only (live, not live yet, or when); a reaction until then, and one line of what is known where they ask"
   },
   {
     "file": "support/work-cards.ts",

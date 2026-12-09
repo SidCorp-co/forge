@@ -61,9 +61,12 @@ describe('the room-agent guide teaches the interim-post door', () => {
 
   it('names the refusal and its one exception, and keeps no progress exception beside it', () => {
     expect(guide).toContain(
-      "The door refuses by name, in a users' room, any other post before that one",
+      "The door refuses by name, in a users' room, any other unasked post before that one",
     );
     expect(guide).toContain('The one exception is a fact only they hold, asked once');
+    expect(guide).toContain(
+      'a person who chases or asks where it stands is answered at once with one line of what is known or what they must do, which the door lets through, never a bare status',
+    );
     expect(guide).not.toContain('or when they ask for progress');
   });
 
@@ -72,10 +75,10 @@ describe('the room-agent guide teaches the interim-post door', () => {
     const stalls = JSON.stringify(SYSTEM_ACT_CARDS.system);
     const moving = JSON.stringify(SYSTEM_ACT_CARDS.keep_moving);
     expect(stalls).toContain(
-      'then post once, when it is done, what came of it: a person in a users’ room hears no state midway, only a reaction or one received line',
+      'then post once, when it is done, what came of it: a person in a users’ room hears no state midway, only a reaction, and one line of what is known where they ask',
     );
     expect(moving).toContain(
-      'then say nothing midway: the outcome is the one post, and the person has a reaction or one received line until it',
+      'then say nothing midway: the outcome is the one post, and the person has a reaction until it, and one line of what is known where they ask',
     );
     expect(stalls).not.toContain('tell the thread once what state it is in and what you did');
     expect(moving).not.toContain('report the state, what you did and when the next result comes');
@@ -158,11 +161,32 @@ describe('interimByJudge: the behaviour, not a phrase list', () => {
 describe('the one-voice paragraph teaches the one outcome post', () => {
   const guide = shippedRoomGuideBody().split(/\s+/).join(' ');
 
-  it('says a reaction or one received line, then ONE outcome, never a midway state or a promised date', () => {
+  it('says a reaction, then ONE outcome, never a midway state or a promised date', () => {
     expect(guide).toContain(
-      "in a users' room acknowledge a message with a reaction or one short received line, then post ONE outcome when the work is done: never a midway state, never a date you promise",
+      "in a users' room acknowledge a message with a reaction, then post ONE outcome when the work is done: never a midway state (one who asks where it stands gets one line of what is known or what they must do), never a date you promise",
     );
     expect(guide).not.toContain('say what state the work is in');
     expect(guide).not.toContain('when the next result comes');
+  });
+});
+
+// ISS-1727: a chase answered by one honest line is no interim post; an unasked status still is
+describe('a chase answered with what is known passes the door', () => {
+  it('reads the judge for the chase only where a form matched, and keeps the refusal where the judge fails', async () => {
+    const { judgeChaseAnswer, CHASE_ANSWER_JUDGE_SYSTEM } = await import('./semantic-judge.js');
+    const yes: JudgeModel = async ({ system, user }) => ({
+      ok: true,
+      model: 'stub',
+      text: JSON.stringify({
+        answersChase: system === CHASE_ANSWER_JUDGE_SYSTEM && user.includes('Any news?'),
+      }),
+    });
+    expect(await judgeChaseAnswer('Waiting on the supplier, due tomorrow.', 'Any news?', yes)).toBe(
+      true,
+    );
+    expect(await judgeChaseAnswer('Still checking.', 'thanks', yes)).toBe(false);
+    expect(await judgeChaseAnswer('x', 'Any news?', async () => ({ ok: false, why: 'down' }))).toBe(
+      false,
+    );
   });
 });

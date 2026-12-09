@@ -67,7 +67,7 @@ export const SIGNATURES = [
   'keep { thread, topic, concerns, title, learned, scope, recheckWhen, confirmedBy?, confirmation?, project? }',
   'edit { thread, message, text }',
   'look { thread, environment?, path?, viewport?: desktop | phone, as?, box?, step?, mark?, close? } (a first look names environment; a look again names box)',
-  'react { thread, message, emoji: eyes | hourglass_flowing_sand | white_check_mark | thumbsup }',
+  'react { thread, message, emoji: any emoji name the chat server has }',
   'render { thread, form: diagram | chart | drawing, spec }',
   'attach_file { message, n?, thread?, attachTo: ISS-n | FB-n, project? }',
   'file_text { message, n?, thread? }',
