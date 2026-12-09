@@ -5,6 +5,7 @@
  * holder is three foreign keys, so only a real session on a real box fits.
  */
 
+import { TERMINAL_PIPELINE_RUN_STATUSES } from '@forge/contracts/run-machine';
 import { relations, type SQL, sql } from 'drizzle-orm';
 import { index, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { agentSessions } from './schema-agent-sessions.js';
@@ -50,7 +51,7 @@ export const issueLeasesRelations = relations(issueLeases, ({ one }) => ({
 }));
 
 /**
- * The leases a run session that has not ended holds: held-ness, the row AND a live session
+ * The leases a run session that has not ended holds: held-ness, the row AND a live session AND a live run
  * (`docs/modules/issues/issue-lease.md`). Every reader of "is this issue held" selects from this one
  * relation, the lease module and the design scope alike, so the two cannot disagree about a holder.
  */
@@ -59,10 +60,18 @@ export function liveIssueLeasesSql(): SQL {
     terminalAgentSessionStatuses.map((s) => sql`${s}`),
     sql`, `,
   );
+  // A run that ended holds nothing even where its session never reached a terminal status: a
+  // recovery or a close that ends the run does not always end the session (ISS-1706).
+  const terminalRun = sql.join(
+    TERMINAL_PIPELINE_RUN_STATUSES.map((s) => sql`${s}`),
+    sql`, `,
+  );
   return sql`(
     SELECT l.project_id, l.issue_key, l.device_id, l.session_id, l.run_id, l.acquired_at
       FROM issue_leases l
       JOIN agent_sessions ls ON ls.id = l.session_id
+      JOIN pipeline_runs lr ON lr.id = l.run_id
      WHERE ls.status NOT IN (${terminal})
+       AND lr.status NOT IN (${terminalRun})
   )`;
 }

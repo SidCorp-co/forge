@@ -23,9 +23,12 @@ import {
 import { ISSUE_TERMINAL_STATUSES } from '@forge/contracts/issue-machine';
 import type { IssueTakeRefusalCode } from '@forge/contracts/issues';
 import { TERMINAL_JOB_STATUSES, UNHELD_LIVE_JOB_STATUSES } from '@forge/contracts/job-machine';
-import { LIVE_PIPELINE_RUN_STATUSES } from '@forge/contracts/run-machine';
+import {
+  LIVE_PIPELINE_RUN_STATUSES,
+  TERMINAL_PIPELINE_RUN_STATUSES,
+} from '@forge/contracts/run-machine';
 import { type SQL, sql } from 'drizzle-orm';
-import type { Tx } from '../db/client.js';
+import type { Db, Tx } from '../db/client.js';
 import { terminalAgentSessionStatuses } from '../db/schema.js';
 import { liveIssueLeasesSql } from '../db/schema-issue-leases.js';
 import { refuser } from '../lib/refusal.js';
@@ -44,6 +47,11 @@ const terminalJobList = sql.join(
 
 const unheldLiveJobList = sql.join(
   UNHELD_LIVE_JOB_STATUSES.map((s) => sql`${s}`),
+  sql`, `,
+);
+
+const terminalRunList = sql.join(
+  TERMINAL_PIPELINE_RUN_STATUSES.map((s) => sql`${s}`),
   sql`, `,
 );
 
@@ -359,11 +367,12 @@ export async function takeIssueLeases(
   const take = async (key: string): Promise<boolean> => {
     await executor.execute(sql`
       DELETE FROM issue_leases l
-       USING agent_sessions ls
+       USING agent_sessions ls, pipeline_runs lr
        WHERE ls.id = l.session_id
+         AND lr.id = l.run_id
          AND l.project_id = ${args.projectId}
          AND l.issue_key = ${key}
-         AND ls.status IN (${terminalSessionList})
+         AND (ls.status IN (${terminalSessionList}) OR lr.status IN (${terminalRunList}))
     `);
     const taken = (await executor.execute(sql`
       INSERT INTO issue_leases (project_id, issue_key, device_id, session_id, run_id)
@@ -427,9 +436,10 @@ export async function releaseIssueLeaseRow(
   const ofSession = args.sessionId ? sql`AND l.session_id = ${args.sessionId}` : sql.empty();
   const candidates = (await executor.execute(sql`
     SELECT l.project_id, l.session_id, l.run_id,
-           (ls.status NOT IN (${terminalSessionList})) AS live
+           (ls.status NOT IN (${terminalSessionList}) AND lr.status NOT IN (${terminalRunList})) AS live
       FROM issue_leases l
       JOIN agent_sessions ls ON ls.id = l.session_id
+      JOIN pipeline_runs lr ON lr.id = l.run_id
      WHERE l.device_id = ${args.deviceId}
        AND l.issue_key = ${args.issueKey}
        ${inProject}
@@ -458,4 +468,80 @@ export async function releaseIssueLeaseRow(
        AND session_id = ${sessionId}
   `);
   return { released: true, projectId, runId };
+}
+
+/**
+ * Give back every lease the runs `runIds` hold, as those runs reach a terminal status (ISS-1706).
+ * A key a live run of the same master still carries passes to that run first ({@link passIssueLease});
+ * every other lease of those runs is removed. Run inside the transaction that closes the runs, so
+ * no reader sees the run ended and its lease standing.
+ */
+export async function releaseLeasesOfRuns(
+  executor: Pick<Tx, 'execute'>,
+  runIds: string[],
+): Promise<number> {
+  if (runIds.length === 0) return 0;
+  const ids = sql.join(
+    runIds.map((r) => sql`${r}::uuid`),
+    sql`, `,
+  );
+  const held = (await executor.execute(sql`
+    SELECT project_id, issue_key, run_id FROM issue_leases WHERE run_id IN (${ids})
+  `)) as unknown as Array<{ project_id: string; issue_key: string; run_id: string }>;
+  for (const l of held) {
+    await passIssueLease(executor, {
+      projectId: String(l.project_id),
+      issueKey: String(l.issue_key),
+      fromRunId: String(l.run_id),
+    });
+  }
+  const gone = (await executor.execute(sql`
+    DELETE FROM issue_leases WHERE run_id IN (${ids}) RETURNING issue_key
+  `)) as unknown as unknown[];
+  return gone.length;
+}
+
+/**
+ * The sweep behind {@link releaseLeasesOfRuns}: every lease whose run or session is already
+ * terminal is given back, so a path that ends a run without naming its lease cannot strand the
+ * issue (ISS-1706). Terminal is monotone, so a row this reads can never belong to live work.
+ * Answers the leases removed.
+ */
+export async function sweepEndedIssueLeases(executor: Db | Tx): Promise<number> {
+  const ended = (await executor.execute(sql`
+    SELECT l.run_id, l.project_id, l.issue_key, (lr.status IN (${terminalRunList})) AS run_ended
+      FROM issue_leases l
+      JOIN agent_sessions ls ON ls.id = l.session_id
+      JOIN pipeline_runs lr ON lr.id = l.run_id
+     WHERE ls.status IN (${terminalSessionList}) OR lr.status IN (${terminalRunList})
+  `)) as unknown as Array<{
+    run_id: string;
+    project_id: string;
+    issue_key: string;
+    run_ended: boolean;
+  }>;
+  // a part of the issue a live sibling still builds keeps it (ISS-1245)
+  for (const l of ended) {
+    if (!l.run_ended) continue;
+    await passIssueLease(executor, {
+      projectId: String(l.project_id),
+      issueKey: String(l.issue_key),
+      fromRunId: String(l.run_id),
+    });
+  }
+  const runIds = [...new Set(ended.map((r) => String(r.run_id)))];
+  if (runIds.length === 0) return 0;
+  // Only the ended leases: a run still live whose session ended loses that lease alone.
+  let removed = 0;
+  for (const runId of runIds) {
+    const gone = (await executor.execute(sql`
+      DELETE FROM issue_leases l
+       USING agent_sessions ls, pipeline_runs lr
+       WHERE l.run_id = ${runId}::uuid
+         AND ls.id = l.session_id AND lr.id = l.run_id
+         AND (ls.status IN (${terminalSessionList}) OR lr.status IN (${terminalRunList}))
+      RETURNING l.issue_key`)) as unknown as unknown[];
+    removed += gone.length;
+  }
+  return removed;
 }

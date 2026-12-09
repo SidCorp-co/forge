@@ -7,16 +7,20 @@
 
 import { randomUUID } from 'node:crypto';
 import { RUN_SESSION_KIND } from '@forge/contracts/agent-sessions';
-import { sql } from 'drizzle-orm';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { eq, sql } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { withKernelMarker } from '../../src/db/kernel-marker.js';
+import { pipelineRuns } from '../../src/db/schema.js';
 import {
   issueWorkInFlightSql,
   releaseIssueLeaseRow,
+  sweepEndedIssueLeases,
   takeIssueLeases,
 } from '../../src/issues/issue-lease.js';
 import { RefusalError } from '../../src/lib/refusal.js';
+import { closeRunsInTx } from '../../src/pipeline/runs-cascade.js';
+import { closeWorld, startQueue } from '../helpers/ecosystem-world.js';
 import {
   createTestDevice,
   createTestProject,
@@ -27,6 +31,14 @@ import {
 
 let projectId: string;
 let ownerId: string;
+
+beforeAll(async () => {
+  await startQueue();
+}, 120_000);
+
+afterAll(async () => {
+  await closeWorld();
+});
 
 beforeEach(async () => {
   await truncateAll();
@@ -306,5 +318,75 @@ describe('what a lease says about the work', () => {
 
     await endSession(a);
     expect(await inFlight()).toBe(false);
+  });
+  /** The run ends and its session never does: what a recovery leaves (ISS-1706). */
+  async function endRunOnly(b: Box, to = 'failed'): Promise<void> {
+    await withKernelMarker(db, (tx) =>
+      tx.execute(
+        sql`UPDATE pipeline_runs SET status = ${to}, finished_at = now() WHERE id = ${b.runId}`,
+      ),
+    );
+  }
+  const leaseRows = (b: Box) =>
+    rows(sql`SELECT issue_key FROM issue_leases WHERE run_id = ${b.runId}`);
+  async function leasedIssue(b: Box, seq: number) {
+    const [issue] = await rows<{ id: string; key: string }>(sql`
+      INSERT INTO issues (project_id, iss_seq, title, status, created_by_id)
+      VALUES (${projectId}, ${seq}, 'leased', 'open', ${ownerId})
+      RETURNING id, 'ISS-' || iss_seq AS key
+    `);
+    await take(b, [String(issue?.key)]);
+    return issue as { id: string; key: string };
+  }
+  const busy = async (i: { id: string; key: string }) =>
+    (
+      await rows<{ busy: boolean }>(sql`
+        SELECT ${issueWorkInFlightSql({ issueId: i.id, projectId, issueKey: i.key })} AS busy`)
+    )[0]?.busy;
+
+  it('does not count a lease whose run ended while its session still reads running (ISS-1706)', async () => {
+    const a = await box();
+    const issue = await leasedIssue(a, 8);
+    expect(await busy(issue)).toBe(true);
+    await endRunOnly(a, 'completed');
+    expect(await busy(issue)).toBe(false);
+  });
+
+  it('lets another box take a key whose holder run ended with its session running (ISS-1706)', async () => {
+    const a = await box();
+    await leasedIssue(a, 9);
+    await endRunOnly(a);
+    const b = await box();
+    await take(b, ['ISS-9']);
+    expect((await holders()).map((h) => h.session_id)).toEqual([b.sessionId]);
+  });
+
+  it('closes the lease with the run through the one close path (ISS-1706)', async () => {
+    const a = await box();
+    await leasedIssue(a, 10);
+    await db.transaction((tx) =>
+      closeRunsInTx(tx, {
+        where: eq(pipelineRuns.id, a.runId),
+        to: 'failed',
+        cause: { code: 'test', detail: 'planted' } as never,
+        reason: 'pipeline_failed',
+        actor: { type: 'system' },
+        source: 'issue-lease-e2e',
+      }),
+    );
+    expect(await leaseRows(a)).toEqual([]);
+  });
+
+  it('sweeps leases of ended runs and of ended sessions, and leaves a live one (ISS-1706)', async () => {
+    const runEnded = await box();
+    const sessionEnded = await box();
+    const live = await box();
+    await leasedIssue(runEnded, 11);
+    await leasedIssue(sessionEnded, 12);
+    await leasedIssue(live, 13);
+    await endRunOnly(runEnded);
+    await endSession(sessionEnded);
+    expect(await db.transaction((tx) => sweepEndedIssueLeases(tx))).toBe(2);
+    expect((await holders()).map((h) => h.issue_key)).toEqual(['ISS-13']);
   });
 });

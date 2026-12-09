@@ -1,0 +1,1 @@
+**A run that ends no longer leaves its issue lease standing.** The run close, a sweep and held-ness itself all let go of a lease whose run is terminal, so a master is no longer withheld a high issue (ISS-1706).

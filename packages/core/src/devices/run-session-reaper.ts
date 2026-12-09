@@ -16,6 +16,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { transitionSessions } from '../agent-sessions/index.js';
 import { db } from '../db/client.js';
 import { agentSessions } from '../db/schema.js';
+import { sweepEndedIssueLeases } from '../issues/issue-lease.js';
 import { logger } from '../lib/logger.js';
 import { closeRunIfOneShotInTx, lockRunForClose } from '../pipeline/index.js';
 import { SESSION_SILENCE_TIMEOUT_S } from './session-silence.js';
@@ -31,6 +32,9 @@ interface ReapedRunSession {
  * a person declared whose time is up.
  */
 export async function reapDeadRunSessions(): Promise<ReapedRunSession[]> {
+  // leases of runs and sessions that ended by a path that gave none back (ISS-1706)
+  const leases = await sweepEndedIssueLeases(db);
+  if (leases > 0) logger.info({ leases }, 'run-session-reaper: gave back leases of ended runs');
   const staleSeconds = SESSION_SILENCE_TIMEOUT_S;
   // a review run (`review-run.ts`) has no process on its box to beat it: its clock is the end its
   // declaration names, never silence

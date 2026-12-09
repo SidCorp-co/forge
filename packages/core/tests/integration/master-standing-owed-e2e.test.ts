@@ -36,6 +36,7 @@ import { type MasterFacts, masterFactsSchema } from '@forge/contracts/master-ver
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
+import { withKernelMarker } from '../../src/db/kernel-marker.js';
 import { judgeMaster } from '../../src/masters/service.js';
 import { masterStandingsOwed, openStandings } from '../../src/standing/index.js';
 import {
@@ -469,6 +470,24 @@ describe('a condition-only hold never withholds an urgent issue, and a silent pa
     const said = await sweep('alive');
     expect(said.work.nudge).toContain(`${high.key} ${high.id}`);
     expect(said.work.nudge).not.toContain('Your last pass ended');
+  });
+
+  it('lists a high issue held only by a lease of a run that ended while its session reads running (ISS-1706)', async () => {
+    const high = await issueOf(1, 'high');
+    const [runId, session] = [randomUUID(), randomUUID()];
+    await db.execute(sql`
+      WITH r AS (INSERT INTO pipeline_runs (id, project_id, kind, status, metadata)
+        VALUES (${runId}, ${world.projectId}, 'interactive', 'running', '{}'::jsonb)),
+      s AS (INSERT INTO agent_sessions (id, project_id, device_id, pipeline_run_id, kind, status)
+        VALUES (${session}, ${world.projectId}, ${world.deviceId}, ${runId}, 'run_session', 'running'))
+      INSERT INTO issue_leases (project_id, issue_key, device_id, session_id, run_id)
+        VALUES (${world.projectId}, ${high.key}, ${world.deviceId}, ${session}, ${runId})`);
+    expect((await sweep('alive')).work.admissible, 'a live run holds it').toBe(0);
+    await withKernelMarker(db, (tx) =>
+      tx.execute(sql`UPDATE pipeline_runs SET status = 'failed' WHERE id = ${runId}`),
+    );
+    const freed = await sweep('alive');
+    expect(freed.work.admissible, freed.verdict.because).toBe(1);
   });
 });
 

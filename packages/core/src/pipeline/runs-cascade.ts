@@ -8,6 +8,7 @@ import { LIVE_SESSION_STATUSES } from '@forge/contracts/session-machine';
 import { and, eq, inArray, or, type SQL, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { agentSessions, jobs, pipelineRuns } from '../db/schema.js';
+import { releaseLeasesOfRuns } from '../issues/issue-lease.js';
 import { logger } from '../lib/logger.js';
 import { RefusalError } from '../lib/refusal.js';
 import {
@@ -288,6 +289,11 @@ export async function closeRunsInTx(
       result: await cascadeCancelChildJobs(tx, row.id, close.reason, close.cause),
     });
   }
+  // the run that ended holds no issue (ISS-1706): the lease goes with the close, in its transaction
+  await releaseLeasesOfRuns(
+    tx,
+    rows.map((r) => r.id),
+  );
   return { rows, cascades };
 }
 
