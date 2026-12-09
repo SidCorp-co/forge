@@ -9,6 +9,18 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1001] - 2026-12-09
+
+Room keeper asks name the waiting message; room flow rebuilt around agent decisions
+
+### Changed
+
+- **A taught case opening names its thread.** Every example of support.case_say that opens a case from a room carries thread, a test scans them, and the unlinked decider is told nothing is decided yet.
+
+### Fixed
+
+- **The room-session keeper's ask carries the stale message.** It names the writer, the time and a bounded excerpt in every room kind, and an operations room's thread is read with its replies.
+
 ## [0.4.0-dev.1000] - 2026-12-09
 
 Room sessions are asked before restart, and cases chain related messages
