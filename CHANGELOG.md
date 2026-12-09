@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.995] - 2026-12-09
+
+Masters are told Forge Box is their browser for screen checks
+
+### Changed
+
+- **A master is taught that Forge Box is the browser.** The master guide, the dispatch guide and the hold line name guide boxes, so no screen check is held or answered "no browser" before a box is tried.
+
 ## [0.4.0-dev.993] - 2026-12-09
 
 High-priority work always gets a master: run-ended leases released and swept
