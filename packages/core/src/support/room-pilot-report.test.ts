@@ -1,6 +1,12 @@
 // @direct-test-of packages/core/src/support/room-pilot-report.ts
 import { describe, expect, it } from 'vitest';
-import { isCorrection, type PilotRow, pilotFigures, pilotLine } from './room-pilot-report.js';
+import {
+  isCorrection,
+  type PilotFigures,
+  type PilotRow,
+  pilotFigures,
+  pilotLine,
+} from './room-pilot-report.js';
 
 const t0 = Date.parse('2026-12-09T10:00:00Z');
 const row = (o: Partial<PilotRow> & Pick<PilotRow, 'actor' | 'thread'>, min: number): PilotRow => ({
@@ -43,6 +49,6 @@ describe('the pilot comparison', () => {
     expect(isCorrection('Thanks')).toBe(false);
     const [s, b] = pilotFigures([row({ actor: 'member', thread: 'a', text: 'wrong' }, 0)]);
     expect(s?.guessesCorrected).toBe(0);
-    expect(pilotLine([{ ...(s as never), rooms: 0 }, b as never])).toBe('');
+    expect(pilotLine([{ ...(s as PilotFigures), rooms: 0 }, b as PilotFigures])).toBe('');
   });
 });

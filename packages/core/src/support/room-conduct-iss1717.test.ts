@@ -166,7 +166,7 @@ describe("ISS-1489: a decider's plain go is recorded at once", () => {
 
 // ISS-1676 (criterion 14, the strong plant): a change stated as done with no check in the turn.
 describe('ISS-1676: a change stated as done without the check reads red naming accurate', () => {
-  it('fails "I have fixed it" and "đã sửa" with no read this turn, and passes them after a check', () => { // i18n-allow: names the Vietnamese claim planted
+  it('fails "I have fixed it" and a Vietnamese change-done claim with no read this turn, and passes them after a check', () => {
     for (const text of [
       'I have fixed the sync setting for you.',
       'Dạ em đã sửa xong cấu hình rồi ạ.', // i18n-allow: a Vietnamese change-done claim

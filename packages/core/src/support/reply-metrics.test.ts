@@ -1,4 +1,6 @@
 // @direct-test-of packages/core/src/support/reply-burst.ts
+// @direct-test-of packages/core/src/support/reply-reuse.ts
+// @direct-test-of packages/core/src/support/case-reuse-tool.ts
 // ISS-1524 criterion 3: the daily review's reply metrics line, from counted rows alone.
 import { describe, expect, it, vi } from 'vitest';
 

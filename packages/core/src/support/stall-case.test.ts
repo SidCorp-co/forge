@@ -1,5 +1,6 @@
 // @direct-test-of packages/core/src/support/stall.ts
 // @direct-test-of packages/core/src/support/keep-moving-title.ts
+// @direct-test-of packages/core/src/support/owed-named.ts
 // FB-924, FB-925 (ISS-1577 extra fix): a case left unanswered while the work itself moves is not a
 // stall. Its first act is another nudge, which says into the same case and so repeats the loop.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
