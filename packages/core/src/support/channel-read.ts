@@ -197,7 +197,7 @@ export function channelBlock(record: SessionRecord, group?: string): string {
     : '- none';
   const route = (r: ChannelRouteView) =>
     r.route === 'forge'
-      ? '- Forge: a problem with Forge itself (a door, tool, record or release refusing or misbehaving) — a case for the project’s driver, support.case_say { title, body, waitOn: { role: master } }, never a support.route and never posted in the channel.'
+      ? '- Forge: a problem with Forge itself (a door, tool, record or release refusing or misbehaving) — a case for the project’s driver, support.case_say { title, body, thread, waitOn: { role: master } }, never a support.route and never posted in the channel.'
       : `- ${CHANNEL_ROLE_LABEL[r.route as ChannelRole]}: ${r.route === 'technical' ? 'what only a technical person can do or decide (a credential, a host change, access)' : 'business rules, what a user needs, what a request means'} — support.route to ${r.route}, member ${r.members.length ? r.members.map((u) => `@${u}`).join(' or ') : '(none recorded yet)'}, in the asker's thread.`;
   return [
     group

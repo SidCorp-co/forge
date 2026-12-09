@@ -61,6 +61,6 @@ describe('the served room-agent guide teaches one outcome and one Forge door (IS
     );
     expect(served).not.toContain('a Forge problem to Forge');
     expect(served).not.toMatch(/["']?to["']?\s*:\s*["']forge["']/);
-    expect(served).toContain('support.case_say { title, body, waitOn: { role: master } }');
+    expect(served).toContain('support.case_say { title, body, thread, waitOn: { role: master } }');
   });
 });

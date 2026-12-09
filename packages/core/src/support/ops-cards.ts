@@ -236,7 +236,7 @@ export const OPS_ACT_CARDS = {
       },
     ],
     practice: [
-      'A project outside the scope is refused: hand it on in a case (support.case_say { title, body, waitOn, project }).',
+      'A project outside the scope is refused: hand it on in a case (support.case_say { title, body, thread, waitOn, project }).',
     ],
     example: {},
     redFlag: 'Explaining a project outside the room’s scope instead of handing it on.',

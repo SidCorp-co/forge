@@ -126,7 +126,7 @@ export async function askOwner(
     return no(
       'SUPPORT_OWNER_CASE_REQUIRED',
       '/case',
-      'the owner is asked for a case that waits on him, never a bare question: put the case to his seat with support.case_say { case, body, waitOn: { role: owner }, options, recommendation } (support.case_say { title, body, waitOn } opens one), then ask with support.ask_owner { thread, question, case }. Nothing was asked',
+      'the owner is asked for a case that waits on him, never a bare question: put the case to his seat with support.case_say { case, body, waitOn: { role: owner }, options, recommendation } (support.case_say { title, body, thread, waitOn } opens one), then ask with support.ask_owner { thread, question, case }. Nothing was asked',
     );
   }
   const escalated: Outcome<CaseAsked> = await caseToAsk(room, request.case);
