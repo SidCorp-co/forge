@@ -10,7 +10,7 @@
 import { and, asc, desc, eq, gt, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
-import { grantsOf, supportConfigOf } from './grants.js';
+import { ownerOfThread } from './owner-of-thread.js';
 import type { RoomRow } from './store.js';
 import { answersThread, reportHandedAt } from './thread-answer.js';
 
@@ -58,9 +58,10 @@ export async function gatherOwedOf(room: RoomRow, now: Date = new Date()): Promi
   }
   const gathered = [...last.values()].filter((d) => d.decision === 'gather');
   if (gathered.length === 0) return [];
-  const owner = grantsOf(await supportConfigOf(room)).owner ?? null;
   const owed: OwedGather[] = [];
   for (const g of gathered) {
+    // an operations room names no owner: a technical thread reads its project's (ownerOfThread)
+    const owner = await ownerOfThread(room, g.thread);
     const [message] = await db
       .select()
       .from(supportActions)

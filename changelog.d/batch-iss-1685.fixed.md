@@ -1,0 +1,1 @@
+**The owner's message in a project's technical thread is owed too.** His message there that a room agent gathered on, or that was dropped, is handed back or listed for the master though the operations room names no owner (ISS-1685).

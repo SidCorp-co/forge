@@ -21,9 +21,10 @@ import { namedHolders } from '../permissions/index.js';
 import { answerAs } from '../questions/index.js';
 import { memberMessage } from './channel-store.js';
 import { deliverWaiting } from './dispatch.js';
-import { granters, grantsOf, readersOf, supportConfigOf } from './grants.js';
+import { granters, readersOf } from './grants.js';
 import { type KeptAnswer, keepOwnerAnswer, ownerRoleGap, ownerSetupStep } from './kept-answers.js';
 import { no, type Outcome } from './outcome.js';
+import { ownerForProject } from './owner-of-thread.js';
 import { ownerOwedQuestion } from './owner-owed.js';
 import type { Refusal } from './refusals.js';
 import { heldRoomsOfProject } from './rooms.js';
@@ -124,12 +125,7 @@ export const questionUnknown = <T>(thread: string): Outcome<T> =>
  * channel agent binding names (ISS-1347). Null where nobody is named.
  */
 export async function owedBy(room: RoomRow, projectId: string): Promise<string | null> {
-  if (room.kind !== 'operations') return grantsOf(await supportConfigOf(room)).owner ?? null;
-  for (const agent of (await heldRoomsOfProject(projectId)).filter((r) => r.kind === 'agent')) {
-    const owner = grantsOf(await supportConfigOf(agent)).owner;
-    if (owner) return owner;
-  }
-  return null;
+  return ownerForProject(room, projectId);
 }
 
 /**

@@ -8,7 +8,7 @@
 
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { grantsOf, supportConfigOf } from './grants.js';
+import { ownerOfThread } from './owner-of-thread.js';
 import { roomById } from './store.js';
 import { answersThread } from './thread-answer.js';
 
@@ -56,14 +56,16 @@ export async function droppedUnansweredOf(
             AND support_actions.created_at > a.created_at AND ${answersThread})
      ORDER BY a.created_at DESC
   `)) as unknown as Row[];
+  // an owner is read per thread: an operations room's technical thread is its project's (ISS-1685)
   const owners = new Map<string, string | null>();
   const byRoom = new Map<string, DroppedUnanswered>();
   for (const row of rows) {
-    if (!owners.has(row.room_id)) {
+    const key = `${row.room_id}\u0000${row.thread}`;
+    if (!owners.has(key)) {
       const room = await roomById(row.room_id);
-      owners.set(row.room_id, room ? (grantsOf(await supportConfigOf(room)).owner ?? null) : null);
+      owners.set(key, room ? await ownerOfThread(room, row.thread) : null);
     }
-    const owner = owners.get(row.room_id);
+    const owner = owners.get(key);
     const his = owner !== null && owner !== undefined && row.actor_key === owner;
     if (!his && row.addressed !== 'you') continue;
     const at = new Date(row.created_at).toISOString();
