@@ -10,12 +10,12 @@ import { and, eq, gte, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
+import { CASE_REUSE_TOOL } from './case-reuse-tool.js';
 import { titleWords } from './room-read-words.js';
 import { insertAction, type RoomRow } from './store.js';
 import { TOP_LEVEL } from './thread.js';
 
-/** The `tool` of the row that records a settled record handed into a turn. */
-export const CASE_REUSE_TOOL = 'case_reuse';
+export { CASE_REUSE_TOOL };
 
 /** Which store a handed record came from. */
 export type ReuseSource = 'case' | 'common_issue' | 'precedent';

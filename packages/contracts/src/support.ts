@@ -1338,7 +1338,7 @@ export const supportReplyRequestSchema = z.strictObject({
 		.max(ROOM_IMAGE_CAPS.perMessage)
 		.optional()
 		.describe(
-			"the `picture` of each look or render you took in this thread, posted after your text so the person sees what you saw (ISS-1386)",
+			"the `picture` of each look or render you took in this thread, or an image upload's id, posted after your text so the person sees what you saw (ISS-1386)",
 		),
 });
 /**

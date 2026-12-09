@@ -144,6 +144,17 @@ beforeAll(async () => {
     (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
     VALUES (${String(users?.id)}::uuid, ${w.projectId}::uuid, 't9', 'routed', 'session', 'master_post',
       ${JSON.stringify({ text: 'status from the master', by: 'u-m' })}::jsonb, ${at(33).toISOString()}::timestamptz)`);
+  // ISS-1717: settled records handed into this room's turns are counted per room, in the window only
+  for (const [min, record] of [
+    [20, 'case-print-sizes'],
+    [21, 'precedent-refunds'],
+    [24 * 60 * 3, 'case-old'],
+  ] as const) {
+    await db.execute(sql`INSERT INTO support_actions
+      (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
+      VALUES (${roomId}::uuid, ${w.projectId}::uuid, '', 'operation', 'core', 'case_reuse',
+        ${JSON.stringify({ record, source: 'case' })}::jsonb, ${at(min).toISOString()}::timestamptz)`);
+  }
   // outside the window
   await put('t2', 'reply', at(24 * 60 * 3), { kind: 'session' }, { text: 'x'.repeat(900) });
 }, 120_000);
@@ -174,6 +185,12 @@ describe('the per-room reply figures are counted in the database (ISS-1534)', ()
       // the owner's room takes a master's post by design
       coordinationPosts: 0,
     });
+  });
+
+  it('counts the settled records handed into the room in the window, and names no rule for them (ISS-1717)', async () => {
+    const rooms = await readRoomReplyMetrics(at(-1), at(60), w.projectId);
+    expect(rooms.find((r) => r.room === rid)?.reuseHits).toBe(2);
+    expect(barBreaches(rooms).map((b) => b.rule)).not.toContain('reuse');
   });
 
   it('names the room and the rules the planted day breaks, and reads no reply back', async () => {
