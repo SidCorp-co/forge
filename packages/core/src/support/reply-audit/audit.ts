@@ -156,7 +156,7 @@ async function readsAround(room: RoomRow, posted: Posted): Promise<TurnReads | u
     reads.some((r) => r.tool !== null && RELEASE_READS.has(r.tool)) ||
     (await releaseReadInTurn(room, posted.turnId));
   const masterAnswered = await masterAnsweredInTurn(roomId, posted, posted.turnId);
-  const answeredBefore = masterAnswered && (await repliedSinceLastMember(roomId, posted));
+  const answeredBefore = await repliedSinceLastMember(roomId, posted);
   const [earlier] =
     reads.length > 0
       ? []
@@ -187,8 +187,8 @@ async function readsAround(room: RoomRow, posted: Posted): Promise<TurnReads | u
 
 /**
  * Whether the room's agent already replied in the reply's thread since the last message a member
- * wrote there (ISS-1523): a master's answer then reached a message that was already answered, so this
- * reply is a second one. Named in the audit, never refused.
+ * wrote there (ISS-1523, ISS-1713): a further answer or message then reached a message that was already
+ * answered, so this reply is a second one. Named in the audit, never refused.
  */
 async function repliedSinceLastMember(roomId: string, posted: Posted): Promise<boolean> {
   const inThread = and(

@@ -156,6 +156,7 @@ export {
   issueWorkInFlightSql,
   passIssueLease,
   releaseIssueLeaseRow,
+  releaseLeasesOfRuns,
   sweepEndedIssueLeases,
   takeIssueLeases,
 } from './issue-lease.js';

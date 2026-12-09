@@ -133,7 +133,7 @@ export async function owedBy(room: RoomRow, projectId: string): Promise<string |
  * project's technical channel, where he is asked (ISS-1347). Refused by name, naming why, where it
  * is no message there or not his: only the person who owes the question answers it.
  */
-async function ownersCitedMessage(
+export async function ownersCitedMessage(
   room: RoomRow,
   owner: string | null,
   id: string,

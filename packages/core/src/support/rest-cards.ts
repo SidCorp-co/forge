@@ -126,7 +126,7 @@ export const SUPPORT_REST_CARDS = {
         when: 'a result, a check or a release should reach people in a room its product’s users read',
         do: 'name the asker’s thread and write the facts for the bot: what changed, where it runs, what to check again',
         watch:
-          'never write the sentence the room should read; the bot restates it with no keys or shas',
+          'never write the sentence the room should read; the bot restates it with no keys or shas; a box path, file:// or localhost link is refused SUPPORT_INTERNAL_CODE: link the record on the web base',
       },
       {
         when: 'a room should hear an answer, or a release you watched go live is to be told in the project’s thread',
@@ -156,7 +156,7 @@ export const SUPPORT_REST_CARDS = {
     practice: [
       'Read the thread first (`GET …/master-posts/threads/:thread`): hand over only what the bot did not already tell. State what a supplier covers only after reading every brand, supplier and the stg data this turn; correct a wrong fact here once the case is resolved, else say again in the case.',
       'master-posts stays only for a named report (a release check, the daily review) in a room the team reads; a need of the owner’s goes the same way, by `POST …/technical-needs`.',
-      'Attach a file to its issue first and name its id in `attachments`; a box path, file:// or localhost link in the facts is refused SUPPORT_INTERNAL_CODE, so link the record on the web base.',
+      'An attachment is handed to the room agent, not posted in the thread: you upload it first (to its issue, comment or session) and name its id in `attachments`; the agent decides whether and how to show it.',
     ],
     example: {
       thread: 'q7XkP2mN9aB4cD8e',

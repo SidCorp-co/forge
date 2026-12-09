@@ -9,9 +9,9 @@ import { REASON_NOTE_MAX } from "./reason-text.js";
 import {
 	chatUsernameSchema,
 	ROOM_IMAGE_CAPS,
+	roomSessionSchema,
 	SUPPORT_PROPOSAL_KINDS,
 	supportProjectSlugSchema,
-	roomSessionSchema,
 	supportRoomConfigSchema,
 	supportThreadIdSchema,
 } from "./support.js";
@@ -568,7 +568,10 @@ export const supportMasterPostAttachmentSchema = z.strictObject({
 		.trim()
 		.min(1)
 		.max(200)
-		.regex(/^[^/\\\u0000-\u001f]+$/u, "a file name has no slash, backslash or control character")
+		.regex(
+			/^[^/\\\u0000-\u001f]+$/u,
+			"a file name has no slash, backslash or control character",
+		)
 		.optional(),
 });
 export type SupportMasterPostAttachment = z.infer<
@@ -687,6 +690,18 @@ export const supportAnswerQuestionRequestSchema = z.strictObject({
 		.optional()
 		.describe(
 			"an open Forge question the owner owes, by the id you were shown: his `message` answers it from any thread",
+		),
+	ask: z
+		.uuid()
+		.optional()
+		.describe(
+			"an owner ask put to him in this technical thread, by the id the thread's note showed: his plain `message` here settles it and starts the answer's turn in the asker's thread",
+		),
+	case: z
+		.uuid()
+		.optional()
+		.describe(
+			"a case waiting on his seat, by the id the thread's note showed: his plain `message` here is recorded in it as his say",
 		),
 	source: z
 		.string()

@@ -5,6 +5,9 @@
 // second record of which rooms are session rooms exists to drift from it.
 
 import { ROOM_SESSION_DEFAULTS, type RoomSessionConfig } from '@forge/contracts/support';
+import { eq } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { supportRooms } from '../db/schema-support.js';
 import { findBindingWithConnectionById } from '../integrations/index.js';
 import type { RocketChatBindingConfig } from '../integrations/rocketchat/index.js';
 import type { RoomRow } from './store.js';
@@ -50,4 +53,63 @@ export async function keptMinutesOf(room: Pick<RoomRow, 'bindingId'>): Promise<n
     roomSessionTermsOf(pair.binding.config)?.unansweredMinutes ??
     ROOM_SESSION_DEFAULTS.unansweredMinutes
   );
+}
+
+/** What is wrong with a pilot room's bindings (ISS-1710, ISS-1711): the code supports a session the running room has not adopted. */
+export type PilotBindingGap =
+  | { rid: string; gap: 'no_room_session'; say: string }
+  | { rid: string; gap: 'more_than_one_room_session'; say: string }
+  | { rid: string; gap: 'no_served_projects'; say: string };
+
+/**
+ * The gaps in a pilot room's bindings, from the bindings as saved (the authoritative source:
+ * `roomSessionTermsOf` is the one reader the keeper and the guards use). A pilot room has exactly one
+ * binding carrying a `roomSession`, and that block names the projects the room serves. A pure read:
+ * `readPilotBindingGaps` supplies the bindings of the deployed rooms.
+ */
+export function pilotBindingGaps(
+  rooms: ReadonlyArray<{ rid: string; bindings: ReadonlyArray<{ id: string; config: unknown }> }>,
+): PilotBindingGap[] {
+  const out: PilotBindingGap[] = [];
+  for (const room of rooms) {
+    const holders = room.bindings.filter((b) => roomSessionTermsOf(b.config) !== null);
+    if (holders.length === 0) {
+      out.push({
+        rid: room.rid,
+        gap: 'no_room_session',
+        say: `room ${room.rid} is a pilot room but none of its ${room.bindings.length} binding(s) carries a roomSession block; save one with the projects it serves`,
+      });
+    } else if (holders.length > 1) {
+      out.push({
+        rid: room.rid,
+        gap: 'more_than_one_room_session',
+        say: `room ${room.rid} has ${holders.length} bindings carrying a roomSession (${holders.map((h) => h.id).join(', ')}); a pilot room has exactly one`,
+      });
+    }
+    for (const h of holders) {
+      if ((roomSessionTermsOf(h.config)?.projects.length ?? 0) === 0) {
+        out.push({
+          rid: room.rid,
+          gap: 'no_served_projects',
+          say: `binding ${h.id} of room ${room.rid} carries a roomSession that names no project it serves`,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/** The pilot rooms' gaps as the deployed bindings stand: the live configuration path, never the code's support alone. */
+export async function readPilotBindingGaps(rids: readonly string[]): Promise<PilotBindingGap[]> {
+  const rooms: { rid: string; bindings: { id: string; config: unknown }[] }[] = [];
+  for (const rid of rids) {
+    const rows = await db.select().from(supportRooms).where(eq(supportRooms.rid, rid));
+    const bindings: { id: string; config: unknown }[] = [];
+    for (const id of new Set(rows.map((r) => r.bindingId))) {
+      const pair = await findBindingWithConnectionById(id);
+      if (pair?.binding.active) bindings.push({ id, config: pair.binding.config });
+    }
+    rooms.push({ rid, bindings });
+  }
+  return pilotBindingGaps(rooms);
 }

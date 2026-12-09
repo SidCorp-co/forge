@@ -1,4 +1,6 @@
 // @direct-test-of packages/core/src/support/reply-burst.ts
+// @direct-test-of packages/core/src/support/reply-reuse.ts
+// @direct-test-of packages/core/src/support/case-reuse-tool.ts
 // ISS-1524 criterion 3: the daily review's reply metrics line, from counted rows alone.
 import { describe, expect, it, vi } from 'vitest';
 
@@ -340,5 +342,11 @@ describe('flow answers and posts to one message (ISS-1534, ISS-1535)', () => {
     expect(breaches(twice).map((b) => b.rule)).toEqual(['post_per_message']);
     const once = [row({ question: 'm1', at: at(0) }), row({ question: 'm2', at: at(300) })];
     expect(breaches(once)).toEqual([]);
+  });
+
+  it('counts the settled records handed into each room (ISS-1717), a room with only reuse included, and names no breach for it', () => {
+    const rooms = roomReplyMetricsOf([], new Map(), new Map(), undefined, new Map([['room-r', 3]]));
+    expect(rooms).toMatchObject([{ room: 'room-r', replies: 0, reuseHits: 3 }]);
+    expect(barBreaches(rooms)).toEqual([]);
   });
 });

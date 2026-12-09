@@ -329,6 +329,7 @@ describe('a release replay judges only the replies made on the build it names (I
     unpostedTells: 0,
     editedTells: 0,
     lateEdits: 0,
+    reuseHits: 0,
   } as RoomReplyMetrics;
   /** The replies table as the clock sees it: a breach is a reply made at `at`, counted only inside the window. */
   const repliesAt = (at: Date, o: Partial<RoomReplyMetrics>) => async (since: Date, until: Date) =>

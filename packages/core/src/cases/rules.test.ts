@@ -212,6 +212,44 @@ describe('a case waiting on a seat', () => {
     }
   });
 
+  // FB-1026 (ISS-1717): the standing keep-moving case waited on the owner for days and every nudge was refused
+  it('the seat that opened a keep-moving case waiting on the owner takes it back, by resolving it or waiting on the master (rule: keep-moving-is-never-the-owners)', () => {
+    const stuck = facts({
+      state: 'waiting',
+      waitingOn: seat('owner'),
+      openedBy: 'room_agent',
+      keepMoving: true,
+    });
+    expect(
+      sayMove(
+        stuck,
+        seat('room_agent'),
+        say({ as: 'room_agent', waitOn: { role: 'master' } }),
+        now,
+      ),
+    ).toMatchObject({ move: { move: 'wait' } });
+    expect(
+      sayMove(
+        stuck,
+        seat('room_agent'),
+        say({ as: 'room_agent', resolve: { outcome: 'done' } }),
+        now,
+      ),
+    ).toMatchObject({ move: { move: 'resolve' } });
+    // any other case on the owner stays his, and a follow-up time is still not the opener's
+    const plain = { ...stuck, keepMoving: false };
+    expect(
+      refused(
+        sayMove(
+          plain,
+          seat('room_agent'),
+          say({ as: 'room_agent', waitOn: { role: 'master' } }),
+          now,
+        ),
+      ),
+    ).toMatchObject({ code: 'CASE_NOT_YOURS_TO_MOVE' });
+  });
+
   it('the seat that opened a case waiting on the master withdraws it, and only by resolving (ISS-1587)', () => {
     const opened = facts({ state: 'waiting', waitingOn: seat('master'), openedBy: 'room_agent' });
     expect(

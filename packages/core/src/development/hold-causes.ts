@@ -17,6 +17,7 @@ const FAILURE: Readonly<Record<FailureCause, SaidPlainKey>> = {
   agent_skill_missing: 'overview.hold.cause.failure.agentSkillMissing',
   agent_exited_without_result: 'overview.hold.cause.failure.agentExitedWithoutResult',
   agent_killed: 'overview.hold.cause.failure.agentKilled',
+  agent_forge_disconnected: 'overview.hold.cause.failure.agentForgeDisconnected',
   agent_stopped_on_question: 'overview.hold.cause.failure.agentStoppedOnQuestion',
   skill_not_synced: 'overview.hold.cause.failure.skillNotSynced',
   workspace_preflight_failed: 'overview.hold.cause.failure.workspacePreflightFailed',

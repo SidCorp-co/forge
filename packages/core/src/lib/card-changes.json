@@ -630,9 +630,9 @@
     "by": "ISS-1568"
   },
   "POST /api/projects/:id/support/master-tells": {
-    "hash": "75acaa13c6e8d9fe",
-    "on": "2026-12-05",
-    "by": "ISS-1568"
+    "hash": "df2c30295b61abf8",
+    "on": "2026-12-09",
+    "by": "ISS-1717"
   },
   "POST /api/projects/:id/support/technical-needs": {
     "hash": "db29481c29e5e859",
@@ -1625,9 +1625,9 @@
     "by": "ISS-1483"
   },
   "support.case_read": {
-    "hash": "fa3a1f8cab05c38a",
-    "on": "2026-12-04",
-    "by": "ISS-1536"
+    "hash": "40b3521bfbb1add9",
+    "on": "2026-12-09",
+    "by": "ISS-1717"
   },
   "support.case_say": {
     "hash": "952af4489f0cac35",

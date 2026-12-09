@@ -74,8 +74,14 @@ describe('a second answer to a message already answered is named in the audit, n
     ]);
   });
 
-  it('names nothing for a first answer, or a turn no master’s answer opened', () => {
+  it('names nothing for a first answer', () => {
     expect(codeFindings(reply({ masterAnswered: true, answeredBefore: false }))).toEqual([]);
-    expect(codeFindings(reply({ masterAnswered: false, answeredBefore: true }))).toEqual([]);
+  });
+
+  // ISS-1713, ISS-1717: a second reply on an answered message is named whoever reached the thread, a master or not
+  it('names a second reply on an answered message in a turn no master’s answer opened', () => {
+    expect(
+      codeFindings(reply({ masterAnswered: false, answeredBefore: true })).map((f) => f.line),
+    ).toEqual(['one_voice']);
   });
 });

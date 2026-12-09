@@ -40,7 +40,10 @@ export interface TurnReads {
   looked: boolean;
   handedOn: boolean;
   masterAnswered?: boolean;
-  /** A master's answer landed after the room's agent had already replied to the last message (ISS-1523). */
+  /**
+   * The agent already replied to the member's last message and posts again on it (ISS-1523 after a
+   * master's answer, ISS-1713: after any further answer or message reached the thread).
+   */
   answeredBefore?: boolean;
   /**
    * Whether its turn read what a deployment serves (a release or deployment read, or a note core
@@ -82,12 +85,14 @@ export function codeFindings(reply: AuditedReply): ReplyFinding[] {
   if (stale) found.push({ line: 'accurate', why: stale, by: 'code' });
   const unseen = unseenScreenClaim(reply);
   if (unseen) found.push({ line: 'accurate', why: unseen, by: 'code' });
+  const done = changeDoneClaim(reply);
+  if (done) found.push({ line: 'accurate', why: done, by: 'code' });
   const unlanded = unlandedActClaim(reply);
   if (unlanded) found.push({ line: 'accurate', why: unlanded, by: 'code' });
-  if (reply.reads?.masterAnswered && reply.reads.answeredBefore) {
+  if (reply.reads?.answeredBefore) {
     found.push({
       line: 'one_voice',
-      why: 'it posts again on a message it already answered in this thread, after a further answer reached it: say only what that changes, in one short follow-up, or stay silent; never the earlier answer again or a contradiction of it',
+      why: 'it posts again on a message it already answered in this thread, after a further answer or message reached the thread: say only what that changes, in one short follow-up, or stay silent; never the earlier answer again or a contradiction of it',
       by: 'code',
     });
   }
@@ -147,6 +152,23 @@ function staleStateClaim(reply: AuditedReply): string | null {
     if (claim) return why(claim, BEHAVIOUR_READ);
   }
   return null;
+}
+
+// A change stated as made or as Forge's to fix (ISS-1532, ISS-1676): past-tense claims of a change.
+const CHANGE_DONE =
+  /\b(?:i(?:'ve| have)?\s+(?:fixed|changed|updated|enabled|disabled|set|added|removed|deployed)|(?:it|this|that)\s+(?:is|has been|was)\s+(?:now\s+)?(?:fixed|changed|updated|enabled|deployed)|(?:fixed|done)\s+(?:now|already))\b|đã\s+(?:sửa|cập nhật|bật|tắt|triển khai|xử lý xong)/iu; // i18n-allow: the Vietnamese past tense of a change
+
+/**
+ * Why a reply states a change as done with no read or check in its turn (ISS-1676): a change is stated
+ * only after the can, may and need check of this turn, or said plainly not checked. Null where it
+ * states none, or its turn read (`thisTurn`), or no turn is on the record.
+ */
+function changeDoneClaim(reply: AuditedReply): string | null {
+  if (!reply.reads || reply.reads.thisTurn || reply.reads.masterAnswered) return null;
+  const claim = assertedStateClaimIn(reply.text, [CHANGE_DONE]);
+  return claim
+    ? `it says "${claim}" and this turn read nothing to check it: check what can, may and needs to change now, or say plainly it is not checked`
+    : null;
 }
 
 /**

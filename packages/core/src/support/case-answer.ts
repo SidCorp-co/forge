@@ -10,7 +10,7 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { caseMessages, cases } from '../db/schema-cases.js';
-import { supportActions } from '../db/schema-support.js';
+import { supportActions, supportRooms } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
 import { markUntrusted } from '../lib/untrusted-text.js';
 import { consume } from '../outbox/index.js';
@@ -28,11 +28,18 @@ export function caseAnswerNote(c: { id: string; title: string }, body: string): 
   return `Case ${c.id}, "${titleWords(c.title, 'case')}", which you opened from this thread, has its answer.\n${markUntrusted(body, { source: 'the answer' })}\nThe person in this thread is waiting on it and has not written since. Read the case (support.case_read) if you need the rest, then tell them yourself now, in your own words and in the language they write, what it means for them and what to check; never the answer's words as they are written (they are for you). Where it asks something of them, ask it. Where your earlier turn already told them this, say nothing new.`;
 }
 
-/** The thread a room agent asked a case from: its latest `case_say` there, or null where none was made from a thread. */
+/**
+ * The thread a room agent asked a case from: its latest `case_say` from a users' room's thread, or,
+ * where only the project's technical thread ever said in it, that one; null where none was made from a
+ * thread. The technical thread's own say in a case (the owner's answer, a follow-up) is never the
+ * asking thread while a users' room asked it: it would take the master's later say away from the
+ * people who asked (ISS-1686).
+ */
 export async function askingThread(caseId: string) {
   const [row] = await db
-    .select()
+    .select({ action: supportActions })
     .from(supportActions)
+    .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
     .where(
       and(
         eq(supportActions.kind, 'operation'),
@@ -40,9 +47,9 @@ export async function askingThread(caseId: string) {
         sql`${supportActions.output} ->> 'case' = ${caseId}`,
       ),
     )
-    .orderBy(desc(supportActions.createdAt))
+    .orderBy(sql`(${supportRooms.kind} = 'operations')`, desc(supportActions.createdAt))
     .limit(1);
-  return row ?? null;
+  return row?.action ?? null;
 }
 
 /** The master's message `seq` of the case, handed to the asking thread's session; true where a turn was owed. */

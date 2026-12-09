@@ -28,6 +28,8 @@ export interface CaseFacts {
   seats: readonly Seat[];
   /** The seat that opened the case, where its row says (ISS-1587). */
   openedBy?: Seat['role'] | undefined;
+  /** The case is some project's standing keep-moving case (`support.keep_moving`, ISS-1717, FB-1026). */
+  keepMoving?: boolean | undefined;
 }
 
 const refusal = (code: CaseRefusal['code'], path: string, detail: string): CaseRefusal => ({
@@ -176,7 +178,16 @@ export function sayMove(
     !req.waitOn &&
     !req.followUpAt &&
     facts.openedBy === as.role;
-  if (facts.waitingOn && moves && !withdraws && !sameSeat(facts.waitingOn, as)) {
+  // a standing keep-moving case is the room's own nudge to the driver, never a decision of the owner's
+  // (FB-1026): where it came to wait on him, the seat that opened it takes it back, by resolving it or
+  // by waiting on the master again, so the nudge is not refused for days
+  const takesBack =
+    facts.keepMoving === true &&
+    facts.waitingOn?.role === 'owner' &&
+    facts.openedBy === as.role &&
+    !req.followUpAt &&
+    (Boolean(req.resolve) || req.waitOn?.role === 'master');
+  if (facts.waitingOn && moves && !withdraws && !takesBack && !sameSeat(facts.waitingOn, as)) {
     return {
       refusal: refusal(
         'CASE_NOT_YOURS_TO_MOVE',

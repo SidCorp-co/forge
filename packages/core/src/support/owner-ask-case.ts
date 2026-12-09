@@ -106,9 +106,42 @@ export async function answeredInForge(asks: readonly ActionRow[]): Promise<Set<s
 }
 
 /**
- * The owner's reply to an ask that named a case, written into it as his say, as his linked Forge
- * account, so the case goes on exactly as if he had answered on its page. Where it cannot be recorded
- * the refusal is kept on the thread and the asking session is told why, to say in its own words.
+ * Write the owner's message into the case as his say, as his linked Forge account, so the case goes
+ * on exactly as if he had answered on its page. Answers why it was not recorded, or null where it was
+ * (ISS-1644): the caller keeps the refusal and says it in words he can act on.
+ */
+export async function ownerSaysInCase(
+  room: RoomRow,
+  caseId: string,
+  message: { text: string },
+  ownerKey: string,
+): Promise<string | null> {
+  const [row] = await db.select().from(cases).where(eq(cases.id, caseId)).limit(1);
+  if (!row) return `case ${caseId} is gone`;
+  const { namespace } = await roomAuth(room);
+  const owner = await resolveSpeaker(
+    { source: 'rocketchat', namespace, externalId: ownerKey },
+    row.projectId,
+  );
+  if (!owner.linked) return ownerSetupStep(row.projectId, 'his answer to the case');
+  const gap = await ownerRoleGap(owner.userId, row.projectId);
+  if (gap) return gap;
+  try {
+    const said = await sayInCase({ userId: owner.userId, agency: 'human' }, caseId, {
+      as: 'owner',
+      body: message.text.trim().slice(0, 8_000) || '(no text)',
+    });
+    return said.ok ? null : said.refusals.map((r) => `${r.code}: ${r.detail}`).join('; ');
+  } catch (err) {
+    logger.error({ err, roomId: room.id, caseId }, 'support: the owner answer reached no case');
+    return `recording it failed (${err instanceof Error ? err.message : String(err)})`;
+  }
+}
+
+/**
+ * The owner's reply to an ask that named a case, written into it as his say (`ownerSaysInCase`).
+ * Where it cannot be recorded the refusal is kept on the thread and the asking session is told why,
+ * to say in its own words; the reason is answered too, for a caller that tells him.
  */
 export async function answerCase(
   room: RoomRow,
@@ -116,30 +149,9 @@ export async function answerCase(
   caseId: string,
   message: { id: string; text: string },
   ownerKey: string,
-): Promise<void> {
-  const why = await (async (): Promise<string | null> => {
-    const [row] = await db.select().from(cases).where(eq(cases.id, caseId)).limit(1);
-    if (!row) return `case ${caseId} is gone`;
-    const { namespace } = await roomAuth(room);
-    const owner = await resolveSpeaker(
-      { source: 'rocketchat', namespace, externalId: ownerKey },
-      row.projectId,
-    );
-    if (!owner.linked) return ownerSetupStep(row.projectId, 'his answer to the case');
-    const gap = await ownerRoleGap(owner.userId, row.projectId);
-    if (gap) return gap;
-    try {
-      const said = await sayInCase({ userId: owner.userId, agency: 'human' }, caseId, {
-        as: 'owner',
-        body: message.text.trim().slice(0, 8_000) || '(no text)',
-      });
-      return said.ok ? null : said.refusals.map((r) => `${r.code}: ${r.detail}`).join('; ');
-    } catch (err) {
-      logger.error({ err, roomId: room.id, caseId }, 'support: the owner answer reached no case');
-      return `recording it failed (${err instanceof Error ? err.message : String(err)})`;
-    }
-  })();
-  if (why === null) return;
+): Promise<string | null> {
+  const why = await ownerSaysInCase(room, caseId, message, ownerKey);
+  if (why === null) return null;
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,
@@ -162,4 +174,5 @@ export async function answerCase(
     },
     externalId: `owner-answer-unrecorded:${ask.id}:${message.id}`,
   });
+  return why;
 }

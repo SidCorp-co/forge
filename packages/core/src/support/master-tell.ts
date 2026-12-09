@@ -11,6 +11,9 @@ import type {
   SupportTellOutcome,
 } from '@forge/contracts/support-master-tell';
 import type { TechnicalNeed } from '@forge/contracts/support-technical';
+import { eq } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { supportActions } from '../db/schema-support.js';
 import { markUntrusted } from '../lib/untrusted-text.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
 import { recordCaseEvent } from './case-events.js';
@@ -19,6 +22,7 @@ import { masterReach, roomOfThread, roomRefusal } from './master-post.js';
 import { checkPostImages, postImagesAfter, stagePostImages } from './master-post-images.js';
 import { no, type Outcome } from './outcome.js';
 import { ALREADY_ANSWERED, NEVER_NAME_THE_HAND, OPENABLE_IN_CHAT } from './room-voice.js';
+import { roomById } from './store.js';
 import { noteOffer, tellOutcomeOf } from './tell-outcome.js';
 import { roomAuth, threadConversationOf } from './thread.js';
 
@@ -63,6 +67,44 @@ function masterNeedNote(facts: string): string {
 }
 
 /**
+ * Where a hand-over goes: the thread it names, or, naming an owner ask, the thread that asked it.
+ * An ask id that names none, or another project's, is refused by name and nothing is told.
+ */
+async function tellTargetOf(
+  projectId: string,
+  input: SupportMasterTellRequest,
+): Promise<Outcome<{ thread: string; rid: string | undefined }>> {
+  if (!input.ask) return { ok: true, value: { thread: input.thread as string, rid: input.rid } };
+  const [ask] = await db
+    .select({
+      id: supportActions.id,
+      tool: supportActions.tool,
+      thread: supportActions.thread,
+      projectId: supportActions.projectId,
+      roomId: supportActions.roomId,
+    })
+    .from(supportActions)
+    .where(eq(supportActions.id, input.ask))
+    .limit(1);
+  if (ask?.tool !== 'ask_owner') {
+    return no(
+      'SUPPORT_ASK_UNKNOWN',
+      '/ask',
+      `${input.ask} names no ask put to the owner, so the facts have nowhere to go. Nothing reached any thread.`,
+    );
+  }
+  if (ask.projectId !== projectId) {
+    return no(
+      'SUPPORT_ASK_OTHER_PROJECT',
+      '/ask',
+      `ask ${input.ask} was put by another project than yours; only its own project's master hands facts for it. Nothing reached any thread.`,
+    );
+  }
+  const room = await roomById(ask.roomId);
+  return { ok: true, value: { thread: ask.thread, rid: room?.rid } };
+}
+
+/**
  * The master's facts, handed to the session of the room holding `thread`: recorded with who and when,
  * delivered at once, nothing posted. A thread the chat server does not hold in a room, or a room this
  * project does not reach, is refused by name; one no member wrote in is opened for the agent by the
@@ -70,7 +112,7 @@ function masterNeedNote(facts: string): string {
  */
 export async function tellRoomAgent(
   actor: { userId: string; projectId: string },
-  input: SupportMasterTellRequest,
+  asked: SupportMasterTellRequest,
   // a need of the owner's, handed to the technical thread's agent (`master-technical-tell.ts`)
   opts: { need?: TechnicalNeed } = {},
 ): Promise<
@@ -82,6 +124,10 @@ export async function tellRoomAgent(
   >
 > {
   await requireCan(actorFor(actor.userId), 'project.write', projectResource(actor.projectId));
+  // an owner ask names its thread: a result for it needs no thread named (ISS-1686)
+  const target = await tellTargetOf(actor.projectId, asked);
+  if (!target.ok) return target;
+  const input = { ...asked, thread: target.value.thread, rid: target.value.rid };
   // the uploads are checked before anything reaches the thread: a refusal leaves it untouched
   const images = await checkPostImages(actor.userId, actor.projectId, input.attachments);
   if (!images.ok) return images;

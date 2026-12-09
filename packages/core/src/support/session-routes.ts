@@ -75,7 +75,7 @@ export function mountSessionRoutes(app: Hono<{ Variables: AuthVars }>): void {
     '/:id/support/master-tells',
     projectParam,
     requiresOnParam('project.write', 'id'),
-    strictBody(supportMasterTellRequestSchema, '{ thread, facts, rid?, attachments? }'),
+    strictBody(supportMasterTellRequestSchema, '{ thread | ask, facts, rid?, attachments? }'),
     async (c) => {
       const out = await tellRoomAgent(
         { userId: c.get('userId'), projectId: c.req.valid('param').id },

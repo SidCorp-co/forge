@@ -19,6 +19,7 @@ import {
   sayInCase,
   waitInCase,
 } from '../cases/index.js';
+import { linkedThreadsOf } from './case-threads.js';
 import { namedProject } from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
 import { refusalsOf } from './ops-writes.js';
@@ -78,6 +79,10 @@ async function say(
   }
   if (input.case) {
     const { action: _a, project: _p, thread: _th, case: caseId, title: _t, ...message } = input;
+    // a thread named with an existing case LINKS it (the hand-on below): one the room does not hold is
+    // refused by name, never linked in silence (ISS-1717)
+    if (input.thread && !(await knownThread(room, input.thread)))
+      return threadUnknown(input.thread);
     return answer(await sayInCase(actor, caseId, { as: 'room_agent', ...message }));
   }
   if (!input.title) {
@@ -123,7 +128,12 @@ async function read(
   projectId: string,
   input: Extract<CaseActInput, { action: 'case_read' }>,
 ): Promise<OpsOutcome<unknown>> {
-  if (input.case) return answer(await readCase(actor, input.case, input.after ?? 0));
+  if (input.case) {
+    const read = await readCase(actor, input.case, input.after ?? 0);
+    if (!read.ok) return answer(read);
+    // the timeline holds what members wrote in the threads linked to it, read from the threads
+    return { ok: true, value: { ...read.value, threads: await linkedThreadsOf(input.case) } };
+  }
   if (input.after !== undefined) {
     return no(
       'SUPPORT_REFUSED',

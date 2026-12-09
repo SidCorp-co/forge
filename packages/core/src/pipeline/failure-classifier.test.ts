@@ -31,3 +31,14 @@ describe('a turn the runner could not start', () => {
     expect(classifyFailure({ error: said }).cause).toBe('unclassified');
   });
 });
+
+// ISS-1665 (ISS-1717 criterion 8): a room session that lost its forge server mid-session ended its
+// turn as `[MCP_DISCONNECTED]`, which read `unclassified`, so the operations room was never told it
+// the way it is told a usage limit.
+describe('a room turn whose forge server dropped mid-session', () => {
+  it('is filed under its own cause, never unclassified (rule: forge-disconnected-is-named)', () => {
+    const said =
+      '[MCP_DISCONNECTED] the session lost its forge server mid-session, so its turn could not act: closed';
+    expect(classifyFailure({ error: said }).cause).toBe('agent_forge_disconnected');
+  });
+});

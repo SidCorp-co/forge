@@ -1,21 +1,29 @@
 // @direct-test-of packages/core/src/support/stall.ts
 // @direct-test-of packages/core/src/support/keep-moving-title.ts
+// @direct-test-of packages/core/src/support/owed-named.ts
 // FB-924, FB-925 (ISS-1577 extra fix): a case left unanswered while the work itself moves is not a
 // stall. Its first act is another nudge, which says into the same case and so repeats the loop.
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   state: 'idle' as string,
   live: [] as unknown[],
   owed: 1,
+  since: null as string | null,
+  waits: [] as { on: string; act: string }[],
   cases: [{ id: 'c1', title: "Keep forge's work moving", why: 'waiting', sinceMs: 90 * 60_000 }],
 }));
 
-vi.mock('../cases/index.js', () => ({ casesOwedMaster: async () => h.cases }));
+vi.mock('../cases/index.js', async (orig) => ({
+  ...(await orig<typeof import('../cases/index.js')>()),
+  casesOwedMaster: async () => h.cases,
+}));
 vi.mock('../jobs/index.js', () => ({ listHeldJobs: async () => [] }));
 vi.mock('../masters/index.js', () => ({
-  readMasterStanding: async () => ({ state: h.state, since: null, lastPass: null }),
-  readMasterOwedNow: async () => ({ work: { admissible: 0, owed: h.owed } }),
+  readMasterStanding: async () => ({ state: h.state, since: h.since, lastPass: null }),
+  readStandDown: async () => null,
+  standDownSaid: () => '',
+  readMasterOwedNow: async () => ({ work: { admissible: 0, owed: h.owed }, waits: h.waits }),
 }));
 vi.mock('./live-ports.js', () => ({
   supportLive: () => ({ listLiveRuns: async () => ({ items: h.live }) }),
@@ -65,5 +73,45 @@ describe('a keep-moving case whose work is done is no stall (ISS-1587)', () => {
     h.cases = [
       { id: 'c1', title: "Keep forge's work moving", why: 'waiting', sinceMs: 90 * 60_000 },
     ];
+  });
+});
+
+// ISS-1590, ISS-1581 (ISS-1717 criterion 7): driver_idle counts exactly the acts `system` names. FB-932
+// (agenfold): 21 owed, `owes.waits` empty, so the stall fired every half hour with nothing to nudge.
+describe('driver_idle counts only the owed acts that have a name (ISS-1590)', () => {
+  const idleSince = { state: 'idle' };
+  beforeEach(() => {
+    h.since = new Date(Date.now() - 3 * 60 * 60_000).toISOString();
+  });
+  afterEach(() => {
+    h.since = null;
+  });
+
+  it('raises none while every owed act is unnamed (rule: driver-idle-counts-what-owes-names)', async () => {
+    h.state = idleSince.state;
+    h.owed = 21;
+    h.waits = [];
+    h.cases = [];
+    expect(await kinds()).not.toContain('driver_idle');
+  });
+
+  it('raises it, naming how many, where an owed act has a name', async () => {
+    h.state = idleSince.state;
+    h.owed = 21;
+    h.waits = [{ on: 'ISS-9', act: 'record the release' }];
+    const stalls = await stallsOf('p1');
+    expect(stalls.map((s) => s.kind)).toContain('driver_idle');
+    expect(stalls.find((s) => s.kind === 'driver_idle')?.what).toContain('1 owed an act');
+  });
+
+  it('never counts the keep-moving case, the nudge itself, as an owed act it must clear', async () => {
+    h.state = idleSince.state;
+    h.owed = 1;
+    h.waits = [];
+    h.cases = [
+      { id: 'c1', title: "Keep forge's work moving", why: 'waiting', sinceMs: 90 * 60_000 },
+    ];
+    expect(await kinds()).not.toContain('driver_idle');
+    h.waits = [];
   });
 });

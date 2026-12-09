@@ -17,7 +17,8 @@
 // 12-hour-old chatter at once in epod's sid-catalog.
 
 import { logger } from '../lib/logger.js';
-import { dropWaitingBefore, giveBackFailed, toldFailed } from './delivery.js';
+import { mentionsIn } from './channel.js';
+import { dropWaitingBefore, giveBackFailed, toldFailedAnywhere } from './delivery.js';
 import { deliverWaiting } from './dispatch.js';
 import { tellRoomNotice } from './last-resort.js';
 import { isCoreThread } from './rules.js';
@@ -83,7 +84,38 @@ export async function dropHeldTooLong(room: RoomRow, now: Date = new Date()): Pr
  */
 export function waitsOnAnswer(m: Pick<ActionRow, 'thread' | 'input'>): boolean {
   if (m.thread === TOP_LEVEL || isCoreThread(m.thread)) return false;
-  return (m.input as { addressed?: unknown } | null)?.addressed !== 'others';
+  return !addressedElsewhere(m.input);
+}
+
+/** Names that reach everyone in the room, so they address no one else. */
+const EVERYONE = new Set(['all', 'here']);
+
+/**
+ * Whether a recorded message is for someone other than this room's session (ISS-1678): the server
+ * parsed a mention of someone but the bot (`addressed: 'others'`), it was kept as context only
+ * (`context`), or its text names a person or agent the server did not parse (`@jarvis` where no such
+ * user exists) and does not name the bot. A message that names the bot is `addressed: 'you'`.
+ */
+export function addressedElsewhere(input: unknown): boolean {
+  const i = (input ?? {}) as { addressed?: unknown; context?: unknown; text?: unknown };
+  if (i.context === true || i.addressed === 'others') return true;
+  if (i.addressed === 'you' || typeof i.text !== 'string') return false;
+  return mentionsIn(i.text).some((n) => !EVERYONE.has(n.toLowerCase()));
+}
+
+/**
+ * Whether the room's session owes this message an answer (ISS-1678): it waits on one, and it names
+ * the bot, or the room answers every message (`answers: every-message`). In a room answering only
+ * mentions, a message naming nobody is the room's talk.
+ */
+export function owesAnswer(
+  m: Pick<ActionRow, 'thread' | 'input'>,
+  answers: 'every-message' | 'mentions',
+): boolean {
+  if (!waitsOnAnswer(m)) return false;
+  return (
+    answers === 'every-message' || (m.input as { addressed?: unknown } | null)?.addressed === 'you'
+  );
 }
 
 /**
@@ -181,10 +213,27 @@ export async function tellUnanswered(
   now: Date = new Date(),
   accountLimit = false,
 ): Promise<void> {
-  const told = await toldFailed(
-    room.id,
-    taken.map((m) => m.id),
-  );
+  // once per message: this process's in-flight tellings (two tries racing) and any room's record of it
+  const fresh = taken.filter((m) => !TELLING.has(m.id));
+  for (const m of fresh) TELLING.add(m.id);
+  try {
+    await tellFresh(room, fresh, reason, now, accountLimit);
+  } finally {
+    for (const m of fresh) TELLING.delete(m.id);
+  }
+}
+
+/** Messages whose failure is being told right now by this process. */
+const TELLING = new Set<string>();
+
+async function tellFresh(
+  room: RoomRow,
+  taken: readonly ActionRow[],
+  reason: string,
+  now: Date,
+  accountLimit: boolean,
+): Promise<void> {
+  const told = await toldFailedAnywhere(room.id, taken);
   const left = taken.filter((m) => !told.has(m.id) && !heldTooLong(m, now));
   if (left.length === 0) return;
   // a thread another binding of a shared group holds is that session's to answer: this one posts no
@@ -231,9 +280,6 @@ export async function tellUnanswered(
 export const COMPLETED_UNANSWERED =
   "the session's turn completed with no reply, refusal or stated silence (support.silent) in its thread";
 
-const triesOf = (m: Pick<ActionRow, 'output'>) =>
-  Number((m.output as { tries?: unknown } | null)?.tries ?? 0);
-
 /**
  * A master's facts handed to the session (`master-tell.ts`): handed once (ISS-1301). They tell the
  * session a fact; no person waits on them as a message, so a turn that completed with them ends its
@@ -248,23 +294,21 @@ export function isMasterAnswer(m: Pick<ActionRow, 'actorKind' | 'input'>): boole
 /**
  * A turn that completed and left messages it was handed with nothing said for them (ISS-1007, ISS-764
  * a): a turn that exits in a second, or one declared done while its process still worked, read as
- * answered before, so the person waited with no failure and no retry recorded. Each is handed again,
- * as a failed turn's are, until its tries run out; then it is recorded on its thread as unanswered,
- * by name, and left: the session did run and chose to post nothing, so no room line says it broke,
- * and chatter is never re-offered for ever. A master's hand-over the turn took is never handed again
- * (ISS-1301); a turn that failed on Forge's side still gives it back, as every message (ISS-977).
+ * answered before, so the person waited with no failure recorded. Each such message is recorded on
+ * its thread as unanswered, by name, and is NOT handed to the session again (ISS-1717, owner
+ * 2026-12-09: do not force the session): the keeper (`room-session-watch.ts`) puts it to the session
+ * once it has stood past the room's minutes, as a turn asking it to answer or mark it as needing no
+ * reply, and restarts the session only if that turn is never taken. A master's hand-over the turn
+ * took is never recorded (ISS-1301); a turn that failed on Forge's side still gives its messages back
+ * (`retryOrTell`, ISS-977).
  */
-export async function retryOrRecordUnanswered(
+export async function recordUnanswered(
   room: RoomRow,
   taken: readonly ActionRow[],
-  now: Date = new Date(),
-): Promise<void> {
+): Promise<number> {
   const owed = taken.filter((m) => waitsOnAnswer(m) && !isMasterAnswer(m));
-  const again = owed.filter((m) => triesOf(m) + 1 < MAX_TRIES);
-  const spent = owed.filter((m) => triesOf(m) + 1 >= MAX_TRIES);
-  if (again.length > 0) await retryOrTell(room, again, COMPLETED_UNANSWERED, { now });
   const threads = new Map<string, ActionRow[]>();
-  for (const m of spent) threads.set(m.thread, [...(threads.get(m.thread) ?? []), m]);
+  for (const m of owed) threads.set(m.thread, [...(threads.get(m.thread) ?? []), m]);
   for (const [thread, msgs] of threads) {
     await insertAction({
       roomId: room.id,
@@ -275,15 +319,10 @@ export async function retryOrRecordUnanswered(
       actorKind: 'core',
       tool: 'turn_unanswered',
       output: {
-        cause: `${MAX_TRIES} turns took it and none answered: ${COMPLETED_UNANSWERED}`,
+        cause: COMPLETED_UNANSWERED,
         messages: msgs.map((m) => m.id),
       },
     });
   }
-  if (spent.length > 0) {
-    logger.warn(
-      { roomId: room.id, messages: spent.length },
-      'support: messages a completed turn left unanswered ran out of tries; recorded unanswered',
-    );
-  }
+  return owed.length;
 }

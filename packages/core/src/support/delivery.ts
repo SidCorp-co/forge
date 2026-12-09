@@ -139,6 +139,53 @@ export async function toldFailed(roomId: string, ids: readonly string[]): Promis
   return new Set(ids.filter((id) => told.has(id)));
 }
 
+/**
+ * Of `messages`, those whose failure was already reported in any room: by id in their own room, or by
+ * the chat server's message id in another room of the same group, where one message is one row per
+ * binding (ISS-1678: the technical thread was told once per room per try).
+ */
+export async function toldFailedAnywhere(
+  roomId: string,
+  messages: readonly { id: string; externalId: string | null }[],
+): Promise<Set<string>> {
+  const told = await toldFailed(
+    roomId,
+    messages.map((m) => m.id),
+  );
+  const external = messages.filter((m) => m.externalId && !told.has(m.id));
+  if (external.length === 0) return told;
+  const twins = await db
+    .select({ id: supportActions.id, externalId: supportActions.externalId })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.kind, 'message_in'),
+        inArray(
+          supportActions.externalId,
+          external.map((m) => m.externalId as string),
+        ),
+      ),
+    );
+  const twinIds = twins.filter((t) => !external.some((m) => m.id === t.id));
+  if (twinIds.length === 0) return told;
+  const reported = new Set<string>();
+  for (const roomOf of await db
+    .select({ id: supportActions.id, roomId: supportActions.roomId })
+    .from(supportActions)
+    .where(
+      inArray(
+        supportActions.id,
+        twinIds.map((t) => t.id),
+      ),
+    )) {
+    for (const id of await toldFailed(roomOf.roomId, [roomOf.id])) reported.add(id);
+  }
+  for (const m of external) {
+    if (twins.some((t) => t.externalId === m.externalId && reported.has(t.id))) told.add(m.id);
+  }
+  return told;
+}
+
 /** Record on each message written into a running turn the inbox seq it went as. */
 export async function markInjected(ids: readonly string[], injectSeq: number): Promise<void> {
   if (ids.length === 0) return;

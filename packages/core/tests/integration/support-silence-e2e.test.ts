@@ -8,7 +8,6 @@ vi.hoisted(() => {
 
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
-import type { TurnMessage } from '../helpers/support-session-box.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/service.ts
@@ -26,8 +25,8 @@ import { SupportWorld } from '../helpers/support-world.js';
 //
 // ISS-1007 and ISS-764 (a): a turn that completed with nothing said for a message it was handed
 // (a 1-3 s exit, a turn declared done while the process still worked) read as answered, so the
-// person waited with no failure and no retry recorded. It is handed again until its tries run out,
-// then recorded on its thread as unanswered, by name. ISS-764 (d): a thread handed several messages
+// person waited with no failure recorded. It is recorded on its thread as unanswered, by name, and
+// left to the room-session keeper (ISS-1717), which asks the session; it is not handed again. ISS-764 (d): a thread handed several messages
 // in one turn says so on each, so the one result covers them all.
 
 const w = new SupportWorld();
@@ -98,43 +97,37 @@ describe('ISS-942: a silence and a reply each keep their reason on the room', ()
 });
 
 describe('ISS-1007: a completed turn that said nothing for a message is not read as an answer', () => {
-  it('hands the message again, then records it unanswered by name once its tries run out', async () => {
+  it('records the message unanswered by name and hands it to the session no more (ISS-1717: the keeper asks it, nothing forces it)', async () => {
     await w.settleWarm();
     const handed: string[] = [];
-    const hands: (TurnMessage['handedAgain'] | null)[] = [];
     // the 1-3 s exits of 2026-11-01: the turn completes and nothing is said for the message
     w.box.idleTurnsAct = false;
     w.box.model = async (turn) => {
       for (const m of turn.messages) {
         if (m.from === 'forge') continue;
         handed.push(m.message ?? '');
-        hands.push(m.handedAgain ?? null);
       }
     };
     const id = await w.chat.say(w.chat.alice, 'Can you research the channel feature?');
-    await expect.poll(() => handed.length, { timeout: 60_000, interval: 200 }).toBe(3);
+    await expect.poll(() => handed.length, { timeout: 60_000, interval: 200 }).toBe(1);
     const unanswered = () =>
       rows<{ output: { messages: string[]; cause: string } }>(sql`
         SELECT output FROM support_actions
          WHERE thread = ${id} AND kind = 'refused' AND tool = 'turn_unanswered'`);
     await expect.poll(async () => (await unanswered()).length, { timeout: 15_000 }).toBe(1);
     expect((await unanswered())[0]?.output.cause).toContain('support.silent');
+    // no redelivery: neither the 5 s nor the 20 s back-off hands it again
+    await new Promise((r) => setTimeout(r, 30_000));
+    await w.settleWarm();
+    expect(handed).toEqual([id]);
     const retries = await rows<{ n: number }>(sql`
       SELECT count(*)::int AS n FROM support_actions
        WHERE thread = ${id} AND kind = 'refused' AND tool = 'turn_retry'`);
-    expect(retries[0]?.n).toBe(2);
+    expect(retries[0]?.n).toBe(0);
     // no line tells the room it broke: the session ran and chose to say nothing
     expect(await w.linesIn(id)).toEqual([]);
-    await w.settleWarm();
-    expect(handed).toEqual([id, id, id]);
-    // ISS-1236: a hand after the first says which it is and why, naming the ways to settle it
-    expect(hands[0]).toBeNull();
-    expect(hands.slice(1).map((h) => h?.hand)).toEqual([2, 3]);
-    for (const h of hands.slice(1)) {
-      expect(h?.why).toContain('no reply, refusal or stated silence (support.silent)');
-    }
     w.box.idleTurnsAct = true;
-  });
+  }, 120_000);
 
   it('hands nothing again from a turn that acted, though it posted nothing for the message', async () => {
     await w.settleWarm();

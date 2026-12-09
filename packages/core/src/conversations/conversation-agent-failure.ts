@@ -29,6 +29,7 @@ export interface EndedSession {
 const CRASHED: Partial<Record<FailureCause, string>> = {
   agent_exited_without_result: 'it exited without writing a result',
   agent_killed: 'it was killed by a signal',
+  agent_forge_disconnected: 'it lost its connection to Forge',
   agent_startup_failed: 'it died while starting',
   session_lost: 'it died without reporting back',
   runner_unreachable: 'its box stopped answering',

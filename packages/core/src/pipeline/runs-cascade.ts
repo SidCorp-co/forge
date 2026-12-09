@@ -8,7 +8,7 @@ import { LIVE_SESSION_STATUSES } from '@forge/contracts/session-machine';
 import { and, eq, inArray, or, type SQL, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { agentSessions, jobs, pipelineRuns } from '../db/schema.js';
-import { releaseLeasesOfRuns } from '../issues/issue-lease.js';
+import { releaseLeasesOfRuns } from '../issues/index.js';
 import { logger } from '../lib/logger.js';
 import { RefusalError } from '../lib/refusal.js';
 import {

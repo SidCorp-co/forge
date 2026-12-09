@@ -14,6 +14,16 @@
  */
 const L = '(?:^|[^a-zà-ỹ0-9])'; // i18n-allow: the Vietnamese letters a word boundary stands for
 const R = '(?:$|[^a-zà-ỹ0-9])'; // i18n-allow: the Vietnamese letters a word boundary stands for
+/** Capacity and delivery-setting talk, the owner's channel and never a client room's (ISS-1709, ISS-1717). */
+const CAPACITY_WORDS = [
+  `${L}builders?${R}`,
+  `${L}một\\s+việc\\s+một\\s+lúc${R}`, // i18n-allow: the Vietnamese phrasing being counted
+  `${L}giới\\s+hạn\\s+(?:builder|xây|số\\s+builder)`, // i18n-allow: the Vietnamese phrasing being counted
+  `${L}(?:build|builder|delivery)\\s+(?:limit|capacity|slots?|concurrency)${R}`,
+  // the model's quota and token budget are capacity talk too (ISS-1717, owner ruling 2026-12-09)
+  `${L}(?:ai|llm|token|usage|model|claude)\\s+(?:quota|budget|limit)${R}`,
+];
+export const CAPACITY_PATTERN = CAPACITY_WORDS.join('|');
 export const PROCESS_WORDS_PATTERN = [
   `${L}sổ\\s+phát\\s+hành${R}`, // i18n-allow: the Vietnamese phrasing being counted
   `${L}ghi\\s+nhận${R}`, // i18n-allow: the Vietnamese phrasing being counted
@@ -25,11 +35,7 @@ export const PROCESS_WORDS_PATTERN = [
   `${L}nhánh\\s+[a-z0-9]*[-_/][a-z0-9_/-]+`, // i18n-allow: the Vietnamese phrasing being counted
   `${L}(?:hỏi|với|cho|bên|của|the|our)\\s+master${R}`, // i18n-allow: the Vietnamese phrasing being counted
   `${L}master\\s+(?:đã|đang|sẽ|vừa|báo|nói|xác|trả|đọc|kiểm|bảo|said|has|is)${R}`, // i18n-allow: the Vietnamese phrasing being counted
-  // how the project is set to deliver (ISS-1709): the builder limit and capacity are the owner's channel, never a client room's
-  `${L}builders?${R}`,
-  `${L}một\\s+việc\\s+một\\s+lúc${R}`, // i18n-allow: the Vietnamese phrasing being counted
-  `${L}giới\\s+hạn\\s+(?:builder|xây|số\\s+builder)`, // i18n-allow: the Vietnamese phrasing being counted
-  `${L}(?:build|builder|delivery)\\s+(?:limit|capacity|slots?|concurrency)${R}`,
+  ...CAPACITY_WORDS,
 ].join('|');
 
 /**

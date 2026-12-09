@@ -22,6 +22,7 @@ import {
 } from '../messaging/internal-codes.js';
 import { screenReplyAtDoor } from '../messaging/reply-screen.js';
 import { readProjectDocument } from '../project-config/index.js';
+import { capacityTalkRefusal } from './capacity-talk.js';
 import { readersOf, teamOnlyRoom } from './grants.js';
 import { refusedDraftsSince, withHandoff } from './guard-teaching.js';
 import { interimPostRefusal } from './interim-post.js';
@@ -102,8 +103,12 @@ export async function screenForThread(
   earlier: readonly Refusal[] = [],
 ): Promise<Outcome<{ text: string; proof: ProvenMessage }>> {
   // a room one room session voices keeps only the secret screen: no guard, no internal-code bar (ISS-1678)
-  if (await roomSessionOf(room))
+  if (await roomSessionOf(room)) {
+    // one narrow rule beside the secret scrub: no capacity or configuration talk in a users' room (ISS-1717)
+    const capacity = await capacityTalkRefusal(room, conversationId, thread, text, tool);
+    if (capacity) return capacity;
     return screenForRoomSession(room, conversationId, thread, text, tool);
+  }
   // Records are written lowest priority first (the reply screen, the guards, the internal codes), so
   // the last refused record of a draft is its first refusal (`tell-outcome.ts` reads the last one).
   const filed = await agreedFilingsIn(room.id, thread);
