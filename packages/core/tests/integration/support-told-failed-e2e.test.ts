@@ -1,0 +1,88 @@
+// @direct-test-of packages/core/src/support/delivery.ts
+// @direct-test-of packages/core/src/support/room-session-watch.ts
+
+import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+vi.hoisted(() => {
+  process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
+});
+
+import { toldFailedAnywhere } from '../../src/support/delivery.js';
+import { unansweredMessages } from '../../src/support/room-session-watch.js';
+import { rows } from '../helpers/factories.js';
+import { SupportWorld } from '../helpers/support-world.js';
+
+// ISS-1717 criterion 4 (the SQL parts ISS-1678's keeper commit left to unit tests of pure functions):
+// the real statements over a real database.
+const w = new SupportWorld();
+let roomId = '';
+let projectId = '';
+
+beforeAll(async () => {
+  await w.start();
+  await w.bind();
+  const [room] = await w.rooms();
+  roomId = String(room?.id);
+  projectId = String(room?.projectId);
+}, 120_000);
+
+afterAll(() => w.stop());
+
+async function message(
+  thread: string,
+  input: Record<string, unknown>,
+  ageMin: number,
+  ext: string,
+) {
+  const [row] = await rows<{ id: string }>(sql`
+    INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, input, external_id, created_at)
+    VALUES (${roomId}::uuid, ${projectId}::uuid, ${thread}, 'message_in', 'member', 'alice', ${JSON.stringify(input)}::jsonb, ${ext},
+            now() - ${ageMin} * interval '1 minute')
+    RETURNING id`);
+  return String(row?.id);
+}
+
+describe('unansweredMessages over the real statement (rule: addressed-elsewhere-is-never-owed)', () => {
+  it('owes a message to the bot past the minutes, never one to another agent, a settled one or a young one', async () => {
+    const mine = `t-${randomUUID()}`;
+    const other = `t-${randomUUID()}`;
+    const settled = `t-${randomUUID()}`;
+    const young = `t-${randomUUID()}`;
+    await message(mine, { text: 'hello?', addressed: 'you' }, 30, `x-${randomUUID()}`);
+    await message(other, { text: '@jarvis look', addressed: 'others' }, 30, `x-${randomUUID()}`);
+    await message(settled, { text: 'thanks', addressed: 'you' }, 30, `x-${randomUUID()}`);
+    await rows(sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input)
+      VALUES (${roomId}::uuid, ${projectId}::uuid, ${settled}, 'silent', 'session', '{"reason":"thanks"}'::jsonb)`);
+    await message(young, { text: 'now?', addressed: 'you' }, 1, `x-${randomUUID()}`);
+    const owed = (await unansweredMessages(roomId, 10, new Date(), 'every-message')).map(
+      (m) => m.thread,
+    );
+    expect(owed).toContain(mine);
+    expect(owed).not.toContain(other);
+    expect(owed).not.toContain(settled);
+    expect(owed).not.toContain(young);
+  }, 60_000);
+});
+
+describe('toldFailedAnywhere over the real statement', () => {
+  it('reads a message told through its twin (the same chat message id), and not an unrelated one', async () => {
+    const ext = `x-${randomUUID()}`;
+    const a = await message(`t-${randomUUID()}`, { text: 'a', addressed: 'you' }, 5, ext);
+    const twin = await message(`t-${randomUUID()}`, { text: 'a', addressed: 'you' }, 5, ext);
+    const lone = await message(
+      `t-${randomUUID()}`,
+      { text: 'b', addressed: 'you' },
+      5,
+      `x-${randomUUID()}`,
+    );
+    await rows(sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, output)
+      VALUES (${roomId}::uuid, ${projectId}::uuid, 'th', 'refused', 'core', 'turn_failed', ${JSON.stringify({ messages: [twin] })}::jsonb)`);
+    const told = await toldFailedAnywhere(roomId, [
+      { id: a, externalId: ext },
+      { id: lone, externalId: 'unrelated' },
+    ]);
+    expect([...told]).toEqual([a]);
+  }, 60_000);
+});

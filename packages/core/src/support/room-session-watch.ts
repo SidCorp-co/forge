@@ -264,7 +264,7 @@ async function faultOf(room: RoomRow, minutes: number, now: Date): Promise<Fault
   const waiting = await oldestUnanswered(room.id, minutes, now, answers);
   if (!waiting || (await sessionIsLive(room, session.id, minutes, now))) return null;
   const standing = waiting.at.toISOString();
-  const askAt = await askedAt(room.id, standing);
+  const askAt = await askedAt(room.id, standing, session.id);
   const state = askState(askAt, await turnEndedSince(session.id, askAt), minutes, now);
   if (state === 'ask') {
     return {
@@ -301,8 +301,11 @@ export function askState(
   return now.getTime() - askAt.getTime() < minutes * 60_000 ? 'waiting' : 'hung';
 }
 
-/** When the keeper last put the standing message (its time) to the session, or null. */
-async function askedAt(roomId: string, standing: string): Promise<Date | null> {
+/**
+ * When the keeper last put the standing message (its time) to this session, or null. The ask is the
+ * session's: a restarted session is a new one, asked again, so a turn its warm-up took is no answer.
+ */
+async function askedAt(roomId: string, standing: string, sessionId: string): Promise<Date | null> {
   const [row] = await db
     .select({ at: supportActions.createdAt })
     .from(supportActions)
@@ -311,6 +314,7 @@ async function askedAt(roomId: string, standing: string): Promise<Date | null> {
         eq(supportActions.roomId, roomId),
         eq(supportActions.tool, ASK_TOOL),
         sql`${supportActions.output}->>'standing' = ${standing}`,
+        sql`${supportActions.output}->>'sessionId' = ${sessionId}`,
       ),
     )
     .orderBy(desc(supportActions.createdAt))
@@ -419,6 +423,7 @@ async function askSession(
   room: RoomRow,
   fault: Extract<Fault, { kind: 'ask' }>,
   minutes: number,
+  sessionId: string,
 ): Promise<void> {
   const conversationId = await knownThread(room, fault.thread);
   const which = fault.message ? ` (message ${fault.message})` : '';
@@ -433,7 +438,7 @@ async function askSession(
     input: {
       note: `A message in this thread${which} has stood unanswered for over ${minutes} minutes. Read it and decide: answer it, or, where it needs no reply from you (it is for someone else, or you have seen it and nothing is owed), mark it with support.silent { thread: "${fault.thread}"${fault.message ? `, message: "${fault.message}"` : ''}, reason } and a short reason. Either is fine; nothing is posted by this note.`,
     },
-    output: { standing: fault.standing },
+    output: { standing: fault.standing, sessionId },
   });
   if (row) await deliverWaiting(room.id);
 }
@@ -459,7 +464,7 @@ export async function keepRoomSession(
     now,
   );
   if (verdict === 'asked' && fault?.kind === 'ask') {
-    await askSession(room, fault, minutes);
+    await askSession(room, fault, minutes, room.sessionId ?? '');
   } else if (verdict === 'recovered') {
     await record(room, RECOVERED_TOOL, { restarts: history.failedRestarts });
   } else if (verdict === 'restarted' && fault) {

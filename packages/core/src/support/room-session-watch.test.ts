@@ -1,5 +1,6 @@
 // @direct-test-of packages/core/src/support/room-session-watch.ts
 import { describe, expect, it } from 'vitest';
+import { pilotBindingGaps } from './room-session-config.js';
 import {
   askState,
   DOWN_RESTART_GAP_MS,
@@ -180,5 +181,39 @@ describe('ask before restart (ISS-1678)', () => {
     const third = { fault: hung, failedRestarts: 3, lastRestartAt: minutesAgo(11) };
     expect(keepDecision(facts(third), now)).toBe('owner-told');
     expect(keepDecision(facts({ ...third, ownerTold: true }), now)).toBe('held');
+  });
+});
+
+// ISS-1710, ISS-1711 (ISS-1717 criterion 27): a pilot room's bindings are read as saved, so code that
+// supports room sessions cannot pass while the deployed binding has none.
+describe('a pilot room binds exactly one room session naming its projects', () => {
+  const bound = (id: string, roomSession?: unknown) => ({
+    id,
+    config: roomSession ? { roomSession } : {},
+  });
+
+  it('reports a pilot room whose binding carries no roomSession (rule: pilot-room-has-one-session)', () => {
+    const gaps = pilotBindingGaps([{ rid: 'FC', bindings: [bound('b1')] }]);
+    expect(gaps.map((g) => g.gap)).toEqual(['no_room_session']);
+  });
+
+  it('reports more than one, and one that names no project', () => {
+    expect(
+      pilotBindingGaps([
+        {
+          rid: 'A',
+          bindings: [bound('b1', { projects: ['x'] }), bound('b2', { projects: ['y'] })],
+        },
+      ]).map((g) => g.gap),
+    ).toEqual(['more_than_one_room_session']);
+    expect(
+      pilotBindingGaps([{ rid: 'B', bindings: [bound('b3', { projects: [] })] }]).map((g) => g.gap),
+    ).toEqual(['no_served_projects']);
+  });
+
+  it('reports nothing for exactly one session naming its projects', () => {
+    expect(pilotBindingGaps([{ rid: 'C', bindings: [bound('b4', { projects: ['x'] })] }])).toEqual(
+      [],
+    );
   });
 });

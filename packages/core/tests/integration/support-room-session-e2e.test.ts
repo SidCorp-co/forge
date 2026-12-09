@@ -128,8 +128,10 @@ describe('a master never posts in a room its session voices', () => {
 });
 
 describe('Forge keeps a room session alive', () => {
-  it('restarts a session that leaves a message unanswered, tells the owner after three failed restarts, once', async () => {
+  it('asks a session that leaves a message unanswered, restarts only one that takes no turn, tells the owner after three failed restarts, once', async () => {
     await w.settleWarm();
+    // a session that takes no turn it is handed (ISS-1717 ruling 1: restart only such a session)
+    w.box.finishTurns = false;
     w.box.model = async () => {};
     w.box.turnEnd = 'completed';
     waiting = await w.chat.say(w.chat.alice, 'Is anyone there?');
@@ -137,11 +139,23 @@ describe('Forge keeps a room session alive', () => {
     let now = Date.now() + 2 * 60_000;
     const first = await sessionOfRoom();
     const seen: (string | null)[] = [];
-    for (let i = 0; i < 5; i += 1) {
-      seen.push(await keepRoomSession(roomId, new Date(now)));
-      now += 2 * 60_000;
+    // the first pass puts the message to the live session; it restarts nothing
+    seen.push(await keepRoomSession(roomId, new Date(now)));
+    expect(await toolsOf('room_session_restart')).toHaveLength(0);
+    expect(await toolsOf('room_session_ask')).toHaveLength(1);
+    try {
+      for (let i = 0; i < 14 && seen.at(-1) !== 'held'; i += 1) {
+        now += 2 * 60_000;
+        seen.push(await keepRoomSession(roomId, new Date(now)));
+      }
+    } finally {
+      w.box.finishTurns = true;
+      await w.box.endRunning();
     }
-    expect(seen).toEqual(['restarted', 'restarted', 'restarted', 'owner-told', 'held']);
+    // every restart follows an ask the session did not take; the owner is told once, then it is held
+    expect(seen.slice(0, 4)).toEqual(['asked', 'restarted', 'asked', 'restarted']);
+    expect(seen.filter((k) => k === 'owner-told')).toHaveLength(1);
+    expect(seen.at(-1)).toBe('held');
     expect(await toolsOf('room_session_restart')).toHaveLength(3);
     const told = await toolsOf('room_session_owner_told');
     expect(told).toHaveLength(1);
@@ -276,9 +290,20 @@ describe('a binding that names no roomSession keeps its session all the same', (
     expect(await keepRoomSession(roomId, at(ROOM_SESSION_DEFAULTS.unansweredMinutes - 5))).toBe(
       'healthy',
     );
-    expect(await keepRoomSession(roomId, at(ROOM_SESSION_DEFAULTS.unansweredMinutes + 5))).toBe(
-      'restarted',
-    );
+    // past it the live session is asked to answer or mark the message, and a session that takes no
+    // turn from that ask is the one restarted (ISS-1717)
+    w.box.finishTurns = false;
+    try {
+      expect(await keepRoomSession(roomId, at(ROOM_SESSION_DEFAULTS.unansweredMinutes + 5))).toBe(
+        'asked',
+      );
+      expect(
+        await keepRoomSession(roomId, at(2 * ROOM_SESSION_DEFAULTS.unansweredMinutes + 8)),
+      ).toBe('restarted');
+    } finally {
+      w.box.finishTurns = true;
+      await w.box.endRunning();
+    }
     expect(await toolsOf('room_session_restart')).toHaveLength(before + 1);
     expect(await sessionOfRoom()).not.toBe(first);
   }, 90_000);
@@ -358,7 +383,15 @@ describe('the keeper reads what settles a message and what is a live turn', () =
     await rows(
       sql`UPDATE support_session_turns SET started_at = ${at(0).toISOString()}::timestamptz WHERE id = ${turnId}::uuid`,
     );
-    expect(await keepRoomSession(roomId, at(wait + 5))).toBe('restarted');
+    // a session that takes no turn from the ask is the one restarted
+    w.box.finishTurns = false;
+    try {
+      expect(await keepRoomSession(roomId, at(wait + 5))).toBe('asked');
+      expect(await keepRoomSession(roomId, at(2 * wait + 8))).toBe('restarted');
+    } finally {
+      w.box.finishTurns = true;
+      await w.box.endRunning();
+    }
   }, 90_000);
 
   it('restarts that were for a false fault end in recovery, never in a notice to the owner', async () => {

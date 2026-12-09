@@ -213,6 +213,21 @@ export class SessionBox {
   /** Frames core sent that this box is still acting on: each may be a call to core still open. */
   private handling = 0;
 
+  /**
+   * End every turn this box still holds open, as a session that took none would one day: a test that
+   * set `finishTurns` false to play a session that takes no turn ends them before the next test, so
+   * the room's warm-up is not left waiting on a turn nobody finishes. A session core already let go
+   * of refuses the end; its entry is dropped all the same.
+   */
+  async endRunning(): Promise<void> {
+    for (const [sessionId, held] of [...this.running]) {
+      await this.finish(
+        sessionId,
+        held.turn.claudeSessionId ?? `claude-${sessionId.slice(0, 8)}`,
+      ).catch(() => this.running.delete(sessionId));
+    }
+  }
+
   /** No turn of any session is running on this box. */
   idle(): boolean {
     return this.running.size === 0;

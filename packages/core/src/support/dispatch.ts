@@ -66,12 +66,7 @@ import { threadHeldByAnother } from './shared-group.js';
 import { insertAction, type RoomRow, roomById, roomsOfSession } from './store.js';
 import { recordUnpostedTells } from './tell-outcome.js';
 import { lastSessionAct } from './turn-acts.js';
-import {
-  dropHeldTooLong,
-  retryOrRecordUnanswered,
-  retryOrTell,
-  tellUnanswered,
-} from './turn-retry.js';
+import { dropHeldTooLong, recordUnanswered, retryOrTell, tellUnanswered } from './turn-retry.js';
 
 /** The one grant a support session's token carries: the project's routes, which it may not read. */
 const SUPPORT_SESSION_GRANT = ['projects:write'] as const;
@@ -473,8 +468,8 @@ async function endRoomWait(roomId: string): Promise<void> {
 }
 
 /**
- * A completed turn that took no act at all for the messages it was handed: they are handed again, or
- * recorded unanswered (ISS-1007). A turn that acted in its room chose what to answer.
+ * A completed turn that took no act at all for the messages it was handed: they are recorded
+ * unanswered (ISS-1007) and left to the room-session keeper, never handed again (ISS-1717). A turn that acted in its room chose what to answer.
  */
 async function retryUnansweredTurn(roomId: string, row: SessionRow): Promise<void> {
   const room = await roomById(roomId);
@@ -487,7 +482,7 @@ async function retryUnansweredTurn(roomId: string, row: SessionRow): Promise<voi
   const acted = lastSessionAct(row.id);
   if (acted && acted >= handedAt) return;
   const taken = await unansweredOfLastTurn(room.id, handedAt, row.updatedAt);
-  await retryOrRecordUnanswered(room, taken);
+  await recordUnanswered(room, taken);
 }
 
 /** The ends of a turn that finished it; every other end left its messages unanswered. */

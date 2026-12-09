@@ -14,13 +14,14 @@ import { readProjectSentryIssues, sentryReadTargets } from '../integrations/sent
 import { listUnlandedWork } from '../issues/index.js';
 import { listHeldJobs } from '../jobs/index.js';
 import { isRefusal } from '../lib/refusal.js';
-import { readMasterOwedNow, readMasterStanding, readStandDown } from '../masters/index.js';
+import { readMasterStanding, readStandDown } from '../masters/index.js';
 import { readDeployment } from './ability-acts.js';
 import { grantsOf, supportConfigOf } from './grants.js';
 import { supportLive } from './live-ports.js';
 import { keyOf, releasesRead } from './ops-reads.js';
 import { namedProject, type ScopedProject } from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
+import { namedOwed } from './owed-named.js';
 import { plainWords, titleWords } from './room-read-words.js';
 import { NEVER_NAME_THE_HAND } from './room-voice.js';
 import { stallsOf } from './stall.js';
@@ -63,20 +64,20 @@ interface Unread {
 
 async function driverPart(projectId: string, now: Date) {
   const standing = await readMasterStanding(projectId);
-  const cases = await casesOwedMaster(projectId, now);
-  // each case waiting on the driver is an owed act too, so `waits` names it and the count has a name behind it
-  const caseWaits = cases
-    .filter((c) => c.why === 'waiting')
-    .map((c) => ({ on: c.id, act: 'answer the case that waits on the driver' }));
-  const owes = await readMasterOwedNow(projectId).then(
-    (r) => ({
-      admissible: r.work.admissible,
-      owed: r.work.owed,
-      liveChecks: r.work.liveChecks,
-      waits: [...r.waits, ...caseWaits].slice(0, MOST),
-    }),
-    (err: unknown) => ({ unread: whyOf(err) }),
+  const named = await namedOwed(projectId, now).then(
+    (r) => ({ ok: r }) as const,
+    (err: unknown) => ({ err }) as const,
   );
+  const cases = 'ok' in named ? named.ok.cases : await casesOwedMaster(projectId, now);
+  const owes =
+    'ok' in named
+      ? {
+          admissible: named.ok.work.admissible,
+          owed: named.ok.work.owed,
+          liveChecks: named.ok.work.liveChecks,
+          waits: named.ok.waits.slice(0, MOST),
+        }
+      : { unread: whyOf(named.err) };
   // an owner's stand-down is why nothing drives the work: it reads stood_down, never gone, so no
   // room agent alarms anyone or asks for a replacement (ISS-1639)
   const down =
