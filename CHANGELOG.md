@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.993] - 2026-12-09
+
+High-priority work always gets a master: run-ended leases released and swept
+
+### Fixed
+
+- **A run that ends no longer leaves its issue lease standing.** The run close, a sweep and held-ness itself all let go of a lease whose run is terminal, so a master is no longer withheld a high issue (ISS-1706).
+
 ## [0.4.0-dev.992] - 2026-12-09
 
 Proof that high-priority work always keeps a master
