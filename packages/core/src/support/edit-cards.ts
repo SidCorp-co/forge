@@ -10,7 +10,7 @@ import { SUPPORT_EDIT_WINDOW_MINUTES } from './edit-tool.js';
 export const EDIT_ACT_CARDS = {
   edit: {
     purpose:
-      'Replaces the words of your own earlier post in place: a correction edits, it is never a new post.',
+      'Replaces the words of your own earlier post in place, to fix a typo or a wrong word; a new question or a change of state is a new post, never an edit.',
     situations: [
       {
         when: 'what you posted needs correcting or completing, and a person has not written since',
@@ -21,6 +21,7 @@ export const EDIT_ACT_CARDS = {
     ],
     practice: [
       'A post is edited while it is the latest word; once the person answered, answer them.',
+      'A question, a choice or a change of state goes out as a NEW message: an edit notifies nobody, so the person never learns it is there. An edit that adds one is flagged in its result and on the room record.',
       `An edit corrects only your own most recent post, within ${SUPPORT_EDIT_WINDOW_MINUTES} minutes of posting it, and never carries new facts: an edit notifies nobody and keeps the old time, so anything new, such as the facts of a tell, is a new post.`,
     ],
     example: {

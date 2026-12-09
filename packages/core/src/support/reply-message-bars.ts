@@ -1,5 +1,5 @@
 // The bar on posts to one message of a person (ISS-1535): one post answers a message, and a later word
-// for it edits that post (`support.edit`). Read and counted from the reply rows, never refused
+// for it that only corrects it edits that post (`support.edit`); a question or a new state is a new post (ISS-1709). Read and counted from the reply rows, never refused
 // (`reply-metrics.ts:barBreaches`).
 
 import type { BarBreach, ReplyRow, RoomReplyMetrics } from './reply-metrics.js';
@@ -20,7 +20,7 @@ export function messageBreaches(m: RoomReplyMetrics): BarBreach[] {
         {
           room: m.room,
           rule: 'post_per_message',
-          detail: `${m.maxPostsPerMessage} posts answered one message of a person, the bar is one: a later word edits that post (support.edit)`,
+          detail: `${m.maxPostsPerMessage} posts answered one message of a person, the bar is one: a later word that only corrects that post edits it (support.edit); a new question or a change of state is a new post`,
         },
       ]
     : [];

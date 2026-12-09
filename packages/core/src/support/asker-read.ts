@@ -16,7 +16,13 @@ import { forgeUserOfWriter } from './ops-asker.js';
 import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
 import type { RoomRow } from './store.js';
 import { roomHoldingThread } from './technical-thread-room.js';
-import { aroundMessage, type ThreadAround, threadLines } from './thread-context.js';
+import {
+  type AskedSeat,
+  aroundMessage,
+  askedElsewhere,
+  type ThreadAround,
+  threadLines,
+} from './thread-context.js';
 
 /** How many projects a writer filed in lately are named. */
 const WORKED_SHOWN = 3;
@@ -39,6 +45,8 @@ export interface AskerFacts {
   accountRoles: ChannelRole[];
   reader: AskerReader;
   thread: ThreadAround;
+  /** Whom your last post in the thread asked, where this writer is not them: their message is no answer to it (ISS-1709). */
+  asked: AskedSeat | null;
 }
 
 type OrgRole = AskerFacts['org'];
@@ -128,6 +136,7 @@ export async function askerFacts(
       accountRoles,
       reader: readerFor(org, member, accountRoles),
       thread: aroundMessage(lines, input.message, said.authorKey),
+      asked: askedElsewhere(lines, input.message, { label: said.author }),
     },
   };
 }

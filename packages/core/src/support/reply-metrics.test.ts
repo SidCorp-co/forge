@@ -190,6 +190,7 @@ describe('per-room reply metrics and the computational rules (ISS-1534)', () => 
       'Em chưa kiểm được màn hình này.', // i18n-allow: a recorded phrasing, planted
       'Em chưa xem ảnh anh gửi.', // i18n-allow: a recorded phrasing, planted
       'I have not checked it now.',
+      'Em chưa tự kiểm được bản này, em không hứa ngày.', // i18n-allow: the SidCRM hedge, planted (ISS-1709)
       'It is not confirmed yet.',
     ]) {
       expect(hedge.test(text), text).toBe(true);

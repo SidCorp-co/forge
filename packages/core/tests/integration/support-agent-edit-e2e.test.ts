@@ -63,6 +63,25 @@ describe('the room agent edits its own post', () => {
     expect(act?.input).toMatchObject({ messageId: posted, before: FIRST, text: FIXED });
   });
 
+  it('flags an edit that adds a question, records the flag, and still makes the edit (ISS-1709, planted: no flag without the fix)', async () => {
+    const ASKED = `${FIXED} Which do you want: (a) all sizes or (b) only the last one?`;
+    let out: Record<string, unknown> = {};
+    await w.hear(
+      () => w.stand.say(w.stand.alice, '@babo and the size list?', thread),
+      async (_t, act, message) => {
+        out = await act({ action: 'edit', thread, message: posted, text: ASKED });
+        await act({ action: 'edit', thread, message: posted, text: FIXED });
+        await act({ action: 'silent', thread, message: message().message, reason: 'test' });
+      },
+    );
+    expect(out.isError, JSON.stringify(out)).toBe(false);
+    expect(String(out.flag)).toContain('NEW message');
+    expect(w.threadLines(w.stand.rid, thread).map((l) => l.text)).toEqual([FIXED]);
+    const flagged = await rows<{ output: Record<string, unknown> }>(sql`
+      SELECT output FROM support_actions WHERE external_id = ${posted} AND tool = 'edit' AND output ->> 'flag' = 'edit_added_ask'`);
+    expect(flagged).toHaveLength(1);
+  });
+
   it('refuses a message that is no reply of its own, naming it, and leaves the room as it was (negative)', async () => {
     let out: Record<string, unknown> = {};
     await w.hear(

@@ -13,7 +13,12 @@
 import type { SupportEditRequest } from '@forge/contracts/support-edit';
 import { replaceSentContent } from '../conversations/index.js';
 import { askerOf, mentionRefusal } from './channel.js';
-import { EDIT_TOOL, SUPPORT_EDIT_WINDOW_MINUTES } from './edit-tool.js';
+import {
+  EDIT_NEW_ASK_FLAG,
+  EDIT_TOOL,
+  editAddsAsk,
+  SUPPORT_EDIT_WINDOW_MINUTES,
+} from './edit-tool.js';
 import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
 import { editBotPost, recordsOfMessage } from './post-edit-door.js';
 import { screenForThread } from './screen.js';
@@ -30,7 +35,15 @@ const NOTHING = 'Nothing was changed in the room.';
 export async function editReply(
   room: RoomRow,
   input: EditActInput,
-): Promise<Outcome<{ messageId: string; thread: string; text: string; editedAt: string }>> {
+): Promise<
+  Outcome<{
+    messageId: string;
+    thread: string;
+    text: string;
+    editedAt: string;
+    flag?: string;
+  }>
+> {
   const conversationId = await knownThread(room, input.thread);
   if (!conversationId) return threadUnknown(input.thread);
   const records = await recordsOfMessage(input.message);
@@ -76,6 +89,11 @@ export async function editReply(
     externalId: input.message,
     content: admitted.value.text,
   });
+  const before = (posted.input as { text?: unknown } | null)?.text;
+  // taught, never refused (ISS-1709): the edit stands, the agent is told, and a person reads the flag
+  const flag = editAddsAsk(typeof before === 'string' ? before : null, text)
+    ? EDIT_NEW_ASK_FLAG
+    : undefined;
   const row = await insertAction({
     roomId: room.id,
     projectId: room.projectId,
@@ -89,6 +107,7 @@ export async function editReply(
       before: (posted.input as { text?: unknown } | null)?.text ?? null,
       text,
     },
+    ...(flag ? { output: { flag: 'edit_added_ask' } } : {}),
     externalId: input.message,
   });
   return {
@@ -98,6 +117,7 @@ export async function editReply(
       thread: input.thread,
       text,
       editedAt: (row?.createdAt ?? new Date()).toISOString(),
+      ...(flag ? { flag } : {}),
     },
   };
 }

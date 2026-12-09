@@ -3,6 +3,7 @@
 // @direct-test-of packages/core/src/support/post-edit-door.ts
 
 import { describe, expect, it } from 'vitest';
+import { editAddsAsk } from './edit-tool.js';
 import { type Editor, editRefusal } from './post-edit-door.js';
 import type { ActionRow } from './store.js';
 
@@ -108,5 +109,18 @@ describe('editRefusal', () => {
     for (const editor of [report, oneVoice, own]) {
       expect(code(editRefusal([], 'unknown', editor))).toBe('SUPPORT_EDIT_NOT_ITS_OWN');
     }
+  });
+});
+
+// @direct-test-of packages/core/src/support/edit-tool.ts
+describe('an edit that adds a question or a choice (ISS-1709)', () => {
+  it('is told apart from a typo fix', () => {
+    expect(editAddsAsk('Export keeps the column.', 'Export keeps the column. Keep sizes?')).toBe(
+      true,
+    );
+    expect(editAddsAsk('Choose.', 'Choose: (a) one (b) two')).toBe(true);
+    expect(editAddsAsk('Export keeps the colum.', 'Export keeps the column.')).toBe(false);
+    expect(editAddsAsk('Which one?', 'Which one, please?')).toBe(false);
+    expect(editAddsAsk(null, 'Done.')).toBe(false);
   });
 });

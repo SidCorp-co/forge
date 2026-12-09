@@ -3,6 +3,7 @@ import { markUntrusted } from '../lib/untrusted-text.js';
 import { readerFor, rolesOfAccount } from './asker-read.js';
 import {
   aroundMessage,
+  askedElsewhere,
   SUPPORT_MEMBER_SOURCE,
   THREAD_BOT_SOURCE,
   type ThreadLine,
@@ -76,5 +77,43 @@ describe('who is asking, from their Forge account', () => {
     expect(readerFor('member', { roles: ['user'] }, ['technical'])).toBe('plain');
     expect(readerFor('member', null, ['technical'])).toBe('detail');
     expect(readerFor(null, null, ['user'])).toBe('plain');
+  });
+});
+
+// ISS-1709 (SidCRM, 2026-12-09): the owner was asked, the client's decider answered "a", and the room
+// took it as deciding over the owner's own ruling.
+describe('whom the last post asked', () => {
+  const asked: ThreadLine[] = [
+    line('user', 'làm cả đám 1 lần đi', 'o1', 'chuongld'), // i18n-allow: the SidCRM thread, planted
+    line('assistant', '@chuongld chọn (a) tuần tự hay (b) song song?', 'b1'), // i18n-allow: the SidCRM thread, planted
+    line('user', 'a', 'm1', 'tung'),
+  ];
+  it('says another writer is no answer, and who to check back with', () => {
+    const got = askedElsewhere(asked, 'm1', { label: 'tung' });
+    expect(got?.seat).toBe('chuongld');
+    expect(got?.note).toContain("not @chuongld's answer");
+  });
+  it('is silent where the person asked writes, or has written since', () => {
+    expect(askedElsewhere(asked, 'm1', { label: 'chuongld' })).toBeNull();
+    const since = [
+      ...asked.slice(0, 2),
+      line('user', 'b', 'o2', 'ChuongLD'),
+      asked[2] as ThreadLine,
+    ];
+    expect(askedElsewhere(since, 'm1', { label: 'tung' })).toBeNull();
+  });
+  it('is silent where the post asked no one by name or asked nothing', () => {
+    expect(
+      askedElsewhere([line('assistant', 'Đã xong.', 'b1'), asked[2] as ThreadLine], 'm1', { // i18n-allow: the SidCRM thread, planted
+        label: 'tung',
+      }),
+    ).toBeNull();
+    expect(
+      askedElsewhere(
+        [line('assistant', '@chuongld đã xong.', 'b1'), asked[2] as ThreadLine], // i18n-allow: the SidCRM thread, planted
+        'm1',
+        { label: 'tung' },
+      ),
+    ).toBeNull();
   });
 });

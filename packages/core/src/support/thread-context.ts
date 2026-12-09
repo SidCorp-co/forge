@@ -7,6 +7,7 @@
 
 import { readMessages, type StoredConversationMessage } from '../conversations/index.js';
 import { markUntrusted } from '../lib/untrusted-text.js';
+import { mentionsIn } from './channel.js';
 
 /** How many of the thread's lines before the message are handed. */
 const RECENT_LINES = 6;
@@ -24,6 +25,12 @@ export type ThreadLine = Pick<
 export interface SaidLine {
   from: string;
   text: string;
+}
+
+/** Whom a post asked, and what the agent is told where another writes. */
+export interface AskedSeat {
+  seat: string;
+  note: string;
 }
 
 export interface ThreadAround {
@@ -69,3 +76,37 @@ export function aroundMessage(
 
 /** The thread's lines, as far back as it is read. */
 export const threadLines = (conversationId: string) => readMessages(conversationId, LINES_READ);
+
+/**
+ * Whom the thread's last bot post asked (ISS-1709): the one member it names with `@` where it puts a
+ * question, until that member has written since. A message from anyone else is not their answer:
+ * SidCRM, 2026-12-09, the owner was asked and the client's decider answered "a", which the room took
+ * as deciding over the owner's own ruling. Null where the last post asked no one by name, the asked
+ * wrote it, or has written since. The agent reads it with the message (`asker`), so it checks back.
+ */
+export function askedElsewhere(
+  lines: readonly ThreadLine[],
+  message: string,
+  writer: { label: string | null },
+): { seat: string; note: string } | null {
+  const at = lines.findIndex((m) => m.externalId === message);
+  const before = (at < 0 ? lines : lines.slice(0, at)).filter(
+    (m) => m.role !== 'system' && m.content.trim().length > 0,
+  );
+  let lastBot = before.length - 1;
+  while (lastBot >= 0 && (before[lastBot] as ThreadLine).role === 'user') lastBot -= 1;
+  if (lastBot < 0) return null;
+  const post = (before[lastBot] as ThreadLine).content;
+  const named = [...new Set(mentionsIn(post).map((m) => m.toLowerCase()))];
+  if (named.length !== 1 || !/\?/.test(post)) return null;
+  const seat = named[0] as string;
+  if (writer.label?.toLowerCase() === seat) return null;
+  const answered = before
+    .slice(lastBot + 1)
+    .some((m) => m.role === 'user' && m.authorLabel?.toLowerCase() === seat);
+  if (answered) return null;
+  return {
+    seat,
+    note: `Your last post in this thread asked @${seat}, and this message is from ${writer.label ?? 'someone else'}: it is not @${seat}'s answer and decides nothing that question held. Say so plainly, and check back with @${seat} in a new message.`,
+  };
+}

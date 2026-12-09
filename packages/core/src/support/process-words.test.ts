@@ -19,6 +19,14 @@ describe('the words of our process in a users’ room (ISS-1561)', () => {
     ).not.toBeNull();
   });
 
+  it.each([
+    'Dự án đang đặt chỉ xây một việc một lúc, anh chọn giúp em.', // i18n-allow: the SidCRM reply, planted (ISS-1709)
+    'Giới hạn builder hiện là 1, anh muốn nâng lên không?', // i18n-allow: the SidCRM reply, planted (ISS-1709)
+    'The builder limit is one at a time.',
+  ])('names the delivery setting in %j (ISS-1709)', (text) => {
+    expect(processWordIn(text)).not.toBeNull();
+  });
+
   it.each(PLANTED)('is counted by the daily rule from the same words: %j', (text) => {
     expect(new RegExp(LEDGER_PATTERN, 'i').test(text)).toBe(true);
   });

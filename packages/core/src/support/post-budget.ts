@@ -27,7 +27,7 @@ const minutesAgo = (at: Date, now: Date) =>
 
 /** The note: the limits once, then each thread the agent posted in lately and where its budget stands. */
 export function postingNote(recent: readonly RecentPost[], now: Date): string {
-  const lead = `Posting, as facts: a thread takes one post per ${SUPPORT_POST_BUDGET_MINUTES} minutes unless the person wrote again; an ask to a person holds at most ${SUPPORT_ASK_DECISIONS_MAX} decisions, each with its options and a recommendation; a person's message gets one post for each matter in it, and a later word for it edits that post (support.edit), never a new one; a correction edits your own post the same way. Nothing is refused: breaches are counted per room.`;
+  const lead = `Posting, as facts: a thread takes one post per ${SUPPORT_POST_BUDGET_MINUTES} minutes unless the person wrote again; an ask to a person holds at most ${SUPPORT_ASK_DECISIONS_MAX} decisions, each with its options and a recommendation; a person's message gets one post for each matter in it, and a later word that only corrects it edits that post (support.edit); a question or a change of state is a new post, because an edit notifies nobody. Nothing is refused: breaches are counted per room.`;
   if (recent.length === 0) return lead;
   const lines = recent.map((r) => {
     const ago = minutesAgo(r.at, now);
@@ -143,7 +143,7 @@ export function postedFacts(input: {
     p !== null && input.now.getTime() - p.at.getTime() < SUPPORT_POST_BUDGET_MINUTES * 60_000;
   if (p && inBudget && !p.personWroteSince) {
     out.push(
-      `Your previous post in this thread was ${minutesAgo(p.at, input.now)} min ago and the person has not written since: this is over the budget of one post per ${SUPPORT_POST_BUDGET_MINUTES} minutes and it stands.${p.messageId ? ` What you add belongs in that post: support.edit { thread, message: "${p.messageId}", text }.` : ''}`,
+      `Your previous post in this thread was ${minutesAgo(p.at, input.now)} min ago and the person has not written since: this is over the budget of one post per ${SUPPORT_POST_BUDGET_MINUTES} minutes and it stands.${p.messageId ? ` Where what you add only corrects that post, edit it: support.edit { thread, message: "${p.messageId}", text }; a question or a change of state is a new post.` : ''}`,
     );
   }
   if (input.correction && p?.messageId && !p.personWroteSince) {

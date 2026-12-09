@@ -25,6 +25,11 @@ export const PROCESS_WORDS_PATTERN = [
   `${L}nhánh\\s+[a-z0-9]*[-_/][a-z0-9_/-]+`, // i18n-allow: the Vietnamese phrasing being counted
   `${L}(?:hỏi|với|cho|bên|của|the|our)\\s+master${R}`, // i18n-allow: the Vietnamese phrasing being counted
   `${L}master\\s+(?:đã|đang|sẽ|vừa|báo|nói|xác|trả|đọc|kiểm|bảo|said|has|is)${R}`, // i18n-allow: the Vietnamese phrasing being counted
+  // how the project is set to deliver (ISS-1709): the builder limit and capacity are the owner's channel, never a client room's
+  `${L}builders?${R}`,
+  `${L}một\\s+việc\\s+một\\s+lúc${R}`, // i18n-allow: the Vietnamese phrasing being counted
+  `${L}giới\\s+hạn\\s+(?:builder|xây|số\\s+builder)`, // i18n-allow: the Vietnamese phrasing being counted
+  `${L}(?:build|builder|delivery)\\s+(?:limit|capacity|slots?|concurrency)${R}`,
 ].join('|');
 
 /**
@@ -80,7 +85,8 @@ export const ledgerIn = (reply: string, question: string | null): boolean =>
 
 /** A doubt about what the agent did not check, open or see: the line that is said once, last, and only where it changes what a person must do. */
 export const HEDGE_PATTERN = [
-  'chưa\\s+(?:kiểm|xem|mở|xác\\s+nhận)', // i18n-allow: the Vietnamese phrasing being counted
+  'chưa\\s+(?:tự\\s+)?(?:kiểm|xem|mở|xác\\s+nhận)', // i18n-allow: the Vietnamese phrasing being counted
+  'không\\s+hứa', // i18n-allow: the Vietnamese phrasing being counted
   'không\\s+(?:kiểm|xem|mở)\\s+được', // i18n-allow: the Vietnamese phrasing being counted
   '(?:have|has|did|do)\\s*(?:not|n.t)\\s+(?:yet\\s+)?(?:checked?|looked|opened|seen|confirmed)',
   'not\\s+(?:yet\\s+)?(?:checked|confirmed|verified)',

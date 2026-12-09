@@ -14,7 +14,7 @@ describe('the posting note a turn opens with', () => {
     const note = postingNote([], NOW);
     expect(note).toContain('one post per 15 minutes unless the person wrote again');
     expect(note).toContain(
-      'one post for each matter in it, and a later word for it edits that post',
+      'one post for each matter in it, and a later word that only corrects it edits that post',
     );
     expect(note).toContain('at most 3 decisions');
     expect(note).toContain('support.edit');
