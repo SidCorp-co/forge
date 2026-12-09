@@ -1,1 +1,0 @@
-**Room sessions are kept by asking, and the stall counts only named acts.** A restarted session is asked afresh, a dropped forge server is named and told, and driver_idle counts what the owes read names.

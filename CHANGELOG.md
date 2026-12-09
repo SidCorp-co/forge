@@ -9,6 +9,22 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1000] - 2026-12-09
+
+Room sessions are asked before restart, and cases chain related messages
+
+### Changed
+
+- **Room sessions are kept by asking, and the stall counts only named acts.** A restarted session is asked afresh, a dropped forge server is named and told, and driver_idle counts what the owes read names.
+
+### Fixed
+
+- **A hung room session is restarted; one that answers or marks is not.** A stale message is first put to the session to answer or mark. A message to another agent is no wait. The owner hears once.
+
+### Removed
+
+- **A turn that said nothing is no longer handed to the room session again.** It is recorded, and the keeper asks the session to answer or mark it once it has stood past the room's minutes.
+
 ## [0.4.0-dev.999] - 2026-12-09
 
 Room sessions waiting on their master are no longer restarted
