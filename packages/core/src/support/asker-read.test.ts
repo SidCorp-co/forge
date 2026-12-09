@@ -102,9 +102,10 @@ describe('whom the last post asked', () => {
     ];
     expect(askedElsewhere(since, 'm1', { label: 'tung' })).toBeNull();
   });
+  const doneLine = line('assistant', 'Đã xong.', 'b1'); // i18n-allow: the SidCRM thread, planted
   it('is silent where the post asked no one by name or asked nothing', () => {
     expect(
-      askedElsewhere([line('assistant', 'Đã xong.', 'b1'), asked[2] as ThreadLine], 'm1', { // i18n-allow: the SidCRM thread, planted
+      askedElsewhere([doneLine, asked[2] as ThreadLine], 'm1', {
         label: 'tung',
       }),
     ).toBeNull();
