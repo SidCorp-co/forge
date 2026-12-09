@@ -60,6 +60,7 @@ import { attachApproval } from './owner-approves.js';
 import { askOwner } from './owner-ask.js';
 import { ownerConsent } from './owner-consent.js';
 import { ownerForgeAct } from './owner-forge-act.js';
+import { settleOwnerWait } from './owner-settle.js';
 import { startOwnerSignIn } from './owner-sign-in.js';
 import { readProjectFacts } from './project-read.js';
 import { makePromise } from './promise.js';
@@ -381,6 +382,8 @@ async function act(
     }
     case 'answer_question': {
       const { action: _, ...request } = input;
+      // his plain message settling an ask or a case by id (ISS-1644, ISS-1686), never a handed question
+      if (request.ask || request.case) return settleOwnerWait(room, request);
       return answerHandedQuestion(room, request);
     }
     case 'check_result':

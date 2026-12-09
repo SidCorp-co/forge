@@ -161,12 +161,12 @@ export async function settleOwnerAnswer(input: {
  * answer to that question, and is written on the issue and the Forge question the ask named. A
  * message already taken there (a redelivered frame) answers nothing again.
  */
-async function answerAsk(
+export async function answerAsk(
   room: RoomRow,
   ask: ActionRow,
   message: { id: string; text: string; images?: RecordedImage[] },
   author: { key: string; label: string | null },
-): Promise<void> {
+): Promise<{ taken: boolean; unrecorded: string[] }> {
   const asked = ask.input as AskInput;
   const thread = ask.thread;
   const taken = await db.transaction(async (tx) => {
@@ -223,12 +223,17 @@ async function answerAsk(
     );
     return true;
   });
-  if (!taken) return;
-  if (asked.caseId) await answerCase(room, ask, asked.caseId, message, author.key);
-  if (asked.questionId) {
-    await answerForgeQuestion(room, thread, ask, asked.questionId, message, author.key);
+  if (!taken) return { taken: false, unrecorded: [] };
+  const unrecorded: string[] = [];
+  if (asked.caseId) {
+    const why = await answerCase(room, ask, asked.caseId, message, author.key);
+    if (why) unrecorded.push(why);
   }
-  if (!asked.issueId) return;
+  if (asked.questionId) {
+    const why = await answerForgeQuestion(room, thread, ask, asked.questionId, message, author.key);
+    if (why) unrecorded.push(why);
+  }
+  if (!asked.issueId) return { taken: true, unrecorded };
   await writeOnIssue(room, thread, asked, message.text).catch(async (err) => {
     logger.error(
       { err, roomId: room.id, ask: ask.id },
@@ -245,6 +250,7 @@ async function answerAsk(
       output: { code: 'issue_note_failed', record: asked.record },
     });
   });
+  return { taken: true, unrecorded };
 }
 
 /** What a Forge question's round takes from the owner's words: the text, or the option they name. */
@@ -276,7 +282,7 @@ async function answerForgeQuestion(
   questionId: string,
   message: { id: string; text: string },
   ownerKey: string,
-): Promise<void> {
+): Promise<string | null> {
   const why = await (async (): Promise<string | null> => {
     const [q] = await db
       .select({
@@ -332,7 +338,7 @@ async function answerForgeQuestion(
       return `recording it failed (${err instanceof Error ? err.message : String(err)})`;
     }
   })();
-  if (why === null) return;
+  if (why === null) return null;
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,
@@ -355,6 +361,7 @@ async function answerForgeQuestion(
     },
     externalId: `owner-answer-unrecorded:${ask.id}:${message.id}`,
   });
+  return why;
 }
 
 async function writeOnIssue(

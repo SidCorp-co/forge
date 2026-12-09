@@ -43,7 +43,7 @@ export const SIGNATURES = [
   'route { thread, to: technical | product, member? (technical, product), title?, text }',
   'announce { text }',
   'ask_owner { thread, question, record?, forgeQuestion?, case? }',
-  'answer_question { thread, forgeQuestion?, source | message, option? | answer? }',
+  'answer_question { thread, forgeQuestion?, ask?, case?, source | message, option? | answer? }',
   'check_result { check, finding: string | null, direct?: [{ to, text }] }',
   'agree { thread, proposal, message, decision?: agree | decline }',
   'link { thread, member }',

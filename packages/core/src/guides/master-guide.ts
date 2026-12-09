@@ -64,6 +64,8 @@ judge read, never refuse the work. Hand it to the
 project's thread with \`support/master-tells\` (\`attachments: card.attachments\`), the cover's line, the
 three lines, the count and the link as facts: the room's bot writes the post and posts the files.
 
+**A file handed to a room goes as \`attachments\` of \`master-tells\`:** an attachment is handed to the room agent, not posted in the thread; you upload it first, and the agent decides whether and how to show it.
+
 **Steps you hand a room are verified first.** A how-to in \`master-tells\` facts (a menu, a button, a flow) is checked before you hand it: against the code (route, screen, control, permission) or by walking the screen on a test account, never from a spec or a record alone. Name no control nobody saw; where you cannot check, say so in the facts and give no steps.
 
 **An outside call proven only against a simulation is not ready for the approval ask.** A release

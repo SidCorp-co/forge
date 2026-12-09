@@ -24,43 +24,57 @@ export const SUPPORT_PRECEDENT_PREFIX = "precedent-";
  * A master hands a room's bot plain facts for a thread (ISS-1466): the bot tells the room in its own
  * words and the room's language. The master never speaks in a room its product's people read.
  */
-export const supportMasterTellRequestSchema = z.strictObject({
-	thread: supportThreadIdSchema.describe(
-		"the thread's first message id, the asker's message",
-	),
-	facts: z
-		.string()
-		.trim()
-		.min(3)
-		.max(4000)
-		.describe(
-			"what is true now, for the bot: what changed, where it runs, what to recheck; never written for the room",
-		),
-	rid: z
-		.string()
-		.trim()
-		.min(1)
-		.max(200)
-		.optional()
-		.describe("the room, where the thread id alone does not name it"),
-	report: z
-		.string()
-		.trim()
-		.min(1)
-		.max(120)
-		.optional()
-		.describe(
-			'name it where the facts are a report that answers nobody\'s request (a release check, the daily review): "daily review <date>". A reply the bot makes of it does not answer a person\'s earlier message in the thread',
-		),
-	attachments: z
-		.array(supportMasterPostAttachmentSchema)
-		.min(1)
-		.max(ROOM_IMAGE_CAPS.perMessage)
-		.optional()
-		.describe(
-			"Forge uploads (images, a PDF or a zip) on an issue, comment or session the project holds: the room's agent posts them in the thread (ISS-1568), the only way a master's file reaches a room",
-		),
-});
+export const supportMasterTellRequestSchema = z
+	.strictObject({
+		thread: supportThreadIdSchema
+			.optional()
+			.describe(
+				"the thread's first message id, the asker's message; leave it out where `ask` names the owner ask your result is for",
+			),
+		ask: z
+			.uuid()
+			.optional()
+			.describe(
+				"the owner ask your facts answer, by its id: they reach the thread that asked it, so you need not know the thread",
+			),
+		facts: z
+			.string()
+			.trim()
+			.min(3)
+			.max(4000)
+			.describe(
+				"what is true now, for the bot: what changed, where it runs, what to recheck; never written for the room",
+			),
+		rid: z
+			.string()
+			.trim()
+			.min(1)
+			.max(200)
+			.optional()
+			.describe("the room, where the thread id alone does not name it"),
+		report: z
+			.string()
+			.trim()
+			.min(1)
+			.max(120)
+			.optional()
+			.describe(
+				"name it where the facts are a report that answers nobody's request (a release check, the daily review): \"daily review <date>\". A reply the bot makes of it does not answer a person's earlier message in the thread",
+			),
+		attachments: z
+			.array(supportMasterPostAttachmentSchema)
+			.min(1)
+			.max(ROOM_IMAGE_CAPS.perMessage)
+			.optional()
+			.describe(
+				"Forge uploads (images, a PDF or a zip) on an issue, comment or session the project holds, which you upload first: an attachment is handed to the room agent, not posted in the thread; the agent decides whether and how to show it (ISS-1568), the only way a master's file reaches a room",
+			),
+	})
+	.refine((v) => Boolean(v.thread) !== Boolean(v.ask), {
+		message:
+			"name where the facts go: `thread` (the asker's thread) or `ask` (an owner ask your result is for), one of the two",
+		path: ["thread"],
+	});
 export type SupportMasterTellRequest = z.infer<
 	typeof supportMasterTellRequestSchema
 >;

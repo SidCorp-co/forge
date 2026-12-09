@@ -131,8 +131,8 @@ describe("ISS-1443: language is judged against the message being answered, not t
 
 describe('ISS-1602: every refusal reaches the handoff after the third draft', () => {
   const refusals = [
-    { code: 'SUPPORT_MENTION_REFUSED', path: '/text', detail: 'a' },
-    { code: 'SUPPORT_INTERNAL_CODE', path: '/text', detail: 'b' },
+    { code: 'SUPPORT_MENTION_REFUSED' as const, path: '/text', detail: 'a' },
+    { code: 'SUPPORT_INTERNAL_CODE' as const, path: '/text', detail: 'b' },
   ];
   it('leaves the first two drafts as they are', () => {
     expect(withHandoff(refusals, HANDOFF_AFTER - 1)).toEqual(refusals);

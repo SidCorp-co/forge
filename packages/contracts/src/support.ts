@@ -2397,6 +2397,13 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_JUDGE_PERSON_ONLY",
 	/** A master's tell id that names no hand-over of this project's (ISS-1585). */
 	"SUPPORT_TELL_UNKNOWN",
+	/** An owner ask (or case) named by a settle or a master's tell that is none of this project's, none at all, or no longer waits (ISS-1686). */
+	"SUPPORT_ASK_UNKNOWN",
+	"SUPPORT_ASK_OTHER_PROJECT",
+	"SUPPORT_ASK_ALREADY_ANSWERED",
+	/** A settle naming no ask or case, or both; or made from a thread that is no project's technical thread (ISS-1686). */
+	"SUPPORT_ASK_TARGET",
+	"SUPPORT_ASK_NOT_HERE",
 ] as const;
 export type SupportRefusalCode = (typeof SUPPORT_REFUSAL_CODES)[number];
 
@@ -2420,6 +2427,11 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_NOT_THE_ROOM_SESSION: 403,
 	SUPPORT_THREAD_UNKNOWN: 404,
 	SUPPORT_TELL_UNKNOWN: 404,
+	SUPPORT_ASK_UNKNOWN: 404,
+	SUPPORT_ASK_OTHER_PROJECT: 403,
+	SUPPORT_ASK_ALREADY_ANSWERED: 409,
+	SUPPORT_ASK_TARGET: 400,
+	SUPPORT_ASK_NOT_HERE: 409,
 	SUPPORT_ASKER_NOT_IN_THREAD: 409,
 	SUPPORT_TOOL_UNDECLARED: 404,
 	SUPPORT_TOOL_KIND: 409,

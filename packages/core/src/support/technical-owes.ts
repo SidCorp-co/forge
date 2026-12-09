@@ -41,8 +41,10 @@ export async function technicalOwesNote(room: RoomRow, thread: string): Promise<
     const asked = a.input as AskInput;
     const from = (await roomById(a.roomId))?.rid ?? 'a room';
     const handle = asked.questionId ? `forgeQuestion ${asked.questionId}` : `ask ${a.id}`;
+    // where it was asked from, so his plain answer is settled by id and heard where the person waits
+    const where = `room ${from}, thread ${a.thread}${asked.caseId ? `, case ${asked.caseId}` : ''}`;
     lines.push(
-      `- put to him from ${from} (${handle}):\n${markUntrusted(clipped(asked.question ?? ''), { source: 'the question put to the owner' })}`,
+      `- put to him from ${where} (${handle}):\n${markUntrusted(clipped(asked.question ?? ''), { source: 'the question put to the owner' })}`,
     );
   }
   for (const c of cases.slice(0, SHOWN)) {
@@ -53,6 +55,6 @@ export async function technicalOwesNote(room: RoomRow, thread: string): Promise<
   return [
     'What the owner owes in this project, shown because he wrote in its technical thread. Your reply to him is posted in THIS thread and nowhere else; nothing was handed to any room:',
     ...lines,
-    'Where his words answer one, settle it from here citing his message: support.answer_question { thread, forgeQuestion, message } for a question, support.case_say { case, body } for a case; where you cannot tell which he means, ask him once here. To see what someone reported in a room, read that thread with support.thread { thread } (a room of this organization, history only) and support.case_read.',
+    'Where his words answer one, settle it from here citing his message, without his replying to its line: support.answer_question { thread, forgeQuestion, message } for a question, support.answer_question { thread, ask, message } for an ask, support.answer_question { thread, case, message } for a case waiting on him (your own case_say as the room agent does not move his seat); the answer then reaches the thread of the asker. Where you cannot tell which he means, ask him once here. To see what someone reported in a room, read that thread with support.thread { thread } (a room of this organization, history only) and support.case_read.',
   ].join('\n');
 }
