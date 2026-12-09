@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1002] - 2026-12-09
+
+Room agent posts only by purpose and reacts freely
+
+### Changed
+
+- **The room agent can react with any emoji the chat server has.** A person chasing a room agent gets one line of what is known, which the interim-post door lets through.
+- **The room agent posts only what gives the person something.** Its guide teaches a post by purpose (a value, news they need or a to-do) as its own style, with free reactions; the release replay counts purposeless posts per case.
+
 ## [0.4.0-dev.1001] - 2026-12-09
 
 Room keeper asks name the waiting message; room flow rebuilt around agent decisions
