@@ -192,7 +192,7 @@ async function settleCase(
       id: caseId,
       answeredIn: null,
       unrecorded: [],
-      next: 'His words are in the case as his say and it left his seat; the master and the room agent read it there. Post nothing more about it here unless he asked something else.',
+      next: 'His words are in the case as his say and it left his seat; it is read there. Post nothing more about it here unless he asked something else.',
     },
   };
 }
