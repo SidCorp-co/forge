@@ -161,3 +161,20 @@ describe('the master skill is a map, its method served by core (ISS-1251)', () =
     }
   });
 });
+
+// ISS-1691: sid-growth's master held a high issue for ~14h on "this pane declares only the forge MCP, so
+// no master pane can drive a browser", though a Forge Box is the browser. The text it reads teaches it.
+describe('Forge Box is taught as the browser wherever a master decides to hold (ISS-1691)', () => {
+  const LINE = 'Forge Box is the browser for any screen check: read guide boxes (';
+  const DRIVE =
+    '), open one for the issue (POST /api/projects/:id/boxes) and drive it with forge-runner box act; do not hold or answer "no browser" before trying it.';
+  it('the master guide and the dispatch guide carry the line, and a hold naming a missing browser is wrong', () => {
+    for (const text of [MASTER, DISPATCH]) {
+      expect(text).toContain(LINE);
+      expect(text).toContain(DRIVE);
+    }
+    expect(MASTER).toContain(
+      'A hold whose why names a missing browser or other tool is wrong: the box is it.',
+    );
+  });
+});

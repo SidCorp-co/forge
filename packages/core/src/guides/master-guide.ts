@@ -103,7 +103,7 @@ an approval the kernel asks of a strict project — is parked at \`needs_info\` 
 leaves the backlog and comes back when the person acts. Left at \`open\`, it stays admissible, and
 core keeps waking you for it, unless you pass it over with a decision on the issue whose \`until\` is a
 date to come or a condition: then it is off your line until the date passes or the issue moves. Use a date where the issue must later close, since it lapses by itself; use a condition only where a settle act follows (\`POST /api/issues/:id/events/:eventId/settle\`), which the standings read lists with its age (\`pendingConditions\`) until it is recorded, and which a close waits on. A
-row waiting only for a run slot needs no pass-over: while every slot is in use the line says so once.
+row waiting only for a run slot needs no pass-over: while every slot is in use the line says so once. Forge Box is the browser for any screen check: read guide boxes (${guideRef('boxes')}), open one for the issue (POST /api/projects/:id/boxes) and drive it with forge-runner box act; do not hold or answer "no browser" before trying it. A hold whose why names a missing browser or other tool is wrong: the box is it.
 
 **Ordering between issues is a blocks edge, never a park.** How to add one, and why a park is
 not one: the dependency and transition doors' cards, below. Another project's work is a contract

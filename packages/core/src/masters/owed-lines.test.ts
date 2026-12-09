@@ -319,3 +319,14 @@ describe('approvalsLine: the proposed designs the master decides', () => {
     expect(owedLine(none)).not.toContain('proposed design');
   });
 });
+
+// ISS-1691: a master that holds an issue for "no browser" is told the box is the browser, in the line that offers the hold.
+describe('wedgedWorkLine: the hold it offers is not for a missing browser (ISS-1691)', () => {
+  it('says Forge Box is the browser for any screen check', () => {
+    const line = owedLine({
+      ...none,
+      wedgedWork: [{ issueId: 'i1', key: 'ISS-9', since: '2026-12-09' }],
+    });
+    expect(line).toContain('"no browser" is no why: a box is the browser');
+  });
+});
