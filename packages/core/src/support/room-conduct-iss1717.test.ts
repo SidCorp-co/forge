@@ -124,7 +124,7 @@ describe("ISS-1641: a handoff reads the thread for the person's owners, thread a
 describe("ISS-1443: language is judged against the message being answered, not the room's usual", () => {
   it('the rubric line says so', () => {
     expect(REPLY_RUBRIC.language).toContain(
-      'the language of the message it answers, whatever the room usually writes in',
+      'in the language of the message it answers, else the one the persona names',
     );
   });
 });
