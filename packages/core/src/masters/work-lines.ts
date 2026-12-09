@@ -55,7 +55,7 @@ export const issueLine = (a: Admissible): string => {
     .filter((r) => r.kind === GATING_KIND)
     .map((r) => `${r.dependsOnKey ?? ''}|${r.blockerStatus ?? ''}`)
     .sort();
-  return `issue:${a.issueId}|${a.status}|${gates.join(';')}${ciOf(a)}`;
+  return `issue:${a.issueId}|${a.status}|${gates.join(';')}${ciOf(a)}${a.passedOver ? '|passed-over' : ''}`;
 };
 
 /** A pull request's check rollup, as the source host projects it. */

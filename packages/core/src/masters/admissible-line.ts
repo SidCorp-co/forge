@@ -16,6 +16,8 @@ export interface AdmissibleNamed {
   issueId: string;
   issueKey: string | null;
   priority: string | null;
+  /** The last pass left it in silence: admissible, nothing dispatched, no decision on it (ISS-1706). */
+  passedOver?: true;
 }
 
 /** The project's run slots on its master's box now (`devices/run-slots-read.ts:subagentSlotsOf`). */
@@ -38,6 +40,17 @@ export const slotsFull = (slots: RunSlotsNow): boolean => slots.inUse >= slots.h
 /** The sentence naming the admissible issues in the order to take them; empty when there are none. */
 export function admissibleLine(admissible: readonly AdmissibleNamed[], slots: RunSlotsNow): string {
   if (admissible.length === 0) return '';
+  return admissibleRows(admissible, slots) + silenceLine(admissible);
+}
+
+/** A critical or high issue the last pass ended over without a run or a decision is named, so the next pass takes it or says why not. */
+function silenceLine(admissible: readonly AdmissibleNamed[]): string {
+  const silent = admissible.filter((a) => a.passedOver).map((a) => a.issueKey ?? a.issueId);
+  if (silent.length === 0) return '';
+  return ` Your last pass ended with ${silent.join(', ')} admissible and urgent, no run declared and no decision recorded on ${agrees(silent.length, 'it', 'them')}: declare ${agrees(silent.length, 'it', 'each')} now, or record on the issue why you pass ${agrees(silent.length, 'it', 'it')} over (\`forge-runner api issues/<id>/events -X POST\`, a decision with its why and a date to come); a pass over an urgent issue left unsaid is read as one that was never looked at.`;
+}
+
+function admissibleRows(admissible: readonly AdmissibleNamed[], slots: RunSlotsNow): string {
   const n = admissible.length;
   const them = agrees(n, 'it', 'them');
   const more = n > NAMED ? `, and ${n - NAMED} more after them` : '';

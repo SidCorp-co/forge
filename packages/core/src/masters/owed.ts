@@ -38,6 +38,7 @@ import { standingActsDue, standingActsLine } from './owed-standings.js';
 import { stewardAsksLine } from './owed-steward-asks.js';
 import { type TriageOwed, triagesLine, triagesTheMasterTakes } from './owed-triages.js';
 import { DIRECT_NUDGE, DIRECT_ORDER, NUDGE } from './pass-order.js';
+import { readPassedOver } from './passed-over.js';
 import {
   type AgentConfirmOwed,
   type CaseOwed,
@@ -80,7 +81,10 @@ type MasterRead = {
   heldSeconds: number;
 };
 
-export type Admissible = Awaited<ReturnType<typeof readAdmissibleIssues>>['items'][number];
+export type Admissible = Awaited<ReturnType<typeof readAdmissibleIssues>>['items'][number] & {
+  /** The last pass ended with this critical or high issue admissible, dispatched nothing and recorded no decision on it (ISS-1706). */
+  passedOver?: true;
+};
 
 /** Everything a project's master is owed besides its admissible issues, as one read. */
 export interface Owed {
@@ -460,7 +464,11 @@ export async function readMasterWork(
     ...{ landedWork, wedgedWork, releaseHolds, reviews },
   });
   const before = lastDigest === null || whole ? null : await workLinesAt(projectId, lastDigest);
-  const admissibleNow = admissibleNotHeld(admissible.items, standings);
+  const heldOff = admissibleNotHeld(admissible.items, standings);
+  const silent = new Set((await readPassedOver(projectId, heldOff)).map((a) => a.issueId));
+  const admissibleNow: Admissible[] = heldOff.map((a) =>
+    silent.has(a.issueId) ? { ...a, passedOver: true } : a,
+  );
   const owedNow: Owed = actionableOwed({
     designs,
     designApprovals,
