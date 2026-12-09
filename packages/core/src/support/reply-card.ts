@@ -35,7 +35,8 @@ export const REPLY_CARD = {
     },
   ],
   practice: [
-    'A message is acknowledged by a reaction (support.react), never by a line saying you are checking; a matter asking nothing of the person stays silent until done, then ONE message: cause, what was done, what they must do.',
+    // ISS-1727 (owner 2026-12-09): a post earns its place by purpose; the rest is the room's voice, not a rule
+    'A message is acknowledged by a reaction that fits the room; a post gives value, news they need or a to-do, else it is not sent: check first, answer once, quiet while working, then ONE outcome; a chase gets one line of what is known; ok or thanks gets none.',
     // ISS-1354 (FB-763): three failed audits after ISS-1329 taught reading first, at a line the agent did not read as it wrote
     // ISS-1356 (owner 2026-11-19): a menu item confirmed to a PGPrints user from a master's post, not a look
     'What a screen shows (a button, menu item, field, page) is said only from a look this turn (support.look), spot marked, with shots; where you cannot look or read, hand it on in a case with support.case_say first, then one line naming what is missing. Each step names who, never “em”.',

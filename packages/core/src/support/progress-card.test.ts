@@ -7,9 +7,9 @@ import { WORK_ACT_CARDS } from './work-cards.js';
 describe('the support.issues card agrees with the one-outcome rule', () => {
   const going = WORK_ACT_CARDS.issues.situations[0];
   const fixed = WORK_ACT_CARDS.issues.situations[2];
-  it('answers a progress ask in a users room with a reaction or one received line, then one outcome', () => {
+  it('answers a progress ask in a users room with one line of value, then one outcome', () => {
     expect(going?.do).toContain(
-      "in a users' room a person who asks for progress gets a reaction or one short received line until the outcome, never a midway state",
+      "in a users' room a person who asks for progress gets one line with what is known or what they must do, never a bare status",
     );
     expect(going?.do).toContain('to give that one outcome');
   });

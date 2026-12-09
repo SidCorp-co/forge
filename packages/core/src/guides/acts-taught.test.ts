@@ -469,7 +469,7 @@ describe('a room agent says what a screen shows only from a look at it (ISS-1356
 
   // ISS-1385: the card said "Results only: no acknowledgement", against the guide's line above
   it("support.reply's card teaches the same rule as the guide's Answering section", () => {
-    expect(prose).toContain('never by a line saying you are checking; a matter asking nothing');
+    expect(prose).toContain('a post gives value, news they need or a to-do, else it is not sent');
     expect(prose).not.toContain('Results only: no acknowledgement');
     expect(prose).toContain('### `support.react`');
   });

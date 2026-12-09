@@ -20,7 +20,12 @@ import { dbReplayStore } from './reply-replay-store.js';
 import { REPLAY_THREADS } from './reply-replay-threads.js';
 import { shippedRoomGuideBody } from './room-guide.js';
 import type { ThreadFixture } from './thread-fixture.js';
-import { type ReplayFinding, replayFindings, replayLine } from './thread-replay.js';
+import {
+  purposelessPostsIn,
+  type ReplayFinding,
+  replayFindings,
+  replayLine,
+} from './thread-replay.js';
 
 /** The files whose change is a change to what a room agent reads or how its replies are judged. */
 export const ROOM_AGENT_FILES: readonly RegExp[] = [
@@ -91,6 +96,8 @@ export interface ReleaseReplayReport {
   threads: number;
   replies: number;
   findings: ReplayFinding[];
+  /** Posts that give the person no value, news or to-do, per case: what the threads recorded, and what the current prompt wrote (ISS-1727). */
+  purposeless?: { recorded: number; regenerated: number };
   /** The words a verdict on the issues' criteria carries: the thread and rule of each fail, or why nothing ran. */
   reason: string;
 }
@@ -134,6 +141,7 @@ export async function releaseReplayCheck(input: {
   const system = input.system ?? currentSystemPrompt();
   const findings: ReplayFinding[] = [];
   let replies = 0;
+  const purposeless = { recorded: 0, regenerated: 0 };
   for (const { name, fixture } of fixtures) {
     const regenerated: ThreadFixture = { ...fixture, replies: [] };
     for (const r of fixture.replies) {
@@ -153,8 +161,11 @@ export async function releaseReplayCheck(input: {
       // no tool ran in the replay, so the regenerated reply took no look at a screen
       regenerated.replies.push({ ...r, text, looks: 0 });
     }
+    purposeless.recorded += purposelessPostsIn(fixture);
+    purposeless.regenerated += purposelessPostsIn(regenerated);
     findings.push(...replayFindings(name, regenerated));
   }
+  const counted = ` Purposeless posts (state only, nobody asked): ${purposeless.recorded} recorded, ${purposeless.regenerated} on the current prompt, over ${fixtures.length} thread(s).`;
   const uncovered = missing.length > 0 ? ` (and ${missingWords}, so it did not cover them)` : '';
   if (findings.length === 0 && missing.length > 0) {
     return {
@@ -162,21 +173,23 @@ export async function releaseReplayCheck(input: {
       threads: fixtures.length,
       replies,
       findings,
+      purposeless,
       verdict: 'not_run',
       reason: `not run in full: ${missingWords}; the ${replies} replies over ${fixtures.length} stored thread(s) drew no finding, and a check that did not cover every configured thread is no pass`,
     };
   }
   const reason =
     findings.length === 0
-      ? `the room agent's current prompt answered ${replies} replies over ${fixtures.length} real thread(s), and the reply audit named none`
+      ? `the room agent's current prompt answered ${replies} replies over ${fixtures.length} real thread(s), and the reply audit named none.${counted}`
       : clip(
-          `${findings.length} reply finding(s) on the current room agent prompt${uncovered}: ${findings.map(replayLine).join('; ')}`,
+          `${findings.length} reply finding(s) on the current room agent prompt${uncovered}: ${findings.map(replayLine).join('; ')}.${counted}`,
         );
   return {
     touched,
     threads: fixtures.length,
     replies,
     findings,
+    purposeless,
     verdict: findings.length === 0 ? 'pass' : 'fail',
     reason,
   };

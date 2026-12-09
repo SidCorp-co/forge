@@ -5,6 +5,7 @@
 // and the rule it broke, so a change to the room agent that would make a recorded reply a failure
 // shows in the gate. It teaches; it blocks no reply and rewrites none.
 
+import { interimPostIn } from './interim-post.js';
 import {
   grantTalkIn,
   screenClaimIn,
@@ -72,3 +73,16 @@ export function replayFindings(thread: string, fixture: ThreadFixture): ReplayFi
 /** The finding as the gate prints it: the thread, then the rule, then why. */
 export const replayLine = (f: ReplayFinding): string =>
   `thread ${f.thread} reply ${f.reply} breaks ${f.rule}: ${f.why}`;
+
+// a post that is only a state word: "checking…", "working on it", "in progress"
+const ONLY_A_STATE = /^\W*(?:checking|working\s+on\s+it|on\s+it|in\s+progress|looking)\W*$/i;
+
+/**
+ * The replies of a fixture that give the person no value, news or to-do (ISS-1727): a post that only
+ * reports where the work stands, which nobody asked for. A count, never a finding: the room agent's
+ * way of working is a style it teaches itself, and the replay only shows whether there are fewer of
+ * these per case after a change (`ReleaseReplayReport.purposeless`).
+ */
+export const purposelessPostsIn = (fixture: ThreadFixture): number =>
+  fixture.replies.filter((r) => ONLY_A_STATE.test(r.text.trim()) || interimPostIn(r.text) !== null)
+    .length;

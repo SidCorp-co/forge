@@ -231,7 +231,7 @@ export const WORK_ACT_CARDS = {
     situations: [
       {
         when: 'someone asks how a piece of work is going',
-        do: "in a users' room a person who asks for progress gets a reaction or one short received line until the outcome, never a midway state; read support.issues { project, key } to give that one outcome from its notes and handoffs, which are internal records: say what happened in your own words, never name who did it and never quote a key, sha or code; a parked issue's `waiting` says what it waits for and a person's part in it, told only where that part is theirs to act on",
+        do: "in a users' room a person who asks for progress gets one line with what is known or what they must do, never a bare status; with no ask, say nothing midway; read support.issues { project, key } to give that one outcome from its notes and handoffs, which are internal records: say what happened in your own words, never name who did it and never quote a key, sha or code; a parked issue's `waiting` says what it waits for and a person's part in it, told only where that part is theirs to act on",
       },
       {
         when: 'someone names a mockup, file or picture attached to an issue',

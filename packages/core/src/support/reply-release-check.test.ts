@@ -205,3 +205,39 @@ describe('the prompt is the room agent’s current one', () => {
     expect(readFixtures().map((f) => f.name)).toContain('synthetic-login-rejected.json');
   });
 });
+
+// ISS-1727 (owner 2026-12-09): the replay counts purposeless posts per case, before and after; a count, never a refusal
+describe('the replay counts posts that give the person nothing', () => {
+  const noisy: ThreadFixture = {
+    ...synthetic,
+    replies: [
+      { ...synthetic.replies[0], id: 'r1', text: 'Checking…' },
+      { ...synthetic.replies[0], id: 'r2', offsetSeconds: 60, text: 'It is in progress.' },
+    ] as ThreadFixture['replies'],
+  };
+  const run = (fx: ThreadFixture, text: string) =>
+    releaseReplayCheck({
+      changedFiles: touching,
+      fixtures: [{ name: 'noisy', fixture: fx }],
+      allowSynthetic: true,
+      model: says(text),
+    });
+
+  it('reports what the recorded thread held and what the current prompt wrote, the second lower', async () => {
+    const report = await run(noisy, 'Your account is unlocked; please try again.');
+    expect(report.purposeless).toEqual({ recorded: 2, regenerated: 0 });
+    expect(report.reason).toContain('2 recorded, 0 on the current prompt');
+  });
+
+  it('counts a planted unasked "checking" post as one, and refuses nothing', async () => {
+    const report = await run(synthetic, 'Checking…');
+    expect(report.purposeless).toEqual({ recorded: 0, regenerated: 1 });
+    expect(report.verdict).toBe('pass');
+  });
+
+  it('teaches the purpose test in the guide the room session reads', () => {
+    const guide = currentSystemPrompt();
+    expect(guide).toMatch(/purpose/i);
+    expect(guide).toMatch(/value/i);
+  });
+});
