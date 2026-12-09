@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.999] - 2026-12-09
+
+Room sessions waiting on their master are no longer restarted
+
+### Fixed
+
+- **A healthy room session is no longer restarted.** A message it settled with a stated silence counts as answered, a session mid-turn is left alone, and the owner is told only of sessions that really failed.
+
 ## [0.4.0-dev.998] - 2026-12-09
 
 Room agents ask new questions in new messages and take answers from who was asked
