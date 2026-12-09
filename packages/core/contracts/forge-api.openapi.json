@@ -98,7 +98,7 @@
   "info": {
     "description": "Every route packages/core/src/index.ts mounts, generated from the running app. A request part is described where a zod validator holds it, and `x-forge-validated` on each operation lists which parts those are. The generator refuses a route whose handlers read a body or a query no validator declares, so a part missing from that list is one the route does not read: a path parameter with no validator is any string, a body declared with rawBody() is not JSON and carries its media type and description only, and `x-forge-input: none` marks an operation that reads no input at all. `x-forge-query-closed` marks a read whose query refuses a key it does not take; every GET carries it, or carries `x-forge-query-open` naming why a third party chooses its keys. `x-forge-refinements` on a schema names each refine() by the message it refuses with; the predicate itself is not described. `x-forge-auth` lists, in the order they run, the gate middlewares mounted on the route, each defined under `x-forge-auth-gates`; an empty list means no gate middleware, and a handler may still check a credential of its own. Every 4XX and 5XX answers `application/problem+json` (`components.responses.Problem`). A success response is undeclared, but where an operation declares one under its status: that answer names the credential it is given under, and its schema is anyOf that body and the answer to every other caller, which stays undeclared: Undeclared. forge-core holds no response schema for this route, so this contract does not describe what it answers.",
     "title": "forge-api",
-    "version": "35.0.0",
+    "version": "36.0.0",
     "x-forge-generator": "packages/core/src/contracts-generate.ts"
   },
   "openapi": "3.1.0",
@@ -54879,8 +54879,14 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "ask": {
+                    "description": "the owner ask your facts answer, by its id: they reach the thread that asked it, so you need not know the thread",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  },
                   "attachments": {
-                    "description": "Forge uploads (images, a PDF or a zip) on an issue, comment or session the project holds: the room's agent posts them in the thread (ISS-1568), the only way a master's file reaches a room",
+                    "description": "Forge uploads (images, a PDF or a zip) on an issue, comment or session the project holds, which you upload first: an attachment is handed to the room agent, not posted in the thread; the agent decides whether and how to show it (ISS-1568), the only way a master's file reaches a room",
                     "items": {
                       "additionalProperties": false,
                       "properties": {
@@ -54933,7 +54939,7 @@
                     "type": "string"
                   },
                   "thread": {
-                    "description": "the thread's first message id, the asker's message",
+                    "description": "the thread's first message id, the asker's message; leave it out where `ask` names the owner ask your result is for",
                     "maxLength": 64,
                     "minLength": 1,
                     "pattern": "^[A-Za-z0-9_-]+$",
@@ -54941,10 +54947,12 @@
                   }
                 },
                 "required": [
-                  "thread",
                   "facts"
                 ],
-                "type": "object"
+                "type": "object",
+                "x-forge-refinements": [
+                  "name where the facts go: `thread` (the asker's thread) or `ask` (an owner ask your result is for), one of the two"
+                ]
               }
             }
           },
@@ -59831,6 +59839,18 @@
                     "minLength": 1,
                     "type": "string"
                   },
+                  "ask": {
+                    "description": "an owner ask put to him in this technical thread, by the id the thread's note showed: his plain `message` here settles it and starts the answer's turn in the asker's thread",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  },
+                  "case": {
+                    "description": "a case waiting on his seat, by the id the thread's note showed: his plain `message` here is recorded in it as his say",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  },
                   "forgeQuestion": {
                     "description": "an open Forge question the owner owes, by the id you were shown: his `message` answers it from any thread",
                     "format": "uuid",
@@ -60974,7 +60994,7 @@
                     "type": "object"
                   },
                   "shots": {
-                    "description": "the `picture` of each look or render you took in this thread, posted after your text so the person sees what you saw (ISS-1386)",
+                    "description": "the `picture` of each look or render you took in this thread, or an image upload's id, posted after your text so the person sees what you saw (ISS-1386)",
                     "items": {
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",

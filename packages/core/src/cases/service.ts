@@ -19,8 +19,8 @@ import { caseMessages, caseParticipants, cases } from '../db/schema-cases.js';
 import { projects } from '../db/schema-projects.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { emitEvent } from '../outbox/index.js';
-import { isKeepMovingTitle } from '../support/keep-moving-title.js';
 import { type CaseActor, caseReader, holdsSeat, permissionOfRole } from './access.js';
+import { isKeepMovingTitle } from './keep-moving-title.js';
 import { caseRowOf, caseView, projectsOfCase, seatOfRow, seatsOf } from './read.js';
 import {
   type CaseFacts,

@@ -190,7 +190,7 @@
     "sessions.reason.workspace_disk_full": "Runner disk full",
     "sessions.reason.workspace_preflight_failed": "Checkout not usable",
     "sessions.reasonAction.agent_exited_without_result": "The agent exited before reporting — Retry to re-dispatch.",
-    "sessions.reasonAction.agent_forge_disconnected": "The agent lost its Forge connection mid-session — a fresh session takes the turn; Retry if it did not.",
+    "sessions.reasonAction.agent_forge_disconnected": "Connection dropped; a fresh session retries.",
     "sessions.reasonAction.agent_killed": "Something killed the agent process — check the runner logs.",
     "sessions.reasonAction.agent_skill_missing": "The skill hasn't reached this runner — sync it, then Retry.",
     "sessions.reasonAction.agent_startup_failed": "Agent never started here; check its MCP config, then Retry.",

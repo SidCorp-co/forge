@@ -14,7 +14,10 @@ const h = vi.hoisted(() => ({
   cases: [{ id: 'c1', title: "Keep forge's work moving", why: 'waiting', sinceMs: 90 * 60_000 }],
 }));
 
-vi.mock('../cases/index.js', () => ({ casesOwedMaster: async () => h.cases }));
+vi.mock('../cases/index.js', async (orig) => ({
+  ...(await orig<typeof import('../cases/index.js')>()),
+  casesOwedMaster: async () => h.cases,
+}));
 vi.mock('../jobs/index.js', () => ({ listHeldJobs: async () => [] }));
 vi.mock('../masters/index.js', () => ({
   readMasterStanding: async () => ({ state: h.state, since: h.since, lastPass: null }),

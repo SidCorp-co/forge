@@ -3,5 +3,4 @@
 
 export const keepMovingTitle = (slug: string): string => `Keep ${slug}'s work moving`;
 
-/** Whether a case title is some project's keep-moving case. */
-export const isKeepMovingTitle = (title: string): boolean => /^Keep .+'s work moving$/.test(title);
+export { isKeepMovingTitle } from '../cases/index.js';
