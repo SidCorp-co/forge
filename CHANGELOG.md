@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.998] - 2026-12-09
+
+Room agents ask new questions in new messages and take answers from who was asked
+
+### Fixed
+
+- **A room agent no longer asks by editing or takes another's answer.** A question goes out as a new message (an edit adding one is flagged), a reply from someone not asked decides nothing,.
+
 ## [0.4.0-dev.996] - 2026-12-09
 
 Room sessions waiting on their master are kept alive, not restarted
