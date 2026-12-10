@@ -289,7 +289,7 @@ export function narrativeOutcomeLine(n: StatusReportNarrative | null): string | 
 	if (n.path === "written") return `Summary written by ${model}.`;
 	if (n.path === "retried")
 		return `Summary written by ${model} on its one retry.`;
-	return `Summary not written: ${sentence(n.reason ?? "no reason was kept")}.`;
+	return `Summary not written: ${sentence(n.reason ?? "reason not kept")}.`;
 }
 
 /**

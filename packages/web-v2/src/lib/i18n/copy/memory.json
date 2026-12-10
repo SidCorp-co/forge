@@ -51,9 +51,9 @@
     "memory.why": "Why",
     "memory.why.archived": "archived",
     "memory.why.dropped": "dropped",
-    "memory.why.missing.issue": "no such issue",
-    "memory.why.missing.requirement": "no such requirement",
-    "memory.why.missing.workflow": "no such workflow",
+    "memory.why.missing.issue": "Missing",
+    "memory.why.missing.requirement": "Missing",
+    "memory.why.missing.workflow": "Missing",
     "memory.writerUnknown": "Writer not recorded",
     "memory.writtenBy": "Written by {name}"
   }

@@ -126,6 +126,7 @@ for (const [i, registry] of CFG.sentences.entries()) {
   const own = { ...segments };
   if ('emptySegments' in registry)
     own.emptySegments = pattern(`${where}.emptySegments`, registry.emptySegments);
+  if ('emptyLead' in registry) own.emptyLead = pattern(`${where}.emptyLead`, registry.emptyLead);
   for (const [k, v] of overBudget(read, { ...CFG, ...own })) over.set(k, v);
   for (const e of read) known.add(e.key);
   sentences += read.length;
@@ -174,7 +175,7 @@ const lengthOnly = {
   emptySegments: /(?!)/,
   explainSegments: /(?!)/,
   explainShapes: [],
-  emptyLead: null,
+  emptyLead: segments.emptyLead,
 };
 const overReturned = overBudget(
   components.flatMap((file) => returnedCopyOf(readFileSync(join(ROOT, file), 'utf8'), file)),
@@ -236,6 +237,6 @@ console.log(
 );
 if (found.length === 0) process.exit(0);
 console.error(
-  `\ncopy-budget: ${found.length} refusal(s) — at most ${CFG.budget} words, ${CFG.refusalBudget} for a refusal or confirmation, ${CFG.emptyBudget} for an empty state, none that explains, by its key or its shape, none written inline:\n  ${found.slice(0, 40).join('\n  ')}${found.length > 40 ? `\n  (+${found.length - 40} more)` : ''}\n`,
+  `\ncopy-budget: ${found.length} refusal(s) — at most ${CFG.budget} words, ${CFG.refusalBudget} for a refusal or confirmation, ${CFG.emptyBudget} for an empty state, none that explains, by its key or its shape, none written inline:\n  ${found.slice(0, 400).join('\n  ')}${found.length > 400 ? `\n  (+${found.length - 400} more)` : ''}\n`,
 );
 process.exit(1);

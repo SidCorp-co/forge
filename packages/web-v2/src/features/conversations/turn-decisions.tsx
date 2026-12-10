@@ -108,7 +108,7 @@ export function pressFailureOf(error: unknown): DecisionPressFailure {
         ? error.code
         : `HTTP_${error.status}`
       : "NETWORK";
-  const said = error instanceof Error && error.message.trim() ? error.message.trim() : "no reason came back with it";
+  const said = error instanceof Error && error.message.trim() ? error.message.trim() : "reason missing";
   return { code, detail: said.slice(0, DECISION_OUTCOME_LIMITS.detail) };
 }
 

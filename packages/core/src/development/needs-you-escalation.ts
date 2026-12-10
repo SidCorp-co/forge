@@ -44,7 +44,7 @@ export function declineProposed<T extends DecisionBody>(d: T): T {
     ...d,
     recommended: {
       answerId: decline.id,
-      why: `No answer in ${ESCALATE_AFTER_DAYS} days: proposes "${clip(decline.label, 120)}".`,
+      why: `Unanswered ${ESCALATE_AFTER_DAYS} days: proposes "${clip(decline.label, 120)}".`,
       by: 'rule',
     },
     noRecommendation: null,
@@ -71,7 +71,7 @@ export function withEscalation(
   // the requirement the decision opens is named by its evidence, so its own words call it "the requirement" (ISS-680 c5)
   const named = nameOf(built.decision.opens, key);
   const Named = NameOf(built.decision.opens, key);
-  const why = `No answer in ${ESCALATE_AFTER_DAYS} days: proposes deferring ${named}.`;
+  const why = `Unanswered ${ESCALATE_AFTER_DAYS} days: proposes deferring ${named}.`;
   const proposed = [
     ...(acts.includes('requirement.defer')
       ? [
@@ -117,7 +117,7 @@ export function withEscalation(
             why:
               lead.act === 'requirement.defer'
                 ? why
-                : `No answer in ${ESCALATE_AFTER_DAYS} days, and ${named} cannot be deferred.`,
+                : `Unanswered ${ESCALATE_AFTER_DAYS} days; ${named} cannot be deferred.`,
             by: 'rule',
           }
         : d.recommended,

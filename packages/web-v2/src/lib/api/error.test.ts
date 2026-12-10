@@ -102,7 +102,7 @@ describe("a move refused by the design check", () => {
         gaps: [{ part: "design" }],
       }),
     );
-    expect(line).toBe("No design record yet; the run records it, no screen shows it.");
+    expect(line).toBe("The run records the design; no screen shows it.");
     expect(line).not.toMatch(NO_HTTP);
   });
 

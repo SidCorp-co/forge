@@ -205,7 +205,7 @@
     "shell.moved.questions": "Questions moved to Approvals and to the item each one is about.",
     "shell.moved.roadmap": "Roadmap moved to the Requirements Map",
     "shell.needsHint.act": "act",
-    "shell.needsHint.none": "{label}: nothing",
+    "shell.needsHint.none": "All clear",
     "shell.needsHint.repeated": "{act} ({n})",
     "shell.needsHint.some": "{label} · waiting on you {n}: {acts}",
     "shell.notFound.home": "Back to home",

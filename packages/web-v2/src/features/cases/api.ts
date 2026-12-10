@@ -14,7 +14,7 @@ class CaseRecordRefused extends Error {
 
 function readCase(where: string, body: unknown): CaseView {
   const c = body as CaseView | null;
-  if (!c || typeof c.id !== "string") throw new CaseRecordRefused(where, "no case id");
+  if (!c || typeof c.id !== "string") throw new CaseRecordRefused(where, "case id missing");
   if (!(CASE_STATES as readonly string[]).includes(c.state)) throw new CaseRecordRefused(where, `state ${String(c.state)}`);
   return c;
 }

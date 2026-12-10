@@ -197,7 +197,7 @@ function AgentEntry({
           <ToneBadge tone="ready" label={t("settings.agents.yes")} title={t("settings.agents.yes")} />
         ) : (
           <div>
-            <ToneBadge tone="you" label={t("settings.agents.noWhy", { why: t(reach.why) })} title={t(reach.remedy)} />
+            <ToneBadge tone="you" label={t("settings.agents.no")} title={t(reach.why)} />
             <p className="fg-body-sm mt-1">{t(reach.remedy)}</p>
           </div>
         )}

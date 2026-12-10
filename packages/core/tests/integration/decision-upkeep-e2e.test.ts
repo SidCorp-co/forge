@@ -316,7 +316,7 @@ describe('an unanswered decision is reminded, then escalated (REQ-68 BC-8)', () 
       path: `/api/projects/${projectId}/requirements/REQ-712/defer`,
       // the defer's rule asks a reason, prefilled from the recommendation (REQ-68 BC-2)
       needsReason: true,
-      body: { reason: expect.stringContaining('No answer in 14 days') },
+      body: { reason: expect.stringContaining('Unanswered 14 days') },
     });
     expect(drop).toMatchObject({ id: 'escalation.drop', declines: true, needsReason: true });
     // the round's own answer stays, so the person can still answer it

@@ -136,7 +136,7 @@
     "releases.page.known.elsewhere": "Judged {verdict} on build {build} instead",
     "releases.page.known.fail": "Failing",
     "releases.page.known.none": "None known",
-    "releases.page.known.not_judged": "Not yet judged",
+    "releases.page.known.not_judged": "Unjudged",
     "releases.page.known.short": "Falls short",
     "releases.page.known.skipped": "Skipped",
     "releases.page.known.title": "Known issues",

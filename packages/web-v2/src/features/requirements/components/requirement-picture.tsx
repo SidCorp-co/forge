@@ -119,7 +119,7 @@ function AbsentPicture({
           {t("requirements.picture.heading")}
         </h2>
         <span className="text-13 text-muted" data-testid="picture-empty">
-          {what ? t("requirements.picture.empty", { picture: what }) : t("requirements.picture.noKind")}
+          {wanted ? t(`requirements.picture.none.${wanted}` as never) : t("requirements.picture.noKind")}
         </span>
         {onDraw && what ? (
           <Button type="button" size="sm" variant="secondary" onClick={onDraw}>
@@ -222,7 +222,7 @@ function ShownPicture({
   else if (own && (wanted || !linked)) {
     body = (
       <p className="max-w-2xl border border-dashed border-line-strong px-4 py-6 text-13 text-muted" data-testid="picture-empty">
-        {wanted ? t("requirements.picture.empty", { picture: t(`requirements.picture.of.${wanted}`) }) : t("requirements.picture.noKind")}
+        {wanted ? t(`requirements.picture.none.${wanted}` as never) : t("requirements.picture.noKind")}
       </p>
     );
   }

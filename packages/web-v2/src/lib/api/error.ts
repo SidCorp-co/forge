@@ -31,8 +31,8 @@ const FRIENDLY_CODES: Record<string, string> = {
   MODULE_IN_USE: 'Other modules or issues still depend on this one.',
   PRIMARY_NOT_MODULE: 'Only a module can be an issue’s primary.',
   MULTIPLE_PRIMARY: 'An issue has at most one primary module.',
-  NO_MODULES: 'No modules yet — create one to draw diagrams.',
-  NO_MODULE_FLOWS: 'No module stores a flow — add a mermaid block to one.',
+  NO_MODULES: 'Create a module to draw diagrams.',
+  NO_MODULE_FLOWS: 'Add a mermaid block to a module to draw one.',
   UNPARSABLE_MODULE_FLOW: 'A module stores a flow this generator cannot read.',
 };
 
@@ -51,7 +51,7 @@ export function isRetryableApiError(err: unknown): boolean {
 function mergeMarkSentence(err: ApiError): string | null {
   if (err.code === 'CLOSE_REQUIRES_SHIPPED') {
     // ISS-1017: any mark stands for the close, so the only thing it lacks is a mark at all
-    return 'Nothing shows this shipped: use Mark merged, then close, or Dropped.';
+    return 'Use Mark merged, then close, or Dropped.';
   }
   if (err.code === 'MARK_ALREADY_STANDS') {
     return 'A mark already stands. To change it, Unmark, then Mark merged again.';
@@ -81,7 +81,7 @@ function designGapWords(gaps: readonly DesignGap[]): string | null {
  */
 function designGateSentence(err: ApiError): string | null {
   if (err.code === 'DESIGN_RECORD_MISSING') {
-    return 'No design record yet; the run records it, no screen shows it.';
+    return 'The run records the design; no screen shows it.';
   }
   if (err.code !== 'DESIGN_RECORD_INCOMPLETE') return null;
   const details = refusalFact(err, 'details');

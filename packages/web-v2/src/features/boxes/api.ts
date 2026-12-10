@@ -24,7 +24,7 @@ class BoxRecordRefused extends Error {
 
 function readBox(where: string, body: unknown): BoxRecord {
   const box = body as BoxRecord | null;
-  if (!box || typeof box.id !== "string") throw new BoxRecordRefused(where, "no box id");
+  if (!box || typeof box.id !== "string") throw new BoxRecordRefused(where, "box id missing");
   if (!(BOX_STATES as readonly string[]).includes(box.state)) throw new BoxRecordRefused(where, `state ${String(box.state)}`);
   if (!(BOX_MODES as readonly string[]).includes(box.mode)) throw new BoxRecordRefused(where, `mode ${String(box.mode)}`);
   return box;

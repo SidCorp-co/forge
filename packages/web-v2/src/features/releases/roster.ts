@@ -47,7 +47,7 @@ class RosterShapeError extends Error {
 }
 
 function describe(got: unknown): string {
-  if (got === undefined) return "no such key";
+  if (got === undefined) return "absent";
   if (got === null) return "null";
   if (Array.isArray(got)) return "an array";
   return typeWithArticle(got);

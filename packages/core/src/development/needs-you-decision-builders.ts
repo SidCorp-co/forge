@@ -505,7 +505,7 @@ export function feedbackDecision(
         }),
         answer({
           id: 'reopen',
-          label: 'No, reopen with a reason',
+          label: 'Reopen with a reason',
           act: 'feedback.reopen',
           path: filled('feedback.reopen', params),
           body: {},

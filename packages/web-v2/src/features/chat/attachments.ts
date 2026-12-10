@@ -103,7 +103,7 @@ function typeOf(file: File, policy: AttachmentPolicy): string {
 }
 
 function namedType(type: string): string {
-  return type || "no type the browser could name";
+  return type || "unnamed type";
 }
 
 /**

@@ -34,7 +34,7 @@
     "settings.agents.noCredential": "no credential",
     "settings.agents.noProject": "no project",
     "settings.agents.noProjects": "none",
-    "settings.agents.noWhy": "No: {why}",
+    "settings.agents.no": "No",
     "settings.agents.none": "No agents",
     "settings.agents.orgNoProjects": "No projects",
     "settings.agents.pickProject": "Pick at least one project.",

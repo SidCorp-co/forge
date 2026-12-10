@@ -158,7 +158,7 @@ export function AutomationScreen({ access }: { access: AutomationAccess }) {
                   row={row}
                   selected={peek.open}
                   onPeek={list.togglePeek}
-                  empty={list.search.value ? t("schedules.emptySearch") : t("schedules.emptyList", { noun })}
+                  empty={list.search.value ? t("schedules.emptySearch") : t(`schedules.emptyList.${tab}` as ProductCopyKey)}
                   columns={columnsOf(tab, t)}
                   keyColumn={false}
                 />

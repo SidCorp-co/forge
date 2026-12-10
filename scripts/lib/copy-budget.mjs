@@ -9,9 +9,12 @@ import ts from 'typescript';
 const PLACEHOLDER = /\{\{[^}]*\}\}|\{[^}]*\}/g;
 
 /** The words of one copy string: whitespace-separated tokens, each placeholder one word. */
-export function wordsOf(text) {
-  return text.replace(PLACEHOLDER, 'X').split(/\s+/).filter(Boolean).length;
+export function wordsOf(text, placeholderWords = 1) {
+  return text.replace(PLACEHOLDER, Array(placeholderWords).fill('X').join(' ')).split(/\s+/).filter(Boolean).length;
 }
+
+/** An empty state's placeholder stands for a value of two words at most ("example table"), so it counts as two (REQ-43 BC-6). */
+const EMPTY_PLACEHOLDER_WORDS = 2;
 
 /** Whether the last dot-separated segment of `key` — the one naming the string itself — matches `segments` whole. */
 export function keyEndsWith(key, segments) {
@@ -44,7 +47,10 @@ export function kindOf(key, text, cfg) {
   if (refusalKeys?.has(key)) return { kind: 'refusal', shape: null };
   const shape = (cfg.explainShapes ?? []).find(({ pattern }) => pattern.test(text.trim()));
   if (shape) return { kind: 'explain', shape: shape.name };
-  if (cfg.emptyLead?.test(text.trim())) return { kind: 'empty', shape: null };
+  // A `label.hint<Group>.<state>` string is the hover line of a state: it says what the state means,
+  // at the copy budget, so a lead of "no" there is a clause of that meaning and not an empty state.
+  const hover = key.split('.').some((segment) => /^hint[A-Z]/.test(segment));
+  if (!hover && cfg.emptyLead?.test(text.trim())) return { kind: 'empty', shape: null };
   return { kind: 'copy', shape: null };
 }
 
@@ -64,8 +70,8 @@ function allowedFor(kind, { budget, refusalBudget, emptyBudget }) {
 export function overBudget(entries, cfg) {
   const over = new Map();
   for (const { file, key, text, line, kind: given } of entries) {
-    const words = wordsOf(text);
     const { kind, shape } = given ? { kind: given, shape: null } : kindOf(key, text, cfg);
+    const words = wordsOf(text, kind === 'empty' ? EMPTY_PLACEHOLDER_WORDS : 1);
     const allowed = allowedFor(kind, cfg);
     if (words > allowed)
       over.set(`${file}${line ? `:${line}` : ''}::${key}`, {

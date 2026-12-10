@@ -179,12 +179,12 @@ describe('on day 14 the agent proposes a defer or a decline for every decision (
     expect(await told(`${key}: dropping it is proposed`)).toHaveLength(1);
     const d = (await decisionsNow()).decisions.find((x) => x.id === `question:${q}`);
     expect(d?.recommended).toMatchObject({ answerId: 'steward.drop', by: 'rule' });
-    expect(d?.recommended?.why).toContain('No answer in 14 days');
+    expect(d?.recommended?.why).toContain('Unanswered 14 days');
     expect(d?.answers[0]).toMatchObject({ id: 'steward.drop', recommended: true });
     // one press: the drop's reason is the proposal's why (REQ-68 BC-2)
     expect(d?.answers[0]?.body).toMatchObject({
       optionId: 'steward.drop',
-      note: expect.stringContaining('No answer in 14 days'),
+      note: expect.stringContaining('Unanswered 14 days'),
     });
     // a second pass proposes nothing twice
     await upkeep();
@@ -213,7 +213,7 @@ describe('on day 14 the agent proposes a defer or a decline for every decision (
     );
     const mockup = () =>
       decisionsNow().then((r) => r.decisions.find((x) => x.title === 'export.html'));
-    expect((await mockup())?.recommended?.why ?? '').not.toContain('No answer in');
+    expect((await mockup())?.recommended?.why ?? '').not.toContain('Unanswered');
     // the mockup on the issue is the requirement's decision, never the issue's
     expect((await mockup())?.opens).toEqual({ kind: 'requirement', key: req.key });
 
@@ -232,7 +232,7 @@ describe('on day 14 the agent proposes a defer or a decline for every decision (
     const d = await mockup();
     const decline = d?.answers.find((a) => a.declines);
     expect(d?.recommended).toMatchObject({ answerId: decline?.id, by: 'rule' });
-    expect(d?.recommended?.why).toContain('No answer in 14 days');
+    expect(d?.recommended?.why).toContain('Unanswered 14 days');
     await aged(new Date(), [projectId]);
     await aged(new Date(), [projectId]);
     expect(await told(`${req.key}: "${decline?.label}" proposed after 14 days`)).toHaveLength(1);

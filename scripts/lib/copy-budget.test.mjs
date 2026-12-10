@@ -28,6 +28,33 @@ const words = (n) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ');
 const entry = (key, text, file = 'a/copy.json') => ({ file, key, text });
 const refusedKeys = (...e) => [...overBudget(e, CFG).keys()].sort();
 
+describe('an empty state in a source file or behind a placeholder (REQ-43 BC-6, ISS-496 round 3)', () => {
+  // What check-copy-budget.mjs reads a source file with: length only, but the empty lead on.
+  const SOURCE = { ...LIVE, emptySegments: /(?!)/, explainSegments: /(?!)/, explainShapes: [] };
+  const refusedIn = (src) => [...overBudget(everyCopyOf(src, 'a/x.ts'), SOURCE).values()];
+  it('refuses a planted lowercase "no …" constant in a source file, which passed at ten words', () => {
+    const [o] = refusedIn('export const A = "no verdict has been recorded on this criterion yet";');
+    expect(o).toMatchObject({ kind: 'empty', budget: 2, words: 9 });
+    expect(refusedIn('export const B = "not yet recorded";')).toHaveLength(1);
+    expect(refusedIn('export const C = "no live master session on any box serves this";')).toHaveLength(1);
+  });
+  it('lets a source empty state of two words through', () => {
+    expect(refusedIn('export const A = "No verdict";\nexport const B = "Unrecorded";')).toEqual([]);
+  });
+  it('counts a placeholder in an empty state as two words, so "No {picture}" is a template refused', () => {
+    expect(wordsOf('No {picture}', 2)).toBe(3);
+    expect(liveRefused(entry('requirements.picture.empty', 'No {picture}'))).toEqual([
+      'requirements.picture.empty:empty',
+    ]);
+    expect(liveRefused(entry('requirements.picture.none.flow', 'No flow'))).toEqual([]);
+  });
+  it('leaves the hover line of a state its twelve words, whatever it starts on', () => {
+    expect(
+      liveRefused(entry('label.hintBcVerdict.gap', 'no issue criterion traces to it and no verdict')),
+    ).toEqual([]);
+  });
+});
+
 describe('wordsOf', () => {
   it('counts each placeholder as one word, however it expands', () => {
     expect(wordsOf('Moved {count} issues to {status}')).toBe(5);

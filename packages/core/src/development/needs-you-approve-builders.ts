@@ -213,7 +213,7 @@ export function releaseDecision(
       recommended: {
         answerId: clean ? 'approve' : 'return',
         why: clean
-          ? `None of the ${release.total} criteria it carries is failing.`
+          ? `Of ${release.total} criteria, none is failing.`
           : `${release.failing} of the ${release.total} criteria it carries are failing.`,
         by: 'rule',
       },
@@ -273,7 +273,7 @@ function cutRecommendation(n: number, c: ReleaseCriteriaTotals) {
   }
   if (c.total === 0) {
     return {
-      why: `None of its ${n} issues records a criterion; check before you cut.`,
+      why: `Its ${n} issues record no criterion; check before you cut.`,
       clean: false,
     };
   }
