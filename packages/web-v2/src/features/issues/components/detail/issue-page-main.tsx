@@ -85,7 +85,7 @@ export function IssuePageMain(props: {
               {standing ? <IssueStateHead standing={standing} forecast={forecast} panels={panels} developer={developer} design={design} hasFiles={files.length > 0} failing={failing} /> : panels}
             </div>
             {/* a stuck issue says why (REQ-48 BC-5); the steward's note on it is the agent's narration, drawn in the developer's view only (ISS-1569) */}
-            {standing && developer ? <IssueStuckBanner standing={standing} developer={developer} className="mt-3 rounded-md" /> : null}
+            {standing ? <IssueStuckBanner standing={standing} developer={developer} className="mt-3 rounded-md" /> : null}
             {developer ? <StewardNoteLines note={note} slug={slug} /> : null}
             {developer && blocker ? (
               <div className="mt-3">

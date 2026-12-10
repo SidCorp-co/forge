@@ -55,7 +55,7 @@ function VerdictCells({ coverage }: { coverage: RequirementStanding["coverage"] 
     <span className="flex flex-wrap items-center gap-0.5" data-testid="verdict-cells" aria-hidden>
       {coverage.map((c) => {
         const r = statusReading("bcVerdict", c.verdict, language);
-        return <span key={c.code} className="h-2 w-3 rounded-sm" style={{ background: LEGEND[r.tone].dot }} title={r.label} data-verdict={c.verdict} />;
+        return <span key={c.code} className="h-2 w-3 rounded-sm" style={{ background: LEGEND[r.tone].dot }} data-verdict={c.verdict} />;
       })}
     </span>
   );

@@ -14,7 +14,7 @@ import { useEtaClock } from "@/lib/i18n/eta-clock";
 import { useCopy, useInterfaceLanguage } from "@/lib/i18n/interface-language";
 import { saidView } from "@/lib/i18n/said";
 import { stateLineKey } from "../../state-line";
-import { IssueSteps, stuckStateKey } from "../issue-standing-bits";
+import { IssueSteps } from "../issue-standing-bits";
 
 function Line({ label, children, testId }: { label: string; children: ReactNode; testId: string }) {
   return (
@@ -56,13 +56,16 @@ export function IssueStateHead({
     // a person reads Now and Done by, each once: a stuck issue's reading and whom it waits on are its Now
     // (the stuck banner is the Developer view's), and a forecast that is no time, or one for an issue
     // nobody serves, reads as one word, never as the forecast's own sentence (REQ-43 BC-9, BC-5)
-    const stuck = standing.attentionGroup === "stuck" && standing.times.stuck ? [t(stuckStateKey(standing)), w.who].filter(Boolean).join(" · ") : null;
+    // a stuck issue's Now is the Stuck banner below, which names its state and whom it waits on, so no second line says it
+    const stuck = standing.attentionGroup === "stuck" && standing.times.stuck;
     const timed = !stuck && eta?.kind === "range" ? eta : null;
     return (
       <div className="grid gap-1.5 border-b border-line-divider pb-4" data-testid="issue-state-head">
-        <Line label={t("issues.now.now")} testId="issue-state-line">
-          {stuck ?? t(stateLineKey(standing, design, hasFiles, failing))}
-        </Line>
+        {stuck ? null : (
+          <Line label={t("issues.now.now")} testId="issue-state-line">
+            {t(stateLineKey(standing, design, hasFiles, failing))}
+          </Line>
+        )}
         {done ? null : (
           <Line label={t("issues.now.doneBy")} testId="issue-done-by">
             {timed ? <EtaInline eta={timed} clock={clock} /> : <span className="text-muted">{t("issues.now.none")}</span>}

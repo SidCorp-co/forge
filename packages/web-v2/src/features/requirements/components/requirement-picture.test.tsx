@@ -133,7 +133,7 @@ describe("a project.write holder sets the kind and draws the picture on the page
     fireEvent.click(await screen.findByRole("button", { name: "Set up" }));
     fireEvent.change(await screen.findByRole("combobox", { name: "What this requirement is" }), { target: { value: "rule" } });
     await waitFor(() => expect(calls.filter((c) => c.method === "PUT")).toEqual([{ method: "PUT", path: `/projects/${PROJECT}/requirements/REQ-1/revisions/1/kind`, body: { kind: "rule" } }]));
-    expect(await screen.findByText("No example table")).toBeInTheDocument();
+    expect(await screen.findByText("No table")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Draw the example table" })).toBeInTheDocument();
   });
 

@@ -4,7 +4,7 @@
 // counted; then the answers its questions and its issues' questions took. Both stay folded until
 // opened (REQ-35 BC-7). Core rolls both up; the composer records a decision on the requirement itself.
 
-import { Disclosure, ErrorState, ProjectLoader, useRecordView } from "@/design";
+import { Disclosure, ErrorState, ProjectLoader } from "@/design";
 import { DecisionComposer, Decision, FoldedDecisions } from "@/features/comments";
 import { DecisionTarget } from "@/features/comments";
 import { formatApiError, isRetryableApiError } from "@/lib/api/error";
@@ -17,11 +17,9 @@ import { useRequirementDecisions } from "../hooks";
 function RecordedAnswer({ a, slug }: { a: RequirementAnswerView; slug: string }) {
   const t = useCopy();
   const time = useTimeFormat();
-  // the question an agent asked is its text, the Developer view's (REQ-43 BC-7)
-  const [view] = useRecordView();
   return (
     <li className="grid gap-1 border-t border-line-subtle py-3 first:border-t-0 first:pt-0" data-testid="requirement-answer">
-      {view === "developer" ? <p className="text-13 text-muted">{a.prompt}</p> : null}
+      <p className="text-13 text-muted">{a.prompt}</p>
       <p className="text-14 font-medium leading-snug text-fg">{a.answer}</p>
       <span className="flex flex-wrap items-center gap-2 text-12 text-subtle">
         <span>{a.answeredBy ?? t("requirements.unknown")}</span>
@@ -40,10 +38,7 @@ function RecordedAnswer({ a, slug }: { a: RequirementAnswerView; slug: string })
 
 export function RequirementDecisions({ projectId, slug, reqKey }: { projectId: string; slug: string; reqKey: string }) {
   const t = useCopy();
-  const [chosen, setChosen] = useState<DecisionMaker>("people");
-  const [view] = useRecordView();
-  // what agents decided is written in codes and paths: only the Developer view reads it (REQ-43 BC-7)
-  const by = view === "developer" ? chosen : "people";
+  const [by, setBy] = useState<DecisionMaker>("people");
   const q = useRequirementDecisions(projectId, reqKey, by);
   if (q.isLoading) return <ProjectLoader label={t("common.decisions.loading")} />;
   if (q.isError || !q.data) {
@@ -64,11 +59,9 @@ export function RequirementDecisions({ projectId, slug, reqKey }: { projectId: s
         ) : (
           <p className="text-13 text-subtle">{t("common.decisions.none")}</p>
         )}
-        {view === "developer" ? (
-          <div className="mt-2">
-            <FoldedDecisions by={q.data.by} folded={q.data.folded} onBy={setChosen} busy={busy} />
-          </div>
-        ) : null}
+        <div className="mt-2">
+          <FoldedDecisions by={q.data.by} folded={q.data.folded} onBy={setBy} busy={busy} />
+        </div>
       </Disclosure>
       <div className="-mt-px">
         <Disclosure title={t("requirements.decisions.answers")} count={answers.length}>

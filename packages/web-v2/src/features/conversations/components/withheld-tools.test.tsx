@@ -31,6 +31,7 @@ const reply = {
 
 describe("a reply another member asked for", () => {
   it("draws its tools by name and time, says they are the asker's, and offers no act", () => {
+    window.history.replaceState(null, "", "/?view=developer");
     renderWithQuery(<ConversationThread projectId="p1" messages={[reply]} windows={[window1]} />);
     expect(screen.getAllByText("Shown only to the person who asked").length).toBeGreaterThan(0);
     expect(screen.queryByText("No output")).toBeNull();

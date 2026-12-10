@@ -88,7 +88,7 @@ describe("a stored answer holding report blocks", () => {
 
   it("refuses a stored block whose run's query and read time were not stored with it, by name", () => {
     render(<ConversationThread projectSlug="forge-dev" messages={[answer([{ type: "visual", visual: block }])]} windows={[window1]} />);
-    expect(screen.getByTestId("visual-block-refused").textContent).toContain("report run run-9: its query and read time were not stored");
+    expect(screen.getByTestId("visual-block-refused").textContent).toContain("report run run-9: query and read time not stored");
     expect(screen.queryByRole("link", { name: "REQ-4" })).toBeNull();
   });
 

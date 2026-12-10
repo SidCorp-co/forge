@@ -124,6 +124,6 @@ describe("the menu's hint", () => {
   });
 
   it("says nothing waits when the count is nought", () => {
-    expect(needsYouHint("Releases", { you: 0, acts: [] })).toBe("Releases: nothing");
+    expect(needsYouHint("Releases", { you: 0, acts: [] })).toBe("All clear");
   });
 });

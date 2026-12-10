@@ -89,7 +89,7 @@ describe("a memory on the record it names", () => {
 
   it("names each record it cites that no longer resolves, and the release flag as a guess", () => {
     row(BASE);
-    expect(screen.getByTestId("memory-stale-refs").textContent).toBe("Names what no longer exists: ISS-1 (dropped), REQ-9 (no such requirement)");
+    expect(screen.getByTestId("memory-stale-refs").textContent).toBe("Names what no longer exists: ISS-1 (dropped), REQ-9 (Missing)");
     expect(screen.getByTestId("memory-flagged").textContent).toContain("ISS-126");
     expect(screen.getByTestId("memory-flagged").textContent).toContain("ISS-126 replaced the theme this note names");
     expect(screen.getByTestId("memory-flagged").textContent).not.toContain("Check it");

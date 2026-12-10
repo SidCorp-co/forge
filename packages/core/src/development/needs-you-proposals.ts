@@ -133,10 +133,7 @@ function triageAct(p: Payload<'feedback_triage'>, key: string) {
       return {
         verb: 'Decline',
         what: p.note ?? '',
-        consequences: [
-          `${key} is declined with the agent's note as the reason`,
-          'The rest stays',
-        ],
+        consequences: [`${key} is declined with the agent's note as the reason`, 'The rest stays'],
         yields: yields('closed'),
       };
   }

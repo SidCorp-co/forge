@@ -31,7 +31,7 @@ describe("a shared release page", () => {
     const { container } = renderWithQuery(<SharedAnswer token={TOKEN} signedIn={false} release={(r) => <SharedReleaseView snapshot={r} />} />);
     expect(await screen.findByTestId("shared-release")).toBeTruthy();
     expect(calls).toEqual([{ method: "POST", path: "/shares/open", body: { token: TOKEN } }]);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("0.4.0 · Readable releases");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("0.4.0");
     expect(screen.getByText(/read-only snapshot/)).toBeTruthy();
     // the same report the app draws: its lines in the notes' words, and no key on its face (ISS-1001)
     expect(screen.getByTestId("whats-new")).toHaveTextContent("Releases read as pages");

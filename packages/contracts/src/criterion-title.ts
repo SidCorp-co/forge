@@ -56,11 +56,24 @@ function firstClauseOf(face: string): string {
 	return face;
 }
 
+/** The most words a row shows of one clause; a longer one is cut at a word, with an ellipsis. */
+const CLAUSE_MAX_WORDS = 12;
+
+const wordsIn = (text: string): number => text.split(" ").length;
+
+/** The clause's first words, never ending inside a bracket: an open bracket is dropped with what follows it. */
+function cutAtWord(clause: string): string {
+	let cut = clause.split(" ").slice(0, CLAUSE_MAX_WORDS).join(" ");
+	const open = Math.max(cut.lastIndexOf("("), cut.lastIndexOf("["));
+	if (open > cut.lastIndexOf(")") && open > cut.lastIndexOf("]")) cut = cut.slice(0, open).trimEnd();
+	return cut.replace(/[,;:]$/, "");
+}
+
 /**
  * What a criterion's row shows: its title, else its first clause (up to the first colon, semicolon,
  * dash or sentence end outside a bracket), whole, with any code anchor in brackets left out. A clause
- * wider than the row is cut by the row's CSS ellipsis, never here, so no phrase ends mid-bracket or
- * mid-list. `cut` says whether anything of the sentence was left out, so the row offers the whole
+ * longer than twelve words is cut at a word with an ellipsis, never inside a bracket; the row's CSS
+ * ellipsis handles a narrow window. `cut` says whether anything of the sentence was left out, so the row offers the whole
  * sentence on demand.
  */
 export function criterionShortTitle(c: {
@@ -71,6 +84,7 @@ export function criterionShortTitle(c: {
 	if (c.title) return { short: c.title, cut: c.title !== whole };
 	const clause = firstClauseOf(whole.replace(CODE_ANCHOR, ""));
 	// a sentence of one clause reads whole, its full stop kept: nothing was left out
-	if (clause === whole) return { short: whole, cut: false };
-	return { short: clause.replace(/[.,;:]$/, ""), cut: true };
+	if (clause === whole && wordsIn(clause) <= CLAUSE_MAX_WORDS) return { short: whole, cut: false };
+	const short = wordsIn(clause) <= CLAUSE_MAX_WORDS ? clause : cutAtWord(clause);
+	return { short: short === clause ? short.replace(/[.,;:]$/, "") : `${short}…`, cut: true };
 }

@@ -64,10 +64,17 @@ describe("a criterion's short title (ISS-1131)", () => {
 		).toEqual({ short: "Agent text (plans; rounds) sits behind Developer view", cut: true });
 	});
 
-	it("leaves a long clause whole, for the row's CSS ellipsis to cut", () => {
+	it("cuts a clause over twelve words at a word with an ellipsis, never inside a bracket", () => {
 		const text =
 			"Every screen of the workspace shows a name a status and one next act without explaining copy";
-		expect(criterionShortTitle({ text })).toEqual({ short: text, cut: false });
+		const { short, cut } = criterionShortTitle({ text });
+		expect(cut).toBe(true);
+		expect(short).toBe("Every screen of the workspace shows a name a status and one…");
+		expect(
+			criterionShortTitle({
+				text: "Agent text one two three four five six seven (plans, rounds, files, paths) sit behind Developer view always",
+			}).short,
+		).toBe("Agent text one two three four five six seven…");
 	});
 
 	// REQ-12 BC-12 on forge-dev, 2026-11-09: a row read "Dependency direction

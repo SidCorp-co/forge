@@ -350,6 +350,8 @@ export function QuestionView({
   const t = useCopy();
   const language = useInterfaceLanguage();
   const [view] = useRecordView();
+  // a person reads where a question stands (what it still waits on, what the answer did), not the agent's rounds and prompts
+  const quiet = view === "person" && !isAnswerable(question);
   const current = currentRoundOf(question);
   const askedOption = question.options.find((o) => o.id === question.recommendedOptionId)?.id;
   const suggested = suggestedAnswerOf(question, current);
@@ -398,7 +400,7 @@ export function QuestionView({
         </>
       }
     >
-      {view === "person" && !answerable ? null : (
+      {quiet ? null : (
       <>
         {earlier.length > 0 && (
           <div className="space-y-2">
@@ -463,6 +465,8 @@ export function QuestionView({
           </div>
         )}
 
+      </>
+      )}
         {outcome && <p className="fg-body-sm text-muted">{outcome}</p>}
         {hold && <p className="fg-body-sm text-fg">{hold}</p>}
         {resume && (
@@ -470,8 +474,6 @@ export function QuestionView({
             {resume}
           </p>
         )}
-      </>
-      )}
     </Section>
   );
 }
