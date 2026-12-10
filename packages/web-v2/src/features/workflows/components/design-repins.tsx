@@ -104,7 +104,7 @@ export function DesignRepins({ projectId, workflowId, slug, words = DEVELOPER }:
       {n > 0 ? (
         <>
           <span className="text-13 font-semibold text-fg">{words.view === "person"
-              ? t(n === 1 ? "workflows.repins.followHeadOne" : "workflows.repins.followHeadMany", { n })
+              ? t("workflows.repins.followHead", { n })
               : t(n === 1 ? "workflows.repins.headOne" : "workflows.repins.headMany", { n, r })}</span>
           <ul className="grid max-w-180">
             {plan.ready.map((item) => (

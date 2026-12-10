@@ -95,7 +95,7 @@ export async function awaitedMergeFault(
 
 /** What settles a question that waits on a mark, said where `needs` gave nothing. */
 export function neededForMerge(key: string): string {
-  return `the merge mark of ${key} — recording it (a merge Forge observes, a mark, or a design approval recorded as its landing) answers this question`;
+  return `the merge mark of ${key}`;
 }
 
 /** The answer a stamp writes on the questions waiting on it. */

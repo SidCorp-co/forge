@@ -32,8 +32,7 @@ const DESIGN_OWED = {
   because: 'it waits on a design revision, which its approver decides',
 } as const;
 
-const NEED_NOT_STATED =
-  'the run did not say what would settle this — answer with whatever it needs to carry on';
+const NEED_NOT_STATED = 'the run did not say what would settle this';
 
 interface MintParkQuestionInput {
   issue: { id: string; projectId: string };

@@ -280,13 +280,11 @@ export function atLiveCommit(
       notCounted: `judged at ${judged}, which ${build} does not hold`,
     };
   }
-  const why = live
-    ? (live.unanswered.get(key) ?? 'nothing answered it')
-    : 'the live build was not read';
+  const why = live ? (live.unanswered.get(key) ?? 'unanswered') : 'the live build was not read';
   return {
     commit,
     inLiveBuild,
-    notCounted: `judged at ${judged}, and whether ${build} holds it could not be checked: ${why}`,
+    notCounted: `judged at ${judged}; ${build} unchecked: ${why}`,
     ...(live?.sha && live.unanswered.has(key) ? { awaitsAncestry: true as const } : {}),
   };
 }
@@ -326,7 +324,7 @@ export function resolve(
         );
       return none(
         served === null
-          ? `runtime ${short(ref)} is not a commit and no release Forge verified served it, so nothing says which build it was`
+          ? `runtime ${short(ref)} names no build`
           : `runtime ${short(ref)} could not be resolved to the build it served`,
       );
     }
@@ -335,8 +333,8 @@ export function resolve(
         return { commit: null, inLiveBuild: null, notCounted: null };
       return none(
         identity.pinned === null
-          ? `judged against design ${identity.workflow} rev ${identity.revision}, which the requirement's latest baseline does not pin`
-          : `judged against design ${identity.workflow} rev ${identity.revision}, and the requirement's latest baseline pins rev ${identity.pinned}`,
+          ? `design ${identity.workflow} rev ${identity.revision} is not pinned`
+          : `design ${identity.workflow} rev ${identity.revision}, but the baseline pins rev ${identity.pinned}`,
       );
     case 'contract':
       if (identity.pinned === identity.version)
@@ -347,13 +345,9 @@ export function resolve(
           : `judged against contract ${identity.ref}@${identity.version}, and the requirement's latest baseline pins ${identity.pinned}`,
       );
     case 'storefront_draft':
-      return none(
-        `judged on storefront draft ${identity.drafts.map((p) => p.workflowId).join(', ')} in ${identity.environment}, a non-production environment, not on the live build`,
-      );
+      return none(`judged on a storefront draft in ${identity.environment}, not the live build`);
     case 'commit_unresolved':
-      return none(
-        `judged at abbreviated commit ${identity.sha}, a backfilled identity that never resolved to a whole commit`,
-      );
+      return none(`judged at abbreviated commit ${identity.sha}, never resolved`);
   }
 }
 
@@ -382,7 +376,7 @@ function orAtLanding(
     };
   }
   const instead = landed?.sha
-    ? `: judge it again on the live build or at ${short(landed.sha)}, its issue's landing, or at a later build a landing Forge recorded places after it`
+    ? `: judge it again on the live build or at ${short(landed.sha)}`
     : '';
   return {
     ...live,
@@ -435,8 +429,8 @@ function atLanding(
       inLiveBuild: false,
       notCounted:
         head.treeIdentical === false
-          ? `${judged}, ${merged}, and the host shows its tree differs from the landing's: judge it again at ${short(landed.sha)}`
-          : `${judged}, ${merged}, and whether its tree is the landing's was not read (${head.why ?? 'nothing says why'}): judge it again at ${short(landed.sha)}`,
+          ? `${judged}, ${merged}; its tree differs from the landing's`
+          : `${judged}, ${merged}; its tree was not read (${head.why ?? 'unknown'})`,
     };
   }
   const away = `${judged}, not at its issue's landing ${short(landed.sha)}`;
@@ -469,7 +463,7 @@ function atLanding(
     return {
       commit,
       inLiveBuild: false,
-      notCounted: `${away} nor at a build that holds it: judge it again at ${short(landed.sha)} or at a later build that holds it`,
+      notCounted: `${away}, nor at a build holding it`,
     };
   }
   if (held !== undefined) {
@@ -512,17 +506,15 @@ export function atRecordedLanding(
   if (!recorded) return refused('and no landing Forge recorded was read to place it');
   const at = recorded.named.get(commit.toLowerCase());
   if (!at) {
-    return refused(
-      "which no landing Forge recorded on this project names (no issue's merge mark is at it), so no record says the judged environment served it",
-    );
+    return refused('which no recorded landing names, so nothing says it was served');
   }
-  const where = `${at.issueKey}'s landing on \`${at.target ?? 'no recorded branch'}\` at ${at.at.toISOString()}`;
+  const where = `${at.issueKey}'s landing on \`${at.target ?? 'unrecorded branch'}\` at ${at.at.toISOString()}`;
   for (const id of traced) {
     const own = recorded.issues.get(id.toLowerCase()) ?? null;
     if (!own) return refused(`${where}, and a traced issue records no landing of its own`);
     if (own.target !== at.target) {
       return refused(
-        `${where}, and ${own.issueKey} landed on \`${own.target ?? 'no recorded branch'}\`, another branch`,
+        `${where}, and ${own.issueKey} landed on \`${own.target ?? 'unrecorded branch'}\`, another branch`,
       );
     }
     if (own.at > at.at) {
@@ -572,8 +564,7 @@ export function resolveIssueVerdict(
     return {
       ...r,
       inLiveBuild: r.commit === null ? r.inLiveBuild : false,
-      notCounted:
-        'judged at a build, and only the running product shows this criterion, so it counts on a shipped release that holds the issue',
+      notCounted: 'only the running product shows it; judged at a build',
     };
   }
   return resolve(identity, live, issueId, covers);

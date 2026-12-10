@@ -43,8 +43,7 @@ describe('who owes the question a park mints (ISS-1127)', () => {
     });
     expect(mixed).toEqual({
       blockerKind: 'master_or_peer',
-      because:
-        "it waits on EPOD-70, another issue's delivery not yet landed, which the master follows",
+      because: 'it waits on EPOD-70 to land; the master follows',
     });
   });
 

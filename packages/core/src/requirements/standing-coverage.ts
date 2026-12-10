@@ -484,10 +484,10 @@ function whyOf(
     [...new Set(ls.map((l) => l.displayId))].join(', ');
   if (verdict === 'stale') {
     if (links.length === 0) {
-      return 'it was judged only on an earlier wording of this criterion, so no verdict counts: judge it again on the running build';
+      return 'only an earlier wording was judged';
     }
     const one = new Set(links.map((l) => l.displayId)).size === 1;
-    return `${keys(links)} ${one ? 'traces' : 'trace'} only an earlier wording of this criterion, so no verdict on ${one ? 'it' : 'them'} counts: the agent ties it to this wording, then it is judged again`;
+    return `${keys(links)} ${one ? 'traces' : 'trace'} only an earlier wording`;
   }
   const uncounted: Uncounted[] = [
     ...links.flatMap((l) =>
@@ -509,16 +509,16 @@ function whyOf(
     const also = rest.length > 0 ? `; not counted either: ${named(rest)}` : '';
     const at = off.map((l) => `${l.label}: ${l.identity}`).join('; ');
     if (landed) {
-      return `judged only at commits other than their issue's landing and not holding it (${at}): judge it again at the landing or at a later build that holds it${also}`;
+      return `not judged at the landing or a build holding it (${at})${also}`;
     }
     if (landings) {
       // each reason names both readings and the identities that would count (`orAtLanding`)
-      return `judged only at builds the live one does not hold, nor counted at their issue's landing: ${named(off)}${also}`;
+      return `not judged on the live build or at its landing: ${named(off)}${also}`;
     }
-    return `judged only at builds the live one does not hold (${at}): judge it again on the live build${also}`;
+    return `not judged on the live build (${at})${also}`;
   }
   if (verdict === 'not_judged' && uncounted.length > 0) {
-    return `no verdict counts yet: ${named(uncounted)}`;
+    return `unjudged: ${named(uncounted)}`;
   }
   return null;
 }

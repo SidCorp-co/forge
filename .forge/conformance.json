@@ -248,6 +248,43 @@
           "skip": ["needs-you-tool.ts"],
           "except": { "needs-you-rule-recommended.ts": ["RUN_DECIDES_TEXT"] },
           "why": "core writes the sentences a Needs you card prints (REQ-43 BC-11); the tool file holds an agent's tool description and RUN_DECIDES_TEXT the text sent to a run, not a page"
+        },
+        {
+          "file": "packages/core/src/issues/park-question.ts",
+          "except": ["needsNotApplicable"],
+          "why": "what a parked issue says it needs and who owes it is the line the issue page prints; the rest of the file is refusals to an agent (REQ-43 BC-11)"
+        },
+        {
+          "file": "packages/core/src/issues/park-owed.ts",
+          "why": "core words why a park is owed by a person or an agent, a line on the issue page (REQ-43 BC-11)"
+        },
+        {
+          "file": "packages/core/src/issues/standing-on.ts",
+          "why": "core words why a verdict stands, a line on the issue page (REQ-43 BC-11)"
+        },
+        {
+          "file": "packages/core/src/questions/design-wait.ts",
+          "except": ["awaitedDesignFault", "voidSupersededDesignQuestions"],
+          "why": "what a design question is needed for, printed on its card (REQ-43 BC-11); the excepted declarations are refusals an agent reads, not a page"
+        },
+        {
+          "file": "packages/core/src/questions/merge-wait.ts",
+          "except": ["awaitedMergeFault"],
+          "why": "what a merge question is needed for, printed on its card (REQ-43 BC-11); the excepted declarations are refusals an agent reads, not a page"
+        },
+        {
+          "file": "packages/core/src/questions/owed.ts",
+          "except": ["owedBlockerOf", "checkRule"],
+          "why": "why a question is a person's or an agent's, printed on its card (REQ-43 BC-11); the excepted declarations are refusals an agent reads, not a page"
+        },
+        {
+          "file": "packages/core/src/requirements/standing-coverage.ts",
+          "only": ["whyOf"],
+          "why": "the why of a criterion's verdict, the line its row prints (REQ-43 BC-11)"
+        },
+        {
+          "file": "packages/core/src/requirements/standing-identity.ts",
+          "why": "the reading of which build a verdict was judged on, the line a criterion row prints (REQ-43 BC-11)"
         }
       ],
       "inline": {

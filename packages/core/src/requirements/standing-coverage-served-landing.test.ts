@@ -167,11 +167,9 @@ describe('a verdict the live build does not hold, weighed at its issue landing (
     expect(why).toContain(`which the live build (${P.slice(0, 12)}) does not hold`);
     expect(why).toContain(`nor does it count at its issue's landing`);
     expect(why).toContain(unread.unread);
-    expect(why).toContain(
-      `judge it again on the live build or at ${M.slice(0, 12)}, its issue's landing`,
-    );
+    expect(why).toContain(`judge it again on the live build or at ${M.slice(0, 12)}`);
     expect(s.coverage[0]?.why).toBe(
-      `judged only at builds the live one does not hold, nor counted at their issue's landing: ISS-1 criterion 1: ${why}`,
+      `not judged on the live build or at its landing: ISS-1 criterion 1: ${why}`,
     );
     expect(s.waitingOn.says.act.key).toBe('standing.act.uncounted');
     expect(s.waitingOn.act).toBe(`“rule 1” count on no build: ${s.coverage[0]?.why}`);

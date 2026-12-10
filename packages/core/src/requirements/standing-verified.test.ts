@@ -71,7 +71,7 @@ describe('a short is not verified', () => {
     const { coverage, delivery } = read([row(1, 'short', '2026-10-05T00:00:00Z')], 'self');
     expect(coverage[0]).toMatchObject({ verdict: 'not_judged', counts: null });
     expect(coverage[0]?.why).toBe(
-      'no verdict counts yet: ISS-1 criterion 1: judged short; only a pass counts as verified',
+      'unjudged: ISS-1 criterion 1: judged short; only a pass counts as verified',
     );
     expect(delivery).toMatchObject({
       criteriaCoverage: { criteria: 1, passing: 0, judged: 0 },

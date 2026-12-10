@@ -43,13 +43,13 @@ export async function agentDecidesWhy(projectId: string, owing: Owing): Promise<
       ? null
       : 'this project is strict (gates.profile), and the question is not marked serious';
   }
-  return `this project's gate profile is ${profile}, not strict (gates.profile), and the question names no rule of the project asking for a person's act`;
+  return `gate profile is ${profile}, and no project rule asks a person`;
 }
 
 /** Why a question is a person's, as a refusal of an agent's answer or void says it. */
 export function personsBecause(owing: Owing): string {
   if (isPermissionPrompt(owing)) {
-    return 'this question relays a Claude Code permission prompt, which only a person grants';
+    return 'a Claude Code permission prompt, which only a person grants';
   }
   return owing.rule
     ? `this question names the project rule \`${owing.rule}\`, which asks a person's act`

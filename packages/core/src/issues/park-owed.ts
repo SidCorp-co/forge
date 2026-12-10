@@ -69,15 +69,12 @@ export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
   if (awaited.length > 0) {
     return {
       blockerKind: 'master_or_peer',
-      because: `it waits on ${awaited.join(', ')}, another issue's delivery not yet landed, which the master follows`,
+      because: `it waits on ${awaited.join(', ')} to land; the master follows`,
     };
   }
   const person = f.waitingKind ? PERSON_OWES[f.waitingKind] : 'it waits on a person';
   return {
     blockerKind: 'human',
-    because:
-      named.length > 0
-        ? `${person}; ${named.join(', ')} named in its needs already landed or ended, a reference, not a wait`
-        : person,
+    because: named.length > 0 ? `${person}; ${named.join(', ')} already landed, no wait` : person,
   };
 }

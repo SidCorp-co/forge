@@ -30,8 +30,8 @@ function voidedByReopen(v: AuthoredVerdict, since: number, production: boolean):
   return production || v.identityKind !== 'commit';
 }
 
-function reopenWhy(v: AuthoredVerdict, reopenedAt: Date): string {
-  return `it was recorded at ${new Date(v.createdAt).toISOString()}, before this issue's latest reopen at ${reopenedAt.toISOString()}, when this criterion was not passing, so a verdict recorded since is owed`;
+function reopenWhy(): string {
+  return 'recorded before the latest reopen; a newer verdict is owed';
 }
 
 /**
@@ -108,7 +108,7 @@ function standingRead(
     );
     const since = voided?.getTime() ?? Number.NEGATIVE_INFINITY;
     if (reopenedAt && voided && voidedByReopen(newest, since, production)) {
-      unverified.set(c.n, reopenWhy(newest, reopenedAt));
+      unverified.set(c.n, reopenWhy());
       return c;
     }
     const verified = verifiedOf(

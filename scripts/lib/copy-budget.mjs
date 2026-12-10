@@ -10,7 +10,10 @@ const PLACEHOLDER = /\{\{[^}]*\}\}|\{[^}]*\}/g;
 
 /** The words of one copy string: whitespace-separated tokens, each placeholder one word. */
 export function wordsOf(text, placeholderWords = 1) {
-  return text.replace(PLACEHOLDER, Array(placeholderWords).fill('X').join(' ')).split(/\s+/).filter(Boolean).length;
+  return text
+    .replace(PLACEHOLDER, Array(placeholderWords).fill('X').join(' '))
+    .split(/\s+/)
+    .filter(Boolean).length;
 }
 
 /** An empty state's placeholder stands for a value of two words at most ("example table"), so it counts as two (REQ-43 BC-6). */

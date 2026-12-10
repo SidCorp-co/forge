@@ -250,10 +250,10 @@ export async function voidSupersededDesignQuestions(
 
 /** What a park question core linked itself says of the link, so a reader sees where it came from. */
 export function linkedDesignLine(flow: string, revision: number): string {
-  return `linked to ${flow} r${revision}, proposed under this issue: approving or returning it on its design page answers this question`;
+  return `linked to ${flow} r${revision}: its decision answers this`;
 }
 
 /** What settles a question that waits on a revision, said where `needs` gave nothing. */
 export function neededFor(flow: string, revision: number): string {
-  return `a decision on design \`${flow}\` revision ${revision} — approving or returning it on its design page answers this question`;
+  return `a decision on design ${flow} revision ${revision}`;
 }

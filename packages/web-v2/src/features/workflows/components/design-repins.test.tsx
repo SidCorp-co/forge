@@ -109,7 +109,7 @@ describe("the person's view of the re-pin act and its approval warnings", () => 
     state.plan = planOf(true);
     render(<DesignRepins projectId="p" workflowId="w-access" slug="hop" words={person} />);
     const panel = screen.getByTestId("design-repins");
-    expect(panel).toHaveTextContent("6 designs only need to follow this approval");
+    expect(panel).toHaveTextContent("To follow: 6");
     expect(within(screen.getAllByTestId("repin-ready")[1]).getByText("Complaint intake")).toBeTruthy();
     expect(within(screen.getAllByTestId("repin-ready")[1]).getByText("filed by hop master")).toBeTruthy();
     expect(screen.getByTestId("repin-refused")).toHaveTextContent("Billing screens has a pending change beyond its pins");

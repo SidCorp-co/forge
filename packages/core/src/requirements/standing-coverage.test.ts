@@ -170,7 +170,7 @@ describe('the verdict a business criterion counts', () => {
     const c = read([row(1, 'pass', '2026-10-01T00:00:00Z', A)], new Map([[A, false]]));
     expect(c).toMatchObject({ verdict: 'not_live', counts: null });
     expect(c?.why).toBe(
-      `judged only at builds the live one does not hold (ISS-1 criterion 1: commit ${A.slice(0, 12)}): judge it again on the live build`,
+      `not judged on the live build (ISS-1 criterion 1: commit ${A.slice(0, 12)})`,
     );
     expect(c?.issues[0]?.notCounted).toBe(
       `judged at commit ${A.slice(0, 12)}, which the live build (cccccccccccc) does not hold`,
@@ -180,16 +180,12 @@ describe('the verdict a business criterion counts', () => {
   it('traced only at an earlier wording reads stale, naming the re-tie on the criterion', () => {
     const c = read([row(1, 'pass', '2026-10-05T00:00:00Z', A, 'c0')]);
     expect(c).toMatchObject({ verdict: 'stale', counts: null });
-    expect(c?.why).toBe(
-      'ISS-1 traces only an earlier wording of this criterion, so no verdict on it counts: the agent ties it to this wording, then it is judged again',
-    );
+    expect(c?.why).toBe('ISS-1 traces only an earlier wording');
     const two = read([
       row(1, 'pass', '2026-10-05T00:00:00Z', A, 'c0'),
       row(2, 'pass', '2026-10-05T00:00:00Z', B, 'c0'),
     ]);
-    expect(two?.why).toBe(
-      'ISS-1, ISS-2 trace only an earlier wording of this criterion, so no verdict on them counts: the agent ties it to this wording, then it is judged again',
-    );
+    expect(two?.why).toBe('ISS-1, ISS-2 trace only an earlier wording');
   });
 
   it('a pass on the earlier wording counts for nothing on the current one', () => {
@@ -283,9 +279,9 @@ describe('a commit nobody could check against the live build', () => {
     expect(c).toMatchObject({ verdict: 'not_judged', counts: null });
     expect(c?.issues[0]).toMatchObject({ commit: A, inLiveBuild: null });
     expect(c?.issues[0]?.notCounted).toBe(
-      `judged at commit ${A.slice(0, 12)}, and whether the live build (cccccccccccc) holds it could not be checked: the ancestry reader gave no answer`,
+      `judged at commit ${A.slice(0, 12)}; the live build (cccccccccccc) unchecked: the ancestry reader gave no answer`,
     );
-    expect(c?.why).toBe(`no verdict counts yet: ISS-1 criterion 1: ${c?.issues[0]?.notCounted}`);
+    expect(c?.why).toBe(`unjudged: ISS-1 criterion 1: ${c?.issues[0]?.notCounted}`);
   });
 
   it('a commit judged while production could not be read does not count, and says the live build was unread', () => {
@@ -302,7 +298,7 @@ describe('a commit nobody could check against the live build', () => {
     }).coverage[0];
     expect(c).toMatchObject({ verdict: 'not_judged', counts: null });
     expect(c?.issues[0]?.notCounted).toBe(
-      `judged at commit ${A.slice(0, 12)}, and whether the live build holds it could not be checked: the live build could not be read: probe timed out`,
+      `judged at commit ${A.slice(0, 12)}; the live build unchecked: the live build could not be read: probe timed out`,
     );
   });
 
@@ -310,7 +306,7 @@ describe('a commit nobody could check against the live build', () => {
     const c = read([row(1, 'pass', '2026-10-01T00:00:00Z', A)], null);
     expect(c).toMatchObject({ verdict: 'not_judged', counts: null });
     expect(c?.issues[0]?.notCounted).toBe(
-      `judged at commit ${A.slice(0, 12)}, and whether the live build holds it could not be checked: the live build was not read`,
+      `judged at commit ${A.slice(0, 12)}; the live build unchecked: the live build was not read`,
     );
   });
 
@@ -324,9 +320,7 @@ describe('a commit nobody could check against the live build', () => {
       verdict: 'passing',
       counts: { displayId: 'ISS-1', inLiveBuild: true },
     });
-    expect(c?.issues[1]?.notCounted).toMatch(
-      /could not be checked: the ancestry reader gave no answer$/,
-    );
+    expect(c?.issues[1]?.notCounted).toMatch(/unchecked: the ancestry reader gave no answer$/);
   });
 
   it('beside a build the live one lacks, an unchecked line is named too', () => {
@@ -337,7 +331,7 @@ describe('a commit nobody could check against the live build', () => {
     );
     expect(c?.verdict).toBe('not_live');
     expect(c?.why).toBe(
-      `judged only at builds the live one does not hold (ISS-1 criterion 1: commit ${A.slice(0, 12)}): judge it again on the live build; not counted either: ISS-2 criterion 1: ${c?.issues[1]?.notCounted}`,
+      `not judged on the live build (ISS-1 criterion 1: commit ${A.slice(0, 12)}); not counted either: ISS-2 criterion 1: ${c?.issues[1]?.notCounted}`,
     );
   });
 });
@@ -406,9 +400,9 @@ describe('what a verdict identity counts for on coverage', () => {
     expect(c).toMatchObject({ verdict: 'not_judged', counts: null });
     expect(c?.issues[0]).toMatchObject({ commit: R, inLiveBuild: null });
     expect(c?.issues[0]?.notCounted).toBe(
-      `judged at runtime ${R.slice(0, 12)}, which served commit ${R.slice(0, 12)}, and whether the live build (cccccccccccc) holds it could not be checked: the ancestry reader could not answer: host timed out`,
+      `judged at runtime ${R.slice(0, 12)}, which served commit ${R.slice(0, 12)}; the live build (cccccccccccc) unchecked: the ancestry reader could not answer: host timed out`,
     );
-    expect(c?.why).toMatch(/^no verdict counts yet: ISS-1 criterion 2: judged at runtime /);
+    expect(c?.why).toMatch(/^unjudged: ISS-1 criterion 2: judged at runtime /);
   });
 
   it('a runtime judged while production could not be read does not count, and says so', () => {
@@ -418,7 +412,7 @@ describe('what a verdict identity counts for on coverage', () => {
     );
     expect(c).toMatchObject({ verdict: 'not_judged', counts: null });
     expect(c?.issues[0]?.notCounted).toBe(
-      `judged at runtime ${R.slice(0, 12)}, which served commit ${R.slice(0, 12)}, and whether the live build holds it could not be checked: the live build could not be read: no probe`,
+      `judged at runtime ${R.slice(0, 12)}, which served commit ${R.slice(0, 12)}; the live build unchecked: the live build could not be read: no probe`,
     );
   });
 
@@ -427,12 +421,8 @@ describe('what a verdict identity counts for on coverage', () => {
     const c = one({ kind: 'runtime', ref: digest }, live([], [[digest, null]]));
     expect(c).toMatchObject({ verdict: 'not_judged', counts: null });
     expect(c?.issues[0]).toMatchObject({ commit: null, inLiveBuild: null });
-    expect(c?.issues[0]?.notCounted).toMatch(
-      /is not a commit and no release Forge verified served it/,
-    );
-    expect(c?.why).toMatch(
-      /^no verdict counts yet: ISS-1 criterion 2: runtime d{12} is not a commit/,
-    );
+    expect(c?.issues[0]?.notCounted).toMatch(/names no build/);
+    expect(c?.why).toMatch(/^unjudged: ISS-1 criterion 2: runtime d{12} names no build/);
     expect(one({ kind: 'runtime', ref: R }, null)?.issues[0]?.notCounted).toMatch(
       /could not be resolved to the build it served/,
     );
@@ -447,12 +437,10 @@ describe('what a verdict identity counts for on coverage', () => {
     const at13 = one({ kind: 'design', workflow: 'issue-lifecycle', revision: 13, pinned: 14 });
     expect(at13).toMatchObject({ verdict: 'not_judged', counts: null });
     expect(at13?.issues[0]?.notCounted).toBe(
-      "judged against design issue-lifecycle rev 13, and the requirement's latest baseline pins rev 14",
+      'design issue-lifecycle rev 13, but the baseline pins rev 14',
     );
     const unpinned = one({ kind: 'design', workflow: 'other', revision: 2, pinned: null });
-    expect(unpinned?.issues[0]?.notCounted).toMatch(
-      /which the requirement's latest baseline does not pin$/,
-    );
+    expect(unpinned?.issues[0]?.notCounted).toMatch(/is not pinned$/);
   });
 
   it('a contract counts only at the version the baseline pins', () => {
@@ -486,7 +474,9 @@ describe('what a verdict identity counts for on coverage', () => {
       expect(c?.issues[0]?.notCounted).not.toBeNull();
       // a storefront verdict names every workflow draft it was judged on (ISS-613)
       if (identity?.kind === 'storefront_draft') {
-        expect(c?.issues[0]?.notCounted).toContain('storefront draft wf1, wf2 in preview');
+        expect(c?.issues[0]?.notCounted).toContain(
+          'judged on a storefront draft in preview, not the live build',
+        );
       }
     }
   });

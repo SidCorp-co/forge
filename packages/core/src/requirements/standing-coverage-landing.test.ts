@@ -351,7 +351,7 @@ describe('a pass on a later build that holds the landing', () => {
     const c = onStg(new Map([[S, false]]));
     expect(c?.verdict).toBe('not_live');
     expect(c?.issues[0]?.notCounted).toBe(
-      `judged at commit ${S.slice(0, 12)}, not at its issue's landing ${L.slice(0, 12)} nor at a build that holds it: judge it again at ${L.slice(0, 12)} or at a later build that holds it`,
+      `judged at commit ${S.slice(0, 12)}, not at its issue's landing ${L.slice(0, 12)}, nor at a build holding it`,
     );
   });
 

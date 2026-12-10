@@ -36,7 +36,9 @@ describe('an empty state in a source file or behind a placeholder (REQ-43 BC-6, 
     const [o] = refusedIn('export const A = "no verdict has been recorded on this criterion yet";');
     expect(o).toMatchObject({ kind: 'empty', budget: 2, words: 9 });
     expect(refusedIn('export const B = "not yet recorded";')).toHaveLength(1);
-    expect(refusedIn('export const C = "no live master session on any box serves this";')).toHaveLength(1);
+    expect(
+      refusedIn('export const C = "no live master session on any box serves this";'),
+    ).toHaveLength(1);
   });
   it('lets a source empty state of two words through', () => {
     expect(refusedIn('export const A = "No verdict";\nexport const B = "Unrecorded";')).toEqual([]);
@@ -50,7 +52,9 @@ describe('an empty state in a source file or behind a placeholder (REQ-43 BC-6, 
   });
   it('leaves the hover line of a state its twelve words, whatever it starts on', () => {
     expect(
-      liveRefused(entry('label.hintBcVerdict.gap', 'no issue criterion traces to it and no verdict')),
+      liveRefused(
+        entry('label.hintBcVerdict.gap', 'no issue criterion traces to it and no verdict'),
+      ),
     ).toEqual([]);
   });
 });
