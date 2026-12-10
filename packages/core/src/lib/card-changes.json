@@ -789,6 +789,11 @@
     "on": "2026-11-17",
     "by": "ISS-1251"
   },
+  "POST /api/projects/:projectId/releases/:version/roster-corrections": {
+    "hash": "0dce7e164f66212b",
+    "on": "2026-12-10",
+    "by": "ISS-1726"
+  },
   "POST /api/projects/:projectId/releases/:version/roster-judgement": {
     "hash": "ba01510bf474db00",
     "on": "2026-12-06",

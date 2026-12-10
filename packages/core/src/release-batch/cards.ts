@@ -264,6 +264,28 @@ export const RELEASE_REST_CARDS = {
     audience: ['master'],
     scenarios: ['a failed release repaired by routine instead of reported: ISS-928 (FB-484)'],
   },
+  'POST /api/projects/:projectId/releases/:version/roster-corrections': {
+    purpose:
+      'Records issues a shipped release’s head already holds but its roster omitted, as shipped in it.',
+    situations: [
+      {
+        when: 'a release shipped and issues landed at or before its head were left off its roster',
+        do: 'record them in one call with why the roster was incomplete and the git evidence the head holds them',
+      },
+    ],
+    practice: [
+      'An issue the record refuses is named in `refused`; the rest are settled.',
+      'It takes the release act: a project master or admin.',
+    ],
+    example: {
+      issueIds: ['5f54f447-bfac-4197-b223-9568105d2508'],
+      reason: 'The cut named a roster that left this issue out although it landed before the head.',
+      evidence: 'git merge-base --is-ancestor <merge commit> <release head> exits 0.',
+    },
+    redFlag: 'Correcting a roster with no git evidence that the release head holds the issue.',
+    family: 'release',
+    audience: ['master'],
+  },
   'POST /api/projects/:projectId/release-batches/:runId/finish': {
     purpose: 'Records that a release run released its roster, naming the commit production serves.',
     situations: [
