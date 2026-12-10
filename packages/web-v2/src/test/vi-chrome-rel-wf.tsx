@@ -1,4 +1,5 @@
 import type { Said } from "@forge/contracts/said";
+import { releasePage } from "./release-page";
 import { gateView, RULE, say, verbatim, waitingOn } from "./said";
 import type { QueryKey } from "@tanstack/react-query";
 import type { ReactElement } from "react";
@@ -145,6 +146,7 @@ const detail = {
 export const releaseSeed = (): [QueryKey, unknown][] => [
   [["releases", P], { releases: [draft, shipped], counts: {}, approvalRequired: true, production: { ok: false, reason: "r" } }],
   [["release", P, "0.1.0"], { release: detail }],
+  [["release-page", P, "0.1.0", "user"], releasePage()],
 ];
 
 const releasesScreen = (): ReactElement => (
