@@ -6,9 +6,11 @@
 
 import { needsYouDecisionsSchema } from "@forge/contracts/needs-you-decisions";
 import { screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithQuery } from "@/test/render";
 import { decisionsIn, TurnDecisions } from "./turn-decisions";
+
+afterEach(() => window.history.replaceState(null, "", "/"));
 
 vi.mock("@/lib/navigation/router", async () => (await import("@/test/navigation")).navigationDouble({ useRouter: () => ({ push: vi.fn() }) }));
 
@@ -156,6 +158,7 @@ describe("a decision made on the word is not drawn again, and a press is answere
 // ISS-624, judge K66 c1: reporting each item the act made was left to the model's words
 describe("what the act made on the person's word is drawn from its own result, one row per item", () => {
   it("draws each item with its state read back, and one not made with why on hover", () => {
+    window.history.replaceState(null, "", "/?view=developer");
     renderWithQuery(<TurnDecisions blocks={[block("act_on_decisions", decided)] as never} slug="forge" />);
     const rows = screen.getAllByTestId("decision-act-results")[0]?.querySelectorAll("li") ?? [];
     expect([...rows].map((r) => [r.getAttribute("data-outcome"), r.textContent])).toEqual([
@@ -167,7 +170,8 @@ describe("what the act made on the person's word is drawn from its own result, o
   });
 
   // REQ-69 BC-5: a Product act its door refused says why and what to do next
-  it("puts a refused act's next step on its row beside why", () => {
+  it("puts a refused act's next step on its row beside why, a person's page holding no code (REQ-43 BC-7)", () => {
+    window.history.replaceState(null, "", "/?view=developer");
     const act = {
       results: [
         {

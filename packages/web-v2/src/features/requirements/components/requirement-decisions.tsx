@@ -9,6 +9,7 @@ import { DecisionComposer, Decision, FoldedDecisions } from "@/features/comments
 import { DecisionTarget } from "@/features/comments";
 import { formatApiError, isRetryableApiError } from "@/lib/api/error";
 import { useCopy, useTimeFormat } from "@/lib/i18n/interface-language";
+import { usePersonText } from "@/lib/use-person-text";
 import type { DecisionMaker } from "@forge/contracts/comments";
 import type { RequirementAnswerView } from "@forge/contracts/requirements";
 import { useState } from "react";
@@ -17,10 +18,11 @@ import { useRequirementDecisions } from "../hooks";
 function RecordedAnswer({ a, slug }: { a: RequirementAnswerView; slug: string }) {
   const t = useCopy();
   const time = useTimeFormat();
+  const read = usePersonText();
   return (
     <li className="grid gap-1 border-t border-line-subtle py-3 first:border-t-0 first:pt-0" data-testid="requirement-answer">
-      <p className="text-13 text-muted">{a.prompt}</p>
-      <p className="text-14 font-medium leading-snug text-fg">{a.answer}</p>
+      <p className="text-13 text-muted">{read(a.prompt)}</p>
+      <p className="text-14 font-medium leading-snug text-fg">{read(a.answer)}</p>
       <span className="flex flex-wrap items-center gap-2 text-12 text-subtle">
         <span>{a.answeredBy ?? t("requirements.unknown")}</span>
         <span aria-hidden>·</span>

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Badge, Button, Field, Textarea } from "@/design";
 import { RefusalLine } from "@/lib/api/refusal-line";
 import { useCopy } from "@/lib/i18n/interface-language";
+import { usePersonText } from "@/lib/use-person-text";
 import { useWithdrawDecision } from "../detail-hooks";
 import type { ActivityItem } from "../types";
 
@@ -64,7 +65,8 @@ export function DecisionLine({
 }) {
   const t = useCopy();
   const [open, setOpen] = useState(false);
-  const words = decisionWords(item);
+  const read = usePersonText();
+  const words = read(decisionWords(item)) ?? "";
   const offered = !withdrawn && !!withdraw && withdraw.may(item);
   return (
     <span className="grid gap-1.5" data-testid="activity-decision">
@@ -116,10 +118,11 @@ export function WithdrawForm({ issueId, eventId, onDone }: { issueId: string; ev
 
 export function WithdrawalLine({ item }: { item: ActivityItem }) {
   const t = useCopy();
+  const read = usePersonText();
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5" data-testid="activity-withdrawal">
       {t("issues.activity.decisionWithdrawn")}
-      <span className="text-muted">{withdrawalReason(item)}</span>
+      <span className="text-muted">{read(withdrawalReason(item))}</span>
     </span>
   );
 }

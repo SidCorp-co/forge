@@ -21,6 +21,7 @@ import { useIssueQuestions } from "@/features/questions";
 import { useCorrectIntent, useCreateComment, useRecordDecision } from "../detail-hooks";
 import type { CommentNode, ProjectMember } from "../types";
 import { AttachmentList } from "@/features/attachments";
+import { personText } from "@/lib/person-text";
 import { personNotice } from "../notice-words";
 import { BodyEditor } from "./body-editor";
 import type { IssueViewer } from "./use-issue-project";
@@ -295,6 +296,16 @@ export function CommentItem({
   const isAgent = node.author?.isAgent ?? false;
   const author = node.author?.displayName ?? memberLabel(node.authorId, members);
   const ownerEmail = node.author?.ownerEmail;
+  // what an agent wrote is the Developer view's: a person's page draws no stub of it, no author and no Reply over nothing (REQ-43 BC-7)
+  const hidden = isAgent && !developer && !personText(personNotice(node.body, t));
+  const repliesOnly = (
+    <>
+      {node.replies.map((child) => (
+        <CommentItem key={child.id} node={child} issueId={issueId} members={members} depth={depth} readOnly={readOnly} viewer={viewer} developer={developer} />
+      ))}
+    </>
+  );
+  if (hidden) return node.replies.length > 0 ? <div className="space-y-3">{repliesOnly}</div> : null;
   const head = (
       <div className="flex items-start gap-2.5">
         <Avatar initials={initials(author)} size={26} />
@@ -324,10 +335,11 @@ export function CommentItem({
             </span>
           </div>
           {/* what an agent wrote (its plans, rounds, branches, shas, codes) is the Developer view's: a person reads who wrote it and when, and a park's notice in plain words (REQ-43 BC-7) */}
-          {isAgent && !developer && !personNotice(node.body, t) ? null : (
+          {(
+
           <div className="mt-1" lang={node.writtenLang ?? undefined}>
             <BodyView
-              body={(!developer && personNotice(node.body, t)) || node.body}
+              body={developer ? node.body : (personText(personNotice(node.body, t)) ?? node.body)}
               format={node.format}
               nodes={node.nodes}
               record={node.record}

@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { Icon, keyedByContent } from "@/design";
 import { useCopy, useTimeFormat } from "@/lib/i18n/interface-language";
+import { usePersonText } from "@/lib/use-person-text";
 import { executionFactsIn, runFactsIn, VisualBlockProvider, VisualBlockView } from "@/features/visual-blocks";
 import { type MessageEntry } from "@/features/session";
 import { AGENT_TURN_LABEL, type AgentTurn, type AgentTurnState, type ConversationProgressEntry } from "../types";
@@ -97,6 +98,7 @@ function RoomLiveTurn({ progress }: { progress: ConversationProgressEntry }) {
  */
 export function AgentTurnEntry({ turn, projectSlug }: { turn: AgentTurn; projectSlug?: string | undefined }) {
   const t = useCopy();
+  const read = usePersonText();
   const [open, setOpen] = useState(false);
   const failed = turn.state === "failed";
   const held = turn.held?.reply ? turn.held : null;
@@ -109,10 +111,10 @@ export function AgentTurnEntry({ turn, projectSlug }: { turn: AgentTurn; project
       <p className="fg-body-sm text-muted">
         {t(AGENT_TURN_LABEL[turn.state as Exclude<AgentTurnState, "delivered">])}
       </p>
-      {failed && turn.reason && <p className="fg-body-sm mt-1 text-fg">{turn.reason}</p>}
+      {failed && read(turn.reason) ? <p className="fg-body-sm mt-1 text-fg">{read(turn.reason)}</p> : null}
       {failed && (
         <p className="fg-caption mt-1 text-subtle" data-testid="thread-agent-turn-next">
-          {turn.nextStep ?? t("conversations.agentTurn.askAgain")}
+          {read(turn.nextStep) ?? t("conversations.agentTurn.askAgain")}
         </p>
       )}
       {held && (
@@ -128,7 +130,7 @@ export function AgentTurnEntry({ turn, projectSlug }: { turn: AgentTurn; project
       )}
       {held && open && (
         <div className="mt-2 border-t border-line pt-2" data-testid="thread-held-reply">
-          <p className="fg-caption text-subtle">{t("conversations.agentTurn.heldBy", { reason: held.reason })}</p>
+          <p className="fg-caption text-subtle">{t("conversations.agentTurn.heldBy", { reason: read(held.reason) ?? "" })}</p>
           <p className="fg-body-sm mt-1 whitespace-pre-wrap text-fg">{held.reply}</p>
           {held.blocks && held.blocks.length > 0 && (
             // the blocks the session drew for this reply, held with it: nobody else in the room sees them

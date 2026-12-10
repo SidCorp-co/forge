@@ -28,6 +28,7 @@ import { requirementHref } from "@/lib/routes/requirements";
 import { useCopy, useInterfaceLanguage, useLabel, useTimeFormat } from "@/lib/i18n/interface-language";
 import type { Copy } from "@/lib/i18n/product-copy";
 import { said, saidView } from "@/lib/i18n/said";
+import { personText } from "@/lib/person-text";
 import { issueHref } from "@/lib/routes/issues";
 import { Written } from "@/lib/i18n/written";
 
@@ -120,6 +121,8 @@ export function IssueBanner({ standing, className }: { standing: IssueStanding; 
 
 const STUCK_STATES = ["blocked", "overdue", "no_owner", "nobody_serves", "draft_carrier"] as const;
 
+const personRead = (text: string, developer: boolean) => (developer ? text : personText(text));
+
 /** The stuck reading as a short state: a release hold reads as one, else core's stuck code; a code this build does not know reads as one generic word. */
 export function stuckStateKey(standing: Pick<IssueStanding, "releaseHold" | "times">) {
   if (standing.releaseHold) return "issues.stuckState.releaseHeld" as const;
@@ -143,8 +146,9 @@ export function IssueStuckBanner({ standing, developer = false, className }: { s
     <WaitBanner
       tone="blocked"
       head={t("issues.banner.stuck")}
-      body={t(stuckStateKey(standing))}
-      effect={[w.who, w.act].filter(Boolean).join(" · ")}
+      // a person's page says the state once, in Done by; here only whom it waits on and for what (REQ-43 BC-9, BC-5)
+      body={developer ? t(stuckStateKey(standing)) : ""}
+      effect={personRead([w.who, w.act].filter(Boolean).join(" · "), developer) ?? undefined}
       rule={developer ? w.rule : undefined}
       className={className}
       testId="issue-stuck-banner"

@@ -10,11 +10,19 @@ import type { IssueStanding } from "@forge/contracts/issue-standing";
 import type { ReactNode } from "react";
 import { EtaInline } from "@/features/forecast";
 import { etaOfForecast } from "@/features/forecast";
+import { useFactOnce } from "@/lib/facts-once";
 import { useEtaClock } from "@/lib/i18n/eta-clock";
 import { useCopy, useInterfaceLanguage } from "@/lib/i18n/interface-language";
 import { saidView } from "@/lib/i18n/said";
 import { stateLineKey } from "../../state-line";
-import { IssueSteps } from "../issue-standing-bits";
+import { IssueSteps, stuckStateKey } from "../issue-standing-bits";
+
+/** The Developer view's Now: who the issue waits on and for what. */
+const nowText = (w: { who?: string | null; act?: string | null }) => [w.who, w.act].filter(Boolean).join(" · ");
+
+function useNowFact(on: boolean, w: { who?: string | null; act?: string | null }) {
+  useFactOnce(on ? nowText(w) : null);
+}
 
 function Line({ label, children, testId }: { label: string; children: ReactNode; testId: string }) {
   return (
@@ -51,24 +59,26 @@ export function IssueStateHead({
   const clock = useEtaClock();
   const w = saidView(standing.waitingOn, language);
   const done = standing.attentionGroup === "done";
+  // the Developer view's Now is the first draw of what the issue waits on; later lines repeat it no more (REQ-43 BC-5)
+  useNowFact(developer && !done, w);
   const eta = forecast && forecast.kind !== "landed" && forecast.kind !== "ended" ? etaOfForecast(forecast, clock) : null;
   if (!developer) {
     // a person reads Now and Done by, each once: a stuck issue's reading and whom it waits on are its Now
     // (the stuck banner is the Developer view's), and a forecast that is no time, or one for an issue
     // nobody serves, reads as one word, never as the forecast's own sentence (REQ-43 BC-9, BC-5)
-    // a stuck issue's Now is the Stuck banner below, which names its state and whom it waits on, so no second line says it
+    // Now is always drawn, and so is Done by: a forecast time where there is one (the Developer view reads
+    // the same one), else one word saying why there is none, never "None" beside an Overdue (REQ-43 BC-9)
     const stuck = standing.attentionGroup === "stuck" && standing.times.stuck;
-    const timed = !stuck && eta?.kind === "range" ? eta : null;
+    const timed = eta?.kind === "range" ? eta : null;
+    const noTime = stuck ? stuckStateKey(standing) : standing.attentionGroup === "paused" ? "issues.stateLine.paused" : "issues.now.noForecast";
     return (
       <div className="grid gap-1.5 border-b border-line-divider pb-4" data-testid="issue-state-head">
-        {stuck ? null : (
-          <Line label={t("issues.now.now")} testId="issue-state-line">
-            {t(stateLineKey(standing, design, hasFiles, failing))}
-          </Line>
-        )}
+        <Line label={t("issues.now.now")} testId="issue-state-line">
+          {t(stateLineKey(standing, design, hasFiles, failing))}
+        </Line>
         {done ? null : (
           <Line label={t("issues.now.doneBy")} testId="issue-done-by">
-            {timed ? <EtaInline eta={timed} clock={clock} /> : <span className="text-muted">{t("issues.now.none")}</span>}
+            {timed ? <EtaInline eta={timed} clock={clock} /> : <span className="text-muted">{t(noTime)}</span>}
           </Line>
         )}
         {panels}
@@ -78,7 +88,7 @@ export function IssueStateHead({
   return (
     <div className="grid gap-1.5 border-b border-line-divider pb-4" data-testid="issue-state-head">
       <Line label={t("issues.now.now")} testId="issue-now">
-        {done ? t("issues.attention.done") : [w.who, w.act].filter(Boolean).join(" · ")}
+        {done ? t("issues.attention.done") : nowText(w)}
       </Line>
       {panels}
       {done ? null : (

@@ -3,7 +3,7 @@
 // cause names no step of its own keeps the generic one.
 
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { AgentTurn, ConversationMessage, ConversationWindow } from "../types";
 import { ConversationThread } from "./conversation-thread";
 
@@ -40,7 +40,21 @@ const failed = (reason: string, nextStep: string | null): AgentTurn => ({
 });
 
 describe("a failed Agent turn's next step", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("is the one its cause names, in a person's words: the commands stay the Developer view's (REQ-43 BC-7)", () => {
+    render(
+      <ConversationThread
+        messages={[asked]}
+        windows={[handed]}
+        agentTurns={[failed("the runner box mac-mini cannot confine one, so nothing was dispatched: runs macos.", CONFINE_NEXT)]}
+      />,
+    );
+    expect(screen.getByTestId("thread-agent-turn-next").textContent).toBe("Until then, ask in Assistant mode for anything that does not need the repository.");
+  });
+
   it("is the one its cause names: a box that cannot confine tells its holder what to do, not to ask again", () => {
+    window.history.replaceState(null, "", "/?view=developer");
     render(
       <ConversationThread
         messages={[asked]}

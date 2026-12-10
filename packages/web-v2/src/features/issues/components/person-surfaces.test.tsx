@@ -1,0 +1,103 @@
+// REQ-43 BC-7 and BC-9 (ISS-496 round 4): every surface that draws agent- or core-written text goes
+// through the one person-view guard, and an issue's Now and Done by are always drawn and agree.
+// Planted red by drawing a code, a path, a field name and a lease name in a person's view.
+//
+// @direct-test-of packages/web-v2/src/lib/use-person-text.ts
+// @direct-test-of packages/web-v2/src/features/issues/components/activity-feed.tsx
+// @direct-test-of packages/web-v2/src/features/issues/components/comment-thread.tsx
+// @direct-test-of packages/web-v2/src/features/issues/state-line.ts
+
+import type { IssueStanding } from "@forge/contracts/issue-standing";
+import { screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { renderWithQuery } from "@/test/render";
+import type { ActivityItem, CommentNode } from "../types";
+import { ActivityFeed } from "./activity-feed";
+import { CommentThread } from "./comment-thread";
+import { IssueStateHead } from "./detail/issue-state-head";
+
+vi.mock("@/lib/navigation/router", async () => (await import("@/test/navigation")).navigationDouble());
+vi.mock("./body-editor", () => ({ BodyEditor: () => <textarea /> }));
+
+afterEach(() => window.history.replaceState(null, "", "/"));
+
+const updated = {
+  id: "a1",
+  action: "issue.updated",
+  actorType: "device",
+  createdAt: "2026-12-01T00:00:00Z",
+  payload: { fields: ["mergedAt", "mergedCommitSha"], changes: [{ path: ["mergedAt"], op: "set" }, { path: ["mergedCommitSha"], op: "set" }] },
+} as unknown as ActivityItem;
+
+const decision = (words: string) =>
+  ({ id: "a2", action: "record.decision", actorType: "user", createdAt: "2026-12-01T00:00:00Z", payload: { fields: [{ key: "decision", value: words }] } }) as unknown as ActivityItem;
+
+describe("history reads field names only in the Developer view", () => {
+  it("a person reads that it was updated, no field name", () => {
+    renderWithQuery(<ActivityFeed items={[updated]} />);
+    expect(screen.getByText("Updated")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/mergedAt|mergedCommitSha|Merged/);
+  });
+
+  it("the Developer view names the fields", () => {
+    window.history.replaceState(null, "", "/?view=developer");
+    renderWithQuery(<ActivityFeed items={[updated]} />);
+    expect(document.body.textContent).toContain("mergedAt");
+  });
+
+  it("a decision holding a path or a lease name draws no such text for a person", () => {
+    renderWithQuery(<ActivityFeed items={[decision("Kept lease forge-master-sid-xeon-1 and /home/dev/forge-local-docs/x.html")]} />);
+    expect(document.body.textContent).not.toMatch(/xeon|forge-local-docs/);
+  });
+});
+
+const comment = (over: Partial<CommentNode>): CommentNode =>
+  ({ id: "c1", body: "Plan: round 3, packages/core/src/x.ts", intent: "note", createdAt: "2026-12-01T00:00:00Z", authorId: "u1", author: { displayName: "steward", isAgent: true }, replies: [], attachments: [], ...over }) as unknown as CommentNode;
+
+describe("an agent's comment on a person's page", () => {
+  it("draws no author and no Reply over nothing", () => {
+    renderWithQuery(<CommentThread issueId="i1" comments={[comment({})]} members={[]} readOnly={false} />);
+    expect(screen.queryByText("steward")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
+  });
+
+  it("is read as written in the Developer view", () => {
+    renderWithQuery(<CommentThread issueId="i1" comments={[comment({})]} members={[]} developer />);
+    expect(document.body.textContent).toContain("steward");
+  });
+});
+
+const standing = (over: Record<string, unknown>) =>
+  ({
+    state: "needs_info",
+    step: null,
+    attentionGroup: "queued",
+    tone: "waiting",
+    waitingOn: { kind: "none", who: "", act: "", rule: null, ref: null, dueAt: null },
+    releaseHold: null,
+    times: { actClass: "person_act", since: "2026-12-01T00:00:00Z", dueAt: null, stuck: null, carriedBy: null, basis: "b" },
+    ...over,
+  }) as unknown as IssueStanding;
+
+const head = (s: IssueStanding) =>
+  renderWithQuery(<IssueStateHead standing={s} forecast={undefined} developer={false} design={false} hasFiles={false} />);
+
+describe("an issue's Now and Done by (REQ-43 BC-9)", () => {
+  it("a stuck issue draws Now, and Done by says why in a word, never None", () => {
+    head(standing({ attentionGroup: "stuck", times: { actClass: "person_act", since: "2026-12-01T00:00:00Z", dueAt: null, stuck: { code: "overdue", since: "2026-12-01T00:00:00Z", reason: "", via: null, says: { reason: { key: "standing.stuck.blocked" } } }, carriedBy: null, basis: "b" } }));
+    expect(screen.getByTestId("issue-state-line")).toHaveTextContent("Stuck");
+    expect(screen.getByTestId("issue-done-by")).toHaveTextContent("Overdue");
+    expect(screen.getByTestId("issue-done-by")).not.toHaveTextContent("None");
+  });
+
+  it("a dropped issue reads Dropped, not Done", () => {
+    head(standing({ state: "dropped", attentionGroup: "done" }));
+    expect(screen.getByTestId("issue-state-line")).toHaveTextContent("Dropped");
+    expect(screen.getByTestId("issue-state-line")).not.toHaveTextContent("Done");
+  });
+
+  it("a queued issue with no forecast says so in two words", () => {
+    head(standing({ state: "open" }));
+    expect(screen.getByTestId("issue-done-by")).toHaveTextContent("No forecast");
+  });
+});

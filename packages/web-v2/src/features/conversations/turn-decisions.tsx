@@ -21,6 +21,7 @@ import { useMutation } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api/client";
 import { formatApiError } from "@/lib/api/error";
 import { useCopy } from "@/lib/i18n/interface-language";
+import { usePersonText } from "@/lib/use-person-text";
 import { toolOutputText } from "@/lib/tool-output";
 import { conversationsApi } from "./api";
 
@@ -53,6 +54,7 @@ function madeIn(blocks: readonly CanonicalBlock[]): { ids: Set<string>; keys: Se
 /** One row per item the turn's act read back: its key and state, or that it was not made and why on hover. */
 function ActResults({ results }: { results: readonly ChatDecisionResult[] }) {
   const t = useCopy();
+  const read = usePersonText();
   return (
     <ul className="fg-body-sm flex flex-col gap-0.5" data-testid="decision-act-results">
       {results.map((r) => {
@@ -69,7 +71,7 @@ function ActResults({ results }: { results: readonly ChatDecisionResult[] }) {
             key={`${r.decision}:${r.outcome}`}
             data-outcome={r.outcome}
             // why it was refused and, for a Product act, what the person can do next (REQ-69 BC-5), on hover
-            title={r.outcome === "refused" ? [r.detail, r.next].filter(Boolean).join(" ") : undefined}
+            title={r.outcome === "refused" ? read([r.detail, r.next].filter(Boolean).join(" ")) ?? undefined : undefined}
           >
             {said}
           </li>

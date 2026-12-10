@@ -25,7 +25,8 @@ export function readsReadyToReview(status: IssueStanding["state"], design: boole
 
 export function stateLineKey(standing: Pick<IssueStanding, "state" | "attentionGroup" | "waitingOn">, design: boolean, hasFiles: boolean, failing = false): ProductCopyKey {
   const { state, attentionGroup: group, waitingOn } = standing;
-  if (group === "done" || state === "closed" || state === "dropped") return "issues.stateLine.done";
+  if (state === "dropped") return "issues.stateLine.dropped";
+  if (group === "done" || state === "closed") return "issues.stateLine.done";
   if (waitingOn.kind === "person" || waitingOn.kind === "answer") return "issues.stateLine.answer";
   if (group === "stuck") return "issues.stateLine.stuck";
   if (state === "awaiting_release") {

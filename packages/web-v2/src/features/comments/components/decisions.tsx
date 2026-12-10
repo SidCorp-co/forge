@@ -5,6 +5,7 @@ import { ActorChip, BodyView, Button, Input, Textarea, useRecordView } from "@/d
 import { QueryBoundary } from "@/lib/api/query-boundary";
 import { RefusalLine } from "@/lib/api/refusal-line";
 import { useCopy, useTimeFormat } from "@/lib/i18n/interface-language";
+import { usePersonText } from "@/lib/use-person-text";
 import { useEntityDecisions, usePostEntityComment } from "../hooks";
 import type { DecisionReadScope, EntityCommentScope, EntityCommentView } from "../types";
 
@@ -20,19 +21,20 @@ function Line({ label, children }: { label: string; children: string }) {
 export function Decision({ c, onTarget }: { c: EntityCommentView; onTarget?: ReactNode }) {
   const d = c.decision;
   const t = useCopy();
+  const read = usePersonText();
   const time = useTimeFormat();
   return (
     <li className="grid gap-1.5 border-t border-line-subtle py-3.5 first:border-t-0 first:pt-0" data-testid="decision-row" lang={c.writtenLang ?? undefined}>
       {d ? (
         <>
-          <p className="text-14 font-medium leading-snug text-fg">{d.decision}</p>
-          <Line label={t("common.decisions.why")}>{d.reason}</Line>
-          {d.options?.length ? <Line label={t("common.decisions.options")}>{d.options.join("; ")}</Line> : null}
-          {d.authority ? <Line label={t("common.decisions.authority")}>{d.authority}</Line> : null}
-          {d.reversedWhen ? <Line label={t("common.decisions.reversedWhen")}>{d.reversedWhen}</Line> : null}
+          <p className="text-14 font-medium leading-snug text-fg">{read(d.decision)}</p>
+          {read(d.reason) ? <Line label={t("common.decisions.why")}>{read(d.reason)}</Line> : null}
+          {d.options?.length && read(d.options.join("; ")) ? <Line label={t("common.decisions.options")}>{read(d.options.join("; "))}</Line> : null}
+          {read(d.authority) ? <Line label={t("common.decisions.authority")}>{read(d.authority)}</Line> : null}
+          {read(d.reversedWhen) ? <Line label={t("common.decisions.reversedWhen")}>{read(d.reversedWhen)}</Line> : null}
         </>
       ) : c.body ? (
-        <BodyView body={c.body} format={c.format} className="text-14" />
+        <BodyView body={read(c.body) ?? ""} format={c.format} className="text-14" />
       ) : (
         <p className="text-13 text-subtle">{t("common.decisions.withheld")}</p>
       )}

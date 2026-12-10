@@ -8,7 +8,7 @@
 
 import type { IssueStanding } from "@forge/contracts/issue-standing";
 import type { Said } from "@forge/contracts/said";
-import { screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { productCopy } from "@/lib/i18n/product-copy";
 import { renderWithQuery } from "@/test/render";
@@ -78,7 +78,7 @@ describe("the issue page's Stuck banner reads as state (ISS-680)", () => {
     const banner = draw(standing(true));
     const text = banner.textContent ?? "";
     expect(text).toContain(head);
-    expect(text).toContain(state);
+    expect(text).not.toContain(state);
     expect(text).toContain(`Lan · ${actWords}`);
     expect(text).not.toContain("RELEASE_ABORT_BLOCKED");
     expect(text).not.toMatch(/\/api\//);
@@ -94,7 +94,7 @@ describe("the issue page's Stuck banner reads as state (ISS-680)", () => {
 
   it("draws core's sentence and the hold's code and reason in the Developer view", () => {
     const banner = draw(standing(true), true);
-    expect(screen.getByTestId("issue-stuck-detail")).toHaveTextContent("It waits on Lan first: RELEASE_ABORT_BLOCKED");
+    expect(screen.getByTestId("issue-stuck-detail")).toHaveTextContent("RELEASE_ABORT_BLOCKED");
     expect(banner).toHaveAttribute("title", expect.stringContaining("/api/projects/p1/releases/cut"));
   });
 
@@ -102,8 +102,11 @@ describe("the issue page's Stuck banner reads as state (ISS-680)", () => {
     const s = { ...standing(true, "some_new_code"), releaseHold: null } as unknown as IssueStanding;
     expect(stuckStateKey(s)).toBe("issues.stuckState.unknown");
     const text = draw(s).textContent ?? "";
-    expect(text).toContain("Waiting");
     expect(text).not.toContain("some_new_code");
+    cleanup();
+    const developerText = draw(s, true).textContent ?? "";
+    expect(developerText).toContain("Waiting");
+    expect(developerText).not.toContain("some_new_code");
   });
 
   it("draws nothing for an issue that is not stuck", () => {

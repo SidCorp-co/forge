@@ -5,7 +5,7 @@
 // show by action only; the Comments tab is the source for those.
 
 import { formatFieldPath, isIssueUpdatedPayload } from "@forge/contracts/field-changes";
-import { Badge, EmptyState, EnumBadge, Icon, MonoTag, sentenceCase, StatusBadge, type IconName } from "@/design";
+import { Badge, EmptyState, EnumBadge, Icon, MonoTag, sentenceCase, StatusBadge, useRecordView, type IconName } from "@/design";
 import { useCopy, useTimeFormat } from "@/lib/i18n/interface-language";
 import type { Copy } from "@/lib/i18n/product-copy";
 import type { ActivityItem } from "../types";
@@ -23,7 +23,7 @@ interface Node {
   text: React.ReactNode;
 }
 
-function describe(item: ActivityItem, t: Copy): Node {
+function describe(item: ActivityItem, t: Copy, developer: boolean): Node {
   const p = (item.payload ?? {});
   const from = typeof p.from === "string" ? p.from : undefined;
   const to = typeof p.to === "string" ? p.to : undefined;
@@ -41,7 +41,7 @@ function describe(item: ActivityItem, t: Copy): Node {
     case "issue.created":
       return { icon: "plus", text: t("issues.activity.created") };
     case "issue.updated":
-      return { icon: "rename", text: describeUpdate(p, t) };
+      return { icon: "rename", text: describeUpdate(p, t, developer) };
     case "issue.dependency.added":
       return { icon: "link", text: t("issues.activity.depAdded") };
     case "issue.dependency.removed":
@@ -73,9 +73,11 @@ const NAMED_PATHS = 3;
 
 // An `issue.updated` row records the paths a write moved (`@forge/contracts` field-changes), so
 // the line names those paths rather than repeating the fields' values.
-function describeUpdate(payload: Record<string, unknown>, t: Copy): React.ReactNode {
+function describeUpdate(payload: Record<string, unknown>, t: Copy, developer: boolean): React.ReactNode {
   if (!isIssueUpdatedPayload(payload) || payload.changes.length === 0) return t("issues.activity.updatedNone");
   const paths = payload.changes.map((c) => formatFieldPath(c.path));
+  // a field name is the Developer view's: a person reads that it was updated (REQ-43 BC-7)
+  if (!developer) return t("issues.activity.updated");
   const rest = paths.length - NAMED_PATHS;
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
@@ -106,13 +108,14 @@ export function ActivityFeed({ items, withdraw }: { items: ActivityItem[]; withd
   const withdrawn = withdrawnIds(items);
   const t = useCopy();
   const time = useTimeFormat();
+  const [view] = useRecordView();
   if (shown.length === 0) {
     return <EmptyState message={t("issues.activity.empty")} mascot={false} />;
   }
   return (
     <ol className="space-y-3">
       {shown.map((item) => {
-        const node = recordNode(item, withdrawn, withdraw) ?? describe(item, t);
+        const node = recordNode(item, withdrawn, withdraw) ?? describe(item, t, view === "developer");
         // Prefer the server-resolved actor (member email / agent device name)
         // over the bare actorType. Fall back to the raw type for older payloads;
         // never show just "user"/"device" when a name is available (ISS-519).
