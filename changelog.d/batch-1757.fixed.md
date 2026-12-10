@@ -1,0 +1,1 @@
+**A rejected GitLab read is named as a credential refusal.** A 401 or 403 now reads `credential refused (HTTP 401) by <host> for <repository>`, and a verdict it blocks is refused `VERDICT_COMMIT_CREDENTIAL_REFUSED`, not `VERDICT_COMMIT_UNPLACED` (ISS-1757).

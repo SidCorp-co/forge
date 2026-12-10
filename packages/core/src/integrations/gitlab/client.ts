@@ -8,6 +8,7 @@
  */
 
 import { scrubLogText } from '@forge/observability';
+import { credentialRefusedText } from '../../lib/credential-refusal.js';
 import { SourceHostCallError, SourceHostUnavailable } from '../source-host/index.js';
 import { heldUntil, holdAfter429 } from './cooldown.js';
 import { gitlabCaller, logGitLabCall, logGitLabHeld } from './egress.js';
@@ -126,7 +127,9 @@ export function buildGitLabClient(args: {
     if (!res.ok) {
       const err = new SourceHostCallError(
         res.status,
-        `${method} ${path} on ${fullName} returned HTTP ${res.status}`,
+        res.status === 401 || res.status === 403
+          ? `${credentialRefusedText(host, fullName, res.status)} (${method} ${path})`
+          : `${method} ${path} on ${fullName} returned HTTP ${res.status}`,
         await gitlabMessage(res),
       );
       if (res.status === 429) err.retryAt = holdAfter429(host, token as string, res.headers);

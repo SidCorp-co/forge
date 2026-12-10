@@ -2,6 +2,7 @@ import type { CommitLandingRefusalCode } from '@forge/contracts/issues';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { issues, projects } from '../db/schema.js';
+import { credentialRefusalIn } from '../lib/credential-refusal.js';
 import { mergeIdentityOf } from './merge-identity.js';
 import {
   type CommitHost,
@@ -39,6 +40,13 @@ function refuse(code: CommitLandingRefusalCode, detail: string): CommitLanding {
 }
 
 function unreadable(commit: string, why: string): CommitLanding {
+  const refused = credentialRefusalIn(why);
+  if (refused) {
+    return refuse(
+      'COMMIT_UNVERIFIED',
+      `commit ${commit} was not read: the source host answered HTTP ${refused.status} to the tracker's read of ${refused.repository}, ${refused.text}. The mark stays the caller's claim until the read answers`,
+    );
+  }
   return refuse(
     'COMMIT_UNVERIFIED',
     `commit ${commit} could not be read from this project's repository: ${why}`,

@@ -63,6 +63,8 @@ export const VERDICT_REFUSAL_CODES = [
 	"VERDICT_COMMIT_OFF_LANDING",
 	/** A commit verdict on an issue with a recorded merge, where whether its commit and the landing hold each other could not be read (ISS-981). */
 	"VERDICT_COMMIT_UNPLACED",
+	/** A commit verdict on an issue with a recorded merge, where the source host rejected the credential the tracker holds (HTTP 401 or 403), named with the status and repository (ISS-1757). */
+	"VERDICT_COMMIT_CREDENTIAL_REFUSED",
 	"VERDICT_RUNTIME_NOT_FULL",
 	"VERDICT_RUNTIME_UNOBSERVED",
 	/** A commit or runtime verdict at a shipped release's build carrying the issue, whose identity that release never counts (ISS-1355). */

@@ -7,6 +7,7 @@
 
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../../db/client.js';
+import { credentialRefusalIn } from '../../lib/credential-refusal.js';
 import { commitPlacedOnLanding } from '../commit-placement.js';
 import { markedCommitsOf } from '../mark-trail.js';
 import type { VerdictRefusal } from './verdict-input.js';
@@ -29,6 +30,15 @@ export async function offLandingFault(
   const on = merged.target ? ` on \`${merged.target}\`` : '';
   const counts = `A commit verdict on this issue counts at its landing \`${landing}\` itself, at a later commit${on} that holds it (the build the testing environment or production serves), or at an earlier commit the landing descends from (the branch head a builder judged before landing)`;
   if ('unread' in placed) {
+    const refused = credentialRefusalIn(placed.unread);
+    if (refused) {
+      return {
+        code: 'VERDICT_COMMIT_CREDENTIAL_REFUSED',
+        criterion,
+        path: '/identity/sha',
+        detail: `criterion ${criterion}'s verdict names commit \`${sha}\`, and this issue's recorded landing is \`${landing}\`: whether either holds the other was not read, because the source host answered HTTP ${refused.status} to the tracker's read of ${refused.repository}: ${refused.text}. This is a refused credential, not a verdict that places nowhere; record the verdict again once the read answers. Nothing was written.`,
+      };
+    }
     return {
       code: 'VERDICT_COMMIT_UNPLACED',
       criterion,
