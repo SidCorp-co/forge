@@ -291,7 +291,7 @@ describe('each decision shows its question, a recommended answer and a button (R
       recommended: { answerId: 'decide', by: 'rule' },
       noRecommendation: null,
     });
-    expect(d?.recommended?.why).toContain('Nobody recommended one');
+    expect(d?.recommended?.why).toContain('The run decides');
     expect(d?.answers.map((a) => [a.id, a.recommended, a.needsReason])).toEqual([
       ['decide', true, false],
       ['write', false, true],

@@ -361,7 +361,7 @@ describe('answering a steward decision carries it out as the answerer (REQ-48 BC
     ]);
     // each button says what it does to this issue, never that it sends the answer to a run
     expect(answers.map((a) => a.effect)).toEqual([
-      `Opens ${issue.key} as you; its driver plans it from the criteria.`,
+      `Opens ${issue.key} as you.`,
       `Keeps ${issue.key} as a draft until its standing moves.`,
       `Drops ${issue.key} as you, with your reason.`,
     ]);
@@ -446,7 +446,7 @@ describe('a draft that leaves draft by another route takes its steward decision 
       SELECT status, void_reason, ended_by FROM agent_questions WHERE id = ${q.id}`);
     expect(row?.status).toBe('void');
     expect(row?.void_reason).toBe(
-      'the issue moved from Draft to Open without this being answered, so the draft it asked about is gone and no answer to it can act',
+      'the issue moved from Draft to Open unanswered; this question is void',
     );
     expect(row?.ended_by).toBe(ownerId);
     expect(

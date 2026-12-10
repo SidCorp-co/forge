@@ -425,7 +425,7 @@ describe('where no agreed requirement fits, the answer acts (REQ-48 BC-5)', () =
       SELECT status, void_reason FROM agent_questions WHERE id = ${id}`);
     expect(q?.status).toBe('void');
     expect(q?.void_reason).toBe(
-      'the issue moved from Draft to Open without this being answered, so the draft it asked about is gone and no answer to it can act: Opened by hand before the answer.',
+      'the issue moved from Draft to Open unanswered; this question is void: Opened by hand before the answer.',
     );
   });
 

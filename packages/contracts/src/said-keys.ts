@@ -1386,7 +1386,7 @@ export const SAID = {
 		en: "Its question was answered; another is still open.",
 	},
 	"issues.rule.noWriter": {
-		en: "{rule}; nobody holds {perm}",
+		en: "{rule}; no person holds {perm}",
 		vars: { rule: "said", perm: "permission" },
 	},
 	"issues.rule.noReason": { en: "the run named no reason" },
