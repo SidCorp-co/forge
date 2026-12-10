@@ -5,6 +5,7 @@ import "@/design/patterns/graph-canvas.css";
 import type { WorkflowTemplate } from "@forge/contracts/workflow-templates";
 import { type Edge, type EdgeTypes, MiniMap, type Node, type NodeTypes, type OnNodesChange, ReactFlow, useReactFlow, useViewport, type Viewport } from "@xyflow/react";
 import { type ReactNode, type RefObject, useEffect, useState } from "react";
+import { useCopy } from "@/lib/i18n/interface-language";
 import { cn } from "@/lib/utils/cn";
 import { Legend, ZoomBar } from "./controls";
 import type { CanvasFocus } from "./workflow-canvas";
@@ -63,6 +64,7 @@ interface FrameProps {
  */
 export function Frame(p: FrameProps) {
   const rf = useReactFlow();
+  const t = useCopy();
   // A full canvas opens with its minimap on a wide screen; a compact pane shows it only while the
   // drawing is larger than the view, since at fit it would sit on the drawing it maps.
   const [minimapPick, setMinimapPick] = useState<boolean | null>(() => (p.compact ? null : wide()));
@@ -138,6 +140,8 @@ export function Frame(p: FrameProps) {
           zoomOnDoubleClick={false}
           minZoom={p.minZoom}
           maxZoom={p.maxZoom}
+          // the canvas is read-only: the library's own screen-reader text offers a delete it does not have
+          ariaLabelConfig={{ "node.a11yDescription.default": t("workflows.canvas.a11yOpen"), "node.a11yDescription.keyboardDisabled": t("workflows.canvas.a11yOpen"), "edge.a11yDescription.default": t("workflows.canvas.a11yOpen") }}
           proOptions={{ hideAttribution: true }}
         >
           {minimap ? (

@@ -23,6 +23,7 @@
     "workflows.c4.people.one": "{n} person",
     "workflows.c4.systems.many": "{n} systems",
     "workflows.c4.systems.one": "{n} system",
+    "workflows.canvas.a11yOpen": "Open step",
     "workflows.canvas.canvas": "Canvas",
     "workflows.canvas.changes": "Changes since r{r}",
     "workflows.canvas.changesPlain": "Changes",

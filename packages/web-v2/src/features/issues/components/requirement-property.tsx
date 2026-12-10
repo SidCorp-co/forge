@@ -30,7 +30,7 @@ export function IssueRequirementProperty({
   return (
     <Link
       href={requirementHref(requirementProject?.slug ?? slug, current)}
-      className={cn("min-w-0 truncate text-12 font-semibold text-link hover:underline", !currentTitle && "font-mono")}
+      className={cn("block min-w-0 max-w-full truncate text-12 font-semibold text-link hover:underline", !currentTitle && "font-mono")}
       title={named}
       data-testid="issue-requirement"
     >
