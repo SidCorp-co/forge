@@ -42,8 +42,11 @@ pub struct BoxSettings {
     /// The X displays a desktop box picks from, first to last. :99 is never one of them.
     pub display_first: u32,
     pub display_last: u32,
-    /// Where agent-browser's sockets go: short, because a socket path holds at most 103 bytes.
-    pub socket_root: PathBuf,
+    /// Where a box's sockets and its daemon's pid and stream files go: short, because a socket
+    /// path holds at most 103 bytes. Unset, `<data dir>/sock`, inside the runner's own state and
+    /// never under `/tmp`, which a sweep or a reboot clears (ISS-1692).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub socket_root: Option<PathBuf>,
     /// Recordings, cut clips and the tools this runner installs; unset, the user's data dir.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub data_dir: Option<PathBuf>,
@@ -66,7 +69,7 @@ impl Default for BoxSettings {
             browser_idle_timeout_secs: 21_600,
             display_first: 100,
             display_last: 199,
-            socket_root: PathBuf::from("/tmp/fbx"),
+            socket_root: None,
             data_dir: None,
         }
     }
@@ -74,13 +77,23 @@ impl Default for BoxSettings {
 
 impl BoxSettings {
     /// The data directory: the one named, else `<data dir>/forge-runner/box`, else (a user with no
-    /// data dir) `<temp>/forge-runner-box`. One answer for the daemon, setup, doctor and the canary,
-    /// so the tools setup installs are the ones a box runs.
+    /// data dir) `~/.forge-runner/box`, and only with no home either, `<temp>/forge-runner-box`.
+    /// One answer for the daemon, setup, doctor and the canary, so the tools setup installs are the
+    /// ones a box runs.
     pub fn data_dir(&self) -> PathBuf {
         self.data_dir
             .clone()
             .or_else(|| dirs_next::data_local_dir().map(|d| d.join("forge-runner").join("box")))
+            .or_else(|| dirs_next::home_dir().map(|h| h.join(".forge-runner").join("box")))
             .unwrap_or_else(|| std::env::temp_dir().join("forge-runner-box"))
+    }
+
+    /// The directory a box's sockets and daemon state go in: `[box] socket_root` when set, else
+    /// `<data dir>/sock`.
+    pub fn socket_root(&self) -> PathBuf {
+        self.socket_root
+            .clone()
+            .unwrap_or_else(|| self.data_dir().join("sock"))
     }
 
     /// The SDK this device's android boxes run from.
@@ -119,6 +132,29 @@ impl BoxSettings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn box_state_lives_under_the_data_dir_and_never_under_tmp() {
+        let cfg = BoxSettings {
+            data_dir: Some(PathBuf::from("/home/u/.local/share/forge-runner/box")),
+            ..BoxSettings::default()
+        };
+        let root = cfg.socket_root();
+        assert_eq!(
+            root,
+            PathBuf::from("/home/u/.local/share/forge-runner/box/sock")
+        );
+        assert!(!root.starts_with("/tmp"), "{}", root.display());
+        // an explicit root is the operator's word and is taken as it is
+        let explicit = BoxSettings {
+            socket_root: Some(PathBuf::from("/srv/boxes")),
+            ..cfg.clone()
+        };
+        assert_eq!(explicit.socket_root(), PathBuf::from("/srv/boxes"));
+        // unset, it is not written back into config.toml
+        let back = toml::to_string(&cfg).unwrap();
+        assert!(!back.contains("socket_root"), "{back}");
+    }
 
     #[test]
     fn an_absent_box_section_reads_as_the_defaults_and_a_pin_round_trips() {

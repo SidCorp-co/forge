@@ -60,7 +60,7 @@ impl Said {
 
 pub(super) fn boxes(root: &Scratch, said: Arc<Said>) -> Boxes {
     let settings = BoxSettings {
-        socket_root: root.path().join("s"),
+        socket_root: Some(root.path().join("s")),
         data_dir: Some(root.path().join("data")),
         ..BoxSettings::default()
     };
@@ -87,7 +87,7 @@ pub(super) fn boxes(root: &Scratch, said: Arc<Said>) -> Boxes {
 
 #[cfg(unix)]
 /// A browser box `id` whose agent-browser daemon is this test (its pid), its stream on `port`.
-fn plant_browser(b: &Boxes, root: &Scratch, id: &str, port: u16) -> PathBuf {
+pub(super) fn plant_browser(b: &Boxes, root: &Scratch, id: &str, port: u16) -> PathBuf {
     let browser = Browser::new(
         id,
         root.path().join("agent-browser"),
@@ -299,7 +299,7 @@ async fn a_box_opened_for_a_person_admits_their_input_stream_from_the_open() {
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
         .await
         .unwrap();
-    let dir = crate::browser::socket_dir(&b.0.ctx.settings.socket_root, id).unwrap();
+    let dir = crate::browser::socket_dir(&b.0.ctx.settings.socket_root(), id).unwrap();
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("b.pid"), std::process::id().to_string()).unwrap();
     let port = listener.local_addr().unwrap().port();

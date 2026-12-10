@@ -41,7 +41,7 @@ impl Ctx {
             .filter(|c| c.is_ascii_hexdigit())
             .take(8)
             .collect();
-        let root = &self.settings.socket_root;
+        let root = self.settings.socket_root();
         [root.join(&short), root.join(format!("{short}-x"))]
     }
 }

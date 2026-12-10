@@ -328,7 +328,10 @@ async fn a_real_browser_box_is_driven_watched_taken_recorded_and_reaped() {
     drop(ws);
 
     span_and_clip(&b, &said, &id, Duration::from_secs(3)).await;
-    close_and_prove_reaped(&b, &said, &id, &["/tmp/fbxr/".to_string() + &id[..8]]).await;
+    // the box's socket directory under the default [box] socket_root (ISS-1692), not /tmp
+    let root = runner_platform::box_settings::BoxSettings::default().socket_root();
+    let dir = root.join(&id[..8]).display().to_string();
+    close_and_prove_reaped(&b, &said, &id, &[dir]).await;
 }
 
 #[tokio::test]

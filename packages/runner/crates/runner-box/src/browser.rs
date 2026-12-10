@@ -67,7 +67,7 @@ impl Browser {
             box_id: box_id.to_string(),
             bin,
             chrome: s.chrome.clone(),
-            dir: socket_dir(&s.socket_root, box_id)?,
+            dir: socket_dir(&s.socket_root(), box_id)?,
             idle_ms: s.browser_idle_timeout_secs.saturating_mul(1000),
             size: size.unwrap_or(DEFAULT_VIEWPORT),
             recording,
@@ -275,6 +275,40 @@ mod tests {
         let long = PathBuf::from(format!("/tmp/{}", "d".repeat(90)));
         let err = socket_dir(&long, id).unwrap_err();
         assert!(err.contains("over the 103"), "{err}");
+    }
+
+    /// ISS-1692: a box's daemon pid and stream files sit in its socket directory, so that
+    /// directory must be under the runner's data dir. Under `/tmp` a sweep or a reboot removes a
+    /// warm box's live state and the box reads as lost (BOX_DEVICE_GONE).
+    #[test]
+    fn a_daemons_pid_and_stream_files_are_composed_under_the_data_dir_never_tmp() {
+        let s = BoxSettings {
+            data_dir: Some(PathBuf::from("/home/u/.local/share/forge-runner/box")),
+            ..BoxSettings::default()
+        };
+        let id = "0b8e7a52-3c4d-4e6f-8a1b-2c3d4e5f6a7b";
+        let b = Browser::new(
+            id,
+            PathBuf::from("/bin/agent-browser"),
+            &s,
+            None,
+            PathBuf::from("/r.webm"),
+        )
+        .unwrap();
+        let pid_file = b.dir().join("b.pid");
+        let stream_file = b.dir().join("b.stream");
+        for f in [&pid_file, &stream_file] {
+            assert!(
+                f.starts_with("/home/u/.local/share/forge-runner/box/sock/0b8e7a52"),
+                "box state must live under the runner's data dir: {}",
+                f.display()
+            );
+            assert!(
+                !f.starts_with("/tmp"),
+                "box state under /tmp: {}",
+                f.display()
+            );
+        }
     }
 
     #[test]

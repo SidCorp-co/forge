@@ -29,7 +29,7 @@ exit 0"#,
         r#"for a; do last=$a; done; printf cut > "$last""#,
     );
     for id in ids {
-        let dir = crate::browser::socket_dir(&b.0.ctx.settings.socket_root, id).unwrap();
+        let dir = crate::browser::socket_dir(&b.0.ctx.settings.socket_root(), id).unwrap();
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("b.pid"), std::process::id().to_string()).unwrap();
         std::fs::write(dir.join("b.stream"), "1").unwrap();

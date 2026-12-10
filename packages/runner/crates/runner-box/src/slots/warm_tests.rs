@@ -2,7 +2,7 @@
 //! emulator is not running is failed `BOX_DEVICE_GONE` by name, with adb's answer, and reaped,
 //! never handed out; the health sweep finds it before an open does. adb is a script.
 
-use super::tests::{boxes, Said};
+use super::tests::{boxes, plant_browser, Said};
 use super::*;
 use crate::android::{Android, Tools};
 use crate::testkit::{box_id, Scratch};
@@ -141,4 +141,30 @@ async fn the_sweep_fails_the_dead_warm_box_and_hands_out_the_live_one() {
         !b.slots()[live].warm,
         "handed out, the sweep leaves it to its holder"
     );
+}
+
+/// ISS-1692: a warm browser box whose daemon pid names no running process is not live, however
+/// its files look. The sweep fails it `BOX_DEVICE_GONE` by name and reaps it, so it is never
+/// handed out. The move of box state out of /tmp must not hide that loss.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_warm_browser_box_whose_daemon_pid_names_no_process_is_failed_device_gone() {
+    let dead = box_id();
+    let root = Scratch::new("warm");
+    let said = Arc::new(Said::default());
+    let b = boxes(&root, said.clone());
+    let dir = plant_browser(&b, &root, dead, 41003);
+    // the daemon is gone: its pid names a process that does not exist
+    std::fs::write(dir.join("b.pid"), "2147483646").unwrap();
+    b.slots().get_mut(dead).unwrap().warm = true;
+
+    b.sweep_warm().await;
+    let failed = failed_of(&said, dead).expect("failed by name");
+    assert_eq!(failed["failure"], "BOX_DEVICE_GONE");
+    let detail = failed["detail"].as_str().unwrap();
+    assert!(
+        detail.contains("no longer running"),
+        "names the check: {detail}"
+    );
+    assert!(!b.slots().contains_key(dead), "reaped");
 }
