@@ -1,1 +1,1 @@
-- **The owner's answer to another project's case is recorded as released.** 0.4.0-dev.1005 and 0.4.0-dev.1006 were cut for ISS-1744 but their release runs could not deploy, so this release records it and changes no behaviour beyond it.
+**The owner's answer to another project's case is recorded as released.** 0.4.0-dev.1005 and 0.4.0-dev.1006 were cut for ISS-1744 but their release runs could not deploy, so this release records it and changes no behaviour beyond it.
