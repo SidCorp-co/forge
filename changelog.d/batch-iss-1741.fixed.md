@@ -1,1 +1,0 @@
-**A room agent no longer guesses a name from a username.** Each inbound message carries the sender's chat display name, a member keeps a confirmed form of address, and the brief forbids changing a name's marks.

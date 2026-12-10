@@ -9,6 +9,18 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1003] - 2026-12-10
+
+Room agents address people by their real name, never one guessed from a username
+
+### Fixed
+
+- **Pages say less.** The requirement head shows its count as a bare figure beside the ring, the composer and notification settings drop their explaining lines, and three empty states read as a word or two.
+- **A room agent no longer guesses a name from a username.** Each inbound message carries the sender's chat display name, a member keeps a confirmed form of address, and the brief forbids changing a name's marks.
+- **Pages say less, and the check reads more.** A person's workflow draws step titles, an issue's files follow its criteria, a requirement says its count once, a stale steward note leaves the top, and the copy budget reads every sentence.
+- **Pages show state, not agent text.** An issue opens on Now and Done by, agent notes, codes and shas stay in Developer view, and a steward condition on a status already reached reads stale.
+- **A money amount is no progress figure.** A reply that quotes an amount such as a grand total of 46,096.97 is no longer refused as a count of issues.
+
 ## [0.4.0-dev.1002] - 2026-12-09
 
 Room agent posts only by purpose and reacts freely

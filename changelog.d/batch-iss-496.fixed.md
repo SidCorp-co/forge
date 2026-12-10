@@ -1,1 +1,0 @@
-**Pages say less, and the check reads more.** A person's workflow draws step titles, an issue's files follow its criteria, a requirement says its count once, a stale steward note leaves the top, and the copy budget reads every sentence.

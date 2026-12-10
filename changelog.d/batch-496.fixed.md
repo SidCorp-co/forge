@@ -1,1 +1,0 @@
-**Pages say less.** The requirement head shows its count as a bare figure beside the ring, the composer and notification settings drop their explaining lines, and three empty states read as a word or two.
