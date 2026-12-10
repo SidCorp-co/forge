@@ -143,6 +143,8 @@ export function readCanvas(doc: Canvas["doc"], template: WorkflowTemplate | null
 /** The words an approver reads; the canvas renders what the design says and invents none. */
 export const titleOf = (s: WorkflowStep) => s.node?.label ?? s.title ?? s.id;
 export const purposeOf = (s: WorkflowStep) => s.node?.purpose ?? s.does;
+/** What a person reads of a step: its own plain purpose, never the contract sentence (`does`) that names files, anchors and codes, which is the Developer view's (REQ-43 BC-7). */
+export const plainPurposeOf = (s: WorkflowStep) => s.node?.purpose ?? null;
 export const edgeText = (e: CanvasEdge) => e.contract?.label ?? e.contract?.condition ?? "";
 
 const LINE_WORDS = 48;

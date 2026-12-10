@@ -124,8 +124,10 @@ function useDecoration({ step, edge, hits, walk, visited }: FocusMarks, lit: Lit
 }
 
 /**
- * What a design opens with: every stage open and every step a full card saying what it does and who
- * owns it, its lines saying what it leads to (REQ-10 BC-15); zoom and Fold all still fold it. A step or
+ * What a design opens with: every stage open and, where `compact` is not asked, every step a full card
+ * saying what it does and who owns it, its lines saying what it leads to (REQ-10 BC-15); a person's
+ * view asks it compact, so no card prints a paragraph on the first screen (REQ-43 BC-3). Zoom and Fold
+ * all still fold it. A step or
  * stage the design gains while shown (the changes switch draws removed ones) opens too.
  */
 export function useOpenDesign(c: Canvas, compact = false) {
@@ -157,7 +159,7 @@ export function FlowCanvas(props: WorkflowCanvasProps) {
   const [recordView] = useRecordView();
   const language: Language = recordView === "developer" ? "contract" : "business";
   const [lod, setLod] = useState<Lod>(1);
-  const { expanded, setExpanded, open, setOpen } = useOpenDesign(c, props.compact ?? false);
+    const { expanded, setExpanded, open, setOpen } = useOpenDesign(c, (props.compact ?? false) || recordView !== "developer");
   const wrapRef = useRef<HTMLDivElement>(null);
 
   const view = useMemo(() => buildView(c, { lod, expanded, open }), [c, lod, expanded, open]);

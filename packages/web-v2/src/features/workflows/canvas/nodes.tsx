@@ -4,7 +4,7 @@ import type { TemplateNodeType } from "@forge/contracts/workflow-templates";
 import { Handle, type NodeProps, Position } from "@xyflow/react";
 import { Link } from "@/lib/navigation/router";
 import { memo } from "react";
-import { Button, PageSectionTitle, TemplateIcon, Icon } from "@/design";
+import { Button, PageSectionTitle, TemplateIcon, Icon, useRecordView } from "@/design";
 import { HealthMark } from "../components/health-parts";
 import type { StepMark } from "../design-diff";
 import { type NodeHealthView, rewriteWords } from "../health";
@@ -12,7 +12,7 @@ import { useCopy, useInterfaceLanguage } from "@/lib/i18n/interface-language";
 import { said } from "@/lib/i18n/said";
 import type { WorkflowStep } from "../types";
 import type { BandSummary } from "./model";
-import { titleOf, purposeOf } from "./model";
+import { plainPurposeOf, purposeOf, titleOf } from "./model";
 import { hue, tint } from "./style";
 import { WireframeThumb } from "./wireframe-thumb";
 
@@ -101,7 +101,10 @@ function NodeHealth({ h, full, hrefOf }: { h: NodeHealthView; full: boolean; hre
 function StepNode({ data }: NodeProps & { data: StepNodeData }) {
   const t = useCopy();
   const { step, type, full, contract } = data;
+  const [view] = useRecordView();
   const n = step.node;
+  // a card's sentence is its plain purpose; the contract sentence naming files and codes is the Developer view's (REQ-43 BC-7)
+  const purpose = view === "developer" ? purposeOf(step) : plainPurposeOf(step);
   return (
     <div
       className="wfc-card"
@@ -116,7 +119,7 @@ function StepNode({ data }: NodeProps & { data: StepNodeData }) {
       data-provenance={data.provenance ?? undefined}
       data-testid="workflow-node"
       data-step={step.id}
-      title={full ? undefined : purposeOf(step)}
+      title={full ? undefined : (purpose ?? undefined)}
     >
       {ends}
       <TypeChip type={type} />
@@ -130,7 +133,7 @@ function StepNode({ data }: NodeProps & { data: StepNodeData }) {
       {data.health ? <NodeHealth h={data.health} full={full} hrefOf={data.hrefOf} /> : null}
       {full ? (
         <>
-          <p>{purposeOf(step)}</p>
+          {purpose ? <p>{purpose}</p> : null}
           {n?.wireframe?.svg ? <WireframeThumb attachment={n.wireframe.svg} title={titleOf(step)} /> : null}
           {n?.conditions?.length ? (
             <ul>

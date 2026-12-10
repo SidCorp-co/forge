@@ -255,6 +255,24 @@ const designSeed = (): [QueryKey, unknown][] => [
 ];
 const designRecord = records[0];
 
+// A long design as a person meets requirement-to-delivery: sixteen steps of the operational template,
+// each saying in a sentence or two what it does, drawn on the page's own canvas (REQ-43 BC-3, ISS-496).
+const SAYS = "Takes what the earlier step handed over and checks it against the agreed wording, then records what it found and hands the result on to the next owner";
+const longSteps = Array.from({ length: 16 }, (_, i) => step(`s${i}`, i ? [`s${i - 1}`] : [], { type: ["EVENT", "RULE", "STATE", "ACTION"][i % 4], owner: "Lan", sla: i % 3 === 0 ? "2 ngay" : undefined, purpose: SAYS }));
+const longRecord = record("long", "approved", null, { version: 2, template: { id: "operational-flow", version: 1 }, title: "Luong dai", steps: longSteps.map((st) => ({ ...st, does: SAYS })) });
+const longDesign = { ...design, workflowId: "w-long", flow: "long", status: "approved", proposedRevision: null, canDecide: false, waitingOn: nobody, revisions: [{ ...design.revisions[1], revision: 1, document: longRecord.document, reason: null, says: { reason: null }, decision: "approve" }], requirements: [], builds: [] };
+const longSeed = (): [QueryKey, unknown][] => [
+  [["workflows", P], { workflows: [longRecord], returned: 1 }],
+  [["workflow-templates", P], { templates: BUILTIN_WORKFLOW_TEMPLATES.map((template) => ({ origin: "builtin", template })), returned: BUILTIN_WORKFLOW_TEMPLATES.length }],
+  [["workflow-design", P, "w-long"], longDesign],
+  [["workflow-health", P, "w-long"], workflowHealth],
+];
+const longDesignScreen = (): ReactElement => (
+  <Seeded data={longSeed()}>
+    <WorkflowDesignScreen projectId={P} slug="hop" flow="long" />
+  </Seeded>
+);
+
 const workflowDesignScreen = (): ReactElement => (
   <Seeded data={designSeed()}>
     <WorkflowDesignScreen projectId={P} slug="hop" flow="dat-hang" />
@@ -312,5 +330,6 @@ export const SCREENS: ChromeScreen[] = [
   { name: "Workflows", render: workflowsScreen },
   { name: "System overview", render: systemOverviewScreen },
   { name: "Workflow design", render: workflowDesignScreen },
+  { name: "Workflow design · long", render: longDesignScreen },
   { name: "Workflow canvas", render: workflowCanvasScreen },
 ];

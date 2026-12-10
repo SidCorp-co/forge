@@ -1,9 +1,9 @@
 
 import { Link } from "@/lib/navigation/router";
 import type { ReactNode } from "react";
-import { Button, IconButton, Kicker, SectionTitle } from "@/design";
+import { Button, IconButton, Kicker, SectionTitle, useRecordView } from "@/design";
 import type { WorkflowStep } from "../types";
-import { type Canvas, type CanvasEdge, edgeText, purposeOf, titleOf } from "./model";
+import { type Canvas, type CanvasEdge, edgeText, plainPurposeOf, purposeOf, titleOf } from "./model";
 import { HealthMark } from "../components/health-parts";
 import { rewriteWords } from "../health";
 import { useCopy, useInterfaceLanguage } from "@/lib/i18n/interface-language";
@@ -174,14 +174,24 @@ function Links({ c, id, onEdge }: { c: Canvas; id: string; onEdge: (id: string) 
   );
 }
 
+/** What the walk says a step does: its plain purpose for a person, the contract's own sentence in the Developer view. */
+function WalkPurpose({ step }: { step: WorkflowStep }) {
+  const [view] = useRecordView();
+  const text = view === "developer" ? purposeOf(step) : plainPurposeOf(step);
+  return text ? <p className="mb-2.5 text-14 leading-relaxed-1-6">{text}</p> : null;
+}
+
 function StepDetail({ c, step, onEdge }: { c: Canvas; step: WorkflowStep; onEdge: (id: string) => void }) {
   const t = useCopy();
+  const [view] = useRecordView();
+  const dev = view === "developer";
   const n = step.node;
   const band = c.bands.find((b) => b.steps.includes(step.id));
+  const purpose = dev ? purposeOf(step) : plainPurposeOf(step);
   return (
     <>
       <SectionTitle className="fg-h3 mb-1.5 mt-1">{titleOf(step)}</SectionTitle>
-      <p className="mb-3 text-14 text-muted">{purposeOf(step)}</p>
+      {purpose ? <p className="mb-3 text-14 text-muted">{purpose}</p> : null}
       {n?.wireframe?.svg ? <WireframeThumb attachment={n.wireframe.svg} title={titleOf(step)} /> : null}
       <Facts
         rows={[
@@ -193,22 +203,22 @@ function StepDetail({ c, step, onEdge }: { c: Canvas; step: WorkflowStep; onEdge
           [t("workflows.panel.trigger"), n?.trigger],
           [t("workflows.panel.validation"), n?.validation],
           [t("workflows.unit.state"), n?.variant],
-          [t("workflows.panel.event"), n?.event ? <span key="event" className="font-mono">{n.event}</span> : null],
-          [t("workflows.panel.route"), n?.route ? <span key="route" className="font-mono">{n.route}</span> : null],
+          [t("workflows.panel.event"), dev && n?.event ? <span key="event" className="font-mono">{n.event}</span> : null],
+          [t("workflows.panel.route"), dev && n?.route ? <span key="route" className="font-mono">{n.route}</span> : null],
           [t("workflows.panel.channel"), n?.channel],
           [t("workflows.panel.carries"), n?.payload?.join(", ")],
           [t("workflows.panel.values"), n?.values?.join(" · ")],
-          [t("workflows.panel.mapsTo"), n?.mapsTo],
-          [t("workflows.panel.doneOnce"), n?.idempotency],
+          [t("workflows.panel.mapsTo"), dev ? n?.mapsTo : null],
+          [t("workflows.panel.doneOnce"), dev ? n?.idempotency : null],
           [
             t("workflows.panel.linksTo"),
-            n?.refs?.length ? (
+            dev && n?.refs?.length ? (
               <span key="refs" className="font-mono">
                 {n.refs.map((r) => `${r.flow}/${r.step}`).join(", ")}
               </span>
             ) : null,
           ],
-          [t("workflows.panel.designId"), <span key="id" className="font-mono">{step.id}</span>],
+          [t("workflows.panel.designId"), dev ? <span key="id" className="font-mono">{step.id}</span> : null],
         ]}
       />
       {n?.conditions?.length ? (
@@ -236,19 +246,21 @@ function StepDetail({ c, step, onEdge }: { c: Canvas; step: WorkflowStep; onEdge
           <List items={n.permissions} />
         </Sec>
       ) : null}
-      {n?.inputs?.length ? (
+      {dev && n?.inputs?.length ? (
         <Sec title={t("workflows.panel.inputs")}>
           <List items={n.inputs} mono />
         </Sec>
       ) : null}
-      {n?.outputs?.length ? (
+      {dev && n?.outputs?.length ? (
         <Sec title={t("workflows.panel.outputs")}>
           <List items={n.outputs} mono />
         </Sec>
       ) : null}
-      <Sec title={t("workflows.panel.contract")}>
-        <p className="m-0 whitespace-pre-wrap text-13">{step.does}</p>
-      </Sec>
+      {dev ? (
+        <Sec title={t("workflows.panel.contract")}>
+          <p className="m-0 whitespace-pre-wrap text-13">{step.does}</p>
+        </Sec>
+      ) : null}
       <Links c={c} id={step.id} onEdge={onEdge} />
     </>
   );
@@ -334,7 +346,7 @@ export function CanvasDetail(p: PanelProps) {
           <TypeChip type={c.typeOf(step.id)} />
         </div>
         <SectionTitle className="fg-h3 mb-1.5 mt-1">{titleOf(step)}</SectionTitle>
-        <p className="mb-2.5 text-14 leading-relaxed-1-6">{purposeOf(step)}</p>
+        <WalkPurpose step={step} />
         {step.node?.owner ? (
           <p className="mb-2.5 text-14">
             <b>{step.node.owner}</b>

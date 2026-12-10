@@ -52,6 +52,7 @@ const PAGES = [
   { name: "session-run", path: "/projects/hop/agents/s-run", screen: named(SESSION_SCREENS, "Session · run report") },
   { name: "session-chat", path: "/projects/hop/agents/s-chat", screen: named(SESSION_SCREENS, "Session · chat") },
   { name: "workflow", path: "/projects/hop/workflows/onboarding", screen: named(RELEASE_SCREENS, "Workflow design") },
+  { name: "workflow-long", path: "/projects/hop/workflows/long", screen: named(RELEASE_SCREENS, "Workflow design · long") },
   { name: "contract", path: "/projects/hop/contracts/hop/orders", screen: named(CONTRACT_SCREENS, "Contract detail") },
 ] as const;
 
