@@ -30,10 +30,13 @@ describe("the top of a requirement page", () => {
     expect(strip.compareDocumentPosition(screen.getByTestId("requirement-tabs")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(strip).getByTestId("wait-banner")).toHaveTextContent("Waiting on you: accept r2");
     // the header's badge says Agreed: the bar draws its place and names it only on its segment
-    expect(within(strip).getByTestId("step-bar")).toHaveTextContent(/^Next: In delivery$/);
+    // the next step is the banner's act, said once (REQ-43 BC-5): the bar carries no caption
+    expect(within(strip).getByTestId("step-bar")).not.toHaveTextContent(/Next/);
     expect(within(strip).getByRole("listitem", { current: "step" })).toHaveAccessibleName("Agreed");
     // 1 of the 3 criteria core lists is passing (BC-1); BC-2 fails and BC-3 has no issue
-    expect(within(strip).getByTestId("progress-verified")).toHaveTextContent(/^1\/3$/);
+    // the count is the criteria filter's (REQ-43 BC-10): the ring is a mark with a name, and draws no figure
+    expect(within(strip).getByTestId("progress-verified")).toHaveAccessibleName("1/3");
+    expect(within(strip).getByTestId("progress-verified")).toHaveTextContent(/^$/);
     expect(within(strip).queryByTestId("progress-verdicts")).toBeNull();
   });
 
@@ -129,7 +132,7 @@ describe("the top of a requirement page", () => {
     render(<RequirementProgress standing={deferred} slug="hop" inset="px-4" />);
     expect(screen.queryByTestId("step-bar")).toBeNull();
     expect(screen.getByTestId("step-off-line")).toHaveTextContent(/^Next: Agreed$/);
-    expect(screen.getByTestId("progress-verified")).toHaveTextContent("1/3");
+    expect(screen.getByTestId("progress-verified")).toHaveAccessibleName("1/3");
   });
 
   it("is the peek's top too, in place of the banner it carried alone, over a rail that repeats none of it", () => {
@@ -146,9 +149,10 @@ describe("the verified count", () => {
   it("counts passing criteria only: stale, not judged, failing and gap are not verified", () => {
     core();
     page("overview", mixed);
-    expect(within(screen.getByTestId("requirement-progress")).getByTestId("progress-verified")).toHaveTextContent(/^1\/5$/);
-    // said once: the criteria view does not count it again (REQ-43 BC-5)
-    expect(screen.getAllByText("1/5")).toHaveLength(1);
+    expect(within(screen.getByTestId("requirement-progress")).getByTestId("progress-verified")).toHaveAccessibleName("1/5");
+    // said once, by the criteria filter's Passing pill, never also as a figure beside the ring (REQ-43 BC-5, BC-10)
+    expect(screen.queryAllByText("1/5")).toHaveLength(0);
+    expect(within(screen.getByTestId("criteria-filter")).getByRole("button", { name: /Passing/ })).toHaveTextContent("1");
   });
 });
 

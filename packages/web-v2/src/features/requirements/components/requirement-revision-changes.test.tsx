@@ -48,7 +48,7 @@ describe("a revision's changes on the Revisions view", () => {
     await userEvent.setup().click(within(screen.getByTestId("open-revision-diff")).getByRole("button"));
     const kind = await screen.findByTestId("revision-diff-kind");
     expect(kind).toHaveTextContent("What this requirement is");
-    expect(within(kind).getByText("Not named yet").tagName).toBe("DEL");
+    expect(within(kind).getByText("Not named").tagName).toBe("DEL");
     expect(within(kind).getByText("Rule").tagName).toBe("INS");
   });
 

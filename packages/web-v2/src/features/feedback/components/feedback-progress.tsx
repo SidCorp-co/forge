@@ -1,7 +1,7 @@
 // One feedback item's progress, as its reader asks it (the owner's rule for feedback): is work on it
 // running, which issues carry it and how far each has got, and when it is done. Every part is core's
 // (`GET …/forecast/feedback/:fb`, `core forecast/feedback-progress.ts`) and this only says it. The
-// Estimate row stands only where there is one, a date or the release that shipped it: why core gives
+// Estimate row stands only where there is one, a date: why core gives
 // no date is its own working, not the reader's, and the row is dropped rather than say it (ISS-903);
 // the three that are state — snoozed until when, fixed work waiting on a release cut, and shipped work
 // still owed its judgement — are the Work row's one status line.
@@ -17,7 +17,6 @@ import { useCopy, useTimeFormat } from "@/lib/i18n/interface-language";
 import type { ProductCopyKey } from "@/lib/i18n/product-copy";
 import { feedbackHref } from "@/lib/routes/feedback";
 import { issueHref } from "@/lib/routes/issues";
-import { releaseHref } from "@/lib/routes/releases";
 import { requirementHref } from "@/lib/routes/requirements";
 
 const STATE: Record<FeedbackWorkState, { key: ProductCopyKey; tone: LegendTone }> = {
@@ -114,37 +113,15 @@ function Carriers({ work, slug }: { work: FeedbackWork; slug: string }) {
   );
 }
 
-/** Whether the item has an estimate to show: a date core forecast, or the release that shipped it. */
+/** Whether the item has an estimate to show: a date core forecast. What shipped it is the answer line's, said once (REQ-43 BC-5). */
 function hasEstimate(p: Progress, clock: EtaClock): boolean {
-  return p.estimate.kind === "shipped" || (p.estimate.kind === "dated" && etaOfFeedback(p.forecast, clock) !== null);
+  return p.estimate.kind === "dated" && etaOfFeedback(p.forecast, clock) !== null;
 }
 
-function Estimate({ p, slug, clock }: { p: Progress; slug: string; clock: EtaClock }) {
-  const t = useCopy();
-  const time = useTimeFormat();
-  const e = p.estimate;
-  if (e.kind === "dated") {
-    const eta = etaOfFeedback(p.forecast, clock);
-    return eta ? <EtaInline eta={eta} clock={clock} /> : null;
-  }
-  if (e.kind === "shipped") {
-    return (
-      <span className="fg-body-sm" data-testid="feedback-progress-shipped">
-        {e.version ? (
-          <>
-            {t("feedback.progress.shippedIn")}{" "}
-            <Link href={releaseHref(slug, e.version)} className="font-mono text-link hover:underline">
-              {e.version}
-            </Link>
-          </>
-        ) : (
-          t("feedback.progress.state.shipped")
-        )}
-        {e.at ? <span className="text-muted"> · {time.date(e.at)}</span> : null}
-      </span>
-    );
-  }
-  return null;
+function Estimate({ p, clock }: { p: Progress; clock: EtaClock }) {
+  if (p.estimate.kind !== "dated") return null;
+  const eta = etaOfFeedback(p.forecast, clock);
+  return eta ? <EtaInline eta={eta} clock={clock} /> : null;
 }
 
 /** The item's progress block: work, what carries it, and its estimate where it has one. */
@@ -171,7 +148,7 @@ export function FeedbackProgress({ projectId, slug, fbKey, className }: { projec
           <Carriers work={q.data.work} slug={slug} />
           {hasEstimate(q.data, clock) ? (
             <Property label={t("feedback.progress.estimate")} testId="feedback-progress-estimate">
-              <Estimate p={q.data} slug={slug} clock={clock} />
+              <Estimate p={q.data} clock={clock} />
             </Property>
           ) : null}
         </PropertyList>

@@ -21,6 +21,7 @@ import {
   DetailMobileTitle,
   DetailPane,
   FactsRail,
+  RecordViewSwitch,
   StatusBadge,
   useRecordView,
   useRecordViewCommands,
@@ -158,12 +159,15 @@ export function RequirementPage({
           <article className="min-h-full bg-app" data-testid="requirement-detail" data-key={d.key}>
             {/* the key is the title's tooltip, never text before it (ISS-903) */}
             <DetailMobileTitle title={<span title={d.key}>{d.title}</span>} badge={<StatusBadge family="requirement" value={s.state} />} />
-            <RequirementStandingHead projectId={projectId} reqKey={reqKey} standing={s} slug={slug} inset="px-8 max-md:px-4" />
+            <RequirementStandingHead projectId={projectId} reqKey={reqKey} standing={s} slug={slug} inset="px-8 max-md:px-4" developer={developer} />
             <RequirementPicture d={d} projectId={projectId} slug={slug} inset="px-8 max-md:px-4" />
             <div className="flex items-end justify-between gap-3 pr-8 pt-3 max-md:flex-col-reverse max-md:items-end max-md:gap-0 max-md:pr-4" data-testid="requirement-tabs-bar">
               <div className="min-w-0 flex-1 max-md:w-full max-md:flex-none">
                 <RequirementTabs tabs={tabs} value={shownTab} onTab={onTab} />
               </div>
+              <span className="flex flex-none items-center gap-2 pb-1">
+                <RecordViewSwitch view={view} onView={onView} />
+              </span>
               <DetailDrawer label={t("common.properties")} testId="requirement-properties">
                 <FactsRail testId="relations-rail">
                   <RequirementProperties

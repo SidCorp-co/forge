@@ -104,7 +104,9 @@ describe("the release page in the report shape (ISS-1001)", () => {
     expect(bars).toHaveLength(1);
     expect(bars[0]).toHaveAttribute("data-proven", "2");
     expect(bars[0]).toHaveAttribute("data-total", "3");
-    expect(bars[0]).toHaveTextContent("2/3 criteria · on production");
+    // a mark, not a figure: the one count is the attention line's "n of m criteria not proven" (REQ-43 BC-5, BC-10)
+    expect(bars[0]).not.toHaveTextContent(/\d\/\d/);
+    expect(bars[0]).toHaveTextContent("on production");
     // no second count beside it, in the words either retired source used
     expect(document.body).not.toHaveTextContent(/checks met|criteria proven/);
   });

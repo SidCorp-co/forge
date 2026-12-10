@@ -42,7 +42,7 @@ describe("similar feedback on an item's page", () => {
   });
 
   it.each([
-    ["not_embedded", "Not compared yet"],
+    ["not_embedded", "Not compared"],
     ["provider_not_configured", "Provider not set up"],
     ["failed", "Not compared: the embedding provider failed"],
     ["withheld_by_policy", "Withheld by policy"],

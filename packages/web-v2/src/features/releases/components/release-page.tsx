@@ -190,7 +190,7 @@ export function ReleasePage({ projectId, slug, version }: { projectId: string; s
           <div className="grid max-w-4xl gap-6 px-8 py-5 max-md:px-4" data-testid="release-detail" data-key={r.key}>
             <div className="grid gap-2">
               <ReleaseSteps r={r} />
-              <ReleaseProofBar proof={releaseProofOf(r.verified)} />
+              <ReleaseProofBar proof={releaseProofOf(r.verified)} figure={false} />
               <NextStep r={r} />
               <ReleaseSites r={r} />
               <ReleaseHeld r={r} />

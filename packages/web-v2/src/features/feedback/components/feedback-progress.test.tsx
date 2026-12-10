@@ -84,12 +84,12 @@ describe("the feedback item's progress block", () => {
     if (estimate === "release_waits") expect(within(work).getByRole("link", { name: "0.4.0" }).getAttribute("href")).toBe("/projects/hop/releases/0.4.0");
   });
 
-  it("shipped work names its release instead of an estimate", async () => {
+  // REQ-43 BC-5: the answer line says what shipped it, once; the progress block draws no second "Shipped in"
+  it("shipped work draws no Estimate row naming its release: the answer line says it", async () => {
     await shown(CASE("FB-16"));
-    const shipped = screen.getByTestId("feedback-progress-shipped");
-    expect(shipped.textContent).toContain("Shipped in 0.3.0");
-    expect(within(shipped).getByRole("link", { name: "0.3.0" }).getAttribute("href")).toBe("/projects/hop/releases/0.3.0");
-    expect(within(shipped).queryByTestId("feedback-progress-owes")).toBeNull();
+    expect(screen.queryByTestId("feedback-progress-shipped")).toBeNull();
+    expect(screen.queryByTestId("feedback-progress-estimate")).toBeNull();
+    expect(document.body.textContent).not.toContain("Shipped in");
   });
 
   // ISS-1103: a planned item whose carrier shipped reads shipped and that judgement is owed, never shipped alone;
@@ -100,8 +100,7 @@ describe("the feedback item's progress block", () => {
     const work = screen.getByTestId("feedback-progress-work");
     expect(work.textContent).toContain("Shipped");
     expect(within(work).getByTestId("feedback-progress-owes").textContent).toBe("Awaiting judgement");
-    const shipped = screen.getByTestId("feedback-progress-shipped");
-    expect(shipped.textContent).toContain("Shipped in 0.3.0");
+    expect(screen.queryByTestId("feedback-progress-shipped")).toBeNull();
     expect(screen.getAllByTestId("feedback-progress-owes")).toHaveLength(1);
   });
 

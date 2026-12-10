@@ -8,14 +8,15 @@ import { useCopy } from "@/lib/i18n/interface-language";
 import { cn } from "@/lib/utils/cn";
 import type { ReleaseProof } from "../proof";
 
-export function ReleaseProofBar({ proof, issues, className }: { proof: ReleaseProof | null; issues?: number; className?: string }) {
+/** `figure` false draws the bar as a mark and leaves its count to the one line that says it (REQ-43 BC-5, BC-10): the release page's "n of m criteria not proven". */
+export function ReleaseProofBar({ proof, issues, className, figure = true }: { proof: ReleaseProof | null; issues?: number; className?: string; figure?: boolean }) {
   const t = useCopy();
   const parts = [
-    ...(proof ? [t("releases.proof.of", { proven: proof.proven, total: proof.total })] : []),
+    ...(proof && figure ? [t("releases.proof.of", { proven: proof.proven, total: proof.total })] : []),
     ...(proof?.on ? [t("releases.proof.on", { env: proof.on })] : []),
     ...(issues === undefined ? [] : [t("releases.issuesCount", { n: issues })]),
   ];
-  if (parts.length === 0) return null;
+  if (parts.length === 0 && !proof) return null;
   return (
     <span className={cn("flex flex-wrap items-center gap-x-2.5 gap-y-1", className)} data-testid="release-proof" data-proven={proof?.proven} data-total={proof?.total}>
       {proof ? (
@@ -23,7 +24,7 @@ export function ReleaseProofBar({ proof, issues, className }: { proof: ReleasePr
           <ProgressBar value={(proof.proven / proof.total) * 100} tone={proof.proven === proof.total ? "green" : "accent"} className="h-1.5" />
         </span>
       ) : null}
-      <span className="text-12-5 text-muted tabular-nums">{parts.join(" · ")}</span>
+      {parts.length > 0 ? <span className="text-12-5 text-muted tabular-nums">{parts.join(" · ")}</span> : null}
     </span>
   );
 }

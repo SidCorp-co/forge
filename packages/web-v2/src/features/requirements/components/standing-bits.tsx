@@ -82,7 +82,6 @@ function Stepper({ state, next }: { state: RequirementState; next: RequirementSt
         state: i < at || (i === at && s === "accepted") ? "done" : i === at ? "now" : "next",
         tone: s === "delivered" ? "you" : "run",
       }))}
-      caption={next ? t("requirements.step.next", { state: label("requirementState", next) }) : undefined}
       named={false}
     />
   );
@@ -173,10 +172,9 @@ export function RequirementProgress({ standing, slug, inset }: { standing: Requi
             </div>
           ) : null}
           {n > 0 ? (
-            <div className="flex items-center gap-2" data-testid="progress-verified">
-              {/* criteria proven, drawn: the ring is the share, the words its count (REQ-43 r3 BC-17) */}
+            <div className="flex items-center gap-2" data-testid="progress-verified" role="img" aria-label={t("requirements.verified", { a: k, b: n })}>
+              {/* criteria proven, drawn: the ring is the share; the count is the criteria filter's, never said twice (REQ-43 BC-5, BC-10) */}
               <Ring share={k / n} size={28} />
-              <span className="text-13 font-semibold text-fg">{t("requirements.verified", { a: k, b: n })}</span>
             </div>
           ) : null}
         </div>
@@ -192,13 +190,14 @@ export const agreedTitle = (t: Copy, at: string, name: string | null) =>
 /** The diff's inserted and deleted text, in the legend's ready and came-back colours. */
 export const diffColours = { ins: LEGEND.ready, del: LEGEND.err };
 
-/** A requirement page's head: its progress, then the steward's current note under it (REQ-48 BC-7). */
-export function RequirementStandingHead({ projectId, reqKey, standing, slug, inset }: { projectId: string; reqKey: string; standing: RequirementStanding; slug: string; inset: string }) {
+/** A requirement page's head: its progress, then, in the Developer view, the steward's current note under it (REQ-48 BC-7). */
+export function RequirementStandingHead({ projectId, reqKey, standing, slug, inset, developer = false }: { projectId: string; reqKey: string; standing: RequirementStanding; slug: string; inset: string; developer?: boolean }) {
   const note = useStewardNote(projectId, "requirement", reqKey);
   return (
     <>
       <RequirementProgress standing={standing} slug={slug} inset={inset} />
-      <StewardNoteLines note={note} slug={slug} className={inset} />
+      {/* the steward's note is the agent's narration, the Developer view's; the strip above already says whose turn it is (REQ-43 BC-5, BC-7) */}
+      {developer ? <StewardNoteLines note={note} slug={slug} className={inset} /> : null}
     </>
   );
 }
