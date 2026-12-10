@@ -72,9 +72,7 @@ describe('Issues > Stuck names the refusal the admissible list withholds a row b
     );
     const none = deriveIssueStanding({ ...input('open', gap), admins: [] }).waitingOn;
     expect(none).toMatchObject({ who: 'Nobody' });
-    expect(none.act).toBe(
-      'declare the policy: nobody holds project.admin; grant it in Settings',
-    );
+    expect(none.act).toBe('declare the policy: nobody holds project.admin; grant it in Settings');
   });
 
   it('an open issue nothing withholds stays queued for a master', () => {

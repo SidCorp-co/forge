@@ -4,9 +4,7 @@
 // writer to `issues.status` and it is `issues/apply-transition.ts`. Nothing here
 // moves an issue; it refuses or voids alongside the move that does (ISS-1257).
 
-import {
-  ISSUE_TERMINAL_STATUSES,
-} from '@forge/contracts/issue-machine';
+import { ISSUE_TERMINAL_STATUSES } from '@forge/contracts/issue-machine';
 import { ISSUE_STATUS_LABELS } from '@forge/contracts/issue-vocabulary';
 import { QUESTION_MACHINE } from '@forge/contracts/question-machine';
 import { and, eq, inArray, or, type SQL, type SQLWrapper, sql } from 'drizzle-orm';

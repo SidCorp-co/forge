@@ -105,9 +105,7 @@ describe('a requirement route resolves only once what delivers it shipped (ISS-1
     const s = standingOf('planned', { ...REQ_25, owed: ['ISS-245', 'ISS-246'] });
     expect(s.chip).toBe('planned');
     expect(s.waitingOn).toMatchObject({ kind: 'issue', who: 'ISS-245 and ISS-246', act: 'ship' });
-    expect(s.waitingOn.rule).toBe(
-      'planned: REQ-25 stands accepted; ISS-245 and ISS-246 carry it',
-    );
+    expect(s.waitingOn.rule).toBe('planned: REQ-25 stands accepted; ISS-245 and ISS-246 carry it');
   });
 
   it('names the release its issues wait at, as an issue route names it', () => {

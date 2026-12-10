@@ -68,9 +68,7 @@ describe("gitlab healthcheck: another service's hook", () => {
     gitlab([{ url: FOREIGN, push_events: true }]);
     const result = await adapter.healthcheck(ctx);
     expect(result.status).toBe('degraded');
-    expect(result.message).toBe(
-      `GitLab has no webhook calling ${OURS}`,
-    );
+    expect(result.message).toBe(`GitLab has no webhook calling ${OURS}`);
     expect(observed()).toMatchObject({ url: null, active: null });
     expect(said(result)).not.toContain(SECRET);
     expect(said(result)).not.toContain('forge.laravel.com');

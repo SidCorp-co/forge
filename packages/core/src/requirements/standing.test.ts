@@ -418,9 +418,7 @@ describe('a requirement whose every issue shipped and whose criteria are unprove
       liveBuild,
     });
     expect(s.state).toBe('delivered');
-    expect(s.waitingOn.act).toMatch(
-      /^check “rule 1” and 2 more against the matrix; /,
-    );
+    expect(s.waitingOn.act).toMatch(/^check “rule 1” and 2 more against the matrix; /);
   });
 
   // owner 2026-11-08 (D1, ISS-616): where no person gate asks them, the moves and the accept are made

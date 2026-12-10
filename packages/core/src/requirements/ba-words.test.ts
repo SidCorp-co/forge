@@ -219,9 +219,7 @@ describe('the release gate speaks in plain words', () => {
     );
     expect(v?.sentence).toContain('63 issues are waiting');
     expect(v?.sentence).toContain('at most 50');
-    expect(v?.owner.effect).toBe(
-      'Cuts the oldest 50; the other 13 wait',
-    );
+    expect(v?.owner.effect).toBe('Cuts the oldest 50; the other 13 wait');
   });
 
   it('carries that effect onto the line a release waits on', () => {
@@ -251,9 +249,7 @@ describe('the release gate speaks in plain words', () => {
       ],
       inFlight: null,
     } as never);
-    expect(turn.waitingOn.effect).toBe(
-      'Cuts the oldest 50; the others wait',
-    );
+    expect(turn.waitingOn.effect).toBe('Cuts the oldest 50; the others wait');
     expect(turn.waitingOn.says.effect?.key).toBe('releases.effect.split');
   });
 });

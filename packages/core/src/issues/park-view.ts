@@ -29,8 +29,7 @@ import { announcesAMove } from './transition-reason.js';
 /** A park is set down from a working status and returned to one; a side status never is one. */
 const SIDE_STATUSES: readonly string[] = PARK_STATUSES;
 
-const LEFT_UNKNOWN =
-  'Resume status not kept; name it with Move';
+const LEFT_UNKNOWN = 'Resume status not kept; name it with Move';
 
 interface ParkMove {
   to: string;
