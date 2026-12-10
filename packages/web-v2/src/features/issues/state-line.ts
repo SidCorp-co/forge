@@ -23,14 +23,15 @@ export function readsReadyToReview(status: IssueStanding["state"], design: boole
   return design && status === "awaiting_release";
 }
 
-export function stateLineKey(standing: Pick<IssueStanding, "state" | "attentionGroup" | "waitingOn">, design: boolean, hasFiles: boolean): ProductCopyKey {
+export function stateLineKey(standing: Pick<IssueStanding, "state" | "attentionGroup" | "waitingOn">, design: boolean, hasFiles: boolean, failing = false): ProductCopyKey {
   const { state, attentionGroup: group, waitingOn } = standing;
   if (group === "done" || state === "closed" || state === "dropped") return "issues.stateLine.done";
   if (waitingOn.kind === "person" || waitingOn.kind === "answer") return "issues.stateLine.answer";
   if (group === "stuck") return "issues.stateLine.stuck";
   if (state === "awaiting_release") {
     if (design) return hasFiles ? "issues.stateLine.reviewFiles" : "issues.stateLine.review";
-    return "issues.stateLine.built";
+    // a build whose latest verdicts fail is never read as waiting for release alone
+    return failing ? "issues.stateLine.builtFailing" : "issues.stateLine.built";
   }
   if (group === "paused" || state === "draft" || state === "on_hold") return "issues.stateLine.paused";
   if (group === "queued" || state === "open" || state === "approved" || state === "reopen") return "issues.stateLine.queued";

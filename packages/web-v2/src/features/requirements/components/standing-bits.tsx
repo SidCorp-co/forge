@@ -17,7 +17,7 @@ import {
   type RequirementWaitingKind,
   type RequirementWaitingOn,
 } from "@forge/contracts/requirements";
-import { type BannerTone, LEGEND, Ring, StepBar, statusReading, WaitBanner } from "@/design";
+import { type BannerTone, LEGEND, StepBar, statusReading, WaitBanner } from "@/design";
 import { StewardNoteLines, useStewardNote } from "@/features/standing";
 import { useCopy, useInterfaceLanguage, useLabel } from "@/lib/i18n/interface-language";
 import type { Copy, ProductCopyKey } from "@/lib/i18n/product-copy";
@@ -44,6 +44,19 @@ export function VerdictDot({ verdict }: { verdict: BcVerdict }) {
       data-verdict={verdict}
     >
       {r.glyph}
+    </span>
+  );
+}
+
+/** One small cell per criterion, in the colour of its verdict: the proof drawn as marks, with no figure and nothing that turns. */
+function VerdictCells({ coverage }: { coverage: RequirementStanding["coverage"] }) {
+  const language = useInterfaceLanguage();
+  return (
+    <span className="flex flex-wrap items-center gap-0.5" data-testid="verdict-cells" aria-hidden>
+      {coverage.map((c) => {
+        const r = statusReading("bcVerdict", c.verdict, language);
+        return <span key={c.code} className="h-2 w-3 rounded-sm" style={{ background: LEGEND[r.tone].dot }} title={r.label} data-verdict={c.verdict} />;
+      })}
     </span>
   );
 }
@@ -173,8 +186,8 @@ export function RequirementProgress({ standing, slug, inset }: { standing: Requi
           ) : null}
           {n > 0 ? (
             <div className="flex items-center gap-2" data-testid="progress-verified" role="img" aria-label={t("requirements.verified", { a: k, b: n })}>
-              {/* criteria proven, drawn: the ring is the share; the count is the criteria filter's, never said twice (REQ-43 BC-5, BC-10) */}
-              <Ring share={k / n} size={28} />
+              {/* criteria proven, drawn as one cell per criterion in its verdict's colour: a mark, never a ring that reads as a spinner; the count is the criteria filter's, never said twice (REQ-43 BC-5, BC-10) */}
+              <VerdictCells coverage={standing.coverage} />
             </div>
           ) : null}
         </div>

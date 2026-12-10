@@ -349,6 +349,7 @@ export function QuestionView({
 }: QuestionViewProps) {
   const t = useCopy();
   const language = useInterfaceLanguage();
+  const [view] = useRecordView();
   const current = currentRoundOf(question);
   const askedOption = question.options.find((o) => o.id === question.recommendedOptionId)?.id;
   const suggested = suggestedAnswerOf(question, current);
@@ -397,6 +398,8 @@ export function QuestionView({
         </>
       }
     >
+      {view === "person" && !answerable ? null : (
+      <>
         {earlier.length > 0 && (
           <div className="space-y-2">
             {earlier.map((step) => (
@@ -467,6 +470,8 @@ export function QuestionView({
             {resume}
           </p>
         )}
+      </>
+      )}
     </Section>
   );
 }

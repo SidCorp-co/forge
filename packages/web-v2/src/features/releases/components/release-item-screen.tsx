@@ -5,7 +5,7 @@ import { useRelease } from "../hooks";
 import type { ReleaseDetail } from "../types";
 import { RELEASES_LIST, releasesListHref } from "@/lib/routes/releases";
 import { ReleaseActions } from "./release-actions";
-import { ReleaseTitle } from "./release-bits";
+import { ReleaseVersion } from "./release-bits";
 import { heldBadgeOf } from "./release-held";
 import { ReleasePage } from "./release-page";
 
@@ -22,14 +22,15 @@ export function ReleaseItemScreen({ projectId, slug, version }: { projectId: str
   const r = q.data?.release;
   return (
     <div className="min-h-full bg-app" data-testid="release-item-screen">
+      {/* the page's card names the release, so the header names its version alone (REQ-43 BC-5) */}
       <DetailHeader
         back={{ href: back, label: t("releases.title") }}
-        title={r ? <ReleaseTitle r={r} /> : t("releases.releaseVersion", { version })}
+        title={r ? <ReleaseVersion version={r.version} /> : t("releases.releaseVersion", { version })}
         badge={r ? <ReleaseBadge r={r} /> : null}
         action={r ? <ReleaseActions projectId={projectId} r={r} /> : null}
       />
       {/* below the wide column the bar's acts leave the title no room: the page heads itself */}
-      {r ? <DetailMobileTitle title={<ReleaseTitle r={r} />} badge={<ReleaseBadge r={r} />} /> : null}
+      {r ? <DetailMobileTitle title={<ReleaseVersion version={r.version} />} badge={<ReleaseBadge r={r} />} /> : null}
       <ReleasePage projectId={projectId} slug={slug} version={version} />
     </div>
   );

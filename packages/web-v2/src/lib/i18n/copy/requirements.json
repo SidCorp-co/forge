@@ -47,7 +47,6 @@
     "requirements.filter.anyArea": "Any area",
     "requirements.line.draft": "Draft",
     "requirements.line.acceptedByDecision": "Accepted by decision",
-    "requirements.line.failing": "{n} ✕",
     "requirements.col.name": "Requirement",
     "requirements.col.passing": "Passing",
     "requirements.col.waits": "Waits on",

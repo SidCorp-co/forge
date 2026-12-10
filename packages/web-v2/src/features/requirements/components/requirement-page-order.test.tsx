@@ -77,11 +77,11 @@ describe("a requirement page, top to bottom", () => {
   // ISS-1109 (FB-567): the labels it leaves out are named once, on one "Not stated" line, never a row each
   // REQ-43 r3 BC-17 (owner, 2026-11-10): the page opens on its progress drawn, and its long text sits
   // behind one side drawer, never expanded in place on the page
-  it("draws its criteria proven as a ring, and keeps its whole goal behind the Full text drawer", async () => {
+  it("draws its criteria proven as one cell each, and keeps its whole goal behind the Full text drawer", async () => {
     core("viewer");
     page(detail({ kind: "process", spec, writtenLang: "en" }, { workflows: [CHECKOUT_LINK], traces: [PAY] }));
     const overview = await screen.findByTestId("view-overview");
-    expect(within(screen.getByTestId("progress-verified")).getByTestId("ring")).toBeInTheDocument();
+    expect(within(screen.getByTestId("progress-verified")).getByTestId("verdict-cells")).toBeInTheDocument();
     expect(overview.textContent).not.toContain("Roadmap: Now");
     expect(screen.queryByTestId("goal-full")).toBeNull();
     fireEvent.click(within(overview).getByTestId("requirement-text"));

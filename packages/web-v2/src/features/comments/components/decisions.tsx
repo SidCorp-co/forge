@@ -1,7 +1,7 @@
 
 import type { DecisionMaker } from "@forge/contracts/comments";
 import { type ReactNode, useState } from "react";
-import { ActorChip, BodyView, Button, Input, Textarea } from "@/design";
+import { ActorChip, BodyView, Button, Input, Textarea, useRecordView } from "@/design";
 import { QueryBoundary } from "@/lib/api/query-boundary";
 import { RefusalLine } from "@/lib/api/refusal-line";
 import { useCopy, useTimeFormat } from "@/lib/i18n/interface-language";
@@ -136,22 +136,27 @@ export function DecisionComposer({ projectId, scope, targetRef }: { projectId: s
 export function Decisions({ projectId, scope, targetRef }: { projectId: string; scope: DecisionReadScope; targetRef: string }) {
   const q = useEntityDecisions(projectId, scope, targetRef);
   const t = useCopy();
+  const [view] = useRecordView();
   return (
     <QueryBoundary query={q} loadingLabel={t("common.decisions.loading")} height="inline">
-      {(data) => (
+      {(data) => {
+        // what an agent decided and why is written in codes, paths and shas: the Developer view's (REQ-43 BC-7)
+        const shown = view === "developer" ? data.comments : data.comments.filter((c) => c.author.agency !== "agent");
+        return (
         <div className="grid gap-4" data-testid="decisions-panel">
-          {data.comments.length ? (
+          {shown.length ? (
             <ul className="grid">
-              {[...data.comments].reverse().map((c) => (
+              {[...shown].reverse().map((c) => (
                 <Decision key={c.id} c={c} />
               ))}
             </ul>
-          ) : (
+          ) : scope === "issue" ? null : (
             <p className="text-13 text-subtle">{t("common.decisions.none")}</p>
           )}
           {scope === "issue" ? null : <DecisionComposer projectId={projectId} scope={scope} targetRef={targetRef} />}
         </div>
-      )}
+        );
+      }}
     </QueryBoundary>
   );
 }

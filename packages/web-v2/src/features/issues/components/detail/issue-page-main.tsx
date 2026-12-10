@@ -12,6 +12,7 @@ import { settingsHref } from "@/features/project-settings";
 import { IssueQuestions } from "@/features/questions";
 import type { useActivity, useAttachments, useComments } from "../../detail-hooks";
 import type { useIssueStandingOf, useProjectMembers } from "../../hooks";
+import { criterionRowStanding, useCriteria } from "../../criteria";
 import { isDesignItem } from "../../state-line";
 import type { IssueDetail } from "../../types";
 import { AwaitingReleaseBanner } from "../awaiting-release-banner";
@@ -55,6 +56,8 @@ export function IssuePageMain(props: {
   const note = useStewardNote(projectId, "issue", issue.displayId);
   const files = props.attachmentsQ.data ?? [];
   const design = isDesignItem(issue);
+  const criteria = useCriteria(issue.id, projectId).data?.criteria;
+  const failing = (criteria ?? []).some((c) => criterionRowStanding(c.latest) === "fail");
   // a question the issue waits on is answered in Needs you, on the item it serves (REQ-68 BC-4, BC-9);
   // only the developer's view draws it here, as the record it is
   const panels = (
@@ -79,10 +82,10 @@ export function IssuePageMain(props: {
               <RecordViewSwitch view={view} onView={props.onView} />
             </div>
             <div data-highlight="waiting question">
-              {standing ? <IssueStateHead standing={standing} forecast={forecast} panels={panels} developer={developer} design={design} hasFiles={files.length > 0} /> : panels}
+              {standing ? <IssueStateHead standing={standing} forecast={forecast} panels={panels} developer={developer} design={design} hasFiles={files.length > 0} failing={failing} /> : panels}
             </div>
             {/* a stuck issue says why (REQ-48 BC-5); the steward's note on it is the agent's narration, drawn in the developer's view only (ISS-1569) */}
-            {standing ? <IssueStuckBanner standing={standing} developer={developer} className="mt-3 rounded-md" /> : null}
+            {standing && developer ? <IssueStuckBanner standing={standing} developer={developer} className="mt-3 rounded-md" /> : null}
             {developer ? <StewardNoteLines note={note} slug={slug} /> : null}
             {developer && blocker ? (
               <div className="mt-3">

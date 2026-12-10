@@ -139,12 +139,15 @@ export function FeedbackProgress({ projectId, slug, fbKey, className }: { projec
         </p>
       ) : (
         <PropertyList>
-          <Property label={t("feedback.progress.work")} testId="feedback-progress-work">
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <WorkState work={q.data.work} />
-              <WorkLine p={q.data} slug={slug} clock={clock} />
-            </span>
-          </Property>
+          {/* shipped work with nothing owed is the answer line's "Shipped in …", said once (REQ-43 BC-5) */}
+          {q.data.work.state === "shipped" && q.data.forecast.owes !== "judgement" ? null : (
+            <Property label={t("feedback.progress.work")} testId="feedback-progress-work">
+              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                <WorkState work={q.data.work} />
+                <WorkLine p={q.data} slug={slug} clock={clock} />
+              </span>
+            </Property>
+          )}
           <Carriers work={q.data.work} slug={slug} />
           {hasEstimate(q.data, clock) ? (
             <Property label={t("feedback.progress.estimate")} testId="feedback-progress-estimate">

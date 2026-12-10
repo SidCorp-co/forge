@@ -51,10 +51,10 @@ const row = (entry: MemoryEntry, acts = { onVerify: vi.fn(), onCorrect: vi.fn(),
 describe("a memory on the record it names", () => {
   it("says it needs a check because nobody checked it in three days", () => {
     row(BASE);
-    expect(screen.getByTestId("memory-needs-check").textContent).toBe("Needs a check: nobody has checked it in 3 days");
+    expect(screen.getByTestId("memory-needs-check").textContent).toBe("Check due: 3 days unchecked");
   });
 
-  it("names the cited records that changed since it was last written or checked", () => {
+  it("names the cited records that changed since last check", () => {
     const changed: MemoryEntry = {
       ...BASE,
       cites: [
@@ -71,7 +71,7 @@ describe("a memory on the record it names", () => {
       ],
     };
     row(changed);
-    expect(screen.getByTestId("memory-needs-check").textContent).toBe("Needs a check: ISS-4, epod ISS-7 changed since it was last written or checked");
+    expect(screen.getByTestId("memory-needs-check").textContent).toBe("Check due: ISS-4, epod ISS-7 changed since last check");
   });
 
   it("says nothing of a check on a memory that holds", () => {

@@ -139,12 +139,12 @@ export function IssueStuckBanner({ standing, developer = false, className }: { s
   const stuck = standing.attentionGroup === "stuck" ? standing.times.stuck : null;
   if (!stuck) return null;
   const w = saidView(standing.waitingOn, language);
+  // whom it waits on and for what is the page's Now line, said once (REQ-43 BC-5)
   return (
     <WaitBanner
       tone="blocked"
       head={t("issues.banner.stuck")}
       body={t(stuckStateKey(standing))}
-      effect={[w.who, w.act].filter(Boolean).join(" · ")}
       rule={developer ? w.rule : undefined}
       className={className}
       testId="issue-stuck-banner"

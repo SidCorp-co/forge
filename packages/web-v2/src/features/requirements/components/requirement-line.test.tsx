@@ -69,8 +69,8 @@ describe("a requirement row in the one vocabulary", () => {
   it("reads Passing from the coverage the record reads, not from a count beside it", () => {
     const codes = ["BC-1", "BC-2", "BC-3", "BC-4", "BC-5", "BC-6", "BC-7"];
     line(row({ attentionGroup: "waiting", facts: { criteria: 7, passing: 0, judged: 0 }, coverage: codes.map(passing) } as never));
-    expect(screen.getByTestId("req-passing")).toHaveTextContent("7/7");
-    expect(screen.getByTestId("req-passing")).not.toHaveTextContent("0/7");
+    expect(screen.getByTestId("req-passing")).toHaveAccessibleName("7/7");
+    expect(screen.getByTestId("req-passing")).not.toHaveAccessibleName("0/7");
   });
 
   it("draws no stage word beside the name: not Agreed, and no Your check on a wait the viewer does not owe", () => {

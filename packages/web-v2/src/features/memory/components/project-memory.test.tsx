@@ -53,7 +53,7 @@ describe("the Dashboard's Memory section", () => {
     expect(calls[0]?.path).not.toContain("cites=");
     expect(row).toHaveTextContent("Written by Dana");
     expect(within(row).getByTestId("memory-checked")).toHaveTextContent("Never checked");
-    expect(within(row).getByTestId("memory-needs-check")).toHaveTextContent("nobody has checked it");
+    expect(within(row).getByTestId("memory-needs-check")).toHaveTextContent("days unchecked");
     expect(screen.getByRole("heading", { name: "Memory" })).toBeInTheDocument();
     await user.click(within(row).getByRole("button", { name: "Not true anymore" }));
     await user.click(within(row).getByRole("button", { name: "Retire" }));

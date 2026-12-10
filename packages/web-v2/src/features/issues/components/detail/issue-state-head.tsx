@@ -14,7 +14,7 @@ import { useEtaClock } from "@/lib/i18n/eta-clock";
 import { useCopy, useInterfaceLanguage } from "@/lib/i18n/interface-language";
 import { saidView } from "@/lib/i18n/said";
 import { stateLineKey } from "../../state-line";
-import { IssueSteps } from "../issue-standing-bits";
+import { IssueSteps, stuckStateKey } from "../issue-standing-bits";
 
 function Line({ label, children, testId }: { label: string; children: ReactNode; testId: string }) {
   return (
@@ -32,6 +32,7 @@ export function IssueStateHead({
   developer,
   design,
   hasFiles,
+  failing = false,
 }: {
   standing: IssueStanding;
   forecast: Forecast | undefined;
@@ -42,6 +43,8 @@ export function IssueStateHead({
   /** A design item at release reads "Ready to review"; `hasFiles` points the reader at them. */
   design: boolean;
   hasFiles: boolean;
+  /** The latest verdict on a criterion fails: a built issue never reads as waiting for release alone. */
+  failing?: boolean;
 }) {
   const t = useCopy();
   const language = useInterfaceLanguage();
@@ -50,16 +53,21 @@ export function IssueStateHead({
   const done = standing.attentionGroup === "done";
   const eta = forecast && forecast.kind !== "landed" && forecast.kind !== "ended" ? etaOfForecast(forecast, clock) : null;
   if (!developer) {
+    // a person reads Now and Done by, each once: a stuck issue's reading and whom it waits on are its Now
+    // (the stuck banner is the Developer view's), and a forecast that is no time, or one for an issue
+    // nobody serves, reads as one word, never as the forecast's own sentence (REQ-43 BC-9, BC-5)
+    const stuck = standing.attentionGroup === "stuck" && standing.times.stuck ? [t(stuckStateKey(standing)), w.who].filter(Boolean).join(" · ") : null;
+    const timed = !stuck && eta?.kind === "range" ? eta : null;
     return (
       <div className="grid gap-1.5 border-b border-line-divider pb-4" data-testid="issue-state-head">
-        <p className="min-w-0 text-16 font-medium leading-snug text-fg" data-testid="issue-state-line">
-          {t(stateLineKey(standing, design, hasFiles))}
-          {eta ? (
-            <span className="ml-2 text-14 font-normal text-muted">
-              {t("issues.now.doneBy")} <EtaInline eta={eta} clock={clock} />
-            </span>
-          ) : null}
-        </p>
+        <Line label={t("issues.now.now")} testId="issue-state-line">
+          {stuck ?? t(stateLineKey(standing, design, hasFiles, failing))}
+        </Line>
+        {done ? null : (
+          <Line label={t("issues.now.doneBy")} testId="issue-done-by">
+            {timed ? <EtaInline eta={timed} clock={clock} /> : <span className="text-muted">{t("issues.now.none")}</span>}
+          </Line>
+        )}
         {panels}
       </div>
     );
@@ -72,7 +80,8 @@ export function IssueStateHead({
       {panels}
       {done ? null : (
         <Line label={t("issues.now.doneBy")} testId="issue-done-by">
-          {eta ? <EtaInline eta={eta} clock={clock} /> : <span className="text-muted">{t("issues.now.unknown")}</span>}
+          {/* a forecast that only says who it waits on repeats Now: one word instead (REQ-43 BC-5) */}
+          {eta && eta.kind !== "waits" ? <EtaInline eta={eta} clock={clock} /> : <span className="text-muted">{t(eta ? "issues.now.none" : "issues.now.unknown")}</span>}
         </Line>
       )}
       <div className="pt-3">

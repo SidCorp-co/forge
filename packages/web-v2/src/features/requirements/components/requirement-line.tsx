@@ -37,13 +37,11 @@ export function Passing({ r, wide = true }: { r: RequirementSummary; wide?: bool
   if (!criteria || s.attentionGroup === "dropped") return <span className="text-subtle">—</span>;
   const failing = Math.max(0, judged - passing);
   return (
-    <span className="inline-flex items-center gap-2 tabular-nums" data-testid="req-passing">
+    <span className="inline-flex items-center gap-2" data-testid="req-passing" role="img" aria-label={t("requirements.verified", { a: passing, b: criteria })} title={t("requirements.verified", { a: passing, b: criteria })}>
       <span className={cn("flex h-1.25 flex-none overflow-hidden rounded-sm bg-sunken", wide ? "w-21" : "w-12")}>
         <i className="block h-full bg-ok-9" style={{ width: `${(100 * passing) / criteria}%` }} />
         <i className="block h-full bg-danger" style={{ width: `${(100 * failing) / criteria}%` }} />
       </span>
-      <span className="min-w-9 text-muted">{`${passing}/${criteria}`}</span>
-      {failing ? <span className="text-12 text-danger">{t("requirements.line.failing", { n: failing })}</span> : null}
     </span>
   );
 }

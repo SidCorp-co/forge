@@ -130,7 +130,7 @@ function CriterionItem({
         className="flex w-full min-w-0 items-baseline gap-3 py-2 text-left hover:bg-hover focus-visible:outline-none focus-visible:shadow-focus"
       >
         <span className="w-8 flex-none tabular-nums text-subtle">{line.n}</span>
-        <span className="min-w-0 flex-1">{face.short}</span>
+        <span className="min-w-0 flex-1 truncate" title={face.short}>{face.short}</span>
         {line.standing === "short" ? (
           <span className="hidden flex-none text-13 text-warn-11 md:inline" aria-hidden="true" data-testid={`criterion-${line.n}-word`}>
             {reading}

@@ -37,28 +37,31 @@ export function criterionTitleFault(
  */
 const CODE_ANCHOR = /\s*\((?=[^)]*(?:\/|\.[a-z]{1,4}:|`))[^)]*\)/g;
 
-/** How long a first clause shown in place of a title may run, in words and characters, before it is cut. */
-const CLAUSE_MAX_WORDS = 10;
-const CLAUSE_MAX_CHARS = 72;
-
-/** The fewest words a comma may follow and still end a first clause: "Every screen, workflow and page …" is no clause at "Every screen". */
-const COMMA_CLAUSE_MIN_WORDS = 6;
-
-/** A sentence up to its first clause end: a colon, semicolon, dash or sentence end, or a comma after at least six words. */
+/**
+ * A sentence up to its first clause end outside any bracket: a colon, semicolon, dash or sentence end.
+ * A comma is no clause end (a list's comma cut "No page explains a section, a button" mid-phrase, REQ-43
+ * round 3), and nothing inside a bracket is, so a row never ends on an open bracket.
+ */
 function firstClauseOf(face: string): string {
-	for (const m of face.matchAll(/(?<=\S)(?:[,;:]\s|\s[–—-]\s|\.\s)/g)) {
-		const before = face.slice(0, m.index);
-		if (m[0].startsWith(",") && before.split(" ").length < COMMA_CLAUSE_MIN_WORDS) continue;
-		return before;
+	let depth = 0;
+	for (let i = 0; i < face.length; i++) {
+		const ch = face[i];
+		if (ch === "(" || ch === "[") depth++;
+		else if (ch === ")" || ch === "]") depth = Math.max(0, depth - 1);
+		else if (depth === 0 && i > 0 && /\S/.test(face[i - 1] ?? "")) {
+			const rest = face.slice(i);
+			if (/^(?:[;:]\s|\.\s|\s[–—-]\s)/.test(rest)) return face.slice(0, i);
+		}
 	}
 	return face;
 }
 
 /**
  * What a criterion's row shows: its title, else its first clause (up to the first colon, semicolon,
- * dash or sentence end, or a comma after at least six words), cut at a word boundary with an ellipsis where it runs past ten
- * words or 72 characters, never inside a word, and any code anchor in brackets left out. `cut` says whether anything of the sentence was left
- * out, so the row offers the whole sentence on demand.
+ * dash or sentence end outside a bracket), whole, with any code anchor in brackets left out. A clause
+ * wider than the row is cut by the row's CSS ellipsis, never here, so no phrase ends mid-bracket or
+ * mid-list. `cut` says whether anything of the sentence was left out, so the row offers the whole
+ * sentence on demand.
  */
 export function criterionShortTitle(c: {
 	title?: string | null | undefined;
@@ -66,19 +69,8 @@ export function criterionShortTitle(c: {
 }): { short: string; cut: boolean } {
 	const whole = c.text.trim().replace(/\s+/g, " ");
 	if (c.title) return { short: c.title, cut: c.title !== whole };
-	const face = whole.replace(CODE_ANCHOR, "");
-	const clause = firstClauseOf(face);
-	const words = clause.split(" ");
-	let short = "";
-	for (const [i, w] of words.entries()) {
-		const next = short ? `${short} ${w}` : w;
-		if (i >= CLAUSE_MAX_WORDS || (short && next.length > CLAUSE_MAX_CHARS))
-			break;
-		short = next;
-	}
-	// a sentence of one clause that fits reads whole, its full stop kept: nothing was left out
-	if (short === whole) return { short: whole, cut: false };
-	const kept = short.replace(/[.,;:]$/, "");
-	if (short === clause) return { short: kept, cut: true };
-	return { short: `${kept}…`, cut: true };
+	const clause = firstClauseOf(whole.replace(CODE_ANCHOR, ""));
+	// a sentence of one clause reads whole, its full stop kept: nothing was left out
+	if (clause === whole) return { short: whole, cut: false };
+	return { short: clause.replace(/[.,;:]$/, ""), cut: true };
 }

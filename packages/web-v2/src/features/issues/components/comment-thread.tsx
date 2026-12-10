@@ -323,6 +323,8 @@ export function CommentItem({
               {time.relative(node.createdAt)}
             </span>
           </div>
+          {/* what an agent wrote (its plans, rounds, branches, shas, codes) is the Developer view's: a person reads who wrote it and when, and a park's notice in plain words (REQ-43 BC-7) */}
+          {isAgent && !developer && !personNotice(node.body, t) ? null : (
           <div className="mt-1" lang={node.writtenLang ?? undefined}>
             <BodyView
               body={(!developer && personNotice(node.body, t)) || node.body}
@@ -336,6 +338,7 @@ export function CommentItem({
               }}
             />
           </div>
+          )}
           {node.attachments.length > 0 && (
             <div className="mt-2">
               <AttachmentList rows={node.attachments} />

@@ -28,7 +28,7 @@ describe("a criterion's short title (ISS-1131)", () => {
 		});
 		expect(
 			criterionShortTitle({
-				text: "The review page shows each fact once, and opens the rest on demand.",
+				text: "The review page shows each fact once; the rest opens on demand.",
 			}),
 		).toEqual({
 			short: "The review page shows each fact once",
@@ -36,8 +36,9 @@ describe("a criterion's short title (ISS-1131)", () => {
 		});
 	});
 
-	// ISS-496 (REQ-43): a row read "Every screen" for "Every screen, workflow and page opens on its state"
-	it("does not end a clause at a comma that follows fewer than six words", () => {
+	// ISS-496 (REQ-43): a row read "Every screen" for "Every screen, workflow and page opens on its state",
+	// and "No page explains a section, a button" for a list
+	it("never ends a clause at a comma", () => {
 		expect(
 			criterionShortTitle({
 				text: "Every screen, workflow and page opens on its state.",
@@ -45,20 +46,28 @@ describe("a criterion's short title (ISS-1131)", () => {
 		).toEqual({ short: "Every screen, workflow and page opens on its state.", cut: false });
 		expect(
 			criterionShortTitle({
-				text: "A person, not an agent, signs the release off, and the page says so.",
-			}).short,
-		).toBe("A person, not an agent, signs the release off");
+				text: "No page explains a section, a button, or who can see something.",
+			}),
+		).toEqual({ short: "No page explains a section, a button, or who can see something.", cut: false });
 	});
 
-	it("cuts a long clause at a word boundary, never inside a word", () => {
+	it("never ends a clause inside a bracket", () => {
+		expect(
+			criterionShortTitle({
+				text: "Agent text (plans, rounds, files, paths: never shown) sits in Developer view.",
+			}).short,
+		).toBe("Agent text (plans, rounds, files, paths: never shown) sits in Developer view.");
+		expect(
+			criterionShortTitle({
+				text: "Agent text (plans; rounds) sits behind Developer view; a person reads state.",
+			}),
+		).toEqual({ short: "Agent text (plans; rounds) sits behind Developer view", cut: true });
+	});
+
+	it("leaves a long clause whole, for the row's CSS ellipsis to cut", () => {
 		const text =
 			"Every screen of the workspace shows a name a status and one next act without explaining copy";
-		const { short, cut } = criterionShortTitle({ text });
-		expect(cut).toBe(true);
-		expect(short.endsWith("…")).toBe(true);
-		const shown = short.slice(0, -1).split(" ");
-		expect(shown.length).toBeLessThanOrEqual(10);
-		for (const w of shown) expect(text.split(" ")).toContain(w);
+		expect(criterionShortTitle({ text })).toEqual({ short: text, cut: false });
 	});
 
 	// REQ-12 BC-12 on forge-dev, 2026-11-09: a row read "Dependency direction

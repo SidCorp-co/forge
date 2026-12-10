@@ -104,7 +104,7 @@ describe("the release page in the report shape (ISS-1001)", () => {
     expect(bars).toHaveLength(1);
     expect(bars[0]).toHaveAttribute("data-proven", "2");
     expect(bars[0]).toHaveAttribute("data-total", "3");
-    // a mark, not a figure: the one count is the attention line's "n of m criteria not proven" (REQ-43 BC-5, BC-10)
+    // a mark, not a figure: the one count is the attention line's "m criteria, not all proven" (REQ-43 BC-5, BC-10)
     expect(bars[0]).not.toHaveTextContent(/\d\/\d/);
     expect(bars[0]).toHaveTextContent("on production");
     // no second count beside it, in the words either retired source used
@@ -127,7 +127,7 @@ describe("the release page in the report shape (ISS-1001)", () => {
     renderWithQuery(<ReleasePage projectId="p1" slug="forge" version="0.4.0" />);
     const items = (await screen.findAllByTestId("page-attention-item")).map((i) => i.dataset.kind);
     expect(items).toEqual(["step", "step", "unproven"]);
-    expect(screen.getByTestId("page-attention")).toHaveTextContent("1 of 3 criteria not proven on production");
+    expect(screen.getByTestId("page-attention")).toHaveTextContent("3 criteria, not all proven on production");
   });
 
   it("leaves Needs attention out entirely when nothing needs it", async () => {

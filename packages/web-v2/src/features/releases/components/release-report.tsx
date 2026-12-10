@@ -33,8 +33,8 @@ export function attentionOf(page: ReleasePage, t: Copy): { key: string; text: st
           {
             key: "unproven",
             text: proof.on
-              ? t("releases.attention.unprovenOn", { n: unproven, total: proof.total, env: proof.on })
-              : t("releases.attention.unproven", { n: unproven, total: proof.total }),
+              ? t("releases.attention.unprovenOn", { total: proof.total, env: proof.on })
+              : t("releases.attention.unproven", { total: proof.total }),
           },
         ]
       : []),

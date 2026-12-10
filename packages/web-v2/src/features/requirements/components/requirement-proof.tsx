@@ -191,7 +191,7 @@ export function PeekCriteria({ d }: { d: RequirementDetail }) {
               <VerdictDot verdict={c.verdict} />
             </span>
             <span className="w-11 flex-none pt-px font-mono text-12 font-semibold text-muted">{c.code}</span>
-            <span className="min-w-0 flex-1 leading-snug" title={c.body}>
+            <span className="min-w-0 flex-1 truncate leading-snug" title={c.body}>
               {criterionShortTitle({ title: titles.get(c.code), text: firstLine(c.body) }).short}
             </span>
           </li>
@@ -231,7 +231,7 @@ export function CriteriaChecklist({ d, slug, developer = false }: { d: Requireme
             <span className="grid w-4 flex-none place-items-center">
               {proof ? <VerdictDot verdict={c.verdict} /> : <span aria-hidden className="size-1.5 rounded-full bg-neutral-8" data-testid="criterion-bullet" />}
             </span>
-            <span className="min-w-0 flex-1 text-14">{face.short}</span>
+            <span className="min-w-0 flex-1 truncate text-14" title={face.short}>{face.short}</span>
           </span>
         );
         return (
