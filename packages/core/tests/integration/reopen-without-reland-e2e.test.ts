@@ -56,7 +56,7 @@ vi.mock('../../src/release-batch/verify.js', async (importOriginal) => ({
 
 const R1 = '0.34.0';
 const R2 = '0.133.0';
-const EARLIER_ROUND = 'which carried this issue before it was reopened';
+const EARLIER_ROUND = 'which predates the reopened fix';
 
 /** A judge's reopen of the shipped issue, recorded now; nothing re-lands, so its mark stands. */
 async function reopened(issueId: string): Promise<void> {

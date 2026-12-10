@@ -244,7 +244,7 @@ describe('a reopen voids only the criterion that was not passing', () => {
     expect(criteria.map((c) => [c.criterion, c.verdict?.verdict, c.verdict?.unverified])).toEqual([
       [1, 'pass', null],
       [2, 'pass', null],
-      [3, 'fail', expect.stringContaining('when this criterion was not passing')],
+      [3, 'fail', expect.stringContaining('before the latest reopen')],
     ]);
   });
 });

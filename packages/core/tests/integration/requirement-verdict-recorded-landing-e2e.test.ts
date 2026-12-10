@@ -156,7 +156,7 @@ describe('a verdict at a requirement, on a project with no production environmen
     const read = await bc1(req);
     expect(read.verdict).toBe('not_judged');
     expect(read.verdicts[0]?.notCounted).toContain(
-      'which no landing Forge recorded on this project names',
+      'which no recorded landing names',
     );
   });
 

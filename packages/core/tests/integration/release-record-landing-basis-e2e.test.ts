@@ -163,7 +163,7 @@ describe('an issue landed after the live release is weighed at its landing (ISS-
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     const [report] = await landingCriteriaReports(world.projectId, [later]);
     expect(report?.unearned.find((c) => c.criterion === 1)?.why).toContain(
-      'whose record does not hold this issue',
+      'which does not hold this change',
     );
   });
 
@@ -251,7 +251,7 @@ describe('a live-only criterion holds no release, and is owed on it once it ship
     expect(standing.delivery.criteriaCoverage).toMatchObject({ passing: 0 });
     // the landing pass on BC-2's criterion is no live check, and says what counts instead
     const bc2 = standing.coverage.find((c) => c.code === 'BC-2');
-    expect(bc2?.issues[0]?.notCounted).toContain('only the running product shows this criterion');
+    expect(bc2?.issues[0]?.notCounted).toContain('only the running product shows it');
     expect(bc2?.issues[0]?.notCounted).toContain("{ kind: 'release', version: '0.123.0' }");
     expect(standing.waitingOn?.says.act).toMatchObject({
       key: 'standing.act.judgeOnReleaseOn',
