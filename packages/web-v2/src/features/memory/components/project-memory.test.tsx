@@ -53,7 +53,8 @@ describe("the Dashboard's Memory section", () => {
     expect(calls[0]?.path).not.toContain("cites=");
     expect(row).toHaveTextContent("Written by Dana");
     expect(within(row).getByTestId("memory-checked")).toHaveTextContent("Never checked");
-    expect(within(row).getByTestId("memory-needs-check")).toHaveTextContent("days unchecked");
+    // never checked says so once, in the meta line, not again as "days unchecked" (REQ-43 BC-5)
+    expect(within(row).queryByTestId("memory-needs-check")).toBeNull();
     expect(screen.getByRole("heading", { name: "Memory" })).toBeInTheDocument();
     await user.click(within(row).getByRole("button", { name: "Not true anymore" }));
     await user.click(within(row).getByRole("button", { name: "Retire" }));

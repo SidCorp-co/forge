@@ -50,7 +50,7 @@ const row = (entry: MemoryEntry, acts = { onVerify: vi.fn(), onCorrect: vi.fn(),
 
 describe("a memory on the record it names", () => {
   it("says it needs a check because nobody checked it in three days", () => {
-    row(BASE);
+    row({ ...BASE, verifiedAt: "2026-10-01T00:00:00Z", verifiedBy: null });
     expect(screen.getByTestId("memory-needs-check").textContent).toBe("Check due: 3 days unchecked");
   });
 
@@ -210,5 +210,13 @@ describe("a memory on the record it names", () => {
     row({ ...BASE, revisions: [r], revisionCount: 25 });
     expect(screen.getByTestId("memory-revisions").querySelector("summary")?.textContent).toBe("Earlier text · newest 1 of 25");
     expect(screen.getByTestId("memory-revision").textContent).toContain("Writer not recorded");
+  });
+});
+
+describe("a memory never checked (REQ-43 BC-5)", () => {
+  it("says it once, not as \"Never checked\" and \"3 days unchecked\"", () => {
+    row({ ...BASE, verifiedAt: null });
+    expect(screen.getByTestId("memory-meta").textContent).toContain("Never checked");
+    expect(document.body.textContent).not.toMatch(/days unchecked/);
   });
 });

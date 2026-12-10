@@ -93,10 +93,10 @@ function Cite({ cite, slug }: { cite: MemoryCite; slug: string }) {
   );
 }
 
-/** Core's reasons a memory needs a check that no other line of the row already says. */
+/** Core's reasons a memory needs a check that no other line of the row already says; a memory never checked says so once, in its meta line (REQ-43 BC-5). */
 function needsCheckText(t: Copy, entry: MemoryEntry, slug: string): string | null {
   const parts = [
-    entry.needsCheck.includes("unchecked") ? t("memory.check.unchecked", { days: MEMORY_CHECK_AFTER_DAYS }) : null,
+    entry.needsCheck.includes("unchecked") && entry.verifiedAt ? t("memory.check.unchecked", { days: MEMORY_CHECK_AFTER_DAYS }) : null,
     entry.needsCheck.includes("changed") && entry.changed.length > 0
       ? t("memory.check.changed", { refs: entry.changed.map((c) => keyLabel(c.ref, c.project, slug)).join(", ") })
       : null,

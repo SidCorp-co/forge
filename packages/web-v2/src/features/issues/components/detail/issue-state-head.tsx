@@ -21,7 +21,7 @@ import { IssueSteps, stuckStateKey } from "../issue-standing-bits";
 const nowText = (w: { who?: string | null; act?: string | null }) => [w.who, w.act].filter(Boolean).join(" · ");
 
 function useNowFact(on: boolean, w: { who?: string | null; act?: string | null }) {
-  useFactOnce(on ? nowText(w) : null);
+  useFactOnce(on ? nowText(w) : null, 0);
 }
 
 function Line({ label, children, testId }: { label: string; children: ReactNode; testId: string }) {

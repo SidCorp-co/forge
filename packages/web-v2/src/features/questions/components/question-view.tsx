@@ -6,6 +6,7 @@
 // them BECAUSE it is shared: whoever mounts it supplies only a way to send and a
 // pending flag, so neither caller can reconstruct a round or re-derive a lock.
 
+import { useFactOnce } from "@/lib/facts-once";
 import type { NeedsInfoKind } from "@forge/contracts/issue-vocabulary";
 import { useState } from "react";
 import { useCopy, useInterfaceLanguage } from "@/lib/i18n/interface-language";
@@ -363,7 +364,9 @@ export function QuestionView({
   const [wait, setWait] = useState<WaitDraft>(NO_WAIT);
   const [waitFault, setWaitFault] = useState<string | null>(null);
   const holds = answerable && question.issueId !== null;
-  const hold = holdLine(current?.hold, t);
+  const holdText = holdLine(current?.hold, t);
+  const holdOnce = useFactOnce(holdText);
+  const hold = holdOnce ? holdText : null;
   const resume = resumeLine(current?.resume, t, language);
 
   const send = (round: number, given: GivenAnswer) => {

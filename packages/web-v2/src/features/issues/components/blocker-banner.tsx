@@ -1,3 +1,4 @@
+import { useFactOnce } from "@/lib/facts-once";
 import type { IssueBlocker } from "@forge/contracts/issue-standing";
 import { Banner } from "@/design";
 import { useCopy, useInterfaceLanguage } from "@/lib/i18n/interface-language";
@@ -13,11 +14,14 @@ export function BlockerBanner({ blocker, slug }: { blocker: IssueBlocker; slug: 
   const t = useCopy();
   const language = useInterfaceLanguage();
   const detail = saidOrNull(blocker.says.detail, language);
+  const reason = said(blocker.says.reason, language);
+  const reasonOnce = useFactOnce(reason, 1);
+  if (!reasonOnce) return null;
 
   return (
     <Banner tone={blocker.tone}>
       <div className="space-y-1">
-        <p className="font-medium">{said(blocker.says.reason, language)}</p>
+        <p className="font-medium">{reason}</p>
         <p className="opacity-90">{said(blocker.says.whoMustAct, language)}</p>
         {detail && <p className="opacity-80">{detail}</p>}
         {blocker.blockingRefs.length > 0 && (

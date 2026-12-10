@@ -1,4 +1,5 @@
 
+import { FactsOnce } from "@/lib/facts-once";
 import type { IssueBlocker } from "@forge/contracts/issue-standing";
 import type { ParkThreadQuestion } from "@forge/contracts/park";
 import type { ComponentProps } from "react";
@@ -77,6 +78,7 @@ export function IssuePageMain(props: {
     </div>
   );
   return (
+          <FactsOnce>
           <div className="px-8 pb-16 pt-5 max-md:px-4" data-testid="issue-page-main">
             <div className="mb-3 flex justify-end" data-testid="issue-view-switch">
               <RecordViewSwitch view={view} onView={props.onView} />
@@ -139,5 +141,6 @@ export function IssuePageMain(props: {
               />
             </div>
           </div>
+          </FactsOnce>
   );
 }
