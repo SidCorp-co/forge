@@ -12,6 +12,7 @@ import { type CaseActor, readCase, sayInCase } from '../cases/index.js';
 import { db } from '../db/client.js';
 import { cases } from '../db/schema-cases.js';
 import { supportActions } from '../db/schema-support.js';
+import { outsideTokenScope } from '../credentials/pat-scope.js';
 import { logger } from '../lib/logger.js';
 import { ownerRoleGap, ownerSetupStep } from './kept-answers.js';
 import { no, type Outcome } from './outcome.js';
@@ -127,10 +128,15 @@ export async function ownerSaysInCase(
   const gap = await ownerRoleGap(owner.userId, row.projectId);
   if (gap) return gap;
   try {
-    const said = await sayInCase({ userId: owner.userId, agency: 'human' }, caseId, {
-      as: 'owner',
-      body: message.text.trim().slice(0, 8_000) || '(no text)',
-    });
+    // his say is weighed by his own role in the case's project, never by the fence of the room agent's
+    // token that carries it (ISS-1744; as `ownerRoleGap`): inside the fence a case of another project
+    // than the room's read as CASE_NOT_FOUND and his answer never reached it
+    const said = await outsideTokenScope(() =>
+      sayInCase({ userId: owner.userId, agency: 'human' }, caseId, {
+        as: 'owner',
+        body: message.text.trim().slice(0, 8_000) || '(no text)',
+      }),
+    );
     return said.ok ? null : said.refusals.map((r) => `${r.code}: ${r.detail}`).join('; ');
   } catch (err) {
     logger.error({ err, roomId: room.id, caseId }, 'support: the owner answer reached no case');
