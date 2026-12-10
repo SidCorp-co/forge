@@ -380,7 +380,7 @@
     "issues.thread.settlesQuestion": "This answers the open question",
     "issues.rail.retract": "Retract",
     "issues.rail.waitOn": "Wait for",
-    "issues.rail.waitOnPlaceholder": "ISS-12",
+    "issues.rail.waitOnPlaceholder": "Issue key",
     "issues.reach.notOnLive": "Not on production",
     "issues.reach.onLive": "On production",
     "issues.reach.owes": "Owed by {owes}",

@@ -36,6 +36,20 @@ describe("a criterion's short title (ISS-1131)", () => {
 		});
 	});
 
+	// ISS-496 (REQ-43): a row read "Every screen" for "Every screen, workflow and page opens on its state"
+	it("does not end a clause at a comma that follows fewer than six words", () => {
+		expect(
+			criterionShortTitle({
+				text: "Every screen, workflow and page opens on its state.",
+			}),
+		).toEqual({ short: "Every screen, workflow and page opens on its state.", cut: false });
+		expect(
+			criterionShortTitle({
+				text: "A person, not an agent, signs the release off, and the page says so.",
+			}).short,
+		).toBe("A person, not an agent, signs the release off");
+	});
+
 	it("cuts a long clause at a word boundary, never inside a word", () => {
 		const text =
 			"Every screen of the workspace shows a name a status and one next act without explaining copy";
