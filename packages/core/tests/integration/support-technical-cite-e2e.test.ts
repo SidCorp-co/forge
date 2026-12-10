@@ -362,47 +362,6 @@ describe("ISS-1347: the owner's word in the project's technical channel settles 
     expect((await question(id))?.steps.at(-1)).toMatchObject({ answeredBy: w.ownerId });
   });
 
-  it("settles a case of the thread's project waiting on his seat under a token fenced to the room's own project, and takes no second answer (ISS-1744)", async () => {
-    const caseId = await w.ownerCase('ISS-1744: waits on him');
-    await plant('M-case', OWNER, 'Làm theo đề xuất');
-    // the room agent's token is fenced to the room row's project (A); the case is the thread's project's (B)
-    const settle = (message: string) =>
-      runWithPatScope({ projectIds: [shared.projectId], tokenId: randomUUID() }, () =>
-        settleOwnerWait(shared, { thread: tech, case: caseId, message }),
-      );
-    const out = await settle('M-case');
-    // [SUPPORT_ANSWER_NOT_THE_OWNER: CASE_NOT_FOUND no case is readable with this credential] before the fix
-    expect(out.ok, JSON.stringify(out)).toBe(true);
-    const [row] = await rows<{ state: string; waiting_on_role: string | null }>(
-      sql`SELECT state, waiting_on_role FROM cases WHERE id = ${caseId}::uuid`,
-    );
-    expect(row?.waiting_on_role).toBeNull();
-    const again = await settle('M-case');
-    expect(again.ok).toBe(false);
-    expect(JSON.stringify(again)).toContain('SUPPORT_ASK_ALREADY_ANSWERED');
-  });
-
-  it("refuses a case of another project than the thread's by one name, never CASE_NOT_FOUND (ISS-1744)", async () => {
-    const other = await api(w.owner, 'POST', `/api/projects/${siblingId}/cases`, {
-      title: 'another project',
-      as: 'master',
-      message: 'Needs him.',
-      seats: [{ role: 'master' }, { role: 'owner' }, { role: 'asker' }],
-      waitOn: { role: 'owner' },
-      options: [{ label: 'Yes' }, { label: 'No' }],
-      recommendation: 'Yes',
-    });
-    expect(other.status, JSON.stringify(other.body)).toBe(201);
-    await plant('M-case-other', OWNER, 'ok');
-    const out = await runWithPatScope(
-      { projectIds: [shared.projectId], tokenId: randomUUID() },
-      () => settleOwnerWait(shared, { thread: tech, case: String(other.body.id), message: 'M-case-other' }),
-    );
-    expect(out.ok).toBe(false);
-    expect(JSON.stringify(out)).toContain('SUPPORT_ASK_OTHER_PROJECT');
-    expect(JSON.stringify(out)).not.toContain('CASE_NOT_FOUND');
-  });
-
   it("still refuses a fenced answer of an account with no role in the question's project, by name", async () => {
     const stranger = await createTestUser();
     const gap = await runWithPatScope(
@@ -483,5 +442,53 @@ describe("ISS-1347: the owner's word in the project's technical channel settles 
       answerText: 'Hộp sales@',
       answeredBy: w.ownerId,
     });
+  });
+});
+
+describe("ISS-1744: the owner's answer settles a case by id from the technical thread", () => {
+  it("settles a case of the thread's project waiting on his seat under a token fenced to the room's own project, and takes no second answer (ISS-1744)", async () => {
+    const caseId = await w.ownerCase('ISS-1744: waits on him');
+    await plant('M-case', OWNER, 'Làm theo đề xuất');
+    // the room agent's token is fenced to the room row's project (A); the case is the thread's project's (B)
+    const settle = (message: string) =>
+      runWithPatScope({ projectIds: [shared.projectId], tokenId: randomUUID() }, () =>
+        settleOwnerWait(shared, { thread: tech, case: caseId, message }),
+      );
+    const out = await settle('M-case');
+    // [SUPPORT_ANSWER_NOT_THE_OWNER: CASE_NOT_FOUND no case is readable with this credential] before the fix
+    expect(out.ok, JSON.stringify(out)).toBe(true);
+    const [row] = await rows<{ state: string; waiting_on_role: string | null }>(
+      sql`SELECT state, waiting_on_role FROM cases WHERE id = ${caseId}::uuid`,
+    );
+    expect(row?.waiting_on_role).toBeNull();
+    const again = await settle('M-case');
+    expect(again.ok).toBe(false);
+    expect(JSON.stringify(again)).toContain('SUPPORT_ASK_ALREADY_ANSWERED');
+  });
+
+  it("refuses a case of another project than the thread's by one name, never CASE_NOT_FOUND (ISS-1744)", async () => {
+    const other = await api(w.owner, 'POST', `/api/projects/${siblingId}/cases`, {
+      title: 'another project',
+      as: 'master',
+      message: 'Needs him.',
+      seats: [{ role: 'master' }, { role: 'owner' }, { role: 'asker' }],
+      waitOn: { role: 'owner' },
+      options: [{ label: 'Yes' }, { label: 'No' }],
+      recommendation: 'Yes',
+    });
+    expect(other.status, JSON.stringify(other.body)).toBe(201);
+    await plant('M-case-other', OWNER, 'ok');
+    const out = await runWithPatScope(
+      { projectIds: [shared.projectId], tokenId: randomUUID() },
+      () =>
+        settleOwnerWait(shared, {
+          thread: tech,
+          case: String(other.body.id),
+          message: 'M-case-other',
+        }),
+    );
+    expect(out.ok).toBe(false);
+    expect(JSON.stringify(out)).toContain('SUPPORT_ASK_OTHER_PROJECT');
+    expect(JSON.stringify(out)).not.toContain('CASE_NOT_FOUND');
   });
 });
