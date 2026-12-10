@@ -126,8 +126,15 @@ describe("the release page in the report shape (ISS-1001)", () => {
     serve();
     renderWithQuery(<ReleasePage projectId="p1" slug="forge" version="0.4.0" />);
     const items = (await screen.findAllByTestId("page-attention-item")).map((i) => i.dataset.kind);
-    expect(items).toEqual(["step", "step", "unproven"]);
-    expect(screen.getByTestId("page-attention")).toHaveTextContent("3 criteria, not all proven on production");
+    expect(items).toEqual(["step", "step"]);
+    // the criteria count lives in one filter pill beside the marks, never in a sentence (REQ-43 BC-10)
+    expect(screen.getByTestId("page-attention")).not.toHaveTextContent(/not all proven/);
+    expect(screen.getByTestId("criterion-filter")).toHaveTextContent("2 of 3");
+    const all = screen.getAllByTestId("criterion-mark").length;
+    fireEvent.click(screen.getByTestId("criterion-filter"));
+    const opened = screen.getAllByTestId("criterion-mark");
+    expect(opened.length).toBeLessThan(all);
+    for (const m of opened) expect(m).toHaveAttribute("data-proven", "false");
   });
 
   it("leaves Needs attention out entirely when nothing needs it", async () => {
@@ -246,7 +253,8 @@ describe("the proof number and the Technical section's roster say one count (BC-
     await screen.findByTestId("page-requirements");
     // the requirement's 3 proven rows, the untraced one, and the 2 still open sum to the bar's 6
     expect(screen.getByTestId("page-requirement")).toHaveTextContent("3 checks trace to REQ-1");
-    const open = screen.getAllByTestId("page-known-issue").map((r) => Number(within(r).getByText(/^\d+ open$/).textContent?.split(" ")[0]));
+    const open = screen.getAllByTestId("page-known-issue").map((r) => Number(r.querySelector("[data-open]")?.getAttribute("data-open")));
+    expect(screen.queryByText(/^\d+ open$/)).toBeNull();
     expect(3 + (page.untraced?.proven.length ?? 0) + open.reduce((a, b) => a + b, 0)).toBe(6);
     // a roster row marks each criterion by its number on its issue (REQ-43 BC-7, BC-10)
     const iss2 = screen.getAllByTestId("page-change").find((r) => r.getAttribute("data-row-key") === "ISS-2");

@@ -7,8 +7,8 @@
 import type { ReleasePage } from "@forge/contracts/release-page";
 import { useCopy } from "@/lib/i18n/interface-language";
 import type { Copy } from "@/lib/i18n/product-copy";
-import { releaseProofOf, unprovenOf } from "../proof";
 import { removedLines } from "../release-report";
+import { CriterionMarks } from "./release-marks";
 import { FixedRows, LineWords, ReleaseHero, WhatsNew } from "./release-lines";
 
 const HEAD = "mb-1.5 text-11-5 font-semibold uppercase tracking-wide text-muted";
@@ -19,8 +19,6 @@ const HEAD = "mb-1.5 text-11-5 font-semibold uppercase tracking-wide text-muted"
  * on demand under it, never inline and never on hover alone.
  */
 export function attentionOf(page: ReleasePage, t: Copy): { key: string; text: string; detail?: string }[] {
-  const proof = releaseProofOf(page.header.verified);
-  const unproven = unprovenOf(proof);
   const removed = removedLines(page);
   const failing = page.header.shippedFailing?.count ?? 0;
   return [
@@ -28,16 +26,6 @@ export function attentionOf(page: ReleasePage, t: Copy): { key: string; text: st
     ...(page.header.recordedNotCut ? [{ key: "recorded", text: t("releases.attention.recorded"), detail: t("releases.attention.recordedDetail") }] : []),
     ...page.actionRequired.map((a, i) => ({ key: `step:${i}`, text: a.sentence })),
     ...(removed.length > 0 ? [{ key: "removed", text: t("releases.attention.removed", { list: removed.join(", ") }) }] : []),
-    ...(proof && unproven > 0
-      ? [
-          {
-            key: "unproven",
-            text: proof.on
-              ? t("releases.attention.unprovenOn", { total: proof.total, env: proof.on })
-              : t("releases.attention.unproven", { total: proof.total }),
-          },
-        ]
-      : []),
     ...(failing > 0 ? [{ key: "failing", text: t("releases.attention.failing", { n: failing }) }] : []),
     ...(page.header.approval.state === "unapproved" ? [{ key: "unapproved", text: t("releases.unapproved") }] : []),
   ];
@@ -71,6 +59,7 @@ export function ReleaseReport({ page, authed = true }: { page: ReleasePage; auth
       <ReleaseHero page={page} authed={authed} />
       <WhatsNew page={page} authed={authed} />
       <FixedRows page={page} authed={authed} />
+      <CriterionMarks page={page} />
       <NeedsAttention page={page} />
     </div>
   );

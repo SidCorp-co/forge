@@ -31,7 +31,7 @@ export function ChangeLine({ page, change, checks, reach }: { page: ReleasePage;
       title={change.line}
       trailing={
         <span className="flex items-center gap-2 text-12 text-subtle">
-          {openChecks > 0 ? <span className="font-medium text-warn-11">{t("releases.page.row.open", { n: openChecks })}</span> : null}
+          {openChecks > 0 ? <i aria-hidden className="inline-block size-2 rounded-full border border-warn-9" title={t("releases.page.row.open", { n: openChecks })} /> : null}
           <span className="font-mono">{change.issueKey}</span>
           <span aria-hidden className={open ? "rotate-90 transition-transform" : "transition-transform"}>
             ›
@@ -143,7 +143,7 @@ export function OpenLine({ issueKey, title, open, page, reach }: { issueKey: str
       title={title}
       trailing={
         <span className="flex items-center gap-2 text-12 text-subtle">
-          <span className="font-medium text-warn-11">{t("releases.page.row.open", { n: open.length })}</span>
+          <i aria-hidden className="inline-block size-2 rounded-full border border-warn-9" title={t("releases.page.row.open", { n: open.length })} data-open={open.length} />
           <span className="font-mono">{issueKey}</span>
           <span aria-hidden className={shown ? "rotate-90 transition-transform" : "transition-transform"}>
             ›
