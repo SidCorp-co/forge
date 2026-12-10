@@ -60,6 +60,20 @@ describe('a figure that counts something other than issues is not a progress cla
   });
 });
 
+describe('an amount of money is never an issue count', () => {
+  const reply =
+    'Order 1466365 is corrected: Tax 46,056.00 -> 3.02, Grand Total 46,096.97 -> 43.99.';
+  it('passes with a snapshot', () => {
+    expect(judged(reply, snapshot(19, 7, 5, 8))).toEqual([]);
+  });
+  it('passes with no snapshot', () => {
+    expect(PROGRESS_FIGURES_MATCH.check(reply, facts({ progress: null }))).toEqual([]);
+  });
+  it('still refuses a bare issue count the snapshot lacks', () => {
+    expect(judged('Total 46 issues are open.', snapshot(19, 7, 5, 8))).not.toEqual([]);
+  });
+});
+
 describe('a figure is read whole in either thousands notation', () => {
   it('reads the Vietnamese 1.061 as the total it is', () => {
     const text =

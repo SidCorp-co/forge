@@ -38,7 +38,8 @@ const PROGRESS_KEYWORDS =
 
 const EMPHASIS = '[*_`~]*';
 
-const NUMBER = '(?<![\\d.,])(\\d{1,3}(?:[.,]\\d{3})+(?!\\d|[.,]\\d)|\\d+)';
+// a bare run of digits stops where a decimal or a thousands group would continue it, so `46,096.97` is an amount, never `46` of something
+const NUMBER = '(?<![\\d.,])(\\d{1,3}(?:[.,]\\d{3})+(?!\\d|[.,]\\d)|\\d+(?!\\d|[.,]\\d))';
 
 const ISSUE_NOUNS =
   // i18n-allow: the literal must contain the Vietnamese nouns that count issues
