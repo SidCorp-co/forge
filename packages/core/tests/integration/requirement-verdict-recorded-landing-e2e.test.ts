@@ -155,9 +155,7 @@ describe('a verdict at a requirement, on a project with no production environmen
     await ok(judgeAt(req, UNRECORDED));
     const read = await bc1(req);
     expect(read.verdict).toBe('not_judged');
-    expect(read.verdicts[0]?.notCounted).toContain(
-      'which no recorded landing names',
-    );
+    expect(read.verdicts[0]?.notCounted).toContain('which no recorded landing names');
   });
 
   it('does not count at a landing recorded before a traced issue landed, naming both', async () => {
