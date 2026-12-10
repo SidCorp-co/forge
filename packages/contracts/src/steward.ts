@@ -273,14 +273,68 @@ const FORWARD_STATUSES = [
 	"closed",
 ] as const;
 
-const NOTE_CONDITION =
-	/\b(?:when|once|after|until)\s+(ISS-\d+)\s+(?:reaches|reached|is|moves to|moved to)\s+(draft|open|reopen|in_progress|approved|awaiting_release|closed)\b/gi;
+const CONDITION_STATUS =
+	"draft|open|reopen|in[ _-]progress|approved|awaiting[ _-]release|closed";
+const CONDITION_VERB =
+	"reaches|reached|reaching|is recorded at|recorded at|is at|stands at|is|are|moves to|moved to|lands at";
+/** A condition on an issue's status with the word that makes it one ("when", "until", "while", "once", "after"). */
+const NOTE_CONDITION = new RegExp(
+	`\\b(?:when|once|after|until|while)\\s+(ISS-\\d+)\\s+(?:${CONDITION_VERB})\\s+(${CONDITION_STATUS})\\b`,
+	"gi",
+);
+/** A condition a decision stores as its own text ("ISS-12 is recorded at awaiting_release"): the lead word is the field's. */
+const BARE_CONDITION = new RegExp(
+	`(ISS-\\d+)\\s+(?:${CONDITION_VERB})\\s+(${CONDITION_STATUS})\\b`,
+	"gi",
+);
+
+const statusOfWords = (words: string): string =>
+	words.toLowerCase().replace(/[ -]/g, "_");
+
+/** The issue conditions a text states, each as the issue and the status it waits for; a bare text is a condition's own words. */
+export function conditionsIn(
+	text: string,
+	bare = false,
+): { ref: string; status: string }[] {
+	return [...text.matchAll(bare ? BARE_CONDITION : NOTE_CONDITION)].flatMap(
+		(m) =>
+			m[1] && m[2]
+				? [{ ref: m[1].toUpperCase(), status: statusOfWords(m[2]) }]
+				: [],
+	);
+}
 
 /** The issue conditions a note line states ("re-plan when ISS-12 reaches awaiting_release"), each as the issue and the status it waits for. */
-export function noteConditionsOf(line: string): { ref: string; status: string }[] {
-	return [...line.matchAll(NOTE_CONDITION)].flatMap((m) =>
-		m[1] && m[2] ? [{ ref: m[1].toUpperCase(), status: m[2].toLowerCase() }] : [],
+export function noteConditionsOf(
+	line: string,
+): { ref: string; status: string }[] {
+	return conditionsIn(line);
+}
+
+/** Whether `now` is the status a condition waits for, or past it, or the issue was dropped. */
+function reached(now: string, status: string): boolean {
+	if (now === "dropped") return true;
+	const at = FORWARD_STATUSES.indexOf(now as (typeof FORWARD_STATUSES)[number]);
+	return (
+		at >= 0 &&
+		at >= FORWARD_STATUSES.indexOf(status as (typeof FORWARD_STATUSES)[number])
 	);
+}
+
+/**
+ * Whether a text states a condition on an issue's status that the issue has reached, so a condition on
+ * a status already reached never reads as current (REQ-43 BC-8): a steward note's line, and a
+ * decision's own condition (`bare`). `statusOf` answers an issue's status by key.
+ */
+export function conditionPast(
+	text: string,
+	statusOf: (ref: string) => string | null | undefined,
+	bare = false,
+): boolean {
+	return conditionsIn(text, bare).some(({ ref, status }) => {
+		const now = statusOf(ref);
+		return Boolean(now) && reached(now as string, status);
+	});
 }
 
 /**
@@ -292,15 +346,7 @@ export function noteConditionPast(
 	lines: readonly string[],
 	statusOf: (ref: string) => string | null | undefined,
 ): boolean {
-	return lines.some((line) =>
-		noteConditionsOf(line).some(({ ref, status }) => {
-			const now = statusOf(ref);
-			if (!now) return false;
-			if (now === "dropped") return true;
-			const at = FORWARD_STATUSES.indexOf(now as (typeof FORWARD_STATUSES)[number]);
-			return at >= 0 && at >= FORWARD_STATUSES.indexOf(status as (typeof FORWARD_STATUSES)[number]);
-		}),
-	);
+	return lines.some((line) => conditionPast(line, statusOf));
 }
 
 /**
@@ -873,8 +919,7 @@ export function stewardDecisionEffect(
 	item: StewardDecisionItem & { option: string; shares?: string | null },
 ): string {
 	const { key } = item;
-	const stays =
-		"until its standing moves.";
+	const stays = "until its standing moves.";
 	switch (decision) {
 		case "open":
 			return `Opens ${key} as you; its driver plans it from the criteria.`;

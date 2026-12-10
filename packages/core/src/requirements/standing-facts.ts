@@ -6,11 +6,13 @@
 
 import type { ChecklistAnswer } from '@forge/contracts/checklists';
 import type { RequirementAcceptanceDecision } from '@forge/contracts/requirements';
-import { desc, inArray, sql } from 'drizzle-orm';
+import { conditionPast, conditionsIn } from '@forge/contracts/steward';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { type ItemDecision, itemDecisionOf } from '../comments/index.js';
 import { db, type Tx } from '../db/client.js';
 import { uuidArray } from '../db/raw-sql.js';
 import { memoizedPerId, rowsPerId } from '../db/read-memo.js';
+import { issues } from '../db/schema-issues.js';
 import { requirementCriterionVerdicts } from '../db/schema-requirement-verdicts.js';
 import { requirements } from '../db/schema-requirements.js';
 import { waivedOf } from './acceptance-waived.js';
@@ -186,7 +188,7 @@ interface StatusFacts {
 async function statusFactsRead(ids: readonly string[]): Promise<StatusFacts> {
   if (ids.length === 0) return { since: new Map(), decisions: new Map(), held: new Map() };
   const rows = (await db.execute(sql`
-    SELECT r.id, r.status, COALESCE(last.created_at, r.created_at) AS at,
+    SELECT r.id, r.project_id, r.status, COALESCE(last.created_at, r.created_at) AS at,
            last.to_status, last.reason, last.checklist_answers AS answers,
            decided.created_at AS decided_at, decided.decision AS decided
       FROM requirements r
@@ -207,6 +209,7 @@ async function statusFactsRead(ids: readonly string[]): Promise<StatusFacts> {
       ) last ON true
      WHERE r.id = ANY(${uuidArray(ids)})`)) as unknown as Array<{
     id: string;
+    project_id: string;
     status: string;
     at: Date | string;
     to_status: string | null;
@@ -231,7 +234,46 @@ async function statusFactsRead(ids: readonly string[]): Promise<StatusFacts> {
       waived,
     });
   }
+  await dropPastConditions(held, new Map(rows.map((r) => [r.id, r.project_id])));
   return { since, decisions, held };
+}
+
+/**
+ * A decision that holds a requirement while an issue stands short of a status stops holding once the
+ * issue has reached it (REQ-43 BC-8): the waiting line must not read as current for a condition
+ * already met. Each such decision is dropped from `held`, so the wait reads as it stands.
+ */
+async function dropPastConditions(
+  held: Map<string, ItemDecision>,
+  projectOf: ReadonlyMap<string, string>,
+): Promise<void> {
+  const seqs = new Map<string, Set<number>>();
+  for (const [id, d] of held) {
+    const projectId = projectOf.get(id);
+    if (!projectId || !d.condition) continue;
+    for (const { ref } of conditionsIn(d.condition, true)) {
+      const set = seqs.get(projectId) ?? new Set<number>();
+      set.add(Number(ref.slice(4)));
+      seqs.set(projectId, set);
+    }
+  }
+  const status = new Map<string, string>();
+  for (const [projectId, some] of seqs) {
+    const found = await db
+      .select({ seq: issues.issSeq, status: issues.status })
+      .from(issues)
+      .where(and(eq(issues.projectId, projectId), inArray(issues.issSeq, [...some])));
+    for (const f of found) status.set(`${projectId}:ISS-${f.seq}`, f.status);
+  }
+  for (const [id, d] of [...held]) {
+    const projectId = projectOf.get(id);
+    if (
+      projectId &&
+      d.condition &&
+      conditionPast(d.condition, (ref) => status.get(`${projectId}:${ref}`), true)
+    )
+      held.delete(id);
+  }
 }
 
 /** When each linked issue last closed (closed ones only) and first moved past draft and open. */
