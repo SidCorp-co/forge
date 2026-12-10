@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1004] - 2026-12-10
+
+Pages show state at a glance instead of explaining themselves
+
+### Fixed
+
+- **Page copy is held by class, not by instance.** The copy check reads empty states and explanations from the text wherever it lives, weighs core page sentences, and one person-view guard keeps codes, paths and ids off pages.
+- **Contracts carry the address.** The published API and tool contracts carry the optional address a room session reads for a member (ISS-1741).
+
 ## [0.4.0-dev.1003] - 2026-12-10
 
 Room agents address people by their real name, never one guessed from a username
