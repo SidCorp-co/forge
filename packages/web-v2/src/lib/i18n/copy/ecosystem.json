@@ -212,7 +212,7 @@
     "ecosystem.overview.more": "{n} more",
     "ecosystem.overview.projectsMany": "{n} projects",
     "ecosystem.overview.projectsOne": "1 project",
-    "ecosystem.overview.unused": "no project uses another's contract yet",
+    "ecosystem.overview.unused": "No consumers",
     "ecosystem.overview.uses": "{consumer} uses {provider}'s {contract}",
     "ecosystem.page.api": "Project API",
     "ecosystem.page.document": "Document",

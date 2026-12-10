@@ -283,7 +283,7 @@ function cutRecommendation(n: number, c: ReleaseCriteriaTotals) {
     c.unproven && `${c.unproven} judged, not proven`,
   ].filter(Boolean);
   return {
-    why: `${c.proven} of the ${c.total} criteria its issues carry are earned (${parts.join(', ')}); check them before you cut it.`,
+    why: `${c.proven} of ${c.total} criteria earned (${parts.join(', ')}).`,
     clean: false,
   };
 }
@@ -376,7 +376,7 @@ export function designDecision(
       impact: impactOf(row, 'builders and requirements read the approved design'),
       recommended: {
         answerId: 'approve',
-        why: `Revision ${n} awaits approval; return it with a reason if it is off.`,
+        why: `Revision ${n} awaits approval.`,
         by: 'rule',
       },
       noRecommendation: null,

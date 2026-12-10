@@ -84,8 +84,8 @@ describe('a stuck draft requirement is the steward’s to ask (the stale-draft s
     expect(d?.evidence).toMatchObject({ requirement: { key: req.key } });
     expect(((d?.answers as Doc[] | undefined) ?? []).map((a) => a.effect)).toEqual([
       'Drops the requirement as you, with your reason.',
-      `Proposes what the requirement adds as a revision of ${target.key}, then drops the requirement, as you. Both are about exporting the call list.`,
-      'Keeps the requirement as it is until its standing moves, with your reason; the steward does not ask again until then.',
+      `Proposes the requirement as a revision of ${target.key}, then drops the requirement. Both are about exporting the call list.`,
+      'Keeps the requirement as it is until its standing moves.',
     ]);
     ok(await answer(q?.id ?? '', { optionId: IDS.drop, note: 'Nobody faxes any more.' }));
     const move = await lastMove('requirement', req.id);

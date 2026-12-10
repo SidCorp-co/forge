@@ -148,10 +148,10 @@ export const REQUIREMENT_STATE_HINTS: Record<RequirementState, string> = {
 	delivered: "delivered: marked delivered; an approver accepts the delivery",
 	accepted: "accepted: delivered and accepted",
 	deferred:
-		"deferred: out of this release; nothing is built until a person undefers it",
+		"deferred: out of this release until a person undefers it",
 	dropped: "dropped: no longer wanted",
 	refused:
-		"refused: its value check refused it, with a reason; a person may keep it with a one-line reason",
+		"refused: its value check refused it; a person may keep it",
 };
 
 /** A revision's one state (docs/patterns/core-module.md "Revisions: one vocabulary"). */
@@ -302,12 +302,12 @@ export const BC_VERDICT_TONES: Record<BcVerdict, StandingTone> = {
 
 export const BC_VERDICT_HINTS: Record<BcVerdict, string> = {
 	passing:
-		"passing: the newest verdict that counts is a pass; a short never counts",
+		"passing: the newest counting verdict is a pass, never a short",
 	failing: "failing: the newest verdict on a tracing criterion is a fail",
 	stale: "stale: traces an earlier wording; the agent ties it again",
 	not_live:
-		"not_live: judged only on builds the live one lacks; judge it on live",
-	not_judged: "not_judged: no verdict on this wording counts yet",
+		"not_live: judged only on builds the live one lacks",
+	not_judged: "not_judged: no verdict on this wording counts",
 	gap: "gap: no issue criterion traces to it and no verdict judged it",
 };
 

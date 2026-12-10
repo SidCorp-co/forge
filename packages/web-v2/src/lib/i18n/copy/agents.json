@@ -39,7 +39,7 @@
     "agents.listLabel": "Agent runs",
     "agents.loadingRuns": "loading runs…",
     "agents.master.accountSaid": "The account said: “{said}”",
-    "agents.master.bannerNoPass": "no pass recorded yet",
+    "agents.master.bannerNoPass": "No pass",
     "agents.master.bannerNone": "no live master session on any box serves this project",
     "agents.master.bannerPass": "{verb} since {when}",
     "agents.master.bannerPassOn": "{verb} since {when} on {key}",

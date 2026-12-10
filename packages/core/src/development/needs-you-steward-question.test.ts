@@ -133,7 +133,7 @@ describe('a merge offered only where the round names what the two share (REQ-48 
     // the button names no key, the effect line does (ISS-1006 round 2)
     expect(d.answers[1]?.label).toBe('Merge it into another issue');
     expect(d.answers[1]?.effect).toBe(
-      "Copies ISS-625's text to ISS-630 as a comment, then drops ISS-625, as you. Both are about the BC trace syntax of criteria.",
+      'Copies ISS-625 to ISS-630 as a comment, then drops ISS-625. Both are about the BC trace syntax of criteria.',
     );
   });
 

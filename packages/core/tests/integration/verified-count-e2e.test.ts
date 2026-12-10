@@ -34,8 +34,7 @@ import { declareControls } from '../helpers/project-controls.js';
 const NEW = '2222222222222222222222222222222222222222';
 const LIVE = '9999999999999999999999999999999999999999';
 const BUILT = '2026-10-04T10:00:00Z';
-const BUILDER_WHY =
-  "passed by the run that built it, and a builder's own pass never counts where gate builder_verdict is enforced (gates.overrides.builder_verdict relaxes it)";
+const BUILDER_WHY = 'passed by its own builder, which never counts as verified';
 
 let projectId: string;
 let ownerId: string;
@@ -190,7 +189,7 @@ describe('a short is not verified', () => {
 
     expect(one).toMatchObject({ verdict: 'not_judged', counts: null });
     expect(one.why).toBe(
-      'no verdict counts yet: ISS-1 criterion 1: judged short: met short of its wording, and only a pass counts as verified',
+      'no verdict counts yet: ISS-1 criterion 1: judged short; only a pass counts as verified',
     );
     expect((await standingOf(req)).facts).toMatchObject({ criteria: 2, passing: 0, judged: 0 });
   });
@@ -298,7 +297,7 @@ describe("the builder's own pass is not verified", () => {
     const detail = JSON.stringify(refused.body);
     expect(detail).toContain('CHECKLIST_INCOMPLETE');
     expect(detail).toContain('BC-1 (not judged');
-    expect(detail).toContain('passed by the run that built it');
+    expect(detail).toContain('passed by its own builder');
   });
 
   it('under self QA the same builder pass recorded after the cutover does not count either (REQ-74 BC-2)', async () => {
@@ -365,7 +364,7 @@ describe('a pass that names no author', () => {
 
     expect(one).toMatchObject({ verdict: 'not_judged', counts: null });
     expect(one.issues[0]?.notCounted).toBe(
-      "passed with no recorded author, so nothing shows it is the independent judge's",
+      "passed with no recorded author, so it is not the independent judge's",
     );
   });
 });

@@ -380,7 +380,7 @@ describe('ISS-914: a code property is proven by its review on a release judged o
 
     const [a1] = await criteriaOf(w.keyA);
     expect(a1).toMatchObject({ n: 1, proven: false, standing: 'unjudged' });
-    expect(a1?.unverified).toMatch(/^Not judged on beta: /);
+    expect(a1?.unverified).toMatch(/^Not judged on beta at /);
     const res = await call('owner', 'POST', w.path, {
       decision: 'approve',
       reason: 'approved on my word',
@@ -403,9 +403,7 @@ describe('ISS-914: a code property is proven by its review on a release judged o
     expect((await release()).criteria).toMatchObject({ proven: 0, total: 4 });
     const [b1] = await criteriaOf(w.keyB);
     expect(b1).toMatchObject({ n: 1, proven: false, standing: 'unjudged' });
-    expect(b1?.unverified).toBe(
-      "Not reviewed: a code property is proven by the review's pass on the diff",
-    );
+    expect(b1?.unverified).toBe('Not reviewed: the diff review owes its pass');
     const res = await call('owner', 'POST', w.path, {
       decision: 'approve',
       reason: 'approved on my word',

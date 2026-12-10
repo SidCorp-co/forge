@@ -332,7 +332,7 @@
     "settings.project.testing.storeAnother": "Store another secret",
     "settings.project.raw.document": "Raw document",
     "settings.project.raw.documents": "Raw documents",
-    "settings.project.raw.unsaved": "Not saved yet",
+    "settings.project.raw.unsaved": "Not saved",
     "settings.project.env.reading": "Reading…",
     "settings.project.env.noReading": "Not read",
     "settings.project.env.liveOutside": "Not tracked",

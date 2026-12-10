@@ -302,7 +302,7 @@ describe("a kept template report as Markdown", () => {
 				"Summary written by claude-x.",
 			);
 			expect(narrativeOutcomeLine(outcome("retried"))).toBe(
-				"Summary written by claude-x on its one retry, after the first answer was refused.",
+				"Summary written by claude-x on its one retry.",
 			);
 			expect(
 				narrativeOutcomeLine(

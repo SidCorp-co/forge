@@ -80,7 +80,7 @@ describe("who answers a channel, and an empty record (ISS-1180)", () => {
     expect(within(who).queryByRole("link", { name: "Recent turns" })).toBeNull();
   });
 
-  it('reads an empty record as "Not recorded yet", never "None", beside the act that fills it', async () => {
+  it('reads an empty record as "Not recorded", never "None", beside the act that fills it', async () => {
     const calls = fakeCore((c) => {
       if (c.method === "GET") return { body: { channel: communicate } };
       if (c.method === "PUT") return { body: { member: { username: "chuongld", roles: ["technical"], state: "confirmed", askFor: null, confirmedBy: "Owner", updatedAt: "2026-11-09T08:00:00Z" } } };
@@ -90,7 +90,7 @@ describe("who answers a channel, and an empty record (ISS-1180)", () => {
     renderWithQuery(<ChannelScreen projectId="p1" slug="forge" rid={communicate.rid} />);
     await screen.findByTestId("channel-agent");
     expect(document.body.textContent).not.toMatch(/\bNone\b/);
-    expect(screen.getAllByText("Not recorded yet").length).toBeGreaterThanOrEqual(3);
+    expect(screen.getAllByText("Not recorded").length).toBeGreaterThanOrEqual(3);
 
     fireEvent.click(screen.getByRole("button", { name: "Add member" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Username" }), { target: { value: "@chuongld" } });
@@ -108,7 +108,7 @@ describe("who answers a channel, and an empty record (ISS-1180)", () => {
     expect(post?.body).toEqual({ text: "Answer in Vietnamese." });
   });
 
-  // forge-dev, 2026-11-09: Common issues read "Not recorded yet" with no act beside it, because no
+  // forge-dev, 2026-11-09: Common issues read "Not recorded" with no act beside it, because no
   // write route existed (ISS-1184 item 6): the empty record offers the one act that fills it
   it("fills an empty Common issues from the page, a question and its one answer", async () => {
     const calls = fakeCore((c) => {

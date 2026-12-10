@@ -63,7 +63,7 @@ export function readOnRelease(
 	if (!line) {
 		return none(
 			null,
-			"and this project reads the commit its production serves, so a verdict there names the commit judged",
+			"which this project does not read, so name the commit instead",
 		);
 	}
 	if (!line.live)
@@ -72,13 +72,13 @@ export function readOnRelease(
 	if (!shipped) {
 		return none(
 			null,
-			`which no release this project recorded as shipped names; release ${line.live.version} is what its record says is live`,
+			`which no shipped release names; release ${line.live.version} is live`,
 		);
 	}
 	if (!shipped.carried) {
 		return none(
 			false,
-			`and it was recorded after release ${line.live.version}, the highest version shipped and what the record says is live, so nothing says ${line.live.version} carries it: judge it again on release ${line.live.version}`,
+			`and it landed after live release ${line.live.version}; judge it again there`,
 		);
 	}
 	if (version === line.live.version)
@@ -119,8 +119,8 @@ export function releaseNotHoldingWhy(
 	issueId: string,
 ): string {
 	return roundsOn(line, version, issueId)?.earlier
-		? `judged on release ${version}, which carried this issue before it was reopened, not the fix landed since`
-		: `judged on release ${version}, whose record does not hold this issue: the change landed after it`;
+		? `judged on release ${version}, which predates the reopened fix`
+		: `judged on release ${version}, which does not hold this change`;
 }
 
 /** What release `version` and every one it carries hold of `issueId`: its current round, or only an earlier one. */

@@ -239,7 +239,7 @@ describe('a project whose production names no commit counts verdicts on the rele
     const bc2 = (await readOf(req)).standing.coverage[1];
     expect(bc2?.verdict).toBe('not_live');
     expect(bc2?.verdicts[0]?.inLiveBuild).toBe(false);
-    expect(bc2?.verdicts[0]?.notCounted).toContain('judge it again on release 0.77.0');
+    expect(bc2?.verdicts[0]?.notCounted).toContain('live release 0.77.0; judge it again there');
   });
 
   it('refuses a release no record on this project shipped, by name', async () => {

@@ -156,7 +156,7 @@ describe('a scheduled template report writes its narrative', () => {
     answers = [JSON.stringify(INVENTED), JSON.stringify(CLEAN)];
     const { id, detail } = await fire(w);
     expect(await exportOf(w, id)).toContain(
-      '_Summary written by scripted-model on its one retry, after the first answer was refused._',
+      '_Summary written by scripted-model on its one retry._',
     );
     expect(detail.narrative).toEqual({
       path: 'retried',

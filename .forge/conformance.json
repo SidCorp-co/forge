@@ -85,7 +85,97 @@
       "budget": 12,
       "refusalBudget": 20,
       "emptyBudget": 2,
-      "refusalSegments": "^(refusal|refused|authority-refused|denied\\w*|cannot\\w*|confirm\\w*|error|failed|revoked|declineMessage|moveConfirm|remove\\w*|delete\\w*(Message|Body)|\\w*(Refused|Refuse\\w*|Denied|Confirm|Confirmation|Error|Failed|Cannot\\w*))$",
+      "refusalKeys": [
+        "runs.parkRefused",
+        "auth.inviteRefused.expired",
+        "auth.linkChat.cannotConfirm",
+        "auth.linkChatRefused.addressDiffers",
+        "auth.oauthRefused.denied",
+        "auth.oauthRefused.emailUnverified",
+        "auth.oauthRefused.providerError",
+        "auth.oauthRefused.sessionExpired",
+        "schedules.deleteMessage",
+        "common.refusal.secretNotFound.sentence",
+        "conversations.silence.authority-refused",
+        "ecosystem.compose.writeRefused",
+        "ecosystem.form.cannotCreate",
+        "feedback.attach.failed",
+        "feedback.similar.status.providerFailed",
+        "integrations.access.deniedDirect",
+        "integrations.autoflow.shopError",
+        "integrations.autoflow.tokenError",
+        "integrations.edit.removeMany",
+        "integrations.edit.removeNone",
+        "integrations.edit.removeOne",
+        "integrations.epod.cannotDeploy",
+        "integrations.releaseRunner.deniedConnection",
+        "integrations.share.cannotDeploy",
+        "integrations.share.cannotDeployPick",
+        "integrations.widget.confirmRemove",
+        "integrations.widget.refused.WIDGET_SITE_KEY_MINTED",
+        "integrations.widget.refused.WIDGET_SITE_KEY_TAKEN",
+        "integrations.widget.copyFailed",
+        "issues.bulk.statusRefused",
+        "issues.patterns.readFailed",
+        "issues.verdictAct.clipTooLargeRefused",
+        "issues.verdictAct.fileEmptyRefused",
+        "issues.verdictAct.fileTypeRefused",
+        "onboarding.ask.confirmCost",
+        "operator.alerts.reapConfirm.lost",
+        "operator.whoami.reachFailed",
+        "settings.orgs.removeTail",
+        "pairing.agentsFailed",
+        "previews.frame.cookieRefused",
+        "previews.failed.reason.NO_START_COMMAND",
+        "previews.idea.kept.criteriaRefused",
+        "settings.project.advanced.moveConfirm",
+        "settings.project.save.refused",
+        "settings.project.work.deleteLabelBody",
+        "settings.project.work.deleteModuleBody",
+        "settings.project.raw.writeFailed",
+        "status.copyFailed",
+        "status.history.deleteMessage",
+        "status.schedule.deleteMessage",
+        "requirements.suggestion.wouldRefuseCycle",
+        "requirements.suggestion.wouldRefuseOutside",
+        "requirements.suggestion.withdrawConfirm",
+        "shares.answer.openFailed",
+        "shares.created.copyFailed",
+        "shares.dialog.audiencesError",
+        "shares.list.revokeConfirm.body",
+        "shares.refused.malformed",
+        "shares.refused.notAvailable",
+        "shares.refused.signIn",
+        "shell.bell.declineMessage",
+        "shell.dock.size.halfCannotFit",
+        "shell.list.deleteMessage",
+        "visual.flow.failed",
+        "visual.refused.shape",
+        "visual.refused.untraced",
+        "widget.chat.sendFailed",
+        "widget.filed.copyFailed",
+        "widget.refused.WIDGET_SIGNATURE_INVALID",
+        "widget.refused.WIDGET_SESSION_INVALID",
+        "widget.refused.WIDGET_LIMIT_REACHED",
+        "widget.refused.network",
+        "widget.refused.other",
+        "workflows.refusal.baseUnapproved",
+        "workflows.refusal.forbidden",
+        "workflows.refusal.revisionStale",
+        "workflows.repins.refusal.pending",
+        "workflows.repins.refusal.unapproved",
+        "issues.blocker.refused",
+        "runs.rule.declarationRefused",
+        "releases.refused.nothingRecorded",
+        "releases.rule.awaitsProdConfirm",
+        "masters.refusal.slotsUndeclared",
+        "masters.refusal.passAlreadyOpen",
+        "masters.refusal.noPassOpen",
+        "masters.refusal.passEnded",
+        "masters.refusal.projectArchived",
+        "masters.refusal.sessionEnded",
+        "integrations.health.autoflow.refreshRefused"
+      ],
       "emptySegments": "^(empty|empty[A-Z]\\w*|\\w*Empty|none|none[A-Z]\\w*|nothing\\w*|no[A-Z]\\w*)$",
       "explainSegments": "^(hint|\\w*Hint|intro|\\w*Intro|help|\\w*Help|explain\\w*|\\w*Explainer|lede|\\w*Lede|tagline|blurb|effect|\\w*Effect|emptyMessage|emptyBody|noneBody)$",
       "explainShapes": [
@@ -105,7 +195,7 @@
           "why": "'To stop one, run …' tells the reader how to work a control"
         }
       ],
-      "emptyLead": "^(No|None|Nothing|Empty)\\b",
+      "emptyLead": "^(?:No|None|Nothing|Empty)\\b|^(?:[Nn]o|[Nn]ot)\\b.*\\byet[.…]?$",
       "sentences": [
         {
           "file": "packages/contracts/src/said-keys.ts",
@@ -115,6 +205,48 @@
         {
           "file": "packages/contracts/src/checklist-registry.ts",
           "fields": "^(title|prompt|fix|label|recommended|note)$"
+        }
+      ],
+      "sources": [
+        {
+          "file": "packages/contracts/src/status-reports.ts",
+          "why": "narrativeOutcomeLine and its kin are the sentences the report page prints"
+        },
+        {
+          "file": "packages/contracts/src/support.ts",
+          "why": "SUPPORT_ABILITY_MEANING and the grant refusals are read on the support-room form"
+        },
+        {
+          "file": "packages/contracts/src/verified-rule.ts",
+          "only": ["acceptedWhy", "unverifiedWhy"],
+          "why": "the why of a criterion's standing is the line a criteria row prints"
+        },
+        {
+          "file": "packages/contracts/src/released-line.ts",
+          "only": ["readOnRelease", "releaseNotHoldingWhy"],
+          "why": "the release reading of a verdict is a line on the issue and release pages"
+        },
+        {
+          "file": "packages/contracts/src/release-page.ts",
+          "only": ["notJudgedOnWhy", "reviewPassOwedWhy"],
+          "why": "what a release page says is not judged or not reviewed"
+        },
+        {
+          "file": "packages/contracts/src/steward.ts",
+          "only": ["stewardDecisionEffect"],
+          "why": "what a Needs you decision does, printed on its card"
+        },
+        {
+          "file": "packages/contracts/src/requirements.ts",
+          "only": ["REQUIREMENT_STATE_HINTS", "BC_VERDICT_HINTS"],
+          "why": "the hints web labels show for a requirement state and a criterion verdict"
+        },
+        {
+          "dir": "packages/core/src/development",
+          "match": "^needs-you[\\w-]*\\.ts$",
+          "skip": ["needs-you-tool.ts"],
+          "except": { "needs-you-rule-recommended.ts": ["RUN_DECIDES_TEXT"] },
+          "why": "core writes the sentences a Needs you card prints (REQ-43 BC-11); the tool file holds an agent's tool description and RUN_DECIDES_TEXT the text sent to a run, not a page"
         }
       ],
       "inline": {

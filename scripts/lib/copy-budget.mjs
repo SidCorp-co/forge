@@ -13,11 +13,6 @@ export function wordsOf(text) {
   return text.replace(PLACEHOLDER, 'X').split(/\s+/).filter(Boolean).length;
 }
 
-/** Whether any dot-separated segment of `key` matches `segments` whole. */
-export function keyHasSegment(key, segments) {
-  return key.split('.').some((segment) => segments.test(segment));
-}
-
 /** Whether the last dot-separated segment of `key` — the one naming the string itself — matches `segments` whole. */
 export function keyEndsWith(key, segments) {
   return segments.test(key.slice(key.lastIndexOf('.') + 1));
@@ -30,8 +25,10 @@ export function keyEndsWith(key, segments) {
  * a sentence that explains is refused whatever key it sits under (REQ-43 BC-4, BC-6).
  *
  * By key: an explanation or an empty state is named by the key's last segment, since a namespace
- * segment such as `help` in `common.help.title` names a page, not the string; a refusal by any
- * segment, since `x.refusal.moved` names its kind in the middle. Explaining wins over the rest, so a
+ * segment such as `help` in `common.help.title` names a page, not the string. A refusal is never
+ * read from a key's name (`label.hintThreadStatus.failed` names a state, `x.refused` a status): it
+ * is a key the config lists in `refusalKeys`, or a string whose entry says so (`entry.kind`, set
+ * for a string given to `toast.error`, `new Error` or `throw`). Explaining wins over the rest, so a
  * `noneHint` is refused rather than budgeted as an empty state.
  *
  * By text, for a string its key does not name an explanation, an empty state or a refusal (a
@@ -41,10 +38,10 @@ export function keyEndsWith(key, segments) {
  * shape the text took, or null.
  */
 export function kindOf(key, text, cfg) {
-  const { refusalSegments, emptySegments, explainSegments } = cfg;
+  const { refusalKeys, emptySegments, explainSegments } = cfg;
   if (keyEndsWith(key, explainSegments)) return { kind: 'explain', shape: null };
   if (keyEndsWith(key, emptySegments)) return { kind: 'empty', shape: null };
-  if (keyHasSegment(key, refusalSegments)) return { kind: 'refusal', shape: null };
+  if (refusalKeys?.has(key)) return { kind: 'refusal', shape: null };
   const shape = (cfg.explainShapes ?? []).find(({ pattern }) => pattern.test(text.trim()));
   if (shape) return { kind: 'explain', shape: shape.name };
   if (cfg.emptyLead?.test(text.trim())) return { kind: 'empty', shape: null };
@@ -66,9 +63,9 @@ function allowedFor(kind, { budget, refusalBudget, emptyBudget }) {
  */
 export function overBudget(entries, cfg) {
   const over = new Map();
-  for (const { file, key, text, line } of entries) {
+  for (const { file, key, text, line, kind: given } of entries) {
     const words = wordsOf(text);
-    const { kind, shape } = kindOf(key, text, cfg);
+    const { kind, shape } = given ? { kind: given, shape: null } : kindOf(key, text, cfg);
     const allowed = allowedFor(kind, cfg);
     if (words > allowed)
       over.set(`${file}${line ? `:${line}` : ''}::${key}`, {
@@ -501,5 +498,192 @@ export function returnedCopyOf(source, file) {
     ts.forEachChild(node, visit);
   };
   visit(sf);
+  return found;
+}
+
+/** A callee whose string argument is shown to a person as a refusal: `toast.error(…)`, `new Error(…)`, `setError(…)`. */
+const REFUSING_CALLEE =
+  /(?:^|\.)(?:error|Error|toast|setError|fail|refuse|refine|superRefine|addIssue|super|custom|regex|min|max|length|nonempty|email|url|uuid)$/;
+/** A callee whose string arguments are data, never page copy: a schema description, a log line, a test title. */
+const DATA_CALLEE =
+  /(?:^|\.)(?:describe|meta|console\.\w+|log\.\w+|logger\.\w+|debug|trace|test|it)$/;
+const COMPARISONS = new Set([
+  ts.SyntaxKind.EqualsEqualsToken,
+  ts.SyntaxKind.EqualsEqualsEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsEqualsToken,
+]);
+
+/**
+ * Every sentence a file writes, wherever it writes it (REQ-43 BC-2, ISS-496 round 3). `inlineCopyOf`
+ * and `returnedCopyOf` each read the places they name; a sentence written anywhere else (a constant
+ * a component renders, an array element, the argument of `toast.error("…")`, a concatenation a
+ * function returns) went unread, which is how a 25-word sentence passed as "0 over budget". This
+ * reads every string, template and `+` concatenation of strings in the file, except where it is
+ * plainly not copy: an import or export path, a property name, a type, a comparison or `case`, an
+ * element-access key, and the argument of a data call (`.describe`, `console.*`, a logger).
+ * A concatenation is one sentence, each non-literal part one word, and its literals are not read
+ * again. A string that is not sentence-like (a class list, a path, a format) is data. An entry's
+ * `kind` is `refusal` where the string is given to `toast.error`, `new Error`, `setError` or a
+ * `throw`, which the budget lets run longer, and unset elsewhere; so it never depends on a name.
+ * Each is `{file, line, key, text, kind?}`, `key` naming the shape and the function or variable
+ * around it, e.g. `RULES.array`. `only` names the top-level declarations to read, for a file most
+ * of which is not page copy (an agent's tool description); a name the file does not declare throws.
+ */
+export function everyCopyOf(source, file, only = null, except = null) {
+  const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, kind);
+  const found = [];
+  const isText = (n) => ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n);
+  const unwrap = (n) =>
+    ts.isParenthesizedExpression(n) || ts.isAsExpression(n) || ts.isSatisfiesExpression(n)
+      ? unwrap(n.expression)
+      : n;
+  /** The text a literal, template or `+` chain spells, or null where it holds no literal at all. */
+  const spell = (raw) => {
+    const n = unwrap(raw);
+    if (isText(n)) return n.text;
+    if (ts.isTemplateExpression(n))
+      return n.head.text + n.templateSpans.map((s) => `{x}${s.literal.text}`).join('');
+    if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+      const left = spell(n.left);
+      const right = spell(n.right);
+      if (left === null && right === null) return null;
+      return `${left ?? '{x}'}${right ?? '{x}'}`;
+    }
+    return null;
+  };
+  const calleeOf = (call) => call.expression.getText(sf);
+  const enclosingCall = (node) => {
+    for (let p = node.parent; p && !ts.isBlock(p); p = p.parent) {
+      if (ts.isCallExpression(p) || ts.isNewExpression(p)) return p;
+      if (ts.isArrowFunction(p) || ts.isFunctionLike(p)) return null;
+    }
+    return null;
+  };
+  const argOf = (node) => {
+    const call = enclosingCall(node);
+    if (!call || !call.arguments?.includes(node)) return null;
+    return call;
+  };
+  const shapeOf = (node) => {
+    const p = node.parent;
+    if (ts.isArrayLiteralExpression(p)) return 'array';
+    if (ts.isReturnStatement(p) || ts.isArrowFunction(p)) return 'return';
+    if (ts.isVariableDeclaration(p)) return 'const';
+    if (ts.isJsxExpression(p)) return 'jsx';
+    if (ts.isPropertyAssignment(p)) return 'property';
+    if (ts.isBinaryExpression(p)) return 'expression';
+    if (ts.isCallExpression(p) || ts.isNewExpression(p)) return 'argument';
+    return 'string';
+  };
+  const around = (node) => {
+    for (let p = node.parent; p; p = p.parent) {
+      if (ts.isVariableDeclaration(p) && ts.isIdentifier(p.name)) return p.name.text;
+      if ((ts.isFunctionDeclaration(p) || ts.isMethodDeclaration(p)) && p.name)
+        return p.name.getText(sf);
+    }
+    return 'file';
+  };
+  const skipped = (node) => {
+    const p = node.parent;
+    if (!p) return true;
+    if (
+      ts.isImportDeclaration(p) ||
+      ts.isExportDeclaration(p) ||
+      ts.isExternalModuleReference(p) ||
+      ts.isLiteralTypeNode(p) ||
+      ts.isCaseClause(p) ||
+      (ts.isEnumMember(p) && p.name === node) ||
+      (ts.isPropertyAssignment(p) && p.name === node) ||
+      ts.isElementAccessExpression(p) ||
+      ts.isImportTypeNode(p) ||
+      ts.isTemplateLiteralTypeSpan?.(p)
+    )
+      return true;
+    if (ts.isBinaryExpression(p) && COMPARISONS.has(p.operatorToken.kind)) return true;
+    const call = argOf(node);
+    return Boolean(call && DATA_CALLEE.test(calleeOf(call)));
+  };
+  const refusing = (node) => {
+    // Climb out of `?:`, `||`, `??`, parentheses and an expression-bodied arrow to where the string lands.
+    let at = node;
+    for (
+      let up = at.parent;
+      up &&
+      (ts.isConditionalExpression(up) ||
+        ts.isParenthesizedExpression(up) ||
+        ts.isAsExpression(up) ||
+        (ts.isBinaryExpression(up) &&
+          [ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken].includes(
+            up.operatorToken.kind,
+          )) ||
+        (ts.isArrowFunction(up) && up.body === at));
+      up = at.parent
+    )
+      at = up;
+    const p = at.parent;
+    if (p && ts.isThrowStatement(p)) return true;
+    if (p && ts.isPropertyAssignment(p) && /^(message|error)$/.test(p.name.getText(sf)))
+      return true;
+    const call = argOf(at);
+    return Boolean(call && REFUSING_CALLEE.test(calleeOf(call)));
+  };
+  const take = (node) => {
+    const text = spell(node)?.replace(/\s+/g, ' ').trim();
+    if (text === undefined || text === null || !readable(text) || !sentenceLike(text)) return;
+    if (skipped(node)) return;
+    const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+    const entry = { file, line, key: `${around(node)}.${shapeOf(node)}`, text };
+    if (refusing(node)) entry.kind = 'refusal';
+    found.push(entry);
+  };
+  const visit = (node) => {
+    if (ts.isImportDeclaration(node) || ts.isTypeNode(node) || ts.isJsxText(node)) return;
+    const whole =
+      isText(node) ||
+      ts.isTemplateExpression(node) ||
+      (ts.isBinaryExpression(node) &&
+        node.operatorToken.kind === ts.SyntaxKind.PlusToken &&
+        spell(node) !== null);
+    if (whole) {
+      // A `+` chain nested in another is read once, from its top.
+      let up = node.parent;
+      while (
+        up &&
+        (ts.isParenthesizedExpression(up) || ts.isAsExpression(up) || ts.isSatisfiesExpression(up))
+      )
+        up = up.parent;
+      const inChain =
+        up && ts.isBinaryExpression(up) && up.operatorToken.kind === ts.SyntaxKind.PlusToken;
+      if (!inChain) take(node);
+      if (ts.isTemplateExpression(node)) for (const s of node.templateSpans) visit(s.expression);
+      else if (ts.isBinaryExpression(node)) {
+        visit(node.left);
+        visit(node.right);
+      }
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  if (only || except) {
+    const asked = only ?? except;
+    const declared = new Set();
+    for (const statement of sf.statements) {
+      const names = ts.isVariableStatement(statement)
+        ? statement.declarationList.declarations.map((d) => d.name.getText(sf))
+        : statement.name
+          ? [statement.name.getText(sf)]
+          : [];
+      const named = names.filter((n) => asked.includes(n));
+      for (const n of named) declared.add(n);
+      if (only ? named.length > 0 : named.length === 0) visit(statement);
+    }
+    const missing = asked.filter((n) => !declared.has(n));
+    if (missing.length > 0)
+      throw new Error(
+        `${file} declares no top-level ${missing.join(', ')}: the scan would read nothing of it`,
+      );
+  } else visit(sf);
   return found;
 }

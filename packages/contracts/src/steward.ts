@@ -833,10 +833,10 @@ export function stewardDecisionEffect(
 ): string {
 	const { key } = item;
 	const stays =
-		"until its standing moves, with your reason; the steward does not ask again until then.";
+		"until its standing moves.";
 	switch (decision) {
 		case "open":
-			return `Opens ${key} as you; its driver plans it from the requirement and criteria the steward prepared.`;
+			return `Opens ${key} as you; its driver plans it from the criteria.`;
 		case "keep":
 			if (item.kind === "issue")
 				return item.draft
@@ -850,22 +850,22 @@ export function stewardDecisionEffect(
 		case "link": {
 			const to = stewardLinkOf(item.option);
 			const target = to ? `${to.requirement} ${to.bc}` : "that requirement";
-			return `Links ${key} to ${target} as you; the steward then writes its criteria, and asks whether to open it.`;
+			return `Links ${key} to ${target} as you; its criteria follow.`;
 		}
 		case "requirement":
-			return `Starts a requirement from ${key}'s feedback as you; ${key} stays a draft until that requirement is agreed.`;
+			return `Starts a requirement from ${key} as you; it stays a draft.`;
 		case "merge": {
 			const into = stewardMergeOf(item.option)?.into ?? "the item it repeats";
 			const does =
 				item.kind === "requirement"
-					? `Proposes what ${key} adds as a revision of ${into}, then drops ${key}, as you.`
-					: `Copies ${key}'s text to ${into} as a comment, then drops ${key}, as you.`;
+					? `Proposes ${key} as a revision of ${into}, then drops ${key}.`
+					: `Copies ${key} to ${into} as a comment, then drops ${key}.`;
 			return item.shares
 				? `${does} Both are about ${item.shares}`.slice(0, 300)
 				: does;
 		}
 		case "withdraw":
-			return `Withdraws ${key}'s draft revision as you, with your reason; what was agreed stays.`;
+			return `Withdraws ${key}'s draft revision as you, with your reason.`;
 		case "verify":
 			return `Verifies ${key} as you, on its reporter's behalf; the item closes.`;
 		case "reopen":

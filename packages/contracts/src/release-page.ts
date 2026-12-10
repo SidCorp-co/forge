@@ -296,11 +296,11 @@ export function countedForClass(
 
 /** Why a release criterion with no verdict on the running build is not proven, naming the environment (REQ-36 BC-19). */
 export const notJudgedOnWhy = (judgedOn: string, build: string): string =>
-	`Not judged on ${judgedOn}: a release of this project is proven only by a pass judged on the build ${judgedOn} serves at ${build.slice(0, 12)} (a runtime verdict), and a commit verdict gates the merge only`;
+	`Not judged on ${judgedOn} at ${build.slice(0, 12)}`;
 
 /** Why a code-property criterion no pass proves is not proven: the review owes its pass (ISS-914). */
 export const reviewPassOwedWhy =
-	"Not reviewed: a code property is proven by the review's pass on the diff";
+	"Not reviewed: the diff review owes its pass";
 
 /** Why a criterion of class `criterionClass` no verdict on the release's build proves is not proven. */
 export const unjudgedOnReleaseWhy = (

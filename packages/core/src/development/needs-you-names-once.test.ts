@@ -235,7 +235,7 @@ describe('a decision opening a requirement names it once, in its evidence (ISS-6
       ),
     );
     expect(merge.answers[0]?.effect).toBe(
-      'Proposes what the requirement adds as a revision of REQ-12, then drops the requirement, as you. Both are about exporting the call list',
+      'Proposes the requirement as a revision of REQ-12, then drops the requirement. Both are about exporting the call list',
     );
   });
 

@@ -204,7 +204,7 @@ describe('the criteria hold reads proof by the verified rule', () => {
     expect(result.issuesCut, 'a short is never proven, so it never ships unattended').toBe(0);
     const hold = await holdOf(id);
     expect(hold?.code).toBe('RELEASE_CRITERIA_UNEARNED');
-    expect(hold?.reason).toContain('judged short: met short of its wording');
+    expect(hold?.reason).toContain('judged short');
   });
 
   it('cuts the same row once the short is judged again a pass on what is served', async () => {

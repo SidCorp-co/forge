@@ -29,7 +29,7 @@ describe("the verified rule every count of proof reads (REQ-35 decision 7b261fca
 		for (const judge of [null, "self", "independent"] as const) {
 			expect(verifiedOf([v("short")], judge)).toMatchObject({
 				proven: false,
-				why: "judged short: met short of its wording, and only a pass counts as verified",
+				why: "judged short; only a pass counts as verified",
 			});
 			expect(verifiedOf([v("pass")], judge).proven).toBe(true);
 			expect(verifiedOf([v("fail")], judge)).toMatchObject({
@@ -47,7 +47,7 @@ describe("the verified rule every count of proof reads (REQ-35 decision 7b261fca
 	it("never counts the builder's own pass, whatever the project's qa says (REQ-74 BC-2)", () => {
 		for (const judge of [null, "self", "independent"] as const) {
 			expect(unverifiedWhy(v("pass", true), judge)).toBe(
-				"passed by the run that built it, and a builder's own pass never counts where gate builder_verdict is enforced (gates.overrides.builder_verdict relaxes it)",
+				"passed by its own builder, which never counts as verified",
 			);
 			expect(verifiedOf([v("pass", true)], judge).proven).toBe(false);
 		}

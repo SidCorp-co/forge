@@ -71,7 +71,7 @@ describe("ProjectIntegrations", () => {
     const row = (await screen.findAllByText("Repository"))[0]?.closest("tr") as HTMLElement;
     expect(within(row).getAllByText("Not connected").length).toBeGreaterThan(0);
     expect(within(row).queryByText("Connected")).toBeNull();
-    expect(within(row).getAllByText("Not connected to GitHub yet").length).toBeGreaterThan(0);
+    expect(within(row).getAllByText("Not connected to GitHub").length).toBeGreaterThan(0);
     const link = within(row).getByRole("link", { name: "Connect GitHub on its row below to reach github.com/SidCorp-co/forge" });
     expect(link.getAttribute("href")).toBe("#integration-github");
   });
@@ -85,7 +85,7 @@ describe("ProjectIntegrations", () => {
     serve([elsewhere]);
     renderWithQuery(<ProjectIntegrations projectId="p1" />);
     const row = (await screen.findAllByText("Repository"))[0]?.closest("tr") as HTMLElement;
-    expect(within(row).getAllByText("Not connected to git.example.org yet").length).toBeGreaterThan(0);
+    expect(within(row).getAllByText("Not connected to git.example.org").length).toBeGreaterThan(0);
     expect(row.textContent).not.toMatch(/source host|binding/);
   });
 

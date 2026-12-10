@@ -46,12 +46,12 @@ describe('a verdict judged on a release', () => {
   it('does not count on a release recorded after the live one at a lower version', () => {
     const r = atRelease('0.75.1', line('0.76.0', { '0.76.0': true, '0.75.1': false }));
     expect(r.inLiveBuild).toBe(false);
-    expect(r.notCounted).toContain('judge it again on release 0.76.0');
+    expect(r.notCounted).toContain('live release 0.76.0; judge it again there');
   });
 
   it('does not count on a version no record shipped, or with none shipped', () => {
     expect(atRelease('0.80.0', line('0.76.0')).notCounted).toContain(
-      'which no release this project recorded as shipped names',
+      'which no shipped release names',
     );
     expect(atRelease('0.76.0', line(null)).notCounted).toBe(
       `judged on release 0.76.0, and no release is recorded as shipped: ${WHY}`,
@@ -60,7 +60,7 @@ describe('a verdict judged on a release', () => {
 
   it('does not count where production reads its commit, which a verdict there names', () => {
     expect(atRelease('0.76.0', undefined)).toMatchObject({ inLiveBuild: null });
-    expect(atRelease('0.76.0', undefined).notCounted).toContain('names the commit judged');
+    expect(atRelease('0.76.0', undefined).notCounted).toContain('name the commit instead');
   });
 });
 

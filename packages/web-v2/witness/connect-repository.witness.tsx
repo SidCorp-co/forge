@@ -31,7 +31,7 @@ function row(): string[] {
   const wrong = sideways();
   const repository = connect.closest("tbody")?.querySelector("tr");
   if (!repository) return [...wrong, "there is no repository row"];
-  if (!repository.textContent?.includes("Not connected to GitHub yet")) wrong.push("the repository row does not say it is not connected to GitHub yet");
+  if (!repository.textContent?.includes("Not connected to GitHub")) wrong.push("the repository row does not say it is not connected to GitHub yet");
   if (repository.textContent?.includes("source host")) wrong.push("the repository row speaks of a source host binding");
   // every drawn copy of the path, the folded one at phone width and the column at desktop
   const paths = [...repository.querySelectorAll<HTMLElement>(".font-mono")].filter((el) => el.offsetParent !== null);

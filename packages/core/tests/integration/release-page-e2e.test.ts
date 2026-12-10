@@ -233,7 +233,7 @@ describe('the page reads off the release record', () => {
     ]);
     expect(refusals[0]?.detail).toContain('criterion 2 (fail)');
     expect(refusals[0]?.detail).toContain(
-      'criterion 2 (judged short: met short of its wording, and only a pass counts as verified)',
+      'criterion 2 (judged short; only a pass counts as verified)',
     );
     expect((await page('member')).header.approval.state).toBe('pending');
     await judge(w.a, 2, 'pass', BUILD);

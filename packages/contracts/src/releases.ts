@@ -170,7 +170,7 @@ export type ReleaseProof = (typeof RELEASE_PROOFS)[number];
 export const RELEASE_PROOF_LABELS: Record<ReleaseProof, string> = {
 	proven: "Proven",
 	failing: "Failing",
-	open: "Not judged yet",
+	open: "Not judged",
 	unproven: "Judged, not proven",
 	unrecorded: "No criteria",
 };

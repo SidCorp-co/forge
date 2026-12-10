@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { checkerConfig } from './lib/checker-config.mjs';
 import {
+  everyCopyOf,
   faults,
   fieldSentencesOf,
   inlineCopyOf,
@@ -45,7 +46,7 @@ const pattern = (where, value) => {
   }
 };
 const segments = {};
-for (const name of ['refusalSegments', 'emptySegments', 'explainSegments', 'emptyLead'])
+for (const name of ['emptySegments', 'explainSegments', 'emptyLead'])
   segments[name] = pattern(`checkers.copy-budget.${name}`, CFG[name]);
 if (!Array.isArray(CFG.explainShapes) || CFG.explainShapes.length === 0)
   die(
@@ -64,6 +65,11 @@ if (!Array.isArray(CFG.sentences) || CFG.sentences.length === 0)
   die(
     'checkers.copy-budget declares no sentences: the sentences core writes for pages would go unread',
   );
+if (!Array.isArray(CFG.refusalKeys) || CFG.refusalKeys.some((k) => typeof k !== 'string'))
+  die(
+    'checkers.copy-budget.refusalKeys must list the exact copy keys that are a refusal or confirmation: a key is never read as one from its name',
+  );
+segments.refusalKeys = new Set(CFG.refusalKeys);
 if ('baseline' in CFG)
   die(
     'checkers.copy-budget declares a baseline; the copy budget holds every string and carries none',
@@ -93,6 +99,7 @@ for (const file of files) {
 }
 
 const over = overBudget(entries, { ...CFG, ...segments });
+const known = new Set(entries.map((e) => e.key));
 
 // A registry's own `emptySegments` replaces the copy files' one for its keys: core names a sentence
 // by the reason it gives (`noRunner`, `noToken`), so `no<X>` there is a reason, not an empty state.
@@ -120,8 +127,16 @@ for (const [i, registry] of CFG.sentences.entries()) {
   if ('emptySegments' in registry)
     own.emptySegments = pattern(`${where}.emptySegments`, registry.emptySegments);
   for (const [k, v] of overBudget(read, { ...CFG, ...own })) over.set(k, v);
+  for (const e of read) known.add(e.key);
   sentences += read.length;
 }
+// A key listed as a refusal that no file holds would read as a copy string once its string came
+// back, and say nothing: a listed key must exist.
+for (const key of CFG.refusalKeys)
+  if (!known.has(key))
+    die(
+      `checkers.copy-budget.refusalKeys names ${key}, which no copy file or registry holds: drop it`,
+    );
 
 // Copy a component writes inline is copy the budget above cannot read, so none is allowed: a person-
 // facing English string in a `.tsx` or `.ts` under the scan root lives in its feature's copy file. A test file
@@ -166,9 +181,58 @@ const overReturned = overBudget(
   lengthOnly,
 );
 
-const found = [...faults(over), ...inlineFaults(written), ...faults(overReturned)];
+// Every sentence a file writes, wherever it writes it: a constant a component renders, an array
+// element, a `toast.error("…")` argument, a returned concatenation, and the sentences of the contracts
+// and core files `sources` names, which reach a page through a route (REQ-43 BC-2, BC-11). Held to the
+// same words; a string the shapes above already read is not counted twice.
+if (!Array.isArray(CFG.sources) || CFG.sources.length === 0)
+  die(
+    'checkers.copy-budget declares no `sources`: the contracts and core sentences would go unread',
+  );
+const seen = new Set([...overReturned.values()].map((o) => `${o.file}:${o.line}`));
+const readEvery = (file, only, except) => {
+  try {
+    return everyCopyOf(readFileSync(join(ROOT, file), 'utf8'), file, only, except);
+  } catch (err) {
+    die(err.message);
+  }
+};
+const sourceFiles = [];
+for (const [i, src] of CFG.sources.entries()) {
+  const where = `checkers.copy-budget.sources[${i}]`;
+  if (typeof src?.why !== 'string' || src.why === '')
+    die(`${where} must say \`why\` its sentences reach a page`);
+  if (typeof src.file === 'string') {
+    if (!existsSync(join(ROOT, src.file))) die(`${where}.file ${src.file} does not exist`);
+    sourceFiles.push({ file: src.file, only: src.only ?? null, except: src.except ?? null });
+  } else if (typeof src.dir === 'string') {
+    const match = pattern(`${where}.match`, src.match);
+    const files = walkFiles(src.dir, {
+      skipDirs: ['node_modules'],
+      keep: (_p, name) => match.test(name),
+    })
+      .filter((f) => !/\.test\.tsx?$/.test(f) && !(src.skip ?? []).includes(f.split('/').pop()))
+      .sort();
+    if (files.length === 0) die(`${where} matches no file under ${src.dir}: it would read nothing`);
+    for (const file of files)
+      sourceFiles.push({ file, only: null, except: src.except?.[file.split('/').pop()] ?? null });
+  } else
+    die(`${where} must name a \`file\` (with its optional \`only\`) or a \`dir\` and \`match\``);
+}
+const everyRead = [
+  ...components.flatMap((file) => readEvery(file, null, null)),
+  ...sourceFiles.flatMap(({ file, only, except }) => readEvery(file, only, except)),
+].filter((e) => !seen.has(`${e.file}:${e.line}`));
+const overEvery = overBudget(everyRead, lengthOnly);
+
+const found = [
+  ...faults(over),
+  ...inlineFaults(written),
+  ...faults(overReturned),
+  ...faults(overEvery),
+];
 console.log(
-  `copy-budget: ${entries.length} string(s) in ${files.length} file(s), ${sentences} sentence(s) in ${CFG.sentences.length} registry file(s) and ${components.length} source file(s) read, ${over.size + overReturned.size} over budget, ${written.length} written inline`,
+  `copy-budget: ${entries.length} string(s) in ${files.length} file(s), ${sentences} sentence(s) in ${CFG.sentences.length} registry file(s) and ${components.length + sourceFiles.length} source file(s) read, ${over.size + overReturned.size + overEvery.size} over budget, ${written.length} written inline`,
 );
 if (found.length === 0) process.exit(0);
 console.error(

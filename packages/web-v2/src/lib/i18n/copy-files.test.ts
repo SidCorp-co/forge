@@ -44,7 +44,7 @@ describe("the product copy files", () => {
 
   it("refuses to compose a copy file holding another language, naming the file and the language", () => {
     const planted = { "lib/i18n/copy/a.json": { en: { "a.x": "Close" }, vi: { "a.x": "Dong" } } };
-    expect(() => composeCopy(planted)).toThrow('Product copy file lib/i18n/copy/a.json holds a "vi" block: Forge is English only');
+    expect(() => composeCopy(planted)).toThrow('Product copy file lib/i18n/copy/a.json holds a "vi" block: a copy file holds "en" alone');
     expect(composeCopy({ "lib/i18n/copy/a.json": { en: { "a.x": "Close" } } })).toEqual({ en: { "a.x": "Close" } });
   });
 

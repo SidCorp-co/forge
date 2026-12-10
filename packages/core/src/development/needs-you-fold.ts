@@ -122,7 +122,7 @@ function suggestionDecision(
     question: asked(proposal),
     // the requirement it opens is named by its evidence, so its words say "the requirement" (ISS-680 c5)
     changes: `What happens to ${nameOf(place.opens, s.target.key)}, as the agent proposes it`,
-    impact: `${NameOf(place.opens, s.target.key)} waits on this; nothing the agent proposed is done until it is approved.`,
+    impact: `${NameOf(place.opens, s.target.key)} waits on this; nothing it proposed is done until approved.`,
     ...approveOrDecline(proposal, approve, decline),
     touchedAt: s.createdAt,
     id: `suggestion:${s.id}`,
@@ -247,7 +247,7 @@ function previewDecision(place: Placement, p: ApprovablePreview): DecisionBody {
     opens: place.opens,
     question: asked(proposal),
     changes: `Whether the running preview of ${p.issueKey} is approved`,
-    impact: `${p.issueKey} waits on this; it moves on only once its preview is approved.`,
+    impact: `${p.issueKey} waits on this; it moves on once its preview is approved.`,
     ...approveOrDecline(
       proposal,
       {

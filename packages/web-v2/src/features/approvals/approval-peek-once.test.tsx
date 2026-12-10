@@ -142,7 +142,7 @@ const KINDS: [string, NeedsYouDecision][] = [
       noRecommendation: null,
       answers: [
         reply("steward.withdraw", "Withdraw it", "Withdraws the requirement's draft revision as you, with your reason; what was agreed stays.", { needsReason: true, recommended: true }),
-        reply("steward.keep", "Keep it", "Keeps the requirement as it is until its standing moves, with your reason; the steward does not ask again until then.", { needsReason: true }),
+        reply("steward.keep", "Keep it", "Keeps the requirement as it is until its standing moves.", { needsReason: true }),
       ],
     }),
   ],

@@ -221,13 +221,12 @@ describe('under an independent judge, only the judge proves a criterion on the p
       expect.objectContaining({
         bc: 'BC-1',
         standing: 'not_judged',
-        reason:
-          "passed by the run that built it, and a builder's own pass never counts where gate builder_verdict is enforced (gates.overrides.builder_verdict relaxes it)",
+        reason: 'passed by its own builder, which never counts as verified',
       }),
       expect.objectContaining({
         bc: 'BC-2',
         standing: 'not_judged',
-        reason: "passed with no recorded author, so nothing shows it is the independent judge's",
+        reason: "passed with no recorded author, so it is not the independent judge's",
       }),
     ]);
   });
@@ -295,7 +294,7 @@ describe('a code-property criterion on a release judged on a testing environment
   it('claims no observable one by it, nor a review before the last reopen', () => {
     const [observable] = readClaims([reviewed('observable')], BUILD, null, 'stg');
     expect(observable).toMatchObject({ proven: false, claim: { claimed: false } });
-    expect(observable?.unverified).toMatch(/^Not judged on stg: /);
+    expect(observable?.unverified).toMatch(/^Not judged on stg at /);
     const [stale] = readClaims(
       [reviewed('code_property', '2026-11-03T11:00:00.000Z')],
       BUILD,
@@ -303,8 +302,6 @@ describe('a code-property criterion on a release judged on a testing environment
       'stg',
     );
     expect(stale).toMatchObject({ proven: false, claim: { claimed: false } });
-    expect(stale?.unverified).toBe(
-      "Not reviewed: a code property is proven by the review's pass on the diff",
-    );
+    expect(stale?.unverified).toBe('Not reviewed: the diff review owes its pass');
   });
 });

@@ -82,7 +82,7 @@ const CARDS = [
     key: "repository",
     label: "Repository",
     status: "not_configured",
-    detail: "Not connected to GitHub yet",
+    detail: "Not connected to GitHub",
     says: { detail: { key: "integrations.detail.unreachedConnect", vars: { provider: "GitHub" } } },
     lastSyncAt: null,
     configured: true,

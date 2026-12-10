@@ -78,11 +78,7 @@ describe('a stuck feedback item gets its question (REQ-48 BC-5, the BC-5 judge o
     expect(d.recommended).toMatchObject({ answerId: IDS.drop, by: 'steward' });
     expect((d.answers as Doc[]).map((a) => [a.id, a.needsReason, a.effect])).toEqual([
       [IDS.drop, true, `Declines ${key} as you; its reporter reads your reason.`],
-      [
-        IDS.keep,
-        true,
-        `Keeps ${key} as it is until its standing moves, with your reason; the steward does not ask again until then.`,
-      ],
+      [IDS.keep, true, `Keeps ${key} as it is until its standing moves.`],
     ]);
 
     // the answer declines it as the answerer, with the reason the reporter reads

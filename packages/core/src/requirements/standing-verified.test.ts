@@ -9,8 +9,7 @@ import { proofTurn } from './standing-proof.js';
 
 const A = 'a'.repeat(40);
 const F = 'f'.repeat(40);
-const BUILDER_WHY =
-  "passed by the run that built it, and a builder's own pass never counts where gate builder_verdict is enforced (gates.overrides.builder_verdict relaxes it)";
+const BUILDER_WHY = 'passed by its own builder, which never counts as verified';
 
 const issue = (n: number) => ({
   id: `i${n}`,
@@ -72,7 +71,7 @@ describe('a short is not verified', () => {
     const { coverage, delivery } = read([row(1, 'short', '2026-10-05T00:00:00Z')], 'self');
     expect(coverage[0]).toMatchObject({ verdict: 'not_judged', counts: null });
     expect(coverage[0]?.why).toBe(
-      'no verdict counts yet: ISS-1 criterion 1: judged short: met short of its wording, and only a pass counts as verified',
+      'no verdict counts yet: ISS-1 criterion 1: judged short; only a pass counts as verified',
     );
     expect(delivery).toMatchObject({
       criteriaCoverage: { criteria: 1, passing: 0, judged: 0 },
@@ -107,7 +106,7 @@ describe("under independent QA the builder's own pass is not verified", () => {
     ]);
     expect(coverage[0]?.verdict).toBe('not_judged');
     expect(coverage[0]?.issues.map((l) => l.notCounted)).toEqual([
-      'judged short: met short of its wording, and only a pass counts as verified',
+      'judged short; only a pass counts as verified',
       BUILDER_WHY,
     ]);
   });
@@ -223,7 +222,7 @@ describe('a pass that names no author', () => {
     const { coverage } = read([anon('pass')]);
     expect(coverage[0]).toMatchObject({ verdict: 'not_judged', counts: null });
     expect(coverage[0]?.issues[0]?.notCounted).toBe(
-      "passed with no recorded author, so nothing shows it is the independent judge's",
+      "passed with no recorded author, so it is not the independent judge's",
     );
   });
 

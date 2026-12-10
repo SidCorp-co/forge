@@ -41,7 +41,7 @@
     "runners.detail.notReported": "Not reported",
     "runners.detail.paired": "Paired",
     "runners.detail.projectsServed": "Projects served",
-    "runners.detail.revoked": "This device is revoked — its runner bindings were removed and it can no longer accept jobs.",
+    "runners.detail.revoked": "This device is revoked and accepts no jobs.",
     "runners.detail.save": "Save",
     "runners.device.cannotResolve": "Panes cannot resolve {names}",
     "runners.device.manage": "Manage",

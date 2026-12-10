@@ -42,7 +42,7 @@
     "status.loading": "loading the status report…",
     "status.nextRelease": "Next release",
     "status.nextReleaseNone": "No release",
-    "status.notAgreed": "Not agreed yet",
+    "status.notAgreed": "Not agreed",
     "status.openIssues": "{n} open issues",
     "status.print": "Print",
     "status.readAt": "read {at}",

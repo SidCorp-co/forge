@@ -15,8 +15,7 @@ import { proofOf, totalsOf } from './release-view.js';
 
 const BUILD = 'a'.repeat(40);
 const EARLIER = 'b'.repeat(40);
-const BUILDER_WHY =
-  "passed by the run that built it, and a builder's own pass never counts where gate builder_verdict is enforced (gates.overrides.builder_verdict relaxes it)";
+const BUILDER_WHY = 'passed by its own builder, which never counts as verified';
 
 const verdict = (
   v: CarriedVerdict['verdict'],
@@ -84,9 +83,7 @@ describe("a release record counts what it proves by the requirement's rule", () 
       ['pass', true],
       ['short', false],
     ]);
-    expect(counted[1]?.unverified).toBe(
-      'judged short: met short of its wording, and only a pass counts as verified',
-    );
+    expect(counted[1]?.unverified).toBe('judged short; only a pass counts as verified');
     const totals = totalsOf(counted);
     expect(totals).toEqual({ proven: 1, failing: 0, open: 0, unproven: 1, total: 2 });
     expect(proofOf(totals)).toBe('unproven');
@@ -144,7 +141,7 @@ describe("a release record counts what it proves by the requirement's rule", () 
       judgedOn: null,
     });
     expect(answers.verdicts).toMatchObject({
-      gap: 'Not proven: ISS-1 criterion 1 (judged short: met short of its wording, and only a pass counts as verified).',
+      gap: 'Not proven: ISS-1 criterion 1 (judged short; only a pass counts as verified).',
     });
   });
 });
@@ -160,9 +157,7 @@ describe('a release of a project that names its testing environment', () => {
   it('counts no commit verdict, and names the environment it was not judged on', () => {
     const [c] = onDev(issue([[verdict('pass', '10:00')]]));
     expect(c).toMatchObject({ standing: 'unjudged', proven: false, identity: null });
-    expect(c?.unverified).toBe(
-      `Not judged on dev: a release of this project is proven only by a pass judged on the build dev serves at ${BUILD.slice(0, 12)} (a runtime verdict), and a commit verdict gates the merge only`,
-    );
+    expect(c?.unverified).toBe(`Not judged on dev at ${BUILD.slice(0, 12)}`);
   });
 
   it('proves it by a runtime pass at the build, however it was corroborated', () => {
@@ -220,9 +215,7 @@ describe('a release of a project that names its testing environment', () => {
       const reopened = new Date('2026-10-14T10:30:00.000Z');
       const [c] = onDev(issue([[reviewPass]], codeProperty, reopened));
       expect(c).toMatchObject({ standing: 'unjudged', proven: false });
-      expect(c?.unverified).toBe(
-        "Not reviewed: a code property is proven by the review's pass on the diff",
-      );
+      expect(c?.unverified).toBe('Not reviewed: the diff review owes its pass');
     });
 
     it('leaves an observable or server-side criterion, or one with no class, needing the runtime pass', () => {
@@ -230,13 +223,13 @@ describe('a release of a project that names its testing environment', () => {
         const classes = new Map<number, CriterionClass>(cls ? [[1, cls]] : []);
         const [c] = onDev(issue([[verdict('pass', '10:00')]], classes));
         expect(c).toMatchObject({ standing: 'unjudged', proven: false });
-        expect(c?.unverified).toMatch(/^Not judged on dev: /);
+        expect(c?.unverified).toMatch(/^Not judged on dev at /);
       }
     });
   });
 
   it("asks the approver for a review's pass on a code property, and the environment's on the rest", () => {
-    const review = "Not reviewed: a code property is proven by the review's pass on the diff";
+    const review = 'Not reviewed: the diff review owes its pass';
     const only = approvalAnswersOf({
       carried: [],
       unproven: [{ issue: 'ISS-1', n: 1, standing: review }],

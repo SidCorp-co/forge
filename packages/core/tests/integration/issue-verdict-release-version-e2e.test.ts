@@ -367,7 +367,7 @@ describe('a promotion project weighs a criterion judged on a release on its rele
     await agenfold(false, true);
     const w = (await weighed(issue)).get(1);
     expect(w?.earned).toBe(false);
-    expect(w?.reason).toContain('judge it again on release 0.76.0');
+    expect(w?.reason).toContain('live release 0.76.0; judge it again there');
     expect(reads.n).toBe(0);
   });
 

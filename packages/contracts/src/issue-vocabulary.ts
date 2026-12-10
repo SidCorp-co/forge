@@ -230,7 +230,7 @@ export const CRITERION_STANDING_HINTS: Record<CriterionStanding, string> = {
 	skipped: "skipped: judged and skipped with a reason; never counts as a pass",
 	unresolved:
 		"unresolved: a backfilled verdict named an abbreviated commit that never resolved",
-	unjudged: "unjudged: no verdict yet",
+	unjudged: "unjudged: no verdict",
 	accepted:
 		"accepted: an owner's decision accepts a named proof; never counts as proven",
 };

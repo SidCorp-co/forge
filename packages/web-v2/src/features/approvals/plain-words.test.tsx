@@ -38,9 +38,9 @@ const PEEK = needsYouDecisionSchema.parse({
   recommended: { answerId: "steward.open", why: "ISS-89 now links agreed REQ-9 and has checkable criteria traced to BC-2 and BC-5; opening it lets its dependent work proceed when its blockers settle.", by: "steward" },
   noRecommendation: null,
   answers: [
-    answer("steward.open", "Open it: admit it for work", "Opens ISS-89 as you; its driver plans it from the requirement and criteria the steward prepared.", true),
+    answer("steward.open", "Open it: admit it for work", "Opens ISS-89 as you; its driver plans it from the criteria.", true),
     answer("steward.merge:ISS-98", "Merge it into ISS-98: Khai báo kiểu response cho 24 GET nhóm order và purchase-order (tách từ ISS-89)", "Copies ISS-89's text to ISS-98 as a comment, then drops ISS-89, as you. Both are about GET response schema work under REQ-9."), // i18n-allow: the owner's case as forge-dev drew it
-    answer("steward.keep", "Keep it as a draft", "Keeps ISS-89 as a draft until its standing moves, with your reason; the steward does not ask again until then."),
+    answer("steward.keep", "Keep it as a draft", "Keeps ISS-89 as a draft until its standing moves."),
     answer("steward.drop", "Drop it: it is not work", "Drops ISS-89 as you, with your reason."),
   ],
   touchedAt: "2026-10-31T09:00:00.000Z",

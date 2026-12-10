@@ -99,7 +99,7 @@ async function landedOnCommitVerdicts(): Promise<{ issue: string; version: strin
   return { issue, version: String(res.body.version) };
 }
 
-const NOT_JUDGED_ON_DEV = `Not judged on dev: a release of this project is proven only by a pass judged on the build dev serves at ${F4.slice(0, 12)}`;
+const NOT_JUDGED_ON_DEV = `Not judged on dev at ${F4.slice(0, 12)}`;
 
 describe('a project that names dev as its testing environment (BC-18, BC-19)', () => {
   beforeEach(async () => {

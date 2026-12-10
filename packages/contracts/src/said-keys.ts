@@ -187,11 +187,11 @@ export const SAID = {
 		vars: { provider: "name" },
 	},
 	"integrations.detail.unreachedBind": {
-		en: "Not connected to {host} yet",
+		en: "Not connected to {host}",
 		vars: { host: "name" },
 	},
 	"integrations.detail.unreachedConnect": {
-		en: "Not connected to {provider} yet",
+		en: "Not connected to {provider}",
 		vars: { provider: "name" },
 	},
 	"integrations.row.neverChecked": { en: "never health-checked" },
@@ -2189,7 +2189,7 @@ export const SAID = {
 	"contracts.rule.window": {
 		en: "providedTurn: a consumer still builds on a pre-breaking version",
 	},
-	"contracts.act.noConsumer": { en: "no consumer yet" },
+	"contracts.act.noConsumer": { en: "No consumer" },
 	"contracts.act.everyConsumerOn": {
 		en: "every consumer is on {v}",
 		vars: { v: "version" },
@@ -2352,7 +2352,7 @@ export const SAID = {
 		en: "a box drives this run with no phase open",
 	},
 	"runs.step.jobNone": {
-		en: "no pipeline step has been stamped on this run yet",
+		en: "no pipeline step stamped on this run",
 	},
 	"runs.step.noLane": { en: "no step stamped, and the run is on neither lane" },
 	"runs.final.unclassified": {

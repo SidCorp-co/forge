@@ -50,7 +50,7 @@ export const THREAD_STATUS_HINTS: Record<OnboardingStatus, string> = {
 	waiting_on_you:
 		"waiting_on_you: the agent's last reply, or a batch, awaits your answer",
 	failed:
-		"failed: the last analysis job failed after its retries; a person asks for a re-analysis",
+		"failed: the last analysis failed after retries; ask for a re-analysis",
 	done: "done: nothing in this thread waits on you or on the agent",
 };
 

@@ -233,7 +233,7 @@ describe("a kept template report", () => {
 
   it.each([
     [{ path: "written", reason: null, model: "claude-x", calls: 1 }, "Summary written by claude-x."],
-    [{ path: "retried", reason: null, model: "claude-x", calls: 2 }, "Summary written by claude-x on its one retry, after the first answer was refused."],
+    [{ path: "retried", reason: null, model: "claude-x", calls: 2 }, "Summary written by claude-x on its one retry."],
     [
       { path: "not_written", reason: "the model is over its budget or rate limit", model: "claude-x", calls: 1 },
       "Summary not written: the model is over its budget or rate limit.",

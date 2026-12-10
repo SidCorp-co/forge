@@ -43,7 +43,7 @@ export const supportLimitsSchema = z.strictObject(
 		error: (issue) =>
 			issue.code === "unrecognized_keys" &&
 			issue.keys.includes(RETIRED_HOURLY_CAP)
-				? `${RETIRED_HOURLY_CAP} is retired: the cap is per minute (owner ruling 2026-12-05), and an hourly figure is never read as a per-minute one; remove it, or set messagesPerUserPerMinute (1-600, default ${SUPPORT_LIMIT_DEFAULTS.messagesPerUserPerMinute})`
+				? `${RETIRED_HOURLY_CAP} is retired: the cap is per minute; set messagesPerUserPerMinute (1-600, default ${SUPPORT_LIMIT_DEFAULTS.messagesPerUserPerMinute})`
 				: undefined,
 	},
 );
@@ -77,15 +77,15 @@ export const SUPPORT_ABILITY_MEANING: Record<SupportAbility, string> = {
 	file_items: "record what needs code as Feedback, once the asker confirms",
 	deliver: "move an issue of this project, as the member who asked",
 	build:
-		"change code in a working copy of the development branch, then commit, push and open a change request into it once a confirmer confirms",
+		"change code in a working copy and open a change request",
 	deploy:
-		"deploy a bound target this room names, once a confirmer confirms, and read its deployment record",
+		"deploy a bound target this room names, once confirmed",
 	run_commands:
-		"run commands on the hosts this room names; a change waits for a confirmer",
+		"run commands on this room's hosts; changes wait for a confirmer",
 	owner_mode:
-		"work as a full session for the owner the grant names: code, pull requests and merges, and confirm changes; everyone else reads and asks",
+		"work as a full session for the owner; others read and ask",
 	ops_reads:
-		"run the named production reads this room declares (a log search, a fixed data read), at once and read-only, through the box; the tool keeps its own credential",
+		"run the room's declared production reads, read-only, through the box",
 };
 
 /** Who reads a room: a product's users (no developer detail), or the team the room was bound for. */
@@ -139,7 +139,7 @@ const readProgramSchema = z
 	.max(300)
 	.regex(
 		/^(?:\/|repo:)(?!.*(?:^|\/|:)\.\.?(?:\/|$))[A-Za-z0-9._+@-]+(?:\/[A-Za-z0-9._+@-]+)*$/,
-		"the program is an absolute path on the box, or repo:<path> in the project's checkout, with no . or .. segment",
+		"the program is an absolute path on the box, or repo:<path> in the checkout, with no .. segment",
 	);
 
 /**
@@ -282,7 +282,7 @@ export const supportReadSchema = z
 				code: "custom",
 				path: ["params"],
 				message:
-					"a required positional parameter follows an optional one, so the program could read one value as the other: put required positionals first",
+					"a required positional parameter follows an optional one: put required positionals first",
 			});
 		}
 	});

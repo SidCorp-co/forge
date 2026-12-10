@@ -7,7 +7,7 @@
     "visual.openWide": "Open wide",
     "visual.refused.shape": "This answer has a {kind} block that does not match its shape, so it is not drawn.",
     "visual.refused.untraced": "This answer has a {kind} block that names no read its figures came from, so it is not drawn.",
-    "visual.refused.untraced.reason": "report run {run}: its query and read time were not stored with this block",
+    "visual.refused.untraced.reason": "report run {run}: query and read time not stored",
     "visual.source.computed": "Computed by execution",
     "visual.source.duration": "in {ms} ms",
     "visual.source.failed": "Failed: {name}: {message}",

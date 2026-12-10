@@ -40,7 +40,7 @@ export interface ReleaseRoster {
 class RosterShapeError extends Error {
   constructor(endpoint: string, at: string, expected: string, got: unknown) {
     super(
-      `${endpoint} answered a release roster this app cannot read: ${at} should be ${expected}, and the response carries ${describe(got)}. The server's roster shape has moved.`,
+      `${endpoint} answered a roster this app cannot read: ${at} should be ${expected}, got ${describe(got)}.`,
     );
     this.name = "RosterShapeError";
   }

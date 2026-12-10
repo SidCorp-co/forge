@@ -110,14 +110,14 @@ export function withEscalation(
     decision: {
       ...d,
       changes: `Whether ${named} waits, leaves the release, or is dropped`,
-      impact: `${Named} has waited ${ESCALATE_AFTER_DAYS} days on this; an answer lets it go on.`,
+      impact: `${Named} has waited ${ESCALATE_AFTER_DAYS} days; an answer lets it go on.`,
       recommended: lead
         ? {
             answerId: lead.id,
             why:
               lead.act === 'requirement.defer'
                 ? why
-                : `No answer in ${ESCALATE_AFTER_DAYS} days, and ${named} cannot be deferred from where it stands.`,
+                : `No answer in ${ESCALATE_AFTER_DAYS} days, and ${named} cannot be deferred.`,
             by: 'rule',
           }
         : d.recommended,

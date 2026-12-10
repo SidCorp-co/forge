@@ -202,7 +202,7 @@ async function autoflow(): Promise<string[]> {
   const wrong = [...sideways(), ...mapHolds()];
   await openPart("projects");
   const summary = text("[data-testid=ecosystem-summary]");
-  if (summary !== "2 projects · no project uses another's contract yet") wrong.push(`the summary reads "${summary}"`);
+  if (summary !== "2 projects · No consumers") wrong.push(`the summary reads "${summary}"`);
   if (!text("[data-testid=needs-attention]").includes("All clear")) wrong.push("Needs attention does not say all clear in one line");
   if (all("[data-testid=map-project]").length !== 2) wrong.push("the map does not draw both projects");
   if (!text("[data-testid=ecosystem-map]").includes("publishes shop-mcp, shop-mcp-graphql")) wrong.push("autoflow's box does not say what it publishes");

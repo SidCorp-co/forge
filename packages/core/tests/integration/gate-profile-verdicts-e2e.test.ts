@@ -215,8 +215,7 @@ describe("REQ-76 BC-7: the builder's own verdict", () => {
     expect(res.notCounted).toMatchObject({ code: 'VERDICT_BY_BUILDER' });
     expect(await bc2(req)).toEqual({
       verdict: 'not_judged',
-      notCounted:
-        "passed by the run that built it, and a builder's own pass never counts where gate builder_verdict is enforced (gates.overrides.builder_verdict relaxes it)",
+      notCounted: 'passed by its own builder, which never counts as verified',
     });
   });
 

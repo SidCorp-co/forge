@@ -3,12 +3,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  everyCopyOf,
   faults,
   fieldSentencesOf,
   inlineCopyOf,
   inlineFaults,
   keyEndsWith,
-  keyHasSegment,
   kindOf,
   overBudget,
   returnedCopyOf,
@@ -20,7 +20,7 @@ const CFG = {
   budget: 12,
   refusalBudget: 20,
   emptyBudget: 2,
-  refusalSegments: /^(refusal|\w*Refused|deleteMessage)$/,
+  refusalKeys: new Set(['x.refusal.moved', 'x.deleteMessage', 'masters.refusal.slots']),
   emptySegments: /^(empty|empty[A-Z]\w*|none|no[A-Z]\w*)$/,
   explainSegments: /^(hint|\w*Hint|intro|\w*Effect|emptyMessage)$/,
 };
@@ -47,9 +47,11 @@ describe('kindOf', () => {
     expect(kind('x.list.none')).toBe('empty');
     expect(kind('x.none.title')).toBe('copy');
   });
-  it('reads a refusal from any segment, whole', () => {
+  it('reads a refusal from the listed keys alone, never from a name (REQ-43 BC-1)', () => {
     expect(kind('x.refusal.moved')).toBe('refusal');
-    expect(keyHasSegment('x.refusals.list', CFG.refusalSegments)).toBe(false);
+    expect(kind('label.hintThreadStatus.failed')).toBe('copy');
+    expect(kind('x.deviceRefused')).toBe('copy');
+    expect(kind('x.revoked')).toBe('copy');
     expect(keyEndsWith('x.emptyHint', CFG.explainSegments)).toBe(true);
   });
   it('lets an explanation win, so an empty state that explains is refused, not budgeted', () => {
@@ -65,7 +67,7 @@ const DECLARED = JSON.parse(
 ).checkers['copy-budget'];
 const LIVE = {
   ...CFG,
-  refusalSegments: new RegExp(DECLARED.refusalSegments),
+  refusalKeys: new Set([...DECLARED.refusalKeys, 'x.refusal.access']),
   emptySegments: new RegExp(DECLARED.emptySegments),
   explainSegments: new RegExp(DECLARED.explainSegments),
   emptyLead: new RegExp(DECLARED.emptyLead),
@@ -105,6 +107,17 @@ describe('kindOf by text — a sentence explains whatever key it sits under (REQ
       ),
     ).toEqual(['releases.bannerNothingOwed:empty', 'settings.project.testing.usedNowhere:empty']);
   });
+  it('reads a lowercase "no … yet" and a "Not … yet" as an empty state, a word or two (REQ-43 BC-6)', () => {
+    expect(
+      liveRefused(
+        entry('a.unused', "no project uses another's contract yet"),
+        entry('a.pass', 'no pass recorded yet'),
+        entry('a.note', 'no note yet'),
+        entry('a.channel', 'Not recorded yet'),
+      ),
+    ).toEqual(['a.unused:empty', 'a.pass:empty', 'a.note:empty', 'a.channel:empty']);
+    expect(liveRefused(entry('a.channel', 'Not recorded'), entry('a.note', 'No note'))).toEqual([]);
+  });
   it('refuses the same sentence under a plain key as under an explaining one', () => {
     const line = 'Who a run signs in as, per environment. Values are never shown.';
     expect(liveRefused(entry('x.summaryHint', line), entry('x.summary', line))).toEqual([
@@ -119,7 +132,7 @@ describe('kindOf by text — a sentence explains whatever key it sits under (REQ
         entry('a.checks', 'Checks: {passed} met, {open} open'),
         entry('a.merged', 'Merged into {into} as {sha}.'),
         entry('a.placeholder', 'e.g. CI deploy token'),
-        entry('a.notJudged', 'Not judged yet'),
+        entry('a.notJudged', 'Not judged'),
         entry('a.rule', 'CONTRACT_WAIT_UNSETTLED: waits on a contract version not yet approved'),
         entry('a.nothing', 'Nothing'),
         entry('a.runs', 'No runs'),
@@ -435,7 +448,7 @@ describe('returnedCopyOf — a returned string and a code-keyed map (ISS-1477)',
       `${FILE}:2 · said: 26 words, budget 12`,
     );
   });
-  it('holds exactly 12 and refuses 13; a refusal-keyed one holds 20 and refuses 21', () => {
+  it('holds exactly 12 and refuses 13, a key named refusal getting no more (REQ-43 BC-1)', () => {
     expect(over(fn(sentence(12)))).toEqual([]);
     expect(over(fn(sentence(13))).map((o) => o.words)).toEqual([13]);
     const refusal = (n) =>
@@ -443,9 +456,9 @@ describe('returnedCopyOf — a returned string and a code-keyed map (ISS-1477)',
         'REFUSED',
         'refusal',
       );
-    expect(over(refusal(20))).toEqual([]);
-    expect(over(refusal(21)).map((o) => [o.key, o.words, o.budget])).toEqual([
-      ['refusal.A_CODE', 21, 20],
+    expect(over(refusal(12))).toEqual([]);
+    expect(over(refusal(13)).map((o) => [o.key, o.words, o.budget])).toEqual([
+      ['refusal.A_CODE', 13, 12],
     ]);
   });
   it('reads a template literal with an interpolation (one word) and a ternary of two strings', () => {
@@ -604,5 +617,74 @@ describe('returnedCopyOf — a sentence written into a variable position (ISS-14
     expect(
       over('e.mode = "dark"; e.cls = "flex items-center gap-2 px-2"; e.x = msg; e.y = t("a.b");'),
     ).toEqual([]);
+  });
+});
+
+describe('everyCopyOf — a sentence written anywhere (REQ-43 BC-2, ISS-496 round 3)', () => {
+  const prose = (n) =>
+    Array.from({ length: n }, (_, i) => ['the', 'page', 'reads', 'every', 'word'][i % 5]).join(' ');
+  const sentence = `Page ${prose(24)}`;
+  const long = (src, file = 'a/x.tsx') =>
+    everyCopyOf(src, file).filter((e) => e.text.split(/\s+/).length > 12);
+  const SHAPES = {
+    'a constant a component renders': `const NOTE = "${sentence}";\nexport const A = () => <p>{NOTE}</p>;`,
+    'an array element': `export const ROWS = ["short", "${sentence}"];`,
+    'a toast.error argument': `export function f() { toast.error("${sentence}"); }`,
+    'a returned concatenation': `export function f(n: string) { return "${sentence.slice(0, 50)}" + n + " ${sentence.slice(50)}"; }`,
+    'a template literal in a variable': `const m = \`${sentence} \${1}\`;\nexport default m;`,
+    'a property of an object given to a call': `show({ detail: "${sentence}" });`,
+  };
+  for (const [name, source] of Object.entries(SHAPES))
+    it(`reads ${name}`, () => {
+      const found = long(source);
+      expect(found).toHaveLength(1);
+      expect(
+        overBudget(
+          found.map((e) => ({ ...e })),
+          CFG,
+        ).size,
+      ).toBe(1);
+    });
+  it('reads a concatenation once, as one sentence, its non-literal parts one word each', () => {
+    const [e] = long(
+      `export const f = (a: string) => "${sentence.slice(0, 50)}" + a + " ${sentence.slice(50)}";`,
+    );
+    expect(e.text).toContain('{x}');
+    expect(wordsOf(e.text)).toBeGreaterThan(12);
+  });
+  it('lets a refusal run to its own budget by where it is thrown or toasted, never by a name', () => {
+    const twenty = prose(15);
+    for (const source of [
+      `toast.error("${twenty}");`,
+      `throw new Error("${twenty}");`,
+      `export const s = z.string().regex(/a/, "${twenty}");`,
+      `ctx.addIssue({ code: "custom", message: ok ? "${twenty}" : "${twenty}" });`,
+    ]) {
+      const found = everyCopyOf(source, 'a/x.ts');
+      expect(found.length).toBeGreaterThan(0);
+      expect(found.every((e) => e.kind === 'refusal')).toBe(true);
+      expect(overBudget(found, CFG).size).toBe(0);
+    }
+    const tooLong = everyCopyOf(`toast.error("${prose(25)}");`, 'a/x.ts');
+    expect(overBudget(tooLong, CFG).size).toBe(1);
+    const failedKey = everyCopyOf(`export const failed = "${prose(15)}";`, 'a/x.ts');
+    expect(overBudget(failedKey, CFG).size).toBe(1);
+  });
+  it('does not read an import path, a property name, a comparison, a schema description or a log line', () => {
+    const source = [
+      `import x from "${prose(20)}";`,
+      `const o = { "${prose(20)}": 1 };`,
+      `if (a === "${prose(20)}") {}`,
+      `const z = s.describe("${prose(20)}");`,
+      `console.log("${prose(20)}");`,
+      `const cls = "${Array.from({ length: 20 }, (_, i) => `p-${i}`).join(' ')}";`,
+    ].join('\n');
+    expect(everyCopyOf(source, 'a/x.ts')).toEqual([]);
+  });
+  it('reads only the declarations `only` names, and refuses one the file does not hold', () => {
+    const source = `export const A = "${sentence}";\nexport const B = "${sentence}";`;
+    expect(everyCopyOf(source, 'a/x.ts', ['A'])).toHaveLength(1);
+    expect(everyCopyOf(source, 'a/x.ts', null, ['A'])).toHaveLength(1);
+    expect(() => everyCopyOf(source, 'a/x.ts', ['C'])).toThrow(/declares no top-level C/);
   });
 });

@@ -57,7 +57,7 @@ const owners = (plain: string | null | undefined): NeedsYouDecision =>
     },
     noRecommendation: null,
     answers: [
-      answer("steward.open", "Open it: admit it for work", "Opens ISS-89 as you; its driver plans it from the requirement and criteria the steward prepared.", true),
+      answer("steward.open", "Open it: admit it for work", "Opens ISS-89 as you; its driver plans it from the criteria.", true),
       answer("steward.merge:ISS-98", "Merge it into ISS-98", "Copies ISS-89's text to ISS-98 as a comment, then drops ISS-89, as you."),
       answer("steward.keep", "Keep it as a draft", "Keeps ISS-89 as a draft until its standing moves, with your reason."),
       answer("steward.drop", "Drop it: it is not work", "Drops ISS-89 as you, with your reason."),

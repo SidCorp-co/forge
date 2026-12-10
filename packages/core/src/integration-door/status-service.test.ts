@@ -103,7 +103,7 @@ describe('the integrations status read: a card is connected only where something
     const cards = await buildIntegrationsStatusCards(P);
     const repo = cards.find((c) => c.key === 'repository');
     expect(repo?.status).toBe('not_configured');
-    expect(repo?.detail).toBe('Not connected to GitHub yet');
+    expect(repo?.detail).toBe('Not connected to GitHub');
     expect(repo?.meta?.connectProvider).toBe('github');
   });
 

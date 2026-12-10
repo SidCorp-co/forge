@@ -53,7 +53,7 @@ export interface JudgedVerdict {
 
 /** Why a pass accepted on an owner's decision is not proven (REQ-36 BC-22). */
 export const acceptedWhy = (decision: string): string =>
-	`accepted on the owner's decision ${decision}: proven by the test run at the commit it names, which owes no live verdict and never counts as proven on the environment`;
+	`accepted on the owner's decision ${decision}, not a live verdict`;
 
 /**
  * AMNESTY (ISS-683, REQ-74 BC-2): when the rule that a builder's own pass never counts took effect,
@@ -94,15 +94,15 @@ export function unverifiedWhy(
 	judge: VerifiedJudge | null,
 ): string | null {
 	if (v.verdict === "short") {
-		return "judged short: met short of its wording, and only a pass counts as verified";
+		return "judged short; only a pass counts as verified";
 	}
 	if (v.verdict !== "pass") return null;
 	if (v.acceptedOn) return acceptedWhy(v.acceptedOn);
 	if (barred(v, judge)) {
-		return "passed by the run that built it, and a builder's own pass never counts where gate builder_verdict is enforced (gates.overrides.builder_verdict relaxes it)";
+		return "passed by its own builder, which never counts as verified";
 	}
 	if (judge === "independent" && !v.authored) {
-		return "passed with no recorded author, so nothing shows it is the independent judge's";
+		return "passed with no recorded author, so it is not the independent judge's";
 	}
 	return null;
 }

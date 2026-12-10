@@ -518,10 +518,10 @@ describe("the verdicts a release reads a criterion by, by its class", () => {
 			/gates the merge/,
 		);
 		expect(unjudgedOnReleaseWhy("observable", "stg", BUILD)).toMatch(
-			/^Not judged on stg: /,
+			/^Not judged on stg at /,
 		);
 		expect(unjudgedOnReleaseWhy(null, "stg", BUILD)).toMatch(
-			/^Not judged on stg: /,
+			/^Not judged on stg at /,
 		);
 	});
 });

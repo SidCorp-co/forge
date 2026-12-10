@@ -3,7 +3,7 @@
  * than its builder, and a failing verdict reopens the issue that owns the work, never a new one.
  *
  * Planted from forge-dev: release 0.4.0-dev.307 read judge K72's ten passes on ISS-588/576/590/568 as
- * "passed by the run that built it", because the judge's run, declared over the issues at
+ * "passed by its own builder", because the judge's run, declared over the issues at
  * `awaiting_release`, held their leases on the master's box (`issues/built-by.ts`); under `qa: self`
  * on hop, epod, adminhub and catalog the building run's own pass counted; and judge K6's fail on
  * ISS-562 c3 after release 0.4.0-dev.265 closed it left the issue closed until the master reopened it
@@ -45,8 +45,7 @@ const BUILT = '2026-10-04T10:00:00Z';
 const JUDGED = '2026-10-05T10:00:00Z';
 /** A day after the builder-pass cutover (contracts `verified-rule.ts:BUILDER_PASS_CUTOVER`). */
 const AFTER = '2026-10-26T10:00:00Z';
-const BUILDER_WHY =
-  "passed by the run that built it, and a builder's own pass never counts where gate builder_verdict is enforced (gates.overrides.builder_verdict relaxes it)";
+const BUILDER_WHY = 'passed by its own builder, which never counts as verified';
 
 let projectId: string;
 let ownerId: string;

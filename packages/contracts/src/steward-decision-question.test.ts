@@ -68,7 +68,7 @@ describe("a merge offered only into an item about the same thing (REQ-48 r3 BC-1
 				shares: "the export's column order.",
 			}),
 		).toBe(
-			"Copies ISS-9's text to ISS-4 as a comment, then drops ISS-9, as you. Both are about the export's column order.",
+			"Copies ISS-9 to ISS-4 as a comment, then drops ISS-9. Both are about the export's column order.",
 		);
 	});
 });

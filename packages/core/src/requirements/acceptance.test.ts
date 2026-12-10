@@ -183,7 +183,7 @@ describe('the coverage the move to delivered and the accept read (REQ-74 BC-10)'
     );
     expect(delivery).not.toHaveProperty('phase');
     expect(coverage[0]?.verdict).toBe('not_judged');
-    expect(coverage[0]?.why).toContain('passed by the run that built it');
+    expect(coverage[0]?.why).toContain('passed by its own builder');
     expect(provenRefusal(coverage)?.detail).toContain('BC-1 (not judged: ');
   });
 

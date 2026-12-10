@@ -137,6 +137,6 @@ describe("the summary sentence", () => {
     const c = connectionsOf(current);
     expect(summaryOf(current, c, attentionOf(current, c), t)).toBe("3 projects · catalog-fe uses catalog-api's admin-rest-v1 · all current");
     const idle = bus({ links: [], declared: [] });
-    expect(summaryOf(idle, [], [], t)).toBe("3 projects · no project uses another's contract yet");
+    expect(summaryOf(idle, [], [], t)).toBe("3 projects · No consumers");
   });
 });

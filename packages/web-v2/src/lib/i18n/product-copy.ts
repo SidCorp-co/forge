@@ -21,7 +21,7 @@ export function composeCopy(files: Record<string, Strings>): { en: Record<string
   const owner = new Map<string, string>();
   for (const [file, part] of Object.entries(files)) {
     for (const lang of Object.keys(part)) {
-      if (lang !== "en") throw new Error(`Product copy file ${file} holds a "${lang}" block: Forge is English only (owner, 2026-10-08), so a copy file holds "en" alone.`);
+      if (lang !== "en") throw new Error(`Product copy file ${file} holds a "${lang}" block: a copy file holds "en" alone.`);
     }
     for (const [key, text] of Object.entries(part.en ?? {})) {
       const before = owner.get(key);
