@@ -206,11 +206,11 @@ describe("an issue page in the person's view", () => {
     for (let el: HTMLElement | null = main; el && el !== root; el = el.parentElement) expect(el.className).not.toMatch(/(^|\s)max-w-/);
   });
 
-  it("opens on one plain state line, then the files, then the criteria rows, and holds the long record folded", async () => {
+  it("opens on one plain state line, then the criteria rows, then the files folded, and holds the long record folded", async () => {
     const root = await page();
     expect(within(root).queryByTestId("issue-needs-you")).toBeNull();
     expect(within(root).queryByTestId("issue-now")).toBeNull();
-    const order = ["issue-state-line", "issue-files", "view-criteria", "issue-details"].map((id) => within(root).getByTestId(id));
+    const order = ["issue-state-line", "view-criteria", "issue-files", "issue-details"].map((id) => within(root).getByTestId(id));
     for (const [i, el] of order.slice(1).entries()) {
       expect(order[i]?.compareDocumentPosition(el) ?? 0).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     }
@@ -246,14 +246,17 @@ describe("an issue page in the person's view", () => {
     expect(details.contains(dialog)).toBe(false);
   });
 
-  // ISS-1569: what an item delivers is the page's content, not a collapsed row behind a drawer
-  it("draws its files on the page, labelled, with nothing to open first", async () => {
+  // REQ-43 BC-9: the files follow the criteria rows, folded, so twenty screenshots never fill the first screen
+  it("folds its files after the criteria, and draws them labelled in a drawer once opened", async () => {
     const root = await page();
     const files = within(root).getByTestId("issue-files");
-    expect(within(files).getAllByRole("img").length).toBeGreaterThan(0);
-    expect(within(files).getAllByRole("button").length).toBeGreaterThan(0);
+    expect(within(files).queryAllByRole("img")).toHaveLength(0);
     expect(within(root).queryByRole("dialog")).toBeNull();
     expect(within(root).queryByTestId("details-files")).toBeNull();
+    await userEvent.click(within(files).getByRole("button", { name: /Files/ }));
+    const drawer = await screen.findByRole("dialog");
+    expect(within(drawer).getAllByRole("img").length).toBeGreaterThan(0);
+    expect(within(drawer).getAllByRole("button").length).toBeGreaterThan(0);
   });
 
   // at the judge's 1440 width, the rail beside the page; the phone's one Facts row is DetailLayout's

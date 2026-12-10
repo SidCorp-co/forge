@@ -81,8 +81,6 @@ export function IssuePageMain(props: {
             <div data-highlight="waiting question">
               {standing ? <IssueStateHead standing={standing} forecast={forecast} panels={panels} developer={developer} design={design} hasFiles={files.length > 0} /> : panels}
             </div>
-            {/* what the item delivers is the page's content, ahead of everything that records how it got there (ISS-1569) */}
-            <Deliverables rows={files} failed={props.attachmentsQ.isError} />
             {/* a stuck issue says why (REQ-48 BC-5); the steward's note on it is the agent's narration, drawn in the developer's view only (ISS-1569) */}
             {standing ? <IssueStuckBanner standing={standing} developer={developer} className="mt-3 rounded-md" /> : null}
             {developer ? <StewardNoteLines note={note} slug={slug} /> : null}
@@ -103,6 +101,8 @@ export function IssuePageMain(props: {
                 developer={developer}
               />
             </div>
+            {/* what the item delivers follows the criteria rows and is folded, so its screenshots never fill the first screen (REQ-43 BC-9); a design item's files are what it asks to review, so they stay open */}
+            <Deliverables rows={files} failed={props.attachmentsQ.isError} folded={!design} />
             <div className="border-b border-line-divider py-4" data-highlight="preview">
               <IssuePreview
                 issueId={issue.id}

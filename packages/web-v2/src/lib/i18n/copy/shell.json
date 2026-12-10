@@ -200,7 +200,7 @@
     "shell.mode.unavailable": "Agent is unavailable",
     "shell.moved.decisions": "Decisions moved to the requirement, workflow or issue they decide.",
     "shell.moved.dismiss": "Dismiss",
-    "shell.moved.lessons": "Lessons are internal to Forge, and no page shows them.",
+    "shell.moved.lessons": "Lessons have no page.",
     "shell.moved.memory": "Memory moved to Settings and each item's Memory tab.",
     "shell.moved.questions": "Questions moved to Approvals and to the item each one is about.",
     "shell.moved.roadmap": "Roadmap moved to the Requirements Map",

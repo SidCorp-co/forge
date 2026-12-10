@@ -1,10 +1,11 @@
-// What an item delivers, drawn as the page's own content (ISS-1569): pictures as a labelled gallery,
-// html pages in a sandboxed frame, a pdf in the browser's viewer, any other file as a chip. The lead of
-// the page, never a collapsed row or a drawer. Groups and labels are read from the file names
-// (`../deliverables.ts`); the newest group comes first and what a newer file replaced is folded.
+// What an item delivers: pictures as a labelled gallery, html pages in a sandboxed frame, a pdf in the
+// browser's viewer, any other file as a chip. It follows the criteria rows and opens in a side drawer (REQ-43 BC-9, BC-17,
+// which supersedes ISS-1569's lead gallery: twenty screenshots filled the first screen); a design item,
+// whose files are what it asks a person to review, draws it open. Groups and labels are read from the
+// file names (`../deliverables.ts`); the newest group comes first and what a newer file replaced is folded.
 
 import { type ReactNode, useState } from "react";
-import { Disclosure, SegmentedControl, ViewHeading } from "@/design";
+import { Disclosure, DrawerFold, SegmentedControl, ViewHeading } from "@/design";
 import { useCopy } from "@/lib/i18n/interface-language";
 import type { Copy } from "@/lib/i18n/product-copy";
 import { coreFileUrl } from "@/lib/utils/core-url";
@@ -91,7 +92,7 @@ function Viewer({ files }: { files: DeliverableRow[] }) {
 }
 
 /** The Files section of an item's page; nothing at all where it holds no file. */
-export function Deliverables({ rows, failed = false }: { rows: DeliverableRow[]; failed?: boolean }): ReactNode {
+export function Deliverables({ rows, failed = false, folded = false }: { rows: DeliverableRow[]; failed?: boolean; folded?: boolean }): ReactNode {
   const t = useCopy();
   const [at, setAt] = useState<number | null>(null);
   if (failed) {
@@ -109,9 +110,8 @@ export function Deliverables({ rows, failed = false }: { rows: DeliverableRow[];
   const open = (item: GalleryItem) => setAt(order.indexOf(item));
   const viewer = viewerFiles(rows);
   const rest = rows.filter((r) => kindOf(r) === "other");
-  return (
-    <section className="border-b border-line-divider py-4" aria-label={t("issues.files.title")} data-testid="issue-files">
-      <ViewHeading>{t("issues.files.title")}</ViewHeading>
+  const body = (
+    <>
       <div className="grid gap-4">
         {gallery.groups.map((g) => (
           <div key={g.side ?? "all"} data-testid={`files-group-${g.side ?? "all"}`}>
@@ -131,6 +131,20 @@ export function Deliverables({ rows, failed = false }: { rows: DeliverableRow[];
         </div>
       ) : null}
       {at !== null && lightbox[at] ? <ImageLightbox images={lightbox} index={at} onClose={() => setAt(null)} onIndexChange={setAt} /> : null}
+    </>
+  );
+  return (
+    <section className="border-b border-line-divider py-4" aria-label={t("issues.files.title")} data-testid="issue-files">
+      {folded ? (
+        <DrawerFold title={t("issues.files.title")} count={rows.length} width={920} testId="issue-files-fold">
+          {body}
+        </DrawerFold>
+      ) : (
+        <>
+          <ViewHeading>{t("issues.files.title")}</ViewHeading>
+          {body}
+        </>
+      )}
     </section>
   );
 }

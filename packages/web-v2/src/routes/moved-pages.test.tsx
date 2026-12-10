@@ -70,7 +70,7 @@ describe("an old Decisions, Roadmap or Memory link", () => {
     unmount();
     at("/projects/hop?moved=lessons");
     render(<MovedNotice />);
-    expect(screen.getByTestId("moved-notice")).toHaveTextContent("Lessons are internal to Forge, and no page shows them.");
+    expect(screen.getByTestId("moved-notice")).toHaveTextContent("Lessons have no page.");
   });
 
   it("says on the page it lands on where the record went, once, and goes when dismissed", async () => {
