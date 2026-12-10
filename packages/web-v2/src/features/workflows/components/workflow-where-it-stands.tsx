@@ -71,7 +71,7 @@ function StandingMark({ label, stand, testId, title, children }: { label: string
   const m = STAND[stand];
   return (
     <Fact label={label} testId={testId}>
-      <span className="inline-flex min-w-0 items-center gap-1.5" title={title} data-stand={stand}>
+      <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5" title={title} data-stand={stand}>
         <span className="flex-none" style={{ color: m.colour }} aria-hidden>
           <Icon name={m.icon} size={14} />
         </span>
@@ -134,7 +134,7 @@ export function WhereItStands({ d, health, slug, projectId, title }: { d: Workfl
         <StandingMark label={t("workflows.facts.requirement")} stand={d.requirements.length ? "yes" : "no"} testId="stands-requirement">
           {d.requirements.length ? (
             d.requirements.map((r) => (
-              <Link key={r.key} href={requirementHref(slug, r.key)} className="font-mono text-12 font-semibold text-link hover:underline" title={r.title}>
+              <Link key={r.key} href={requirementHref(slug, r.key)} className="whitespace-nowrap font-mono text-12 font-semibold text-link hover:underline" title={r.title}>
                 {r.key}
               </Link>
             ))
