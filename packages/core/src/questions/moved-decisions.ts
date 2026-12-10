@@ -85,7 +85,7 @@ async function voidAsMoved(tx: Executor, ids: string[], move: Move): Promise<str
   const why = move.reason?.trim();
   const kind = move.item.kind;
   const from = move.fromStatus ? ` from ${statusWords(kind, move.fromStatus)}` : '';
-  const sentence = `the ${kind === 'feedback' ? 'feedback item' : kind} moved${from} to ${statusWords(kind, move.toStatus)} without this being answered, so ${move.fromStatus === 'draft' ? 'the draft' : 'what'} it asked about is gone and no answer to it can act${why ? `: ${why}` : ''}`;
+  const sentence = `the ${kind === 'feedback' ? 'feedback item' : kind} moved${from} to ${statusWords(kind, move.toStatus)} unanswered; this question is void${why ? `: ${why}` : ''}`;
   const voided = await transition(tx, QUESTION_MACHINE, {
     to: 'void',
     from: 'open',

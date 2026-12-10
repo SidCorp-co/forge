@@ -28,10 +28,10 @@ export function Decision({ c, onTarget }: { c: EntityCommentView; onTarget?: Rea
       {d ? (
         <>
           <p className="text-14 font-medium leading-snug text-fg">{read(d.decision)}</p>
-          {read(d.reason) ? <Line label={t("common.decisions.why")}>{read(d.reason)}</Line> : null}
-          {d.options?.length && read(d.options.join("; ")) ? <Line label={t("common.decisions.options")}>{read(d.options.join("; "))}</Line> : null}
-          {read(d.authority) ? <Line label={t("common.decisions.authority")}>{read(d.authority)}</Line> : null}
-          {read(d.reversedWhen) ? <Line label={t("common.decisions.reversedWhen")}>{read(d.reversedWhen)}</Line> : null}
+          {read(d.reason) ? <Line label={t("common.decisions.why")}>{`${read(d.reason)}`}</Line> : null}
+          {d.options?.length && read(d.options.join("; ")) ? <Line label={t("common.decisions.options")}>{`${read(d.options.join("; "))}`}</Line> : null}
+          {read(d.authority) ? <Line label={t("common.decisions.authority")}>{`${read(d.authority)}`}</Line> : null}
+          {read(d.reversedWhen) ? <Line label={t("common.decisions.reversedWhen")}>{`${read(d.reversedWhen)}`}</Line> : null}
         </>
       ) : c.body ? (
         <BodyView body={read(c.body) ?? ""} format={c.format} className="text-14" />

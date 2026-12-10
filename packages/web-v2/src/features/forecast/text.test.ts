@@ -112,7 +112,7 @@ describe("delivery text: in people's hands, not merged", () => {
 
   it("gives no in-hands number below the release floor", () => {
     const line = deliveryText(delivery({ release: { kind: "not_enough_history", n: 4, floor: 10 }, inHands: null }), CLOCK).line;
-    expect(line).toBe("Forecast lands 14:00 – 17:00 today · release time not known yet");
+    expect(line).toBe("Forecast lands 14:00 – 17:00 today");
   });
 });
 

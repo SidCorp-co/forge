@@ -922,7 +922,7 @@ export function stewardDecisionEffect(
 	const stays = "until its standing moves.";
 	switch (decision) {
 		case "open":
-			return `Opens ${key} as you; its driver plans it from the criteria.`;
+			return `Opens ${key} as you.`;
 		case "keep":
 			if (item.kind === "issue")
 				return item.draft

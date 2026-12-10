@@ -14,7 +14,7 @@ const blueprintTypes: TemplateNodeType[] = [
   {
     id: 'EVIDENCE',
     label: 'Evidence',
-    tooltip: 'What the customer sees or holds: a letter, a message, a screen.',
+    tooltip: 'Customer-facing evidence',
     icon: 'eye',
     colour: 'neutral',
     required: ['label'],
@@ -147,7 +147,7 @@ const blueprintKinds: TemplateEdgeKind[] = [
   {
     id: 'evidences',
     label: 'Evidences',
-    tooltip: 'What the customer sees of a step.',
+    tooltip: 'Customer-facing evidence of a step.',
     direction: 'forward',
     required: [],
     toTypes: ['EVIDENCE'],
@@ -170,7 +170,7 @@ export const serviceBlueprint: WorkflowTemplate = {
       {
         id: 'evidence',
         label: 'Evidence',
-        tooltip: 'What the customer sees or holds.',
+        tooltip: 'Customer-facing evidence.',
         types: ['EVIDENCE'],
       },
       {

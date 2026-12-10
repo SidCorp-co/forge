@@ -145,7 +145,7 @@ describe('the progress block: is work running, and when is it done', () => {
   it('says nothing runs where its only run is queued, and names the queued one', () => {
     const p = progressOf({ ...base, runs: [run('ISS-3', 'queued')], delivery: delivery({}) });
     expect(p.running).toBe(false);
-    expect(p.says).toMatch(/^Nothing is running right now; ISS-3 is queued\./);
+    expect(p.says).toMatch(/^Idle: ISS-3 is queued\./);
   });
 
   it('lists a run waiting on a person, and a gate by its name, among the waits', () => {
@@ -173,7 +173,7 @@ describe('the progress block: is work running, and when is it done', () => {
   it('states why there is no estimate where nothing carries the work', () => {
     const p = progressOf({ ...base, work: null, delivery: null, noDelivery: 'it is a draft' });
     expect(p.eta).toEqual({ estimate: false, done: false, why: 'it is a draft' });
-    expect(p.says).toBe('Nothing is running right now. No estimate: it is a draft.');
+    expect(p.says).toBe('Idle. Unestimated: it is a draft.');
   });
 
   it('refuses to compose a block whose missing ETA has no reason', () => {

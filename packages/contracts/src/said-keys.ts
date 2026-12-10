@@ -49,7 +49,7 @@ export const SAID = {
 		en: "A change request also delivers an issue this release does not carry.",
 	},
 	"standing.gate.changeRequestMissing": {
-		en: "{subject} {verb} no open change request to merge.",
+		en: "{subject} {verb} no open change request.",
 		vars: { subject: "said", verb: "agreement" },
 	},
 	"standing.gate.throughChangeRequests": {
@@ -77,12 +77,12 @@ export const SAID = {
 	},
 	"standing.gate.title.promotionMissing": { en: "Promotion missing" },
 	"standing.gate.shippedInOwed": {
-		en: "{subject} {verb} shipped earlier: record each with shipped-in-records (reads {versions}).",
+		en: "{subject} {verb} shipped earlier; use shipped-in-records ({versions}).",
 		vars: { subject: "said", verb: "agreement", versions: "text" },
 	},
 	"standing.gate.title.shippedInOwed": { en: "Shipped-in owed" },
 	"standing.gate.heldByEndedRun": {
-		en: "{subject} {verb} still claimed by a release that ended.",
+		en: "{subject} {verb} claimed by an ended release.",
 		vars: { subject: "said", verb: "agreement" },
 	},
 	"standing.gate.title.heldByEndedRun": { en: "Held by an ended release" },
@@ -460,11 +460,11 @@ export const SAID = {
 		vars: { why: "said" },
 	},
 	"issues.rule.parkedAsked": {
-		en: "a run parked it on_hold with a question: {why}",
+		en: "parked on hold with a question: {why}",
 		vars: { why: "said" },
 	},
 	"issues.rule.parkedBehind": {
-		en: "a run parked it on_hold behind {key}, which still holds it: {why}",
+		en: "parked behind {key}: {why}",
 		vars: { key: "key", why: "said" },
 	},
 	"issues.rule.personPaused": {
@@ -598,7 +598,7 @@ export const SAID = {
 	},
 	"issues.releaseHold.act.noReleaseGate": { en: "record the landing" },
 	"issues.releaseHold.cause.releaseNoActor": {
-		en: "Nobody owns the project, so nobody can release it",
+		en: "No owner",
 	},
 	"issues.releaseHold.act.releaseNoActor": { en: "name a project owner" },
 	"issues.releaseHold.cause.releaseCutFailed": {
@@ -781,13 +781,13 @@ export const SAID = {
 	"issues.standing.who.queuedRun": { en: "Queued run" },
 	"issues.standing.who.release": { en: "Release" },
 	"issues.standing.who.run": { en: "Run" },
-	"issues.standing.who.supply": { en: "Something supplied" },
+	"issues.standing.who.supply": { en: "A resource" },
 	"issues.standing.act.markMerged": {
 		en: "mark merged !{n} at {sha}",
 		vars: { n: "count", sha: "code" },
 	},
 	"releases.effect.split": {
-		en: "Cuts the oldest {limit} merged issues; {left} wait for the next release.",
+		en: "Cuts the oldest {limit}; {left} wait",
 		vars: { limit: "count", left: "said" },
 	},
 	"releases.effect.splitOthers": { en: "the others" },
@@ -1000,7 +1000,7 @@ export const SAID = {
 	},
 	"standing.act.bringIssueToGate": { en: "bring an issue to the release gate" },
 	"standing.act.check": {
-		en: "check {criteria} against the traceability matrix now; {when}",
+		en: "check {criteria} against the matrix; {when}",
 		vars: { criteria: "name", when: "said" },
 	},
 	"standing.act.checkCouldNotRun": { en: "a check could not run" },
@@ -1065,7 +1065,7 @@ export const SAID = {
 	"standing.act.labelRunner": { en: "label a runner for releases" },
 	"standing.act.markMerge": { en: "mark the merge{on}", vars: { on: "said?" } },
 	"standing.act.noHolder": {
-		en: "{act}: nobody holds {perm}; grant it under Settings → Members",
+		en: "{act}: nobody holds {perm}; grant it in Settings",
 		vars: { act: "said", perm: "permission" },
 	},
 	"standing.act.pairRunner": { en: "pair a runner" },
@@ -1229,7 +1229,7 @@ export const SAID = {
 		vars: { owes: "saidList" },
 	},
 	"standing.gate.claimed": {
-		en: "{subject} {verb} not at the gate, or another release holds {obj}.",
+		en: "{subject} {verb} not at the gate, or held elsewhere.",
 		vars: { subject: "said", verb: "agreement", obj: "agreement" },
 	},
 	"standing.gate.empty": { en: "Nothing waiting" },
@@ -1296,7 +1296,7 @@ export const SAID = {
 	},
 	"standing.gate.subject.some": { en: "Some issues" },
 	"standing.gate.versionUndecided": {
-		en: "Attempt {n} of {v} never said what carries {v}; say it first.",
+		en: "Attempt {n} of {v} named no carrier.",
 		vars: { v: "version", n: "count" },
 	},
 	"standing.gate.title.afterRelease": { en: "Judged after release" },
@@ -1319,7 +1319,7 @@ export const SAID = {
 	"standing.gate.title.unprovable": { en: "Production cannot be proved" },
 	"standing.gate.title.unreadable": { en: "Production cannot be read" },
 	"standing.gate.uncorroborated": {
-		en: "{subject} {verb} a verdict production could not re-read.",
+		en: "{subject} {verb} a verdict production cannot re-read.",
 		vars: { subject: "said", verb: "agreement" },
 	},
 	"standing.gate.unearned": {
@@ -1331,7 +1331,7 @@ export const SAID = {
 		vars: { check: "code" },
 	},
 	"standing.gate.unmerged": {
-		en: "{subject} {verb} no merge mark; nothing says {their} work landed.",
+		en: "{subject} {verb} no merge mark.",
 		vars: { subject: "said", verb: "agreement", their: "agreement" },
 	},
 	"standing.gate.unprovable": {
@@ -1386,7 +1386,7 @@ export const SAID = {
 		en: "Its question was answered; another is still open.",
 	},
 	"issues.rule.noWriter": {
-		en: "{rule}; no person holds {perm} on this project",
+		en: "{rule}; nobody holds {perm}",
 		vars: { rule: "said", perm: "permission" },
 	},
 	"issues.rule.noReason": { en: "the run named no reason" },
@@ -1454,7 +1454,7 @@ export const SAID = {
 		en: "no box has a checkout: `forge-runner bind <slug> --path <dir>` on one",
 	},
 	"runs.act.answerDialog": {
-		en: 'answer the dialog {pane} is stopped on: "{text}"',
+		en: "answer the dialog on {pane}: \"{text}\"",
 		vars: { pane: "said", text: "text" },
 	},
 	"runs.act.itsMasterPane": { en: "its master pane" },
@@ -1517,11 +1517,11 @@ export const SAID = {
 		en: "jobs.retry_after_at is in the future: dispatch skips the job until then",
 	},
 	"runs.rule.dispatchGate": {
-		en: "pipeline health reads {gate}: {why}, which has no deadline",
+		en: "pipeline health reads {gate}: {why}",
 		vars: { gate: "code", why: "said" },
 	},
 	"runs.rule.deviceWait": {
-		en: "{why}; it starts by itself once one does",
+		en: "{why}; starts when one is up",
 		vars: { why: "said" },
 	},
 	"runs.ref.jobHeldDevice": {
@@ -1529,7 +1529,7 @@ export const SAID = {
 		vars: { why: "said" },
 	},
 	"runs.rule.jobHeldDevice": {
-		en: "held, and {why}; resume it once one is up",
+		en: "held, {why}",
 		vars: { why: "said" },
 	},
 	"runs.rule.paren": { en: " ({text})", vars: { text: "text" } },
@@ -1560,7 +1560,7 @@ export const SAID = {
 		en: "close the run once its agent reports",
 	},
 	"runs.rule.lockHeld": {
-		en: "deploy refused at {at}: run {run} holds {environment}, deploying {subject}{since}; refused {until}",
+		en: "deploy refused at {at}: run {run} holds {environment}",
 		vars: {
 			at: "instant",
 			run: "key",
@@ -1682,30 +1682,30 @@ export const SAID = {
 	"feedback.rule.issuesCarry": { en: "planned: its issues carry it" },
 	"feedback.rule.issueCarries": { en: "planned: its issue carries it" },
 	"feedback.rule.noReleaseModel": {
-		en: "planned: {issue} {waits} for a release with no release model",
+		en: "planned: {issue} {waits}: no release model",
 		vars: { issue: "said", waits: "agreement" },
 	},
 	"feedback.rule.approvalRequired": {
-		en: "planned: {issue} {waits} for a releases.approve holder to approve the release",
+		en: "planned: {issue} {waits} for a release approval",
 		vars: { issue: "said", waits: "agreement" },
 	},
 	"feedback.rule.manualCut": {
-		en: "planned: {issue} {waits} for a release; {why}: a project.admin holder cuts it",
+		en: "planned: {issue} {waits} for a release; {why}: admins cut",
 		vars: { issue: "said", waits: "agreement", why: "text" },
 	},
 	"feedback.rule.masterCuts": {
-		en: "planned: {issue} {waits} for a release; the master cuts it by {date}",
+		en: "planned: {issue} {waits} for a release due {date}",
 		vars: { issue: "said", waits: "agreement", date: "date" },
 	},
 	"feedback.rule.masterCutLate": {
-		en: "planned: {issue} {waits} for a release; cut overdue since {date}, admin cuts",
+		en: "planned: {issue} {waits} for a release, overdue since {date}",
 		vars: { issue: "said", waits: "agreement", date: "date" },
 	},
 	"feedback.rule.newRequirement": {
 		en: "planned: a new requirement carries it",
 	},
 	"feedback.rule.requirementShips": {
-		en: "planned: {req} stands {status}; {issues} carry it until they ship",
+		en: "planned: {req} stands {status}; {issues} carry it",
 		vars: { req: "key", status: "text", issues: "said" },
 	},
 	"feedback.rule.requirementNothingShips": {
@@ -2057,7 +2057,7 @@ export const SAID = {
 		vars: { keys: "key", key: "key", rule: "said" },
 	},
 	"requirements.rule.allLanded": {
-		en: "every unshipped issue landed ({n}) and waits on release: {reason}",
+		en: "all {n} issues landed; {reason}",
 		vars: { n: "count", reason: "said" },
 	},
 	"requirements.rule.releasesOnItsOwn": {
@@ -2082,7 +2082,7 @@ export const SAID = {
 	},
 	"masters.who.whoeverReachesPane": { en: "Whoever can reach the master pane" },
 	"masters.act.answerDialog": {
-		en: 'Answer the dialog {pane} is stopped on: "{text}"',
+		en: "Answer the dialog on {pane}: \"{text}\"",
 		vars: { pane: "said", text: "text" },
 	},
 	"masters.act.theMasterPane": { en: "the master pane" },
@@ -2369,26 +2369,26 @@ export const SAID = {
 	"runs.final.close": { en: "{close}", vars: { close: "code" } },
 	"runs.final.unrecordedClose": { en: "an unrecorded close" },
 	"runs.final.closedDone": {
-		en: "the box closed the session ({close}); every issue reached an outcome",
+		en: "session closed ({close}); every issue reached an outcome",
 		vars: { close: "said" },
 	},
 	"runs.final.noCloseRecord": {
 		en: "no kernel_transitions row records the close of this session",
 	},
 	"runs.final.unreadable": {
-		en: "the session closed ({close}); none of {keys} reads back, no outcome credited",
+		en: "session closed ({close}); {keys} unread, no outcome",
 		vars: { close: "said", keys: "key" },
 	},
 	"runs.final.unreadableNone": {
-		en: "the session closed ({close}); no issue reads back, no outcome credited",
+		en: "session closed ({close}); no issue reads back",
 		vars: { close: "said" },
 	},
 	"runs.final.gaveBack": {
-		en: "the session closed {close}: the box gave the work back",
+		en: "session closed {close}; work given back",
 		vars: { close: "said" },
 	},
 	"runs.final.shortOf": {
-		en: "the session closed ({close}) with {missed}, short of an outcome",
+		en: "session closed ({close}) with {missed}, short of an outcome",
 		vars: { close: "said", missed: "saidSeries" },
 	},
 	"runs.final.missed": {
@@ -2437,7 +2437,7 @@ export const SAID = {
 		vars: { incarnation: "code", session: "code", status: "code" },
 	},
 	"runs.stuck.rootEnded": {
-		en: "pipeline_runs.status is still {status} while its root ended ({rule})",
+		en: "status {status} while its root ended ({rule})",
 		vars: { status: "code", rule: "said" },
 	},
 	"runs.stuck.boxExited": {
@@ -2910,7 +2910,7 @@ export const SAID = {
 		vars: { names: "text" },
 	},
 	"masters.verdict.paneUnheard": {
-		en: "no hook heard from its pane: turn state unknown",
+		en: "pane silent",
 	},
 	"masters.verdict.paneDoing": {
 		en: "its pane is {doing}",
@@ -2934,7 +2934,7 @@ export const SAID = {
 		vars: { m: "count" },
 	},
 	"masters.verdict.retire": {
-		en: "idle: last hook `{event}` {m}m ago, nothing claimable {idle}m, and {declared}",
+		en: "idle: last hook `{event}` {m}m ago, {declared}",
 		vars: { event: "code", m: "count", idle: "count", declared: "said" },
 	},
 	"masters.verdict.archived": {
@@ -2950,7 +2950,7 @@ export const SAID = {
 		vars: { archived: "said" },
 	},
 	"masters.verdict.archivedHeld": {
-		en: "{archived}: its pane idles undriven, retired once free of {held}",
+		en: "{archived}: pane idle, retired once {held} clears",
 		vars: { archived: "said", held: "saidList" },
 	},
 	"masters.verdict.archivedJobPanes": {
@@ -2991,11 +2991,11 @@ export const SAID = {
 		vars: { model: "code" },
 	},
 	"masters.verdict.passEndedReplace": {
-		en: "last pass over, nothing running: fresh session next ({why})",
+		en: "pass over, nothing running; fresh session next",
 		vars: { why: "said" },
 	},
 	"masters.verdict.replaceIdle": {
-		en: "outdated ({why}) and holds no run and no turn",
+		en: "outdated ({why}); no run, no turn",
 		vars: { why: "said" },
 	},
 	"masters.verdict.replaceInherits": {
@@ -3011,7 +3011,7 @@ export const SAID = {
 		vars: { why: "said", held: "saidList" },
 	},
 	"masters.verdict.liveChecksWait": {
-		en: "{verdict}; {n} owed live verdict(s) wait on a pane to judge them",
+		en: "{verdict}; {n} live verdict(s) wait on a pane",
 		vars: { verdict: "said", n: "count" },
 	},
 	"masters.verdict.actsWait": {
@@ -3106,7 +3106,7 @@ export const SAID = {
 		vars: { pass: "said", id: "code", settle: "code" },
 	},
 	"masters.refusal.passOpenNow": {
-		en: " The pass open now is {pass}, id {id}.",
+		en: " Open now: {pass}.",
 		vars: { pass: "said", id: "code" },
 	},
 	"masters.refusal.noPassOpen": {
@@ -3114,7 +3114,7 @@ export const SAID = {
 		vars: { call: "code" },
 	},
 	"masters.refusal.passEnded": {
-		en: "{pass} ended {at}, and a closed pass is final, so this settle changed nothing.{now}",
+		en: "{pass} ended {at}; a closed pass is final.{now}",
 		vars: { pass: "said", at: "instant", now: "said" },
 	},
 	"masters.refusal.noSuchPass": {
@@ -3130,7 +3130,7 @@ export const SAID = {
 		vars: { status: "code" },
 	},
 	"masters.refusal.slotsNotDeclared": {
-		en: "{device} has not declared max_job_panes, so the cap is not known",
+		en: "{device} declared no pane cap",
 		vars: { device: "name" },
 	},
 	"runs.group.job": { en: "a job-lane run carries one issue, not a group" },
@@ -3163,7 +3163,7 @@ export const SAID = {
 		vars: { n: "count" },
 	},
 	"onboarding.hint.readAndDrafted": {
-		en: "The agent read the code and drafted {designs} · {tail}",
+		en: "Drafted {designs} \u00b7 {tail}",
 		vars: { designs: "said", tail: "said" },
 	},
 	"onboarding.hint.answerQuestions": { en: "Answer the questions" },
@@ -3231,7 +3231,7 @@ export const SAID = {
 		vars: { built: "count", changed: "count" },
 	},
 	"workflows.marker.drift": {
-		en: "the code moved under this step at {sha}: {why}",
+		en: "code moved under this step at {sha}: {why}",
 		vars: { sha: "code", why: "said" },
 	},
 	"workflows.marker.changesStep": {
@@ -3382,7 +3382,7 @@ export const SAID = {
 		vars: { status: "code", path: "text" },
 	},
 	"integrations.health.gitlab.noProject": {
-		en: "token valid (as {user}); this binding names no GitLab project",
+		en: "token valid as {user}; no GitLab project named",
 		vars: { user: "said" },
 	},
 	"integrations.health.gitlab.unnamedUser": { en: "an unnamed user" },
@@ -3391,7 +3391,7 @@ export const SAID = {
 		vars: { status: "code" },
 	},
 	"integrations.health.gitlab.noHook": {
-		en: "no GitLab webhook calls {url}: add one there with the binding's secret",
+		en: "GitLab has no webhook calling {url}",
 		vars: { url: "said" },
 	},
 	"integrations.health.gitlab.hookPath": {
@@ -3413,11 +3413,11 @@ export const SAID = {
 		vars: { base: "text", mcp: "text", shop: "name" },
 	},
 	"integrations.health.autoflow.expired": {
-		en: "Autoflow access token expired and no refresh token is stored ({reason}); {hint}",
+		en: "Autoflow token expired, no refresh ({reason})",
 		vars: { reason: "code", hint: "said" },
 	},
 	"integrations.health.autoflow.refused": {
-		en: "Autoflow refused the access token ({why}); {hint}",
+		en: "Autoflow refused the token ({why})",
 		vars: { why: "said", hint: "said" },
 	},
 	"integrations.health.autoflow.http": {
@@ -3429,11 +3429,11 @@ export const SAID = {
 		vars: { why: "said" },
 	},
 	"integrations.health.autoflow.sites": {
-		en: "the token resolves to {n} sites; a token serves exactly one; {hint}",
+		en: "token resolves to {n} sites; it serves one",
 		vars: { n: "count", hint: "said" },
 	},
 	"integrations.health.autoflow.otherSite": {
-		en: 'token minted for site "{site}"; this binding names "{shop}"; {hint}',
+		en: "token is for \"{site}\", binding names \"{shop}\"",
 		vars: { site: "said", shop: "name", hint: "said" },
 	},
 	"integrations.health.autoflow.noSlug": { en: "(no slug)" },
@@ -3482,7 +3482,7 @@ export const SAID = {
 		en: "Rocket.Chat /api/v1/me not ok",
 	},
 	"integrations.health.coolify.forbidden": {
-		en: "Coolify refused {route} (HTTP 403): the token lacks {missing}; widen its abilities",
+		en: "Coolify refused {route}: token lacks {missing}",
 		vars: { route: "said", missing: "said" },
 	},
 	"integrations.health.coolify.theRoute": { en: "the requested route" },
@@ -3515,15 +3515,15 @@ export const SAID = {
 		vars: { n: "count", live: "name" },
 	},
 	"pulse.gap.unrecordedOne": {
-		en: "1 closed issue no shipped release names: unknown whether it reached {live}",
+		en: "1 closed issue no release names",
 		vars: { live: "name" },
 	},
 	"pulse.gap.unrecordedMany": {
-		en: "{n} closed issues no shipped release names: unknown whether they reached {live}",
+		en: "{n} closed issues no release names",
 		vars: { n: "count", live: "name" },
 	},
 	"designs.reason.repinOnly": {
-		en: 'Re-pin in act {act} ("{actWords}" on {flow}): {pins}; fingerprint {fp} matches r{r}.',
+		en: "Re-pin of \"{actWords}\" on {flow}: {pins}",
 		vars: {
 			act: "code",
 			actWords: "said",
@@ -3556,7 +3556,7 @@ export const SAID = {
 		vars: { key: "key", rule: "said" },
 	},
 	"feedback.rule.releaseCarries": {
-		en: "release {v} carries {issue} and waits because {rule}",
+		en: "release {v} carries {issue}; {rule}",
 		vars: { v: "version", issue: "said", rule: "said" },
 	},
 	"feedback.rule.carrierUnread": {
@@ -3567,7 +3567,7 @@ export const SAID = {
 		en: "routed to {key}, a draft nothing takes on by itself",
 		vars: { key: "key" },
 	},
-	"standing.stuck.noOwner": { en: "Nobody owns it, so nobody moves it on." },
+	"standing.stuck.noOwner": { en: "No owner." },
 	"standing.stuck.noMaster": {
 		en: "It waits on the master, and no master serves this project.",
 	},
@@ -3575,7 +3575,7 @@ export const SAID = {
 		en: "It waits on the master, and the project's master has gone silent.",
 	},
 	"standing.stuck.nobodyActs": {
-		en: "Nobody acts on it: {rule}.",
+		en: "{rule}.",
 		vars: { rule: "said" },
 	},
 	"standing.stuck.draftCarrier": {
@@ -3583,11 +3583,11 @@ export const SAID = {
 		vars: { key: "key" },
 	},
 	"standing.stuck.blocked": {
-		en: "It waits on {who} first: {rule}.",
+		en: "It waits on {who}: {rule}.",
 		vars: { who: "said", rule: "said" },
 	},
 	"standing.stuck.overdue": {
-		en: "{who} owed it by {date}: {act}.",
+		en: "{who} owes it since {date}.",
 		vars: { who: "said", date: "date", act: "said" },
 	},
 	"standing.stuck.answerOverdue": {

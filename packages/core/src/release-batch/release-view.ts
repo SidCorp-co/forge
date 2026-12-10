@@ -544,7 +544,7 @@ export function unreachedOf(
 ): string[] | null {
   const open = criteria.filter((c) => !c.proven && !judgedUnproven(c));
   if (open.length === 0 || open.some((c) => c.standing !== 'skipped')) return null;
-  return open.map((c) => c.reason ?? 'no reason recorded');
+  return open.map((c) => c.reason ?? 'no reason');
 }
 
 export function proofOf(t: ReleaseCriteriaTotals): ReleaseProof {

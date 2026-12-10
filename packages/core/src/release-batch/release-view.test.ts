@@ -78,7 +78,7 @@ describe('what a release could not reach of an issue', () => {
   it('is each skip’s reason where every open criterion stands skipped', () => {
     expect(
       unreachedOf([c('pass', null, true), c('skipped', 'no credential'), c('skipped', null)]),
-    ).toEqual(['no credential', 'no reason recorded']);
+    ).toEqual(['no credential', 'no reason']);
   });
 
   it('is null where any open criterion has no verdict, or none is open', () => {

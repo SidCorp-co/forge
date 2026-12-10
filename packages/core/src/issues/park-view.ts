@@ -30,7 +30,7 @@ import { announcesAMove } from './transition-reason.js';
 const SIDE_STATUSES: readonly string[] = PARK_STATUSES;
 
 const LEFT_UNKNOWN =
-  'this park began before Forge kept the status a park leaves (migration 0346 found no audited move into it), so nothing says where it resumes — a person names it with Move anyway';
+  'Resume status not kept; name it with Move';
 
 interface ParkMove {
   to: string;
@@ -142,7 +142,7 @@ function readPark(input: ParkInput): IssuePark | null {
       ? resumeFrom(input.leftStatus ?? null, record?.eventId ?? record?.commentId ?? null)
       : {
           at: null,
-          why: `the issue has not stopped: it stands at \`${input.status}\` and waits on the answer`,
+          why: `It waits on the answer at \`${input.status}\``,
         },
     record: parked ? record : null,
     readings: parked ? readings : [],

@@ -54,6 +54,7 @@ describe("a memory on the record it names", () => {
     expect(screen.getByTestId("memory-needs-check").textContent).toBe("Check due: 3 days unchecked");
   });
 
+
   it("names the cited records that changed since last check", () => {
     const changed: MemoryEntry = {
       ...BASE,
@@ -209,7 +210,7 @@ describe("a memory on the record it names", () => {
     const r = { text: "x", writtenBy: null, replacedAt: "2026-10-08T10:00:00.000Z" };
     row({ ...BASE, revisions: [r], revisionCount: 25 });
     expect(screen.getByTestId("memory-revisions").querySelector("summary")?.textContent).toBe("Earlier text · newest 1 of 25");
-    expect(screen.getByTestId("memory-revision").textContent).toContain("Writer not recorded");
+    expect(screen.getByTestId("memory-revision").textContent).toContain("—");
   });
 });
 

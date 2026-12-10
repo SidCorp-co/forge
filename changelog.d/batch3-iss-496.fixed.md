@@ -1,0 +1,1 @@
+**Page copy is held by class, not by instance.** The copy check reads empty states and explanations from the text wherever it lives, weighs core page sentences, and one person-view guard keeps codes, paths and ids off pages.

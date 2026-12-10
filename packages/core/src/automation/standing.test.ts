@@ -53,6 +53,6 @@ describe('a schedule whose owner is gone', () => {
   it('says nobody holds admin, and where it is granted, when nobody does', () => {
     const w = standingOf(reader([])).waitingOn;
     expect(w).toMatchObject({ kind: 'none', who: 'Nobody' });
-    expect(w.rule).toContain('nobody holds project.admin; grant it under Settings → Members');
+    expect(w.rule).toContain('nobody holds project.admin; grant it in Settings');
   });
 });

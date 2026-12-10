@@ -69,7 +69,7 @@ describe("gitlab healthcheck: another service's hook", () => {
     const result = await adapter.healthcheck(ctx);
     expect(result.status).toBe('degraded');
     expect(result.message).toBe(
-      `no GitLab webhook calls ${OURS}: add one there with the binding's secret`,
+      `GitLab has no webhook calling ${OURS}`,
     );
     expect(observed()).toMatchObject({ url: null, active: null });
     expect(said(result)).not.toContain(SECRET);
@@ -111,7 +111,7 @@ describe("gitlab healthcheck: another service's hook", () => {
     const result = await adapter.healthcheck(ctx);
     expect(result.status).toBe('degraded');
     expect(result.message).toBe(
-      "no GitLab webhook calls this core's /api/webhooks/in/<project slug>: add one there with the binding's secret",
+      "GitLab has no webhook calling this core's /api/webhooks/in/<project slug>",
     );
     expect(observed()).toMatchObject({ url: null });
     expect(said(result)).not.toContain(SECRET);

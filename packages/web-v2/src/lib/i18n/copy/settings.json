@@ -62,7 +62,7 @@
     "settings.tokens.expiresUsed": "Expires {expires} · Last used {used}",
     "settings.tokens.explicitLabel": "Approvals and other named acts",
     "settings.tokens.full": "Full access",
-    "settings.tokens.fullAll": "Full access — everything your role can do, approvals included",
+    "settings.tokens.fullAll": "Full access",
     "settings.tokens.grant": "Grant",
     "settings.tokens.lastUsed": "Last used",
     "settings.tokens.loadFailed": "Couldn't load tokens",

@@ -5,7 +5,6 @@
 // moves an issue; it refuses or voids alongside the move that does (ISS-1257).
 
 import {
-  AUTONOMOUS_QUESTION_STATUS,
   ISSUE_TERMINAL_STATUSES,
 } from '@forge/contracts/issue-machine';
 import { ISSUE_STATUS_LABELS } from '@forge/contracts/issue-vocabulary';
@@ -246,8 +245,8 @@ export async function withdrawParkQuestions(
   const ids = open.map((r) => r.id);
   const why = args.reason?.trim();
   const sentence = args.repointedTo
-    ? `the park that asked this was re-pointed to wait on ${args.repointedTo} instead, so it no longer waits on this${why ? `: ${why}` : ''}`
-    : `the issue moved from ${ISSUE_STATUS_LABELS[AUTONOMOUS_QUESTION_STATUS]} to ${ISSUE_STATUS_LABELS[args.toStatus]} without this being answered, so the park that asked it no longer waits on a person${why ? `: ${why}` : ''}`;
+    ? `the park now waits on ${args.repointedTo}${why ? `: ${why}` : ''}`
+    : `the issue moved to ${ISSUE_STATUS_LABELS[args.toStatus]} unanswered; its park ended${why ? `: ${why}` : ''}`;
   await transition(tx, QUESTION_MACHINE, {
     to: 'void',
     from: 'open',

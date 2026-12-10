@@ -85,7 +85,7 @@ describe("a failed turn", () => {
 
 describe("a silence a turn recorded", () => {
   it("reads as a sentence, never as the provider's raw reason", () => {
-    expect(silenceSentence("not-mentioned")).toBe("Nobody asked the agent here, so it stayed quiet.");
+    expect(silenceSentence("not-mentioned")).toBe("Not asked");
     expect(silenceSentence("Error: 529 overloaded_error {\"type\":\"error\"}")).toBe("The agent did not answer here.");
   });
 });

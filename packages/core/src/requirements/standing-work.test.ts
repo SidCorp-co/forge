@@ -91,7 +91,7 @@ describe('whom a requirement waits on while its issues are worked', () => {
       refers: 'release',
       ref: '0.1.0',
     });
-    expect(s.waitingOn.rule).toMatch(/^every unshipped issue landed \(2\)/);
+    expect(s.waitingOn.rule).toMatch(/^all 2 issues landed/);
     // the workflow design's last turn condition groups it moving; only the wait is named (BC-19)
     expect(s.attentionGroup).toBe('waiting');
     expect(s.waitingOn.who).not.toBe('Issues');

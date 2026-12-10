@@ -106,7 +106,7 @@ describe('a requirement route resolves only once what delivers it shipped (ISS-1
     expect(s.chip).toBe('planned');
     expect(s.waitingOn).toMatchObject({ kind: 'issue', who: 'ISS-245 and ISS-246', act: 'ship' });
     expect(s.waitingOn.rule).toBe(
-      'planned: REQ-25 stands accepted; ISS-245 and ISS-246 carry it until they ship',
+      'planned: REQ-25 stands accepted; ISS-245 and ISS-246 carry it',
     );
   });
 

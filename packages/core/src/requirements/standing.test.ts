@@ -419,7 +419,7 @@ describe('a requirement whose every issue shipped and whose criteria are unprove
     });
     expect(s.state).toBe('delivered');
     expect(s.waitingOn.act).toMatch(
-      /^check “rule 1” and 2 more against the traceability matrix now; /,
+      /^check “rule 1” and 2 more against the matrix; /,
     );
   });
 
@@ -463,7 +463,7 @@ describe('a requirement whose every issue shipped and whose criteria are unprove
 
     it('keeps the BA check where the accept gate asks a person', () => {
       const s = at('delivered', { ...routine, gates: { ...gatesOff, accept: true } });
-      expect(s.waitingOn.act).toMatch(/^check “rule 1” and 2 more against the traceability matrix/);
+      expect(s.waitingOn.act).toMatch(/^check “rule 1” and 2 more against the matrix/);
     });
   });
 });

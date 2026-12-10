@@ -87,7 +87,7 @@
     "status.since.nothing": "Nothing changed",
     "status.since.shipped": "Newly shipped",
     "status.since.title": "Since last report",
-    "status.since.waitsCut": "Lists only the first {n} waits; a missing one may remain.",
+    "status.since.waitsCut": "First {n} waits",
     "status.tab.history": "History",
     "status.tab.templates": "Templates",
     "status.tab.report": "Report",

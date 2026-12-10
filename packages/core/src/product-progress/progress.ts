@@ -237,14 +237,14 @@ function runSentence(runs: readonly ProgressRun[]): string {
   const named = (rs: readonly ProgressRun[]) =>
     rs.map((r) => `${r.issue ?? r.title} (${r.step ?? RUN_STATE_WORDS[r.state]})`).join(', ');
   if (working.length > 0) return `Running now: ${named(working)}.`;
-  if (runs.length === 0) return 'Nothing is running right now.';
-  return `Nothing is running right now; ${runs
+  if (runs.length === 0) return 'Idle.';
+  return `Idle: ${runs
     .map((r) => `${r.issue ?? r.title} is ${RUN_STATE_WORDS[r.state]}`)
     .join(', ')}.`;
 }
 
 function etaSentence(eta: ProgressEta): string {
-  if (!eta.estimate) return eta.done ? `Done: ${eta.why}.` : `No estimate: ${eta.why}.`;
+  if (!eta.estimate) return eta.done ? `Done: ${eta.why}.` : `Unestimated: ${eta.why}.`;
   const of = eta.of === 'hands' ? "in people's hands" : 'merged; its release has no date';
   const late = eta.late ? ' It is running late.' : '';
   return `Likely done by ${day(eta.likelyBy)}, almost surely by ${day(eta.almostSurelyBy)} (${of}).${late}`;

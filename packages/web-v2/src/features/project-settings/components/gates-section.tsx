@@ -60,19 +60,14 @@ function GatesForm({ projectId, slug, canEdit, catalog, view }: { projectId: str
 		<div data-testid="gates-section">
 			{!view.declared && <UndeclaredNotice slug={slug} />}
 			{view.raised && <RaisedBanner raised={view.raised} to={view.profile} />}
-			<SettingsGroup id="profile" title={t("settings.project.gates.profile")} summary={t("settings.project.gates.kernelHolds")}>
+			<SettingsGroup id="profile" title={t("settings.project.gates.profile")}>
 				<RadioGroup name="gate-profile" value={profile} onChange={(v) => !off && setProfile(v as GateProfile)}>
 					{PROFILES.map((p) => (
 						<Radio
 							key={p}
 							value={p}
 							disabled={off}
-							label={
-								<>
-									<span className="font-semibold">{t(`settings.project.gates.profile.${p}`)}</span>
-									<span className="text-muted"> · {t(`settings.project.gates.profile.${p}.means`)}</span>
-								</>
-							}
+							label={<span className="font-semibold">{t(`settings.project.gates.profile.${p}`)}</span>}
 						/>
 					))}
 				</RadioGroup>

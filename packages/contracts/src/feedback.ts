@@ -247,7 +247,7 @@ export const FEEDBACK_PHASE_HINTS: Record<FeedbackPhase, string> = {
 		"resolved: the linked work shipped; waiting on the reporter to verify",
 	reopened: "reopened: the reporter says it is not fixed; back to triage",
 	verified: "verified: a person confirmed the fix; never automatic",
-	declined: "declined: not doing it, with a reason the reporter sees",
+	declined: "declined: not doing it, with a reason",
 };
 
 export const FEEDBACK_SEVERITY_TONES: Record<

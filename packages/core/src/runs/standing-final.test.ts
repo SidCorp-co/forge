@@ -42,14 +42,14 @@ describe('agent-run-standing handed_back: a carried issue that landed is named a
     const d = finalOf(closed({ 'ISS-1': at('01:30') }));
     expect(d?.state).toBe('handed_back');
     expect(d && sayEn(d.rule)).toBe(
-      'the session closed (ended) with ISS-1 at in_progress (it landed at 2026-10-06T01:30:00.000Z, and no move to an outcome followed), short of an outcome',
+      'session closed (ended) with ISS-1 at in_progress (it landed at 2026-10-06T01:30:00.000Z, and no move to an outcome followed), short of an outcome',
     );
   });
 
   it('says nothing of landing where no merge mark fell inside the run', () => {
     const d = finalOf(closed({}));
     expect(d && sayEn(d.rule)).toBe(
-      'the session closed (ended) with ISS-1 at in_progress, short of an outcome',
+      'session closed (ended) with ISS-1 at in_progress, short of an outcome',
     );
     // the vi run page read this English (live QA, 2026-10-08): it goes out as a key with its values
     expect(d?.rule).toEqual({

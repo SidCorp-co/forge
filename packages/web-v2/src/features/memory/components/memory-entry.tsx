@@ -36,7 +36,7 @@ interface MemoryEntryRowProps {
 }
 
 function actorName(t: Copy, a: MemoryActor | null): string {
-  if (!a) return t("memory.writerUnknown");
+  if (!a) return "—";
   return a.agent ? t("memory.agentName", { name: a.name }) : a.name;
 }
 
@@ -249,7 +249,7 @@ export function MemoryEntryItem({ entry, slug, timeZone, busy, onVerify, onCorre
         <span className="text-12 text-subtle">{sourceLabel(t, entry.source)}</span>
       </div>
       <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-12 text-muted" data-testid="memory-meta">
-        <span>{t("memory.writtenBy", { name: actorName(t, entry.writtenBy) })}</span>
+        {entry.writtenBy && <span>{t("memory.writtenBy", { name: actorName(t, entry.writtenBy) })}</span>}
         <span>{t("memory.updated", { date: day(entry.updatedAt) })}</span>
         <span data-testid="memory-checked">
           {!entry.verifiedAt

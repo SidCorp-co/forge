@@ -40,7 +40,7 @@
     "workflows.canvas.minimap": "Minimap",
     "workflows.canvas.nothingMatches": "Nothing matches",
     "workflows.canvas.openAll": "Open all",
-    "workflows.canvas.openBothStages": "Click to open both stages",
+    "workflows.canvas.openBothStages": "Open both",
     "workflows.canvas.searchLabel": "Search the flow",
     "workflows.canvas.searchPlaceholder": "Find a step, owner or rule",
     "workflows.canvas.unplaced": "Unplaced",

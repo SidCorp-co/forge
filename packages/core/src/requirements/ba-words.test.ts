@@ -220,7 +220,7 @@ describe('the release gate speaks in plain words', () => {
     expect(v?.sentence).toContain('63 issues are waiting');
     expect(v?.sentence).toContain('at most 50');
     expect(v?.owner.effect).toBe(
-      'Cuts the oldest 50 merged issues; the other 13 wait for the next release.',
+      'Cuts the oldest 50; the other 13 wait',
     );
   });
 
@@ -237,7 +237,7 @@ describe('the release gate speaks in plain words', () => {
             kind: 'person',
             who: 'A project admin',
             act: 'split this release into smaller releases',
-            effect: 'Cuts the oldest 50 merged issues; the others wait for the next release.',
+            effect: 'Cuts the oldest 50; the others wait',
             says: {
               who: say('standing.who.named', { name: 'A project admin' }),
               act: say('standing.act.splitRelease'),
@@ -252,7 +252,7 @@ describe('the release gate speaks in plain words', () => {
       inFlight: null,
     } as never);
     expect(turn.waitingOn.effect).toBe(
-      'Cuts the oldest 50 merged issues; the others wait for the next release.',
+      'Cuts the oldest 50; the others wait',
     );
     expect(turn.waitingOn.says.effect?.key).toBe('releases.effect.split');
   });

@@ -47,7 +47,7 @@ export function hostMessageOf(
   const data = event.data as { source?: unknown; type?: unknown; context?: unknown; signed?: unknown } | null;
   if (!data || typeof data !== "object" || data.source !== WIDGET_POST_MESSAGE_SOURCE) return null;
   if (!parentOrigin || event.origin !== parentOrigin)
-    return { fault: `a message from ${event.origin || "an unknown origin"} is not from the page embedding this frame` };
+    return { fault: `a message from ${event.origin || "no origin"} is not from the page embedding this frame` };
   if (!parent || event.source !== parent) return { fault: "a message did not come from the window embedding this frame" };
   switch (data.type) {
     case "open":

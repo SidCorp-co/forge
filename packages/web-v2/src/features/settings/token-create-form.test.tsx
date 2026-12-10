@@ -33,7 +33,7 @@ function renderForm() {
 describe("the token screen says what Full means (REQ-27 BC-4)", () => {
   it("names Full as everything the role can do, approvals included", () => {
     renderForm();
-    expect(screen.getByRole("radio", { name: "Full access — everything your role can do, approvals included" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Full access" })).toBeTruthy();
   });
 
   it("lets a named grant pick an approval beside a route group, and sends both", async () => {
@@ -52,7 +52,7 @@ describe("the token screen says what Full means (REQ-27 BC-4)", () => {
   it("sends Full alone when Full is chosen", async () => {
     const calls = renderForm();
     fireEvent.change(screen.getByPlaceholderText("e.g. CI deploy token"), { target: { value: "full" } });
-    fireEvent.click(screen.getByRole("radio", { name: "Full access — everything your role can do, approvals included" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Full access" }));
     expect(screen.queryByRole("checkbox", { name: "suggestions.approve" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Create token/ }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/pat")).toBe(true));

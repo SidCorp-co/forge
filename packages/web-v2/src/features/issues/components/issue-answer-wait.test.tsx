@@ -102,7 +102,7 @@ describe("an issue that waits on a person's answer names no person and no act (I
 
   it.each([
     ["decision", "A decision"],
-    ["supply", "Something supplied"],
+    ["supply", "A resource"],
   ] as const)("a park on a %s reads %s, with no act", (kind, words) => {
     draw(<WaitingOn w={owed(kind)} />);
     expect(screen.getByTestId("waiting-on").textContent).toBe(words);

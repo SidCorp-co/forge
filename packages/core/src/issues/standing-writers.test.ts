@@ -73,7 +73,7 @@ describe('a question a person owes reads as the answer the issue waits on, namin
   it.each([
     ['needs_answer', 'An answer'],
     ['needs_decision', 'A decision'],
-    ['needs_resource', 'Something supplied'],
+    ['needs_resource', 'A resource'],
   ])('a needs_info park (%s) waits on %s, queued, with no act and no name', (kind, owed) => {
     const s = deriveIssueStanding(parked(['Ana', 'Bo'], kind));
     expect(s.attentionGroup).toBe('queued');
@@ -100,7 +100,7 @@ describe('a question a person owes reads as the answer the issue waits on, namin
     const s = deriveIssueStanding(parked([], 'needs_answer'));
     expect(s.attentionGroup).toBe('stuck');
     expect(s.waitingOn).toMatchObject({ kind: 'answer', who: 'An answer', act: '' });
-    expect(s.waitingOn.rule).toContain('no person holds project.write');
+    expect(s.waitingOn.rule).toContain('nobody holds project.write');
   });
 
   it('falls overdue as the answer being due, never as someone who owed it', () => {

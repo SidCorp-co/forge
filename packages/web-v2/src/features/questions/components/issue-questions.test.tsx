@@ -129,7 +129,7 @@ describe("answering a question on an issue", () => {
     renderWithQuery(<IssueQuestions issueId="i1" />);
     expect(await screen.findByText("Still waits on ISS-12: the intake design lands first")).toBeTruthy();
     expect(screen.getByTestId("answer-resume").textContent).toBe(
-      "The issue stays parked, as this answer said.",
+      "Stays parked.",
     );
     expect(screen.queryByTestId("still-waits")).toBeNull();
   });

@@ -112,7 +112,7 @@ describe('an item whose carriers a cut release carries waits on that release, ne
     expect(w).toMatchObject({ kind: 'person', who: 'Ada', ref: '0.28.0' });
     expect(w.act).toBe('approve on release 0.28.0');
     expect(w.rule).toBe(
-      'release 0.28.0 carries ISS-157 and waits because Master asked; a holder of releases.approve approves or returns it',
+      'release 0.28.0 carries ISS-157; Master asked; a holder of releases.approve approves or returns it',
     );
     expect(`${w.act} ${w.rule}`).not.toMatch(/\bcut\b|awaiting_release/);
   });

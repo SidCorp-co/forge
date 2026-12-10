@@ -33,7 +33,7 @@ export function ruleRecommended(
   return {
     recommended: {
       answerId: 'decide',
-      why: 'Nobody recommended one; the run may decide what is reversible.',
+      why: 'The run decides what is reversible.',
       by: 'rule',
     },
     noRecommendation: null,

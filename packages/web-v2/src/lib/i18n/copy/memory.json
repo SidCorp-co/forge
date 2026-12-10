@@ -5,7 +5,7 @@
     "memory.archived.outdated": "Archived on {date} as outdated:",
     "memory.archived.recorded": "Archived on {date}:",
     "memory.archived.unused": "Archived on {date}: rarely read and never confirmed",
-    "memory.archivedUnknown": "Archived on {date}; the cause was not recorded",
+    "memory.archivedUnknown": "Archived {date}",
     "memory.cancel": "Cancel",
     "memory.check.changed": "{refs} changed since last check",
     "memory.check.lead": "Check due: {why}",
@@ -54,7 +54,6 @@
     "memory.why.missing.issue": "Missing",
     "memory.why.missing.requirement": "Missing",
     "memory.why.missing.workflow": "Missing",
-    "memory.writerUnknown": "Writer not recorded",
     "memory.writtenBy": "Written by {name}"
   }
 }
