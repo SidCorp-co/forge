@@ -262,6 +262,47 @@ export const stewardCiteSchema = z.strictObject({
 });
 export type StewardCite = z.infer<typeof stewardCiteSchema>;
 
+/** The statuses an issue moves forward through, in order: a condition "reaches X" is held once it stands at X or past it. */
+const FORWARD_STATUSES = [
+	"draft",
+	"open",
+	"reopen",
+	"in_progress",
+	"approved",
+	"awaiting_release",
+	"closed",
+] as const;
+
+const NOTE_CONDITION =
+	/\b(?:when|once|after|until)\s+(ISS-\d+)\s+(?:reaches|reached|is|moves to|moved to)\s+(draft|open|reopen|in_progress|approved|awaiting_release|closed)\b/gi;
+
+/** The issue conditions a note line states ("re-plan when ISS-12 reaches awaiting_release"), each as the issue and the status it waits for. */
+export function noteConditionsOf(line: string): { ref: string; status: string }[] {
+	return [...line.matchAll(NOTE_CONDITION)].flatMap((m) =>
+		m[1] && m[2] ? [{ ref: m[1].toUpperCase(), status: m[2].toLowerCase() }] : [],
+	);
+}
+
+/**
+ * Whether a note states a condition that is past: it waits for an issue to reach a status, and the
+ * issue now stands there, beyond it, or was dropped, so the note says what is no longer true even
+ * though the item's basis never moved (REQ-43 BC-8, ISS-496). `statusOf` answers an issue's status by key.
+ */
+export function noteConditionPast(
+	lines: readonly string[],
+	statusOf: (ref: string) => string | null | undefined,
+): boolean {
+	return lines.some((line) =>
+		noteConditionsOf(line).some(({ ref, status }) => {
+			const now = statusOf(ref);
+			if (!now) return false;
+			if (now === "dropped") return true;
+			const at = FORWARD_STATUSES.indexOf(now as (typeof FORWARD_STATUSES)[number]);
+			return at >= 0 && at >= FORWARD_STATUSES.indexOf(status as (typeof FORWARD_STATUSES)[number]);
+		}),
+	);
+}
+
 /**
  * What a note says about the standing, as fields the write's vet compares with the standing read at
  * write (BC-8): any one that disagrees refuses the write `STEWARD_NOTE_CONTRADICTS`, naming it.

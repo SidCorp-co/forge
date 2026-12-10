@@ -153,6 +153,44 @@ afterAll(async () => {
   await closeWorld();
 });
 
+// REQ-43 BC-8 (ISS-496): the judge's REQ-43 opened on "Next: re-plan ISS-496 … when ISS-1477 reaches
+// awaiting_release" days after ISS-1477 had, since the item's basis never moved and the note's facts
+// were current. A note waiting for an issue to reach a status reads stale once it has.
+describe('a note waiting on an issue reads stale once that issue has reached the status (REQ-43 BC-8)', () => {
+  it('is current while the issue is short of it, and stale once it stands at it or past it', async () => {
+    const projectId = (await createTestProject(ownerId)).id;
+    const { writeNoteRow } = await import('../../src/steward-notes/store.js');
+    const noteWaitingOn = async (title: string, status: string) => {
+      const read = await requirement(projectId, title);
+      seq += 1;
+      const waited = await createTestIssue(projectId, ownerId, seq, {
+        status,
+        createdAt: new Date(),
+        mergedAt: status === 'closed' ? new Date() : null,
+      });
+      await writeNoteRow({
+        projectId,
+        subject: read.subject,
+        write: {
+          lines: [
+            `${read.subject.key} is a draft.`,
+            `Next: re-plan when ${waited.key} reaches awaiting_release.`,
+          ],
+          cites: [{ kind: 'requirement', ref: read.subject.key }],
+          claims: claimsOf(basisFieldsOf(read)),
+          basis: read.basis,
+          runId: null,
+        },
+        writtenBy: ownerId,
+      });
+      return (await noteOf(projectId, read.subject.id))?.stale;
+    };
+    expect(await noteWaitingOn('Ward census by floor', 'in_progress')).toBe(false);
+    expect(await noteWaitingOn('Ward census by shift', 'awaiting_release')).toBe(true);
+    expect(await noteWaitingOn('Ward census by bed', 'closed')).toBe(true);
+  });
+});
+
 describe('a note written under facts core has since reworded is re-diagnosed (ISS-1044 outcome 1)', () => {
   it('reads stale, and the next sweep raises its note run though its basis never moved', async () => {
     const projectId = (await createTestProject(ownerId)).id;

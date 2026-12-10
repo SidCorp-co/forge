@@ -3,16 +3,19 @@
  * write that supersedes it in the same transaction, insert-only otherwise.
  */
 
-import type {
-  StandingSubject,
-  StewardCite,
-  StewardClaims,
-  StewardNote,
-  StewardNoteSubjectKind,
-  StewardNoteWrite,
+import {
+  noteConditionPast,
+  noteConditionsOf,
+  type StandingSubject,
+  type StewardCite,
+  type StewardClaims,
+  type StewardNote,
+  type StewardNoteSubjectKind,
+  type StewardNoteWrite,
 } from '@forge/contracts/steward';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { issues } from '../db/schema-issues.js';
 import { stewardNotes } from '../db/schema-steward-notes.js';
 import { peopleOf } from '../lib/people.js';
 import { factsVersion } from './ports.js';
@@ -38,10 +41,31 @@ export async function currentNoteRowsOf(
   return new Map(rows.map((r) => [r.subjectId, r]));
 }
 
+/** The status of each issue a row's lines wait on ("when ISS-12 reaches awaiting_release"), by key, within the row's project. */
+async function conditionStatusesOf(rows: readonly NoteRow[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const byProject = new Map<string, Set<number>>();
+  for (const r of rows)
+    for (const { ref } of r.lines.flatMap(noteConditionsOf)) {
+      const seqs = byProject.get(r.projectId) ?? new Set<number>();
+      seqs.add(Number(ref.slice(4)));
+      byProject.set(r.projectId, seqs);
+    }
+  for (const [projectId, seqs] of byProject) {
+    const found = await db
+      .select({ seq: issues.issSeq, status: issues.status })
+      .from(issues)
+      .where(and(eq(issues.projectId, projectId), inArray(issues.issSeq, [...seqs])));
+    for (const f of found) out.set(`${projectId}:ISS-${f.seq}`, f.status);
+  }
+  return out;
+}
+
 /**
  * Rows as every page reads them; `basisOf` gives each subject's current basis, so a moved one reads
  * stale, as one written under facts core has since reworded does (ISS-1044): its words state what
- * the steward is no longer told, though the item's basis never moved.
+ * the steward is no longer told, though the item's basis never moved. A note waiting for an issue to
+ * reach a status that issue has reached reads stale too (REQ-43 BC-8): its condition is past.
  */
 export async function notesOf(
   rows: readonly NoteRow[],
@@ -50,6 +74,7 @@ export async function notesOf(
 ): Promise<Map<string, StewardNote>> {
   const people = await peopleOf(rows.map((r) => r.writtenBy));
   const facts = rows.length > 0 ? factsVersion() : null;
+  const conditions = await conditionStatusesOf(rows);
   return new Map(
     rows.map((r) => {
       const who = people.get(r.writtenBy);
@@ -66,7 +91,10 @@ export async function notesOf(
           cites: r.cites as StewardCite[],
           claims: r.claims as StewardClaims,
           basis: r.basis,
-          stale: basisOf(r.subjectId) !== r.basis || r.factsVersion !== facts,
+          stale:
+            basisOf(r.subjectId) !== r.basis ||
+            r.factsVersion !== facts ||
+            noteConditionPast(r.lines, (ref) => conditions.get(`${r.projectId}:${ref}`)),
           factsVersion: r.factsVersion,
           writtenAt: r.writtenAt.toISOString(),
           writtenBy: { id: r.writtenBy, name: who?.name ?? null, kind: who?.kind ?? 'human' },
