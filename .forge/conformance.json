@@ -77,7 +77,7 @@
   },
   "checkers": {
     "copy-budget": {
-      "$comment": "REQ-43 BC-1, BC-2, BC-4, BC-6, BC-11 (ISS-496) — the copy rule's budget. Every English string in packages/web-v2/src/**/copy*.json and lib/i18n/copy/**, and every English sentence of a registry `sentences` names (the sentences core writes for pages), is at most `budget` words, each {placeholder} one word. What a string is comes first from a convention declared here for its key: a refusal or confirmation (any segment matching `refusalSegments`) holds at most `refusalBudget`; an empty state (last segment matching `emptySegments`) at most `emptyBudget`; an explanation of a section, a button or who can see something (last segment matching `explainSegments`) is refused at any length. Then, for a key naming none of the three, from the string itself (ISS-496 round 2: a key name alone let the same sentence pass under another key): a text of one of `explainShapes` explains and is refused, and a text `emptyLead` matches is an empty state. The shapes read the form an explanation takes, not its meaning, so a single sentence that explains in none of them is the check's limit, left to the judge reading the page. English only, because a key's other languages translate it (the owner ruled Forge not multilingual, 2026-10-08). A registry's own `emptySegments` replaces the copy files' one for its keys, because core names a sentence by its reason (`noRunner`, `noToken`) and `no<X>` there is not an empty state. A registry is read by `symbol` (`{ key: { en } }`) or by `fields` (every string a record's property of those names holds, keyed by the ids around it). A refusal is never read from a key's name: `refusalKeys` lists the exact keys that are one (ISS-496 round 3). `sources` names the contracts and core files whose sentences reach a page, read for every string they write wherever it sits (`everyCopyOf`), and an `emptyLead` reads every string they write, a lowercase `no …` or `not … yet` too (BC-6); a registry's own `emptyLead` keeps its lowercase reasons (`no runner is paired`) out of it. A placeholder in an empty state counts as two words, since `No {picture}` is a template for any value. No baseline: every string holds the budget.",
+      "$comment": "REQ-43 BC-1, BC-2, BC-4, BC-6, BC-11 (ISS-496) — the copy rule's budget. Every English string in packages/web-v2/src/**/copy*.json and lib/i18n/copy/**, and every English sentence of a registry `sentences` names (the sentences core writes for pages), is at most `budget` words, each {placeholder} one word. What a string is comes first from a convention declared here for its key: a refusal or confirmation (any segment matching `refusalSegments`) holds at most `refusalBudget`; an empty state (last segment matching `emptySegments`) at most `emptyBudget`; an explanation of a section, a button or who can see something (last segment matching `explainSegments`) is refused at any length. Then, for a key naming none of the three, from the string itself (ISS-496 round 2: a key name alone let the same sentence pass under another key): a text of one of `explainShapes` explains and is refused, and a text `emptyLead` matches is an empty state. The shapes read the form an explanation takes, not its meaning, so a single sentence that explains in none of them is the check's limit, left to the judge reading the page. English only, because a key's other languages translate it (the owner ruled Forge not multilingual, 2026-10-08). A registry's own `emptySegments` replaces the copy files' one for its keys, because core names a sentence by its reason (`noRunner`, `noToken`) and `no<X>` there is not an empty state. A registry is read by `symbol` (`{ key: { en } }`) or by `fields` (every string a record's property of those names holds, keyed by the ids around it). A refusal is never read from a key's name: `refusalKeys` lists the exact keys that are one (ISS-496 round 3). `sources` names the contracts and core files whose sentences reach a page, read for every string they write wherever it sits (`everyCopyOf`), and an `emptyLead` reads every string they write, a lowercase `no …` or `not … yet` too (BC-6); a registry's own `emptyLead` keeps its lowercase reasons (`no runner is paired`) out of it. A placeholder in an empty state counts as two words, since `No {picture}` is a template for any value. ISS-496 round 4, where a string lives never changes what it is: `glossShapes` (who can see or do it, a purpose clause, a sentence about the control, a label glossed after a dash or dot, a restated guarantee) refuse a text of more than three words as an explanation, and `emptyShapes` (Nobody …, a fact not recorded or known) hold a text to `emptyBudget`, in the copy files, the registries and every source, whatever its key. A placeholder core fills with a sentence of its own (a `said` var) counts as four words. `sources` lists the core files that compose a page sentence by `file` (with `only` or `except`) or by `dir` and `match`; a core file that writes an agent refusal or a tool description is not one. No baseline: every string holds the budget.",
       "scanRoot": "packages/web-v2/src",
       "copyDirs": [
         "packages/web-v2/src/lib/i18n/copy"
@@ -177,7 +177,7 @@
         "integrations.health.autoflow.refreshRefused"
       ],
       "emptySegments": "^(empty|empty[A-Z]\\w*|\\w*Empty|none|none[A-Z]\\w*|nothing\\w*|no[A-Z]\\w*)$",
-      "explainSegments": "^(hint|\\w*Hint|intro|\\w*Intro|help|\\w*Help|explain\\w*|\\w*Explainer|lede|\\w*Lede|tagline|blurb|effect|\\w*Effect|emptyMessage|emptyBody|noneBody)$",
+      "explainSegments": "^(hint|\\w*Hint|intro|\\w*Intro|help|\\w*Help|explain\\w*|\\w*Explainer|lede|\\w*Lede|tagline|blurb|effect|means|\\w*Effect|emptyMessage|emptyBody|noneBody)$",
       "explainShapes": [
         {
           "name": "a second sentence",
@@ -196,6 +196,45 @@
         }
       ],
       "emptyLead": "^(?:[Nn]o|[Nn]one|[Nn]othing|[Ee]mpty)\\b|^[Nn]ot\\b.*\\byet\\b",
+      "glossShapes": [
+        {
+          "name": "who can see or do it",
+          "pattern": "^Only\\b[^.]{0,60}\\b(?:can|may|see|sees|read|view|admins?|owners?|members?)\\b|\\b(?:is|are) (?:only )?(?:visible|shown|listed) (?:to|for)\\b|\\b(?:sees|can see|can view|can read)\\b",
+          "why": "'Only admins of this project can see this list' explains who may use a control; a grant decides that, the page keeps the state"
+        },
+        {
+          "name": "a purpose clause",
+          "pattern": "\\bso that\\b|^In order to\\b",
+          "why": "'so that …' says what a control is for; the label is the control"
+        },
+        {
+          "name": "describes the control",
+          "pattern": "^This (?:shows|lists|button|list|panel|section|will|means|lets|view)\\b|^(?:Shows|Lists|Displays|Opens|Lets you|Allows you|Use this|Click|Tap|Press) .{12,}",
+          "why": "a sentence about the control itself ('This shows …', 'Click to …') explains it; the label is the control"
+        },
+        {
+          "name": "a label glossed after a dash or dot",
+          "pattern": "^[A-Z][A-Za-z]*(?: [A-Za-z]+)? [·—–] +[^{}\\s]+(?: +[^{}\\s]+){2,}$",
+          "why": "'Off — content is sent as written' names a choice and then explains it; the choice alone is the label"
+        },
+        {
+          "name": "the kernel's own reassurance",
+          "pattern": "^The \\w+ (?:holds|stays|keeps|remains)\\b.*\\b(?:in every|always|as said)\\b|\\bas this answer said\\b",
+          "why": "a sentence that restates a guarantee or an earlier answer is a note, and a page holds state"
+        }
+      ],
+      "emptyShapes": [
+        {
+          "name": "nobody or no one",
+          "pattern": "^(?:Nobody|No one)\\b",
+          "why": "'Nobody has said who carries this item' is an empty state worded as a sentence; the empty state is a word or two"
+        },
+        {
+          "name": "a fact not recorded or known",
+          "pattern": "\\b(?:not|never) (?:recorded|known|said|named|stated|given|supplied|chosen)\\b|\\bunknown\\b",
+          "why": "'Reviewer not recorded for this item' is an empty state; say a word or two, or show nothing"
+        }
+      ],
       "sentences": [
         {
           "file": "packages/contracts/src/said-keys.ts",
@@ -285,6 +324,50 @@
         {
           "file": "packages/core/src/requirements/standing-identity.ts",
           "why": "the reading of which build a verdict was judged on, the line a criterion row prints (REQ-43 BC-11)"
+        },
+        {
+          "dir": "packages/core/src/runs",
+          "match": "^standing[\\w-]*\\.ts$",
+          "why": "core words why a run or an issue stands where it does (stuck, final, holder): the Now and stuck lines of the issue page (REQ-43 BC-9, BC-11)"
+        },
+        {
+          "dir": "packages/core/src/requirements",
+          "match": "^(?:standing|history-entries)[\\w-]*\\.ts$",
+          "skip": [
+            "standing-coverage.ts",
+            "standing-identity.ts"
+          ],
+          "why": "core words a requirement's standing and its history lines, printed on the requirement page (REQ-43 BC-11)"
+        },
+        {
+          "file": "packages/core/src/questions/issue-coupling.ts",
+          "only": [
+            "withdrawParkQuestions"
+          ],
+          "why": "the void reason of a question is a line of the issue's Activity (REQ-43 BC-11)"
+        },
+        {
+          "file": "packages/core/src/questions/moved-decisions.ts",
+          "only": [
+            "voidAsMoved"
+          ],
+          "why": "the void reason of a decision on an item that moved is a line of its Activity (REQ-43 BC-11)"
+        },
+        {
+          "file": "packages/core/src/issues/park-view.ts",
+          "why": "what a parked issue waits on and where it resumes, printed on the issue page (REQ-43 BC-11)"
+        },
+        {
+          "file": "packages/core/src/product-progress/progress.ts",
+          "why": "the progress sentence a status answer carries (REQ-43 BC-11)"
+        },
+        {
+          "file": "packages/core/src/release-batch/release-view.ts",
+          "why": "the lines a release page prints (REQ-43 BC-11)"
+        },
+        {
+          "file": "packages/core/src/ecosystem/standing/standing.ts",
+          "why": "the standing line of a contract on the ecosystem page (REQ-43 BC-11)"
         }
       ],
       "inline": {

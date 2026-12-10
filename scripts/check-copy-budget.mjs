@@ -61,6 +61,20 @@ segments.explainShapes = CFG.explainShapes.map((shape, i) => {
     pattern: pattern(`${where}.pattern`, shape.pattern),
   };
 });
+// A gloss and an empty state are read from the text wherever it lives (ISS-496 round 4), so both lists
+// are required: declaring none would read every page's explanations and empty states as plain copy.
+for (const list of ['glossShapes', 'emptyShapes']) {
+  if (!Array.isArray(CFG[list]) || CFG[list].length === 0)
+    die(
+      `checkers.copy-budget declares no ${list}: a string of that shape would pass wherever it is written`,
+    );
+  segments[list] = CFG[list].map((shape, i) => {
+    const where = `checkers.copy-budget.${list}[${i}]`;
+    if (typeof shape?.name !== 'string' || shape.name === '' || typeof shape?.why !== 'string')
+      die(`${where} must name the shape (\`name\`), its \`pattern\` and \`why\``);
+    return { name: shape.name, pattern: pattern(`${where}.pattern`, shape.pattern) };
+  });
+}
 if (!Array.isArray(CFG.sentences) || CFG.sentences.length === 0)
   die(
     'checkers.copy-budget declares no sentences: the sentences core writes for pages would go unread',

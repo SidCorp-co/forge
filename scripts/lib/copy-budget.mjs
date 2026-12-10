@@ -9,12 +9,23 @@ import ts from 'typescript';
 const PLACEHOLDER = /\{\{[^}]*\}\}|\{[^}]*\}/g;
 
 /** The words of one copy string: whitespace-separated tokens, each placeholder one word. */
-export function wordsOf(text, placeholderWords = 1) {
+export function wordsOf(text, placeholderWords = 1, said = null) {
   return text
-    .replace(PLACEHOLDER, Array(placeholderWords).fill('X').join(' '))
+    .replace(PLACEHOLDER, (found) => {
+      const name = found.replace(/^\{+|\}+$/g, '').trim();
+      const weight = said?.has(name) ? SAID_PLACEHOLDER_WORDS : placeholderWords;
+      return Array(weight).fill('X').join(' ');
+    })
     .split(/\s+/)
     .filter(Boolean).length;
 }
+
+/**
+ * A placeholder core fills with a sentence of its own (a `said` var of a SAID entry) is not one word
+ * but a clause: it counts as this many, so `{who} owed it by {date}: {act}.` cannot hide a 30-word
+ * page line behind four placeholders (REQ-43 BC-11, ISS-496 round 4).
+ */
+export const SAID_PLACEHOLDER_WORDS = 4;
 
 /** An empty state's placeholder stands for a value of two words at most ("example table"), so it counts as two (REQ-43 BC-6). */
 const EMPTY_PLACEHOLDER_WORDS = 2;
@@ -43,11 +54,23 @@ export function keyEndsWith(key, segments) {
  * "None", "Nothing") is an empty state. Returns `{ kind, shape }`, `shape` naming the explaining
  * shape the text took, or null.
  */
+const GLOSS_MIN_WORDS = 3;
+
 export function kindOf(key, text, cfg) {
   const { refusalKeys, emptySegments, explainSegments } = cfg;
   if (keyEndsWith(key, explainSegments)) return { kind: 'explain', shape: null };
   if (keyEndsWith(key, emptySegments)) return { kind: 'empty', shape: null };
   if (refusalKeys?.has(key)) return { kind: 'refusal', shape: null };
+  // Where a string lives never changes what it is (ISS-496 round 4): a gloss on a control and an empty
+  // state's wording are read from the text itself, in the copy files, the registries and every source.
+  // A label of up to three words is a control's name, never a gloss on it.
+  const gloss =
+    wordsOf(text) > GLOSS_MIN_WORDS
+      ? (cfg.glossShapes ?? []).find(({ pattern }) => pattern.test(text.trim()))
+      : null;
+  if (gloss) return { kind: 'explain', shape: gloss.name };
+  const emptied = (cfg.emptyShapes ?? []).find(({ pattern }) => pattern.test(text.trim()));
+  if (emptied) return { kind: 'empty', shape: null };
   const shape = (cfg.explainShapes ?? []).find(({ pattern }) => pattern.test(text.trim()));
   if (shape) return { kind: 'explain', shape: shape.name };
   // A `label.hint<Group>.<state>` string is the hover line of a state: it says what the state means,
@@ -72,9 +95,9 @@ function allowedFor(kind, { budget, refusalBudget, emptyBudget }) {
  */
 export function overBudget(entries, cfg) {
   const over = new Map();
-  for (const { file, key, text, line, kind: given } of entries) {
+  for (const { file, key, text, line, kind: given, said } of entries) {
     const { kind, shape } = given ? { kind: given, shape: null } : kindOf(key, text, cfg);
-    const words = wordsOf(text, kind === 'empty' ? EMPTY_PLACEHOLDER_WORDS : 1);
+    const words = wordsOf(text, kind === 'empty' ? EMPTY_PLACEHOLDER_WORDS : 1, said);
     const allowed = allowedFor(kind, cfg);
     if (words > allowed)
       over.set(`${file}${line ? `:${line}` : ''}::${key}`, {
@@ -161,7 +184,14 @@ export function sentencesOf(source, file, symbol) {
       throw new Error(
         `${file} · ${key}: its \`en\` must be a string literal, so its sentence can be read`,
       );
-    entries.push({ file, key, text: sentence });
+    const vars = prop.initializer.properties.find(
+      (q) => ts.isPropertyAssignment(q) && nameOf(q.name) === 'vars',
+    );
+    const said = new Set();
+    if (vars && ts.isObjectLiteralExpression(vars.initializer))
+      for (const v of vars.initializer.properties)
+        if (ts.isPropertyAssignment(v) && text(v.initializer) === 'said') said.add(nameOf(v.name));
+    entries.push({ file, key, text: sentence, said });
   }
   if (entries.length === 0)
     throw new Error(

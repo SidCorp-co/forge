@@ -106,6 +106,14 @@ const LIVE = {
     name,
     pattern: new RegExp(pattern),
   })),
+  glossShapes: DECLARED.glossShapes.map(({ name, pattern }) => ({
+    name,
+    pattern: new RegExp(pattern),
+  })),
+  emptyShapes: DECLARED.emptyShapes.map(({ name, pattern }) => ({
+    name,
+    pattern: new RegExp(pattern),
+  })),
 };
 const liveRefused = (...e) => [...overBudget(e, LIVE).values()].map((o) => `${o.key}:${o.kind}`);
 
@@ -286,8 +294,9 @@ describe('sentencesOf — the sentences core writes for pages (REQ-43 BC-11)', (
         file: FILE,
         key: 'runs.holder.queued',
         text: 'no holder yet: the run is queued',
+        said: new Set(),
       },
-      { file: FILE, key: 'standing.who.named', text: '{name}' },
+      { file: FILE, key: 'standing.who.named', text: '{name}', said: new Set() },
     ]);
   });
 
@@ -717,5 +726,81 @@ describe('everyCopyOf — a sentence written anywhere (REQ-43 BC-2, ISS-496 roun
     expect(everyCopyOf(source, 'a/x.ts', ['A'])).toHaveLength(1);
     expect(everyCopyOf(source, 'a/x.ts', null, ['A'])).toHaveLength(1);
     expect(() => everyCopyOf(source, 'a/x.ts', ['C'])).toThrow(/declares no top-level C/);
+  });
+});
+
+describe('a gloss and an empty state are read from the text wherever it lives (ISS-496 round 4)', () => {
+  // What check-copy-budget.mjs reads a source file with: length only, the shapes on.
+  const SOURCE = { ...LIVE, emptySegments: /(?!)/, explainSegments: /(?!)/, explainShapes: [] };
+  const inSource = (src) => [...overBudget(everyCopyOf(src, 'a/x.ts'), SOURCE).values()];
+  // Each planted by the judge d5c505c963, which the check let through.
+  const emptyStates = [
+    'Reviewer not recorded for this item',
+    'Nobody has said who carries this item',
+    'Nobody has said what outside Forge carries {v}.',
+    'Archived on {date}; the cause was not recorded',
+    '{lands} · release time not known yet',
+  ];
+  const glosses = [
+    'Only admins of this project can see this list',
+    'Only a project admin can change this.',
+    'Every member sees every member',
+    'This shows the runs that are waiting on a person',
+    'Click to open both stages in the canvas',
+    'Off — content is sent as written',
+    'Yolo · Agents act first, Forge records after',
+    'Redact — personal data is removed before anything leaves',
+    'The kernel holds in every profile',
+    'The issue stays parked, as this answer said.',
+    'Keeps the list short so that nobody scrolls',
+  ];
+  it.each(emptyStates)(
+    'refuses the empty state "%s" under a copy key, in a constant and in core',
+    (text) => {
+      expect(liveRefused(entry('memory.header.line', text))).toEqual(['memory.header.line:empty']);
+      expect(inSource(`export const A = ${JSON.stringify(text)};`)[0]).toMatchObject({
+        kind: 'empty',
+      });
+      expect(
+        overBudget(
+          sentencesOf(
+            `export const SAID = { "x.y": { en: ${JSON.stringify(text)} } };`,
+            'a/s.ts',
+            'SAID',
+          ),
+          LIVE,
+        ).size,
+      ).toBe(1);
+    },
+  );
+  it.each(glosses)('refuses the gloss "%s" under a copy key, in a constant and in core', (text) => {
+    expect(liveRefused(entry('settings.project.panel.line', text))).toEqual([
+      'settings.project.panel.line:explain',
+    ]);
+    expect(inSource(`export const A = ${JSON.stringify(text)};`)[0]).toMatchObject({
+      kind: 'explain',
+    });
+  });
+  it('names the shape a gloss took, so the refusal says what to delete', () => {
+    const [line] = faults(overBudget([entry('a.b.c', 'Off — content is sent as written')], LIVE));
+    expect(line).toContain('explains (a label glossed after a dash or dot)');
+  });
+  it('lets a label, a two-word empty state and a state with a value stand', () => {
+    expect(
+      liveRefused(
+        entry('a.b.one', 'Choose a project'),
+        entry('a.b.two', 'Not recorded'),
+        entry('a.b.three', 'Paused — waiting on {who}'),
+        entry('a.b.four', 'Admin only'),
+        entry('a.b.five', 'Could not set the name'),
+      ),
+    ).toEqual([]);
+  });
+  it('counts a placeholder core fills with a sentence of its own as four words, so it cannot hide one', () => {
+    const source =
+      'export const SAID = { "standing.stuck.overdue": { en: "{who} owed it by {date}: {act}.", vars: { who: "said", date: "date", act: "said" } } };';
+    const read = sentencesOf(source, 'a/s.ts', 'SAID');
+    expect(overBudget(read, { ...LIVE, budget: 10 }).size).toBe(1);
+    expect(overBudget(read, LIVE).size).toBe(0);
   });
 });
