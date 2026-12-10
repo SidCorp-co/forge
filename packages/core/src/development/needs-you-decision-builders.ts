@@ -196,7 +196,7 @@ function stewardDecision(
         : null,
       noRecommendation: recommended
         ? null
-        : `The steward recommended merging into ${stewardMergeOf(step.recommendedOptionId)?.into ?? 'another item'} without naming what the two share, so that merge is not offered.`,
+        : `The steward named no shared ground for merging into ${stewardMergeOf(step.recommendedOptionId)?.into ?? 'another item'}; not offered.`,
       answers: shown.map((o) => {
         const decision = stewardDecisionOf(o.id);
         const effect = decision
@@ -453,9 +453,9 @@ const WHY_MAX = 600;
 /** Why settling is recommended, carrying the answer given where there is one, clipped to the why's room. */
 function feedbackWhy(settles: 'answer' | 'fix', answered: string | null): string {
   if (settles === 'fix') {
-    return 'The work that carries it shipped; reopen it with a reason if the problem is still there.';
+    return 'The fix shipped; reopen with a reason if it persists.';
   }
-  const rule = 'Nobody has reopened it; reopen it with a reason if the answer misses the point.';
+  const rule = 'Not reopened; reopen with a reason if it misses.';
   const given = answered?.trim();
   if (!given) return `It was answered. ${rule}`;
   const room = WHY_MAX - rule.length - 'The answer given: "". '.length;

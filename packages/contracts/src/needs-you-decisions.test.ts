@@ -281,7 +281,7 @@ describe("a button declares the reason its route needs", () => {
 			"Follow the approved designs and contracts in REQ-18 at revision 1?",
 		recommended: {
 			answerId: "repin",
-			why: "A new baseline pins the approved versions; the wording and criteria stay as they are.",
+			why: "A new baseline pins the approved versions only.",
 			by: "rule",
 		},
 		answers: [

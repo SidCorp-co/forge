@@ -140,7 +140,7 @@ describe('a merge offered only where the round names what the two share (REQ-48 
   it('recommends none where its recommended merge named nothing, and offers the rest', () => {
     const d = drawn(asked({ recommendedOptionId: 'steward.merge:ISS-607' }));
     expect(d.recommended).toBeNull();
-    expect(d.noRecommendation).toContain('without naming what the two share');
+    expect(d.noRecommendation).toContain('named no shared ground');
     expect(d.answers.map((a) => a.id)).toEqual(['steward.open', 'steward.keep', 'steward.drop']);
   });
 });

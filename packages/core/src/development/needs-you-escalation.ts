@@ -44,7 +44,7 @@ export function declineProposed<T extends DecisionBody>(d: T): T {
     ...d,
     recommended: {
       answerId: decline.id,
-      why: `No answer in ${ESCALATE_AFTER_DAYS} days, so the agent proposes "${clip(decline.label, 120)}" until someone decides otherwise.`,
+      why: `No answer in ${ESCALATE_AFTER_DAYS} days: proposes "${clip(decline.label, 120)}".`,
       by: 'rule',
     },
     noRecommendation: null,
@@ -71,7 +71,7 @@ export function withEscalation(
   // the requirement the decision opens is named by its evidence, so its own words call it "the requirement" (ISS-680 c5)
   const named = nameOf(built.decision.opens, key);
   const Named = NameOf(built.decision.opens, key);
-  const why = `No answer in ${ESCALATE_AFTER_DAYS} days, so the agent proposes deferring ${named} until someone can answer.`;
+  const why = `No answer in ${ESCALATE_AFTER_DAYS} days: proposes deferring ${named}.`;
   const proposed = [
     ...(acts.includes('requirement.defer')
       ? [
@@ -109,7 +109,7 @@ export function withEscalation(
     ...built,
     decision: {
       ...d,
-      changes: `Whether ${named} waits on this answer, leaves the current release, or is dropped`,
+      changes: `Whether ${named} waits, leaves the release, or is dropped`,
       impact: `${Named} has waited ${ESCALATE_AFTER_DAYS} days on this; an answer lets it go on.`,
       recommended: lead
         ? {

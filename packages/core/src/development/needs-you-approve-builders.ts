@@ -203,7 +203,7 @@ export function releaseDecision(
       opens: { kind: 'release', key: row.key },
       question:
         merges.length > 0
-          ? `Accept this release, so the master merges ${order} in that order, or return it to the master?`
+          ? `Accept this release, merged in ${order} order, or return it?`
           : 'Approve this release for production, or return it to the master?',
       changes:
         merges.length > 0
@@ -273,7 +273,7 @@ function cutRecommendation(n: number, c: ReleaseCriteriaTotals) {
   }
   if (c.total === 0) {
     return {
-      why: `None of its ${n} issues records a criterion, so nothing says it is ready; check it before you cut it.`,
+      why: `None of its ${n} issues records a criterion; check before you cut.`,
       clean: false,
     };
   }
@@ -376,7 +376,7 @@ export function designDecision(
       impact: impactOf(row, 'builders and requirements read the approved design'),
       recommended: {
         answerId: 'approve',
-        why: `Its writer proposed revision ${n} for approval; return it with a reason if it does not draw the journey you mean.`,
+        why: `Revision ${n} awaits approval; return it with a reason if it is off.`,
         by: 'rule',
       },
       noRecommendation: null,
@@ -459,8 +459,8 @@ export function contractDecision(
         answerId: 'approve',
         why:
           contract.classification === 'breaking'
-            ? `Its provider proposed ${v} as a breaking change; approving opens its consumers' window to adapt, so return it with a reason if they cannot.`
-            : `Its provider proposed ${v} for approval; return it with a reason if it is not what its consumers should build against.`,
+            ? `${v} is a breaking change; approving opens the consumers' window.`
+            : `${v} awaits approval; return it with a reason if it is wrong.`,
         by: 'rule',
       },
       noRecommendation: null,

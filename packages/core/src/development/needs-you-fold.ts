@@ -74,7 +74,7 @@ function approveOrDecline(
       ? null
       : approve
         ? 'The agent asks you to check it first.'
-        : 'You may decline it; approving it takes a permission you do not hold.',
+        : 'Decline it; approving needs a permission you lack.',
     answers,
   };
 }

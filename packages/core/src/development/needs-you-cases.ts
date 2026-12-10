@@ -56,8 +56,7 @@ export async function caseDecisionsOf(
       opens: null,
       question: clip(c.body, 2000),
       changes: 'Your answer is recorded in the case and the case goes on from it.',
-      impact:
-        'The case waits on you; the room agent and the master hold what they asked until you answer.',
+      impact: 'The case waits on you; they hold their ask.',
       recommended:
         chosen >= 0 && recommendation
           ? { answerId: `option-${chosen + 1}`, why: clip(recommendation, 600), by: 'asker' }

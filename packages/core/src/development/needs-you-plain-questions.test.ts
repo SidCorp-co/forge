@@ -68,7 +68,7 @@ describe('a feedback decision', () => {
     const none = served(feedbackDecision(row('feedback', 'FB-4'), 'feedback', P, null));
     plain(none.question);
     expect(none.recommended?.why).toBe(
-      'It was answered. Nobody has reopened it; reopen it with a reason if the answer misses the point.',
+      'It was answered. Not reopened; reopen with a reason if it misses.',
     );
   });
 });

@@ -26,8 +26,7 @@ export function draftApprovalDecision(
       key: row.key,
       title: clip(row.title, 500),
       opens: { kind: 'release', key: row.key },
-      question:
-        'Approve this release, so the master records its landing, or return it to the master?',
+      question: 'Approve this release, or return it?',
       changes: `Whether ${row.key}'s landing is recorded as released`,
       impact: impactOf(row, 'the issues it carries stay unreleased until it is approved'),
       recommended: null,

@@ -96,7 +96,7 @@ export function repinDecision(
       ),
       recommended: {
         answerId: 'repin',
-        why: 'A new baseline pins the approved versions; the wording and criteria stay as they are.',
+        why: 'A new baseline pins the approved versions only.',
         by: 'rule',
       },
       noRecommendation: null,

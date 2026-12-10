@@ -36,7 +36,7 @@ export function confirmDeployDecision(
           act: 'release.confirmDeploy',
           path: filled('release.confirmDeploy', { projectId, bindingId }),
           body: {},
-          effect: 'The deploy goes out, and the release run carries on to its finish.',
+          effect: 'The deploy goes out and the run finishes.',
         }),
       ],
       touchedAt: row.touchedAt,
