@@ -34,6 +34,7 @@ import { issueIdOfKey } from '../issues/index.js';
 import { logger } from '../lib/logger.js';
 import { readProjectSecrets } from '../project-config/index.js';
 import { backfillBodies } from './backfill.js';
+import { carryCopies } from './carry.js';
 import {
   betaIssueLink,
   feedbackSeqOf,
@@ -219,6 +220,7 @@ function scrubReport(report: BetaPortReport, scrub: (t: string) => string): Beta
     told: report.told.map(scrub),
     inStep: report.inStep.map(scrub),
     leftOnBeta: report.leftOnBeta.map(scrub),
+    carried: report.carried.map(scrub),
     refused: report.refused.map(scrub),
     skipped: report.skipped.map(scrub),
     noTwin: report.noTwin.map(scrub),
@@ -292,6 +294,15 @@ async function portProject(ctx: FireContext, betaProjectId: string, twin: DevTwi
         : '';
     ctx.report.beforeRuling.push(`${twin.slug}: ${before} (not ported${unread})`);
   }
+
+  // the comments and files of each paired beta issue, copied onto its dev item once each (ISS-1743)
+  await carryCopies({
+    peer: ctx.peer,
+    report: ctx.report,
+    twin,
+    betaIssues,
+    pairs: await pairsOf(betaIssues.map((i) => i.id)),
+  });
 
   // a release settled on dev is ended on beta before the mirror closes its issues by that release,
   // which beta refuses while its own release still claims them; a release failing stops no mirror

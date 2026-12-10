@@ -47,12 +47,14 @@ import {
 } from './ecosystem/index.js';
 import { fastLaneMergeRefusal } from './fast-lane/index.js';
 import {
+  attachToFiled,
   createFeedback,
   feedbackAttachmentOf,
   feedbackIdOfSeq,
   feedbackIdsRoutingTo,
   rowIn as feedbackRowIn,
   listFeedbackAs,
+  sendMessage as sendFeedbackMessage,
   triageOutcomesOf,
 } from './feedback/index.js';
 import { issueIdsThroughFind } from './find/index.js';
@@ -277,7 +279,13 @@ function provideIssueSidePorts(): void {
   provideBetaProvenancePort({
     betaKeysOfIssue: async (issueId) => betaKeysOf(issueId, await feedbackIdsRoutingTo(issueId)),
   });
-  provideBetaPortPorts({ createFeedback, triageOutcomesOf, feedbackIdOfSeq });
+  provideBetaPortPorts({
+    createFeedback,
+    triageOutcomesOf,
+    feedbackIdOfSeq,
+    attachToFiled,
+    noteOnFeedback: (input) => sendFeedbackMessage({ ...input, audience: 'internal' }),
+  });
   provideIssueFindPort({ issueIdsFound: issueIdsThroughFind });
   provideIssueModuleMapPort({ landingMapOf });
   provideRequestHeadPort({

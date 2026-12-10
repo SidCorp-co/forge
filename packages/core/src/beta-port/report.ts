@@ -35,6 +35,8 @@ export interface BetaPortReport {
   beforeRuling: string[];
   /** Beta issues left for the next fire by this fire's bound, all filed or reopened after the ruling. */
   waiting: number;
+  /** `twin: beta BETA-KEY: n comment(s) and m file(s) copied to its dev item` (ISS-1743), said where a copy wrote. */
+  carried: string[];
   /** `twin: DEV-KEY ← beta BETA-KEY`: a dev issue ported with only its first line, given beta's body. */
   backfilled: string[];
   /** The same, where beta's body is empty: recorded as backfilled with nothing written. */
@@ -63,6 +65,7 @@ export function emptyReport(cutoff: Date): BetaPortReport {
     told: [],
     inStep: [],
     leftOnBeta: [],
+    carried: [],
     refused: [],
     skipped: [],
     noTwin: [],
@@ -122,6 +125,7 @@ export function renderReport(report: BetaPortReport, cap = REPORT_LIST_CAP): str
     ...(report.leftOnBeta.length > 0
       ? section('left on beta, in flight or landed there', report.leftOnBeta, cap)
       : []),
+    ...(report.carried.length > 0 ? section('copied from beta', report.carried, cap) : []),
     ...section('refused', report.refused, cap),
     ...section('skipped as already ported', report.skipped, cap),
     ...section('beta projects with no dev twin', report.noTwin, cap),
@@ -142,6 +146,7 @@ export function reportSaysSomething(report: BetaPortReport): boolean {
     report.mirrored.length > 0 ||
     report.held.length > 0 ||
     report.told.length > 0 ||
+    report.carried.length > 0 ||
     report.refused.length > 0 ||
     report.noTwin.length > 0 ||
     report.waiting > 0 ||

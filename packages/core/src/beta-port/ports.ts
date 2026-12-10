@@ -38,6 +38,23 @@ interface BetaPortPorts {
   triageOutcomesOf: (feedbackIds: readonly string[]) => Promise<Map<string, PortedTriage>>;
   /** `feedback/index.ts:feedbackIdOfSeq`. */
   feedbackIdOfSeq: (projectId: string, seq: number) => Promise<string | null>;
+  /** `feedback/index.ts:attachToFiled`: files attached to a Feedback item as its twin's account. */
+  attachToFiled: (input: {
+    projectId: string;
+    itemId: string;
+    uploadedBy: string;
+    files: readonly { name: string; mime: string; contentBase64: string }[];
+  }) => Promise<{
+    attached: { id: string; name: string }[];
+    refused: { file: number; refusal: Refusal }[];
+  }>;
+  /** `feedback/messages.ts:sendMessage` as an internal note: a note for project members, no event. */
+  noteOnFeedback: (input: {
+    projectId: string;
+    ref: string;
+    actor: { userId: string; agency: ActorAgency };
+    text: string;
+  }) => Promise<{ ok: true } | { ok: false; refusals: Refusal[] }>;
 }
 
 const slot = portSlot<BetaPortPorts>('beta-port', 'provideBetaPortPorts');
@@ -47,3 +64,5 @@ const { port } = slot;
 export const createFeedback = port('createFeedback');
 export const triageOutcomesOf = port('triageOutcomesOf');
 export const feedbackIdOfSeq = port('feedbackIdOfSeq');
+export const attachToFiled = port('attachToFiled');
+export const noteOnFeedback = port('noteOnFeedback');

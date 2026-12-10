@@ -4593,6 +4593,13 @@
       "when": 1845158400000,
       "tag": "0720_a_channel_member_keeps_how_they_are_addressed",
       "breakpoints": true
+    },
+    {
+      "idx": 721,
+      "version": "7",
+      "when": 1845244800000,
+      "tag": "0721_a_beta_copy_is_made_once_per_beta_row",
+      "breakpoints": true
     }
   ]
 }

@@ -47,11 +47,11 @@ export interface PeerIssue {
   marked: boolean | null;
 }
 
-const CALL_TIMEOUT_MS = 15_000;
+export const CALL_TIMEOUT_MS = 15_000;
 const ISSUE_PAGE = 200;
 const MAX_ISSUE_PAGES = 25;
-const COMMENT_PAGE = 100;
-const MAX_COMMENT_PAGES = 10;
+export const COMMENT_PAGE = 100;
+export const MAX_COMMENT_PAGES = 10;
 
 export const refuse = (
   code: string,
@@ -237,42 +237,6 @@ export async function listPeerIssues(
     'PEER_FORGE_TOO_MANY',
     200,
     `GET /api${route} holds more than ${MAX_ISSUE_PAGES * ISSUE_PAGE} issues; this client reads no further`,
-  );
-}
-
-function commentBodies(rows: unknown[], into: string[]): void {
-  for (const row of rows) {
-    if (!isRecord(row)) continue;
-    const body = str(row.body);
-    if (body !== null) into.push(body);
-    for (const nested of [row.replies, row.children]) {
-      if (Array.isArray(nested)) commentBodies(nested, into);
-    }
-  }
-}
-
-/** The body of every comment on one peer issue, replies included. */
-export async function listPeerCommentBodies(
-  peer: PeerForge,
-  issueId: string,
-): Promise<PeerAnswer<string[]>> {
-  const route = `/issues/${encodeURIComponent(issueId)}/comments`;
-  const bodies: string[] = [];
-  let cursor: string | null = null;
-  for (let page = 0; page < MAX_COMMENT_PAGES; page += 1) {
-    const query = `?limit=${COMMENT_PAGE}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
-    const got = await call(peer, 'GET', `${route}${query}`);
-    if (!got.ok) return got;
-    const rows = rowsOf(got.value);
-    if (!rows) return shape(`/api${route}`, 'comment list');
-    commentBodies(rows, bodies);
-    cursor = isRecord(got.value) ? str(got.value.nextCursor) : null;
-    if (!cursor) return { ok: true, value: bodies };
-  }
-  return refuse(
-    'PEER_FORGE_TOO_MANY',
-    200,
-    `GET /api${route} holds more than ${MAX_COMMENT_PAGES * COMMENT_PAGE} comments; this client reads no further`,
   );
 }
 

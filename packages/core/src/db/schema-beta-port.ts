@@ -148,3 +148,30 @@ export const betaPortReleases = pgTable(
     ),
   }),
 );
+
+/**
+ * One comment or file of a forge-beta issue copied onto its dev item (ISS-1743): the beta comment's or
+ * attachment's id on forge-beta, which is another instance's, so never a foreign key here. A row is
+ * written once the copy is made; the unique index on (kind, beta row) is what keeps a second fire
+ * from copying it again, and a beta row not yet written here is the one the next fire copies.
+ */
+export const betaPortCopies = pgTable(
+  'beta_port_copies',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** The beta issue the row belongs to on forge-beta. */
+    betaIssueId: text('beta_issue_id').notNull(),
+    /** The beta comment or attachment copied, by its id on forge-beta. */
+    betaRowId: text('beta_row_id').notNull(),
+    kind: text('kind', { enum: ['comment', 'attachment'] }).notNull(),
+    devProjectId: uuid('dev_project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    copyUq: uniqueIndex('beta_port_copies_row_uq').on(t.kind, t.betaRowId),
+    issueIdx: index('beta_port_copies_issue_idx').on(t.betaIssueId),
+    kindChk: check('beta_port_copies_kind_chk', sql`${t.kind} IN ('comment', 'attachment')`),
+  }),
+);

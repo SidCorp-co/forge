@@ -5,7 +5,7 @@
 import type { LandingArtifact, ReadPaths } from '@forge/contracts/landing-artifacts';
 import { and, asc, eq, inArray, isNull, like, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { betaPortPairs, issues, projects } from '../db/schema.js';
+import { betaPortCopies, betaPortPairs, issues, projects } from '../db/schema.js';
 import { activeIssuePrefix } from '../issues/index.js';
 import { orgKnowledgeCreatedAt } from '../knowledge/index.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
@@ -347,4 +347,28 @@ export async function recordCorrection(betaIssueId: string, reached: string): Pr
       at: new Date(),
     })
     .where(eq(betaPortPairs.betaIssueId, betaIssueId));
+}
+
+/** The beta comments and files already copied onto a beta issue's dev item, as `kind:betaRowId`. */
+export async function copiedRowsOf(betaIssueId: string): Promise<Set<string>> {
+  const rows = await db
+    .select({ kind: betaPortCopies.kind, betaRowId: betaPortCopies.betaRowId })
+    .from(betaPortCopies)
+    .where(eq(betaPortCopies.betaIssueId, betaIssueId));
+  return new Set(rows.map((r) => `${r.kind}:${r.betaRowId}`));
+}
+
+/** Record one beta comment or file as copied, so no fire copies it again; a second write changes nothing. */
+export async function recordCopy(copy: {
+  betaIssueId: string;
+  betaRowId: string;
+  kind: 'comment' | 'attachment';
+  devProjectId: string;
+}): Promise<void> {
+  await db
+    .insert(betaPortCopies)
+    .values(copy)
+    .onConflictDoNothing({
+      target: [betaPortCopies.kind, betaPortCopies.betaRowId],
+    });
 }
