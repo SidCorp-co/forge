@@ -9,14 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
-## [0.4.0-dev.1006] - 2026-12-10
+## [0.4.0-dev.1007] - 2026-12-10
 
-Owner answers now settle support cases that belong to another project
+Records the owner's answer fix for other projects' cases as released
 
 ### Fixed
 
 - **The owner's answer in a project's technical thread reaches a case of that project.** `support.answer_question { case }` no longer reads it as `CASE_NOT_FOUND` under the room's project fence, so the case leaves his seat (ISS-1744).
 - **The owner's answer to another project's case is now served.** 0.4.0-dev.1005 was cut for ISS-1744 but never deployed, so this release ships and records it and changes no behaviour beyond it.
+- **The owner's answer to another project's case is recorded as released.** 0.4.0-dev.1005 and 0.4.0-dev.1006 were cut for ISS-1744 but their release runs could not deploy, so this release records it and changes no behaviour beyond it.
 
 ## [0.4.0-dev.1004] - 2026-12-10
 
