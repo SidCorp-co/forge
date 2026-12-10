@@ -1381,7 +1381,9 @@ string literal, a field built by a call or a concatenation — stops the check n
 sentence skipped is never held; a field naming another declaration (`labels[value]`) is a label held
 there, and is not read. What a string is comes first from conventions declared in `.forge/conformance.json`
 (`checkers.copy-budget`) for its key:
-- a refusal or confirmation is a key with a segment that matches `refusalSegments`, and holds at most 20 words;
+- a refusal or confirmation is a key `refusalKeys` lists, exactly, and holds at most 20 words: a key's
+  name never makes one (`label.hintThreadStatus.failed` is a state, `x.revoked` a status), so each
+  listed key is a deliberate act and one no file holds stops the check;
 - an empty state is a key whose last segment matches `emptySegments`, and holds at most 2;
 - an explanation is a key whose last segment matches `explainSegments` (`hint`, `intro`, `help`,
   `emptyMessage`, …), and is refused at any length.
@@ -1391,7 +1393,8 @@ found the same sentence refused under `summaryHint` and passed under `summary`):
   second sentence after the first, a gloss after a colon (`Not tracked: it goes live outside Forge`;
   a value holding a placeholder, or a CODE before the colon, is not one), a purpose clause (`To stop
   one, run …`);
-- a text `emptyLead` matches — it opens on `No`, `None`, `Nothing` or `Empty` — is an empty state.
+- a text `emptyLead` matches — it opens on `No`, `None`, `Nothing` or `Empty`, or is a lowercase
+  `no …` or a `Not …` that ends on `yet` (`no note yet`, `Not recorded yet`) — is an empty state.
 The shapes read the form an explanation takes, not its meaning: a single sentence that explains in
 none of them passes, and that is the check's limit, left to the judge reading the page.
 A registry may declare its own `emptySegments`, which replaces the copy files' one for its keys:
@@ -1401,6 +1404,15 @@ A convention or a shape the manifest does not declare stops the check with exit 
 `baseline` and a missing `sentences`. Each string over budget is refused naming file, key, count and the budget for its
 kind. There is no baseline and no amnesty. Only English is read, since the other languages
 translate it. The rule's text is the Copy rule in `docs/patterns/screen.md`.
+
+A sentence written anywhere else is read too (ISS-496 round 3, `scripts/lib/copy-budget.mjs:everyCopyOf`):
+every string, template and `+` concatenation in a web source file, and in each file or directory
+`checkers.copy-budget.sources` names (the contracts files whose sentences reach a page, with `only`
+the declarations to read, and core's `needs-you*.ts` builders), is held to 12 words wherever it sits:
+a constant a component renders, an array element, a `toast.error("…")` argument, a concatenation a
+function returns. A string given to `toast.error`, `new Error`, `throw`, a validator's message
+(`.regex(re, "…")`, `ctx.addIssue({ message })`) holds 20 by where it is, never by a name. Not read:
+an import path, a property name, a comparison, a `.describe(…)` or a log line.
 
 Copy a source file writes inline is copy none of this can read, so none is allowed (ISS-496 part D,
 `scripts/lib/copy-budget.mjs:inlineCopyOf`, configured by `checkers.copy-budget.inline`). Every
@@ -1419,10 +1431,8 @@ object literal at any nesting, whatever its declared type, wrapper or key style 
 `satisfies`, a nested map, a returned object, an `export default` object, a class getter's object, an
 object given to a call), a string written into a property or element access (`errors.email = "…"`,
 `errors["k"] ??= "…"`; `=`, `??=`, `||=`, `&&=`, through `?:`), a string enum member's value, a class
-property's initializer and a parameter's default value. Each is held to 12 words, or 20 where its
-key names a refusal, naming file, line and key; a string that is not sentence-like (a class list, a
-path) is data and is not read. Not read: a string held in a variable or array and used later, a
-computed or concatenated one, an array element, and a property value that is not a literal. `inline.skip` names each directory that is not a page, with why: the test fixtures,
+property's initializer and a parameter's default value. Each is held to 12 words, naming file, line and key; a string that is not sentence-like (a class list, a
+path) is data and is not read. `inline.skip` names each directory that is not a page, with why: the test fixtures,
 guides and docs, which REQ-43 scopes out, and the design gallery at `/dev/design`, whose sample data
 renders the blocks for the people building pages. A skip naming a directory that no longer exists stops
 the check.
