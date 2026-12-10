@@ -27,6 +27,8 @@ export interface RocketChatIncomingMessage {
   text: string;
   userId: string;
   username?: string | undefined;
+  /** The sender's display name as the chat server holds it (`u.name`), never inferred (ISS-1741). */
+  displayName?: string | undefined;
   ts?: string | undefined;
   /** RC system message (join/leave/etc.) — has a `t` type. */
   isSystem: boolean;
@@ -119,7 +121,7 @@ export function parseStreamMessage(arg: unknown, serverUrl = ''): RocketChatInco
   if (!arg || typeof arg !== 'object') return null;
   const m = arg as Record<string, unknown>;
   const rid = m.rid;
-  const u = m.u as { _id?: string; username?: string } | undefined;
+  const u = m.u as { _id?: string; username?: string; name?: string } | undefined;
   if (typeof rid !== 'string' || typeof m._id !== 'string' || !u?._id) return null;
   return {
     id: m._id,
@@ -127,6 +129,7 @@ export function parseStreamMessage(arg: unknown, serverUrl = ''): RocketChatInco
     text: extractMessageText(m as Parameters<typeof extractMessageText>[0], serverUrl),
     userId: u._id,
     username: u.username,
+    ...(typeof u.name === 'string' && u.name.trim() ? { displayName: u.name.trim() } : {}),
     ts: tsOf(m.ts),
     isSystem: typeof m.t === 'string' && m.t.length > 0,
     isEdited: m.editedAt != null,

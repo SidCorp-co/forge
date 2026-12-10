@@ -124,6 +124,7 @@ async function recordOf(projectId: string, channel: ChannelRow): Promise<Record_
     roles: m.roles as ChannelRole[],
     state: m.state,
     askFor: m.askFor,
+    address: m.address,
     confirmedBy: m.confirmedBy ? (names.get(m.confirmedBy) ?? null) : null,
     updatedAt: m.updatedAt.toISOString(),
   }));
@@ -174,7 +175,7 @@ export function channelBlock(record: SessionRecord, group?: string): string {
     ? record.memberRows
         .map(
           (m) =>
-            `- @${m.username}: ${roleWords(m.roles)} (${m.state})${m.askFor ? ` — ask for: ${m.askFor}` : ''}`,
+            `- @${m.username}: ${roleWords(m.roles)} (${m.state})${m.askFor ? ` — ask for: ${m.askFor}` : ''}${m.address ? ` — address as: ${m.address}` : ''}`,
         )
         .join('\n')
     : '- none recorded yet: infer each writer with support.member';
@@ -227,6 +228,23 @@ export async function writerRoles(
     members.map((m) => m.username),
   );
   return new Map(members.map((m) => [(byId.get(m.username) ?? m.username).toLowerCase(), m.roles]));
+}
+
+/** The form of address the channel record holds per writer, by lower-cased username (ISS-1741). */
+export async function writerAddresses(
+  projectId: string,
+  rid: string,
+): Promise<Map<string, string>> {
+  const channel = await channelOf(projectId, rid);
+  if (!channel) return new Map();
+  const members = (await membersOf(channel.id)).filter((m) => m.address);
+  const byId = await usernamesOfIds(
+    channel.id,
+    members.map((m) => m.username),
+  );
+  return new Map(
+    members.map((m) => [(byId.get(m.username) ?? m.username).toLowerCase(), m.address as string]),
+  );
 }
 
 /**

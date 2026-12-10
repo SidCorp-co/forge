@@ -263,6 +263,7 @@ export async function writeMember(input: {
   username: string;
   roles: readonly ChannelRole[];
   askFor: string | null | undefined;
+  address?: string | null | undefined;
   state: ChannelMemberState;
   confirmedBy: string | null;
   sourceMessage: string | null;
@@ -294,6 +295,7 @@ export async function writeMember(input: {
     username,
     roles: [...input.roles],
     askFor: input.askFor === undefined ? (held?.askFor ?? null) : input.askFor,
+    address: input.address === undefined ? (held?.address ?? null) : input.address,
     state: input.state,
     confirmedBy: input.confirmedBy,
     sourceMessage: input.sourceMessage,
@@ -309,6 +311,30 @@ export async function writeMember(input: {
         ? { setWhere: sql`${supportChannelMembers.state} <> 'confirmed'` }
         : {}),
     })
+    .returning();
+  return row ?? null;
+}
+
+/**
+ * A member's form of address, written whatever the member's state: it is how they are called, not a
+ * role a person confirmed. Answers the row, or null where the record holds no such member (ISS-1741).
+ */
+export async function setAddress(
+  channelId: string,
+  username: string,
+  address: string | null,
+): Promise<MemberRow | null> {
+  const held = await memberOf(channelId, username);
+  if (!held) return null;
+  const [row] = await db
+    .update(supportChannelMembers)
+    .set({ address, updatedAt: new Date() })
+    .where(
+      and(
+        eq(supportChannelMembers.channelId, channelId),
+        eq(supportChannelMembers.username, held.username),
+      ),
+    )
     .returning();
   return row ?? null;
 }

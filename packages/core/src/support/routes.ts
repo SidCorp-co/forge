@@ -139,7 +139,7 @@ const SHAPES = {
   deployment: '{ target }',
   command: '{ thread, host, command }',
   read: '{ name, args?, thread?, check? }',
-  member: '{ member, roles, askFor?, message }',
+  member: '{ member, roles, askFor?, address?, message }',
   rule: '{ thread, message, text }',
   commonIssue: '{ threads, question, answer, feedback? }',
   route: '{ thread, to: technical | product, member?, text }',

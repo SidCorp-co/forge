@@ -50,6 +50,13 @@ export const SHOW_HOW =
   '- When you answer: the outcome first, only what they need; no version unless asked, source or read time; a how-to: look first (support.look), post the marked picture, then numbered steps naming the screen or command, each step seen in that look or checked by your master in a case; with neither, say so and give no steps.';
 
 /**
+ * A person's name is written as the record or the chat server wrote it (ISS-1741: thanhnh was addressed
+ * with a tone mark that is not theirs): marks tell Vietnamese names apart.
+ */
+export const NAME_AS_WRITTEN =
+  '- When you address someone: `from.address`, else `from.displayName` exactly as written, else @username alone; never add or change a mark in a name, or make one from a username.';
+
+/**
  * A dead Forge tool set is told apart from a dead core (ISS-1480): Claude Code never reconnects a
  * server that failed at its start, so an agent spawned during a core 503 answered "Forge 503" for a
  * day while core was up. No act, so no card.
@@ -59,5 +66,11 @@ export const FORGE_TOOLS_DEAD =
 
 /** The conduct lines every room agent's brief carries: its acts' map lines, and where a link points. */
 export function roomConductLines(web: string = webBaseUrl() ?? ''): string[] {
-  return [...ROOM_MAP_ACTS.map(mapLine), SHOW_HOW, FORGE_TOOLS_DEAD, linksOnWeb(web)];
+  return [
+    ...ROOM_MAP_ACTS.map(mapLine),
+    NAME_AS_WRITTEN,
+    SHOW_HOW,
+    FORGE_TOOLS_DEAD,
+    linksOnWeb(web),
+  ];
 }

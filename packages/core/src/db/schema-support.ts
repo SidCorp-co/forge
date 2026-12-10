@@ -425,6 +425,8 @@ export const supportChannelMembers = pgTable(
     username: text('username').notNull(),
     roles: text('roles').array().notNull(),
     askFor: text('ask_for'),
+    /** How the person is addressed here (`anh Thanh`), as they or a person confirmed it (ISS-1741). */
+    address: text('address'),
     state: text('state', { enum: CHANNEL_MEMBER_STATES }).notNull(),
     confirmedBy: uuid('confirmed_by').references(() => users.id, { onDelete: 'set null' }),
     /** The message the bot read its inference from. */

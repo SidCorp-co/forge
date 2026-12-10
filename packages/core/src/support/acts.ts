@@ -146,6 +146,7 @@ export type SupportActInput =
       member: string;
       roles: ChannelRole[];
       askFor?: string | undefined;
+      address?: string | undefined;
       message: string;
       thread?: string | undefined;
     }

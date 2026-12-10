@@ -18,7 +18,10 @@ vi.mock('../db/client.js', () => {
   return { db: chain };
 });
 vi.mock('../conversations/index.js', () => ({ readMessages: async () => [] }));
-vi.mock('./channel-read.js', () => ({ writerRoles: async () => new Map() }));
+vi.mock('./channel-read.js', () => ({
+  writerRoles: async () => new Map(),
+  writerAddresses: async () => new Map(),
+}));
 vi.mock('./stall.js', () => ({ stallNoteOf: () => null }));
 vi.mock('./ops-scope.js', () => ({
   projectsInScope: async () => [

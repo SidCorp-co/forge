@@ -108,6 +108,7 @@ export async function confirmMember(
     username,
     roles: write.roles,
     askFor: write.askFor,
+    address: write.address,
     state: 'confirmed',
     confirmedBy: viewer,
     sourceMessage: null,
@@ -297,7 +298,7 @@ export function mountChannelRoutes(routes: Hono<{ Variables: AuthVars }>): void 
     WRITE,
     strictBody(
       channelMemberWriteSchema,
-      '{ roles: (user | product | technical | maintenance | bot)[], askFor?: string | null }',
+      '{ roles: (user | product | technical | maintenance | bot)[], askFor?: string | null, address?: string | null }',
     ),
     async (c) => {
       const { id, rid, username } = c.req.valid('param');

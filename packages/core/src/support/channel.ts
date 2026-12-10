@@ -28,6 +28,7 @@ import {
   membersOf,
   recordedThreads,
   roomsOfChannel,
+  setAddress,
   usernamesOfIds,
   writeCommonIssue,
   writeMember,
@@ -202,8 +203,14 @@ async function recordWrite(
 /** The session's inference about one member, from a message this room received (BC-32, BC-33). */
 export async function inferMember(
   room: RoomRow,
-  input: { member: string; roles: ChannelRole[]; askFor?: string | undefined; message: string },
-): Promise<Outcome<{ member: string; roles: ChannelRole[]; state: 'inferred' }>> {
+  input: {
+    member: string;
+    roles: ChannelRole[];
+    askFor?: string | undefined;
+    address?: string | undefined;
+    message: string;
+  },
+): Promise<Outcome<{ member: string; roles: ChannelRole[]; state: 'inferred' | 'confirmed' }>> {
   const source = await memberMessage(room.id, input.message);
   if (!source) {
     return no(
@@ -222,12 +229,27 @@ export async function inferMember(
       `a person confirmed @${m.username} as ${m.roles.map((r) => CHANNEL_ROLE_LABEL[r as ChannelRole]).join(' + ')}; the bot never writes over that, so nothing changed`,
     );
   const existing = await memberOf(channel.id, input.member);
-  if (existing?.state === 'confirmed') return confirmed(existing);
+  if (existing?.state === 'confirmed') {
+    // the roles a person confirmed stand; how they are called is kept apart from them (ISS-1741)
+    if (!input.address) return confirmed(existing);
+    const addressed = await setAddress(channel.id, existing.username, input.address);
+    if (!addressed) return confirmed(existing);
+    await recordWrite(room, source.thread, 'member', input, { address: addressed.address });
+    return {
+      ok: true,
+      value: {
+        member: addressed.username,
+        roles: addressed.roles as ChannelRole[],
+        state: 'confirmed',
+      },
+    };
+  }
   const written = await writeMember({
     channelId: channel.id,
     username: input.member,
     roles: input.roles,
     askFor: input.askFor,
+    address: input.address,
     state: 'inferred',
     confirmedBy: null,
     sourceMessage: input.message,
@@ -237,7 +259,10 @@ export async function inferMember(
     if (raced) return confirmed(raced);
     throw new Error(`support: member ${input.member} neither written nor read back`);
   }
-  await recordWrite(room, source.thread, 'member', input, { roles: written.roles });
+  await recordWrite(room, source.thread, 'member', input, {
+    roles: written.roles,
+    address: written.address,
+  });
   return { ok: true, value: { member: written.username, roles: input.roles, state: 'inferred' } };
 }
 

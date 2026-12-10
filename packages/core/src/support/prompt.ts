@@ -15,7 +15,7 @@ import { guideRef } from '../guides/index.js';
 import type { BoundSupportTool } from '../integrations/support-api/index.js';
 import { markUntrusted } from '../lib/untrusted-text.js';
 import { mapLine, type SupportAction } from './act-cards.js';
-import { writerRoles } from './channel-read.js';
+import { writerAddresses, writerRoles } from './channel-read.js';
 import type { FollowedCheckout } from './dispatch.js';
 import { filesHeadOf } from './files.js';
 import { grantsOf, supportConfigOf } from './grants.js';
@@ -281,6 +281,7 @@ export function turnMessages(
   roles: ReadonlyMap<string, readonly string[]> = new Map(),
   origin: MessagesOrigin | null = null,
   routing: ReadonlyMap<string, MessageRouting> = new Map(),
+  addresses: ReadonlyMap<string, string> = new Map(),
 ): string {
   const where = origin ? { channel: origin.channel } : {};
   // a thread handed several messages in one turn says so on each, so one result covers them all
@@ -291,7 +292,12 @@ export function turnMessages(
   }
   return rows
     .map((r) => {
-      const input = (r.input ?? {}) as { text?: string; note?: string; addressed?: string };
+      const input = (r.input ?? {}) as {
+        text?: string;
+        note?: string;
+        addressed?: string;
+        displayName?: string;
+      };
       if (r.actorKind === 'member') {
         const owner = Boolean(origin?.owner && r.actorKey === origin.owner);
         const answers = r.externalId ? origin?.answers?.get(r.externalId) : undefined;
@@ -302,6 +308,12 @@ export function turnMessages(
           from: {
             id: r.actorKey,
             name: r.actorLabel,
+            // the chat server's display name as it wrote it, and the form of address the record
+            // holds: the name to use is read here, never made from the username (ISS-1741)
+            ...(input.displayName ? { displayName: input.displayName } : {}),
+            ...(addresses.has((r.actorLabel ?? '').toLowerCase())
+              ? { address: addresses.get((r.actorLabel ?? '').toLowerCase()) }
+              : {}),
             roles: roles.get((r.actorLabel ?? '').toLowerCase()) ?? 'unknown',
             ...(owner ? { owner: true } : {}),
           },
@@ -377,12 +389,13 @@ async function withGatherOwed(room: RoomRow, messages: string): Promise<string> 
 
 async function roomMessagesOf(room: RoomRow, rows: readonly ActionRow[]): Promise<string> {
   const roles = await writerRoles(room.projectId, room.rid);
+  const addresses = await writerAddresses(room.projectId, room.rid);
   const routing = await routingSignalsOf(room, rows);
   if (room.kind !== 'agent') {
     return withStall(
       room,
       rows,
-      await withOwes(room, rows, turnMessages(rows, roles, null, routing)),
+      await withOwes(room, rows, turnMessages(rows, roles, null, routing, addresses)),
     );
   }
   const grants = grantsOf(await supportConfigOf(room));
@@ -396,6 +409,7 @@ async function roomMessagesOf(room: RoomRow, rows: readonly ActionRow[]): Promis
       answers: await answersOf(room, rows),
     },
     routing,
+    addresses,
   );
   // a turn holding the owner's words is shown what he owes, so an answer is not filed as a request (ISS-916)
   const owners = rows.filter((r) => r.actorKind === 'member' && r.actorKey === grants.owner);

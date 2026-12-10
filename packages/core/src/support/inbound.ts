@@ -334,6 +334,8 @@ async function recordInbound(
         input: {
           text,
           ...(m.ts ? { ts: m.ts } : {}),
+          // the chat server's own display name, read by the session as written (ISS-1741)
+          ...(m.displayName ? { displayName: m.displayName } : {}),
           ...(opts.addressed ? { addressed: opts.addressed } : {}),
           // kept as the thread's context, handed to no turn: no one's wait (ISS-1678)
           ...(opts.deliver ? {} : { context: true }),

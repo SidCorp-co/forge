@@ -83,6 +83,7 @@ export const ROOM_ACT_CARDS = {
     practice: [
       'A member a person confirmed is refused and stays as it is.',
       'Nothing secret or personal (an email, a phone number) goes into the record.',
+      'A form of address a person gave or confirmed (`anh Thanh`) is kept with `address`, even on a member a person confirmed.',
     ],
     example: {
       member: 'thuanhtm',

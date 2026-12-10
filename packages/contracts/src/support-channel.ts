@@ -115,6 +115,8 @@ export const channelRolesSchema = z
 
 /** What to ask a member for, in a few words: `DNS via the domain manager`. */
 export const channelAskForSchema = z.string().trim().min(2).max(300);
+/** How a person is addressed in a channel, as they or a person confirmed it: `anh Thanh`. */
+export const channelAddressSchema = z.string().trim().min(2).max(60);
 export const channelRuleTextSchema = z.string().trim().min(3).max(600);
 const feedbackKeySchema = z
 	.string()
@@ -125,6 +127,7 @@ export const supportMemberRequestSchema = z.strictObject({
 	member: chatUsernameSchema,
 	roles: channelRolesSchema,
 	askFor: channelAskForSchema.optional(),
+	address: channelAddressSchema.optional(),
 	/** The message the inference was read from. */
 	message: supportThreadIdSchema,
 	/** The thread that message is in, as handed: places the act in one group of a channel agent's (ISS-1361). */
@@ -742,6 +745,7 @@ export type SupportAnswerQuestionRequest = z.infer<
 export const channelMemberWriteSchema = z.strictObject({
 	roles: channelRolesSchema,
 	askFor: channelAskForSchema.nullable().optional(),
+	address: channelAddressSchema.nullable().optional(),
 });
 export type ChannelMemberWrite = z.infer<typeof channelMemberWriteSchema>;
 
@@ -767,6 +771,8 @@ export interface ChannelMemberView {
 	roles: ChannelRole[];
 	state: ChannelMemberState;
 	askFor: string | null;
+	/** The confirmed form of address, null while none is held. */
+	address: string | null;
 	/** Who confirmed it, by name; null while it is inferred. */
 	confirmedBy: string | null;
 	updatedAt: string;
