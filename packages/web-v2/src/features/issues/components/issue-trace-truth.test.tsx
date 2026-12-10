@@ -86,6 +86,16 @@ describe("the rail's workflow, release and lease rows (REQ-11 BC-3)", () => {
     expect(screen.queryByTestId("rail-feedback")).toBeNull();
   });
 
+  it("draws a lease only while it holds the issue; a finished run's lease is not a property (REQ-43 BC-8)", () => {
+    for (const verdict of ["expired", "abandoned", "malformed"] as const) {
+      const { unmount } = rail({ ...row.standing, lease: { holder: "forge-master-x", verdict, expiresAt: AT } });
+      expect(screen.queryByTestId("rail-lease")).toBeNull();
+      unmount();
+    }
+    rail({ ...row.standing, lease: { holder: "forge-master-x", verdict: "live", expiresAt: AT } });
+    expect(screen.getByTestId("rail-lease")).toBeInTheDocument();
+  });
+
   it("names a proposed revision when it builds none", () => {
     rail(row.standing, {
       proposesWorkflows: [{ workflowId: "w1", flow: "issue-delivery", title: "Issue to release", designStatus: "proposed", revision: 21, decision: null, state: "proposed" }],

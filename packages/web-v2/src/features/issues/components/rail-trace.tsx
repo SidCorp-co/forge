@@ -137,7 +137,8 @@ export function RailTraceRows({
           </span>
         </Row>
       ) : null}
-      {standing?.lease ? (
+      {/* a finished run's lease (expired, abandoned, unreadable) is Activity's, not a property (REQ-43 BC-8) */}
+      {standing?.lease && (standing.lease.verdict === "live" || standing.lease.verdict === "shared") ? (
         <Row label={t("issues.facts.lease")}>
           <span className="inline-flex min-w-0 flex-wrap items-center justify-end gap-1.5" data-testid="rail-lease">
             <ToneBadge
