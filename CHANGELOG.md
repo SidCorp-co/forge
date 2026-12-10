@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1005] - 2026-12-10
+
+Owner answers now settle support cases that belong to another project
+
+### Fixed
+
+- **The owner's answer in a project's technical thread reaches a case of that project.** `support.answer_question { case }` no longer reads it as `CASE_NOT_FOUND` under the room's project fence, so the case leaves his seat (ISS-1744).
+
 ## [0.4.0-dev.1004] - 2026-12-10
 
 Pages show state at a glance instead of explaining themselves

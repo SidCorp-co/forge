@@ -1,1 +1,0 @@
-**The owner's answer in a project's technical thread reaches a case of that project.** `support.answer_question { case }` no longer reads it as `CASE_NOT_FOUND` under the room's project fence, so the case leaves his seat (ISS-1744).
