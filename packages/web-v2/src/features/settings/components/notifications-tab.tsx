@@ -110,7 +110,6 @@ function DeliveryPreferences() {
     <PageSection>
       <PageSectionBody>
         <SectionTitle className="fg-h3 mb-1">{t("shell.notify.title")}</SectionTitle>
-        <p className="fg-caption mb-4">{t("shell.notify.lead")}</p>
 
         {prefsQ.isLoading && <Skeleton className="h-11 w-full rounded-md" />}
 

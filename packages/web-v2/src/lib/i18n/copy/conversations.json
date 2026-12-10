@@ -158,7 +158,7 @@
     "conversations.thisPerson": "This person",
     "conversations.thread.handed": "Sent to the onboarding job: {reason}.",
     "conversations.thread.noReason": "No reason",
-    "conversations.thread.pending": "Nobody has answered this yet.",
+    "conversations.thread.pending": "Unanswered",
     "conversations.thread.undelivered": "This reply was never delivered — {reason}",
     "conversations.ui.appliedBefore": "{name} (applied before this page opened)",
     "conversations.ui.chipAssignee": "Assigned to me",

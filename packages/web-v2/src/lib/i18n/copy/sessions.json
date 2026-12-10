@@ -78,7 +78,7 @@
     "sessions.gate.unreadDetail": "{reason}; the gate condition was unreadable, not absent.",
     "sessions.gate.unreadHead": "This run recorded a gate condition that cannot be read",
     "sessions.held.couldNotRun": "Check could not run: {why}",
-    "sessions.held.lead": "The reply check held this session's reply back on these rules.",
+    "sessions.held.lead": "Held on these rules",
     "sessions.held.title": "Reply held",
     "sessions.issueFilter": "Sessions of {issue}",
     "sessions.issueReadFailed": "Couldn't read the issue these sessions are filtered to",

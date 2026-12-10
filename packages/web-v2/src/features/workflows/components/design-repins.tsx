@@ -112,10 +112,9 @@ export function DesignRepins({ projectId, workflowId, slug, words = DEVELOPER }:
             ))}
           </ul>
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <Button size="sm" variant="primary" onClick={take} disabled={!plan.canDecide || act.isPending} data-testid="repin-act">
+            <Button size="sm" variant="primary" onClick={take} disabled={!plan.canDecide || act.isPending} title={plan.canDecide ? undefined : t("workflows.repins.approverOnly")} data-testid="repin-act">
               {t(n === 1 ? "workflows.repins.actOne" : "workflows.repins.actMany", { n })}
             </Button>
-            {plan.canDecide ? null : <span className="text-muted">{t("workflows.repins.approverOnly")}</span>}
           </span>
         </>
       ) : null}

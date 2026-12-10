@@ -33,7 +33,7 @@ describe("the top of a requirement page", () => {
     expect(within(strip).getByTestId("step-bar")).toHaveTextContent(/^Next: In delivery$/);
     expect(within(strip).getByRole("listitem", { current: "step" })).toHaveAccessibleName("Agreed");
     // 1 of the 3 criteria core lists is passing (BC-1); BC-2 fails and BC-3 has no issue
-    expect(within(strip).getByTestId("progress-verified")).toHaveTextContent(/^1\/3 verified$/);
+    expect(within(strip).getByTestId("progress-verified")).toHaveTextContent(/^1\/3$/);
     expect(within(strip).queryByTestId("progress-verdicts")).toBeNull();
   });
 
@@ -129,7 +129,7 @@ describe("the top of a requirement page", () => {
     render(<RequirementProgress standing={deferred} slug="hop" inset="px-4" />);
     expect(screen.queryByTestId("step-bar")).toBeNull();
     expect(screen.getByTestId("step-off-line")).toHaveTextContent(/^Next: Agreed$/);
-    expect(screen.getByTestId("progress-verified")).toHaveTextContent("1/3 verified");
+    expect(screen.getByTestId("progress-verified")).toHaveTextContent("1/3");
   });
 
   it("is the peek's top too, in place of the banner it carried alone, over a rail that repeats none of it", () => {
@@ -146,9 +146,9 @@ describe("the verified count", () => {
   it("counts passing criteria only: stale, not judged, failing and gap are not verified", () => {
     core();
     page("overview", mixed);
-    expect(within(screen.getByTestId("requirement-progress")).getByTestId("progress-verified")).toHaveTextContent(/^1\/5 verified$/);
+    expect(within(screen.getByTestId("requirement-progress")).getByTestId("progress-verified")).toHaveTextContent(/^1\/5$/);
     // said once: the criteria view does not count it again (REQ-43 BC-5)
-    expect(screen.getAllByText(/verified/)).toHaveLength(1);
+    expect(screen.getAllByText("1/5")).toHaveLength(1);
   });
 });
 

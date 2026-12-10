@@ -143,7 +143,7 @@ function FixConfirm({ projectId, issueKey }: { projectId: string; issueKey: stri
   if (!preview) {
     return (
       <p className="fg-caption text-muted" data-testid="fix-not-live" data-issue={issueKey}>
-        {t("previews.fix.notLive", { issue: issueKey })}
+        {t("previews.fix.notLive")}
       </p>
     );
   }

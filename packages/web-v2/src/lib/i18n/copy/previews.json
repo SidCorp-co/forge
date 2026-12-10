@@ -30,7 +30,7 @@
     "previews.reproduce.closed": "Reproduce closed",
     "previews.reproduce.redacted": "Reporter's data deleted; nothing to reproduce.",
     "previews.fix.title": "Try the fix in {issue}",
-    "previews.fix.notLive": "{issue} has no live preview of its fix yet.",
+    "previews.fix.notLive": "No preview",
     "previews.fix.fixed": "Fixed",
     "previews.fix.notFixed": "Not fixed",
     "previews.fix.note": "What is still wrong",

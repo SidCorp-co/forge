@@ -210,7 +210,7 @@
     "settings.project.release.fact.runner": "Runs on",
     "settings.project.release.fact.unread": "could not be read",
     "settings.project.release.gap.buildCommands": "Build commands",
-    "settings.project.release.gap.notWritten": "{name} are not written down.",
+    "settings.project.release.gap.notWritten": "{name} · none",
     "settings.project.release.gap.releaseProcedure": "Release steps",
     "settings.project.release.gap.releaseTarget": "Production has no connection that puts a release live.",
     "settings.project.release.gap.save": "Save {name}",

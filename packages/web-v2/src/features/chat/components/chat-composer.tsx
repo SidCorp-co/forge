@@ -25,9 +25,6 @@ const MAX_ROWS = 8;
 export const ComposerWidthContext = createContext<number | null>(null);
 
 
-/** Narrower than this, the composer's footer has no room left for a hint line worth reading. */
-const HINT_ROW_MIN_WIDTH = 560;
-
 interface ChatComposerProps {
   /**
    * Deliver the message and its staged files. MUST reject on failure — the box
@@ -91,14 +88,13 @@ export function ReadOnlyComposerNote({ sticky = true }: { sticky?: boolean }) {
 const FRAME =
   "flex w-full flex-col rounded-md border bg-surface transition-shadow focus-within:border-link focus-within:shadow-focus";
 
-// the hint is a line of its own under the box, never inside the footer row, where it ran over
-// the footer's own controls in a narrow dock (REQ-11 BC-8); a narrow composer keeps it on Send's tooltip
-function hintLine(files: StagedFile[], frameWidth: number | null, t: Copy): string | null {
+// the line under the box says only what is staged; the keys sit on Send's tooltip (REQ-43 BC-4)
+function hintLine(files: StagedFile[], t: Copy): string | null {
   if (files.length > 0) {
     const bytes = files.reduce((n, { file }) => n + file.size, 0);
     return t(files.length === 1 ? "shell.composer.file" : "shell.composer.files", { n: files.length, size: formatSize(bytes) });
   }
-  return (frameWidth ?? 0) >= HINT_ROW_MIN_WIDTH ? t("shell.composer.keys") : null;
+  return null;
 }
 
 function useWidth(ref: RefObject<HTMLElement | null>): number | null {
@@ -147,7 +143,7 @@ export function ChatComposer(props: ChatComposerProps) {
     await onSend(text, picked).then(clear, () => {});
   };
   const t = useCopy();
-  const hint = hintLine(files, frameWidth, t);
+  const hint = hintLine(files, t);
 
   return (
     <ComposerWidthContext value={frameWidth}>

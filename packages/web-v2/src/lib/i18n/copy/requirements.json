@@ -367,7 +367,7 @@
     "requirements.verdict.pass": "Pass",
     "requirements.verdict.short": "Short",
     "requirements.verdict.skipped": "Skipped",
-    "requirements.verified": "{a}/{b} verified",
+    "requirements.verified": "{a}/{b}",
     "requirements.assumptions.corrected": "Corrected",
     "requirements.line.openDraft": "draft r{r}",
     "requirements.line.openProposed": "proposed r{r}",

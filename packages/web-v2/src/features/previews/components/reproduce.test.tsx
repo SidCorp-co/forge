@@ -139,10 +139,10 @@ describe("BC-20: the reporter confirms the fix in its preview", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't record your answer: no feedback item routes");
   });
 
-  it("says the fix has no live preview yet rather than offering a word on nothing", async () => {
+  it("says No preview for a fix with none rather than offering a word on nothing", async () => {
     core({ [`GET ${ISSUE_PREVIEW}`]: () => ({ body: { preview: null } }) });
     mount(["ISS-7"]);
-    expect(await screen.findByTestId("fix-not-live")).toHaveTextContent("ISS-7 has no live preview of its fix yet");
+    expect(await screen.findByTestId("fix-not-live")).toHaveTextContent("No preview");
     expect(screen.queryByRole("button", { name: "Fixed" })).toBeNull();
   });
 });
