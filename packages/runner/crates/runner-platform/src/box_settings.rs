@@ -5,12 +5,15 @@
 //! device's own resource limits, as `max_job_panes` is; the heartbeat reports them beside what it
 //! measured and core decides. There is no count of boxes here: capacity is what is measured.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
 /// The X display nobody's box may take: `~/agent-display` serves a person's live desktop on it.
 pub const FORBIDDEN_DISPLAY: u32 = 99;
+
+/// The default root older runners wrote into `[box] socket_root` themselves.
+const LEGACY_SOCKET_ROOT: &str = "/tmp/fbx";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -89,10 +92,12 @@ impl BoxSettings {
     }
 
     /// The directory a box's sockets and daemon state go in: `[box] socket_root` when set, else
-    /// `<data dir>/sock`.
+    /// `<data dir>/sock`. The old default `/tmp/fbx`, which earlier runners wrote back into
+    /// `config.toml`, is the unset default and not an operator's choice (ISS-1692).
     pub fn socket_root(&self) -> PathBuf {
         self.socket_root
             .clone()
+            .filter(|r| r != Path::new(LEGACY_SOCKET_ROOT))
             .unwrap_or_else(|| self.data_dir().join("sock"))
     }
 
@@ -154,6 +159,22 @@ mod tests {
         // unset, it is not written back into config.toml
         let back = toml::to_string(&cfg).unwrap();
         assert!(!back.contains("socket_root"), "{back}");
+    }
+
+    #[test]
+    fn a_legacy_written_back_tmp_fbx_root_reads_as_unset() {
+        let cfg: BoxSettings = toml::from_str("socket_root = \"/tmp/fbx\"").unwrap();
+        let root = cfg.socket_root();
+        assert!(!root.starts_with("/tmp"), "{}", root.display());
+        assert_eq!(root, cfg.data_dir().join("sock"));
+    }
+
+    #[test]
+    fn another_explicit_root_is_still_the_operators_word() {
+        for r in ["/srv/boxes", "/tmp/fbx2", "/tmp/mine"] {
+            let cfg: BoxSettings = toml::from_str(&format!("socket_root = \"{r}\"")).unwrap();
+            assert_eq!(cfg.socket_root(), PathBuf::from(r));
+        }
     }
 
     #[test]
