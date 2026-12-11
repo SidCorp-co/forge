@@ -16,6 +16,7 @@ import {
 } from '@forge/contracts/boxes';
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { capabilityRoutes } from '../capabilities/index.js';
 import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/auth.js';
 import { type DeviceVars, requireDevice } from '../middleware/require-device.js';
 import { invalid, noQuery, rawBody, zValidator } from '../middleware/zod-validator.js';
@@ -72,6 +73,9 @@ projectBoxRoutes.post(
   async (c) =>
     c.json({ box: await openBox(actorOf(c), c.req.valid('param').id, c.req.valid('json')) }, 201),
 );
+
+// the capability check sits beside the box it names, mounted where it was mounted: straight after the box routes (ISS-1693)
+projectBoxRoutes.route('/', capabilityRoutes);
 
 /** One box, under `/api/boxes`. */
 export const boxRoutes = new Hono<{ Variables: AuthVars & DeviceVars }>();

@@ -8,7 +8,6 @@
 // registry cannot grow past what a prompt can carry in silence.
 
 import type { CapabilityAudience } from '@forge/contracts/capability-check';
-import type { ForgeGuide } from '../guides/types.js';
 import type { Holdings } from './holdings.js';
 
 /** The most characters the index takes in any prompt: about a thousand tokens. */
@@ -21,9 +20,11 @@ const GIST_MAX = 70;
 /** How many of one kind of holding a line names before it counts the rest. */
 const NAMED_MAX = 4;
 
-export type IndexedGuide = Pick<ForgeGuide, 'slug' | 'summary'> & {
+export interface IndexedGuide {
+  slug: string;
+  summary: string;
   doors?: readonly string[] | undefined;
-};
+}
 
 /** The door an agent of `audience` calls to ask what Forge holds, as it is written in the head and the card. */
 export const CHECK_DOOR = {
