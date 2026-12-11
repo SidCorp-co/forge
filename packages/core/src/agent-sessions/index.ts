@@ -27,6 +27,7 @@ export {
 export { agentSessionEventsRetention } from './retention.js';
 export { provideRoomDirectTurn, type RoomDirectTurn } from './room-direct-turn.js';
 export { provideRoomTurnLive } from './room-live.js';
+export { noRoomModelAnswers } from './room-model.js';
 export { sessionAudienceById, sessionRowById, sessionStatusesByIds } from './session-access.js';
 export {
   agentRefusalText,
@@ -83,4 +84,3 @@ export {
   setSessionRuntimeState,
   stampSessionMarker,
 } from './writes.js';
-export { noRoomModelAnswers } from './room-model.js';
