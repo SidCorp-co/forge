@@ -215,7 +215,7 @@ describe('ISS-1029: a room action names its turn, and the turn keeps what the se
     };
     expect(record.sessionId).toBe(turn?.sessionId);
     // the room record names the model the room's agent was started on (ISS-1605)
-    expect(record.model).toBe('claude-fable-5-2');
+    expect(record.model).toBe('claude-opus-5-5');
     expect(record.steps).toContainEqual({
       kind: 'called',
       tool: 'Bash',

@@ -3,4 +3,4 @@
 // default the box held. `chat-turn.ts:planTurn` reads this for every room session,
 // whatever a caller asks; the master, run and judge roles are not read here.
 
-export const ROOM_AGENT_MODEL = 'claude-fable-5-2';
+export const ROOM_AGENT_MODEL = 'claude-opus-5-5';
