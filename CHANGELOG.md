@@ -9,15 +9,19 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
-## [0.4.0-dev.1007] - 2026-12-10
+## [0.4.0-dev.1009] - 2026-12-11
 
-Records the owner's answer fix for other projects' cases as released
+Beta ports carry comments and files; GitLab 401s named; warm boxes survive reboots
 
 ### Fixed
 
 - **The owner's answer in a project's technical thread reaches a case of that project.** `support.answer_question { case }` no longer reads it as `CASE_NOT_FOUND` under the room's project fence, so the case leaves his seat (ISS-1744).
 - **The owner's answer to another project's case is now served.** 0.4.0-dev.1005 was cut for ISS-1744 but never deployed, so this release ships and records it and changes no behaviour beyond it.
 - **The owner's answer to another project's case is recorded as released.** 0.4.0-dev.1005 and 0.4.0-dev.1006 were cut for ISS-1744 but their release runs could not deploy, so this release records it and changes no behaviour beyond it.
+- **A rejected GitLab read is named as a credential refusal.** A 401 or 403 now reads `credential refused (HTTP 401) by <host> for <repository>`, and a verdict it blocks is refused `VERDICT_COMMIT_CREDENTIAL_REFUSED`, not `VERDICT_COMMIT_UNPLACED` (ISS-1757).
+- **The roster-correction route now has a capability card.** An agent finds how to record issues a shipped release left off its roster, and the cards test no longer fails on it.
+- **A warm box no longer dies when /tmp is swept.** A browser box's daemon state now lives under the runner's data directory, not /tmp/fbx, so a cleaner or a reboot no longer fails it BOX_DEVICE_GONE.
+- **A beta issue's comments and files now reach its forge-dev item.** The port copies each comment (with its author and time) and each attachment onto the dev item once, and retries any read beta refuses at the next fire.
 
 ## [0.4.0-dev.1004] - 2026-12-10
 
