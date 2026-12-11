@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1015] - 2026-12-11
+
+Room agent reads an issue's description when asked about it by key
+
+### Fixed
+
+- **A room agent reading one issue now gets its description.** The requirement a person wrote reaches the room, clipped and scrubbed like a note, so the agent asks from what was asked.
+
 ## [0.4.0-dev.1014] - 2026-12-11
 
 Release approval refusal names the configuration fix when no pre-production environment exists
