@@ -45,6 +45,13 @@ export function pickRoomModel(now = new Date()): { model: string; fellBack: bool
   return { model: ROOM_AGENT_FALLBACK_MODEL, fellBack: true };
 }
 
+/** Whether neither room model can answer now: the pinned one and the second are both known limited. */
+export function noRoomModelAnswers(now = new Date()): boolean {
+  return (
+    roomModelIsLimited(ROOM_AGENT_MODEL, now) && roomModelIsLimited(ROOM_AGENT_FALLBACK_MODEL, now)
+  );
+}
+
 /** Test seam: forget what is known limited. */
 export function clearRoomModelLimits(): void {
   limitedUntil.clear();

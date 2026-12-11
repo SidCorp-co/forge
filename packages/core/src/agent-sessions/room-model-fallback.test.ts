@@ -34,3 +34,15 @@ describe('pickRoomModel', () => {
     expect(pickRoomModel(now)).toEqual({ model: ROOM_AGENT_MODEL, fellBack: false });
   });
 });
+
+describe('no room model answers (ISS-1766)', () => {
+  it('is true only while both models are known limited', async () => {
+    const m = await import('./room-model.js');
+    m.clearRoomModelLimits();
+    m.markRoomModelLimited(m.ROOM_AGENT_MODEL, null);
+    expect(m.noRoomModelAnswers()).toBe(false);
+    m.markRoomModelLimited(m.ROOM_AGENT_FALLBACK_MODEL, null);
+    expect(m.noRoomModelAnswers()).toBe(true);
+    m.clearRoomModelLimits();
+  });
+});

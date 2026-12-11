@@ -21,6 +21,7 @@ import {
   sessionRowById,
   turnCredentialChatDevice,
 } from '../agent-sessions/index.js';
+import { noRoomModelAnswers } from '../agent-sessions/room-model.js';
 import { db } from '../db/client.js';
 import { forgeReads } from '../integrations/index.js';
 import { resolveSessionRepoPathForDevice } from '../lib/device-pool.js';
@@ -49,6 +50,7 @@ import { leftToBoxProcess } from './hand-off.js';
 import { injectWaiting, settleInjects } from './inject.js';
 import { keptCasesNote } from './kept-cases.js';
 import { endRoomLastResortWait, OFFLINE_GRACE_MS, tellRoomNotice } from './last-resort.js';
+import { handLimitToBot } from './limit-handed.js';
 import { raiseLoginFailure } from './login-failed.js';
 import { answeredSince } from './one-voice.js';
 import { projectsInScope } from './ops-scope.js';
@@ -511,6 +513,12 @@ export async function retryFailedTurn(
   if (accountLimit && taken.length > 0) {
     await tellAccountLimit(room, row).catch((err) =>
       logger.error({ err, roomId }, 'support: the usage limit could not be told'),
+    );
+  }
+  // no model can answer: the room's bot is handed the fact, once per message, and says it itself (ISS-1766)
+  if (accountLimit && taken.length > 0 && noRoomModelAnswers()) {
+    await handLimitToBot(room, taken).catch((err) =>
+      logger.error({ err, roomId }, 'support: the usage limit could not be handed to the bot'),
     );
   }
   if (taken.length > 0) {
