@@ -30,6 +30,8 @@ vi.mock('../knowledge/index.js', () => {
 
 // a project with no module yet: the orientation's module lines are empty (ISS-1256)
 vi.mock('../labels/index.js', () => ({ moduleMapLines: async () => [] }));
+// what the project holds is the capability index's own read (ISS-1693); this test's orientation holds nothing
+vi.mock('../capabilities/index.js', () => ({ capabilityIndexFor: async () => '' }));
 
 /**
  * The situations this project's lessons folded into an orientation card (ISS-1251): one more thing
