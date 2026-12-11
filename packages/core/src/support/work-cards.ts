@@ -227,7 +227,7 @@ export const WORK_ACT_CARDS = {
   },
   issues: {
     purpose:
-      'Reads a project’s issues, with what a parked one waits for and from whom; one issue by key carries its latest notes, handoffs and attachments.',
+      'Reads a project’s issues, with what a parked one waits for and from whom; one issue by key carries its description, latest notes, handoffs and attachments.',
     situations: [
       {
         when: 'someone asks how a piece of work is going',
@@ -240,6 +240,10 @@ export const WORK_ACT_CARDS = {
       {
         when: 'someone asks whether one issue is fixed, done or live',
         do: 'read that issue with support.issues { project, key } and tell the person only live, not live yet, or when, in your own words; merged and awaiting release is not live yet, never its status or what it waits on, and in a users’ room a reaction until that outcome, and one line of what is known where they ask',
+      },
+      {
+        when: 'someone asks you to read an item, go through it, or say what is unclear in it',
+        do: 'read that issue with support.issues { project, key }: its `description` is where the item’s requirement lives, what the person wrote the ask in, so read it before you answer or ask anything; ask your questions from that text, and say so only of a description that is null; a `(cut at N characters)` mark means the rest is not in the read, so say that part is not read and do not guess it; open its `attachments` too, a mockup often sits there',
       },
     ],
     practice: ['It reads the same from any of your groups, over every project you follow.'],

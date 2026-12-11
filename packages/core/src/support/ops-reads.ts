@@ -8,7 +8,7 @@ import type { IssueStatus } from '@forge/contracts/issue-machine';
 import { requirementKey } from '@forge/contracts/requirements';
 import { recentIssueNotes } from '../comments/index.js';
 import { projectHasLiveMaster, projectRunnerBuilds } from '../devices/index.js';
-import { listIssues, readIssueAttachments } from '../issues/index.js';
+import { findIssueById, listIssues, readIssueAttachments } from '../issues/index.js';
 import { getIssueContexts } from '../pipeline/index.js';
 import { holdsAnAct, listReleases } from '../release-batch/index.js';
 import { listRowsOf } from '../requirements/index.js';
@@ -25,13 +25,14 @@ import { scrubbedForRoom } from './thread.js';
 /** How many of one issue's latest notes and step handoffs its read carries, and how much of each. */
 const ISSUE_NOTES = 5;
 const NOTE_CHARS = 1500;
+/** How much of one issue's description its one-issue read carries: the requirement a person wrote (ISS-1749). */
+const DESCRIPTION_CHARS = 4000;
 /** How much of one textual attachment an issue's read carries (ISS-1481). */
 const ATTACHMENT_CHARS = 6000;
 
-const clipped = (text: string) =>
-  text.length > NOTE_CHARS
-    ? `${text.slice(0, NOTE_CHARS)}… (cut at ${NOTE_CHARS} characters)`
-    : text;
+const clippedTo = (text: string, limit: number) =>
+  text.length > limit ? `${text.slice(0, limit)}… (cut at ${limit} characters)` : text;
+const clipped = (text: string) => clippedTo(text, NOTE_CHARS);
 
 /** What one step's handoff says, as a line: its summary where it wrote one, else its payload. */
 function handoffText(payload: unknown): string {
@@ -46,10 +47,16 @@ function handoffText(payload: unknown): string {
  * secrets (ISS-999): what a channel agent reads before it tells a person how the issue is going.
  */
 async function progressOf(room: RoomRow, projectId: string, issueId: string) {
-  const [notes, handoffs] = await Promise.all([
+  const [notes, handoffs, row] = await Promise.all([
     recentIssueNotes(issueId, ISSUE_NOTES),
     getIssueContexts({ projectId, issueId, kind: 'handoff', limit: ISSUE_NOTES, orderDir: 'desc' }),
+    findIssueById(issueId),
   ]);
+  // the description is where an item's requirement lives: the one-issue read carries it, clipped and
+  // scrubbed like a note, so a room can read what a person asked for before it asks anything (ISS-1749)
+  const description = row?.description
+    ? clippedTo(withoutReferences(await scrubbedForRoom(room, row.description)), DESCRIPTION_CHARS)
+    : null;
   const attachments = await Promise.all(
     (await readIssueAttachments(issueId, ATTACHMENT_CHARS)).map(async (a) =>
       'text' in a
@@ -62,6 +69,7 @@ async function progressOf(room: RoomRow, projectId: string, issueId: string) {
     ),
   );
   return {
+    description,
     attachments,
     internal: INTERNAL_RECORD,
     notes: await Promise.all(
