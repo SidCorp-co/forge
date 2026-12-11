@@ -9,6 +9,19 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1012] - 2026-12-11
+
+Agents see Forge's capability index again; room agents fall back when a model is limited
+
+### Changed
+
+- **Room agents answer on Opus, not Fable.** Fable's usage limit had left every support room silent; the room model is now `claude-opus-5-5`, by the owner's word.
+
+### Fixed
+
+- **The capability index fits every project.** Holdings name a few per kind, a failed build tells the agent, and a key asked for by a name no secret carries is no longer reported as held.
+- **A room's agent no longer goes silent on a model usage limit.** A limit on the room model reads as a usage limit naming the model, and the room's next turns answer on a second model until it lifts.
+
 ## [0.4.0-dev.1011] - 2026-12-11
 
 Agents see what Forge already holds before asking a person for it
