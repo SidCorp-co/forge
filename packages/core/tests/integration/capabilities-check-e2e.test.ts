@@ -138,10 +138,11 @@ describe('every master prompt carries the capability index', () => {
     expect(text).toContain('## What Forge gives you (index)');
     for (const g of agentGuides()) expect(text).toContain(`- ${g.slug}`);
     expect(text).toContain(`projects/${world.projectId}/capabilities/check`);
-    expect(text).toContain('admin (project-admin, profile stg, signs in on stg)');
+    expect(text).toContain('admin (project-admin)');
     expect(text).toContain('growth-stray');
     expect(text).toContain('browser on 1 device');
-    expect(text).toContain('stg (staging, https://stg.adminhub.example.test)');
+    expect(text).toContain('stg (staging)');
+    expect(text).not.toContain('https://stg.adminhub.example.test');
     expect(text).not.toContain('Corr3ct-H0rse');
   });
 });
