@@ -26,7 +26,14 @@ const moduleLines = vi.hoisted(() => ({ read: vi.fn() }));
 vi.mock('../labels/index.js', () => ({ moduleMapLines: moduleLines.read }));
 // what the project holds is the capability index's own read (ISS-1693); the unit orientation holds nothing
 const capabilities = vi.hoisted(() => ({ read: vi.fn() }));
-vi.mock('../capabilities/index.js', () => ({ capabilityIndexFor: capabilities.read }));
+vi.mock('../capabilities/index.js', async () => ({
+  capabilityIndexFor: capabilities.read,
+  capabilityIndexUnavailable: (
+    await vi.importActual<typeof import('../capabilities/index-text.js')>(
+      '../capabilities/index-text.js',
+    )
+  ).capabilityIndexUnavailable,
+}));
 vi.mock('../knowledge/index.js', () => ({
   selectAlwaysInjectFromKnowledge: store.read,
   selectLessonEntries: store.lessons,
@@ -458,14 +465,16 @@ describe('the capability index in the orientation (ISS-1693)', () => {
     store.sources.mockResolvedValue({});
   });
 
-  it('carries the capability index after the affordances, and is served without it where it cannot be composed (ISS-1693)', async () => {
+  it('carries the capability index after the affordances, and says it is unavailable, with the check door, where it cannot be composed (ISS-1693)', async () => {
     capabilities.read.mockResolvedValue('## What Forge gives you (index)\n- boxes: a screen');
     const withIndex = await servedCheckoutOrientation('p-1', 'forge');
     expect(withIndex).toContain('## What Forge gives you (index)\n- boxes: a screen');
     expect(capabilities.read).toHaveBeenCalledWith('p-1', 'master');
     capabilities.read.mockRejectedValue(new Error('index over its budget'));
     const without = await servedCheckoutOrientation('p-1', 'forge');
-    expect(without).not.toContain('What Forge gives you');
+    expect(without).not.toContain('- boxes: a screen');
+    expect(without).toContain('What Forge gives you (index unavailable)');
+    expect(without).toContain('projects/p-1/capabilities/check');
     expect(without).toContain(DELIVERY.text);
   });
 });

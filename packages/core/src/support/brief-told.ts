@@ -12,7 +12,7 @@
 import { createHash } from 'node:crypto';
 import type { SupportRoomConfig } from '@forge/contracts/support';
 import { mergeSessionMetadata } from '../agent-sessions/index.js';
-import { capabilityIndexFor } from '../capabilities/index.js';
+import { capabilityIndexFor, capabilityIndexUnavailable } from '../capabilities/index.js';
 import { type BoundSupportTool, supportApisOf } from '../integrations/support-api/index.js';
 import { moduleMapLines } from '../labels/index.js';
 import { moduleLinesText } from '../lib/door-catalog.js';
@@ -85,16 +85,15 @@ export async function briefOf(
 }
 
 /**
- * The capability index of a room's brief (ISS-1693), or none where it cannot be composed: a budget
- * overrun is a Forge defect the index test catches and the error tracker hears, and never costs a room
- * its brief.
+ * The capability index of a room's brief (ISS-1693), or, where it cannot be composed, a section saying so and the check
+ * door: a budget overrun is a Forge defect the error tracker hears, never silent to the agent nor a cost to the brief.
  */
 async function capabilityIndexOrNone(projectId: string): Promise<string | undefined> {
   try {
     return await capabilityIndexFor(projectId, 'room', 3);
   } catch (err) {
     reportFailure(err, { tags: { area: 'support-brief', phase: 'capability-index' } });
-    return undefined;
+    return capabilityIndexUnavailable(projectId, 'room', 3);
   }
 }
 

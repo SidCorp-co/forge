@@ -7,6 +7,7 @@ export {
   CAPABILITY_INDEX_MAX_CHARS,
   CHECK_DOOR,
   capabilityIndexText,
+  capabilityIndexUnavailable,
   holdingsLines,
   indexGaps,
 } from './index-text.js';

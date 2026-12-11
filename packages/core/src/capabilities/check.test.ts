@@ -4,7 +4,7 @@
 // Forge holds none.
 
 import { describe, expect, it } from 'vitest';
-import { answerOf, kindsOfWords } from './check.js';
+import { answerOf, keyNotHeldByName, kindsOfWords, namedThingsOf } from './check.js';
 import type { Holdings } from './holdings.js';
 
 const PROJECT = 'd1bb4907-74d9-4228-85ff-76121523af7d';
@@ -35,6 +35,24 @@ describe('the capability check (ISS-1693)', () => {
     expect(a.say).not.toContain('do not tell anyone it is missing');
     const named = answerOf(PROJECT, 'the key for orchestrator', held, 'master');
     expect(named.say).toContain('do not tell anyone it is missing');
+  });
+
+  it('reads the named thing in any word order, and reports one no held secret carries as not held', () => {
+    const held = { ...HELD, secrets: ['dev/orchestrator', 'dev/qa'] };
+    for (const want of [
+      'I need a Sentry API key to read the error',
+      'I have no Sentry token',
+      'an API key for Sentry',
+    ]) {
+      const a = answerOf(PROJECT, want, held, 'master');
+      expect(a.say, want).toContain('nothing found matching it by name');
+      expect(a.say, want).not.toContain('do not tell anyone it is missing');
+      expect(keyNotHeldByName(want, a.held, a.kinds), want).toEqual(['sentry']);
+    }
+    const named = answerOf(PROJECT, 'I need the orchestrator token', held, 'master');
+    expect(named.say).toContain('do not tell anyone it is missing');
+    expect(keyNotHeldByName('I need the orchestrator token', named.held, named.kinds)).toEqual([]);
+    expect(namedThingsOf('I need the key to read the logs')).toEqual([]);
   });
 
   it('names the Forge Box and both test-scope secrets for the master that said it had no browser or login', () => {

@@ -3,18 +3,23 @@
 // first door it acts through (`guides/registry.ts`), or a thing the project holds (`holdings.ts`): its
 // test accounts by name, its environments and the Forge Box modes its devices serve. The agent that
 // reads no guide still reads this, so it learns a capability exists without already knowing to look.
-// The index has a hard budget, `CAPABILITY_INDEX_MAX_CHARS` (about 1.2k tokens): a guide line is
+// The index has a hard budget, `CAPABILITY_INDEX_MAX_CHARS` (about 1.1k tokens): a guide line is
 // whole (what it gives, when to reach for it, its door), never cut to fit, and where the lines overrun the build throws, naming the budget, so the
 // registry cannot grow past what a prompt can carry in silence.
 
 import type { CapabilityAudience } from '@forge/contracts/capability-check';
 import type { Holdings } from './holdings.js';
 
-/** The most characters the index takes in any prompt: about 1.2k tokens. */
-export const CAPABILITY_INDEX_MAX_CHARS = 5000;
+/**
+ * The most characters the index takes in any prompt (ISS-1693 criterion 1, about 1k tokens). The 35 guide
+ * lines are whole and take about 3.5k; the head, the tail and the bounded holdings take the rest. Priced:
+ * 4500, not 4000, because a guide line is never cut, and the holdings lines are bounded (NAMED_MAX names a
+ * kind, the rest counted) so no project overruns it. The next guide that does not fit is folded, not paid for here.
+ */
+export const CAPABILITY_INDEX_MAX_CHARS = 4500;
 
-/** How many of one kind of holding a line names before it counts the rest. */
-const NAMED_MAX = 4;
+/** How many of one kind of holding a line names before it counts the rest and points at the check door. */
+const NAMED_MAX = 2;
 
 export interface IndexedGuide {
   slug: string;
@@ -36,14 +41,14 @@ export function doorOf(door: string): string {
   return door.replace(/^(GET|POST|PUT|PATCH|DELETE) \/api\//, '$1 ');
 }
 
-/** What a line names for a guide with no door of its own: the read door the tail of the index spells out. */
-export const READ_DOOR = 'read guide';
+/** A guide with no door of its own is read with the door the tail of the index spells out: its line ends without an arrow. */
+export const READ_DOOR = null;
 
 /** `- slug: what it gives; when <when> → door`: whole clauses from the registry, never a cut summary. */
 export function guideLine(guide: IndexedGuide): string {
   const [first, ...more] = guide.doors ?? [];
-  const door = first ? `${doorOf(first)}${more.length > 0 ? ` (+${more.length})` : ''}` : READ_DOOR;
-  return `- ${guide.slug}: ${guide.gives}; when ${guide.when} → ${door}`;
+  const door = first ? ` → ${doorOf(first)}${more.length > 0 ? ` (+${more.length})` : ''}` : '';
+  return `- ${guide.slug}: ${guide.gives}; when ${guide.when}${door}`;
 }
 
 const named = (names: readonly string[]) =>
@@ -51,50 +56,42 @@ const named = (names: readonly string[]) =>
     ? `${names.slice(0, NAMED_MAX).join(', ')} and ${names.length - NAMED_MAX} more`
     : names.join(', ');
 
+/** A kind's count and its first names: the rest is read through the check door, never listed here. */
+const counted = (names: readonly string[]) =>
+  names.length > NAMED_MAX ? `${names.length}: ${named(names)}` : named(names);
+
 /**
  * The lines of what the project holds, or a line saying it holds none of a kind that an agent says it
- * lacks most often: a kind left out would read as a kind nobody checked. Environments carry their
- * address for a master only; a room's prompt names the environment and never a host.
+ * lacks most often: a kind left out would read as a kind nobody checked. Each kind names at most
+ * NAMED_MAX holdings and counts the rest, so a project with many holds the same few lines; the check
+ * door the head names lists them all. An environment's address is read through the check door, never carried here.
  */
 export function holdingsLines(holdings: Holdings, audience: CapabilityAudience): string[] {
-  const accounts = holdings.accounts.map(
-    (a) =>
-      `${a.actor} (${a.role}, profile ${a.profile}${a.environments.length > 0 ? `, signs in on ${a.environments.join('/')}` : ''})`,
-  );
+  const accounts = holdings.accounts.map((a) => `${a.actor} (${a.role})`);
   const accountDoor =
-    audience === 'master'
-      ? "read one with `forge-runner api 'jobs/self/testing-profiles/<profile>/secrets?actor=<actor>&environment=<env>'`, or sign in a box with `forge-runner judge-login`"
-      : 'support.look signs in as one on a screen';
+    audience === 'master' ? 'sign in: `forge-runner judge-login`' : 'sign in: support.look';
   const lines: string[] = [];
   lines.push(
     accounts.length > 0
-      ? `- Test accounts held: ${named(accounts)}; ${accountDoor}.`
-      : '- Test accounts held: none in a testing profile.',
+      ? `- Test accounts: ${counted(accounts)}; ${accountDoor}.`
+      : '- Test accounts: none in a testing profile.',
   );
   if (holdings.strayTestSecrets.length > 0) {
-    lines.push(
-      `- Test-scope secrets stored, named by no profile: ${named(holdings.strayTestSecrets)}; a profile actor naming one makes it an account.`,
-    );
+    lines.push(`- Test secrets in no profile: ${counted(holdings.strayTestSecrets)}.`);
   }
   if (holdings.secrets.length > 0) {
-    lines.push(`- Other secrets stored (names only): ${named(holdings.secrets)}.`);
+    lines.push(`- Other secrets (names only): ${counted(holdings.secrets)}.`);
   }
   lines.push(
     holdings.environments.length > 0
-      ? `- Environments: ${named(
-          holdings.environments.map(
-            (e) => `${e.name} (${e.tier}${audience === 'master' && e.url ? `, ${e.url}` : ''})`,
-          ),
-        )}.`
+      ? `- Environments: ${counted(holdings.environments.map((e) => `${e.name} (${e.tier})`))}.`
       : '- Environments: none declared.',
   );
   lines.push(
     holdings.boxes.length > 0
-      ? `- Forge Box (a browser a person can watch): ${holdings.boxes
+      ? `- Forge Box: ${holdings.boxes
           .map((b) => `${b.mode} on ${b.devices} device${b.devices === 1 ? '' : 's'}`)
-          .join(
-            '; ',
-          )}; ${audience === 'master' ? 'POST /projects/:id/boxes, guide boxes' : 'support.look'}.`
+          .join('; ')}; ${audience === 'master' ? 'guide boxes' : 'support.look'}.`
       : '- Forge Box: no bound device reports a mode it serves.',
   );
   return lines;
@@ -115,24 +112,24 @@ export function capabilityIndexText(input: CapabilityIndexInput): string {
   const { audience } = input;
   const head = [
     `${'#'.repeat(input.depth)} What Forge gives you (index)`,
-    `Before you tell a person there is no browser, test account, key or environment, or ask them for one, ask Forge what it holds: ${
+    `Before you say there is no browser, test account, key or environment, or ask a person for one, ask Forge: ${
       audience === 'master'
         ? `\`${CHECK_DOOR.master(input.projectId)}\``
         : `\`${CHECK_DOOR.room()}\``
-    }. It names what is held and its door, and counts each ask for what Forge already held.`,
+    }. It names what is held and its door.`,
   ].join('\n');
   const held = input.holdings
-    ? [`Held for this project:`, ...holdingsLines(input.holdings, audience)]
+    ? [`Held (the check lists all):`, ...holdingsLines(input.holdings, audience)]
     : [
         'What this project holds could not be read while this was built: do not conclude it holds none; run the check above.',
       ];
-  const tail = `Guides, one per capability, read with ${input.read('<slug>')}:`;
+  const tail = `Guides (read with ${input.read('<slug>')}; no → door: guide only):`;
   const fixed = [head, ...held, tail].join('\n');
   const lines = input.guides.map(guideLine);
   const text = [fixed, ...lines].join('\n');
   if (text.length > CAPABILITY_INDEX_MAX_CHARS) {
     throw new Error(
-      `capabilities: the index takes ${text.length} characters, over its budget of ${CAPABILITY_INDEX_MAX_CHARS} (${input.guides.length} guides): shorten what the project holds or fold guides, never raise the budget unpriced`,
+      `capabilities: the index takes ${text.length} characters, over its budget of ${CAPABILITY_INDEX_MAX_CHARS} (${input.guides.length} guides, ${held.join('\n').length} of holdings): fold guides or shorten their lines, never raise the budget unpriced`,
     );
   }
   return text;
@@ -154,10 +151,26 @@ export function indexGaps(text: string, guides: readonly IndexedGuide[]): string
     if (!g.gives.trim()) gaps.push(`gives of guide ${g.slug}`);
     if (!g.when.trim() || !line.includes(`; when ${g.when}`)) gaps.push(`when of guide ${g.slug}`);
     const [door] = g.doors ?? [];
-    if (!line.includes(`→ ${door ? doorOf(door) : READ_DOOR}`)) {
+    if (door ? !line.includes(` → ${doorOf(door)}`) : line.includes(' → ')) {
       gaps.push(door ? `door ${door} of guide ${g.slug}` : `read door of guide ${g.slug}`);
     }
     if (line.endsWith('…') || line.includes('…')) gaps.push(`cut line of guide ${g.slug}`);
   }
   return gaps;
+}
+
+/**
+ * What a prompt carries where the index could not be composed (a Forge defect the error tracker hears):
+ * a line saying so and the check door, so the agent is told it has no index rather than reading none.
+ */
+export function capabilityIndexUnavailable(
+  projectId: string,
+  audience: CapabilityAudience,
+  depth: 2 | 3,
+): string {
+  const door = audience === 'master' ? CHECK_DOOR.master(projectId) : CHECK_DOOR.room();
+  return [
+    `${'#'.repeat(depth)} What Forge gives you (index unavailable)`,
+    `The capability index could not be built (a Forge defect, reported). Do not conclude Forge holds no browser, test account, key or environment: ask it, \`${door}\`.`,
+  ].join('\n');
 }

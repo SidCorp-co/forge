@@ -106,19 +106,66 @@ const STOP = new Set([
   'use',
   'get',
   'need',
+  'no',
+  'have',
+  'has',
+  'i',
+  'we',
+  'api',
+  'new',
+  'valid',
+  'working',
+  'another',
+  'other',
+  'real',
+  'one',
 ]);
 
 /**
- * The specific thing a want names after "for/of/to" ("an API key for Sentry" names sentry), minus the
- * kind words and filler: what no held item's name may match, which the check then says out loud. Empty
- * where the want names a kind and nothing more.
+ * The specific thing a want names, minus the kind words and filler: what no held item's name may match,
+ * which the check then says out loud. It is read in either word order: after "for/of" ("an API key for
+ * Sentry") and in front of a key word ("a Sentry API key", "no Sentry token"). Empty where the want
+ * names a kind and nothing more.
  */
 export function namedThingsOf(want: string): string[] {
+  const isKind = (w: string) => Object.values(WORDS).some((re) => re.test(w));
+  const plain = (w: string) => w.length > 1 && !STOP.has(w) && !isKind(w);
   const after = /\b(?:for|of)\s+(.+)$/i.exec(want)?.[1] ?? '';
-  return after
+  const things = after
     .toLowerCase()
     .split(/[^a-z0-9._-]+/)
-    .filter((w) => w.length > 1 && !STOP.has(w) && !Object.values(WORDS).some((re) => re.test(w)));
+    .filter(plain);
+  const words = want
+    .toLowerCase()
+    .split(/[^a-z0-9._-]+/)
+    .filter(Boolean);
+  words.forEach((w, i) => {
+    if (!WORDS.key.test(w)) return;
+    let j = i - 1;
+    while (j >= 0 && (STOP.has(words[j] ?? '') || WORDS.key.test(words[j] ?? ''))) j--;
+    const before = words[j];
+    if (before && plain(before) && !things.includes(before)) things.push(before);
+  });
+  return things;
+}
+
+/**
+ * Whether a want for a key names a thing no held item's name carries (ISS-1693): found by kind only, so
+ * the check says it is not held by name and the ask is not counted as one for a held resource.
+ */
+export function keyNotHeldByName(
+  want: string,
+  held: readonly CapabilityHeld[],
+  asked: readonly CapabilityKind[],
+): string[] {
+  const things = namedThingsOf(want);
+  const keys = held.filter((h) => h.kind === 'key');
+  if (keys.length === 0 || things.length === 0 || asked.length !== 1 || asked[0] !== 'key')
+    return [];
+  const unnamed = things.filter(
+    (w) => !keys.some((h) => `${h.name} ${h.what}`.toLowerCase().includes(w)),
+  );
+  return unnamed.length === things.length ? unnamed : [];
 }
 
 /** The answer for `want`, from the holdings read for `projectId`; pure over its inputs. */
@@ -139,10 +186,7 @@ export function answerOf(
   // held by kind is not held by name: a want naming a thing no held item's name carries is said as
   // found by kind only, never as "it is held, do not ask" (ISS-1693, judge: "an API key for Sentry")
   const things = namedThingsOf(want);
-  const unnamed =
-    held.length > 0 && things.length > 0 && asked.length === 1 && asked[0] === 'key'
-      ? things.filter((w) => !held.some((h) => `${h.name} ${h.what}`.toLowerCase().includes(w)))
-      : [];
+  const unnamed = keyNotHeldByName(want, held, asked);
   const say =
     unnamed.length > 0 && unnamed.length === things.length
       ? `Forge holds ${held.length} ${asked.join('/')} item${held.length === 1 ? '' : 's'} for this project, but none is named for ${things.join(' ')}: nothing found matching it by name. Read each door's name before you decide; if none is it, say it is not held and the owner's to supply.`
@@ -175,7 +219,10 @@ export async function checkHoldings(input: {
   const answer = answerOf(input.projectId, input.want, holdings, input.audience, input.kind);
   // only a kind the agent named, or the words did, is an ask for it: a sentence that names none is told
   // everything held and counted as none, so a vague ask never inflates a kind
-  const found = answer.kinds.filter((k) => answer.held.some((h) => h.kind === k));
+  const notByName = keyNotHeldByName(input.want, answer.held, answer.kinds).length > 0;
+  const found = answer.kinds.filter(
+    (k) => answer.held.some((h) => h.kind === k) && !(k === 'key' && notByName),
+  );
   let counted = false;
   try {
     for (const kind of found) await countHeldAsk(input.projectId, kind);

@@ -1,7 +1,7 @@
 import type { AgreementsView } from '@forge/contracts/agreements';
 import type { ModuleMapLine } from '@forge/contracts/module-map';
 import { agreementsMapText, readAgreements, restatedRules } from '../agreements/index.js';
-import { capabilityIndexFor } from '../capabilities/index.js';
+import { capabilityIndexFor, capabilityIndexUnavailable } from '../capabilities/index.js';
 import {
   type AlwaysInjectFact,
   type LessonEntry,
@@ -215,8 +215,8 @@ function composedOrNamedAbsence(projectId: string, slug: string, rules: Orientat
 }
 
 /**
- * The capability index (ISS-1693), or none where it cannot be composed: its budget is a Forge defect
- * the index test catches, and it is reported, never allowed to cost the project its rules.
+ * The capability index (ISS-1693), or, where it cannot be composed, a section saying so and the check door:
+ * its budget is a Forge defect, reported, and never silent to the agent nor a cost to the project's rules.
  */
 async function capabilityIndexOrNone(projectId: string): Promise<string | undefined> {
   try {
@@ -224,12 +224,12 @@ async function capabilityIndexOrNone(projectId: string): Promise<string | undefi
   } catch (err) {
     logger.error(
       { err: (err as Error).message, projectId },
-      'checkout orientation: the capability index could not be composed, the orientation is served without it',
+      'checkout orientation: the capability index could not be composed, the orientation says so in its place',
     );
     reportFailure(err, {
       tags: { area: 'checkout-orientation', phase: 'capability-index', project_id: projectId },
     });
-    return undefined;
+    return capabilityIndexUnavailable(projectId, 'master', 2);
   }
 }
 

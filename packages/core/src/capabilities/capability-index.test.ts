@@ -12,6 +12,7 @@ import type { Holdings } from './holdings.js';
 import {
   CAPABILITY_INDEX_MAX_CHARS,
   capabilityIndexText,
+  capabilityIndexUnavailable,
   holdingsLines,
   type IndexedGuide,
   indexGaps,
@@ -81,14 +82,17 @@ describe('the capability index (ISS-1693)', () => {
     const text = build('master');
     const noWhen = guides.map((g) => (g.slug === 'qa' ? { ...g, when: '' } : g));
     expect(indexGaps(text, noWhen)).toEqual(['when of guide qa']);
-    const cut = text.replace(/^(- qa: .*) →/m, '$1… →');
+    const cut = text.replace(/^(- qa: .*)$/m, '$1…');
     expect(indexGaps(cut, guides)).toContain('cut line of guide qa');
   });
 
   it('gives every guide a line that says what it gives, when to reach for it and a door, none cut', () => {
     const text = build('master');
     const lines = text.split('\n').filter((l) => /^- [a-z0-9-]+: .*; when .* → /.test(l));
-    expect(lines.length).toBe(agentGuides().length);
+    expect(lines.length).toBe(agentGuides().filter((g) => g.doors?.length).length);
+    expect(text.split('\n').filter((l) => /^- [a-z0-9-]+: .*; when /.test(l)).length).toBe(
+      agentGuides().length,
+    );
     expect(text).not.toContain('…');
     for (const g of listGuides()) {
       const index = getGuide(g.slug)?.index;
@@ -101,7 +105,7 @@ describe('the capability index (ISS-1693)', () => {
       '- boxes: a watchable browser, android or desktop; when you build or judge a screen → POST projects/:id/boxes (+5)',
     );
     expect(text).toContain(
-      '- qa: judging an issue someone else built; when you judge criteria on a running build → read guide',
+      '- qa: judging an issue someone else built; when you judge criteria on a running build',
     );
   });
 
@@ -111,16 +115,59 @@ describe('the capability index (ISS-1693)', () => {
       gives: 'A thing.',
       when: 'you need it',
     }));
-    expect(() => build('master', { guides: many })).toThrow(/over its budget of 5000/);
+    expect(() => build('master', { guides: many })).toThrow(/over its budget of 4500/);
   });
 
   it('says what the project holds by name: the Forge Box, the test account and the stray test secret', () => {
     const lines = holdingsLines(HELD, 'master').join('\n');
     expect(lines).toContain('Forge Box');
     expect(lines).toContain('browser on 1 device');
-    expect(lines).toContain('tester (project-member, profile live, signs in on live)');
+    expect(lines).toContain('tester (project-member)');
     expect(lines).toContain('growth-admin');
-    expect(lines).toContain('https://growth.example.test');
+    expect(lines).not.toContain('growth.example.test');
+  });
+
+  // The real shape of forge, epod, agenfold, sid-desk and adminhub-api (2026-12-10): many environments,
+  // many accounts across profiles, many stored secrets. Built from fixed small holdings the index
+  // passed at 4590-4969 and threw 5007/5047 on these.
+  const HEAVY: Holdings = {
+    accounts: Array.from({ length: 12 }, (_, i) => ({
+      profile: `profile-${i % 4}`,
+      actor: `tester-account-${i}`,
+      role: i % 2 ? 'project-member' : 'organization-administrator',
+      environments: ['development', 'staging', 'production'],
+    })),
+    strayTestSecrets: Array.from({ length: 9 }, (_, i) => `growth-admin-credential-${i}`),
+    secrets: Array.from({ length: 30 }, (_, i) => `deploy/coolify-application-token-${i}`),
+    environments: Array.from({ length: 10 }, (_, i) => ({
+      name: `environment-number-${i}`,
+      tier: i === 0 ? 'production' : 'staging',
+      url: `https://environment-number-${i}.projects.example-company.test`,
+      testing: 'profile-0',
+    })),
+    boxes: [
+      { mode: 'browser', devices: 3, online: 2 },
+      { mode: 'android', devices: 1, online: 1 },
+      { mode: 'desktop', devices: 2, online: 0 },
+    ],
+  };
+
+  for (const audience of ['master', 'room'] as const) {
+    it(`carries the whole index for a ${audience} of a project holding the most, inside the budget`, () => {
+      const guides = agentGuides();
+      const text = build(audience, { holdings: HEAVY });
+      expect(indexGaps(text, guides)).toEqual([]);
+      expect(text.length).toBeLessThanOrEqual(CAPABILITY_INDEX_MAX_CHARS);
+      expect(text).not.toContain('…');
+      expect(text).toContain('12: ');
+      expect(text).toContain('and 7 more');
+    });
+  }
+
+  it('tells the agent the index is unavailable, with the check door, where it cannot be built', () => {
+    const text = capabilityIndexUnavailable(PROJECT, 'master', 2);
+    expect(text).toContain('index unavailable');
+    expect(text).toContain(`projects/${PROJECT}/capabilities/check`);
   });
 
   it('names an environment to a room but never its host', () => {
@@ -135,7 +182,7 @@ describe('the capability index (ISS-1693)', () => {
       { accounts: [], strayTestSecrets: [], secrets: [], environments: [], boxes: [] },
       'master',
     ).join('\n');
-    expect(none).toContain('Test accounts held: none');
+    expect(none).toContain('Test accounts: none');
     expect(none).toContain('Environments: none declared');
     expect(none).toContain('Forge Box: no bound device');
   });
