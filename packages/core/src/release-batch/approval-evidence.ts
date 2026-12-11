@@ -3,8 +3,7 @@
 // refusal names the config fix: nothing can satisfy the check there, so the owner must act on it.
 
 import { releaseApprovalRequired, releaseThroughChangeRequests } from '@forge/contracts/releases';
-import { bindingOf, environmentsOf } from '../project-config/promotion-path.js';
-import type { ReleasePath } from '../project-config/release-path.js';
+import { bindingOf, environmentsOf, type ReleasePath } from '../project-config/index.js';
 import { refuseRelease } from './refuse.js';
 
 export const NO_PRE_PRODUCTION_FIX =
