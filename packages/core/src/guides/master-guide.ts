@@ -13,6 +13,7 @@ export const FORGE_MASTER_GUIDE: CoreGuide = {
   slug: 'forge-master',
   audience: 'agent',
   title: "What is the resident master's own: its writes, notes, marks, parks, replies and findings",
+  index: { gives: "a master's own acts beside a wave", when: 'you run as a project master' },
   summary:
     "The acts a project's master takes itself beside a wave (the dispatch guide's, direct mode included): which writes it takes unasked, release notes and names, what a mark names, what a park waits on, a person's question, feedback owed a triage, and where each finding goes.",
   version: 5,

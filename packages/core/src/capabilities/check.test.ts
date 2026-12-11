@@ -27,6 +27,16 @@ const NONE: Holdings = {
 };
 
 describe('the capability check (ISS-1693)', () => {
+  it('says nothing matched by name when a key is wanted for a thing no held secret names', () => {
+    const held = { ...HELD, secrets: ['dev/orchestrator', 'dev/qa'] };
+    const a = answerOf(PROJECT, 'an API key for Sentry', held, 'master');
+    expect(a.held.map((h) => h.name)).toEqual(['secret://dev/orchestrator', 'secret://dev/qa']);
+    expect(a.say).toContain('nothing found matching it by name');
+    expect(a.say).not.toContain('do not tell anyone it is missing');
+    const named = answerOf(PROJECT, 'the key for orchestrator', held, 'master');
+    expect(named.say).toContain('do not tell anyone it is missing');
+  });
+
   it('names the Forge Box and both test-scope secrets for the master that said it had no browser or login', () => {
     const a = answerOf(
       PROJECT,

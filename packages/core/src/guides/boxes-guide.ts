@@ -9,6 +9,7 @@ export const BOXES_GUIDE: CoreGuide = {
   slug: 'boxes',
   audience: 'agent',
   title: 'Forge Box: use a screen as a person would, where a person can watch',
+  index: { gives: 'a watchable browser, android or desktop', when: 'you build or judge a screen' },
   summary:
     "A screen is proven by being used: its builder opens a box (browser, android or desktop) on its worktree's dev server from the first UI change, and its judge on the running build. Drive it with `forge-runner box act` or forge_box; an agent on the box's device with a Playwright or MCP flow attaches it to the box's browser instead of a private headless one. Screenshot and look after each change, mark each criterion's span so it records its own clip and attaches it to the issue, and close it. Nothing records unless asked. A person may take control: your writes are refused BOX_HELD_BY_PERSON, your reads still answer; wait, read what they did, go on.",
   version: 6,

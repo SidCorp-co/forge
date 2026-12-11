@@ -13,6 +13,10 @@ export const SUGGESTIONS_GUIDE: CoreGuide = {
   slug: 'suggestions',
   audience: 'agent',
   title: 'Suggestions: propose, and let an approver decide',
+  index: {
+    gives: 'what you write instead of a decided edit',
+    when: 'you may not change a requirement or item',
+  },
   summary:
     'What an agent writes instead of changing a requirement, an issue or a feedback item it may not decide: the seven kinds and their targets, the base revision a suggestion is checked against twice, the open-queue cap, who accepts, and what accepting each kind writes.',
   version: 3,

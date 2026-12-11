@@ -16,6 +16,10 @@ export const SCRIPT_SCHEDULES_GUIDE: CoreGuide = {
   slug: 'script-schedules',
   audience: 'agent',
   title: 'Script schedules: business reads that file a confirmed breach',
+  index: {
+    gives: 'scheduled read-only business checks',
+    when: 'you need a check no standard tool does',
+  },
   summary:
     "A script schedule runs a check no standard tool does (a business read) through read-only calls it declares on the forge-ops target, keeps a small state between firings and files deduplicated feedback on a breach seen twice, with no agent session. Production monitoring is the monitoring guide's.",
   version: 4,

@@ -368,6 +368,10 @@ export const WORKFLOW_TEMPLATES_GUIDE: CoreGuide = {
   slug: 'workflow-templates',
   audience: 'agent',
   title: 'Pick a diagram template for a workflow design',
+  index: {
+    gives: 'diagram templates for a design',
+    when: 'you pick a template or a refusal names one',
+  },
   summary:
     'Every workflow-v2 design names a diagram template — operational-flow, service-blueprint, ux-flow, state-machine, integration-sequence, decision-model, data-flow, system-context, a preset of one, or a project template — which fixes its node types, bands, edge kinds, required fields and cross-links. Which to pick, what each holds a design to, and how each refusal is fixed.',
   version: 3,

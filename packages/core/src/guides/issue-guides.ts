@@ -4,6 +4,10 @@ export const WHAT_IS_AN_ISSUE_GUIDE: CoreGuide = {
   slug: 'what-is-an-issue',
   audience: 'agent',
   title: 'What is an issue?',
+  index: {
+    gives: 'what is an issue, where a finding goes',
+    when: 'you would file, close or park an issue',
+  },
   summary:
     'An issue is one verifiable outcome: the four gates it must pass, when the work inside it becomes a separate issue, the places a finding goes (product through Feedback, a standalone technical defect on the debt ledger for Audit, an issue only for priority, handoff or independent tracking), where a note / question goes instead, and how to give a residual an owner.',
   version: 8,
@@ -96,6 +100,7 @@ export const WRITING_AN_ISSUE_GUIDE: CoreGuide = {
   slug: 'writing-an-issue',
   audience: 'agent',
   title: 'Writing an issue',
+  index: { gives: 'how an issue body is written', when: 'you are drafting an issue' },
   summary:
     'One issue, one verifiable outcome; the three shapes an issue body takes and how to tell which one you are writing, the line a technical backlog item opens with, why technical detail is placed rather than deleted, and how to use a mermaid diagram or an attached HTML artifact instead of prose.',
   version: 5,
@@ -165,6 +170,10 @@ export const PIPELINE_AND_ISSUE_LIFECYCLE_GUIDE: CoreGuide = {
   slug: 'pipeline-and-issue-lifecycle',
   audience: 'agent',
   title: 'Pipeline & issue lifecycle',
+  index: {
+    gives: 'the ten statuses and their guards',
+    when: 'you move an issue or read its status',
+  },
   summary:
     "What belongs in a description, the ten statuses an issue moves through and the guard each move carries, the three marks an issue's work earns (met in scope, released, confirmed on the target environment), why a run's progress is its step and not a status, status-last discipline, why a park returns to the status it left, the three kinds of `needs_info`, and who owns which derived fields.",
   version: 20,

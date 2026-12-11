@@ -54,6 +54,7 @@ export const WORKFLOW_DESIGN_GUIDE: CoreGuide = {
   slug: 'workflow-design',
   audience: 'agent',
   title: 'Design a workflow first, build it once it is approved',
+  index: { gives: 'drawing a workflow-v2 design', when: 'a flow does not exist yet' },
   summary:
     'A flow that does not exist yet is drawn as a workflow-v2 design and proposed for its approver; the issues that build it are dispatched whatever the design stands at.',
   version: 10,

@@ -92,6 +92,35 @@ export function heldOf(
   return held;
 }
 
+const STOP = new Set([
+  'a',
+  'an',
+  'the',
+  'my',
+  'our',
+  'this',
+  'that',
+  'some',
+  'any',
+  'to',
+  'use',
+  'get',
+  'need',
+]);
+
+/**
+ * The specific thing a want names after "for/of/to" ("an API key for Sentry" names sentry), minus the
+ * kind words and filler: what no held item's name may match, which the check then says out loud. Empty
+ * where the want names a kind and nothing more.
+ */
+export function namedThingsOf(want: string): string[] {
+  const after = /\b(?:for|of)\s+(.+)$/i.exec(want)?.[1] ?? '';
+  return after
+    .toLowerCase()
+    .split(/[^a-z0-9._-]+/)
+    .filter((w) => w.length > 1 && !STOP.has(w) && !Object.values(WORDS).some((re) => re.test(w)));
+}
+
 /** The answer for `want`, from the holdings read for `projectId`; pure over its inputs. */
 export function answerOf(
   projectId: string,
@@ -107,10 +136,19 @@ export function answerOf(
   // a kind the words did not name is told whole, never guessed away: an agent's sentence is not a schema
   const held = asked.length > 0 ? every.filter((h) => asked.includes(h.kind)) : every;
   const heldNone = asked.filter((k) => !held.some((h) => h.kind === k));
+  // held by kind is not held by name: a want naming a thing no held item's name carries is said as
+  // found by kind only, never as "it is held, do not ask" (ISS-1693, judge: "an API key for Sentry")
+  const things = namedThingsOf(want);
+  const unnamed =
+    held.length > 0 && things.length > 0 && asked.length === 1 && asked[0] === 'key'
+      ? things.filter((w) => !held.some((h) => `${h.name} ${h.what}`.toLowerCase().includes(w)))
+      : [];
   const say =
-    held.length === 0
-      ? `Forge holds nothing of ${asked.join(', ') || 'any kind'} for this project: that is the one case where it is missing, and the owner's to supply; say so in one line.`
-      : `Forge already holds ${held.length} thing${held.length === 1 ? '' : 's'} that answer${held.length === 1 ? 's' : ''} this: use the door named on each, and do not tell anyone it is missing or ask for it.${heldNone.length > 0 ? ` It holds none of ${heldNone.join(', ')}.` : ''}`;
+    unnamed.length > 0 && unnamed.length === things.length
+      ? `Forge holds ${held.length} ${asked.join('/')} item${held.length === 1 ? '' : 's'} for this project, but none is named for ${things.join(' ')}: nothing found matching it by name. Read each door's name before you decide; if none is it, say it is not held and the owner's to supply.`
+      : held.length === 0
+        ? `Forge holds nothing of ${asked.join(', ') || 'any kind'} for this project: that is the one case where it is missing, and the owner's to supply; say so in one line.`
+        : `Forge already holds ${held.length} thing${held.length === 1 ? '' : 's'} that answer${held.length === 1 ? 's' : ''} this: use the door named on each, and do not tell anyone it is missing or ask for it.${heldNone.length > 0 ? ` It holds none of ${heldNone.join(', ')}.` : ''}`;
   return {
     projectId,
     asked: want,

@@ -23,6 +23,7 @@ export const ISSUE_FLOW_GUIDE: CoreGuide = {
   slug: 'issue-flow',
   audience: 'agent',
   title: 'Taking one issue from open to awaiting_release',
+  index: { gives: 'one issue or batch, take to close', when: 'you build and land an issue' },
   summary:
     'The method a run follows for one issue or a batch, every tracker act a REST call: read it whole, take it, write criteria (a plan where the work needs one), build in its own tree, prove it, land, mark the merge, move it to `awaiting_release`, and close it once its criteria are met in scope.',
   version: 25,

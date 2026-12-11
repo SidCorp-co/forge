@@ -12,6 +12,10 @@ export const FAST_DELIVERY_GUIDE: CoreGuide = {
   slug: 'fast-delivery',
   audience: 'agent',
   title: 'Fast delivery: rate the change, leave debt to the cleanup run',
+  index: {
+    gives: 'land-when-green, debt that never waits',
+    when: 'you decide how much to check before landing',
+  },
   summary:
     "Every project delivers fast unless its document says `delivery.fast: false`: a change lands when it builds, deploys healthy and its scoped tests pass; the building run rates the change's impact and records what it leaves unclean as cleanup debt; no landing and no promotion waits on a cleanup report; Audit, the cleanup run in its own window, works the debt and reports what it cleared and what remains.",
   version: 11,

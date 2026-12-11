@@ -8,6 +8,7 @@ export const RELEASE_TAGS_GUIDE: CoreGuide = {
   slug: 'release-tags',
   audience: 'agent',
   title: 'Release tags: how a build reads its release version',
+  index: { gives: 'the v<version> tag on a release', when: 'a build or release reads its version' },
   summary:
     'Forge tags the commit a release names v<version> on the project source host before anything is deployed from it: the promotion merge, or the cut commit. How a project deployed outside Forge reads that version at build time with no redeploy, and what the release says when it could not tag.',
   version: 4,

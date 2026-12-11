@@ -12,6 +12,10 @@ export const QA_GUIDE: CoreGuide = {
   slug: 'qa',
   audience: 'agent',
   title: "Judging an issue's criteria on the running build",
+  index: {
+    gives: 'judging an issue someone else built',
+    when: 'you judge criteria on a running build',
+  },
   summary:
     'The method of a run sent to judge an issue somebody else built: the REST reads for what its verdicts are held to, where to start, the verdict history, how a criterion is exercised and recorded, and which design revision a design issue is judged on.',
   version: 4,

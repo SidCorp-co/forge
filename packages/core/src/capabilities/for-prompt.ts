@@ -11,7 +11,15 @@ import { capabilityIndexText, type IndexedGuide } from './index-text.js';
 export function agentGuides(): IndexedGuide[] {
   return listGuides()
     .filter((g) => g.audience === 'agent')
-    .map((g) => ({ slug: g.slug, summary: g.summary, doors: getGuide(g.slug)?.doors }));
+    .map((g) => {
+      const guide = getGuide(g.slug);
+      if (!guide?.index) {
+        throw new Error(
+          `capabilities: guide ${g.slug} declares no index line (gives, when) in the registry`,
+        );
+      }
+      return { slug: g.slug, gives: guide.index.gives, when: guide.index.when, doors: guide.doors };
+    });
 }
 
 /** What the project holds, or null where the read failed (said in the index, and logged). */

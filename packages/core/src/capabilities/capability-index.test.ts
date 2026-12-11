@@ -5,6 +5,8 @@
 // it leaves out.
 
 import { describe, expect, it } from 'vitest';
+import { getGuide, listGuides } from '../guides/index.js';
+import { INDEX_GIVES_MAX, INDEX_WHEN_MAX } from '../guides/types.js';
 import { agentGuides } from './for-prompt.js';
 import type { Holdings } from './holdings.js';
 import {
@@ -58,7 +60,7 @@ describe('the capability index (ISS-1693)', () => {
     const text = build('master');
     const grown: IndexedGuide[] = [
       ...guides,
-      { slug: 'a-new-capability', summary: 'Something agents can now do.' },
+      { slug: 'a-new-capability', gives: 'a thing', when: 'you need it' },
     ];
     expect(indexGaps(text, grown)).toEqual(['guide a-new-capability']);
   });
@@ -74,12 +76,42 @@ describe('the capability index (ISS-1693)', () => {
     expect(indexGaps(text, regrown)).toEqual(['door POST /api/dispatch/waves of guide dispatch']);
   });
 
+  it('goes red naming a guide whose line states no when, and one cut mid-phrase', () => {
+    const guides = agentGuides();
+    const text = build('master');
+    const noWhen = guides.map((g) => (g.slug === 'qa' ? { ...g, when: '' } : g));
+    expect(indexGaps(text, noWhen)).toEqual(['when of guide qa']);
+    const cut = text.replace(/^(- qa: .*) →/m, '$1… →');
+    expect(indexGaps(cut, guides)).toContain('cut line of guide qa');
+  });
+
+  it('gives every guide a line that says what it gives, when to reach for it and a door, none cut', () => {
+    const text = build('master');
+    const lines = text.split('\n').filter((l) => /^- [a-z0-9-]+: .*; when .* → /.test(l));
+    expect(lines.length).toBe(agentGuides().length);
+    expect(text).not.toContain('…');
+    for (const g of listGuides()) {
+      const index = getGuide(g.slug)?.index;
+      expect(index?.gives.length, `${g.slug} gives`).toBeGreaterThan(0);
+      expect(index?.gives.length, `${g.slug} gives`).toBeLessThanOrEqual(INDEX_GIVES_MAX);
+      expect(index?.when.length, `${g.slug} when`).toBeGreaterThan(0);
+      expect(index?.when.length, `${g.slug} when`).toBeLessThanOrEqual(INDEX_WHEN_MAX);
+    }
+    expect(text).toContain(
+      '- boxes: a watchable browser, android or desktop; when you build or judge a screen → POST projects/:id/boxes (+5)',
+    );
+    expect(text).toContain(
+      '- qa: judging an issue someone else built; when you judge criteria on a running build → read guide',
+    );
+  });
+
   it('is refused by name when the guides outgrow the budget, never cut in silence', () => {
     const many = Array.from({ length: 400 }, (_, i) => ({
       slug: `capability-number-${i}`,
-      summary: 'A thing.',
+      gives: 'A thing.',
+      when: 'you need it',
     }));
-    expect(() => build('master', { guides: many })).toThrow(/over its budget of 4000/);
+    expect(() => build('master', { guides: many })).toThrow(/over its budget of 5000/);
   });
 
   it('says what the project holds by name: the Forge Box, the test account and the stray test secret', () => {

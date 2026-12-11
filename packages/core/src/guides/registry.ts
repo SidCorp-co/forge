@@ -52,6 +52,10 @@ const FORGE_GUIDES: readonly CoreGuide[] = [
     slug: 'project-settings-and-test-credentials',
     audience: 'agent',
     title: 'Project settings & test credentials',
+    index: {
+      gives: 'repo paths, branches, preview URLs, test logins',
+      when: 'you need a setting or a login',
+    },
     summary:
       'Where to fetch repo paths, branches, workspace setup, preview URLs, and test credentials — and why the project config never returns them.',
     version: 5,
@@ -81,6 +85,7 @@ The same shape costs tokens rather than a stall: a stage lands in a checkout who
     slug: 'issue-dependencies',
     audience: 'agent',
     title: 'Issue dependencies',
+    index: { gives: 'blocks edges that gate dispatch', when: 'one issue must wait on another' },
     summary:
       'How blocks edges gate dispatch, which blocker statuses release a dependent, how to set an edge without racing the first dispatch, and why an oversized issue stays one issue, built whole and released once.',
     version: 12,
@@ -107,6 +112,10 @@ It stays one issue. A batch is never smaller than an issue, and one issue is nev
     slug: 'memory-and-knowledge',
     audience: 'agent',
     title: 'Memory & knowledge',
+    index: {
+      gives: 'memory vs knowledge, recall first',
+      when: 'you learn something or start work',
+    },
     summary:
       'The two context tiers (memory and knowledge), recall-first discipline, and the verify-at-recall feedback loop.',
     version: 2,
@@ -134,6 +143,7 @@ Only when it's reusable by a *different* agent on a *different* issue — a conv
     slug: 'google-sheets',
     audience: 'agent',
     title: 'Google Sheets through Forge (read-only)',
+    index: { gives: 'reading a linked Sheet with no key', when: 'a person linked a Google Sheet' },
     summary:
       'How an agent reads a Sheet a person linked without holding a Google key: which sheet a read resolves to, and what each refusal means.',
     version: 1,
@@ -163,6 +173,7 @@ None of these returns an empty success. If you got rows back, they came from Goo
     slug: 'deploy-safety',
     audience: 'agent',
     title: 'Deploy safety',
+    index: { gives: 'confirm-before-deploy rules', when: 'you are about to deploy or poll one' },
     summary:
       'Confirm before an outward-facing deploy, a repeat answered with the deploy already sent, poll status in the foreground, and what a failed deployment means for status.',
     version: 3,
@@ -190,6 +201,7 @@ Verify liveness on the deployed environment before declaring success — a deplo
     slug: 'attachments-and-uploads',
     audience: 'agent',
     title: 'Attachments & uploads',
+    index: { gives: 'multipart upload, reading attachments', when: 'you attach or read a file' },
     summary:
       'Upload the file as multipart, never as base64, and how to read the content of an existing attachment.',
     version: 3,
@@ -205,6 +217,10 @@ Upload the file from disk instead of inlining base64 bytes into a request: a mul
     slug: 'agent-setup',
     audience: 'agent',
     title: 'Start here: the loop, and the guide for your role',
+    index: {
+      gives: 'role starts, the Product to Delivery loop',
+      when: 'you are new to this repo or role',
+    },
     summary:
       'Start here: the Product → Delivery → Release → Audit loop, which guide each role reads first (product owner, BA or project manager; master; builder; judge; auditor; chat assistant), and, in a Forge-managed repo, the recall-first rule, draft vs open and what is worth watching.',
     version: 7,
@@ -286,6 +302,10 @@ naming files and endpoints: those claims go stale and, in practice, outrank live
     slug: 'module-taxonomy-migration',
     audience: 'agent',
     title: 'Migrating a project onto the module taxonomy',
+    index: {
+      gives: 'module labels from an old convention',
+      when: 'a project tags modules by comment',
+    },
     summary:
       'Turn an existing module convention — a projectFact list and `**Module:**` comment tags — into kind=module labels and primary attributions, idempotently, without deleting anything.',
     version: 2,

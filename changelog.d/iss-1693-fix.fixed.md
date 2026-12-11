@@ -1,0 +1,1 @@
+**The capability index gives each guide a whole line: what it gives, when to reach for it, its door.** Nothing is cut mid-phrase, and a key asked for by a name no held secret carries is reported as not found.

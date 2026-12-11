@@ -3,26 +3,24 @@
 // first door it acts through (`guides/registry.ts`), or a thing the project holds (`holdings.ts`): its
 // test accounts by name, its environments and the Forge Box modes its devices serve. The agent that
 // reads no guide still reads this, so it learns a capability exists without already knowing to look.
-// The index has a hard budget, `CAPABILITY_INDEX_MAX_CHARS` (about a thousand tokens): a guide line is
-// shortened to fit, and where even the bare lines overrun the build throws, naming the budget, so the
+// The index has a hard budget, `CAPABILITY_INDEX_MAX_CHARS` (about 1.2k tokens): a guide line is
+// whole (what it gives, when to reach for it, its door), never cut to fit, and where the lines overrun the build throws, naming the budget, so the
 // registry cannot grow past what a prompt can carry in silence.
 
 import type { CapabilityAudience } from '@forge/contracts/capability-check';
 import type { Holdings } from './holdings.js';
 
-/** The most characters the index takes in any prompt: about a thousand tokens. */
-export const CAPABILITY_INDEX_MAX_CHARS = 4000;
-
-/** The fewest characters of a guide's gist worth showing; under it the line is its slug and door. */
-const GIST_MIN = 28;
-const GIST_MAX = 70;
+/** The most characters the index takes in any prompt: about 1.2k tokens. */
+export const CAPABILITY_INDEX_MAX_CHARS = 5000;
 
 /** How many of one kind of holding a line names before it counts the rest. */
 const NAMED_MAX = 4;
 
 export interface IndexedGuide {
   slug: string;
-  summary: string;
+  /** What the capability gives and when to reach for it: `ForgeGuide.index`. */
+  gives: string;
+  when: string;
   doors?: readonly string[] | undefined;
 }
 
@@ -33,26 +31,19 @@ export const CHECK_DOOR = {
   room: () => 'support.holds { thread, want }',
 } as const;
 
-/** The first clause of a summary, cut at a word: what the capability gives. */
-export function gistOf(summary: string, max: number): string {
-  const first = (summary.split(/(?<=\.)\s/)[0] ?? summary)
-    .replace(/[\s.,;:]+$/, '')
-    .replace(/\s+/g, ' ');
-  if (first.length <= max) return first;
-  const cut = first.slice(0, max - 1);
-  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), GIST_MIN)).trimEnd()}…`;
-}
-
 /** A guide's first door as the line shows it: no `/api` prefix, and how many more it has. */
 export function doorOf(door: string): string {
   return door.replace(/^(GET|POST|PUT|PATCH|DELETE) \/api\//, '$1 ');
 }
 
-export function guideLine(guide: IndexedGuide, gist: number): string {
+/** What a line names for a guide with no door of its own: the read door the tail of the index spells out. */
+export const READ_DOOR = 'read guide';
+
+/** `- slug: what it gives; when <when> → door`: whole clauses from the registry, never a cut summary. */
+export function guideLine(guide: IndexedGuide): string {
   const [first, ...more] = guide.doors ?? [];
-  const door = first ? ` → ${doorOf(first)}${more.length > 0 ? ` (+${more.length})` : ''}` : '';
-  const said = gist > 0 ? `: ${gistOf(guide.summary, gist)}` : '';
-  return `- ${guide.slug}${said}${door}`;
+  const door = first ? `${doorOf(first)}${more.length > 0 ? ` (+${more.length})` : ''}` : READ_DOOR;
+  return `- ${guide.slug}: ${guide.gives}; when ${guide.when} → ${door}`;
 }
 
 const named = (names: readonly string[]) =>
@@ -137,19 +128,14 @@ export function capabilityIndexText(input: CapabilityIndexInput): string {
       ];
   const tail = `Guides, one per capability, read with ${input.read('<slug>')}:`;
   const fixed = [head, ...held, tail].join('\n');
-  const room = CAPABILITY_INDEX_MAX_CHARS - fixed.length - 1;
-  const render = (gist: number) => input.guides.map((g) => guideLine(g, gist));
-  const size = (lines: readonly string[]) => lines.reduce((n, l) => n + l.length + 1, 0);
-  for (let gist = GIST_MAX; ; gist -= 6) {
-    const g = gist < GIST_MIN ? 0 : gist;
-    const lines = render(g);
-    if (size(lines) <= room) return [fixed, ...lines].join('\n');
-    if (g === 0) {
-      throw new Error(
-        `capabilities: the index takes ${fixed.length + size(lines)} characters with every guide as a bare line, over its budget of ${CAPABILITY_INDEX_MAX_CHARS} (${input.guides.length} guides): shorten what the project holds or fold guides, never raise the budget unpriced`,
-      );
-    }
+  const lines = input.guides.map(guideLine);
+  const text = [fixed, ...lines].join('\n');
+  if (text.length > CAPABILITY_INDEX_MAX_CHARS) {
+    throw new Error(
+      `capabilities: the index takes ${text.length} characters, over its budget of ${CAPABILITY_INDEX_MAX_CHARS} (${input.guides.length} guides): shorten what the project holds or fold guides, never raise the budget unpriced`,
+    );
   }
+  return text;
 }
 
 /**
@@ -158,13 +144,20 @@ export function capabilityIndexText(input: CapabilityIndexInput): string {
  */
 export function indexGaps(text: string, guides: readonly IndexedGuide[]): string[] {
   const gaps: string[] = [];
+  const lines = text.split('\n');
   for (const g of guides) {
-    if (!text.split('\n').some((l) => l.startsWith(`- ${g.slug}`))) {
+    const line = lines.find((l) => l.startsWith(`- ${g.slug}:`));
+    if (!line) {
       gaps.push(`guide ${g.slug}`);
       continue;
     }
+    if (!g.gives.trim()) gaps.push(`gives of guide ${g.slug}`);
+    if (!g.when.trim() || !line.includes(`; when ${g.when}`)) gaps.push(`when of guide ${g.slug}`);
     const [door] = g.doors ?? [];
-    if (door && !text.includes(doorOf(door))) gaps.push(`door ${door} of guide ${g.slug}`);
+    if (!line.includes(`→ ${door ? doorOf(door) : READ_DOOR}`)) {
+      gaps.push(door ? `door ${door} of guide ${g.slug}` : `read door of guide ${g.slug}`);
+    }
+    if (line.endsWith('…') || line.includes('…')) gaps.push(`cut line of guide ${g.slug}`);
   }
   return gaps;
 }

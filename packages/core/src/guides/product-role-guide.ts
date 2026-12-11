@@ -8,6 +8,7 @@ export const PRODUCT_ROLE_GUIDE: CoreGuide = {
   slug: 'product-role',
   audience: 'agent',
   title: "Working a project's Product: owner, BA, project manager",
+  index: { gives: 'what a product owner reads and acts in', when: 'you work as owner, BA or PM' },
   summary:
     'For a product owner, BA or project manager, person or agent, on MCP or the web: what the Product side works in, the reads that say how a project stands and what waits on you, and why issues are Delivery’s to file and build.',
   version: 3,

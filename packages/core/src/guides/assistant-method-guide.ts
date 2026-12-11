@@ -17,6 +17,7 @@ export const ASSISTANT_METHOD_GUIDE: CoreGuide = {
   slug: ASSISTANT_METHOD_SLUG,
   audience: 'agent',
   title: 'Answering as the assistant',
+  index: { gives: 'how the chat assistant works a request', when: 'you answer a person in chat' },
   summary:
     'How a Forge assistant works a request: investigate with your tools before answering, route a report or a wish to Feedback or a Requirement (never an issue), confirm before writing, and what a reply and a record owe.',
   version: 3,

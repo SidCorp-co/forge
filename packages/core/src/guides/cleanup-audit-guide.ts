@@ -12,6 +12,7 @@ export const CLEANUP_AUDIT_GUIDE: CoreGuide = {
   slug: 'cleanup-audit',
   audience: 'agent',
   title: 'Audit: the cleanup run reads what landed and how it ran',
+  index: { gives: 'the Audit stage over what landed', when: 'you run the cleanup window' },
   summary:
     "The Audit stage, worked by the cleanup run in the project's cleanup window: review the range that landed since the last cleanup report for defects, duplicates, code not reused, patterns that no longer fit, workarounds and leftovers, and read how it ran in real use; merge, reuse and simplify; clear the recorded debt and CI red; record what stays as debt, return what changes the product to Product as Feedback, keep each lesson for retrieval; and report once.",
   version: 3,

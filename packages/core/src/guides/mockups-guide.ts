@@ -10,6 +10,7 @@ export const MOCKUPS_GUIDE: CoreGuide = {
   slug: 'mockups',
   audience: 'agent',
   title: 'Mockups: proposed, tried and discussed on the item they shape',
+  index: { gives: 'mockups MK-n, comments, approval', when: 'a screen is better shown than told' },
   summary:
     'When to propose a mockup (MK-n) instead of describing a screen or building a local file, which item it belongs on, its kinds and limits, how a person tries it, pins comments to it and accepts or returns it in Approvals, how a next revision answers the comments, and how an accepted one is pinned into a requirement baseline, and how one reaches the person who asked for it.',
   version: 2,

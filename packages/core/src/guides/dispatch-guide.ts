@@ -20,6 +20,10 @@ export const DISPATCH_GUIDE: CoreGuide = {
   slug: 'dispatch',
   audience: 'agent',
   title: "Running a wave: a master's dispatch and fold",
+  index: {
+    gives: 'one wave: triage, batch, brief, fold',
+    when: 'you dispatch runs in a master pass',
+  },
   summary:
     "The method a project's master follows for one wave: read the order, triage each candidate, batch by files, give each run its tree and a brief, declare and record each dispatch, and fold what comes back — over REST and `forge-runner`; on a project that runs direct (not strict, fast delivery on), build, land, release and judge a whole batch at once instead.",
   version: 23,

@@ -10,6 +10,10 @@ export const ECOSYSTEM_INBOX_GUIDE: CoreGuide = {
   slug: 'ecosystem-inbox',
   audience: 'agent',
   title: "Working a project's ecosystem inbox",
+  index: {
+    gives: 'channel documents, interface and contract writes',
+    when: 'a channel document or builder run waits',
+  },
   summary:
     'What a channel document or an open builder run owes a master, how the box tells it, and the order to read, reply, submit, map the links this project uses and keep them true, and publish the interface and contract versions this project provides — over REST, with the author taken from the token.',
   version: 11,

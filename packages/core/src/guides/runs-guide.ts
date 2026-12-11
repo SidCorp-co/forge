@@ -8,6 +8,7 @@ export const RUNS_AND_MASTERS_GUIDE: CoreGuide = {
   slug: 'runs-and-masters',
   audience: 'agent',
   title: 'Runs and the project master: standing, holder, waits and stuck',
+  index: { gives: 'how a run reads, queued to stuck', when: 'you ask where a run stands' },
   summary:
     'How core reads where every run stands (queued, claimed, running, waiting on a person or a gate, stuck, done, failed, cancelled, handed back), who holds it and until when, what it waits on, why it reads stuck, and what the project master is doing.',
   version: 1,

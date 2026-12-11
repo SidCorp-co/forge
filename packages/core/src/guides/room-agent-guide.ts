@@ -11,6 +11,7 @@ export const ROOM_AGENT_GUIDE: CoreGuide = {
   slug: 'room-agent',
   audience: 'agent',
   title: 'The room agent: how to work, by situation',
+  index: { gives: 'a room agent acts, by situation', when: 'you answer a person in a room' },
   summary:
     "A room agent's detail by situation: deciding a message, knowing who it answers, answering, consent, where work stands and handing it over.",
   version: 29,
