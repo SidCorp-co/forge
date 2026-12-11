@@ -9,6 +9,17 @@ export const RUNNER_REFUSAL_CODES = [
 export type RunnerRefusalCode = (typeof RUNNER_REFUSAL_CODES)[number];
 
 /**
+ * The model a per-model usage limit names ("You've reached your Fable limit. Switch to another model
+ * to continue." names `Fable`), or null where the text is no such limit. The whole sentence is
+ * required, so an agent response that merely discusses limits does not match.
+ */
+export function limitedModelOf(text: string): string | null {
+	if (!text) return null;
+	const m = /you(?:'ve|\s+have)\s+reached\s+your\s+([A-Za-z][\w.-]*(?:\s[\w.-]+)?)\s+limit\b[^.]*\.\s*switch to another model/i.exec(text);
+	return m?.[1] ?? null;
+}
+
+/**
  * Detect a Claude CLI usage limit. Specific patterns that include the reset
  * phrase avoid false positives from agent responses that merely *discuss*
  * usage limits. Also matches the runner's explicit `[USAGE_LIMIT]` token.
@@ -25,6 +36,8 @@ export function isUsageLimitError(text: string): boolean {
 		return true;
 	}
 	if (new RegExp(`out of extra usage.*${resetsValue}`, "i").test(text)) return true;
+	// A per-model limit: "You've reached your Fable limit. Switch to another model to continue."
+	if (limitedModelOf(text) !== null) return true;
 	// Fallback: short error-only text (not a full agent response) → loose match.
 	if (
 		text.length < 300 &&

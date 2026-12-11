@@ -28,7 +28,7 @@ import { credentialOf, failUndelivered } from './chat-turn-unsent.js';
 import { stripSystemNoise } from './content-filter.js';
 import { agentSessionsPorts } from './ports.js';
 import { refuseSession } from './refusals.js';
-import { ROOM_AGENT_MODEL } from './room-model.js';
+import { pickRoomModel } from './room-model.js';
 import { seedTurn } from './session-events.js';
 import type { AgentSessionPatch } from './session-failure.js';
 import { readSessionModel } from './session-model.js';
@@ -277,7 +277,9 @@ interface TurnPlan {
   claudeSessionId: string | null;
   resumable: boolean;
   /** A tier or `default`, or for a support room's agent the one pinned model id (`room-model.ts`). */
-  model: ReturnType<typeof readSessionModel> | typeof ROOM_AGENT_MODEL;
+  model: ReturnType<typeof readSessionModel> | string;
+  /** A room agent that runs on the second model because the pinned one is limited (ISS-1763). */
+  fellBack: boolean;
   language: ContentLanguageView | null;
   /**
    * A chat door's turn, or an owner-mode channel agent's: the box runs it holding its turn token and
@@ -342,8 +344,9 @@ async function planTurn(args: DispatchChatTurnArgs): Promise<TurnPlan> {
   const resumable = !!claudeSessionId && !migrated && !movedFrom;
   // a support room's agent runs on the one pinned model, whatever the caller or the row asks: with
   // none named the box ran its own default (ISS-1605)
-  const model = keepResident
-    ? ROOM_AGENT_MODEL
+  const roomModel = keepResident ? pickRoomModel(now) : null;
+  const model = roomModel
+    ? roomModel.model
     : args.model === undefined
       ? readSessionModel(session.metadata)
       : (args.model ?? 'default');
@@ -372,6 +375,7 @@ async function planTurn(args: DispatchChatTurnArgs): Promise<TurnPlan> {
     claudeSessionId,
     resumable,
     model,
+    fellBack: roomModel?.fellBack ?? false,
     language,
     confined,
     ungated,
@@ -406,6 +410,8 @@ function sessionPatch(
   if (args.model !== undefined && !plan.keepResident) metadata.model = args.model ?? 'default';
   // the room record reads which model answered from here
   if (plan.keepResident) metadata.answeringModel = plan.model;
+  // visible on the session: the pinned model was limited, so this turn ran on the second one
+  if (plan.keepResident) metadata.answeringModelFellBack = plan.fellBack;
   if (language) {
     metadata[CONTENT_LANGUAGE_KEY] = contentLanguageRecord(language, 'chat', language.revision);
   }

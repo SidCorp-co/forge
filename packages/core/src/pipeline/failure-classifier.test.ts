@@ -42,3 +42,26 @@ describe('a room turn whose forge server dropped mid-session', () => {
     expect(classifyFailure({ error: said }).cause).toBe('agent_forge_disconnected');
   });
 });
+
+// ISS-1763: a model's own usage limit read `unclassified`, so no one was told the rooms were silent.
+describe('a turn that hit its model usage limit', () => {
+  const said = "You've reached your Fable limit. Switch to another model to continue.";
+
+  it('is a provider usage limit naming the model, never unclassified', () => {
+    const out = classifyFailure({ error: said });
+    expect(out.cause).toBe('provider_usage_limit');
+    expect(out.reason).toContain('Fable');
+    expect(out.meta).toMatchObject({ limitedModel: 'Fable' });
+  });
+
+  it('reads the same inside a longer transcript blob and with the "have" wording', () => {
+    const blob = `[turn started]\nYou have reached your Fable limit. Switch to another model to continue.\n[exit 1]`;
+    expect(classifyFailure({ error: blob }).cause).toBe('provider_usage_limit');
+  });
+
+  it('is not triggered by an agent merely discussing limits', () => {
+    expect(classifyFailure({ error: 'we reached your limit of patience' }).cause).not.toBe(
+      'provider_usage_limit',
+    );
+  });
+});

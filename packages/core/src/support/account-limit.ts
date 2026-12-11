@@ -60,7 +60,7 @@ export function limitStartedLine(reset: Date | null): string {
   const when = reset
     ? `The provider printed its reset time: ${reset.toISOString().slice(0, 16)}Z.`
     : 'The provider printed no reset time in its error, so this post omits it.';
-  return `Provider usage limit reached: room assistants on this account cannot answer until it lifts. ${when} Messages to the rooms stay queued and are answered once it lifts. This is told once; no project thread is told it.`;
+  return `Provider usage limit reached: room assistants cannot answer on the limited model until it lifts (a second model answers where it is not limited). ${when} Messages to the rooms stay queued and are answered once it lifts. This is told once; no project thread is told it.`;
 }
 
 /** The line that tells the limit lifted. */

@@ -1,5 +1,5 @@
 import type { FailureCause } from '@forge/contracts/failure-causes';
-import { isSpendLimitError, isUsageLimitError } from '@forge/contracts/runners';
+import { isSpendLimitError, isUsageLimitError, limitedModelOf } from '@forge/contracts/runners';
 import {
   BOX_SATURATION_PATTERNS,
   CC_STARTUP_PATTERNS,
@@ -242,11 +242,13 @@ function classifyKind(
     };
   }
   if (isUsageLimitError(text)) {
+    // a limit on one model names it (ISS-1763), so the failure reads as that model's, not unclassified
+    const limited = limitedModelOf(text);
     return {
       kind: 'transient-cc',
       cause: 'provider_usage_limit',
-      reason: 'usage/session limit → cross-device failover',
-      meta,
+      reason: `usage/session limit${limited ? ` on model ${limited}` : ''} → cross-device failover`,
+      meta: limited ? { ...(meta ?? {}), limitedModel: limited } : meta,
     };
   }
 

@@ -5,6 +5,7 @@ import { logger } from '../lib/logger.js';
 import { classifyFailure, type FailureAction, type FailureKind } from '../pipeline/index.js';
 import { parseUsageLimitReset } from '../runners/index.js';
 import { agentSessionsPorts } from './ports.js';
+import { markRoomModelLimited } from './room-model.js';
 import { extractPromptString } from './turns-helpers.js';
 
 /**
@@ -131,6 +132,14 @@ export async function finalizeScheduleSessionFailure(opts: {
     if (base.source !== 'schedule.run') {
       opts.set.failureDetail = `${failureClassOf(classified.reason)} → no failover (plain chat session)`;
     }
+  }
+
+  // a room session that ended on its model's usage limit: its next turns run on the second model
+  // while this one is limited, and the session records which model was (ISS-1763)
+  const answering = typeof base.answeringModel === 'string' ? base.answeringModel : null;
+  if (classified.cause === 'provider_usage_limit' && base.supportRoom && answering) {
+    markRoomModelLimited(answering, parseUsageLimitReset(text));
+    opts.set.metadata = { ...(opts.set.metadata ?? base), limitedModel: answering };
   }
 
   return {

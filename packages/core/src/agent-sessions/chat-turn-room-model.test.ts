@@ -119,7 +119,8 @@ vi.mock('./turns-helpers.js', () => ({
 }));
 
 const { dispatchChatTurn } = await import('./chat-turn.js');
-const { ROOM_AGENT_MODEL } = await import('./room-model.js');
+const { ROOM_AGENT_MODEL, ROOM_AGENT_FALLBACK_MODEL, markRoomModelLimited, clearRoomModelLimits } =
+  await import('./room-model.js');
 
 let base: Record<string, unknown>;
 
@@ -189,6 +190,20 @@ describe('dispatchChatTurn: a support room agent runs on the pinned model', () =
     await dispatchChatTurn(room({ supportRoom: true, model: 'haiku' }, { model: 'haiku' }));
     expect(frame()?.event).toBe('agent:send');
     expect(frame()?.data.model).toBe(ROOM_AGENT_MODEL);
+  });
+
+  it('a room turn runs on the second model while the pinned one is limited, and the session says so', async () => {
+    markRoomModelLimited(ROOM_AGENT_MODEL, null);
+    try {
+      await dispatchChatTurn(room({ supportRoom: true }));
+      expect(frame()?.data.model).toBe(ROOM_AGENT_FALLBACK_MODEL);
+      expect(metaWritten()).toMatchObject({
+        answeringModel: ROOM_AGENT_FALLBACK_MODEL,
+        answeringModelFellBack: true,
+      });
+    } finally {
+      clearRoomModelLimits();
+    }
   });
 
   it('every other agent keeps its own model: a chat session is not pinned', async () => {
