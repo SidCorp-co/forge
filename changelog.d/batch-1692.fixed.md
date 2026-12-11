@@ -1,1 +1,0 @@
-**A runner whose settings file still holds the old default box root `/tmp/fbx` now keeps Forge Box state in its own data directory.** That written-back default reads as unset; any other root an operator set is honored.

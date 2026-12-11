@@ -1,1 +1,0 @@
-**Agents can check what Forge already holds before saying a resource is missing.** Master and room prompts carry a generated capability index; `POST /api/projects/:id/capabilities/check` and `support.holds` name what is held and its door; asks are counted daily.

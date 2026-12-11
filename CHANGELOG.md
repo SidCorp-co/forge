@@ -9,6 +9,18 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1010] - 2026-12-11
+
+Agents check what Forge holds before asking; box state leaves /tmp
+
+### Added
+
+- **Agents can check what Forge already holds before saying a resource is missing.** Master and room prompts carry a generated capability index; `POST /api/projects/:id/capabilities/check` and `support.holds` name what is held and its door; asks are counted daily.
+
+### Fixed
+
+- **A runner whose settings file still holds the old default box root `/tmp/fbx` now keeps Forge Box state in its own data directory.** That written-back default reads as unset; any other root an operator set is honored.
+
 ## [0.4.0-dev.1009] - 2026-12-11
 
 Beta ports carry comments and files; GitLab 401s named; warm boxes survive reboots
