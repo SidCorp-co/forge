@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1011] - 2026-12-11
+
+Agents see what Forge already holds before asking a person for it
+
+### Fixed
+
+- **The capability index gives each guide a whole line: what it gives, when to reach for it, its door.** Nothing is cut mid-phrase, and a key asked for by a name no held secret carries is reported as not found.
+
 ## [0.4.0-dev.1010] - 2026-12-11
 
 Agents check what Forge holds before asking; box state leaves /tmp
