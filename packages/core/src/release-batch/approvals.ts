@@ -1,10 +1,9 @@
 import { REASON_LINE_MAX } from '@forge/contracts/comments';
 import { gateSays } from '@forge/contracts/gate-profiles';
-import {
-  type ReleaseApprovalView,
-  type ReleaseCarriedCriterion,
-  type ReleaseDraftApprovalView,
-  releaseThroughChangeRequests,
+import type {
+  ReleaseApprovalView,
+  ReleaseCarriedCriterion,
+  ReleaseDraftApprovalView,
 } from '@forge/contracts/releases';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -18,15 +17,10 @@ import { agrees } from '../lib/plural.js';
 import { RefusalError } from '../lib/refusal.js';
 import { notFound } from '../middleware/route-errors.js';
 import { emitEvent } from '../outbox/index.js';
-import {
-  approvalRequired,
-  bindingOf,
-  environmentsOf,
-  gateOf,
-  readReleasePath,
-} from '../project-config/index.js';
+import { approvalRequired, gateOf, readReleasePath } from '../project-config/index.js';
 import { type Carry, parseCarry } from './approval-carry.js';
 import { approvalChecklistRefusals } from './approval-checklist.js';
+import { evidenceEnvironmentOf } from './approval-evidence.js';
 import {
   decideDraftApprovalBy,
   deciderColumns,
@@ -177,11 +171,7 @@ export async function approvalsOfRuns(runIds: readonly string[]): Promise<Releas
   );
 }
 
-/**
- * The environment the evidence was read on, checked against the project: one before production on a
- * project that deploys, and none on one that releases by merging change requests (REQ-63), whose
- * approval rests on each request's head rather than on a deployed reading.
- */
+/** The environment the evidence was read on, checked against the project document (approval-evidence.ts). */
 async function evidenceEnvironment(
   projectId: string,
   name: string | undefined,
@@ -193,37 +183,7 @@ async function evidenceEnvironment(
       `the project document cannot be read as a release path (${read.reason}), so the environment the evidence names cannot be checked`,
     );
   }
-  if (releaseThroughChangeRequests(read.path.document)) {
-    if (name === undefined) return null;
-    throw refuseRelease(
-      'RELEASE_APPROVAL_EVIDENCE_ENVIRONMENT',
-      `evidence names environment ${JSON.stringify(name)}, and this project releases by merging its change requests: nothing is deployed before the merge, so the approval rests on the requests' heads and names no environment. Send the evidence without \`environment\`.`,
-      '/evidence/environment',
-    );
-  }
-  // a promotion release (REQ-63 BC-11) rests on its request's head, judged where work lands
-  const promotion =
-    read.path.production !== null &&
-    bindingOf(read.path.production) === null &&
-    read.path.crossing !== null;
-  if (name === undefined && promotion) return null;
-  if (name === undefined) {
-    throw refuseRelease(
-      'RELEASE_APPROVAL_EVIDENCE_ENVIRONMENT',
-      'evidence names no environment, and approval on this project rests on a reading from an environment before production: name the one it was read on.',
-      '/evidence/environment',
-    );
-  }
-  const envs = environmentsOf(read.path.document);
-  const env = envs.find((e) => e.name === name);
-  const before = envs.filter((e) => e.declaration.tier !== 'production').map((e) => e.name);
-  if (!env || env.declaration.tier === 'production') {
-    throw refuseRelease(
-      'RELEASE_APPROVAL_EVIDENCE_ENVIRONMENT',
-      `evidence names environment ${JSON.stringify(name)}, which ${env ? 'is production itself' : 'the project document does not declare'}; approval rests on a reading from an environment before production (declared: ${before.join(', ') || 'none'})`,
-    );
-  }
-  return name;
+  return evidenceEnvironmentOf(read.path, name);
 }
 
 async function runOf(runId: string) {

@@ -16,6 +16,7 @@ import type { DeploymentTrigger, ProjectDocument } from './schema.js';
 import { readProjectDocument } from './service.js';
 
 export {
+  bindingOf,
   type EnvironmentSite,
   environmentsOf,
   type NamedEnvironment,
@@ -37,10 +38,6 @@ export interface ReleasePath {
 }
 
 type ReleasePathRead = { ok: true; path: ReleasePath } | { ok: false; reason: string };
-
-export function bindingOf(env: NamedEnvironment): string | null {
-  return 'binding' in env.declaration.deployment ? env.declaration.deployment.binding : null;
-}
 
 export function releasePathOf(revision: number, document: ProjectDocument): ReleasePathRead {
   const { defaultBranch, production, target, crossings } = releaseLandingOf(document);

@@ -33,6 +33,10 @@ export interface NamedEnvironment {
   declaration: EnvironmentDeclaration;
 }
 
+export function bindingOf(env: NamedEnvironment): string | null {
+  return 'binding' in env.declaration.deployment ? env.declaration.deployment.binding : null;
+}
+
 export function environmentsOf(document: ProjectDocument): NamedEnvironment[] {
   return Object.entries(document.environments).map(([name, declaration]) => ({
     name,
