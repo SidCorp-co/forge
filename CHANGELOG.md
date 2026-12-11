@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1014] - 2026-12-11
+
+Release approval refusal names the configuration fix when no pre-production environment exists
+
+### Fixed
+
+- **A release approval with no pre-production environment now says how to fix it.** The refusal names the two config fixes: declare a pre-production environment, or turn approval.required off.
+
 ## [0.4.0-dev.1013] - 2026-12-11
 
 A room is told when no model can answer instead of staying silent
