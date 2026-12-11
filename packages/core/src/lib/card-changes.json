@@ -339,6 +339,11 @@
     "on": "2026-11-17",
     "by": "ISS-1251"
   },
+  "POST /api/projects/:id/capabilities/check": {
+    "hash": "34d81b78c5b142b3",
+    "on": "2026-12-11",
+    "by": "ISS-1693"
+  },
   "POST /api/projects/:id/channel/handoffs": {
     "hash": "8260db5deb9fe062",
     "on": "2026-11-18",
@@ -689,11 +694,6 @@
     "on": "2026-11-16",
     "by": "ISS-1251"
   },
-  "POST /api/projects/:projectId/capabilities/check": {
-    "hash": "34d81b78c5b142b3",
-    "on": "2026-12-11",
-    "by": "ISS-1693"
-  },
   "POST /api/projects/:projectId/cleanup-reports": {
     "hash": "6a299cad1862f184",
     "on": "2026-11-17",
@@ -795,9 +795,9 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:projectId/releases/:version/roster-corrections": {
-    "hash": "0dce7e164f66212b",
-    "on": "2026-12-10",
-    "by": "ISS-1726"
+    "hash": "f913a9ddd77634f0",
+    "on": "2026-12-11",
+    "by": "ISS-1693"
   },
   "POST /api/projects/:projectId/releases/:version/roster-judgement": {
     "hash": "ba01510bf474db00",
@@ -1715,7 +1715,7 @@
     "by": "ISS-1251"
   },
   "support.holds": {
-    "hash": "ac6c3b74c29b1099",
+    "hash": "9eda7497800c12f3",
     "on": "2026-12-11",
     "by": "ISS-1693"
   },
@@ -1900,9 +1900,9 @@
     "by": "ISS-1536"
   },
   "support.sheet": {
-    "hash": "f11d3d643a84c28e",
-    "on": "2026-12-04",
-    "by": "ISS-1575"
+    "hash": "2174eb91641b0a59",
+    "on": "2026-12-11",
+    "by": "ISS-1693"
   },
   "support.silent": {
     "hash": "99ae55bcb7b75f9d",

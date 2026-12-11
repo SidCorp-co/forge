@@ -24,6 +24,9 @@ vi.mock('../agreements/index.js', async (actual) => ({
 }));
 const moduleLines = vi.hoisted(() => ({ read: vi.fn() }));
 vi.mock('../labels/index.js', () => ({ moduleMapLines: moduleLines.read }));
+// what the project holds is the capability index's own read (ISS-1693); the unit orientation holds nothing
+const capabilities = vi.hoisted(() => ({ read: vi.fn() }));
+vi.mock('../capabilities/index.js', () => ({ capabilityIndexFor: capabilities.read }));
 vi.mock('../knowledge/index.js', () => ({
   selectAlwaysInjectFromKnowledge: store.read,
   selectLessonEntries: store.lessons,
@@ -65,6 +68,7 @@ const INHERITED = resolveAgreements({
 beforeEach(() => {
   agreements.read.mockResolvedValue(INHERITED);
   moduleLines.read.mockResolvedValue([]);
+  capabilities.read.mockResolvedValue('');
 });
 
 describe("the master's map carries one line per module (ISS-1256)", () => {
@@ -442,6 +446,27 @@ describe('the orientation core serves reads the rules from the knowledge store',
     store.read.mockRejectedValueOnce(new Error('connection refused'));
     const body = await servedCheckoutOrientation('p-1', 'forge');
     expect(body).toBe(checkoutOrientation('p-1', 'forge', { unreadable: 'read' }));
+  });
+});
+
+describe('the capability index in the orientation (ISS-1693)', () => {
+  beforeEach(() => {
+    store.read.mockResolvedValue([DELIVERY]);
+    store.lessons.mockResolvedValue([]);
+    store.guides.mockResolvedValue([]);
+    store.orgGuides.mockResolvedValue([]);
+    store.sources.mockResolvedValue({});
+  });
+
+  it('carries the capability index after the affordances, and is served without it where it cannot be composed (ISS-1693)', async () => {
+    capabilities.read.mockResolvedValue('## What Forge gives you (index)\n- boxes: a screen');
+    const withIndex = await servedCheckoutOrientation('p-1', 'forge');
+    expect(withIndex).toContain('## What Forge gives you (index)\n- boxes: a screen');
+    expect(capabilities.read).toHaveBeenCalledWith('p-1', 'master');
+    capabilities.read.mockRejectedValue(new Error('index over its budget'));
+    const without = await servedCheckoutOrientation('p-1', 'forge');
+    expect(without).not.toContain('What Forge gives you');
+    expect(without).toContain(DELIVERY.text);
   });
 });
 

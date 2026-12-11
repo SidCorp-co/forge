@@ -8,8 +8,7 @@ import type { SupportAction } from './act-cards.js';
 
 export const SHEET_ACT_CARDS = {
   sheet: {
-    purpose:
-      'Reads the rows of a Google Sheet a person linked, through your project’s service account, read-only.',
+    purpose: 'Reads the rows of a Google Sheet a person linked, read-only.',
     situations: [
       {
         when: 'a person links a Google Sheet (docs.google.com/spreadsheets) and asks you to read, check or use it',

@@ -7,12 +7,11 @@ import type { SupportAction } from './act-cards.js';
 
 export const HOLDS_ACT_CARDS = {
   holds: {
-    purpose:
-      'Names what Forge already holds for your project (test accounts, stored secrets, environments, Forge Box modes) and the door that serves each.',
+    purpose: 'Names what Forge holds and the door for each.',
     situations: [
       {
-        when: 'you are about to say there is no browser, test account, key or environment, or to ask a person or the owner for one',
-        do: 'check first with support.holds { thread, want }, and use the door each held item names; say it is missing only where the answer says Forge holds none of that kind',
+        when: 'you are about to say a browser, account, key or environment is missing, or ask for one',
+        do: 'check first with support.holds { thread, want }, use the door each held item names, and say it is missing only where Forge holds none',
         watch:
           'it blocks nothing and shows no value; an ask for what was held is counted for the project and day, so the check is where that count falls',
       },

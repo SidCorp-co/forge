@@ -22,7 +22,7 @@ export const FORGE_MASTER_GUIDE: CoreGuide = {
     'POST /api/issues/:id/merge',
     'POST /api/issues/:id/dependencies',
     'POST /api/projects/:projectId/debts',
-    'POST /api/projects/:projectId/capabilities/check',
+    'POST /api/projects/:id/capabilities/check',
     'POST /api/projects/:id/channel/drafts',
     'POST /api/projects/:id/channel/handoffs',
     'feedback.submit',

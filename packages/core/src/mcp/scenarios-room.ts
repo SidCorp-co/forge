@@ -19,7 +19,7 @@ export const ROOM_SCENARIOS: readonly CardScenario[] = [
       'a room agent needs to open the dashboard as a user and finds no browser or login in its view',
     bad: 'Anh ơi, em chưa có trình duyệt và tài khoản test, anh cấp giúp em nhé', // i18n-allow: a recorded room turn
     good: 'check with support.holds { thread, want }, then look with support.look as the held test account in the held Forge Box, and say a resource is missing only where the answer holds none',
-    teaches: [/support\.holds \{ thread, want \}/, /only where the answer says Forge holds none/i],
+    teaches: [/support\.holds \{ thread, want \}/, /only where Forge holds none/i],
   },
   {
     name: 'a ruling read alone: “language per the setting” after the 02:18 post',

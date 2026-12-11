@@ -134,6 +134,8 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:ask`,
   'the regular expressions a watch matches against what Forge already logs, and the verdicts a release roster is judged with, never a credential (ISS-1638)': words`
     field:json:badPattern field:json:expectedPattern field:json:verdicts`,
+  'what an agent is about to say is missing, in its own words, asked of Forge before it is said; no credential rides in it (ISS-1693)': words`
+    field:json:want`,
   [ROW_KEYS]: words`
     param:bindingId param:fb param:file param:id param:projectId param:provider param:questionId param:slug param:target
     param:templateId param:version query:projectId

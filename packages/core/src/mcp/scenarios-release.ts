@@ -9,6 +9,16 @@ const USE = 'forge door use, 2026-08-19..11-17';
 
 export const RELEASE_SCENARIOS: readonly CardScenario[] = [
   {
+    name: 'an issue the release head held, left off its roster and recorded with no evidence',
+    card: 'POST /api/projects/:projectId/releases/:version/roster-corrections',
+    source: 'ISS-1726: a cut named a roster that left out an issue landed before its head',
+    situation:
+      'A release shipped and an issue landed at or before its head was left off its roster',
+    bad: 'the issue was recorded as shipped with no proof the release head holds it',
+    good: 'record it in one call with why the roster was incomplete and the git evidence the head holds',
+    teaches: [/git evidence the head holds/i],
+  },
+  {
     name: 'issues held at awaiting_release for dev to stop moving: ISS-1638',
     card: 'POST /api/projects/:projectId/releases/:version/roster-judgement',
     source:

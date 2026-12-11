@@ -285,6 +285,9 @@ export const RELEASE_REST_CARDS = {
     redFlag: 'Correcting a roster with no git evidence that the release head holds the issue.',
     family: 'release',
     audience: ['master'],
+    scenarios: [
+      'an issue the release head held, left off its roster and recorded with no evidence',
+    ],
   },
   'POST /api/projects/:projectId/release-batches/:runId/finish': {
     purpose: 'Records that a release run released its roster, naming the commit production serves.',

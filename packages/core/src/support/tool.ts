@@ -2,6 +2,7 @@
 // Each action calls what its REST twin under /api/projects/:id/support/session calls (`acts.ts`), and
 // only the room's own session, under the token its current turn was handed, is admitted.
 
+import { supportHoldsRequestSchema } from '@forge/contracts/capability-check';
 import { ISSUE_STATUSES } from '@forge/contracts/issue-machine';
 import { REFERENCE_KINDS } from '@forge/contracts/references';
 import {
@@ -84,7 +85,6 @@ import {
 } from '@forge/contracts/support-references';
 import { supportRenderRequestSchema } from '@forge/contracts/support-render';
 import { supportAuditRequestSchema } from '@forge/contracts/support-reply-audit';
-import { supportHoldsRequestSchema } from '@forge/contracts/capability-check';
 import { supportSheetRequestSchema } from '@forge/contracts/support-sheet';
 import {
   supportKeepMovingRequestSchema,

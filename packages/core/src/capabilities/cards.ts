@@ -3,7 +3,7 @@
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 
 export const CAPABILITY_REST_CARDS = {
-  'POST /api/projects/:projectId/capabilities/check': {
+  'POST /api/projects/:id/capabilities/check': {
     purpose:
       'Names what Forge already holds for the project (test accounts, stored secrets, environments, Forge Box modes) and the door that serves each.',
     situations: [

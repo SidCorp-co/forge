@@ -14,7 +14,7 @@ const WATCH = 'buy-before-build ruling, ISS-1225 (projects built their own watch
 export const SETUP_SCENARIOS: readonly CardScenario[] = [
   {
     name: 'a master asks the owner for a browser and a test account Forge already held',
-    card: 'POST /api/projects/:projectId/capabilities/check',
+    card: 'POST /api/projects/:id/capabilities/check',
     source:
       'sid-growth master, 2026-12-08: said it had no browser and no live test account, relayed to the owner as asks, while a Forge Box and two test-scope secrets were held (ISS-1693)',
     situation:
