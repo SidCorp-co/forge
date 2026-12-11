@@ -1,0 +1,152 @@
+// The capability check (ISS-1693): an agent about to say a resource is missing, or to ask a person for
+// an account, browser, key or environment, calls it with what it wants and is told what Forge holds for
+// the project and the door that serves it. It is a tool the agent calls and a count, never a refusal:
+// nothing here blocks a post, and a kind Forge holds none of is said as held none, not as an error
+// (`VISION: kernel-hard-policy-soft`; the owner may overrule on ISS-1693, and the safety bars stay).
+// An ask that found what it asked for is counted per project, day and kind (`held-asks.ts`).
+
+import type {
+  CapabilityAudience,
+  CapabilityCheckAnswer,
+  CapabilityHeld,
+  CapabilityKind,
+} from '@forge/contracts/capability-check';
+import { logger } from '../lib/logger.js';
+import { countHeldAsk } from './held-asks.js';
+import { type Holdings, readHoldings } from './holdings.js';
+
+/** What each kind's words look like; a plain reading of the agent's own sentence, reported back as read. */
+const WORDS: Readonly<Record<Exclude<CapabilityKind, 'other'>, RegExp>> = {
+  browser:
+    /\b(browser|chrome|chromium|playwright|headless|screen|screenshot|emulator|android|desktop app|forge box|a box|ui|see the page|open the (page|site|app))\b/i,
+  account:
+    /\b(accounts?|log ?ins?|log in|sign[- ]?in|credentials?|password|username|tester|test user|test account|demo user|live test|session)\b/i,
+  key: /\b(keys?|tokens?|api[- ]?keys?|secrets?|variables?|env var|passphrase)\b/i,
+  environment:
+    /\b(environments?|staging|preview|production|live site|test (site|server|env)|dev server|url|host|endpoint|deployment)\b/i,
+};
+
+/** The kinds a sentence names, in the order of `CAPABILITY_KINDS`; empty where it names none. */
+export function kindsOfWords(want: string): Exclude<CapabilityKind, 'other'>[] {
+  return (['account', 'browser', 'key', 'environment'] as const).filter((k) => WORDS[k].test(want));
+}
+
+/** What Forge holds of each kind, with the door that serves it for the agent that asked. */
+export function heldOf(
+  holdings: Holdings,
+  projectId: string,
+  audience: CapabilityAudience,
+): CapabilityHeld[] {
+  const master = audience === 'master';
+  const held: CapabilityHeld[] = [];
+  for (const a of holdings.accounts) {
+    held.push({
+      kind: 'account',
+      name: `${a.profile}/${a.actor}`,
+      what: `a test account, role ${a.role}${a.environments.length > 0 ? `, signs in on ${a.environments.join(', ')}` : ', on no environment yet: an environment names the profile in its `testing`'}`,
+      door: master
+        ? `forge-runner api 'jobs/self/testing-profiles/${a.profile}/secrets?actor=${a.actor}${a.environments[0] ? `&environment=${a.environments[0]}` : ''}' (a master outside a run reads it by name, recorded), or sign a box in with forge-runner judge-login`
+        : 'support.look { thread, environment, path } signs in as it; a room never holds the value',
+    });
+  }
+  for (const name of holdings.strayTestSecrets) {
+    held.push({
+      kind: 'account',
+      name: `secret://test/${name}`,
+      what: 'a test-scope secret stored for this project that no testing profile names yet',
+      door: master
+        ? `name it as an actor of a testing profile (GET /api/projects/${projectId}/config, then PUT the profile), then read it as an actor`
+        : 'support.ask_master to name it as a testing-profile actor',
+    });
+  }
+  for (const s of holdings.secrets) {
+    held.push({
+      kind: 'key',
+      name: `secret://${s}`,
+      what: 'a stored project secret: held, its value is handed only to what a testing profile or a granted request names',
+      door: master
+        ? `GET /api/projects/${projectId}/secrets lists names; a value is read through the testing profile that names it`
+        : 'a room never holds a value: support.ask_master for what it needs done with it',
+    });
+  }
+  for (const e of holdings.environments) {
+    held.push({
+      kind: 'environment',
+      name: e.name,
+      what: `${e.tier} environment${master && e.url ? ` at ${e.url}` : ''}${e.testing ? `, testing profile ${e.testing}` : ', no testing profile'}`,
+      door: master
+        ? `GET /api/projects/${projectId}/config (the project document's environments)`
+        : 'support.project reads the project document; support.look walks it',
+    });
+  }
+  for (const b of holdings.boxes) {
+    held.push({
+      kind: 'browser',
+      name: `forge-box ${b.mode}`,
+      what: `a Forge Box ${b.mode} a person can watch, served by ${b.devices} bound device${b.devices === 1 ? '' : 's'} (${b.online} online)`,
+      door: master
+        ? `POST /api/projects/${projectId}/boxes { mode: "${b.mode}", issueId, criterion } or forge_box open; guide boxes`
+        : 'support.look { thread, environment, path } opens one on your project',
+    });
+  }
+  return held;
+}
+
+/** The answer for `want`, from the holdings read for `projectId`; pure over its inputs. */
+export function answerOf(
+  projectId: string,
+  want: string,
+  holdings: Holdings,
+  audience: CapabilityAudience,
+  named?: CapabilityKind,
+): Omit<CapabilityCheckAnswer, 'counted'> {
+  const fromWords = kindsOfWords(want);
+  const kinds: CapabilityKind[] = named ? [named] : fromWords.length > 0 ? fromWords : ['other'];
+  const asked = kinds.filter((k) => k !== 'other');
+  const every = heldOf(holdings, projectId, audience);
+  // a kind the words did not name is told whole, never guessed away: an agent's sentence is not a schema
+  const held = asked.length > 0 ? every.filter((h) => asked.includes(h.kind)) : every;
+  const heldNone = asked.filter((k) => !held.some((h) => h.kind === k));
+  const say =
+    held.length === 0
+      ? `Forge holds nothing of ${asked.join(', ') || 'any kind'} for this project: that is the one case where it is missing, and the owner's to supply; say so in one line.`
+      : `Forge already holds ${held.length} thing${held.length === 1 ? '' : 's'} that answer${held.length === 1 ? 's' : ''} this: use the door named on each, and do not tell anyone it is missing or ask for it.${heldNone.length > 0 ? ` It holds none of ${heldNone.join(', ')}.` : ''}`;
+  return {
+    projectId,
+    asked: want,
+    kinds,
+    read: named ? 'named' : 'from-words',
+    held,
+    heldNone,
+    say,
+  };
+}
+
+/**
+ * The check: read what the project holds, answer, and count the ask once per kind it found held. A
+ * count that cannot be written is logged and the answer still goes: the check is the agent's help, and
+ * its count is the audit's.
+ */
+export async function checkHoldings(input: {
+  projectId: string;
+  want: string;
+  kind?: CapabilityKind;
+  audience: CapabilityAudience;
+}): Promise<CapabilityCheckAnswer> {
+  const holdings = await readHoldings(input.projectId);
+  const answer = answerOf(input.projectId, input.want, holdings, input.audience, input.kind);
+  // only a kind the agent named, or the words did, is an ask for it: a sentence that names none is told
+  // everything held and counted as none, so a vague ask never inflates a kind
+  const found = answer.kinds.filter((k) => answer.held.some((h) => h.kind === k));
+  let counted = false;
+  try {
+    for (const kind of found) await countHeldAsk(input.projectId, kind);
+    counted = found.length > 0;
+  } catch (err) {
+    logger.error(
+      { err: (err as Error).message, projectId: input.projectId },
+      'capabilities: an ask for a held resource could not be counted, the answer is given',
+    );
+  }
+  return { ...answer, counted };
+}

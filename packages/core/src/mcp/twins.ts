@@ -59,6 +59,7 @@ const SUPPORT_SESSION_ROUTES = {
   attach_file: 'file-attachments',
   file_text: 'file-texts',
   sheet: 'sheets',
+  holds: 'holds',
   system: 'systems',
   keep_moving: 'keep-moving',
   workflow: 'workflows',

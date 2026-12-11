@@ -12,9 +12,11 @@
 import { createHash } from 'node:crypto';
 import type { SupportRoomConfig } from '@forge/contracts/support';
 import { mergeSessionMetadata } from '../agent-sessions/index.js';
+import { capabilityIndexFor } from '../capabilities/index.js';
 import { type BoundSupportTool, supportApisOf } from '../integrations/support-api/index.js';
 import { moduleMapLines } from '../labels/index.js';
 import { moduleLinesText } from '../lib/door-catalog.js';
+import { reportFailure } from '../lib/error-tracking.js';
 import { briefChannel } from './channel-read.js';
 import type { FollowedCheckout } from './dispatch.js';
 import { answersOfConfig, readersOfConfig, supportConfigOf } from './grants.js';
@@ -67,8 +69,9 @@ export async function briefOf(
   }
   const { tools } = await supportApisOf(room.projectId);
   const config = await supportConfigOf(room);
+  const capabilities = await capabilityIndexOrNone(room.projectId);
   if (room.kind === 'agent') {
-    return agentBriefOf(room, projectName, tools, config, followed, withChannel);
+    return agentBriefOf(room, projectName, tools, config, followed, withChannel, capabilities);
   }
   return supportBrief({
     projectName,
@@ -77,7 +80,22 @@ export async function briefOf(
     config,
     channel: withChannel ? await briefChannel(room) : null,
     modules: moduleLinesText(await moduleMapLines(room.projectId), 'bot'),
+    ...(capabilities ? { capabilities } : {}),
   });
+}
+
+/**
+ * The capability index of a room's brief (ISS-1693), or none where it cannot be composed: a budget
+ * overrun is a Forge defect the index test catches and the error tracker hears, and never costs a room
+ * its brief.
+ */
+async function capabilityIndexOrNone(projectId: string): Promise<string | undefined> {
+  try {
+    return await capabilityIndexFor(projectId, 'room', 3);
+  } catch (err) {
+    reportFailure(err, { tags: { area: 'support-brief', phase: 'capability-index' } });
+    return undefined;
+  }
 }
 
 /** A channel agent's brief (REQ-77): one for every group its session answers, each group's channel record after it. */
@@ -88,6 +106,7 @@ async function agentBriefOf(
   config: SupportRoomConfig | null,
   followed: readonly FollowedCheckout[],
   withChannel: boolean,
+  capabilities: string | undefined,
 ): Promise<string> {
   const rooms = room.sessionId ? await roomsOfSession(room.sessionId) : [room];
   const records = withChannel
@@ -100,6 +119,7 @@ async function agentBriefOf(
     config,
     channel: records.join('\n\n') || null,
     modules: moduleLinesText(await moduleMapLines(room.projectId), 'bot'),
+    ...(capabilities ? { capabilities } : {}),
     opening: agentOpening({
       projectName,
       product: config?.product ?? null,

@@ -84,6 +84,7 @@ import {
 } from '@forge/contracts/support-references';
 import { supportRenderRequestSchema } from '@forge/contracts/support-render';
 import { supportAuditRequestSchema } from '@forge/contracts/support-reply-audit';
+import { supportHoldsRequestSchema } from '@forge/contracts/capability-check';
 import { supportSheetRequestSchema } from '@forge/contracts/support-sheet';
 import {
   supportKeepMovingRequestSchema,
@@ -209,6 +210,7 @@ export const SUPPORT_ACT_REQUESTS = {
   attach_file: supportAttachFileRequestSchema,
   file_text: supportFileTextRequestSchema,
   sheet: supportSheetRequestSchema,
+  holds: supportHoldsRequestSchema,
   system: supportSystemRequestSchema,
   keep_moving: supportKeepMovingRequestSchema,
   workflow: workflowActs.supportWorkflowSchema,
@@ -338,6 +340,8 @@ const inputSchema = z.strictObject({
   ...supportSheetRequestSchema
     .pick({ link: true, spreadsheetId: true, tab: true, range: true, rows: true })
     .partial().shape,
+  // what Forge holds, asked before a resource is said missing (ISS-1693): the words of the lack
+  want: supportHoldsRequestSchema.shape.want.optional(),
   // a diagram, chart or drawing rendered to a picture (ISS-1526): the fields its act takes beside the ones above
   form: supportRenderRequestSchema.shape.form.optional(),
   spec: supportRenderRequestSchema.shape.spec.optional(),

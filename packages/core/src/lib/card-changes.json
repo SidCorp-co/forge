@@ -689,6 +689,11 @@
     "on": "2026-11-16",
     "by": "ISS-1251"
   },
+  "POST /api/projects/:projectId/capabilities/check": {
+    "hash": "34d81b78c5b142b3",
+    "on": "2026-12-11",
+    "by": "ISS-1693"
+  },
   "POST /api/projects/:projectId/cleanup-reports": {
     "hash": "6a299cad1862f184",
     "on": "2026-11-17",
@@ -1708,6 +1713,11 @@
     "hash": "e9f8115d2ff31ab8",
     "on": "2026-11-16",
     "by": "ISS-1251"
+  },
+  "support.holds": {
+    "hash": "ac6c3b74c29b1099",
+    "on": "2026-12-11",
+    "by": "ISS-1693"
   },
   "support.image": {
     "hash": "6eac3f37a666de77",

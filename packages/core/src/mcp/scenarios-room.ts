@@ -11,6 +11,17 @@ const AHS = 'AdminHub-Support';
 
 export const ROOM_SCENARIOS: readonly CardScenario[] = [
   {
+    name: 'a room agent asks the owner for a browser and a login Forge already held',
+    card: 'support.holds',
+    source:
+      'sid-growth, 2026-12-08: the master said it had no browser and no live test account and the room agent relayed both to the owner as asks, while a Forge Box and two test-scope secrets were held (ISS-1693)',
+    situation:
+      'a room agent needs to open the dashboard as a user and finds no browser or login in its view',
+    bad: 'Anh ơi, em chưa có trình duyệt và tài khoản test, anh cấp giúp em nhé', // i18n-allow: a recorded room turn
+    good: 'check with support.holds { thread, want }, then look with support.look as the held test account in the held Forge Box, and say a resource is missing only where the answer holds none',
+    teaches: [/support\.holds \{ thread, want \}/, /only where the answer says Forge holds none/i],
+  },
+  {
     name: 'a ruling read alone: “language per the setting” after the 02:18 post',
     card: 'support.asker',
     source: `${FC}, 16/11 02:21 (ISS-1250)`,

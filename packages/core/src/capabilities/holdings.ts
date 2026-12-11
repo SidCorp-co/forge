@@ -1,0 +1,105 @@
+// What Forge holds for one project that an agent may use without asking a person (ISS-1693): the test
+// accounts its testing profiles name, the test-scope secrets stored beside them, the environments its
+// document declares, and the Forge Box modes its bound devices serve. Read live, never written, and
+// holding no value: a name, a role and a place, so the same read can stand in a prompt.
+
+import { BOX_MODES, type BoxMode } from '@forge/contracts/boxes';
+import { modeReportOf, projectBoxDevices } from '../devices/index.js';
+import {
+  environmentsOf,
+  listSecretNames,
+  listTestingProfiles,
+  readProjectDocument,
+} from '../project-config/index.js';
+
+/** The secret scope a person stores a testing account's credential under. */
+export const TEST_SECRET_SCOPE = 'test';
+
+export interface HeldAccount {
+  /** The testing profile that names it. */
+  profile: string;
+  actor: string;
+  role: string;
+  /** The environments whose `testing` names that profile. */
+  environments: string[];
+}
+
+export interface HeldEnvironment {
+  name: string;
+  tier: string;
+  url: string | null;
+  testing: string | null;
+}
+
+export interface HeldBoxMode {
+  mode: BoxMode;
+  /** Bound devices whose last report says they serve the mode, and how many of them are online. */
+  devices: number;
+  online: number;
+}
+
+export interface Holdings {
+  accounts: HeldAccount[];
+  /** Test-scope secrets by name that no testing profile's actor or service names. */
+  strayTestSecrets: string[];
+  /** Every other stored secret, by `scope/name`: held, never readable here. */
+  secrets: string[];
+  environments: HeldEnvironment[];
+  boxes: HeldBoxMode[];
+}
+
+export const NO_HOLDINGS: Holdings = {
+  accounts: [],
+  strayTestSecrets: [],
+  secrets: [],
+  environments: [],
+  boxes: [],
+};
+
+export async function readHoldings(projectId: string): Promise<Holdings> {
+  const [document, profiles, stored, devices] = await Promise.all([
+    readProjectDocument(projectId),
+    listTestingProfiles(projectId),
+    listSecretNames(projectId),
+    projectBoxDevices(projectId),
+  ]);
+  const environments = document ? environmentsOf(document.document) : [];
+  const accounts: HeldAccount[] = profiles.flatMap((p) =>
+    Object.entries(p.document.actors).map(([actor, a]) => ({
+      profile: p.profileId,
+      actor,
+      role: a.role,
+      environments: environments
+        .filter((e) => e.declaration.testing === p.profileId)
+        .map((e) => e.name),
+    })),
+  );
+  const named = new Set<string>(
+    profiles.flatMap((p) => [
+      ...Object.values(p.document.actors).map((a) => a.credential),
+      ...Object.values(p.document.services).map((s) => s.credential),
+    ]),
+  );
+  const strayTestSecrets: string[] = [];
+  const secrets: string[] = [];
+  for (const s of stored) {
+    if (s.scope === TEST_SECRET_SCOPE) {
+      if (!named.has(s.ref)) strayTestSecrets.push(s.name);
+    } else secrets.push(`${s.scope}/${s.name}`);
+  }
+  return {
+    accounts,
+    strayTestSecrets,
+    secrets,
+    environments: environments.map((e) => ({
+      name: e.name,
+      tier: e.declaration.tier,
+      url: e.declaration.url ?? null,
+      testing: e.declaration.testing ?? null,
+    })),
+    boxes: BOX_MODES.map((mode) => {
+      const serving = devices.filter((d) => modeReportOf(d.health, mode)?.serves === true);
+      return { mode, devices: serving.length, online: serving.filter((d) => d.online).length };
+    }).filter((b) => b.devices > 0),
+  };
+}

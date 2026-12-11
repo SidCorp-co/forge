@@ -13,6 +13,20 @@ const WATCH = 'buy-before-build ruling, ISS-1225 (projects built their own watch
 
 export const SETUP_SCENARIOS: readonly CardScenario[] = [
   {
+    name: 'a master asks the owner for a browser and a test account Forge already held',
+    card: 'POST /api/projects/:projectId/capabilities/check',
+    source:
+      'sid-growth master, 2026-12-08: said it had no browser and no live test account, relayed to the owner as asks, while a Forge Box and two test-scope secrets were held (ISS-1693)',
+    situation:
+      'A master about to walk the product as a user has no browser or login in view and is about to ask the owner for them',
+    bad: 'told the owner there is no browser and no test account and asked for both',
+    good: 'post the check with what it lacks, open the Forge Box and read the test account the answer names, and say it is missing only where the answer holds none',
+    teaches: [
+      /post `\{ want \}` in your own words first/i,
+      /only where the answer says Forge holds none/i,
+    ],
+  },
+  {
     name: 'a screenshot inlined as base64 in a comment body, where the upload takes the file',
     card: 'POST /api/comments/:commentId/attachments',
     source: `the file-upload guide (guides/registry.ts), written because agents inlined base64 screenshots; ${NONE}`,

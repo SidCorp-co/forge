@@ -4600,6 +4600,13 @@
       "when": 1845244800000,
       "tag": "0721_a_beta_copy_is_made_once_per_beta_row",
       "breakpoints": true
+    },
+    {
+      "idx": 722,
+      "version": "7",
+      "when": 1845331200000,
+      "tag": "0722_asks_for_what_forge_held_are_counted_per_day",
+      "breakpoints": true
     }
   ]
 }

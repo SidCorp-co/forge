@@ -56,6 +56,8 @@ export const SHARED_ACTS = new Set<SupportActInput['action']>([
   'file_text',
   // and reads a Google Sheet a person linked, through its project's service account, never asking for rows to be pasted (ISS-1575)
   'sheet',
+  // and asks what Forge holds for its project before it says a resource is missing or asks for one (ISS-1693)
+  'holds',
   // and reads the live state of its project's work, and keeps that work moving (ISS-1516)
   'system',
   'keep_moving',

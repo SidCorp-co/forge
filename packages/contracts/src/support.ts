@@ -1018,6 +1018,8 @@ export const SUPPORT_ACTIONS = [
 	"file_text",
 	// the rows of a Google Sheet a person linked, read-only through the project's service account (ISS-1575)
 	"sheet",
+	// what Forge already holds for the project, asked before a resource is said missing or asked for (ISS-1693)
+	"holds",
 	// the live state of the project's work, read fresh, and the acts that keep it moving (ISS-1516)
 	"system",
 	"keep_moving",

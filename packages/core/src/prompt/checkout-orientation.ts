@@ -1,6 +1,7 @@
 import type { AgreementsView } from '@forge/contracts/agreements';
 import type { ModuleMapLine } from '@forge/contracts/module-map';
 import { agreementsMapText, readAgreements, restatedRules } from '../agreements/index.js';
+import { capabilityIndexFor } from '../capabilities/index.js';
 import {
   type AlwaysInjectFact,
   type LessonEntry,
@@ -53,6 +54,8 @@ export type OrientationRules =
       proposed?: ReadonlyMap<string, readonly string[]>;
       /** The project's module lines, one per business module (ISS-1256), its master's Tier-0 map of them. */
       modules?: readonly ModuleMapLine[];
+      /** The capability index (ISS-1693): what Forge gives a master and what the project holds, read when it was served. */
+      capabilities?: string;
     }
   | { unreadable: 'read' | 'compose' };
 
@@ -134,7 +137,13 @@ server in \`.mcp.json\` carries only what neither covers, and its instructions n
 - **Before you write or tune this project's pipeline skills**, read the \`forge-skills\` MCP prompt.
 
 ${operatingAffordancesText('unreadable' in rules ? undefined : rules.proposed)}
-${modulesBlock(rules)}${projectRules ? `\n${projectRules.trimEnd()}\n` : ''}`;
+${capabilitiesBlock(rules)}${modulesBlock(rules)}${projectRules ? `\n${projectRules.trimEnd()}\n` : ''}`;
+}
+
+/** The capability index, as its own block after the affordances; nothing where it could not be composed. */
+function capabilitiesBlock(rules: OrientationRules): string {
+  if ('unreadable' in rules || !rules.capabilities) return '';
+  return `\n${rules.capabilities}\n`;
 }
 
 /** The module lines, as their own block after the affordances; nothing where the project has none. */
@@ -153,7 +162,7 @@ function modulesBlock(rules: OrientationRules): string {
 export async function servedCheckoutOrientation(projectId: string, slug: string): Promise<string> {
   let rules: OrientationRules;
   try {
-    const [entries, lessons, project, org, sources, agreements, proposed, modules] =
+    const [entries, lessons, project, org, sources, agreements, proposed, modules, capabilities] =
       await Promise.all([
         selectAlwaysInjectFromKnowledge(projectId),
         selectLessonEntries(projectId),
@@ -163,6 +172,7 @@ export async function servedCheckoutOrientation(projectId: string, slug: string)
         readAgreements(projectId, null),
         proposedSituationsOrUnknown(projectId),
         moduleMapLines(projectId),
+        capabilityIndexOrNone(projectId),
       ]);
     rules = {
       entries,
@@ -171,6 +181,7 @@ export async function servedCheckoutOrientation(projectId: string, slug: string)
       agreements,
       ...(proposed ? { proposed } : {}),
       modules,
+      ...(capabilities ? { capabilities } : {}),
     };
   } catch (err) {
     logger.error(
@@ -200,6 +211,25 @@ function composedOrNamedAbsence(projectId: string, slug: string, rules: Orientat
       tags: { area: 'checkout-orientation', phase: 'compose', project_id: projectId },
     });
     return checkoutOrientation(projectId, slug, { unreadable: 'compose' });
+  }
+}
+
+/**
+ * The capability index (ISS-1693), or none where it cannot be composed: its budget is a Forge defect
+ * the index test catches, and it is reported, never allowed to cost the project its rules.
+ */
+async function capabilityIndexOrNone(projectId: string): Promise<string | undefined> {
+  try {
+    return await capabilityIndexFor(projectId, 'master');
+  } catch (err) {
+    logger.error(
+      { err: (err as Error).message, projectId },
+      'checkout orientation: the capability index could not be composed, the orientation is served without it',
+    );
+    reportFailure(err, {
+      tags: { area: 'checkout-orientation', phase: 'capability-index', project_id: projectId },
+    });
+    return undefined;
   }
 }
 

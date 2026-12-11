@@ -23,6 +23,7 @@ import {
 } from './auth/routes.js';
 import { automationRoutes } from './automation/routes.js';
 import { boxRoutes, projectBoxRoutes } from './boxes/routes.js';
+import { capabilityRoutes } from './capabilities/routes.js';
 import { caseRoutes } from './cases/index.js';
 import { cleanupIssueRoutes, cleanupProjectRoutes } from './cleanup/index.js';
 import {
@@ -412,6 +413,7 @@ function mountIssueAndJobRoutes(app: Hono<{ Variables: RequestIdVars }>): void {
   app.route('/api/issues', issuePreviewRoutes);
   app.route('/api/previews', previewRoutes);
   app.route('/api/projects', projectBoxRoutes);
+  app.route('/api/projects', capabilityRoutes);
   app.route('/api/boxes', boxRoutes);
   app.route('/api', caseRoutes);
   app.route('/api/recordings', recordingRoutes);
