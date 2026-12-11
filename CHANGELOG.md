@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1013] - 2026-12-11
+
+A room is told when no model can answer instead of staying silent
+
+### Fixed
+
+- **A room no model can answer hears of it from its own bot.** The bot is handed the usage-limit fact once per message and tells the asker, in its own words, that answering is paused.
+
 ## [0.4.0-dev.1012] - 2026-12-11
 
 Agents see Forge's capability index again; room agents fall back when a model is limited
