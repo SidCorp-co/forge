@@ -17,11 +17,11 @@ import {
   checkoutMovedFrom,
   dispatchChatTurn,
   fencedSessionCredential,
+  noRoomModelAnswers,
   pushProjectNow,
   sessionRowById,
   turnCredentialChatDevice,
 } from '../agent-sessions/index.js';
-import { noRoomModelAnswers } from '../agent-sessions/room-model.js';
 import { db } from '../db/client.js';
 import { forgeReads } from '../integrations/index.js';
 import { resolveSessionRepoPathForDevice } from '../lib/device-pool.js';

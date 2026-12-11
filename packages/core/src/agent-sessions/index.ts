@@ -83,3 +83,4 @@ export {
   setSessionRuntimeState,
   stampSessionMarker,
 } from './writes.js';
+export { noRoomModelAnswers } from './room-model.js';
