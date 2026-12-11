@@ -1,1 +1,1 @@
-**A runner whose settings file still holds the old default box root `/tmp/fbx` now keeps its Forge Box state in its own data directory.** Earlier runners wrote that default back into `config.toml`; it now reads as unset, and any other root an operator set is still honored.
+**A runner whose settings file still holds the old default box root `/tmp/fbx` now keeps Forge Box state in its own data directory.** That written-back default reads as unset; any other root an operator set is honored.
