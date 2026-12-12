@@ -262,6 +262,12 @@ export const decisionOpensSchema = z.strictObject({
 });
 export type DecisionOpens = z.infer<typeof decisionOpensSchema>;
 
+/** The issue an owed row opens: the answered hold waiting on the orchestrator is the issue itself (ISS-1778). */
+export const issueOpensSchema = z.strictObject({
+	kind: z.literal("issue"),
+	key: z.string().min(1).max(200),
+});
+
 const BC_CODE = /^BC-\d+$/;
 
 /**
@@ -474,7 +480,10 @@ export const notDecisionItemSchema = z.strictObject({
 	title: z.string().min(1).max(500),
 	/** The step it waits on, as its standing says it ("check its criteria"); null where none is said. */
 	next: z.string().min(1).max(300).nullable(),
-	opens: decisionOpensSchema.nullable(),
+	/** A row owed beside the decisions may open its issue, which no decision does (ISS-1778). */
+	opens: z.union([decisionOpensSchema, issueOpensSchema]).nullable(),
+	/** What the row needs and who supplies it, where `next` alone does not say (ISS-1778); absent otherwise. */
+	need: z.string().min(1).max(500).nullable().optional(),
 });
 export type NotDecisionItem = z.infer<typeof notDecisionItemSchema>;
 

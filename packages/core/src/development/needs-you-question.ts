@@ -15,6 +15,7 @@ import { composedTitle, type RowTitle, writtenTitle } from './row-title.js';
 interface QuestionRow extends RowTitle {
   entity: NeedsYouEntity;
   key: string;
+  issue?: string;
   standing: Standing;
   touchedAt: string | null;
 }
@@ -75,6 +76,7 @@ export function answeredHoldRowsOf(
     .map((i) => ({
       entity: 'question',
       key: i.key,
+      issue: i.key,
       ...writtenTitle(i.title, i.writtenLang),
       standing: {
         attentionGroup: 'needs_you',

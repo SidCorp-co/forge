@@ -187,7 +187,8 @@ function workOf(w: NotDecisionItem, prefixes: readonly string[]): OrgActivityPer
     key: UUID.test(w.key) ? null : w.key,
     title: oneLine(withoutRecordKeys(w.title, prefixes)),
     since: null,
-    opens: w.opens,
+    // an issue is no product item the activity page opens (ISS-1778)
+    opens: w.opens?.kind === 'issue' ? null : w.opens,
   };
 }
 

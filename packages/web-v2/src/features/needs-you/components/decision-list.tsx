@@ -292,6 +292,11 @@ function OwedWork({ item, why, slug, dense }: { item: NotDecisionItem; why: stri
           {item.title}
         </span>
       )}
+      {item.need ? (
+        <span className="fg-caption w-full text-muted" data-testid="needs-you-owed-need">
+          {item.need}
+        </span>
+      ) : null}
       {item.next && !dense ? <span className="fg-caption text-muted">{item.next}</span> : null}
     </li>
   );

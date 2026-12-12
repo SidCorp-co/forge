@@ -95,6 +95,21 @@ describe("the attention screen's states", () => {
     }
   });
 
+  // ISS-1778: an answered hold waiting on the orchestrator stood as plain text with its need in a hover
+  it("opens an owed hold's issue and shows what it needs without a hover", () => {
+    const need = "Its question was answered, and the answer says it still waits: the orchestrator mints the role. A person supplies what it waits on.";
+    const owed = [{ reason: "work", count: 1, items: [{ key: "ISS-1428", title: "Mint the read-only role", next: "supply what it asks for", opens: { kind: "issue", key: "ISS-1428" }, need }] }];
+    hook.view = { ...empty, needsYou: [{ projectSlug: "forge", projectName: "Forge", total: 0, waiting: 1, decisions: [], owed }], counts: { ...empty.counts, owed: 1 }, owedToYou: 1, total: 1 } as unknown as typeof empty;
+    try {
+      renderWithQuery(<AttentionScreen />);
+      const list = screen.getByTestId("attention-needs-you");
+      expect(within(list).getByRole("link", { name: "Mint the read-only role" }).getAttribute("href")).toContain("/issues/ISS-1428");
+      expect(within(list).getByTestId("needs-you-owed-need").textContent).toBe(need);
+    } finally {
+      hook.view = empty;
+    }
+  });
+
   // REQ-43 r3 BC-14 (owner, 2026-11-10): the inbox opens on its overview above its sections, each
   // kind's count there the count its own section heads (L-57), summing to core's total
   it("opens on its overview band above the sections, each kind counting what its section heads", () => {

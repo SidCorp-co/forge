@@ -13,6 +13,7 @@ import type { OpenPersonQuestion } from '../questions/index.js';
 import type { AttentionRow } from './needs-you.js';
 import { cutDecision, designDecision, releaseDecision } from './needs-you-approve-builders.js';
 import { type Built, feedbackDecision, questionDecision } from './needs-you-decision-builders.js';
+import { leftItem } from './needs-you-decisions.js';
 import { designRowOf } from './needs-you-design.js';
 import { answeredHoldRowsOf } from './needs-you-question.js';
 import { repinDecision } from './needs-you-repin.js';
@@ -327,5 +328,15 @@ describe('an answered hold waiting on the orchestrator is a Needs-you row', () =
         mayWrite: false,
       }),
     ).toEqual([]);
+  });
+
+  it('opens its issue and carries the need and who supplies it as the owed item', () => {
+    const [row] = answeredHoldRowsOf([issue('ISS-1428', 'the orchestrator mints the role')], {
+      mayWrite: true,
+    });
+    const item = leftItem(row as never);
+    expect(item.opens).toEqual({ kind: 'issue', key: 'ISS-1428' });
+    expect(item.need).toContain('the orchestrator mints the role');
+    expect(item.need).toContain('A person supplies');
   });
 });

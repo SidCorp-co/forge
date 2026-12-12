@@ -42,6 +42,8 @@ export interface AttentionRow extends RowTitle {
   touchedAt: string | null;
   /** Whether its item reads stuck and when its act falls due (`StandingTimes`), where its slice says. */
   due?: { stuck: boolean; dueAt: string | null };
+  /** The issue a row is about where it is no product item: an owed row opens it (ISS-1778). */
+  issue?: string;
 }
 
 async function automationOf(projectId: string, userId: string, now: Date) {

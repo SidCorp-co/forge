@@ -311,9 +311,18 @@ const OPENS_KIND: Partial<Record<AttentionRow['entity'], DecisionOpens['kind']>>
 };
 
 /** A row that is not a decision, named in plain words with the step it waits on (REQ-48 r3 BC-17). */
-function leftItem(row: AttentionRow): NotDecisionItem {
+export function leftItem(row: AttentionRow): NotDecisionItem {
   const kind = OPENS_KIND[row.entity];
   const next = row.standing.waitingOn.act.trim();
+  if (row.issue) {
+    return {
+      key: row.key,
+      title: (row.title || row.key).slice(0, 500),
+      next: next ? next.slice(0, 300) : null,
+      opens: { kind: 'issue', key: row.issue },
+      need: row.standing.waitingOn.rule.slice(0, 500),
+    };
+  }
   return {
     key: row.key,
     title: (row.title || row.key).slice(0, 500),
