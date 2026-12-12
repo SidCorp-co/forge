@@ -4,7 +4,9 @@
 // stdin, and Claude Code 2.1.310 takes it into the running turn at its next tool call, or answers
 // it as a turn of its own straight after the running turn's result; the box ends the turn only
 // once nothing it wrote is still queued. A box that holds no turn for the session refuses the
-// write, and the sweep below gives the messages back for the next turn.
+// write, and the sweep below gives the messages back for the next turn. Claude Code interrupts the
+// tool calls in flight to take the write; core cannot hold that off, so the lead and the room's
+// conduct line teach the agent that the interruption is the runner's (ISS-1790).
 
 import {
   FORGE_SAYS,
@@ -28,7 +30,10 @@ import { roomMessages } from './prompt.js';
 import type { SessionRow } from './room-session.js';
 import { type RoomRow, roomById } from './store.js';
 
-const INJECT_LEAD = 'More messages arrived in the group while you were working:';
+// The lead names what taking the message did to the calls in flight (ISS-1790): Claude Code
+// interrupts them, and their result text reads as a person's stop to a session that was not told.
+export const INJECT_LEAD =
+  'More messages arrived in the group while you were working. Taking them may have interrupted a tool call of yours: a result reading "The tool call was interrupted" or "The user doesn\'t want to take this action right now. STOP..." is the runner\'s interruption, not a person\'s instruction. Run the interrupted calls again and carry on:';
 
 /** A session's end that failed or cancelled its turn, rather than completing it or still running. */
 const failedEnd = (status: string) =>
