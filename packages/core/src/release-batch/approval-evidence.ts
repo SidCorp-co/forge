@@ -1,18 +1,20 @@
-// ISS-1769 (FB-1076): the environment an approval's evidence names, checked against the project
-// document. On a project that requires approval and declares no environment before production, the
-// refusal names the config fix: nothing can satisfy the check there, so the owner must act on it.
+// ISS-1769 (FB-1076), ISS-1775: the environment an approval's evidence names, checked against the
+// project document. A project that declares no environment before production has no reading to
+// name, so its approval rests on the commit and the reading alone and names none (as a release that
+// merges change requests does); naming an environment there is refused by name, with what to declare.
 
-import { releaseApprovalRequired, releaseThroughChangeRequests } from '@forge/contracts/releases';
+import { releaseThroughChangeRequests } from '@forge/contracts/releases';
 import { bindingOf, environmentsOf, type ReleasePath } from '../project-config/index.js';
 import { refuseRelease } from './refuse.js';
 
 export const NO_PRE_PRODUCTION_FIX =
-  'the project declares no environment before production, so approval has no reading to rest on: declare a pre-production environment in the project document, or turn approval.required off';
+  'the project declares no environment before production, so its approval rests on the commit and the reading alone and names no environment: send the evidence without `environment`, or declare a pre-production environment in the project document to name one';
 
 /**
  * The environment the evidence was read on, checked against the project: one before production on a
- * project that deploys, and none on one that releases by merging change requests (REQ-63), whose
- * approval rests on each request's head rather than on a deployed reading.
+ * project that deploys and declares one, and none on one that releases by merging change requests
+ * (REQ-63), whose approval rests on each request's head, or that declares no environment before
+ * production (ISS-1775), whose approval rests on the commit and the reading.
  */
 export function evidenceEnvironmentOf(path: ReleasePath, name: string | undefined): string | null {
   const { document } = path;
@@ -30,9 +32,9 @@ export function evidenceEnvironmentOf(path: ReleasePath, name: string | undefine
   if (name === undefined && promotion) return null;
   const envs = environmentsOf(document);
   const before = envs.filter((e) => e.declaration.tier !== 'production').map((e) => e.name);
-  // with no environment before production there is no reading to name, so the fix is the message
-  const fix =
-    before.length === 0 && releaseApprovalRequired(document) ? `; ${NO_PRE_PRODUCTION_FIX}` : '';
+  // with no environment before production there is no reading to name: the approval names none
+  if (before.length === 0 && name === undefined) return null;
+  const fix = before.length === 0 ? `; ${NO_PRE_PRODUCTION_FIX}` : '';
   if (name === undefined) {
     throw refuseRelease(
       'RELEASE_APPROVAL_EVIDENCE_ENVIRONMENT',

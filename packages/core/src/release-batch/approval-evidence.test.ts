@@ -1,6 +1,6 @@
-// ISS-1769 (FB-1076): an approval on a project that requires one and declares no environment before
-// production is refused naming the config fix (declare a pre-production environment, or turn
-// approval.required off). The planted project documents below are the shapes that refusal is about.
+// ISS-1769 (FB-1076), ISS-1775: an approval on a project that declares no environment before
+// production names none and is accepted (it rests on the commit and the reading); naming one there is
+// refused with what to declare. The planted project documents below are the shapes that is about.
 // @direct-test-of packages/core/src/release-batch/approval-evidence.ts
 
 import { releaseApprovalRequired } from '@forge/contracts/releases';
@@ -67,12 +67,9 @@ describe('the approval evidence environment on a project that requires approval'
     expect(releaseApprovalRequired(onlyProduction(true) as never)).toBe(true);
   });
 
-  it('refuses an approval that names no environment, with the config fix', () => {
-    const e = refusalOf(() => evidenceEnvironmentOf(pathOf(onlyProduction(true)), undefined));
-    expect(e.refusals[0]?.code).toBe('RELEASE_APPROVAL_EVIDENCE_ENVIRONMENT');
-    expect(e.refusals[0]?.detail).toContain(NO_PRE_PRODUCTION_FIX);
-    expect(e.refusals[0]?.detail).toContain('declare a pre-production environment');
-    expect(e.refusals[0]?.detail).toContain('turn approval.required off');
+  it('accepts an approval that names no environment, whether or not approval is required', () => {
+    expect(evidenceEnvironmentOf(pathOf(onlyProduction(true)), undefined)).toBeNull();
+    expect(evidenceEnvironmentOf(pathOf(onlyProduction(false)), undefined)).toBeNull();
   });
 
   it('refuses an approval that names production, with the config fix', () => {
@@ -81,11 +78,14 @@ describe('the approval evidence environment on a project that requires approval'
     expect(e.refusals[0]?.detail).toContain('is production itself');
     expect(e.refusals[0]?.detail).toContain('declared: none');
     expect(e.refusals[0]?.detail).toContain(NO_PRE_PRODUCTION_FIX);
+    expect(e.refusals[0]?.detail).toContain('declare a pre-production environment');
   });
 
-  it('names no config fix where approval is not required', () => {
-    const e = refusalOf(() => evidenceEnvironmentOf(pathOf(onlyProduction(false)), undefined));
-    expect(e.refusals[0]?.detail).not.toContain('turn approval.required off');
+  it('refuses an environment the project does not declare, naming what to declare', () => {
+    const e = refusalOf(() => evidenceEnvironmentOf(pathOf(onlyProduction(true)), 'staging'));
+    expect(e.refusals[0]?.code).toBe('RELEASE_APPROVAL_EVIDENCE_ENVIRONMENT');
+    expect(e.refusals[0]?.detail).toContain('does not declare');
+    expect(e.refusals[0]?.detail).toContain('declare a pre-production environment');
   });
 
   it('accepts the declared pre-production environment, without the fix text', () => {
