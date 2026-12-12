@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1023] - 2026-12-12
+
+Merge refusals name the GitHub permission a 403 is missing
+
+### Fixed
+
+- **A merge refused for unreadable branch protection names the missing GitHub permission.** When GitHub answers 403 on a branch's protection, the refusal names the administration read grant and the credential it belongs to.
+
 ## [0.4.0-dev.1022] - 2026-12-12
 
 Room agents answer reliably: interrupted tools, unanswered turns re-asked, health flags silence
