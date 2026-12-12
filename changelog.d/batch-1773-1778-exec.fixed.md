@@ -1,1 +1,0 @@
-**A fresh master session's brief opens on the previous session's urgent work and unread messages.** A project's case list shows cases its master is peer-seated on. A park naming the orchestrator or operator stands in Needs you.

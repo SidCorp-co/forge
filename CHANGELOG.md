@@ -9,6 +9,17 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1016] - 2026-12-12
+
+Critical hotfixes get their own lane; masters keep urgent work across sessions
+
+### Fixed
+
+- **A fresh master session's brief opens on the previous session's urgent work and unread messages.** A project's case list shows cases its master is peer-seated on. A park naming the orchestrator or operator stands in Needs you.
+- **Release approval works on a project that declares no pre-production environment.** It rests on the commit and the reading and names no environment; naming one is refused, saying what to declare.
+- **A critical issue's release is due when it is judged.** It was dated to the next release window; other issues keep the default window.
+- **A critical release hotfix is no longer held behind another release.** A cut naming only critical issues, or one that a release over work production already carries stands in front of, is no longer refused BATCH_IN_FLIGHT.
+
 ## [0.4.0-dev.1015] - 2026-12-11
 
 Room agent reads an issue's description when asked about it by key

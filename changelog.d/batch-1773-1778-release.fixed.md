@@ -1,1 +1,0 @@
-**A critical release hotfix is no longer held behind another release.** A cut naming only critical issues, or one that a release over work production already carries stands in front of, is no longer refused BATCH_IN_FLIGHT.
