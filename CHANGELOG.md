@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1022] - 2026-12-12
+
+Room agents answer reliably: interrupted tools, unanswered turns re-asked, health flags silence
+
+### Fixed
+
+- **A room session left unanswered is asked again, and no longer reads healthy.** A turn ending without settling a message is asked again, then restarted; the room health names TURNS_UNANSWERED; an interrupted tool call is taught as the runner's.
+
 ## [0.4.0-dev.1021] - 2026-12-12
 
 A team-only room agent can read an ecosystem peer's cases and issues
