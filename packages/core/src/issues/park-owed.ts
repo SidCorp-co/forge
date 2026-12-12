@@ -64,10 +64,14 @@ export function issuesNamedBy(text: string, prefixes: readonly string[], ownSeq:
  */
 const NAMES_THE_ORCHESTRATOR = /\b(?:orchestrator|operator)\b/i;
 
+/** True where the words name the orchestrator or the operator: one matcher for a new park and an answered hold. */
+export const namesTheOrchestrator = (text: string | null | undefined): boolean =>
+  NAMES_THE_ORCHESTRATOR.test(text ?? '');
+
 /** Who owes the question a park mints, and why. */
 export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
   if (f.awaitsMerge) return { blockerKind: 'machine', because: 'its own merge mark answers it' };
-  if (NAMES_THE_ORCHESTRATOR.test(f.needs ?? '')) {
+  if (namesTheOrchestrator(f.needs)) {
     return {
       blockerKind: 'human',
       because:

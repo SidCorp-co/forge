@@ -248,12 +248,13 @@ function agentParkTurn(input: IssueStandingInput): Turn | null {
 
 /** A park whose question was answered and that did not move: what it still waits on, never an answer
  *  owed, and never a person's resume (REQ-68: the master resumes it). */
-function answeredParkTurn(answered: Pick<ParkAnsweredView, 'hold' | 'resume'>): Turn {
+function answeredParkTurn(answered: Pick<ParkAnsweredView, 'hold' | 'resume'>, p: People): Turn {
   const w = answeredWait(answered);
   const rule = say('issues.rule.answered', { reason: w.reason, who: w.who });
   if (w.on === 'issue' && w.ref) {
     return { group: 'stuck', waitingOn: wait('issue', named(w.ref), w.act, rule, w.ref) };
   }
+  if (w.on === 'person') return answerTurn(p, say('issues.standing.who.supply'), rule);
   if (w.on === 'run') {
     return { group: 'moving', waitingOn: wait('run', say('issues.standing.who.run'), w.act, rule) };
   }
@@ -289,7 +290,7 @@ function personTurn(input: IssueStandingInput, edgeGroups: EdgeGroups): Turn | n
     };
   }
   if (status === 'needs_info' && !input.owesAnswer && input.answered) {
-    return answeredParkTurn(input.answered);
+    return answeredParkTurn(input.answered, input);
   }
   if (status === 'needs_info') {
     return answerTurn(input, OWED[input.waitingKind ?? ''] ?? ANSWER, say('issues.rule.needsInfo'));

@@ -1,15 +1,17 @@
 // What a `needs_info` park still waits on once its question was answered (ISS-258): read from what
 // the answer said (its hold, ISS-257) and what the answer resume recorded it did. The blocker and
 // the standing both word it from here, so the banner and the list cannot disagree. What is left is
-// never a person's: the master resumes a park (REQ-68).
+// the master's to resume (REQ-68), except a hold whose words name the orchestrator or the operator as
+// who supplies what it waits on (ISS-1778): the master cannot grant that, so it waits on a person.
 
 import type { ParkAnsweredView } from '@forge/contracts/park';
 import { type Said, say, verbatim } from '@forge/contracts/said';
+import { namesTheOrchestrator } from './park-owed.js';
 
 export interface AnsweredWait {
-  /** Whom it waits on, in the standing's vocabulary: never a person, since resuming is the master's
-   *  act (REQ-68), and the person's part is the answer already given. */
-  on: 'run' | 'issue' | 'master';
+  /** Whom it waits on, in the standing's vocabulary: the master resumes (REQ-68), so a person only
+   *  where the hold names the orchestrator or operator as who supplies what it waits on. */
+  on: 'run' | 'issue' | 'master' | 'person';
   /** What is left is a resume where it stopped, rather than a run reading or another question. */
   resumes: boolean;
   /** The blocking issue's key, where it waits on one. */
@@ -36,6 +38,16 @@ export function answeredWait(answered: Pick<ParkAnsweredView, 'hold' | 'resume'>
       act: say('issues.standing.act.waitOn', { key }),
       reason: say('issues.blocker.waitsOnKey', { key, why: hold.reason }),
       who: say('issues.blocker.whoSettles', { key }),
+    };
+  }
+  if (hold && namesTheOrchestrator(hold.reason)) {
+    return {
+      on: 'person',
+      resumes: false,
+      ref: null,
+      act: say('issues.standing.act.resumeOnce', { why: verbatim(clip(hold.reason, 80)) }),
+      reason: say('issues.blocker.stillWaits', { why: hold.reason }),
+      who: say('issues.blocker.whoOrchestratorSupplies'),
     };
   }
   if (hold) {

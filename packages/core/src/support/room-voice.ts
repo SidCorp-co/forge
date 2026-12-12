@@ -79,6 +79,7 @@ export const ROOM_SAID: Partial<Record<SaidKey, string>> = {
   'issues.blocker.whoPaused': 'It resumes when the work is wanted again.',
   'issues.blocker.whoRefused': 'It moves on once what the refusal names is cleared.',
   'issues.blocker.whoResumes': 'It resumes on its own.',
+  'issues.blocker.whoOrchestratorSupplies': 'A person supplies what it waits on.',
   'issues.blocker.whoWaitOver': 'It resumes once that wait is over.',
   'issues.rule.admitted': 'admitted and not withheld: it will be worked on',
   'issues.rule.blockedLanded': 'blocked by {key}, landed but not yet judged and passed',

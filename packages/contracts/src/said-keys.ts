@@ -332,6 +332,9 @@ export const SAID = {
 		en: "{key} settles first; its blocks edge holds this issue until then.",
 		vars: { key: "key" },
 	},
+	"issues.blocker.whoOrchestratorSupplies": {
+		en: "A person supplies what it waits on; it resumes once they have.",
+	},
 	"issues.blocker.whoWaitOver": {
 		en: "The master resumes it once that wait is over.",
 	},
