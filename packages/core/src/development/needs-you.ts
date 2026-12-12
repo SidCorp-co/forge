@@ -21,7 +21,7 @@ import { listIssueStanding } from '../issues/standing-read.js';
 import { listReleases, listReleasesInPlay } from '../release-batch/release-list-read.js';
 import { listRequirementsAs } from '../requirements/read.js';
 import { designRowOf, designSettlerOf, repinRowOf } from './needs-you-design.js';
-import { questionRowsOf } from './needs-you-question.js';
+import { answeredHoldRowsOf, questionRowsOf } from './needs-you-question.js';
 import { designHealthOf, designRepinsOf, observedAttention, timedArea } from './ports.js';
 import { composedTitle, type RowTitle, writtenTitle } from './row-title.js';
 
@@ -189,7 +189,7 @@ async function attentionOf<R extends Pick<ReleaseListResponse, 'releases'>>(
       standing: c,
       touchedAt: c.touchedAt,
     })),
-    questions: detached,
+    questions: [...detached, ...answeredHoldRowsOf(issues.issues, viewer)],
     designs: designRowsOf(health, repins, designSettler),
     automation: [
       ...automation.schedules.map(

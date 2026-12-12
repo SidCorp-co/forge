@@ -2,16 +2,19 @@
 // carries no answer, commit or release name in it (FB-114 and FB-127 quoted their whole answer), and a
 // row left out of the decisions is named by its title with a next step a person reads.
 
+// @direct-test-of packages/core/src/development/needs-you-question.ts
 import { needsYouDecisionSchema } from '@forge/contracts/needs-you-decisions';
 import { verbatim } from '@forge/contracts/said';
 import { waitingOn } from '@forge/contracts/standing';
 import type { WorkflowHealth } from '@forge/contracts/workflow-health';
 import { describe, expect, it } from 'vitest';
+import { deriveIssueStanding } from '../issues/standing.js';
 import type { OpenPersonQuestion } from '../questions/index.js';
 import type { AttentionRow } from './needs-you.js';
 import { cutDecision, designDecision, releaseDecision } from './needs-you-approve-builders.js';
 import { type Built, feedbackDecision, questionDecision } from './needs-you-decision-builders.js';
 import { designRowOf } from './needs-you-design.js';
+import { answeredHoldRowsOf } from './needs-you-question.js';
 import { repinDecision } from './needs-you-repin.js';
 
 const P = '6f0ee160-8432-4b84-98cf-956b6cd65a29';
@@ -246,5 +249,83 @@ describe('a question a run asked on nothing', () => {
       ),
     );
     expect(d.title).toBe('Export drops a column');
+  });
+});
+
+// ISS-1778 (live fail on ISS-1428, ISS-1247): a needs_info hold whose question was answered and whose
+// words name the orchestrator as who mints what it waits on stood on "A resource" and appeared on no list
+// the orchestrator works from. Planted red: with no row read from it, the list below was empty.
+describe('an answered hold waiting on the orchestrator is a Needs-you row', () => {
+  const now = new Date('2026-12-12T10:00:00Z');
+  const standingOf = (reason: string) =>
+    deriveIssueStanding({
+      status: 'needs_info',
+      leftStatus: null,
+      designOnly: false,
+      holdsDependents: false,
+      waitingKind: 'needs_resource',
+      merged: false,
+      mergedSinceReopen: false,
+      step: null,
+      stepStartedAt: null,
+      lease: null,
+      inFlight: false,
+      runLive: false,
+      owesAnswer: false,
+      answered: { hold: { reason, blockedBy: null }, resume: null },
+      blockedBy: [],
+      blocks: [],
+      criteria: { total: 0, met: 0, failing: 0, skipped: 0 },
+      requirement: null,
+      module: null,
+      feedback: [],
+      branch: null,
+      headSha: null,
+      owner: null,
+      touchedAt: now,
+      releaseApproval: false,
+      releaseNoted: true,
+      releaseHold: null,
+      writers: ['Ana'],
+      admins: [],
+      withheld: null,
+      statusSince: now,
+      master: 'serves',
+      judge: 'self',
+      now,
+    } as never);
+  const issue = (key: string, reason: string) =>
+    ({
+      key,
+      title: 'Mint the read-only role',
+      writtenLang: null,
+      status: 'needs_info',
+      updatedAt: '2026-12-12T09:00:00.000Z',
+      standing: standingOf(reason),
+    }) as never;
+
+  it('lists it for a writer, naming what is needed and who supplies it', () => {
+    const rows = answeredHoldRowsOf([issue('ISS-1428', 'the orchestrator mints the role')], {
+      mayWrite: true,
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      entity: 'question',
+      key: 'ISS-1428',
+      standing: { attentionGroup: 'needs_you', waitingOn: { kind: 'you' } },
+    });
+    expect(rows[0]?.standing.waitingOn.rule).toContain('the orchestrator mints the role');
+    expect(rows[0]?.standing.waitingOn.rule).toContain('A person supplies');
+  });
+
+  it('lists none for a hold the master resumes, or for a viewer who may not answer', () => {
+    expect(
+      answeredHoldRowsOf([issue('ISS-9', 'the next release is cut')], { mayWrite: true }),
+    ).toEqual([]);
+    expect(
+      answeredHoldRowsOf([issue('ISS-1428', 'the orchestrator mints the role')], {
+        mayWrite: false,
+      }),
+    ).toEqual([]);
   });
 });

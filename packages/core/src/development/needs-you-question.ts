@@ -5,6 +5,7 @@
  * Only whoever may answer is told it waits on them.
  */
 
+import type { IssueStandingRow } from '@forge/contracts/issue-standing';
 import type { NeedsYouEntity } from '@forge/contracts/needs-you';
 import { say } from '@forge/contracts/said';
 import { type Standing, type WaitingOn, waitingOn } from '@forge/contracts/standing';
@@ -44,4 +45,45 @@ export async function questionRowsOf(
     standing: { attentionGroup: 'needs_you', waitingOn: owedAnswer },
     touchedAt: q.at,
   }));
+}
+
+/**
+ * An answered `needs_info` hold whose words name the orchestrator or operator as who supplies what it
+ * waits on (ISS-1778: ISS-1428, ISS-1247 on forge-dev). Its question is answered, so no open question
+ * puts it in Needs you, and the issue standing is no area's row; the hold would stand on "A resource"
+ * where only the orchestrator, reading Needs you, could see it. Each is a row of its own, keyed by the
+ * issue, naming what is needed (the standing's rule carries the hold's words) and who supplies it.
+ */
+export function answeredHoldRowsOf(
+  issues: readonly Pick<
+    IssueStandingRow,
+    'key' | 'title' | 'writtenLang' | 'status' | 'updatedAt' | 'standing'
+  >[],
+  viewer: { mayWrite: boolean },
+): QuestionRow[] {
+  if (!viewer.mayWrite) return [];
+  return issues
+    .filter((i) => {
+      const w = i.standing.waitingOn;
+      return (
+        i.status === 'needs_info' &&
+        w.kind === 'answer' &&
+        w.says.who.key === 'issues.standing.who.supply' &&
+        w.says.rule.key === 'issues.rule.answered'
+      );
+    })
+    .map((i) => ({
+      entity: 'question',
+      key: i.key,
+      ...writtenTitle(i.title, i.writtenLang),
+      standing: {
+        attentionGroup: 'needs_you',
+        waitingOn: waitingOn('you', {
+          who: say('standing.who.you'),
+          act: say('issues.standing.act.supply'),
+          rule: i.standing.waitingOn.says.rule,
+        }),
+      },
+      touchedAt: i.updatedAt,
+    }));
 }
