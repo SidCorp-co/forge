@@ -74,6 +74,7 @@ caseRoutes.get(
     return c.json({
       states: CASE_STATES,
       cases: await listCases(c.req.valid('param').id, {
+        seated: true,
         ...(states ? { states } : {}),
         ...(waitingOn ? { waitingOn } : {}),
       }),

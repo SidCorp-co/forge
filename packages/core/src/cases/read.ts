@@ -8,7 +8,7 @@ import type {
   CaseSummary,
   CaseView,
 } from '@forge/contracts/cases';
-import { and, asc, desc, eq, gt, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, gt, inArray, or } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import {
   type CaseMessageRow,
@@ -92,17 +92,34 @@ export async function caseView(row: CaseRow, after = 0): Promise<CaseView> {
   };
 }
 
-/** A project's cases, the latest moved first, optionally by state and by the seat they wait on. */
+/**
+ * A project's cases, the latest moved first, optionally by state and by the seat they wait on.
+ * `seated` adds the cases of another project this project holds a peer_master seat on (ISS-1776), the
+ * ones its master may read (`access.ts:caseReader`) but never found, because it lists its own project.
+ */
 export async function listCases(
   projectId: string,
-  filter: { states?: readonly CaseState[]; waitingOn?: CaseRole } = {},
+  filter: { states?: readonly CaseState[]; waitingOn?: CaseRole; seated?: boolean } = {},
 ): Promise<CaseSummary[]> {
+  const own = eq(cases.projectId, projectId);
+  const seatedOn = exists(
+    db
+      .select({ id: caseParticipants.id })
+      .from(caseParticipants)
+      .where(
+        and(
+          eq(caseParticipants.caseId, cases.id),
+          eq(caseParticipants.projectId, projectId),
+          eq(caseParticipants.role, 'peer_master'),
+        ),
+      ),
+  );
   const rows = await db
     .select()
     .from(cases)
     .where(
       and(
-        eq(cases.projectId, projectId),
+        filter.seated ? or(own, seatedOn) : own,
         filter.states?.length ? inArray(cases.state, [...filter.states]) : undefined,
         filter.waitingOn ? eq(cases.waitingOnRole, filter.waitingOn) : undefined,
       ),

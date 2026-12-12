@@ -244,6 +244,7 @@ async function run(actor: CaseActor, i: Input): Promise<unknown> {
       return {
         states: CASE_STATES,
         cases: await listCases(projectId, {
+          seated: true,
           ...(states ? { states } : {}),
           ...(i.waitingOn ? { waitingOn: i.waitingOn } : {}),
         }),
