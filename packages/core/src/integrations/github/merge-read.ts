@@ -74,11 +74,13 @@ export async function readProtection(
   } catch (err) {
     if (err instanceof GitHubPublishError && err.status === 404) return { kind: 'unprotected' };
     const why =
-      err instanceof GitHubPublishError
-        ? `GitHub answered HTTP ${err.status ?? 'nothing'}${err.timedOut ? ' after a timeout' : ''}`
-        : err instanceof Error
-          ? err.message
-          : String(err);
+      err instanceof GitHubPublishError && err.status === 403
+        ? 'GitHub answered HTTP 403: the Forge GitHub App installation lacks administration: read, which branch protection reads need — grant it on the App'
+        : err instanceof GitHubPublishError
+          ? `GitHub answered HTTP ${err.status ?? 'nothing'}${err.timedOut ? ' after a timeout' : ''}`
+          : err instanceof Error
+            ? err.message
+            : String(err);
     return { kind: 'unreadable', why };
   }
 }
