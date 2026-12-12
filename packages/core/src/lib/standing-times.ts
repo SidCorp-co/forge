@@ -54,6 +54,12 @@ export interface TimesFacts {
    * It keeps its group and its wait, falls due by no clock and never reads stuck.
    */
   settled?: boolean;
+  /**
+   * The issue behind the wait is `critical` (ISS-1774): a release act it owes is due when the wait
+   * began, never `STANDING_DUE_WORKING_DAYS.release_cut` working days on, so a hotfix is not dated to
+   * the next window. Other act classes and every other priority keep their default due.
+   */
+  critical?: boolean;
   now: Date;
 }
 
@@ -157,10 +163,13 @@ export function withTimes<G extends StandingGroup>(
   const actClass = actClassOf(turn.waitingOn);
   const own = turn.waitingOn.dueAt ? new Date(turn.waitingOn.dueAt) : null;
   const days = STANDING_DUE_WORKING_DAYS[actClass];
-  const due =
-    resting || f.cleanupOnly
-      ? null
-      : (own ?? (days === null ? null : addWorkingDays(f.since, days)));
+  const defaultDue =
+    f.critical === true && actClass === 'release_cut'
+      ? f.since
+      : days === null
+        ? null
+        : addWorkingDays(f.since, days);
+  const due = resting || f.cleanupOnly ? null : (own ?? defaultDue);
   const stuck = resting ? null : stuckOf(turn, f, due);
   const group = stuck && turn.group !== 'needs_you' ? 'stuck' : turn.group;
   const times = {

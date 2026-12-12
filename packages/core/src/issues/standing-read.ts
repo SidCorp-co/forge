@@ -203,6 +203,7 @@ function standingInputOf(r: IssueRowRaw, f: Facts): IssueStandingInput {
     touchedAt: latest(r.updated_at, r.ws_updated_at, r.last_activity),
     releaseApproval: f.releaseApproval,
     releaseNoted: r.release_noted,
+    critical: r.priority === 'critical',
     releaseHold: f.releaseHolds.get(r.id) ?? null,
     owedMark: r.owed_mark,
     writers: f.writers,

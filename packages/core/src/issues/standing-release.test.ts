@@ -206,3 +206,28 @@ describe('an issue at the gate a criterion of which is no longer met', () => {
     expect(s.times.stuck?.code).toBe('overdue');
   });
 });
+
+describe('a critical issue at the release gate is due when its wait began (ISS-1774)', () => {
+  const since = new Date('2026-12-12T06:47:00Z');
+  const at = (over: Partial<IssueStandingInput>) =>
+    derive(atGate({ statusSince: since, now: since, releaseApproval: true, ...over }));
+
+  it('dates a release a critical issue owes to when the wait began, never working days on', () => {
+    const s = at({ critical: true });
+    expect(s.times.actClass).toBe('release_cut');
+    expect(s.times.dueAt).toBe(since.toISOString());
+  });
+
+  it('keeps the default window due for a non-critical issue', () => {
+    const s = at({});
+    expect(s.times.actClass).toBe('release_cut');
+    expect(new Date(s.times.dueAt as string).getTime()).toBeGreaterThan(since.getTime());
+    expect(s.times.dueAt?.slice(0, 10)).toBe('2026-12-15');
+  });
+
+  it('leaves another act class on its default for a critical issue', () => {
+    const s = at({ critical: true, status: 'in_progress', merged: false });
+    expect(s.times.actClass).not.toBe('release_cut');
+    expect(s.times.dueAt).not.toBe(since.toISOString());
+  });
+});

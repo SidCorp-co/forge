@@ -110,6 +110,8 @@ export interface IssueStandingInput {
   releaseApproval: boolean;
   /** It carries a release note; at the gate, one without is refused `RELEASE_RECORD_MISSING`. */
   releaseNoted: boolean;
+  /** Its priority is `critical`: a release it owes falls due when the wait began (ISS-1774). */
+  critical?: boolean;
   /** A merged change request delivering it that no merged mark records (ISS-774), else null. */
   owedMark?: { number: number; commit: string } | null;
   /** The automatic release's standing hold on it (`release-batch/hold.ts:releaseHoldsOf`), else null. */
@@ -471,7 +473,12 @@ export function deriveIssueStanding(
   const { waitingOn } = turn;
   const { group, times } = withTimes(
     turn,
-    { since: sinceOf(input), master: input.master, now: input.now },
+    {
+      since: sinceOf(input),
+      master: input.master,
+      now: input.now,
+      ...(input.critical === true ? { critical: true } : {}),
+    },
     'queued',
   );
   const ref = (e: StandingEdge): IssueEdgeRef => ({
