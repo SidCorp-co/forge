@@ -74,8 +74,7 @@ export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
   if (namesTheOrchestrator(f.needs)) {
     return {
       blockerKind: 'human',
-      because:
-        'it names the orchestrator as who supplies it, which the project master cannot grant: it stands in Needs you for the orchestrator',
+      because: 'the orchestrator supplies it, so it stands in Needs you',
     };
   }
   if (f.waitingKind === 'needs_resource') {
