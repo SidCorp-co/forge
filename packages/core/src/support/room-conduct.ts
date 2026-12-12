@@ -73,7 +73,6 @@ export const FORGE_TOOLS_DEAD =
  */
 export const INTERRUPT_IS_THE_RUNNERS =
   '- When a tool result says "The tool call was interrupted" or "The user doesn\'t want to take this action right now. STOP...": the runner interrupted your call to hand you a new message, and no person said it; read the message, run the call again, carry on.';
-('- When a tool result says "The tool call was interrupted" or "The user doesn\'t want to take this action right now. STOP what you are doing and wait for the user": that is the runner interrupting your call to hand you a new message, never a person telling you to stop; no one in the room said it. Read the new message, run the interrupted calls again, and carry on answering. Only a message from a person in the room that tells you to stop is a stop.');
 
 /** The conduct lines every room agent's brief carries: its acts' map lines, and where a link points. */
 export function roomConductLines(web: string = webBaseUrl() ?? ''): string[] {
