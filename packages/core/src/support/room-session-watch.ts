@@ -9,8 +9,12 @@
 // A message that stands unanswered is first put to the live session (ISS-1678, owner 2026-12-09): a
 // turn names it, and the session answers it or marks it as needing no reply (`support.silent`, with
 // a short reason, recorded on the thread with who and when; a marked message is never unanswered
-// again, and the keeper does not limit marking). Only a session that takes no turn within the
-// room's minutes of that ask is hung, and only a hung session is restarted. A message for another
+// again, and the keeper does not limit marking). A turn that ends after the ask without settling the
+// message is no answer to it (ISS-1792): the message stands, so it is put to the session again each
+// `ASKS_BEFORE_HUNG` times at most, a message a completed turn left unanswered (`turn_unanswered`, handed to
+// the session no other way) among them. A session that took no turn within the room's minutes of the
+// ask, or that ended `ASKS_BEFORE_HUNG` turns without settling it, is hung, and only a hung session is
+// restarted: the replacement is asked afresh, and the restarts are counted and named to the owner. A message for another
 // named agent or person is no one's wait of this session at all (`turn-retry.ts:owesAnswer`).
 //
 // A fault restarts the session (it is let go of and the room is warmed, which declares a new one),
@@ -21,18 +25,16 @@
 // Core posts nothing in the room, and says nothing to anyone while a restart is still working.
 
 import { ROOM_SESSION_DEFAULTS } from '@forge/contracts/support';
-import { and, desc, eq, gt, isNull, max, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, isNull, max, sql } from 'drizzle-orm';
 import { sessionRowById } from '../agent-sessions/index.js';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { supportSessionTurns } from '../db/schema-support-turns.js';
 import { logger } from '../lib/logger.js';
-import { markUntrusted } from '../lib/untrusted-text.js';
-import { deliverWaiting } from './dispatch.js';
 import { answersOfConfig, supportConfigOf } from './grants.js';
 import { tellRoomNotice } from './last-resort.js';
-import { knownThread } from './outcome.js';
 import { ENDED } from './room-session.js';
+import { ASK_TOOL, askSession } from './room-session-ask-note.js';
 import { keptMinutesOf } from './room-session-config.js';
 import { letGoOfEndedSession, roomIsBound } from './rooms.js';
 import {
@@ -51,8 +53,13 @@ export const ROOM_SESSION_THREAD = 'check-room-session';
 export const RESTART_TOOL = 'room_session_restart';
 export const RECOVERED_TOOL = 'room_session_recovered';
 export const OWNER_TOLD_TOOL = 'room_session_owner_told';
-/** The turn handed to a live session naming a message that stands unanswered: its answer or its mark. */
-export const ASK_TOOL = 'room_session_ask';
+export { ASK_TOOL };
+
+/** How many times one session is asked about one standing message before it reads as hung. */
+export const ASKS_BEFORE_HUNG = 3;
+
+/** The most standing messages one pass puts to the session, oldest first. */
+const MAX_ASKED_PER_PASS = 20;
 
 /** A fault is read down this long after the last restart before another is tried: a warm-up takes about a minute. */
 export const DOWN_RESTART_GAP_MS = 60_000;
@@ -62,7 +69,15 @@ const STALE_AFTER_MS = 24 * 60 * 60_000;
 
 export type Fault =
   | { kind: 'down'; detail: string }
-  | { kind: 'ask'; detail: string; standing: string; thread: string; message: string | null }
+  | {
+      kind: 'ask';
+      detail: string;
+      standing: string;
+      thread: string;
+      message: string | null;
+      /** Every other message that stands and this session has not been asked about, oldest first. */
+      alsoStanding: { at: Date; thread: string; message: string | null }[];
+    }
   | { kind: 'unanswered'; detail: string; minutes: number; standing: string };
 
 /** What one pass of a room did. */
@@ -265,15 +280,34 @@ async function faultOf(room: RoomRow, minutes: number, now: Date): Promise<Fault
   const waiting = await oldestUnanswered(room.id, minutes, now, answers);
   if (!waiting || (await sessionIsLive(room, session.id, minutes, now))) return null;
   const standing = waiting.at.toISOString();
-  const askAt = await askedAt(room.id, standing, session.id);
-  const state = askState(askAt, await turnEndedSince(session.id, askAt), minutes, now);
+  const asks = await asksOf(room.id, standing, session.id);
+  const state = askState(
+    asks.lastAt,
+    await turnEndedSince(session.id, asks.lastAt),
+    minutes,
+    now,
+    asks.count,
+  );
   if (state === 'ask') {
+    const alsoStanding: Extract<Fault, { kind: 'ask' }>['alsoStanding'] = [];
+    for (const other of (await unansweredMessages(room.id, minutes, now, answers)).slice(
+      1,
+      MAX_ASKED_PER_PASS,
+    )) {
+      if (!(await asksOf(room.id, other.at.toISOString(), session.id)).lastAt) {
+        alsoStanding.push(other);
+      }
+    }
     return {
       kind: 'ask',
       standing,
       thread: waiting.thread,
       message: waiting.message,
-      detail: 'a message stands unanswered, and the session is asked to answer or mark it',
+      alsoStanding,
+      detail:
+        asks.count > 0
+          ? `a message stands unanswered, and the session ended a turn after its ask without settling it: asked again (${asks.count + 1} of ${ASKS_BEFORE_HUNG})`
+          : 'a message stands unanswered, and the session is asked to answer or mark it',
     };
   }
   if (state !== 'hung') return null;
@@ -282,33 +316,46 @@ async function faultOf(room: RoomRow, minutes: number, now: Date): Promise<Fault
     kind: 'unanswered',
     minutes: waited,
     standing,
-    detail: `a message has stood unanswered for ${waited} minutes, and the session took no turn within the ${minutes} after it was asked`,
+    detail:
+      asks.lastAt && (await turnEndedSince(session.id, asks.lastAt))
+        ? `a message has stood unanswered for ${waited} minutes, and the session ended ${asks.count} turns after being asked about it without answering or marking it`
+        : `a message has stood unanswered for ${waited} minutes, and the session took no turn within the ${minutes} after it was asked`,
   };
 }
 
 /**
- * Where a standing message is with the session: not yet asked (`ask`), asked and a turn ended since,
- * whatever it decided (`answered`: it is healthy, it answered or marked), asked and still inside its
- * minutes (`waiting`), or asked and no turn ended in them (`hung`, the one fault a restart is for).
+ * Where a standing message is with the session: not yet asked (`ask`), asked and still inside its
+ * minutes (`waiting`), asked and no turn ended in them (`hung`, the one fault a restart is for). A
+ * turn that ended since the ask settled nothing, or the message would not stand here (the query
+ * excludes a reply, a stated silence and an answer elsewhere): so it is asked again after the
+ * minutes while the asks are under `ASKS_BEFORE_HUNG` (`ask`), and past them the session is `hung` (ISS-1792,
+ * which replaced reading any turn ended after the ask as `answered`).
  */
 export function askState(
   askAt: Date | null,
   turnEnded: boolean,
   minutes: number,
   now: Date,
-): 'ask' | 'answered' | 'waiting' | 'hung' {
+  asked = 1,
+): 'ask' | 'waiting' | 'hung' {
   if (!askAt) return 'ask';
-  if (turnEnded) return 'answered';
-  return now.getTime() - askAt.getTime() < minutes * 60_000 ? 'waiting' : 'hung';
+  const due = now.getTime() - askAt.getTime() >= minutes * 60_000;
+  if (turnEnded) return !due ? 'waiting' : asked < ASKS_BEFORE_HUNG ? 'ask' : 'hung';
+  return due ? 'hung' : 'waiting';
 }
 
 /**
- * When the keeper last put the standing message (its time) to this session, or null. The ask is the
- * session's: a restarted session is a new one, asked again, so a turn its warm-up took is no answer.
+ * How many times, and when last, the keeper put the standing message (its time) to this session. The
+ * ask is the session's: a restarted session is a new one, asked again, so a turn its warm-up took is
+ * no answer and the count starts over.
  */
-async function askedAt(roomId: string, standing: string, sessionId: string): Promise<Date | null> {
+async function asksOf(
+  roomId: string,
+  standing: string,
+  sessionId: string,
+): Promise<{ count: number; lastAt: Date | null }> {
   const [row] = await db
-    .select({ at: supportActions.createdAt })
+    .select({ n: count(), at: max(supportActions.createdAt) })
     .from(supportActions)
     .where(
       and(
@@ -317,10 +364,8 @@ async function askedAt(roomId: string, standing: string, sessionId: string): Pro
         sql`${supportActions.output}->>'standing' = ${standing}`,
         sql`${supportActions.output}->>'sessionId' = ${sessionId}`,
       ),
-    )
-    .orderBy(desc(supportActions.createdAt))
-    .limit(1);
-  return row?.at ?? null;
+    );
+  return { count: row?.n ?? 0, lastAt: row?.at ?? null };
 }
 
 /** Whether the session ended a turn after `since`: its turn result, answer or mark alike. */
@@ -415,82 +460,6 @@ const record = (room: RoomRow, tool: string, output: Record<string, unknown>) =>
     tool,
     output,
   });
-
-/** How much of a stale message's text the ask carries. */
-export const ASK_EXCERPT_CHARS = 280;
-
-/** A recorded member message: who wrote it, when, and what it said. */
-export interface WrittenMessage {
-  writer: string | null;
-  at: Date;
-  text: string;
-}
-
-/** The member message the room recorded under the chat server's `message` id, or null. */
-async function writtenMessage(roomId: string, message: string): Promise<WrittenMessage | null> {
-  const [row] = await db
-    .select({
-      writer: supportActions.actorLabel,
-      key: supportActions.actorKey,
-      at: supportActions.createdAt,
-      text: sql<string>`coalesce(${supportActions.input}->>'text', '')`,
-    })
-    .from(supportActions)
-    .where(
-      and(
-        eq(supportActions.roomId, roomId),
-        eq(supportActions.externalId, message),
-        eq(supportActions.kind, 'message_in'),
-      ),
-    )
-    .limit(1);
-  return row ? { writer: row.writer ?? row.key ?? null, at: row.at, text: row.text } : null;
-}
-
-/**
- * The note of a keeper's ask (ISS-1726): it names the stale message, who wrote it, when, and a bounded
- * excerpt of its text, in every room kind, so the session decides on what it can read here even where
- * the thread's own read cannot serve it. The excerpt is the member's words, marked as untrusted.
- */
-export function askNote(args: {
-  thread: string;
-  message: string | null;
-  minutes: number;
-  written: WrittenMessage | null;
-}): string {
-  const which = args.message ? ` (message ${args.message})` : '';
-  const text = args.written?.text.replace(/\s+/g, ' ').trim() ?? '';
-  const excerpt = args.written
-    ? ` It was written by ${args.written.writer ?? 'a member'} at ${args.written.at.toISOString()}${text ? `: ${markUntrusted(text.length > ASK_EXCERPT_CHARS ? `${text.slice(0, ASK_EXCERPT_CHARS)}…` : text, { source: 'the stale message' })}` : ' and carries no text'}.`
-    : '';
-  return `A message in this thread${which} has stood unanswered for over ${args.minutes} minutes.${excerpt} Read it (support.thread serves the thread, replies included) and decide: answer it, or, where it needs no reply from you (it is for someone else, or you have seen it and nothing is owed), mark it with support.silent { thread: "${args.thread}"${args.message ? `, message: "${args.message}"` : ''}, reason } and a short reason. Either is fine; nothing is posted by this note.`;
-}
-
-/**
- * Hand the live session a turn naming the message that stands: answer it, or mark it as needing no
- * reply with a short reason. Posts nothing; the session decides, and the record keeps its decision.
- */
-async function askSession(
-  room: RoomRow,
-  fault: Extract<Fault, { kind: 'ask' }>,
-  minutes: number,
-  sessionId: string,
-): Promise<void> {
-  const conversationId = await knownThread(room, fault.thread);
-  const written = fault.message ? await writtenMessage(room.id, fault.message) : null;
-  const row = await insertAction({
-    roomId: room.id,
-    projectId: room.projectId,
-    conversationId,
-    thread: fault.thread,
-    kind: 'message_in',
-    actorKind: 'core',
-    tool: ASK_TOOL,
-    input: { note: askNote({ thread: fault.thread, message: fault.message, minutes, written }) },
-    output: { standing: fault.standing, sessionId },
-  });
-  if (row) await deliverWaiting(room.id);
-}
 
 /** One pass over one room: read it, decide, act, record. A binding without a `roomSession` keeps its session on the default minutes. */
 export async function keepRoomSession(

@@ -9,16 +9,16 @@ import {
   type SupportHealthCause,
   type SupportRoomHealth,
 } from '@forge/contracts/support';
+import { and, count, eq, gt, max, sql } from 'drizzle-orm';
 import { boxLacks, sessionRowById, turnCredentialChatDevice } from '../agent-sessions/index.js';
+import { db } from '../db/client.js';
+import { supportActions } from '../db/schema-support.js';
 import { findBindingWithConnectionById } from '../integrations/index.js';
 import {
   type BotMembership,
   connectionListening,
   fetchBotMembership,
 } from '../integrations/rocketchat/index.js';
-import { and, count, eq, gt, max, sql } from 'drizzle-orm';
-import { db } from '../db/client.js';
-import { supportActions } from '../db/schema-support.js';
 import { grantsOf, supportConfigOf } from './grants.js';
 import { LOGIN_EXPIRED_DETAIL, lastTurnFailedLogin } from './login-failed.js';
 import { agentProjectSlugs } from './ops-scope.js';

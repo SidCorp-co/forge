@@ -295,10 +295,12 @@ export function isMasterAnswer(m: Pick<ActionRow, 'actorKind' | 'input'>): boole
  * A turn that completed and left messages it was handed with nothing said for them (ISS-1007, ISS-764
  * a): a turn that exits in a second, or one declared done while its process still worked, read as
  * answered before, so the person waited with no failure recorded. Each such message is recorded on
- * its thread as unanswered, by name, and is NOT handed to the session again (ISS-1717, owner
- * 2026-12-09: do not force the session): the keeper (`room-session-watch.ts`) puts it to the session
- * once it has stood past the room's minutes, as a turn asking it to answer or mark it as needing no
- * reply, and restarts the session only if that turn is never taken. A master's hand-over the turn
+ * its thread as unanswered, by name, and is NOT handed to the session as a message again (ISS-1717,
+ * owner 2026-12-09: do not force the session): the keeper (`room-session-watch.ts`) puts it to the
+ * session once it has stood past the room's minutes, as a turn asking it to answer or mark it as
+ * needing no reply, again up to `ASKS_BEFORE_HUNG` times while that turn ends without settling it, and
+ * to the replacement of a session it restarts (ISS-1792); it restarts the session only if the turns
+ * are never taken or never settle it. A master's hand-over the turn
  * took is never recorded (ISS-1301); a turn that failed on Forge's side still gives its messages back
  * (`retryOrTell`, ISS-977).
  */

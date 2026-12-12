@@ -24,6 +24,7 @@ import { ROOM_SESSION_DEFAULTS } from '@forge/contracts/support';
 import { roomAsksOwed } from '../../src/support/room-ask-owed.js';
 import { delegationRefusal } from '../../src/support/room-delegation.js';
 import {
+  ASKS_BEFORE_HUNG,
   keepRoomSession,
   oldestUnanswered,
   unansweredMessages,
@@ -141,10 +142,13 @@ describe('Forge keeps a room session alive', () => {
     let now = Date.now() + 2 * 60_000;
     const first = await sessionOfRoom();
     const seen: (string | null)[] = [];
-    // the first pass puts the message to the live session; it restarts nothing
+    // the first pass puts every message that stands to the live session, once each (ISS-1792: not
+    // only the oldest; the thread the old guards left unanswered stands too); it restarts nothing
+    const standing = await unansweredMessages(roomId, 1, new Date(now));
+    expect(standing.length).toBeGreaterThan(0);
     seen.push(await keepRoomSession(roomId, new Date(now)));
     expect(await toolsOf('room_session_restart')).toHaveLength(0);
-    expect(await toolsOf('room_session_ask')).toHaveLength(1);
+    expect(await toolsOf('room_session_ask')).toHaveLength(standing.length);
     try {
       for (let i = 0; i < 14 && seen.at(-1) !== 'held'; i += 1) {
         now += 2 * 60_000;
@@ -401,6 +405,47 @@ describe('the keeper reads what settles a message and what is a live turn', () =
       await w.box.endRunning();
     }
   }, 90_000);
+
+  // ISS-1792: turns that complete without settling a message were read `answered`, so the keeper
+  // asked once and the message stood for seven hours with no restart, no ask and no notice
+  it('asks again after a turn ended without settling the message, then restarts, and asks the replacement', async () => {
+    await w.settleWarm();
+    w.box.model = async () => {};
+    w.box.turnEnd = 'completed';
+    w.box.finishTurns = true;
+    await settleEarlier();
+    const restarts = (await toolsOf('room_session_restart')).length;
+    const first = await sessionOfRoom();
+    await w.chat.say(w.chat.alice, 'Is the deploy of the import done?');
+    await new Promise((r) => setTimeout(r, 2_000));
+    const asksOf = async (session: string) =>
+      (await toolsOf('room_session_ask')).filter(
+        (a) => (a.output as { sessionId?: string } | null)?.sessionId === session,
+      ).length;
+    const seen: (string | null)[] = [];
+    // each ask is taken and its turn ends with nothing said: the message still stands
+    for (let n = 1; n <= ASKS_BEFORE_HUNG; n += 1) {
+      seen.push(await keepRoomSession(roomId, at(n * (wait + 2) + 3)));
+      await expect.poll(() => asksOf(first), { timeout: 10_000 }).toBe(n);
+      await new Promise((r) => setTimeout(r, 2_000));
+    }
+    expect(seen).toEqual(Array(ASKS_BEFORE_HUNG).fill('asked'));
+    // the asks ran out: the session is hung, restarted, and the cause names the turns it ended
+    expect(await keepRoomSession(roomId, at((ASKS_BEFORE_HUNG + 1) * (wait + 2) + 3))).toBe(
+      'restarted',
+    );
+    const restart = (await toolsOf('room_session_restart')).at(-1);
+    expect(JSON.stringify(restart?.output)).toContain('without answering or marking it');
+    expect(await toolsOf('room_session_restart')).toHaveLength(restarts + 1);
+    // the replacement session is handed the message afresh
+    await w.settleWarm();
+    const second = await sessionOfRoom();
+    expect(second).not.toBe(first);
+    expect(await keepRoomSession(roomId, at((ASKS_BEFORE_HUNG + 2) * (wait + 2) + 3))).toBe(
+      'asked',
+    );
+    expect(await asksOf(second)).toBe(1);
+  }, 120_000);
 
   it('restarts that were for a false fault end in recovery, never in a notice to the owner', async () => {
     await w.settleWarm();

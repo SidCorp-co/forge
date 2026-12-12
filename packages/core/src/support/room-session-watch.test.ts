@@ -1,9 +1,9 @@
 // @direct-test-of packages/core/src/support/room-session-watch.ts
 import { describe, expect, it } from 'vitest';
+import { ASK_EXCERPT_CHARS, askNote } from './room-session-ask-note.js';
 import { pilotBindingGaps } from './room-session-config.js';
 import {
-  ASK_EXCERPT_CHARS,
-  askNote,
+  ASKS_BEFORE_HUNG,
   askState,
   DOWN_RESTART_GAP_MS,
   type Fault,
@@ -159,7 +159,14 @@ describe('what a room session owes (ISS-1678, the epod case)', () => {
 // session; one that answers or marks it is healthy; only one that takes no turn is restarted, and the
 // owner hears of it once, after the limit.
 describe('ask before restart (ISS-1678)', () => {
-  const ask: Fault = { kind: 'ask', detail: 'asked', standing: 'x', thread: 't1', message: 'm1' };
+  const ask: Fault = {
+    kind: 'ask',
+    detail: 'asked',
+    standing: 'x',
+    thread: 't1',
+    message: 'm1',
+    alsoStanding: [],
+  };
   const minutes = 10;
 
   it('asks the session first: a standing message is no restart', () => {
@@ -171,9 +178,18 @@ describe('ask before restart (ISS-1678)', () => {
     );
   });
 
-  it('reads a session that answered or marked (a turn ended since the ask) healthy, never restarted', () => {
-    expect(askState(minutesAgo(30), true, minutes, now)).toBe('answered');
+  it('waits inside the minutes of an ask, whether or not a turn ended in them', () => {
     expect(askState(minutesAgo(3), false, minutes, now)).toBe('waiting');
+    expect(askState(minutesAgo(3), true, minutes, now)).toBe('waiting');
+  });
+
+  // ISS-1792: a turn that ended after the ask while the message still stands (the keeper's query
+  // excludes a reply or a stated silence) answered nothing: the keeper read it `answered` and asked
+  // no more, for seven hours
+  it('asks again when a turn ended after the ask and the message still stands, up to the limit, then reads the session hung', () => {
+    expect(askState(minutesAgo(30), true, minutes, now, 1)).toBe('ask');
+    expect(askState(minutesAgo(30), true, minutes, now, ASKS_BEFORE_HUNG - 1)).toBe('ask');
+    expect(askState(minutesAgo(30), true, minutes, now, ASKS_BEFORE_HUNG)).toBe('hung');
   });
 
   it('reads a session that took no turn within its minutes of the ask as hung, restarts it, and tells the owner once after the limit', () => {

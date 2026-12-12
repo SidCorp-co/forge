@@ -306,7 +306,9 @@ describe('REQ-75 r5: a room that cannot answer says why (BC-26)', () => {
     await say('Back: the login was renewed and I can answer.');
     expect((await w.rooms())[0]?.health).toMatchObject({ healthy: true });
   });
+});
 
+describe('ISS-1791: a room whose turns complete unanswered says why', () => {
   // ISS-1791: a resident session whose turns all complete unanswered read healthy for seven hours
   it('reads a resident room unhealthy once its recent turns complete unanswered, healthy again when it replies', async () => {
     const { insertAction } = await import('../../src/support/store.js');

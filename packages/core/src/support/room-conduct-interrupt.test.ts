@@ -11,7 +11,7 @@ describe('the room agent is taught that an interrupted call is the runner, not a
     const lines = roomConductLines('http://w').filter((l) => l.includes('interrupt'));
     expect(lines).toEqual([INTERRUPT_IS_THE_RUNNERS]);
     expect(INTERRUPT_IS_THE_RUNNERS).toContain("The user doesn't want to take this action");
-    expect(INTERRUPT_IS_THE_RUNNERS).toContain('never a person telling you to stop');
+    expect(INTERRUPT_IS_THE_RUNNERS).toContain('no person said it');
     expect(INTERRUPT_IS_THE_RUNNERS).toContain('carry on');
   });
   it('says it again in the injected message, where the interruption happens', () => {
