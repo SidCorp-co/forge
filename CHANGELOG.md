@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1021] - 2026-12-12
+
+A team-only room agent can read an ecosystem peer's cases and issues
+
+### Added
+
+- **A team-only room agent can now read a case and issue of an ecosystem peer project.** A room outsiders read, or a project outside the ecosystem, is refused by name; a write to a peer case stays refused.
+
 ## [0.4.0-dev.1020] - 2026-12-12
 
 Rooms can carry a standing delegation an admin records for team-only rooms
