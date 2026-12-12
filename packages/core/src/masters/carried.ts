@@ -8,6 +8,7 @@
  * moves: the line is a hand-over, not a new duty (VISION: kernel-hard-policy-soft).
  */
 
+import type { MasterWork } from '@forge/contracts/master-verdict';
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { terminalAgentSessionStatuses } from '../db/schema.js';
@@ -137,4 +138,18 @@ export function withCarried(text: string, carried: string): string {
   return text.startsWith('Pass.')
     ? `Pass.${carried}${text.slice('Pass.'.length)}`
     : `${carried.trimStart()} ${text}`;
+}
+
+/** A pass's work with the hand-over at the head of its first brief, and of its nudge where that nudge is the whole of it (ISS-1777). */
+export async function withHandover(
+  work: MasterWork,
+  projectId: string,
+  before: readonly string[] | null,
+): Promise<MasterWork> {
+  const handover = carriedLine(await readCarried(projectId));
+  return {
+    ...work,
+    nudge: before === null ? withCarried(work.nudge, handover) : work.nudge,
+    owedLine: withCarried(work.owedLine, handover),
+  };
 }

@@ -45,14 +45,14 @@ beforeAll(async () => {
     deviceId,
     userId: seatedMaster.id,
     projectId: seated,
-    permissions: ['*'],
+    permissions: ['projects:read'],
   });
   fenced.bystander = await fencedSessionCredential({
     sessionId: randomUUID(),
     deviceId,
     userId: bystanderMaster.id,
     projectId: bystander,
-    permissions: ['*'],
+    permissions: ['projects:read'],
   });
   fenced.checkout = await issueWorkspaceCredential({
     deviceId,

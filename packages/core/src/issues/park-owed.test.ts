@@ -63,9 +63,14 @@ describe('who owes the question a park mints (ISS-1127)', () => {
       expect(owed.blockerKind).toBe('human');
       expect(owed.because).toContain('orchestrator');
     }
-    expect(parkOwedBy({ ...base, waitingKind: 'needs_resource', needs: 'an operator account' }).blockerKind).toBe('human');
+    expect(
+      parkOwedBy({ ...base, waitingKind: 'needs_resource', needs: 'an operator account' })
+        .blockerKind,
+    ).toBe('human');
     // a resource that names neither stays the master's to get
-    expect(parkOwedBy({ ...base, waitingKind: 'needs_resource', needs: 'a test account' }).blockerKind).toBe('master_or_peer');
+    expect(
+      parkOwedBy({ ...base, waitingKind: 'needs_resource', needs: 'a test account' }).blockerKind,
+    ).toBe('master_or_peer');
   });
 
   it('its own merge mark answers it', () => {

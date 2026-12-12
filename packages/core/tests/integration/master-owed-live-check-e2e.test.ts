@@ -189,9 +189,7 @@ describe('ISS-1200: a live verdict owed on the latest shipped release is master 
       },
     });
     expect(holding.verdict).toMatchObject({ act: 'keep', drain: true });
-    expect(holding.verdict.because).toContain(
-      '1 owed live verdict(s) wait on a pane to judge them',
-    );
+    expect(holding.verdict.because).toContain('1 live verdict(s) wait on a pane');
 
     // recorded: the count reaches zero, so nothing holds the pane from draining
     await judgedOn(shipped, '1.48.0');

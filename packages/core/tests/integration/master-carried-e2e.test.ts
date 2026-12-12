@@ -12,13 +12,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { readCarried } from '../../src/masters/carried.js';
 import { readMasterWork } from '../../src/masters/owed.js';
-import { pairTestBox } from '../helpers/paired-box.js';
 import { closeWorld, startQueue, testEnv } from '../helpers/ecosystem-world.js';
-import {
-  createTestIssue,
-  createTestProject,
-  createTestUser,
-} from '../helpers/factories.js';
+import { createTestIssue, createTestProject, createTestUser } from '../helpers/factories.js';
+import { pairTestBox } from '../helpers/paired-box.js';
 
 let projectId = '';
 let deviceId = '';
