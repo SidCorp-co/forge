@@ -9,14 +9,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RoomRow } from './store.js';
 
 const world = vi.hoisted(() => ({
+  peer: false,
   description: null as string | null,
   rows: [] as Record<string, unknown>[],
 }));
 
 vi.mock('./ops-scope.js', () => ({
-  projectInScope: async () => ({
+  readableProject: async () => ({
     ok: true,
-    value: { id: 'p1', slug: 'sid-growth', issuePrefix: 'ISS' },
+    value: { id: 'p1', slug: 'sid-growth', issuePrefix: 'ISS', peer: world.peer },
   }),
 }));
 vi.mock('../issues/index.js', () => ({
@@ -59,6 +60,7 @@ async function readOne() {
 beforeEach(() => {
   world.description = null;
   world.rows = [];
+  world.peer = false;
 });
 
 describe("a room's one-issue read carries the issue's description (ISS-1749)", () => {
@@ -102,5 +104,16 @@ describe("a room's one-issue read carries the issue's description (ISS-1749)", (
     expect((out.value as { issues: Record<string, unknown>[] }).issues[0]).not.toHaveProperty(
       'description',
     );
+  });
+});
+
+describe("a room's read of an ecosystem peer's issue is the list alone (ISS-1786)", () => {
+  it("reads the peer's issue by key as key, title and status, with no description of its team's", async () => {
+    world.peer = true;
+    world.description = 'The peer team internal design that must not reach this room.';
+    const { issues } = await readOne();
+    expect(issues[0]).toMatchObject({ key: 'ISS-103', title: 'Sign-in page', status: 'open' });
+    expect(issues[0]).not.toHaveProperty('description');
+    expect(JSON.stringify(issues)).not.toContain('internal design');
   });
 });

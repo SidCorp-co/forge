@@ -21,5 +21,6 @@ export { openRunsOf } from './link-service.js';
 export { MEMBERSHIP_ACTS, type MembershipAct, membershipActByName } from './membership-acts.js';
 export { isActiveMember } from './membership-store.js';
 export { unansweredDocuments } from './owed.js';
+export { visiblePeerProjects } from './peer-projects.js';
 export { registerSourcePushReactions } from './source-push.js';
 export { READS as ECOSYSTEM_READS } from './tool-args.js';

@@ -6,9 +6,11 @@
 // project outside the organization, or an issue under no prefix of it, is refused by name, never
 // searched for.
 
+import { visiblePeerProjects } from '../ecosystem/index.js';
 import { findBindingWithConnectionById } from '../integrations/index.js';
 import type { RocketChatBindingConfig } from '../integrations/rocketchat/index.js';
 import { orgSiblingProjects } from '../projects/index.js';
+import { readersOf } from './grants.js';
 import { no, type Outcome } from './outcome.js';
 import type { RoomRow } from './store.js';
 
@@ -115,4 +117,56 @@ export async function projectOfKey(
     '/issue',
     `no project in this room's reach numbers its issues ${prefix}-n: ${scopeLine(reach)}`,
   );
+}
+
+/** A project a room READS: one of its organization's, or an ecosystem peer of its home (`peer`), never one it may write. */
+export interface ReadableProject extends ScopedProject {
+  peer: boolean;
+}
+
+/** The ecosystem peers of the room's home project that no organization sibling already is (ISS-1786). */
+export async function peerProjectsOf(room: RoomRow): Promise<ScopedProject[]> {
+  const siblings = new Set((await orgSiblingProjects(room.projectId)).map((p) => p.id));
+  return (await visiblePeerProjects(room.projectId)).filter((p) => !siblings.has(p.id));
+}
+
+/** A peer's read is refused in a room outsiders read: an outsider's message must not steer the agent into relaying a peer's internals. */
+export async function peerReadRoomRefusal(
+  room: RoomRow,
+  what: string,
+): Promise<Outcome<never> | null> {
+  if ((await readersOf(room)) === 'team') return null;
+  return no(
+    'SUPPORT_PEER_READ_ROOM_HAS_OUTSIDERS',
+    '/project',
+    `${what} belongs to another project of this room's ecosystem, which only a team-only room reads, and this room is read by outsiders, so nothing was read. Ask in the team's own room.`,
+  );
+}
+
+/**
+ * The project `slug` names for a READ: an organization project as `projectInScope` has it, else an
+ * ecosystem peer of the room's home, read in a team-only room alone (ISS-1786). A project of neither is
+ * refused by name, as it is everywhere else.
+ */
+export async function readableProject(
+  room: RoomRow,
+  slug: string,
+  path = '/project',
+): Promise<Outcome<ReadableProject>> {
+  const own = await projectInScope(room, slug, path);
+  if (own.ok) return { ok: true, value: { ...own.value, peer: false } };
+  const peer = (await peerProjectsOf(room)).find(
+    (p) => p.slug === slug.trim().toLowerCase() || p.slug === slug,
+  );
+  if (!peer) {
+    const [refusal] = own.ok ? [] : own.refusals;
+    return no(
+      'OPS_OUT_OF_SCOPE',
+      path,
+      `${refusal?.detail ?? `project ${slug} is out of scope`} It is no ecosystem peer of this room's home project either, so it is not read.`,
+    );
+  }
+  const closed = await peerReadRoomRefusal(room, `project ${peer.slug}`);
+  if (closed) return closed;
+  return { ok: true, value: { ...peer, peer: true } };
 }

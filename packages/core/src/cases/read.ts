@@ -42,6 +42,13 @@ export const projectsOfCase = (
   seats: readonly Seat[],
 ): string[] => [row.projectId, ...seats.map((s) => s.projectId)];
 
+/** Every project whose grants reach this case (its own and its seats'), or null where there is no such case (ISS-1786). */
+export async function projectsOfCaseId(caseId: string): Promise<string[] | null> {
+  const row = await caseRowOf(caseId);
+  if (!row) return null;
+  return projectsOfCase(row, (await seatsOf(caseId)).map(seatOfRow));
+}
+
 function summaryOf(row: CaseRow): CaseSummary {
   return {
     id: row.id,

@@ -15,12 +15,13 @@ import {
   type CaseActor,
   listCases,
   openCase,
+  projectsOfCaseId,
   readCase,
   sayInCase,
   waitInCase,
 } from '../cases/index.js';
 import { linkedThreadsOf } from './case-threads.js';
-import { namedProject } from './ops-scope.js';
+import { namedProject, peerProjectsOf, peerReadRoomRefusal, readableProject } from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
 import { refusalsOf } from './ops-writes.js';
 import { knownThread, no, threadUnknown } from './outcome.js';
@@ -41,13 +42,18 @@ const OPENING_SEATS = [{ role: 'master' }, { role: 'owner' }, { role: 'asker' }]
 
 /** `case_say`, `case_read` and `case_wait`: the room agent's three acts in a case. */
 export async function caseAct(room: RoomRow, input: CaseActInput): Promise<OpsOutcome<unknown>> {
-  const project = await namedProject(room, input.project);
+  // a read may name an ecosystem peer of the home project (ISS-1786); no other act reaches one
+  const project =
+    input.action === 'case_read' && input.project
+      ? await readableProject(room, input.project)
+      : await namedProject(room, input.project);
   if (!project.ok) return project;
   const { id: projectId } = project.value;
+  const peer = 'peer' in project.value && project.value.peer === true;
   const actor: CaseActor = {
     userId: room.principalUserId,
     agency: 'agent',
-    roomAgentFor: projectId,
+    roomAgentFor: peer ? room.projectId : projectId,
   };
   return refusalsOf(() =>
     asRoomAgent(room, projectId, async () => {
@@ -55,7 +61,7 @@ export async function caseAct(room: RoomRow, input: CaseActInput): Promise<OpsOu
         case 'case_say':
           return recordHandOn(room, input, await say(room, actor, projectId, input));
         case 'case_read':
-          return read(actor, projectId, input);
+          return read(room, actor, projectId, input);
         case 'case_wait':
           return answer(await waitInCase(actor, input.case, input.after));
       }
@@ -124,13 +130,19 @@ async function say(
 }
 
 async function read(
+  room: RoomRow,
   actor: CaseActor,
   projectId: string,
   input: Extract<CaseActInput, { action: 'case_read' }>,
 ): Promise<OpsOutcome<unknown>> {
   if (input.case) {
-    const read = await readCase(actor, input.case, input.after ?? 0);
-    if (!read.ok) return answer(read);
+    let read = await readCase(actor, input.case, input.after ?? 0);
+    if (!read.ok) {
+      const viaPeer = await peerCaseRead(room, actor, input.case, input.after ?? 0);
+      if (viaPeer && !viaPeer.ok) return viaPeer as OpsOutcome<unknown>;
+      if (!viaPeer) return answer(read);
+      read = viaPeer;
+    }
     // the timeline holds what members wrote in the threads linked to it, read from the threads
     return { ok: true, value: { ...read.value, threads: await linkedThreadsOf(input.case) } };
   }
@@ -145,6 +157,26 @@ async function read(
     ok: true,
     value: { cases: await listCases(projectId, { states: ['open', 'waiting'] }) },
   };
+}
+
+/**
+ * A case no seat of the room's own project reaches, read as an ecosystem peer's (ISS-1786): read only
+ * (`peerReadFor` is `caseReader`'s alone, `holdsSeat` ignores it), refused by name in a room outsiders
+ * read, and null where the case is no peer's, so it reads as absent as any unreadable case does.
+ */
+async function peerCaseRead(
+  room: RoomRow,
+  actor: CaseActor,
+  caseId: string,
+  after: number,
+): Promise<Awaited<ReturnType<typeof readCase>> | OpsOutcome<never> | null> {
+  const reaches = await projectsOfCaseId(caseId);
+  if (!reaches) return null;
+  const peers = (await peerProjectsOf(room)).filter((p) => reaches.includes(p.id));
+  if (peers.length === 0) return null;
+  const closed = await peerReadRoomRefusal(room, `case ${caseId}`);
+  if (closed) return closed;
+  return readCase({ ...actor, peerReadFor: peers.map((p) => p.id) }, caseId, after);
 }
 
 /**

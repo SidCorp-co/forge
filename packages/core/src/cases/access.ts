@@ -19,6 +19,12 @@ export interface CaseActor {
    * because its account is a member (a room's account holds no membership). It holds no other seat.
    */
   roomAgentFor?: string;
+  /**
+   * The ecosystem peers of the room's home project, which its team-only room may READ a case of and
+   * never say in (ISS-1786): `caseReader` accepts a case that reaches one, `holdsSeat` ignores it, so
+   * a write to a peer's case stays refused. Set by `support/case-act.ts` for `case_read` alone.
+   */
+  peerReadFor?: readonly string[];
 }
 
 /** The permission a say as this role needs, or null for a role that has no voice (the asker). */
@@ -42,6 +48,7 @@ export async function caseReader(
   projectIds: readonly string[],
 ): Promise<boolean> {
   if (actor.roomAgentFor && projectIds.includes(actor.roomAgentFor)) return true;
+  if (actor.peerReadFor?.some((p) => projectIds.includes(p))) return true;
   const who = actorFor(actor.userId, actor.agency);
   for (const id of new Set(projectIds)) {
     if (await can(who, 'project.read', projectResource(id))) return true;

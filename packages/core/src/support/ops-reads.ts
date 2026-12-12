@@ -14,7 +14,12 @@ import { holdsAnAct, listReleases } from '../release-batch/index.js';
 import { listRowsOf } from '../requirements/index.js';
 import { readersOf } from './grants.js';
 import { releaseHoldOf, UNSEEN, USERS_UNSEEN, withoutVersions } from './ops-release-holds.js';
-import { projectInScope, projectsInScope, type ScopedProject } from './ops-scope.js';
+import {
+  projectInScope,
+  projectsInScope,
+  readableProject,
+  type ScopedProject,
+} from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
 import { waitingOf } from './ops-waiting.js';
 import { no } from './outcome.js';
@@ -106,8 +111,11 @@ export async function issuesRead(
   room: RoomRow,
   input: { project: string; status?: IssueStatus | undefined; key?: string | undefined },
 ): Promise<OpsOutcome<unknown>> {
-  const project = await projectInScope(room, input.project);
+  // an ecosystem peer's issues are read in a team-only room, as the list alone: no notes, handoffs,
+  // description or wait, which are its own team's internals (ISS-1786)
+  const project = await readableProject(room, input.project);
   if (!project.ok) return project;
+  const peer = project.value.peer;
   const listed = await listIssues(
     project.value.id,
     {
@@ -119,9 +127,9 @@ export async function issuesRead(
   if (!listed.ok) return no('OPS_ISSUE_UNKNOWN', `/${listed.field}`, listed.message);
   // a parked issue says what it waits on and from whom, so the agent can tell a person what they
   // owe instead of sending them to look it up (ISS-877)
-  const waits = await waitingOf(project.value.id, listed.rows);
+  const waits = peer ? new Map<string, never>() : await waitingOf(project.value.id, listed.rows);
   // one issue asked for by its key carries its latest notes and handoffs (ISS-999) and its attachments (ISS-1481)
-  const one = input.key && listed.rows.length === 1 ? listed.rows[0] : undefined;
+  const one = !peer && input.key && listed.rows.length === 1 ? listed.rows[0] : undefined;
   const progress = one ? await progressOf(room, project.value.id, one.id) : null;
   return {
     ok: true,

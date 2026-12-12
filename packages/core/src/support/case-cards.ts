@@ -73,6 +73,10 @@ export const CASE_ACT_CARDS = {
         when: 'a person writes about a need a case may already hold, or you come back to one',
         do: 'support.case_read {} lists the open cases; support.case_read { case, after } reads one, the messages past after',
       },
+      {
+        when: 'a team-only room asks of a project of your ecosystem, not your organization',
+        do: 'support.case_read { project, case } or { project } reads its case, and the issues act its issue: read only, never a say in its case; a room outsiders read, or a project outside the ecosystem, is refused by name',
+      },
     ],
     practice: [
       'Read what the master said before you ask it again; the log is the whole of the need; an answered message gets only what changed, or silence.',

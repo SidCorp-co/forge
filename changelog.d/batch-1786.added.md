@@ -1,0 +1,1 @@
+**A team-only room agent can now read a case and issue of an ecosystem peer project.** A room outsiders read, or a project outside the ecosystem, is refused by name; a write to a peer case stays refused.
