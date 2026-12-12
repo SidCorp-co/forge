@@ -13,6 +13,7 @@ import { issues } from '../db/schema.js';
 import { draftMissingReleaseNotes, issueCoresOf, waitingAtSql } from '../issues/index.js';
 import { readGateProfile } from '../project-config/index.js';
 import { onlineCapableDeviceIds, releaseIneligibleRunners } from '../runners/index.js';
+import { slotYieldOf } from './batch-slot.js';
 import { attempt, blocker, collected, evaluate, settledValue } from './blocker-kit.js';
 import {
   type CollectReleaseBlockersOptions,
@@ -394,7 +395,17 @@ function batchBlockers(
     const warnings: ReleaseWarning[] = [];
     const [active, version, held] = await Promise.all([
       collected((a) =>
-        evaluate('in-flight', async () => await getActiveReleaseBatch(projectId), a),
+        evaluate(
+          'in-flight',
+          async () => {
+            const running = await getActiveReleaseBatch(projectId);
+            if (!running) return running;
+            // a release over what production carries, or a hotfix cut, takes no slot (ISS-1773)
+            const named = issueIds && issueIds.length > 0 ? issueIds : (found?.ids ?? []);
+            return (await slotYieldOf(projectId, running, named)) === null ? running : null;
+          },
+          a,
+        ),
       ),
       collected((v) =>
         versionBlocker(projectId, issueIds && issueIds.length > 0 ? issueIds : found?.ids, v),

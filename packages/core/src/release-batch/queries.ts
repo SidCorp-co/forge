@@ -197,7 +197,7 @@ export async function isOpenReleaseBatchRun(projectId: string, runId: string): P
   );
 }
 
-interface ActiveReleaseBatchInfo {
+export interface ActiveReleaseBatchInfo {
   runId: string;
   issueIds: string[];
   startedAt: string;
