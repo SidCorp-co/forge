@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1017] - 2026-12-12
+
+A park waiting on the orchestrator now reaches a person in Needs you
+
+### Fixed
+
+- **An answered hold that names the orchestrator** now stands in Needs you for a person, not back on the master (ISS-1778).
+
 ## [0.4.0-dev.1016] - 2026-12-12
 
 Critical hotfixes get their own lane; masters keep urgent work across sessions
