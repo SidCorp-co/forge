@@ -306,6 +306,39 @@ describe('REQ-75 r5: a room that cannot answer says why (BC-26)', () => {
     await say('Back: the login was renewed and I can answer.');
     expect((await w.rooms())[0]?.health).toMatchObject({ healthy: true });
   });
+
+  // ISS-1791: a resident session whose turns all complete unanswered read healthy for seven hours
+  it('reads a resident room unhealthy once its recent turns complete unanswered, healthy again when it replies', async () => {
+    const { insertAction } = await import('../../src/support/store.js');
+    const [{ project_id: projectId } = { project_id: '' }] = await rows<{ project_id: string }>(
+      sql`SELECT project_id FROM support_rooms WHERE id = ${roomId}::uuid`,
+    );
+    const record = (tool: string, kind: 'refused' | 'reply', actorKind: 'core' | 'session') =>
+      insertAction({
+        roomId,
+        projectId,
+        conversationId: null,
+        thread: 'T1',
+        kind,
+        actorKind,
+        tool,
+        output: {},
+      });
+    expect((await w.rooms())[0]?.health, 'a room that answers reads healthy').toMatchObject({
+      healthy: true,
+    });
+    await record('turn_unanswered', 'refused', 'core');
+    await record('turn_unanswered', 'refused', 'core');
+    expect((await w.rooms())[0]?.health, 'two are no cause').toMatchObject({ healthy: true });
+    await record('turn_unanswered', 'refused', 'core');
+    const [sick] = await w.rooms();
+    expect(sick?.health).toMatchObject({
+      healthy: false,
+      causes: expect.arrayContaining([expect.objectContaining({ code: 'TURNS_UNANSWERED' })]),
+    });
+    await record('support.reply', 'reply', 'session');
+    expect((await w.rooms())[0]?.health, 'a reply ends it').toMatchObject({ healthy: true });
+  });
 });
 
 describe('REQ-75 r5: a room answering only mentions hands the session only those', () => {

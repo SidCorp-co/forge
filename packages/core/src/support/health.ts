@@ -2,7 +2,7 @@
 // can act on, named with what to do: the binding is off, or no longer names the group; the chat server refuses the bot or does not
 // answer; the bot is not a member of the group; no core process listens for the bot's messages; no
 // online box of the project can run the session, or it lacks what the room's grant needs; the
-// session is not resident on its box. A room nobody can reach reads unhealthy, never silently fine.
+// session is not resident on its box; its recent turns all complete unanswered (ISS-1791). A room nobody can reach reads unhealthy, never silently fine.
 
 import {
   SUPPORT_BOX_CAPABILITIES,
@@ -16,6 +16,9 @@ import {
   connectionListening,
   fetchBotMembership,
 } from '../integrations/rocketchat/index.js';
+import { and, count, eq, gt, max, sql } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { supportActions } from '../db/schema-support.js';
 import { grantsOf, supportConfigOf } from './grants.js';
 import { LOGIN_EXPIRED_DETAIL, lastTurnFailedLogin } from './login-failed.js';
 import { agentProjectSlugs } from './ops-scope.js';
@@ -46,6 +49,53 @@ async function membershipOf(room: RoomRow): Promise<BotMembership> {
     );
   memberships.set(room.id, { at: Date.now(), read });
   return read;
+}
+
+/**
+ * How many turns that completed unanswered, with no reply or stated silence from the session since,
+ * read a room as not answering (ISS-1791): the same count as `turn-retry.ts:MAX_TRIES`, so one
+ * odd turn is no cause and a third in a row is.
+ */
+export const UNANSWERED_TURNS_FOR_CAUSE = 3;
+
+/** Only turns this recent count: past it the room's people have moved on (`HELD_MESSAGE_MAX_AGE_MS`). */
+export const UNANSWERED_TURNS_WINDOW_MS = 2 * 60 * 60_000;
+
+/**
+ * The cause's text, or null where the room's recent turns are not all unanswered (ISS-1791). Pure
+ * over what was read: `unanswered`, the turn_unanswered records within the window and after the
+ * session's last reply or stated silence, and the time of the latest.
+ */
+export function unansweredTurnsCause(unanswered: number, latest: Date | null): string | null {
+  if (unanswered < UNANSWERED_TURNS_FOR_CAUSE) return null;
+  return `the session's last ${unanswered} turns completed with no reply, refusal or stated silence (support.silent) for the messages they took${latest ? `, the latest at ${latest.toISOString()}` : ''}, and it has said nothing since: it is resident and answers nobody; read its turns, and end the session so it restarts if it is stuck`;
+}
+
+/** The room's turn_unanswered records since the session last replied or stated a silence, within the window. */
+async function unansweredTurnsOf(room: RoomRow, now: Date) {
+  const [said] = await db
+    .select({ at: max(supportActions.createdAt) })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.roomId, room.id),
+        eq(supportActions.actorKind, 'session'),
+        sql`${supportActions.kind} IN ('reply', 'silent')`,
+      ),
+    );
+  const floor = new Date(now.getTime() - UNANSWERED_TURNS_WINDOW_MS);
+  const since = said?.at && said.at > floor ? said.at : floor;
+  const [row] = await db
+    .select({ n: count(), latest: max(supportActions.createdAt) })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.roomId, room.id),
+        eq(supportActions.tool, 'turn_unanswered'),
+        gt(supportActions.createdAt, since),
+      ),
+    );
+  return { n: row?.n ?? 0, latest: row?.latest ?? null };
 }
 
 /** The capabilities the room's box must declare for its turns to run as its grant says. */
@@ -148,6 +198,11 @@ export async function roomHealth(
     );
   }
   if (await lastTurnFailedLogin(session.id)) add('LOGIN_EXPIRED', LOGIN_EXPIRED_DETAIL);
+  if (resident) {
+    const turns = await unansweredTurnsOf(room, new Date());
+    const why = unansweredTurnsCause(turns.n, turns.latest);
+    if (why) add('TURNS_UNANSWERED', why);
+  }
   return { health: done(causes), name };
 }
 
