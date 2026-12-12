@@ -3,6 +3,7 @@
 // @direct-test-of packages/core/src/support/screen.ts
 // @direct-test-of packages/core/src/support/master-post.ts
 // @direct-test-of packages/core/src/support/agent-projects.ts
+// @direct-test-of packages/core/src/support/room-delegation.ts
 // @direct-test-of packages/core/src/support/master-post-room-session.ts
 // @direct-test-of packages/core/src/support/master-post-refusals.ts
 // @direct-test-of packages/core/src/support/master-ask-act.ts
@@ -21,6 +22,7 @@ vi.hoisted(() => {
 
 import { ROOM_SESSION_DEFAULTS } from '@forge/contracts/support';
 import { roomAsksOwed } from '../../src/support/room-ask-owed.js';
+import { delegationRefusal } from '../../src/support/room-delegation.js';
 import {
   keepRoomSession,
   oldestUnanswered,
@@ -414,4 +416,41 @@ describe('the keeper reads what settles a message and what is a live turn', () =
     expect(await keepRoomSession(roomId, at(wait + 6))).toBe('healthy');
     expect(await toolsOf('room_session_owner_told')).toHaveLength(told);
   }, 90_000);
+});
+
+// ISS-1783 (REQ-128 BC-1): a standing delegation is saved through the binding door, only on a team-only
+// room, and read from the binding at every act, so dropping it revokes it at the next act. Last in the
+// file: it leaves the room a team room.
+describe('a standing delegation on the binding', () => {
+  const delegation = { acts: ['dispatch'], note: 'owner said ship fixes to dev' };
+  const actRefusal = async (act: 'dispatch' | 'land') => {
+    const [r] = await rows<{ binding_id: string }>(
+      sql`SELECT binding_id FROM support_rooms WHERE id = ${roomId}::uuid`,
+    );
+    const out = await delegationRefusal(
+      { bindingId: String(r?.binding_id), projectId: w.projectId },
+      act,
+    );
+    return out && !out.ok ? out.refusals[0] : null;
+  };
+
+  it('is refused at write on a room the product users read, by name', async () => {
+    const saved = await w.retarget({ roomSession: { projects: [slug], delegation } });
+    expect(refusalCodes(saved.body)).toContain('SUPPORT_DELEGATION_ROOM_HAS_OUTSIDERS');
+  });
+
+  it('is saved on a team room, makes the named act, refuses another naming who grants it, and ends with the delegation', async () => {
+    const saved = await w.retarget({
+      support: { readers: 'team', product: 'Catalog, the shop back office' },
+      roomSession: { projects: [slug], delegation },
+    });
+    expect(saved.status, JSON.stringify(saved.body)).toBeLessThan(300);
+    expect(await actRefusal('dispatch')).toBeNull();
+    const other = await actRefusal('land');
+    expect(other?.code).toBe('SUPPORT_DELEGATION_NOT_GRANTED');
+    expect(other?.detail).toContain('grants it in');
+    const dropped = await w.retarget({ roomSession: { projects: [slug] } });
+    expect(dropped.status, JSON.stringify(dropped.body)).toBeLessThan(300);
+    expect((await actRefusal('dispatch'))?.code).toBe('SUPPORT_DELEGATION_NOT_GRANTED');
+  });
 });

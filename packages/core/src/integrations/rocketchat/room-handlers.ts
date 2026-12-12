@@ -121,3 +121,28 @@ export interface BriefGrantGate {
 const briefGateSlot = portSlot<BriefGrantGate>('rocketchat', 'provideBriefGrantGate');
 export const provideBriefGrantGate = briefGateSlot.provide;
 export const briefGrantGate = briefGateSlot.get;
+
+/**
+ * What the support domain answers the binding door with for a `roomSession.delegation` (ISS-1783):
+ * the writer holds project.admin, and the binding's rooms are team-only. Handed in at boot, so this
+ * directory reads no permission table.
+ */
+export interface RoomDelegationGate {
+  refusals(args: {
+    projectId: string;
+    userId: string;
+    /** The binding config as written, and as it was held before this write. */
+    config: Record<string, unknown>;
+    held: Record<string, unknown> | null;
+  }): Promise<
+    {
+      code: string;
+      path: string;
+      detail: string;
+    }[]
+  >;
+}
+
+const delegationGateSlot = portSlot<RoomDelegationGate>('rocketchat', 'provideRoomDelegationGate');
+export const provideRoomDelegationGate = delegationGateSlot.provide;
+export const roomDelegationGate = delegationGateSlot.get;

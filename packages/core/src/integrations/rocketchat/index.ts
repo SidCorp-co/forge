@@ -65,8 +65,10 @@ export {
   provideAgentProjectsGate,
   provideAgentSwitchGate,
   provideBriefGrantGate,
+  provideRoomDelegationGate,
   provideRoomHandlers,
   provideSupportRoomHandler,
+  type RoomDelegationGate,
 } from './room-handlers.js';
 export {
   deleteRoomMessage,

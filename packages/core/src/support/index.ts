@@ -15,6 +15,7 @@ import {
   provideAgentProjectsGate,
   provideAgentSwitchGate,
   provideBriefGrantGate,
+  provideRoomDelegationGate,
   provideSupportRoomHandler,
 } from '../integrations/rocketchat/index.js';
 import { provideAccountGrants } from '../lib/authz.js';
@@ -43,6 +44,7 @@ import {
 } from './release-notes.js';
 import { registerSupportReplay } from './reply-replay-release.js';
 import { registerSupportResults, tellAllResults } from './result.js';
+import { delegationWriteRefusals } from './room-delegation.js';
 import { roomAccountGrant } from './room-grant.js';
 import { superviseRoomSessions } from './room-session-watch.js';
 import { SUPPORT_SESSION_MARKER } from './rooms.js';
@@ -142,6 +144,8 @@ export function registerSupportRooms(): void {
   // a group an outside bot answers joins the channel agent only through its switch (REQ-77 BC-16)
   provideAgentSwitchGate(agentSwitchGate);
   provideAgentProjectsGate(agentProjectsGate);
+  // a standing delegation is a project admin's, on a team-only room (ISS-1783)
+  provideRoomDelegationGate({ refusals: delegationWriteRefusals });
   // a persona and its grants never state two rules for who agrees to one act (REQ-90 BC-11)
   provideBriefGrantGate({ refusals: briefGrantRefusals });
   provideTerminalSessionBridge(SUPPORT_SESSION_MARKER, onSupportTurnEnded);

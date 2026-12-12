@@ -1,0 +1,1 @@
+**A room agent can now hold a standing delegation.** A project admin saves it on a team-only room's binding with a closed list of acts and an end date; an act without it is refused, naming who can grant it.

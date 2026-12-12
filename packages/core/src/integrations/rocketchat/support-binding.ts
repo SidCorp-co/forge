@@ -6,7 +6,12 @@ import {
 } from '@forge/contracts/support';
 import type { BindingTargetRefusal, VerifyBindingTargetArgs } from '../index.js';
 import { listActiveBindingsNamingRid, listActiveDeployBindingsForProvider } from '../index.js';
-import { agentProjectsGate, agentSwitchGate, briefGrantGate } from './room-handlers.js';
+import {
+  agentProjectsGate,
+  agentSwitchGate,
+  briefGrantGate,
+  roomDelegationGate,
+} from './room-handlers.js';
 
 type Settled =
   | { ok: true; config: Record<string, unknown> }
@@ -410,6 +415,11 @@ export async function verifySupportGrant(
   if (following.length > 0) return following;
   const serving = await roomSessionProjectRefusals(args);
   if (serving.length > 0) return serving;
+  const delegating = (await roomDelegationGate().refusals(args)).map((r) => ({
+    ...r,
+    code: r.code as BindingTargetRefusal['code'],
+  }));
+  if (delegating.length > 0) return delegating;
   const switching = await switchRefusals(args);
   if (switching.length > 0) return switching;
   const contradicting = await briefRefusals(args);

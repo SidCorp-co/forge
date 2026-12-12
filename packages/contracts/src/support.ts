@@ -11,7 +11,11 @@
 
 import { z } from "zod";
 import { ISSUE_STATUSES } from "./issue-machine.js";
-import { REASON_LINE_MAX, REASON_PARAGRAPH_MAX } from "./reason-text.js";
+import {
+	REASON_LINE_MAX,
+	REASON_PARAGRAPH_MAX,
+	REASON_SENTENCE_MAX,
+} from "./reason-text.js";
 import type { RefusalStatuses } from "./refusal.js";
 import { secretShapeSchema } from "./secret-slots.js";
 import type { OperationsScope, SupportRoomKind } from "./support-operations.js";
@@ -76,14 +80,11 @@ export const SUPPORT_ABILITY_MEANING: Record<SupportAbility, string> = {
 	read_checkout: "read the project's checkout, read-only",
 	file_items: "record what needs code as Feedback, once the asker confirms",
 	deliver: "move an issue of this project, as the member who asked",
-	build:
-		"change code in a working copy and open a change request",
-	deploy:
-		"deploy a bound target this room names, once confirmed",
+	build: "change code in a working copy and open a change request",
+	deploy: "deploy a bound target this room names, once confirmed",
 	run_commands:
 		"run commands on this room's hosts; changes wait for a confirmer",
-	owner_mode:
-		"work as a full session for the owner; others read and ask",
+	owner_mode: "work as a full session for the owner; others read and ask",
 	ops_reads:
 		"run the room's declared production reads, read-only, through the box",
 };
@@ -427,6 +428,39 @@ export const ROOM_SESSION_DEFAULTS = {
 } as const;
 
 /**
+ * The acts a standing delegation may name (ISS-1783, REQ-128 BC-1): a closed list, so an act outside
+ * it is no delegation but a malformed write. `deploy` is a non-production deploy: production is not
+ * representable here (no `targets`, the strict object refuses the key) and keeps the release decider's go.
+ */
+export const ROOM_DELEGATION_ACTS = [
+	"dispatch",
+	"land",
+	"release_cut",
+	"deploy",
+	"fix_and_land",
+] as const;
+export type RoomDelegationAct = (typeof ROOM_DELEGATION_ACTS)[number];
+
+/**
+ * A room's standing delegation (ISS-1783): the acts a project admin lets the room's agent make for
+ * the project with no per-act consent. Absent is the default and means none. Written only by a
+ * project admin through the binding door, only on a team-only room, and ends at `until` (none: until
+ * the binding is revoked). `note` quotes who approved it and why.
+ */
+export const roomDelegationSchema = z.strictObject({
+	acts: z
+		.array(z.enum(ROOM_DELEGATION_ACTS))
+		.min(1, "name at least one act the room may make")
+		.max(ROOM_DELEGATION_ACTS.length)
+		.refine((a) => new Set(a).size === a.length, {
+			message: "an act is named once",
+		}),
+	until: z.string().datetime().optional(),
+	note: z.string().trim().min(3).max(REASON_SENTENCE_MAX),
+});
+export type RoomDelegation = z.infer<typeof roomDelegationSchema>;
+
+/**
  * A binding's `roomSession` (ISS-1678, REQ-121): its rooms are voiced by one long-running Claude
  * session that asks the named projects' masters for facts. `projects` are the slugs the room serves
  * (its home included when it serves it), `unansweredMinutes` the wait after which an unanswered
@@ -442,6 +476,8 @@ export const roomSessionSchema = z.strictObject({
 			message: "a project is named once",
 		}),
 	unansweredMinutes: z.number().int().min(1).max(240).optional(),
+	/** What a project admin lets the room's agent do with no per-act consent; none by default (ISS-1783). */
+	delegation: roomDelegationSchema.optional(),
 });
 export type RoomSessionConfig = z.infer<typeof roomSessionSchema>;
 
@@ -1998,6 +2034,12 @@ export const SUPPORT_REFUSAL_CODES = [
 	"OPS_ISSUE_UNKNOWN",
 	"OPS_RESEARCH_REFUSED",
 	"SUPPORT_ABILITY_NOT_GRANTED",
+	/** A room's act under a standing delegation its binding does not carry, or does not name the act in (ISS-1783). */
+	"SUPPORT_DELEGATION_NOT_GRANTED",
+	/** A room's standing delegation ended at its `until` (ISS-1783). */
+	"SUPPORT_DELEGATION_EXPIRED",
+	/** A standing delegation in a room that outsiders read (ISS-1783). */
+	"SUPPORT_DELEGATION_ROOM_HAS_OUTSIDERS",
 	"SUPPORT_NOT_A_CONFIRMER",
 	"SUPPORT_COMMAND_FAILED",
 	"SUPPORT_BUILD_REFUSED",
@@ -2448,6 +2490,9 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	OPS_ASKER_MESSAGE_UNKNOWN: 409,
 	OPS_ISSUE_UNKNOWN: 404,
 	SUPPORT_ABILITY_NOT_GRANTED: 403,
+	SUPPORT_DELEGATION_NOT_GRANTED: 403,
+	SUPPORT_DELEGATION_EXPIRED: 403,
+	SUPPORT_DELEGATION_ROOM_HAS_OUTSIDERS: 403,
 	SUPPORT_NOT_A_CONFIRMER: 403,
 	SUPPORT_COMMAND_FAILED: 503,
 	SUPPORT_BUILD_REFUSED: 409,
