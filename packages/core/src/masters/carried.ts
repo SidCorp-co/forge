@@ -1,0 +1,140 @@
+/**
+ * What the master's previous session was carrying when its pane rotated (ISS-1777). A placement is a
+ * fresh session that reads its brief from Forge's records (`verdict.ts:resumeOf`), so two things the
+ * old pane held reached no one: the project's critical or high work already under way, which is no
+ * longer admissible and so no line of the brief named, and a message addressed to the old session that
+ * it never applied. Both are read from the records here and named at the head of the new session's
+ * brief, before the order for the pass. Nothing is written, nothing is counted as owed and no wake
+ * moves: the line is a hand-over, not a new duty (VISION: kernel-hard-policy-soft).
+ */
+
+import { sql } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { terminalAgentSessionStatuses } from '../db/schema.js';
+import { URGENT_PRIORITIES } from '../devices/index.js';
+import { activeIssuePrefix } from '../issues/index.js';
+import { formatIssueRef } from '../lib/issue-ref.js';
+import { agrees } from '../lib/plural.js';
+
+/** How many of each a brief names by itself; the rest are counted, never dropped in silence. */
+const NAMED = 5;
+/** How long after its session ended a message the old pane never applied is still handed over. */
+export const CARRY_MESSAGES_HOURS = 24;
+const BODY_MAX = 400;
+
+export interface CarriedUrgent {
+  issueId: string;
+  key: string;
+  status: string;
+  priority: string;
+  /** ISO 8601: when the issue last moved. */
+  since: string;
+}
+
+export interface CarriedMessage {
+  /** The session it was addressed to, now ended. */
+  sessionId: string;
+  kind: string;
+  body: string;
+  at: string;
+}
+
+export interface Carried {
+  urgent: CarriedUrgent[];
+  messages: CarriedMessage[];
+}
+
+const rowsOf = <T>(r: unknown) => [...(r as Iterable<T>)];
+
+/** The project's urgent work under way, and the messages its ended master sessions never applied. */
+export async function readCarried(projectId: string, now: Date = new Date()): Promise<Carried> {
+  const urgentList = sql.join(
+    [...URGENT_PRIORITIES].map((p) => sql`${p}`),
+    sql`, `,
+  );
+  const ended = sql.join(
+    terminalAgentSessionStatuses.map((v) => sql`${v}`),
+    sql`, `,
+  );
+  const [issues, inbox] = await Promise.all([
+    db.execute(sql`
+      SELECT i.id, i.iss_seq, i.status, i.priority, i.updated_at
+        FROM issues i
+       WHERE i.project_id = ${projectId}::uuid
+         AND i.status IN ('in_progress', 'awaiting_release')
+         AND i.priority IN (${urgentList})
+       ORDER BY CASE i.priority WHEN 'critical' THEN 0 ELSE 1 END, i.updated_at, i.id
+    `),
+    db.execute(sql`
+      SELECT m.agent_session_id, m.kind, m.body, m.send_requested_at
+        FROM session_inbox m
+        JOIN agent_sessions s ON s.id = m.agent_session_id
+       WHERE s.project_id = ${projectId}::uuid
+         AND s.kind = 'master'
+         AND s.status IN (${ended})
+         AND s.updated_at > ${now.toISOString()}::timestamptz - make_interval(hours => ${CARRY_MESSAGES_HOURS})
+         AND m.applied_at IS NULL
+         AND m.body IS NOT NULL
+         AND m.kind IN ('inject', 'answer', 'work')
+       ORDER BY m.send_requested_at, m.id
+    `),
+  ]);
+  const issueRows = rowsOf<{
+    id: string;
+    iss_seq: number;
+    status: string;
+    priority: string;
+    updated_at: Date | string;
+  }>(issues);
+  const prefix = issueRows.length > 0 ? await activeIssuePrefix(projectId) : null;
+  return {
+    urgent: issueRows.map((r) => ({
+      issueId: r.id,
+      key: formatIssueRef(prefix, r.iss_seq),
+      status: r.status,
+      priority: r.priority,
+      since: new Date(r.updated_at).toISOString(),
+    })),
+    messages: rowsOf<{
+      agent_session_id: string;
+      kind: string;
+      body: string;
+      send_requested_at: Date | string;
+    }>(inbox).map((r) => ({
+      sessionId: r.agent_session_id,
+      kind: r.kind,
+      body: r.body,
+      at: new Date(r.send_requested_at).toISOString(),
+    })),
+  };
+}
+
+const clip = (s: string) => (s.length > BODY_MAX ? `${s.slice(0, BODY_MAX)}…` : s);
+
+/**
+ * The sentence that heads a fresh session's brief: the urgent work already under way, then what the
+ * old pane was told and never read. Empty where there is neither.
+ */
+export function carriedLine(c: Carried): string {
+  let line = '';
+  if (c.urgent.length > 0) {
+    const named = c.urgent
+      .slice(0, NAMED)
+      .map((u) => `${u.key} ${u.issueId} (${u.priority}, ${u.status}, moved ${u.since})`);
+    const more = c.urgent.length > NAMED ? `, and ${c.urgent.length - NAMED} more` : '';
+    line += ` FIRST, before anything else below: ${c.urgent.length} urgent issue${agrees(c.urgent.length, ' is', 's are')} already under way from the session before you (${named.join('; ')}${more}). Read each one's comments and latest decision (\`forge-runner api issues/<id>/comments\`, \`forge-runner api issues/<id>/events\`) and carry ${agrees(c.urgent.length, 'it', 'them')} on, or record why you do not, before you take other work.`;
+  }
+  if (c.messages.length > 0) {
+    const said = c.messages.slice(-NAMED).map((m) => `[${m.at}] ${JSON.stringify(clip(m.body))}`);
+    line += ` ${c.messages.length} message${agrees(c.messages.length, ' was', 's were')} sent to the session before you and never read by it (${said.join('; ')}): treat ${agrees(c.messages.length, 'it', 'them')} as sent to you.`;
+  }
+  return line;
+}
+
+/** A brief with the hand-over at its head: after the `Pass.` it opens on, or before the order a first brief opens on. */
+export function withCarried(text: string, carried: string): string {
+  if (carried === '' || text === '') return text;
+  return text.startsWith('Pass.')
+    ? `Pass.${carried}${text.slice('Pass.'.length)}`
+    : `${carried.trimStart()} ${text}`;
+}

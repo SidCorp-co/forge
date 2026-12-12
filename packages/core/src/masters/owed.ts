@@ -11,6 +11,7 @@ import { readAdmissibleIssues, readOwedComments } from '../devices/index.js';
 import { type GuideSlug, guideCall } from '../guides/index.js';
 import { agrees } from '../lib/plural.js';
 import { admissibleLine, type RunSlotsNow, runSlotsOf, slotsFull } from './admissible-line.js';
+import { carriedLine, readCarried, withCarried } from './carried.js';
 import { lastFinishedPassStart } from './last-pass.js';
 import { actionableOwed } from './owed-actionable.js';
 import { type AnswerOwed, answersLine } from './owed-answers.js';
@@ -508,7 +509,14 @@ export async function readMasterWork(
     contentLanguage,
   });
   // a row the master passed over with a decision that still holds is off the line (ISS-1297)
-  const work = masterWork(admissibleNow, owedNow, mode, slots, before);
+  const built = masterWork(admissibleNow, owedNow, mode, slots, before);
+  // the hand-over from the pane before this one heads a whole brief (ISS-1777); it moves no digest and counts as no work
+  const handover = carriedLine(await readCarried(projectId));
+  const work: MasterWork = {
+    ...built,
+    nudge: before === null ? withCarried(built.nudge, handover) : built.nudge,
+    owedLine: withCarried(built.owedLine, handover),
+  };
   const slotWait = mode === 'direct' && admissibleNow.length > 0 && slotsFull(slots);
   const lines = workLines(admissibleNow, owedNow, slotWait);
   const heldSeconds = await rememberWorkLines(projectId, work.digest, lines);
