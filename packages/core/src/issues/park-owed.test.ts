@@ -53,6 +53,21 @@ describe('who owes the question a park mints (ISS-1127)', () => {
     expect(owed.because).toContain('ISS-1259');
   });
 
+  it('a park naming the orchestrator or the operator is a person’s question, whatever its kind', () => {
+    for (const waitingKind of ['needs_resource', 'needs_decision', 'needs_answer'] as const) {
+      const owed = parkOwedBy({
+        ...base,
+        waitingKind,
+        needs: 'the orchestrator grants a read-only role on the production database',
+      });
+      expect(owed.blockerKind).toBe('human');
+      expect(owed.because).toContain('orchestrator');
+    }
+    expect(parkOwedBy({ ...base, waitingKind: 'needs_resource', needs: 'an operator account' }).blockerKind).toBe('human');
+    // a resource that names neither stays the master's to get
+    expect(parkOwedBy({ ...base, waitingKind: 'needs_resource', needs: 'a test account' }).blockerKind).toBe('master_or_peer');
+  });
+
   it('its own merge mark answers it', () => {
     expect(
       parkOwedBy({ ...base, awaitsMerge: true, waitingKind: 'needs_answer' }).blockerKind,

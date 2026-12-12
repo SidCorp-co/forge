@@ -299,6 +299,8 @@ Leaving costs nothing beyond naming the status the park left — \`issue_work_st
 | \`needs_decision\` | a person must decide what only a person owns: an irreversible act, real money, product direction, standing policy, or an approval the project's policy keeps for a person | the decision |
 | \`needs_resource\` | something the agent cannot create (a test account, credentials, third-party data): its question asks the project's master, who gets it, never a person's Needs you; so does a park whose \`needs\` names another issue not yet landed (one landed, closed or dropped is a reference, and the wait stays its kind's) | the resource |
 
+A resource only the orchestrator or the operator account can grant (a database role, a production credential, access outside the project) is not the master's to get: name the orchestrator in \`needs\`, and the question stands in Needs you, where the orchestrator reads it, instead of in the master's own list, which cannot grant it.
+
 A plan awaiting a person's approval, where the project's policy asks one, is \`needs_decision\`. A tradeoff or a scope call inside agreed work is not: the agent decides it and records the choice on the item it shapes. These were the old \`waiting\` park's kinds; \`waiting\` folded into \`needs_info\` with its kind kept.
 
 **Waiting on another issue is not \`needs_info\`.** Ordering between issues is a \`blocks\` edge, the waiting issue left where it is and no person asked anything: \`needs_info\` reads on every board as a person owing an answer, so it is only for an act a person owes. Another project's work is a contract wait on its version, \`POST /api/issues/:id/contract-waits { contract, minVersion, reason?, dueAt? }\`, never an edge to its issue.

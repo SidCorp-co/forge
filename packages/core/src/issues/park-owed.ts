@@ -55,9 +55,25 @@ export function issuesNamedBy(text: string, prefixes: readonly string[], ownSeq:
   return [...named];
 }
 
+/**
+ * A park whose words name the orchestrator or the operator account as who supplies what it waits on
+ * (ISS-1778): sidpeak ISS-199 parked at `needs_resource` for a read-only production role, waiting on
+ * the orchestrator, and its question was minted for the project's own master, which cannot grant it,
+ * so nothing reached the orchestrator for a day. Only a person's side holds what such a park names, so
+ * it is a person's question and stands in Needs you, where the orchestrator reads it.
+ */
+const NAMES_THE_ORCHESTRATOR = /\b(?:orchestrator|operator)\b/i;
+
 /** Who owes the question a park mints, and why. */
 export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
   if (f.awaitsMerge) return { blockerKind: 'machine', because: 'its own merge mark answers it' };
+  if (NAMES_THE_ORCHESTRATOR.test(f.needs ?? '')) {
+    return {
+      blockerKind: 'human',
+      because:
+        'it names the orchestrator as who supplies it, which the project master cannot grant: it stands in Needs you for the orchestrator',
+    };
+  }
   if (f.waitingKind === 'needs_resource') {
     return {
       blockerKind: 'master_or_peer',
