@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1020] - 2026-12-12
+
+Rooms can carry a standing delegation an admin records for team-only rooms
+
+### Added
+
+- **A room agent can now hold a standing delegation.** A project admin saves it on a team-only room's binding with a closed list of acts and an end date; an act without it is refused, naming who can grant it.
+
 ## [0.4.0-dev.1019] - 2026-12-12
 
 A park waiting on the orchestrator now shows in Needs you
