@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1019] - 2026-12-12
+
+A park waiting on the orchestrator now shows in Needs you
+
+### Fixed
+
+- **An answered hold waiting on the orchestrator opens its issue from Needs you.** The row shows what is needed and who supplies it, with no hover.
+
 ## [0.4.0-dev.1018] - 2026-12-12
 
 A park waiting on the orchestrator now reaches a person in Needs you
