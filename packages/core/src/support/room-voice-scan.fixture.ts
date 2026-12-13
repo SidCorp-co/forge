@@ -134,6 +134,12 @@ export const ALLOWED: readonly Allowed[] = [
   },
   {
     file: 'guides/room-agent-guide.ts',
+    phrase: 'hand it to the orchestrator and say so, never back to the owner',
+    reason:
+      'the rule itself, taught to the agent (ISS-1799): work that needs access it cannot get goes to the orchestrator, never back to the owner',
+  },
+  {
+    file: 'guides/room-agent-guide.ts',
     phrase: 'never "the AdminHub side"',
     reason: 'the rule as the guide teaches it, naming the phrase the agent must not say',
   },

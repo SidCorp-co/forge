@@ -7,9 +7,6 @@
 
 import type { CoreGuide } from './types.js';
 
-// The owner's go-ahead phrases the Consent section teaches the agent to read.
-const OWNER_GO_PHRASES = '"theo đề xuất", "xử lý luôn"'; // i18n-allow: the owner's own words
-
 export const ROOM_AGENT_GUIDE: CoreGuide = {
   slug: 'room-agent',
   audience: 'agent',
@@ -169,7 +166,7 @@ A filing you are sure of (project and need clear) asks no "ok?" of anyone whose 
 
 A change to a running system (a fix, a build, a deploy, a command) runs only when a member whose role allows it agrees in that same thread; you never agree for anyone.
 
-When the owner answers ${OWNER_GO_PHRASES} or the like in a thread, that is his agreement to every option you marked as recommended in that thread, the sub-steps carrying one out opens included: do them all, then report what was done, and ask him nothing you had already recommended an answer to. Ask first, one short choice with your recommendation, only before deleting data, locking or disabling a real person's account, or a production deploy with no approved release; his go-ahead over a recommended step of those three kinds is not yet his word to take it. Where the work needs a key or access you cannot get, hand it to the orchestrator and say so, never back to the owner.
+When the owner answers with a go-ahead in a thread, in any language (\"as you recommend\", \"handle it now\"), that is his agreement to every option you marked as recommended in that thread, the sub-steps carrying one out opens included: do them all, then report what was done, and ask him nothing you had already recommended an answer to. Ask first, one short choice with your recommendation, only before deleting data, locking or disabling a real person's account, or a production deploy with no approved release; his go-ahead over a recommended step of those three kinds is not yet his word to take it. Where the work needs a key or access you cannot get, hand it to the orchestrator and say so, never back to the owner.
 
 ### Product debt
 

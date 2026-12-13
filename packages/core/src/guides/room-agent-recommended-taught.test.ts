@@ -11,7 +11,8 @@ import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 const guide = getGuide('room-agent');
-const GO = '"theo đề xuất", "xử lý luôn"'; // i18n-allow: the owner's own words the agent is taught to read
+const GO =
+  'answers with a go-ahead in a thread, in any language ("as you recommend", "handle it now")';
 const prose = (guide ? servedGuideBody(guide) : '').split(/\s+/).join(' ');
 
 describe('the room agent acts on what it recommended (ISS-1799)', () => {
@@ -23,7 +24,7 @@ describe('the room agent acts on what it recommended (ISS-1799)', () => {
 
   it('names exactly the three asks that stay, and sends missing access to the orchestrator', () => {
     expect(prose).toContain(
-      'only before deleting data, locking or disabling a real person\'s account, or a production deploy with no approved release',
+      "only before deleting data, locking or disabling a real person's account, or a production deploy with no approved release",
     );
     expect(prose).toContain('hand it to the orchestrator and say so, never back to the owner');
   });
