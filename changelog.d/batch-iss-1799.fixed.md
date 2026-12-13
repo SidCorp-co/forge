@@ -1,1 +1,0 @@
-**The room agent acts on what it recommended.** On an owner go-ahead it carries out every option it marked recommended, then reports; it asks first only before deleting data, locking an account or an unapproved production deploy.

@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1024] - 2026-12-13
+
+Room agent acts on its own recommendations after the owner's go-ahead
+
+### Fixed
+
+- **The room agent acts on what it recommended.** On an owner go-ahead it carries out every option it marked recommended, then reports; it asks first only before deleting data, locking an account or an unapproved production deploy.
+
 ## [0.4.0-dev.1023] - 2026-12-12
 
 Merge refusals name the GitHub permission a 403 is missing
