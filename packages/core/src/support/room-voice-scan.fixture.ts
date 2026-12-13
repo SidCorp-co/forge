@@ -35,6 +35,38 @@ export interface Allowed {
 
 export const ALLOWED: readonly Allowed[] = [
   {
+    file: 'support/health.ts',
+    phrase: 'so it restarts',
+    reason:
+      'the cause line of a session health read: it tells whoever reads the health to end a stuck session, a step of operating the room, not a hand named to a person (ISS-1791)',
+  },
+  {
+    file: 'support/ops-scope.ts',
+    phrase: 'team-only room',
+    reason: 'team-only is the name of a room kind (readers: team), not a team acting (ISS-1786)',
+  },
+  {
+    file: 'support/ops-scope.ts',
+    phrase: "the team's own room",
+    reason: 'names the room kind the asker must use, not a team acting (ISS-1786)',
+  },
+  {
+    file: 'support/room-delegation.ts',
+    phrase: 'team-only',
+    reason: 'team-only is the name of a room kind (readers: team), not a team acting (ISS-1783)',
+  },
+  {
+    file: 'support/room-delegation.ts',
+    phrase: 'the team alone',
+    reason: 'names who reads a group (readers: team), not a team acting (ISS-1783)',
+  },
+  {
+    file: 'support/room-delegation.ts',
+    phrase: 'readers: team',
+    reason:
+      'the name of the readers setting’s value, read by the admin who saves the block (ISS-1783)',
+  },
+  {
     file: 'support/master-ask-act.ts',
     reason:
       'the door a room session asks its master a fact through: its refusals and its next-step note teach the session, which says only its own words in the room (ISS-1678)',
