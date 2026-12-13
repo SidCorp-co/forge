@@ -1,0 +1,1 @@
+**The room agent now acts on what it recommended.** An owner "theo đề xuất" or "xử lý luôn" carries out every recommended option, sub-steps included, then reports; it asks first only before deleting data, locking an account or an unapproved production deploy.

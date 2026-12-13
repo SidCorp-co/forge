@@ -1,0 +1,30 @@
+// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// ISS-1799: an owner's "go with your recommendation" or "just handle it" agrees every option the room agent marked
+// recommended in the thread, sub-steps included; it asks first only before deleting data, locking or
+// disabling a real person's account, or a production deploy with no approved release.
+
+import { describe, expect, it } from 'vitest';
+import { provideDoorCatalog } from '../lib/door-catalog.js';
+import { servedDoorCatalog } from '../mcp/door-catalog.js';
+import { getGuide } from './registry.js';
+import { servedGuideBody } from './served.js';
+
+provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
+const guide = getGuide('room-agent');
+const GO = '"theo đề xuất", "xử lý luôn"'; // i18n-allow: the owner's own words the agent is taught to read
+const prose = (guide ? servedGuideBody(guide) : '').split(/\s+/).join(' ');
+
+describe('the room agent acts on what it recommended (ISS-1799)', () => {
+  it('teaches that an owner go-ahead agrees every recommended option, sub-steps included, then a report', () => {
+    expect(prose).toContain(GO);
+    expect(prose).toContain('every option you marked as recommended in that thread, the sub-steps');
+    expect(prose).toContain('do them all, then report what was done');
+  });
+
+  it('names exactly the three asks that stay, and sends missing access to the orchestrator', () => {
+    expect(prose).toContain(
+      'only before deleting data, locking or disabling a real person\'s account, or a production deploy with no approved release',
+    );
+    expect(prose).toContain('hand it to the orchestrator and say so, never back to the owner');
+  });
+});
