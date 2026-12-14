@@ -10,9 +10,9 @@ import { describe, expect, it } from 'vitest';
 import { harmBlocks, irreversibleHarmIn } from './irreversible-harm.js';
 
 // Fixtures are joined from parts so this file holds no literal the harm check would grade on its own diff.
-const AWS_KEY = `AKIA${"ABCDEFGHIJKLMNOP"}`;
-const PEM_HEADER = `-----BEGIN ${"RSA PRIVATE KEY"}-----`;
-const PAYOUT = `await stripe.${"payouts"}.create({ amount })`;
+const AWS_KEY = `AKIA${'ABCDEFGHIJKLMNOP'}`;
+const PEM_HEADER = `-----BEGIN ${'RSA PRIVATE KEY'}-----`;
+const PAYOUT = `await stripe.${'payouts'}.create({ amount })`;
 
 const kinds = (path: string, content: string) =>
   irreversibleHarmIn([{ path, content }]).map((h) => h.kind);
@@ -27,9 +27,7 @@ describe('irreversibleHarmIn', () => {
   });
 
   it('names a call that moves money', () => {
-    expect(kinds('src/pay.ts', PAYOUT)).toEqual([
-      'money-movement',
-    ]);
+    expect(kinds('src/pay.ts', PAYOUT)).toEqual(['money-movement']);
   });
 
   it('names a destructive migration and asks for its dry run against a copy', () => {
