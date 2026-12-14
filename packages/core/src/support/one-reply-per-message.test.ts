@@ -15,7 +15,7 @@ import { DISPATCH_GUIDE } from '../guides/dispatch-guide.js';
 import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.js';
 import { actCard } from './act-cards.js';
 import { masterToldNote } from './master-tell.js';
-import { type AuditedReply, codeFindings } from './reply-audit/judge.js';
+import { type AuditedReply, codeFindings, judgeReply } from './reply-audit/judge.js';
 import { ALREADY_ANSWERED, OPENABLE_IN_CHAT } from './room-voice.js';
 import { type JudgeModel, judgeFollowUpNews } from './semantic-judge.js';
 
@@ -100,24 +100,27 @@ describe('a second answer to a message already answered is named in the audit, n
     },
   );
 
-  const REAL_12_11 =
-    '@tungdd Bàn làm việc đợt đầu đang làm; em đã giao cho đội, đang chờ bản build xong rồi mới kiểm màn hình.'; // i18n-allow: a status post of 12-11
+  // Only REAL_12_12 and REAL_12_13 are word for word from thread QkangQB4pJn56i6Hv. The 12-11 rows are
+  // invented shapes of a status post, a block and a slipped promise: the 12-11, 14:44 and 20:43 posts
+  // cannot be read. The short done-markers and the greeting repeats are written here.
+  const SHAPE_12_11 =
+    '@tungdd Bàn làm việc đợt đầu đang làm; em đã giao cho đội, đang chờ bản build xong rồi mới kiểm màn hình.'; // i18n-allow: a status post of the shape of 12-11, invented
   const REAL_12_12 =
     '@tungdd Bàn làm việc đợt đầu đã lên, kèm sửa lỗi cột Người thực hiện bị cắt ở màn 1440.\n- Đã kiểm: màn hình được mở thử trên bản thử, không phải em tự mở.\n- Chưa kiểm: em chưa tự mở được bản anh đang dùng; đang xin mở, xong em kiểm lại.\n- Tiếp theo: đợt hai (Hiển thị, sửa nhanh).'; // i18n-allow: a real post
   const REAL_12_13 =
     '@tungdd Bàn làm việc đợt hai đã lên: nút Hiển thị (gom nhóm, thứ tự, mật độ) và sửa nhanh trên dòng.\n- Đã kiểm: phần dữ liệu phía sau.\n- Chưa kiểm: màn hình, cả bản thử lẫn bản anh đang dùng; em kiểm xong sẽ báo.\n- Tiếp theo: khung chi tiết nhãn trên giá trị và thao tác hàng loạt.'; // i18n-allow: a real post
-  const BLOCKED_12_11 =
-    '@tungdd Phần sửa đang bị chặn vì bên thanh toán chưa cấp quyền; em sẽ báo anh khi họ trả lời.'; // i18n-allow: a block post of 12-11
-  const SLIPPED_12_11 = '@tungdd Hạn hôm nay lùi sang ngày mai vì bản build đầu bị trả lại.'; // i18n-allow: a slipped promise of 12-11
+  const SHAPE_BLOCK_12_11 =
+    '@tungdd Phần sửa đang bị chặn vì bên thanh toán chưa cấp quyền; em sẽ báo anh khi họ trả lời.'; // i18n-allow: a block post of the shape of 12-11, invented
+  const SHAPE_SLIP_12_11 = '@tungdd Hạn hôm nay lùi sang ngày mai vì bản build đầu bị trả lại.'; // i18n-allow: a slipped promise of the shape of 12-11, invented
   const GREETED = 'Chào anh, em vẫn đang chờ.'; // i18n-allow: a Vietnamese greeting repeat
   const WAITING = 'I am waiting on the payment provider to answer; I will tell you when it moves.';
 
   // each post as the semantic judge should read it against what the thread already held
   const READ: ReadonlyArray<readonly [post: string, earlier: string[], news: boolean]> = [
-    [REAL_12_11, ['Em đã nhận yêu cầu.'], true], // i18n-allow: a Vietnamese post of the real thread
-    [BLOCKED_12_11, [REAL_12_11], true],
-    [SLIPPED_12_11, [REAL_12_11, BLOCKED_12_11], true],
-    [REAL_12_12, [REAL_12_11, BLOCKED_12_11, SLIPPED_12_11], true],
+    [SHAPE_12_11, ['Em đã nhận yêu cầu.'], true], // i18n-allow: a Vietnamese post, invented
+    [SHAPE_BLOCK_12_11, [SHAPE_12_11], true],
+    [SHAPE_SLIP_12_11, [SHAPE_12_11, SHAPE_BLOCK_12_11], true],
+    [REAL_12_12, [SHAPE_12_11, SHAPE_BLOCK_12_11, SHAPE_SLIP_12_11], true],
     [REAL_12_13, [REAL_12_12], true],
     ['Fixed now.', [WAITING], true],
     ['Done, it is live now.', [WAITING], true],
@@ -126,18 +129,23 @@ describe('a second answer to a message already answered is named in the audit, n
     ['Đã lên bản mới rồi ạ.', ['Bản mới chưa lên, em đang chờ.'], true], // i18n-allow: a short done-marker
     ['Hi Tung, just checking in: still waiting on the payment provider.', [WAITING], false],
     [
-      'Chào anh Tùng, em vẫn đang chờ bên thanh toán trả lời ạ.', // i18n-allow: a Vietnamese post of the real thread
-      [REAL_12_11, BLOCKED_12_11],
+      'Chào anh Tùng, em vẫn đang chờ bên thanh toán trả lời ạ.', // i18n-allow: a Vietnamese post, invented
+      [SHAPE_12_11, SHAPE_BLOCK_12_11],
       false,
     ], // i18n-allow: a greeting repeat
     [
-      '@tungdd Phần sửa vẫn đang bị chặn vì bên thanh toán chưa cấp quyền, em sẽ báo khi họ trả lời ạ.', // i18n-allow: a Vietnamese post of the real thread
-      [BLOCKED_12_11],
+      '@tungdd Phần sửa vẫn đang bị chặn vì bên thanh toán chưa cấp quyền, em sẽ báo khi họ trả lời ạ.', // i18n-allow: a Vietnamese post, invented
+      [SHAPE_BLOCK_12_11],
       false,
     ], // i18n-allow: the block said again
   ];
 
-  /** A stand-in for the judge's model: it answers per post as `READ` says, and holds the brief it was given. */
+  /**
+   * A stand-in for the judge's model: it returns the answer written in each `READ` row, so it proves the
+   * plumbing only (what a reading of news or of a repeat does to the findings, and what happens where
+   * none is made), never that a model reads these posts so. The prompt test below holds what the judge
+   * is asked.
+   */
   const briefs: { system: string; user: string }[] = [];
   const judgeModel: JudgeModel = async (req) => {
     briefs.push(req);
@@ -180,17 +188,43 @@ describe('a second answer to a message already answered is named in the audit, n
     expect(briefs[0]?.system).toContain('carry news');
   });
 
+  it('composes the question for an answered thread: the earlier answers, the post, and new fact against repeat', async () => {
+    briefs.length = 0;
+    await judgeFollowUpNews('Fixed now.', [WAITING, 'Second earlier answer.'], judgeModel);
+    const { system, user } = briefs[0] ?? { system: '', user: '' };
+    expect(user).toBe(
+      `The earlier replies:\n1. ${WAITING}\n2. Second earlier answer.\n\nThe later post:\nFixed now.`,
+    );
+    expect(system).toContain('does the later post carry news?');
+    expect(system).toContain(
+      'a fact, state, result, block or slipped promise that the earlier replies did not say',
+    );
+    expect(system).toContain('REPEAT when it only says again what the earlier replies said');
+    expect(system).toContain('{"news":true|false');
+  });
+
+  it('names the check as unchecked where no reading was made, and not where one was', () => {
+    const judged = (followUp?: 'news' | 'repeat' | 'unread') =>
+      judgeReply(reply({ answeredBefore: true, ...(followUp ? { followUp } : {}) }), []);
+    for (const none of ['unread', undefined] as const) {
+      expect(judged(none)).toMatchObject({ verdict: 'pass', unchecked: [{ line: 'one_voice' }] });
+    }
+    expect(judged('news').unchecked).toEqual([]);
+    expect(judged('repeat')).toMatchObject({ verdict: 'fail', unchecked: [] });
+    expect(judgeReply(reply({ answeredBefore: false }), []).unchecked).toEqual([]);
+  });
+
   it('names nothing where the judge could not be read: a down model, or an answer with no verdict', async () => {
     expect(
       await audited(GREETED, [WAITING], async () => ({
-        // i18n-allow: a Vietnamese post of the real thread
+        // i18n-allow: a Vietnamese post, invented
         ok: false,
         why: 'down',
       })),
     ).toEqual([]);
     expect(
       await audited(GREETED, [WAITING], async () => ({
-        // i18n-allow: a Vietnamese post of the real thread
+        // i18n-allow: a Vietnamese post, invented
         ok: true,
         text: 'maybe',
         model: 'm',

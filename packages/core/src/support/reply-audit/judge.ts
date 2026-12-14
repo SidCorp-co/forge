@@ -8,6 +8,7 @@ import type { SupportRoomKind } from '@forge/contracts/support-operations';
 import type {
   ReplyFinding,
   ReplyRubricLine,
+  ReplyUnchecked,
   ReplyVerdict,
   SupportAuditRequest,
 } from '@forge/contracts/support-reply-audit';
@@ -70,6 +71,8 @@ export interface AuditedReply {
 }
 
 export interface Judgement {
+  /** Checks that could not run; named on the audit so a pass never reads as having made them. */
+  unchecked: ReplyUnchecked[];
   verdict: ReplyVerdict;
   failed: ReplyRubricLine[];
   findings: ReplyFinding[];
@@ -208,5 +211,16 @@ export function judgeReply(reply: AuditedReply, reading: SupportAuditRequest['fa
   const missed = codeFindings(reply).filter((c) => !own.some((o) => o.line === c.line));
   const findings = [...own, ...missed];
   const failed = [...new Set(findings.map((f) => f.line))];
-  return { verdict: failed.length > 0 ? 'fail' : 'pass', failed, findings };
+  const unchecked: ReplyUnchecked[] =
+    reply.reads?.answeredBefore &&
+    reply.reads.followUp !== 'news' &&
+    reply.reads.followUp !== 'repeat'
+      ? [
+          {
+            line: 'one_voice',
+            why: 'this reply follows an earlier answer in its thread and the semantic judge could not read whether it carries news, so a second answer is not checked: audit it again later',
+          },
+        ]
+      : [];
+  return { verdict: failed.length > 0 ? 'fail' : 'pass', failed, findings, unchecked };
 }

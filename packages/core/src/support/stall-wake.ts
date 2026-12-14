@@ -98,8 +98,9 @@ export async function handStalls(room: RoomRow, now: Date = new Date()): Promise
 
 /**
  * The room whose agent is woken: the project's own agent room (its owner's first), else an operations
- * room, else a support room, where the note's own rule holds: nothing is said to a room while the work
- * moves, and what only a person can settle goes to the decider.
+ * room, else a support room, where the note's own rule holds: no running commentary on the work, a
+ * person waiting on it hears once what blocks it and the next step, and what only a person can settle
+ * goes to the decider.
  */
 async function wakeRoomOf(rooms: RoomRow[]): Promise<RoomRow | null> {
   const agent = rooms.filter((r) => r.kind === 'agent');

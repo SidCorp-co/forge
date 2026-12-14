@@ -270,6 +270,7 @@ async function verdictOf(roomId: string, message: string): Promise<SupportAuditV
     failed: row.failed as SupportAuditView['failed'],
     findings: row.findings as SupportAuditView['findings'],
     missed: row.missed as ReplyMiss[],
+    unchecked: [],
     correctionId: row.correctionId,
     already: true,
   };
@@ -361,6 +362,22 @@ export async function auditReply(
     },
     input.failed,
   );
+  // a pass that skipped a check is no verdict to keep: it would answer every later audit of this reply
+  // as though the check was made. It is told with what was skipped, and audited again when asked again.
+  if (judgement.verdict === 'pass' && judgement.unchecked.length > 0) {
+    return {
+      ok: true,
+      value: {
+        verdict: judgement.verdict,
+        failed: judgement.failed,
+        findings: judgement.findings,
+        unchecked: judgement.unchecked,
+        missed: missed.value,
+        correctionId: null,
+        already: false,
+      },
+    };
+  }
   const [thread] = await db
     .select({ title: conversations.title })
     .from(conversations)

@@ -111,6 +111,12 @@ export const supportAuditRequestSchema = z.strictObject({
 });
 export type SupportAuditRequest = z.infer<typeof supportAuditRequestSchema>;
 
+/** A check the audit could not make, named, so a pass is never read as having made it. */
+export interface ReplyUnchecked {
+	line: ReplyRubricLine;
+	why: string;
+}
+
 /** What an audit answers: the verdict kept, with what code found beside the agent's own reading. */
 export interface SupportAuditView {
 	verdict: ReplyVerdict;
@@ -118,6 +124,11 @@ export interface SupportAuditView {
 	findings: ReplyFinding[];
 	/** The capabilities the agent said this reply missed; the capabilities page counts them per card. */
 	missed: ReplyMiss[];
+	/**
+	 * Checks that could not run (the semantic reading of a follow-up in an answered thread). A pass with
+	 * one is not kept: the same reply audited again is checked again.
+	 */
+	unchecked: ReplyUnchecked[];
 	/** The room correction a failed verdict became in the lessons store. */
 	correctionId: string | null;
 	/** The reply was audited before; this is that verdict, unchanged. */
