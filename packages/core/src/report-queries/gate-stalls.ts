@@ -7,8 +7,8 @@
 // stalls agents often without catching a real defect is the one to loosen (REQ-127 scope).
 
 import { GATE_CATALOG, KERNEL_RULES } from '@forge/contracts/gate-profiles';
-import { defineReportQuery, type ReportFrame } from '@forge/contracts/report-queries';
 import { wayDoorOf } from '@forge/contracts/refusal-ways';
+import { defineReportQuery, type ReportFrame } from '@forge/contracts/report-queries';
 import { z } from 'zod';
 import { type AuditedAct, actsOfRefusedTokens } from '../credentials/refused-acts.js';
 import { checkedFrame, defineAdapter } from './adapter.js';

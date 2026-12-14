@@ -77,7 +77,14 @@ describe('gate-stalls', () => {
         waitMs: (6 + 5) * 3_600_000,
         longestMs: 6 * 3_600_000,
       },
-      { gate: 'merge_check', stalls: 1, open: 0, refusals: 1, waitMs: 2 * 3_600_000, longestMs: 2 * 3_600_000 },
+      {
+        gate: 'merge_check',
+        stalls: 1,
+        open: 0,
+        refusals: 1,
+        waitMs: 2 * 3_600_000,
+        longestMs: 2 * 3_600_000,
+      },
     ]);
     const frame = gateStallsFrame(rows);
     expect(ReportFrameSchema.safeParse(frame).success).toBe(true);
