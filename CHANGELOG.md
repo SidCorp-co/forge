@@ -9,6 +9,16 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1028] - 2026-12-14
+
+A room's own clone refreshes from the relay, so room agents read current code
+
+### Fixed
+
+- **A room ask about pending work now waits on the master.** A case a room agent opens with no wait or follow-up waits on the master, and the master guide says to file each announced round up front.
+- **A requester waiting through a stall hears what blocks it.** A follow-up reporting a state change, block or slipped promise is no longer flagged as a repeat, and stalled work tells its waiting requester once what blocks it.
+- **A room's own copy of the code now refreshes.** The copy is cloned with its origin host's git credential helper, so the refresh before each turn no longer fails, and a failed refresh is written on the session record.
+
 ## [0.4.0-dev.1027] - 2026-12-14
 
 The next cut after a promoting release is no longer refused as already tagged

@@ -1,1 +1,0 @@
-**A room's own copy of the code now refreshes.** The copy is cloned with its origin host's git credential helper, so the refresh before each turn no longer fails, and a failed refresh is written on the session record.
