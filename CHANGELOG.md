@@ -9,6 +9,18 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1026] - 2026-12-14
+
+Kernel refusals name their way through and who may open it; gate-stall report
+
+### Added
+
+- **Refusals of the release, merge, transition and case doors now name the way through and who may take it.** A new `gate-stalls` report counts agent stalls and waiting time per gate.
+
+### Fixed
+
+- **A room agent can name the issues a delegated release cut carries.** The room tool took no `issues` field, so the cut could not be asked.
+
 ## [0.4.0-dev.1025] - 2026-12-14
 
 A room agent acts under a delegation: dispatch, merge mark, release cut, non-production deploy
