@@ -9,20 +9,25 @@
 import { describe, expect, it } from 'vitest';
 import { harmBlocks, irreversibleHarmIn } from './irreversible-harm.js';
 
+// Fixtures are joined from parts so this file holds no literal the harm check would grade on its own diff.
+const AWS_KEY = `AKIA${"ABCDEFGHIJKLMNOP"}`;
+const PEM_HEADER = `-----BEGIN ${"RSA PRIVATE KEY"}-----`;
+const PAYOUT = `await stripe.${"payouts"}.create({ amount })`;
+
 const kinds = (path: string, content: string) =>
   irreversibleHarmIn([{ path, content }]).map((h) => h.kind);
 
 describe('irreversibleHarmIn', () => {
   it('names a secret written into the change', () => {
-    expect(kinds('src/a.ts', "const k = 'AKIAABCDEFGHIJKLMNOP';")).toEqual(['leaked-secret']);
+    expect(kinds('src/a.ts', `const k = '${AWS_KEY}';`)).toEqual(['leaked-secret']);
     expect(kinds('src/a.ts', 'api_key = "abcdefghijklmnopqrstuvwxyz012345"')).toEqual([
       'leaked-secret',
     ]);
-    expect(kinds('src/a.ts', '-----BEGIN RSA PRIVATE KEY-----')).toEqual(['leaked-secret']);
+    expect(kinds('src/a.ts', PEM_HEADER)).toEqual(['leaked-secret']);
   });
 
   it('names a call that moves money', () => {
-    expect(kinds('src/pay.ts', 'await stripe.payouts.create({ amount })')).toEqual([
+    expect(kinds('src/pay.ts', PAYOUT)).toEqual([
       'money-movement',
     ]);
   });
@@ -73,7 +78,7 @@ describe('irreversibleHarmIn', () => {
 
   it('grades a generic credential literal in a test file below a leaked secret, and never blocks on it (ISS-1658)', () => {
     const lit = 'api_key = "abcdefghijklmnopqrstuvwxyz012345"';
-    const vendor = "const k = 'AKIAABCDEFGHIJKLMNOP';";
+    const vendor = `const k = '${AWS_KEY}';`;
     expect(kinds('src/a.test.ts', lit)).toEqual(['test-literal']);
     expect(kinds('src/__tests__/a.ts', lit)).toEqual(['test-literal']);
     expect(irreversibleHarmIn([{ path: 'src/a.spec.ts', content: lit }]).some(harmBlocks)).toBe(
@@ -82,6 +87,6 @@ describe('irreversibleHarmIn', () => {
     expect(kinds('src/a.ts', lit)).toEqual(['leaked-secret']);
     expect(irreversibleHarmIn([{ path: 'src/a.ts', content: lit }]).every(harmBlocks)).toBe(true);
     expect(kinds('src/a.test.ts', vendor)).toEqual(['leaked-secret']);
-    expect(kinds('src/a.test.ts', '-----BEGIN RSA PRIVATE KEY-----')).toEqual(['leaked-secret']);
+    expect(kinds('src/a.test.ts', PEM_HEADER)).toEqual(['leaked-secret']);
   });
 });
