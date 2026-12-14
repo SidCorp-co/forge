@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1027] - 2026-12-14
+
+The next cut after a promoting release is no longer refused as already tagged
+
+### Fixed
+
+- **A release cut no longer refuses RELEASE_HEAD_ALREADY_TAGGED when the release itself promotes landing into production.** The head check reads the landing branch it would promote, and the refusal names it; projects without a promotion are unchanged.
+
 ## [0.4.0-dev.1026] - 2026-12-14
 
 Kernel refusals name their way through and who may open it; gate-stall report
