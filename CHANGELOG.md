@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1025] - 2026-12-14
+
+A room agent acts under a delegation: dispatch, merge mark, release cut, non-production deploy
+
+### Added
+
+- **A room agent under its standing delegation can dispatch, mark a merge, cut a release and deploy a non-production target.** Each runs its existing door and is written on its issue; production is refused by name.
+
 ## [0.4.0-dev.1024] - 2026-12-13
 
 Room agent acts on its own recommendations after the owner's go-ahead
