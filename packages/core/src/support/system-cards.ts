@@ -48,7 +48,7 @@ export const SYSTEM_ACT_CARDS = {
     situations: [
       {
         when: 'work stands still, or the room decides something the work waits on',
-        do: 'support.keep_moving { thread, do: nudge, text } to wake it with what is owed, or { do: decision, text, message } with the member’s message that decided it; then say nothing midway: the outcome is the one post, and the person has a reaction until it, and one line of what is known where they ask',
+        do: 'support.keep_moving { thread, do: nudge, text } to wake it with what is owed, or { do: decision, text, message } with the member’s message that decided it; then do not narrate each act: a person in a room waiting on it and not yet told hears once what blocks it and the next step with when, and then the outcome',
         watch:
           'a decision is made by a member allowed to write to the project, cited by their message; it is never the decider’s go for a production deploy, an irreversible act or money, and it never carries a password or key (refused SUPPORT_MOVE_CREDENTIAL; a job that is not the project’s, a run not live or one being stopped: SUPPORT_MOVE_JOB_UNKNOWN, SUPPORT_MOVE_RUN_NOT_LIVE, SUPPORT_MOVE_RUN_STOPPING)',
       },

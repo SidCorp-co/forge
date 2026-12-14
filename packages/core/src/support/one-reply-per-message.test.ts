@@ -17,6 +17,7 @@ import { actCard } from './act-cards.js';
 import { masterToldNote } from './master-tell.js';
 import { type AuditedReply, codeFindings } from './reply-audit/judge.js';
 import { ALREADY_ANSWERED, OPENABLE_IN_CHAT } from './room-voice.js';
+import { type JudgeModel, judgeFollowUpNews } from './semantic-judge.js';
 
 const flat = (s: string): string => s.split(/\s+/).join(' ');
 
@@ -63,8 +64,10 @@ describe('a second answer to a message already answered is named in the audit, n
       reads: { ...reads, ...r },
     }) as AuditedReply;
 
-  it('names it under one_voice where a master’s answer landed after the agent had replied', () => {
-    const found = codeFindings(reply({ masterAnswered: true, answeredBefore: true }));
+  it('names it under one_voice where a master’s answer landed after the agent had replied, and the judge read the post as a repeat', () => {
+    const found = codeFindings(
+      reply({ masterAnswered: true, answeredBefore: true, followUp: 'repeat' }),
+    );
     expect(found.filter((f) => f.line === 'one_voice')).toEqual([
       {
         line: 'one_voice',
@@ -81,88 +84,124 @@ describe('a second answer to a message already answered is named in the audit, n
   // ISS-1713, ISS-1717: a second reply on an answered message is named whoever reached the thread, a master or not
   it('names a second reply on an answered message in a turn no master’s answer opened', () => {
     expect(
-      codeFindings(reply({ masterAnswered: false, answeredBefore: true })).map((f) => f.line),
+      codeFindings(reply({ masterAnswered: false, answeredBefore: true, followUp: 'repeat' })).map(
+        (f) => f.line,
+      ),
     ).toEqual(['one_voice']);
   });
 
-  // ISS-1819: news is read against what the agent already told the thread, never from a word list
-  const BLOCKED_BEFORE =
-    'Mình đã chuyển yêu cầu sang đội kỹ thuật, hiện đang chờ bên cung cấp thanh toán phản hồi.'; // i18n-allow: a Vietnamese answer
-  const asFollowUp = (text: string, earlier: string[]) => ({
-    ...reply({ answeredBefore: true, earlierReplies: earlier }),
-    text,
-  });
-  const voice = (r: AuditedReply) => codeFindings(r).filter((f) => f.line === 'one_voice');
+  // ISS-1819: whether a follow-up is news is the semantic judge's reading against the earlier replies;
+  // code alone never names a second answer, and a reading that could not be made names none
+  it.each(['news', 'unread', undefined] as const)(
+    'names no one_voice from code where the reading is %s',
+    (followUp) => {
+      const r = reply({ answeredBefore: true, ...(followUp ? { followUp } : {}) });
+      expect(codeFindings(r).filter((f) => f.line === 'one_voice')).toEqual([]);
+    },
+  );
 
-  // the posts of thread QkangQB4pJn56i6Hv (sid-growth SidCRM room) the audit failed on 2026-12-12 and 12-13
+  const REAL_12_11 =
+    '@tungdd Bàn làm việc đợt đầu đang làm; em đã giao cho đội, đang chờ bản build xong rồi mới kiểm màn hình.'; // i18n-allow: a status post of 12-11
   const REAL_12_12 =
     '@tungdd Bàn làm việc đợt đầu đã lên, kèm sửa lỗi cột Người thực hiện bị cắt ở màn 1440.\n- Đã kiểm: màn hình được mở thử trên bản thử, không phải em tự mở.\n- Chưa kiểm: em chưa tự mở được bản anh đang dùng; đang xin mở, xong em kiểm lại.\n- Tiếp theo: đợt hai (Hiển thị, sửa nhanh).'; // i18n-allow: a real post
   const REAL_12_13 =
     '@tungdd Bàn làm việc đợt hai đã lên: nút Hiển thị (gom nhóm, thứ tự, mật độ) và sửa nhanh trên dòng.\n- Đã kiểm: phần dữ liệu phía sau.\n- Chưa kiểm: màn hình, cả bản thử lẫn bản anh đang dùng; em kiểm xong sẽ báo.\n- Tiếp theo: khung chi tiết nhãn trên giá trị và thao tác hàng loạt.'; // i18n-allow: a real post
-  const REAL_12_14 =
-    '@tungdd Chưa xong: đã phát hành 2 trên 6 đợt của Bàn làm việc.\n- Đã lên: khung trang, tab, Lọc hai cột, dòng danh sách; nút Hiển thị và sửa nhanh trên dòng.\n- Chưa làm: thao tác hàng loạt, khung chi tiết nhãn trên giá trị, Bảng và Lịch, Bảng tính và Dòng thời gian.\n- Đợt hai chưa được kiểm trên màn hình; em kiểm xong sẽ báo.'; // i18n-allow: a real post
+  const BLOCKED_12_11 =
+    '@tungdd Phần sửa đang bị chặn vì bên thanh toán chưa cấp quyền; em sẽ báo anh khi họ trả lời.'; // i18n-allow: a block post of 12-11
+  const SLIPPED_12_11 = '@tungdd Hạn hôm nay lùi sang ngày mai vì bản build đầu bị trả lại.'; // i18n-allow: a slipped promise of 12-11
+  const GREETED = 'Chào anh, em vẫn đang chờ.'; // i18n-allow: a Vietnamese greeting repeat
+  const WAITING = 'I am waiting on the payment provider to answer; I will tell you when it moves.';
 
-  it('names no one_voice for the real follow-ups that reported a round shipped or the work not done', () => {
-    expect(voice(asFollowUp(REAL_12_13, [REAL_12_12]))).toEqual([]);
-    expect(voice(asFollowUp(REAL_12_14, [REAL_12_12, REAL_12_13]))).toEqual([]);
-  });
+  // each post as the semantic judge should read it against what the thread already held
+  const READ: ReadonlyArray<readonly [post: string, earlier: string[], news: boolean]> = [
+    [REAL_12_11, ['Em đã nhận yêu cầu.'], true], // i18n-allow: a Vietnamese post of the real thread
+    [BLOCKED_12_11, [REAL_12_11], true],
+    [SLIPPED_12_11, [REAL_12_11, BLOCKED_12_11], true],
+    [REAL_12_12, [REAL_12_11, BLOCKED_12_11, SLIPPED_12_11], true],
+    [REAL_12_13, [REAL_12_12], true],
+    ['Fixed now.', [WAITING], true],
+    ['Done, it is live now.', [WAITING], true],
+    ['Blocked on the provider.', ['I have passed it to the team.'], true],
+    ['Đã xong ạ.', ['Em đang xử lý, xong em báo anh.'], true], // i18n-allow: a short done-marker
+    ['Đã lên bản mới rồi ạ.', ['Bản mới chưa lên, em đang chờ.'], true], // i18n-allow: a short done-marker
+    ['Hi Tung, just checking in: still waiting on the payment provider.', [WAITING], false],
+    [
+      'Chào anh Tùng, em vẫn đang chờ bên thanh toán trả lời ạ.', // i18n-allow: a Vietnamese post of the real thread
+      [REAL_12_11, BLOCKED_12_11],
+      false,
+    ], // i18n-allow: a greeting repeat
+    [
+      '@tungdd Phần sửa vẫn đang bị chặn vì bên thanh toán chưa cấp quyền, em sẽ báo khi họ trả lời ạ.', // i18n-allow: a Vietnamese post of the real thread
+      [BLOCKED_12_11],
+      false,
+    ], // i18n-allow: the block said again
+  ];
 
-  it('still names the real post said again, or again in other words', () => {
-    expect(voice(asFollowUp(REAL_12_13, [REAL_12_13])).map((f) => f.line)).toEqual(['one_voice']);
-    expect(
-      voice(
-        asFollowUp(
-          '@tungdd Đợt hai đã lên: nút Hiển thị (gom nhóm, thứ tự, mật độ) và sửa nhanh trên dòng. Chưa kiểm màn hình, em kiểm xong sẽ báo.', // i18n-allow: a real post reworded
-          [REAL_12_13],
-        ),
-      ).map((f) => f.line),
-    ).toEqual(['one_voice']);
-  });
+  /** A stand-in for the judge's model: it answers per post as `READ` says, and holds the brief it was given. */
+  const briefs: { system: string; user: string }[] = [];
+  const judgeModel: JudgeModel = async (req) => {
+    briefs.push(req);
+    const post = req.user.split('The later post:\n')[1] ?? '';
+    const row = READ.find(([p]) => p === post);
+    return row
+      ? { ok: true, text: JSON.stringify({ news: row[2], reason: 'x' }), model: 'stand-in' }
+      : { ok: false, why: 'no such post' };
+  };
+  const audited = async (post: string, earlier: string[], model: JudgeModel = judgeModel) =>
+    codeFindings(
+      reply({
+        answeredBefore: true,
+        followUp: await judgeFollowUpNews(post, earlier, model),
+        text: post,
+      }),
+    )
+      .filter((f) => f.line === 'one_voice')
+      .map((f) => f.line);
 
-  it.each([
-    // a state change, a block, a slipped promise, worded outside any list
-    [
-      'Phần chỉnh sửa lùi sang tuần sau vì bên thanh toán đổi hạn chót.', // i18n-allow: the slipped promise of 12-12, Vietnamese
-      [BLOCKED_BEFORE],
-    ],
-    [
-      'Bản sửa đã được triển khai lên hệ thống, bạn thử lại giúp mình nhé.', // i18n-allow: the state change of 12-13, Vietnamese
-      [BLOCKED_BEFORE],
-    ],
-    [
-      'The export now runs on the new queue; the nightly job picks it up at 02:00.',
-      ['Your export is queued behind the old job.'],
-    ],
-    [
-      'The fix I promised for today moved to Thursday, the vendor rejected the first build.',
-      ['I will have the fix ready today.'],
-    ],
-  ])(
-    'names no one_voice for a follow-up that says what the earlier answer did not: %s',
-    (text, earlier) => {
-      expect(voice(asFollowUp(text, earlier))).toEqual([]);
+  it.each(READ.filter(([, , news]) => news))(
+    'names no one_voice for a follow-up the judge reads as news: %s',
+    async (post, earlier) => {
+      expect(await audited(post, earlier)).toEqual([]);
     },
   );
 
-  it.each([
-    // a pure repeat of a block, in the words a list once treated as news
-    [
-      'Still waiting on the payment provider.',
-      ['Blocked: waiting on the payment provider to answer.'],
-    ],
-    [
-      'Mình vẫn đang chờ bên cung cấp thanh toán phản hồi, bước tiếp theo là chờ.', // i18n-allow: a Vietnamese repeat
-      [BLOCKED_BEFORE],
-    ],
-    ['I will have it by tomorrow.', ['I will have it ready by tomorrow.']],
-    ['Your invoice was sent to your email.', ['Your invoice was sent to your email.']],
-  ])('still names a pure repeat of the earlier answer: %s', (text, earlier) => {
-    expect(voice(asFollowUp(text, earlier)).map((f) => f.line)).toEqual(['one_voice']);
+  it.each(READ.filter(([, , news]) => !news))(
+    'names one_voice for a follow-up the judge reads as a repeat: %s',
+    async (post, earlier) => {
+      expect(await audited(post, earlier)).toEqual(['one_voice']);
+    },
+  );
+
+  it('hands the judge the earlier replies and the post, and asks for news against them', async () => {
+    briefs.length = 0;
+    await audited('Fixed now.', [WAITING]);
+    expect(briefs[0]?.user).toContain(`1. ${WAITING}`);
+    expect(briefs[0]?.user).toContain('The later post:\nFixed now.');
+    expect(briefs[0]?.system).toContain('carry news');
   });
 
-  it('names a reply with no earlier answer to compare against, never guesses it is news', () => {
+  it('names nothing where the judge could not be read: a down model, or an answer with no verdict', async () => {
     expect(
-      voice({ ...reply({ answeredBefore: true }), text: 'The fix is now live.' }),
-    ).toHaveLength(1);
+      await audited(GREETED, [WAITING], async () => ({
+        // i18n-allow: a Vietnamese post of the real thread
+        ok: false,
+        why: 'down',
+      })),
+    ).toEqual([]);
+    expect(
+      await audited(GREETED, [WAITING], async () => ({
+        // i18n-allow: a Vietnamese post of the real thread
+        ok: true,
+        text: 'maybe',
+        model: 'm',
+      })),
+    ).toEqual([]);
+    expect(
+      await judgeFollowUpNews('x', [WAITING], async () => ({
+        ok: true,
+        text: '{"news":"yes"}',
+        model: 'm',
+      })),
+    ).toBe('unread');
   });
 });

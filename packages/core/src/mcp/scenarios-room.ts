@@ -143,7 +143,7 @@ export const ROOM_SCENARIOS: readonly CardScenario[] = [
       'SidCRM room, sid-growth, 2026-12-01 08:46Z to 2026-12-02: a finished build asked land or hold only as a cross-session reply and sat 18 hours (ISS-1516)',
     situation: 'the room decides to land the finished work, and the work waits on that decision',
     bad: 'em chưa thể làm gì, bên làm chưa phản hồi', // i18n-allow: a recorded room turn
-    good: 'hand the decision with support.keep_moving { do: decision, text, message }, or ask the decider as a short choice with a recommendation, then say nothing midway: the outcome is the one post',
+    good: 'hand the decision with support.keep_moving { do: decision, text, message }, or ask the decider as a short choice with a recommendation, then do not narrate each act: a person waiting is told once what blocks it and the next step, and the outcome is the next post',
     teaches: [/support\.keep_moving/, /never the decider’s go|never left unasked/i],
   },
   {

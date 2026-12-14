@@ -78,7 +78,7 @@ describe('the room-agent guide teaches the interim-post door', () => {
       'do not narrate each act; where a person in a room waits on a stall and has not been told, tell them once, now, what blocks it and the next step with when, and post once more when it is done, what came of it',
     );
     expect(moving).toContain(
-      'then say nothing midway: the outcome is the one post, and the person has a reaction until it, and one line of what is known where they ask',
+      'then do not narrate each act: a person in a room waiting on it and not yet told hears once what blocks it and the next step with when, and then the outcome',
     );
     expect(stalls).not.toContain('tell the thread once what state it is in and what you did');
     // ISS-1819: the stall cards no longer say to say nothing to a person who waits on the stall

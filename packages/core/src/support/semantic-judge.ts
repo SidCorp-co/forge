@@ -126,6 +126,45 @@ export async function judgeChaseAnswer(
   }
 }
 
+/**
+ * The brief for the reply audit's one_voice line (ISS-1819): a post in a thread the agent already answered
+ * is a repeat only where it says nothing the earlier replies did not. A state change, a block, a slipped
+ * promise or a result, however short or in whatever language ("Fixed now.", a bare "done"), is news; the
+ * same thing said again with a greeting or new wording is a repeat.
+ */
+export const FOLLOW_UP_NEWS_JUDGE_SYSTEM = [
+  'You read the earlier replies a support assistant already posted in a chat thread, and one later post of its, in any language, and decide one thing: does the later post carry news?',
+  'It CARRIES NEWS when it says a fact, state, result, block or slipped promise that the earlier replies did not say: something is now done, live, fixed or released, something is now blocked or waiting on a new thing, a date or promise moved, or a new next step. A short done-marker after work the earlier replies said was pending is news.',
+  'It is a REPEAT when it only says again what the earlier replies said, however it is worded, with or without a greeting, an apology or a check-in.',
+  'Answer with one JSON object only, no other text: {"news":true|false,"reason":"..."}.',
+].join('\n');
+
+/**
+ * Whether a follow-up carries news against the earlier replies of its thread: 'news', 'repeat', or
+ * 'unread' where no reading was made (never a guess), so code names a repeat only on a reading.
+ */
+export async function judgeFollowUpNews(
+  text: string,
+  earlier: readonly string[],
+  model: JudgeModel = deploymentJudgeModel,
+): Promise<'news' | 'repeat' | 'unread'> {
+  try {
+    const answered = await model({
+      system: FOLLOW_UP_NEWS_JUDGE_SYSTEM,
+      user: `The earlier replies:\n${earlier.map((e, i) => `${i + 1}. ${e}`).join('\n')}\n\nThe later post:\n${text}`,
+    });
+    if (!answered.ok) return 'unread';
+    const start = answered.text.indexOf('{');
+    const end = answered.text.lastIndexOf('}');
+    if (start < 0 || end <= start) return 'unread';
+    const raw = JSON.parse(answered.text.slice(start, end + 1)) as { news?: unknown };
+    if (typeof raw.news !== 'boolean') return 'unread';
+    return raw.news ? 'news' : 'repeat';
+  } catch {
+    return 'unread';
+  }
+}
+
 export interface JudgedReply {
   text: string;
   /** Pictures posted with the reply: a visual is judged on these. */

@@ -23,6 +23,7 @@ import { doorCatalog } from '../../lib/door-catalog.js';
 import { handedOn, isStateRead, stateRead } from '../dated-reads.js';
 import { RELEASE_READS, releaseReadInTurn } from '../live-claims.js';
 import { knownThread, no, type Outcome, threadUnknown } from '../outcome.js';
+import { deploymentJudgeModel, type JudgeModel, judgeFollowUpNews } from '../semantic-judge.js';
 import { sessionTurnSpan } from '../session-turns.js';
 import type { RoomRow } from '../store.js';
 import { apiHosts } from './code-lines.js';
@@ -138,7 +139,11 @@ async function masterAnsweredInTurn(roomId: string, posted: Posted, turnId: stri
  * whether a master's answer was handed in it, and when the session last read in an earlier turn.
  * Undefined where the reply names no turn.
  */
-async function readsAround(room: RoomRow, posted: Posted): Promise<TurnReads | undefined> {
+async function readsAround(
+  room: RoomRow,
+  posted: Posted,
+  model: JudgeModel,
+): Promise<TurnReads | undefined> {
   if (!posted.sessionId || !posted.turnId) return undefined;
   const roomId = room.id;
   const inTurn = and(
@@ -182,7 +187,9 @@ async function readsAround(room: RoomRow, posted: Posted): Promise<TurnReads | u
     servedRead,
     masterAnswered,
     answeredBefore,
-    earlierReplies,
+    followUp: answeredBefore
+      ? await judgeFollowUpNews(posted.text, earlierReplies, model)
+      : undefined,
     earlierAt: earlier?.at ?? null,
   });
 }
@@ -233,7 +240,7 @@ export function turnReadsOf(input: {
   servedRead: boolean;
   masterAnswered: boolean;
   answeredBefore?: boolean;
-  earlierReplies?: readonly string[];
+  followUp?: TurnReads['followUp'] | undefined;
   earlierAt: Date | null;
 }): TurnReads {
   const { reads, acted, servedRead, masterAnswered } = input;
@@ -245,7 +252,7 @@ export function turnReadsOf(input: {
     handedOn: acted,
     masterAnswered,
     answeredBefore: input.answeredBefore ?? false,
-    earlierReplies: input.earlierReplies ?? [],
+    ...(input.followUp ? { followUp: input.followUp } : {}),
     servedRead,
     behaviourRead: reads.some((r) => r.kind === 'diagnose' || r.tool === 'look'),
   };
@@ -329,6 +336,7 @@ export function missesOf(
 export async function auditReply(
   room: RoomRow,
   input: SupportAuditRequest,
+  model: JudgeModel = deploymentJudgeModel,
 ): Promise<Outcome<SupportAuditView>> {
   const conversationId = await knownThread(room, input.thread);
   if (!conversationId) return threadUnknown(input.thread);
@@ -349,7 +357,7 @@ export async function auditReply(
       text: posted.text,
       roomKind: room.kind,
       apiHosts: apiHosts(),
-      reads: await readsAround(room, posted),
+      reads: await readsAround(room, posted, model),
     },
     input.failed,
   );

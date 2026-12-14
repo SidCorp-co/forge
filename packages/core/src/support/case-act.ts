@@ -89,7 +89,8 @@ async function say(
     // refused by name, never linked in silence (ISS-1717)
     if (input.thread && !(await knownThread(room, input.thread)))
       return threadUnknown(input.thread);
-    return answer(await sayInCase(actor, caseId, { as: 'room_agent', ...message }));
+    const toMaster = await masterWaitFor(actor, caseId, message);
+    return answer(await sayInCase(actor, caseId, { as: 'room_agent', ...message, ...toMaster }));
   }
   if (!input.title) {
     return no(
@@ -133,6 +134,33 @@ async function say(
       ...(input.followUpAt ? { followUpAt: input.followUpAt } : {}),
     }),
   );
+}
+
+/**
+ * A message into an existing case that names no wait, no follow-up and no resolve leaves the case
+ * owed to no seat, the same gap an opening ask had (ISS-1817): the master is withheld and the round
+ * waits for a person to ask. The room agent's say then waits on the master, where the master sits on
+ * the case and the case is not already on a seat that holds it (the master's own wait, or the owner's
+ * decision, which an agent's say never takes from him). A say that is only added to the log of a case
+ * waiting on the owner stays a log add; a case with no master seat is left to the case's own rules.
+ */
+async function masterWaitFor(
+  actor: CaseActor,
+  caseId: string,
+  message: { waitOn?: unknown; followUpAt?: unknown; resolve?: unknown },
+): Promise<{ waitOn: { role: 'master' } } | Record<string, never>> {
+  if (message.waitOn || message.followUpAt || message.resolve) return {};
+  const read = await readCase(actor, caseId, 2_000_000_000);
+  if (!read.ok) return {};
+  const c = read.value as {
+    state: string;
+    waitingOn: { role: string } | null;
+    participants: { role: string }[];
+  };
+  if (c.state === 'resolved') return {};
+  if (c.waitingOn && c.waitingOn.role !== 'room_agent') return {};
+  if (!c.participants.some((p) => p.role === 'master')) return {};
+  return { waitOn: { role: 'master' } };
 }
 
 async function read(
