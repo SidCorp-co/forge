@@ -9,6 +9,7 @@ import {
   refusalType,
 } from '@forge/contracts/refusal';
 import { refusalStatusOf } from '@forge/contracts/refusal-statuses';
+import { refusalWaySentence, WAY_MARKER } from '@forge/contracts/refusal-ways';
 import type { Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 
@@ -69,6 +70,17 @@ function ranked(refusals: readonly Refusal[]): { refusal: Refusal; status: Refus
 }
 
 /**
+ * A refusal of the release, merge, transition or case door with its way through and who may take it
+ * appended to its detail (ISS-1779, REQ-127 BC-1), once; any other refusal as it was.
+ */
+function withWay(r: Refusal): Refusal {
+  if (r.detail.includes(WAY_MARKER)) return r;
+  const way = refusalWaySentence(r.code);
+  if (way === null) return r;
+  return { ...r, detail: `${r.detail}${/[.:;!?)]$/.test(r.detail) ? '' : '.'} ${way}` };
+}
+
+/**
  * The body every refusal answers with, at both doors. The status is the leading refusal's declared
  * one (`@forge/contracts/refusal-statuses:refusalStatusOf`) unless the caller fixes it, as a failed
  * validator does with 400 and the sentence naming the valid shape.
@@ -78,7 +90,7 @@ export function refusalEnvelope(
   fallbackCode: string,
   fixed: { status?: RefusalStatus; detail?: string } = {},
 ): RefusalEnvelope {
-  const ordered = ranked(refusals);
+  const ordered = ranked(refusals.map(withWay));
   const lead = ordered[0];
   if (!lead) throw new Error('refusalEnvelope: an empty list refuses nothing');
   const list = ordered.map((o) => o.refusal);

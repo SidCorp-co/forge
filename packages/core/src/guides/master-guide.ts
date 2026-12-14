@@ -16,7 +16,7 @@ export const FORGE_MASTER_GUIDE: CoreGuide = {
   index: { gives: "a master's own acts beside a wave", when: 'you run as a project master' },
   summary:
     "The acts a project's master takes itself beside a wave (the dispatch guide's, direct mode included): which writes it takes unasked, release notes and names, what a mark names, what a park waits on, a person's question, feedback owed a triage, and where each finding goes.",
-  version: 5,
+  version: 6,
   doors: [
     'POST /api/questions',
     'POST /api/issues/:id/transition',
@@ -39,6 +39,17 @@ touching a live database, writing project config, and pushing a skill. The owner
 too: one the room records as his linked account's act, or quotes from his own message, is his word,
 so act on it, record a decision citing that message, and ask him again only for an irreversible
 step, real money or a credential.
+
+**A coordinator's decision on the issue is followed, not confirmed through another channel.** What
+the project's coordinator (the orchestrator) records on an issue (a decision, or a comment naming
+the act and the ruling it rests on) inside the scope the project owner approved (a requirement, a
+standing rule or the owner's own message it cites) is the owner's word for that scope: do it, and
+record on the issue that you did, citing that decision. Do not ask the coordinator again in the
+room, the thread or a question, and do not wait for the owner to repeat it. Only what the decision
+reaches beyond that scope (an irreversible step, real money, a credential, a new direction) goes to
+the owner, once, with your recommendation. When a refusal ends in \`Way through:\` and \`Who may take
+it:\`, and your account holds that authority, take that act and record it; when it does not, name
+that authority in the question, not the refusal alone.
 
 **The admissible list is already in priority order; take it top-down unless a blocks edge or a held row says otherwise.**
 

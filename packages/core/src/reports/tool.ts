@@ -67,7 +67,7 @@ export const forgeReportTool: ContextScopedMcpToolFactory = (ctx) => ({
     'reports/runs.ts:runReport',
     'the query declares the permission it is run under, held by the caller on the project; refused by name otherwise',
   ),
-  description: `Runs a registered report query as the asker, kept 30 days; answers { runId, queryId, asOf, frame: { fields, rows } }. Use it for figures; draw the run with forge_show, and state only figures its frame holds. Queries: ${chatQueries()
+  description: `Runs a registered report query as the asker, kept 30 days; answers { runId, queryId, asOf, frame: { fields, rows } }. Draw a run with forge_show; state only figures its frame holds. Queries: ${chatQueries()
     .map((q) => {
       const params = Object.keys((q.params as { shape: object }).shape);
       return `${q.id} (${q.title}${params.length > 0 ? `; params ${params.join(', ')}` : ''})`;

@@ -2,6 +2,7 @@
 // its `reads` declared, reviewed like any read model.
 
 import { burndown } from './burndown.js';
+import { gateStalls } from './gate-stalls.js';
 import { gatedMoves } from './gated-moves.js';
 import { issueFlow } from './issue-flow.js';
 import { closedByRequirement, periodFlow, statusTime } from './period-progress.js';
@@ -22,4 +23,6 @@ export function registerReportQueries(): void {
   registerReportQuery(closedByRequirement);
   // gated moves by how they stood, the progress template's compliance block (REQ-34 BC-8, BC-9)
   registerReportQuery(gatedMoves);
+  // agent stalls and their waiting time per gate, a week by default (REQ-127 BC-4)
+  registerReportQuery(gateStalls);
 }
