@@ -1,0 +1,1 @@
+**A release cut no longer refuses RELEASE_HEAD_ALREADY_TAGGED when the release itself promotes landing into production.** The head check reads the landing branch it would promote, and the refusal names it; projects without a promotion are unchanged.

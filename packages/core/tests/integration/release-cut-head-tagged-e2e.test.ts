@@ -27,6 +27,7 @@ let projectId: string;
 let ownerId: string;
 let token: string;
 let head: ProductionHead;
+let bindingId: string;
 const fx = releaseWorld(() => ({ projectId, ownerId }));
 
 beforeEach(async () => {
@@ -35,7 +36,7 @@ beforeEach(async () => {
   projectId = (await createTestProject(ownerId)).id;
   token = await userToken(ownerId);
   await fx.seedReleaseRunner();
-  const bindingId = await fx.declareProduction({}, 'none');
+  bindingId = await fx.declareProduction({}, 'none');
   await declareProductionDocument({ projectId, ownerId, bindingId, probes: 'none' });
   const meta = {
     source: 'release-batch',
@@ -114,5 +115,54 @@ describe('the cut door refuses a head the previous release already tagged (ISS-1
     head = { why: 'no box holding a checkout is connected' };
     const r = await cut();
     expect(r.status, JSON.stringify(r.body)).toBe(201);
+  });
+});
+
+// ISS-1808: a project whose release promotes landing into production (work lands on `main`, the
+// release run merges it into `live`) leaves `live` on the last release's tag until the next release
+// promotes into it, so the cut reads the landing branch it would carry, never `live`.
+describe('where the release promotes landing into production, the cut reads the landing branch (ISS-1808)', () => {
+  let heads: Record<string, string>;
+  beforeEach(async () => {
+    await declareProductionDocument({
+      projectId,
+      ownerId,
+      bindingId,
+      probes: 'none',
+      deploysFrom: 'live',
+    });
+    heads = { live: TAGGED, main: PAST };
+    vi.spyOn(productionHead, 'read').mockImplementation(async (_id, which) => {
+      const branch = which === 'landing' ? 'main' : 'live';
+      return { branch, sha: heads[branch] as string };
+    });
+  });
+
+  it('cuts while the landing branch holds work past the tag, though production sits on it', async () => {
+    const r = await cut();
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+  });
+
+  it('still refuses by name, naming the landing branch it read, when landing sits on the tag too', async () => {
+    heads.main = TAGGED;
+    const r = await cut();
+    expect(r.status, JSON.stringify(r.body)).toBe(409);
+    const refusal = JSON.stringify(r.body);
+    expect(refusal).toContain('RELEASE_HEAD_ALREADY_TAGGED');
+    expect(refusal).toContain('v0.0.9');
+    expect(refusal).toContain('landing branch `main`');
+    expect(refusal).not.toContain('`live`, is already');
+  });
+
+  it('a project without a promotion still reads the production branch', async () => {
+    await declareProductionDocument({ projectId, ownerId, bindingId, probes: 'none' });
+    const asked: string[] = [];
+    vi.spyOn(productionHead, 'read').mockImplementation(async (_id, which) => {
+      asked.push(which ?? 'production');
+      return { branch: 'main', sha: TAGGED };
+    });
+    const r = await cut();
+    expect(r.status, JSON.stringify(r.body)).toBe(409);
+    expect(asked).toEqual(['production']);
   });
 });

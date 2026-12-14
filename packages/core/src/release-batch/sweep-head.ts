@@ -40,16 +40,29 @@ import { rangeBaseOf } from './shipped-range.js';
 export type ProductionHead = { branch: string; sha: string } | { why: string };
 
 /**
+ * Which branch a head is read from: the one production deploys from, or (ISS-1808) the one work
+ * lands on, which a release that promotes carries into production.
+ */
+export type HeadOf = 'production' | 'landing';
+
+/**
  * The head of the branch production deploys from (the branch a promotion carries work to, or the
  * branch work lands on): asked of the source host, or, where none is bound, of a box holding the
  * project's checkout. A host binding that exists and cannot serve stays its own reason.
  */
-async function readProductionHead(projectId: string): Promise<ProductionHead> {
+async function readProductionHead(
+  projectId: string,
+  which: HeadOf = 'production',
+): Promise<ProductionHead> {
   const branches = await readLandingBranches(projectId);
-  const branch = branches.promoted ?? branches.defaultBranch;
+  const branch =
+    which === 'landing' ? branches.defaultBranch : (branches.promoted ?? branches.defaultBranch);
   if (!branch) {
     return {
-      why: 'the project document names no branch production deploys from (source.git.defaultBranch)',
+      why:
+        which === 'landing'
+          ? 'the project document names no branch work lands on (source.git.defaultBranch)'
+          : 'the project document names no branch production deploys from (source.git.defaultBranch)',
     };
   }
   let unbound: string;
