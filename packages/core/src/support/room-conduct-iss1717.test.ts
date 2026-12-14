@@ -77,7 +77,10 @@ describe('ISS-1713, ISS-1705: a second reply on an answered message is one short
     "reread the thread since your last answer, then say only what it changes in one short follow-up, or stay silent, and answer a person's new ask, never restate your earlier offer";
   it('is taught', () => expect(guide).toContain(taught));
   it('names one_voice on a reply posted after one already stood, with no master involved', () => {
-    const j = judgeReply(reply('Your order is placed again.', { answeredBefore: true }), []);
+    const j = judgeReply(
+      reply('Your order is placed again.', { answeredBefore: true, followUp: 'repeat' }),
+      [],
+    );
     expect(j.failed).toContain('one_voice');
     expect(j.findings.find((f) => f.line === 'one_voice')?.by).toBe('code');
   });
