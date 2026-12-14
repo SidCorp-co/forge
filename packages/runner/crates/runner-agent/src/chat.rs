@@ -88,6 +88,22 @@ struct StartFrame {
     view: chat_checkout::ViewFields,
 }
 
+/// What a refresh that broke says on the session's record, or `None` where the workspace was
+/// brought up to date or was deliberately left alone (the tree holds somebody's work, or is not on
+/// the base branch): those are nothing broken, as `WorkspaceGit::foreign_work` says.
+fn refresh_failure(state: &refresh::WorkspaceGit) -> Option<String> {
+    let broke = state
+        .detail
+        .as_deref()
+        .is_some_and(|d| d.starts_with("fetch ") || d.starts_with("fast-forward "));
+    (!state.refreshed && !state.foreign_work && broke).then(|| {
+        format!(
+            "[workspace] {}; this turn read code older than the remote",
+            refresh::describe(state)
+        )
+    })
+}
+
 /// `agent:send` payload (a follow-up turn on an existing session).
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -449,6 +465,19 @@ async fn run_turn(
 
     let git_state = refresh::refresh(Path::new(&turn.repo_path), None).await;
     tracing::info!("[chat {session_id}] {}", refresh::describe(&git_state));
+    if let Some(line) = refresh_failure(&git_state) {
+        // the session's record, not only this turn's prompt: a room whose copy stops refreshing
+        // is read from there (ISS-1820), so the turn says it where the room's session is read
+        let patch = agent_sessions::SessionPatch {
+            turn_error: Some(line),
+            ..Default::default()
+        };
+        if let Err(e) = agent_sessions::write_session(client, &session_id, &patch).await {
+            tracing::warn!(
+                "[chat {session_id}] the failed refresh was not recorded on the session: {e:?}"
+            );
+        }
+    }
 
     let resident = runner.resident(&session_id).await;
     let reuse = match resident_disposition(resident.as_ref(), &turn) {
@@ -785,6 +814,20 @@ mod tests {
 
     /// The projects a channel agent follows changed (ISS-874): the resident spawned with the old
     /// mounts is closed, so the next turn reads exactly the checkouts it is now told of.
+    #[test]
+    fn only_a_refresh_that_broke_is_said_on_the_session() {
+        let mut s = refresh::WorkspaceGit::default();
+        assert!(refresh_failure(&s).is_none());
+        s.detail = Some("fetch failed: could not read Username".into());
+        let said = refresh_failure(&s).expect("a failed fetch is said");
+        assert!(said.contains("could not read Username"), "{said}");
+        s.detail = Some("tree has uncommitted changes".into());
+        assert!(refresh_failure(&s).is_none());
+        s.detail = Some("fetch failed: x".into());
+        s.refreshed = true;
+        assert!(refresh_failure(&s).is_none());
+    }
+
     #[test]
     fn a_turn_naming_other_followed_checkouts_closes_the_resident() {
         let dir = std::env::temp_dir();

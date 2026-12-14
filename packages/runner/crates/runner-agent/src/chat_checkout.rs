@@ -375,7 +375,9 @@ pub(crate) async fn ensure_own_clone(
             repo.display()
         )
     })?;
-    let origin = git(repo, &["remote", "get-url", "origin"])
+    // as configured, not as `url.*.insteadOf` rewrites it: the clone is told the URL the checkout
+    // names, so a relayed https origin keeps the host its credential helper is scoped to
+    let origin = git(repo, &["config", "--get", "remote.origin.url"])
         .await
         .map_err(|e| format!("{TAG} the checkout {} names no origin: {e}", repo.display()))?;
     let at = path.to_string_lossy().into_owned();
@@ -389,6 +391,10 @@ pub(crate) async fn ensure_own_clone(
     let tracking = format!("+refs/remotes/origin/{base}:refs/remotes/origin/{base}");
     let made = async {
         git(&path, &["remote", "set-url", "origin", &origin]).await?;
+        // the daemon's own fetch (refresh, before every turn) runs outside the session's
+        // GIT_CONFIG_* creds, so the clone carries the helper in its config like a checkout's
+        // does (ISS-1820); a host this box cannot name a helper for refuses by name here
+        carry_credential_helper(&path, &origin)?;
         git(&path, &["fetch", "--no-tags", &from, &tracking]).await?;
         git(
             &path,
@@ -415,6 +421,15 @@ pub(crate) async fn ensure_own_clone(
         ));
     }
     Ok(path)
+}
+
+/// Write the box's credential helper into a clone whose `origin` is HTTPS, scoped to origin's host
+/// with `useHttpPath`, as a provisioned checkout's config has it; any other origin needs none.
+fn carry_credential_helper(clone: &Path, origin: &str) -> Result<(), String> {
+    match runner_workspace::git_cred::https_host(origin) {
+        Some(host) => runner_workspace::git_cred::set_repo_credential_helper(clone, &host),
+        None => Ok(()),
+    }
 }
 
 /// Run git in `dir`, non-interactively; the trimmed stdout, or the stderr of a failure.
@@ -594,6 +609,76 @@ mod tests {
         assert!(
             !own_clone(&base_dir, "own-b2").exists(),
             "a failed own clone was left half made"
+        );
+    }
+
+    /// ISS-1820: the daemon's refresh fetches in the clone with no session env, so the helper must
+    /// be in the clone's own config, or every fetch of a relayed origin fails.
+    #[test]
+    fn an_own_clone_of_an_https_origin_carries_the_credential_helper_and_a_local_one_does_not() {
+        let t = crate::chat_checkout_test_repo::Repos::new();
+        let relay = "https://forge-dev-api.example/api/git/gitlab.com/acme/api.git";
+        carry_credential_helper(&t.clone, relay).unwrap();
+        let key = "credential.https://forge-dev-api.example.helper";
+        let helpers = t.git(&t.clone, &["config", "--get-all", key]);
+        assert!(
+            helpers.lines().any(|l| l.ends_with("git-credential")),
+            "{helpers:?}"
+        );
+        assert_eq!(
+            t.git(
+                &t.clone,
+                &[
+                    "config",
+                    "credential.https://forge-dev-api.example.useHttpPath"
+                ]
+            ),
+            "true"
+        );
+        let local = t.root.join("local-only");
+        std::fs::create_dir_all(&local).unwrap();
+        t.git(&local, &["init", "-q"]);
+        carry_credential_helper(&local, "/srv/git/api.git").unwrap();
+        assert!(!t
+            .git(&local, &["config", "--local", "--list"])
+            .contains("credential"));
+    }
+
+    /// ISS-1820 end to end: a clone of a checkout whose origin is the https relay carries the
+    /// helper, and a fetch in it resolves through it rather than the daemon's bare env.
+    #[tokio::test]
+    async fn an_own_clone_made_from_a_relayed_checkout_carries_the_helper_in_its_own_config() {
+        let t = crate::chat_checkout_test_repo::Repos::new();
+        let relay = "https://relay.iss1820.test/api/git/gitlab.com/acme/api.git";
+        t.git(&t.clone, &["remote", "set-url", "origin", relay]);
+        let rewrite = format!("url.{}.insteadOf", t.origin.display());
+        t.git(&t.clone, &["config", &rewrite, relay]);
+        let base_dir = t.root.join("base");
+        let path = ensure_own_clone(&t.clone, &base_dir, "own-r1", "dev")
+            .await
+            .expect("the own clone was not made");
+        assert_eq!(t.git(&path, &["config", "remote.origin.url"]), relay);
+        let helpers = t.git(
+            &path,
+            &[
+                "config",
+                "--get-all",
+                "credential.https://relay.iss1820.test.helper",
+            ],
+        );
+        assert!(
+            helpers.lines().any(|l| l.ends_with("git-credential")),
+            "{helpers:?}"
+        );
+        assert_eq!(
+            t.git(
+                &path,
+                &[
+                    "config",
+                    "credential.https://relay.iss1820.test.useHttpPath"
+                ]
+            ),
+            "true"
         );
     }
 
