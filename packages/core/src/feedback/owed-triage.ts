@@ -43,7 +43,8 @@ const carrierGoneSql = sql`(${feedback.status} = 'triaged' AND (
   ${feedback.route} IS NULL
   OR (${feedback.route} = 'issue' AND NOT EXISTS (
         SELECT 1 FROM feedback_route_issues ri JOIN issues i ON i.id = ri.issue_id
-         WHERE ri.feedback_id = ${feedback.id} AND i.status <> 'dropped'))
+         WHERE ri.feedback_id = ${feedback.id} AND i.status <> 'dropped'
+           AND NOT (i.status = 'closed' AND lower(btrim(coalesce(i.category, ''))) IN ('spec', 'plan', 'design'))))
   OR (${feedback.route} = 'new_requirement' AND EXISTS (
         SELECT 1 FROM requirements q WHERE q.id = ${feedback.routedRequirementId}
            AND (q.status = 'dropped' OR (q.status IN ('delivered', 'accepted') AND NOT EXISTS (

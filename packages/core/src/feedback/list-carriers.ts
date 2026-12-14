@@ -13,8 +13,29 @@ import { memoizedPerId, rowsPerId } from '../db/read-memo.js';
 import { issues, pipelineRuns } from '../db/schema.js';
 import { issueCriteria } from '../db/schema-issue-criteria.js';
 import { closedUnreleasedSql } from '../issues/index.js';
+import { formatIssueRef } from '../lib/issue-ref.js';
+import { isSpecCategory } from '../lib/spec-issue.js';
 import type { CarryingRelease } from './dependents.js';
 import type { Row } from './read.js';
+
+/** One carrier as the list's `Linked.issues` holds it: its key, standing at the gate and held criteria. */
+export function carrierEntryOf(
+  i: Awaited<ReturnType<typeof carrierIssueRows>>[number],
+  prefix: string | null,
+  shipped: ReadonlyMap<string, { version: string | null }>,
+  held: ReadonlyMap<string, CarrierHeld>,
+) {
+  return {
+    key: formatIssueRef(prefix, i.seq),
+    title: i.title,
+    status: i.status,
+    spec: isSpecCategory(i.category),
+    releaseVersion: i.releaseVersion ?? shipped.get(i.id)?.version ?? null,
+    unreleased: i.unreleased,
+    failing: held.get(i.id)?.failing ?? [],
+    owed: held.get(i.id)?.owed ?? [],
+  };
+}
 
 /** Each issue a page of feedback names, with the release claiming it and whether it waits for one. */
 export function carrierIssueRows(issueIds: readonly string[]) {
@@ -29,6 +50,7 @@ const carrierRowsOf = (issueIds: readonly string[]) =>
       seq: issues.issSeq,
       title: issues.title,
       status: issues.status,
+      category: issues.category,
       releaseVersion: pipelineRuns.releaseVersion,
       unreleased: sql<boolean>`${closedUnreleasedSql(sql`${issues}`)}`,
     })

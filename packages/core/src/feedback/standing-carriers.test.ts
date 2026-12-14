@@ -10,7 +10,7 @@ import {
   phaseOf,
   type StandingFacts,
 } from './standing.js';
-import { type RoutedIssueFacts, shippedFailingOf } from './standing-carrier.js';
+import { type RoutedIssueFacts, shippedFailingOf, specOnlyCarriers } from './standing-carrier.js';
 import type { RequirementOwed } from './standing-requirement.js';
 
 /** When the times read: a master serves, so no wait here reads stuck by the master alone. */
@@ -414,5 +414,49 @@ describe('a verified item reads a carrier that reopened (ISS-1453)', () => {
     expect(s.waitingOn.kind).toBe('none');
     expect(s.waitingOn.rule).toBe('verified: nothing is owed');
     expect(s.chip).toBe('done');
+  });
+});
+
+// ISS-1818: sid-growth FB-54 (Workbench rebuild) read verified, nothing owed, from 2026-12-10 with only
+// the spec ISS-103 linked; the build rounds ISS-105/108/109 were never linked. Planted red by reading a
+// closed spec as a delivery, as the item did.
+describe('a request delivered only by a spec or plan issue is not delivered (ISS-1818)', () => {
+  const carriers = (...c: Array<[status: string, spec: boolean]>): PhaseFacts => ({
+    ...routedTo(),
+    routedIssues: c.map(([status, spec], n) => ({
+      key: `ISS-${103 + n}`,
+      status,
+      spec,
+      unreleased: false,
+    })),
+  });
+
+  it('reads triaged, owed a triage again, where the only carrier is a closed spec (the FB-54 shape)', () => {
+    expect(phaseOf(carriers(['closed', true]))).toBe('triaged');
+  });
+
+  it('cannot reach resolved, so its verify is refused, whichever spec carriers closed', () => {
+    expect(phaseOf(carriers(['closed', true], ['closed', true]))).toBe('triaged');
+    expect(phaseOf(carriers(['closed', true], ['dropped', false]))).toBe('triaged');
+  });
+
+  it('stays planned while the spec is still being written', () => {
+    expect(phaseOf(carriers(['in_progress', true]))).toBe('planned');
+  });
+
+  it('resolves once a build round beside the spec shipped, and plans while one is open', () => {
+    expect(phaseOf(carriers(['closed', true], ['closed', false]))).toBe('resolved');
+    expect(phaseOf(carriers(['closed', true], ['open', false]))).toBe('planned');
+  });
+
+  it('says why it is triaged, naming the spec', () => {
+    expect(specOnlyCarriers(carriers(['closed', true]).routedIssues)).toEqual(['ISS-103']);
+    expect(specOnlyCarriers(carriers(['closed', true], ['closed', false]).routedIssues)).toEqual(
+      [],
+    );
+  });
+
+  it('reads an issue that names no spec as before', () => {
+    expect(phaseOf(routedTo('closed'))).toBe('resolved');
   });
 });

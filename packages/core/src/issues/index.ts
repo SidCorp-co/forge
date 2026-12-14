@@ -314,6 +314,7 @@ export {
   spentOfRescueCapReason,
 } from './rescue-cap-rehome.js';
 export { owedReviews, type ReviewOwed, unprovenCriteria } from './reviews-owed.js';
+export { provideRoundFeedbackPort } from './round-feedback-link.js';
 export { RELEASED_BY_RUN_CLOSE, releaseClosedRunClaims } from './run-claim-release.js';
 export { buildIlikePattern, buildIssueSearchCondition } from './search-predicate.js';
 export {

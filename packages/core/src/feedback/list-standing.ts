@@ -22,6 +22,7 @@ import {
 } from './clarification-open.js';
 import type { Row } from './read.js';
 import type { CarrierStanding } from './standing.js';
+import { specOnlyCarriers } from './standing-carrier.js';
 
 export interface StandingFacts {
   /** Each owed carrier issue's own standing, by issue id, read with no viewer. */
@@ -120,9 +121,9 @@ export function carriersOf(
   r: Row,
   l: StandingFacts & {
     routeIssues: Map<string, string[]>;
-    issues: Map<string, { key: string; title: string; status: string }>;
+    issues: Map<string, { key: string; title: string; status: string; spec?: boolean }>;
   },
-): { carrier: CarrierStanding | null; draft: string | null } {
+): { carrier: CarrierStanding | null; draft: string | null; specOnly: string[] } {
   const owed = (l.routeIssues.get(r.id) ?? []).flatMap((id) => {
     const issue = l.issues.get(id);
     const own = l.carrierStandings.get(id);
@@ -134,8 +135,15 @@ export function carriersOf(
     .filter((c) => c.own.times.stuck)
     .sort((a, b) => (a.own.times.stuck?.since ?? '').localeCompare(b.own.times.stuck?.since ?? ''));
   const first = stuck[0] ?? live[0];
+  const specOnly = specOnlyCarriers(
+    (l.routeIssues.get(r.id) ?? []).flatMap((id) => {
+      const issue = l.issues.get(id);
+      return issue ? [issue] : [];
+    }),
+  );
   return {
     draft,
+    specOnly,
     carrier: first
       ? {
           key: first.key,

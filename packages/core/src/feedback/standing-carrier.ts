@@ -34,6 +34,8 @@ const named = (name: string) => say('standing.who.named', { name });
 export interface RoutedIssueFacts {
   key?: string;
   status: string;
+  /** A spec, plan or design issue (`lib/spec-issue.ts`): closed, it has built nothing (ISS-1818). */
+  spec?: boolean;
   unreleased: boolean;
   /** Its live criteria whose latest verdict is `fail`, by number (ISS-1159). */
   failing?: readonly number[];
@@ -373,11 +375,28 @@ const failingOf = (routed: readonly RoutedIssueFacts[]): string[] =>
  * An issue route's phase (`standing.ts:phaseOf`): triaged while nothing carries it or a draft does,
  * resolved once every carrier is closed and released with no criterion failing, else planned.
  */
+/**
+ * The keys of the carriers when every one that is not dropped is a spec, plan or design issue already
+ * closed: the item's only delivery built nothing, so it cannot read resolved (ISS-1818,
+ * `owed-triage.ts:carrierGoneSql` reads the same). Empty otherwise.
+ */
+export function specOnlyCarriers(
+  routed: readonly Pick<RoutedIssueFacts, 'key' | 'status' | 'spec'>[],
+): string[] {
+  const carrying = routed.filter((i) => i.status !== 'dropped');
+  if (carrying.length === 0 || !carrying.every((i) => i.spec === true && i.status === 'closed')) {
+    return [];
+  }
+  return carrying.map((i) => i.key ?? '');
+}
+
 export function issuePhaseOf(
   routed: readonly RoutedIssueFacts[],
 ): 'triaged' | 'planned' | 'resolved' {
   const carrying = routed.filter((i) => i.status !== 'dropped');
   if (carrying.length === 0 || carrying.some((i) => i.status === 'draft')) return 'triaged';
+  // a spec or plan closed is what to build, not the build: nothing shipped, so a triage is owed again (ISS-1818)
+  if (specOnlyCarriers(routed).length > 0) return 'triaged';
   const shipped = carrying.every((i) => i.status === 'closed' && !i.unreleased);
   return shipped && failingOf(carrying).length === 0 ? 'resolved' : 'planned';
 }

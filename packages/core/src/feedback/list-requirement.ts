@@ -82,8 +82,8 @@ export function issueFactsOf(issueIds: readonly string[], l: Linked) {
   return issueIds.flatMap((id) => {
     const issue = l.issues.get(id);
     if (!issue) return [];
-    const { key, status, unreleased, failing, owed } = issue;
-    return [{ key, status, unreleased, failing, owed }];
+    const { key, status, spec, unreleased, failing, owed } = issue;
+    return [{ key, status, spec, unreleased, failing, owed }];
   });
 }
 

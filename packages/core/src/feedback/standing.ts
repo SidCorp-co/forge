@@ -220,6 +220,8 @@ export interface StandingFacts {
   reporterIsAgent?: boolean;
   /** The first draft issue carrying it, where one does: it reads triaged and stuck (draft_carrier). */
   draftCarrier?: string | null;
+  /** The spec, plan or design issues that alone carry it, closed: it reads triaged on them (ISS-1818). */
+  specOnlyCarriers?: readonly string[];
   /** An issue carrying it is in progress: the item reads Running (FB-583). */
   carrierRunning?: boolean;
   /** An owed carrier's own standing, a stuck one first: what a planned item rolls up (REQ-48 BC-9). */
@@ -280,7 +282,9 @@ function waitingOf(
           ? say('feedback.rule.noRoute')
           : facts.requirement
             ? requirementGoneRule(facts.requirement)
-            : say('feedback.rule.carrierGone');
+            : facts.specOnlyCarriers?.length
+              ? say('feedback.rule.carrierSpecOnly', { keys: facts.specOnlyCarriers.join(', ') })
+              : say('feedback.rule.carrierGone');
       // triaging it again is the same act as triaging it first, owed by the same rule (ISS-1086)
       if (masterTakesTriage(facts)) return theirs(wait('agent', MASTER, act, rule));
       return { wait: wait('person', routerOf(viewer), act, rule), yours: viewer.canRoute };

@@ -1,0 +1,47 @@
+/**
+ * The feedback a spec, plan or design issue carries is carried by the build rounds filed from it
+ * (ISS-1818). A live item routed to issues, triaged because its only closed delivery is such a spec
+ * (`standing-carrier.ts:issuePhaseOf`), takes a new round as one more carrier, so the request is not
+ * read as delivered by the spec alone. Reached by the issue kernel through its port
+ * (`issues/round-feedback-link.ts`), since issues imports no feedback.
+ */
+
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import type { Tx } from '../db/client.js';
+import { issues } from '../db/schema.js';
+import { feedback, feedbackRouteIssues } from '../db/schema-feedback.js';
+import { SPEC_ISSUE_CATEGORIES } from '../lib/spec-issue.js';
+
+/** The feedback ids the new round `issueId` joined, one per item that one of `specIds` carries. */
+export async function joinRoundToSpecFeedback(
+  tx: Tx,
+  projectId: string,
+  issueId: string,
+  specIds: readonly string[],
+): Promise<string[]> {
+  if (specIds.length === 0) return [];
+  const carriedBySpec = await tx
+    .selectDistinct({ feedbackId: feedbackRouteIssues.feedbackId })
+    .from(feedbackRouteIssues)
+    .innerJoin(issues, eq(issues.id, feedbackRouteIssues.issueId))
+    .innerJoin(feedback, eq(feedback.id, feedbackRouteIssues.feedbackId))
+    .where(
+      and(
+        inArray(feedbackRouteIssues.issueId, [...specIds]),
+        eq(issues.projectId, projectId),
+        sql`lower(btrim(coalesce(${issues.category}, ''))) IN (${sql.join(
+          SPEC_ISSUE_CATEGORIES.map((c) => sql`${c}`),
+          sql`, `,
+        )})`,
+        eq(feedback.projectId, projectId),
+        eq(feedback.route, 'issue'),
+        eq(feedback.status, 'triaged'),
+      ),
+    );
+  if (carriedBySpec.length === 0) return [];
+  await tx
+    .insert(feedbackRouteIssues)
+    .values(carriedBySpec.map((f) => ({ feedbackId: f.feedbackId, issueId })))
+    .onConflictDoNothing();
+  return carriedBySpec.map((f) => f.feedbackId);
+}

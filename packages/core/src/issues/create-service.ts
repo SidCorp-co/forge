@@ -51,6 +51,7 @@ import {
   writeIssueRelations,
 } from './relations-service.js';
 import { refuseBadReleaseNote, releaseNoteWarnings } from './release-note-door.js';
+import { linkRoundToSpecFeedback } from './round-feedback-link.js';
 import { leaseWriteTakes } from './session-claim.js';
 import { splitSessionContext, writeSplitSessionContext } from './work-state.js';
 
@@ -360,6 +361,13 @@ async function writeBirth(tx: Tx, birth: Birth) {
     inserted.id,
     input.relations,
     tx,
+  );
+  // a round filed from a spec carries the request the spec's feedback made (ISS-1818)
+  await linkRoundToSpecFeedback(
+    tx,
+    input.projectId,
+    inserted.id,
+    pendingRelations.map((p) => p.applied),
   );
   // An issue filed with a live lease is claimed at birth, so the edges filed with it are read
   // before the claim stands (issues/blocked-by.ts:refuseHeldTake).

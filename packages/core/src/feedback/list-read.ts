@@ -16,7 +16,6 @@ import { db } from '../db/client.js';
 import { memoizedPerId } from '../db/read-memo.js';
 import { requirements } from '../db/schema-requirements.js';
 import { activeIssuePrefix } from '../issues/index.js';
-import { formatIssueRef } from '../lib/issue-ref.js';
 import { userNames } from '../lib/people.js';
 import { readOwedPolicy } from '../project-config/index.js';
 import {
@@ -36,6 +35,7 @@ import {
   workflowRowsOf,
 } from './linked-rows.js';
 import {
+  carrierEntryOf,
   carrierIssueRows,
   carrierRunOf,
   heldCriteriaOf,
@@ -75,6 +75,8 @@ export interface Linked extends StandingFacts, ReleaseGate {
       key: string;
       title: string;
       status: string;
+      /** A spec, plan or design issue (`lib/spec-issue.ts`, ISS-1818). */
+      spec: boolean;
       releaseVersion: string | null;
       /** Closed met in scope and no shipped release holds it yet (`closedUnreleasedSql`). */
       unreleased: boolean;
@@ -250,20 +252,7 @@ export async function linkedOf(projectId: string, rows: Row[]): Promise<Linked> 
     prefix,
     providers: new Map(providerRows.map((p) => [p.id, p.slug])),
     mockups: await mockupsOf(rows),
-    issues: new Map(
-      issueRows.map((i) => [
-        i.id,
-        {
-          key: formatIssueRef(prefix, i.seq),
-          title: i.title,
-          status: i.status,
-          releaseVersion: i.releaseVersion ?? shippedReleases.get(i.id)?.version ?? null,
-          unreleased: i.unreleased,
-          failing: held.get(i.id)?.failing ?? [],
-          owed: held.get(i.id)?.owed ?? [],
-        },
-      ]),
-    ),
+    issues: new Map(issueRows.map((i) => [i.id, carrierEntryOf(i, prefix, shippedReleases, held)])),
     routeIssues,
     requirementIssues,
     requirements: new Map(
@@ -413,7 +402,8 @@ function ownStandingIn(r: Row, l: Linked, viewer: StandingViewer, now: Date) {
   const reporter = l.names.get(r.reportedBy) ?? 'The reporter';
   const unreleased = unreleasedCarrierKeys(l.routeIssues.get(r.id) ?? [], l.issues);
   const owed = owedCarriers(route, unreleased);
-  const carried = r.route === 'issue' ? carriersOf(r, l) : { carrier: null, draft: null };
+  const carried =
+    r.route === 'issue' ? carriersOf(r, l) : { carrier: null, draft: null, specOnly: [] };
   return feedbackStandingOf(
     phase,
     r.route,
@@ -450,6 +440,7 @@ function ownStandingIn(r: Row, l: Linked, viewer: StandingViewer, now: Date) {
         (phase === 'resolved' ? route?.carriers.find((c) => c.release)?.release : null) ??
         null,
       draftCarrier: carried.draft,
+      specOnlyCarriers: carried.specOnly,
       carrier: carried.carrier,
       carrierRunning: r.route === 'issue' && owed.some((c) => c.status === 'in_progress'),
       shippedFailing: phase === 'planned' ? shippedFailingOf(factsIn(r, l)) : [],

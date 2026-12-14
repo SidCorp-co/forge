@@ -53,6 +53,7 @@ import {
   feedbackIdOfSeq,
   feedbackIdsRoutingTo,
   rowIn as feedbackRowIn,
+  joinRoundToSpecFeedback,
   listFeedbackAs,
   sendMessage as sendFeedbackMessage,
   triageOutcomesOf,
@@ -75,6 +76,7 @@ import {
   provideIssuePorts,
   provideReleasedLineReads,
   provideRequestHeadPort,
+  provideRoundFeedbackPort,
 } from './issues/index.js';
 import {
   broadcastSessionEvent,
@@ -279,6 +281,7 @@ function provideIssueSidePorts(): void {
   provideBetaProvenancePort({
     betaKeysOfIssue: async (issueId) => betaKeysOf(issueId, await feedbackIdsRoutingTo(issueId)),
   });
+  provideRoundFeedbackPort({ joinRoundToSpecFeedback });
   provideBetaPortPorts({
     createFeedback,
     triageOutcomesOf,
