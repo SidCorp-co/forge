@@ -1,1 +1,1 @@
-**A room's own copy of the code now refreshes.** The copy is cloned with the git credential helper for its origin host, so the refresh before each turn no longer fails and leaves the room agent reading old code, and a refresh that fails is written on the session's record.
+**A room's own copy of the code now refreshes.** The copy is cloned with its origin host's git credential helper, so the refresh before each turn no longer fails, and a failed refresh is written on the session record.
