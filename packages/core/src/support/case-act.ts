@@ -121,7 +121,13 @@ async function say(
       as: 'room_agent',
       message: input.body,
       seats: [...OPENING_SEATS],
-      ...(input.waitOn ? { waitOn: input.waitOn } : {}),
+      // an ask that names no wait and no follow-up waits on the master: left open it is owed to no seat, so
+      // core counts nothing for the master and withholds it (ISS-1817)
+      ...(input.waitOn
+        ? { waitOn: input.waitOn }
+        : input.followUpAt
+          ? {}
+          : { waitOn: { role: 'master' as const } }),
       ...(input.options ? { options: input.options } : {}),
       ...(input.recommendation ? { recommendation: input.recommendation } : {}),
       ...(input.followUpAt ? { followUpAt: input.followUpAt } : {}),

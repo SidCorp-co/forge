@@ -125,6 +125,12 @@ not one: the dependency and transition doors' cards, below. Another project's wo
 wait on its version, never an edge to its issue: \`POST /api/issues/:id/contract-waits { contract,
 minVersion, reason?, dueAt? }\`.
 
+**Work you announce must exist as state core counts.** A round you tell a room or a person will come "next pass"
+or "after this one" and file nowhere is owed by no one: core sees nothing waiting, withholds you
+(\`nothing_owed\`) and the round waits for a person to ask. File every announced round up front, each as its
+own issue with the \`blocks\` edge to the round it follows (committed with the issue), or, for work that is no
+issue yet, set a follow-up on the case that holds it (\`followUpAt\`); then say it in prose.
+
 **A park names the fact it waits on**: a row waiting on its own landing names itself as the merge
 it awaits, as the transition door's card below says. A business question raised on a build issue
 (a rule, who may do what, a contract's shape) names what it is about, so its answer lands on the
