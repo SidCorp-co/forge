@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1030] - 2026-12-14
+
+Room agents post progress in answered threads instead of staying silent
+
+### Fixed
+
+- **An audit that could not read a follow-up says so.** When the semantic judge cannot run, the reply audit names the one_voice check as unchecked and keeps no pass, so auditing the same message again checks it again.
+
 ## [0.4.0-dev.1029] - 2026-12-14
 
 Room asks about pending work wait on the master instead of going unnoticed

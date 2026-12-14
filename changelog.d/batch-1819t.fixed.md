@@ -1,1 +1,0 @@
-**An audit that could not read a follow-up says so.** When the semantic judge cannot run, the reply audit names the one_voice check as unchecked and keeps no pass, so auditing the same message again checks it again.
