@@ -3913,6 +3913,16 @@
             "pattern": "^[A-Za-z][A-Za-z0-9]{0,15}-\\d{1,9}$",
             "type": "string"
           },
+          "issues": {
+            "description": "release_cut: the issues the release carries, by key",
+            "items": {
+              "pattern": "^ISS-\\d+$",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "type": "array"
+          },
           "item": {
             "description": "the item: REQ-n, FB-n, a workflow's flow such as chat-turn, a release version such as 0.19.0, an issue ISS-n, the project's own slug for project.archive, a suggestion's id, a mockup's key, a binding's id, the project's slug for config.write and config.set, the rule's slug for rule.write, or the ecosystem's slug for membership.* (project is then the member project)",
             "maxLength": 200,
@@ -5298,5 +5308,5 @@
       }
     }
   ],
-  "version": "13.2.2"
+  "version": "13.3.0"
 }
