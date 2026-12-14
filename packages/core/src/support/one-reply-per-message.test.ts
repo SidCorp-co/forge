@@ -84,4 +84,20 @@ describe('a second answer to a message already answered is named in the audit, n
       codeFindings(reply({ masterAnswered: false, answeredBefore: true })).map((f) => f.line),
     ).toEqual(['one_voice']);
   });
+
+  // ISS-1819: a follow-up that reports a state change, a block or a slipped promise is news, not a repeat
+  it.each([
+    'This is blocked on the payment provider, and the next step is their answer; I will tell you when it moves.',
+    'The fix I promised for today slipped to tomorrow.',
+    'Update: your order is now live.',
+    'Phần này đang bị chặn, bước tiếp theo là chờ bên thanh toán.', // i18n-allow: a Vietnamese post of a block
+  ])('names no one_voice for a follow-up that carries news: %s', (text) => {
+    const r = { ...reply({ answeredBefore: true }), text };
+    expect(codeFindings(r).filter((f) => f.line === 'one_voice')).toEqual([]);
+  });
+
+  it('still names a pure repeat of the earlier answer', () => {
+    const r = { ...reply({ answeredBefore: true }), text: 'Your invoice was sent to your email.' };
+    expect(codeFindings(r).map((f) => f.line)).toEqual(['one_voice']);
+  });
 });

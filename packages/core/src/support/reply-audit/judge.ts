@@ -70,6 +70,18 @@ export interface Judgement {
   findings: ReplyFinding[];
 }
 
+const NEWS_WORDS =
+  /\b(?:blocked|blocking|waiting on|waits? on|stuck|delayed|delay|slipped|slips|slip|postponed|pushed (?:back|to)|no longer|not (?:ready|done|live|fixed) yet|still (?:waiting|not)|moved to|now (?:live|fixed|done|ready|in)|is (?:now )?(?:live|fixed|done|ready|released|deployed)|was (?:released|deployed|fixed)|next step|by (?:tomorrow|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|new (?:date|estimate|eta))\b|bị chặn|chậm|trễ|đang chờ|bước tiếp theo|đã xong|đã sửa|đã phát hành/iu; // i18n-allow: the Vietnamese words of a block, a delay and a state change
+
+/**
+ * Whether a follow-up reports news: a state change, a block or a slipped promise (ISS-1819). Such a
+ * post is not a second answer to the same question, so `one_voice` does not name it; a repeat that
+ * says none of these still does. The audit only names it, so a miss costs a flag, never a silence.
+ */
+export function carriesNews(text: string): boolean {
+  return NEWS_WORDS.test(text);
+}
+
 /** The rubric lines code tells on its own, each with the words that failed it. */
 export function codeFindings(reply: AuditedReply): ReplyFinding[] {
   const found: ReplyFinding[] = [];
@@ -89,7 +101,7 @@ export function codeFindings(reply: AuditedReply): ReplyFinding[] {
   if (done) found.push({ line: 'accurate', why: done, by: 'code' });
   const unlanded = unlandedActClaim(reply);
   if (unlanded) found.push({ line: 'accurate', why: unlanded, by: 'code' });
-  if (reply.reads?.answeredBefore) {
+  if (reply.reads?.answeredBefore && !carriesNews(reply.text)) {
     found.push({
       line: 'one_voice',
       why: 'it posts again on a message it already answered in this thread, after a further answer or message reached the thread: say only what that changes, in one short follow-up, or stay silent; never the earlier answer again or a contradiction of it',

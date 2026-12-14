@@ -1,0 +1,1 @@
+**A requester waiting through a stall hears what blocks it.** A follow-up reporting a state change, block or slipped promise is no longer flagged as a repeat, and stalled work tells its waiting requester once what blocks it.

@@ -25,7 +25,7 @@ export const CASE_ANSWER_TOOL = 'case_answered';
 
 /** The note a master's say reaches the asking thread's session as: his words stand in an untrusted frame. */
 export function caseAnswerNote(c: { id: string; title: string }, body: string): string {
-  return `Case ${c.id}, "${titleWords(c.title, 'case')}", which you opened from this thread, has its answer.\n${markUntrusted(body, { source: 'the answer' })}\nThe person in this thread is waiting on it and has not written since. Read the case (support.case_read) if you need the rest, then tell them yourself now, in your own words and in the language they write, what it means for them and what to check; never the answer's words as they are written (they are for you). Where it asks something of them, ask it. Where your earlier turn already told them this, say nothing new.`;
+  return `Case ${c.id}, "${titleWords(c.title, 'case')}", which you opened from this thread, has its answer.\n${markUntrusted(body, { source: 'the answer' })}\nThe person in this thread is waiting on it and has not written since. Read the case (support.case_read) if you need the rest, then tell them yourself now, in your own words and in the language they write, what it means for them and what to check; never the answer's words as they are written (they are for you). Where it asks something of them, ask it. Where your earlier turn already told them this, add only what changed since: a state change, a block or a promise that slipped, with what blocks it and the next step; where nothing changed, say nothing new.`;
 }
 
 /**
