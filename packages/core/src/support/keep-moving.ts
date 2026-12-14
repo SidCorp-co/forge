@@ -1,12 +1,14 @@
 // The acts that keep a project's work moving (ISS-1516, owner ruling 2026-12-02): wake the driver of
 // the work with what is owed, hand it a decision the room made, place one where none lives while work
 // waits, and put a held job back on the queue. Each is a tool the agent calls when it judges it right,
-// refused by name where it is unsafe, and none reaches past what moves work: no deploy, no spend, no
-// irreversible act and no credential rides through it. A question only a person can settle is not
+// refused by name where it is unsafe, and none reaches past what moves work: no spend, no irreversible
+// act and no credential rides through it, and no production deploy (the acts a room's standing
+// delegation opens, `delegated-acts.ts`, run their own existing doors and never reach production). A question only a person can settle is not
 // this act's: it goes to the project's decider as a short choice, in a case waiting on the owner
 // (`support.case_say`).
 
 import {
+  SUPPORT_DELEGATED_DOS,
   SUPPORT_KEEP_MOVING_DOS,
   type SupportKeepMovingRequest,
 } from '@forge/contracts/support-system';
@@ -27,6 +29,7 @@ import {
 } from '../masters/index.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
 import { caseAct } from './case-act.js';
+import { type DelegatedDo, delegatedAct } from './delegated-acts.js';
 import { keepMovingTitle } from './keep-moving-title.js';
 import { supportLive } from './live-ports.js';
 import { type Asker, askerOf } from './ops-asker.js';
@@ -258,6 +261,9 @@ function mayWrite(who: Asker, project: { id: string }, why: string): Promise<Ops
   );
 }
 
+const isDelegated = (d: SupportKeepMovingRequest['do']): d is DelegatedDo =>
+  (SUPPORT_DELEGATED_DOS as readonly string[]).includes(d);
+
 /** The act the agent named, made or refused by name. */
 async function make(
   room: RoomRow,
@@ -271,6 +277,9 @@ async function make(
       '/text',
       'the text carries a password, key or token, which is never sent or carried on from chat. Say what to do without it; a person who must give one gets support.secret_link. Nothing was done',
     );
+  }
+  if (isDelegated(input.do)) {
+    return delegatedAct(room, { ...input, do: input.do, message: input.message }, project);
   }
   if (input.do === 'replace_master') return replaceDriver(project);
   if (input.do === 'nudge') {
@@ -309,7 +318,14 @@ export async function keepMoving(
     kind: out.ok ? 'operation' : 'refused',
     actorKind: 'session',
     tool: 'keep_moving',
-    input: { do: input.do, project: project.slug, ...(input.job ? { job: input.job } : {}) },
+    input: {
+      do: input.do,
+      project: project.slug,
+      ...(input.job ? { job: input.job } : {}),
+      ...(input.issue ? { issue: input.issue } : {}),
+      ...(input.issues ? { issues: input.issues } : {}),
+      ...(input.target ? { target: input.target } : {}),
+    },
     output: out.ok ? (out.value as object) : { refusals: out.refusals },
   });
   return out;

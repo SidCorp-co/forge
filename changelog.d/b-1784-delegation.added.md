@@ -1,0 +1,1 @@
+**A room agent under its standing delegation can dispatch, mark a merge, cut a release and deploy a non-production target.** Each runs its existing door and is written on its issue; production is refused by name.

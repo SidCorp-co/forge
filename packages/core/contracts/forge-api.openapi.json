@@ -98,7 +98,7 @@
   "info": {
     "description": "Every route packages/core/src/index.ts mounts, generated from the running app. A request part is described where a zod validator holds it, and `x-forge-validated` on each operation lists which parts those are. The generator refuses a route whose handlers read a body or a query no validator declares, so a part missing from that list is one the route does not read: a path parameter with no validator is any string, a body declared with rawBody() is not JSON and carries its media type and description only, and `x-forge-input: none` marks an operation that reads no input at all. `x-forge-query-closed` marks a read whose query refuses a key it does not take; every GET carries it, or carries `x-forge-query-open` naming why a third party chooses its keys. `x-forge-refinements` on a schema names each refine() by the message it refuses with; the predicate itself is not described. `x-forge-auth` lists, in the order they run, the gate middlewares mounted on the route, each defined under `x-forge-auth-gates`; an empty list means no gate middleware, and a handler may still check a credential of its own. Every 4XX and 5XX answers `application/problem+json` (`components.responses.Problem`). A success response is undeclared, but where an operation declares one under its status: that answer names the credential it is given under, and its schema is anyOf that body and the answer to every other caller, which stays undeclared: Undeclared. forge-core holds no response schema for this route, so this contract does not describe what it answers.",
     "title": "forge-api",
-    "version": "37.1.0",
+    "version": "37.2.0",
     "x-forge-generator": "packages/core/src/contracts-generate.ts"
   },
   "openapi": "3.1.0",
@@ -58785,15 +58785,39 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "commit": {
+                    "description": "land: the commit the work landed at, where one is named",
+                    "pattern": "^[0-9a-f]{7,40}$",
+                    "type": "string"
+                  },
                   "do": {
-                    "description": "nudge: wake the master with `text`; decision: hand it what the room decided (`text`, and the `message` that decided it); replace_master: place one where none lives and work waits; redispatch: put the held `job` back on the queue, or send a dispatched `job` again whose run reads stuck, which core re-reads and refuses by name for a release or a run that is working (`message` asks)",
+                    "description": "nudge: wake the master with `text`; decision: hand it what the room decided (`text`, and the `message` that decided it); replace_master: place one where none lives and work waits; redispatch: put the held `job` back on the queue, or send a dispatched `job` again whose run reads stuck, which core re-reads and refuses by name for a release or a run that is working (`message` asks); dispatch, land, release_cut, deploy: made only where this room's binding carries a standing delegation naming that act (a project admin grants it, never you), each through its own existing door, every one cited on its issue with the member's `message`: dispatch admits `issue` to the backlog, land marks `issue` merged (`commit` where named), release_cut cuts a release of `issues`, deploy sends `target`, a non-production deploy binding, for `issue`; none ever reaches production",
                     "enum": [
                       "nudge",
                       "decision",
                       "replace_master",
-                      "redispatch"
+                      "redispatch",
+                      "dispatch",
+                      "land",
+                      "release_cut",
+                      "deploy"
                     ],
                     "type": "string"
+                  },
+                  "issue": {
+                    "description": "dispatch, land, deploy: the issue, by key; the act is written on it",
+                    "pattern": "^ISS-\\d+$",
+                    "type": "string"
+                  },
+                  "issues": {
+                    "description": "release_cut: the issues the release carries, by key",
+                    "items": {
+                      "pattern": "^ISS-\\d+$",
+                      "type": "string"
+                    },
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "type": "array"
                   },
                   "job": {
                     "description": "redispatch: the held job `system` lists, by its id",
@@ -58812,6 +58836,12 @@
                     "description": "the project, by slug, one you follow; your home project when omitted",
                     "maxLength": 100,
                     "minLength": 1,
+                    "type": "string"
+                  },
+                  "target": {
+                    "description": "deploy: the deploy binding to send, by its id; one that reaches production is refused by name",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                     "type": "string"
                   },
                   "text": {

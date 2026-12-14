@@ -74,7 +74,7 @@ export const SIGNATURES = [
   'holds { thread, want } (what Forge holds: accounts, boxes, keys)',
   'sheet { thread, link?, spreadsheetId?, tab?, range?, rows? } (a Google Sheet a person linked: its rows, read-only)',
   'system { project? }',
-  'keep_moving { thread, do: nudge | decision | replace_master | redispatch, text?, message?, job?, project? }',
+  'keep_moving { thread, do: nudge|decision|replace_master|redispatch|dispatch|land|release_cut|deploy, text?, message?, job?, issue?, issues?, target?, commit?, project? }',
   'workflow { flow?, project? }',
   'workflow_edit { thread, flow, baseRevision, document, why, issue?, project? }',
   'case_say { case | title, body, thread?, waitOn?, options?, recommendation?, followUpAt?, resolve?, project? }',

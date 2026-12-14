@@ -96,6 +96,23 @@ export async function delegationRefusal(
   act: RoomDelegationAct,
   now: Date = new Date(),
 ): Promise<Outcome<never> | null> {
+  const held = await delegationHeld(room, act, now);
+  return held.ok ? null : held.refusal;
+}
+
+/**
+ * The delegation `act` is made under, or the refusal `delegationRefusal` names: the one read of the
+ * binding, so the act that proceeds records the very delegation (its note) it was checked against.
+ */
+export async function delegationHeld(
+  room: Pick<RoomRow, 'bindingId' | 'projectId'>,
+  act: RoomDelegationAct,
+  now: Date = new Date(),
+): Promise<{ ok: true; delegation: RoomDelegation } | { ok: false; refusal: Outcome<never> }> {
+  const refuse = (...a: Parameters<typeof no>) => ({
+    ok: false as const,
+    refusal: no<never>(...a),
+  });
   const pair = await findBindingWithConnectionById(room.bindingId);
   const delegation = pair?.binding.active ? delegationOf(pair.binding.config) : null;
   if (!delegation?.acts.includes(act)) {
@@ -105,14 +122,14 @@ export async function delegationRefusal(
     const gone = pair?.binding.active
       ? ''
       : ' Its binding is gone or switched off, which revokes any delegation it carried.';
-    return no(
+    return refuse(
       'SUPPORT_DELEGATION_NOT_GRANTED',
       '/act',
       `This room is not delegated \`${act}\`, so nothing was done. ${held}${gone} To delegate it, ${await granters(room.projectId)} (roomSession.delegation.acts).`,
     );
   }
   if (delegation.until && new Date(delegation.until).getTime() <= now.getTime()) {
-    return no(
+    return refuse(
       'SUPPORT_DELEGATION_EXPIRED',
       '/act',
       `This room's delegation ended at ${delegation.until}, so \`${act}\` was not made. To renew it, ${await granters(room.projectId)} (roomSession.delegation.until).`,
@@ -120,13 +137,13 @@ export async function delegationRefusal(
   }
   const outsiders = outsidersReason(pair?.binding.config);
   if (outsiders) {
-    return no(
+    return refuse(
       'SUPPORT_DELEGATION_ROOM_HAS_OUTSIDERS',
       '/act',
       `A delegation applies only in a team-only room, and ${outsiders}, so \`${act}\` was not made under it. To restore it, ${await granters(room.projectId)}: make the room team-only.`,
     );
   }
-  return null;
+  return { ok: true, delegation };
 }
 
 /**
