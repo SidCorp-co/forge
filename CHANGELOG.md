@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1031] - 2026-12-14
+
+A spec-only delivery no longer marks a feedback request resolved
+
+### Fixed
+
+- **A request delivered only by a spec reads open, not verified.** A closed spec, plan or design issue alone no longer settles a feedback item, and build rounds filed with an edge to that spec join its carriers.
+
 ## [0.4.0-dev.1030] - 2026-12-14
 
 Room agents post progress in answered threads instead of staying silent
