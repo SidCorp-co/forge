@@ -9,6 +9,17 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1029] - 2026-12-14
+
+Room asks about pending work wait on the master instead of going unnoticed
+
+### Fixed
+
+- **A room ask about pending work waits on the master, proven end to end.** A say into an existing case still only adds to its log. Stall cards tell a waiting requester once what blocks it.
+- **A follow-up is read against what the thread was already told.** The reply audit flags one_voice only where a post adds nothing to the earlier answers, so a new block, state or date is heard.
+- **A room agent saying into an existing case with no wait now waits on the master.** A case on the owner stays a log add. The keep_moving and work cards tell a waiting requester once what blocks it.
+- **A repeat in an answered thread is named by a reading, not a word count.** The semantic judge reads a follow-up against the earlier replies; a news post, or one it cannot read, is never flagged from code.
+
 ## [0.4.0-dev.1028] - 2026-12-14
 
 A room's own clone refreshes from the relay, so room agents read current code
