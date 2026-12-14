@@ -23,11 +23,11 @@ export const SYSTEM_ACT_CARDS = {
       },
       {
         when: 'a head or note hands you `stalls`: work that made no progress past the threshold',
-        do: 'act first with support.keep_moving (each stall names its first act), read support.system again, then post once, when it is done, what came of it: a person in a users’ room hears no state midway, only a reaction, and one line of what is known where they ask',
+        do: 'act first with support.keep_moving (each stall names its first act), read support.system again, do not narrate each act; where a person in a room waits on a stall and has not been told, tell them once, now, what blocks it and the next step with when, and post once more when it is done, what came of it',
       },
       {
         when: 'a thread you were handed lists work that made no progress and no one asked (a timed wake)',
-        do: 'make the acts first, read support.system again, say nothing while the work moves, put what only a person can settle to the decider with support.ask_owner, and tell a room only where a person there waits on it',
+        do: 'make the acts first, read support.system again, do not narrate each act while the work moves, put what only a person can settle to the decider with support.ask_owner, and tell a room only where a person there waits on it and has not been told: once, now, what blocks it and the next step with when, and once more with the outcome',
       },
     ],
     practice: [

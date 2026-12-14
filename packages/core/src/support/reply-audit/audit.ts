@@ -156,7 +156,8 @@ async function readsAround(room: RoomRow, posted: Posted): Promise<TurnReads | u
     reads.some((r) => r.tool !== null && RELEASE_READS.has(r.tool)) ||
     (await releaseReadInTurn(room, posted.turnId));
   const masterAnswered = await masterAnsweredInTurn(roomId, posted, posted.turnId);
-  const answeredBefore = await repliedSinceLastMember(roomId, posted);
+  const earlierReplies = await repliesSinceLastMember(roomId, posted);
+  const answeredBefore = earlierReplies.length > 0;
   const [earlier] =
     reads.length > 0
       ? []
@@ -181,16 +182,18 @@ async function readsAround(room: RoomRow, posted: Posted): Promise<TurnReads | u
     servedRead,
     masterAnswered,
     answeredBefore,
+    earlierReplies,
     earlierAt: earlier?.at ?? null,
   });
 }
 
 /**
- * Whether the room's agent already replied in the reply's thread since the last message a member
- * wrote there (ISS-1523, ISS-1713): a further answer or message then reached a message that was already
- * answered, so this reply is a second one. Named in the audit, never refused.
+ * What the room's agent already replied in the reply's thread since the last message a member wrote
+ * there (ISS-1523, ISS-1713, ISS-1819): a further answer or message then reached a message that was
+ * already answered, so this reply is a second one, unless it carries news against these texts. Named
+ * in the audit, never refused.
  */
-async function repliedSinceLastMember(roomId: string, posted: Posted): Promise<boolean> {
+async function repliesSinceLastMember(roomId: string, posted: Posted): Promise<string[]> {
   const inThread = and(
     eq(supportActions.roomId, roomId),
     eq(supportActions.thread, posted.thread),
@@ -202,8 +205,8 @@ async function repliedSinceLastMember(roomId: string, posted: Posted): Promise<b
     .where(
       and(inThread, eq(supportActions.kind, 'message_in'), eq(supportActions.actorKind, 'member')),
     );
-  const [reply] = await db
-    .select({ id: supportActions.id })
+  const rows = await db
+    .select({ input: supportActions.input })
     .from(supportActions)
     .where(
       and(
@@ -211,9 +214,11 @@ async function repliedSinceLastMember(roomId: string, posted: Posted): Promise<b
         eq(supportActions.kind, 'reply'),
         last?.at ? gt(supportActions.createdAt, new Date(last.at)) : undefined,
       ),
-    )
-    .limit(1);
-  return reply !== undefined;
+    );
+  return rows.map((r) => {
+    const text = (r.input as { text?: unknown } | null)?.text;
+    return typeof text === 'string' ? text : '';
+  });
 }
 
 /**
@@ -228,6 +233,7 @@ export function turnReadsOf(input: {
   servedRead: boolean;
   masterAnswered: boolean;
   answeredBefore?: boolean;
+  earlierReplies?: readonly string[];
   earlierAt: Date | null;
 }): TurnReads {
   const { reads, acted, servedRead, masterAnswered } = input;
@@ -239,6 +245,7 @@ export function turnReadsOf(input: {
     handedOn: acted,
     masterAnswered,
     answeredBefore: input.answeredBefore ?? false,
+    earlierReplies: input.earlierReplies ?? [],
     servedRead,
     behaviourRead: reads.some((r) => r.kind === 'diagnose' || r.tool === 'look'),
   };

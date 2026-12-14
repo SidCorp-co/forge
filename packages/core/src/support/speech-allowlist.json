@@ -576,11 +576,6 @@
   },
   {
     "file": "support/stall-wake.ts",
-    "text": "Say nothing to anyone while the work moves again",
-    "why": "text addressed to the agent in a wake brief: tells it to stay silent while work moves; speaks to no person"
-  },
-  {
-    "file": "support/stall-wake.ts",
     "text": "support: work that stands still was not handed on",
     "why": "a refusal or record label naming that stalled work was not handed on; states a fact, speaks to no one"
   },
@@ -683,5 +678,45 @@
     "file": "support/work-cards.ts",
     "text": "Where the reply says kept, nothing decided yet: tell him alone, once, plainly",
     "why": "teaches the agent to tell the owner once, after the reply, that nothing is decided yet; an outcome, not a holding line"
+  },
+  {
+    "file": "support/stall-wake.ts",
+    "text": "While the work moves again, do not narrate each act",
+    "why": "text addressed to the agent in a wake brief: it tells a waiting person once what blocks the work and the next step with when, and once more with the outcome (ISS-1819); the agent speaks, core posts nothing"
+  },
+  {
+    "file": "support/system-cards.ts",
+    "text": "do not narrate each act; where a person in a room waits on a stall",
+    "why": "card text addressed to the agent: it tells a waiting person once what blocks the stall and the next step, then the outcome (ISS-1819); speaks to no person itself"
+  },
+  {
+    "file": "support/delegated-acts.ts",
+    "text": "that this turn was handed; a delegated act cites the member's message",
+    "why": "a refusal addressed to the agent naming what a handed turn must cite; states a fact, speaks to no person"
+  },
+  {
+    "file": "support/dispatch.ts",
+    "text": "./limit-handed.js",
+    "why": "an import path; speaks to no one"
+  },
+  {
+    "file": "support/dispatch.ts",
+    "text": "support: the usage limit could not be handed to the bot",
+    "why": "a log label naming that the usage-limit fact was not handed to the bot; speaks to no one"
+  },
+  {
+    "file": "support/limit-handed-read.ts",
+    "text": "usage_limit_handed",
+    "why": "a record key name; speaks to no one"
+  },
+  {
+    "file": "support/limit-handed.ts",
+    "text": "./limit-handed-read.js",
+    "why": "an import path; speaks to no one"
+  },
+  {
+    "file": "support/limit-handed.ts",
+    "text": "Facts for this thread. The model that answers this room is at its provider usage limit",
+    "why": "a note addressed to the bot (ISS-1766): a fact it tells the asker in its own words, never posted as written"
   }
 ]

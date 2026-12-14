@@ -183,3 +183,18 @@ describe('Forge Box is taught as the browser wherever a master decides to hold (
     );
   });
 });
+
+// ISS-1817 c1 (owner: teaching, never a core refusal of how an agent works): the master is taught to
+// file each announced round up front, so a prose-only "next round" is the text fixed, not refused.
+describe('the master guide teaches filing an announced round up front (ISS-1817)', () => {
+  it('says a round told in prose and filed nowhere is owed by no one, and where to file it', () => {
+    expect(MASTER).toContain('**Work you announce must exist as state core counts.**');
+    expect(MASTER).toContain('file nowhere is owed by no one: core sees nothing waiting');
+    expect(MASTER).toContain(
+      'File every announced round up front, each as its own issue with the `blocks` edge to the round it follows',
+    );
+    expect(MASTER).toContain(
+      'set a follow-up on the case that holds it (`followUpAt`); then say it in prose',
+    );
+  });
+});

@@ -85,19 +85,84 @@ describe('a second answer to a message already answered is named in the audit, n
     ).toEqual(['one_voice']);
   });
 
-  // ISS-1819: a follow-up that reports a state change, a block or a slipped promise is news, not a repeat
-  it.each([
-    'This is blocked on the payment provider, and the next step is their answer; I will tell you when it moves.',
-    'The fix I promised for today slipped to tomorrow.',
-    'Update: your order is now live.',
-    'Phần này đang bị chặn, bước tiếp theo là chờ bên thanh toán.', // i18n-allow: a Vietnamese post of a block
-  ])('names no one_voice for a follow-up that carries news: %s', (text) => {
-    const r = { ...reply({ answeredBefore: true }), text };
-    expect(codeFindings(r).filter((f) => f.line === 'one_voice')).toEqual([]);
+  // ISS-1819: news is read against what the agent already told the thread, never from a word list
+  const BLOCKED_BEFORE =
+    'Mình đã chuyển yêu cầu sang đội kỹ thuật, hiện đang chờ bên cung cấp thanh toán phản hồi.'; // i18n-allow: a Vietnamese answer
+  const asFollowUp = (text: string, earlier: string[]) => ({
+    ...reply({ answeredBefore: true, earlierReplies: earlier }),
+    text,
+  });
+  const voice = (r: AuditedReply) => codeFindings(r).filter((f) => f.line === 'one_voice');
+
+  // the posts of thread QkangQB4pJn56i6Hv (sid-growth SidCRM room) the audit failed on 2026-12-12 and 12-13
+  const REAL_12_12 =
+    '@tungdd Bàn làm việc đợt đầu đã lên, kèm sửa lỗi cột Người thực hiện bị cắt ở màn 1440.\n- Đã kiểm: màn hình được mở thử trên bản thử, không phải em tự mở.\n- Chưa kiểm: em chưa tự mở được bản anh đang dùng; đang xin mở, xong em kiểm lại.\n- Tiếp theo: đợt hai (Hiển thị, sửa nhanh).'; // i18n-allow: a real post
+  const REAL_12_13 =
+    '@tungdd Bàn làm việc đợt hai đã lên: nút Hiển thị (gom nhóm, thứ tự, mật độ) và sửa nhanh trên dòng.\n- Đã kiểm: phần dữ liệu phía sau.\n- Chưa kiểm: màn hình, cả bản thử lẫn bản anh đang dùng; em kiểm xong sẽ báo.\n- Tiếp theo: khung chi tiết nhãn trên giá trị và thao tác hàng loạt.'; // i18n-allow: a real post
+  const REAL_12_14 =
+    '@tungdd Chưa xong: đã phát hành 2 trên 6 đợt của Bàn làm việc.\n- Đã lên: khung trang, tab, Lọc hai cột, dòng danh sách; nút Hiển thị và sửa nhanh trên dòng.\n- Chưa làm: thao tác hàng loạt, khung chi tiết nhãn trên giá trị, Bảng và Lịch, Bảng tính và Dòng thời gian.\n- Đợt hai chưa được kiểm trên màn hình; em kiểm xong sẽ báo.'; // i18n-allow: a real post
+
+  it('names no one_voice for the real follow-ups that reported a round shipped or the work not done', () => {
+    expect(voice(asFollowUp(REAL_12_13, [REAL_12_12]))).toEqual([]);
+    expect(voice(asFollowUp(REAL_12_14, [REAL_12_12, REAL_12_13]))).toEqual([]);
   });
 
-  it('still names a pure repeat of the earlier answer', () => {
-    const r = { ...reply({ answeredBefore: true }), text: 'Your invoice was sent to your email.' };
-    expect(codeFindings(r).map((f) => f.line)).toEqual(['one_voice']);
+  it('still names the real post said again, or again in other words', () => {
+    expect(voice(asFollowUp(REAL_12_13, [REAL_12_13])).map((f) => f.line)).toEqual(['one_voice']);
+    expect(
+      voice(
+        asFollowUp(
+          '@tungdd Đợt hai đã lên: nút Hiển thị (gom nhóm, thứ tự, mật độ) và sửa nhanh trên dòng. Chưa kiểm màn hình, em kiểm xong sẽ báo.', // i18n-allow: a real post reworded
+          [REAL_12_13],
+        ),
+      ).map((f) => f.line),
+    ).toEqual(['one_voice']);
+  });
+
+  it.each([
+    // a state change, a block, a slipped promise, worded outside any list
+    [
+      'Phần chỉnh sửa lùi sang tuần sau vì bên thanh toán đổi hạn chót.', // i18n-allow: the slipped promise of 12-12, Vietnamese
+      [BLOCKED_BEFORE],
+    ],
+    [
+      'Bản sửa đã được triển khai lên hệ thống, bạn thử lại giúp mình nhé.', // i18n-allow: the state change of 12-13, Vietnamese
+      [BLOCKED_BEFORE],
+    ],
+    [
+      'The export now runs on the new queue; the nightly job picks it up at 02:00.',
+      ['Your export is queued behind the old job.'],
+    ],
+    [
+      'The fix I promised for today moved to Thursday, the vendor rejected the first build.',
+      ['I will have the fix ready today.'],
+    ],
+  ])(
+    'names no one_voice for a follow-up that says what the earlier answer did not: %s',
+    (text, earlier) => {
+      expect(voice(asFollowUp(text, earlier))).toEqual([]);
+    },
+  );
+
+  it.each([
+    // a pure repeat of a block, in the words a list once treated as news
+    [
+      'Still waiting on the payment provider.',
+      ['Blocked: waiting on the payment provider to answer.'],
+    ],
+    [
+      'Mình vẫn đang chờ bên cung cấp thanh toán phản hồi, bước tiếp theo là chờ.', // i18n-allow: a Vietnamese repeat
+      [BLOCKED_BEFORE],
+    ],
+    ['I will have it by tomorrow.', ['I will have it ready by tomorrow.']],
+    ['Your invoice was sent to your email.', ['Your invoice was sent to your email.']],
+  ])('still names a pure repeat of the earlier answer: %s', (text, earlier) => {
+    expect(voice(asFollowUp(text, earlier)).map((f) => f.line)).toEqual(['one_voice']);
+  });
+
+  it('names a reply with no earlier answer to compare against, never guesses it is news', () => {
+    expect(
+      voice({ ...reply({ answeredBefore: true }), text: 'The fix is now live.' }),
+    ).toHaveLength(1);
   });
 });

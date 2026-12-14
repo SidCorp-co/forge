@@ -75,12 +75,15 @@ describe('the room-agent guide teaches the interim-post door', () => {
     const stalls = JSON.stringify(SYSTEM_ACT_CARDS.system);
     const moving = JSON.stringify(SYSTEM_ACT_CARDS.keep_moving);
     expect(stalls).toContain(
-      'then post once, when it is done, what came of it: a person in a users’ room hears no state midway, only a reaction, and one line of what is known where they ask',
+      'do not narrate each act; where a person in a room waits on a stall and has not been told, tell them once, now, what blocks it and the next step with when, and post once more when it is done, what came of it',
     );
     expect(moving).toContain(
       'then say nothing midway: the outcome is the one post, and the person has a reaction until it, and one line of what is known where they ask',
     );
     expect(stalls).not.toContain('tell the thread once what state it is in and what you did');
+    // ISS-1819: the stall cards no longer say to say nothing to a person who waits on the stall
+    expect(stalls).not.toContain('say nothing while the work moves');
+    expect(stalls).not.toContain('hears no state midway');
     expect(moving).not.toContain('report the state, what you did and when the next result comes');
   });
 });

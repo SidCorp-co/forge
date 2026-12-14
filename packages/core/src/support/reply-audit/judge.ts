@@ -45,6 +45,8 @@ export interface TurnReads {
    * master's answer, ISS-1713: after any further answer or message reached the thread).
    */
   answeredBefore?: boolean;
+  /** What the agent posted in the thread since the member's last message (ISS-1819): news is read against it. */
+  earlierReplies?: readonly string[];
   /**
    * Whether its turn read what a deployment serves (a release or deployment read, or a note core
    * handed in after reading one), and whether it read the product itself (a look, a read or a run)
@@ -70,16 +72,30 @@ export interface Judgement {
   findings: ReplyFinding[];
 }
 
-const NEWS_WORDS =
-  /\b(?:blocked|blocking|waiting on|waits? on|stuck|delayed|delay|slipped|slips|slip|postponed|pushed (?:back|to)|no longer|not (?:ready|done|live|fixed) yet|still (?:waiting|not)|moved to|now (?:live|fixed|done|ready|in)|is (?:now )?(?:live|fixed|done|ready|released|deployed)|was (?:released|deployed|fixed)|next step|by (?:tomorrow|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|new (?:date|estimate|eta))\b|bị chặn|chậm|trễ|đang chờ|bước tiếp theo|đã xong|đã sửa|đã phát hành/iu; // i18n-allow: the Vietnamese words of a block, a delay and a state change
+const TOKEN = /[\p{L}\p{N}]+/gu;
+const WORD_MIN = 3;
+const NEWS_MIN_NEW_WORDS = 2;
+const NEWS_MIN_NEW_SHARE = 0.3;
+
+const wordsOf = (text: string): string[] =>
+  (text.toLowerCase().match(TOKEN) ?? []).filter((w) => w.length >= WORD_MIN || /\d/u.test(w));
 
 /**
- * Whether a follow-up reports news: a state change, a block or a slipped promise (ISS-1819). Such a
- * post is not a second answer to the same question, so `one_voice` does not name it; a repeat that
- * says none of these still does. The audit only names it, so a miss costs a flag, never a silence.
+ * Whether a follow-up reports news against what the agent already told the thread (ISS-1819): it
+ * says something the earlier replies did not, such as a new state, a new blocker, a new date. A
+ * state change, a block or a slipped promise is not a second answer to the same question, so
+ * `one_voice` does not name it; a post whose words the earlier replies already hold is a repeat,
+ * however it is worded ("still waiting on" the same thing). With no earlier reply on the record
+ * nothing can be compared, so it is no news. The audit only names it, so a miss costs a flag, never
+ * a silence.
  */
-export function carriesNews(text: string): boolean {
-  return NEWS_WORDS.test(text);
+export function carriesNews(text: string, earlier: readonly string[] | undefined): boolean {
+  if (!earlier || earlier.length === 0) return false;
+  const known = new Set(earlier.flatMap(wordsOf));
+  const words = wordsOf(text);
+  if (words.length === 0) return false;
+  const fresh = new Set(words.filter((w) => !known.has(w)));
+  return fresh.size >= NEWS_MIN_NEW_WORDS && fresh.size / new Set(words).size >= NEWS_MIN_NEW_SHARE;
 }
 
 /** The rubric lines code tells on its own, each with the words that failed it. */
@@ -101,7 +117,7 @@ export function codeFindings(reply: AuditedReply): ReplyFinding[] {
   if (done) found.push({ line: 'accurate', why: done, by: 'code' });
   const unlanded = unlandedActClaim(reply);
   if (unlanded) found.push({ line: 'accurate', why: unlanded, by: 'code' });
-  if (reply.reads?.answeredBefore && !carriesNews(reply.text)) {
+  if (reply.reads?.answeredBefore && !carriesNews(reply.text, reply.reads.earlierReplies)) {
     found.push({
       line: 'one_voice',
       why: 'it posts again on a message it already answered in this thread, after a further answer or message reached the thread: say only what that changes, in one short follow-up, or stay silent; never the earlier answer again or a contradiction of it',
