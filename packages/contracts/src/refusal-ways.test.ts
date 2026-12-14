@@ -36,12 +36,16 @@ describe("refusal-ways: every refusal of the release, merge, transition and case
 		expect(required).toContain(WAY_MARKER);
 		expect(required).toContain("/release-batches/:runId/approvals");
 		expect(required).toContain("releases.approve");
-		expect(refusalWaySentence("RELEASE_AWAITING_APPROVAL")).toContain("do not abort");
+		expect(refusalWaySentence("RELEASE_AWAITING_APPROVAL")).toContain(
+			"do not abort",
+		);
 		expect(refusalWaySentence("RELEASE_APPROVAL_RETURNED")).toContain("ask");
 	});
 
 	it("names the gate that relaxes a gate code and says a kernel code is never relaxed", () => {
-		expect(refusalWayOf("MERGE_CHECK_MISSING")?.way).toContain("gates.overrides.merge_check");
+		expect(refusalWayOf("MERGE_CHECK_MISSING")?.way).toContain(
+			"gates.overrides.merge_check",
+		);
 		const kernel = refusalWayOf("MERGE_NOT_RECORDED")?.way ?? "";
 		expect(kernel).toContain("No gate profile relaxes it");
 		expect(kernel).not.toContain("gates.overrides");

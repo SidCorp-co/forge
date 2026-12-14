@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { refuseApprovalRequired } from '../release-batch/approvals.js';
-import { refusalEnvelope, RefusalError, refuser, thrownEnvelope } from './refusal.js';
+import { RefusalError, refusalEnvelope, refuser, thrownEnvelope } from './refusal.js';
 
 const WAY = 'Way through:';
 const WHO = 'Who may take it:';

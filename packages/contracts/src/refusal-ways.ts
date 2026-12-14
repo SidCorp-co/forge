@@ -233,7 +233,8 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 	},
 	ISSUE_BLOCKED: {
 		way: "settle the blocking issue (GET /api/issues/:id/dependencies names it), or retract the edge with a validUntil in the past where it no longer holds",
-		opens: "the owner of the blocking issue; whoever filed the edge retracts it",
+		opens:
+			"the owner of the blocking issue; whoever filed the edge retracts it",
 	},
 	CONTRACT_WAIT_UNSETTLED: {
 		way: "wait for the provider's contract version the issue waits on, or retract the wait (GET /api/issues/:id/contract-waits)",
@@ -277,7 +278,8 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 	},
 	OPEN_QUESTIONS: {
 		way: "answer or void each open question the issue holds (GET /api/issues/:id lists them), then repeat the move",
-		opens: "the person owing the answer, or the run holding the issue voiding a question it no longer needs",
+		opens:
+			"the person owing the answer, or the run holding the issue voiding a question it no longer needs",
 	},
 	TRANSITION_REASON_REQUIRED: {
 		way: "repeat the move with a `reason` saying why",
@@ -338,7 +340,8 @@ const SELF_SAYING: readonly string[] = CHECKLIST_REFUSAL_CODES;
 
 /** The door a refusal code belongs to, in the order release, merge, transition, case. */
 export function wayDoorOf(code: string): WayDoor | null {
-	for (const door of WAY_DOORS) if (DOOR_CODES[door].includes(code)) return door;
+	for (const door of WAY_DOORS)
+		if (DOOR_CODES[door].includes(code)) return door;
 	return null;
 }
 
@@ -353,7 +356,9 @@ export function refusalWayOf(code: string): RefusalWay | null {
 	const own = WAYS[code];
 	if (!door && !own) return null;
 	const base = own ?? DOOR_DEFAULT[door as WayDoor];
-	const gate = GATE_CATALOG.find((g) => (g.codes as readonly string[]).includes(code));
+	const gate = GATE_CATALOG.find((g) =>
+		(g.codes as readonly string[]).includes(code),
+	);
 	if (gate) {
 		const relaxable = gate.modes.some((m) => m !== "enforce");
 		return {
@@ -363,9 +368,14 @@ export function refusalWayOf(code: string): RefusalWay | null {
 			opens: base.opens,
 		};
 	}
-	const kernel = KERNEL_RULES.find((r) => (r.codes as readonly string[]).includes(code));
+	const kernel = KERNEL_RULES.find((r) =>
+		(r.codes as readonly string[]).includes(code),
+	);
 	if (kernel) {
-		return { way: `${base.way}. No gate profile relaxes it (${kernel.id}): it is met, never switched off`, opens: base.opens };
+		return {
+			way: `${base.way}. No gate profile relaxes it (${kernel.id}): it is met, never switched off`,
+			opens: base.opens,
+		};
 	}
 	return base;
 }
@@ -379,7 +389,9 @@ export function refusalWaySentence(code: string): string | null {
 
 /** Every code the four doors refuse with, for a test that none is left without a way. */
 export function wayCodes(): readonly string[] {
-	return [...new Set(WAY_DOORS.flatMap((d) => DOOR_CODES[d]))].filter((c) => !SELF_SAYING.includes(c));
+	return [...new Set(WAY_DOORS.flatMap((d) => DOOR_CODES[d]))].filter(
+		(c) => !SELF_SAYING.includes(c),
+	);
 }
 
 /** The codes with an entry of their own, for a test that each names a code a door refuses with. */
