@@ -1,1 +1,0 @@
-**A landing record whose commit lacks an issue's merge mark or earlier landing is refused.** The refusal names issue, mark and commit; a correct earlier landing is never replaced, and unreadable ancestry is refused by name.

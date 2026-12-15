@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1033] - 2026-12-15
+
+A release record can no longer re-point an issue's correct landing
+
+### Fixed
+
+- **A landing record whose commit lacks an issue's merge mark or earlier landing is refused.** The refusal names issue, mark and commit; a correct earlier landing is never replaced, and unreadable ancestry is refused by name.
+
 ## [0.4.0-dev.1032] - 2026-12-15
 
 Room agents act under delegation: dispatch, merge, release and non-production deploy
