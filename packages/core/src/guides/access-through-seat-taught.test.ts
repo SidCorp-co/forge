@@ -23,7 +23,9 @@ describe('an access you lack is tried through its seat, and the raise names the 
   });
   it('master: proposes on its own target, tries the other seat, and raises naming the refusal', () => {
     const p = read('forge-master');
-    expect(p).toContain('An access you lack is tried through the seat that holds it before you tell a person you cannot');
+    expect(p).toContain(
+      'An access you lack is tried through the seat that holds it before you tell a person you cannot',
+    );
     expect(p).toContain('say in that raise exactly what the seat refused');
   });
 });
