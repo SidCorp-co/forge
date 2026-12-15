@@ -4607,6 +4607,13 @@
       "when": 1845331200000,
       "tag": "0722_asks_for_what_forge_held_are_counted_per_day",
       "breakpoints": true
+    },
+    {
+      "idx": 723,
+      "version": "7",
+      "when": 1845417600000,
+      "tag": "0723_a_room_agents_work_order_is_kept_until_its_result_returns",
+      "breakpoints": true
     }
   ]
 }

@@ -5,12 +5,16 @@
 import { casesOwedMaster } from './cases/index.js';
 import { readRuleLedgerCheck } from './knowledge/index.js';
 import type { MastersPorts } from './masters/index.js';
-import { roomAsksOwed, ruleFindingsOwed } from './support/index.js';
+import { roomAsksOwed, ruleFindingsOwed, workOrdersOwed } from './support/index.js';
 
-export const casesOwedPorts: Pick<MastersPorts, 'casesOwed' | 'roomAsksOwed' | 'ruleFindingsOwed'> =
+export const casesOwedPorts: Pick<
+  MastersPorts,
+  'casesOwed' | 'roomAsksOwed' | 'workOrdersOwed' | 'ruleFindingsOwed'
+> =
   {
     casesOwed: (projectId) => casesOwedMaster(projectId),
     roomAsksOwed: (projectId) => roomAsksOwed(projectId),
+    workOrdersOwed: (projectId) => workOrdersOwed(projectId),
     ruleFindingsOwed: async (projectId) =>
       ruleFindingsOwed(projectId, await readRuleLedgerCheck(projectId)),
   };

@@ -47,6 +47,7 @@ import {
 import { settlesThread } from './thread-answer.js';
 import { addressedElsewhere, owesAnswer } from './turn-retry.js';
 import { warmSupportRoom } from './warm.js';
+import { OPEN_ORDER_AFTER_MESSAGE } from './work-order-store.js';
 
 /** The thread core's own records of a room session's keeping are written in: no member's, never posted. */
 export const ROOM_SESSION_THREAD = 'check-room-session';
@@ -120,7 +121,9 @@ export function keepDecision(facts: KeepFacts, now: Date): Kept {
 
 // A message whose session asked a project's master (`master_ask`) and whose facts have not come
 // (`master_tell`) is waiting on the master, not on the session: it is no fault for
-// `ROOM_SESSION_DEFAULTS.masterAskMinutes`, after which an unanswered ask reads as one again.
+// `ROOM_SESSION_DEFAULTS.masterAskMinutes`, after which an unanswered ask reads as one again. A work
+// order filed after it and still open (`work-order-store.ts`) is the same wait for as long as it is open:
+// the ledger, not this watch, owes the project's hands that work (ISS-1785).
 const UNANSWERED_SQL = (roomId: string, cutoff: Date, floor: Date, askFloor: Date) => sql`
   SELECT a.thread, a.input, a.created_at, a.external_id
     FROM support_actions a JOIN support_rooms r ON r.id = a.room_id
@@ -137,6 +140,7 @@ const UNANSWERED_SQL = (roomId: string, cutoff: Date, floor: Date, askFloor: Dat
             SELECT 1 FROM support_actions t
              WHERE t.room_id = k.room_id AND t.thread = k.thread AND t.tool = 'master_tell'
                AND t.created_at > k.created_at))
+     AND NOT ${OPEN_ORDER_AFTER_MESSAGE(floor)}
      AND NOT EXISTS (
        SELECT 1 FROM support_actions JOIN support_rooms h ON h.id = support_actions.room_id
         WHERE h.rid = r.rid AND support_actions.thread = a.thread

@@ -25,6 +25,7 @@ import { tellRoomAgent } from './master-tell.js';
 import { mountRemovedDoors } from './removed-doors.js';
 import { act, SESSION_ONLY } from './session-door.js';
 import { mountMasterTellOutcomeRoute } from './tell-outcome.js';
+import { mountWorkOrderRoutes } from './work-order-routes.js';
 import { mountWorkflowSessionRoutes } from './workflow-routes.js';
 
 const projectParam = zValidator(
@@ -68,6 +69,7 @@ export function mountSessionRoutes(app: Hono<{ Variables: AuthVars }>): void {
 
   mountWorkflowSessionRoutes(app);
   mountCaseSessionRoutes(app);
+  mountWorkOrderRoutes(app);
   mountRemovedDoors(app);
 
   // a master hands a room's bot facts for a thread; the bot tells the room itself (ISS-1466)

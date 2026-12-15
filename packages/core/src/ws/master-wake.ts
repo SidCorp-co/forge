@@ -339,6 +339,19 @@ export function registerMasterWakeSubscribers(): void {
     },
   });
 
+  // a room agent's work order for this project's hands (ISS-1785): the wake brings the sweep sooner, what
+  // the hands owe is read from the ledger (`support/work-order-store.ts`)
+  consume('workOrder.filed', {
+    name: 'master-wake',
+    handle: async (p) => {
+      await publishWake(p.projectId, {
+        projectId: p.projectId,
+        source: 'agent_ask',
+        orderId: p.orderId,
+      });
+    },
+  });
+
   consume('feedback.filed', {
     name: 'master-wake',
     handle: async (p) => {

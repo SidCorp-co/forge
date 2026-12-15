@@ -30,6 +30,7 @@ const HAND_ON = [
   'case_read',
   'case_wait',
   'master_ask',
+  'work_order',
   'ask_owner',
   // the owner's answer here to a question he owes is recorded as his (ISS-1347)
   'answer_question',

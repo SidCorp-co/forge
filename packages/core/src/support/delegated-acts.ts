@@ -83,7 +83,7 @@ export async function releaseReachesProductionReason(projectId: string): Promise
   } (a trigger other than on-request), so a release of it would reach production under no confirm`;
 }
 
-async function issueOf(projectId: string, key: string) {
+export async function issueOf(projectId: string, key: string) {
   const listed = await listIssues(
     projectId,
     { key },

@@ -124,6 +124,7 @@ export const OUTBOX_CONSUMERS = {
 	"case.seatWoken": ["master-wake"],
 	"case.masterSaid": ["support-case-answer"],
 	"roomAsk.asked": ["master-wake"],
+	"workOrder.filed": ["master-wake"],
 	"intake.answered": ["intake-assistant"],
 	"feedback.verifyAsked": ["notify-feedback"],
 	"feedback.verifySettled": [

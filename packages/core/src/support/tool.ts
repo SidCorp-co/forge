@@ -40,6 +40,7 @@ import {
   supportCaseSayRequestSchema,
   supportCaseWaitRequestSchema,
   supportMasterAskRequestSchema,
+  supportWorkOrderRequestSchema,
 } from '@forge/contracts/support-case';
 import {
   CHANNEL_ROUTES,
@@ -219,6 +220,7 @@ export const SUPPORT_ACT_REQUESTS = {
   case_read: supportCaseReadRequestSchema,
   case_wait: supportCaseWaitRequestSchema,
   master_ask: supportMasterAskRequestSchema,
+  work_order: supportWorkOrderRequestSchema,
 } as const satisfies Record<(typeof ACTIONS)[number], z.ZodType>;
 
 /** Each action's request as `forge_describe` answers it, its entry below naming exactly these (ISS-1033). */
@@ -322,6 +324,8 @@ const inputSchema = z.strictObject({
   // a case (ISS-1536): the fields its three acts take beside the ones above
   ...supportCaseSayRequestSchema.omit({ project: true, title: true, body: true }).partial().shape,
   after: supportCaseWaitRequestSchema.shape.after.optional(),
+  // a work order (ISS-1785): the outcome ordered, beside the thread, message and issue the acts above take
+  work: supportWorkOrderRequestSchema.shape.work.optional(),
   body: supportCaseSayRequestSchema.shape.body.optional(),
   confirmedBy: supportKeepRequestSchema.shape.confirmedBy,
   confirmation: supportKeepRequestSchema.shape.confirmation,

@@ -70,4 +70,6 @@ export const SHARED_ACTS = new Set<SupportActInput['action']>([
   'case_wait',
   // and asks a project's master a fact directly, where a room session voices it (ISS-1678)
   'master_ask',
+  // and orders work of its project's hands, kept until the result returns as its next turn (ISS-1785)
+  'work_order',
 ]);

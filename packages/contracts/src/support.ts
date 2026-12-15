@@ -1068,6 +1068,8 @@ export const SUPPORT_ACTIONS = [
 	"case_wait",
 	// a fact a room session needs of a project, asked of that project's master directly, no case opened (ISS-1678)
 	"master_ask",
+	// work a room agent orders of its project's hands, claimed by its pane or pipeline and returned as its next turn (ISS-1785)
+	"work_order",
 ] as const;
 
 /** The kinds of slot the one secret door opens (ISS-1348). */
@@ -2159,6 +2161,12 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_MASTER_POST_ROOM_SESSION",
 	/** A room that is not a session room asks a master directly, or names a project its session does not serve (ISS-1678). */
 	"SUPPORT_MASTER_ASK_NOT_SERVED",
+	/** A work order a pane claimed while another holder's lease on it still stands (ISS-1785). */
+	"SUPPORT_WORK_ORDER_HELD",
+	/** A work order a claim, checkpoint or result names that this project does not hold (ISS-1785). */
+	"SUPPORT_WORK_ORDER_UNKNOWN",
+	/** A checkpoint or result on a work order that is already settled, or that no one holds (ISS-1785). */
+	"SUPPORT_WORK_ORDER_NOT_OPEN",
 	/** A master's post into a users' thread already told a recorded item's result, naming no follow-up of it (ISS-969, FB-498). */
 	"SUPPORT_MASTER_POST_ALREADY_TOLD",
 	/** A master's post into a room its project held once, whose binding is switched off or no longer names it (ISS-943). */
@@ -2567,6 +2575,9 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_MASTER_POST_MEMBER_THREAD: 409,
 	SUPPORT_MASTER_POST_ROOM_SESSION: 409,
 	SUPPORT_MASTER_ASK_NOT_SERVED: 409,
+	SUPPORT_WORK_ORDER_HELD: 409,
+	SUPPORT_WORK_ORDER_UNKNOWN: 404,
+	SUPPORT_WORK_ORDER_NOT_OPEN: 409,
 	SUPPORT_MASTER_POST_ALREADY_TOLD: 409,
 	SUPPORT_ROOM_SWITCHED_OFF: 409,
 	SUPPORT_THREAD_OF_ANOTHER_ROOM: 409,
