@@ -11,7 +11,7 @@ export const PRODUCT_ROLE_GUIDE: CoreGuide = {
   index: { gives: 'what a product owner reads and acts in', when: 'you work as owner, BA or PM' },
   summary:
     'For a product owner, BA or project manager, person or agent, on MCP or the web: what the Product side works in, the reads that say how a project stands and what waits on you, and why issues are Delivery’s to file and build.',
-  version: 3,
+  version: 4,
   body: `## Working a project's Product
 
 Forge runs one loop: **Product → Delivery → Release → Audit → Product**. The Product leads:
@@ -58,6 +58,11 @@ file them, and the master admits and dispatches them. You read issues for progre
 (\`issues.list\`, \`issues.get\`, each with its \`progress\`). You file one directly only for delivery
 work an agreed requirement or a triaged item already covers: choose the lane yourself and say why in
 what you file. Building, landing, deploying and judging are never a Product role's acts.
+
+Work a person says is for staging only is kept out of the automatic release by its issue's holder,
+who parks the merged issue \`on_hold\` with that as the reason; no \`staging-only\` mark exists. You
+file nothing for it and park nothing yourself. Say it to the project's master, or on the issue, and
+the parks are in the pipeline-and-issue-lifecycle guide (\`guide:pipeline-and-issue-lifecycle\`).
 
 ### Deciding
 Agents decide and record; a person is asked only for what is irreversible, real money, credentials or
