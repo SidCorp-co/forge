@@ -9,6 +9,18 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1037] - 2026-12-15
+
+Masters write their dev variables; room agent work orders return as its next turn
+
+### Added
+
+- **Room agents can order work.** A room agent in a delegated room orders work of its project's hands; the order is kept until claimed, survives a session change, and its result returns as the agent's next turn (ISS-1785).
+
+### Changed
+
+- **A project master now writes the variables of its own dev environment directly.** Production, other tiers, the every-environment scope and other projects stay a proposal a person decides; each write is audited as an agent's.
+
 ## [0.4.0-dev.1036] - 2026-12-15
 
 Bots try the seat holding an access before telling a person they cannot
