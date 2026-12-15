@@ -38,7 +38,7 @@ export const SIGNATURES = [
   'research { thread, url }',
   'channel {}',
   `member { member, roles: (${CHANNEL_ROLES.join(' | ')})[], askFor?, address?, message, thread? }`,
-  'rule { thread, message, text, entry?: decision | wait, recheck?, replaces? }',
+  'rule { thread, message, text, entry?, recheck?, replaces? }',
   'common_issue { threads, question, answer, feedback? }',
   'route { thread, to: technical | product, member? (technical, product), title?, text }',
   'announce { text }',

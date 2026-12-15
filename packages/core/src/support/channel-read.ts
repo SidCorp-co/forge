@@ -19,18 +19,16 @@ import { userNames } from '../lib/people.js';
 import { markUntrusted } from '../lib/untrusted-text.js';
 import { requireDeclaredOn } from '../permissions/index.js';
 import { channelAgentOf } from './agent-roles.js';
+import { isRule, markOf, rulesOf } from './channel-notebook-store.js';
 import {
   boundRidsOf,
   type ChannelRow,
   channelIsBound,
   channelOf,
   commonIssuesOf,
-  isRule,
-  markOf,
   type MemberRow,
   membersOf,
   roomsOfChannel,
-  rulesOf,
   usernamesOfIds,
 } from './channel-store.js';
 import { decidersBlock } from './deciders.js';

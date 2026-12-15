@@ -25,13 +25,12 @@ import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-vali
 import { requireDeclaredOn, requiresOnParam } from '../permissions/index.js';
 import { agentRolesOf, declareOutsideAgent } from './agent-roles.js';
 import { privateRefusal, questionKey } from './channel.js';
+import { addRule, removeRule } from './channel-notebook-store.js';
 import { channelsOf, channelViewOf } from './channel-read.js';
 import {
-  addRule,
   channelIsBound,
   commonIssueByKey,
   ensureChannel,
-  removeRule,
   writeCommonIssue,
   writeMember,
 } from './channel-store.js';
