@@ -9,6 +9,19 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1034] - 2026-12-15
+
+Settled landed releases, no repeated room replies, no-code issues leave the gate
+
+### Added
+
+- **An issue whose whole deliverable is a finding can now leave the release queue.** Mark it with one `record` artifact: it ships nothing, so once closed it waits for no release and names no change request.
+
+### Fixed
+
+- **A landed release whose work a later release already shipped now reads done.** It no longer waits on its master or owner once a later production release names its issues, or each landed on production's branch before it.
+- **A room reply that restates an earlier answer after a later message is now named as a second answer.** The reply audit keeps the thread's earlier replies and shows the judge what people wrote since; new facts pass.
+
 ## [0.4.0-dev.1033] - 2026-12-15
 
 A release record can no longer re-point an issue's correct landing
