@@ -5,15 +5,20 @@
 //
 // A landing that happened is recorded as the fact it is (REQ-45 r7 BC-11; owner rulings 2026-10-27
 // and 2026-11-01, `release-is-the-agents-record`): the agent's own words, under the version it names
-// or one Forge cuts. A commit is optional evidence, kept and never required, compared or read for
-// ancestry. It refuses only what is not a fact: a malformed body, an issue that carries no mark. A
+// or one Forge cuts. A commit is optional, never required; one named must hold each issue's merge mark
+// and the landing it already has (`landing-containment.ts`, ISS-1827). It refuses only what is not a fact: a malformed body, an issue that carries no mark. A
 // mark naming no commit is the agent's word too (ISS-1017): it is recorded, its build said unread.
 // Verdicts gate a merge or a cut only where the project's gates ask it (BC-15: an owed merge check's
 // probes, an enforced `release_criteria`), and never a landing that already happened: each issue's coverage at its landing is read beside the record
 // (`landing-coverage.ts`, BC-14), refusing nothing.
 
 import { db } from '../db/client.js';
-import { issueDisplayIds, releaseRunClaims } from '../issues/index.js';
+import {
+  currentMarkClaims,
+  issueCoresOf,
+  issueDisplayIds,
+  releaseRunClaims,
+} from '../issues/index.js';
 import { emitEvent } from '../outbox/index.js';
 import { insertOneShotRun } from '../pipeline/index.js';
 import { admitRoster } from './blockers.js';
@@ -21,6 +26,7 @@ import { claimRoster, RELEASE_RECORD_SOURCE } from './claim-conflicts.js';
 import { RELEASE_GATE_STATUS } from './gate.js';
 import type { JudgedBuildDeps } from './judged-build.js';
 import { LANDED_VERIFICATION, landedBuildsOf } from './landed-build.js';
+import { refuseCommitNotHolding } from './landing-containment.js';
 import { type CriterionCoverage, landingCoverage, shippedFailingOf } from './landing-coverage.js';
 import { carryNaming } from './naming.js';
 import {
@@ -89,7 +95,7 @@ function landingNote(
  * Record a landing as the release of a project with no production environment, and close what it
  * carried. `args.branch` names the branch it landed on, the declared landing branch where it names
  * none; `args.version` the version the agent names, one Forge cuts where absent; `args.commit` the
- * agent's evidence, kept and never checked. A record refused leaves every issue where it stood.
+ * agent's evidence, which must hold each issue's mark and earlier landing. A record refused leaves every issue where it stood.
  */
 export async function recordLanding(
   args: RecordPerformedReleaseArgs,
@@ -111,6 +117,24 @@ export async function recordLanding(
   // every issue admitted carries a mark (`RELEASE_WORK_UNMERGED` otherwise): the mark is the agent's
   // word that it landed (ISS-1017), so one naming no commit is recorded, its build said unread
   const [landed, shown] = await Promise.all([landedBuildsOf(issueIds), issueDisplayIds(issueIds)]);
+
+  if (commit) {
+    // the commit must hold each issue's mark and the landing it already has (ISS-1827)
+    const [cores, claims] = await Promise.all([
+      issueCoresOf(issueIds),
+      currentMarkClaims(issueIds),
+    ]);
+    await refuseCommitNotHolding(
+      projectId,
+      commit,
+      issueIds.map((id) => {
+        const merged = cores.get(id)?.mergedCommitSha?.trim().toLowerCase() || null;
+        return { id, mark: merged ?? claims.get(id) ?? null };
+      }),
+      shown,
+      deps,
+    );
+  }
 
   const { readings: covered, coverage } = await coverageAtLandings(
     projectId,

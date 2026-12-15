@@ -232,15 +232,50 @@ describe('it refuses only what is not a fact', () => {
     expect(await statusOf(i24)).toBe('closed');
   });
 
-  it('records an issue whose landing the commit does not hold, comparing nothing', async () => {
+  // ISS-1827: sidchat's 0.15.0 record named a commit holding none of its issues and re-pointed their
+  // landing; a record whose commit lacks an issue's merge mark is refused by name, per issue
+  it('refuses a record whose commit does not hold an issue merge mark, naming issue, mark and commit', async () => {
     const { i24 } = await adminhubShape();
     const elsewhere = await landed(26, ASIDE);
 
     const res = await record([i24, elsewhere], E2C9);
 
-    expect(res.status, JSON.stringify(res.body)).toBe(201);
-    expect(await statusOf(i24)).toBe('closed');
-    expect(await statusOf(elsewhere)).toBe('closed');
+    expect(res.status, JSON.stringify(res.body)).toBe(422);
+    const refusals = refusalsOf(res.body);
+    expect(refusals).toHaveLength(1);
+    expect(refusals[0]?.code).toBe('RELEASE_RECORD_COMMIT_LACKS_MARK');
+    expect(refusals[0]?.detail).toContain('ISS-26');
+    expect(refusals[0]?.detail).toContain(ASIDE);
+    expect(refusals[0]?.detail).toContain(E2C9);
+    expect(await statusOf(i24)).toBe('awaiting_release');
+    expect(await statusOf(elsewhere)).toBe('awaiting_release');
+  });
+
+  it('never re-points an issue landed at a commit that holds its mark to one that does not hold that landing', async () => {
+    const { i24 } = await adminhubShape();
+    const first = await record([i24], E663);
+    expect(first.status, JSON.stringify(first.body)).toBe(201);
+
+    // reopened and back at the gate, as sidchat's were; L24 holds i24's mark (L24) but not E663
+    await seedIssueStatus(i24, 'awaiting_release');
+    const again = await record([i24], L24);
+
+    expect(again.status, JSON.stringify(again.body)).toBe(422);
+    const refusal = refusalsOf(again.body)[0];
+    expect(refusal?.code).toBe('RELEASE_RECORD_COMMIT_LACKS_LANDING');
+    expect(refusal?.detail).toContain(E663);
+    expect(refusal?.detail).toContain(L24);
+  });
+
+  it('refuses by name where ancestry cannot be read, never recording on a guess', async () => {
+    const { i24 } = await adminhubShape();
+
+    // the planted host holds no history for this commit, so nobody can say whether it holds the mark
+    const res = await record([i24], 'ab'.repeat(20));
+
+    expect(res.status, JSON.stringify(res.body)).toBe(422);
+    expect(refusalsOf(res.body)[0]?.code).toBe('RELEASE_RECORD_ANCESTRY_UNREAD');
+    expect(await statusOf(i24)).toBe('awaiting_release');
   });
 
   it('refuses an empty branch as a malformed body', async () => {

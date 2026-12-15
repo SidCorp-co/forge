@@ -1145,6 +1145,12 @@ export const RELEASE_REFUSAL_CODES = [
 	"RELEASE_LANDING_NO_BRANCH",
 	/** A record naming a landing's `branch` on a project with production, whose record is its version. */
 	"RELEASE_RECORD_BRANCH_UNUSED",
+	/** A landing record's commit does not contain an issue's recorded merge mark (ISS-1827). */
+	"RELEASE_RECORD_COMMIT_LACKS_MARK",
+	/** A landing record's commit does not contain the landing an earlier record gave an issue (ISS-1827). */
+	"RELEASE_RECORD_COMMIT_LACKS_LANDING",
+	/** Whether a landing record's commit contains an issue's mark or landing could not be read (ISS-1827). */
+	"RELEASE_RECORD_ANCESTRY_UNREAD",
 	/** A record naming a version another release of the project already wears (ISS-851). */
 	"RELEASE_RECORD_VERSION_TAKEN",
 	/** A promotion release's record naming a version other than the one its cut wears (ISS-851). */
