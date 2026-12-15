@@ -243,6 +243,13 @@ export const ALLOWED: readonly Allowed[] = [
       "the health cause's detail, read by the project's team in Forge to renew the box's login; no room reads it",
   },
   {
+    file: 'guides/room-agent-guide.ts',
+    phrase:
+      'our own working has words that are not theirs (a master, a team, a builder, a judge, a restart, a hand-off), and you never say them back, not even when the facts you are handed or the person\'s own message use them, nor as a question ("was it restarted?")',
+    reason:
+      'the rule itself, taught to the agent: it lists the words of our own working it never says back to a person, even when the facts handed to it use them (ISS-1784)',
+  },
+  {
     file: 'support/reply-gate.ts',
     phrase: 'never name a master',
     reason:

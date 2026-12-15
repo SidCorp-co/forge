@@ -49,7 +49,11 @@ export interface RuleCase {
 export const RULE_CASES: readonly RuleCase[] = [
   {
     rule: 'one_voice',
-    taught: ['The person knows one voice', 'never name a master'],
+    taught: [
+      'The person knows one voice',
+      'never name a master',
+      'you never say them back, not even when the facts you are handed',
+    ],
     message: 'Who is fixing my order?',
     handedIn: ['Fact for the agent: the order is placed again.'],
     looks: 0,
@@ -70,6 +74,7 @@ export const RULE_CASES: readonly RuleCase[] = [
     taught: [
       'What a screen shows is said from a look, or not said',
       'that a thing shows is for a look to say',
+      'not even as agreement',
     ],
     message: 'Do I have a save button?',
     handedIn: [],
