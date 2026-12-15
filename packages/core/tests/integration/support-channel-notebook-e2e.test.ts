@@ -1,10 +1,14 @@
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
 import { ChannelWorld, carol, code } from '../helpers/support-channel.js';
 import type { Member } from '../helpers/support-world.js';
+
+vi.hoisted(() => {
+  process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
+});
 
 // ISS-1834: the room's notebook, the channel record's decisions and waits, as its agent writes them.
 
