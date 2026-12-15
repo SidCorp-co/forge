@@ -71,10 +71,7 @@ type JobCredentialRead =
 
 interface ProjectConfigPorts {
   /** Note on an issue, inside the caller's transaction (comments is a context above project-config). */
-  noteOnIssue(
-    tx: Tx,
-    note: { issueId: string; authorId: string; body: string },
-  ): Promise<void>;
+  noteOnIssue(tx: Tx, note: { issueId: string; authorId: string; body: string }): Promise<void>;
   /** Write the document's slug and name onto the projects row; false when no row exists. */
   projectDocumentNames(
     tx: Tx,

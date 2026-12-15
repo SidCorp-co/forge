@@ -16,6 +16,7 @@ import { criterionVerdicts } from '../db/schema-issue-criteria.js';
 import { requirements } from '../db/schema-requirements.js';
 import {
   activeIssuePrefix,
+  afterReleaseOf,
   builderFactMissingSql,
   builderFactOwedSql,
   builderFactSql,
@@ -26,7 +27,6 @@ import {
   reopenedMovesOf,
   voidedUpTo,
 } from '../issues/index.js';
-import { afterReleaseOf } from '../issues/index.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { peopleOf } from '../lib/people.js';
 import { readProjectDocument, readVerifiedJudge } from '../project-config/index.js';
