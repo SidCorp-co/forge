@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1040] - 2026-12-15
+
+Project masters write variables on their own dev environment
+
+### Changed
+
+- **A master's direct write of its dev environment's variables can name the issue.** The variables door takes an optional `issue`, kept on the history row and noted on that issue by core. An undeclared environment is now refused as unknown.
+
 ## [0.4.0-dev.1039] - 2026-12-15
 
 Guides name how to keep staging-only work out of the automatic release cut
