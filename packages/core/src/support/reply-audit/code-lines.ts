@@ -51,6 +51,11 @@ const DIRECTIONS: readonly RegExp[] = [
     'i',
   ),
   /\b(?:click|press|tap)\s+(?:on\s+)?(?:the\s+)?["'“‘]/i,
+  /\b(?:click|press|tap)\s+(?:on\s+)?(?:the\s+)?[\w-]+(?:\s+[\w-]+)?\s+(?:button|link|tab)\b/i,
+  new RegExp(
+    `${NOT_SELF_EN}\\b(?:go\\s+to|open|visit|head\\s+to|navigate\\s+to)\\s+(?:the\\s+)?(?:[\\w-]+\\s+){0,3}?(?:installations?|permissions?)\\s+(?:page|screen|settings)\\b`,
+    'i',
+  ),
   new RegExp(
     `${NOT_SELF_EN}\\b(?:go\\s+to|open|head\\s+to|change|edit)\\s+(?:the\\s+)?(?:[\\w-]+\\s+){0,3}?(?:settings|page|screen|tab)\\b`,
     'i',
@@ -61,13 +66,21 @@ const DIRECTIONS: readonly RegExp[] = [
 const FORGE_NAMED = /(?<![\p{L}\p{N}_-])forge(?![\p{L}\p{N}_-])/iu;
 
 /**
+ * An outside system whose owner-only screens a reply never walks anyone through (ISS-1798, FB-1096): the
+ * outcome and who can reach it are said, never the clicks, in any room.
+ */
+const EXTERNAL_NAMED =
+  /(?<![\p{L}\p{N}_-])(?:github|gitlab|bitbucket|cloudflare|coolify)(?![\p{L}\p{N}_-])/iu;
+
+/**
  * The words of the first direction a reply gives to a screen, or null. Outside an operations room
- * (Forge's own), where a product's users may ask how to use its screens, only a sentence naming Forge.
+ * (Forge's own), where a product's users may ask how to use its screens, only a sentence naming Forge
+ * or an outside system whose owner-only steps are the owner's (ISS-1798).
  */
 export function uiDirectionIn(text: string, forgeRoom: boolean): string | null {
   for (const sentence of text.split(/(?<=[.!?…\n])/u)) {
     // i18n-allow: the Vietnamese phrasing being recorded
-    if (!forgeRoom && !FORGE_NAMED.test(sentence)) continue;
+    if (!forgeRoom && !FORGE_NAMED.test(sentence) && !EXTERNAL_NAMED.test(sentence)) continue;
     for (const form of DIRECTIONS) {
       const found = form.exec(sentence);
       if (found) return found[0];

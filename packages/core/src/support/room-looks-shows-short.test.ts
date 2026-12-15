@@ -49,7 +49,9 @@ describe('the room agent looks first, shows the marked spot and reads every pict
     );
     expect(guide).toContain('The mark hides a password field and any element you name in blur');
     expect(guide).toContain('a picture showing one is never posted');
-    expect(guide).toContain('never say a guide, a PDF or more pictures will follow');
+    expect(guide).toContain(
+      'once that record landed say plainly that you have not seen the screen and that an illustrated guide follows in this thread',
+    );
   });
 
   it('the guide has it say in one line what is missing where it cannot look, and never answer from code as if it saw', () => {

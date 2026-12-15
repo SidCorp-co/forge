@@ -52,6 +52,12 @@ export interface TurnReads {
    */
   followUp?: 'news' | 'repeat' | 'unread';
   /**
+   * What the semantic judge read of the reply's own wording (ISS-1815): 'fact' where it states as
+   * confirmed what its words show was inferred (an approximate count, a cause from timing, a sample
+   * for the whole set), 'marked' where it words the inference as one, or 'unread'.
+   */
+  inference?: 'fact' | 'marked' | 'unread';
+  /**
    * Whether its turn read what a deployment serves (a release or deployment read, or a note core
    * handed in after reading one), and whether it read the product itself (a look, a read or a run)
    * (ISS-1440). Unset, the turn's own read stands for both, as before.
@@ -101,6 +107,13 @@ export function codeFindings(reply: AuditedReply): ReplyFinding[] {
     found.push({
       line: 'one_voice',
       why: 'it posts again on a message it already answered in this thread, after a further answer or message reached the thread: say only what that changes, in one short follow-up, or stay silent; never the earlier answer again or a contradiction of it',
+      by: 'code',
+    });
+  }
+  if (reply.reads?.inference === 'fact') {
+    found.push({
+      line: 'accurate',
+      why: 'it states an inference as confirmed fact (an approximate count, a cause read from timing, or a sample taken for the whole set): word what it verified as verified and the rest as inferred, with what would confirm it',
       by: 'code',
     });
   }
@@ -211,16 +224,25 @@ export function judgeReply(reply: AuditedReply, reading: SupportAuditRequest['fa
   const missed = codeFindings(reply).filter((c) => !own.some((o) => o.line === c.line));
   const findings = [...own, ...missed];
   const failed = [...new Set(findings.map((f) => f.line))];
-  const unchecked: ReplyUnchecked[] =
-    reply.reads?.answeredBefore &&
+  const unchecked: ReplyUnchecked[] = [
+    ...(reply.reads?.answeredBefore &&
     reply.reads.followUp !== 'news' &&
     reply.reads.followUp !== 'repeat'
       ? [
           {
-            line: 'one_voice',
+            line: 'one_voice' as const,
             why: 'this reply follows an earlier answer in its thread and the semantic judge could not read whether it carries news, so a second answer is not checked: audit it again later',
           },
         ]
-      : [];
+      : []),
+    ...(reply.reads?.inference === 'unread'
+      ? [
+          {
+            line: 'accurate' as const,
+            why: 'the semantic judge could not read whether this reply states an inference as confirmed fact, so that is not checked: audit it again later',
+          },
+        ]
+      : []),
+  ];
   return { verdict: failed.length > 0 ? 'fail' : 'pass', failed, findings, unchecked };
 }

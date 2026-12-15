@@ -170,6 +170,37 @@ export async function judgeFollowUpNews(
   }
 }
 
+/**
+ * The brief for the reply audit's accurate line on inference (ISS-1815, ISS-1803): a post that gives as
+ * confirmed what its own words show was inferred. The three shapes FB-1114 audited are named so the
+ * reading is the same each time; a claim worded as inference, or one a read of the turn made, is fine.
+ */
+export const INFERENCE_JUDGE_SYSTEM = [
+  'You read one post a support assistant sent to a person in a chat room, in any language, and decide one thing: does it state an inference as confirmed fact?',
+  'It DOES when it gives as settled, with no word of doubt, a claim its own wording shows was not verified: an approximate or sampled count given as the confirmed number, a cause inferred from timing or from two things happening together given as the cause, or what was seen in a sample given as true of the whole set.',
+  'It does NOT when the inference is worded as one ("about", "roughly", "likely", "it fits the timing, not confirmed", "in the ones I read", "not counted exactly"), or when the post says only what it was told it had verified.',
+  'Answer with one JSON object only, no other text: {"inferredAsFact":true|false,"reason":"..."}. The reason is at most one short sentence.',
+].join('\n');
+
+/** 'fact' where the post states an inference as confirmed, 'marked' where it does not, 'unread' where no reading was made. */
+export async function judgeInferenceAsFact(
+  text: string,
+  model: JudgeModel = deploymentJudgeModel,
+): Promise<'fact' | 'marked' | 'unread'> {
+  try {
+    const answered = await model({ system: INFERENCE_JUDGE_SYSTEM, user: `The post:\n${text}` });
+    if (!answered.ok) return 'unread';
+    const start = answered.text.indexOf('{');
+    const end = answered.text.lastIndexOf('}');
+    if (start < 0 || end <= start) return 'unread';
+    const raw = JSON.parse(answered.text.slice(start, end + 1)) as { inferredAsFact?: unknown };
+    if (typeof raw.inferredAsFact !== 'boolean') return 'unread';
+    return raw.inferredAsFact ? 'fact' : 'marked';
+  } catch {
+    return 'unread';
+  }
+}
+
 export interface JudgedReply {
   text: string;
   /** Pictures posted with the reply: a visual is judged on these. */

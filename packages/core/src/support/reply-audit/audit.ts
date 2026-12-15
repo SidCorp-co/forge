@@ -23,7 +23,12 @@ import { doorCatalog } from '../../lib/door-catalog.js';
 import { handedOn, isStateRead, stateRead } from '../dated-reads.js';
 import { RELEASE_READS, releaseReadInTurn } from '../live-claims.js';
 import { knownThread, no, type Outcome, threadUnknown } from '../outcome.js';
-import { deploymentJudgeModel, type JudgeModel, judgeFollowUpNews } from '../semantic-judge.js';
+import {
+  deploymentJudgeModel,
+  type JudgeModel,
+  judgeFollowUpNews,
+  judgeInferenceAsFact,
+} from '../semantic-judge.js';
 import { sessionTurnSpan } from '../session-turns.js';
 import type { RoomRow } from '../store.js';
 import { apiHosts } from './code-lines.js';
@@ -190,6 +195,7 @@ async function readsAround(
     followUp: answeredBefore
       ? await judgeFollowUpNews(posted.text, before.replies, model, before.asked)
       : undefined,
+    inference: await judgeInferenceAsFact(posted.text, model),
     earlierAt: earlier?.at ?? null,
   });
 }
@@ -262,6 +268,7 @@ export function turnReadsOf(input: {
   masterAnswered: boolean;
   answeredBefore?: boolean;
   followUp?: TurnReads['followUp'] | undefined;
+  inference?: TurnReads['inference'] | undefined;
   earlierAt: Date | null;
 }): TurnReads {
   const { reads, acted, servedRead, masterAnswered } = input;
@@ -274,6 +281,7 @@ export function turnReadsOf(input: {
     masterAnswered,
     answeredBefore: input.answeredBefore ?? false,
     ...(input.followUp ? { followUp: input.followUp } : {}),
+    ...(input.inference ? { inference: input.inference } : {}),
     servedRead,
     behaviourRead: reads.some((r) => r.kind === 'diagnose' || r.tool === 'look'),
   };

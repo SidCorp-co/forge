@@ -33,14 +33,16 @@ const briefs = [
 const guide = flat(DISPATCH_GUIDE.body);
 
 describe('a person asking about a screen is shown that screen', () => {
-  it('the room brief has the assistant say the steps in words and never promise a guide file', () => {
+  it('the room brief has the assistant say the steps in words, and promise the guide only once the request record landed', () => {
     for (const b of briefs) {
       expect(taught(b)).toContain('show them the screen as they see it: look first');
       expect(taught(b)).toContain(
-        "You cannot post a PDF or a guide file into a users' room (support.attach_file attaches a chat upload to an issue or feedback, never to a room), so never say a guide, a PDF or more pictures will follow",
+        "You cannot post a PDF or a guide file into a users' room yourself (support.attach_file attaches a chat upload to an issue or feedback, never to a room)",
       );
       expect(taught(b)).toContain('record it with support.record { kind: request, project }');
-      expect(taught(b)).not.toContain('the guide will follow');
+      expect(taught(b)).toContain(
+        'once that record landed say plainly that you have not seen the screen and that an illustrated guide follows in this thread, never a date',
+      );
     }
   });
 
@@ -49,6 +51,10 @@ describe('a person asking about a screen is shown that screen', () => {
     expect(guide).toContain('non-production environment with test data');
     expect(guide).toContain("never with a customer's data");
     expect(guide).toContain('goes as one PDF with one picture per step, in one message');
+    expect(guide).toContain(
+      'ends by telling the person to hand each new password privately to its authorized account holder',
+    );
+    expect(guide).toContain("never with a customer's data or a real password");
     expect(guide).toContain('Hand the bot the PDF with `master-tells` (`attachments`)');
   });
 });
