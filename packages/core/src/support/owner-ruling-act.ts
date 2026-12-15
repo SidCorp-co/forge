@@ -12,10 +12,44 @@ import { ISSUE_TERMINAL_STATUSES } from '@forge/contracts/issue-machine';
 import { RULING_ENVIRONMENT_FIELD } from '@forge/contracts/record-events';
 import type { SupportForgeActRequest } from '@forge/contracts/support-channel';
 import { listIssues, writeScreenedRecordEvent } from '../issues/index.js';
+import { FORGE_RECORD_FIELD_BUDGET } from '../messaging/forge-record.js';
 import { actorFor, permissionRefusalFor, projectResource } from '../permissions/index.js';
 import { declaredEnvironments } from '../project-config/index.js';
 import type { OpsOutcome } from './ops-types.js';
 import { no } from './outcome.js';
+
+/**
+ * The reason a ruling act records, held to the record field's budget (ISS-1828): the `why` of a
+ * `decision` record is refused past `FORGE_RECORD_FIELD_BUDGET`, so his message is quoted trimmed to
+ * what is left after the agent's reason and the citation (message, thread, group), which are never
+ * cut. Where those two alone pass the budget, the act is refused by name on the reason, saying how
+ * many characters to cut, and nothing is recorded. Only the two ruling acts take this; the other
+ * acts' reasons keep their own limits.
+ */
+export function rulingReasonOf(
+  rid: string,
+  input: SupportForgeActRequest,
+  said: { author: string | null; authorKey: string },
+  quotedText: string,
+): OpsOutcome<string> {
+  const who = said.author ? `@${said.author}` : `account ${said.authorKey}`;
+  const lead = input.reason ? `${input.reason.trim()}. ` : '';
+  const cite = `${who} asked for it in the room, message ${input.message} in thread ${input.thread} of group ${rid}`;
+  const room_ = FORGE_RECORD_FIELD_BUDGET - [...`${lead}${cite}`].length;
+  if (room_ < 0) {
+    return no(
+      'SUPPORT_RULING_REASON_TOO_LONG',
+      '/reason',
+      `the reason leaves no room for the citation of his message in the ruling's \`why\` (${FORGE_RECORD_FIELD_BUDGET} characters, the citation takes ${[...cite].length}): cut ${-room_} characters from \`reason\`, or leave it out. Nothing was recorded`,
+    );
+  }
+  const words = [...quotedText];
+  // `: ""` takes four characters; a quote that cannot carry one word is left out, the citation naming it
+  const fit = room_ - 4;
+  const quote =
+    words.length <= fit ? words.join('') : fit >= 2 ? `${words.slice(0, fit - 1).join('')}…` : '';
+  return { ok: true, value: `${lead}${cite}${quote ? `: "${quote}"` : ''}` };
+}
 
 /** Record his ruling on `input.item` as `at.userId`, a person, its `why` quoting his message. */
 export async function recordProductionRuling(

@@ -1,0 +1,1 @@
+**A room agent's ruling for a long owner message is recorded, no longer refused `MESSAGE_REFUSED`.** `issue.rule_production` and `issue.rule` quote the message trimmed to fit and still name message and thread; a reason with no room left is refused `SUPPORT_RULING_REASON_TOO_LONG`.

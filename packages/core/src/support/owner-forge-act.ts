@@ -43,7 +43,7 @@ import { confirmDeployAsOwner } from './owner-confirm-deploy-act.js';
 import { decisionForgeAct, isDecisionForgeAct } from './owner-decision-acts.js';
 import { isMembershipAct, membershipAct } from './owner-membership-act.js';
 import { writeOwnerRule } from './owner-rule-act.js';
-import { recordIssueRuling, recordProductionRuling } from './owner-ruling-act.js';
+import { recordIssueRuling, recordProductionRuling, rulingReasonOf } from './owner-ruling-act.js';
 import { insertAction, type RoomRow } from './store.js';
 
 /** How much of his message the act's reason quotes. */
@@ -364,7 +364,12 @@ async function act(room: RoomRow, input: SupportForgeActRequest): Promise<OpsOut
       `${input.message} holds no words to quote (a picture or file with no text): a change to the project document is recorded with his message quoted, so cite the message in which he says it in words. Nothing was done`,
     );
   }
-  const reason = reasonOf(room, input, said);
+  let reason = reasonOf(room, input, said);
+  if (input.act === 'issue.rule_production' || input.act === 'issue.rule') {
+    const ruled = rulingReasonOf(room.rid, input, said, quoted(said.text));
+    if (!ruled.ok) return ruled;
+    reason = ruled.value;
+  }
   const cited = { message: input.message, thread: input.thread, rid: room.rid };
   const at = { projectId: project.value.id, userId: asker.userId };
   const made = await asAsker(asker, project.value.id, () =>

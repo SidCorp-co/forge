@@ -2398,6 +2398,7 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_RULING_ENVIRONMENT_UNKNOWN",
 	/** A production ruling on an issue that is closed or dropped, where no ruling holds (ISS-1431). */
 	"SUPPORT_RULING_ISSUE_CLOSED",
+	"SUPPORT_RULING_REASON_TOO_LONG",
 	/** A production deploy's confirm from a room for a release whose run holds no deploy parked on a confirm (ISS-1441). */
 	"SUPPORT_CONFIRM_DEPLOY_NOT_WAITING",
 	/** A production deploy's confirm from a room whose parked binding no longer reaches the project's production (ISS-1441). */
@@ -2700,6 +2701,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_RULING_ENVIRONMENT_IS_PRODUCTION: 400,
 	SUPPORT_RULING_ENVIRONMENT_UNKNOWN: 400,
 	SUPPORT_RULING_ISSUE_CLOSED: 409,
+	SUPPORT_RULING_REASON_TOO_LONG: 400,
 	SUPPORT_CONFIRM_DEPLOY_NOT_WAITING: 409,
 	SUPPORT_CONFIRM_DEPLOY_NOT_PRODUCTION: 409,
 	SUPPORT_ARCHIVE_RELEASE_IN_FLIGHT: 409,
