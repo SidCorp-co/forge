@@ -18,7 +18,7 @@ const read = (slug: string) => {
 describe('an access you lack is tried through its seat, and the raise names the refusal (ISS-1830)', () => {
   it('room agent: the case goes to the seat first, and the raise names what it refused', () => {
     const p = read('room-agent');
-    expect(p).toContain('the case goes to it first');
+    expect(p).toContain('the case goes first to the seat that holds the access');
     expect(p).toContain('naming exactly what that seat refused');
   });
   it('master: proposes on its own target, tries the other seat, and raises naming the refusal', () => {
