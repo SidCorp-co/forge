@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1046] - 2026-12-15
+
+Room agents keep a notebook of dated decisions and open waits
+
+### Added
+
+- **A room agent keeps a notebook of its own.** Decisions and open waits join the channel record, each dated, sourced and rechecked, capped, replaced by mark, handed to every new session and editable on the channel page.
+
 ## [0.4.0-dev.1045] - 2026-12-15
 
 Shipped drafts stop asking for a cut; merged promotions wait on the deploy record
