@@ -12,7 +12,11 @@ import {
   SUPPORT_PROPOSAL_KINDS,
   SUPPORT_REPORT_THREAD_BY,
 } from '@forge/contracts/support';
-import { CHANNEL_MEMBER_STATES, CHANNEL_NOTE_KINDS, CHANNEL_ROLES } from '@forge/contracts/support-channel';
+import {
+  CHANNEL_MEMBER_STATES,
+  CHANNEL_NOTE_KINDS,
+  CHANNEL_ROLES,
+} from '@forge/contracts/support-channel';
 import { OPERATIONS_SCOPES, SUPPORT_ROOM_KINDS } from '@forge/contracts/support-operations';
 import { sql } from 'drizzle-orm';
 import {
