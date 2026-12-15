@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1039] - 2026-12-15
+
+Guides name how to keep staging-only work out of the automatic release cut
+
+### Changed
+
+- **A merged issue meant for staging only is kept out of the automatic release by parking it `on_hold`.** The lifecycle and room-agent guides now name that door; core reads no staging-only mark.
+
 ## [0.4.0-dev.1038] - 2026-12-15
 
 Project masters write variables on their own dev environment
