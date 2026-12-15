@@ -1401,7 +1401,8 @@
         "supportChannelMembers",
         "supportChannelRules",
         "supportChannelCommonIssues",
-        "supportChannelSwitches"
+        "supportChannelSwitches",
+        "supportWorkOrders"
       ],
       "serves": ["REQ-75", "REQ-77"]
     },

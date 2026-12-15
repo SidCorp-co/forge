@@ -32,7 +32,7 @@ import {
   MASTER_DIRECT_ENV_WRITE,
   requireDeclaredOn,
 } from '../permissions/index.js';
-import { permissionsPort } from '../permissions/ports.js';
+import { readGateProfile } from './gates.js';
 import { environmentsOf } from './release-path.js';
 import { readProjectConfig } from './service.js';
 import { type DeclaredEnvironment, writeRefusals } from './variables-rules.js';
@@ -97,7 +97,7 @@ export async function requireWriter(
 ): Promise<void> {
   const projectId = caller.access.projectId;
   if (target && caller.agency === 'agent' && isMasterCredential(caller.access, 'agent')) {
-    const profile = await permissionsPort('gateProfileOf')(projectId);
+    const profile = await readGateProfile(projectId);
     if (actsAsMaster(caller.access, { agency: 'agent', profile })) {
       if ('absent' in target) return;
       const tier =
