@@ -68,6 +68,7 @@ import {
   attemptsOf,
   issueIdsOf,
   landedOffProduction,
+  landingDelivers,
   versionRuns,
   versionStatus,
 } from './versions.js';
@@ -208,7 +209,9 @@ function runPart(
     continuedAs: null,
     naming: readReleaseNaming(run.metadata),
     mergeSteps: mergeStepsOf(run.metadata),
-    landedOn: run.releasedAt ? landedOffProduction(run.metadata, deploysFrom) : null,
+    landedOn: run.releasedAt
+      ? landedOffProduction(run.metadata, deploysFrom, landingDelivers(required, deploysFrom))
+      : null,
     shippedFailing: shippedFailingOf(run.metadata),
     unapproved: unapprovedOf(run.metadata),
     tag: releaseTagOf(run.metadata),
@@ -327,13 +330,14 @@ export async function sharedFor(
  * from its own stamp, never from its approvals, so none are read to place it.
  */
 export async function wentOutParts(projectId: string): Promise<Part[]> {
-  const [runs, deploysFrom] = await Promise.all([
+  const [runs, deploysFrom, required] = await Promise.all([
     versionRuns(projectId, undefined, { placing: true }),
     deploysFromOf(projectId),
+    approvalRequired(projectId),
   ]);
   return runs
     .filter((r) => r.releasedAt !== null)
-    .map((run) => runPart(run, [], [], false, deploysFrom));
+    .map((run) => runPart(run, [], [], required, deploysFrom));
 }
 
 /** The parts `wentOutParts` placed, each read whole with its attempts and approvals, keeping its place. */

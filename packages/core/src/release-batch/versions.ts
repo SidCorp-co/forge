@@ -75,7 +75,9 @@ export const issueIdsOf = (meta: Record<string, unknown>): string[] => {
 export function landedOffProduction(
   metadata: Record<string, unknown>,
   deploysFrom: string | null,
+  landingDelivers = false,
 ): string | null {
+  if (landingDelivers) return null;
   if (metadata.source !== RELEASE_RECORD_SOURCE) return null;
   if (metadata.verification !== LANDED_VERIFICATION) return null;
   const branch = typeof metadata.branch === 'string' ? metadata.branch : null;
@@ -87,6 +89,15 @@ export function landedOffProduction(
   return branch === deploysFrom ? null : branch;
 }
 
+/**
+ * ISS-1835: where the project asks no release approval and names no branch production deploys from,
+ * the landing is the delivery (owner ruling 2026-10-22, `release-view.ts:landedTurn`): a release
+ * recorded landing there is shipped, not landed off production, and the newest is what serves.
+ */
+export function landingDelivers(approvalRequired: boolean, deploysFrom: string | null): boolean {
+  return !approvalRequired && deploysFrom === null;
+}
+
 // a version's status is read from what the run recorded, in this order: a ship stamp is final (a recorded landing off production's branch reads landed), an open run is waiting on its approval or still at work, and a concluded run was aborted or failed
 // on a project that requires approval, an open run nobody has asked for approval yet waits on it too: no production act is taken before one
 export function versionStatus(
@@ -96,7 +107,13 @@ export function versionStatus(
   deploysFrom: string | null = null,
 ): VersionStatus {
   if (run.releasedAt) {
-    return landedOffProduction(run.metadata, deploysFrom) === null ? 'shipped' : 'landed';
+    return landedOffProduction(
+      run.metadata,
+      deploysFrom,
+      landingDelivers(required, deploysFrom),
+    ) === null
+      ? 'shipped'
+      : 'landed';
   }
   if (run.status === 'running' || run.status === 'paused') {
     if (latest && latest.decision === null) return 'awaiting_approval';

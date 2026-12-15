@@ -15,7 +15,7 @@ import { db, type Tx } from '../db/client.js';
 import { perProjectRead } from '../db/read-memo.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { stampReleaseVersion, writeRunMetadata } from '../pipeline/index.js';
-import { readProjectDocument, readReleasePath } from '../project-config/index.js';
+import { approvalRequired, readProjectDocument, readReleasePath } from '../project-config/index.js';
 import { RELEASE_RECORD_SOURCE } from './claim-conflicts.js';
 import { blockerRefusal, refuseRelease } from './refuse.js';
 import {
@@ -37,7 +37,7 @@ import {
   type VersionCutRecord,
   type VersionDecision,
 } from './version-rule.js';
-import { landedOffProduction } from './versions.js';
+import { landedOffProduction, landingDelivers } from './versions.js';
 
 /** Allocation is serialized per project, so a second writer of the column is refused, not retried. */
 const versionConflict = (projectId: string, version: string) =>
@@ -251,10 +251,11 @@ export function readStampedReleases(projectId: string): Promise<StampedRelease[]
 export function servingRelease<T extends Pick<StampedRelease, 'version' | 'metadata'>>(
   stamped: readonly T[],
   deploysFrom: string | null,
+  landingDelivers = false,
 ): T | null {
   let best: { row: T; parsed: ReleaseVersion } | null = null;
   for (const row of stamped) {
-    if (landedOffProduction(row.metadata, deploysFrom) !== null) continue;
+    if (landedOffProduction(row.metadata, deploysFrom, landingDelivers) !== null) continue;
     const parsed = parseReleaseVersion(row.version);
     // `pipeline_runs_release_version_chk` holds the column to this shape, so a miss is a broken row
     if (!parsed) {
@@ -269,14 +270,18 @@ export function servingRelease<T extends Pick<StampedRelease, 'version' | 'metad
 
 /**
  * The version production serves (`servingRelease`). A project whose document declares no production
- * environment has nothing serving production that Forge read, so none.
+ * environment has nothing serving production that Forge read, so none, unless its landing is the
+ * delivery (`versions.ts:landingDelivers`, ISS-1835): then the newest landed release serves.
  */
 export async function currentReleaseVersion(projectId: string): Promise<string | null> {
   const read = await readReleasePath(projectId);
   const production = read.ok ? read.path.production : null;
-  if (!production) return null;
+  const deploysFrom = production?.declaration.deploysFrom ?? null;
+  // ISS-1835: with no approval asked and no branch production deploys from, the landing is the delivery
+  const delivers = read.ok && landingDelivers(await approvalRequired(projectId), deploysFrom);
+  if (!production && !delivers) return null;
   const stamped = await readStampedReleases(projectId);
-  return servingRelease(stamped, production.declaration.deploysFrom ?? null)?.version ?? null;
+  return servingRelease(stamped, deploysFrom, delivers)?.version ?? null;
 }
 
 /** The details `RELEASE_VERSION_UNDECIDED` is composed from, at every door that reads it. */

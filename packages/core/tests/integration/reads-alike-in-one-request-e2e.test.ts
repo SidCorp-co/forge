@@ -248,7 +248,8 @@ describe("inside one read across a person's projects, each project's reads answe
       const states = (await Promise.all(worlds.map((id) => latestLive(id)))).flatMap((l) =>
         l.releases.map((r) => r.state),
       );
-      expect(new Set(states)).toEqual(new Set(['shipped', 'landed']));
+      // ISS-1835: a landing of a project with no approval and no production is the delivery, so it reads shipped
+      expect(new Set(states)).toEqual(new Set(['shipped']));
     } finally {
       vi.useRealTimers();
     }
