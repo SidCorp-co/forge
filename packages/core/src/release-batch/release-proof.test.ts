@@ -1,3 +1,4 @@
+// @direct-test-of packages/core/src/release-batch/release-criteria-totals.ts
 // One proven count (REQ-35 decision 7b261fca, the owner's ruling of 2026-10-14): the release record's
 // totals, its Proof panel, each issue's proof and the approval checklist read the carried criteria by
 // the rule a requirement's coverage and the release page count by (contracts

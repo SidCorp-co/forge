@@ -30,8 +30,14 @@ import { currentReleaseVersion, readLineage } from './version-store.js';
 export async function listReleases(
   projectId: string,
   viewer: ViewerFacts | null,
+  withHeld = false,
 ): Promise<ReleaseListResponse> {
-  const { releases, current, required } = await summariseChosen(projectId, viewer, (all) => all);
+  const { releases, current, required } = await summariseChosen(
+    projectId,
+    viewer,
+    (all) => all,
+    withHeld,
+  );
   const counts = Object.fromEntries(
     RELEASE_ATTENTION_GROUPS.map((a) => [a, releases.filter((r) => r.attentionGroup === a).length]),
   ) as ReleaseListResponse['counts'];
@@ -90,6 +96,7 @@ async function summariseChosen(
   projectId: string,
   viewer: ViewerFacts | null,
   choose: (listed: Part[]) => Part[],
+  withHeld = false,
 ): Promise<{ releases: ReleaseSummary[]; current: string | null; required: boolean }> {
   // the runs, the draft and the lineage are asked beside the approval rule and the current version,
   // never a wave after them (ISS-1070 r17)
@@ -116,6 +123,7 @@ async function summariseChosen(
       current,
       required,
       parts.flatMap((p) => placed.groupOf(p).map((r) => r.id)),
+      withHeld,
     ),
     draft && parts.includes(draft.part) ? weighDraft(projectId, draft.part) : null,
   ]);
@@ -152,6 +160,7 @@ async function summariseWentOut(
     current,
     required,
     parts.flatMap((p) => placed.groupOf(p).map((r) => r.id)),
+    true,
   );
   await fillCuts(projectId, parts, placed.groupOf, shared.facts.cutters);
   return { releases: parts.map((p) => summaryOf(p, shared)), current };

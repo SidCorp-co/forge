@@ -95,7 +95,7 @@ releaseVersionRoutes.get(
   async (c) => {
     const { projectId } = c.req.valid('param');
     const access = await loadProjectAccess(projectId, c.get('userId'));
-    return c.json(await listReleases(projectId, await viewerOf(c, access, projectId)));
+    return c.json(await listReleases(projectId, await viewerOf(c, access, projectId), true));
   },
 );
 

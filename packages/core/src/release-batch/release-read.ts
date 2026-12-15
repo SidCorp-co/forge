@@ -38,12 +38,10 @@ import { draftVersionOf } from './draft-version.js';
 // the Needs you read lists each project's releases: it primes their claimed gate rows at once
 
 import { readFinishRecord } from './finish-record.js';
-import { headHeldBy } from './head-already-tagged.js';
 import { readLandingReadings } from './landing-surfaces.js';
 import { draftNaming, readReleaseNaming } from './naming.js';
 import { RECORDED_VERIFICATIONS } from './plan.js';
 import { draftPromotionViewOf, promotionViewOf } from './promotion-release.js';
-import { mergedPromotionOf } from './promotion-standing.js';
 import { waitingIssueIds } from './queries.js';
 import { refuseRelease } from './refuse.js';
 import { continuationOf, fillCuts, type ReleaseLines, releaseLinesOf } from './release-cuts.js';
@@ -51,6 +49,7 @@ import { releaseDecidersOf } from './release-deciders.js';
 import { loadReleaseFacts } from './release-facts.js';
 import { gateViews } from './release-gates.js';
 import { heldViewsOf } from './release-held.js';
+import { deploysFromOf, heldFactsOf } from './release-held-facts.js';
 import { readReleaseOwes } from './release-owes.js';
 import {
   detailOf,
@@ -261,12 +260,6 @@ export async function productionOf(
   };
 }
 
-/** The branch production deploys from, as the project document declares it; null where it declares no production. */
-async function deploysFromOf(projectId: string): Promise<string | null> {
-  const read = await readReleasePath(projectId);
-  return read.ok ? (read.path.production?.declaration.deploysFrom ?? null) : null;
-}
-
 export async function sharedFor(
   projectId: string,
   parts: readonly Part[],
@@ -274,6 +267,8 @@ export async function sharedFor(
   current: string | null,
   required: boolean,
   attemptRunIds: readonly string[] = [],
+  /** Whether to read what a project's own release page says beyond the cheap facts: the head a draft's cut would carry and the promotions merged (ISS-1645, ISS-1731); the cross-project reads skip it. */
+  withHeld = false,
 ): Promise<Shared> {
   const [
     facts,
@@ -305,23 +300,14 @@ export async function sharedFor(
     readProjectDocument(projectId),
     deploysFromOf(projectId),
     resolveReleaseSites(projectId),
-    // only a draft reads it: a cut that no door would take names no act (ISS-1645)
-    parts.some((p) => p.state === 'draft') ? headHeldBy(projectId) : Promise.resolve(null),
+    heldFactsOf(projectId, parts, withHeld),
   ]);
-  const promotedBy = new Map<string, number>();
-  if (deploysFrom !== null) {
-    for (const p of parts) {
-      if (p.state !== 'landed' || !p.landedOn || !p.releasedAt) continue;
-      const n = await mergedPromotionOf(projectId, p.landedOn, deploysFrom, p.releasedAt);
-      if (n !== null) promotedBy.set(p.version, n);
-    }
-  }
   return {
     projectId,
-    promotedBy,
+    promotedBy: held.promotedBy,
     ownerDeploys: releaseThroughChangeRequests(doc?.document),
     production: deploysFrom !== null,
-    headHeldBy: held?.version ?? null,
+    headHeldBy: held.headHeldBy,
     current,
     required,
     viewer,
@@ -470,6 +456,7 @@ export async function readReleaseRecord(
       current,
       required,
       placed.groupOf(part).map((r) => r.id),
+      true,
     ),
     readReleasePath(projectId),
   ]);

@@ -2,7 +2,7 @@
 // promotion, open or merged and not yet released — read off the projection, so a draft pairs with the
 // request under review. No read here reaches the host.
 
-import { and, desc, eq, not, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, not, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { issues, pipelineRuns } from '../db/schema.js';
 import { repoPullRequests } from '../db/schema-repo-projection.js';
@@ -110,7 +110,7 @@ export async function mergedPromotionOf(
         eq(repoPullRequests.projectId, projectId),
         eq(repoPullRequests.baseRef, to),
         eq(repoPullRequests.state, 'merged'),
-        sql`${repoPullRequests.mergedAt} >= ${since}`,
+        gte(repoPullRequests.mergedAt, since),
         carriesSource(projectId, from),
       ),
     )
