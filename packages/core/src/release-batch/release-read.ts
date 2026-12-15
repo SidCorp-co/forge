@@ -38,10 +38,12 @@ import { draftVersionOf } from './draft-version.js';
 // the Needs you read lists each project's releases: it primes their claimed gate rows at once
 
 import { readFinishRecord } from './finish-record.js';
+import { headHeldBy } from './head-already-tagged.js';
 import { readLandingReadings } from './landing-surfaces.js';
 import { draftNaming, readReleaseNaming } from './naming.js';
 import { RECORDED_VERIFICATIONS } from './plan.js';
 import { draftPromotionViewOf, promotionViewOf } from './promotion-release.js';
+import { mergedPromotionOf } from './promotion-standing.js';
 import { waitingIssueIds } from './queries.js';
 import { refuseRelease } from './refuse.js';
 import { continuationOf, fillCuts, type ReleaseLines, releaseLinesOf } from './release-cuts.js';
@@ -64,8 +66,6 @@ import { type CorrectionEntry, correctionsIn, correctionViews } from './shipped-
 import { parseReleaseVersion, RELEASE_VERSION_SHAPE } from './version.js';
 import type { LineageRun } from './version-rule.js';
 import { currentReleaseVersion, decideRosterVersion, readLineage } from './version-store.js';
-import { headHeldBy } from './head-already-tagged.js';
-import { mergedPromotionOf } from './promotion-standing.js';
 import {
   attemptsOf,
   issueIdsOf,
