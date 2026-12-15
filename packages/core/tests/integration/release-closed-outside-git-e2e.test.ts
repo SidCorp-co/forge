@@ -126,6 +126,21 @@ describe('a closed issue marked outside git waits for no release (ISS-1129)', ()
     expect(await draftReleaseIssueIds(projectId)).not.toContain(id);
   });
 
+  // ISS-1812 (FB-1110): an inventory ships no code and no config; its `record` artifact is its mark
+  it('a closed issue whose whole deliverable is a record waits for no release', async () => {
+    const id = await configDoneLive();
+    await db.execute(sql`
+      UPDATE issues SET merged_artifacts = ${JSON.stringify([
+        { surface: 'record', ref: 'incident inventory', change: 'added' },
+      ])}::jsonb WHERE id = ${id}
+    `);
+    await closeInScope(id);
+    expect(await draftReleaseIssueIds(projectId)).not.toContain(id);
+    // the same issue with no artifact at all is the one that sat on the roster for good
+    await db.execute(sql`UPDATE issues SET merged_artifacts = NULL WHERE id = ${id}`);
+    expect(await draftReleaseIssueIds(projectId)).toContain(id);
+  });
+
   it('keeps a closed issue whose mark names a commit on the roster', async () => {
     const id = await configDoneLive();
     await db.execute(sql`UPDATE issues SET merged_commit_sha = ${PRODUCTION_RAN} WHERE id = ${id}`);

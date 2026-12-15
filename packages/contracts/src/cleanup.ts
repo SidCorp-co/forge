@@ -18,8 +18,8 @@ import {
 } from "./landing-artifacts.js";
 import type { ScheduleRunStatus } from "./schedules.js";
 
-/** The surfaces a changed path can map to: every landing surface but `design` and `adoption`. */
-type PathSurface = Exclude<LandingSurface, "design" | "adoption">;
+/** The surfaces a changed path can map to: every landing surface but `design`, `adoption` and `record`. */
+type PathSurface = Exclude<LandingSurface, "design" | "adoption" | "record">;
 
 /**
  * What a change can touch, by the surface a path maps to. Listed as a tuple because the database

@@ -1,0 +1,1 @@
+**An issue whose whole deliverable is a finding can now leave the release queue.** Mark it with one `record` artifact: it ships nothing, so once closed it waits for no release and names no change request.

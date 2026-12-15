@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
 	changedPathsSchema,
+	landingArtifactsSchema,
+	SHIPS_NOTHING,
 	storefrontArtifactOf,
 	storefrontLandingClauses,
 } from "./landing-artifacts.js";
@@ -133,5 +135,24 @@ describe("changedPathsSchema", () => {
 			changes: [{ ...reformat, formatOnly: false }],
 		});
 		expect(untrue.error?.issues[0]?.message).toContain("left out otherwise");
+	});
+});
+
+// ISS-1812: an issue whose whole deliverable is a finding names it as a `record`, which ships nothing
+describe("the record surface", () => {
+	it("is a landing surface that ships nothing", () => {
+		const ok = landingArtifactsSchema.safeParse([
+			{ surface: "record", ref: "incident inventory", change: "added" },
+		]);
+		expect(ok.success).toBe(true);
+		expect(SHIPS_NOTHING).toContain("record");
+	});
+
+	it("still refuses a surface that is none, naming the ones that are", () => {
+		const bad = landingArtifactsSchema.safeParse([
+			{ surface: "inventory", ref: "x", change: "added" },
+		]);
+		expect(bad.success).toBe(false);
+		expect(JSON.stringify(bad.error?.issues)).toContain("`record`");
 	});
 });

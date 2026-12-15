@@ -1,7 +1,8 @@
 import { z } from "zod";
 
-/** Where a landed change takes effect. `design` is a design revision and `adoption` a contract
- *  version a consumer adopted without changing code: neither deploys anything. */
+/** Where a landed change takes effect. `design` is a design revision, `adoption` a contract
+ *  version a consumer adopted without changing code, and `record` an inventory, finding or report
+ *  that is the issue's whole deliverable (ISS-1812): none deploys anything. */
 export const LANDING_SURFACES = [
 	"ui",
 	"api",
@@ -11,6 +12,7 @@ export const LANDING_SURFACES = [
 	"runner",
 	"design",
 	"adoption",
+	"record",
 ] as const;
 export type LandingSurface = (typeof LANDING_SURFACES)[number];
 
@@ -27,6 +29,7 @@ export const LANDING_SURFACE_LABELS: Readonly<Record<LandingSurface, string>> =
 		runner: "Runner",
 		design: "Design",
 		adoption: "Adoption",
+		record: "Record",
 	};
 
 export const ARTIFACT_CHANGE_LABELS: Readonly<Record<ArtifactChange, string>> =
@@ -37,7 +40,11 @@ export const ARTIFACT_CHANGE_LABELS: Readonly<Record<ArtifactChange, string>> =
 	};
 
 /** The surfaces whose artifacts ship nothing: a release carrying only these deploys no change. */
-export const SHIPS_NOTHING: readonly LandingSurface[] = ["design", "adoption"];
+export const SHIPS_NOTHING: readonly LandingSurface[] = [
+	"design",
+	"adoption",
+	"record",
+];
 
 export interface LandingArtifact {
 	surface: LandingSurface;

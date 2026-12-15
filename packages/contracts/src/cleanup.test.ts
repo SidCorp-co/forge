@@ -31,9 +31,11 @@ describe("a merge on a project delivering fast asks build and scoped tests (REQ-
 });
 
 describe("an impact rating (REQ-79 BC-4)", () => {
-	it("types a change by the surface its paths map to, never design or adoption", () => {
+	it("types a change by the surface its paths map to, never design, adoption or record", () => {
 		expect([...IMPACT_TYPES].sort()).toEqual(
-			LANDING_SURFACES.filter((s) => s !== "design" && s !== "adoption").sort(),
+			LANDING_SURFACES.filter(
+				(s) => s !== "design" && s !== "adoption" && s !== "record",
+			).sort(),
 		);
 	});
 

@@ -17,9 +17,10 @@ const surfaceGlobSchema = z
   );
 
 /** `design` is what a design revision lands as and `adoption` what an adopted contract version
- *  lands as; no changed path is either. */
+ *  lands as, and `record` a finding or inventory; no changed path is any of them. */
 const MAPPED_SURFACES = LANDING_SURFACES.filter(
-  (s): s is Exclude<LandingSurface, 'design' | 'adoption'> => s !== 'design' && s !== 'adoption',
+  (s): s is Exclude<LandingSurface, 'design' | 'adoption' | 'record'> =>
+    s !== 'design' && s !== 'adoption' && s !== 'record',
 );
 
 /**

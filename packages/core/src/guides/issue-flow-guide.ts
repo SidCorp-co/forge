@@ -476,7 +476,10 @@ so a revert takes them together, and each of those issues is marked at that one 
    web build serves.
    Where the project's work lands outside git, the mark carries \`landing\` and \`artifacts\`
    \`[{ surface, ref, change }]\` instead of a commit; an artifact another open issue's own release
-   will ship names that issue as its carrier, as the merge card below says.
+   will ship names that issue as its carrier, as the merge card below says. An issue whose whole
+   deliverable is a finding or inventory, no code and no change anywhere, marks one artifact of
+   surface \`record\` (\`[{ surface: 'record', ref: 'incident inventory', change: 'added' }]\`): it
+   ships nothing, so once closed it waits for no release and names no change request.
 3. \`PATCH /api/issues/:id\` \`{ releaseNotes: { section, title, userFacing, adminSteps? } }\`:
    what a user will now see, in their words and in the project's content language (its
    \`## Content language\` block names it; the answer carries a \`warnings\` entry naming the field and
