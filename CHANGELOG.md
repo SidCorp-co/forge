@@ -9,6 +9,16 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1043] - 2026-12-15
+
+Long owner rulings recorded, and landed releases read shipped without approval
+
+### Fixed
+
+- **A landed release of a project with no release approval and no production branch now reads shipped, and the newest reads current.** Projects that ask approval or name a production branch read landings as before.
+- **A room agent's ruling for a long owner message is recorded, no longer refused `MESSAGE_REFUSED`.** `issue.rule_production` and `issue.rule` quote the message trimmed to fit and still name message and thread; a reason with no room left is refused `SUPPORT_RULING_REASON_TOO_LONG`.
+- **The judged-after-release guides name the event's required `contract: 1`.** A master following them no longer meets a BAD_REQUEST that did not say what to send.
+
 ## [0.4.0-dev.1042] - 2026-12-15
 
 Staging-only work stays out of release cuts; after-release criteria get a door

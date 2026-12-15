@@ -1,1 +1,0 @@
-**A landed release of a project with no release approval and no production branch now reads shipped, and the newest reads current.** Projects that ask approval or name a production branch read landings as before.
