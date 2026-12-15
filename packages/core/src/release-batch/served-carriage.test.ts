@@ -96,6 +96,7 @@ function issueJudgedAt(commit: string): IssueFact {
         unverified: null,
       },
     ],
+    afterRelease: new Set<number>(),
     classes: new Map(),
     verdicts: new Map([[1, [pass(commit)]]]),
     voided: new Map(),

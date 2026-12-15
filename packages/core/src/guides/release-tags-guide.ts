@@ -11,7 +11,7 @@ export const RELEASE_TAGS_GUIDE: CoreGuide = {
   index: { gives: 'the v<version> tag on a release', when: 'a build or release reads its version' },
   summary:
     'Forge tags the commit a release names v<version> on the project source host before anything is deployed from it: the promotion merge, or the cut commit. How a project deployed outside Forge reads that version at build time with no redeploy, and what the release says when it could not tag.',
-  version: 4,
+  version: 5,
   body: `## Release tags: how a build reads its release version
 
 Forge puts the lightweight tag \`v<version>\` (release \`0.5.0\` → \`v0.5.0\`) on the commit a
@@ -46,6 +46,16 @@ by name where another release wears it or it is not above the highest version th
   \`rules: - if: $CI_COMMIT_TAG\` reads \`$CI_COMMIT_TAG\`. Any other build reads it from git at the
   commit it builds: \`git fetch --tags && git describe --tags --exact-match HEAD\`, which fails where
   the commit carries no tag yet, rather than answering an older one.
+
+### A criterion only production can show
+A release in a project that names a testing environment waits on its judge to judge each carried
+criterion there. A criterion that environment cannot show (live traffic, a build staging does not
+serve) is recorded by its issue's agent as judged after the release: a \`decision\` on the issue,
+\`POST /api/issues/:id/events\`, with \`why\` and \`judged-after-release: <criterion number(s)>\`. A
+number the issue holds no live criterion for, or a mark with no \`why\`, is refused
+\`EVENT_AFTER_RELEASE_INVALID\`. Once every criterion still open is so recorded, the release's wait
+names its approver and no longer the master, so \`driver_idle\` has nothing of the master's to repeat;
+a criterion with a verdict stands on it, and one recorded this way and then judged reads by its verdict.
 
 ### Idempotent, and never moved
 - Tagging again a release whose tag already stands on its commit writes nothing.

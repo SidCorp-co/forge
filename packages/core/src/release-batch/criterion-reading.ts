@@ -5,11 +5,38 @@
 import { countedForClass, unjudgedOnReleaseWhy } from '@forge/contracts/release-page';
 import { versionsCountedOn } from '@forge/contracts/released-line';
 import type { ReleaseCriterionView } from '@forge/contracts/releases';
-import { commitIdentityPhrase } from '@forge/contracts/verdict-identity';
+import {
+  commitIdentityPhrase,
+  criterionStandingOf,
+  identityPhraseOf,
+} from '@forge/contracts/verdict-identity';
 import { countedUnderCutover, verifiedOf } from '@forge/contracts/verified-rule';
-import { carriageKey } from '../issues/index.js';
+import { type CriterionWithVerdict, carriageKey } from '../issues/index.js';
 import { voidedStillRead } from './judged-before-reopen.js';
 import type { CarriedVerdict, IssueFact, ReleaseProof } from './release-facts.js';
+
+/** A criterion as its issue's own latest verdict reads it, before any release weighs it (`criterionReadingsAt`). */
+export function criterionView(
+  c: CriterionWithVerdict,
+  voidedBy: Date | undefined,
+): ReleaseCriterionView {
+  const stale =
+    voidedBy && c.latest && new Date(c.latest.createdAt).getTime() <= voidedBy.getTime();
+  const latest = stale ? null : c.latest;
+  return {
+    n: c.n,
+    statement: c.statement,
+    standing: criterionStandingOf(latest),
+    bc: null,
+    identity: latest ? identityPhraseOf(latest) : null,
+    reason: latest?.reason ?? null,
+    judgedAt: latest?.createdAt ?? null,
+    judgedBy: latest?.authorAgency ?? null,
+    // set by `criteriaAt`, which reads every verdict by the verified rule
+    proven: false,
+    unverified: null,
+  };
+}
 
 /**
  * How a commit verdict judged at a later build stands on the release whose build is `build` (ISS-1290):
@@ -87,7 +114,7 @@ export function criterionReadingsAt(
   const versions = versionsCountedOn(released, version, issue.id);
   const reader = { shippedAt, build, judgedOn, versions };
   const reopenedAt = issue.reopenedAt?.toISOString() ?? null;
-  return issue.criteria.map((c) => {
+  function readingOf(c: (typeof issue.criteria)[number]): CriterionReading {
     const cls = issue.classes.get(c.n) ?? null;
     const before = voidedStillRead(issue, c.n, reader);
     const newestFirst = [...(issue.verdicts.get(c.n) ?? []), ...before].sort((a, b) =>
@@ -155,5 +182,19 @@ export function criterionReadingsAt(
         ...(acceptedOn ? { acceptedOn } : {}),
       },
     };
+  }
+
+  return issue.criteria.map((c) => {
+    const reading = readingOf(c);
+    // judged after the release: only where no verdict stands on it, a verdict being the proof it asks for
+    const standing = reading.view.standing;
+    if (
+      issue.afterRelease.has(c.n) &&
+      !reading.view.proven &&
+      (standing === 'unjudged' || standing === 'skipped')
+    ) {
+      return { ...reading, view: { ...reading.view, afterRelease: true as const } };
+    }
+    return reading;
   });
 }

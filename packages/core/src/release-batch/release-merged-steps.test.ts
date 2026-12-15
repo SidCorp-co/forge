@@ -29,6 +29,7 @@ const facts = (n: number): ReleaseFacts => ({
         releaseNotes: null,
         requirementId: null,
         criteria: [],
+        afterRelease: new Set<number>(),
         classes: new Map(),
         verdicts: new Map(),
         voided: new Map(),

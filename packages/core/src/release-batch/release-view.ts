@@ -117,6 +117,12 @@ interface TurnFacts {
     total: number;
     /** Where every criterion still open is recorded skipped, what each skip names missing (`unreachedOf`); else null. */
     unreached: readonly string[] | null;
+    /**
+     * Where every criterion still open is recorded judged after the release (ISS-1837,
+     * `afterReleaseOf`): staging cannot show it, so the review is the approver's to weigh with those
+     * named, never the master's to judge there.
+     */
+    afterRelease: boolean;
   } | null;
 }
 
@@ -253,6 +259,8 @@ function untestedTurn(f: TurnFacts): Turn | null {
   const t = f.testing;
   if (!t || t.total === 0 || t.proven === t.total) return null;
   if (t.unreached) return skippedTurn(f, t.environment, t.unreached);
+  // ISS-1837: nothing a judge on this environment could take stands open, so the review is the approver's
+  if (t.afterRelease) return null;
   return turn('waiting', 'agent', {
     who: t.judge === 'independent' ? say('standing.who.independentJudge') : MASTER,
     act: say('standing.act.judgeReleaseOn', { v: f.version, environment: t.environment }),
@@ -547,6 +555,18 @@ export function unreachedOf(
   const open = criteria.filter((c) => !c.proven && !judgedUnproven(c));
   if (open.length === 0 || open.some((c) => c.standing !== 'skipped')) return null;
   return open.map((c) => c.reason ?? 'no reason');
+}
+
+/**
+ * ISS-1837: where every criterion still open is recorded judged after the release (its issue's
+ * `judged-after-release` decision, no verdict standing on it); false where any open one is not, a fail
+ * stands, or none is open. Like `unreachedOf`, a criterion accepted on a decision is not open.
+ */
+export function afterReleaseOnlyOf(
+  criteria: readonly (CountedCriterion & Pick<ReleaseCriterionView, 'afterRelease'>)[],
+): boolean {
+  const open = criteria.filter((c) => !c.proven && !judgedUnproven(c));
+  return open.length > 0 && open.every((c) => c.afterRelease === true && c.standing !== 'fail');
 }
 
 export function proofOf(t: ReleaseCriteriaTotals): ReleaseProof {

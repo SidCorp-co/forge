@@ -7,7 +7,6 @@ import type { ReleasedLine } from '@forge/contracts/released-line';
 import type { ReleaseCriterionView, ReleasePerson } from '@forge/contracts/releases';
 import type { RequirementState } from '@forge/contracts/requirements';
 import { requirementKey } from '@forge/contracts/requirements';
-import { criterionStandingOf, identityPhraseOf } from '@forge/contracts/verdict-identity';
 import type { VerifiedJudge } from '@forge/contracts/verified-rule';
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -20,7 +19,6 @@ import {
   builderFactMissingSql,
   builderFactOwedSql,
   builderFactSql,
-  type CriterionWithVerdict,
   criterionRoutesOf,
   listCriteriaOf,
   notCloseVerdictSql,
@@ -28,6 +26,7 @@ import {
   reopenedMovesOf,
   voidedUpTo,
 } from '../issues/index.js';
+import { afterReleaseOf } from '../issues/record-events/after-release.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { peopleOf } from '../lib/people.js';
 import { readProjectDocument, readVerifiedJudge } from '../project-config/index.js';
@@ -37,6 +36,7 @@ import {
   type LandingCriteriaReport,
   landingCriteriaReports,
 } from './criteria-basis.js';
+import { criterionView } from './criterion-reading.js';
 import type { CompletionFacts } from './release-view.js';
 import { type ProductionReleases, productionReleasesOf, releasedLineOf } from './released-line.js';
 import { type ServedCarriages, servedCarriagesOf } from './served-carriage.js';
@@ -52,9 +52,10 @@ export interface IssueFact {
   /** Each live criterion read by its latest verdict but a close's (ISS-1148): what a release with no
    *  cut build counts. */
   criteria: ReleaseCriterionView[];
-  /** Each live criterion's class in the issue's design, by its number; one with none recorded is
-   *  absent, and reads as an observable one (`countedForClass`, ISS-914). */
+  /** Each live criterion's class in the issue's design, by its number; none recorded reads observable (`countedForClass`, ISS-914). */
   classes: ReadonlyMap<number, CriterionClass>;
+  /** The criteria its decisions record judged after the release (ISS-1837). */
+  afterRelease: ReadonlySet<number>;
   /** Every verdict each live criterion earned since the issue's last reopen, by its number. */
   verdicts: ReadonlyMap<number, readonly CarriedVerdict[]>;
   /** Every verdict that reopen voided, by number: what a release shipped before it still reads
@@ -263,25 +264,6 @@ const carriedRowsOf = (ids: readonly string[]) =>
     (v) => (v.factOwed ? { issueId: v.issueId, missing: v.factMissing } : null),
   );
 
-function criterionView(c: CriterionWithVerdict, voidedBy: Date | undefined): ReleaseCriterionView {
-  const stale =
-    voidedBy && c.latest && new Date(c.latest.createdAt).getTime() <= voidedBy.getTime();
-  const latest = stale ? null : c.latest;
-  return {
-    n: c.n,
-    statement: c.statement,
-    standing: criterionStandingOf(latest),
-    bc: null,
-    identity: latest ? identityPhraseOf(latest) : null,
-    reason: latest?.reason ?? null,
-    judgedAt: latest?.createdAt ?? null,
-    judgedBy: latest?.authorAgency ?? null,
-    // set by `criteriaAt`, which reads every verdict by the verified rule
-    proven: false,
-    unverified: null,
-  };
-}
-
 async function requirementFacts(
   projectId: string,
   ids: readonly string[],
@@ -460,7 +442,7 @@ export async function loadReleaseFacts(
     listCriteriaOf(db, ids, true),
   ]);
   const criterionIds = [...criteria.values()].flatMap((list) => list.map((c) => c.id));
-  const [reqs, verdicts, routes, reopened] = await Promise.all([
+  const [reqs, verdicts, routes, reopened, afterRelease] = await Promise.all([
     requirementFacts(
       projectId,
       rows.flatMap((r) => (r.requirementId ? [r.requirementId] : [])),
@@ -470,6 +452,7 @@ export async function loadReleaseFacts(
     // only a reopen's void reads a close: read with the reopen, a wave in, where the line's rounds
     // (`released-line.ts:reworkedOf`) ask theirs, so the two are one statement
     reopenedMovesOf(db, ids),
+    afterReleaseOf(ids),
   ]);
   const byIssue = new Map<string, IssueFact>(
     rows.map((r) => {
@@ -488,6 +471,7 @@ export async function loadReleaseFacts(
           releaseNotes: r.releaseNotes ?? null,
           requirementId: r.requirementId,
           criteria: read.map(({ c, voidedBy }) => criterionView(c, voidedBy)),
+          afterRelease: afterRelease.get(r.id) ?? new Set<number>(),
           classes: new Map(
             read.flatMap(({ c }) => {
               const route = routes.get(c.id);

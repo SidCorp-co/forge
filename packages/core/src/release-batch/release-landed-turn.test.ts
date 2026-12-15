@@ -7,10 +7,11 @@
  */
 import type { ReleasedLine } from '@forge/contracts/released-line';
 import { describe, expect, it } from 'vitest';
+import { waitNamesMaster } from '../lib/master-wait.js';
 import type { ReleaseFacts } from './release-facts.js';
 import { releaseOwesOf } from './release-owes.js';
 import { type Part, type Shared, summaryOf } from './release-read-views.js';
-import { turnOf } from './release-view.js';
+import { afterReleaseOnlyOf, turnOf } from './release-view.js';
 
 const POLICY = (strict: boolean) => ({
   strict,
@@ -97,6 +98,7 @@ describe('a landed release whose every open criterion is recorded skipped', () =
         proven: 0,
         total: 2,
         unreached: ['stg serves 1.23.0, not 03b88cbcb8f2', 'stg serves 1.23.0, not 03b88cbcb8f2'],
+        afterRelease: false,
       },
     });
 
@@ -112,6 +114,65 @@ describe('a landed release whose every open criterion is recorded skipped', () =
 
   it('is stuck, naming the permission, where nobody holds project.admin', () => {
     expect(skipped('agent', []).waitingOn).toMatchObject({ kind: 'none' });
+  });
+});
+
+// ISS-1837 (FB-1132, adminhub-api 0.41.0): a criterion only production can show, recorded by its issue
+// as judged after the release, still held the release on the master to judge it on staging, so the
+// label never moved to the approver and driver_idle fired every 30 minutes on a wait nobody could take.
+describe('a landed release whose only open criteria are recorded judged after the release', () => {
+  const afterRelease = (open: boolean) =>
+    turnOf({
+      state: 'landed',
+      version: '0.41.0',
+      projectId: 'p1',
+      runId: 'r1',
+      merges: null,
+      landedOn: 'release/stg',
+      required: true,
+      production: true,
+      approval: null,
+      approvers: [{ id: 'u2', name: 'Bea', kind: 'human' }],
+      admins: ['Ada'],
+      owes: releaseOwesOf(POLICY(false), []),
+      viewer: { userId: 'u', agency: 'agent', isAdmin: false, mayApprove: false },
+      gates: [],
+      inFlight: null,
+      testing: {
+        environment: 'stg',
+        judge: null,
+        proven: 1,
+        total: 2,
+        unreached: null,
+        afterRelease: open,
+      },
+    });
+
+  const c = (standing: 'pass' | 'unjudged' | 'fail', proven: boolean, after = false) => ({
+    standing,
+    proven,
+    ...(after ? { afterRelease: true as const } : {}),
+  });
+
+  it('names the approver, never the master, and so owes driver_idle nothing', () => {
+    const turn = afterRelease(true);
+    expect(turn.waitingOn.who).toContain('Bea');
+    expect(turn.waitingOn.kind).toBe('person');
+    expect(waitNamesMaster(turn.waitingOn)).toBe(false);
+  });
+
+  it('still names the master to judge it on staging where an open criterion is not so recorded', () => {
+    const turn = afterRelease(false);
+    expect(turn.waitingOn.kind).toBe('agent');
+    expect(waitNamesMaster(turn.waitingOn)).toBe(true);
+  });
+
+  it('counts one judged and one recorded criterion as after-release only, and anything else open as not', () => {
+    expect(afterReleaseOnlyOf([c('pass', true), c('unjudged', false, true)])).toBe(true);
+    expect(afterReleaseOnlyOf([c('pass', true), c('unjudged', false)])).toBe(false);
+    expect(afterReleaseOnlyOf([c('unjudged', false, true), c('unjudged', false)])).toBe(false);
+    expect(afterReleaseOnlyOf([c('fail', false, true)])).toBe(false);
+    expect(afterReleaseOnlyOf([c('pass', true)])).toBe(false);
   });
 });
 

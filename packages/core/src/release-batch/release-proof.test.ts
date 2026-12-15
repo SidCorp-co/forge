@@ -64,6 +64,7 @@ function issue(
       proven: false,
       unverified: null,
     })),
+    afterRelease: new Set<number>(),
     classes,
     verdicts: new Map(verdicts.map((list, k) => [k + 1, list])),
     voided: new Map(),

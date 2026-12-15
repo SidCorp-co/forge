@@ -26,7 +26,7 @@ export const DISPATCH_GUIDE: CoreGuide = {
   },
   summary:
     "The method a project's master follows for one wave: read the order, triage each candidate, batch by files, give each run its tree and a brief, declare and record each dispatch, and fold what comes back — over REST and `forge-runner`; on a project that runs direct (not strict, fast delivery on), build, land, release and judge a whole batch at once instead.",
-  version: 23,
+  version: 24,
   body: `## Running a wave
 
 A wave is the set of runs one master pass sends out, and the fold is the reading of what came back.
@@ -413,7 +413,7 @@ It works in batches, as §4 splits them:
    caller, and you see it answer (a seed or secret the brief never carried refuses every caller on the first
    deploy). Each criterion you have not run is recorded as a \`decision\`
    (\`POST /api/issues/:id/events\`, a body of the shape the pass line gives for a decision: \`fields\` is a list of \`{ key, value }\` with keys \`decision\`, \`why\` and \`until\`) holding its
-   number and why it is unrun, \`until\` only for a deliberate hold: a date where the issue must later close (it lapses by itself), a condition only where you or the judge will settle it (\`POST /api/issues/:id/events/:eventId/settle\`), since nothing else ends a condition and it holds the close; never marked over. A skipped verdict does not let a close through: the criterion is judged in step 5 or leaves by the holder's \`unmet\` placement. Offer a person the production judge only where the project
+   number and why it is unrun, \`until\` only for a deliberate hold: a date where the issue must later close (it lapses by itself), a condition only where you or the judge will settle it (\`POST /api/issues/:id/events/:eventId/settle\`), since nothing else ends a condition and it holds the close; never marked over. A criterion only production can show is recorded with \`judged-after-release: <criterion number(s)>\` in the same decision (refused \`EVENT_AFTER_RELEASE_INVALID\` for a number the issue does not hold): the release then waits on its approver for it, not on the master to judge it on staging. A skipped verdict does not let a close through: the criterion is judged in step 5 or leaves by the holder's \`unmet\` placement. Offer a person the production judge only where the project
    config allows it (\`GET /api/projects/:id/config\`, \`delivery.judgedOn\`, REQ-36 BC-18), as core refuses it otherwise
    (\`JUDGED_ON_PRODUCTION\`). Then record each issue. Rate its impact (${guideRef('fast-delivery')}) and mark it,
    \`POST /api/issues/:id/merge\` \`{ commit: <landing sha>, target: <the branch it landed on> }\`. Move it,

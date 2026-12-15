@@ -1,5 +1,3 @@
-import { saidDisagreements } from '@forge/contracts/said';
-
 // A draft whose only blocker is RELEASE_ROSTER_OVERSIZE read `can.cut: false` and told "A project
 // admin" to split it, with nothing on the page to split it with (HOP 0.1.0, 2026-10-07: the admin
 // posted the ids by hand). The read now offers the admin the act the gate's effect names — the
@@ -7,7 +5,7 @@ import { saidDisagreements } from '@forge/contracts/said';
 // reason the cut is refused.
 
 import { RELEASE_ROSTER_LIMIT, type ReleaseGateView } from '@forge/contracts/releases';
-import { say, verbatim } from '@forge/contracts/said';
+import { saidDisagreements, say, verbatim } from '@forge/contracts/said';
 import { describe, expect, it } from 'vitest';
 import type { ReleaseFacts } from './release-facts.js';
 import {
@@ -43,6 +41,7 @@ function facts(n: number): ReleaseFacts {
       releaseNotes: null,
       requirementId: null,
       criteria: [],
+      afterRelease: new Set<number>(),
       classes: new Map(),
       verdicts: new Map(),
       voided: new Map(),
@@ -439,6 +438,7 @@ describe('a release that shipped the rework claims it at its own close (BC-6, J1
       releaseNotes: { section: 'Fixed', userFacing: RETRY, technical: 'outbox retry' },
       requirementId: null,
       criteria: [],
+      afterRelease: new Set<number>(),
       classes: new Map(),
       verdicts: new Map(),
       voided: new Map(),

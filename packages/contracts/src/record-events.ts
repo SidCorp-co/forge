@@ -121,7 +121,24 @@ export const DECISION_RECORD_FIELDS = [
 	"none",
 	"lead",
 	"production",
+	"judged-after-release",
 ] as const;
+
+/**
+ * The decision field that records criteria as judged after the release (ISS-1837): the live
+ * criterion numbers of the issue (`2` or `2, 3`) that only production can show, so the release's
+ * testing wait reads them as the approver's to weigh, not the master's to judge on staging. It
+ * needs a `why` beside it; a number the issue holds no live criterion for is refused
+ * `EVENT_AFTER_RELEASE_INVALID`.
+ */
+export const AFTER_RELEASE_FIELD = "judged-after-release" satisfies (typeof DECISION_RECORD_FIELDS)[number];
+
+/** The criterion numbers a `judged-after-release` value names, or null where it is not a list of positive whole numbers. */
+export function afterReleaseNumbers(value: string): number[] | null {
+	const parts = value.split(",").map((p) => p.trim());
+	if (parts.some((p) => !/^[1-9][0-9]{0,5}$/.test(p))) return null;
+	return [...new Set(parts.map(Number))];
+}
 
 /** The decision field a ruling for a production act names its environment in (REQ-80 BC-11). */
 export const RULING_ENVIRONMENT_FIELD = "production" satisfies (typeof DECISION_RECORD_FIELDS)[number];
@@ -183,6 +200,7 @@ export const RECORD_EVENT_REFUSAL_CODES = [
 	"EVENT_KIND_KERNEL_ONLY",
 	"EVENT_PAYLOAD_INVALID",
 	"EVENT_FIELD_UNKNOWN",
+	"EVENT_AFTER_RELEASE_INVALID",
 	"EVENT_WITHDRAW_KIND",
 	"EVENT_WITHDRAW_CORE_ACT",
 	"EVENT_WITHDRAW_IN_COMMENT",

@@ -29,7 +29,12 @@ export const irreversibleIn = (p: Part, s: Shared): string[] =>
   irreversibleOf(p.issueIds.map((id) => s.facts.issues.get(id)?.releaseNotes));
 
 /** How many carried criteria a release proves of how many, and what its skips name (`unreachedOf`). */
-type Weighed = { proven: number; total: number; unreached: readonly string[] | null };
+type Weighed = {
+  proven: number;
+  total: number;
+  unreached: readonly string[] | null;
+  afterRelease: boolean;
+};
 
 /** The roster issues of a change-request release holding no merge mark, by key (ISS-1333). */
 const unmarkedIn = (p: Part, s: Shared): string[] =>
@@ -77,6 +82,7 @@ export function turnFor(p: Part, s: Shared, criteria: Weighed) {
           proven: criteria.proven,
           total: criteria.total,
           unreached: criteria.unreached,
+          afterRelease: criteria.afterRelease,
         }
       : null,
   });

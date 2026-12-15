@@ -1,0 +1,1 @@
+**A criterion only production can show is recorded as judged after the release.** A decision with `judged-after-release` moves the release's wait from the master to its approver, and the release-tags and master guides name it.

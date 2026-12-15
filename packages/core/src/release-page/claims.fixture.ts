@@ -85,6 +85,7 @@ function factOf(c: Carried): IssueFact {
         unverified: null,
       },
     ],
+    afterRelease: new Set<number>(),
     classes: c.class ? new Map([[c.n, c.class]]) : new Map(),
     verdicts: new Map([[c.n, c.verdicts]]),
     voided: new Map(),

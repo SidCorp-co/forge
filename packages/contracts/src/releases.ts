@@ -725,6 +725,8 @@ export interface ReleaseCriterionView {
 	unverified: string | null;
 	/** Where it stands `accepted`, the owner's decision its commit pass names (REQ-36 BC-22); absent otherwise. */
 	acceptedOn?: string;
+	/** Where its issue recorded it judged after the release (ISS-1837, `judged-after-release`) and no verdict stands on it; absent otherwise. */
+	afterRelease?: true;
 }
 
 export interface ReleaseIssueCriteria {

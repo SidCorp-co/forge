@@ -16,7 +16,7 @@ export const FORGE_MASTER_GUIDE: CoreGuide = {
   index: { gives: "a master's own acts beside a wave", when: 'you run as a project master' },
   summary:
     "The acts a project's master takes itself beside a wave (the dispatch guide's, direct mode included): which writes it takes unasked, release notes and names, what a mark names, what a park waits on, a person's question, feedback owed a triage, and where each finding goes.",
-  version: 6,
+  version: 7,
   doors: [
     'POST /api/questions',
     'POST /api/issues/:id/transition',
@@ -127,6 +127,9 @@ leaves the backlog and comes back when the person acts. Left at \`open\`, it sta
 core keeps waking you for it, unless you pass it over with a decision on the issue whose \`until\` is a
 date to come or a condition: then it is off your line until the date passes or the issue moves. Use a date where the issue must later close, since it lapses by itself; use a condition only where a settle act follows (\`POST /api/issues/:id/events/:eventId/settle\`), which the standings read lists with its age (\`pendingConditions\`) until it is recorded, and which a close waits on. A
 row waiting only for a run slot needs no pass-over: while every slot is in use the line says so once. Forge Box is the browser for any screen check: read guide boxes (${guideRef('boxes')}), open one for the issue (POST /api/projects/:id/boxes) and drive it with forge-runner box act; do not hold or answer "no browser" before trying it. A hold whose why names a missing browser or other tool is wrong: the box is it. Before you tell a person there is no browser, test account, key or environment, or ask one for it, post the capability check (the card beneath): it names what Forge holds for the project and the door; say a resource is missing only where it answers that Forge holds none of that kind.
+
+
+**A criterion only production can show is recorded, never left for you to judge on staging.** Where an unrun criterion needs live traffic or a build staging does not serve, record a \`decision\` on the issue with \`why\` and \`judged-after-release: <criterion number(s)>\` (\`POST /api/issues/:id/events\`, \`fields\` a list of \`{ key, value }\`); a number the issue holds no live criterion for is refused \`EVENT_AFTER_RELEASE_INVALID\`. A release whose only open criteria are so recorded stops waiting on you to judge them on its testing environment: its wait names the approver, and \`driver_idle\` has nothing of yours to repeat. A criterion with a verdict is never read as recorded this way; the recorded one keeps counting open until a verdict stands on it.
 
 **Ordering between issues is a blocks edge, never a park.** How to add one, and why a park is
 not one: the dependency and transition doors' cards, below. Another project's work is a contract

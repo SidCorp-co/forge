@@ -1,10 +1,17 @@
 // The one door every caller-authored record event passes: REST and MCP both write through it, so a
 // record is screened the same way whoever sends it (ISS-56).
 
+import {
+  AFTER_RELEASE_FIELD,
+  afterReleaseNumbers,
+  type RecordEventRefusalCode,
+} from '@forge/contracts/record-events';
 import { scrubSecretsDeep } from '@forge/observability';
 import { db, type Tx } from '../../db/client.js';
+import { refuser } from '../../lib/refusal.js';
 import { messageRefused } from '../../messaging/contract.js';
 import { recordRefusals } from '../../messaging/record-screen.js';
+import { listCriteria } from '../criteria/store.js';
 import {
   assertRecordEventDraft,
   type RecordEvent,
@@ -17,12 +24,51 @@ interface ScreenedRecordEventInput extends Omit<WriteRecordEventInput, 'commentI
   readonly projectId: string;
 }
 
+const refuse = refuser<RecordEventRefusalCode>('EVENT_REFUSED');
+
+/**
+ * A `judged-after-release` field (ISS-1837) names live criteria of this issue and says why beside it:
+ * the release reads the criterion as the approver's to weigh, so a number nothing stands behind, or
+ * a mark with no reason, is refused by name where the release would otherwise read it silently.
+ */
+async function assertAfterRelease(input: ScreenedRecordEventInput, executor: Tx): Promise<void> {
+  if (input.kind !== 'decision') return;
+  const at = input.fields.findIndex((f) => f.key === AFTER_RELEASE_FIELD);
+  if (at < 0) return;
+  const pointer = `/fields/${at}/value`;
+  const numbers = afterReleaseNumbers(input.fields[at]?.value ?? '');
+  if (!numbers) {
+    throw refuse(
+      'EVENT_AFTER_RELEASE_INVALID',
+      `\`${AFTER_RELEASE_FIELD}\` is the criterion numbers judged after the release, positive whole numbers separated by commas (\`2\` or \`2, 3\`), and \`${String(input.fields[at]?.value)}\` is not that. Nothing was written.`,
+      pointer,
+    );
+  }
+  if (!input.fields.some((f) => f.key === 'why' && f.value.trim() !== '')) {
+    throw refuse(
+      'EVENT_AFTER_RELEASE_INVALID',
+      `a \`${AFTER_RELEASE_FIELD}\` mark carries a \`why\` beside it: what only production can show of criterion ${numbers.join(', ')}. Nothing was written.`,
+      '/fields',
+    );
+  }
+  const live = new Set((await listCriteria(executor, input.issueId)).map((c) => c.n));
+  const missing = numbers.filter((n) => !live.has(n));
+  if (missing.length > 0) {
+    throw refuse(
+      'EVENT_AFTER_RELEASE_INVALID',
+      `criterion ${missing.join(', ')} is not a live criterion of this issue (it holds ${[...live].sort((a, b) => a - b).join(', ') || 'none'}), so no release could read it judged after the release. Nothing was written.`,
+      pointer,
+    );
+  }
+}
+
 /** Check the draft, screen it as the comment door screens a record, store it scrubbed if nothing refused. */
 export async function writeScreenedRecordEvent(
   input: ScreenedRecordEventInput,
   executor: Tx = db,
 ): Promise<RecordEvent> {
   assertRecordEventDraft(input);
+  await assertAfterRelease(input, executor);
   const record = recordOfFields(input.kind, input.contract, input.fields);
   // a verdict is kernel-only here (`assertRecordEventDraft`), so no record names a criterion
   const refusals = await recordRefusals(input.projectId, record, [], executor);

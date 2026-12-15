@@ -43,6 +43,7 @@ import { releaseOwnerOf } from './release-owner.js';
 import { releaseSitesOf, type SiteChannel } from './release-sites.js';
 import { approvalFacts, irreversibleIn, turnFor } from './release-turn-facts.js';
 import {
+  afterReleaseOnlyOf,
   completionOf,
   proofOf,
   sumTotals,
@@ -266,7 +267,11 @@ export function summaryOf(p: Part, s: Shared): ReleaseSummary {
   const judged = weighedOf(p, s).map((w) => w.readings.map((r) => r.view));
   const criteria = sumTotals(judged.map(totalsOf));
   // one rule with the master's live checks (`masters/owed-live-checks.ts`, ISS-1218)
-  const turn = turnFor(p, s, { ...criteria, unreached: unreachedOf(judged.flat()) });
+  const turn = turnFor(p, s, {
+    ...criteria,
+    unreached: unreachedOf(judged.flat()),
+    afterRelease: afterReleaseOnlyOf(judged.flat()),
+  });
   const { owner, act } = releaseOwnerOf(p.approvals, p.runId, s.facts.cutters);
   const split = splitOf(p, s);
   const reqs = [
