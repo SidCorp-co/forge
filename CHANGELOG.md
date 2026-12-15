@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1036] - 2026-12-15
+
+Bots try the seat holding an access before telling a person they cannot
+
+### Fixed
+
+- **A bot or master tries the seat that holds an access first.** Before telling a person it cannot, it opens a case to that seat, and a raise names exactly what the seat refused.
+
 ## [0.4.0-dev.1035] - 2026-12-15
 
 Room replies separate verified from inferred and ground answers in records
