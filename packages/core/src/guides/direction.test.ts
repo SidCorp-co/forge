@@ -257,6 +257,10 @@ describe('an issue is one outcome, and each defect seen has one place', () => {
     expect(guide).toContain('"is it live" is read from the release record');
     expect(guide).toContain('the close names where each one went');
     expect(guide).toContain('The run holding the issue closes it from `awaiting_release`');
+    // ISS-1833 (FB-1126): the door that keeps a merged, staging-only issue out of the automatic cut
+    expect(guide).toContain('the door that keeps a merged issue out of the automatic release');
+    expect(guide).toContain('there is no "staging-only" mark core reads');
+    expect(guide).toContain('`toStatus: "on_hold"`');
     expect(guide).toContain('(`CLOSE_CRITERION_UNPLACED`)');
     expect(guide).toContain(
       'the release lists it on its roster, carries it as it stands at `closed`, and it reads released once that release has shipped',

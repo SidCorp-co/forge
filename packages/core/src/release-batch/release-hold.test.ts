@@ -7,8 +7,11 @@
 // @direct-test-of packages/core/src/release-batch/criteria-hold-words.ts
 
 import type { ReleasedLine } from '@forge/contracts/released-line';
+import { sql } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
 import type { IssueCriteriaReport } from '../issues/index.js';
+import { waitingForReleaseSql } from '../issues/waiting-for-release.js';
 import type { LandingCriteriaReport } from './criteria-basis.js';
 import { criteriaHold, landingCriteriaHold } from './criteria-hold-words.js';
 
@@ -84,5 +87,16 @@ describe('the criteria hold where verdicts count on a release', () => {
     expect(held.waitingFor).toBe(
       'a verdict on each criterion named at the running deployment, or the issue closed by hand',
     );
+  });
+});
+
+describe('what the automatic cut reads as waiting (ISS-1833, FB-1126)', () => {
+  const rendered = new PgDialect().sqlToQuery(waitingForReleaseSql(sql`i`)).sql;
+
+  it('takes the awaiting_release gate and a closed unreleased row, and no parked status', () => {
+    // a staging-only issue is parked `on_hold`: it is neither of these, so no cut carries it
+    expect(rendered).toContain("i.status = 'awaiting_release'");
+    expect(rendered).toContain("i.status = 'closed'");
+    expect(rendered).not.toContain('on_hold');
   });
 });
