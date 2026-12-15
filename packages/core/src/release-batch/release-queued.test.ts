@@ -23,7 +23,11 @@ const POLICY = (strict: boolean) => ({
 });
 
 // `masterCuts` true reads a project that turned no person's gate on, false a strict one (ISS-1058)
-const draftTurn = (blockers: ReturnType<typeof blocker>[], masterCuts = false) =>
+const draftTurn = (
+  blockers: ReturnType<typeof blocker>[],
+  masterCuts = false,
+  over: Partial<Parameters<typeof turnOf>[0]> = {},
+) =>
   turnOf({
     state: 'draft',
     version: '0.3.0',
@@ -40,6 +44,7 @@ const draftTurn = (blockers: ReturnType<typeof blocker>[], masterCuts = false) =
     gates: gateViews(blockers, [], ['Ada'], releaseOwesOf(POLICY(!masterCuts), [])),
     inFlight: null,
     testing: null,
+    ...over,
   });
 
 describe('a draft while another release runs', () => {
@@ -173,5 +178,40 @@ describe('a release whose production deploy is kept on request', () => {
     expect(facts({ state: 'awaiting_approval', confirmsProduction: false }).waitingOn.effect).toBe(
       undefined,
     );
+  });
+});
+
+// ISS-1645: a draft whose head a shipped release already holds named the master's cut, which the cut
+// door refuses RELEASE_HEAD_ALREADY_TAGGED, so the same line stood every pass.
+describe('a draft whose head a shipped release already holds', () => {
+  it('names no cut the door refuses, and says the way out', () => {
+    const turn = draftTurn([], true, { headHeldBy: '0.28.0' });
+    expect(turn.attentionGroup).toBe('done');
+    expect(turn.waitingOn.kind).toBe('none');
+    expect(JSON.stringify(turn.waitingOn)).toContain('shipped-in-records');
+    expect(JSON.stringify(turn.waitingOn)).not.toContain('cut 0.3.0');
+  });
+
+  it('keeps the cut for a draft whose head is free', () => {
+    const turn = draftTurn([], true, { headHeldBy: null });
+    expect(turn.waitingOn.act).toBe('cut 0.3.0');
+  });
+});
+
+// ISS-1731: a landed release whose promotion request merged read "review and promote" for ever.
+describe('a landed release whose promotion merged', () => {
+  const landed = (over: Partial<Parameters<typeof turnOf>[0]>) =>
+    draftTurn([], true, { state: 'landed', landedOn: 'dev', production: true, ...over });
+
+  it('waits on the record of the deploy, not on a review', () => {
+    const turn = landed({ promotedBy: 5020 });
+    expect(turn.waitingOn.kind).toBe('agent');
+    expect(JSON.stringify(turn.waitingOn)).toContain('release-records');
+    expect(JSON.stringify(turn.waitingOn)).not.toContain('reviewAndPromote');
+  });
+
+  it('still waits on the promotion where none merged', () => {
+    const turn = landed({ promotedBy: null });
+    expect(JSON.stringify(turn.waitingOn)).toContain('reviewAndPromote');
   });
 });

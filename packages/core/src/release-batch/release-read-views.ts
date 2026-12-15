@@ -104,6 +104,10 @@ export interface Shared {
   required: boolean;
   /** Whether the project document declares a production environment. */
   production?: boolean;
+  /** The version of the release already holding the head a cut would carry (`headHeldBy`, ISS-1645); null where none. */
+  headHeldBy?: string | null;
+  /** Per landed version, the request that promoted its branch into production's, merged after it landed (ISS-1731). */
+  promotedBy?: ReadonlyMap<string, number>;
   viewer: ViewerFacts | null;
   approvers: ReleasePerson[];
   /** Who holds project.admin, by name. */

@@ -1860,6 +1860,14 @@ export const SAID = {
 		en: "landed on {branch}; production serves it through {live}",
 		vars: { branch: "name", live: "version" },
 	},
+	"releases.rule.headHeld": {
+		en: "release {v} already holds the head a cut would carry, so a cut has nothing to ship: an issue's agent records the work {v} shipped with {route}, or new work lands first",
+		vars: { v: "version", route: "code" },
+	},
+	"releases.rule.landedPromoted": {
+		en: "landed on {branch}; its promotion request !{number} is merged, so production serves it once deployed: the release production serves is recorded with {route}",
+		vars: { branch: "name", number: "count", route: "code" },
+	},
 	"releases.rule.landedDelivered": {
 		en: "landed on {branch}, its delivery: no production and no approval asked",
 		vars: { branch: "name" },

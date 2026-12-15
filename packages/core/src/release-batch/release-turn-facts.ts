@@ -57,6 +57,8 @@ export function turnFor(p: Part, s: Shared, criteria: Weighed) {
     promotion: Boolean((p.runMetadata as { promotion?: unknown } | null | undefined)?.promotion),
     unmarked: unmarkedIn(p, s),
     landedOn: p.landedOn,
+    promotedBy: p.landedOn ? (s.promotedBy?.get(p.version) ?? null) : null,
+    headHeldBy: p.state === 'draft' ? (s.headHeldBy ?? null) : null,
     released: s.facts.released,
     servedBy: laterCarrierOf(p, s.facts),
     required: s.required,

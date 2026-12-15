@@ -64,6 +64,8 @@ import { type CorrectionEntry, correctionsIn, correctionViews } from './shipped-
 import { parseReleaseVersion, RELEASE_VERSION_SHAPE } from './version.js';
 import type { LineageRun } from './version-rule.js';
 import { currentReleaseVersion, decideRosterVersion, readLineage } from './version-store.js';
+import { headHeldBy } from './head-already-tagged.js';
+import { mergedPromotionOf } from './promotion-standing.js';
 import {
   attemptsOf,
   issueIdsOf,
@@ -284,6 +286,7 @@ export async function sharedFor(
     doc,
     deploysFrom,
     sites,
+    held,
   ] = await Promise.all([
     loadReleaseFacts(
       projectId,
@@ -302,11 +305,23 @@ export async function sharedFor(
     readProjectDocument(projectId),
     deploysFromOf(projectId),
     resolveReleaseSites(projectId),
+    // only a draft reads it: a cut that no door would take names no act (ISS-1645)
+    parts.some((p) => p.state === 'draft') ? headHeldBy(projectId) : Promise.resolve(null),
   ]);
+  const promotedBy = new Map<string, number>();
+  if (deploysFrom !== null) {
+    for (const p of parts) {
+      if (p.state !== 'landed' || !p.landedOn || !p.releasedAt) continue;
+      const n = await mergedPromotionOf(projectId, p.landedOn, deploysFrom, p.releasedAt);
+      if (n !== null) promotedBy.set(p.version, n);
+    }
+  }
   return {
     projectId,
+    promotedBy,
     ownerDeploys: releaseThroughChangeRequests(doc?.document),
     production: deploysFrom !== null,
+    headHeldBy: held?.version ?? null,
     current,
     required,
     viewer,

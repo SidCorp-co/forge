@@ -72,6 +72,13 @@ interface TurnFacts {
   released?: ReleasedLine | null;
   /** The later release production's branch took that carries its work, read from the roster and merge marks (`served-through.ts`, ISS-1823). */
   servedBy?: string | null;
+  /**
+   * The release already holding the head a cut would carry, where the cut door would refuse this
+   * draft by name (`head-already-tagged.ts:headHeldBy`, ISS-1645); null or absent where none does.
+   */
+  headHeldBy?: string | null;
+  /** The number of the request that promoted a landed release's branch into production's, merged after it landed (`mergedPromotionOf`, ISS-1731). */
+  promotedBy?: number | null;
   /** `release.approval.required` of the project document. */
   required: boolean;
   /** Whether the project document declares a production environment; absent reads as none. */
@@ -225,6 +232,16 @@ function queuedTurn(f: TurnFacts): Turn | null {
  */
 function draftTurn(f: TurnFacts): Turn {
   if (f.gates.length > 0) return gatedTurn(f);
+  // the cut door refuses this draft (RELEASE_HEAD_ALREADY_TAGGED): naming that cut as the act would
+  // repeat every pass, so the standing names the way out instead (ISS-1645)
+  if (f.headHeldBy) {
+    return doneOn(
+      say('releases.rule.headHeld', {
+        v: f.headHeldBy,
+        route: `POST /api/projects/${f.projectId}/shipped-in-records`,
+      }),
+    );
+  }
   const act = say('standing.act.cut', { v: f.version, more: null });
   if (f.owes('release.cut').by === 'master') {
     // the door named, since a release has no cut route of its own (ISS-1232)
@@ -391,11 +408,37 @@ function promotionTurn(f: TurnFacts, branch: string): Turn {
   return turn('waiting', 'person', { who: holdersWho(f.admins), act, rule });
 }
 
+function promotedTurn(f: TurnFacts, branch: string, number: number): Turn {
+  const act = say('standing.act.recordRelease');
+  const rule = say('releases.rule.landedPromoted', {
+    branch,
+    number,
+    route: `POST /api/projects/${f.projectId}/release-records`,
+  });
+  if (f.owes('release.record').by === 'master') {
+    return turn('waiting', 'agent', { who: MASTER, act, rule });
+  }
+  if (f.admins.length === 0) {
+    return turn('stuck', 'none', {
+      who: holdersWho(f.admins),
+      act: nobodyHoldsAct(act, 'project.admin'),
+      rule,
+    });
+  }
+  if (f.viewer?.agency === 'human' && f.viewer.isAdmin) {
+    return turn('waiting', 'you', { who: YOU, act, rule });
+  }
+  return turn('waiting', 'person', { who: holdersWho(f.admins), act, rule });
+}
+
 function landedTurn(f: TurnFacts): Turn {
   const branch = f.landedOn ?? '';
   if (!f.required && !f.production) return doneOn(say('releases.rule.landedDelivered', { branch }));
   const live = servedThrough(f.released, f.version) ?? f.servedBy ?? null;
   if (live) return doneOn(say('releases.rule.landedServedThrough', { branch, live }));
+  // its promotion request merged: the review-and-promote wait is over, and what is owed is the record
+  // of the deploy that follows (ISS-1731)
+  if (f.promotedBy != null) return promotedTurn(f, branch, f.promotedBy);
   if (!f.required) return promotionTurn(f, branch);
   const untested = untestedTurn(f);
   if (untested) return untested;

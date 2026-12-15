@@ -92,6 +92,34 @@ export async function requestsAcross(projectId: string, across: Across) {
 }
 
 /**
+ * The number of a request merged into `to` after `since` that carries `from` there, or null: the
+ * promotion of a release that landed on `from` (ISS-1731). A projection read; it says the request
+ * merged, never that production serves it, so the release's state stays its own.
+ */
+export async function mergedPromotionOf(
+  projectId: string,
+  from: string,
+  to: string,
+  since: Date,
+): Promise<number | null> {
+  const [row] = await db
+    .select({ number: repoPullRequests.number })
+    .from(repoPullRequests)
+    .where(
+      and(
+        eq(repoPullRequests.projectId, projectId),
+        eq(repoPullRequests.baseRef, to),
+        eq(repoPullRequests.state, 'merged'),
+        sql`${repoPullRequests.mergedAt} >= ${since}`,
+        carriesSource(projectId, from),
+      ),
+    )
+    .orderBy(desc(repoPullRequests.mergedAt))
+    .limit(1);
+  return row?.number ?? null;
+}
+
+/**
  * The branch request `number` goes into the promotion's target from, where it is one into that
  * target that does not carry the promotion's source (`carriesSource`); else null.
  */

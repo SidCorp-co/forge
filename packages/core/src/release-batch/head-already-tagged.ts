@@ -37,13 +37,26 @@ async function landedBy(issueIds: readonly string[], cutAt: Date): Promise<boole
   );
 }
 
-export async function assertHeadNotTagged(
-  projectId: string,
-  issueIds: readonly string[] = [],
-): Promise<void> {
+/** The shipped release whose commit is the head a cut would carry, and how it holds it. */
+export interface HeldHead {
+  kind: 'tagged' | 'shipped';
+  version: string;
+  cutAt: Date;
+  /** The tag's name where the release tagged the head. */
+  tagName: string | null;
+  headWord: string;
+  head: { sha: string; branch: string };
+}
+
+/**
+ * The release that already holds the head a cut now would carry, or null: the one read the cut door
+ * refuses by and a draft's standing names its wait by (ISS-1645), so a draft never names a cut the
+ * door would refuse.
+ */
+export async function headHeldBy(projectId: string): Promise<HeldHead | null> {
   const shipped = await shippedReleaseRuns(projectId);
   const previous = shipped.at(-1);
-  if (!previous) return;
+  if (!previous) return null;
   const [row] = await db
     .select({ metadata: pipelineRuns.metadata })
     .from(pipelineRuns)
@@ -58,25 +71,49 @@ export async function assertHeadNotTagged(
   const { promoted, defaultBranch } = await readLandingBranches(projectId);
   const landing = promoted !== null && defaultBranch !== null && promoted !== defaultBranch;
   const head = await productionHead.read(projectId, landing ? 'landing' : 'production');
-  if ('why' in head) return;
+  if ('why' in head) return null;
   const headWord = landing
     ? `The head the release would promote into \`${promoted}\`, ${head.sha.slice(0, 7)} of the landing branch \`${head.branch}\``
     : `The head production builds, ${head.sha.slice(0, 7)} of \`${head.branch}\``;
   if (tagged && on !== null && head.sha === on) {
-    if (await landedBy(issueIds, previous.cutAt))
-      throw allLiveRefusal(projectId, previous.version, head, issueIds.length);
-    throw refuseRelease(
-      'RELEASE_HEAD_ALREADY_TAGGED',
-      `${headWord}, is already tagged \`${tagged.name}\` by the release before this one (${previous.version}), so a release cut now has nothing past it to ship and no run was started. Where a roster issue's work is in ${previous.version}, its agent records it: POST /api/projects/${projectId}/shipped-in-records { issueId, version: "${previous.version}", evidence }. Otherwise land the work this roster waits on, then cut again.`,
-    );
+    return {
+      kind: 'tagged',
+      version: previous.version,
+      cutAt: previous.cutAt,
+      tagName: tagged.name,
+      headWord,
+      head,
+    };
   }
   const holder = [...shipped].reverse().find((r) => r.commit === head.sha);
-  if (!holder) return;
-  if (await landedBy(issueIds, holder.cutAt))
-    throw allLiveRefusal(projectId, holder.version, head, issueIds.length);
+  if (!holder) return null;
+  return {
+    kind: 'shipped',
+    version: holder.version,
+    cutAt: holder.cutAt,
+    tagName: null,
+    headWord,
+    head,
+  };
+}
+
+export async function assertHeadNotTagged(
+  projectId: string,
+  issueIds: readonly string[] = [],
+): Promise<void> {
+  const held = await headHeldBy(projectId);
+  if (!held) return;
+  if (await landedBy(issueIds, held.cutAt))
+    throw allLiveRefusal(projectId, held.version, held.head, issueIds.length);
+  if (held.kind === 'tagged') {
+    throw refuseRelease(
+      'RELEASE_HEAD_ALREADY_TAGGED',
+      `${held.headWord}, is already tagged \`${held.tagName}\` by the release before this one (${held.version}), so a release cut now has nothing past it to ship and no run was started. Where a roster issue's work is in ${held.version}, its agent records it: POST /api/projects/${projectId}/shipped-in-records { issueId, version: "${held.version}", evidence }. Otherwise land the work this roster waits on, then cut again.`,
+    );
+  }
   throw refuseRelease(
     'RELEASE_HEAD_ALREADY_SHIPPED',
-    `${headWord}, is the commit release ${holder.version} already shipped, so a release cut now has nothing past it to ship and no run was started; the issues this call names would be claimed into a new draft and ${holder.version} would stay without them. Where their work is in ${holder.version}, each issue's agent records it: POST /api/projects/${projectId}/shipped-in-records { issueId, version: "${holder.version}", evidence }. Otherwise land the work this roster waits on, then cut again.`,
+    `${held.headWord}, is the commit release ${held.version} already shipped, so a release cut now has nothing past it to ship and no run was started; the issues this call names would be claimed into a new draft and ${held.version} would stay without them. Where their work is in ${held.version}, each issue's agent records it: POST /api/projects/${projectId}/shipped-in-records { issueId, version: "${held.version}", evidence }. Otherwise land the work this roster waits on, then cut again.`,
   );
 }
 
