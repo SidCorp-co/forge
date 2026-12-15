@@ -38,7 +38,7 @@ import {
   landingCriteriaReports,
 } from './criteria-basis.js';
 import type { CompletionFacts } from './release-view.js';
-import { releasedLineOf } from './released-line.js';
+import { type ProductionReleases, productionReleasesOf, releasedLineOf } from './released-line.js';
 import { type ServedCarriages, servedCarriagesOf } from './served-carriage.js';
 
 export interface IssueFact {
@@ -71,6 +71,8 @@ export interface IssueFact {
     artifacts: LandingArtifact[] | null;
     commitSha: string | null;
     readPaths: ReadPaths | null;
+    /** The branch the mark landed on (`issues.merged_target`); absent where the reader did not read it. */
+    target?: string | null;
   };
 }
 
@@ -97,6 +99,12 @@ export interface ReleaseFacts {
    * what each release carries (`released-line.ts:releasedLineOf`, ISS-900); null on any other project.
    */
   released: ReleasedLine | null;
+  /**
+   * The releases production's branch took, stamped and not landed off it, with the issues each names
+   * (`released-line.ts:productionReleasesOf`); what a landed release reads its later carrier from
+   * where the line does not place it (`served-through.ts`, ISS-1823). Absent where not read.
+   */
+  production?: ProductionReleases | null;
   /**
    * Where the project earns criteria at an issue's landing (`criteria-basis.ts:criteriaBasisOf`), what
    * each issue earned there, by issue id: the weighing the issue's own criteria read shows
@@ -408,6 +416,8 @@ export async function loadReleaseFacts(
   // rows, criteria, reopen and close are asked once, one wave in (ISS-1070 r17); a release reads only
   // the issues it carries, whichever release a verdict on them names (ISS-1280)
   const releasedRead = releasedLineOf(projectId);
+  const productionRead = productionReleasesOf(projectId);
+  productionRead.catch(() => undefined);
   // awaited at the end, where its failure is thrown; never an unhandled rejection meanwhile
   releasedRead.catch(() => undefined);
   const ids = [...new Set(issueIds)];
@@ -433,6 +443,7 @@ export async function loadReleaseFacts(
             requirementId: issues.requirementId,
             mergedAt: issues.mergedAt,
             mergedLanding: issues.mergedLanding,
+            mergedTarget: issues.mergedTarget,
             mergedArtifacts: issues.mergedArtifacts,
             mergedCommitSha: issues.mergedCommitSha,
             mergedPaths: issues.mergedPaths,
@@ -493,6 +504,7 @@ export async function loadReleaseFacts(
             artifacts: r.mergedArtifacts ?? null,
             commitSha: r.mergedCommitSha?.trim() ? r.mergedCommitSha.trim() : null,
             readPaths: r.mergedPaths ?? null,
+            target: r.mergedTarget ?? null,
           },
         },
       ];
@@ -517,6 +529,7 @@ export async function loadReleaseFacts(
     judge,
     judgedOn,
     released: await releasedRead,
+    production: await productionRead,
     landing: earnedByJudge(await landingRead, byIssue),
     served: await servedRead,
   };

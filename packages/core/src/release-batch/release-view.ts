@@ -70,6 +70,8 @@ interface TurnFacts {
   landedOn: string | null;
   /** The release line, which says whether production serves it through a later release (ISS-1288). */
   released?: ReleasedLine | null;
+  /** The later release production's branch took that carries its work, read from the roster and merge marks (`served-through.ts`, ISS-1823). */
+  servedBy?: string | null;
   /** `release.approval.required` of the project document. */
   required: boolean;
   /** Whether the project document declares a production environment; absent reads as none. */
@@ -384,7 +386,7 @@ function promotionTurn(f: TurnFacts, branch: string): Turn {
 function landedTurn(f: TurnFacts): Turn {
   const branch = f.landedOn ?? '';
   if (!f.required && !f.production) return doneOn(say('releases.rule.landedDelivered', { branch }));
-  const live = servedThrough(f.released, f.version);
+  const live = servedThrough(f.released, f.version) ?? f.servedBy ?? null;
   if (live) return doneOn(say('releases.rule.landedServedThrough', { branch, live }));
   if (!f.required) return promotionTurn(f, branch);
   const untested = untestedTurn(f);

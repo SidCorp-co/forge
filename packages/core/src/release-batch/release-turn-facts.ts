@@ -6,6 +6,7 @@ import { unmergedSteps } from './change-request-roster.js';
 import { irreversibleOf, releaseOwesOf } from './release-owes.js';
 import type { Part, Shared } from './release-read-views.js';
 import { turnOf } from './release-view.js';
+import { laterCarrierOf } from './served-through.js';
 
 function inFlightStage(attempts: readonly ReleaseAttemptRow[]) {
   return [...attempts].reverse().find((a) => a.settledAt === null)?.stage ?? null;
@@ -52,6 +53,7 @@ export function turnFor(p: Part, s: Shared, criteria: Weighed) {
     unmarked: unmarkedIn(p, s),
     landedOn: p.landedOn,
     released: s.facts.released,
+    servedBy: laterCarrierOf(p, s.facts),
     required: s.required,
     production: s.production === true,
     approval: approvalFacts(p),

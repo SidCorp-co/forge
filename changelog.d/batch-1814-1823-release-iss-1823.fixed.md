@@ -1,0 +1,1 @@
+**A landed release whose work a later release already shipped now reads done.** It no longer waits on its master or owner once a later production release names its issues, or each landed on production's branch before it.

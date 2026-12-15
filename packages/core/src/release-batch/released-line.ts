@@ -16,7 +16,7 @@ import {
 import { releaseProbesOf } from './channel.js';
 import { compareReleaseVersions, parseReleaseVersion } from './version.js';
 import { givenReleaseVersion, readStampedReleases, servingRelease } from './version-store.js';
-import { issueIdsOf } from './versions.js';
+import { issueIdsOf, landedOffProduction } from './versions.js';
 
 /** One shipped release as the line reads it (`requirements/standing-identity.ts:ReleasedLine`). */
 interface ShippedOnLine {
@@ -144,3 +144,30 @@ export const releasedLineReads = {
   releasedLine: releasedLineOf,
   releaseVersionOf: givenReleaseVersion,
 };
+
+/** The stamped releases production's branch took, oldest first, and the branch its production deploys from. */
+export interface ProductionReleases {
+  deploysFrom: string | null;
+  releases: ReadonlyArray<{ version: string; at: Date; issueIds: readonly string[] }>;
+}
+
+/**
+ * What a landed release reads its later carrier from (`served-through.ts`, ISS-1823): every release
+ * stamped shipped that was not recorded landing off production's branch, with the issues its record
+ * names. Unlike `releasedLineOf` it reads on a project whose production names the commit it serves
+ * too, and on one whose releases landed off production's branch only (none live), so no line shape
+ * keeps a later release out of the reading. Null on a project declaring no production.
+ */
+export async function productionReleasesOf(projectId: string): Promise<ProductionReleases | null> {
+  const held = await readProjectDocument(projectId);
+  const production = held ? productionOf(held.document) : null;
+  if (!production) return null;
+  const deploysFrom = production.declaration.deploysFrom ?? null;
+  const stamped = await readStampedReleases(projectId);
+  return {
+    deploysFrom,
+    releases: stamped
+      .filter((r) => landedOffProduction(r.metadata, deploysFrom) === null)
+      .map((r) => ({ version: r.version, at: r.at, issueIds: issueIdsOf(r.metadata) })),
+  };
+}
