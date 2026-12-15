@@ -51,7 +51,7 @@ by name where another release wears it or it is not above the highest version th
 A release in a project that names a testing environment waits on its judge to judge each carried
 criterion there. A criterion that environment cannot show (live traffic, a build staging does not
 serve) is recorded by its issue's agent as judged after the release: a \`decision\` on the issue,
-\`POST /api/issues/:id/events\`, with \`why\` and \`judged-after-release: <criterion number(s)>\`. A
+\`POST /api/issues/:id/events\` (body \`contract: 1\`, \`kind: 'decision'\`), with \`why\` and \`judged-after-release: <criterion number(s)>\`. A
 number the issue holds no live criterion for, or a mark with no \`why\`, is refused
 \`EVENT_AFTER_RELEASE_INVALID\`. Once every criterion still open is so recorded, the release's wait
 names its approver and no longer the master, so \`driver_idle\` has nothing of the master's to repeat;
