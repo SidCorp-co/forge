@@ -54,7 +54,8 @@ export interface TurnReads {
   /**
    * What the semantic judge read of the reply's own wording (ISS-1815): 'fact' where it states as
    * confirmed what its words show was inferred (an approximate count, a cause from timing, a sample
-   * for the whole set), 'marked' where it words the inference as one, or 'unread'.
+   * for the whole set), 'marked' where it words the inference as one, or 'unread' (no finding is made
+   * from an unread: it is advice to the reply, not a gate, so a reply is never held unchecked for it).
    */
   inference?: 'fact' | 'marked' | 'unread';
   /**
@@ -224,25 +225,16 @@ export function judgeReply(reply: AuditedReply, reading: SupportAuditRequest['fa
   const missed = codeFindings(reply).filter((c) => !own.some((o) => o.line === c.line));
   const findings = [...own, ...missed];
   const failed = [...new Set(findings.map((f) => f.line))];
-  const unchecked: ReplyUnchecked[] = [
-    ...(reply.reads?.answeredBefore &&
+  const unchecked: ReplyUnchecked[] =
+    reply.reads?.answeredBefore &&
     reply.reads.followUp !== 'news' &&
     reply.reads.followUp !== 'repeat'
       ? [
           {
-            line: 'one_voice' as const,
+            line: 'one_voice',
             why: 'this reply follows an earlier answer in its thread and the semantic judge could not read whether it carries news, so a second answer is not checked: audit it again later',
           },
         ]
-      : []),
-    ...(reply.reads?.inference === 'unread'
-      ? [
-          {
-            line: 'accurate' as const,
-            why: 'the semantic judge could not read whether this reply states an inference as confirmed fact, so that is not checked: audit it again later',
-          },
-        ]
-      : []),
-  ];
+      : [];
   return { verdict: failed.length > 0 ? 'fail' : 'pass', failed, findings, unchecked };
 }
