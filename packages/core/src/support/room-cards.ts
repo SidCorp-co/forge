@@ -104,12 +104,17 @@ export const ROOM_ACT_CARDS = {
       'Keeps an instruction a confirmed team member or the owner gave for this channel as a rule linked to their message.',
     situations: [
       {
+        when: 'the room’s decider or a confirmed team member decides something, or something stays open and a person owes it',
+        do: 'keep it with support.rule { thread, message, text, entry: decision | wait, recheck, replaces? }, so no later turn or session asks it again; where it is answered, send the new entry with replaces',
+      },
+      {
         when: 'a confirmed team member or the owner says how this channel is to be answered',
         do: "keep it with support.rule { thread, message, text }, the instruction understood and written as the logic it means (entities, rules, states, who acts), never a quote, asking them to confirm where the mapping is unsure, the source who and when; a ruling naming who decides an act also goes with support.record to the project, since the project's rulings hold that",
       },
     ],
     practice: [
       'A rule replaces the one it corrects rather than standing beside it, and is no stricter than they asked.',
+      'The same act keeps the room’s notebook: entry decision for what the decider decided and entry wait for what is open, each with recheck (when to read it again) and the message it came from; replaces names the mark of the entry it corrects or settles, and the notebook holds at most 40 live entries.',
     ],
     example: {
       thread: THREAD,

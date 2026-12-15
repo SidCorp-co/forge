@@ -12,13 +12,14 @@ import {
   CHANNEL_ROLES,
   type ChannelMemberView,
   type ChannelRole,
+  type ChannelRuleView,
   type ChannelView,
 } from "@forge/contracts/support-channel";
 import { useState, type ReactNode } from "react";
 import { Button, Checkbox, DetailHeader, DetailMobileTitle, HoverCard, IconButton, Input, PageSectionTitle, Table, TBody, TD, TH, THead, TR } from "@/design";
 import { QueryBoundary } from "@/lib/api/query-boundary";
 import { useCopy } from "@/lib/i18n/interface-language";
-import { useAddCommonIssue, useAddRule, useChannel, useConfirmMember } from "../hooks";
+import { useAddCommonIssue, useAddRule, useChannel, useConfirmMember, useRemoveRule } from "../hooks";
 import { ChannelAgent } from "./channel-agent";
 import { ChannelBand } from "./channels-band";
 import { channelsListHref } from "./channels-screen";
@@ -128,6 +129,35 @@ function AddMember({ projectId, rid }: { projectId: string; rid: string }) {
   );
 }
 
+/** A decision or an open wait the room's agent kept (ISS-1834): its source and recheck read on hover, a person removes it. */
+function NotebookEntry({ entry, projectId, rid, t }: { entry: ChannelRuleView; projectId: string; rid: string; t: T }) {
+  const remove = useRemoveRule(projectId, rid);
+  return (
+    <TR>
+      <TD className="fg-body-sm text-fg">
+        <HoverCard
+          label={t("channels.col.entry")}
+          content={
+            <p className="whitespace-pre-wrap">
+              {entry.text}
+              {entry.author ? `\n@${entry.author}` : ""}
+            </p>
+          }
+          className="line-clamp-1 max-w-md"
+        >
+          {entry.text}
+        </HoverCard>
+      </TD>
+      <TD className="fg-body-sm">{t(`channels.kind.${entry.kind}`)}</TD>
+      <TD className="fg-body-sm">{entry.createdAt.slice(0, 10)}</TD>
+      <TD className="fg-body-sm">{entry.recheck ?? "—"}</TD>
+      <TD>
+        <IconButton icon="trash" size="sm" aria-label={t("channels.removeEntry")} disabled={remove.isPending} onClick={() => remove.mutate(entry.id)} />
+      </TD>
+    </TR>
+  );
+}
+
 function AddRule({ projectId, rid }: { projectId: string; rid: string }) {
   const t = useCopy();
   const [text, setText] = useState<string | null>(null);
@@ -208,7 +238,7 @@ export function ChannelRecord({ channel, projectId, t }: { channel: ChannelView;
         title={t("channels.rules")}
         empty={t("channels.notRecorded")}
         act={<AddRule projectId={projectId} rid={channel.rid} />}
-        rows={channel.ruleRows.length}
+        rows={channel.ruleRows.filter((r) => r.kind === "rule").length}
         head={
           <TR>
             <TH>{t("channels.col.rule")}</TH>
@@ -216,12 +246,32 @@ export function ChannelRecord({ channel, projectId, t }: { channel: ChannelView;
           </TR>
         }
       >
-        {channel.ruleRows.map((r) => (
+        {channel.ruleRows.filter((r) => r.kind === "rule").map((r) => (
           <TR key={r.id}>
             <TD className="fg-body-sm text-fg">{r.text}</TD>
             <TD className="fg-body-sm">{r.author ? `@${r.author}` : t("channels.byPerson")}</TD>
           </TR>
         ))}
+      </RecordTable>
+      <RecordTable
+        title={t("channels.notebook")}
+        empty={t("channels.notRecorded")}
+        rows={channel.ruleRows.filter((r) => r.kind !== "rule").length}
+        head={
+          <TR>
+            <TH>{t("channels.col.entry")}</TH>
+            <TH>{t("channels.col.kind")}</TH>
+            <TH>{t("channels.col.on")}</TH>
+            <TH>{t("channels.col.recheck")}</TH>
+            <TH />
+          </TR>
+        }
+      >
+        {channel.ruleRows
+          .filter((r) => r.kind !== "rule")
+          .map((r) => (
+            <NotebookEntry key={r.id} entry={r} projectId={projectId} rid={channel.rid} t={t} />
+          ))}
       </RecordTable>
       <RecordTable
         title={t("channels.commonIssues")}

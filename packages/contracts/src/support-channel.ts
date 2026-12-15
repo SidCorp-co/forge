@@ -118,6 +118,26 @@ export const channelAskForSchema = z.string().trim().min(2).max(300);
 /** How a person is addressed in a channel, as they or a person confirmed it: `anh Thanh`. */
 export const channelAddressSchema = z.string().trim().min(2).max(60);
 export const channelRuleTextSchema = z.string().trim().min(3).max(600);
+
+/**
+ * What a channel record's entry is (ISS-1834): a standing `rule`, or the room's notebook: a `decision`
+ * the room's decider made, or a `wait` someone owes. A notebook entry carries its date, its source
+ * message and the condition that has it read again.
+ */
+export const CHANNEL_NOTE_KINDS = ["rule", "decision", "wait"] as const;
+export type ChannelNoteKind = (typeof CHANNEL_NOTE_KINDS)[number];
+
+/** The most live decisions and waits a channel's notebook holds; an older one is replaced or removed first. */
+export const CHANNEL_NOTEBOOK_MAX = 40;
+
+export const channelRecheckSchema = z
+	.string()
+	.trim()
+	.min(3)
+	.max(200)
+	.describe(
+		"when this entry is to be read again: a date, or the change that makes it stale (`after the 20/12 release`, `when she answers`)",
+	);
 const feedbackKeySchema = z
 	.string()
 	.regex(/^FB-\d{1,9}$/, "a feedback key of this project, such as FB-12");
@@ -268,11 +288,30 @@ export const supportAskerRequestSchema = z.strictObject({
 /** The room agent's guide (ISS-1251): the project's or its org's own, or the one Forge ships. */
 export const supportGuideRequestSchema = z.strictObject({});
 
-export const supportRuleRequestSchema = z.strictObject({
-	thread: supportThreadIdSchema,
-	message: supportThreadIdSchema,
-	text: channelRuleTextSchema,
+export const supportRuleFieldsSchema = z.strictObject({
+		thread: supportThreadIdSchema,
+		message: supportThreadIdSchema,
+		text: channelRuleTextSchema,
+		entry: z
+			.enum(CHANNEL_NOTE_KINDS)
+			.optional()
+			.describe(
+				"rule (default): a standing instruction. decision: what the room's decider decided, so it is never asked again. wait: what is open and who owes it. The last two need recheck.",
+			),
+		recheck: channelRecheckSchema.optional(),
+		replaces: z
+			.string()
+			.trim()
+			.regex(/^[0-9a-f]{8}$/, "the 8-character mark an entry of the record is shown with")
+			.optional()
+			.describe(
+				"the mark of the entry this one corrects or settles, which it retires instead of standing beside it",
+			),
 });
+
+/** The request as the door takes it; `ruleFromMessage` refuses a decision or a wait with no `recheck`, and a rule with one, by name. */
+export const supportRuleRequestSchema = supportRuleFieldsSchema;
+export type SupportRuleRequest = z.infer<typeof supportRuleRequestSchema>;
 
 /**
  * A person's release decision, recorded from his own message in the room (ISS-1206): core checks the
@@ -780,6 +819,10 @@ export interface ChannelMemberView {
 
 export interface ChannelRuleView {
 	id: string;
+	/** rule, or a notebook entry: decision or wait (ISS-1834). */
+	kind: ChannelNoteKind;
+	/** When a decision or a wait is read again; null for a rule. */
+	recheck: string | null;
 	text: string;
 	/** The member whose message it came from; null for a rule a person added in Forge. */
 	author: string | null;

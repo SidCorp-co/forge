@@ -4614,6 +4614,13 @@
       "when": 1845417600000,
       "tag": "0723_a_room_agents_work_order_is_kept_until_its_result_returns",
       "breakpoints": true
+    },
+    {
+      "idx": 724,
+      "version": "7",
+      "when": 1845504000000,
+      "tag": "0724_a_room_keeps_dated_decisions_and_waits_beside_its_rules",
+      "breakpoints": true
     }
   ]
 }

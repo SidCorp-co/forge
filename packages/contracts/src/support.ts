@@ -2067,6 +2067,12 @@ export const SUPPORT_REFUSAL_CODES = [
 	/** A self-audit's `output` names no issue in the project (ISS-1251). */
 	"SELF_AUDIT_OUTPUT_UNKNOWN",
 	"SUPPORT_RULE_AUTHOR",
+	/** A decision or a wait names no recheck, or a rule names one (ISS-1834). */
+	"SUPPORT_NOTE_RECHECK",
+	/** `replaces` names no live entry of this channel's record (ISS-1834). */
+	"SUPPORT_NOTE_UNKNOWN",
+	/** The channel's notebook holds its cap of live decisions and waits (ISS-1834). */
+	"SUPPORT_NOTEBOOK_FULL",
 	"SUPPORT_NOT_REPEATED",
 	"SUPPORT_FEEDBACK_UNKNOWN",
 	"SUPPORT_ROUTE_ROLE",
@@ -2524,6 +2530,9 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SELF_AUDIT_NO_RED_FLAG: 400,
 	SELF_AUDIT_OUTPUT_UNKNOWN: 404,
 	SUPPORT_RULE_AUTHOR: 403,
+	SUPPORT_NOTE_RECHECK: 400,
+	SUPPORT_NOTE_UNKNOWN: 404,
+	SUPPORT_NOTEBOOK_FULL: 409,
 	SUPPORT_NOT_REPEATED: 409,
 	SUPPORT_FEEDBACK_UNKNOWN: 404,
 	SUPPORT_ROUTE_ROLE: 409,

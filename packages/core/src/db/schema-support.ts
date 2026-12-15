@@ -12,7 +12,7 @@ import {
   SUPPORT_PROPOSAL_KINDS,
   SUPPORT_REPORT_THREAD_BY,
 } from '@forge/contracts/support';
-import { CHANNEL_MEMBER_STATES, CHANNEL_ROLES } from '@forge/contracts/support-channel';
+import { CHANNEL_MEMBER_STATES, CHANNEL_NOTE_KINDS, CHANNEL_ROLES } from '@forge/contracts/support-channel';
 import { OPERATIONS_SCOPES, SUPPORT_ROOM_KINDS } from '@forge/contracts/support-operations';
 import { sql } from 'drizzle-orm';
 import {
@@ -457,7 +457,11 @@ export const supportChannelRules = pgTable(
     channelId: uuid('channel_id')
       .notNull()
       .references(() => supportChannels.id, { onDelete: 'cascade' }),
+    /** `rule` (a standing instruction), or the room's notebook: a `decision` or an open `wait` (ISS-1834). */
+    kind: text('kind', { enum: CHANNEL_NOTE_KINDS }).notNull().default('rule'),
     text: text('text').notNull(),
+    /** When a decision or a wait is to be read again; null for a rule. */
+    recheck: text('recheck'),
     author: text('author'),
     messageId: text('message_id'),
     thread: text('thread'),
@@ -468,7 +472,11 @@ export const supportChannelRules = pgTable(
   (t) => ({
     messageUq: uniqueIndex('support_channel_rules_message_uq')
       .on(t.channelId, t.messageId)
-      .where(sql`removed_at IS NULL AND message_id IS NOT NULL`),
+      .where(sql`removed_at IS NULL AND message_id IS NOT NULL AND kind = 'rule'`),
+    kindChk: check(
+      'support_channel_rules_kind_chk',
+      sql`${t.kind} IN ('rule', 'decision', 'wait') AND (${t.kind} = 'rule' OR (${t.recheck} IS NOT NULL AND ${t.messageId} IS NOT NULL))`,
+    ),
     sourceChk: check(
       'support_channel_rules_source_chk',
       sql`(${t.messageId} IS NULL) = (${t.author} IS NULL) AND (${t.messageId} IS NULL) = (${t.thread} IS NULL)`,

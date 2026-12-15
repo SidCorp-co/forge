@@ -339,6 +339,12 @@ export async function setAddress(
   return row ?? null;
 }
 
+/** The entries of a channel's record that are standing rules, oldest first. */
+export const isRule = (r: RuleRow): boolean => r.kind === 'rule';
+
+/** The short mark an entry is shown with and a later entry names to replace it. */
+export const markOf = (id: string): string => id.slice(0, 8);
+
 export async function rulesOf(channelId: string): Promise<RuleRow[]> {
   return db
     .select()
@@ -362,7 +368,7 @@ export async function addRule(values: typeof supportChannelRules.$inferInsert): 
     .values(values)
     .onConflictDoUpdate({
       target: [supportChannelRules.channelId, supportChannelRules.messageId],
-      targetWhere: sql`removed_at IS NULL AND message_id IS NOT NULL`,
+      targetWhere: sql`removed_at IS NULL AND message_id IS NOT NULL AND kind = 'rule'`,
       set: { text: values.text },
     })
     .returning();
@@ -524,4 +530,35 @@ export async function announcedSince(roomIds: readonly string[], since: Date): P
     )
     .limit(1);
   return Boolean(row);
+}
+
+/** How many live decisions and waits the channel's notebook holds. */
+export async function liveNoteCount(channelId: string): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(supportChannelRules)
+    .where(
+      and(
+        eq(supportChannelRules.channelId, channelId),
+        isNull(supportChannelRules.removedAt),
+        sql`${supportChannelRules.kind} <> 'rule'`,
+      ),
+    );
+  return row?.n ?? 0;
+}
+
+/** The live entry of the channel whose mark (the first 8 characters of its id) is this, or null. */
+export async function entryByMark(channelId: string, mark: string): Promise<RuleRow | null> {
+  const [row] = await db
+    .select()
+    .from(supportChannelRules)
+    .where(
+      and(
+        eq(supportChannelRules.channelId, channelId),
+        isNull(supportChannelRules.removedAt),
+        sql`left(${supportChannelRules.id}::text, 8) = ${mark}`,
+      ),
+    )
+    .limit(1);
+  return row ?? null;
 }

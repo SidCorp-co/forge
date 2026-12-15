@@ -20,6 +20,7 @@ import type {
   SupportAnswerQuestionRequest,
   SupportForgeActRequest,
   SupportReleaseDecisionRequest,
+  SupportRuleRequest,
 } from '@forge/contracts/support-channel';
 import { OPERATIONS_ACTIONS } from '@forge/contracts/support-operations';
 import type { SupportAuditRequest } from '@forge/contracts/support-reply-audit';
@@ -151,7 +152,7 @@ export type SupportActInput =
       message: string;
       thread?: string | undefined;
     }
-  | { action: 'rule'; thread: string; message: string; text: string }
+  | ({ action: 'rule' } & SupportRuleRequest)
   | {
       action: 'common_issue';
       threads: string[];

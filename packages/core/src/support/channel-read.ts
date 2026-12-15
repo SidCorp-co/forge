@@ -25,6 +25,8 @@ import {
   channelIsBound,
   channelOf,
   commonIssuesOf,
+  isRule,
+  markOf,
   type MemberRow,
   membersOf,
   roomsOfChannel,
@@ -65,7 +67,7 @@ export async function channelsOf(viewer: string, projectId: string): Promise<Cha
       rid,
       name: await nameOf(projectId, rid),
       members: members.length,
-      rules: rules.length,
+      rules: rules.filter(isRule).length,
       commonIssues: issues.length,
       // who answers the room, the page's own read, so a row says it too (ISS-1184)
       agent: await channelAgentOf(projectId, rid, channel),
@@ -92,7 +94,7 @@ export async function channelViewOf(
     name: await nameOf(projectId, rid),
     agent: await channelAgentOf(projectId, rid, channel),
     members: record.memberRows.length,
-    rules: record.ruleRows.length,
+    rules: record.ruleRows.filter((r) => r.kind === 'rule').length,
     commonIssues: record.commonIssueRows.length,
     ...record,
   };
@@ -130,6 +132,8 @@ async function recordOf(projectId: string, channel: ChannelRow): Promise<Record_
   }));
   const ruleRows: ChannelRuleView[] = rules.map((r) => ({
     id: r.id,
+    kind: r.kind,
+    recheck: r.recheck,
     text: r.text,
     author: r.author,
     message: r.messageId,
@@ -179,8 +183,9 @@ export function channelBlock(record: SessionRecord, group?: string): string {
         )
         .join('\n')
     : '- none recorded yet: infer each writer with support.member';
-  const rules = record.ruleRows.length
-    ? record.ruleRows
+  const ruleRows = record.ruleRows.filter((r) => r.kind === 'rule');
+  const rules = ruleRows.length
+    ? ruleRows
         .map((r) =>
           markUntrusted(r.text, {
             source: r.author ? `channel rule by @${r.author}` : 'channel rule',
@@ -188,6 +193,12 @@ export function channelBlock(record: SessionRecord, group?: string): string {
         )
         .join('\n')
     : '- none';
+  const note = (r: ChannelRuleView) =>
+    `- [${markOf(r.id)}] ${r.kind} of ${r.createdAt.slice(0, 10)}${r.message ? `, from message ${r.message}${r.author ? ` by @${r.author}` : ''}` : ', written on the channel page'}, recheck: ${r.recheck ?? 'when asked'}\n  ${markUntrusted(r.text, { source: `channel ${r.kind}${r.author ? ` by @${r.author}` : ''}` })}`;
+  const notes = (kind: 'decision' | 'wait') => {
+    const held = record.ruleRows.filter((r) => r.kind === kind);
+    return held.length ? held.map(note).join('\n') : '- none';
+  };
   const issues = record.commonIssueRows.length
     ? record.commonIssueRows
         .map(
@@ -206,6 +217,8 @@ export function channelBlock(record: SessionRecord, group?: string): string {
       : 'This channel, as Forge records it (every bot of this group reads the same record):',
     `Members:\n${members}`,
     `Channel rules:\n${rules}`,
+    `Decisions already made in this group (what its decider decided; follow them, never ask them again, and say so where a recheck condition has come true: support.rule { entry: decision, replaces: <mark> }):\n${notes('decision')}`,
+    `Open waits (who owes what; settle one with support.rule { entry: wait, replaces: <mark> } when it is answered):\n${notes('wait')}`,
     `Common issues:\n${issues}`,
     `Routes, never mixed:\n${record.routes.map(route).join('\n')}`,
     ...(deciders ? [deciders] : []),

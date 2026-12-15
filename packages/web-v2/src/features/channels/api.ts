@@ -18,6 +18,11 @@ export const channelsApi = {
       method: "POST",
       body: JSON.stringify({ text }),
     }),
+  /** A person removes an entry of the record: a rule, or a decision or wait of its notebook (ISS-1834). */
+  removeRule: (projectId: string, rid: string, ruleId: string) =>
+    apiClient<unknown>(`/projects/${projectId}/support/channels/${encodeURIComponent(rid)}/rules/${encodeURIComponent(ruleId)}`, {
+      method: "DELETE",
+    }),
   /** A common issue a person adds on the channel's page (ISS-1184): a question and its one answer. */
   addCommonIssue: (projectId: string, rid: string, write: ChannelCommonIssueWrite) =>
     apiClient<{ commonIssue: { id: string; question: string; answer: string } }>(

@@ -26,7 +26,10 @@ const webmail: ChannelView = {
     { username: "thanhnh", roles: ["technical", "product"], state: "confirmed", askFor: "node changes, deploys", confirmedBy: "Owner", address: null, updatedAt: "2026-10-29T08:00:00Z" },
     { username: "tramnnh", roles: ["user"], state: "inferred", askFor: null, address: null, confirmedBy: null, updatedAt: "2026-10-29T08:00:00Z" },
   ],
-  ruleRows: [{ id: "r1", text: "Answer users in plain Vietnamese.", author: "chuongld", message: "m1", thread: "t1", createdAt: "2026-10-29T08:00:00Z" }],
+  ruleRows: [
+    { id: "r1", kind: "rule", recheck: null, text: "Answer users in plain Vietnamese.", author: "chuongld", message: "m1", thread: "t1", createdAt: "2026-10-29T08:00:00Z" },
+    { id: "r2", kind: "decision", recheck: "after the 20/12 release", text: "The BA approved the export layout.", author: "tuyendtb", message: "m2", thread: "t1", createdAt: "2026-12-15T08:00:00Z" },
+  ],
   commonIssueRows: [{ id: "c1", question: "How do I reset my password?", answer: "Settings, then Password.", threads: 3, feedbackKey: "FB-12", updatedAt: "2026-10-29T08:00:00Z" }],
   routes: [
     { route: "forge", members: [] },
@@ -106,6 +109,25 @@ describe("who answers a channel, and an empty record (ISS-1180)", () => {
     const post = calls.find((c) => c.method === "POST");
     expect(post?.path).toBe(`/projects/p1/support/channels/${communicate.rid}/rules`);
     expect(post?.body).toEqual({ text: "Answer in Vietnamese." });
+  });
+
+  // ISS-1834: the owner and the decider read the room agent's decisions and waits with their date and
+  // recheck, and remove one the agent got wrong
+  it("lists the notebook's decisions and waits apart from the rules and removes one", async () => {
+    const calls = fakeCore((c) => {
+      if (c.method === "GET") return { body: { channel: webmail } };
+      if (c.method === "DELETE") return { body: { removed: true } };
+      return undefined;
+    });
+    renderWithQuery(<ChannelScreen projectId="p1" slug="forge" rid={webmail.rid} />);
+    const section = await screen.findByRole("region", { name: "Notebook" });
+    expect(within(section).getByText("Decision")).toBeTruthy();
+    expect(within(section).getByText("2026-12-15")).toBeTruthy();
+    expect(within(section).getByText("after the 20/12 release")).toBeTruthy();
+    expect(within(await screen.findByRole("region", { name: "Rules" })).queryByText("Decision")).toBeNull();
+    fireEvent.click(within(section).getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
+    expect(calls.find((c) => c.method === "DELETE")?.path).toBe(`/projects/p1/support/channels/${webmail.rid}/rules/r2`);
   });
 
   // forge-dev, 2026-11-09: Common issues read "Not recorded" with no act beside it, because no

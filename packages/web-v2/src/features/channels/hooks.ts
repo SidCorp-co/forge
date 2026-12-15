@@ -31,6 +31,15 @@ export function useAddRule(projectId: string, rid: string) {
   });
 }
 
+/** A person removes an entry of the record, a notebook decision or wait among them (ISS-1834). */
+export function useRemoveRule(projectId: string, rid: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ruleId: string) => channelsApi.removeRule(projectId, rid, ruleId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: [KEY, projectId] }),
+  });
+}
+
 /** A common issue a person adds to the channel's record (ISS-1184). */
 export function useAddCommonIssue(projectId: string, rid: string) {
   const qc = useQueryClient();

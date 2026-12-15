@@ -140,7 +140,7 @@ const SHAPES = {
   command: '{ thread, host, command }',
   read: '{ name, args?, thread?, check? }',
   member: '{ member, roles, askFor?, address?, message }',
-  rule: '{ thread, message, text }',
+  rule: '{ thread, message, text, entry?, recheck?, replaces? }',
   commonIssue: '{ threads, question, answer, feedback? }',
   route: '{ thread, to: technical | product, member?, text }',
   announce: '{ text }',

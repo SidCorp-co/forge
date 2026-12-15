@@ -56,6 +56,7 @@ import {
   supportReleaseDecisionRequestSchema,
   supportRouteFieldsSchema,
   supportRouteRequestSchema,
+  supportRuleFieldsSchema,
   supportRuleRequestSchema,
 } from '@forge/contracts/support-channel';
 import { supportEditRequestSchema } from '@forge/contracts/support-edit';
@@ -240,7 +241,7 @@ const inputSchema = z.strictObject({
   ...supportLinkRequestSchema.partial().shape,
   // the channel acts' narrower `text` comes first, so the reply's wider one is the one shown
   ...supportMemberRequestSchema.partial().shape,
-  ...supportRuleRequestSchema.partial().shape,
+  ...supportRuleFieldsSchema.partial().shape,
   ...supportCommonIssueRequestSchema.partial().shape,
   ...supportRouteFieldsSchema.partial().shape,
   ...supportAskOwnerRequestSchema.partial().shape,
