@@ -103,6 +103,10 @@ const value = z.string().max(VARIABLE_VALUE_MAX);
 /** null: every environment; a name: the one environment the project document declares under it. */
 const environment = z.string().regex(/^[a-z][a-z0-9-]{0,62}$/).nullable();
 
+/** The issue a direct write is for (key or uuid): kept on the history row and noted on that issue (ISS-1831). */
+const variableWriteIssue = z.string().trim().min(1).max(200);
+const issueRef = variableWriteIssue.optional();
+
 /** `POST /api/projects/:id/variables`. */
 export const createVariableRequestSchema = z.strictObject({
 	key,
@@ -110,6 +114,7 @@ export const createVariableRequestSchema = z.strictObject({
 	environment,
 	type: z.enum(VARIABLE_TYPES),
 	protected: z.boolean(),
+	issue: issueRef,
 });
 export type CreateVariableRequest = z.infer<typeof createVariableRequestSchema>;
 
@@ -119,6 +124,7 @@ export const updateVariableRequestSchema = z.strictObject({
 	value: value.optional(),
 	type: z.enum(VARIABLE_TYPES).optional(),
 	protected: z.boolean().optional(),
+	issue: issueRef,
 });
 export type UpdateVariableRequest = z.infer<typeof updateVariableRequestSchema>;
 

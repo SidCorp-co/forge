@@ -9,11 +9,10 @@ import type {
   VariableProposalView,
   VariableType,
 } from '@forge/contracts/variables';
-import { and, eq } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
-import { issues } from '../db/schema.js';
 import { encryptSecret, fingerprintSecret } from '../integrations/index.js';
 import { requireDeclaredOn } from '../permissions/index.js';
+import { issueOf } from './variables-issue.js';
 import { type DeclaredEnvironment, proposedProtection, writeRefusals } from './variables-rules.js';
 import {
   type Caller,
@@ -60,33 +59,6 @@ function proposalView(p: ProposalRow): VariableProposalView {
     createdAt: p.createdAt.toISOString(),
     decidedAt: p.decidedAt?.toISOString() ?? null,
   };
-}
-
-/** The issue a proposal names on this project, by uuid or by its key (`ISS-12`). */
-async function issueOf(projectId: string, ref: string): Promise<string> {
-  const seq = /^[A-Za-z][A-Za-z0-9]*-([1-9][0-9]*)$/.exec(ref)?.[1];
-  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ref);
-  const [row] =
-    seq || uuid
-      ? await db
-          .select({ id: issues.id })
-          .from(issues)
-          .where(
-            and(
-              eq(issues.projectId, projectId),
-              seq ? eq(issues.issSeq, Number(seq)) : eq(issues.id, ref),
-            ),
-          )
-          .limit(1)
-      : [];
-  if (!row) {
-    throw refuse(
-      'VARIABLE_PROPOSAL_ISSUE_UNKNOWN',
-      `this project holds no issue ${ref}; a proposal names the issue that needs the change, by its key or uuid.`,
-      '/issue',
-    );
-  }
-  return row.id;
 }
 
 /** `POST /api/projects/:id/variables/proposals`: a change an issue needs, held until decided (BC-6). */

@@ -35,6 +35,7 @@ import {
 import { readGateProfile } from './gates.js';
 import { environmentsOf } from './release-path.js';
 import { readProjectConfig } from './service.js';
+import { issueOf, noteOnIssue } from './variables-issue.js';
 import { type DeclaredEnvironment, writeRefusals } from './variables-rules.js';
 import {
   deleteVariable,
@@ -112,6 +113,13 @@ export async function requireWriter(
           target.environment === MASTER_DIRECT_ENV_WRITE.name)
       )
         return;
+      if (target.environment !== null && tier === undefined) {
+        throw refuse(
+          'VARIABLE_ENVIRONMENT_UNKNOWN',
+          `${act} names environment \`${target.environment}\`, which this project does not declare (it declares ${(await declaredEnvironments(projectId)).map((e) => `\`${e.name}\``).join(', ') || 'none'}): there is no such environment to write or propose on; name one it declares.`,
+          '/environment',
+        );
+      }
       throw refuse(
         'VARIABLE_AGENT_PROPOSES',
         `${act} on ${target.environment === null ? 'the every-environment scope' : `environment \`${target.environment}\` (${tier ? `tier ${tier}` : 'not declared'})`} is not the project master's to write directly: a master writes a variable itself only scoped to one environment of this project whose tier is ${MASTER_DIRECT_ENV_WRITE.tier} or that is named \`${MASTER_DIRECT_ENV_WRITE.name}\`. Propose it on the issue that needs it with POST /api/projects/${projectId}/variables/proposals; it takes effect when a holder of ${ENV_MANAGE} approves it.`,
@@ -227,7 +235,7 @@ export async function readVariables(projectId: string, userId: string) {
     environments: await declaredEnvironments(projectId),
     canManage: holds(caller.access, ENV_MANAGE) && caller.agency === 'human',
     proposalsWaiting: proposals.filter((p) => p.status === 'proposed').length,
-    says: `a secret or file value is never listed: a person holding ${ENV_MANAGE} reveals one with POST /api/projects/${projectId}/variables/<variable>/reveal, and a run reads the variables of the environment it targets at ${RUN_DOOR}. An agent proposes a change at POST /api/projects/${projectId}/variables/proposals. An environment on a forge-ops compose target gets its variables in that target's env file, server-side, from POST /api/projects/${projectId}/environments/<environment>/variables/sync or a deploy through POST /api/projects/${projectId}/environments/<environment>/forge-ops/deploy: never copy a value by hand.`,
+    says: `a secret or file value is never listed: a person holding ${ENV_MANAGE} reveals one with POST /api/projects/${projectId}/variables/<variable>/reveal, and a run reads the variables of the environment it targets at ${RUN_DOOR}. The project's own master writes the variables of its dev environment (tier dev, or named dev) directly with POST /api/projects/${projectId}/variables { key, value, environment, type, protected, issue: <the issue that needs it> } (PUT and DELETE take issue too), and the write is noted on that issue by core; any other agent, or a master on another environment, proposes a change at POST /api/projects/${projectId}/variables/proposals. An environment on a forge-ops compose target gets its variables in that target's env file, server-side, from POST /api/projects/${projectId}/environments/<environment>/variables/sync or a deploy through POST /api/projects/${projectId}/environments/<environment>/forge-ops/deploy: never copy a value by hand.`,
   };
 }
 
@@ -300,7 +308,9 @@ export async function createVariable(
   const caller = await callerOf(projectId, userId);
   await requireWriter(caller, 'adding a variable', { environment: req.environment });
   requireVault();
-  throwAll(writeRefusals(req, await declaredEnvironments(projectId)));
+  const { issue: issueRef, ...input } = req;
+  throwAll(writeRefusals(input, await declaredEnvironments(projectId)));
+  const issueId = issueRef === undefined ? null : await issueOf(projectId, issueRef);
   try {
     const row = await db.transaction(async (tx) => {
       if (await variableAt(tx, projectId, req.key, req.environment)) {
@@ -310,7 +320,13 @@ export async function createVariable(
           '/key',
         );
       }
-      return setIn(tx, projectId, caller, req, { create: 'created', update: 'updated' });
+      const written = await setIn(tx, projectId, caller, input, {
+        create: 'created',
+        update: 'updated',
+        ...(issueId ? { detail: { issue: issueId } } : {}),
+      });
+      await noteOnIssue(tx, caller, issueId, 'added', written, written.fingerprint);
+      return written;
     });
     return view(row, null);
   } catch (err) {
@@ -357,6 +373,7 @@ export async function changeVariable(
   await requireWriter(caller, 'changing a variable', await targetOf(projectId, id));
   requireVault();
   const environments = await declaredEnvironments(projectId);
+  const issueId = req.issue === undefined ? null : await issueOf(projectId, req.issue);
   const row = await db.transaction(async (tx) => {
     const held = await heldOrRefuse(tx, projectId, id);
     staleOrNot(held, req.baseVersion);
@@ -398,9 +415,10 @@ export async function changeVariable(
         variableId: updated.id,
         oldFingerprint: held.fingerprint,
         newFingerprint: fingerprint,
-        detail: { changed, type, protected: isProtected },
+        detail: { changed, type, protected: isProtected, ...(issueId ? { issue: issueId } : {}) },
       }),
     ]);
+    await noteOnIssue(tx, caller, issueId, 'changed', updated, fingerprint);
     return updated;
   });
   return view(row, null);
@@ -412,16 +430,23 @@ export async function removeVariable(
   userId: string,
   id: string,
   baseVersion: number,
+  issue?: string,
 ) {
   const caller = await callerOf(projectId, userId);
   await requireWriter(caller, 'deleting a variable', await targetOf(projectId, id));
+  const issueId = issue === undefined ? null : await issueOf(projectId, issue);
   await db.transaction(async (tx) => {
     const held = await heldOrRefuse(tx, projectId, id);
     staleOrNot(held, baseVersion);
     await deleteVariable(tx, held);
     await insertEvents(tx, [
-      eventOf(caller, held, 'deleted', { variableId: held.id, oldFingerprint: held.fingerprint }),
+      eventOf(caller, held, 'deleted', {
+        variableId: held.id,
+        oldFingerprint: held.fingerprint,
+        ...(issueId ? { detail: { issue: issueId } } : {}),
+      }),
     ]);
+    await noteOnIssue(tx, caller, issueId, 'deleted', held, held.fingerprint);
   });
   return { deleted: id };
 }

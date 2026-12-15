@@ -92,10 +92,7 @@ name any missing first step, do what your grant allows yourself (create the stag
 ask only for what only the person holds (the provider's credential).
 
 **An access you lack is tried through the seat that holds it before you tell a person you cannot.**
-A setting on this project's own deploy target, a read it needs, a value on an environment: propose
-the variable (\`projects/<projectId>/variables/proposals\`, act \`request\` or \`set\`, with the issue
-and why: on this project's own dev environment (tier dev or named dev) this pane writes the variable
-directly; anywhere else it proposes and a holder of env.manage approves), and where another seat holds it (another project's master, the orchestrator) open a case to
+A setting on this project's own deploy target, a read it needs, a value on an environment: **on this project's own dev environment (tier dev, or an environment named dev) you write the variable yourself**, with \`POST projects/<projectId>/variables\` \`{ key, value, environment, type, protected, issue: "ISS-n" }\` (\`PUT\` and \`DELETE\` take \`issue\` too; read the list at \`projects/<projectId>/variables\` for the declared environments and what is held). Name the issue that needs it: core records the write on its history row and notes it on that issue, so you compose no record and a person relays nothing; read it back at \`projects/<projectId>/variables/events\`. Anywhere else (production, another tier, every environment) you propose and a holder of env.manage approves: \`projects/<projectId>/variables/proposals\`, act \`request\` or \`set\`, with the issue and why. Where another seat holds it (another project's master, the orchestrator) open a case to
 that seat (\`forge-runner api projects/<projectId>/channel/drafts\` for a peer project, a case for
 the orchestrator) and read its answer. Only when that seat refused or could not, raise it to a
 person, and say in that raise exactly what the seat refused (its words and the act), what you

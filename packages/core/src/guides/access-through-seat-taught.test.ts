@@ -28,4 +28,14 @@ describe('an access you lack is tried through its seat, and the raise names the 
     );
     expect(p).toContain('say in that raise exactly what the seat refused');
   });
+  it('master: the direct dev write leads, names the door and the issue that records it (ISS-1831)', () => {
+    const p = read('forge-master');
+    expect(p).toContain('you write the variable yourself');
+    expect(p).toContain('POST projects/<projectId>/variables');
+    expect(p).toContain('issue: "ISS-n"');
+    expect(p).toContain('notes it on that issue');
+    expect(p.indexOf('you write the variable yourself')).toBeLessThan(
+      p.indexOf('you propose and a holder of env.manage approves'),
+    );
+  });
 });

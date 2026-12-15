@@ -78,7 +78,7 @@ variableRoutes.post(
   WRITER,
   strictBody(
     createVariableRequestSchema,
-    '{ key, value, environment: <declared environment> | null, type: plain | secret | file, protected } adds a variable (REQ-80 BC-2)',
+    '{ key, value, environment: <declared environment> | null, type: plain | secret | file, protected, issue? } adds a variable (REQ-80 BC-2)',
   ),
   async (c) =>
     c.json(
@@ -144,13 +144,24 @@ variableRoutes.delete(
   WRITER,
   zValidator(
     'query',
-    z.strictObject({ baseVersion: z.coerce.number().int().min(1) }),
-    invalid('the only query is baseVersion, the version of the variable read before deleting it'),
+    z.strictObject({
+      baseVersion: z.coerce.number().int().min(1),
+      issue: z.string().trim().min(1).max(200).optional(),
+    }),
+    invalid(
+      'the query is baseVersion, the version of the variable read before deleting it, and optionally issue, the issue that needs the delete',
+    ),
   ),
   async (c) => {
     const { id, variable } = c.req.valid('param');
     return c.json(
-      await removeVariable(id, c.get('userId'), variable, c.req.valid('query').baseVersion),
+      await removeVariable(
+        id,
+        c.get('userId'),
+        variable,
+        c.req.valid('query').baseVersion,
+        c.req.valid('query').issue,
+      ),
     );
   },
 );

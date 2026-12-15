@@ -127,24 +127,24 @@ beforeEach(async () => {
   });
 });
 
-describe("the project's master writes its own dev environment directly (ISS-1831, REQ-129 BC-1)", () => {
-  /** A project's own agent account (a member, so it holds project.write) under a box's workspace credential. */
-  async function masterOf(projectId: string, role: 'member' | 'viewer' = 'member') {
-    const agent = await createTestUser({ kind: 'agent' });
-    await addProjectMember(projectId, agent.id, role);
-    const token = (
-      await mintPat({
-        userId: agent.id,
-        name: workspaceTokenNameFor(world.box, projectId),
-        scopes: ['read', 'write'],
-        permissions: ['*'],
-        projectIds: [projectId],
-        deviceId: world.box,
-      })
-    ).plaintext;
-    return { id: agent.id, token };
-  }
+/** A project's own agent account (a member, so it holds project.write) under a box's workspace credential. */
+async function masterOf(projectId: string, role: 'member' | 'viewer' = 'member') {
+  const agent = await createTestUser({ kind: 'agent' });
+  await addProjectMember(projectId, agent.id, role);
+  const token = (
+    await mintPat({
+      userId: agent.id,
+      name: workspaceTokenNameFor(world.box, projectId),
+      scopes: ['read', 'write'],
+      permissions: ['*'],
+      projectIds: [projectId],
+      deviceId: world.box,
+    })
+  ).plaintext;
+  return { id: agent.id, token };
+}
 
+describe("the project's master writes its own dev environment directly (ISS-1831, REQ-129 BC-1)", () => {
   it('adds, changes and deletes a dev-scoped variable through the one door, audited as an agent', async () => {
     const master = await masterOf(world.projectId);
     const created = await ok<{ id: string; version: number }>(
@@ -249,5 +249,77 @@ describe("the project's master writes its own dev environment directly (ISS-1831
     expect(res.status).toBe(403);
     expect(JSON.stringify(res.body)).toContain('project.write');
     expect((await ok<Listed>(api(world.owner, 'GET', base()))).variables).toHaveLength(0);
+  });
+});
+
+describe('a direct write names its issue, and an undeclared environment is unknown (ISS-1831)', () => {
+  it('records a direct write on the issue it names: the history row and a note on the issue, no value in either', async () => {
+    const master = await masterOf(world.projectId);
+    const issue = await createTestIssue(world.projectId, world.ownerId, 41, {
+      status: 'in_progress',
+      createdAt: new Date(),
+    });
+    const created = await ok<{ id: string; version: number }>(
+      add(master.token, {
+        key: 'DEV_TOKEN',
+        value: 'dev-secret-value-41',
+        environment: 'dev',
+        issue: 'ISS-41',
+      }),
+    );
+    await ok(
+      api(master.token, 'PUT', `${base()}/${created.id}`, {
+        baseVersion: created.version,
+        value: 'dev-secret-value-42',
+        issue: 'ISS-41',
+      }),
+    );
+    const { events } = await ok<{ events: { act: string; detail: { issue?: string } }[] }>(
+      api(world.owner, 'GET', `${base()}/events`),
+    );
+    expect(
+      events
+        .filter((e) => e.detail.issue === issue.id)
+        .map((e) => e.act)
+        .sort(),
+    ).toEqual(['created', 'updated']);
+    const thread = JSON.stringify(
+      await ok(api(world.owner, 'GET', `/api/issues/${issue.id}/comments`)),
+    );
+    expect(thread).toContain('Variable DEV_TOKEN added on environment dev');
+    expect(thread).toContain('Variable DEV_TOKEN changed on environment dev');
+    expect(thread).not.toContain('dev-secret-value');
+  });
+
+  it('refuses an issue the project does not hold by name, writing nothing', async () => {
+    const master = await masterOf(world.projectId);
+    const res = await add(master.token, {
+      key: 'DEV_TOKEN',
+      value: 'dev-secret-value-9',
+      environment: 'dev',
+      issue: 'ISS-9999',
+    });
+    expect(codeOf(res.body)).toBe('VARIABLE_PROPOSAL_ISSUE_UNKNOWN');
+    expect((await ok<Listed>(api(world.owner, 'GET', base()))).variables).toHaveLength(0);
+  });
+
+  it('says an undeclared environment is not declared, rather than advising a proposal', async () => {
+    const master = await masterOf(world.projectId);
+    const res = await add(master.token, {
+      key: 'NOPE',
+      value: 'nope-value-1',
+      environment: 'prod',
+    });
+    expect(codeOf(res.body)).toBe('VARIABLE_ENVIRONMENT_UNKNOWN');
+    expect(JSON.stringify(res.body)).toContain('there is no such environment');
+  });
+
+  it('tells the master on the list read that it writes its dev environment directly', async () => {
+    const master = await masterOf(world.projectId);
+    const listed = await ok<{ says: string }>(api(master.token, 'GET', base()));
+    expect(listed.says).toContain(
+      "project's own master writes the variables of its dev environment",
+    );
+    expect(listed.says).toContain('issue');
   });
 });
