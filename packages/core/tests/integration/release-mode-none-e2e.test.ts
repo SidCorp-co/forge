@@ -80,8 +80,8 @@ describe('a landing is recorded as the release of a project with no production e
     expect(list.landings).toEqual([]);
     // catalog-api run 9ed968de, 2026-10-26: a recorded landing is a release like any other
     expect(res.body.version).toBe('0.1.0');
-    // a landing on release/stg is not production: it reads landed there (owner, 2026-10-26)
-    expect(list.releases).toMatchObject([{ version: '0.1.0', state: 'landed', landedOn: BRANCH }]);
+    // a project with no approval and no production branch: the landing is the delivery, so it reads shipped (ISS-1835)
+    expect(list.releases).toMatchObject([{ version: '0.1.0', state: 'shipped', landedOn: null }]);
 
     const detail = await ok(api(token, 'GET', `/api/issues/${issue}`));
     expect(detail.landedIn).toEqual({ branch: BRANCH, commit: F4, at: expect.any(String) });
@@ -282,7 +282,7 @@ describe("a landing is recorded on its agent's word", () => {
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     expect(res.body).toMatchObject({ version: '3.0.0', verification: 'landed', closed: [issue] });
     const list = await ok(api(token, 'GET', `/api/projects/${projectId}/releases`));
-    expect(list.releases).toMatchObject([{ version: '3.0.0', state: 'landed' }]);
+    expect(list.releases).toMatchObject([{ version: '3.0.0', state: 'shipped' }]);
   });
 
   it('refuses a misshapen version on a landing by name', async () => {
@@ -353,7 +353,7 @@ describe('a landing recorded before Forge versioned recorded landings', () => {
     expect(res.body.version).toBe('0.1.0');
 
     const list = await ok(api(token, 'GET', `/api/projects/${projectId}/releases`));
-    expect(list.releases).toMatchObject([{ version: '0.1.0', state: 'landed' }]);
+    expect(list.releases).toMatchObject([{ version: '0.1.0', state: 'shipped' }]);
     expect(list.landings).toEqual([
       {
         runId: incomplete,

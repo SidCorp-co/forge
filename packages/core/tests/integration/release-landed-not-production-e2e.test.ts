@@ -113,21 +113,21 @@ describe('a landing on a project that asks no release approval', () => {
     await seedLandedWorld({ verdictsRequired: false, approvalRequired: false });
   });
 
-  it('reads landed, its landing the delivery, and owes nobody anything', async () => {
+  it('reads shipped, its landing the delivery, and owes nobody anything', async () => {
     await landed();
     const body = await list();
     const [release] = body.releases as Listed[];
 
     expect(release).toMatchObject({
-      state: 'landed',
-      landedOn: BRANCH,
+      state: 'shipped',
+      landedOn: null,
       attentionGroup: 'done',
       waitingOn: {
         kind: 'none',
-        rule: `landed on ${BRANCH}, its delivery: no production and no approval asked`,
+        rule: 'the release has ended',
       },
     });
-    expect((body.production as { serving: unknown }).serving).toBeNull();
+    expect((body.production as { serving: unknown }).serving).toBe('0.1.0');
   });
 
   // adminhub-fe ISS-50 (runs 8337a338, 8ab74c9f): the record read "owe no verdict" over 3 passes at its commit
