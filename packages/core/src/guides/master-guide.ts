@@ -94,8 +94,8 @@ ask only for what only the person holds (the provider's credential).
 **An access you lack is tried through the seat that holds it before you tell a person you cannot.**
 A setting on this project's own deploy target, a read it needs, a value on an environment: propose
 the variable (\`projects/<projectId>/variables/proposals\`, act \`request\` or \`set\`, with the issue
-and why: this pane proposes and a holder of env.manage approves, it does not write the value
-itself), and where another seat holds it (another project's master, the orchestrator) open a case to
+and why: on this project's own dev environment (tier dev or named dev) this pane writes the variable
+directly; anywhere else it proposes and a holder of env.manage approves), and where another seat holds it (another project's master, the orchestrator) open a case to
 that seat (\`forge-runner api projects/<projectId>/channel/drafts\` for a peer project, a case for
 the orchestrator) and read its answer. Only when that seat refused or could not, raise it to a
 person, and say in that raise exactly what the seat refused (its words and the act), what you

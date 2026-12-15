@@ -63533,7 +63533,7 @@
             "permission": "project.write"
           },
           "rule": "project-config/variables-service.ts:requireWriter",
-          "why": "env.manage, or the project's own master on an environment of the dev tier (REQ-129 BC-1); the service refuses every other write by name"
+          "why": "env.manage, or the project's own master on an environment of the dev tier or named dev (REQ-129 BC-1); the service refuses every other write by name"
         },
         "x-forge-validated": [
           "json",
@@ -63881,7 +63881,7 @@
             "permission": "project.write"
           },
           "rule": "project-config/variables-service.ts:requireWriter",
-          "why": "env.manage, or the project's own master on an environment of the dev tier (REQ-129 BC-1); the service refuses every other write by name"
+          "why": "env.manage, or the project's own master on an environment of the dev tier or named dev (REQ-129 BC-1); the service refuses every other write by name"
         },
         "x-forge-query-closed": true,
         "x-forge-validated": [
@@ -63971,7 +63971,7 @@
             "permission": "project.write"
           },
           "rule": "project-config/variables-service.ts:requireWriter",
-          "why": "env.manage, or the project's own master on an environment of the dev tier (REQ-129 BC-1); the service refuses every other write by name"
+          "why": "env.manage, or the project's own master on an environment of the dev tier or named dev (REQ-129 BC-1); the service refuses every other write by name"
         },
         "x-forge-validated": [
           "json",

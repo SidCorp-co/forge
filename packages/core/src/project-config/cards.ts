@@ -69,7 +69,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
       },
     ],
     practice: [
-      'An agent never writes a variable itself: this proposal is its one way.',
+      'An agent proposes; only the project master writes directly, on its own dev environment (tier dev or named dev), and every other environment, the every-environment scope and any other project stay proposals.',
       'A credential you need and hold no value for is requested, not guessed: act `request` with the key, environment and why, and no value; a person holding env.manage grants it by giving the value, and your run reads it after (VARIABLE_KEY_UNKNOWN names this).',
       'A set left without `protected` keeps the variable’s own; no proposal turns protection off (VARIABLE_PROPOSAL_UNPROTECTS).',
     ],
@@ -98,7 +98,9 @@ export const PROJECT_CONFIG_REST_CARDS = {
         do: 'create it with its key, type, environment and value',
       },
     ],
-    practice: ['An agent proposes instead (…/variables/proposals).'],
+    practice: [
+      'An agent proposes instead (…/variables/proposals), except the project master on its own dev environment (tier dev or named dev).',
+    ],
     example: {
       environment: 'staging',
       key: 'ORDER_CACHE_TTL',
@@ -108,7 +110,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
     },
     // forge, 2026-10-17..11-16: 4 of 5 creates refused, 3 forbidden to agent credentials
     redFlag:
-      'An agent writing a variable directly: it is refused VARIABLE_AGENT_PROPOSES and proposes instead.',
+      'An agent writing a variable directly outside the project master’s own dev environment: it is refused VARIABLE_AGENT_PROPOSES and proposes instead.',
     family: 'setup',
     audience: ['person'],
     scenarios: ['agent credentials creating variables: VARIABLE_AGENT_PROPOSES'],
@@ -125,7 +127,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
     example: { baseVersion: 2, value: '600' },
     // forge: both writes in the window were the steward's, forbidden
     redFlag:
-      'An agent writing a variable directly: it is refused VARIABLE_AGENT_PROPOSES and proposes instead.',
+      'An agent writing a variable directly outside the project master’s own dev environment: it is refused VARIABLE_AGENT_PROPOSES and proposes instead.',
     family: 'setup',
     audience: ['person'],
     scenarios: ['the steward writing a variable’s value, forbidden'],
@@ -139,7 +141,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
     example: {},
     // forge: 2 of 3 deletes, the steward's, forbidden
     redFlag:
-      'An agent writing a variable directly: it is refused VARIABLE_AGENT_PROPOSES and proposes instead.',
+      'An agent writing a variable directly outside the project master’s own dev environment: it is refused VARIABLE_AGENT_PROPOSES and proposes instead.',
     family: 'setup',
     audience: ['person'],
     scenarios: ['the steward deleting a variable, forbidden: a person decides'],

@@ -86,7 +86,7 @@ export type WriteTarget = { environment: string | null } | { absent: true };
 
 /**
  * A person holding env.manage may write directly; an agent credential proposes instead (BC-6), except
- * the project's own master on an environment of the `dev` tier (`MASTER_DIRECT_ENV_WRITE`, REQ-129
+ * the project's own master on an environment of the `dev` tier or named `dev` (`MASTER_DIRECT_ENV_WRITE`, REQ-129
  * BC-1). The master is read off the credential (`isMasterCredential`) and holds nothing under a strict
  * project; its write is audited as an agent's by the same door.
  */
@@ -105,10 +105,16 @@ export async function requireWriter(
           ? null
           : (await declaredEnvironments(projectId)).find((e) => e.name === target.environment)
               ?.tier;
-      if (tier === MASTER_DIRECT_ENV_WRITE.tier) return;
+      if (
+        target.environment !== null &&
+        tier !== undefined &&
+        (tier === MASTER_DIRECT_ENV_WRITE.tier ||
+          target.environment === MASTER_DIRECT_ENV_WRITE.name)
+      )
+        return;
       throw refuse(
         'VARIABLE_AGENT_PROPOSES',
-        `${act} on ${target.environment === null ? 'the every-environment scope' : `environment \`${target.environment}\` (${tier ? `tier ${tier}` : 'not declared'})`} is not the project master's to write directly: a master writes a variable itself only scoped to one environment of this project whose tier is ${MASTER_DIRECT_ENV_WRITE.tier}. Propose it on the issue that needs it with POST /api/projects/${projectId}/variables/proposals; it takes effect when a holder of ${ENV_MANAGE} approves it.`,
+        `${act} on ${target.environment === null ? 'the every-environment scope' : `environment \`${target.environment}\` (${tier ? `tier ${tier}` : 'not declared'})`} is not the project master's to write directly: a master writes a variable itself only scoped to one environment of this project whose tier is ${MASTER_DIRECT_ENV_WRITE.tier} or that is named \`${MASTER_DIRECT_ENV_WRITE.name}\`. Propose it on the issue that needs it with POST /api/projects/${projectId}/variables/proposals; it takes effect when a holder of ${ENV_MANAGE} approves it.`,
       );
     }
   }
@@ -116,7 +122,7 @@ export async function requireWriter(
   if (caller.agency === 'agent') {
     throw refuse(
       'VARIABLE_AGENT_PROPOSES',
-      `${act} is a person's act: an agent credential writes no variable directly, whatever it holds, but the project's master on an environment of its own project whose tier is ${MASTER_DIRECT_ENV_WRITE.tier}. Propose the change on the issue that needs it with POST /api/projects/${projectId}/variables/proposals; it takes effect when a holder of ${ENV_MANAGE} approves it.`,
+      `${act} is a person's act: an agent credential writes no variable directly, whatever it holds, but the project's master on an environment of its own project whose tier is ${MASTER_DIRECT_ENV_WRITE.tier} or that is named \`${MASTER_DIRECT_ENV_WRITE.name}\`. Propose the change on the issue that needs it with POST /api/projects/${projectId}/variables/proposals; it takes effect when a holder of ${ENV_MANAGE} approves it.`,
     );
   }
 }

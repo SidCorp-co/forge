@@ -119,7 +119,10 @@ beforeEach(async () => {
         testing: 'stg',
       },
       production: { tier: 'production', deploysFrom: 'main', deployment: { mode: 'external' } },
-      dev: { tier: 'dev', deploysFrom: 'dev', deployment: { mode: 'external' } },
+      // forge-dev's shape: the environment named dev is declared tier production (ISS-1831)
+      dev: { tier: 'production', deploysFrom: 'dev', deployment: { mode: 'external' } },
+      sandbox: { tier: 'dev', deploysFrom: 'dev', deployment: { mode: 'external' } },
+      live: { tier: 'production', deploysFrom: 'main', deployment: { mode: 'external' } },
     },
   });
 });
@@ -163,13 +166,20 @@ describe("the project's master writes its own dev environment directly (ISS-1831
     expect(JSON.stringify(events)).not.toContain('first-dev-value');
   });
 
+  it('writes a tier-dev environment of another name directly too', async () => {
+    const master = await masterOf(world.projectId);
+    await ok(
+      add(master.token, { key: 'SANDBOX_FLAG', value: 'sandbox-value', environment: 'sandbox' }),
+    );
+  });
+
   it('refuses it a production, staging or every-environment write, naming the tier and the proposal route', async () => {
     const master = await masterOf(world.projectId);
-    for (const environment of ['production', 'stg', null]) {
+    for (const environment of ['production', 'live', 'stg', null]) {
       const res = await add(master.token, { key: 'NOPE', value: 'nope-value-1', environment });
       expect(res.status, String(environment)).toBe(403);
       expect(codeOf(res.body)).toBe('VARIABLE_AGENT_PROPOSES');
-      expect(JSON.stringify(res.body)).toContain('whose tier is dev');
+      expect(JSON.stringify(res.body)).toContain('whose tier is dev or that is named `dev`');
       expect(JSON.stringify(res.body)).toContain('/variables/proposals');
     }
     const held = await ok<{ id: string; version: number }>(

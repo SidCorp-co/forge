@@ -50,9 +50,9 @@
     "by": "ISS-1251"
   },
   "DELETE /api/projects/:id/variables/:variable": {
-    "hash": "b39d7aab8ecc04bd",
-    "on": "2026-11-17",
-    "by": "ISS-1251"
+    "hash": "d8f63c5c822e7927",
+    "on": "2026-12-15",
+    "by": "ISS-1831"
   },
   "DELETE /api/projects/:projectId/debts/:debt/carry": {
     "hash": "a0f63eaaef1dcc10",
@@ -665,9 +665,9 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/variables": {
-    "hash": "e560b987ae445c32",
-    "on": "2026-11-17",
-    "by": "ISS-1251"
+    "hash": "70544ebb0387b7e9",
+    "on": "2026-12-15",
+    "by": "ISS-1831"
   },
   "POST /api/projects/:id/variables/:variable/reveal": {
     "hash": "d148e01abaae85c6",
@@ -675,9 +675,9 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/variables/proposals": {
-    "hash": "65421742db18c907",
-    "on": "2026-12-06",
-    "by": "ISS-1635"
+    "hash": "7e033bdd907e8b95",
+    "on": "2026-12-15",
+    "by": "ISS-1831"
   },
   "POST /api/projects/:id/variables/proposals/:proposal/decision": {
     "hash": "62d9dff34950401f",
@@ -910,9 +910,9 @@
     "by": "ISS-1251"
   },
   "PUT /api/projects/:id/variables/:variable": {
-    "hash": "227d9257d4389cf3",
-    "on": "2026-11-17",
-    "by": "ISS-1251"
+    "hash": "af3c5a071f33ddef",
+    "on": "2026-12-15",
+    "by": "ISS-1831"
   },
   "PUT /api/projects/:projectId/integrations/coolify/env/:key": {
     "hash": "a3cbdfa3e14b8f52",
