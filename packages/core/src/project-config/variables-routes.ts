@@ -61,6 +61,12 @@ const proposalParam = zValidator(
 const READ = requiresOnParam('project.read', 'id');
 const WRITE = requiresOnParam('project.write', 'id');
 const MANAGE = requiresOnParam(ENV_MANAGE, 'id');
+/** A direct write: a holder of env.manage, or the project's master on a dev-tier environment (`requireWriter`). */
+const WRITER = requiresByRule(
+  'project-config/variables-service.ts:requireWriter',
+  `env.manage, or the project's own master on an environment of the dev tier (REQ-129 BC-1); the service refuses every other write by name`,
+  { permission: 'project.write', param: 'id' },
+);
 
 variableRoutes.get('/:id/variables', projectParam, READ, noQuery, async (c) =>
   c.json(await readVariables(c.req.valid('param').id, c.get('userId'))),
@@ -69,7 +75,7 @@ variableRoutes.get('/:id/variables', projectParam, READ, noQuery, async (c) =>
 variableRoutes.post(
   '/:id/variables',
   projectParam,
-  MANAGE,
+  WRITER,
   strictBody(
     createVariableRequestSchema,
     '{ key, value, environment: <declared environment> | null, type: plain | secret | file, protected } adds a variable (REQ-80 BC-2)',
@@ -121,7 +127,7 @@ variableRoutes.post(
 variableRoutes.put(
   '/:id/variables/:variable',
   variableParam,
-  MANAGE,
+  WRITER,
   strictBody(
     updateVariableRequestSchema,
     '{ baseVersion, value?, type?, protected? } changes a variable against the version read; its key and scope stay (REQ-80 BC-2)',
@@ -135,7 +141,7 @@ variableRoutes.put(
 variableRoutes.delete(
   '/:id/variables/:variable',
   variableParam,
-  MANAGE,
+  WRITER,
   zValidator(
     'query',
     z.strictObject({ baseVersion: z.coerce.number().int().min(1) }),

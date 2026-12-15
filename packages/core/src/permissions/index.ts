@@ -64,6 +64,7 @@ export {
 export {
   actsAsMaster,
   isMasterCredential,
+  MASTER_DIRECT_ENV_WRITE,
   MASTER_GRANTS,
   type MasterAsk,
   masterActRefusal,

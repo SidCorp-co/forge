@@ -24,7 +24,15 @@ import {
 import { loadProjectAccess, type ProjectAccess } from '../lib/authz.js';
 import { isUniqueViolation } from '../lib/db-errors.js';
 import { RefusalError, refuser } from '../lib/refusal.js';
-import { actorFor, holds, requireDeclaredOn } from '../permissions/index.js';
+import {
+  actorFor,
+  actsAsMaster,
+  holds,
+  isMasterCredential,
+  MASTER_DIRECT_ENV_WRITE,
+  requireDeclaredOn,
+} from '../permissions/index.js';
+import { permissionsPort } from '../permissions/ports.js';
 import { environmentsOf } from './release-path.js';
 import { readProjectConfig } from './service.js';
 import { type DeclaredEnvironment, writeRefusals } from './variables-rules.js';
@@ -73,13 +81,42 @@ export async function callerOf(projectId: string, userId: string): Promise<Calle
   };
 }
 
-/** A person holding env.manage may write directly; an agent credential proposes instead (BC-6). */
-export async function requireWriter(caller: Caller, act: string): Promise<void> {
-  await requireDeclaredOn(caller.access.projectId, caller.userId, ENV_MANAGE, act);
+/** Where a write lands: an environment scope, or a variable not found (its own refusal follows). */
+export type WriteTarget = { environment: string | null } | { absent: true };
+
+/**
+ * A person holding env.manage may write directly; an agent credential proposes instead (BC-6), except
+ * the project's own master on an environment of the `dev` tier (`MASTER_DIRECT_ENV_WRITE`, REQ-129
+ * BC-1). The master is read off the credential (`isMasterCredential`) and holds nothing under a strict
+ * project; its write is audited as an agent's by the same door.
+ */
+export async function requireWriter(
+  caller: Caller,
+  act: string,
+  target?: WriteTarget,
+): Promise<void> {
+  const projectId = caller.access.projectId;
+  if (target && caller.agency === 'agent' && isMasterCredential(caller.access, 'agent')) {
+    const profile = await permissionsPort('gateProfileOf')(projectId);
+    if (actsAsMaster(caller.access, { agency: 'agent', profile })) {
+      if ('absent' in target) return;
+      const tier =
+        target.environment === null
+          ? null
+          : (await declaredEnvironments(projectId)).find((e) => e.name === target.environment)
+              ?.tier;
+      if (tier === MASTER_DIRECT_ENV_WRITE.tier) return;
+      throw refuse(
+        'VARIABLE_AGENT_PROPOSES',
+        `${act} on ${target.environment === null ? 'the every-environment scope' : `environment \`${target.environment}\` (${tier ? `tier ${tier}` : 'not declared'})`} is not the project master's to write directly: a master writes a variable itself only scoped to one environment of this project whose tier is ${MASTER_DIRECT_ENV_WRITE.tier}. Propose it on the issue that needs it with POST /api/projects/${projectId}/variables/proposals; it takes effect when a holder of ${ENV_MANAGE} approves it.`,
+      );
+    }
+  }
+  await requireDeclaredOn(projectId, caller.userId, ENV_MANAGE, act);
   if (caller.agency === 'agent') {
     throw refuse(
       'VARIABLE_AGENT_PROPOSES',
-      `${act} is a person's act: an agent credential writes no variable directly, whatever it holds. Propose the change on the issue that needs it with POST /api/projects/${caller.access.projectId}/variables/proposals; it takes effect when a holder of ${ENV_MANAGE} approves it.`,
+      `${act} is a person's act: an agent credential writes no variable directly, whatever it holds, but the project's master on an environment of its own project whose tier is ${MASTER_DIRECT_ENV_WRITE.tier}. Propose the change on the issue that needs it with POST /api/projects/${projectId}/variables/proposals; it takes effect when a holder of ${ENV_MANAGE} approves it.`,
     );
   }
 }
@@ -255,7 +292,7 @@ export async function createVariable(
   req: CreateVariableRequest,
 ) {
   const caller = await callerOf(projectId, userId);
-  await requireWriter(caller, 'adding a variable');
+  await requireWriter(caller, 'adding a variable', { environment: req.environment });
   requireVault();
   throwAll(writeRefusals(req, await declaredEnvironments(projectId)));
   try {
@@ -298,6 +335,11 @@ function staleOrNot(row: VariableRow, baseVersion: number): void {
   }
 }
 
+async function targetOf(projectId: string, id: string): Promise<WriteTarget> {
+  const row = await variableById(db, projectId, id, false);
+  return row ? { environment: row.environment } : { absent: true };
+}
+
 /** `PUT /api/projects/:id/variables/:variable`: value, type or protection, against the version read (BC-2). */
 export async function changeVariable(
   projectId: string,
@@ -306,7 +348,7 @@ export async function changeVariable(
   req: UpdateVariableRequest,
 ) {
   const caller = await callerOf(projectId, userId);
-  await requireWriter(caller, 'changing a variable');
+  await requireWriter(caller, 'changing a variable', await targetOf(projectId, id));
   requireVault();
   const environments = await declaredEnvironments(projectId);
   const row = await db.transaction(async (tx) => {
@@ -366,7 +408,7 @@ export async function removeVariable(
   baseVersion: number,
 ) {
   const caller = await callerOf(projectId, userId);
-  await requireWriter(caller, 'deleting a variable');
+  await requireWriter(caller, 'deleting a variable', await targetOf(projectId, id));
   await db.transaction(async (tx) => {
     const held = await heldOrRefuse(tx, projectId, id);
     staleOrNot(held, baseVersion);
