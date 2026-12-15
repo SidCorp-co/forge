@@ -70,6 +70,11 @@ type JobCredentialRead =
   | { ok: false; reason: 'not_pipeline_context' | 'ambiguous_pipeline_context'; detail: string };
 
 interface ProjectConfigPorts {
+  /** Note on an issue, inside the caller's transaction (comments is a context above project-config). */
+  noteOnIssue(
+    tx: Tx,
+    note: { issueId: string; authorId: string; body: string },
+  ): Promise<void>;
   /** Write the document's slug and name onto the projects row; false when no row exists. */
   projectDocumentNames(
     tx: Tx,

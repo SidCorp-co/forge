@@ -3,10 +3,10 @@
 
 import type { VariableRefusalCode } from '@forge/contracts/variables';
 import { and, eq } from 'drizzle-orm';
-import { insertComment } from '../comments/service.js';
 import { db, type Tx } from '../db/client.js';
 import { issues } from '../db/schema.js';
 import { refuser } from '../lib/refusal.js';
+import { projectConfigPorts } from './ports.js';
 
 const refuse = refuser<VariableRefusalCode>('VARIABLE_REFUSED');
 
@@ -50,16 +50,9 @@ export async function noteOnIssue(
   fingerprint: string | null,
 ): Promise<void> {
   if (!issueId) return;
-  await insertComment(
-    {
-      issueId,
-      authorId: caller.userId,
-      authorDeviceId: null,
-      parentId: null,
-      intent: 'note',
-      writtenLang: 'en',
-      body: `Variable ${row.key} ${act} on ${row.environment === null ? 'every environment' : `environment ${row.environment}`} by ${caller.agency === 'agent' ? "the project's master" : 'a project admin'} through the variables door${fingerprint ? ` (fingerprint ${fingerprint})` : ''}. Recorded in the variables audit against this issue; no value is held here.`,
-    },
-    tx,
-  );
+  await projectConfigPorts().noteOnIssue(tx, {
+    issueId,
+    authorId: caller.userId,
+    body: `Variable ${row.key} ${act} on ${row.environment === null ? 'every environment' : `environment ${row.environment}`} by ${caller.agency === 'agent' ? "the project's master" : 'a project admin'} through the variables door${fingerprint ? ` (fingerprint ${fingerprint})` : ''}. Recorded in the variables audit against this issue; no value is held here.`,
+  });
 }

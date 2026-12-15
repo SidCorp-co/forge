@@ -25,6 +25,7 @@ import {
 import { demoMemberId } from './auth/index.js';
 import { runOnceBackfills, startDeferredBackfills } from './boot-backfills.js';
 import { CHAT_PROVIDED_TOOLS } from './chat-tools.js';
+import { insertComment } from './comments/index.js';
 import { logUnprovenPatPeppers } from './credentials/pat.js';
 import { recordTokenPluginVersion } from './credentials/pat-plugin-version.js';
 import { provideCredentialsPorts } from './credentials/ports.js';
@@ -271,6 +272,20 @@ provideProjectConfigPorts({
   jobOfCredential: resolvePipelineContext,
   recordSecretResolve,
   rememberHandedOut,
+  noteOnIssue: async (tx, { issueId, authorId, body }) => {
+    await insertComment(
+      {
+        issueId,
+        authorId,
+        authorDeviceId: null,
+        parentId: null,
+        intent: 'note',
+        writtenLang: 'en',
+        body,
+      },
+      tx,
+    );
+  },
   ...declaredRunSecretPorts,
 });
 // the chat toolset composed below describes the registered queries, so they are registered first
