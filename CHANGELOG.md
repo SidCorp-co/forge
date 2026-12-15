@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1035] - 2026-12-15
+
+Room replies separate verified from inferred and ground answers in records
+
+### Fixed
+
+- **A room reply words an inference as inference.** The audit holds back an inference stated as confirmed fact and click steps through GitHub; a release is called current from its record.
+
 ## [0.4.0-dev.1034] - 2026-12-15
 
 Settled landed releases, no repeated room replies, no-code issues leave the gate
