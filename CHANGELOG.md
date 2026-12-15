@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1038] - 2026-12-15
+
+Project masters write variables on their own dev environment
+
+### Changed
+
+- **A project master now writes variables on its own `dev` environment directly.** The environment named `dev` counts even where it is declared tier production; every other production, staging, preview or every-environment write stays a proposal.
+
 ## [0.4.0-dev.1037] - 2026-12-15
 
 Masters write their dev variables; room agent work orders return as its next turn

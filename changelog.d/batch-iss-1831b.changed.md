@@ -1,1 +1,0 @@
-**A project master now writes variables on its own `dev` environment directly.** The environment named `dev` counts even where it is declared tier production; every other production, staging, preview or every-environment write stays a proposal.
