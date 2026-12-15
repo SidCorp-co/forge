@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1032] - 2026-12-15
+
+Room agents act under delegation: dispatch, merge, release and non-production deploy
+
+### Fixed
+
+- **The room agent no longer repeats our internal words to a person.** Its guide lists them (master, team, builder, judge, restart, hand-off) and says a turn with no look claims nothing about a screen.
+
 ## [0.4.0-dev.1031] - 2026-12-14
 
 A spec-only delivery no longer marks a feedback request resolved
