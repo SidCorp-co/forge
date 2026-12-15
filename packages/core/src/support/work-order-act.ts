@@ -15,8 +15,8 @@
 
 import type { SupportWorkOrderRequest } from '@forge/contracts/support-case';
 import { currentPatScope } from '../credentials/pat-scope.js';
-import { issueOf } from './delegated-acts.js';
 import { memberMessage } from './channel-store.js';
+import { issueOf } from './delegated-acts.js';
 import { writerOfHandedMessage } from './delivery.js';
 import { namedProject } from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
@@ -55,7 +55,7 @@ export async function workOrderAct(
       ok: false,
       refusals: out.refusals.map((r) => ({
         ...r,
-        detail: `${r.detail} Meanwhile put the need in a case with the project's master and owner: support.case_say { title, body, thread, waitOn: { role: master } }`,
+        detail: `${r.detail} Meanwhile put the need in a case: support.case_say { title, body, thread, waitOn: { role: master } }`,
       })),
     };
   }
@@ -84,7 +84,7 @@ export async function workOrderAct(
     return no(
       'OPS_ASKER_MESSAGE_UNKNOWN',
       '/message',
-      `message ${input.message} is no member's message in thread ${input.thread} that this turn was handed; a work order cites the member's message that asked for it, as it carries \`message\` in what you were handed. Nothing was ordered`,
+      `message ${input.message} is no member's message of thread ${input.thread} in this turn's input; cite the member's message that asked, as \`message\` in what you were given. Nothing was ordered`,
     );
   }
   let issueId: string | null = null;

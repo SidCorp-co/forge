@@ -7,14 +7,21 @@ import { readRuleLedgerCheck } from './knowledge/index.js';
 import type { MastersPorts } from './masters/index.js';
 import { roomAsksOwed, ruleFindingsOwed, workOrdersOwed } from './support/index.js';
 
-export const casesOwedPorts: Pick<
-  MastersPorts,
-  'casesOwed' | 'roomAsksOwed' | 'workOrdersOwed' | 'ruleFindingsOwed'
-> =
+export const casesOwedPorts: Pick<MastersPorts, 'casesOwed' | 'roomAsksOwed' | 'ruleFindingsOwed'> =
   {
     casesOwed: (projectId) => casesOwedMaster(projectId),
-    roomAsksOwed: (projectId) => roomAsksOwed(projectId),
-    workOrdersOwed: (projectId) => workOrdersOwed(projectId),
+    // a work order a room agent filed is owed on the same list as a question, told apart by `order` (ISS-1785)
+    roomAsksOwed: async (projectId) => [
+      ...(await roomAsksOwed(projectId)),
+      ...(await workOrdersOwed(projectId)).map((o) => ({
+        id: o.id,
+        rid: o.rid,
+        thread: o.thread,
+        question: o.work,
+        sinceMs: o.sinceMs,
+        order: { resumed: o.resumed, issueId: o.issueId },
+      })),
+    ],
     ruleFindingsOwed: async (projectId) =>
       ruleFindingsOwed(projectId, await readRuleLedgerCheck(projectId)),
   };

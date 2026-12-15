@@ -53,7 +53,10 @@ describe("forge_support's description is rendered from the room acts' cards (ISS
     // cost is a map 1.4% longer on every turn, for the one act that asks a master a fact without a case; it ends with a trim
     // ISS-1784 trades 150 more (to 15_000) for the four delegated acts and their fields on keep_moving's one
     // signature; the cost is a map 0.5% longer on every turn, for the acts a standing delegation opens; it ends with a trim
-    expect(tool.description.length).toBeLessThan(15_000);
+    // ISS-1785 trades 100 more (to 15_100) for the work_order act's entry, a signature and a one-line purpose
+    // plus its `work` field; the cost is a map 0.5% longer on every turn, for the act that orders work of the
+    // project's hands; it ends with a trim
+    expect(tool.description.length).toBeLessThan(15_100);
   });
 });
 

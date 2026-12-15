@@ -9,10 +9,10 @@ import type { SupportAction } from './act-cards.js';
 export const WORK_ORDER_ACT_CARDS = {
   work_order: {
     purpose:
-      'Orders work of the project’s own hands (a build and a push), kept until its result returns as your next turn, also if a session or pane is replaced meanwhile.',
+      'Orders work of the project’s hands; its result is your next turn, even across a session change.',
     situations: [
       {
-        when: 'a member of a team-only room asks for a fix or a change and this room’s binding delegates it (support.keep_moving is refused by name where it does not)',
+        when: 'a member of a room only the project’s own people read asks for a fix or a change and this room’s binding delegates it',
         do: 'support.work_order { project, thread, message, work, issue? } citing the member’s message, then end the turn with nothing posted; when the result arrives as the thread’s next turn, say once what changed and where it runs',
         watch:
           'the order is for the build and the push only; the merge mark, the release and a non-production deploy are yours, made one at a time with support.keep_moving { do: land | release_cut | deploy } as the result and the delegation allow, each written on the issue',
@@ -24,7 +24,7 @@ export const WORK_ORDER_ACT_CARDS = {
     ],
     practice: [
       'One order per member message; say the outcome wanted and where it must reach, never a password or a key.',
-      'Without a delegation the same need goes in a case with the master and the owner (support.case_say); production stays with the release decider’s go whatever is delegated.',
+      'Without a delegation the same need goes in a case (support.case_say); production stays with the release decider’s go whatever is delegated.',
     ],
     example: {
       project: 'sid-desk',
@@ -38,7 +38,7 @@ export const WORK_ORDER_ACT_CARDS = {
     family: 'room.hand-on',
     audience: ['bot'],
     scenarios: [
-      'a room agent promised a fix in a team room and filed no order, so the work was lost when its session changed',
+      'a room agent promised a fix and filed no order, so the work was lost when its session changed',
     ],
   },
 } satisfies Partial<Record<SupportAction, CapabilityCardBody>>;

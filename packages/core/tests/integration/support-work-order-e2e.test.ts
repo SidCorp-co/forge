@@ -1,3 +1,4 @@
+// @direct-test-of packages/core/src/execution-ports-cases.ts
 // @direct-test-of packages/core/src/support/work-order-act.ts
 // @direct-test-of packages/core/src/support/work-order-store.ts
 // @direct-test-of packages/core/src/support/work-order-routes.ts
@@ -11,6 +12,7 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
+import { casesOwedPorts } from '../../src/execution-ports-cases.js';
 import { workOrdersLine } from '../../src/masters/owed-work-orders.js';
 import { unansweredMessages } from '../../src/support/room-session-watch.js';
 import { claimWorkOrder, workOrdersOwed } from '../../src/support/work-order-store.js';
@@ -65,8 +67,9 @@ const door = (order: string, verb: string) =>
   `/api/projects/${w.projectId}/support/work-orders/${order}/${verb}`;
 const at = (min: number) => new Date(Date.now() + min * 60_000);
 
+let thread = '';
+
 describe('a room agent orders work only where its binding delegates it', () => {
-  let thread = '';
   const answers: Answer[] = [];
 
   it('refuses an order with no delegation naming who grants it, and the case it advises opens', async () => {
@@ -145,7 +148,21 @@ describe('a room agent orders work only where its binding delegates it', () => {
   it('owes the order to the project’s hands, and its message is no fault of the session while it is open', async () => {
     const owed = await workOrdersOwed(w.projectId);
     expect(owed.map((o) => o.thread)).toEqual([thread]);
-    expect(workOrdersLine(owed)).toContain('claim');
+    // the master's owed list carries it, told apart from a question by `order`
+    const asks = (await casesOwedPorts.roomAsksOwed?.(w.projectId)) ?? [];
+    expect(asks.filter((x) => x.order).map((x) => x.thread)).toEqual([thread]);
+    expect(
+      workOrdersLine(
+        owed.map((o) => ({
+          id: o.id,
+          rid: o.rid,
+          thread: o.thread,
+          question: o.work,
+          sinceMs: o.sinceMs,
+          order: { resumed: o.resumed, issueId: o.issueId },
+        })),
+      ),
+    ).toContain('claim');
     // far past the room's wait: an unanswered message would read as a fault, an open order does not
     expect((await unansweredMessages(roomId, 10, at(120))).map((u) => u.thread)).not.toContain(
       thread,
@@ -159,7 +176,10 @@ describe('a room agent orders work only where its binding delegates it', () => {
     const [order] = await orders();
     const id = String(order?.id);
     // a result before any claim is refused by name, naming the claim door
-    const early = await api(w.owner, 'POST', door(id, 'result'), { status: 'done', facts: 'Done.' });
+    const early = await api(w.owner, 'POST', door(id, 'result'), {
+      status: 'done',
+      facts: 'Done.',
+    });
     expect(refusalCodes(early.body)).toContain('SUPPORT_WORK_ORDER_NOT_OPEN');
     expect(JSON.stringify(early.body)).toContain('/claim');
     const claimed = await api(w.owner, 'POST', door(id, 'claim'), {});
@@ -180,7 +200,18 @@ describe('a room agent orders work only where its binding delegates it', () => {
     );
     const owed = await workOrdersOwed(w.projectId);
     expect(owed.map((o) => [o.id, o.resumed])).toEqual([[id, true]]);
-    expect(workOrdersLine(owed)).toContain('resume');
+    expect(
+      workOrdersLine(
+        owed.map((o) => ({
+          id: o.id,
+          rid: o.rid,
+          thread: o.thread,
+          question: o.work,
+          sinceMs: o.sinceMs,
+          order: { resumed: o.resumed, issueId: o.issueId },
+        })),
+      ),
+    ).toContain('resume');
     const took = await claimWorkOrder(w.projectId, id, otherUser, async () => 'rid');
     expect(took.ok && took.value).toMatchObject({
       resumed: true,
@@ -190,14 +221,19 @@ describe('a room agent orders work only where its binding delegates it', () => {
     });
     expect(took.ok && took.value.memberSaid).toContain('Fix the export');
     // the first holder no longer holds it: its result is refused by name, the order stays open
-    const stale = await api(w.owner, 'POST', door(id, 'result'), { status: 'done', facts: 'Done.' });
+    const stale = await api(w.owner, 'POST', door(id, 'result'), {
+      status: 'done',
+      facts: 'Done.',
+    });
     expect(refusalCodes(stale.body)).toContain('SUPPORT_WORK_ORDER_HELD');
     expect((await orders())[0]?.status).toBe('claimed');
     await rows(
       sql`UPDATE support_work_orders SET lease_until = now() - interval '1 minute' WHERE id = ${id}::uuid`,
     );
   });
+});
 
+describe('a room agent’s order settles and ends with its delegation', () => {
   it('settles with a result that reaches the agent as its next turn, written on the issue, and takes no second result', async () => {
     const [order] = await orders();
     const id = String(order?.id);
@@ -206,7 +242,11 @@ describe('a room agent orders work only where its binding delegates it', () => {
       for (const m of turn.messages) {
         if (m.from !== 'forge' || m.thread !== thread) continue;
         told.push(m.text);
-        await act({ action: 'reply', thread, text: 'The fix is live on dev; the export keeps the size column now.' });
+        await act({
+          action: 'reply',
+          thread,
+          text: 'The fix is live on dev; the export keeps the size column now.',
+        });
       }
     };
     const claimed = await api(w.owner, 'POST', door(id, 'claim'), {});
@@ -223,14 +263,19 @@ describe('a room agent orders work only where its binding delegates it', () => {
     await expect.poll(() => told.length, { timeout: 30_000 }).toBeGreaterThan(0);
     expect(told.join(' ')).toContain('size column is kept');
     expect(told.join(' ')).toContain(id);
-    await w.untilLines((ls) => ls.some((l) => l.tmid === thread && /export keeps the size column/.test(l.text)));
+    await w.untilLines((ls) =>
+      ls.some((l) => l.tmid === thread && /export keeps the size column/.test(l.text)),
+    );
     expect((await orders())[0]?.status).toBe('done');
     expect(await workOrdersOwed(w.projectId)).toEqual([]);
     const [seen] = await rows<{ n: number }>(
       sql`SELECT count(*)::int AS n FROM activity_log WHERE issue_id = ${issueId}::uuid AND action = 'work_order_result'`,
     );
     expect(seen?.n).toBe(1);
-    const again = await api(w.owner, 'POST', door(id, 'result'), { status: 'done', facts: 'Again.' });
+    const again = await api(w.owner, 'POST', door(id, 'result'), {
+      status: 'done',
+      facts: 'Again.',
+    });
     expect(refusalCodes(again.body)).toContain('SUPPORT_WORK_ORDER_NOT_OPEN');
   });
 

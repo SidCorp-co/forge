@@ -173,12 +173,7 @@ export const OPEN_ORDER_AFTER_MESSAGE = (since: Date) => sql`
              AND w.status IN ('filed', 'claimed') AND w.created_at > a.created_at
              AND w.created_at > ${since.toISOString()}::timestamptz)`;
 
-async function whyNotHeld(
-  projectId: string,
-  id: string,
-  userId: string,
-  now: Date,
-): Promise<Outcome<never>> {
+async function whyNotHeld(projectId: string, id: string, userId: string): Promise<Outcome<never>> {
   const o = await workOrderOf(projectId, id);
   if (!o) {
     return no(
@@ -213,11 +208,10 @@ export async function heldRefusal(
   projectId: string,
   id: string,
   userId: string,
-  now: Date = new Date(),
 ): Promise<Outcome<never> | null> {
   const o = await workOrderOf(projectId, id);
   if (o && o.status === 'claimed' && o.claimedBy === userId) return null;
-  return whyNotHeld(projectId, id, userId, now);
+  return whyNotHeld(projectId, id, userId);
 }
 
 /**
@@ -254,7 +248,7 @@ export async function claimWorkOrder(
       ),
     )
     .returning();
-  if (!row) return whyNotHeld(projectId, id, userId, now);
+  if (!row) return whyNotHeld(projectId, id, userId);
   return {
     ok: true,
     value: {
@@ -295,7 +289,7 @@ export async function checkpointWorkOrder(
       ),
     )
     .returning({ id: supportWorkOrders.id });
-  if (!row) return whyNotHeld(projectId, id, userId, now);
+  if (!row) return whyNotHeld(projectId, id, userId);
   return { ok: true, value: { id: row.id, leaseUntil: lease.toISOString() } };
 }
 
@@ -320,7 +314,6 @@ export async function settleWorkOrder(
       ),
     )
     .returning({ id: supportWorkOrders.id, status: supportWorkOrders.status });
-  if (!row) return whyNotHeld(projectId, id, userId, now);
+  if (!row) return whyNotHeld(projectId, id, userId);
   return { ok: true, value: row };
 }
-

@@ -644,6 +644,21 @@
     "on": "2026-12-05",
     "by": "ISS-1568"
   },
+  "POST /api/projects/:id/support/work-orders/:order/checkpoint": {
+    "hash": "7bd73efa77618079",
+    "on": "2026-12-15",
+    "by": "ISS-1785"
+  },
+  "POST /api/projects/:id/support/work-orders/:order/claim": {
+    "hash": "345935952e832b24",
+    "on": "2026-12-15",
+    "by": "ISS-1785"
+  },
+  "POST /api/projects/:id/support/work-orders/:order/result": {
+    "hash": "2ec3b9bd144a1c32",
+    "on": "2026-12-15",
+    "by": "ISS-1785"
+  },
   "POST /api/projects/:id/unarchive": {
     "hash": "a53de8b88d1bb254",
     "on": "2026-11-17",
@@ -1933,6 +1948,11 @@
     "hash": "337217587a27b9d3",
     "on": "2026-11-16",
     "by": "ISS-1251"
+  },
+  "support.work_order": {
+    "hash": "20e74f4a432edd62",
+    "on": "2026-12-15",
+    "by": "ISS-1785"
   },
   "support.workflow": {
     "hash": "c92363bc5b7fc839",

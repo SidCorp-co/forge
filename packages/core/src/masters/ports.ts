@@ -37,18 +37,8 @@ export interface RoomAskOwed {
   thread: string;
   question: string;
   sinceMs: number;
-}
-
-/** A work order a room agent filed for this project's hands, unclaimed or past its holder's lease (ISS-1785, `masters/owed-work-orders.ts`). */
-export interface WorkOrderOwed {
-  id: string;
-  rid: string;
-  thread: string;
-  work: string;
-  sinceMs: number;
-  /** An earlier holder's lease lapsed: a replacement resumes it from the last checkpoint. */
-  resumed: boolean;
-  issueId: string | null;
+  /** Set where this is a work order a room agent filed (ISS-1785), not a question: the master claims it. */
+  order?: { resumed: boolean; issueId: string | null };
 }
 
 /** A rule the daily run found with no spec card, still standing (ISS-1539, `masters/owed-rules.ts`). */
@@ -344,7 +334,6 @@ export interface MastersPorts {
   casesOwed?(projectId: string): Promise<CaseOwed[]>;
   /** The direct questions room sessions asked this master and it has not yet answered, oldest first (ISS-1678). */
   roomAsksOwed?(projectId: string): Promise<RoomAskOwed[]>;
-  workOrdersOwed?(projectId: string): Promise<WorkOrderOwed[]>;
   /** The rules the daily run found with no spec card and that still hold none (ISS-1539). */
   ruleFindingsOwed?(projectId: string): Promise<RuleFindingOwed[]>;
   /**
