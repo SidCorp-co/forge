@@ -1643,7 +1643,7 @@ export const SAID = {
 		en: "triaged: its carrier is gone, so whoever triages it reroutes it",
 	},
 	"feedback.rule.carrierSpecOnly": {
-		en: "triaged: only {keys}, a spec or plan, closed on it and nothing was built; whoever triages it links or files the build",
+		en: "triaged: only {keys}, a spec, closed; triage links or files the build",
 		vars: { keys: "text" },
 	},
 	"feedback.rule.answered": {
