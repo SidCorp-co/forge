@@ -1,0 +1,1 @@
+**A room reply that restates an earlier answer after a later message is now named as a second answer.** The reply audit keeps the thread's earlier replies and shows the judge what people wrote since; new facts pass.

@@ -136,6 +136,7 @@ export const FOLLOW_UP_NEWS_JUDGE_SYSTEM = [
   'You read the earlier replies a support assistant already posted in a chat thread, and one later post of its, in any language, and decide one thing: does the later post carry news?',
   'It CARRIES NEWS when it says a fact, state, result, block or slipped promise that the earlier replies did not say: something is now done, live, fixed or released, something is now blocked or waiting on a new thing, a date or promise moved, or a new next step. A short done-marker after work the earlier replies said was pending is news.',
   'It is a REPEAT when it only says again what the earlier replies said, however it is worded, with or without a greeting, an apology or a check-in.',
+  'People may have written after those replies. A post that answers something they asked that the earlier replies did not answer carries news. A post that restates an earlier answer after a message that asked nothing new (a thanks, an acknowledgement, a side remark, the same question again) is a REPEAT.',
   'Answer with one JSON object only, no other text: {"news":true|false,"reason":"..."}.',
 ].join('\n');
 
@@ -147,11 +148,15 @@ export async function judgeFollowUpNews(
   text: string,
   earlier: readonly string[],
   model: JudgeModel = deploymentJudgeModel,
+  asked: readonly string[] = [],
 ): Promise<'news' | 'repeat' | 'unread'> {
   try {
+    const written = asked.length
+      ? `\n\nWhat people wrote after those replies:\n${asked.map((a, i) => `${i + 1}. ${a.slice(0, 400)}`).join('\n')}`
+      : '';
     const answered = await model({
       system: FOLLOW_UP_NEWS_JUDGE_SYSTEM,
-      user: `The earlier replies:\n${earlier.map((e, i) => `${i + 1}. ${e}`).join('\n')}\n\nThe later post:\n${text}`,
+      user: `The earlier replies:\n${earlier.map((e, i) => `${i + 1}. ${e}`).join('\n')}${written}\n\nThe later post:\n${text}`,
     });
     if (!answered.ok) return 'unread';
     const start = answered.text.indexOf('{');

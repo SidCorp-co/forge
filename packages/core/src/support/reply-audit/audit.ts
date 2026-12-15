@@ -12,7 +12,7 @@ import type {
   SupportAuditRequest,
   SupportAuditView,
 } from '@forge/contracts/support-reply-audit';
-import { and, eq, gt, inArray, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { conversations } from '../../db/schema-conversations.js';
 import { supportActions } from '../../db/schema-support.js';
@@ -161,8 +161,8 @@ async function readsAround(
     reads.some((r) => r.tool !== null && RELEASE_READS.has(r.tool)) ||
     (await releaseReadInTurn(room, posted.turnId));
   const masterAnswered = await masterAnsweredInTurn(roomId, posted, posted.turnId);
-  const earlierReplies = await repliesSinceLastMember(roomId, posted);
-  const answeredBefore = earlierReplies.length > 0;
+  const before = await threadBefore(roomId, posted);
+  const answeredBefore = before.replies.length > 0;
   const [earlier] =
     reads.length > 0
       ? []
@@ -188,44 +188,65 @@ async function readsAround(
     masterAnswered,
     answeredBefore,
     followUp: answeredBefore
-      ? await judgeFollowUpNews(posted.text, earlierReplies, model)
+      ? await judgeFollowUpNews(posted.text, before.replies, model, before.asked)
       : undefined,
     earlierAt: earlier?.at ?? null,
   });
 }
 
+/** What the thread held before a reply: the agent's own earlier replies, and what people wrote after the first of them. */
+export interface ThreadBefore {
+  replies: string[];
+  asked: string[];
+}
+
+const THREAD_BEFORE_CAP = 8;
+
+const textOf = (input: unknown): string => {
+  const text = (input as { text?: unknown } | null)?.text;
+  return typeof text === 'string' ? text : '';
+};
+
 /**
- * What the room's agent already replied in the reply's thread since the last message a member wrote
- * there (ISS-1523, ISS-1713, ISS-1819): a further answer or message then reached a message that was
- * already answered, so this reply is a second one, unless it carries news against these texts. Named
- * in the audit, never refused.
+ * What the room's agent already replied in the reply's thread, and the messages people wrote after
+ * those replies (ISS-1523, ISS-1713, ISS-1819, ISS-1814). A later message of a member, one the agent
+ * took no turn on or one that asked nothing new, used to close the window, so a reply restating the
+ * earlier answer on it read as a first answer; now the replies stay and the later messages go to the
+ * semantic judge, which reads whether the post says anything the earlier replies did not. Named in the
+ * audit, never refused.
  */
-async function repliesSinceLastMember(roomId: string, posted: Posted): Promise<string[]> {
+async function threadBefore(roomId: string, posted: Posted): Promise<ThreadBefore> {
   const inThread = and(
     eq(supportActions.roomId, roomId),
     eq(supportActions.thread, posted.thread),
     lt(supportActions.createdAt, posted.at),
   );
-  const [last] = await db
-    .select({ at: sql<Date | null>`max(${supportActions.createdAt})` })
+  const replyRows = await db
+    .select({ input: supportActions.input, at: supportActions.createdAt })
     .from(supportActions)
-    .where(
-      and(inThread, eq(supportActions.kind, 'message_in'), eq(supportActions.actorKind, 'member')),
-    );
-  const rows = await db
+    .where(and(inThread, eq(supportActions.kind, 'reply')))
+    .orderBy(desc(supportActions.createdAt))
+    .limit(THREAD_BEFORE_CAP);
+  const replies = replyRows.reverse();
+  const first = replies[0];
+  if (!first) return { replies: [], asked: [] };
+  const askedRows = await db
     .select({ input: supportActions.input })
     .from(supportActions)
     .where(
       and(
         inThread,
-        eq(supportActions.kind, 'reply'),
-        last?.at ? gt(supportActions.createdAt, new Date(last.at)) : undefined,
+        eq(supportActions.kind, 'message_in'),
+        eq(supportActions.actorKind, 'member'),
+        gt(supportActions.createdAt, first.at),
       ),
-    );
-  return rows.map((r) => {
-    const text = (r.input as { text?: unknown } | null)?.text;
-    return typeof text === 'string' ? text : '';
-  });
+    )
+    .orderBy(asc(supportActions.createdAt))
+    .limit(THREAD_BEFORE_CAP);
+  return {
+    replies: replies.map((r) => textOf(r.input)),
+    asked: askedRows.map((r) => textOf(r.input)).filter((t) => t !== ''),
+  };
 }
 
 /**

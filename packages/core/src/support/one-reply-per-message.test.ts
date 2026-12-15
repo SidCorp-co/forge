@@ -239,3 +239,62 @@ describe('a second answer to a message already answered is named in the audit, n
     ).toBe('unread');
   });
 });
+
+// ISS-1814 (FB-1113): a later message of a member used to close the audit's window, so a reply that
+// restated the earlier answer on it read as a first answer. The earlier replies now stay, and what
+// people wrote after them goes to the judge with them.
+describe('a reply restating an answer after a later message is held back, one with a new fact is not (ISS-1814)', () => {
+  const ANSWER = 'Your refund was sent on Monday and reaches the bank in three days.';
+  const THANKS = 'ok thanks';
+  const RESTATED = 'Hi, your refund went out on Monday and will reach the bank within three days.';
+  const NEW_FACT =
+    'The bank returned the refund today, so I am sending it again to the other card.';
+  const reads = { thisTurn: false, earlierAt: null, looked: false, handedOn: false };
+
+  /** A stand-in judge: reads the post as a repeat unless it is the one that carries the new fact. */
+  const briefs: { system: string; user: string }[] = [];
+  const model: JudgeModel = async (req) => {
+    briefs.push(req);
+    const post = req.user.split('The later post:\n')[1] ?? '';
+    return { ok: true, text: JSON.stringify({ news: post === NEW_FACT, reason: 'x' }), model: 'm' };
+  };
+  const audited = async (post: string) => {
+    const followUp = await judgeFollowUpNews(post, [ANSWER], model, [THANKS]);
+    return codeFindings({
+      text: post,
+      roomKind: 'support',
+      apiHosts: [],
+      reads: { ...reads, answeredBefore: true, followUp },
+    } as AuditedReply)
+      .filter((f) => f.line === 'one_voice')
+      .map((f) => f.line);
+  };
+
+  it('names one_voice for the restated answer after a message that asked nothing new', async () => {
+    expect(await audited(RESTATED)).toEqual(['one_voice']);
+  });
+
+  it('lets a post with a new fact through after the same message', async () => {
+    expect(await audited(NEW_FACT)).toEqual([]);
+  });
+
+  it('hands the judge what people wrote after the earlier replies, and tells it a restatement there is a repeat', async () => {
+    briefs.length = 0;
+    await audited(RESTATED);
+    expect(briefs[0]?.user).toBe(
+      `The earlier replies:\n1. ${ANSWER}\n\nWhat people wrote after those replies:\n1. ${THANKS}\n\nThe later post:\n${RESTATED}`,
+    );
+    expect(briefs[0]?.system).toContain(
+      'restates an earlier answer after a message that asked nothing new',
+    );
+    expect(briefs[0]?.system).toContain(
+      'answers something they asked that the earlier replies did not answer carries news',
+    );
+  });
+
+  it('keeps the earlier question for a thread no one wrote in after the replies', async () => {
+    briefs.length = 0;
+    await judgeFollowUpNews('x', [ANSWER], model);
+    expect(briefs[0]?.user).not.toContain('What people wrote');
+  });
+});
