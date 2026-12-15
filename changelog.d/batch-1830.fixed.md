@@ -1,0 +1,1 @@
+A bot or master that lacks an access now tries the seat that holds it through a case before telling a person it cannot, and a raise names what that seat refused; the master guide says a master proposes the variable on its own target (env.manage approves). (ISS-1830)

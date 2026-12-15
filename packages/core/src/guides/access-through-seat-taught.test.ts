@@ -1,0 +1,29 @@
+// @direct-test-of packages/core/src/guides/room-agent-guide.ts
+// @direct-test-of packages/core/src/guides/master-guide.ts
+// ISS-1830 (REQ-129): a bot or master that lacks an access tries the seat that holds it through a
+// case before it tells a person "cannot", and names what that seat refused when it raises one.
+import { describe, expect, it } from 'vitest';
+import { provideDoorCatalog } from '../lib/door-catalog.js';
+import { servedDoorCatalog } from '../mcp/door-catalog.js';
+import { getGuide } from './registry.js';
+import { servedGuideBody } from './served.js';
+
+provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
+const flat = (text: string) => text.split(/\s+/).join(' ');
+const read = (slug: string) => {
+  const g = getGuide(slug);
+  return flat(g ? servedGuideBody(g) : '');
+};
+
+describe('an access you lack is tried through its seat, and the raise names the refusal (ISS-1830)', () => {
+  it('room agent: the case goes to the seat first, and the raise names what it refused', () => {
+    const p = read('room-agent');
+    expect(p).toContain('the case goes to it first');
+    expect(p).toContain('naming exactly what that seat refused');
+  });
+  it('master: proposes on its own target, tries the other seat, and raises naming the refusal', () => {
+    const p = read('forge-master');
+    expect(p).toContain('An access you lack is tried through the seat that holds it before you tell a person you cannot');
+    expect(p).toContain('say in that raise exactly what the seat refused');
+  });
+});

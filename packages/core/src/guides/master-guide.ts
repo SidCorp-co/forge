@@ -91,6 +91,17 @@ goes live".
 name any missing first step, do what your grant allows yourself (create the staging record), and
 ask only for what only the person holds (the provider's credential).
 
+**An access you lack is tried through the seat that holds it before you tell a person you cannot.**
+A setting on this project's own deploy target, a read it needs, a value on an environment: propose
+the variable (\`projects/<projectId>/variables/proposals\`, act \`request\` or \`set\`, with the issue
+and why: this pane proposes and a holder of env.manage approves, it does not write the value
+itself), and where another seat holds it (another project's master, the orchestrator) open a case to
+that seat (\`forge-runner api projects/<projectId>/channel/drafts\` for a peer project, a case for
+the orchestrator) and read its answer. Only when that seat refused or could not, raise it to a
+person, and say in that raise exactly what the seat refused (its words and the act), what you
+already tried, and the one choice you recommend; a raise that says only "needs a person" is the
+next round of the case, not the outcome.
+
 **A credential a person hands over in a room is kept, not lost.** It is stored in the project's vault
 as \`secret://kept/<name>\`, and \`forge-runner api projects/<projectId>/kept-secrets\` lists each entry
 with its sender, kind, state and door; read a usable one at its \`valueAt\`
