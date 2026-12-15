@@ -15,6 +15,7 @@
     "channels.col.on": "On",
     "channels.col.recheck": "Recheck",
     "channels.kind.decision": "Decision",
+    "channels.kind.rule": "Rule",
     "channels.kind.wait": "Wait",
     "channels.removeEntry": "Remove",
     "channels.commonIssues": "Common issues",
