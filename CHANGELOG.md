@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1045] - 2026-12-15
+
+Shipped drafts stop asking for a cut; merged promotions wait on the deploy record
+
+### Fixed
+
+- **A draft no longer names a refused cut.** A draft whose head a shipped release holds says so, and a landed release whose promotion merged waits on its deploy record (ISS-1645, ISS-1731).
+
 ## [0.4.0-dev.1043] - 2026-12-15
 
 Long owner rulings recorded, and landed releases read shipped without approval
