@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1041] - 2026-12-15
+
+Room agent guide stops contradicting itself on what it cannot do
+
+### Fixed
+
+- **The room agent no longer contradicts itself.** Its guide told it to say it "cannot do it" and to name where to go without a look, so replies sounded like grant talk or sent people to a screen.
+
 ## [0.4.0-dev.1040] - 2026-12-15
 
 Project masters write variables on their own dev environment
