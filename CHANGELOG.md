@@ -9,6 +9,18 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1042] - 2026-12-15
+
+Staging-only work stays out of release cuts; after-release criteria get a door
+
+### Added
+
+- **A criterion only production can show is recorded as judged after the release.** A decision with `judged-after-release` moves the release's wait from the master to its approver, and the release-tags and master guides name it.
+
+### Fixed
+
+- **A BA now reads where staging-only work is parked.** The product-role guide names the `on_hold` park, and the room-agent guide points to the guide that holds it.
+
 ## [0.4.0-dev.1041] - 2026-12-15
 
 Room agent guide stops contradicting itself on what it cannot do
