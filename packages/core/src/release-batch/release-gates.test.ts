@@ -107,7 +107,12 @@ describe('a project with no production that requires release approval, said by i
   });
 
   it('keeps the record as the master step when no approval is required', () => {
-    const [plain] = gateViews([blocker('NO_RELEASE_GATE')], [], ['orchestrator'], releaseOwesOf(POLICY(false), []));
+    const [plain] = gateViews(
+      [blocker('NO_RELEASE_GATE')],
+      [],
+      ['orchestrator'],
+      releaseOwesOf(POLICY(false), []),
+    );
     expect(plain?.owner.act).toBe('record the landing');
   });
 });
