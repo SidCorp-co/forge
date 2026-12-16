@@ -17,6 +17,12 @@ export const MASTER_ASK_ACT_CARDS = {
         watch:
           'the project is one this room’s session serves; never guess an answer and hand it over afterwards, and never open a case for a read',
       },
+      {
+        when: 'a technical question or an alert arrives for a project (a machine down, a disk full, an error someone reports)',
+        do: 'support.master_ask { project, thread, question } before you ask any person: the master checks it against the project’s server catalogue and answers with the finding, a named decision or a named missing permission',
+        watch:
+          'ask a person only for the decision or the permission the master’s answer names; never “who should check”, and never ask the project’s owner about a machine the master’s answer places on another project',
+      },
     ],
     practice: [
       'Ask one question per fact, naming the thread the person asked in: the master hands its answer to that thread.',
