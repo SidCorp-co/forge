@@ -104,6 +104,28 @@ and before any process starts (`src/k8s-guard.mjs`):
 `exec`, `delete_pod`, `scale` and `delete` are not yet in core's action list
 (`packages/contracts/src/servers.ts`); core must add them before a master can order them.
 
+## A Coolify host
+
+A `coolify` machine is the Coolify host adapter: the agent holds the team API token (named by
+`tokenEnv`, an upper-case environment variable NAME; a value there is refused when the agent starts) and
+makes only per-application calls on the application uuids in `targets`. The token reaches every team
+application, so the filter is the agent's (`src/coolify.mjs:assertDeclaredPath`): an application it did
+not declare is `AGENT_COOLIFY_APP_NOT_DECLARED`, a list or any other path `AGENT_COOLIFY_CALL_UNSCOPED`,
+both before the token is read. Adding `"shell": {}` (or `{ "dockerHost": "unix:///var/run/docker.sock" }`)
+gives the machine `exec`: `docker exec` into the containers named `<application uuid>[-<digits>]`, found
+by the agent, never named by the caller (`index` picks among them). Without `shell` there is no `exec`.
+
+## A free-form kubectl line
+
+`src/kubectl-argv.mjs:classifyKubectl` / `runKubectl` take one kubectl argv for a scoped session and
+apply the k8s guards above to it: only get, describe, logs, top, exec, attach, port-forward, delete,
+scale, patch, rollout and set image|env, on one declared object (`AGENT_TARGET_NOT_ALLOWED`); a pod only
+if a declared workload owns it (`AGENT_POD_NOT_OWNED`), a workload given to exec or logs is rewritten to
+the pod it owns; the owner-approval acts need an `approved` command; a namespace, cluster, selector,
+file or credential flag (`AGENT_KUBECTL_FLAG_REFUSED`), an unknown verb or kind
+(`AGENT_KUBECTL_VERB_UNKNOWN`, `AGENT_KUBECTL_KIND_UNKNOWN`) or a whole-kind list is refused by name.
+Nothing calls it yet: core's session routes have no place in the agent's protocol (see below).
+
 ## A compose or plain docker host
 
 A `docker` machine shared by projects carries `"scope": { "composeProject": "<name>" }` or

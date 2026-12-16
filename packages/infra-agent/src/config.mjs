@@ -20,6 +20,9 @@
 //         "hub-dev":     { "kind": "docker", "environment": "dev", "targets": ["hub-api"], "host": "unix:///var/run/docker.sock" },
 //         "sso":         { "kind": "coolify", "environment": "prod", "targets": ["<application uuid>"],
 //                          "url": "https://coolify.example", "tokenEnv": "COOLIFY_TOKEN_SSO" }
+//                          // Coolify host: adds "shell": { "dockerHost": "unix:///var/run/docker.sock" }; the agent holds
+//                          // the team token (by env NAME) and the docker socket, makes only calls on the listed application
+//                          // uuids, and `exec` is docker exec into those applications' own containers
 //       }
 //     }]
 //   }
@@ -64,6 +67,7 @@ function serverOf(where, name, raw) {
       fail(`${where}.kubeconfig`, 'a k8s machine names the absolute path of its kubeconfig file on this host (direct key); the file is read by kubectl only and its content is never put in the config. The in-cluster kind is not built');
     }
   }
+  if (raw.shell !== undefined && raw.kind !== 'coolify') fail(`${where}.shell`, 'only a coolify machine opens shells through its host docker socket');
   if (raw.scope !== undefined) {
     if (raw.kind !== 'docker') fail(`${where}.scope`, 'only a docker machine is scoped by compose project or label');
     const s = raw.scope;
@@ -88,6 +92,14 @@ function serverOf(where, name, raw) {
   if (raw.kind === 'coolify') {
     if (typeof raw.url !== 'string') fail(`${where}.url`, 'a coolify machine needs its url');
     if (typeof raw.tokenEnv !== 'string') fail(`${where}.tokenEnv`, 'a coolify machine names the environment variable that holds its API token');
+    if (!/^[A-Z_][A-Z0-9_]*$/.test(raw.tokenEnv)) fail(`${where}.tokenEnv`, 'must be the NAME of an environment variable (upper-case letters, digits, underscore), never the token itself');
+    if (raw.shell !== undefined) {
+      const sh = raw.shell;
+      if (!isObject(sh) || Object.keys(sh).some((k) => k !== 'dockerHost') || (sh.dockerHost !== undefined && !(typeof sh.dockerHost === 'string' && /^(unix|tcp|ssh):\/\//.test(sh.dockerHost)))) {
+        fail(`${where}.shell`, 'a Coolify host that opens shells is { } or { "dockerHost": "unix:///var/run/docker.sock" }');
+      }
+      if (!raw.targets.every((t) => /^[A-Za-z0-9]{8,40}$/.test(t))) fail(`${where}.targets`, 'a Coolify host lists application uuids (letters and digits); a container name or a path is not one');
+    }
   }
   if (raw.services !== undefined) {
     if (!isObject(raw.services) || Object.keys(raw.services).length === 0) {

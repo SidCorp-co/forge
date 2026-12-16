@@ -20,7 +20,7 @@ function base(server) {
   return { file: 'kubectl', args, env: childEnv() };
 }
 
-async function kubectl(ctx, args, opts = {}) {
+export async function kubectl(ctx, args, opts = {}) {
   const b = base(ctx.server);
   return ctx.run(b.file, [...b.args, ...args], { env: b.env, ...opts });
 }
@@ -37,7 +37,7 @@ const selectorOf = (w) =>
     .join(',');
 
 /** The pods the workload owns, resolved from its own selector, never from a name the caller gave. */
-async function podsOf(ctx, target) {
+export async function podsOf(ctx, target) {
   const w = await json(ctx, ['get', target], `get ${target}`);
   const sel = selectorOf(w);
   if (!sel) {
