@@ -101,7 +101,7 @@ export function endedRunHoldsWork(holds: ReleaseEndedRunHold[]): string[] {
 function releaseActsLine(acts: readonly ReleaseActOwed[]): string {
   if (acts.length === 0) return '';
   const named = acts.map((a) => `${a.version}: ${a.act}`).join('; ');
-  return ` ${acts.length} release${agrees(acts.length, ' waits', 's wait')} on an act that is yours (${named}): read each release's page (\`forge-runner api projects/<projectId>/releases/<version>\`, its \`waitingOn\` and gates name the act and its door) and take it; a release whose changes cannot be undone names a person instead, and is not on this line. ${method('issue-flow')} (Land, mark, move) is how.`;
+  return ` ${acts.length} release${agrees(acts.length, ' waits', 's wait')} on an act that is yours (${named}): read each release's page (\`forge-runner api projects/<projectId>/releases/<version>\`, its \`waitingOn\` and gates name the act and its door) and take it; a release whose changes cannot be undone names a person instead, and is not on this line. A release a later shipped release carries, or that production already serves, is settled at its own door, \`forge-runner api projects/<projectId>/releases/<version>/standing -X POST\` with \`{"decision":"supersede","by":"<later shipped version>","why":"…"}\` or \`{"decision":"live","why":"…","evidence":"<what you read>"}\`; an act you keep waiting is recorded at the same door as \`{"decision":"hold","why":"…","until":"<ISO date>"}\` or \`"condition":"…"\` (\`{"decision":"lift","why":"…"}\` ends it), and a release so held is off this line until the date passes or the condition is lifted. ${method('issue-flow')} (Land, mark, move) is how.`;
 }
 
 const releaseName = (r: { runId: string; version: string | null }) =>

@@ -303,6 +303,12 @@ describe('a release awaiting approval names its approver', () => {
     });
     expect(cut.status, JSON.stringify(cut.body)).toBe(201);
     const runId = String(cut.body.runId);
+    // an approval that is required and enforced is the approvers' to give; where it is not, the ask
+    // holds nothing and the release waits on the master's next attempt (ISS-1537)
+    await db.execute(
+      sql`UPDATE project_config_documents SET document = jsonb_set(document, '{release,approval,required}', 'true'::jsonb) WHERE project_id = ${projectId}`,
+    );
+    await declareControls(projectId, ownerId, { gates: { profile: 'strict' } });
     const asked = await call('agent', 'POST', `/release-batches/${runId}/approvals`, evidence);
     expect(asked.status, JSON.stringify(asked.body)).toBe(201);
     // a second person who may decide; the agent's own account is never listed among them (ISS-869)

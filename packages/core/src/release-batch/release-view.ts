@@ -20,6 +20,7 @@ import {
 import type { VerifiedJudge } from '@forge/contracts/verified-rule';
 import { agrees } from '../lib/plural.js';
 import type { ReleaseOwes } from './release-owes.js';
+import { heldOver, type ReleaseStandingRecord } from './release-standing.js';
 
 export { type CompletionFacts, completionOf } from './release-completion.js';
 
@@ -78,6 +79,16 @@ interface TurnFacts {
   promotedBy?: number | null;
   /** `release.approval.required` of the project document. */
   required: boolean;
+  /**
+   * Whether the project's `release_approval` gate is enforced: where it is not, or approval is not
+   * required, a pending ask holds nothing (`approvals.ts:assertApprovalAllowsAttempt`), so the release
+   * waits on the master's next attempt and not on an approver (ISS-1537). Absent reads as enforced.
+   */
+  approvalEnforced?: boolean;
+  /** What the master recorded on the release itself (`release-standing.ts`, ISS-1770, ISS-1318): settled, or holding its act. */
+  standing?: ReleaseStandingRecord | null;
+  /** The moment the turn is read at, which a hold's date is read against; absent reads now. */
+  now?: Date;
   /** Whether the project document declares a production environment; absent reads as none. */
   production?: boolean;
   approval: {
@@ -354,6 +365,14 @@ function approvalTurn(f: TurnFacts): Turn {
       rule: say('releases.rule.noRequest', { route }),
     });
   }
+  // an ask where no approval is required or enforced holds nothing: the release waits on its master's next act (ISS-1537)
+  if (a.decision === null && (!f.required || f.approvalEnforced === false)) {
+    return turn('waiting', 'agent', {
+      who: MASTER,
+      act: say('standing.act.nextAttempt', { v: f.version }),
+      rule: say('releases.rule.askOptional', { name: a.requestedBy.name }),
+    });
+  }
   const rule = say('releases.rule.asked', { name: a.requestedBy.name });
   if (viewerDecides(f.viewer, f.owes, false) && a.decision === null) {
     return turn('needs_you', 'you', {
@@ -407,6 +426,16 @@ function promotionTurn(f: TurnFacts, branch: string): Turn {
 
 function landedTurn(f: TurnFacts): Turn {
   const branch = f.landedOn ?? '';
+  // the master settled it: a later shipped release carries it, or production already serves it (ISS-1768, ISS-1716)
+  const settled = f.standing?.settled;
+  if (settled?.kind === 'superseded') {
+    return doneOn(
+      say('releases.rule.landedSuperseded', { branch, live: settled.by, why: settled.why }),
+    );
+  }
+  if (settled?.kind === 'live') {
+    return doneOn(say('releases.rule.landedLive', { branch, why: settled.why }));
+  }
   if (!f.required && !f.production) return doneOn(say('releases.rule.landedDelivered', { branch }));
   const live = servedThrough(f.released, f.version) ?? f.servedBy ?? null;
   if (live) return doneOn(say('releases.rule.landedServedThrough', { branch, live }));
@@ -474,7 +503,7 @@ function recordTurn(
   return turn('waiting', 'person', { who: holdersWho(approvers), act, rule });
 }
 
-export function turnOf(f: TurnFacts): Turn {
+function baseTurnOf(f: TurnFacts): Turn {
   switch (f.state) {
     case 'draft':
       return draftTurn(f);
@@ -528,6 +557,11 @@ export function turnOf(f: TurnFacts): Turn {
     case 'aborted':
       return { attentionGroup: 'stopped', waitingOn: NOBODY };
   }
+}
+
+/** A release's turn, with the master's hold on its act read over it (`release-standing.ts:heldOver`, ISS-1318). */
+export function turnOf(f: TurnFacts): Turn {
+  return heldOver(baseTurnOf(f), f.standing?.hold ?? null, f.now ?? new Date());
 }
 
 export {

@@ -102,6 +102,8 @@ export interface Shared {
   ownerDeploys: boolean;
   current: string | null;
   required: boolean;
+  /** Whether the project's `release_approval` gate is enforced: a pending ask holds nothing where it is not (ISS-1537). */
+  approvalEnforced?: boolean;
   /** Whether the project document declares a production environment. */
   production?: boolean;
   /** The version of the release already holding the head a cut would carry (`headHeldBy`, ISS-1645); null where none. */

@@ -21,6 +21,7 @@ import { approvalRequired, gateOf, readReleasePath } from '../project-config/ind
 import { type Carry, parseCarry } from './approval-carry.js';
 import { approvalChecklistRefusals } from './approval-checklist.js';
 import { evidenceEnvironmentOf } from './approval-evidence.js';
+import { optionalAskNotice } from './approval-withdraw.js';
 import {
   decideDraftApprovalBy,
   deciderColumns,
@@ -115,6 +116,11 @@ export interface ApprovalView extends ReleaseApprovalView {
   runId: string;
 }
 
+/** A request as it was asked, told what no one owes it where approval is not required or enforced (ISS-1537). */
+export interface RequestedApproval extends ApprovalView {
+  notice: string | null;
+}
+
 export async function approvalViews(rows: readonly ReleaseApprovalRow[]): Promise<ApprovalView[]> {
   const people = await peopleOf(rows.flatMap((r) => [r.requestedByUser, r.decidedByUser]));
   const who = (id: string) => ({
@@ -206,7 +212,7 @@ export async function requestApproval(input: {
   runId: string;
   userId: string;
   body: ApprovalRequest;
-}): Promise<ApprovalView> {
+}): Promise<RequestedApproval> {
   const { projectId, runId, userId, body } = input;
   const run = await runOf(runId);
   if (!run || run.projectId !== projectId) {
@@ -239,7 +245,7 @@ export async function requestApproval(input: {
     );
   }
   const [view] = await approvalViews([row]);
-  return view as ApprovalView;
+  return { ...(view as ApprovalView), notice: await optionalAskNotice(projectId, runId, row.id) };
 }
 
 export async function decideApproval(input: {

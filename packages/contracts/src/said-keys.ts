@@ -959,6 +959,10 @@ export const SAID = {
 		en: "add what the skips on {v} name missing",
 		vars: { v: "version" },
 	},
+	"standing.act.nextAttempt": {
+		en: "take the next production act on {v}",
+		vars: { v: "version" },
+	},
 	"standing.act.reviewAndPromote": {
 		en: "review {v} and promote it to production",
 		vars: { v: "version" },
@@ -1859,6 +1863,22 @@ export const SAID = {
 	"releases.rule.landedServedThrough": {
 		en: "landed on {branch}; production serves it through {live}",
 		vars: { branch: "name", live: "version" },
+	},
+	"releases.rule.landedSuperseded": {
+		en: "landed on {branch}; superseded by {live}, which production serves: {why}",
+		vars: { branch: "name", live: "version", why: "text" },
+	},
+	"releases.rule.landedLive": {
+		en: "landed on {branch}; declared live in production: {why}",
+		vars: { branch: "name", why: "text" },
+	},
+	"releases.rule.heldByDecision": {
+		en: "{rule}; a decision holds it {until}: {why}",
+		vars: { rule: "said", until: "text", why: "text" },
+	},
+	"releases.rule.askOptional": {
+		en: "{name} asked for an approval nothing requires here, so the ask is optional: it holds no production act, and the release waits on the master's next attempt",
+		vars: { name: "name" },
 	},
 	"releases.rule.headHeld": {
 		en: "release {v} holds this head: record its shipped work with {route}",

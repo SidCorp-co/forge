@@ -10,6 +10,9 @@ import { waitingIssueIds } from './queries.js';
 import { listReleases } from './release-list-read.js';
 import { readReleaseOwes } from './release-owes.js';
 
+/** The rule a release's standing names where a decision of the master holds its wait (`release-view.ts:turnOf`). */
+const HELD_RULE = 'releases.rule.heldByDecision';
+
 export interface ReleaseActOwed {
   version: string;
   /** The said key of the act the release's wait names, read through what wraps it: the act's identity. */
@@ -42,7 +45,8 @@ export async function releaseActsOwed(projectId: string): Promise<ReleaseActOwed
   const { releases } = await listReleases(projectId, null);
   return releases.flatMap((r) => {
     const w = r.waitingOn;
-    if (!waitNamesMaster(w)) return [];
+    // a wait the master recorded why it keeps, by a date to come or a condition, is not owed again (ISS-1318)
+    if (!waitNamesMaster(w) || w.says.rule.key === HELD_RULE) return [];
     return [{ version: r.version, key: innermostAct(w.says.act).key, act: w.act }];
   });
 }

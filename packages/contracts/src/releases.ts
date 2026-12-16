@@ -1258,6 +1258,26 @@ export const RELEASE_REFUSAL_CODES = [
 	"RELEASE_ATTEMPT_NOT_ON_RUN",
 	/** A release act whose job header is no job id, or names no job (ISS-1410). */
 	"RELEASE_ATTEMPT_UNKNOWN",
+	/** A standing decision whose body is none of supersede, live, hold or lift, or whose fields are malformed (ISS-1768, ISS-1318). */
+	"RELEASE_STANDING_SHAPE",
+	/** A standing decision naming a version no release of the project wears. */
+	"RELEASE_STANDING_UNKNOWN",
+	/** A supersede or live declaration of a release that does not read `landed`. */
+	"RELEASE_STANDING_NOT_LANDED",
+	/** A supersede or live declaration of a release already settled by one. */
+	"RELEASE_STANDING_SETTLED",
+	/** A supersede naming a release that is not later than the one it retires. */
+	"RELEASE_SUPERSEDE_NOT_OLDER",
+	/** A supersede naming a release that is not shipped, or that no release of the project wears. */
+	"RELEASE_SUPERSEDE_NOT_SHIPPED",
+	/** A live declaration on a project that declares no production environment. */
+	"RELEASE_LIVE_NO_PRODUCTION",
+	/** A hold on a release that waits on nobody: shipped, failed, aborted or settled. */
+	"RELEASE_HOLD_NOTHING_OWED",
+	/** A lift of a hold the release does not carry. */
+	"RELEASE_HOLD_NONE",
+	/** A withdrawal of an approval request by someone who did not ask it. */
+	"RELEASE_APPROVAL_WITHDRAW_NOT_REQUESTER",
 ] as const;
 export type ReleaseRefusalCode = (typeof RELEASE_REFUSAL_CODES)[number];
 export const RELEASE_REFUSAL_STATUSES = {
@@ -1286,6 +1306,15 @@ export const RELEASE_REFUSAL_STATUSES = {
 	RELEASE_ATTEMPT_SUPERSEDED: 409,
 	RELEASE_ATTEMPT_ENDED: 409,
 	RELEASE_ATTEMPT_NOT_ON_RUN: 409,
+	RELEASE_STANDING_UNKNOWN: 404,
+	RELEASE_STANDING_NOT_LANDED: 409,
+	RELEASE_STANDING_SETTLED: 409,
+	RELEASE_SUPERSEDE_NOT_OLDER: 409,
+	RELEASE_SUPERSEDE_NOT_SHIPPED: 409,
+	RELEASE_LIVE_NO_PRODUCTION: 409,
+	RELEASE_HOLD_NOTHING_OWED: 409,
+	RELEASE_HOLD_NONE: 409,
+	RELEASE_APPROVAL_WITHDRAW_NOT_REQUESTER: 403,
 } as const satisfies RefusalStatuses<ReleaseRefusalCode | ReleaseBlockerCode>;
 
 /** What production serves, read when asked and never stored (core `release-batch/serving-reading.ts`). */

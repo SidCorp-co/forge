@@ -5,6 +5,7 @@ import type { ReleaseAttemptRow } from '../db/schema-release-ledger.js';
 import { unmergedSteps } from './change-request-roster.js';
 import { irreversibleOf, releaseOwesOf } from './release-owes.js';
 import type { Part, Shared } from './release-read-views.js';
+import { readReleaseStanding } from './release-standing.js';
 import { turnOf } from './release-view.js';
 import { laterCarrierOf } from './served-through.js';
 
@@ -62,6 +63,8 @@ export function turnFor(p: Part, s: Shared, criteria: Weighed) {
     released: s.facts.released,
     servedBy: laterCarrierOf(p, s.facts),
     required: s.required,
+    approvalEnforced: s.approvalEnforced !== false,
+    standing: readReleaseStanding(p.runMetadata),
     production: s.production === true,
     approval: approvalFacts(p),
     approvers: s.approvers,

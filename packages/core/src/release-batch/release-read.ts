@@ -1,8 +1,8 @@
+import { projectGate } from '@forge/contracts/gate-profiles';
 import type {
   IssueLandingReading,
   ReleaseDetail,
   ReleaseProduction,
-  ReleaseShippedFailing,
 } from '@forge/contracts/releases';
 import { releaseThroughChangeRequests } from '@forge/contracts/releases';
 import type { ReleaseAttemptRow } from '../db/schema-release-ledger.js';
@@ -34,6 +34,7 @@ import {
 import { pendingProdConfirmOf, productionAsksConfirm } from './coolify-prod-gate.js';
 import { draftDecisionRefusal, standingDraftApproval } from './draft-approval.js';
 import { draftVersionOf } from './draft-version.js';
+import { shippedFailingOf, unapprovedOf } from './release-run-facts.js';
 
 // the Needs you read lists each project's releases: it primes their claimed gate rows at once
 
@@ -225,18 +226,6 @@ function runPart(
   };
 }
 
-/** What the recorded landing wrote it shipped failing, whole, or null where it wrote nothing. */
-function shippedFailingOf(metadata: unknown): ReleaseShippedFailing | null {
-  const held = (metadata as { shippedFailing?: ReleaseShippedFailing } | null)?.shippedFailing;
-  return held && typeof held.sentence === 'string' && Array.isArray(held.criteria) ? held : null;
-}
-
-/** When a production act went ahead with no person's approval where one was advised (`unapproved.ts`). */
-function unapprovedOf(metadata: unknown): { at: string } | null {
-  const held = (metadata as { unapproved?: { at?: unknown } } | null)?.unapproved;
-  return typeof held?.at === 'string' ? { at: held.at } : null;
-}
-
 /** The verification a run stamped on its row, or `null` where it stamped none it could name. */
 function recordedVerificationOf(metadata: unknown): RecordedVerification | null {
   const value = (metadata as { verification?: unknown } | null)?.verification;
@@ -310,6 +299,8 @@ export async function sharedFor(
     headHeldBy: held.headHeldBy,
     current,
     required,
+    // `release_approval` reads the document alone, which this read already holds
+    approvalEnforced: projectGate(doc?.document, null, 'release_approval').mode === 'enforce',
     viewer,
     approvers,
     admins,

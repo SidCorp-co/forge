@@ -10,6 +10,7 @@ import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../m
 import { notFound } from '../middleware/route-errors.js';
 import { invalid, noQuery, zValidator } from '../middleware/zod-validator.js';
 import { requiresByRule, requiresOnParam } from '../permissions/index.js';
+import { withdrawApproval } from './approval-withdraw.js';
 import {
   approvalRequestSchema,
   decideApproval,
@@ -26,6 +27,11 @@ import { rangeDryRun } from './range-dry-run.js';
 import { listReleases, listShippedReleases } from './release-list-read.js';
 import { readRelease } from './release-read.js';
 import { repairRelease } from './release-repair.js';
+import {
+  decideReleaseStanding,
+  releaseStandingBodySchema,
+  STANDING_BODY_HINT,
+} from './release-standing.js';
 import type { ViewerFacts } from './release-view.js';
 import { correctRoster } from './roster-correction.js';
 import { judgeRoster } from './roster-judgement.js';
@@ -240,6 +246,65 @@ releaseVersionRoutes.post(
     await assertRunOfProject(runId, projectId);
     const decision = parseDecision(c.req.valid('json'));
     return c.json(await decideApproval({ projectId, runId, approvalId, userId, decision }));
+  },
+);
+
+// The asker takes back its own pending approval request (ISS-1537): where no approval is required or
+// enforced it holds nothing, and it frees the run for a fresh ask. Refused by name for another's request.
+releaseVersionRoutes.post(
+  '/:projectId/release-batches/:runId/approvals/:approvalId/withdraw',
+  approvalParam,
+  requiresOnParam('project.write', 'projectId'),
+  zValidator(
+    'json',
+    z
+      .strictObject({ reason: z.string().trim().min(1).max(REASON_PARAGRAPH_MAX).optional() })
+      .default({}),
+  ),
+  async (c) => {
+    const { projectId, runId, approvalId } = c.req.valid('param');
+    await assertRunOfProject(runId, projectId);
+    return c.json(
+      await withdrawApproval({
+        projectId,
+        runId,
+        approvalId,
+        userId: c.get('userId'),
+        reason: c.req.valid('json').reason,
+      }),
+    );
+  },
+);
+
+// One decision on a release's own standing, by its version (ISS-1770, ISS-1768, ISS-1716, ISS-1703,
+// ISS-1318): superseded by a later shipped release, declared live in production, held on its act until
+// a date or a condition, or the hold lifted. Whoever may settle a release (the master outside strict).
+releaseVersionRoutes.post(
+  '/:projectId/releases/:version/standing',
+  versionParam,
+  SETTLES_BY_MASTER_ACT,
+  zValidator(
+    'json',
+    releaseStandingBodySchema,
+    invalid(STANDING_BODY_HINT, 'RELEASE_STANDING_SHAPE'),
+  ),
+  async (c) => {
+    const { projectId, version } = c.req.valid('param');
+    await requireReleaseActAs(
+      projectId,
+      c.get('userId'),
+      restActor(c).agency,
+      "deciding a release's standing",
+    );
+    return c.json(
+      await decideReleaseStanding({
+        projectId,
+        version,
+        userId: c.get('userId'),
+        body: c.req.valid('json'),
+      }),
+      201,
+    );
   },
 );
 

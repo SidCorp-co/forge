@@ -212,6 +212,7 @@ export const ROOM_PLAIN: ReadonlySet<string> = new Set([
   'standing.act.releaseRunning',
   'standing.act.restoreHostRead',
   'standing.act.reviewAndPromote',
+  'standing.act.nextAttempt',
   'standing.act.reviewBreakdown',
   'standing.act.reviewSuggestedRevision',
   'standing.act.reviseReturned',
