@@ -43,7 +43,7 @@ export function silentlyPassedOver<A extends { issueId: string; priority: string
   pass: FinishedPass | null,
   decisions: readonly { issueId: string; at: Date }[],
 ): A[] {
-  if (!pass || pass.closeReason !== 'turn_ended' || pass.dispatched > 0) return [];
+  if (pass?.closeReason !== 'turn_ended' || pass.dispatched > 0) return [];
   const since = pass.startedAt.getTime();
   return admissible.filter(
     (a) =>
