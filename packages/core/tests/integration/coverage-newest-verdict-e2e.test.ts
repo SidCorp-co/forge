@@ -359,12 +359,8 @@ describe('every verdict identity is checked by a rule or named as not counting',
     });
     const unresolved = await bc(req, 'BC-2');
     expect(unresolved).toMatchObject({ verdict: 'not_judged', counts: null });
-    expect(unresolved.issues[0]?.notCounted).toBe(
-      `runtime ${digest.slice(0, 12)} names no build`,
-    );
-    expect(unresolved.why).toContain(
-      'unjudged: ISS-2 criterion 1: runtime dddddddddddd',
-    );
+    expect(unresolved.issues[0]?.notCounted).toBe(`runtime ${digest.slice(0, 12)} names no build`);
+    expect(unresolved.why).toContain('unjudged: ISS-2 criterion 1: runtime dddddddddddd');
   });
 
   it('a design counts at the revision the baseline pins, not at a later approved one', async () => {
@@ -410,7 +406,7 @@ describe('every verdict identity is checked by a rule or named as not counting',
     const later = await bc(req, 'BC-2');
     expect(later).toMatchObject({ verdict: 'not_judged', counts: null });
     expect(later.issues[0]?.notCounted).toBe(
-      "design reminders-flow rev 2, but the baseline pins rev 1",
+      'design reminders-flow rev 2, but the baseline pins rev 1',
     );
   });
 

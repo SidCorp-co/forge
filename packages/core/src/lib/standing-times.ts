@@ -83,7 +83,7 @@ function overdueOf(w: WaitingOn, f: TimesFacts, due: Date | null): StuckReading 
   const said =
     w.kind === 'answer'
       ? say('standing.stuck.answerOverdue', { what: w.says.who, date })
-      : say('standing.stuck.overdue', { who: w.says.who, date, act: w.says.act });
+      : say('standing.stuck.overdue', { who: w.says.who, date });
   return reading('overdue', due, said, null);
 }
 
