@@ -84,6 +84,14 @@ export const VITEST_COLLECTIONS = [
     builds: CORE_LOADS_BUILT,
     test: /^scripts\/.+\.test\.mjs$/,
   },
+  {
+    name: '@forge/infra-agent',
+    ciJob: 'core',
+    cwd: 'packages/core',
+    config: 'vitest.config.ts',
+    builds: CORE_LOADS_BUILT,
+    test: /^packages\/infra-agent\/src\/.+\.test\.mjs$/,
+  },
 ];
 
 const RUNNER_ROOT = 'packages/runner/crates/';

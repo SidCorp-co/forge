@@ -1,0 +1,124 @@
+// The infra agent's loop (ISS-1847, REQ-126 BC-4..9): list the commands core approved, claim each
+// once, run it as the named command it is, and report what it saw under the signature core made at
+// the claim. A command for a machine this host does not hold is left alone; one whose claim core
+// refuses is skipped by name. Nothing here decides whether a command may run: core did that, and the
+// agent only refuses what it cannot run as a named command.
+
+import { coolifyActions } from './coolify.mjs';
+import { dockerActions } from './docker.mjs';
+import { digestOfFile, runFile, runToFile } from './exec.mjs';
+import { k8sActions } from './k8s.mjs';
+import { AgentRefusal, unsupported } from './params.mjs';
+import { scrub, tailChars } from './scrub.mjs';
+
+const EXECUTORS = { docker: dockerActions, k8s: k8sActions, coolify: coolifyActions };
+const SECRET_KEY = /secret|passw|token|credential|private[_-]?key|api[_-]?key|auth/i;
+const RESULT_MAX = 4000;
+
+/** An object safe to report: keys named like a secret dropped, strings scrubbed, shape kept. */
+export function reportable(value, held) {
+  if (Array.isArray(value)) return value.map((v) => reportable(v, held));
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([k]) => !SECRET_KEY.test(k))
+        .map(([k, v]) => [k, reportable(v, held)]),
+    );
+  }
+  return typeof value === 'string' ? scrub(value, held) : value;
+}
+
+export function createAgent(config, deps = {}) {
+  const env = deps.env ?? process.env;
+  const fetchImpl = deps.fetch ?? fetch;
+  const log = deps.log ?? (() => {});
+  const now = deps.now ?? (() => new Date());
+  const run = deps.run ?? runFile;
+  const toFile = deps.toFile ?? runToFile;
+  const digest = deps.digest ?? digestOfFile;
+
+  const held = () =>
+    [
+      ...config.projects.map((p) => env[p.tokenEnv]),
+      ...config.projects.flatMap((p) => Object.values(p.servers).map((s) => (s.tokenEnv ? env[s.tokenEnv] : undefined))),
+    ].filter(Boolean);
+
+  async function core(project, method, path, body) {
+    const token = env[project.tokenEnv];
+    if (!token) throw new Error(`the environment variable ${project.tokenEnv} is not set; the agent cannot call core for project ${project.id}`);
+    const res = await fetchImpl(`${config.coreUrl}/api/projects/${project.id}/servers/commands${path}`, {
+      method,
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    const text = await res.text();
+    let data = null;
+    try {
+      data = JSON.parse(text);
+    } catch {}
+    return { status: res.status, ok: res.ok, data, text };
+  }
+
+  async function execute(server, command) {
+    const executor = EXECUTORS[server.kind];
+    const action = executor?.[command.action];
+    if (!executor || typeof action !== 'function') throw unsupported(server.kind, command.action);
+    const ctx = { server, env, params: command.params ?? {}, run, toFile, digest, fetch: fetchImpl, now };
+    return action(ctx);
+  }
+
+  async function runOne(project, command) {
+    const server = project.servers[command.server];
+    if (!server) return { id: command.id, skipped: 'machine not held by this agent' };
+    if (server.environment !== command.environment) {
+      log(`skip ${command.id}: ${command.server} is ${command.environment} in core but ${server.environment} in this agent's config`);
+      return { id: command.id, skipped: 'environment differs from this agent config' };
+    }
+    const claim = await core(project, 'POST', `/${command.id}/claim`);
+    if (!claim.ok) {
+      const code = claim.data?.code ?? claim.data?.refusals?.[0]?.code ?? claim.status;
+      log(`claim ${command.id} refused: ${code}`);
+      return { id: command.id, skipped: `claim refused ${code}` };
+    }
+    const { signature, command: claimed } = claim.data;
+    let outcome;
+    try {
+      outcome = await execute(server, claimed);
+    } catch (e) {
+      outcome =
+        e instanceof AgentRefusal
+          ? { ok: false, result: e.message }
+          : { ok: false, result: `AGENT_COMMAND_ERROR: ${e?.message ?? e}` };
+    }
+    const secrets = held();
+    const report = {
+      signature,
+      ok: outcome.ok === true,
+      before: outcome.before ? reportable(outcome.before, secrets) : null,
+      after: outcome.after ? reportable(outcome.after, secrets) : null,
+      result: tailChars(scrub(outcome.result || '(no output)', secrets), RESULT_MAX),
+    };
+    const sent = await core(project, 'POST', `/${command.id}/report`, report);
+    if (!sent.ok) log(`report ${command.id} refused: ${sent.status} ${sent.text.slice(0, 200)}`);
+    return { id: command.id, action: command.action, ok: report.ok, reported: sent.ok };
+  }
+
+  /** One pass: every approved command of every project this agent serves, oldest first. */
+  async function tick() {
+    const done = [];
+    for (const project of config.projects) {
+      const listed = await core(project, 'GET', '?state=approved&limit=100');
+      if (!listed.ok) {
+        log(`list for ${project.id} answered ${listed.status}: ${listed.text.slice(0, 200)}`);
+        continue;
+      }
+      for (const command of [...(listed.data?.commands ?? [])].reverse()) {
+        done.push(await runOne(project, command));
+      }
+    }
+    return done;
+  }
+
+  return { tick };
+}

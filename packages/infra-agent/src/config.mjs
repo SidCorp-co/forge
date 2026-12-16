@@ -1,0 +1,76 @@
+// The agent's own configuration, a JSON file on the ops machine (ISS-1847, REQ-126). It names which
+// of a project's machines this host reaches and how, and which environment variable holds each key;
+// it never holds a key's value. Core is told none of it: a command names a machine, and the agent
+// finds the way here.
+//
+//   {
+//     "coreUrl": "https://forge-dev.example",
+//     "pollSeconds": 5,
+//     "projects": [{
+//       "id": "<project uuid>",
+//       "tokenEnv": "FORGE_INFRA_TOKEN_CATALOG",      // a token holding servers.command on the project
+//       "servers": {
+//         "catalog-stg": { "kind": "k8s", "environment": "stg", "targets": ["deployment/worker"],
+//                          "kubeconfig": "/etc/forge-infra/catalog.kubeconfig", "namespace": "catalog",
+//                          "backupDir": "/var/backups/forge-infra" },
+//         "hub-dev":     { "kind": "docker", "environment": "dev", "targets": ["hub-api"], "host": "unix:///var/run/docker.sock" },
+//         "sso":         { "kind": "coolify", "environment": "prod", "targets": ["<application uuid>"],
+//                          "url": "https://coolify.example", "tokenEnv": "COOLIFY_TOKEN_SSO" }
+//       }
+//     }]
+//   }
+
+import { readFileSync } from 'node:fs';
+import { SERVER_ENVIRONMENTS, SERVER_KINDS } from './vocabulary.mjs';
+
+const fail = (where, what) => {
+  throw new Error(`infra-agent config ${where}: ${what}`);
+};
+
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+function serverOf(where, name, raw) {
+  if (!isObject(raw)) fail(where, 'must be an object');
+  if (!SERVER_KINDS.includes(raw.kind)) fail(`${where}.kind`, `must be one of ${SERVER_KINDS.join(', ')}`);
+  if (!SERVER_ENVIRONMENTS.includes(raw.environment)) {
+    fail(`${where}.environment`, `must be one of ${SERVER_ENVIRONMENTS.join(', ')}`);
+  }
+  if (!Array.isArray(raw.targets) || raw.targets.length === 0 || !raw.targets.every((t) => typeof t === 'string' && t)) {
+    fail(`${where}.targets`, 'must list the containers, workloads or applications this agent may touch (at least one)');
+  }
+  if (raw.kind === 'k8s' && typeof raw.namespace !== 'string') fail(`${where}.namespace`, 'a k8s machine needs its namespace');
+  if (raw.kind === 'coolify') {
+    if (typeof raw.url !== 'string') fail(`${where}.url`, 'a coolify machine needs its url');
+    if (typeof raw.tokenEnv !== 'string') fail(`${where}.tokenEnv`, 'a coolify machine names the environment variable that holds its API token');
+  }
+  for (const key of Object.keys(raw)) {
+    if (/^(token|password|secret|key|apiKey)$/i.test(key)) {
+      fail(`${where}.${key}`, 'holds a secret value; name the environment variable (…Env) that holds it instead');
+    }
+  }
+  return { ...raw, name };
+}
+
+/** A validated config; a wrong shape is refused naming the path and what is valid. */
+export function parseConfig(raw) {
+  if (!isObject(raw)) fail('', 'must be a JSON object');
+  if (typeof raw.coreUrl !== 'string' || !/^https?:\/\//.test(raw.coreUrl)) fail('.coreUrl', 'must be the http(s) URL of core');
+  if (!Array.isArray(raw.projects) || raw.projects.length === 0) fail('.projects', 'must list at least one project');
+  const pollSeconds = raw.pollSeconds ?? 5;
+  if (!Number.isInteger(pollSeconds) || pollSeconds < 1 || pollSeconds > 300) fail('.pollSeconds', 'must be a whole number from 1 to 300');
+  const projects = raw.projects.map((p, i) => {
+    const where = `.projects[${i}]`;
+    if (!isObject(p) || !/^[0-9a-f-]{36}$/i.test(p.id ?? '')) fail(`${where}.id`, 'must be the project uuid');
+    if (typeof p.tokenEnv !== 'string' || !p.tokenEnv) fail(`${where}.tokenEnv`, 'must name the environment variable that holds the token');
+    if (!isObject(p.servers) || Object.keys(p.servers).length === 0) fail(`${where}.servers`, 'must declare at least one machine');
+    const servers = Object.fromEntries(
+      Object.entries(p.servers).map(([name, s]) => [name, serverOf(`${where}.servers.${name}`, name, s)]),
+    );
+    return { id: p.id, tokenEnv: p.tokenEnv, servers };
+  });
+  return { coreUrl: raw.coreUrl.replace(/\/$/, ''), pollSeconds, projects };
+}
+
+export function loadConfig(path) {
+  return parseConfig(JSON.parse(readFileSync(path, 'utf8')));
+}

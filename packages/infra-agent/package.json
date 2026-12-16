@@ -1,0 +1,21 @@
+{
+  "name": "@forge/infra-agent",
+  "version": "0.4.0-dev.1050",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "The infra agent (ISS-1847, REQ-126): a process on the ops machine that runs the named commands core signed against docker, Kubernetes and Coolify, and reports what it saw. It holds the machines' keys itself and has no dependency, so it is copied to the ops machine as is.",
+  "type": "module",
+  "bin": {
+    "forge-infra-agent": "./bin/forge-infra-agent.mjs"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "files": [
+    "bin",
+    "src"
+  ],
+  "devDependencies": {
+    "@forge/contracts": "workspace:*"
+  }
+}

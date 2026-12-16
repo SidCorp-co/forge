@@ -1,0 +1,100 @@
+// What a command may carry, and the refusal that names a command the agent will not run (ISS-1847,
+// REQ-126). The agent runs named commands only: every action takes a fixed set of parameters, each
+// checked here before any process starts, so an order can never become a free shell line.
+
+export class AgentRefusal extends Error {
+  constructor(code, detail) {
+    super(`${code}: ${detail}`);
+    this.code = code;
+    this.detail = detail;
+  }
+}
+
+const NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
+const WORKLOAD = /^(deployment|statefulset|daemonset)\/[a-z0-9][a-z0-9.-]{0,127}$/;
+const IMAGE = /^[A-Za-z0-9][A-Za-z0-9._\/:@-]{0,255}$/;
+const SINCE = /^[1-9][0-9]{0,3}[smhd]$/;
+const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
+const COMMAND_PART_MAX = 500;
+
+const kinds = {
+  name: (v) => typeof v === 'string' && NAME.test(v),
+  workload: (v) => typeof v === 'string' && WORKLOAD.test(v),
+  image: (v) => typeof v === 'string' && IMAGE.test(v) && !v.startsWith('-'),
+  since: (v) => typeof v === 'string' && SINCE.test(v),
+  tail: (v) => Number.isInteger(v) && v >= 1 && v <= 500,
+  env: (v) =>
+    v !== null &&
+    typeof v === 'object' &&
+    !Array.isArray(v) &&
+    Object.keys(v).length > 0 &&
+    Object.keys(v).length <= 50 &&
+    Object.entries(v).every(
+      ([k, x]) => ENV_KEY.test(k) && typeof x === 'string' && x.length <= 2000 && !x.includes('\0'),
+    ),
+  argv: (v) =>
+    Array.isArray(v) &&
+    v.length > 0 &&
+    v.length <= 40 &&
+    v.every((p) => typeof p === 'string' && p.length > 0 && p.length <= COMMAND_PART_MAX),
+};
+
+const SHAPES = {
+  name: 'a letter or digit then letters, digits, dot, dash or underscore',
+  workload: '<deployment|statefulset|daemonset>/<lower-case name>',
+  image: 'an image reference such as registry/app:tag',
+  since: 'a number and one of s, m, h, d, such as 30m',
+  tail: 'a whole number from 1 to 500',
+  env: 'an object of 1 to 50 NAME: "value" pairs',
+  argv: 'a list of 1 to 40 non-empty strings, one per argument',
+};
+
+/**
+ * The parameters of one action, checked against its table `{ key: [kind, required] }`: an unknown
+ * key, a missing required one or a malformed one is refused naming the key and the valid shape.
+ */
+export function paramsOf(action, params, table) {
+  for (const key of Object.keys(params)) {
+    if (!(key in table)) {
+      throw new AgentRefusal(
+        'AGENT_PARAM_UNKNOWN',
+        `${action} takes ${Object.keys(table).join(', ') || 'no parameters'}, not "${key}"`,
+      );
+    }
+  }
+  const out = {};
+  for (const [key, [kind, required]] of Object.entries(table)) {
+    const value = params[key];
+    if (value === undefined) {
+      if (required) {
+        throw new AgentRefusal('AGENT_PARAM_INVALID', `${action} needs "${key}": ${SHAPES[kind]}`);
+      }
+      continue;
+    }
+    if (!kinds[kind](value)) {
+      throw new AgentRefusal(
+        'AGENT_PARAM_INVALID',
+        `${action} "${key}" is not valid; expected ${SHAPES[kind]}`,
+      );
+    }
+    out[key] = value;
+  }
+  return out;
+}
+
+/** The target must be one the host's operator listed for this machine; anything else is refused by name. */
+export function targetAllowed(server, target) {
+  if (!server.targets.includes(target)) {
+    throw new AgentRefusal(
+      'AGENT_TARGET_NOT_ALLOWED',
+      `${target} is not one of the targets this agent was configured to touch on ${server.name}`,
+    );
+  }
+  return target;
+}
+
+export const unsupported = (kind, action) =>
+  new AgentRefusal(
+    'AGENT_ACTION_UNSUPPORTED',
+    `the agent has no ${action} for a ${kind} machine; the actions it runs there are listed in its executor`,
+  );

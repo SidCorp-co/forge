@@ -29,6 +29,7 @@ export default defineConfig({
       '../contracts/src/**/*.test.ts',
       '../observability/src/**/*.test.ts',
       '../../scripts/**/*.test.mjs',
+      '../infra-agent/src/**/*.test.mjs',
     ],
     environment: 'node',
     // step is defended, and a cache on that path is a silent way to degrade a gate.

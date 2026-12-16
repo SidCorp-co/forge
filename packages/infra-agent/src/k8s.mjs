@@ -1,0 +1,171 @@
+// The Kubernetes executor (ISS-1847, REQ-126 BC-4, BC-5, BC-9, BC-12): named commands against the
+// workloads the machine's operator listed, in the namespace and cluster its config names. Each is
+// one `kubectl` argv; a parameter can never name another namespace or cluster.
+
+import { backupDb } from './backup.mjs';
+import { childEnv } from './exec.mjs';
+import { AgentRefusal, paramsOf, targetAllowed } from './params.mjs';
+import { tailChars } from './scrub.mjs';
+
+const W = { target: ['workload', true] };
+const ROLLOUT_WAIT = '--timeout=180s';
+
+function base(server) {
+  const args = [];
+  if (server.kubeconfig) args.push('--kubeconfig', server.kubeconfig);
+  if (server.context) args.push('--context', server.context);
+  args.push('-n', server.namespace);
+  return { file: 'kubectl', args, env: childEnv() };
+}
+
+async function kubectl(ctx, args, opts = {}) {
+  const b = base(ctx.server);
+  return ctx.run(b.file, [...b.args, ...args], { env: b.env, ...opts });
+}
+
+async function json(ctx, args, what) {
+  const r = await kubectl(ctx, [...args, '-o', 'json']);
+  if (r.code !== 0) throw new AgentRefusal('AGENT_TARGET_UNREADABLE', `kubectl ${what} exited ${r.code}: ${r.stderr.trim()}`);
+  return JSON.parse(r.stdout);
+}
+
+const selectorOf = (w) =>
+  Object.entries(w.spec?.selector?.matchLabels ?? {})
+    .map(([k, v]) => `${k}=${v}`)
+    .join(',');
+
+/** The workload as the ledger reads it: replicas, image per container, and the pods' restart count (BC-12). */
+async function snapshot(ctx, target) {
+  const w = await json(ctx, ['get', target], `get ${target}`);
+  const sel = selectorOf(w);
+  const pods = sel ? await json(ctx, ['get', 'pods', '-l', sel], `get pods of ${target}`) : { items: [] };
+  const restarts = pods.items.reduce(
+    (n, pod) => n + (pod.status?.containerStatuses ?? []).reduce((m, c) => m + (c.restartCount ?? 0), 0),
+    0,
+  );
+  const containers = w.spec?.template?.spec?.containers ?? [];
+  return {
+    snapshot: {
+      replicas: w.spec?.replicas ?? null,
+      ready: w.status?.readyReplicas ?? 0,
+      restarts,
+      images: Object.fromEntries(containers.map((c) => [c.name, c.image])),
+      commands: Object.fromEntries(containers.map((c) => [c.name, c.command ?? null])),
+      generation: w.metadata?.generation ?? null,
+    },
+    containers,
+  };
+}
+
+const containerOf = (found, wanted, target) => {
+  const names = found.containers.map((c) => c.name);
+  const name = wanted ?? (names.length === 1 ? names[0] : null);
+  if (!name || !names.includes(name)) {
+    throw new AgentRefusal(
+      'AGENT_PARAM_INVALID',
+      `${target} has containers ${names.join(', ')}; the command names one of them as "container"`,
+    );
+  }
+  return name;
+};
+
+const SECRET_NAME = /secret|passw|token|credential|private[_-]?key|api[_-]?key|auth/i;
+
+async function rolled(ctx, target, before, ok, say) {
+  const wait = await kubectl(ctx, ['rollout', 'status', target, ROLLOUT_WAIT], { timeoutMs: 200_000 });
+  const after = (await snapshot(ctx, target)).snapshot;
+  const done = ok && wait.code === 0;
+  return {
+    ok: done,
+    before,
+    after,
+    result: done
+      ? `${say}; rollout complete, restarts ${before.restarts} -> ${after.restarts}`
+      : `${say}; the rollout did not finish: ${(wait.stderr || wait.stdout).trim()}`,
+  };
+}
+
+export const k8sActions = {
+  async status(ctx) {
+    const p = paramsOf('status', ctx.params, W);
+    const { snapshot: s } = await snapshot(ctx, targetAllowed(ctx.server, p.target));
+    return { ok: true, after: s, result: `${p.target}: ${s.ready}/${s.replicas} ready, ${s.restarts} restarts` };
+  },
+  async logs(ctx) {
+    const p = paramsOf('logs', ctx.params, { ...W, tail: ['tail', false], since: ['since', false] });
+    targetAllowed(ctx.server, p.target);
+    const r = await kubectl(ctx, ['logs', p.target, '--all-containers', '--tail', String(p.tail ?? 100), ...(p.since ? ['--since', p.since] : [])]);
+    if (r.code !== 0) throw new AgentRefusal('AGENT_COMMAND_FAILED', `kubectl logs exited ${r.code}: ${r.stderr.trim()}`);
+    return { ok: true, result: tailChars(r.stdout.trim() || '(no log lines)', 3800) };
+  },
+  async events(ctx) {
+    const p = paramsOf('events', ctx.params, W);
+    targetAllowed(ctx.server, p.target);
+    const r = await kubectl(ctx, [
+      'get', 'events', '--sort-by=.lastTimestamp', '--field-selector', `involvedObject.name=${p.target.split('/')[1]}`,
+    ]);
+    if (r.code !== 0) throw new AgentRefusal('AGENT_COMMAND_FAILED', `kubectl get events exited ${r.code}: ${r.stderr.trim()}`);
+    return { ok: true, result: tailChars(r.stdout.trim() || '(no events)', 3800) };
+  },
+  async metrics(ctx) {
+    const p = paramsOf('metrics', ctx.params, W);
+    targetAllowed(ctx.server, p.target);
+    const w = await json(ctx, ['get', p.target], `get ${p.target}`);
+    const r = await kubectl(ctx, ['top', 'pod', '-l', selectorOf(w), '--no-headers']);
+    if (r.code !== 0) throw new AgentRefusal('AGENT_COMMAND_FAILED', `kubectl top exited ${r.code}: ${r.stderr.trim()}`);
+    return { ok: true, result: r.stdout.trim() || '(no pods)' };
+  },
+  async restart(ctx) {
+    const p = paramsOf('restart', ctx.params, W);
+    targetAllowed(ctx.server, p.target);
+    const { snapshot: before } = await snapshot(ctx, p.target);
+    const r = await kubectl(ctx, ['rollout', 'restart', p.target]);
+    return rolled(ctx, p.target, before, r.code === 0, `${p.target} restarted${r.code === 0 ? '' : `: ${r.stderr.trim()}`}`);
+  },
+  async set_env(ctx) {
+    const p = paramsOf('set_env', ctx.params, { ...W, env: ['env', true], container: ['name', false] });
+    targetAllowed(ctx.server, p.target);
+    const found = await snapshot(ctx, p.target);
+    const container = containerOf(found, p.container, p.target);
+    const r = await kubectl(ctx, [
+      'set', 'env', p.target, '-c', container, ...Object.entries(p.env).map(([k, v]) => `${k}=${v}`),
+    ]);
+    const names = Object.keys(p.env);
+    return rolled(ctx, p.target, found.snapshot, r.code === 0, `${container} env set: ${names.filter((n) => !SECRET_NAME.test(n)).join(', ')}${r.code === 0 ? '' : ` (${r.stderr.trim()})`}`);
+  },
+  async set_command(ctx) {
+    const p = paramsOf('set_command', ctx.params, { ...W, command: ['argv', true], container: ['name', false] });
+    targetAllowed(ctx.server, p.target);
+    const found = await snapshot(ctx, p.target);
+    const container = containerOf(found, p.container, p.target);
+    const index = found.containers.findIndex((c) => c.name === container);
+    const patch = JSON.stringify([
+      { op: 'add', path: `/spec/template/spec/containers/${index}/command`, value: p.command },
+    ]);
+    const r = await kubectl(ctx, ['patch', p.target, '--type=json', '-p', patch]);
+    return rolled(ctx, p.target, found.snapshot, r.code === 0, `${container} command set to ${JSON.stringify(p.command)}${r.code === 0 ? '' : ` (${r.stderr.trim()})`}`);
+  },
+  async deploy(ctx) {
+    const p = paramsOf('deploy', ctx.params, { ...W, image: ['image', true], container: ['name', false] });
+    targetAllowed(ctx.server, p.target);
+    const found = await snapshot(ctx, p.target);
+    const container = containerOf(found, p.container, p.target);
+    const r = await kubectl(ctx, ['set', 'image', p.target, `${container}=${p.image}`]);
+    return rolled(ctx, p.target, found.snapshot, r.code === 0, `${container} image set to ${p.image}${r.code === 0 ? '' : ` (${r.stderr.trim()})`}`);
+  },
+  async rollback(ctx) {
+    const p = paramsOf('rollback', ctx.params, W);
+    targetAllowed(ctx.server, p.target);
+    const { snapshot: before } = await snapshot(ctx, p.target);
+    const r = await kubectl(ctx, ['rollout', 'undo', p.target]);
+    return rolled(ctx, p.target, before, r.code === 0, `${p.target} rolled back to the image kubernetes kept${r.code === 0 ? '' : `: ${r.stderr.trim()}`}`);
+  },
+  backup_db(ctx) {
+    const b = base(ctx.server);
+    const target = paramsOf('backup_db', ctx.params, { target: ['workload', true], db: ['name', true], user: ['name', false] }).target;
+    return backupDb(ctx, {
+      exec: { file: b.file, env: b.env, args: [...b.args, 'exec', target, '--'] },
+      execStdin: { file: b.file, env: b.env, args: [...b.args, 'exec', '-i', target, '--'] },
+    });
+  },
+};

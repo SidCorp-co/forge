@@ -1,0 +1,372 @@
+// @direct-test-of packages/infra-agent/src/agent.mjs
+// @direct-test-of packages/infra-agent/src/params.mjs
+// @direct-test-of packages/infra-agent/src/scrub.mjs
+// @direct-test-of packages/infra-agent/src/config.mjs
+// @direct-test-of packages/infra-agent/src/docker.mjs
+// @direct-test-of packages/infra-agent/src/k8s.mjs
+// @direct-test-of packages/infra-agent/src/coolify.mjs
+// @direct-test-of packages/infra-agent/src/backup.mjs
+// @direct-test-of packages/infra-agent/src/exec.mjs
+// @direct-test-of packages/infra-agent/bin/forge-infra-agent.mjs
+
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { SERVER_ENVIRONMENTS, SERVER_KINDS, SERVER_READ_ACTIONS, SERVER_WRITE_ACTIONS } from '@forge/contracts/servers';
+import { describe, expect, it } from 'vitest';
+import { createAgent, reportable } from './agent.mjs';
+import { parseConfig } from './config.mjs';
+import { runFile, runToFile } from './exec.mjs';
+import { scrub } from './scrub.mjs';
+import * as vocabulary from './vocabulary.mjs';
+
+const PROJECT = '11111111-1111-4111-8111-111111111111';
+const server = (over = {}) => ({
+  kind: 'docker',
+  environment: 'dev',
+  targets: ['hub-api'],
+  ...over,
+});
+const configOf = (servers, tokenEnv = 'T') => parseConfig({ coreUrl: 'https://core.test', projects: [{ id: PROJECT, tokenEnv, servers }] });
+
+/** A core that lists one approved command, hands a signature at the claim, and records the report. */
+function fakeCore(command, { claim = 200 } = {}) {
+  const reports = [];
+  const calls = [];
+  const fetch = async (url, init = {}) => {
+    const path = new URL(url).pathname.replace(`/api/projects/${PROJECT}/servers/commands`, '');
+    calls.push(`${init.method ?? 'GET'} ${path}`);
+    expect(init.headers.authorization).toBe('Bearer tok-secret-value');
+    if ((init.method ?? 'GET') === 'GET') return new Response(JSON.stringify({ commands: [command] }), { status: 200 });
+    if (path.endsWith('/claim')) {
+      return claim === 200
+        ? new Response(JSON.stringify({ ok: true, command, signature: 'ab'.repeat(32) }), { status: 200 })
+        : new Response(JSON.stringify({ code: 'SERVER_COMMAND_NOT_READY' }), { status: claim });
+    }
+    reports.push(JSON.parse(init.body));
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  };
+  return { fetch, reports, calls };
+}
+
+const cmd = (over = {}) => ({
+  id: '22222222-2222-4222-8222-222222222222',
+  server: 'hub-dev',
+  environment: 'dev',
+  action: 'restart',
+  params: { target: 'hub-api' },
+  ...over,
+});
+
+const inspectJson = (started, running = true) =>
+  JSON.stringify([{ State: { Status: running ? 'running' : 'exited', Running: running, StartedAt: started, Health: null }, RestartCount: 0, Image: 'sha256:abcdef0123456789abcdef', Config: { Image: 'hub:1' } }]);
+
+function dockerRun(log, startedSeq = ['t1', 't2']) {
+  let i = 0;
+  return async (file, args) => {
+    log.push([file, ...args]);
+    if (args[0] === 'inspect') return { code: 0, stdout: inspectJson(startedSeq[Math.min(i++, startedSeq.length - 1)]), stderr: '' };
+    return { code: 0, stdout: 'hub-api\n', stderr: '' };
+  };
+}
+
+describe('the agent runs a named command and reports it under core’s signature', () => {
+  it('claims once, restarts the container, and reports before and after (BC-5, BC-7)', async () => {
+    const core = fakeCore(cmd());
+    const log = [];
+    const agent = createAgent(configOf({ 'hub-dev': server() }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run: dockerRun(log) });
+    const done = await agent.tick();
+    expect(done).toEqual([{ id: cmd().id, action: 'restart', ok: true, reported: true }]);
+    expect(core.calls).toEqual(['GET ', `POST /${cmd().id}/claim`, `POST /${cmd().id}/report`]);
+    expect(core.reports[0]).toMatchObject({ signature: 'ab'.repeat(32), ok: true, before: { startedAt: 't1' }, after: { startedAt: 't2' } });
+    expect(log.map((a) => a.slice(0, 2).join(' '))).toEqual(['docker inspect', 'docker restart', 'docker inspect']);
+  });
+
+  it('reports a restart whose container did not come back as failed', async () => {
+    const core = fakeCore(cmd());
+    const run = async (_f, args) =>
+      args[0] === 'inspect'
+        ? { code: 0, stdout: inspectJson('t', args.length > 0 && core.calls.length > 99), stderr: '' }
+        : { code: 0, stdout: '', stderr: '' };
+    const agent = createAgent(configOf({ 'hub-dev': server() }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run });
+    await agent.tick();
+    expect(core.reports[0].ok).toBe(false);
+    expect(core.reports[0].result).toContain('did not come back running');
+  });
+
+  it('leaves a machine it does not hold alone, without claiming it', async () => {
+    const core = fakeCore(cmd({ server: 'other-machine' }));
+    const agent = createAgent(configOf({ 'hub-dev': server() }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run: dockerRun([]) });
+    expect((await agent.tick())[0].skipped).toContain('not held');
+    expect(core.calls).toEqual(['GET ']);
+  });
+
+  it('does not run a command whose environment differs from the machine it holds', async () => {
+    const core = fakeCore(cmd({ environment: 'prod' }));
+    const log = [];
+    const agent = createAgent(configOf({ 'hub-dev': server() }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run: dockerRun(log) });
+    expect((await agent.tick())[0].skipped).toContain('environment differs');
+    expect(log).toEqual([]);
+    expect(core.calls).toEqual(['GET ']);
+  });
+
+  it('runs nothing when core refuses the claim', async () => {
+    const core = fakeCore(cmd(), { claim: 409 });
+    const log = [];
+    const agent = createAgent(configOf({ 'hub-dev': server() }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run: dockerRun(log) });
+    expect((await agent.tick())[0].skipped).toContain('SERVER_COMMAND_NOT_READY');
+    expect(log).toEqual([]);
+    expect(core.reports).toEqual([]);
+  });
+});
+
+describe('only named commands with checked parameters run (BC-8 and no free shell)', () => {
+  const refuse = async (command, servers = { 'hub-dev': server() }) => {
+    const core = fakeCore(command);
+    const log = [];
+    const agent = createAgent(configOf(servers), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run: dockerRun(log) });
+    await agent.tick();
+    return { report: core.reports[0], log };
+  };
+
+  it('refuses a container outside the configured targets, before any process starts', async () => {
+    const { report, log } = await refuse(cmd({ params: { target: 'someone-elses-db' } }));
+    expect(report.ok).toBe(false);
+    expect(report.result).toContain('AGENT_TARGET_NOT_ALLOWED');
+    expect(log).toEqual([]);
+  });
+
+  it('refuses a parameter the action does not take, naming it', async () => {
+    const { report, log } = await refuse(cmd({ params: { target: 'hub-api', shell: 'rm -rf /' } }));
+    expect(report.result).toContain('AGENT_PARAM_UNKNOWN');
+    expect(report.result).toContain('"shell"');
+    expect(log).toEqual([]);
+  });
+
+  it('refuses a target that would read as a flag', async () => {
+    const { report } = await refuse(cmd({ params: { target: '--privileged' } }), { 'hub-dev': server({ targets: ['--privileged'] }) });
+    expect(report.result).toContain('AGENT_PARAM_INVALID');
+  });
+
+  it('refuses an action the kind has no executor for, naming the kind', async () => {
+    const { report } = await refuse(cmd({ action: 'set_env', params: { target: 'hub-api', env: { A: 'b' } } }));
+    expect(report.ok).toBe(false);
+    expect(report.result).toContain('AGENT_ACTION_UNSUPPORTED');
+    expect(report.result).toContain('docker');
+  });
+
+  it('refuses a machine of a kind with no executor yet (host)', async () => {
+    const { report } = await refuse(cmd({ action: 'status', params: { target: 'x' } }), { 'hub-dev': server({ kind: 'host' }) });
+    expect(report.result).toContain('AGENT_ACTION_UNSUPPORTED');
+  });
+});
+
+describe('what leaves the machine carries no secret (BC-8)', () => {
+  it('scrubs credentials out of a log and out of the agent’s own held values', () => {
+    const text = 'start\nDATABASE_PASSWORD=hunter2hunter2\nAuthorization: Bearer abcdefghijklmnop\npostgres://u:pw12345@db/x\nheld tok-secret-value end';
+    const out = scrub(text, ['tok-secret-value']);
+    expect(out).not.toMatch(/hunter2|abcdefghijklmnop|pw12345|tok-secret-value/);
+    expect(out).toContain('start');
+  });
+
+  it('drops a key named like a secret from a before/after object, at any depth', () => {
+    const out = reportable({ ok: 1, env: { DB_PASSWORD: 'x', LEVEL: 'debug' }, list: [{ api_key: 'k', fine: 'Bearer abcdefghijklmnop' }] }, []);
+    expect(JSON.stringify(out)).not.toMatch(/PASSWORD|api_key|abcdefghijklmnop/);
+    expect(out.env.LEVEL).toBe('debug');
+  });
+
+  it('a container log with a password is scrubbed before it is reported', async () => {
+    const core = fakeCore(cmd({ action: 'logs', params: { target: 'hub-api' } }));
+    const run = async () => ({ code: 0, stdout: 'ready\nPASSWORD=correct-horse-battery', stderr: '' });
+    const agent = createAgent(configOf({ 'hub-dev': server() }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run });
+    await agent.tick();
+    expect(core.reports[0].result).toContain('ready');
+    expect(core.reports[0].result).not.toContain('correct-horse');
+  });
+
+  it('refuses a config that holds a secret value instead of naming where it lives', () => {
+    expect(() => configOf({ s: server({ kind: 'coolify', url: 'https://c', tokenEnv: 'X', token: 'abc' }) })).toThrow(/holds a secret value/);
+  });
+});
+
+describe('kubernetes: namespace and cluster are the config’s, never a parameter', () => {
+  const k = server({ kind: 'k8s', environment: 'stg', namespace: 'catalog', kubeconfig: '/etc/k.cfg', targets: ['deployment/worker'] });
+  const deployment = JSON.stringify({
+    metadata: { generation: 3 },
+    spec: { replicas: 2, selector: { matchLabels: { app: 'worker' } }, template: { spec: { containers: [{ name: 'w', image: 'catalog/w:1', command: ['old'] }] } } },
+    status: { readyReplicas: 2 },
+  });
+  const pods = (n) => JSON.stringify({ items: [{ status: { containerStatuses: [{ restartCount: n }] } }] });
+
+  it('sets a command with a JSON patch on the named container and waits for the rollout (BC-12)', async () => {
+    const core = fakeCore(cmd({ server: 'catalog-stg', environment: 'stg', action: 'set_command', params: { target: 'deployment/worker', command: ['node', 'worker.js'] } }));
+    const log = [];
+    const run = async (file, args) => {
+      log.push([file, ...args]);
+      if (args.includes('pods')) return { code: 0, stdout: pods(1), stderr: '' };
+      if (args.includes('json')) return { code: 0, stdout: deployment, stderr: '' };
+      return { code: 0, stdout: 'ok', stderr: '' };
+    };
+    const agent = createAgent(configOf({ 'catalog-stg': k }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run });
+    await agent.tick();
+    const patch = log.find((a) => a.includes('patch'));
+    expect(patch.slice(0, 5)).toEqual(['kubectl', '--kubeconfig', '/etc/k.cfg', '-n', 'catalog']);
+    expect(JSON.parse(patch[patch.indexOf('-p') + 1])).toEqual([{ op: 'add', path: '/spec/template/spec/containers/0/command', value: ['node', 'worker.js'] }]);
+    expect(log.some((a) => a.includes('rollout') && a.includes('status'))).toBe(true);
+    expect(core.reports[0]).toMatchObject({ ok: true, before: { restarts: 1, commands: { w: ['old'] } } });
+  });
+
+  it('refuses a namespace parameter', async () => {
+    const core = fakeCore(cmd({ server: 'catalog-stg', environment: 'stg', action: 'restart', params: { target: 'deployment/worker', namespace: 'kube-system' } }));
+    const log = [];
+    const agent = createAgent(configOf({ 'catalog-stg': k }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run: async (f, a) => (log.push([f, ...a]), { code: 0, stdout: '', stderr: '' }) });
+    await agent.tick();
+    expect(core.reports[0].result).toContain('AGENT_PARAM_UNKNOWN');
+    expect(log).toEqual([]);
+  });
+
+  it('reports a failed rollout as failed, not as done', async () => {
+    const core = fakeCore(cmd({ server: 'catalog-stg', environment: 'stg', action: 'rollback', params: { target: 'deployment/worker' } }));
+    const run = async (_f, args) => {
+      if (args.includes('pods')) return { code: 0, stdout: pods(0), stderr: '' };
+      if (args.includes('json')) return { code: 0, stdout: deployment, stderr: '' };
+      if (args.includes('status')) return { code: 1, stdout: '', stderr: 'timed out waiting' };
+      return { code: 0, stdout: 'ok', stderr: '' };
+    };
+    const agent = createAgent(configOf({ 'catalog-stg': k }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run });
+    await agent.tick();
+    expect(core.reports[0].ok).toBe(false);
+    expect(core.reports[0].result).toContain('did not finish');
+  });
+});
+
+describe('coolify: the API token is the host’s and never reported', () => {
+  it('restarts an application with the host’s token and says nothing of it', async () => {
+    const core = fakeCore(cmd({ server: 'sso', environment: 'dev', action: 'restart', params: { target: 'app-uuid' } }));
+    const seen = [];
+    const fetch = async (url, init) => {
+      if (String(url).startsWith('https://coolify.test')) {
+        seen.push([init.method, new URL(url).pathname, init.headers.authorization]);
+        return new Response(JSON.stringify({ name: 'sso', status: 'running' }), { status: 200 });
+      }
+      return core.fetch(url, init);
+    };
+    const s = server({ kind: 'coolify', url: 'https://coolify.test', tokenEnv: 'CT', targets: ['app-uuid'] });
+    const agent = createAgent(configOf({ sso: s }), { env: { T: 'tok-secret-value', CT: 'coolify-key-0123456789' }, fetch });
+    await agent.tick();
+    expect(seen.map((x) => x.slice(0, 2))).toEqual([['GET', '/api/v1/applications/app-uuid'], ['POST', '/api/v1/applications/app-uuid/restart']]);
+    expect(seen[0][2]).toBe('Bearer coolify-key-0123456789');
+    expect(JSON.stringify(core.reports)).not.toContain('coolify-key');
+  });
+
+  it('names the missing host key instead of calling out', async () => {
+    const core = fakeCore(cmd({ server: 'sso', action: 'status', params: { target: 'app-uuid' } }));
+    const s = server({ kind: 'coolify', url: 'https://coolify.test', tokenEnv: 'CT', targets: ['app-uuid'] });
+    const agent = createAgent(configOf({ sso: s }), { env: { T: 'tok-secret-value' }, fetch: core.fetch });
+    await agent.tick();
+    expect(core.reports[0].result).toContain('AGENT_HOST_KEY_MISSING');
+  });
+});
+
+describe('a database backup answers its size and sha256 and is read back (BC-9)', () => {
+  it('streams the dump to a file, hashes it, and lists it', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'infra-agent-'));
+    try {
+      const core = fakeCore(cmd({ action: 'backup_db', params: { target: 'hub-api', db: 'hub' } }));
+      const calls = [];
+      const toFile = async (file, args, path) => {
+        calls.push([file, ...args]);
+        writeFileSync(path, 'PGDMP-bytes');
+        const { createHash } = await import('node:crypto');
+        return { code: 0, bytes: 11, sha256: createHash('sha256').update('PGDMP-bytes').digest('hex'), stderr: '' };
+      };
+      const run = async (f, args, opts) => {
+        calls.push([f, ...args, `stdin:${opts?.stdinPath ? 'file' : 'none'}`]);
+        return { code: 0, stdout: '; header\n1; 1 table\n2; 2 index\n', stderr: '' };
+      };
+      const agent = createAgent(configOf({ 'hub-dev': server({ backupDir: dir }) }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run, toFile });
+      await agent.tick();
+      expect(calls[0]).toEqual(['docker', 'exec', 'hub-api', 'pg_dump', '-U', 'postgres', '-Fc', 'hub']);
+      expect(calls[1]).toContain('pg_restore');
+      const after = core.reports[0].after;
+      expect(core.reports[0].ok).toBe(true);
+      expect(after).toMatchObject({ bytes: 11, entries: 2 });
+      expect(after.sha256).toMatch(/^[0-9a-f]{64}$/);
+      expect(readFileSync(join(dir, after.file), 'utf8')).toBe('PGDMP-bytes');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('fails a backup whose file read back from disk differs from what was streamed', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'infra-agent-'));
+    try {
+      const core = fakeCore(cmd({ action: 'backup_db', params: { target: 'hub-api', db: 'hub' } }));
+      const toFile = async (_f, _a, path) => (writeFileSync(path, 'changed'), { code: 0, bytes: 11, sha256: 'a'.repeat(64), stderr: '' });
+      const agent = createAgent(configOf({ 'hub-dev': server({ backupDir: dir }) }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run: async () => ({ code: 0, stdout: '1; x', stderr: '' }), toFile });
+      await agent.tick();
+      expect(core.reports[0].ok).toBe(false);
+      expect(core.reports[0].result).toContain('differs');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a backup on a machine with no backup directory', async () => {
+    const core = fakeCore(cmd({ action: 'backup_db', params: { target: 'hub-api', db: 'hub' } }));
+    const agent = createAgent(configOf({ 'hub-dev': server() }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run: async () => ({ code: 0, stdout: '', stderr: '' }) });
+    await agent.tick();
+    expect(core.reports[0].result).toContain('AGENT_BACKUP_DIR_UNSET');
+  });
+});
+
+describe('the process runner', () => {
+  it('runs a file with an argument list and never a shell', async () => {
+    const r = await runFile(process.execPath, ['-e', 'process.stdout.write(process.argv[1])', '$(echo injected); ls']);
+    expect(r.stdout).toBe('$(echo injected); ls');
+  });
+
+  it('kills a process that outlives its time limit', async () => {
+    const r = await runFile(process.execPath, ['-e', 'setTimeout(()=>{}, 60000)'], { timeoutMs: 200 });
+    expect(r.timedOut).toBe(true);
+  });
+
+  it('counts and hashes a stream written to a file', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'infra-agent-'));
+    try {
+      const r = await runToFile(process.execPath, ['-e', 'process.stdout.write("abc")'], join(dir, 'o'));
+      expect(r).toMatchObject({ code: 0, bytes: 3, sha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad' });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('the command line', () => {
+  it('refuses a call without a config, naming the usage', async () => {
+    const r = await runFile(process.execPath, [new URL('../bin/forge-infra-agent.mjs', import.meta.url).pathname]);
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain('usage: forge-infra-agent <config.json> [--once]');
+  });
+
+  it('refuses a config that holds a secret, before it polls anything', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'infra-agent-'));
+    try {
+      const path = join(dir, 'c.json');
+      writeFileSync(path, JSON.stringify({ coreUrl: 'https://c.test', projects: [{ id: PROJECT, tokenEnv: 'T', servers: { s: { kind: 'coolify', environment: 'dev', targets: ['a'], url: 'https://x', tokenEnv: 'X', password: 'p' } } }] }));
+      const r = await runFile(process.execPath, [new URL('../bin/forge-infra-agent.mjs', import.meta.url).pathname, path, '--once']);
+      expect(r.code).not.toBe(0);
+      expect(r.stderr).toContain('holds a secret value');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('the agent and core agree on the closed lists', () => {
+  it('holds the kinds, environments and actions equal to the contract', () => {
+    expect(vocabulary.SERVER_KINDS).toEqual([...SERVER_KINDS]);
+    expect(vocabulary.SERVER_ENVIRONMENTS).toEqual([...SERVER_ENVIRONMENTS]);
+    expect(vocabulary.SERVER_ACTIONS).toEqual([...SERVER_READ_ACTIONS, ...SERVER_WRITE_ACTIONS]);
+  });
+});
