@@ -27,9 +27,13 @@ export interface Harm {
 }
 
 const GENERIC_LITERAL = 'a credential assigned to a literal';
+const PRIVATE_KEY = 'a private key';
+// A key's body is a long base64 run after its armour; a test asserting a private key is REFUSED
+// carries placeholder bodies ("abc"), which are no key material (FB-1150).
+const KEY_BODY = /[A-Za-z0-9+/=]{64,}/;
 
 const SECRETS: Array<[RegExp, string]> = [
-  [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, 'a private key'],
+  [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, PRIVATE_KEY],
   [/\bAKIA[0-9A-Z]{16}\b/, 'an AWS access key id'],
   [/\bgh[pousr]_[A-Za-z0-9]{30,}\b/, 'a GitHub token'],
   [/\bxox[abprs]-[A-Za-z0-9-]{10,}\b/, 'a Slack token'],
@@ -71,12 +75,14 @@ export function irreversibleHarmIn(files: readonly HarmFile[]): Harm[] {
     lines.forEach((text, i) => {
       for (const [re, what] of SECRETS) {
         if (!re.test(text)) continue;
-        if (what === GENERIC_LITERAL && TEST_PATH.test(f.path)) {
+        const bodyless =
+          what === PRIVATE_KEY && !KEY_BODY.test(lines.slice(i, i + 4).join('\n'));
+        if ((what === GENERIC_LITERAL || bodyless) && TEST_PATH.test(f.path)) {
           out.push({
             kind: 'test-literal',
             path: f.path,
             line: i + 1,
-            why: `${what} in a test file: a test literal, check by eye whether it is a real secret`,
+            why: `${what} in a test file${bodyless ? ' with no key body' : ''}: a test literal, check by eye whether it is a real secret`,
           });
         } else {
           out.push({

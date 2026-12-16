@@ -85,6 +85,9 @@ describe('irreversibleHarmIn', () => {
     expect(kinds('src/a.ts', lit)).toEqual(['leaked-secret']);
     expect(irreversibleHarmIn([{ path: 'src/a.ts', content: lit }]).every(harmBlocks)).toBe(true);
     expect(kinds('src/a.test.ts', vendor)).toEqual(['leaked-secret']);
-    expect(kinds('src/a.test.ts', PEM_HEADER)).toEqual(['leaked-secret']);
+    // a private-key refusal test holds the armour with a placeholder body: named, never blocking (FB-1150)
+    expect(kinds('src/a.test.ts', `${PEM_HEADER}\nabc\n`)).toEqual(['test-literal']);
+    expect(kinds('src/a.ts', `${PEM_HEADER}\nabc\n`)).toEqual(['leaked-secret']);
+    expect(kinds('src/a.test.ts', `${PEM_HEADER}\n${'A'.repeat(70)}`)).toEqual(['leaked-secret']);
   });
 });
