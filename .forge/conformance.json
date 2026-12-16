@@ -465,6 +465,10 @@
       ],
       "allowed": [
         {
+          "glob": "packages/core/src/servers/coolify-door.ts",
+          "why": "The one door that passes a project's calls to its own Coolify apps: it is ABOUT coolify by definition, its binding lookup names the provider it reads and its machine kind 'coolify' is the servers vocabulary, not an integration position; no generic path reads it (ISS-1847)."
+        },
+        {
           "glob": "packages/core/src/integrations/deploy/coolify/**",
           "why": "The provider's own directory \u2014 the one place ISS-1071 puts a provider's name. Everything here is ABOUT coolify and no generic path reads it."
         },
