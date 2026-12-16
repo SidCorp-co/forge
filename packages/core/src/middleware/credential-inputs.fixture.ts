@@ -132,8 +132,8 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:alerts field:query:job`,
   'a Google Sheet a person linked and the range read of it, read through core’s service account, never a credential (ISS-1575)': words`
     field:json:link field:json:range field:json:spreadsheetId field:json:tab`,
-  'the id of an owner ask a master tells a result for, or an owner settles by his message: an id of a record, never a credential (ISS-1717)': words`
-    field:json:ask`,
+  'the id of an owner ask a master tells a result for, or an owner settles by his message, and the id of the owner’s message a room agent cites to hand a case on: an id of a record, never a credential (ISS-1717, ISS-1853)': words`
+    field:json:ask field:json:ownerMessage`,
   'the regular expressions a watch matches against what Forge already logs, and the verdicts a release roster is judged with, never a credential (ISS-1638)': words`
     field:json:badPattern field:json:expectedPattern field:json:verdicts`,
   'what an agent is about to say is missing, in its own words, asked of Forge before it is said; no credential rides in it (ISS-1693)': words`

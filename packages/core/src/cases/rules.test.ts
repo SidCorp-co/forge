@@ -251,9 +251,7 @@ describe('a case waiting on a seat', () => {
     ).toMatchObject({ code: 'CASE_NOT_YOURS_TO_MOVE' });
     const onMaster = facts({ state: 'waiting', waitingOn: seat('master'), openedBy: 'owner' });
     expect(
-      refused(
-        sayMove({ ...onMaster, ownerWord: { ok: true } }, seat('room_agent'), resolve, now),
-      ),
+      refused(sayMove({ ...onMaster, ownerWord: { ok: true } }, seat('room_agent'), resolve, now)),
     ).toMatchObject({ code: 'CASE_NOT_YOURS_TO_MOVE' });
   });
 

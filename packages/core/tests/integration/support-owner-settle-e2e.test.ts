@@ -313,17 +313,25 @@ describe('ISS-1717: a case chains the messages of the threads linked to it', () 
 });
 
 describe('ISS-1853: a room agent takes a case off the owner seat by citing his own message in its thread', () => {
-  it('moves it with his message; no message, or another person\'s, stays refused CASE_NOT_YOURS_TO_MOVE naming what is missing', async () => {
+  it("moves it with his message; no message, or another person's, stays refused CASE_NOT_YOURS_TO_MOVE naming what is missing", async () => {
     const id = await caseOf('Owner answered in thread');
     const { line } = await askFrom(id, 'Keep the old files?');
-    const his = await recorded(await chat.sayIn(OPS, chat.alice, 'still used, keep them', line.tmid));
+    const his = await recorded(
+      await chat.sayIn(OPS, chat.alice, 'still used, keep them', line.tmid),
+    );
     const other = await recorded(await chat.sayIn(OPS, chat.bob, 'I think drop them', line.tmid));
     const results: Json[] = [];
     await w.hear(
       () => chat.say(chat.bob, 'what happened to the old files? (user)'),
       async (_t, act, message) => {
         const thread = message().thread;
-        const base = { action: 'case_say', case: id, thread, body: 'He said keep them.', waitOn: { role: 'master' } };
+        const base = {
+          action: 'case_say',
+          case: id,
+          thread,
+          body: 'He said keep them.',
+          waitOn: { role: 'master' },
+        };
         results.push(await act({ ...base }));
         results.push(await act({ ...base, ownerMessage: other }));
         results.push(await act({ ...base, ownerMessage: 'no-such-message' }));

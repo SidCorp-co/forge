@@ -11,6 +11,7 @@ import type {
   SupportCaseSayRequest,
   SupportCaseWaitRequest,
 } from '@forge/contracts/support-case';
+import { and, eq, sql } from 'drizzle-orm';
 import {
   type CaseActor,
   listCases,
@@ -20,15 +21,14 @@ import {
   sayInCase,
   waitInCase,
 } from '../cases/index.js';
-import { and, eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { linkedThreadsOf } from './case-threads.js';
-import { owedBy, ownersCitedMessage } from './question-task.js';
 import { namedProject, peerProjectsOf, peerReadRoomRefusal, readableProject } from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
 import { refusalsOf } from './ops-writes.js';
 import { knownThread, no, threadUnknown } from './outcome.js';
+import { owedBy, ownersCitedMessage } from './question-task.js';
 import { asRoomAgent } from './reference-acts.js';
 import { insertAction, type RoomRow } from './store.js';
 
