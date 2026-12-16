@@ -138,6 +138,24 @@ export async function deliverDailyReview(args: {
   threads: readonly ProjectThreadRef[];
   sentryTargets: readonly string[] | null;
 }): Promise<DailyReviewDelivery> {
+  // one review per project per UTC day, whatever fired it (ISS-1813): the intent is the day's, so a
+  // second fire is refused by name rather than typed into the pane again
+  const intentId = `daily-review:${args.projectId}:${args.at.toISOString().slice(0, 10)}`;
+  const [already] = rowsOf<{ session_id: string }>(
+    await db.execute(sql`
+      SELECT i.agent_session_id AS session_id
+        FROM session_inbox i
+        JOIN agent_sessions s ON s.id = i.agent_session_id
+       WHERE s.project_id = ${args.projectId} AND i.intent_id = ${intentId}
+       LIMIT 1`),
+  );
+  if (already) {
+    return {
+      kind: 'missed',
+      code: 'DAILY_REVIEW_ALREADY_TODAY',
+      detail: `${args.slug}'s daily review for ${intentId.slice(-10)} (UTC) was already handed to master session ${already.session_id}: this fire handed nothing, and the next UTC day's fire hands the next`,
+    };
+  }
   const masters = await liveMasters(args.projectId);
   const master = masters[0];
   if (!master) {
@@ -157,7 +175,7 @@ export async function deliverDailyReview(args: {
   const { published } = await requestSessionSend({
     agentSessionId: master.id,
     kind: 'inject',
-    intentId: `daily-review:${args.fireId}`,
+    intentId,
     // Forge's own brief: delivered to the master as written, the box's instruction (ISS-1268 B4)
     from: FORGE_SAYS,
     body: dailyReviewBrief({

@@ -1,0 +1,1 @@
+**The daily review reaches a master once per UTC day.** Its inbox intent is the project and the UTC date, not the fire, so a second fire that day settles skipped as DAILY_REVIEW_ALREADY_TODAY (ISS-1813).

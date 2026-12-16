@@ -21,6 +21,7 @@ export type ScheduleKind = (typeof SCHEDULE_KINDS)[number];
 export const DAILY_REVIEW_FIRE_REFUSALS = [
 	"DAILY_REVIEW_NO_MASTER",
 	"DAILY_REVIEW_MASTER_SILENT",
+	"DAILY_REVIEW_ALREADY_TODAY",
 ] as const;
 export type DailyReviewFireRefusal =
 	(typeof DAILY_REVIEW_FIRE_REFUSALS)[number];
