@@ -18,7 +18,7 @@ export const OWNER_ASK_REST_CARDS = {
     ],
     practice: [
       'The owner’s evening summary lists the day’s asks with their record, status and what each waits on, and names an ask past its due with no word since.',
-      'Say a word on it (`PATCH …/owner-asks/:ask`) when you move it, so it is not read as slipped.',
+      'Say a word on it (`PATCH …/owner-asks/:ask`) when you move it, so it is not read as slipped; a pane that begins reads the open ones first (`GET …/owner-asks`).',
     ],
     example: {
       askedBy: 'roto',
@@ -56,20 +56,5 @@ export const OWNER_ASK_REST_CARDS = {
     family: 'rooms',
     audience: ['master', 'bot'],
     scenarios: ['an ask past its due with no update shown to the owner as slipped'],
-  },
-  'GET /api/projects/:id/support/owner-asks': {
-    purpose: 'Lists the project’s open owner asks and those settled this week, newest first.',
-    situations: [
-      {
-        when: 'you take over a pane, or begin a pass',
-        do: 'read what the owner asked and has not been answered, and say a word on each you carry',
-      },
-    ],
-    practice: ['Each row carries its due and whether it has slipped.'],
-    example: {},
-    redFlag: 'Starting a pass without reading the asks the owner is waiting on.',
-    family: 'rooms',
-    audience: ['master', 'bot'],
-    scenarios: ['a replacement pane never read the owner asks its predecessor held'],
   },
 } satisfies Record<string, CapabilityCardBody>;
