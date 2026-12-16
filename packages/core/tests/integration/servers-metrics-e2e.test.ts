@@ -90,6 +90,19 @@ describe('a machine page reads its figures from the monitoring connection (BC-13
     const res = await metrics(unboundToken, unbound, bare);
     expect(res.status).toBe(200);
     expect(res.body.metrics).toBeNull();
+    expect(res.body.reason).toBe('not_connected');
+  });
+
+  it('says no_figures where the connection holds no series for the machine', async () => {
+    backend.noSeries = true;
+    try {
+      const res = await metrics(boundToken, bound, machine);
+      expect(res.body.reason).toBe('no_figures');
+    } finally {
+      backend.noSeries = false;
+    }
+    const ok = await metrics(boundToken, bound, machine);
+    expect(ok.body.reason).toBeUndefined();
   });
 
   it('reports a refused credential as lost permission, never as a missing series (BC-11)', async () => {

@@ -19,6 +19,8 @@
     "servers.metric.disk": "Disk",
     "servers.metric.lost": "Permission lost",
     "servers.metric.down": "Unreachable",
+    "servers.metric.not_connected": "Monitoring not connected",
+    "servers.metric.no_figures": "No figures",
     "servers.unknown": "Unknown",
     "servers.agent": "Agent",
     "servers.detail.who": "Who",

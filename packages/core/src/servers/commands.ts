@@ -14,10 +14,10 @@ import {
   type ServerCommandView,
   serverActionsOf,
 } from '@forge/contracts/servers';
-import { and, desc, eq, inArray, lt } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { users } from '../db/schema-auth.js';
-import { serverAutoGrants, serverCommands } from '../db/schema-servers.js';
+import { serverAutoGrants, serverCommands, servers } from '../db/schema-servers.js';
 import { env } from '../lib/env.js';
 import type { Refusal } from '../lib/refusal.js';
 import {
@@ -99,7 +99,11 @@ function signedOf(row: Row): SignedCommand {
   };
 }
 
-/** Every command of a project, newest first: who, when, the command, its result (BC-15). */
+/**
+ * Every command of a project, newest first: who, when, the command, its result (BC-15). A machine's
+ * responsible project also reads the commands other projects ran on it, since its page is that
+ * machine's history; any other project reads only its own.
+ */
 export async function commandsOfProject(
   projectId: string,
   filter: {
@@ -115,7 +119,10 @@ export async function commandsOfProject(
     .from(serverCommands)
     .where(
       and(
-        eq(serverCommands.projectId, projectId),
+        or(
+          eq(serverCommands.projectId, projectId),
+          sql`${serverCommands.serverName} IN (SELECT ${servers.name} FROM ${servers} WHERE ${servers.projectId} = ${projectId})`,
+        ),
         filter.server ? eq(serverCommands.serverName, filter.server) : undefined,
         filter.state ? eq(serverCommands.state, filter.state) : undefined,
       ),

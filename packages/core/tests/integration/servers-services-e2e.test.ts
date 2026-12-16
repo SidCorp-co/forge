@@ -197,6 +197,62 @@ describe('a command runs only on the commander’s own service (BC-29)', () => {
   });
 });
 
+describe("a machine's history is every command run on it, for its responsible project (BC-15)", () => {
+  it('the responsible project reads what service owners ran there; a service owner reads its own; a stranger none', async () => {
+    const read = (token: string, project: string) =>
+      api(token, 'GET', `/api/projects/${project}/servers/commands?server=${shared()}`).then(
+        (r) => r.body.commands as { projectId: string }[],
+      );
+    const mine = await read(apiOwner, apiProject);
+    expect(mine.length).toBeGreaterThan(0);
+    expect(mine.every((c) => c.projectId === webProject)).toBe(true);
+    const theirs = await read(webMember, webProject);
+    expect(theirs.map((c) => c.projectId)).toEqual(mine.map((c) => c.projectId));
+    expect(await read(strangerMember, strangerProject)).toEqual([]);
+  });
+});
+
+describe('a project responsible for a machine but owning no service on it is still a declared project (BC-3, BC-30)', () => {
+  it('refuses a foreign service naming service, machine and owner, an unknown machine by name, and never says it declared no server', async () => {
+    const lone = await createTestUser({ verified: true });
+    const loneProject = (await createTestProject(lone.id)).id;
+    const loneToken = await userToken(lone.id);
+    const machine = name('lone-k8s');
+    const declared = await api(loneToken, 'POST', `/api/projects/${loneProject}/servers`, {
+      name: machine,
+      role: 'cluster',
+      kind: 'k8s',
+      mode: 'direct_key',
+      environment: 'dev',
+    });
+    expect(declared.status, JSON.stringify(declared.body)).toBe(201);
+    const url = `/api/projects/${loneProject}/servers/${machine}/services`;
+    const attach = await api(loneToken, 'POST', url, { name: 'web', projectId: webProject });
+    expect(attach.status, JSON.stringify(attach.body)).toBe(201);
+    await api(loneToken, 'DELETE', `${url}/${machine}`);
+
+    const foreign = await order(loneToken, loneProject, {
+      server: machine,
+      service: 'web',
+      action: 'status',
+    });
+    expect(foreign.status).toBe(403);
+    const text = JSON.stringify(foreign.body);
+    expect(text).toContain('SERVER_SERVICE_OF_OTHER_PROJECT');
+    expect(text).toContain('service web');
+    expect(text).toContain(`machine ${machine}`);
+    expect(text).not.toContain('declared no server');
+
+    const ghost = await order(loneToken, loneProject, { server: name('ghost'), action: 'status' });
+    expect(JSON.stringify(ghost.body)).toContain('SERVER_UNKNOWN');
+    expect(JSON.stringify(ghost.body)).toContain(name('ghost'));
+    expect(JSON.stringify(ghost.body)).not.toContain('declared no server');
+
+    const none = await order(loneToken, loneProject, { server: machine, action: 'status' });
+    expect(JSON.stringify(none.body)).toContain('owns no service');
+  });
+});
+
 describe('a k8s machine declares how its agent reaches the cluster (mode is data on the machine)', () => {
   const declare = (body: Record<string, unknown>) =>
     api(apiOwner, 'POST', `/api/projects/${apiProject}/servers`, {

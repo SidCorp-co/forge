@@ -78,6 +78,8 @@ export interface Backend {
   refusePush: boolean;
   /** While set, every instant query is answered with this status. */
   refuseQuery: number | null;
+  /** While set, every instant query finds no series. */
+  noSeries: boolean;
   close(): Promise<void>;
 }
 
@@ -91,6 +93,7 @@ export async function startBackend(): Promise<Backend> {
     queries: [],
     refusePush: false,
     refuseQuery: null,
+    noSeries: false,
   };
   const server: Server = createServer((req, res) => {
     const chunks: Buffer[] = [];
@@ -147,7 +150,13 @@ export async function startBackend(): Promise<Backend> {
         const q = new URLSearchParams(String(req.url).split('?')[1] ?? '').get('query') ?? '';
         backend.queries.push(q);
         if (backend.refuseQuery) return json(backend.refuseQuery, { error: 'refused' });
-        const value = q.includes('node_cpu') ? '12.4' : q.includes('MemAvailable') ? '63.6' : null;
+        const value = backend.noSeries
+          ? null
+          : q.includes('node_cpu')
+            ? '12.4'
+            : q.includes('MemAvailable')
+              ? '63.6'
+              : null;
         return json(200, {
           status: 'success',
           data: { resultType: 'vector', result: value ? [{ metric: {}, value: [0, value] }] : [] },

@@ -75,7 +75,9 @@ export function ServerHistoryScreen({ projectId, slug, server }: { projectId: st
   const [all, setAll] = useState(false);
   const commands = useServerCommands(projectId, server);
   const grants = useServerGrants(projectId);
-  const readings = useServerMetrics(projectId, server).data?.metrics ?? null;
+  const read = useServerMetrics(projectId, server).data;
+  const readings = read?.metrics ?? null;
+  const why = read?.reason ? t(`servers.metric.${read.reason}` as ProductCopyKey) : null;
   // a refused credential reads as lost permission, never as a figure the machine lacks (BC-11)
   const unread = readings?.unreadable
     ? t(readings.unreadable.kind === "permission_lost" ? "servers.metric.lost" : "servers.metric.down")
@@ -100,6 +102,11 @@ export function ServerHistoryScreen({ projectId, slug, server }: { projectId: st
           const shown = all ? rows : rows.slice(0, RECENT_ROWS);
           return (
             <>
+              {why ? (
+                <p className="px-5 pt-3 text-13 text-subtle max-md:px-3" data-testid="server-metrics-reason">
+                  {why}
+                </p>
+              ) : null}
               {readings ? (
                 <StatRow cells={3}>
                   <StatCell label={t("servers.metric.cpu")} value={unread ?? percent(readings.cpu)} tone={readTone} />

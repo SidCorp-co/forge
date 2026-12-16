@@ -199,7 +199,7 @@ export async function removeService(
 
 /**
  * The one door every infrastructure command passes: the service of machine `name` that a command of
- * `projectId` is for. A project with no service anywhere is refused by the rule (BC-2); a machine
+ * `projectId` is for. A project with no machine of its own and no service anywhere is refused by the rule (BC-2); a machine
  * the project has no service on, and a service of another project, by naming the service, the machine
  * and the project (BC-3, BC-29); an unknown name by name. A project with one service on the machine
  * needs not name it; with several it must.
@@ -211,10 +211,8 @@ export async function resolveServer(
 ): Promise<ServerOutcome<{ server: ServerView; service: ServerServiceView }>> {
   const projectSlug = await slugOf(projectId);
   const own = await serversOfProject(projectId);
-  const undeclared = undeclaredRefusal(
-    projectSlug,
-    own.filter((m) => m.services.some((v) => v.projectId === projectId)).length,
-  );
+  // a machine the project is responsible for counts as declared though it owns no service on it
+  const undeclared = undeclaredRefusal(projectSlug, own.length);
   if (undeclared) return { ok: false, refusals: [undeclared] };
   const named = await serverNamed(name);
   if (!named) return { ok: false, refusals: [unknownRefusal(name, projectSlug)] };

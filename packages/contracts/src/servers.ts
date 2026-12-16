@@ -341,8 +341,10 @@ export type ServerMetrics = {
 	 */
 	unreadable?: { kind: "permission_lost" | "unreachable" | "failed"; detail: string };
 };
-/** `metrics` is null where the responsible project binds no monitoring connection. */
-export type ServerMetricsResponse = { metrics: ServerMetrics | null };
+/** Why a machine's page has no figures: no monitoring connection is bound, or the connection holds no series for the machine. */
+export type ServerMetricsReason = "not_connected" | "no_figures";
+/** `metrics` is null where the responsible project binds no monitoring connection; `reason` then says so, and also where every figure is null. */
+export type ServerMetricsResponse = { metrics: ServerMetrics | null; reason?: ServerMetricsReason };
 
 export type ServerListResponse = { servers: ServerView[] };
 export type ServerResolveResponse = {
