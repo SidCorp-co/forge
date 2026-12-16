@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1049] - 2026-12-16
+
+A project's master gets its daily review reminder at most once per UTC day
+
+### Fixed
+
+- **The daily review reaches a master once per UTC day.** Its inbox intent is the project and the UTC date, not the fire, so a second fire that day settles skipped as DAILY_REVIEW_ALREADY_TODAY (ISS-1813).
+
 ## [0.4.0-dev.1048] - 2026-12-16
 
 Shipped draft releases stop asking the master for a cut on every read
