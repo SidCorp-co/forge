@@ -599,6 +599,11 @@
     "on": "2026-11-17",
     "by": "ISS-1284"
   },
+  "POST /api/projects/:id/servers/resolve": {
+    "hash": "328af171189f0315",
+    "on": "2026-12-16",
+    "by": "ISS-1847"
+  },
   "POST /api/projects/:id/shares": {
     "hash": "9870c8f3ff623cb0",
     "on": "2026-11-17",

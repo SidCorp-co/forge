@@ -5,20 +5,22 @@
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 
 export const SERVERS_REST_CARDS = {
-  'GET /api/projects/:id/servers': {
+  'POST /api/projects/:id/servers/resolve': {
     purpose:
-      'Lists the machines a project declared, each with its environment, holder and the actions a master may run on it, and which of them wait for an approval.',
+      'Says whether a machine may be addressed by this project’s commands, refusing an undeclared project or another project’s machine by name.',
     situations: [
       {
-        when: 'an operational step needs a machine of the project, such as a restart or a log read',
-        do: 'read the catalogue for the machine’s name and its actions before asking anyone for access',
+        when: 'an operational step names a machine and you are not sure it is declared for the project',
+        do: 'resolve the name first; a refusal names the rule, so read it instead of asking the owner for access',
       },
     ],
-    practice: ['A row holds no secret; a name addresses one machine in one project.'],
-    example: {},
-    redFlag: 'Asking the owner for a machine’s address or key when the catalogue already lists it.',
+    practice: [
+      'It changes nothing and shows what the machine allows, which of it waits for an approval, and who holds it; a row holds no secret.',
+    ],
+    example: { server: 'hub-api' },
+    redFlag: 'Asking the owner for a machine’s address or key before resolving its name.',
     family: 'setup',
     audience: ['master'],
-    scenarios: ['a master reads which machines its project declared and what each allows'],
+    scenarios: ['a master resolves a machine name and is refused for a machine of another project'],
   },
 } satisfies Record<string, CapabilityCardBody>;
