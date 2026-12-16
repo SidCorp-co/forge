@@ -24,7 +24,7 @@ export const OWNER_ASK_REST_CARDS = {
       askedBy: 'roto',
       source: 'DM, 2026-12-16',
       what: 'Find why ISS-300 sat at needs_info after the ruling and tell him.',
-      carriedBy: 'forge master',
+      carriedBy: 'the room agent',
       dueAt: '2026-12-17T10:00:00+07:00',
       issueId: '8c1d6f5e-3a7b-4d29-9e0f-2b4a6c8d0e1f',
     },
@@ -33,7 +33,7 @@ export const OWNER_ASK_REST_CARDS = {
     family: 'rooms',
     audience: ['master', 'bot'],
     scenarios: [
-      'an owner’s ruling relayed into a master pane that exited, so nothing carried it (adminhub-api ISS-300)',
+      'an owner’s ruling relayed into a session that then ended, so nothing carried it (adminhub-api ISS-300)',
     ],
   },
   'PATCH /api/projects/:id/support/owner-asks/:ask': {
@@ -42,7 +42,7 @@ export const OWNER_ASK_REST_CARDS = {
     situations: [
       {
         when: 'the ask moved, or you are about to miss its due',
-        do: 'update it with a note and, where the due moves, the new dueAt: any update restarts its past-due clock',
+        do: 'write a note on it and, where the due changes, the new dueAt; a note counts as a word, so the ask no longer reads as slipped',
       },
       {
         when: 'the owner has what he asked, or it will not be done',

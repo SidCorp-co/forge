@@ -110,7 +110,7 @@
     "by": "ISS-1251"
   },
   "PATCH /api/projects/:id/support/owner-asks/:ask": {
-    "hash": "80a83ddd649bccb3",
+    "hash": "04e5c906b815bb03",
     "on": "2026-12-16",
     "by": "ISS-1855"
   },
@@ -650,7 +650,7 @@
     "by": "ISS-1717"
   },
   "POST /api/projects/:id/support/owner-asks": {
-    "hash": "bb6239a2540c640a",
+    "hash": "20a19ce6170fd97a",
     "on": "2026-12-16",
     "by": "ISS-1855"
   },

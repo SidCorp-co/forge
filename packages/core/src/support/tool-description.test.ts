@@ -56,7 +56,9 @@ describe("forge_support's description is rendered from the room acts' cards (ISS
     // ISS-1785 trades 100 more (to 15_100) for the work_order act's entry, a signature and a one-line purpose
     // plus its `work` field; the cost is a map 0.5% longer on every turn, for the act that orders work of the
     // project's hands; it ends with a trim
-    expect(tool.description.length).toBeLessThan(15_100);
+    // ISS-1847 and ISS-1855 trade 150 more (to 15_250) for the owner-ask and technical-alert cards the room reads;
+    // the cost is a map 1% longer on every turn, for the acts that keep an owner's ask from being lost; it ends with a trim
+    expect(tool.description.length).toBeLessThan(15_250);
   });
 });
 
