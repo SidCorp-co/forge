@@ -184,7 +184,7 @@ export const FIELD_VALUE = /^\s*\\?"?([^\s"\\,}&]+)/;
 export const BODY_RES = [...SCRUB_BODY_KEYS, ...PROSE_LABELS].map(
 	(k) =>
 		new RegExp(
-			`(\\b${escapeRegExp(k)}\\b\\\\?"?\\s*[:=]\\s*\\\\?"?)([^\\s"\\\\,}&]+)`,
+			`(\\b${escapeRegExp(k)}\\b\\\\?"?\\s*[:=][*\`]*\\s*\\\\?"?)([^\\s"\\\\,}&]+)`,
 			"gi",
 		),
 );
@@ -206,6 +206,18 @@ export const PROSE_LABEL_FIELD = new RegExp(
 	`(?:${PROSE_LABELS.map(escapeRegExp).join("|")})\\W*$`,
 	"i",
 );
+
+/**
+ * A token is an opaque run (hex, base64, a prefix and a body), never a plain word, so a token key
+ * followed by a word of any script's letters is prose about the token (`Token: có quyền deploy`,
+ * `no token: chưa cấp`), the same reading a prose label takes (ISS-1851). `password` and the other
+ * body keys keep the ASCII-only word test: a password may be a plain word in any script.
+ */
+const TOKEN_LABEL_FIELD = /(?:token|jwt)\\?"?\s*[:=]\s*\\?"?$/i;
+
+/** Whether the field text ending in a label (`... token:`, `... mật khẩu =`) takes a plain word of any script's letters. */
+export const takesAnyLetters = (field: string): boolean =>
+	PROSE_LABEL_FIELD.test(field) || TOKEN_LABEL_FIELD.test(field);
 
 export const isScrubbedKey = (key: string) =>
 	SCRUB_BODY_KEYS.has(key) ||

@@ -4,7 +4,7 @@
 import {
 	BEARER_PATTERN,
 	BODY_RES,
-	PROSE_LABEL_FIELD,
+	takesAnyLetters,
 	ENV_SECRET_ASSIGNMENT_PATTERN,
 	escapeRegExp,
 	FEEDBACK_SERVER_KEY_PATTERN,
@@ -164,7 +164,12 @@ export function closingKept(value: string): string {
  * often ends in (`password: required.` is prose, `password: Welcome!` is not).
  */
 export function isOrdinaryWord(value: string, anyLetters = false): boolean {
-	const { body, marks } = splitClosing(value);
+	const { body: closed, marks } = splitClosing(value);
+	// chat markdown around a value (`**Token:** ...` leaves `**` as the run after the colon, `*word*`
+	// and `` `word` `` wrap one) is emphasis, not part of it: a run of nothing else is no value, and a
+	// wrapped one is read as what it wraps
+	const body = closed.replace(/^[*`]+/, "").replace(/[*`]+$/, "");
+	if (body === "") return closed !== "";
 	if (/^\d{1,3}$/.test(body)) return true;
 	if (/[!?]/.test(marks)) return false;
 	// a prose label (ISS-1458) takes a word of any script's letters and marks, `lỗi`, `chưa`
@@ -217,7 +222,7 @@ export function scrubLogText(
 			out = scrubHeaderValue(out, headerRe);
 			for (const re of bodyRes)
 				out = out.replace(re, (whole, field: string, value: string) =>
-					isOrdinaryWord(value, PROSE_LABEL_FIELD.test(field)) ? whole : `${field}${FILTERED}${closingKept(value)}`,
+					isOrdinaryWord(value, takesAnyLetters(field)) ? whole : `${field}${FILTERED}${closingKept(value)}`,
 				);
 			out = scrubSecretValues(out, extraSecrets);
 			out = out.replace(ENV_SECRET_ASSIGNMENT_PATTERN, `$1=${FILTERED}`);

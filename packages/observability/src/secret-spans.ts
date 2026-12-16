@@ -5,6 +5,7 @@ import {
 	BEARER_PATTERN,
 	BODY_RES,
 	PROSE_LABEL_FIELD,
+	takesAnyLetters,
 	ENV_SECRET_ASSIGNMENT_PATTERN,
 	FEEDBACK_SERVER_KEY_PATTERN,
 	FIELD_VALUE,
@@ -97,7 +98,7 @@ const LINE_RULES: readonly SpanRule[] = [
 			pattern,
 			kept: group1,
 			keptTail: (m) => closingKept(m[2] ?? "").length,
-			prose: (m) => isOrdinaryWord(m[2] ?? "", PROSE_LABEL_FIELD.test(m[1] ?? "")),
+			prose: (m) => isOrdinaryWord(m[2] ?? "", takesAnyLetters(m[1] ?? "")),
 		}),
 	),
 	{

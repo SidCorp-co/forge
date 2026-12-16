@@ -148,3 +148,27 @@ describe('ISS-1372: each filtered value, read back for the vault, and the name i
     expect(p.slug).toMatch(slug);
   });
 });
+
+// ISS-1851: a message that talks about a token holds no credential and is kept as written; a token's
+// own value under the same words is still caught.
+describe('ISS-1851: prose about a token is not a secret', () => {
+  const PROSE = [
+    '1. **Token:** Coolify không có token theo từng app. Token có quyền deploy sẽ deploy được cả 84 app trên đó.', // i18n-allow: the Vietnamese prose that was vaulted
+    '2. **Token Coolify:** Anh vẫn muốn cấp token thì anh tạo trong Coolify (Keys & Tokens), em không tạo được qua API.', // i18n-allow: the Vietnamese prose that was vaulted
+    'Coolify token: chưa cấp, token = không có', // i18n-allow: Vietnamese prose under test
+  ].join('\n');
+
+  it('keeps the paragraph as written and vaults nothing', () => {
+    expect(screenAlone(PROSE)).toEqual({ text: PROSE, secret: false, values: [] });
+  });
+
+  it('still catches a token value, under a bold label too', () => {
+    const value = '3f9a8c1d2e4b5a69c0de';
+    expect(screenAlone(`**Token:** ${value}`)).toMatchObject({
+      text: `**Token:** ${FILTERED}`,
+      secret: true,
+      values: [value],
+    });
+    expect(screenAlone(`Coolify token: ${value}`).values).toEqual([value]);
+  });
+});

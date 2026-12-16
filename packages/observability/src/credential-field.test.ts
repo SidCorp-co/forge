@@ -192,3 +192,27 @@ describe('a prose label followed by a plain word is prose', () => {
     expect(scrubLogText('password: lỗi')).toBe(`password: ${FILTERED}`); // i18n-allow: a non-ASCII word under a body key
   });
 });
+
+// ISS-1851: plain talk about a token, a bold `**Token:**` label or a Vietnamese word after one, is
+// not a credential, and a token's shape still is.
+describe('prose about a token is prose', () => {
+  it.each([
+    '**Token:** Coolify không có token theo từng app', // i18n-allow: Vietnamese prose under test
+    'Coolify token: chưa cấp', // i18n-allow: Vietnamese prose under test
+    '- token: *không*', // i18n-allow: Vietnamese prose under test
+    'Token: `deploy`',
+  ])('leaves the line unchanged: %s', (text) => {
+    expect(scrubLogText(text)).toBe(text);
+    expect(containsSecret(text)).toBe(false);
+  });
+
+  it.each([
+    ['hex after a bold label', '**Token:** 3f9a8c1d2e4b5a69', `**Token:** ${FILTERED}`],
+    ['a digit inside backticks', 'token: `abc123`', `token: ${FILTERED}`],
+    ['camelCase after a token label', 'token: chưaCấp', `token: ${FILTERED}`], // i18n-allow: label under test
+    ['a password keeps the ASCII test', 'password: lỗi', `password: ${FILTERED}`], // i18n-allow: a non-ASCII word under a body key
+  ])('still refuses %s', (_shape, text, scrubbed) => {
+    expect(scrubLogText(text)).toBe(scrubbed);
+    expect(containsSecret(text)).toBe(true);
+  });
+});
