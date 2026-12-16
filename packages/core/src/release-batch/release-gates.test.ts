@@ -87,3 +87,27 @@ describe('the shipped-in-records card says when to use the door (ISS-1388)', () 
     expect(when).toContain('a draft holds only such issues');
   });
 });
+
+// ISS-1509 (L-66, autoflow 0.1.0): a project with release.approval.required and no production told its
+// master "record the landing" while the issues' standings said "Approve release". With approval
+// required the gate waits first on the approver, and the record is offered only after.
+describe('a project with no production that requires release approval, said by its gate', () => {
+  const required = { ...POLICY(false), releaseApproval: true };
+  const [gate] = gateViews(
+    [blocker('NO_RELEASE_GATE')],
+    [],
+    ['orchestrator'],
+    releaseOwesOf(required, []),
+  );
+
+  it('waits on the approver, never offers the record first', () => {
+    expect(gate?.owner.act).not.toBe('record the landing');
+    expect(gate?.detail).toContain('requires');
+    expect(gate?.detail).toContain('approval');
+  });
+
+  it('keeps the record as the master step when no approval is required', () => {
+    const [plain] = gateViews([blocker('NO_RELEASE_GATE')], [], ['orchestrator'], releaseOwesOf(POLICY(false), []));
+    expect(plain?.owner.act).toBe('record the landing');
+  });
+});

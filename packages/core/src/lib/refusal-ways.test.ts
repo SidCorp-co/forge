@@ -41,6 +41,22 @@ describe('a refusal names its way through and who may take it', () => {
     expect(body.message).toContain(WAY);
   });
 
+  // ISS-1509 (sidpeak v0.51.0): a deploy with no approved run behind it went live and only the finish refused
+  it('a run-less production deploy is refused by name, saying approval is required before anything is sent', () => {
+    const err = refuseApprovalRequired('p1', null, {
+      id: 'release_approval',
+      mode: 'enforce',
+      from: 'profile',
+      profile: 'strict',
+      key: 'release.approval.required',
+    } as never);
+    const body = thrownEnvelope(err);
+    expect(body.code).toBe('RELEASE_APPROVAL_REQUIRED');
+    expect(body.detail).toContain('requires release approval');
+    expect(body.detail).toContain('refused before anything is sent');
+    expect(body.detail).toContain('pipelineRunId');
+  });
+
   it('says it once, keeps the status, and leaves another door untouched', () => {
     const once = detailOf('MERGE_CHECK_MISSING', `x ${WAY} already said`);
     expect(once.match(/Way through:/g)).toHaveLength(1);
