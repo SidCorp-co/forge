@@ -10,6 +10,7 @@
 import {
   MONITORING_FEEDBACK_SCREEN,
   MONITORING_PROJECT_LABEL,
+  MONITORING_SERVER_LABEL,
   monitoringSignalKey,
 } from '@forge/contracts/monitoring';
 import type { Refusal } from '@forge/contracts/refusal';
@@ -17,6 +18,7 @@ import { z } from 'zod';
 import { resolveProjectHandle } from '../conversations/index.js';
 import { db } from '../db/client.js';
 import { fileSignalFeedback, joinSignalFeedback } from '../feedback/index.js';
+import { machineOwnerOf } from '../servers/index.js';
 
 const TITLE_CAP = 200;
 
@@ -46,16 +48,19 @@ export interface AlertOutcome {
   /** The item filed or joined; null where a resolution found no open item to record on. */
   feedback: string | null;
   act: 'filed' | 'joined' | 'resolved' | 'nothing_open';
+  /** Set when the alert's own labels named another project or an undeclared machine, and what was done about it. */
+  routed?: string;
 }
 
 const SEVERITIES = { low: 'low', medium: 'medium', high: 'high' } as const;
 
-function bodyOf(alert: Alert): string {
+function bodyOf(alert: Alert, routed: string | null): string {
   const labels = Object.entries(alert.labels)
     .filter(([name]) => !name.startsWith('__'))
     .map(([name, value]) => `- ${name}: ${value}`)
     .join('\n');
   return [
+    routed ?? '',
     alert.annotations?.summary ?? '',
     `Firing since ${alert.startsAt ?? 'an unreported time'}.`,
     labels,
@@ -65,12 +70,17 @@ function bodyOf(alert: Alert): string {
     .join('\n\n');
 }
 
-async function fileOne(alert: Alert, slug: string, projectId: string): Promise<AlertOutcome> {
+async function fileOne(
+  alert: Alert,
+  slug: string,
+  projectId: string,
+  routed: string | null = null,
+): Promise<AlertOutcome> {
   const agent = await db.transaction((tx) => resolveProjectHandle(tx, projectId));
   const actor = { userId: agent.userId, agency: 'agent' as const };
   const signalKey = monitoringSignalKey(alert.fingerprint);
   const source = { projectId, issueId: null, runId: null, clientVersion: null };
-  const base = { fingerprint: alert.fingerprint, project: slug };
+  const base = { fingerprint: alert.fingerprint, project: slug, ...(routed ? { routed } : {}) };
   if (alert.status === 'resolved') {
     const joined = await joinSignalFeedback({
       projectId,
@@ -88,7 +98,7 @@ async function fileOne(alert: Alert, slug: string, projectId: string): Promise<A
     request: {
       kind: 'bug',
       title: `${name} firing on ${slug}`.slice(0, TITLE_CAP),
-      body: bodyOf(alert),
+      body: bodyOf(alert, routed),
       severity: SEVERITIES[alert.labels.severity as keyof typeof SEVERITIES] ?? 'medium',
       screen: MONITORING_FEEDBACK_SCREEN,
     },
@@ -104,10 +114,66 @@ async function fileOne(alert: Alert, slug: string, projectId: string): Promise<A
   return { ...base, feedback: filed.key, act: filed.created ? 'filed' : 'joined' };
 }
 
+type Target = { projectId: string; slug: string; routed: string | null };
+
 /**
- * Every alert of one delivery, each on the project its own label names among those bound to the
- * connection that posted it. An alert naming any other files nothing and is refused by name; the
- * others are filed all the same.
+ * Where one alert is filed, checked against the machine catalogue. An alert naming a machine is
+ * filed once, on the project responsible for it, even if its own project label names another (that
+ * mislabel is written on the item, and the wrong project is not asked); a machine the catalogue does
+ * not declare is recorded on the project the label names, to declare it. Either way the posting
+ * connection must be bound to the project the label named or to the responsible one.
+ */
+async function targetOf(
+  alert: Alert,
+  bySlug: ReadonlyMap<string, string>,
+  bound: readonly { projectId: string; slug: string }[],
+  at: number,
+): Promise<Target | Refusal> {
+  const slug = alert.labels[MONITORING_PROJECT_LABEL];
+  const labelled = slug ? bySlug.get(slug) : undefined;
+  const machineName = alert.labels[MONITORING_SERVER_LABEL];
+  if (!machineName) {
+    if (slug && labelled) return { projectId: labelled, slug, routed: null };
+    return {
+      code: 'MONITORING_ALERT_PROJECT_UNKNOWN',
+      path: `/alerts/${at}/labels/${MONITORING_PROJECT_LABEL}`,
+      detail: `alert ${alert.fingerprint} names ${slug ? `project \`${slug}\`, which is not bound to this connection` : `no ${MONITORING_PROJECT_LABEL} label`}; nothing was filed for it`,
+    };
+  }
+  const machine = await machineOwnerOf(machineName);
+  if (!machine) {
+    if (slug && labelled) {
+      return {
+        projectId: labelled,
+        slug,
+        routed: `Its ${MONITORING_SERVER_LABEL} label names machine ${machineName}, which no project has declared in the server catalogue; recorded here, on the project its label names, so that its owner declares it.`,
+      };
+    }
+    return {
+      code: 'MONITORING_ALERT_SERVER_UNKNOWN',
+      path: `/alerts/${at}/labels/${MONITORING_SERVER_LABEL}`,
+      detail: `alert ${alert.fingerprint} names machine \`${machineName}\`, which no project has declared, and no project it could be recorded on is bound to this connection; nothing was filed for it`,
+    };
+  }
+  const trusted = labelled !== undefined || bound.some((p) => p.projectId === machine.projectId);
+  if (!trusted) {
+    return {
+      code: 'MONITORING_ALERT_PROJECT_UNKNOWN',
+      path: `/alerts/${at}/labels/${MONITORING_SERVER_LABEL}`,
+      detail: `alert ${alert.fingerprint} names machine \`${machineName}\` of project \`${machine.projectSlug}\`, and neither that project nor the project its label names is bound to this connection; nothing was filed for it`,
+    };
+  }
+  const mislabel =
+    slug && slug !== machine.projectSlug
+      ? `Its ${MONITORING_PROJECT_LABEL} label names project ${slug}, but machine ${machineName} belongs to project ${machine.projectSlug}; filed here, on the project responsible for the machine, and not on ${slug}.`
+      : null;
+  return { projectId: machine.projectId, slug: machine.projectSlug, routed: mislabel };
+}
+
+/**
+ * Every alert of one delivery, each on the project its labels name among those bound to the
+ * connection that posted it, or the one responsible for the machine it names. An alert that can be
+ * filed nowhere is refused by name; the others are filed all the same.
  */
 export async function receiveAlerts(
   alerts: readonly Alert[],
@@ -118,17 +184,12 @@ export async function receiveAlerts(
   const outcomes: AlertOutcome[] = [];
   const refusals: Refusal[] = [];
   for (const [i, alert] of alerts.entries()) {
-    const slug = alert.labels[MONITORING_PROJECT_LABEL];
-    const projectId = slug ? bySlug.get(slug) : undefined;
-    if (!slug || !projectId) {
-      refusals.push({
-        code: 'MONITORING_ALERT_PROJECT_UNKNOWN',
-        path: `/alerts/${i}/labels/${MONITORING_PROJECT_LABEL}`,
-        detail: `alert ${alert.fingerprint} names ${slug ? `project \`${slug}\`, which is not bound to this connection` : `no ${MONITORING_PROJECT_LABEL} label`}; nothing was filed for it`,
-      });
+    const target = await targetOf(alert, bySlug, bound, i);
+    if ('code' in target) {
+      refusals.push(target);
       continue;
     }
-    outcomes.push(await fileOne(alert, slug, projectId));
+    outcomes.push(await fileOne(alert, target.slug, target.projectId, target.routed));
   }
   return { outcomes, refusals };
 }

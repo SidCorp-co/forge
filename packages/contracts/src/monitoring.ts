@@ -34,6 +34,12 @@ export const MONITORING_AGENT_TARGET = "agent";
 /** The label every series, target and alert of a project carries, and the one a rule is scoped to. */
 export const MONITORING_PROJECT_LABEL = "forge_project";
 export const MONITORING_TARGET_LABEL = "forge_target";
+/**
+ * The label that names the machine an alert is about, as the server catalogue declares it. An alert
+ * naming a machine is filed on the project responsible for that machine, whatever project label it
+ * carries; one naming only a machine is filed once, there.
+ */
+export const MONITORING_SERVER_LABEL = "forge_server";
 
 /** The agent token: this prefix and 43 base64url characters (256 random bits). */
 export const MONITORING_AGENT_TOKEN_PREFIX = "fmt_";
@@ -331,6 +337,8 @@ export const MONITORING_REFUSAL_CODES = [
 	"MONITORING_WRITE_UNDECODABLE",
 	/** An alert naming no project bound to the posting connection in its `forge_project` label. */
 	"MONITORING_ALERT_PROJECT_UNKNOWN",
+	/** An alert naming a machine the catalogue does not declare, and no bound project to record it on. */
+	"MONITORING_ALERT_SERVER_UNKNOWN",
 	/** The `job` query is neither `scrape` nor `probe`. */
 	"MONITORING_JOB_UNKNOWN",
 	/** The bearer is not the door's token: a project's agent token, the connection's sd or alerts token (401). */

@@ -132,3 +132,16 @@ export async function serverNamed(
   const services = await servicesOf([row.id], null, exec);
   return serverView(row, services.get(row.id) ?? []);
 }
+
+/** The project responsible for the machine of that name: where an alert naming only the machine is filed. */
+export async function machineOwnerOf(
+  name: string,
+): Promise<{ name: string; projectId: string; projectSlug: string } | null> {
+  const [row] = await db
+    .select({ name: servers.name, projectId: servers.projectId, projectSlug: projects.slug })
+    .from(servers)
+    .innerJoin(projects, eq(projects.id, servers.projectId))
+    .where(eq(servers.name, name))
+    .limit(1);
+  return row ?? null;
+}
