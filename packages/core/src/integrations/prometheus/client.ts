@@ -124,21 +124,39 @@ export async function heldAlerts(conn: MonitoringConnection): Promise<PromAlert[
   return body ? (body.data?.alerts ?? []) : null;
 }
 
-/** One number of an instant query, or null where it could not be read or answered no series. */
-export async function instantValue(
-  conn: MonitoringConnection,
-  promql: string,
-): Promise<number | null> {
+/**
+ * One instant query, read so that a refusal is told apart from an empty answer: a connection that
+ * lost its permission (401 or 403) is `permission_lost`, a server that did not answer `unreachable`,
+ * any other failure `failed`; an answered query with no series is a `null` value, not a fault.
+ */
+export type InstantRead =
+  | { ok: true; value: number | null }
+  | { ok: false; kind: 'permission_lost' | 'unreachable' | 'failed'; why: string };
+
+export async function instantRead(conn: MonitoringConnection, promql: string): Promise<InstantRead> {
   const r = await call(
     `${base(conn.config.prometheusUrl)}/api/v1/query?query=${encodeURIComponent(promql)}`,
     {
       headers: headersOf(conn),
     },
   );
-  if (!ok(r.status)) return null;
+  if (r.status === 401 || r.status === 403) {
+    return { ok: false, kind: 'permission_lost', why: said('Prometheus', r) };
+  }
+  if (r.status === null) return { ok: false, kind: 'unreachable', why: said('Prometheus', r) };
+  if (!ok(r.status)) return { ok: false, kind: 'failed', why: said('Prometheus', r) };
   const body = jsonOf<{ data?: { result?: { value?: [number, string] }[] } }>(r.text);
   const n = Number(body?.data?.result?.[0]?.value?.[1]);
-  return Number.isFinite(n) ? n : null;
+  return { ok: true, value: Number.isFinite(n) ? n : null };
+}
+
+/** One number of an instant query, or null where it could not be read or answered no series. */
+export async function instantValue(
+  conn: MonitoringConnection,
+  promql: string,
+): Promise<number | null> {
+  const r = await instantRead(conn, promql);
+  return r.ok ? r.value : null;
 }
 
 /** A body read as JSON, or null where an ok status carried none (a proxy's page, say). */

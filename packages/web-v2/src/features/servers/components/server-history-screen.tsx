@@ -76,6 +76,11 @@ export function ServerHistoryScreen({ projectId, slug, server }: { projectId: st
   const commands = useServerCommands(projectId, server);
   const grants = useServerGrants(projectId);
   const readings = useServerMetrics(projectId, server).data?.metrics ?? null;
+  // a refused credential reads as lost permission, never as a figure the machine lacks (BC-11)
+  const unread = readings?.unreadable
+    ? t(readings.unreadable.kind === "permission_lost" ? "servers.metric.lost" : "servers.metric.down")
+    : null;
+  const readTone = unread ? "err" : undefined;
   const query = { isLoading: commands.isLoading || grants.isLoading, isError: commands.isError || grants.isError, error: commands.error ?? grants.error, data: commands.data && grants.data ? { commands: commands.data.commands, grants: grants.data.grants } : undefined, refetch: () => Promise.all([commands.refetch(), grants.refetch()]) };
   return (
     <div className="grid min-h-full content-start bg-app" data-testid="server-history">
@@ -97,9 +102,9 @@ export function ServerHistoryScreen({ projectId, slug, server }: { projectId: st
             <>
               {readings ? (
                 <StatRow cells={3}>
-                  <StatCell label={t("servers.metric.cpu")} value={percent(readings.cpu)} />
-                  <StatCell label={t("servers.metric.memory")} value={percent(readings.memory)} />
-                  <StatCell label={t("servers.metric.disk")} value={percent(readings.disk)} />
+                  <StatCell label={t("servers.metric.cpu")} value={unread ?? percent(readings.cpu)} tone={readTone} />
+                  <StatCell label={t("servers.metric.memory")} value={unread ?? percent(readings.memory)} tone={readTone} />
+                  <StatCell label={t("servers.metric.disk")} value={unread ?? percent(readings.disk)} tone={readTone} />
                 </StatRow>
               ) : null}
               <StatRow cells={5}>

@@ -6,7 +6,7 @@
 
 import { MONITORING_SERVER_LABEL } from '@forge/contracts/monitoring';
 import type { ServerMetrics } from '@forge/contracts/servers';
-import { instantValue } from '../integrations/prometheus/index.js';
+import { instantRead } from '../integrations/prometheus/index.js';
 import { bindingOfProject } from './connections.js';
 
 const FILESYSTEMS = 'fstype!~"tmpfs|overlay|squashfs"';
@@ -31,10 +31,18 @@ export async function machineReadings(
   const held = await bindingOfProject(projectId);
   if (!held) return null;
   const q = queriesOf(machine);
-  const [cpu, memory, disk] = await Promise.all([
-    instantValue(held.conn, q.cpu),
-    instantValue(held.conn, q.memory),
-    instantValue(held.conn, q.disk),
+  const reads = await Promise.all([
+    instantRead(held.conn, q.cpu),
+    instantRead(held.conn, q.memory),
+    instantRead(held.conn, q.disk),
   ]);
-  return { cpu: whole(cpu), memory: whole(memory), disk: whole(disk) };
+  // A refused credential is reported as such and never as a missing series, so a person mends the
+  // connection instead of looking for an incident on the machine (BC-11).
+  const faults = reads.flatMap((r) => (r.ok ? [] : [r]));
+  const first = faults.find((r) => r.kind === 'permission_lost') ?? faults[0];
+  if (first) {
+    return { cpu: null, memory: null, disk: null, unreadable: { kind: first.kind, detail: first.why } };
+  }
+  const [cpu = null, memory = null, disk = null] = reads.map((r) => (r.ok ? whole(r.value) : null));
+  return { cpu, memory, disk };
 }

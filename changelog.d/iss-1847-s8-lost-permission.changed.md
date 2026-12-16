@@ -1,0 +1,1 @@
+**A machine's figures say when the monitoring connection lost its permission.** A refused credential (401 or 403) reads as `permission_lost` on the machine page, never as a missing series, so the connection is mended instead of an incident being hunted on the machine.

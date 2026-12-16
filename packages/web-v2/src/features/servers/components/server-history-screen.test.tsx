@@ -139,6 +139,12 @@ describe("the server history page (BC-15)", () => {
     expect(screen.queryByText("CPU")).toBeNull();
   });
 
+  it("reads a refused monitoring credential as lost permission, not as figures the machine lacks", async () => {
+    core([], [], { cpu: null, memory: null, disk: null, unreadable: { kind: "permission_lost", detail: "answered 403" } });
+    renderWithQuery(<ServerHistoryScreen projectId={P} slug="forge" server="hub" />);
+    expect((await screen.findAllByText("Permission lost")).length).toBe(3);
+  });
+
   it("lists an SSH certificate with its signed line in the drawer, ended after its hour", async () => {
     const cert = "ssh-ed25519-cert-v01@openssh.com AAAAIHNzaC1lZDI1NTE5LWNlcnQ";
     core([], [{ ...grant, id: "g2", kind: "ssh_cert", scope: { principal: "deploy" }, certificate: cert, state: "expired" }]);

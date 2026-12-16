@@ -289,6 +289,12 @@ export type ServerMetrics = {
 	cpu: number | null;
 	memory: number | null;
 	disk: number | null;
+	/**
+	 * Set where the connection could not be read at all: `permission_lost` is a refusal of the
+	 * connection's own credential (a lost permission to mend, not an incident on the machine),
+	 * `unreachable` and `failed` are the monitoring server's. The figures are then null.
+	 */
+	unreadable?: { kind: "permission_lost" | "unreachable" | "failed"; detail: string };
 };
 /** `metrics` is null where the responsible project binds no monitoring connection. */
 export type ServerMetricsResponse = { metrics: ServerMetrics | null };

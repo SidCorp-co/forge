@@ -6,6 +6,8 @@ export {
 export {
   forwardRemoteWrite,
   heldAlerts,
+  type InstantRead,
+  instantRead,
   instantValue,
   loadedRuleGroups,
   type MonitoringConnection,

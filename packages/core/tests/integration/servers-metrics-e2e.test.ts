@@ -92,6 +92,23 @@ describe('a machine page reads its figures from the monitoring connection (BC-13
     expect(res.body.metrics).toBeNull();
   });
 
+  it('reports a refused credential as lost permission, never as a missing series (BC-11)', async () => {
+    backend.refuseQuery = 403;
+    try {
+      const res = await metrics(boundToken, bound, machine);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(res.body.metrics).toMatchObject({ cpu: null, memory: null, disk: null });
+      expect((res.body.metrics as { unreadable: { kind: string } }).unreadable.kind).toBe('permission_lost');
+      backend.refuseQuery = 502;
+      const down = await metrics(boundToken, bound, machine);
+      expect((down.body.metrics as { unreadable: { kind: string } }).unreadable.kind).toBe('failed');
+    } finally {
+      backend.refuseQuery = null;
+    }
+    const back = await metrics(boundToken, bound, machine);
+    expect((back.body.metrics as { unreadable?: unknown }).unreadable).toBeUndefined();
+  });
+
   it('refuses an undeclared machine and another project machine by name', async () => {
     const none = await metrics(boundToken, bound, `ghost-${tag}`);
     expect(none.status).toBeGreaterThanOrEqual(400);
