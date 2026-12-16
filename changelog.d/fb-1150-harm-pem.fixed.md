@@ -1,1 +1,1 @@
-The release harm check no longer blocks on a test that asserts a private key is refused: armour with a placeholder body in a test file is named, not blocking.
+**The release harm check no longer blocks on a refusal test.** A test that asserts a private key is refused, holding only the key armour with a placeholder body, is named for a look, not blocked.

@@ -75,8 +75,7 @@ export function irreversibleHarmIn(files: readonly HarmFile[]): Harm[] {
     lines.forEach((text, i) => {
       for (const [re, what] of SECRETS) {
         if (!re.test(text)) continue;
-        const bodyless =
-          what === PRIVATE_KEY && !KEY_BODY.test(lines.slice(i, i + 4).join('\n'));
+        const bodyless = what === PRIVATE_KEY && !KEY_BODY.test(lines.slice(i, i + 4).join('\n'));
         if ((what === GENERIC_LITERAL || bodyless) && TEST_PATH.test(f.path)) {
           out.push({
             kind: 'test-literal',
