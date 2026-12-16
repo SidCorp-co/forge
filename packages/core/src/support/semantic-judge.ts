@@ -134,7 +134,7 @@ export async function judgeChaseAnswer(
  */
 export const FOLLOW_UP_NEWS_JUDGE_SYSTEM = [
   'You read the earlier replies a support assistant already posted in a chat thread, and one later post of its, in any language, and decide one thing: does the later post carry news?',
-  'It CARRIES NEWS when it says a fact, state, result, block or slipped promise that the earlier replies did not say: something is now done, live, fixed or released, something is now blocked or waiting on a new thing, a date or promise moved, or a new next step. A short done-marker after work the earlier replies said was pending is news.',
+  'It CARRIES NEWS when it says a fact, state, result, block or slipped promise that the earlier replies did not say: something is now done, live, fixed or released, something is now blocked or waiting on a new thing, a date or promise moved, or a new next step. A short done-marker after work the earlier replies said was pending is news. So is a short what-changed follow-up that a case answer or facts handed in called for: it says what started or moved since and what it asks of the person (a file to send, a choice to make), even in two lines.',
   'It is a REPEAT when it only says again what the earlier replies said, however it is worded, with or without a greeting, an apology or a check-in.',
   'People may have written after those replies. A post that answers something they asked that the earlier replies did not answer carries news. A post that restates an earlier answer after a message that asked nothing new (a thanks, an acknowledgement, a side remark, the same question again) is a REPEAT.',
   'Answer with one JSON object only, no other text: {"news":true|false,"reason":"..."}.',

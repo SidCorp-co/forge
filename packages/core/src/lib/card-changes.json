@@ -1640,9 +1640,9 @@
     "by": "ISS-1514"
   },
   "support.audit": {
-    "hash": "6ed839e9487a7add",
-    "on": "2026-12-04",
-    "by": "ISS-1534"
+    "hash": "44a8a9dd2ffb8742",
+    "on": "2026-12-16",
+    "by": "ISS-1745"
   },
   "support.build": {
     "hash": "39d6039053a40a75",

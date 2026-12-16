@@ -163,9 +163,9 @@ export function roomsLine(
 ): string {
   const each = rooms.map(
     (r) =>
-      `${r.rid}: read by ${r.readers === 'team' ? "the project's own people, so a reply may carry technical detail" : "the product's users, so a reply is plain words"}; ${r.answers === 'mentions' ? 'you are handed messages that mention you, and replies mentioning nobody in threads you replied in (support.thread reads the rest)' : 'you are handed every message'}`,
+      `${r.rid}: read by ${r.readers === 'team' ? "the project's own people, so a reply may carry technical detail" : "the product's users, so a reply is plain words, except to an asker support.asker reads as detail, who gets the technical detail they asked for in their own thread"}; ${r.answers === 'mentions' ? 'you are handed messages that mention you, and replies mentioning nobody in threads you replied in (support.thread reads the rest)' : 'you are handed every message'}`,
   );
-  return `Each group's readers differ, and its own line rules over any other in this brief: ${each.join('; ')}.`;
+  return `Each group's readers differ, and its own line applies unless support.asker reads the person who wrote as detail, whose asked-for technical detail you give: ${each.join('; ')}.`;
 }
 
 /** The reads a grant declares, as the agent is shown them: name, summary, parameters, never the argv. */

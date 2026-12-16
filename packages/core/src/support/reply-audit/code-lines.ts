@@ -262,7 +262,7 @@ const SCREEN_THING_EN =
  */
 const SCREEN_CLAIMS: readonly RegExp[] = [
   new RegExp(
-    `${START}${SCREEN_THING_VI}\\s+(?:(?!(?<![\\p{L}])(?:để|nhằm)\\s)[^.!?\\n]){0,80}?(?:(?<![\\p{L}])(?<!thực\\s+)hiện(?!\\s+(?:có|tại|nay|giờ|thời))|hiển\\s+thị|xuất\\s+hiện|bị\\s+ẩn|ẩn\\s+đi|đang\\s+ẩn|nằm\\s+(?:ở|trong|dưới|trên))(?![\\p{L}\\p{N}_])`, // i18n-allow: the Vietnamese phrasing being recorded
+    `${START}${SCREEN_THING_VI}\\s+(?:(?!(?<![\\p{L}])(?:để|nhằm)\\s)[^.!?;:\\n]){0,80}?(?:(?<![\\p{L}])(?<!thực\\s+)hiện(?!\\s+(?:có|tại|nay|giờ|thời))|hiển\\s+thị|xuất\\s+hiện|bị\\s+ẩn|ẩn\\s+đi|đang\\s+ẩn|nằm\\s+(?:ở|trong|dưới|trên))(?![\\p{L}\\p{N}_])`, // i18n-allow: the Vietnamese phrasing being recorded
     'iu',
   ),
   new RegExp(`${START}(?:sẽ\\s+)?thấy\\s+(?:ngay\\s+)?${SCREEN_THING_VI}(?![\\p{L}\\p{N}_])`, 'iu'), // i18n-allow: the Vietnamese phrasing being recorded
@@ -273,6 +273,14 @@ const SCREEN_CLAIMS: readonly RegExp[] = [
   /\byou(?:'ll|\s+will|\s+should)?\s+(?:now\s+)?see\s+(?:the|a|an)\s+[^.!?\n]{1,80}/i,
 ];
 
+/**
+ * A decision about what will be built, said before the words that read as a claim (a Vietnamese "I
+ * settled four points: by default it shows only ...", or "I decided the column shows ...", ISS-1745,
+ * FB-1049): what a screen will show by design is a plan, not what it shows now.
+ */
+const DECIDED =
+  /(?<![\p{L}\p{N}_])(?:chốt|quyết\s+định|đã\s+quyết)(?![\p{L}\p{N}_])|\b(?:i|we)(?:'ve|\s+have)?\s+(?:decided|chosen|settled)\b|\b(?:it|this|that)\s+(?:is|was)\s+decided\b/iu; // i18n-allow: the Vietnamese words of a decision
+
 /** The words of the first claim a reply makes about what a screen shows, or null. */
 export function screenClaimIn(text: string): string | null {
   for (const sentence of text.split(/(?<=[.!?…\n])/u)) {
@@ -280,7 +288,7 @@ export function screenClaimIn(text: string): string | null {
     if (/\?\s*$/u.test(sentence)) continue;
     for (const form of SCREEN_CLAIMS) {
       const found = form.exec(sentence);
-      if (found) return found[0].trim();
+      if (found && !DECIDED.test(sentence.slice(0, found.index))) return found[0].trim();
     }
   }
   return null;
