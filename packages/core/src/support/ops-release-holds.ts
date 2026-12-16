@@ -166,6 +166,13 @@ function approvalOf(r: ReleaseDetail, deciders: readonly string[], promotable = 
   if (r.approval) {
     return `asked by ${r.approval.requestedBy.name} at ${r.approval.requestedAt}, not yet given: ${who}; ${chat}`;
   }
+  if (promotable) {
+    const who =
+      deciders.length > 0
+        ? `${deciders.join(', ')} decide it, and so does the owner`
+        : 'the owner decides it';
+    return `its promotion is owed on the owner's go: ${who}; if the person speaking is one of them and says go, ${PROMOTE_THE_GO}; if not, say who decides, as people`;
+  }
   if (!r.approvalRequired) return 'none is required before it goes out';
   if (r.state === 'draft') {
     return `owed once it is cut, not before: ${who}; ${chat}`;
