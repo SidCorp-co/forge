@@ -1858,7 +1858,7 @@ export const SAID = {
 		vars: { branch: "name" },
 	},
 	"releases.rule.landedPromotionGiven": {
-		en: "landed on {branch}; its owner gave the go to promote it, so production serves it once it is promoted and the deploy recorded",
+		en: "landed on {branch}; its owner gave the go to promote it",
 		vars: { branch: "name" },
 	},
 	"releases.rule.landedServedThrough": {

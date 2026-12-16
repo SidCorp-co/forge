@@ -981,7 +981,8 @@
         "serverAutoGrants",
         "serverAccessGrants",
         "serverSessions",
-        "serverSessionEntries"
+        "serverSessionEntries",
+        "serverSessionLines"
       ],
       "serves": ["REQ-126"]
     },
