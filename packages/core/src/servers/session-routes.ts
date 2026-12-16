@@ -4,10 +4,16 @@
 import {
   SERVER_COOLIFY_CALL_SHAPE,
   SERVER_SESSION_APPEND_SHAPE,
+  SERVER_SESSION_LINE_LIST_SHAPE,
+  SERVER_SESSION_LINE_ORDER_SHAPE,
+  SERVER_SESSION_LINE_REPORT_SHAPE,
   SERVER_SESSION_LIST_SHAPE,
   SERVER_SESSION_OPEN_SHAPE,
   serverCoolifyCallSchema,
   serverSessionAppendSchema,
+  serverSessionLineListQuerySchema,
+  serverSessionLineOrderSchema,
+  serverSessionLineReportSchema,
   serverSessionListQuerySchema,
   serverSessionOpenSchema,
 } from '@forge/contracts/servers';
@@ -18,6 +24,7 @@ import { type AuthVars, restActor } from '../middleware/auth.js';
 import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
 import { callCoolify } from './coolify-door.js';
+import { claimLine, linesOfProject, orderLine, reportLine } from './session-lines.js';
 import {
   appendEntries,
   closeSession,
@@ -106,6 +113,58 @@ export function registerSessionRoutes(projectServerRoutes: Hono<{ Variables: Aut
     async (c) => {
       const { id, session } = c.req.valid('param');
       const out = await closeSession(id, session);
+      return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
+    },
+  );
+
+  // ---- Session lines: what the machine's agent runs inside a session (a kubectl argv, a docker exec) ----
+
+  const lineParam = zValidator(
+    'param',
+    z.object({ id: z.uuid(), line: z.uuid() }),
+    invalid('invalid path: /api/projects/<project uuid>/servers/session-lines/<line uuid>'),
+  );
+
+  projectServerRoutes.get(
+    '/:id/servers/session-lines',
+    projectParam,
+    requiresOnParam('servers.command', 'id'),
+    zValidator('query', serverSessionLineListQuerySchema, invalid(SERVER_SESSION_LINE_LIST_SHAPE)),
+    async (c) =>
+      c.json({ lines: await linesOfProject(c.req.valid('param').id, c.req.valid('query')) }),
+  );
+
+  projectServerRoutes.post(
+    '/:id/servers/session-lines',
+    projectParam,
+    requiresOnParam('servers.command', 'id'),
+    strictBody(serverSessionLineOrderSchema, SERVER_SESSION_LINE_ORDER_SHAPE),
+    async (c) => {
+      const out = await orderLine(c.req.valid('param').id, restActor(c), c.req.valid('json'));
+      return out.ok ? c.json(out, 201) : refused(c, out.refusals, 'SERVER_REFUSED');
+    },
+  );
+
+  projectServerRoutes.post(
+    '/:id/servers/session-lines/:line/claim',
+    lineParam,
+    requiresOnParam('servers.command', 'id'),
+    noQuery,
+    async (c) => {
+      const { id, line } = c.req.valid('param');
+      const out = await claimLine(id, line);
+      return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
+    },
+  );
+
+  projectServerRoutes.post(
+    '/:id/servers/session-lines/:line/report',
+    lineParam,
+    requiresOnParam('servers.command', 'id'),
+    strictBody(serverSessionLineReportSchema, SERVER_SESSION_LINE_REPORT_SHAPE),
+    async (c) => {
+      const { id, line } = c.req.valid('param');
+      const out = await reportLine(id, line, c.req.valid('json'));
       return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
     },
   );

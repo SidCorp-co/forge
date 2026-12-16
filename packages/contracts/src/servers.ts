@@ -73,21 +73,37 @@ export const SERVER_ACCESS_ACTIONS = [
 ] as const;
 export type ServerAccessAction = (typeof SERVER_ACCESS_ACTIONS)[number];
 
-/** Which kinds each write action applies to; every kind takes every read. */
+/**
+ * Which kinds each read applies to. The agent has no events or metrics for a Coolify application or a
+ * plain host, so core does not offer them there (agent and core agree: `servers-action-parity.test.ts`).
+ */
+const READ_ACTION_KINDS: Record<ServerReadAction, readonly ServerKind[]> = {
+	status: ["docker", "k8s", "coolify", "host"],
+	logs: ["docker", "k8s", "coolify", "host"],
+	events: ["docker", "k8s"],
+	metrics: ["docker", "k8s"],
+};
+
+/**
+ * Which kinds each write action applies to. An action the agent refuses by name for a kind
+ * (`AGENT_ACTION_UNSUPPORTED`) is not listed for it: Coolify's API has no rollback, no start-command
+ * door the agent uses and no database backup of an application, a docker container's env and command
+ * are its image's, and a plain host takes restart only.
+ */
 const WRITE_ACTION_KINDS: Record<
 	ServerWriteAction | ServerApprovalAction,
 	readonly ServerKind[]
 > = {
 	exec: ["docker", "k8s", "coolify"],
 	delete_pod: ["k8s"],
-	scale: ["docker", "k8s"],
-	delete: ["docker", "k8s"],
-	set_env: ["docker", "k8s", "coolify"],
-	set_command: ["docker", "k8s", "coolify"],
+	scale: ["k8s"],
+	delete: ["k8s"],
+	set_env: ["k8s", "coolify"],
+	set_command: ["k8s"],
 	restart: ["docker", "k8s", "coolify", "host"],
 	deploy: ["docker", "k8s", "coolify"],
-	backup_db: ["docker", "k8s", "host"],
-	rollback: ["docker", "k8s", "coolify"],
+	backup_db: ["docker", "k8s"],
+	rollback: ["docker", "k8s"],
 };
 
 export type ServerActionEntry = {
@@ -104,7 +120,9 @@ export function serverActionsOf(
 	environment: ServerEnvironment,
 ): ServerActionEntry[] {
 	return [
-		...SERVER_READ_ACTIONS.map((action) => ({
+		...SERVER_READ_ACTIONS.filter((a) =>
+			READ_ACTION_KINDS[a].includes(kind),
+		).map((action) => ({
 			action,
 			writes: false,
 			needsApproval: false,
@@ -167,6 +185,12 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_SESSION_GRANT_NOT_ACTIVE",
 	"SERVER_SESSION_NOT_OPEN",
 	"SERVER_SESSION_TOO_LARGE",
+	"SERVER_SESSION_LINE_UNKNOWN",
+	"SERVER_SESSION_LINE_KIND",
+	"SERVER_SESSION_LINE_NOT_PENDING",
+	"SERVER_SESSION_LINE_NOT_RUNNING",
+	"SERVER_SESSION_LINE_SIGNATURE_MISMATCH",
+	"SERVER_SESSION_LINE_NOT_YOURS",
 	"SERVER_COOLIFY_NO_CONNECTION",
 	"SERVER_COOLIFY_APP_OF_OTHER_PROJECT",
 	"SERVER_COOLIFY_ROUTE_NOT_PASSED",
@@ -203,6 +227,12 @@ export const SERVER_REFUSAL_STATUSES = {
 	SERVER_SESSION_GRANT_NOT_ACTIVE: 409,
 	SERVER_SESSION_NOT_OPEN: 409,
 	SERVER_SESSION_TOO_LARGE: 409,
+	SERVER_SESSION_LINE_UNKNOWN: 404,
+	SERVER_SESSION_LINE_KIND: 409,
+	SERVER_SESSION_LINE_NOT_PENDING: 409,
+	SERVER_SESSION_LINE_NOT_RUNNING: 409,
+	SERVER_SESSION_LINE_SIGNATURE_MISMATCH: 403,
+	SERVER_SESSION_LINE_NOT_YOURS: 403,
 	SERVER_COOLIFY_NO_CONNECTION: 409,
 	SERVER_COOLIFY_APP_OF_OTHER_PROJECT: 403,
 	SERVER_COOLIFY_ROUTE_NOT_PASSED: 403,
@@ -520,7 +550,7 @@ export const SERVER_ACCESS_KIND_SERVERS: Record<
 	db_readonly: ["docker"],
 	app_token: ["coolify"],
 	ssh_cert: ["host", "docker"],
-	root_session: ["host", "docker", "coolify"],
+	root_session: ["host", "docker", "coolify", "k8s"],
 };
 
 export const SERVER_ACCESS_LIMITS = {
@@ -713,6 +743,96 @@ export type ServerSessionView = {
 	/** Why a cut session was cut. */
 	endReason: string | null;
 };
+// ---- Lines the machine's agent runs inside a session: a kubectl argv or a docker exec (ISS-1847) ----
+
+export const SERVER_SESSION_LINE_KINDS = ["kubectl", "exec"] as const;
+export type ServerSessionLineKind = (typeof SERVER_SESSION_LINE_KINDS)[number];
+export const SERVER_SESSION_LINE_STATES = [
+	"pending",
+	"running",
+	"done",
+	"failed",
+	"cancelled",
+] as const;
+export type ServerSessionLineState =
+	(typeof SERVER_SESSION_LINE_STATES)[number];
+
+/** Which line each machine kind takes: a k8s machine a kubectl argv, a coolify or docker one a docker exec. */
+export const SERVER_SESSION_LINE_KIND_OF: Record<
+	ServerKind,
+	ServerSessionLineKind | null
+> = { k8s: "kubectl", coolify: "exec", docker: "exec", host: null };
+
+const argvField = z.array(z.string().min(1).max(4000)).min(1).max(40);
+/**
+ * `POST .../session-lines`: one line an agent runs for an open session. The agent holds the guards
+ * (the pod a workload owns, the declared services, the owner-approval acts); core holds the session,
+ * its grant and the record.
+ */
+export const serverSessionLineOrderSchema = z.strictObject({
+	sessionId: z.uuid(),
+	line: z.discriminatedUnion("kind", [
+		z.strictObject({
+			kind: z.literal("kubectl"),
+			argv: argvField,
+			/** The machine's service the line is for, when it lists several (the agent refuses a line that names none). */
+			service: z.string().trim().min(1).max(60).optional(),
+		}),
+		z.strictObject({
+			kind: z.literal("exec"),
+			service: z.string().trim().min(1).max(60).optional(),
+			target: z.string().trim().min(1).max(200),
+			command: argvField,
+			index: z.number().int().min(0).max(50).optional(),
+		}),
+	]),
+});
+export type ServerSessionLineOrder = z.infer<
+	typeof serverSessionLineOrderSchema
+>;
+export const SERVER_SESSION_LINE_ORDER_SHAPE =
+	"{ sessionId: an open session's uuid, line: { kind: kubectl, argv: [kubectl words] } | { kind: exec, target: the application or container, command: [argv], index?: which container } }";
+
+export const serverSessionLineReportSchema = z.strictObject({
+	signature: z.string().regex(/^[0-9a-f]{64}$/),
+	ok: z.boolean(),
+	result: z.string().max(100_000),
+});
+export type ServerSessionLineReport = z.infer<
+	typeof serverSessionLineReportSchema
+>;
+export const SERVER_SESSION_LINE_REPORT_SHAPE =
+	"{ signature: the one claim returned, ok: whether the line ran, result: what it printed }";
+
+export const serverSessionLineListQuerySchema = z.strictObject({
+	state: z.enum(SERVER_SESSION_LINE_STATES).optional(),
+	session: z.uuid().optional(),
+});
+export const SERVER_SESSION_LINE_LIST_SHAPE = `?state=${SERVER_SESSION_LINE_STATES.join("|")}&session=<session uuid>`;
+
+export type ServerSessionLineView = {
+	id: string;
+	sessionId: string;
+	server: string;
+	environment: ServerEnvironment;
+	kind: ServerSessionLineKind;
+	state: ServerSessionLineState;
+	/** The line as the history shows it, scrubbed of secrets. */
+	text: string;
+	/** `approved` on a root (owner-approved) session, else `immediate`; the agent's owner-approval guard reads it. */
+	mode: "approved" | "immediate";
+	createdAt: string;
+	finishedAt: string | null;
+};
+export type ServerSessionLineListResponse = { lines: ServerSessionLineView[] };
+export type ServerSessionLineResponse = { line: ServerSessionLineView };
+/** What the claim hands the agent: the raw line (the only place it is read from) under core's signature. */
+export type ServerSessionLineClaimResponse = {
+	line: ServerSessionLineView;
+	order: ServerSessionLineOrder["line"];
+	signature: string;
+};
+
 export type ServerSessionResponse = { session: ServerSessionView };
 export type ServerSessionListResponse = { sessions: ServerSessionView[] };
 export type ServerSessionDetailResponse = {

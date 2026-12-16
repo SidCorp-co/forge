@@ -9,6 +9,7 @@
  * @direct-test-of packages/core/src/servers/access.ts
  * @direct-test-of packages/core/src/servers/access-standing.ts
  * @direct-test-of packages/core/src/servers/sessions.ts
+ * @direct-test-of packages/core/src/servers/session-lines.ts
  * @direct-test-of packages/core/src/servers/session-routes.ts
  * @direct-test-of packages/core/src/servers/grants.ts
  * @direct-test-of packages/core/src/servers/commands.ts
@@ -384,5 +385,148 @@ describe('the Coolify door refuses before it calls', () => {
     expect(JSON.stringify(route.body)).toContain('SERVER_COOLIFY_ROUTE_NOT_PASSED');
     const bare = await door(name('coolify'), { method: 'GET', path: '/applications' });
     expect(JSON.stringify(bare.body)).toContain('SERVER_COOLIFY_NO_CONNECTION');
+  });
+});
+
+describe('the agent runs the lines of a recorded session (claim, run, report)', () => {
+  const lines = () => `/api/projects/${projectId}/servers/session-lines`;
+  const kubectl = (argv: string[]) => ({ kind: 'kubectl', argv });
+
+  /** An approved root session on a machine, opened by the member (the grantee). */
+  async function rootSession(machine: string) {
+    const asked = await api(member, 'POST', grants(), {
+      server: machine,
+      kind: 'root_session',
+      scope: { reason: 'read the workloads of the cluster' },
+    });
+    expect(asked.status, JSON.stringify(asked.body)).toBe(201);
+    const grantId = (asked.body.grant as { id: string }).id;
+    expect((await api(owner, 'POST', `${grants()}/${grantId}/approve`, {})).status).toBe(200);
+    const opened = await api(member, 'POST', sessions(), { grantId });
+    expect(opened.status, JSON.stringify(opened.body)).toBe(201);
+    return { grantId, id: (opened.body.session as { id: string }).id };
+  }
+
+  it('orders a kubectl line, claims it once under a signature, and records the scrubbed output', async () => {
+    const { id } = await rootSession(name('cluster'));
+    const ordered = await api(member, 'POST', lines(), {
+      sessionId: id,
+      line: kubectl(['get', 'deployment/hub-api']),
+    });
+    expect(ordered.status, JSON.stringify(ordered.body)).toBe(201);
+    const line = ordered.body.line as { id: string; state: string; mode: string; text: string };
+    expect(line).toMatchObject({ state: 'pending', mode: 'approved', text: 'kubectl get deployment/hub-api' });
+
+    const pending = await api(member, 'GET', `${lines()}?state=pending&session=${id}`);
+    expect((pending.body.lines as { id: string }[]).map((l) => l.id)).toEqual([line.id]);
+    // the listing never carries the raw order
+    expect(JSON.stringify(pending.body)).not.toContain('"argv"');
+
+    const claim = await api(member, 'POST', `${lines()}/${line.id}/claim`, {});
+    expect(claim.status, JSON.stringify(claim.body)).toBe(200);
+    expect(claim.body.order).toEqual(kubectl(['get', 'deployment/hub-api']));
+    const again = await api(member, 'POST', `${lines()}/${line.id}/claim`, {});
+    expect(again.status).toBe(409);
+    expect(JSON.stringify(again.body)).toContain('SERVER_SESSION_LINE_NOT_PENDING');
+
+    const forged = await api(member, 'POST', `${lines()}/${line.id}/report`, {
+      signature: 'ab'.repeat(32),
+      ok: true,
+      result: 'x',
+    });
+    expect(forged.status).toBe(403);
+    expect(JSON.stringify(forged.body)).toContain('SERVER_SESSION_LINE_SIGNATURE_MISMATCH');
+
+    const done = await api(member, 'POST', `${lines()}/${line.id}/report`, {
+      signature: claim.body.signature,
+      ok: true,
+      result: 'hub-api 1/1 Authorization: Bearer abcdefghijklmnopqrstuvwxyz0123456789',
+    });
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+    expect(done.body.line).toMatchObject({ state: 'done' });
+    const twice = await api(member, 'POST', `${lines()}/${line.id}/report`, {
+      signature: claim.body.signature,
+      ok: true,
+      result: 'again',
+    });
+    expect(JSON.stringify(twice.body)).toContain('SERVER_SESSION_LINE_NOT_RUNNING');
+
+    const detail = await api(member, 'GET', `${sessions()}/${id}`);
+    const entries = detail.body.entries as { kind: string; text: string }[];
+    expect(entries.map((e) => e.kind)).toEqual(['command', 'output']);
+    expect(entries[0]?.text).toBe('kubectl get deployment/hub-api');
+    expect(entries[1]?.text).toContain('hub-api 1/1');
+    expect(entries[1]?.text).not.toContain('abcdefghijklmnopqrstuvwxyz0123456789');
+    const kept = await rows<{ line: unknown }>(
+      sql`SELECT line FROM server_session_lines WHERE id = ${line.id}`,
+    );
+    expect(kept[0]?.line).toBeNull();
+  });
+
+  it('a revoke cuts the session: the pending line is cancelled and its claim refused by name', async () => {
+    const { grantId, id } = await rootSession(name('cluster'));
+    const ordered = await api(member, 'POST', lines(), {
+      sessionId: id,
+      line: kubectl(['logs', 'deployment/hub-api']),
+    });
+    const lineId = (ordered.body.line as { id: string }).id;
+    expect((await api(owner, 'DELETE', `${grants()}/${grantId}`)).status).toBe(200);
+    const claim = await api(member, 'POST', `${lines()}/${lineId}/claim`, {});
+    expect(claim.status).toBe(409);
+    expect(JSON.stringify(claim.body)).toMatch(/SERVER_SESSION_NOT_OPEN|SERVER_SESSION_LINE_NOT_PENDING/);
+    const row = await rows<{ state: string; line: unknown }>(
+      sql`SELECT state, line FROM server_session_lines WHERE id = ${lineId}`,
+    );
+    expect(row[0]).toEqual({ state: 'cancelled', line: null });
+    const late = await api(member, 'POST', lines(), {
+      sessionId: id,
+      line: kubectl(['get', 'deployment/hub-api']),
+    });
+    expect(JSON.stringify(late.body)).toContain('SERVER_SESSION_NOT_OPEN');
+  });
+
+  it('refuses a line of the wrong kind for the machine, and a line from someone outside the session', async () => {
+    const k8s = await rootSession(name('cluster'));
+    const wrong = await api(member, 'POST', lines(), {
+      sessionId: k8s.id,
+      line: { kind: 'exec', target: 'app', command: ['ls'] },
+    });
+    expect(wrong.status).toBe(409);
+    expect(JSON.stringify(wrong.body)).toContain('SERVER_SESSION_LINE_KIND');
+    const stranger = await api(owner, 'POST', lines(), {
+      sessionId: k8s.id,
+      line: kubectl(['get', 'deployment/hub-api']),
+    });
+    expect(stranger.status).toBe(403);
+    expect(JSON.stringify(stranger.body)).toContain('SERVER_SESSION_LINE_NOT_YOURS');
+
+    const cert = await activeCert();
+    const hostSession = (
+      (await api(owner, 'POST', sessions(), { grantId: cert })).body.session as { id: string }
+    ).id;
+    const hostLine = await api(owner, 'POST', lines(), {
+      sessionId: hostSession,
+      line: kubectl(['get', 'pods']),
+    });
+    expect(JSON.stringify(hostLine.body)).toContain('SERVER_SESSION_LINE_KIND');
+    const shape = await api(member, 'POST', lines(), { sessionId: k8s.id, line: { kind: 'sh' } });
+    expect(shape.status).toBe(400);
+  });
+
+  it('is a door of servers.command: a reader cannot order, claim or list lines', async () => {
+    const outsider = await userToken((await createTestUser({ verified: true })).id);
+    expect((await api(outsider, 'GET', lines())).status).toBe(403);
+  });
+});
+
+describe('core offers only the actions the agent runs (ISS-1847)', () => {
+  it('refuses a Coolify rollback by name, because the agent has none there', async () => {
+    const res = await api(owner, 'POST', `/api/projects/${projectId}/servers/commands`, {
+      server: name('coolify'),
+      action: 'rollback',
+      params: { target: 'app' },
+    });
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(res.body)).toContain('rollback');
   });
 });

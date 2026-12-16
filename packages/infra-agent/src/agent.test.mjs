@@ -36,6 +36,7 @@ function fakeCore(command, { claim = 200 } = {}) {
   const calls = [];
   const fetch = async (url, init = {}) => {
     if (new URL(url).pathname.includes('/servers/access-grants')) return new Response(JSON.stringify({ grants: [] }), { status: 200 });
+    if (new URL(url).pathname.includes('/servers/session-lines')) return new Response(JSON.stringify({ lines: [] }), { status: 200 });
     const path = new URL(url).pathname.replace(`/api/projects/${PROJECT}/servers/commands`, '');
     calls.push(`${init.method ?? 'GET'} ${path}`);
     expect(init.headers.authorization).toBe('Bearer tok-secret-value');
@@ -553,5 +554,112 @@ describe('scoped access grants on the host (BC-27, BC-28)', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+
+// ---- session lines: the agent claims, runs under its guards, and reports ----
+
+/** A core with one pending session line; records the claim and the report. */
+function fakeLineCore(line, order, { mode = 'immediate', claim = 200 } = {}) {
+  const calls = [];
+  const reports = [];
+  const fetch = async (url, init = {}) => {
+    const path = new URL(url).pathname;
+    if (path.includes('/servers/access-grants')) return new Response(JSON.stringify({ grants: [] }), { status: 200 });
+    if (!path.includes('/servers/session-lines')) return new Response(JSON.stringify({ commands: [] }), { status: 200 });
+    const sub = path.split('/servers/session-lines')[1];
+    calls.push(`${init.method ?? 'GET'} ${sub}`);
+    if ((init.method ?? 'GET') === 'GET') return new Response(JSON.stringify({ lines: [line] }), { status: 200 });
+    if (sub.endsWith('/claim')) {
+      return claim === 200
+        ? new Response(JSON.stringify({ line: { ...line, mode }, order, signature: 'cd'.repeat(32) }), { status: 200 })
+        : new Response(JSON.stringify({ code: 'SERVER_SESSION_NOT_OPEN' }), { status: claim });
+    }
+    reports.push(JSON.parse(init.body));
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  };
+  return { fetch, calls, reports };
+}
+const LINE = { id: '33333333-3333-4333-8333-333333333333', sessionId: '44444444-4444-4444-8444-444444444444', server: 'cluster', environment: 'dev', kind: 'kubectl', state: 'pending', mode: 'immediate' };
+
+describe('the agent runs the lines of a recorded session', () => {
+  const k8sConfig = () => configOf({ cluster: { kind: 'k8s', environment: 'dev', kubeconfig: '/etc/k', namespace: 'default', targets: ['deployment/hub-api'] } });
+  const k8sRun = (log) => async (file, args) => {
+    log.push([file, ...args]);
+    if (args.includes('json')) return { code: 0, stdout: JSON.stringify({ metadata: {}, spec: { selector: { matchLabels: { app: 'x' } } } }), stderr: '' };
+    return { code: 0, stdout: 'hub-api 1/1 DB_PASSWORD=hunter2hunter2', stderr: '' };
+  };
+
+  it('claims a kubectl line, runs the classified argv, and reports its output scrubbed under the signature', async () => {
+    const core = fakeLineCore(LINE, { kind: 'kubectl', argv: ['get', 'deployment/hub-api'] });
+    const log = [];
+    const agent = createAgent(k8sConfig(), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run: k8sRun(log) });
+    const done = await agent.tick();
+    expect(done.at(-1)).toMatchObject({ id: LINE.id, ok: true, reported: true });
+    expect(core.calls).toEqual(['GET ', `POST /${LINE.id}/claim`, `POST /${LINE.id}/report`]);
+    expect(core.reports[0].signature).toBe('cd'.repeat(32));
+    expect(core.reports[0].result).not.toContain('hunter2hunter2');
+    expect(log.some((c) => c.includes('get') && c.includes('deployment/hub-api'))).toBe(true);
+  });
+
+  it('refuses a kubectl line on an object the machine did not declare, naming the rule, and runs nothing', async () => {
+    const core = fakeLineCore(LINE, { kind: 'kubectl', argv: ['get', 'deployment/catalog-api'] });
+    const log = [];
+    const agent = createAgent(k8sConfig(), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run: k8sRun(log) });
+    const done = await agent.tick();
+    expect(done.at(-1)).toMatchObject({ ok: false, reported: true });
+    expect(core.reports[0]).toMatchObject({ ok: false });
+    expect(core.reports[0].result).toContain('AGENT_TARGET_NOT_ALLOWED');
+    expect(log).toEqual([]);
+  });
+
+  it('refuses an owner-approval act on a line that did not come from an approved (root) session', async () => {
+    const core = fakeLineCore(LINE, { kind: 'kubectl', argv: ['delete', 'deployment/hub-api'] }, { mode: 'immediate' });
+    const agent = createAgent(k8sConfig(), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run: k8sRun([]) });
+    await agent.tick();
+    expect(core.reports[0].result).toContain('AGENT_OWNER_APPROVAL_REQUIRED');
+  });
+
+  it('runs the same delete once core marks the line approved', async () => {
+    const core = fakeLineCore(LINE, { kind: 'kubectl', argv: ['delete', 'deployment/hub-api'] }, { mode: 'approved' });
+    const log = [];
+    const agent = createAgent(k8sConfig(), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run: k8sRun(log) });
+    await agent.tick();
+    expect(core.reports[0].ok).toBe(true);
+    expect(log.some((c) => c.includes('delete'))).toBe(true);
+  });
+
+  it('runs nothing when core refuses the claim (a revoke cut the session), and reports nothing', async () => {
+    const core = fakeLineCore(LINE, { kind: 'kubectl', argv: ['get', 'deployment/hub-api'] }, { claim: 409 });
+    const log = [];
+    const agent = createAgent(k8sConfig(), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run: k8sRun(log) });
+    const done = await agent.tick();
+    expect(done.at(-1).skipped).toContain('SERVER_SESSION_NOT_OPEN');
+    expect(core.reports).toEqual([]);
+    expect(log).toEqual([]);
+  });
+
+  it('leaves a line of a machine it does not hold, without claiming it', async () => {
+    const core = fakeLineCore({ ...LINE, server: 'elsewhere' }, { kind: 'kubectl', argv: ['get', 'deployment/hub-api'] });
+    const agent = createAgent(k8sConfig(), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run: k8sRun([]) });
+    expect((await agent.tick()).at(-1).skipped).toContain('not held');
+    expect(core.calls).toEqual(['GET ']);
+  });
+
+  it('runs a docker exec line through the executor and refuses a kubectl line on a docker machine by name', async () => {
+    const exec = fakeLineCore({ ...LINE, server: 'hub-dev', kind: 'exec' }, { kind: 'exec', target: 'hub-api', command: ['ls', '/app'] });
+    const log = [];
+    const run = async (file, args) => {
+      log.push([file, ...args]);
+      return { code: 0, stdout: 'a b', stderr: '' };
+    };
+    await createAgent(configOf({ 'hub-dev': server() }), { env: { T: 'tok-secret-value' }, fetch: exec.fetch, run }).tick();
+    expect(exec.reports[0]).toMatchObject({ ok: true });
+    expect(log.some((c) => c.includes('exec') && c.includes('hub-api') && c.includes('ls'))).toBe(true);
+
+    const wrong = fakeLineCore({ ...LINE, server: 'hub-dev' }, { kind: 'kubectl', argv: ['get', 'deployment/hub-api'] });
+    await createAgent(configOf({ 'hub-dev': server() }), { env: { T: 'tok-secret-value' }, fetch: wrong.fetch, run }).tick();
+    expect(wrong.reports[0].result).toContain('AGENT_SESSION_LINE_KIND');
   });
 });

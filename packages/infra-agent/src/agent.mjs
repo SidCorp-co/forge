@@ -10,6 +10,7 @@ import { dockerActions } from './docker.mjs';
 import { digestOfFile, runFile, runToFile } from './exec.mjs';
 import { hostActions } from './host.mjs';
 import { k8sActions } from './k8s.mjs';
+import { runKubectl } from './kubectl-argv.mjs';
 import { AgentRefusal, scopeToService, unsupported } from './params.mjs';
 import { scrub, tailChars } from './scrub.mjs';
 
@@ -181,6 +182,75 @@ export function createAgent(config, deps = {}) {
     return done;
   }
 
+  async function linesCore(project, method, path, body) {
+    const token = env[project.tokenEnv];
+    if (!token) throw new Error(`the environment variable ${project.tokenEnv} is not set; the agent cannot call core for project ${project.id}`);
+    const res = await fetchImpl(`${config.coreUrl}/api/projects/${project.id}/servers/session-lines${path}`, {
+      method,
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    const text = await res.text();
+    let data = null;
+    try {
+      data = JSON.parse(text);
+    } catch {}
+    return { status: res.status, ok: res.ok, data, text };
+  }
+
+  /** One session line, run under the same guards as a named command: a kubectl argv through its classifier, an exec through the executor's own. */
+  async function executeLine(server, order, mode) {
+    const scoped = scopeToService(server, order.service);
+    const ctx = { server: scoped, mode, env, params: {}, run, toFile, digest, fetch: fetchImpl, now };
+    if (order.kind === 'kubectl') {
+      if (server.kind !== 'k8s') throw new AgentRefusal('AGENT_SESSION_LINE_KIND', `a kubectl line is for a k8s machine; ${server.name} is ${server.kind}`);
+      return runKubectl(ctx, order.argv);
+    }
+    const exec = EXECUTORS[server.kind]?.exec;
+    if (order.kind !== 'exec' || typeof exec !== 'function' || server.kind === 'k8s') {
+      throw new AgentRefusal('AGENT_SESSION_LINE_KIND', `a ${order.kind} line has no executor on a ${server.kind} machine`);
+    }
+    return exec({ ...ctx, params: { target: order.target, command: order.command, ...(order.index === undefined ? {} : { index: order.index }) } });
+  }
+
+  /** Claim one pending session line, run it, and report what it printed; a line of a machine this agent does not hold is left. */
+  async function runLine(project, line) {
+    const server = project.servers[line.server];
+    if (!server) return { id: line.id, skipped: 'machine not held by this agent' };
+    if (server.environment !== line.environment) return { id: line.id, skipped: 'environment differs from this agent config' };
+    const claim = await linesCore(project, 'POST', `/${line.id}/claim`);
+    if (!claim.ok) {
+      const code = claim.data?.code ?? claim.data?.refusals?.[0]?.code ?? claim.status;
+      log(`claim of session line ${line.id} refused: ${code}`);
+      return { id: line.id, skipped: `claim refused ${code}` };
+    }
+    const { signature, order, line: claimed } = claim.data;
+    let outcome;
+    try {
+      outcome = await executeLine(server, order, claimed.mode);
+    } catch (e) {
+      outcome = e instanceof AgentRefusal ? { ok: false, result: e.message } : { ok: false, result: `AGENT_COMMAND_ERROR: ${e?.message ?? e}` };
+    }
+    const report = { signature, ok: outcome.ok === true, result: tailChars(scrub(outcome.result || '(no output)', held()), RESULT_MAX) };
+    const sent = await linesCore(project, 'POST', `/${line.id}/report`, report);
+    if (!sent.ok) log(`report of session line ${line.id} refused: ${sent.status} ${sent.text.slice(0, 200)}`);
+    return { id: line.id, kind: line.kind, ok: report.ok, reported: sent.ok };
+  }
+
+  async function sessionLinesTick() {
+    const done = [];
+    for (const project of config.projects) {
+      const listed = await linesCore(project, 'GET', '?state=pending');
+      if (!listed.ok) {
+        log(`session lines for ${project.id} answered ${listed.status}: ${listed.text.slice(0, 200)}`);
+        continue;
+      }
+      for (const line of listed.data?.lines ?? []) done.push(await runLine(project, line));
+    }
+    return done;
+  }
+
   /** One pass: every approved command of every project this agent serves, oldest first. */
   async function tick() {
     const done = [];
@@ -195,6 +265,7 @@ export function createAgent(config, deps = {}) {
       }
     }
     done.push(...(await accessTick()));
+    done.push(...(await sessionLinesTick()));
     return done;
   }
 

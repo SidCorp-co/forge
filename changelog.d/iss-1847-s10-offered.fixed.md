@@ -1,0 +1,1 @@
+**A machine no longer offers an action its agent refuses.** Rollback, database backup, start command, events and metrics on a Coolify application, env and command on a docker container, and everything but status, logs and restart on a plain host are refused at the order, by name.

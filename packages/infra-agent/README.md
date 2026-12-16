@@ -136,7 +136,26 @@ if a declared workload owns it (`AGENT_POD_NOT_OWNED`), a workload given to exec
 the pod it owns; the owner-approval acts need an `approved` command; a namespace, cluster, selector,
 file or credential flag (`AGENT_KUBECTL_FLAG_REFUSED`), an unknown verb or kind
 (`AGENT_KUBECTL_VERB_UNKNOWN`, `AGENT_KUBECTL_KIND_UNKNOWN`) or a whole-kind list is refused by name.
-Nothing calls it yet: core's session routes have no place in the agent's protocol (see below).
+A recorded session's `kubectl` line runs through it (see *Session lines*).
+
+## Session lines
+
+A recorded session (`POST /api/projects/:id/servers/sessions`, under an approved `root_session` grant, or an `ssh_cert` on
+a docker or host machine) has its lines run by this agent: the holder orders one with `POST .../servers/session-lines`
+(`{ sessionId, line }`), the agent lists the pending ones, claims each once (core signs it and refuses a session whose grant
+was revoked, `SERVER_SESSION_NOT_OPEN`), runs it and reports what it printed. On a `k8s` machine a line is a kubectl argv,
+through `classifyKubectl` with every guard above; on a `coolify` or `docker` machine it is a `docker exec` through the
+executor's own `exec`. A line of a root session reaches the agent as `approved`, any other as `immediate`, so a statefulset change or a
+delete needs the approved session. The line and its output are the session's own recorded entries, scrubbed before they are
+stored; the raw order is dropped when its run ends, and a line claimed and never reported is closed failed after the lease.
+A machine kind with no line (a host: its shell is the person's own certificate) is refused at core, `SERVER_SESSION_LINE_KIND`.
+
+## What core offers
+
+Core offers a machine only the actions this agent has an executor for (`serverActionsOf` in
+`packages/contracts/src/servers.ts`; `src/action-parity.test.mjs` holds the two equal): a Coolify application takes no
+`rollback`, `backup_db`, `set_command`, `events` or `metrics`, a docker container no `set_env`, `set_command`, `scale` or `delete`,
+and a plain host `status`, `logs` and `restart` only. An order for any other is refused at core by name before it can wait for an approval.
 
 ## A compose or plain docker host
 

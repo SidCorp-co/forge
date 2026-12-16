@@ -4684,6 +4684,13 @@
       "when": 1846281600000,
       "tag": "0733_a_kubernetes_machine_declares_whether_its_agent_is_in_the_cluster_or_holds_a_key",
       "breakpoints": true
+    },
+    {
+      "idx": 734,
+      "version": "7",
+      "when": 1846368000000,
+      "tag": "0734_an_agent_runs_the_lines_of_a_recorded_session_and_the_raw_line_does_not_outlive_its_run",
+      "breakpoints": true
     }
   ]
 }

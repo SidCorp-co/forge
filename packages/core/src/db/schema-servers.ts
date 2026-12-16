@@ -10,6 +10,8 @@ import {
   SERVER_KINDS,
   SERVER_READ_ACTIONS,
   SERVER_SESSION_ENTRY_KINDS,
+  SERVER_SESSION_LINE_KINDS,
+  SERVER_SESSION_LINE_STATES,
   SERVER_SESSION_STATES,
   SERVER_WRITE_ACTIONS,
 } from '@forge/contracts/servers';
@@ -307,5 +309,42 @@ export const serverSessionEntries = pgTable(
   },
   (t) => ({
     pk: primaryKey({ columns: [t.sessionId, t.seq] }),
+  }),
+);
+
+/**
+ * A line the machine's agent runs for an open session (ISS-1847): a kubectl argv or a docker exec.
+ * `line` is the raw order, held only until the line ends: a finished, failed or cancelled line keeps
+ * `text` (scrubbed, as the history shows it) and no raw order, so no argument outlives its run.
+ */
+export const serverSessionLines = pgTable(
+  'server_session_lines',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => serverSessions.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    serverName: text('server_name').notNull(),
+    environment: text('environment', { enum: SERVER_ENVIRONMENTS }).notNull(),
+    kind: text('kind', { enum: SERVER_SESSION_LINE_KINDS }).notNull(),
+    line: jsonb('line').$type<Record<string, unknown> | null>(),
+    text: text('text').notNull(),
+    mode: text('mode', { enum: ['approved', 'immediate'] }).notNull(),
+    state: text('state', { enum: SERVER_SESSION_LINE_STATES }).notNull().default('pending'),
+    orderedBy: uuid('ordered_by').references(() => users.id, { onDelete: 'set null' }),
+    claimedAt: timestamp('claimed_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    stateIdx: index('server_session_lines_state_idx').on(t.projectId, t.state, t.createdAt),
+    sessionIdx: index('server_session_lines_session_idx').on(t.sessionId, t.state),
+    stateChk: check(
+      'server_session_lines_state_chk',
+      sql`${t.state} IN (${inList(SERVER_SESSION_LINE_STATES)})`,
+    ),
   }),
 );

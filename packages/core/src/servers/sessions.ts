@@ -19,6 +19,7 @@ import {
   serverAccessGrants,
   serverCommands,
   serverSessionEntries,
+  serverSessionLines,
   serverSessions,
 } from '../db/schema-servers.js';
 import type { Refusal } from '../lib/refusal.js';
@@ -209,6 +210,16 @@ async function end(
     .where(and(eq(serverSessions.id, row.id), eq(serverSessions.state, 'open')))
     .returning();
   if (!done) return null;
+  // the lines not yet run die with the session, and their raw orders with them
+  await db
+    .update(serverSessionLines)
+    .set({ state: 'cancelled', line: null, finishedAt: now })
+    .where(
+      and(
+        eq(serverSessionLines.sessionId, done.id),
+        inArray(serverSessionLines.state, ['pending', 'running']),
+      ),
+    );
   await ledger(
     done,
     grant,
@@ -235,6 +246,23 @@ export async function cutSessionsOfGrants(
   let cut = 0;
   for (const row of open) if (await end(row, null, 'cut', reason, now)) cut += 1;
   return cut;
+}
+
+/** The session as it stands now: one whose grant revoked or ended is cut here, so a caller never acts on a stale `open`. */
+export async function sessionStanding(
+  projectId: string,
+  id: string,
+  now: Date = new Date(),
+): Promise<Row | null> {
+  const row = await rowOf(projectId, id);
+  if (!row || row.state !== 'open') return row;
+  const [grant] = await db
+    .select()
+    .from(serverAccessGrants)
+    .where(eq(serverAccessGrants.id, row.grantId));
+  if (grant && grantStands(grant, now)) return row;
+  const why = grant?.revokedAt ? 'its grant was revoked' : 'its grant has ended';
+  return (await end(row, grant ?? null, 'cut', why, now)) ?? (await rowOf(projectId, id));
 }
 
 /** Record what was typed and answered; a session whose grant ended is cut here, and the entries refused. */
