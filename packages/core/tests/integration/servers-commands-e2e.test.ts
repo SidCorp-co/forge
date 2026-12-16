@@ -15,6 +15,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { ROOM_ACCOUNT_GRANT } from '../../src/support/room-grant.js';
 import { api, type Body, patToken, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
 
@@ -365,5 +366,27 @@ describe('an Auto grant (BC-23, BC-24, BC-25, BC-26)', () => {
     expect(res.body.command).toMatchObject({ state: 'waiting_approval' });
     const active = await api(owner, 'GET', `/api/projects/${projectId}/servers/auto-grants`);
     expect(list(active.body, 'grants').map((g) => g.id)).not.toContain(id);
+  });
+});
+
+describe('who may command, read and approve', () => {
+  it('a viewer reads the catalogue and the history but orders nothing', async () => {
+    const viewer = await createTestUser({ verified: true });
+    await addProjectMember(projectId, viewer.id, 'viewer');
+    const token = await userToken(viewer.id);
+    expect((await api(token, 'GET', `/api/projects/${projectId}/servers`)).status).toBe(200);
+    expect((await api(token, 'GET', `/api/projects/${projectId}/servers/commands`)).status).toBe(
+      200,
+    );
+    const res = await order(token, name('dev-k8s'), 'restart');
+    expect(res.status).toBe(403);
+    expect(JSON.stringify(res.body)).toContain('servers.command');
+  });
+
+  it("a room agent's account reads and commands its project's servers and never approves", () => {
+    expect(ROOM_ACCOUNT_GRANT).toContain('servers.read');
+    expect(ROOM_ACCOUNT_GRANT).toContain('servers.command');
+    expect(ROOM_ACCOUNT_GRANT).not.toContain('servers.approve');
+    expect(ROOM_ACCOUNT_GRANT).not.toContain('project.write');
   });
 });

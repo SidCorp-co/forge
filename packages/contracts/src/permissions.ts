@@ -30,6 +30,19 @@ const APPROVE = APPROVAL_RESOURCES.map(approvalPermission);
 const READ = ["project.read"] as const;
 
 /**
+ * Read a project's servers and their history (ISS-1847): a viewer's, and the one read a support
+ * room's account holds on its room's project, so the room's agent sees the project's live state.
+ */
+const SERVERS_READ = ["servers.read"] as const;
+
+/**
+ * Order, claim and report infrastructure commands (ISS-1847): a member's, and a support room's
+ * account on its room's project. A read and a dev or stg write run at once; a prod write waits for
+ * `servers.approve`, which neither a member nor a room's account holds by default.
+ */
+const SERVERS_COMMAND = ["servers.command"] as const;
+
+/**
  * Write a project's rows. The resource-named writes are acts that once read the actor's agency; they
  * are plain writes now, held by whoever holds the role.
  */
@@ -112,6 +125,8 @@ const GATES = ["gates.lower"] as const;
 
 export const PROJECT_PERMISSIONS = [
 	...READ,
+	...SERVERS_READ,
+	...SERVERS_COMMAND,
 	...WRITE,
 	...BOXES,
 	...PERSONAL,
@@ -148,10 +163,19 @@ type ProjectRole = (typeof PROJECT_ROLES)[number];
 export const ROLE_PERMISSIONS: Readonly<
 	Record<ProjectRole, readonly ProjectPermission[]>
 > = {
-	viewer: [...READ],
-	member: [...READ, ...WRITE, ...BOXES, ...PERSONAL],
+	viewer: [...READ, ...SERVERS_READ],
+	member: [
+		...READ,
+		...SERVERS_READ,
+		...SERVERS_COMMAND,
+		...WRITE,
+		...BOXES,
+		...PERSONAL,
+	],
 	admin: [
 		...READ,
+		...SERVERS_READ,
+		...SERVERS_COMMAND,
 		...WRITE,
 		...BOXES,
 		...PERSONAL,
@@ -173,6 +197,8 @@ export const ROLE_PERMISSIONS: Readonly<
  */
 export const PERMISSION_ROLE_LABELS: Readonly<Record<Permission, string>> = {
 	"project.read": "Viewer",
+	"servers.read": "Viewer",
+	"servers.command": "Member",
 	"project.write": "Member",
 	"workflow-designs.write": "Member",
 	"workflow-observations.write": "Member",

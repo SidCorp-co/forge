@@ -279,6 +279,8 @@
     "label.permissionRole.plans.approve": "Plan approver",
     "label.permissionRole.previews.approve": "Preview approver",
     "label.permissionRole.servers.approve": "Server approver",
+    "label.permissionRole.servers.command": "Member",
+    "label.permissionRole.servers.read": "Viewer",
     "label.permissionRole.project.admin": "Admin",
     "label.permissionRole.project.read": "Viewer",
     "label.permissionRole.project.write": "Member",

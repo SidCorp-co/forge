@@ -116,7 +116,7 @@ export async function grantAuto(
     return { ok: false, refusals: [autoNotWaitingRefusal(request.environment)] };
   }
   const access = await effectiveProjectRole(request.granteeId, projectId);
-  if (!access?.role) {
+  if (!access?.role && !access?.grants.includes('servers.command')) {
     const [head] = await listProjectHeads([projectId]);
     return { ok: false, refusals: [granteeRefusal(request.granteeId, head?.slug ?? projectId)] };
   }

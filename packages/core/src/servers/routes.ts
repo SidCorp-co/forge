@@ -61,7 +61,7 @@ const serverParam = zValidator(
 projectServerRoutes.get(
   '/:id/servers',
   projectParam,
-  requiresOnParam('project.read', 'id'),
+  requiresOnParam('servers.read', 'id'),
   noQuery,
   async (c) => c.json({ servers: await serversOfProject(c.req.valid('param').id) }),
 );
@@ -80,7 +80,7 @@ projectServerRoutes.post(
 projectServerRoutes.post(
   '/:id/servers/resolve',
   projectParam,
-  requiresOnParam('project.write', 'id'),
+  requiresOnParam('servers.command', 'id'),
   strictBody(serverResolveRequestSchema, SERVER_RESOLVE_SHAPE),
   async (c) => {
     const out = await resolveServer(c.req.valid('param').id, c.req.valid('json').server);
@@ -123,7 +123,7 @@ const commandParam = zValidator(
 projectServerRoutes.get(
   '/:id/servers/commands',
   projectParam,
-  requiresOnParam('project.read', 'id'),
+  requiresOnParam('servers.read', 'id'),
   zValidator('query', serverCommandListQuerySchema, invalid(SERVER_COMMAND_LIST_SHAPE)),
   async (c) =>
     c.json({ commands: await commandsOfProject(c.req.valid('param').id, c.req.valid('query')) }),
@@ -132,7 +132,7 @@ projectServerRoutes.get(
 projectServerRoutes.post(
   '/:id/servers/commands',
   projectParam,
-  requiresOnParam('project.write', 'id'),
+  requiresOnParam('servers.command', 'id'),
   strictBody(serverCommandRequestSchema, SERVER_COMMAND_SHAPE),
   async (c) => {
     const actor = restActor(c);
@@ -159,7 +159,7 @@ for (const verb of ['approve', 'reject'] as const) {
 projectServerRoutes.post(
   '/:id/servers/commands/:command/claim',
   commandParam,
-  requiresOnParam('project.write', 'id'),
+  requiresOnParam('servers.command', 'id'),
   noQuery,
   async (c) => {
     const { id, command } = c.req.valid('param');
@@ -171,7 +171,7 @@ projectServerRoutes.post(
 projectServerRoutes.post(
   '/:id/servers/commands/:command/report',
   commandParam,
-  requiresOnParam('project.write', 'id'),
+  requiresOnParam('servers.command', 'id'),
   strictBody(serverCommandReportSchema, SERVER_COMMAND_REPORT_SHAPE),
   async (c) => {
     const { id, command } = c.req.valid('param');
@@ -185,7 +185,7 @@ projectServerRoutes.post(
 projectServerRoutes.get(
   '/:id/servers/auto-grants',
   projectParam,
-  requiresOnParam('project.read', 'id'),
+  requiresOnParam('servers.read', 'id'),
   zValidator('query', serverAutoGrantListQuerySchema, invalid(SERVER_AUTO_GRANT_LIST_SHAPE)),
   async (c) =>
     c.json({
