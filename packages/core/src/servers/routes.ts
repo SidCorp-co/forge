@@ -275,22 +275,29 @@ projectServerRoutes.post(
   },
 );
 
-for (const [verb, decide] of [
-  ['approve', approveAccess],
-  ['reject', rejectAccess],
-] as const) {
-  projectServerRoutes.post(
-    `/:id/servers/access-grants/:grant/${verb}`,
-    accessParam,
-    requiresOnParam('servers.approve', 'id'),
-    strictBody(serverCommandDecisionSchema, SERVER_COMMAND_DECISION_SHAPE),
-    async (c) => {
-      const { id, grant } = c.req.valid('param');
-      const out = await decide(id, grant, restActor(c), c.req.valid('json').note);
-      return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
-    },
-  );
-}
+projectServerRoutes.post(
+  '/:id/servers/access-grants/:grant/approve',
+  accessParam,
+  requiresOnParam('servers.approve', 'id'),
+  strictBody(serverCommandDecisionSchema, SERVER_COMMAND_DECISION_SHAPE),
+  async (c) => {
+    const { id, grant } = c.req.valid('param');
+    const out = await approveAccess(id, grant, restActor(c), c.req.valid('json').note);
+    return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
+  },
+);
+
+projectServerRoutes.post(
+  '/:id/servers/access-grants/:grant/reject',
+  accessParam,
+  requiresOnParam('servers.approve', 'id'),
+  strictBody(serverCommandDecisionSchema, SERVER_COMMAND_DECISION_SHAPE),
+  async (c) => {
+    const { id, grant } = c.req.valid('param');
+    const out = await rejectAccess(id, grant, restActor(c), c.req.valid('json').note);
+    return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
+  },
+);
 
 projectServerRoutes.post(
   '/:id/servers/access-grants/:grant/claim',
