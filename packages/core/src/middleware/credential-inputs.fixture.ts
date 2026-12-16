@@ -143,6 +143,8 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:server
     field:json:service field:param:command field:param:grant field:param:server field:param:service
     field:query:server`,
+  'who asked, who carries it and what it waits on, as an agent writes them on an owner ask: stored text read back in the owner’s summary, never a secret (ISS-1855)': words`
+    field:json:askedBy field:json:carriedBy field:json:waitsOn`,
   [ROW_KEYS]: words`
     param:bindingId param:fb param:file param:id param:projectId param:provider param:questionId param:slug param:target
     param:templateId param:version query:projectId

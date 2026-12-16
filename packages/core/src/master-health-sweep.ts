@@ -10,9 +10,7 @@ import { reapStoodDownEmptyRuns } from './pipeline/index.js';
 import type { Timer } from './schedules/index.js';
 import { tellStaleIssues } from './stale-owner-sweep.js';
 
-export async function runMasterHealthSweep(
-  now: Date = new Date(),
-): Promise<{
+export async function runMasterHealthSweep(now: Date = new Date()): Promise<{
   failuresTold: number;
   runsReaped: number;
   daysTold: number;
