@@ -20,6 +20,7 @@ import { ECOSYSTEM_SCENARIOS } from './scenarios-ecosystem.js';
 import { FEEDBACK_SCENARIOS } from './scenarios-feedback.js';
 import { ISSUE_SCENARIOS } from './scenarios-issues.js';
 import { KNOWLEDGE_SCENARIOS } from './scenarios-knowledge.js';
+import { OWNER_ASK_SCENARIOS } from './scenarios-owner-asks.js';
 import { PERSON_SCENARIOS } from './scenarios-person.js';
 import { PRODUCT_SCENARIOS } from './scenarios-product.js';
 import { RELEASE_SCENARIOS } from './scenarios-release.js';
@@ -33,6 +34,7 @@ import { SUPPORT_SCENARIOS } from './scenarios-support.js';
 export const CARD_SCENARIOS: readonly CardScenario[] = [
   ...ROOM_SCENARIOS,
   ...ROOM_WORK_SCENARIOS,
+  ...OWNER_ASK_SCENARIOS,
   ...DELIVERY_SCENARIOS,
   ...PRODUCT_SCENARIOS,
   ...REQUIREMENT_SCENARIOS,
