@@ -211,7 +211,7 @@ export function createAgent(config, deps = {}) {
     if (order.kind !== 'exec' || typeof exec !== 'function' || server.kind === 'k8s') {
       throw new AgentRefusal('AGENT_SESSION_LINE_KIND', `a ${order.kind} line has no executor on a ${server.kind} machine`);
     }
-    return exec({ ...ctx, params: { target: order.target, command: order.command, ...(order.index === undefined ? {} : { index: order.index }) } });
+    return exec({ ...ctx, params: { target: order.target, command: order.command, ...(order.index === undefined ? {} : { index: order.index }), ...(order.composeService === undefined ? {} : { composeService: order.composeService }) } });
   }
 
   /** Claim one pending session line, run it, and report what it printed; a line of a machine this agent does not hold is left. */

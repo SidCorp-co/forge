@@ -60,13 +60,46 @@ describe('the Coolify host reaches only the applications it declares', () => {
 
 describe('shell is docker exec into the declared application’s own containers', () => {
   const PS = `${MINE}-173000000001\n${MINE}-173000000002\n${OTHER}-173000000009\n${MINE}x-1\nsidecar-${MINE}\n`;
+  // Real Coolify v4 names on a host: a nixpacks/dockerfile app, and a compose app's two services.
+  const REAL = [
+    `${MINE}-20261215T095954\t`,
+    `admin-ui-${MINE}-20261216T161342\tadmin-ui`,
+    `agent-${MINE}-20261216T161343\tagent`,
+  ].join('\n');
+  const NOT_MINE = [
+    `${OTHER}-20261215T095954`,
+    `admin-ui-${OTHER}-20261216T161342`,
+    `sidecar-${MINE}`,
+    `x${MINE}-20261215T095954`,
+    `${MINE}x-20261215T095954`,
+    `admin-ui-${MINE}x-20261216T161342`,
+    `20261215T095954`,
+    `admin-ui-20261216T161342`,
+  ].map((l) => `${l}\t`).join('\n');
+
+  it('finds the real Coolify v4 container names, and picks a compose service by its label, not by index alone', async () => {
+    const plain = ctxOf({ params: { target: MINE, command: ['id'] }, ps: `${NOT_MINE}\n${REAL}\n` });
+    await coolifyActions.exec(plain.ctx);
+    expect(plain.calls.run[1][1][1]).toBe(`admin-ui-${MINE}-20261216T161342`);
+    const agent = ctxOf({ params: { target: MINE, command: ['id'], composeService: 'agent' }, ps: `${REAL}\n` });
+    await coolifyActions.exec(agent.ctx);
+    expect(agent.calls.run[1][1][1]).toBe(`agent-${MINE}-20261216T161343`);
+    expect(agent.calls.run[0][1]).toContain('label=coolify.type=application');
+    const none = ctxOf({ params: { target: MINE, command: ['id'], composeService: 'db' }, ps: `${REAL}\n` });
+    await expect(coolifyActions.exec(none.ctx)).rejects.toThrow(/AGENT_NO_OWNED_POD.*compose service db/);
+  });
+
+  it('another uuid, the uuid as a suffix or inside a longer token, and a bare timestamp are all refused', async () => {
+    const { ctx } = ctxOf({ params: { target: MINE, command: ['id'] }, ps: `${NOT_MINE}\n` });
+    await expect(coolifyActions.exec(ctx)).rejects.toThrow(/AGENT_NO_OWNED_POD.*has 0 running/);
+  });
 
   it('runs in the first container named for the application, on the host socket, never one the caller names', async () => {
     const { ctx, calls } = ctxOf({ params: { target: MINE, command: ['id'] }, ps: PS });
     const r = await coolifyActions.exec(ctx);
     expect(r.ok).toBe(true);
     expect(calls.run[1]).toEqual(['docker', ['exec', `${MINE}-173000000001`, 'id'], 'unix:///var/run/docker.sock']);
-    expect(calls.run[0][1]).toEqual(['ps', '--filter', `name=${MINE}`, '--format', '{{.Names}}']);
+    expect(calls.run[0][1].slice(0, 3)).toEqual(['ps', '--filter', `name=${MINE}`]);
   });
 
   it('an index past the application’s containers is refused; a container name from the caller is an unknown parameter', async () => {
