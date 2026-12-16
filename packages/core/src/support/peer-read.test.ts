@@ -47,7 +47,9 @@ vi.mock('./case-threads.js', () => ({ linkedThreadsOf: async () => [] }));
 vi.mock('./question-task.js', () => ({
   owedBy: async () => null,
   ownersCitedMessage: async () => ({ ok: false, refusals: [] }),
+  questionUnknown: () => ({ ok: false, refusals: [] }),
 }));
+vi.mock('./thread.js', () => ({ actingThread: async () => null }));
 vi.mock('./reference-acts.js', () => ({
   asRoomAgent: async (_r: unknown, _p: unknown, run: () => unknown) => run(),
 }));
