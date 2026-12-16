@@ -139,7 +139,8 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
   'what an agent is about to say is missing, in its own words, asked of Forge before it is said; no credential rides in it (ISS-1693)': words`
     field:json:want`,
   'a machine’s name and the user who holds it, as the servers catalogue stores them: a name and the id of a record, never a credential (ISS-1847)': words`
-    field:json:before field:json:granteeId field:json:holderId field:json:result field:json:server
+    field:json:before field:json:granteeId field:json:handoffPath field:json:holderId field:json:result
+    field:json:server
     field:param:command field:param:grant field:param:server field:query:server`,
   [ROW_KEYS]: words`
     param:bindingId param:fb param:file param:id param:projectId param:provider param:questionId param:slug param:target

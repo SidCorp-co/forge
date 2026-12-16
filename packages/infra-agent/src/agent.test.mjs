@@ -1,3 +1,4 @@
+// @direct-test-of packages/infra-agent/src/access.mjs
 // @direct-test-of packages/infra-agent/src/agent.mjs
 // @direct-test-of packages/infra-agent/src/params.mjs
 // @direct-test-of packages/infra-agent/src/scrub.mjs
@@ -9,7 +10,7 @@
 // @direct-test-of packages/infra-agent/src/exec.mjs
 // @direct-test-of packages/infra-agent/bin/forge-infra-agent.mjs
 
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SERVER_ENVIRONMENTS, SERVER_KINDS, SERVER_READ_ACTIONS, SERVER_WRITE_ACTIONS } from '@forge/contracts/servers';
@@ -34,6 +35,7 @@ function fakeCore(command, { claim = 200 } = {}) {
   const reports = [];
   const calls = [];
   const fetch = async (url, init = {}) => {
+    if (new URL(url).pathname.includes('/servers/access-grants')) return new Response(JSON.stringify({ grants: [] }), { status: 200 });
     const path = new URL(url).pathname.replace(`/api/projects/${PROJECT}/servers/commands`, '');
     calls.push(`${init.method ?? 'GET'} ${path}`);
     expect(init.headers.authorization).toBe('Bearer tok-secret-value');
@@ -368,5 +370,131 @@ describe('the agent and core agree on the closed lists', () => {
     expect(vocabulary.SERVER_KINDS).toEqual([...SERVER_KINDS]);
     expect(vocabulary.SERVER_ENVIRONMENTS).toEqual([...SERVER_ENVIRONMENTS]);
     expect(vocabulary.SERVER_ACTIONS).toEqual([...SERVER_READ_ACTIONS, ...SERVER_WRITE_ACTIONS]);
+  });
+});
+
+describe('scoped access grants on the host (BC-27, BC-28)', () => {
+  const GRANT = '33333333-3333-4333-8333-333333333333';
+  const grantOf = (over = {}) => ({
+    id: GRANT,
+    server: 'hub-prod',
+    environment: 'prod',
+    kind: 'db_readonly',
+    scope: { database: 'hub' },
+    expiresAt: '2030-01-01T00:00:00.000Z',
+    ...over,
+  });
+  const servers = (dir, over = {}) => ({
+    'hub-prod': server({ environment: 'prod', handoffDir: dir, databases: { hub: { container: 'hub-pg', host: '10.0.0.5', tunnel: 'ssh -L 5433:10.0.0.5:5432 bastion' } }, ...over }),
+  });
+
+  /** A core that lists the given grants by query and records every call and body. */
+  function accessCore(lists, { claimed = grantOf() } = {}) {
+    const calls = [];
+    const bodies = [];
+    const fetch = async (url, init = {}) => {
+      const u = new URL(url);
+      if (!u.pathname.includes('/servers/access-grants')) return new Response(JSON.stringify({ commands: [] }), { status: 200 });
+      const path = u.pathname.split('/servers/access-grants')[1] + u.search;
+      calls.push(`${init.method ?? 'GET'} ${path}`);
+      if ((init.method ?? 'GET') === 'GET') return new Response(JSON.stringify({ grants: lists[u.search] ?? [] }), { status: 200 });
+      if (init.body) bodies.push(JSON.parse(init.body));
+      if (path.endsWith('/claim')) return new Response(JSON.stringify({ ok: true, grant: claimed, signature: 'cd'.repeat(32) }), { status: 200 });
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    };
+    return { fetch, calls, bodies };
+  }
+
+  const agentOf = (dir, core, runs, over) =>
+    createAgent(configOf(servers(dir, over)), {
+      env: { T: 'tok' },
+      fetch: core.fetch,
+      run: async (file, args, opts) => {
+        runs.push({ file, args, stdin: opts?.stdin });
+        return { code: 0, stdout: '', stderr: '' };
+      },
+    });
+
+  it('mints a read-only role with the password on stdin, writes a 0600 file, and reports only the handle and path', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'handoff-'));
+    try {
+      const core = accessCore({ '?state=approved': [grantOf()] });
+      const runs = [];
+      await agentOf(dir, core, runs).tick();
+      const report = core.bodies.find((b) => 'signature' in b);
+      expect(report).toMatchObject({ ok: true });
+      expect(report.handle).toMatch(/^forge_ro_[a-f0-9]{8}$/);
+      expect(report.handoffPath).toBe(join(dir, `${report.handle}.env`));
+      const file = readFileSync(report.handoffPath, 'utf8');
+      const password = /PGPASSWORD=(\S+)/.exec(file)[1];
+      expect(file).toContain('PGHOST=10.0.0.5');
+      expect(file).toContain('ssh -L 5433');
+      expect(statSync(report.handoffPath).mode & 0o777).toBe(0o600);
+      // the value rides in stdin to psql and nowhere else: not argv, not what core was sent
+      expect(runs[0].stdin).toContain(password);
+      expect(runs[0].stdin).toContain('default_transaction_read_only = on');
+      expect(JSON.stringify(runs.map((r) => r.args))).not.toContain(password);
+      expect(JSON.stringify(core.bodies)).not.toContain(password);
+      expect(JSON.stringify(core.calls)).not.toContain(password);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a database the host did not list, reporting the failure by name and writing no file', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'handoff-'));
+    try {
+      const claimed = grantOf({ scope: { database: 'billing' } });
+      const core = accessCore({ '?state=approved': [claimed] }, { claimed });
+      const runs = [];
+      await agentOf(dir, core, runs).tick();
+      const report = core.bodies.find((b) => 'signature' in b);
+      expect(report.ok).toBe(false);
+      expect(report.result).toContain('AGENT_ACCESS_SCOPE_DENIED');
+      expect(runs).toHaveLength(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('will not mint an app_token and says why, instead of minting a team-wide Coolify token', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'handoff-'));
+    try {
+      const claimed = grantOf({ kind: 'app_token', scope: { apps: ['a'], operations: ['deploy'] } });
+      const core = accessCore({ '?state=approved': [claimed] }, { claimed });
+      const runs = [];
+      await agentOf(dir, core, runs).tick();
+      const report = core.bodies.find((b) => 'signature' in b);
+      expect(report).toMatchObject({ ok: false });
+      expect(report.result).toContain('AGENT_ACCESS_UNSUPPORTED');
+      expect(runs).toHaveLength(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('drops the role and deletes the file when the grant ended; refuses a handle it did not mint', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'handoff-'));
+    try {
+      const handle = 'forge_ro_0a1b2c3d';
+      const file = join(dir, `${handle}.env`);
+      writeFileSync(file, 'PGPASSWORD=x\n');
+      const ended = grantOf({ handle });
+      const core = accessCore({ '?drop=pending': [ended] });
+      const runs = [];
+      await agentOf(dir, core, runs).tick();
+      expect(runs[0].stdin).toContain(`DROP ROLE IF EXISTS "${handle}"`);
+      expect(() => statSync(file)).toThrow();
+      expect(core.bodies.find((b) => !('signature' in b))).toMatchObject({ ok: true });
+
+      const foreign = accessCore({ '?drop=pending': [grantOf({ handle: 'postgres' })] });
+      const runs2 = [];
+      await agentOf(dir, foreign, runs2).tick();
+      expect(runs2).toHaveLength(0);
+      expect(foreign.bodies.at(-1)).toMatchObject({ ok: false });
+      expect(foreign.bodies.at(-1).result).toContain('AGENT_ACCESS_SCOPE_DENIED');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

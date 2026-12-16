@@ -218,6 +218,8 @@ const SECRET_DOORS: Readonly<Record<string, string>> = {
     'mints a feedback server key and digests it for its lookup; a PAT never matches its shape',
   'servers/signature.ts':
     'signatureMatches compares a command signature core made with its own HMAC key; it is no PAT and sets no session',
+  'servers/access.ts':
+    'reportAccess refuses a result whose signature is not the one claimAccess returned for that grant, and a result that looks like a credential; a PAT never matches and core holds no credential',
   'servers/commands.ts':
     'reportCommand refuses a result whose signature is not the one claimCommand returned for that command; a PAT never matches',
   'servers/routes.ts':

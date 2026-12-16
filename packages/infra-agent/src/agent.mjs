@@ -4,6 +4,7 @@
 // refuses is skipped by name. Nothing here decides whether a command may run: core did that, and the
 // agent only refuses what it cannot run as a named command.
 
+import { dropAccess, mintAccess } from './access.mjs';
 import { coolifyActions } from './coolify.mjs';
 import { dockerActions } from './docker.mjs';
 import { digestOfFile, runFile, runToFile } from './exec.mjs';
@@ -104,6 +105,81 @@ export function createAgent(config, deps = {}) {
     return { id: command.id, action: command.action, ok: report.ok, reported: sent.ok };
   }
 
+  async function accessCore(project, method, path, body) {
+    const token = env[project.tokenEnv];
+    if (!token) throw new Error(`the environment variable ${project.tokenEnv} is not set; the agent cannot call core for project ${project.id}`);
+    const res = await fetchImpl(`${config.coreUrl}/api/projects/${project.id}/servers/access-grants${path}`, {
+      method,
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    const text = await res.text();
+    let data = null;
+    try {
+      data = JSON.parse(text);
+    } catch {}
+    return { status: res.status, ok: res.ok, data, text };
+  }
+
+  const failure = (e) =>
+    e instanceof AgentRefusal ? e.message : `AGENT_ACCESS_ERROR: ${e?.message ?? e}`;
+
+  /** Mint the credential of one approved grant, and report its handle and host path, never its value. */
+  async function mintOne(project, grant) {
+    const server = project.servers[grant.server];
+    if (!server) return { id: grant.id, skipped: 'machine not held by this agent' };
+    if (server.environment !== grant.environment) return { id: grant.id, skipped: 'environment differs from this agent config' };
+    const claim = await accessCore(project, 'POST', `/${grant.id}/claim`);
+    if (!claim.ok) return { id: grant.id, skipped: `claim refused ${claim.data?.code ?? claim.status}` };
+    const { signature, grant: claimed } = claim.data;
+    let minted;
+    let secrets = [];
+    try {
+      minted = await mintAccess({ server, grant: claimed, env, run, now });
+      secrets = minted.secrets ?? [];
+    } catch (e) {
+      minted = { failed: failure(e) };
+    }
+    const report = minted.failed
+      ? { signature, ok: false, result: tailChars(scrub(minted.failed, [...held(), ...secrets]), RESULT_MAX) }
+      : { signature, ok: true, handle: minted.handle, handoffPath: minted.handoffPath, result: tailChars(scrub(minted.result, [...held(), ...secrets]), RESULT_MAX) };
+    const sent = await accessCore(project, 'POST', `/${grant.id}/report`, report);
+    if (!sent.ok) log(`access report ${grant.id} refused: ${sent.status} ${sent.text.slice(0, 200)}`);
+    return { id: grant.id, kind: grant.kind, ok: report.ok, reported: sent.ok };
+  }
+
+  /** Drop the credential of one ended grant on the host, then say so. */
+  async function dropOne(project, grant) {
+    const server = project.servers[grant.server];
+    if (!server) return { id: grant.id, skipped: 'machine not held by this agent' };
+    let body;
+    try {
+      const dropped = await dropAccess({ server, grant, env, run, now });
+      body = { ok: true, result: dropped.result };
+    } catch (e) {
+      body = { ok: false, result: tailChars(scrub(failure(e), held()), RESULT_MAX) };
+    }
+    const sent = await accessCore(project, 'POST', `/${grant.id}/dropped`, body);
+    if (!sent.ok) log(`access dropped ${grant.id} refused: ${sent.status} ${sent.text.slice(0, 200)}`);
+    return { id: grant.id, dropped: body.ok, reported: sent.ok };
+  }
+
+  async function accessTick() {
+    const done = [];
+    for (const project of config.projects) {
+      const approved = await accessCore(project, 'GET', '?state=approved');
+      if (!approved.ok) {
+        log(`access list for ${project.id} answered ${approved.status}: ${approved.text.slice(0, 200)}`);
+        continue;
+      }
+      for (const grant of [...(approved.data?.grants ?? [])].reverse()) done.push(await mintOne(project, grant));
+      const ended = await accessCore(project, 'GET', '?drop=pending');
+      for (const grant of ended.data?.grants ?? []) done.push(await dropOne(project, grant));
+    }
+    return done;
+  }
+
   /** One pass: every approved command of every project this agent serves, oldest first. */
   async function tick() {
     const done = [];
@@ -117,6 +193,7 @@ export function createAgent(config, deps = {}) {
         done.push(await runOne(project, command));
       }
     }
+    done.push(...(await accessTick()));
     return done;
   }
 

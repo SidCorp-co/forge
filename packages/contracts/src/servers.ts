@@ -38,6 +38,13 @@ export type ServerReadAction = (typeof SERVER_READ_ACTIONS)[number];
 export type ServerWriteAction = (typeof SERVER_WRITE_ACTIONS)[number];
 export type ServerAction = ServerReadAction | ServerWriteAction;
 
+/**
+ * The two history rows a scoped access grant leaves (BC-27, BC-28): one when a credential is
+ * issued, one when it is revoked. They are not orderable commands: the command door refuses them.
+ */
+export const SERVER_ACCESS_ACTIONS = ["grant_access", "revoke_access"] as const;
+export type ServerAccessAction = (typeof SERVER_ACCESS_ACTIONS)[number];
+
 /** Which kinds each write action applies to; every kind takes every read. */
 const WRITE_ACTION_KINDS: Record<ServerWriteAction, readonly ServerKind[]> = {
 	set_env: ["docker", "k8s", "coolify"],
@@ -98,6 +105,17 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_AUTO_GRANTEE_NOT_MEMBER",
 	"SERVER_AUTO_EXPIRY_INVALID",
 	"SERVER_AUTO_GRANT_UNKNOWN",
+	"SERVER_ACCESS_KIND_UNSUPPORTED",
+	"SERVER_ACCESS_SCOPE_DENIED",
+	"SERVER_ACCESS_EXPIRY_INVALID",
+	"SERVER_ACCESS_UNKNOWN",
+	"SERVER_ACCESS_NOT_WAITING",
+	"SERVER_ACCESS_NOT_READY",
+	"SERVER_ACCESS_NOT_ISSUING",
+	"SERVER_ACCESS_SELF_APPROVAL",
+	"SERVER_ACCESS_SIGNATURE_MISMATCH",
+	"SERVER_ACCESS_REPORT_SECRET",
+	"SERVER_ACCESS_NOT_DROPPABLE",
 ] as const;
 export type ServerRefusalCode = (typeof SERVER_REFUSAL_CODES)[number];
 
@@ -114,6 +132,14 @@ export const SERVER_REFUSAL_STATUSES = {
 	SERVER_COMMAND_SELF_APPROVAL: 403,
 	SERVER_AUTO_CELL_DENIED: 403,
 	SERVER_AUTO_GRANT_UNKNOWN: 404,
+	SERVER_ACCESS_SCOPE_DENIED: 403,
+	SERVER_ACCESS_UNKNOWN: 404,
+	SERVER_ACCESS_NOT_WAITING: 409,
+	SERVER_ACCESS_NOT_READY: 409,
+	SERVER_ACCESS_NOT_ISSUING: 409,
+	SERVER_ACCESS_NOT_DROPPABLE: 409,
+	SERVER_ACCESS_SELF_APPROVAL: 403,
+	SERVER_ACCESS_SIGNATURE_MISMATCH: 403,
 } as const satisfies RefusalStatuses<ServerRefusalCode>;
 
 const nameField = z
@@ -243,7 +269,7 @@ export type ServerCommandView = {
 	projectId: string;
 	server: string;
 	environment: ServerEnvironment;
-	action: ServerAction;
+	action: ServerAction | ServerAccessAction;
 	params: Record<string, unknown>;
 	state: ServerCommandState;
 	mode: ServerCommandMode;
@@ -323,3 +349,112 @@ export const serverAutoGrantListQuerySchema = z.strictObject({
 });
 export const SERVER_AUTO_GRANT_LIST_SHAPE =
 	"?all=true to include expired and revoked grants";
+
+// ---- Scoped access grants: a credential for one database or named apps, minted on the host ----
+
+/**
+ * What a scoped grant lets its grantee do. `db_readonly` is a read-only account on one database of a
+ * machine; `app_token` is a token that deploys and reads the logs of the apps it names, nothing else.
+ * Core keeps the kind, the scope and an opaque handle of the credential; the value is minted by the
+ * infra agent on its host and handed to the grantee there, so core never holds, logs or prints it.
+ */
+export const SERVER_ACCESS_KINDS = ["db_readonly", "app_token"] as const;
+export type ServerAccessKind = (typeof SERVER_ACCESS_KINDS)[number];
+
+/** The operations an `app_token` may carry; any other is out of scope. */
+export const SERVER_APP_OPERATIONS = ["deploy", "logs"] as const;
+export type ServerAppOperation = (typeof SERVER_APP_OPERATIONS)[number];
+
+/** The machine kinds each access kind can be minted on. */
+export const SERVER_ACCESS_KIND_SERVERS: Record<
+	ServerAccessKind,
+	readonly ServerKind[]
+> = {
+	db_readonly: ["docker"],
+	app_token: ["coolify"],
+};
+
+export const SERVER_ACCESS_LIMITS = {
+	maxDays: 30,
+	apps: 10,
+	database: 63,
+} as const;
+
+export const SERVER_ACCESS_STATES = [
+	"waiting_approval",
+	"approved",
+	"rejected",
+	"issuing",
+	"active",
+	"failed",
+] as const;
+export type ServerAccessState = (typeof SERVER_ACCESS_STATES)[number];
+
+/** `scope` is checked by core against the kind, so an out-of-scope request is refused naming what is out. */
+export const serverAccessRequestSchema = z.strictObject({
+	server: z.string().trim().min(1).max(SERVER_LIMITS.name),
+	kind: z.enum(SERVER_ACCESS_KINDS),
+	scope: z.record(z.string().min(1).max(60), z.unknown()),
+	expiresAt: z.iso.datetime({ offset: true }),
+});
+export type ServerAccessRequest = z.infer<typeof serverAccessRequestSchema>;
+export const SERVER_ACCESS_REQUEST_SHAPE = `{ server: the machine's name, kind: ${SERVER_ACCESS_KINDS.join(" | ")}, scope: db_readonly { database: one database's name } | app_token { apps: 1 to ${SERVER_ACCESS_LIMITS.apps} application names, operations?: ${SERVER_APP_OPERATIONS.join(" and/or ")} }, expiresAt: an ISO time within ${SERVER_ACCESS_LIMITS.maxDays} days }`;
+
+/** What the infra agent reports after minting: an opaque handle and where the grantee reads it, never the credential. */
+export const SERVER_ACCESS_HANDLE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{2,79}$/;
+export const SERVER_ACCESS_PATH_PATTERN = /^\/[A-Za-z0-9._/-]{1,199}$/;
+export const serverAccessReportSchema = z.strictObject({
+	signature: z.string().regex(/^[0-9a-f]{64}$/),
+	ok: z.boolean(),
+	handle: z.string().regex(SERVER_ACCESS_HANDLE_PATTERN).optional(),
+	handoffPath: z.string().regex(SERVER_ACCESS_PATH_PATTERN).optional(),
+	result: z.string().trim().min(1).max(SERVER_COMMAND_LIMITS.resultChars),
+});
+export type ServerAccessReport = z.infer<typeof serverAccessReportSchema>;
+export const SERVER_ACCESS_REPORT_SHAPE =
+	"{ signature: the 64 hex characters the claim returned, ok: boolean, handle?: the credential's opaque name, handoffPath?: the absolute path on the host where the grantee reads it, result: what happened }";
+
+export const serverAccessDroppedSchema = z.strictObject({
+	ok: z.boolean(),
+	result: z.string().trim().min(1).max(SERVER_COMMAND_LIMITS.resultChars),
+});
+export type ServerAccessDropped = z.infer<typeof serverAccessDroppedSchema>;
+export const SERVER_ACCESS_DROPPED_SHAPE =
+	"{ ok: boolean, result: what happened to the credential on the host }";
+
+export type ServerAccessGrantView = {
+	id: string;
+	projectId: string;
+	server: string;
+	environment: ServerEnvironment;
+	kind: ServerAccessKind;
+	scope: Record<string, unknown>;
+	grantee: { id: string; name: string };
+	approver: { id: string; name: string } | null;
+	decisionNote: string | null;
+	/** `active` is the only state its credential works in. */
+	state: ServerAccessState | "expired" | "revoked";
+	/** The credential's opaque name and where it is read on the host; never its value. */
+	handle: string | null;
+	handoffPath: string | null;
+	result: string | null;
+	expiresAt: string;
+	issuedAt: string | null;
+	revokedAt: string | null;
+	droppedAt: string | null;
+	createdAt: string;
+};
+export type ServerAccessGrantListResponse = { grants: ServerAccessGrantView[] };
+export type ServerAccessGrantResponse = { grant: ServerAccessGrantView };
+/** A claim hands the infra agent the grant to mint and the signature core made over it. */
+export type ServerAccessClaimResponse = {
+	grant: ServerAccessGrantView;
+	signature: string;
+};
+
+export const serverAccessListQuerySchema = z.strictObject({
+	state: z.enum(SERVER_ACCESS_STATES).optional(),
+	/** `pending` lists issued credentials whose grant ended and that the agent has not yet dropped. */
+	drop: z.enum(["pending"]).optional(),
+});
+export const SERVER_ACCESS_LIST_SHAPE = `?state=${SERVER_ACCESS_STATES.join("|")}&drop=pending`;

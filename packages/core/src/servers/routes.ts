@@ -4,6 +4,10 @@
 // and answers.
 
 import {
+  SERVER_ACCESS_DROPPED_SHAPE,
+  SERVER_ACCESS_LIST_SHAPE,
+  SERVER_ACCESS_REPORT_SHAPE,
+  SERVER_ACCESS_REQUEST_SHAPE,
   SERVER_AUTO_GRANT_LIST_SHAPE,
   SERVER_AUTO_GRANT_SHAPE,
   SERVER_COMMAND_DECISION_SHAPE,
@@ -13,6 +17,10 @@ import {
   SERVER_CREATE_SHAPE,
   SERVER_RESOLVE_SHAPE,
   SERVER_UPDATE_SHAPE,
+  serverAccessDroppedSchema,
+  serverAccessListQuerySchema,
+  serverAccessReportSchema,
+  serverAccessRequestSchema,
   serverAutoGrantListQuerySchema,
   serverAutoGrantRequestSchema,
   serverCommandDecisionSchema,
@@ -29,6 +37,16 @@ import { refused } from '../lib/refusal.js';
 import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../middleware/auth.js';
 import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
+import {
+  accessOfProject,
+  approveAccess,
+  claimAccess,
+  droppedAccess,
+  rejectAccess,
+  reportAccess,
+  requestAccess,
+  revokeAccess,
+} from './access.js';
 import {
   approveCommand,
   claimCommand,
@@ -225,6 +243,99 @@ projectServerRoutes.delete(
   async (c) => {
     const { id, grant } = c.req.valid('param');
     const out = await revokeAuto(id, grant, restActor(c));
+    return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
+  },
+);
+
+// ---- Scoped access grants: a read-only database account or a token for named apps ----
+
+const accessParam = zValidator(
+  'param',
+  z.object({ id: z.uuid(), grant: z.uuid() }),
+  invalid('invalid path: /api/projects/<project uuid>/servers/access-grants/<grant uuid>'),
+);
+
+projectServerRoutes.get(
+  '/:id/servers/access-grants',
+  projectParam,
+  requiresOnParam('servers.read', 'id'),
+  zValidator('query', serverAccessListQuerySchema, invalid(SERVER_ACCESS_LIST_SHAPE)),
+  async (c) =>
+    c.json({ grants: await accessOfProject(c.req.valid('param').id, c.req.valid('query')) }),
+);
+
+projectServerRoutes.post(
+  '/:id/servers/access-grants',
+  projectParam,
+  requiresOnParam('servers.command', 'id'),
+  strictBody(serverAccessRequestSchema, SERVER_ACCESS_REQUEST_SHAPE),
+  async (c) => {
+    const out = await requestAccess(c.req.valid('param').id, restActor(c), c.req.valid('json'));
+    return out.ok ? c.json(out, 201) : refused(c, out.refusals, 'SERVER_REFUSED');
+  },
+);
+
+for (const [verb, decide] of [
+  ['approve', approveAccess],
+  ['reject', rejectAccess],
+] as const) {
+  projectServerRoutes.post(
+    `/:id/servers/access-grants/:grant/${verb}`,
+    accessParam,
+    requiresOnParam('servers.approve', 'id'),
+    strictBody(serverCommandDecisionSchema, SERVER_COMMAND_DECISION_SHAPE),
+    async (c) => {
+      const { id, grant } = c.req.valid('param');
+      const out = await decide(id, grant, restActor(c), c.req.valid('json').note);
+      return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
+    },
+  );
+}
+
+projectServerRoutes.post(
+  '/:id/servers/access-grants/:grant/claim',
+  accessParam,
+  requiresOnParam('servers.command', 'id'),
+  noQuery,
+  async (c) => {
+    const { id, grant } = c.req.valid('param');
+    const out = await claimAccess(id, grant);
+    return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
+  },
+);
+
+projectServerRoutes.post(
+  '/:id/servers/access-grants/:grant/report',
+  accessParam,
+  requiresOnParam('servers.command', 'id'),
+  strictBody(serverAccessReportSchema, SERVER_ACCESS_REPORT_SHAPE),
+  async (c) => {
+    const { id, grant } = c.req.valid('param');
+    const out = await reportAccess(id, grant, c.req.valid('json'));
+    return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
+  },
+);
+
+projectServerRoutes.post(
+  '/:id/servers/access-grants/:grant/dropped',
+  accessParam,
+  requiresOnParam('servers.command', 'id'),
+  strictBody(serverAccessDroppedSchema, SERVER_ACCESS_DROPPED_SHAPE),
+  async (c) => {
+    const { id, grant } = c.req.valid('param');
+    const out = await droppedAccess(id, grant, c.req.valid('json'));
+    return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
+  },
+);
+
+projectServerRoutes.delete(
+  '/:id/servers/access-grants/:grant',
+  accessParam,
+  requiresOnParam('servers.approve', 'id'),
+  noQuery,
+  async (c) => {
+    const { id, grant } = c.req.valid('param');
+    const out = await revokeAccess(id, grant, restActor(c));
     return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
   },
 );

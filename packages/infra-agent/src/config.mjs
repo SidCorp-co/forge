@@ -43,6 +43,12 @@ function serverOf(where, name, raw) {
     if (typeof raw.url !== 'string') fail(`${where}.url`, 'a coolify machine needs its url');
     if (typeof raw.tokenEnv !== 'string') fail(`${where}.tokenEnv`, 'a coolify machine names the environment variable that holds its API token');
   }
+  if (raw.databases !== undefined) {
+    if (raw.kind !== 'docker' || !isObject(raw.databases)) fail(`${where}.databases`, 'a docker machine lists the databases it may open as { "<name>": { "container": "<container>" } }');
+    for (const [db, d] of Object.entries(raw.databases)) {
+      if (!isObject(d) || typeof d.container !== 'string' || !d.container) fail(`${where}.databases.${db}.container`, 'must name the container that runs the database');
+    }
+  }
   for (const key of Object.keys(raw)) {
     if (/^(token|password|secret|key|apiKey)$/i.test(key)) {
       fail(`${where}.${key}`, 'holds a secret value; name the environment variable (…Env) that holds it instead');

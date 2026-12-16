@@ -974,7 +974,7 @@
     "servers": {
       "kind": "domain",
       "context": "operations",
-      "owns": ["servers", "serverCommands", "serverAutoGrants"],
+      "owns": ["servers", "serverCommands", "serverAutoGrants", "serverAccessGrants"],
       "serves": ["REQ-126"]
     },
     "notifications": {

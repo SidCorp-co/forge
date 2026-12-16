@@ -1,4 +1,7 @@
 import {
+  SERVER_ACCESS_ACTIONS,
+  SERVER_ACCESS_KINDS,
+  SERVER_ACCESS_STATES,
   SERVER_COMMAND_MODES,
   SERVER_COMMAND_STATES,
   SERVER_ENVIRONMENTS,
@@ -55,7 +58,11 @@ export const servers = pgTable(
   }),
 );
 
-const ALL_ACTIONS = [...SERVER_READ_ACTIONS, ...SERVER_WRITE_ACTIONS] as const;
+const ALL_ACTIONS = [
+  ...SERVER_READ_ACTIONS,
+  ...SERVER_WRITE_ACTIONS,
+  ...SERVER_ACCESS_ACTIONS,
+] as const;
 
 /**
  * The history ledger (ISS-1847, REQ-126 BC-7, BC-15): one row per command, from the order to its
@@ -140,6 +147,56 @@ export const serverAutoGrants = pgTable(
     environmentChk: check(
       'server_auto_grants_environment_chk',
       sql`${t.environment} IN (${inList(SERVER_ENVIRONMENTS)})`,
+    ),
+  }),
+);
+
+/**
+ * A scoped access grant (REQ-126 BC-27, BC-28): a credential for one database or named apps of a
+ * machine, asked by one grantee, approved by a holder of servers.approve, minted by the infra agent on
+ * its host and handed to the grantee there. The row holds the kind, the scope, an opaque `handle`
+ * and the host path the grantee reads it from; never the credential, a connection string or a token.
+ * A revoke sets `revoked_at` at once; an expiry is read as the clock passes it; the agent drops the
+ * credential on the host and stamps `dropped_at`.
+ */
+export const serverAccessGrants = pgTable(
+  'server_access_grants',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    serverId: uuid('server_id').references(() => servers.id, { onDelete: 'set null' }),
+    serverName: text('server_name').notNull(),
+    environment: text('environment', { enum: SERVER_ENVIRONMENTS }).notNull(),
+    kind: text('kind', { enum: SERVER_ACCESS_KINDS }).notNull(),
+    scope: jsonb('scope').$type<Record<string, unknown>>().notNull(),
+    state: text('state', { enum: SERVER_ACCESS_STATES }).notNull(),
+    granteeId: uuid('grantee_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    granteeAgency: text('grantee_agency', { enum: ['human', 'agent'] }),
+    approverId: uuid('approver_id').references(() => users.id, { onDelete: 'set null' }),
+    decisionNote: text('decision_note'),
+    handle: text('handle'),
+    handoffPath: text('handoff_path'),
+    result: text('result'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    issuedAt: timestamp('issued_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    revokedBy: uuid('revoked_by').references(() => users.id, { onDelete: 'set null' }),
+    droppedAt: timestamp('dropped_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    projectIdx: index('server_access_grants_project_idx').on(t.projectId, t.createdAt),
+    stateChk: check(
+      'server_access_grants_state_chk',
+      sql`${t.state} IN (${inList(SERVER_ACCESS_STATES)})`,
+    ),
+    kindChk: check(
+      'server_access_grants_kind_chk',
+      sql`${t.kind} IN (${inList(SERVER_ACCESS_KINDS)})`,
     ),
   }),
 );
