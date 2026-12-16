@@ -1,0 +1,1 @@
+**A k8s machine declares how its agent reaches the cluster.** `mode` is `direct_key` (an out-of-cluster agent holding a kubeconfig) or `in_cluster`, held as data on the machine; a k8s machine without one and a mode on any other kind are refused by name, and existing k8s machines are backfilled as `direct_key`.

@@ -10,6 +10,15 @@ import type { RefusalStatuses } from "./refusal.js";
 export const SERVER_KINDS = ["docker", "k8s", "coolify", "host"] as const;
 export type ServerKind = (typeof SERVER_KINDS)[number];
 
+/**
+ * How the agent of a k8s machine reaches its cluster, declared as data on the machine: `direct_key` is
+ * an out-of-cluster agent holding a kubeconfig and calling the API server, `in_cluster` an agent with
+ * its own ServiceAccount inside the cluster. Core has one code path for both; the agent reads its own
+ * config per cluster.
+ */
+export const SERVER_K8S_MODES = ["in_cluster", "direct_key"] as const;
+export type ServerK8sMode = (typeof SERVER_K8S_MODES)[number];
+
 /** `prod` is the one environment a write waits for the approval permission holder on (BC-6). */
 export const SERVER_ENVIRONMENTS = ["dev", "stg", "prod"] as const;
 export type ServerEnvironment = (typeof SERVER_ENVIRONMENTS)[number];
@@ -124,6 +133,8 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_NAME_TAKEN",
 	"SERVER_HOLDER_NOT_MEMBER",
 	"SERVER_UPDATE_EMPTY",
+	"SERVER_K8S_MODE_REQUIRED",
+	"SERVER_MODE_NOT_K8S",
 	"SERVER_ACTION_UNSUPPORTED",
 	"SERVER_COMMAND_PARAM_SECRET",
 	"SERVER_COMMAND_UNKNOWN",
@@ -219,9 +230,10 @@ export const serverCreateRequestSchema = z.strictObject({
 	kind: z.enum(SERVER_KINDS),
 	environment: z.enum(SERVER_ENVIRONMENTS),
 	holderId: z.uuid().nullable().optional(),
+	mode: z.enum(SERVER_K8S_MODES).optional(),
 });
 export type ServerCreateRequest = z.infer<typeof serverCreateRequestSchema>;
-export const SERVER_CREATE_SHAPE = `{ name: lower-case letters, digits and dashes (1 to ${SERVER_LIMITS.name}), role: what it runs, kind: ${SERVER_KINDS.join(" | ")}, environment: ${SERVER_ENVIRONMENTS.join(" | ")}, holderId?: a project member's user uuid }`;
+export const SERVER_CREATE_SHAPE = `{ name: lower-case letters, digits and dashes (1 to ${SERVER_LIMITS.name}), role: what it runs, kind: ${SERVER_KINDS.join(" | ")}, environment: ${SERVER_ENVIRONMENTS.join(" | ")}, holderId?: a project member's user uuid, mode: ${SERVER_K8S_MODES.join(" | ")} for a k8s machine and for no other }`;
 
 /** `PATCH /api/projects/:id/servers/:server`: the fields it changes, at least one. */
 export const serverUpdateRequestSchema = z.strictObject({
@@ -229,10 +241,11 @@ export const serverUpdateRequestSchema = z.strictObject({
 	kind: z.enum(SERVER_KINDS).optional(),
 	environment: z.enum(SERVER_ENVIRONMENTS).optional(),
 	holderId: z.uuid().nullable().optional(),
+	mode: z.enum(SERVER_K8S_MODES).nullable().optional(),
 });
 export type ServerUpdateRequest = z.infer<typeof serverUpdateRequestSchema>;
 export const SERVER_UPDATE_SHAPE =
-	"{ role?, kind?, environment?, holderId?: user uuid or null } with at least one field";
+	"{ role?, kind?, environment?, holderId?: user uuid or null, mode?: in_cluster | direct_key (null when the kind stops being k8s) } with at least one field";
 
 /** `POST /api/projects/:id/servers/resolve`: whether a command may address this machine. */
 export const serverResolveRequestSchema = z.strictObject({
@@ -276,6 +289,8 @@ export type ServerView = {
 	name: string;
 	role: string;
 	kind: ServerKind;
+	/** How a k8s machine's agent reaches the cluster; null for any other kind. */
+	mode: ServerK8sMode | null;
 	environment: ServerEnvironment;
 	holder: { id: string; name: string } | null;
 	/** What a master may run on it, and which of that waits for an approval. */

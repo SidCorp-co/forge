@@ -61,7 +61,14 @@ function serverOf(where, name, raw) {
   if (!raw.ssh && (!Array.isArray(raw.targets) || raw.targets.length === 0 || !raw.targets.every((t) => typeof t === 'string' && t))) {
     fail(`${where}.targets`, 'must list the containers, workloads or applications this agent may touch (at least one)');
   }
+  if (raw.mode !== undefined && raw.kind !== 'k8s') fail(`${where}.mode`, 'only a k8s machine declares a mode');
   if (raw.kind === 'k8s') {
+    // the mode core holds on the machine; the agent runs the one it has an executor for
+    if (raw.mode !== undefined && raw.mode !== 'direct_key') {
+      fail(`${where}.mode`, raw.mode === 'in_cluster'
+        ? 'in_cluster is a supported kind of cluster in Forge, but this agent has no in-cluster executor yet; run it as direct_key with a kubeconfig, or leave this cluster to an agent that has one'
+        : 'must be direct_key (a kubeconfig on this host) or in_cluster (an agent inside the cluster)');
+    }
     if (typeof raw.namespace !== 'string') fail(`${where}.namespace`, 'a k8s machine needs its namespace');
     if (typeof raw.kubeconfig !== 'string' || !raw.kubeconfig.startsWith('/')) {
       fail(`${where}.kubeconfig`, 'a k8s machine names the absolute path of its kubeconfig file on this host (direct key); the file is read by kubectl only and its content is never put in the config. The in-cluster kind is not built');

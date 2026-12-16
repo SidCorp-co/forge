@@ -6,6 +6,7 @@ import {
   SERVER_COMMAND_MODES,
   SERVER_COMMAND_STATES,
   SERVER_ENVIRONMENTS,
+  SERVER_K8S_MODES,
   SERVER_KINDS,
   SERVER_READ_ACTIONS,
   SERVER_SESSION_ENTRY_KINDS,
@@ -48,6 +49,8 @@ export const servers = pgTable(
     role: text('role').notNull(),
     kind: text('kind', { enum: SERVER_KINDS }).notNull(),
     environment: text('environment', { enum: SERVER_ENVIRONMENTS }).notNull(),
+    /** How a k8s machine's agent reaches its cluster (in_cluster or direct_key); null for any other kind. */
+    k8sMode: text('k8s_mode', { enum: SERVER_K8S_MODES }),
     holderId: uuid('holder_id').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -56,6 +59,10 @@ export const servers = pgTable(
     nameUq: uniqueIndex('servers_name_uq').on(t.name),
     projectIdx: index('servers_project_idx').on(t.projectId, t.name),
     kindChk: check('servers_kind_chk', sql`${t.kind} IN (${inList(SERVER_KINDS)})`),
+    k8sModeChk: check(
+      'servers_k8s_mode_chk',
+      sql`(${t.kind} = 'k8s' AND ${t.k8sMode} IN (${inList(SERVER_K8S_MODES)})) OR (${t.kind} <> 'k8s' AND ${t.k8sMode} IS NULL)`,
+    ),
     environmentChk: check(
       'servers_environment_chk',
       sql`${t.environment} IN (${inList(SERVER_ENVIRONMENTS)})`,

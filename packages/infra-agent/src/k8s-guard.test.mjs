@@ -302,6 +302,13 @@ describe('a compose or plain docker host is scoped by compose project or label',
     expect(report.result).toContain('AGENT_ACTION_UNSUPPORTED');
   });
 
+  it('takes a declared direct_key mode and refuses in_cluster, another mode, and a mode on any other kind by name', () => {
+    expect(() => configOf({ rke2: k8s({ mode: 'direct_key' }) })).not.toThrow();
+    expect(() => configOf({ rke2: k8s({ mode: 'in_cluster' }) })).toThrow(/no in-cluster executor/);
+    expect(() => configOf({ rke2: k8s({ mode: 'tunnel' }) })).toThrow(/direct_key/);
+    expect(() => configOf({ rke2: docker({ mode: 'direct_key' }) })).toThrow(/only a k8s machine declares a mode/);
+  });
+
   it('refuses a malformed scope, and a scope on a kind that has none', () => {
     expect(() => configOf({ rke2: docker({ scope: { label: 'team=hub' } }) })).toThrow(/scope\.label/);
     expect(() => configOf({ rke2: docker({ scope: { composeProject: 'a', label: 'forge.project=a' } }) })).toThrow(/scope/);

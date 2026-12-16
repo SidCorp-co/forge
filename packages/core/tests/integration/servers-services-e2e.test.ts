@@ -62,6 +62,7 @@ beforeAll(async () => {
     name: shared(),
     role: 'cluster',
     kind: 'k8s',
+    mode: 'direct_key',
     environment: 'prod',
   });
   expect(declared.status, JSON.stringify(declared.body)).toBe(201);
@@ -69,6 +70,7 @@ beforeAll(async () => {
     name: name('api-own'),
     role: 'api',
     kind: 'k8s',
+    mode: 'direct_key',
     environment: 'dev',
   });
   // the web project declares a machine of its own so it is not "undeclared"
@@ -76,6 +78,7 @@ beforeAll(async () => {
     name: name('web-own'),
     role: 'web',
     kind: 'k8s',
+    mode: 'direct_key',
     environment: 'dev',
   });
   // a stranger project with a machine, so that it too is declared
@@ -83,6 +86,7 @@ beforeAll(async () => {
     name: name('stranger'),
     role: 'x',
     kind: 'k8s',
+    mode: 'direct_key',
     environment: 'dev',
   });
 }, 120_000);
@@ -190,6 +194,37 @@ describe('a command runs only on the commander’s own service (BC-29)', () => {
     expect(JSON.stringify(res.body)).toContain('SERVER_SERVICE_UNKNOWN');
     expect(JSON.stringify(res.body)).toContain('owns no service');
     expect(apiMemberId).toBeTruthy();
+  });
+});
+
+describe('a k8s machine declares how its agent reaches the cluster (mode is data on the machine)', () => {
+  const declare = (body: Record<string, unknown>) =>
+    api(apiOwner, 'POST', `/api/projects/${apiProject}/servers`, { role: 'x', environment: 'dev', ...body });
+
+  it('a k8s machine without a mode, and a mode on any other kind, are refused by name', async () => {
+    const bare = await declare({ name: name('nomode'), kind: 'k8s' });
+    expect(bare.status).toBe(422);
+    expect(JSON.stringify(bare.body)).toContain('SERVER_K8S_MODE_REQUIRED');
+    const wrong = await declare({ name: name('hostmode'), kind: 'host', mode: 'direct_key' });
+    expect(JSON.stringify(wrong.body)).toContain('SERVER_MODE_NOT_K8S');
+    const stray = await declare({ name: name('badmode'), kind: 'k8s', mode: 'tunnel' });
+    expect(stray.status).toBeGreaterThanOrEqual(400);
+  });
+
+  it('is read on the machine, changes by update, and leaving k8s must drop it', async () => {
+    const made = await declare({ name: name('cluster-a'), kind: 'k8s', mode: 'in_cluster' });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    expect((made.body.server as { mode: string }).mode).toBe('in_cluster');
+    const patch = (body: Record<string, unknown>) =>
+      api(apiOwner, 'PATCH', `/api/projects/${apiProject}/servers/${name('cluster-a')}`, body);
+    const flipped = await patch({ mode: 'direct_key' });
+    expect((flipped.body.server as { mode: string }).mode).toBe('direct_key');
+    const left = await patch({ kind: 'docker' });
+    expect(JSON.stringify(left.body)).toContain('SERVER_MODE_NOT_K8S');
+    const cleared = await patch({ kind: 'docker', mode: null });
+    expect((cleared.body.server as { mode: unknown }).mode).toBeNull();
+    const back = await patch({ kind: 'k8s' });
+    expect(JSON.stringify(back.body)).toContain('SERVER_K8S_MODE_REQUIRED');
   });
 });
 

@@ -18,6 +18,7 @@ import { listProjectHeads } from '../projects/index.js';
 import { serverNamed, serversOfProject } from './read.js';
 import {
   emptyUpdateRefusal,
+  modeFault,
   holderRefusal,
   nameTakenRefusal,
   otherProjectRefusal,
@@ -52,6 +53,8 @@ export async function declareServer(
   projectId: string,
   request: ServerCreateRequest,
 ): Promise<ServerOutcome<{ server: ServerView }>> {
+  const kindFault = modeFault(request.name, request.kind, request.mode ?? null);
+  if (kindFault) return { ok: false, refusals: [kindFault] };
   const fault = await holderFault(request.holderId, projectId);
   if (fault) return { ok: false, refusals: [fault] };
   return db.transaction(async (tx) => {
@@ -77,6 +80,7 @@ export async function declareServer(
         role: request.role,
         kind: request.kind,
         environment: request.environment,
+        k8sMode: request.mode ?? null,
         holderId: request.holderId ?? null,
       })
       .returning({ id: servers.id });
@@ -99,11 +103,16 @@ export async function changeServer(
   }
   const found = await resolveOwnMachine(projectId, name);
   if (!found.ok) return found;
+  const finalKind = request.kind ?? found.server.kind;
+  const finalMode = request.mode === undefined ? found.server.mode : request.mode;
+  const kindFault = modeFault(name, finalKind, finalMode);
+  if (kindFault) return { ok: false, refusals: [kindFault] };
   const fault = await holderFault(request.holderId, projectId);
   if (fault) return { ok: false, refusals: [fault] };
   const set: Partial<typeof servers.$inferInsert> = { updatedAt: new Date() };
   if (request.role !== undefined) set.role = request.role;
   if (request.kind !== undefined) set.kind = request.kind;
+  set.k8sMode = finalMode;
   if (request.environment !== undefined) set.environment = request.environment;
   if (request.holderId !== undefined) set.holderId = request.holderId;
   await db.update(servers).set(set).where(eq(servers.id, found.server.id));

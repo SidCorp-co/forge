@@ -16,6 +16,7 @@ const selection = {
   role: servers.role,
   kind: servers.kind,
   environment: servers.environment,
+  mode: servers.k8sMode,
   holderId: servers.holderId,
   holderName: users.displayName,
   holderEmail: users.email,
@@ -31,6 +32,7 @@ type Row = {
   role: string;
   kind: ServerView['kind'];
   environment: ServerView['environment'];
+  mode: ServerView['mode'];
   holderId: string | null;
   holderName: string | null;
   holderEmail: string | null;
@@ -47,6 +49,7 @@ export function serverView(row: Row, services: ServerServiceView[] = []): Server
     name: row.name,
     role: row.role,
     kind: row.kind,
+    mode: row.mode,
     environment: row.environment,
     holder: row.holderId
       ? { id: row.holderId, name: row.holderName ?? row.holderEmail ?? row.holderId }

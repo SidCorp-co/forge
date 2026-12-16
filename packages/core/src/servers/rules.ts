@@ -122,6 +122,28 @@ export function holderRefusal(holderId: string, projectSlug: string): Refusal {
   };
 }
 
+export function k8sModeRequiredRefusal(name: string): Refusal {
+  return {
+    code: 'SERVER_K8S_MODE_REQUIRED',
+    path: '/mode',
+    detail: `server ${name} is a k8s machine, so it declares how its agent reaches the cluster: mode in_cluster (an agent with its own ServiceAccount inside it) or direct_key (an agent holding a kubeconfig outside it)`,
+  };
+}
+
+export function modeNotK8sRefusal(name: string, kind: string): Refusal {
+  return {
+    code: 'SERVER_MODE_NOT_K8S',
+    path: '/mode',
+    detail: `server ${name} is a ${kind} machine; only a k8s machine declares a mode (in_cluster or direct_key)`,
+  };
+}
+
+/** A machine's kind and k8s mode together: k8s names its mode, every other kind none. */
+export function modeFault(name: string, kind: string, mode: string | null): Refusal | null {
+  if (kind === 'k8s') return mode ? null : k8sModeRequiredRefusal(name);
+  return mode ? modeNotK8sRefusal(name, kind) : null;
+}
+
 export function emptyUpdateRefusal(): Refusal {
   return {
     code: 'SERVER_UPDATE_EMPTY',
