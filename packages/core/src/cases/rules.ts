@@ -30,6 +30,12 @@ export interface CaseFacts {
   openedBy?: Seat['role'] | undefined;
   /** The case is some project's standing keep-moving case (`support.keep_moving`, ISS-1717, FB-1026). */
   keepMoving?: boolean | undefined;
+  /**
+   * The owner's own message in the case's thread, as the room agent cited it (ISS-1853): `ok` where
+   * support verified it was written by the owner there, else `gap` names what was missing. Never read
+   * from a request body: only the support door that checked the message sets it.
+   */
+  ownerWord?: { ok: true } | { ok: false; gap: string } | undefined;
 }
 
 const refusal = (code: CaseRefusal['code'], path: string, detail: string): CaseRefusal => ({
@@ -187,12 +193,31 @@ export function sayMove(
     facts.openedBy === as.role &&
     !req.followUpAt &&
     (Boolean(req.resolve) || req.waitOn?.role === 'master');
-  if (facts.waitingOn && moves && !withdraws && !takesBack && !sameSeat(facts.waitingOn, as)) {
+  // the owner already answered in the case's thread (ISS-1853): the room agent hands the case on, or
+  // resolves it, citing his own message, which support verified; his seat is left by his word, not by the agent's
+  const ownersWord =
+    facts.waitingOn?.role === 'owner' &&
+    as.role === 'room_agent' &&
+    facts.ownerWord?.ok === true &&
+    !req.followUpAt &&
+    (Boolean(req.resolve) || (req.waitOn !== undefined && req.waitOn.role !== 'owner'));
+  if (
+    facts.waitingOn &&
+    moves &&
+    !withdraws &&
+    !takesBack &&
+    !ownersWord &&
+    !sameSeat(facts.waitingOn, as)
+  ) {
+    const missing =
+      facts.waitingOn.role === 'owner' && as.role === 'room_agent'
+        ? `. Where he already answered in this case's thread, cite his own message: ${facts.ownerWord && !facts.ownerWord.ok ? `${facts.ownerWord.gap}` : 'no owner message was cited; pass ownerMessage with its id, and waitOn another seat or resolve'}`
+        : '';
     return {
       refusal: refusal(
         'CASE_NOT_YOURS_TO_MOVE',
         req.waitOn ? '/waitOn' : req.resolve ? '/resolve' : '/followUpAt',
-        `this case waits on the ${seatName(facts.waitingOn)}: only that seat's say moves it. Say without waitOn, resolve or followUpAt to add to the log`,
+        `this case waits on the ${seatName(facts.waitingOn)}: only that seat's say moves it. Say without waitOn, resolve or followUpAt to add to the log${missing}`,
       ),
     };
   }

@@ -20,7 +20,11 @@ import {
   sayInCase,
   waitInCase,
 } from '../cases/index.js';
+import { and, eq, sql } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { supportActions } from '../db/schema-support.js';
 import { linkedThreadsOf } from './case-threads.js';
+import { owedBy, ownersCitedMessage } from './question-task.js';
 import { namedProject, peerProjectsOf, peerReadRoomRefusal, readableProject } from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
 import { refusalsOf } from './ops-writes.js';
@@ -84,13 +88,24 @@ async function say(
     );
   }
   if (input.case) {
-    const { action: _a, project: _p, thread: _th, case: caseId, title: _t, ...message } = input;
+    const {
+      action: _a,
+      project: _p,
+      thread: _th,
+      case: caseId,
+      title: _t,
+      ownerMessage,
+      ...message
+    } = input;
     // a thread named with an existing case LINKS it (the hand-on below): one the room does not hold is
     // refused by name, never linked in silence (ISS-1717)
     if (input.thread && !(await knownThread(room, input.thread)))
       return threadUnknown(input.thread);
     const toMaster = await masterWaitFor(actor, caseId, message);
-    return answer(await sayInCase(actor, caseId, { as: 'room_agent', ...message, ...toMaster }));
+    const ownerWord = await ownersWordIn(room, projectId, caseId, input.thread, ownerMessage);
+    return answer(
+      await sayInCase(actor, caseId, { as: 'room_agent', ...message, ...toMaster }, ownerWord),
+    );
   }
   if (!input.title) {
     return no(
@@ -134,6 +149,76 @@ async function say(
       ...(input.followUpAt ? { followUpAt: input.followUpAt } : {}),
     }),
   );
+}
+
+/**
+ * The threads that are the case's own: those an earlier `case_say` linked, and those of the
+ * technical channel where the case was put to the owner, by an ask naming it or by the sweep that
+ * surfaced its wait there (`owner-wait-surface.ts`), where his answer is written.
+ */
+async function threadsOfCase(caseId: string): Promise<Set<string>> {
+  const threads = new Set((await linkedThreadsOf(caseId)).map((t) => t.thread));
+  const asked = await db
+    .select({ thread: sql<string | null>`${supportActions.output} ->> 'thread'` })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.kind, 'routed'),
+        eq(supportActions.tool, 'ask_owner'),
+        sql`${supportActions.input} ->> 'caseId' = ${caseId}`,
+      ),
+    );
+  const surfaced = await db
+    .select({ thread: supportActions.thread })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.tool, 'owner_wait_surface'),
+        sql`${supportActions.input} ->> 'wait' LIKE ${`%${caseId}%`}`,
+      ),
+    );
+  for (const t of asked) if (t.thread) threads.add(t.thread);
+  for (const t of surfaced) threads.add(t.thread);
+  return threads;
+}
+
+/**
+ * Whether the message the agent cites is the owner's own, written in one of the case's threads (the
+ * thread this say names, or one an earlier `case_say` linked): the evidence the case's guard reads to
+ * let a say take the case off his seat (ISS-1853). The owner is the chat account the room's binding
+ * names, as `answer_question` reads it. Never refused here: where it does not hold, the case refuses
+ * the move by its own code, naming what is missing.
+ */
+async function ownersWordIn(
+  room: RoomRow,
+  projectId: string,
+  caseId: string,
+  thread: string | undefined,
+  id: string | undefined,
+): Promise<{ ok: true } | { ok: false; gap: string }> {
+  if (!id) {
+    return {
+      ok: false,
+      gap: 'no owner message was cited; pass ownerMessage with the id of his own message in the case thread',
+    };
+  }
+  const cited = await ownersCitedMessage(room, await owedBy(room, projectId), id);
+  if (!cited.ok) return { ok: false, gap: cited.refusals.map((r) => r.detail).join('; ') };
+  if (cited.value.byWait) {
+    return {
+      ok: false,
+      gap: `the binding names no owner, so ${id} cannot be shown to be his; name his chat account as grants.owner first`,
+    };
+  }
+  const threads = await threadsOfCase(caseId);
+  if (thread) threads.add(thread);
+  if (!threads.has(cited.value.thread)) {
+    return {
+      ok: false,
+      gap: `${id} was written in thread ${cited.value.thread}, which is no thread of this case; cite his message in a thread this case is linked to, or name that thread with this say`,
+    };
+  }
+  return { ok: true };
 }
 
 /**

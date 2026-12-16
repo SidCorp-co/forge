@@ -65,6 +65,15 @@ export const supportCaseSayRequestSchema = z.strictObject({
 		.describe(
 			"ends the case: the outcome, in a sentence you can give the person",
 		),
+	ownerMessage: z
+		.string()
+		.trim()
+		.min(1)
+		.max(128)
+		.optional()
+		.describe(
+			"with case, where it waits on the owner and he already answered in its thread: the id of his own message, so a waitOn another seat or a resolve takes it off his seat",
+		),
 });
 export type SupportCaseSayRequest = z.infer<typeof supportCaseSayRequestSchema>;
 

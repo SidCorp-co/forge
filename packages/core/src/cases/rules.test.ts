@@ -212,6 +212,51 @@ describe('a case waiting on a seat', () => {
     }
   });
 
+  // ISS-1853: the owner answered in the case's thread; his own cited message takes the case off his seat
+  it("a room agent takes a case off the owner's seat only citing his own message in its thread (ISS-1853)", () => {
+    const onOwner = facts({ state: 'waiting', waitingOn: seat('owner'), openedBy: 'room_agent' });
+    const toMaster = say({ as: 'room_agent', waitOn: { role: 'master' } });
+    const resolve = say({ as: 'room_agent', resolve: { outcome: 'he said keep it' } });
+    // cited and verified: both the hand-on and the resolve move it
+    const cited = { ...onOwner, ownerWord: { ok: true as const } };
+    expect(sayMove(cited, seat('room_agent'), toMaster, now)).toMatchObject({
+      move: { move: 'wait', waitingOn: seat('master') },
+    });
+    expect(sayMove(cited, seat('room_agent'), resolve, now)).toMatchObject({
+      move: { move: 'resolve' },
+    });
+    // nothing cited: refused, naming what is missing
+    const none = refused(sayMove(onOwner, seat('room_agent'), toMaster, now));
+    expect(none).toMatchObject({ code: 'CASE_NOT_YOURS_TO_MOVE' });
+    expect(none?.detail).toContain('ownerMessage');
+    // cited but not his, or not in the case's thread: the gap is named
+    const notHis = {
+      ...onOwner,
+      ownerWord: { ok: false as const, gap: 'm1 was written by @someone else' },
+    };
+    expect(refused(sayMove(notHis, seat('room_agent'), toMaster, now))).toMatchObject({
+      code: 'CASE_NOT_YOURS_TO_MOVE',
+      detail: expect.stringContaining('m1 was written by @someone else'),
+    });
+    // his word frees the seat, never a follow-up alone, never a wait on him again, never another case's seat
+    expect(
+      refused(
+        sayMove(
+          cited,
+          seat('room_agent'),
+          say({ as: 'room_agent', followUpAt: '2026-12-04T10:00:00Z' }),
+          now,
+        ),
+      ),
+    ).toMatchObject({ code: 'CASE_NOT_YOURS_TO_MOVE' });
+    const onMaster = facts({ state: 'waiting', waitingOn: seat('master'), openedBy: 'owner' });
+    expect(
+      refused(
+        sayMove({ ...onMaster, ownerWord: { ok: true } }, seat('room_agent'), resolve, now),
+      ),
+    ).toMatchObject({ code: 'CASE_NOT_YOURS_TO_MOVE' });
+  });
+
   // FB-1026 (ISS-1717): the standing keep-moving case waited on the owner for days and every nudge was refused
   it('the seat that opened a keep-moving case waiting on the owner takes it back, by resolving it or waiting on the master (rule: keep-moving-is-never-the-owners)', () => {
     const stuck = facts({

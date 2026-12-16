@@ -137,13 +137,16 @@ export async function ownersCitedMessage(
   room: RoomRow,
   owner: string | null,
   id: string,
-): Promise<Outcome<{ text: string; owner: string; byWait: boolean }>> {
+): Promise<Outcome<{ text: string; owner: string; byWait: boolean; thread: string }>> {
   const where = await citableRoomOf(room, id);
   const said = where.ok ? await memberMessage(where.at.id, id) : null;
   // a binding that names no owner leaves the question's own wait to say who owes it: the writer of
   // the cited message answers it where he is one of them (`answerAsOwner` checks that, then `answerAs`)
   if (!owner && said) {
-    return { ok: true, value: { text: said.text ?? '', owner: said.authorKey, byWait: true } };
+    return {
+      ok: true,
+      value: { text: said.text ?? '', owner: said.authorKey, byWait: true, thread: said.thread },
+    };
   }
   if (!owner || !said || said.authorKey !== owner) {
     return no(
@@ -156,7 +159,10 @@ export async function ownersCitedMessage(
           : `${id} is no member's message in this group or in your project's technical channel${!where.ok && where.elsewhere ? " (it is in the shared operations room, outside your project's own thread there)" : ''}; cite the owner's own message that answers it. Nothing was recorded.`,
     );
   }
-  return { ok: true, value: { text: said.text ?? '', owner, byWait: false } };
+  return {
+    ok: true,
+    value: { text: said.text ?? '', owner, byWait: false, thread: said.thread },
+  };
 }
 
 /**

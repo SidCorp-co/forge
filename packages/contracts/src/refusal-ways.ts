@@ -319,7 +319,7 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		opens: "the master of the case's project, or the room agent",
 	},
 	CASE_NOT_YOURS_TO_MOVE: {
-		way: "say without waitOn, resolve or followUpAt to add to the log, or wait until the seat the case waits on says",
+		way: "say without waitOn, resolve or followUpAt to add to the log, or wait until the seat the case waits on says; where it waits on the owner and he already answered in its thread, a room agent cites his own message (ownerMessage) with the move",
 		opens: "the seat the case waits on",
 	},
 	CASE_ESCALATION_NEEDS_OPTIONS: {

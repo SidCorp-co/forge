@@ -235,13 +235,14 @@ export async function sayInCase(
   actor: CaseActor,
   caseId: string,
   req: SayCaseRequest,
+  ownerWord?: CaseFacts['ownerWord'],
 ): Promise<CaseOutcome> {
   const refusal = await db.transaction(async (tx): Promise<CaseRefusal | null> => {
     const locked = await lockedFacts(tx, actor, caseId);
     if (!locked) return notFound(caseId);
     const as = await seatRefusal(actor, locked.facts, { role: req.as, projectId: req.projectId });
     if ('refusal' in as) return as.refusal;
-    const made = sayMove(locked.facts, as.seat, req, new Date());
+    const made = sayMove({ ...locked.facts, ownerWord }, as.seat, req, new Date());
     if ('refusal' in made) return made.refusal;
     const { move } = made;
     if (move.waitingOn) {

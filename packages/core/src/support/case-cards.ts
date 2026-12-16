@@ -40,6 +40,12 @@ export const CASE_ACT_CARDS = {
           'asking him in the technical channel too is support.ask_owner { thread, question, case }, once for that wait, and never without a case; a clarify round with your master is never put to him or to the room',
       },
       {
+        when: 'a case waits on the owner and he already answered it in the case thread',
+        do: 'support.case_say { case, body, ownerMessage, waitOn: { role: master } } (or resolve: { outcome }): ownerMessage is the id of his own message in a thread of the case; the case leaves his seat and the wait on him stops',
+        watch:
+          'only his own message in the case’s thread moves it; his word is quoted in your body, never his seat taken without it, and he is not asked again',
+      },
+      {
         when: 'the case is settled',
         do: 'support.case_say { case, body, resolve: { outcome } }: the outcome in a sentence you can give the person, which your own reply then carries once',
       },

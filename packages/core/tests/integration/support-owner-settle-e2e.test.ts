@@ -311,3 +311,33 @@ describe('ISS-1717: a case chains the messages of the threads linked to it', () 
     expect(JSON.stringify(read)).toContain('also the size column is gone');
   });
 });
+
+describe('ISS-1853: a room agent takes a case off the owner seat by citing his own message in its thread', () => {
+  it('moves it with his message; no message, or another person\'s, stays refused CASE_NOT_YOURS_TO_MOVE naming what is missing', async () => {
+    const id = await caseOf('Owner answered in thread');
+    const { line } = await askFrom(id, 'Keep the old files?');
+    const his = await recorded(await chat.sayIn(OPS, chat.alice, 'still used, keep them', line.tmid));
+    const other = await recorded(await chat.sayIn(OPS, chat.bob, 'I think drop them', line.tmid));
+    const results: Json[] = [];
+    await w.hear(
+      () => chat.say(chat.bob, 'what happened to the old files? (user)'),
+      async (_t, act, message) => {
+        const thread = message().thread;
+        const base = { action: 'case_say', case: id, thread, body: 'He said keep them.', waitOn: { role: 'master' } };
+        results.push(await act({ ...base }));
+        results.push(await act({ ...base, ownerMessage: other }));
+        results.push(await act({ ...base, ownerMessage: 'no-such-message' }));
+        expect((await view(id)).waitingOn?.role).toBe('owner');
+        results.push(await act({ ...base, ownerMessage: his }));
+      },
+    );
+    for (const refusedOne of results.slice(0, 3)) {
+      expect(code(refusedOne)).toBe('CASE_NOT_YOURS_TO_MOVE');
+    }
+    expect(JSON.stringify(results[0])).toContain('ownerMessage');
+    expect(JSON.stringify(results[1])).toContain('written by');
+    expect(JSON.stringify(results[2])).toContain("owner's own message");
+    expect(results[3]?.isError, JSON.stringify(results[3])).toBe(false);
+    expect(await view(id)).toMatchObject({ state: 'waiting', waitingOn: { role: 'master' } });
+  });
+});
