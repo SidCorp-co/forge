@@ -106,6 +106,27 @@ describe('a landed release the master settled', () => {
   });
 });
 
+describe("the owner's go to promote a landed release (ISS-1724)", () => {
+  it('turns the wait to the record of its deploy, naming the go', () => {
+    const t = landed({
+      settled: null,
+      hold: null,
+      promoted: {
+        actor: 'u',
+        at: 'x',
+        cited: { message: 'm1', thread: 't1', rid: 'r1' },
+        carried: [],
+      },
+    });
+    expect(t.waitingOn.says.rule.key).toBe('releases.rule.landedPromotionGiven');
+    expect(t.waitingOn.says.act.key).toBe('standing.act.recordRelease');
+  });
+
+  it('is still owed where no go was given', () => {
+    expect(landed(NONE).waitingOn.says.rule.key).toBe('releases.rule.landedOwesPromotion');
+  });
+});
+
 describe('a hold on the act a release waits on', () => {
   it('keeps the wait, says why, and marks it held while the date has not come', () => {
     const t = landed(HOLD());
