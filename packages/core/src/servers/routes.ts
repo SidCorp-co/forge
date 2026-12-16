@@ -23,7 +23,7 @@ import {
   serverResolveRequestSchema,
   serverUpdateRequestSchema,
 } from '@forge/contracts/servers';
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import { z } from 'zod';
 import { refused } from '../lib/refusal.js';
 import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../middleware/auth.js';
@@ -141,20 +141,31 @@ projectServerRoutes.post(
   },
 );
 
-for (const verb of ['approve', 'reject'] as const) {
-  projectServerRoutes.post(
-    `/:id/servers/commands/:command/${verb}`,
-    commandParam,
-    requiresOnParam('servers.approve', 'id'),
-    strictBody(serverCommandDecisionSchema, SERVER_COMMAND_DECISION_SHAPE),
-    async (c) => {
-      const { id, command } = c.req.valid('param');
-      const decide = verb === 'approve' ? approveCommand : rejectCommand;
-      const out = await decide(id, command, restActor(c), c.req.valid('json').note);
-      return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
-    },
-  );
-}
+const decisionRoute =
+  (decide: typeof approveCommand) => async (c: Context<{ Variables: AuthVars }>) => {
+    const { id, command } = (
+      c.req as unknown as { valid(t: 'param'): { id: string; command: string } }
+    ).valid('param');
+    const body = (c.req as unknown as { valid(t: 'json'): { note?: string } }).valid('json');
+    const out = await decide(id, command, restActor(c), body.note);
+    return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
+  };
+
+projectServerRoutes.post(
+  '/:id/servers/commands/:command/approve',
+  commandParam,
+  requiresOnParam('servers.approve', 'id'),
+  strictBody(serverCommandDecisionSchema, SERVER_COMMAND_DECISION_SHAPE),
+  decisionRoute(approveCommand),
+);
+
+projectServerRoutes.post(
+  '/:id/servers/commands/:command/reject',
+  commandParam,
+  requiresOnParam('servers.approve', 'id'),
+  strictBody(serverCommandDecisionSchema, SERVER_COMMAND_DECISION_SHAPE),
+  decisionRoute(rejectCommand),
+);
 
 projectServerRoutes.post(
   '/:id/servers/commands/:command/claim',
