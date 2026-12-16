@@ -1877,7 +1877,7 @@ export const SAID = {
 		vars: { rule: "said", until: "text", why: "text" },
 	},
 	"releases.rule.askOptional": {
-		en: "{name} asked for an optional approval; it holds nothing, the master's next attempt is awaited",
+		en: "{name} asked; the ask is optional, the master's next attempt is awaited",
 		vars: { name: "name" },
 	},
 	"releases.rule.headHeld": {
