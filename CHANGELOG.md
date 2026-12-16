@@ -9,6 +9,17 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1052] - 2026-12-16
+
+Room secret catcher spares prose, rescue cap resets on merge check, question-thread cases
+
+### Fixed
+
+- **An issue delivered in slices is no longer put on hold while its slices land.** A passing merge check now clears the rescue count; a failed check, or a passing one on another issue, clears nothing.
+- **A room agent can say in a case from a question thread.** support.case_say takes the question-<id>-<round> thread it was handed, and refuses one it was not handed by name.
+- **Plain talk about a token is no longer vaulted as a secret.** A bold Token label or a Vietnamese word after one stays as written in the room's record; a token value under the same words is still caught.
+- **The release harm check no longer blocks on a refusal test.** A test that asserts a private key is refused, holding only the key armour with a placeholder body, is named for a look, not blocked.
+
 ## [0.4.0-dev.1051] - 2026-12-16
 
 Room agents can hand a case on once the owner has answered in its thread

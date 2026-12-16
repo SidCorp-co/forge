@@ -1,1 +1,0 @@
-**Plain talk about a token is no longer vaulted as a secret.** A bold Token label or a Vietnamese word after one stays as written in the room's record; a token value under the same words is still caught.
