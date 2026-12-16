@@ -224,6 +224,10 @@ const SECRET_DOORS: Readonly<Record<string, string>> = {
     'reportCommand refuses a result whose signature is not the one claimCommand returned for that command; a PAT never matches',
   'servers/routes.ts':
     'the servers doors: each sits behind requireAuth and a declared permission; the report door carries a command signature core made, which is no PAT',
+  'servers/session-routes.ts':
+    'the session and session-line doors: each sits behind requireAuth and servers.command or servers.read; the line report carries a signature core made at the claim, which is no PAT',
+  'servers/session-lines.ts':
+    'reportLine refuses a result whose signature is not the one claimLine returned for that line; a PAT never matches',
   'monitoring/routes.ts':
     'the monitoring doors (ISS-1225): the sd or alerts token Forge minted for the connection the path names, and a project’s agent token, each looked up by its SHA-256; each sets no session, and a PAT is none of them',
   'monitoring/connections.ts':
