@@ -211,13 +211,13 @@ describe('the agent runs the lines of a recorded session (claim, run, report)', 
 });
 
 describe('core offers only the actions the agent runs (ISS-1847)', () => {
-  it('refuses a Coolify rollback by name, because the agent has none there', async () => {
+  it('refuses a Coolify set_command by name, because the agent has none there', async () => {
     const res = await api(owner, 'POST', `/api/projects/${projectId}/servers/commands`, {
       server: name('coolify'),
-      action: 'rollback',
+      action: 'set_command',
       params: { target: 'app' },
     });
     expect(res.status).toBeGreaterThanOrEqual(400);
-    expect(JSON.stringify(res.body)).toContain('rollback');
+    expect(JSON.stringify(res.body)).toContain('set_command');
   });
 });
