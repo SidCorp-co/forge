@@ -9,6 +9,7 @@ import {
 } from '@forge/contracts/record-events';
 import { and, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
+import { rowsPerId } from '../../db/read-memo.js';
 import { activityLog } from '../../db/schema-activity.js';
 import { notWithdrawnSql } from './withdrawn.js';
 
@@ -18,17 +19,24 @@ export async function afterReleaseOf(
 ): Promise<Map<string, ReadonlySet<number>>> {
   const out = new Map<string, Set<number>>();
   if (issueIds.length === 0) return out;
-  const rows = await db
-    .select({ issueId: activityLog.issueId, payload: activityLog.payload })
-    .from(activityLog)
-    .where(
-      and(
-        inArray(activityLog.issueId, [...issueIds]),
-        sql`${activityLog.action} = ${recordAction('decision')}`,
-        sql`${activityLog.payload} -> 'fields' @> ${JSON.stringify([{ key: AFTER_RELEASE_FIELD }])}::jsonb`,
-        notWithdrawnSql,
-      ),
-    );
+  // asked by several projects' reads before a quiet point, one statement answers them all
+  const rows = await rowsPerId(
+    'afterReleaseDecisions',
+    [...new Set(issueIds)],
+    (some) =>
+      db
+        .select({ issueId: activityLog.issueId, payload: activityLog.payload })
+        .from(activityLog)
+        .where(
+          and(
+            inArray(activityLog.issueId, [...some]),
+            sql`${activityLog.action} = ${recordAction('decision')}`,
+            sql`${activityLog.payload} -> 'fields' @> ${JSON.stringify([{ key: AFTER_RELEASE_FIELD }])}::jsonb`,
+            notWithdrawnSql,
+          ),
+        ),
+    (r) => r.issueId as string,
+  );
   for (const row of rows) {
     const fields = (row.payload as { fields?: Array<{ key?: unknown; value?: unknown }> } | null)
       ?.fields;
