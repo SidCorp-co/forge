@@ -30,10 +30,13 @@ export function accessKindRefusal(
   const kinds = Object.entries(SERVER_ACCESS_KIND_SERVERS)
     .filter(([, on]) => on.includes(serverKind))
     .map(([k]) => k);
+  const alt = kinds.length
+    ? `, and ${serverKind} takes ${kinds.join(', ')}`
+    : `, and a ${serverKind} machine takes no scoped access`;
   return {
     code: 'SERVER_ACCESS_KIND_UNSUPPORTED',
     path: '/kind',
-    detail: `server ${serverName} is a ${serverKind} machine; ${kind} is minted on ${takes.join(' or ')} machines${kinds.length ? `, and ${serverKind} takes ${kinds.join(', ')}` : ', and a ' + serverKind + ' machine takes no scoped access'}`,
+    detail: `server ${serverName} is a ${serverKind} machine; ${kind} is minted on ${takes.join(' or ')} machines${alt}`,
   };
 }
 
