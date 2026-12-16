@@ -73,7 +73,7 @@ Set it up once per machine:
    signed it are refused by name (`AGENT_SSH_PRINCIPAL_DENIED`, `AGENT_SSH_NOT_CONFIGURED`,
    `AGENT_SSH_EXPIRED`). A machine that only takes certificates needs no `targets`.
 
-A signed certificate cannot be recalled; to close the machine to it sooner, remove its login from the
+A signed certificate lives one hour; revoking its grant in Forge ends the renewal chain and cuts open sessions at once, and to close the machine to the current certificate sooner, remove its login from the
 authorized principals. Each issue is a line of the machine's history, with who asked and until when.
 
 ## When a command is never reported

@@ -13,7 +13,7 @@
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SERVER_ENVIRONMENTS, SERVER_KINDS, SERVER_READ_ACTIONS, SERVER_WRITE_ACTIONS } from '@forge/contracts/servers';
+import { SERVER_APPROVAL_ACTIONS, SERVER_ENVIRONMENTS, SERVER_KINDS, SERVER_READ_ACTIONS, SERVER_WRITE_ACTIONS } from '@forge/contracts/servers';
 import { describe, expect, it } from 'vitest';
 import { createAgent, reportable } from './agent.mjs';
 import { parseConfig } from './config.mjs';
@@ -426,7 +426,7 @@ describe('the agent and core agree on the closed lists', () => {
   it('holds the kinds, environments and actions equal to the contract', () => {
     expect(vocabulary.SERVER_KINDS).toEqual([...SERVER_KINDS]);
     expect(vocabulary.SERVER_ENVIRONMENTS).toEqual([...SERVER_ENVIRONMENTS]);
-    expect(vocabulary.SERVER_ACTIONS).toEqual([...SERVER_READ_ACTIONS, ...SERVER_WRITE_ACTIONS]);
+    expect(vocabulary.SERVER_ACTIONS).toEqual([...SERVER_READ_ACTIONS, ...SERVER_WRITE_ACTIONS, ...SERVER_APPROVAL_ACTIONS]);
   });
 });
 
