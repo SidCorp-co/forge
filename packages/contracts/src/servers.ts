@@ -20,7 +20,12 @@ export const SERVER_LIMITS = { name: 60, role: 60 } as const;
 export const SERVER_NAME_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
 
 /** The actions a master can run on a machine; a read runs at once, a write is logged. */
-export const SERVER_READ_ACTIONS = ["status", "logs", "events", "metrics"] as const;
+export const SERVER_READ_ACTIONS = [
+	"status",
+	"logs",
+	"events",
+	"metrics",
+] as const;
 export const SERVER_WRITE_ACTIONS = [
 	"set_env",
 	"set_command",
@@ -62,13 +67,13 @@ export function serverActionsOf(
 			writes: false,
 			needsApproval: false,
 		})),
-		...SERVER_WRITE_ACTIONS.filter((a) => WRITE_ACTION_KINDS[a].includes(kind)).map(
-			(action) => ({
-				action,
-				writes: true,
-				needsApproval: environment === "prod",
-			}),
-		),
+		...SERVER_WRITE_ACTIONS.filter((a) =>
+			WRITE_ACTION_KINDS[a].includes(kind),
+		).map((action) => ({
+			action,
+			writes: true,
+			needsApproval: environment === "prod",
+		})),
 	];
 }
 

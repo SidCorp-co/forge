@@ -131,7 +131,6 @@ import type { RequestIdVars } from './middleware/request-id.js';
 import { requirePat } from './middleware/require-pat.js';
 import { mockupRoutes } from './mockups/routes.js';
 import { monitoringDoorRoutes, projectMonitoringRoutes } from './monitoring/index.js';
-import { projectServerRoutes } from './servers/routes.js';
 import {
   BODY_PREVIEW_NEEDS_NO_PERMISSION,
   CONTRACT_IS_PUBLIC,
@@ -196,6 +195,7 @@ import { runContextRoutes } from './run-context/routes.js';
 import { projectRunnerRoutes, runnerLoadRoutes, runnerRoutes } from './runners/routes.js';
 import { projectSnapshotRoutes, runStandingRoutes } from './runs/routes.js';
 import { scheduleRoutes } from './schedules/routes.js';
+import { projectServerRoutes } from './servers/routes.js';
 import { projectShareRoutes, shareOpenRoutes } from './shares/routes.js';
 import { deviceSkillRoutes, skillCrudRoutes, skillStudioRoutes } from './skills/routes.js';
 import { standingRoutes } from './standing/routes.js';
@@ -328,15 +328,13 @@ function mountProjectDocumentRoutes(app: Hono<{ Variables: RequestIdVars }>): vo
   app.route('/api/projects', referenceSourceRoutes);
   app.route('/api/projects', feedbackChecklistRoutes);
   app.route('/api/projects', mockupRoutes);
-  app.route('/api/projects', lessonRoutes);
-  app.route('/api/projects', baDoorRoutes);
+  app.route('/api/projects', lessonRoutes).route('/api/projects', baDoorRoutes);
   app.route('/api/projects', onboardingRoutes);
   app.route('/api/projects', questionnaireRoutes);
   app.route('/api/projects', contentLanguageRoutes);
   app.route('/api/projects', entityCommentRoutes);
   app.route('/api/projects', automationRoutes);
-  app.route('/api/projects', projectMonitoringRoutes);
-  app.route('/api/projects', projectServerRoutes);
+  app.route('/api/projects', projectMonitoringRoutes).route('/api/projects', projectServerRoutes);
 }
 
 /** Ecosystems, their channels, contracts and memberships. */
