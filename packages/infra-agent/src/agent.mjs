@@ -8,11 +8,12 @@ import { dropAccess, mintAccess } from './access.mjs';
 import { coolifyActions } from './coolify.mjs';
 import { dockerActions } from './docker.mjs';
 import { digestOfFile, runFile, runToFile } from './exec.mjs';
+import { hostActions } from './host.mjs';
 import { k8sActions } from './k8s.mjs';
 import { AgentRefusal, scopeToService, unsupported } from './params.mjs';
 import { scrub, tailChars } from './scrub.mjs';
 
-const EXECUTORS = { docker: dockerActions, k8s: k8sActions, coolify: coolifyActions };
+const EXECUTORS = { docker: dockerActions, k8s: k8sActions, coolify: coolifyActions, host: hostActions };
 const SECRET_KEY = /secret|passw|token|credential|private[_-]?key|api[_-]?key|auth/i;
 const RESULT_MAX = 4000;
 

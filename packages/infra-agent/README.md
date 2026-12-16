@@ -44,6 +44,15 @@ of another service is reported failed, before any process starts, as `AGENT_SERV
 `AGENT_SERVICE_REQUIRED` or `AGENT_TARGET_NOT_ALLOWED`. A machine that lists no `services` keeps its one
 list of targets for every command: list services on any machine two projects share.
 
+## A plain host's services
+
+A `host` machine runs `status`, `logs` and `restart` of the systemd units and docker containers its
+`targets` list (`systemd:<unit>`, `docker:<name>`, a bare name is a unit), and nothing else. Its
+`exec` says how: `{ "mode": "local" }` where the agent runs on the host, or `{ "mode": "ssh", "address",
+"login", "keyFile", "sudo" }`, the key a file on this host and the host already in `known_hosts`. Over
+ssh every argument is single-quoted for the remote shell. A unit or container the config did not list,
+a host with no `exec`, or an action beyond the three is refused by name before any process starts.
+
 ## SSH certificates
 
 A person holding `servers.shell` on a project asks Forge for a certificate to one of its `host` or

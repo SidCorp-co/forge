@@ -157,9 +157,10 @@ describe('only named commands with checked parameters run (BC-8 and no free shel
     expect(report.result).toContain('docker');
   });
 
-  it('refuses a machine of a kind with no executor yet (host)', async () => {
-    const { report } = await refuse(cmd({ action: 'status', params: { target: 'x' } }), { 'hub-dev': server({ kind: 'host' }) });
-    expect(report.result).toContain('AGENT_ACTION_UNSUPPORTED');
+  it('refuses a host that lists no way to run commands, naming the config it lacks', async () => {
+    const { report, log } = await refuse(cmd({ action: 'status', params: { target: 'hub-api' } }), { 'hub-dev': server({ kind: 'host' }) });
+    expect(report.result).toContain('AGENT_HOST_EXEC_NOT_CONFIGURED');
+    expect(log).toEqual([]);
   });
 });
 

@@ -11,6 +11,7 @@ export class AgentRefusal extends Error {
 }
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
+const HOST_TARGET = /^(?:(?:systemd|docker):)?[A-Za-z0-9][A-Za-z0-9_.@-]{0,127}$/;
 const WORKLOAD = /^(deployment|statefulset|daemonset)\/[a-z0-9][a-z0-9.-]{0,127}$/;
 const IMAGE = /^[A-Za-z0-9][A-Za-z0-9._\/:@-]{0,255}$/;
 const SINCE = /^[1-9][0-9]{0,3}[smhd]$/;
@@ -19,6 +20,7 @@ const COMMAND_PART_MAX = 500;
 
 const kinds = {
   name: (v) => typeof v === 'string' && NAME.test(v),
+  hostTarget: (v) => typeof v === 'string' && HOST_TARGET.test(v),
   workload: (v) => typeof v === 'string' && WORKLOAD.test(v),
   image: (v) => typeof v === 'string' && IMAGE.test(v) && !v.startsWith('-'),
   since: (v) => typeof v === 'string' && SINCE.test(v),
@@ -41,6 +43,7 @@ const kinds = {
 
 const SHAPES = {
   name: 'a letter or digit then letters, digits, dot, dash or underscore',
+  hostTarget: '[systemd:|docker:]<unit or container name>',
   workload: '<deployment|statefulset|daemonset>/<lower-case name>',
   image: 'an image reference such as registry/app:tag',
   since: 'a number and one of s, m, h, d, such as 30m',

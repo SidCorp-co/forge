@@ -1,0 +1,1 @@
+**A plain host runs status, logs and restart of its listed services.** The infra agent reaches a systemd unit or docker container on a declared host, locally or over ssh, refuses other targets by name, and scrubs its output.

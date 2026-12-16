@@ -22,6 +22,13 @@
 //     }]
 //   }
 //
+// A plain host (kind "host") runs status, logs and restart of the systemd units and docker containers
+// its targets list (`systemd:<unit>`, `docker:<name>`, a bare name is a unit), reached by
+//   "exec": { "mode": "local" }                                   // this agent runs on the host itself
+//   "exec": { "mode": "ssh", "address": "sidcorpserver04", "login": "forge-ops",
+//             "keyFile": "/etc/forge-infra/sidcorpserver04.key", "port": 22, "sudo": true }
+// the key stays in that file; the host must already be in this machine's known_hosts.
+//
 // A host or docker machine that takes SSH certificates adds
 //   "ssh": { "caKeyFile": "/etc/forge-infra/ssh-ca", "principals": ["deploy"] }
 // whose sshd trusts the CA's public half (TrustedUserCAKeys); the key stays in that file.
@@ -47,6 +54,19 @@ function serverOf(where, name, raw) {
     fail(`${where}.targets`, 'must list the containers, workloads or applications this agent may touch (at least one)');
   }
   if (raw.kind === 'k8s' && typeof raw.namespace !== 'string') fail(`${where}.namespace`, 'a k8s machine needs its namespace');
+  if (raw.exec !== undefined) {
+    const e = raw.exec;
+    if (raw.kind !== 'host') fail(`${where}.exec`, 'only a host machine runs commands through exec; docker, k8s and coolify machines name their own endpoint');
+    if (!isObject(e) || !['local', 'ssh'].includes(e.mode)) fail(`${where}.exec.mode`, 'must be "local" or "ssh"');
+    if (e.mode === 'ssh') {
+      if (typeof e.address !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$/.test(e.address)) fail(`${where}.exec.address`, 'must be the host name or address to ssh to');
+      if (typeof e.login !== 'string' || !/^[a-z_][a-z0-9_-]{0,31}$/.test(e.login)) fail(`${where}.exec.login`, 'must be a lower-case unix login');
+      if (e.login === 'root') fail(`${where}.exec.login`, 'root is not used for commands; use a named login with sudo');
+      if (typeof e.keyFile !== 'string' || !e.keyFile.startsWith('/')) fail(`${where}.exec.keyFile`, 'must be the absolute path of the private key file on this host; the key is never put in the config');
+      if (e.port !== undefined && !(Number.isInteger(e.port) && e.port >= 1 && e.port <= 65535)) fail(`${where}.exec.port`, 'must be a port number');
+    }
+    if (!Array.isArray(raw.targets) || raw.targets.length === 0) fail(`${where}.targets`, 'a host that runs commands lists the units and containers it may touch (at least one)');
+  }
   if (raw.kind === 'coolify') {
     if (typeof raw.url !== 'string') fail(`${where}.url`, 'a coolify machine needs its url');
     if (typeof raw.tokenEnv !== 'string') fail(`${where}.tokenEnv`, 'a coolify machine names the environment variable that holds its API token');
