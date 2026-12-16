@@ -13,6 +13,7 @@ export class AgentRefusal extends Error {
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
 const HOST_TARGET = /^(?:(?:systemd|docker):)?[A-Za-z0-9][A-Za-z0-9_.@-]{0,127}$/;
 const WORKLOAD = /^(deployment|statefulset|daemonset)\/[a-z0-9][a-z0-9.-]{0,127}$/;
+const K8S_OBJECT = /^(deployment|statefulset|service|configmap)\/[a-z0-9][a-z0-9.-]{0,127}$/;
 const IMAGE = /^[A-Za-z0-9][A-Za-z0-9._\/:@-]{0,255}$/;
 const SINCE = /^[1-9][0-9]{0,3}[smhd]$/;
 const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
@@ -22,6 +23,9 @@ const kinds = {
   name: (v) => typeof v === 'string' && NAME.test(v),
   hostTarget: (v) => typeof v === 'string' && HOST_TARGET.test(v),
   workload: (v) => typeof v === 'string' && WORKLOAD.test(v),
+  k8sObject: (v) => typeof v === 'string' && K8S_OBJECT.test(v),
+  replicas: (v) => Number.isInteger(v) && v >= 0 && v <= 50,
+  index: (v) => Number.isInteger(v) && v >= 0 && v <= 49,
   image: (v) => typeof v === 'string' && IMAGE.test(v) && !v.startsWith('-'),
   since: (v) => typeof v === 'string' && SINCE.test(v),
   tail: (v) => Number.isInteger(v) && v >= 1 && v <= 500,
@@ -45,6 +49,9 @@ const SHAPES = {
   name: 'a letter or digit then letters, digits, dot, dash or underscore',
   hostTarget: '[systemd:|docker:]<unit or container name>',
   workload: '<deployment|statefulset|daemonset>/<lower-case name>',
+  k8sObject: '<deployment|statefulset|service|configmap>/<lower-case name>',
+  replicas: 'a whole number from 0 to 50',
+  index: 'a whole number from 0 to 49',
   image: 'an image reference such as registry/app:tag',
   since: 'a number and one of s, m, h, d, such as 30m',
   tail: 'a whole number from 1 to 500',

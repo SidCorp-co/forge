@@ -15,12 +15,17 @@
 //                          "backupDir": "/var/backups/forge-infra" },
 //         "shared":      { "kind": "docker", "environment": "prod", "targets": ["catalog-api", "sso-api"],
 //                          "services": { "catalog-cnw": { "targets": ["catalog-api"] }, "sso-main": { "targets": ["sso-api"] } } },
+//         "hub-compose": { "kind": "docker", "environment": "dev", "targets": ["hub-api"], "scope": { "composeProject": "hub" } },
+//                          // or "scope": { "label": "forge.project=hub" }: a target outside it is refused
 //         "hub-dev":     { "kind": "docker", "environment": "dev", "targets": ["hub-api"], "host": "unix:///var/run/docker.sock" },
 //         "sso":         { "kind": "coolify", "environment": "prod", "targets": ["<application uuid>"],
 //                          "url": "https://coolify.example", "tokenEnv": "COOLIFY_TOKEN_SSO" }
 //       }
 //     }]
 //   }
+//
+// A k8s machine reaches its cluster with the kubeconfig file named here (direct key), mode 0600 and
+// owned by the agent's user; kubectl alone reads it. A machine without one is refused at start.
 //
 // A plain host (kind "host") runs status, logs and restart of the systemd units and docker containers
 // its targets list (`systemd:<unit>`, `docker:<name>`, a bare name is a unit), reached by
@@ -53,7 +58,20 @@ function serverOf(where, name, raw) {
   if (!raw.ssh && (!Array.isArray(raw.targets) || raw.targets.length === 0 || !raw.targets.every((t) => typeof t === 'string' && t))) {
     fail(`${where}.targets`, 'must list the containers, workloads or applications this agent may touch (at least one)');
   }
-  if (raw.kind === 'k8s' && typeof raw.namespace !== 'string') fail(`${where}.namespace`, 'a k8s machine needs its namespace');
+  if (raw.kind === 'k8s') {
+    if (typeof raw.namespace !== 'string') fail(`${where}.namespace`, 'a k8s machine needs its namespace');
+    if (typeof raw.kubeconfig !== 'string' || !raw.kubeconfig.startsWith('/')) {
+      fail(`${where}.kubeconfig`, 'a k8s machine names the absolute path of its kubeconfig file on this host (direct key); the file is read by kubectl only and its content is never put in the config. The in-cluster kind is not built');
+    }
+  }
+  if (raw.scope !== undefined) {
+    if (raw.kind !== 'docker') fail(`${where}.scope`, 'only a docker machine is scoped by compose project or label');
+    const s = raw.scope;
+    const keys = isObject(s) ? Object.keys(s) : [];
+    if (keys.length !== 1 || !['composeProject', 'label'].includes(keys[0])) fail(`${where}.scope`, 'must be exactly one of { "composeProject": "<name>" } or { "label": "forge.project=<slug>" }');
+    if (keys[0] === 'composeProject' && !(typeof s.composeProject === 'string' && /^[a-z0-9][a-z0-9_-]*$/.test(s.composeProject))) fail(`${where}.scope.composeProject`, 'must be a compose project name');
+    if (keys[0] === 'label' && !(typeof s.label === 'string' && /^forge\.project=[a-z0-9][a-z0-9-]*$/.test(s.label))) fail(`${where}.scope.label`, 'must be forge.project=<project slug>');
+  }
   if (raw.exec !== undefined) {
     const e = raw.exec;
     if (raw.kind !== 'host') fail(`${where}.exec`, 'only a host machine runs commands through exec; docker, k8s and coolify machines name their own endpoint');

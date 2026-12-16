@@ -85,6 +85,32 @@ backup, which times out at ten minutes. A report that arrives after the lease is
 (`SERVER_COMMAND_NOT_RUNNING`), and the agent logs it. What ran on the host is unknown in that case:
 read its state before ordering the command again.
 
+## Kubernetes: direct key and its two guards
+
+A `k8s` machine names the `kubeconfig` file of its cluster next to its `namespace` (direct key): an
+absolute path on this host, owned by the agent's user, mode 0600. Only `kubectl` reads it; the agent
+never opens, prints or reports it, and a machine without the path is refused when the agent starts
+(the in-cluster kind is not built). The key reaches the whole namespace, so the agent refuses, by name
+and before any process starts (`src/k8s-guard.mjs`):
+
+- `AGENT_TARGET_NOT_ALLOWED`: a workload the machine (or the command's service) did not list.
+- `exec`, `delete_pod`: the pod is never named by the caller (`pod` is `AGENT_PARAM_UNKNOWN`). It is
+  resolved from the listed workload's own selector and kept only if that workload owns it (owner
+  reference); `index` picks among them by name. `AGENT_SELECTOR_EMPTY`, `AGENT_NO_OWNED_POD` otherwise.
+- `AGENT_OWNER_APPROVAL_REQUIRED`: any change to a statefulset (restart, set_env, set_command, deploy,
+  rollback, `scale`) and `delete` of a statefulset, deployment, service or configmap runs only on a
+  command core marked `approved`, never `immediate` or `auto`, whatever the environment's name.
+
+`exec`, `delete_pod`, `scale` and `delete` are not yet in core's action list
+(`packages/contracts/src/servers.ts`); core must add them before a master can order them.
+
+## A compose or plain docker host
+
+A `docker` machine shared by projects carries `"scope": { "composeProject": "<name>" }` or
+`{ "label": "forge.project=<slug>" }`. Every action checks the container's own labels first and refuses
+`AGENT_TARGET_OUT_OF_SCOPE`. On a scoped machine `deploy` pulls and brings up the container's compose
+service (files from the container's labels) and `exec` runs an argv in it.
+
 ## Logs and stopping
 
 The unit logs to the journal: `journalctl -u forge-infra-agent`. One line per refused claim or report,

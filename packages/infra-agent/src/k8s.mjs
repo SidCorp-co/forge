@@ -4,15 +4,17 @@
 
 import { backupDb } from './backup.mjs';
 import { childEnv } from './exec.mjs';
+import { ownedPodNames, podAt, requireOwnerApproval } from './k8s-guard.mjs';
 import { AgentRefusal, paramsOf, targetAllowed } from './params.mjs';
 import { tailChars } from './scrub.mjs';
 
 const W = { target: ['workload', true] };
 const ROLLOUT_WAIT = '--timeout=180s';
 
+// direct_key: the machine's kubeconfig is a file on this host (config.mjs holds its path next to the
+// namespace); kubectl reads it, nothing here opens it, prints it or sends it to core.
 function base(server) {
-  const args = [];
-  if (server.kubeconfig) args.push('--kubeconfig', server.kubeconfig);
+  const args = ['--kubeconfig', server.kubeconfig];
   if (server.context) args.push('--context', server.context);
   args.push('-n', server.namespace);
   return { file: 'kubectl', args, env: childEnv() };
@@ -33,6 +35,16 @@ const selectorOf = (w) =>
   Object.entries(w.spec?.selector?.matchLabels ?? {})
     .map(([k, v]) => `${k}=${v}`)
     .join(',');
+
+/** The pods the workload owns, resolved from its own selector, never from a name the caller gave. */
+async function podsOf(ctx, target) {
+  const w = await json(ctx, ['get', target], `get ${target}`);
+  const sel = selectorOf(w);
+  if (!sel) {
+    throw new AgentRefusal('AGENT_SELECTOR_EMPTY', `${target} has no matchLabels selector, so the pods it owns cannot be told from the namespace's others`);
+  }
+  return ownedPodNames(target, await json(ctx, ['get', 'pods', '-l', sel], `get pods of ${target}`));
+}
 
 /** The workload as the ledger reads it: replicas, image per container, and the pods' restart count (BC-12). */
 async function snapshot(ctx, target) {
@@ -118,6 +130,7 @@ export const k8sActions = {
   async restart(ctx) {
     const p = paramsOf('restart', ctx.params, W);
     targetAllowed(ctx.server, p.target);
+    requireOwnerApproval(ctx, 'patch', p.target);
     const { snapshot: before } = await snapshot(ctx, p.target);
     const r = await kubectl(ctx, ['rollout', 'restart', p.target]);
     return rolled(ctx, p.target, before, r.code === 0, `${p.target} restarted${r.code === 0 ? '' : `: ${r.stderr.trim()}`}`);
@@ -125,6 +138,7 @@ export const k8sActions = {
   async set_env(ctx) {
     const p = paramsOf('set_env', ctx.params, { ...W, env: ['env', true], container: ['name', false] });
     targetAllowed(ctx.server, p.target);
+    requireOwnerApproval(ctx, 'patch', p.target);
     const found = await snapshot(ctx, p.target);
     const container = containerOf(found, p.container, p.target);
     const r = await kubectl(ctx, [
@@ -136,6 +150,7 @@ export const k8sActions = {
   async set_command(ctx) {
     const p = paramsOf('set_command', ctx.params, { ...W, command: ['argv', true], container: ['name', false] });
     targetAllowed(ctx.server, p.target);
+    requireOwnerApproval(ctx, 'patch', p.target);
     const found = await snapshot(ctx, p.target);
     const container = containerOf(found, p.container, p.target);
     const index = found.containers.findIndex((c) => c.name === container);
@@ -148,6 +163,7 @@ export const k8sActions = {
   async deploy(ctx) {
     const p = paramsOf('deploy', ctx.params, { ...W, image: ['image', true], container: ['name', false] });
     targetAllowed(ctx.server, p.target);
+    requireOwnerApproval(ctx, 'patch', p.target);
     const found = await snapshot(ctx, p.target);
     const container = containerOf(found, p.container, p.target);
     const r = await kubectl(ctx, ['set', 'image', p.target, `${container}=${p.image}`]);
@@ -156,9 +172,43 @@ export const k8sActions = {
   async rollback(ctx) {
     const p = paramsOf('rollback', ctx.params, W);
     targetAllowed(ctx.server, p.target);
+    requireOwnerApproval(ctx, 'patch', p.target);
     const { snapshot: before } = await snapshot(ctx, p.target);
     const r = await kubectl(ctx, ['rollout', 'undo', p.target]);
     return rolled(ctx, p.target, before, r.code === 0, `${p.target} rolled back to the image kubernetes kept${r.code === 0 ? '' : `: ${r.stderr.trim()}`}`);
+  },
+  async scale(ctx) {
+    const p = paramsOf('scale', ctx.params, { ...W, replicas: ['replicas', true] });
+    targetAllowed(ctx.server, p.target);
+    requireOwnerApproval(ctx, 'scale', p.target);
+    if (p.target.startsWith('daemonset/')) throw new AgentRefusal('AGENT_PARAM_INVALID', `scale takes a deployment or statefulset, not ${p.target}`);
+    const { snapshot: before } = await snapshot(ctx, p.target);
+    const r = await kubectl(ctx, ['scale', p.target, `--replicas=${p.replicas}`]);
+    return rolled(ctx, p.target, before, r.code === 0, `${p.target} scaled to ${p.replicas}${r.code === 0 ? '' : `: ${r.stderr.trim()}`}`);
+  },
+  async delete(ctx) {
+    const p = paramsOf('delete', ctx.params, { target: ['k8sObject', true] });
+    targetAllowed(ctx.server, p.target);
+    requireOwnerApproval(ctx, 'delete', p.target);
+    const r = await kubectl(ctx, ['delete', p.target, '--wait=true', '--timeout=60s'], { timeoutMs: 90_000 });
+    if (r.code !== 0) return { ok: false, result: `kubectl delete ${p.target} exited ${r.code}: ${r.stderr.trim()}` };
+    return { ok: true, result: `${p.target} deleted` };
+  },
+  async exec(ctx) {
+    const p = paramsOf('exec', ctx.params, { ...W, command: ['argv', true], container: ['name', false], index: ['index', false] });
+    targetAllowed(ctx.server, p.target);
+    const pod = podAt(p.target, await podsOf(ctx, p.target), p.index ?? 0);
+    const r = await kubectl(ctx, ['exec', pod, ...(p.container ? ['-c', p.container] : []), '--', ...p.command], { timeoutMs: 120_000 });
+    const out = tailChars(`${r.stdout}${r.stderr}`.trim() || '(no output)', 3800);
+    return { ok: r.code === 0 && !r.timedOut, result: r.code === 0 ? out : `exec in ${pod} exited ${r.code}${r.timedOut ? ' (timed out)' : ''}: ${out}` };
+  },
+  async delete_pod(ctx) {
+    const p = paramsOf('delete_pod', ctx.params, { ...W, index: ['index', false] });
+    targetAllowed(ctx.server, p.target);
+    const pod = podAt(p.target, await podsOf(ctx, p.target), p.index ?? 0);
+    const { snapshot: before } = await snapshot(ctx, p.target);
+    const r = await kubectl(ctx, ['delete', 'pod', pod, '--wait=false']);
+    return rolled(ctx, p.target, before, r.code === 0, `pod ${pod} of ${p.target} deleted${r.code === 0 ? '' : `: ${r.stderr.trim()}`}`);
   },
   backup_db(ctx) {
     const b = base(ctx.server);

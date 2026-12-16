@@ -9,6 +9,7 @@ const PATTERNS = [
   [/\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, `Bearer ${FILTERED}`],
   [/\b(?:forge_(?:pat|share|mcp)_[A-Za-z0-9_]+|fsk_[A-Za-z0-9_-]{8,}|fw_(?:sess|stat)_[A-Za-z0-9_-]{8,})/g, FILTERED],
   [/\b(?:AKIA[0-9A-Z]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9_-]{20,})/g, FILTERED],
+  [/\b((?:client-key|client-certificate|certificate-authority)-data["']?\s*[=:]\s*)[A-Za-z0-9+/=]{8,}/g, `$1${FILTERED}`],
   [/(\b[a-z][a-z0-9+.-]*:\/\/[^\s:@/]+:)[^\s@/]+@/gi, `$1${FILTERED}@`],
   [
     /((?:secret|passw[a-z]*|token|credential|api[_-]?key|private[_-]?key|auth[a-z]*)[A-Za-z0-9_.-]*["']?\s*[=:]\s*)("[^"\n]*"|'[^'\n]*'|[^\s,;]+)/gi,

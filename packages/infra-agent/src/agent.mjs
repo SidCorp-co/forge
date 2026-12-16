@@ -66,7 +66,7 @@ export function createAgent(config, deps = {}) {
     const executor = EXECUTORS[server.kind];
     const action = executor?.[command.action];
     if (!executor || typeof action !== 'function') throw unsupported(server.kind, command.action);
-    const ctx = { server: scopeToService(server, command.service), env, params: command.params ?? {}, run, toFile, digest, fetch: fetchImpl, now };
+    const ctx = { server: scopeToService(server, command.service), mode: command.mode, env, params: command.params ?? {}, run, toFile, digest, fetch: fetchImpl, now };
     return action(ctx);
   }
 

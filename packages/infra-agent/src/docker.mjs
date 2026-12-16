@@ -42,7 +42,7 @@ const text = (r, what) => {
   return r.stdout.trim() || r.stderr.trim() || '(no output)';
 };
 
-export const dockerActions = {
+const dockerActionsRaw = {
   async status(ctx) {
     const p = paramsOf('status', ctx.params, T);
     const s = await inspect(ctx, targetAllowed(ctx.server, p.target));
@@ -102,13 +102,71 @@ export const dockerActions = {
   set_command: () => {
     throw unsupported('docker', 'set_command');
   },
-  deploy: () => {
-    throw unsupported('docker', 'deploy');
+  // pull and up of the compose service the container belongs to; only a machine scoped by compose
+  // project or label takes it, and the compose files come from the container's own labels.
+  async deploy(ctx) {
+    const p = paramsOf('deploy', ctx.params, T);
+    if (!ctx.server.scope) throw unsupported('docker', 'deploy');
+    targetAllowed(ctx.server, p.target);
+    const labels = await scopedLabels(ctx, p.target);
+    const project = labels['com.docker.compose.project'];
+    const service = labels['com.docker.compose.service'];
+    const dir = labels['com.docker.compose.project.working_dir'];
+    const files = (labels['com.docker.compose.project.config_files'] ?? '').split(',').filter(Boolean);
+    if (!project || !service || !dir) {
+      throw new AgentRefusal('AGENT_TARGET_NOT_COMPOSE', `${p.target} carries no compose labels, so there is no compose service to pull and bring up`);
+    }
+    const compose = ['compose', '-p', project, '--project-directory', dir, ...files.flatMap((f) => ['-f', f])];
+    const before = await inspect(ctx, p.target);
+    const pull = await docker(ctx, [...compose, 'pull', service], { timeoutMs: 300_000 });
+    if (pull.code !== 0) return { ok: false, before, result: `docker compose pull ${service} exited ${pull.code}: ${pull.stderr.trim()}` };
+    const up = await docker(ctx, [...compose, 'up', '-d', '--no-deps', service], { timeoutMs: 300_000 });
+    if (up.code !== 0) return { ok: false, before, result: `docker compose up ${service} exited ${up.code}: ${up.stderr.trim()}` };
+    const after = await inspect(ctx, p.target);
+    return { ok: after.running, before, after, result: `${service} of compose project ${project} pulled and brought up: image ${before.imageId} -> ${after.imageId}` };
+  },
+  async exec(ctx) {
+    const p = paramsOf('exec', ctx.params, { ...T, command: ['argv', true] });
+    targetAllowed(ctx.server, p.target);
+    const r = await docker(ctx, ['exec', p.target, ...p.command], { timeoutMs: 120_000 });
+    const out = tailChars(`${r.stdout}${r.stderr}`.trim() || '(no output)', 3800);
+    return { ok: r.code === 0 && !r.timedOut, result: r.code === 0 ? out : `exec in ${p.target} exited ${r.code}${r.timedOut ? ' (timed out)' : ''}: ${out}` };
   },
   rollback: () => {
     throw unsupported('docker', 'rollback');
   },
 };
+
+/**
+ * A plain docker or compose host shared by projects is scoped by its config: the container must carry
+ * the compose project the machine names, or the label forge.project=<slug>. Read from the container's
+ * own labels, never from the caller, before any action touches it.
+ */
+async function scopedLabels(ctx, target) {
+  const r = await docker(ctx, ['inspect', '--type', 'container', '--format', '{{json .Config.Labels}}', target]);
+  if (r.code !== 0) throw new AgentRefusal('AGENT_TARGET_UNREADABLE', `docker could not inspect ${target}: ${r.stderr.trim()}`);
+  const labels = JSON.parse(r.stdout.trim() || 'null') ?? {};
+  const { scope } = ctx.server;
+  const [key, want] = scope.label ? scope.label.split('=') : ['com.docker.compose.project', scope.composeProject];
+  if (labels[key] !== want) {
+    throw new AgentRefusal('AGENT_TARGET_OUT_OF_SCOPE', `${target} is not in ${scope.label ? `label ${scope.label}` : `compose project ${scope.composeProject}`} on ${ctx.server.name}; this machine is shared and the agent acts only inside that scope`);
+  }
+  return labels;
+}
+
+export const dockerActions = Object.fromEntries(
+  Object.entries(dockerActionsRaw).map(([name, fn]) => [
+    name,
+    async (ctx) => {
+      if (ctx.server.scope) {
+        const { target } = paramsOf(name, { target: ctx.params.target }, T);
+        targetAllowed(ctx.server, target);
+        await scopedLabels(ctx, target);
+      }
+      return fn(ctx);
+    },
+  ]),
+);
 
 function targetOf(ctx) {
   return paramsOf('backup_db', ctx.params, { target: ['name', true], db: ['name', true], user: ['name', false] })
