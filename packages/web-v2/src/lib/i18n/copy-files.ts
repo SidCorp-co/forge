@@ -42,6 +42,7 @@ import projectsCopy from "./copy/projects.json";
 import releasesCopy from "./copy/releases.json";
 import requirementsCopy from "./copy/requirements.json";
 import runnersCopy from "./copy/runners.json";
+import serversCopy from "./copy/servers.json";
 import sessionCopy from "./copy/session.json";
 import sessionsCopy from "./copy/sessions.json";
 import settingsCopy from "./copy/settings.json";
@@ -104,6 +105,7 @@ export const COPY_FILES = {
   "lib/i18n/copy/releases.json": releasesCopy,
   "lib/i18n/copy/requirements.json": requirementsCopy,
   "lib/i18n/copy/runners.json": runnersCopy,
+  "lib/i18n/copy/servers.json": serversCopy,
   "lib/i18n/copy/session.json": sessionCopy,
   "lib/i18n/copy/sessions.json": sessionsCopy,
   "lib/i18n/copy/settings.json": settingsCopy,

@@ -1694,6 +1694,9 @@
     "cases": {
       "serves": ["REQ-110"]
     },
+    "servers": {
+      "serves": ["REQ-126"]
+    },
     "sessions": {
       "serves": ["REQ-15"]
     },

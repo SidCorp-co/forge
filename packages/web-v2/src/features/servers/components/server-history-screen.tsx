@@ -1,0 +1,120 @@
+// A server's page (REQ-126 BC-15; ui-copy-rule): it opens on a few figures and the newest events, one
+// line each (what, who, when, how it ended); who approved it, the result, what changed and the rest open
+// in a drawer. Commands and scoped credentials are one list, newest first, nothing inlined.
+
+import { useState } from "react";
+import { Button, EmptyState, ExpandRow, ExpandRows, PageTitle, Property, PropertyList, StatCell, StatRow, ToneBadge } from "@/design";
+import { QueryBoundary } from "@/lib/api/query-boundary";
+import { useCopy } from "@/lib/i18n/interface-language";
+import type { Copy, ProductCopyKey } from "@/lib/i18n/product-copy";
+import { Link } from "@/lib/navigation/router";
+import { useServerCommands, useServerGrants } from "../hooks";
+import { figuresOf, type HistoryRow, historyOf, RECENT_ROWS } from "../history";
+
+const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+/** The figure's short form: no year, so a cell never wraps. */
+const shortWhen = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const words = (t: Copy, family: "state" | "what", value: string) => t(`servers.${family}.${value}` as ProductCopyKey);
+const json = (o: Record<string, unknown>) => JSON.stringify(o, null, 2);
+
+function Detail({ row }: { row: HistoryRow }) {
+  const t = useCopy();
+  return (
+    <PropertyList testId="server-event-detail">
+      <Property label={t("servers.detail.who")}>{row.who || t("servers.unknown")}</Property>
+      <Property label={t("servers.detail.when")}>{when(row.at)}</Property>
+      {row.service ? <Property label={t("servers.detail.service")}>{row.service}</Property> : null}
+      {row.approver ? <Property label={t("servers.detail.approver")}>{row.approver}</Property> : null}
+      {row.expiresAt ? <Property label={t("servers.detail.expires")}>{when(row.expiresAt)}</Property> : null}
+      {row.result ? <Property label={t("servers.detail.result")}><span className="min-w-0 break-all">{row.result}</span></Property> : null}
+      {row.note ? <Property label={t("servers.detail.note")}><span className="min-w-0 break-words">{row.note}</span></Property> : null}
+      {row.before ? (
+        <Property label={t("servers.detail.before")}>
+          <pre className="min-w-0 max-w-full whitespace-pre-wrap break-all font-mono text-12">{json(row.before)}</pre>
+        </Property>
+      ) : null}
+      {row.after ? (
+        <Property label={t("servers.detail.after")}>
+          <pre className="min-w-0 max-w-full whitespace-pre-wrap break-all font-mono text-12">{json(row.after)}</pre>
+        </Property>
+      ) : null}
+    </PropertyList>
+  );
+}
+
+function Line({ row }: { row: HistoryRow }) {
+  const t = useCopy();
+  const head = (
+    <>
+      <span className="min-w-0 truncate text-14 font-medium">
+        {words(t, "what", row.what)}
+        {row.service ? <span className="text-muted"> · {row.service}</span> : null}
+      </span>
+      <span className="min-w-0 flex-1 truncate text-12 text-subtle">
+        {row.who || t("servers.unknown")}
+        {row.agency === "agent" ? ` · ${t("servers.agent")}` : ""} · {when(row.at)}
+      </span>
+    </>
+  );
+  return (
+    <ExpandRow id={row.key} head={head} trail={<ToneBadge tone={row.tone} label={words(t, "state", row.state)} title={row.state} />} testId="server-event">
+      <Detail row={row} />
+    </ExpandRow>
+  );
+}
+
+export function ServerHistoryScreen({ projectId, slug, server }: { projectId: string; slug: string; server: string }) {
+  const t = useCopy();
+  const [all, setAll] = useState(false);
+  const commands = useServerCommands(projectId, server);
+  const grants = useServerGrants(projectId);
+  const query = { isLoading: commands.isLoading || grants.isLoading, isError: commands.isError || grants.isError, error: commands.error ?? grants.error, data: commands.data && grants.data ? { commands: commands.data.commands, grants: grants.data.grants } : undefined, refetch: () => Promise.all([commands.refetch(), grants.refetch()]) };
+  return (
+    <div className="grid min-h-full content-start bg-app" data-testid="server-history">
+      <PageTitle>{server}</PageTitle>
+      <div className="px-5 pb-1 text-13 max-md:px-3">
+        <Link href={`/projects/${slug}/servers`} className="text-link">
+          {t("servers.back")}
+        </Link>
+      </div>
+      <QueryBoundary query={query} loadingLabel={t("servers.loading")} height="40vh">
+        {(d) => {
+          const rows = historyOf(server, d.commands, d.grants);
+          const f = figuresOf(rows);
+          const shown = all ? rows : rows.slice(0, RECENT_ROWS);
+          return (
+            <>
+              <StatRow cells={5}>
+                <StatCell label={t("servers.stat.total")} value={f.total} />
+                <StatCell label={t("servers.stat.waiting")} value={f.waiting} tone={f.waiting ? "you" : undefined} />
+                <StatCell label={t("servers.stat.failed")} value={f.failed} tone={f.failed ? "err" : undefined} />
+                <StatCell label={t("servers.stat.open")} value={f.open} />
+                <StatCell label={t("servers.stat.last")} value={f.last ? <span className="whitespace-nowrap text-16">{shortWhen(f.last)}</span> : "-"} />
+              </StatRow>
+              {rows.length === 0 ? (
+                <div className="px-5 py-10">
+                  <EmptyState message={t("servers.history.empty")} />
+                </div>
+              ) : (
+                <>
+                  <ExpandRows label={t("servers.history")} testId="server-events">
+                    {shown.map((r) => (
+                      <Line key={r.key} row={r} />
+                    ))}
+                  </ExpandRows>
+                  {rows.length > shown.length ? (
+                    <div className="px-5 py-3">
+                      <Button variant="ghost" onClick={() => setAll(true)}>
+                        {t("servers.history.more", { n: rows.length })}
+                      </Button>
+                    </div>
+                  ) : null}
+                </>
+              )}
+            </>
+          );
+        }}
+      </QueryBoundary>
+    </div>
+  );
+}

@@ -80,6 +80,8 @@ const PROJECT_MENU: ProjEntry[] = [
       { key: "proj-agents", label: en("nav.proj-agents"), icon: "agent", sub: "/agents" },
       // the screens agents test UI in, live, and a box to test by hand (ISS-1276)
       { key: "proj-boxes", label: en("nav.proj-boxes"), icon: "monitor", sub: "/boxes" },
+      // the machines a project's agents work on, and what was done on each (REQ-126 BC-15)
+      { key: "proj-servers", label: en("nav.proj-servers"), icon: "server", sub: "/servers" },
       // the conversations a master, the room agent and the owner hold inside Forge (ISS-1536)
       { key: "proj-cases", label: en("nav.proj-cases"), icon: "chat", sub: "/cases" },
       { key: "proj-contracts", label: en("nav.proj-contracts"), icon: "link", sub: "/contracts" },
