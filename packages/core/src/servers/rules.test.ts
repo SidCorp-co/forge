@@ -1,0 +1,36 @@
+import { serverActionsOf } from '@forge/contracts/servers';
+import { describe, expect, it } from 'vitest';
+import { otherProjectRefusal, undeclaredRefusal } from './rules.js';
+
+describe('a command addresses only its own project’s declared machines', () => {
+  it('refuses a project that declared none, naming the rule (BC-2)', () => {
+    expect(undeclaredRefusal('catalog', 0)?.code).toBe('SERVER_PROJECT_UNDECLARED');
+    expect(undeclaredRefusal('catalog', 1)).toBeNull();
+  });
+
+  it('refuses another project’s machine naming the machine and both projects (BC-3)', () => {
+    const owner = { name: 'hub-api', projectId: 'p-hub', projectSlug: 'hub' };
+    const refusal = otherProjectRefusal(owner, 'p-cat', 'catalog');
+    expect(refusal?.code).toBe('SERVER_OF_OTHER_PROJECT');
+    expect(refusal?.detail).toContain('hub-api');
+    expect(refusal?.detail).toContain('hub');
+    expect(refusal?.detail).toContain('catalog');
+    expect(otherProjectRefusal(owner, 'p-hub', 'hub')).toBeNull();
+  });
+});
+
+describe('what a machine allows', () => {
+  it('reads at once everywhere; a write waits for approval on prod only', () => {
+    const dev = serverActionsOf('k8s', 'dev');
+    const prod = serverActionsOf('k8s', 'prod');
+    expect(dev.filter((a) => !a.writes).every((a) => !a.needsApproval)).toBe(true);
+    expect(prod.filter((a) => !a.writes).every((a) => !a.needsApproval)).toBe(true);
+    expect(dev.filter((a) => a.writes).every((a) => !a.needsApproval)).toBe(true);
+    expect(prod.filter((a) => a.writes).every((a) => a.needsApproval)).toBe(true);
+    expect(prod.some((a) => a.action === 'set_command')).toBe(true);
+  });
+
+  it('offers a plain host no workload edit', () => {
+    expect(serverActionsOf('host', 'dev').some((a) => a.action === 'set_command')).toBe(false);
+  });
+});

@@ -131,6 +131,7 @@ import type { RequestIdVars } from './middleware/request-id.js';
 import { requirePat } from './middleware/require-pat.js';
 import { mockupRoutes } from './mockups/routes.js';
 import { monitoringDoorRoutes, projectMonitoringRoutes } from './monitoring/index.js';
+import { projectServerRoutes } from './servers/routes.js';
 import {
   BODY_PREVIEW_NEEDS_NO_PERMISSION,
   CONTRACT_IS_PUBLIC,
@@ -335,6 +336,7 @@ function mountProjectDocumentRoutes(app: Hono<{ Variables: RequestIdVars }>): vo
   app.route('/api/projects', entityCommentRoutes);
   app.route('/api/projects', automationRoutes);
   app.route('/api/projects', projectMonitoringRoutes);
+  app.route('/api/projects', projectServerRoutes);
 }
 
 /** Ecosystems, their channels, contracts and memberships. */

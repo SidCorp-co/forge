@@ -4621,6 +4621,13 @@
       "when": 1845504000000,
       "tag": "0724_a_room_keeps_dated_decisions_and_waits_beside_its_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 725,
+      "version": "7",
+      "when": 1845590400000,
+      "tag": "0725_a_servers_catalogue_holds_each_machine_of_a_project",
+      "breakpoints": true
     }
   ]
 }

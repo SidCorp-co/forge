@@ -55,6 +55,7 @@ import { EXECUTION_REFUSAL_STATUSES } from "./report-executions.js";
 import { REPORT_REFUSAL_STATUSES } from "./report-queries.js";
 import { RECORDING_REFUSAL_STATUSES } from "./reproduce.js";
 import { REQUIREMENT_REFUSAL_STATUSES } from "./requirements.js";
+import { SERVER_REFUSAL_STATUSES } from "./servers.js";
 import { SHARE_REFUSAL_STATUSES } from "./shares.js";
 import { STATE_MACHINE_REFUSAL_STATUSES } from "./state-machine.js";
 import { STATUS_REPORT_REFUSAL_STATUSES } from "./status-reports.js";
@@ -126,6 +127,7 @@ const DECLARED: ReadonlyArray<
 	EXECUTION_REFUSAL_STATUSES,
 	REPORT_REFUSAL_STATUSES,
 	REQUIREMENT_REFUSAL_STATUSES,
+	SERVER_REFUSAL_STATUSES,
 	SHARE_REFUSAL_STATUSES,
 	STATE_MACHINE_REFUSAL_STATUSES,
 	STEWARD_REFUSAL_STATUSES,

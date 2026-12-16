@@ -336,6 +336,10 @@
   "REQ-110": {
    "title": "A master works a case with the room agent, the owner and outside clients in one conversation",
    "status": "draft"
+  },
+  "REQ-126": {
+   "title": "Server và hạ tầng do Forge quản lý, thay forge-ops: danh mục, Grafana, quyền cho master và bot, lịch sử đầy đủ",
+   "status": "in_delivery"
   }
  },
  "workflows": {

@@ -1,0 +1,92 @@
+// The REST door of a project's server catalogue (ISS-1847, REQ-126): a master or a person reads the
+// machines and what each allows, an admin declares, changes and removes them, and a command's target
+// is resolved against the project's own declared machines. Each route validates, calls one function,
+// and answers.
+
+import {
+  SERVER_CREATE_SHAPE,
+  SERVER_RESOLVE_SHAPE,
+  SERVER_UPDATE_SHAPE,
+  serverCreateRequestSchema,
+  serverResolveRequestSchema,
+  serverUpdateRequestSchema,
+} from '@forge/contracts/servers';
+import { Hono } from 'hono';
+import { z } from 'zod';
+import { refused } from '../lib/refusal.js';
+import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/auth.js';
+import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
+import { requiresOnParam } from '../permissions/index.js';
+import { serversOfProject } from './read.js';
+import { changeServer, declareServer, removeServer, resolveServer } from './service.js';
+
+export const projectServerRoutes = new Hono<{ Variables: AuthVars }>();
+
+for (const path of ['/:id/servers', '/:id/servers/*']) {
+  projectServerRoutes.use(path, requireAuth(), assertEmailVerified());
+}
+
+const projectParam = zValidator(
+  'param',
+  z.object({ id: z.uuid() }),
+  invalid('invalid path: /api/projects/<project uuid>/servers'),
+);
+const serverParam = zValidator(
+  'param',
+  z.object({ id: z.uuid(), server: z.string().trim().min(1).max(200) }),
+  invalid('invalid path: /api/projects/<project uuid>/servers/<server name>'),
+);
+
+projectServerRoutes.get(
+  '/:id/servers',
+  projectParam,
+  requiresOnParam('project.read', 'id'),
+  noQuery,
+  async (c) => c.json({ servers: await serversOfProject(c.req.valid('param').id) }),
+);
+
+projectServerRoutes.post(
+  '/:id/servers',
+  projectParam,
+  requiresOnParam('project.admin', 'id'),
+  strictBody(serverCreateRequestSchema, SERVER_CREATE_SHAPE),
+  async (c) => {
+    const out = await declareServer(c.req.valid('param').id, c.req.valid('json'));
+    return out.ok ? c.json(out, 201) : refused(c, out.refusals, 'SERVER_REFUSED');
+  },
+);
+
+projectServerRoutes.post(
+  '/:id/servers/resolve',
+  projectParam,
+  requiresOnParam('project.write', 'id'),
+  strictBody(serverResolveRequestSchema, SERVER_RESOLVE_SHAPE),
+  async (c) => {
+    const out = await resolveServer(c.req.valid('param').id, c.req.valid('json').server);
+    return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
+  },
+);
+
+projectServerRoutes.patch(
+  '/:id/servers/:server',
+  serverParam,
+  requiresOnParam('project.admin', 'id'),
+  strictBody(serverUpdateRequestSchema, SERVER_UPDATE_SHAPE),
+  async (c) => {
+    const { id, server } = c.req.valid('param');
+    const out = await changeServer(id, server, c.req.valid('json'));
+    return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
+  },
+);
+
+projectServerRoutes.delete(
+  '/:id/servers/:server',
+  serverParam,
+  requiresOnParam('project.admin', 'id'),
+  noQuery,
+  async (c) => {
+    const { id, server } = c.req.valid('param');
+    const out = await removeServer(id, server);
+    return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
+  },
+);
