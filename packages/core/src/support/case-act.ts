@@ -27,10 +27,12 @@ import { linkedThreadsOf } from './case-threads.js';
 import { namedProject, peerProjectsOf, peerReadRoomRefusal, readableProject } from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
 import { refusalsOf } from './ops-writes.js';
-import { knownThread, no, threadUnknown } from './outcome.js';
-import { owedBy, ownersCitedMessage } from './question-task.js';
+import { no, threadUnknown } from './outcome.js';
+import { owedBy, ownersCitedMessage, questionUnknown } from './question-task.js';
 import { asRoomAgent } from './reference-acts.js';
+import { isQuestionThread } from './rules.js';
 import { insertAction, type RoomRow } from './store.js';
+import { actingThread } from './thread.js';
 
 export type CaseActInput =
   | ({ action: 'case_say' } & SupportCaseSayRequest)
@@ -73,6 +75,19 @@ export async function caseAct(room: RoomRow, input: CaseActInput): Promise<OpsOu
   );
 }
 
+/**
+ * The conversation of a thread a case_say may name (ISS-1844): one a member wrote in, or a notice
+ * thread Forge opened to hand the agent a task, a `question-<id>-<round>` thread above all, whose own
+ * text tells the agent to answer there (`thread.ts:actingThread`, the same reading `ask_owner` and
+ * `silent` take). Any other is refused by name: a question thread this group was not handed as
+ * `SUPPORT_QUESTION_UNKNOWN`, the rest as `SUPPORT_THREAD_UNKNOWN`.
+ */
+async function threadOfSay(room: RoomRow, thread: string): Promise<OpsOutcome<string>> {
+  const conversationId = await actingThread(room, thread);
+  if (conversationId) return { ok: true, value: conversationId };
+  return isQuestionThread(thread) ? questionUnknown(thread) : threadUnknown(thread);
+}
+
 async function say(
   room: RoomRow,
   actor: CaseActor,
@@ -99,8 +114,10 @@ async function say(
     } = input;
     // a thread named with an existing case LINKS it (the hand-on below): one the room does not hold is
     // refused by name, never linked in silence (ISS-1717)
-    if (input.thread && !(await knownThread(room, input.thread)))
-      return threadUnknown(input.thread);
+    if (input.thread) {
+      const held = await threadOfSay(room, input.thread);
+      if (!held.ok) return held;
+    }
     const toMaster = await masterWaitFor(actor, caseId, message);
     const ownerWord = await ownersWordIn(room, projectId, caseId, input.thread, ownerMessage);
     return answer(
@@ -123,7 +140,8 @@ async function say(
       'a case opened from a room carries the thread the need arose in, so the master’s answer comes back to it: case_say { title, body, thread, waitOn? }',
     );
   }
-  if (!(await knownThread(room, input.thread))) return threadUnknown(input.thread);
+  const held = await threadOfSay(room, input.thread);
+  if (!held.ok) return held;
   if (input.resolve) {
     return no(
       'SUPPORT_REFUSED',
@@ -309,8 +327,9 @@ async function recordHandOn(
   out: OpsOutcome<unknown>,
 ): Promise<OpsOutcome<unknown>> {
   if (!out.ok || !input.thread) return out;
-  const conversationId = await knownThread(room, input.thread);
-  if (!conversationId) return out;
+  const held = await threadOfSay(room, input.thread);
+  if (!held.ok) return out;
+  const conversationId = held.value;
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,

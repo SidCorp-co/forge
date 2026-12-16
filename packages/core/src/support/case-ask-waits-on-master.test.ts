@@ -34,10 +34,15 @@ vi.mock('./reference-acts.js', () => ({
 }));
 vi.mock('./ops-writes.js', () => ({ refusalsOf: async (run: () => unknown) => run() }));
 vi.mock('./outcome.js', () => ({
-  knownThread: async () => true,
   threadUnknown: () => ({ ok: false, refusals: [] }),
   no: () => ({ ok: false, refusals: [] }),
 }));
+vi.mock('./question-task.js', () => ({
+  owedBy: async () => null,
+  ownersCitedMessage: async () => ({ ok: false, refusals: [] }),
+  questionUnknown: () => ({ ok: false, refusals: [] }),
+}));
+vi.mock('./thread.js', () => ({ actingThread: async () => 'conv-1' }));
 vi.mock('./store.js', () => ({ insertAction: async () => undefined }));
 
 import { caseAct } from './case-act.js';
