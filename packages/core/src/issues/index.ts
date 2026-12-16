@@ -209,6 +209,7 @@ export {
   statusChangesSince,
 } from './memory-reads.js';
 export { checkedLandingOf } from './merge-check.js';
+export { lastPassingCheckAt } from './merge-check-coverage.js';
 export { draftMergeHolds } from './merge-holds.js';
 export { mergeIdentityOf, recordRefusedStamp } from './merge-identity.js';
 export { mergeMarkKindOf } from './merge-mark-kind.js';
@@ -264,6 +265,7 @@ export {
 export { mintCommentQuestion } from './record-events/question-record.js';
 export type { RecordEvent } from './record-events/store.js';
 export {
+  listRecordEvents,
   mirroredEventsFor,
   recordOfEvent,
   writeCoreRecord,

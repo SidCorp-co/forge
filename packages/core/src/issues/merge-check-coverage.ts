@@ -18,6 +18,22 @@ export function passingHeads(
   });
 }
 
+/**
+ * When the latest passing merge check among an issue's core-written records was recorded, or null
+ * where none passed. A failed check never counts: only `result=pass` is a delivered slice.
+ */
+export function lastPassingCheckAt(
+  records: readonly { createdAt: Date; fields: readonly { key: string; value: string }[] }[],
+): Date | null {
+  let latest: Date | null = null;
+  for (const r of records) {
+    const field = (key: string) => r.fields.find((f) => f.key === key)?.value;
+    if (field('check') !== MERGE_CHECK_RECORD || field('result') !== 'pass') continue;
+    if (!latest || r.createdAt > latest) latest = r.createdAt;
+  }
+  return latest;
+}
+
 /** A passing merge check's range: its base, its head, and the commits it covered (head included). */
 export interface PassingRange {
   base: string;

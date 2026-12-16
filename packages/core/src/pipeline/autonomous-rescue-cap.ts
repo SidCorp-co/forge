@@ -3,7 +3,13 @@ import { TERMINAL_AGENT_SESSION_STATUSES } from '@forge/contracts/session-machin
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import type { IssueStatus } from '../db/schema.js';
-import { applyStatusTransition, RESCUE_CAP_REASON_LEAD } from '../issues/index.js';
+import { sqlTimestamp } from '../db/sql-timestamp.js';
+import {
+  applyStatusTransition,
+  lastPassingCheckAt,
+  listRecordEvents,
+  RESCUE_CAP_REASON_LEAD,
+} from '../issues/index.js';
 import { traceStep } from '../lib/error-tracking.js';
 import { logger } from '../lib/logger.js';
 import { postCapReachedComment } from './autonomous-rescue-comment.js';
@@ -37,8 +43,15 @@ const movedOnList = sql.join(
   sql`, `,
 );
 
-/** Run sessions over this issue that ended since it last moved on (issue-lifecycle `needs_info`). */
+/**
+ * Run sessions over this issue that ended since it last moved on (issue-lifecycle `needs_info`): a
+ * status move into `MOVED_ON_STATUSES`, or the issue's latest passing merge check, whichever is
+ * later (ISS-1854: a slice lands under a passing check and the status stays). A failed check, or a
+ * passing one on another issue, clears nothing.
+ */
 async function countSpentRunSessions(projectId: string, issueId: string): Promise<number> {
+  const checks = await listRecordEvents(issueId, { kinds: ['verification'], kernelOnly: true });
+  const checkedAt = lastPassingCheckAt(checks);
   const rows = (await db.execute(sql`
     SELECT count(*)::int AS n
       FROM issues i
@@ -54,6 +67,7 @@ async function countSpentRunSessions(projectId: string, issueId: string): Promis
               WHERE k.entity = 'issue' AND k.entity_id = i.id
                 AND k.to_status IN (${movedOnList})
            ), '-infinity'::timestamptz)
+       AND s.created_at > ${sqlTimestamp(checkedAt ?? new Date(0))}
   `)) as unknown as Array<{ n: number }>;
   return rows[0]?.n ?? 0;
 }
