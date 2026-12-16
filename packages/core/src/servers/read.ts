@@ -52,7 +52,6 @@ export function serverView(row: Row, services: ServerServiceView[] = []): Server
       ? { id: row.holderId, name: row.holderName ?? row.holderEmail ?? row.holderId }
       : null,
     actions: serverActionsOf(row.kind, row.environment),
-    metrics: null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

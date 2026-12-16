@@ -58,6 +58,7 @@ import {
   reportCommand,
 } from './commands.js';
 import { grantAuto, grantsOfProject, revokeAuto } from './grants.js';
+import { metricsOfServer } from './metrics.js';
 import { serversOfProject } from './read.js';
 import {
   addService,
@@ -91,6 +92,18 @@ projectServerRoutes.get(
   requiresOnParam('servers.read', 'id'),
   noQuery,
   async (c) => c.json({ servers: await serversOfProject(c.req.valid('param').id) }),
+);
+
+projectServerRoutes.get(
+  '/:id/servers/:server/metrics',
+  serverParam,
+  requiresOnParam('servers.read', 'id'),
+  noQuery,
+  async (c) => {
+    const { id, server } = c.req.valid('param');
+    const out = await metricsOfServer(id, server);
+    return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
+  },
 );
 
 projectServerRoutes.post(

@@ -124,6 +124,23 @@ export async function heldAlerts(conn: MonitoringConnection): Promise<PromAlert[
   return body ? (body.data?.alerts ?? []) : null;
 }
 
+/** One number of an instant query, or null where it could not be read or answered no series. */
+export async function instantValue(
+  conn: MonitoringConnection,
+  promql: string,
+): Promise<number | null> {
+  const r = await call(
+    `${base(conn.config.prometheusUrl)}/api/v1/query?query=${encodeURIComponent(promql)}`,
+    {
+      headers: headersOf(conn),
+    },
+  );
+  if (!ok(r.status)) return null;
+  const body = jsonOf<{ data?: { result?: { value?: [number, string] }[] } }>(r.text);
+  const n = Number(body?.data?.result?.[0]?.value?.[1]);
+  return Number.isFinite(n) ? n : null;
+}
+
 /** A body read as JSON, or null where an ok status carried none (a proxy's page, say). */
 function jsonOf<T>(text: string): T | null {
   try {

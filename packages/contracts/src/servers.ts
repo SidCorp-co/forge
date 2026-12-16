@@ -227,11 +227,18 @@ export type ServerView = {
 	holder: { id: string; name: string } | null;
 	/** What a master may run on it, and which of that waits for an approval. */
 	actions: ServerActionEntry[];
-	/** Grafana readings; null until the project's monitoring connection reports them. */
-	metrics: null;
 	createdAt: string;
 	updatedAt: string;
 };
+
+/** A machine's few figures as percent used, read from the responsible project's monitoring connection; a figure is null where the server has no series for it. */
+export type ServerMetrics = {
+	cpu: number | null;
+	memory: number | null;
+	disk: number | null;
+};
+/** `metrics` is null where the responsible project binds no monitoring connection. */
+export type ServerMetricsResponse = { metrics: ServerMetrics | null };
 
 export type ServerListResponse = { servers: ServerView[] };
 export type ServerResolveResponse = {

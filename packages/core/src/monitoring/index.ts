@@ -7,4 +7,5 @@ export {
 } from './connection-admin.js';
 export { MONITORING_PROVIDER } from './connections.js';
 export { projectMonitoringRoutes } from './project-routes.js';
+export { machineReadings } from './readings.js';
 export { monitoringDoorRoutes } from './routes.js';

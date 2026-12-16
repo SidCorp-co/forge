@@ -1,3 +1,5 @@
+// @direct-test-of packages/web-v2/src/features/servers/api.ts
+// @direct-test-of packages/web-v2/src/features/servers/hooks.ts
 // A server's page (REQ-126 BC-15): the figures and the newest events, one line each; who approved it, the
 // result and what changed open in a drawer, never on the line.
 
@@ -54,10 +56,11 @@ const grant = {
   createdAt: "2026-12-01T11:00:00.000Z",
 };
 
-function core(commands: unknown[], grants: unknown[]) {
+function core(commands: unknown[], grants: unknown[], metrics: unknown = null) {
   return fakeCore((c) => {
     if (c.path.startsWith(`/projects/${P}/servers/commands`)) return { body: { commands } };
     if (c.path === `/projects/${P}/servers/access-grants`) return { body: { grants } };
+    if (c.path === `/projects/${P}/servers/hub/metrics`) return { body: { metrics } };
     return undefined;
   });
 }
@@ -95,5 +98,18 @@ describe("the server history page (BC-15)", () => {
     core([], []);
     renderWithQuery(<ServerHistoryScreen projectId={P} slug="forge" server="hub" />);
     expect(await screen.findByText("No history")).toBeTruthy();
+  });
+
+  it("shows the machine's figures where monitoring is bound, a dash for a series the server lacks, and none where it is not", async () => {
+    core([], [], { cpu: 12, memory: 64, disk: null });
+    const { unmount } = renderWithQuery(<ServerHistoryScreen projectId={P} slug="forge" server="hub" />);
+    expect(await screen.findByText("12%")).toBeTruthy();
+    expect(screen.getByText("64%")).toBeTruthy();
+    expect(screen.getByText("Disk")).toBeTruthy();
+    unmount();
+    core([], [], null);
+    renderWithQuery(<ServerHistoryScreen projectId={P} slug="forge" server="hub" />);
+    await screen.findByText("No history");
+    expect(screen.queryByText("CPU")).toBeNull();
   });
 });

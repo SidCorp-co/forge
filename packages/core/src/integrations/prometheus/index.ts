@@ -6,6 +6,7 @@ export {
 export {
   forwardRemoteWrite,
   heldAlerts,
+  instantValue,
   loadedRuleGroups,
   type MonitoringConnection,
   type PromAlert,

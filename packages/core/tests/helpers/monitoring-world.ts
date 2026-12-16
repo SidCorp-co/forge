@@ -72,6 +72,8 @@ export interface Backend {
   deleted: string[];
   /** Remote writes forwarded, as sent. */
   writes: Buffer[];
+  /** The PromQL of each instant query asked. */
+  queries: string[];
   /** While set, the ruler refuses every push 400. */
   refusePush: boolean;
   close(): Promise<void>;
@@ -84,6 +86,7 @@ export async function startBackend(): Promise<Backend> {
     pushed: [],
     deleted: [],
     writes: [],
+    queries: [],
     refusePush: false,
   };
   const server: Server = createServer((req, res) => {
@@ -136,6 +139,15 @@ export async function startBackend(): Promise<Backend> {
         backend.writes.push(body);
         res.statusCode = 204;
         return res.end();
+      }
+      if (path === '/api/v1/query') {
+        const q = new URLSearchParams(String(req.url).split('?')[1] ?? '').get('query') ?? '';
+        backend.queries.push(q);
+        const value = q.includes('node_cpu') ? '12.4' : q.includes('MemAvailable') ? '63.6' : null;
+        return json(200, {
+          status: 'success',
+          data: { resultType: 'vector', result: value ? [{ metric: {}, value: [0, value] }] : [] },
+        });
       }
       if (path === '/-/ready' || path === '/-/healthy') return json(200, {});
       return json(404, { error: `no ${req.method} ${path}` });

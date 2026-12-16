@@ -8,12 +8,13 @@ import { QueryBoundary } from "@/lib/api/query-boundary";
 import { useCopy } from "@/lib/i18n/interface-language";
 import type { Copy, ProductCopyKey } from "@/lib/i18n/product-copy";
 import { Link } from "@/lib/navigation/router";
-import { useServerCommands, useServerGrants } from "../hooks";
+import { useServerCommands, useServerGrants, useServerMetrics } from "../hooks";
 import { figuresOf, type HistoryRow, historyOf, RECENT_ROWS } from "../history";
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 /** The figure's short form: no year, so a cell never wraps. */
 const shortWhen = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const percent = (n: number | null) => (n === null ? "-" : `${n}%`);
 const words = (t: Copy, family: "state" | "what", value: string) => t(`servers.${family}.${value}` as ProductCopyKey);
 const json = (o: Record<string, unknown>) => JSON.stringify(o, null, 2);
 
@@ -68,6 +69,7 @@ export function ServerHistoryScreen({ projectId, slug, server }: { projectId: st
   const [all, setAll] = useState(false);
   const commands = useServerCommands(projectId, server);
   const grants = useServerGrants(projectId);
+  const readings = useServerMetrics(projectId, server).data?.metrics ?? null;
   const query = { isLoading: commands.isLoading || grants.isLoading, isError: commands.isError || grants.isError, error: commands.error ?? grants.error, data: commands.data && grants.data ? { commands: commands.data.commands, grants: grants.data.grants } : undefined, refetch: () => Promise.all([commands.refetch(), grants.refetch()]) };
   return (
     <div className="grid min-h-full content-start bg-app" data-testid="server-history">
@@ -84,6 +86,13 @@ export function ServerHistoryScreen({ projectId, slug, server }: { projectId: st
           const shown = all ? rows : rows.slice(0, RECENT_ROWS);
           return (
             <>
+              {readings ? (
+                <StatRow cells={3}>
+                  <StatCell label={t("servers.metric.cpu")} value={percent(readings.cpu)} />
+                  <StatCell label={t("servers.metric.memory")} value={percent(readings.memory)} />
+                  <StatCell label={t("servers.metric.disk")} value={percent(readings.disk)} />
+                </StatRow>
+              ) : null}
               <StatRow cells={5}>
                 <StatCell label={t("servers.stat.total")} value={f.total} />
                 <StatCell label={t("servers.stat.waiting")} value={f.waiting} tone={f.waiting ? "you" : undefined} />
