@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1047] - 2026-12-16
+
+Room reply audit respects technical askers and what-changed follow-ups
+
+### Fixed
+
+- **The room reply audit no longer fails a technical asker's requested detail or a what-changed follow-up.** The rubric, audit card, room guide and follow-up judge now read who asked; a decision about what will be built is no screen claim.
+
 ## [0.4.0-dev.1046] - 2026-12-15
 
 Room agents keep a notebook of dated decisions and open waits

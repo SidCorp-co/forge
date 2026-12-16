@@ -1,1 +1,0 @@
-**The room reply audit no longer fails a technical asker's requested detail or a what-changed follow-up.** The rubric, audit card, room guide and follow-up judge now read who asked; a decision about what will be built is no screen claim.
