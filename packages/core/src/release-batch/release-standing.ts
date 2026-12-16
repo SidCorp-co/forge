@@ -45,9 +45,21 @@ export interface HeldStanding {
   at: string;
 }
 
+/**
+ * The owner's go to promote a landed release (ISS-1724): who gave it, the chat message it rests on,
+ * and each criterion the release carried when it was given, with its standing then. Recorded once.
+ */
+export interface PromotedStanding {
+  actor: string;
+  at: string;
+  cited: { message: string; thread: string; rid: string };
+  carried: { issue: string; n: number; standing: string; proven: boolean }[];
+}
+
 export interface ReleaseStandingRecord {
   settled: SettledStanding | null;
   hold: HeldStanding | null;
+  promoted: PromotedStanding | null;
 }
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 ? v : null);
@@ -83,7 +95,23 @@ export function readReleaseStanding(metadata: unknown): ReleaseStandingRecord {
           at: hAt,
         }
       : null;
-  return { settled, hold };
+  const pr = rec(raw?.promoted);
+  const cited = rec(pr?.cited);
+  const carried = Array.isArray(pr?.carried) ? pr.carried : null;
+  const promoted =
+    pr && str(pr.actor) && str(pr.at) && cited && str(cited.message) && carried
+      ? ({
+          actor: pr.actor,
+          at: pr.at,
+          cited: {
+            message: cited.message,
+            thread: str(cited.thread) ?? '',
+            rid: str(cited.rid) ?? '',
+          },
+          carried,
+        } as PromotedStanding)
+      : null;
+  return { settled, hold, promoted };
 }
 
 /**
@@ -297,4 +325,24 @@ async function listReleasesWithProduction(projectId: string) {
     releases: read.releases,
     production: read.production.ok && read.production.name !== null,
   };
+}
+
+/**
+ * Record the owner's go to promote a landed release, once (ISS-1724): beside the run, with the chat
+ * message it rests on and the criteria the release carried at that moment. The caller has read the
+ * release as landed; a second go that raced this one finds the first and writes nothing.
+ */
+export async function recordReleasePromotion(args: {
+  projectId: string;
+  version: string;
+  promoted: PromotedStanding;
+}): Promise<boolean> {
+  const [run] = await releaseRunsByVersion(args.projectId, args.version);
+  if (!run) return false;
+  const wrote = await writeRunMetadata(run.id, {
+    merge: { standing: { ...readReleaseStanding(run.metadata), promoted: args.promoted } },
+    touch: true,
+    when: sql`${pipelineRuns.metadata} #> '{standing,promoted}' IS NULL`,
+  });
+  return Boolean(wrote);
 }

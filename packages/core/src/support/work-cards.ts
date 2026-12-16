@@ -340,10 +340,10 @@ export const WORK_ACT_CARDS = {
           'issue.rule_production takes project.admin on their own account, a production-tier environment and an open issue, and is withdrawn on the issue’s page; never ask anyone to turn a key’s protection off. issue.rule takes the owner’s own message (else SUPPORT_FORGE_ACT_NOT_THE_OWNER); a production-tier environment is refused SUPPORT_RULING_ENVIRONMENT_IS_PRODUCTION',
       },
       {
-        when: 'a release’s production deploy waits on a confirm and the owner says go, in any words',
-        do: 'confirm it as his with support.owner_forge_act { act: release.confirmDeploy, item: the version }; the release run carries on',
+        when: 'a release’s production deploy waits on a confirm, or a release reads landed (support.releases) and waits to be promoted, and the owner says go, in any words, in any kind of room',
+        do: 'confirm the deploy as his with support.owner_forge_act { act: release.confirmDeploy, item: the version }; the release run carries on. Promote a landed release with { act: release.promote, item: the version } citing his own message; it then waits on the record of its deploy',
         watch:
-          'it takes project.admin on his own account (else PERMISSION_FORBIDDEN); a release with no deploy waiting is refused SUPPORT_CONFIRM_DEPLOY_NOT_WAITING',
+          'confirmDeploy takes project.admin (else PERMISSION_FORBIDDEN), and a release with no deploy waiting is refused SUPPORT_CONFIRM_DEPLOY_NOT_WAITING. promote takes releases.approve and his own message; a release not landed is refused SUPPORT_RELEASE_PROMOTE_NOT_LANDED saying its state, a settled one _SETTLED, a promoted one _ALREADY: say what the door answered',
       },
       {
         when: 'the owner rules a project removed or archived, in any words',

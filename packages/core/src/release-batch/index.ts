@@ -130,3 +130,8 @@ export { type CommitPlacement, commitPlacedOnLanding } from './verdict-commit-pl
 export { deploymentConfirms } from './verify.js';
 export { parseReleaseVersion } from './version.js';
 export { issueIdsOf } from './versions.js';
+export {
+  type PromotedStanding,
+  readReleaseStanding,
+  recordReleasePromotion,
+} from './release-standing.js';

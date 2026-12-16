@@ -42,6 +42,7 @@ import { setProjectConfigAsOwner } from './owner-config-act.js';
 import { confirmDeployAsOwner } from './owner-confirm-deploy-act.js';
 import { decisionForgeAct, isDecisionForgeAct } from './owner-decision-acts.js';
 import { isMembershipAct, membershipAct } from './owner-membership-act.js';
+import { promoteAsOwner } from './owner-promote-act.js';
 import { writeOwnerRule } from './owner-rule-act.js';
 import { recordIssueRuling, recordProductionRuling, rulingReasonOf } from './owner-ruling-act.js';
 import { insertAction, type RoomRow } from './store.js';
@@ -64,6 +65,8 @@ const doorSaid = (code: string, detail: string): OpsOutcome<never> => ({
 const NO_REASON = new Set<string>([
   // cited on the production gate it confirms, by message, thread and group
   'release.confirmDeploy',
+  // cited on the release's record, by message, thread and group (ISS-1724)
+  'release.promote',
   'project.archive',
   'requirement.propose',
   'workflow.propose',
@@ -92,8 +95,14 @@ async function ownerOfMessage(
   }
   // an operations room is the team's own: each writer acts as himself, his own Forge account's grants
   // deciding, as its other writes run (ISS-1299: the owner's word there had no door at all)
+  // a promotion is the owner's go: where the binding names him, only his message gives it, even there
+  const named = grantsOf(await supportConfigOf(room)).owner;
   const owner =
-    room.kind === 'operations' ? said.authorKey : grantsOf(await supportConfigOf(room)).owner;
+    room.kind === 'operations'
+      ? input.act === 'release.promote'
+        ? (named ?? said.authorKey)
+        : said.authorKey
+      : named;
   if (!owner) {
     return no(
       'SUPPORT_FORGE_ACT_NO_OWNER',
@@ -389,11 +398,13 @@ async function act(room: RoomRow, input: SupportForgeActRequest): Promise<OpsOut
                   ? recordIssueRuling(input, reason, at)
                   : input.act === 'release.confirmDeploy'
                     ? confirmDeployAsOwner(input, cited, at)
-                    : input.act === 'project.archive'
-                      ? archiveProjectAsOwner(input, { ...at, projectSlug: project.value.slug })
-                      : input.act === 'config.set'
-                        ? setProjectConfigAsOwner(input, at, reason)
-                        : writeDocument(input, at),
+                    : input.act === 'release.promote'
+                      ? promoteAsOwner(input, cited, at)
+                      : input.act === 'project.archive'
+                        ? archiveProjectAsOwner(input, { ...at, projectSlug: project.value.slug })
+                        : input.act === 'config.set'
+                          ? setProjectConfigAsOwner(input, at, reason)
+                          : writeDocument(input, at),
   );
   if (!made.ok) return made;
   return {

@@ -2411,6 +2411,12 @@ export const SUPPORT_REFUSAL_CODES = [
 	/** A production ruling on an issue that is closed or dropped, where no ruling holds (ISS-1431). */
 	"SUPPORT_RULING_ISSUE_CLOSED",
 	"SUPPORT_RULING_REASON_TOO_LONG",
+	/** A landed release's promotion from a room for a release that does not read landed, saying its state (ISS-1724). */
+	"SUPPORT_RELEASE_PROMOTE_NOT_LANDED",
+	/** A landed release's promotion for one a master settled as superseded or live, which production already serves (ISS-1724). */
+	"SUPPORT_RELEASE_PROMOTE_SETTLED",
+	/** A landed release already promoted on an owner's go: it is recorded once (ISS-1724). */
+	"SUPPORT_RELEASE_PROMOTE_ALREADY",
 	/** A production deploy's confirm from a room for a release whose run holds no deploy parked on a confirm (ISS-1441). */
 	"SUPPORT_CONFIRM_DEPLOY_NOT_WAITING",
 	/** A production deploy's confirm from a room whose parked binding no longer reaches the project's production (ISS-1441). */
@@ -2720,6 +2726,9 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_RULING_ENVIRONMENT_UNKNOWN: 400,
 	SUPPORT_RULING_ISSUE_CLOSED: 409,
 	SUPPORT_RULING_REASON_TOO_LONG: 400,
+	SUPPORT_RELEASE_PROMOTE_NOT_LANDED: 409,
+	SUPPORT_RELEASE_PROMOTE_SETTLED: 409,
+	SUPPORT_RELEASE_PROMOTE_ALREADY: 409,
 	SUPPORT_CONFIRM_DEPLOY_NOT_WAITING: 409,
 	SUPPORT_CONFIRM_DEPLOY_NOT_PRODUCTION: 409,
 	SUPPORT_ARCHIVE_RELEASE_IN_FLIGHT: 409,

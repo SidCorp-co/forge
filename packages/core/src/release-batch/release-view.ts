@@ -448,6 +448,10 @@ function landedTurn(f: TurnFacts): Turn {
       say('releases.rule.landedPromoted', { branch, number: f.promotedBy, route }),
     );
   }
+  // the owner's go is given (ISS-1724): production serves it once it is promoted and its deploy recorded
+  if (f.standing?.promoted) {
+    return recordTurn(f, say('releases.rule.landedPromotionGiven', { branch }));
+  }
   if (!f.required) return promotionTurn(f, branch);
   const untested = untestedTurn(f);
   if (untested) return untested;

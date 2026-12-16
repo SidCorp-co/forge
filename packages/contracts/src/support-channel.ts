@@ -372,6 +372,8 @@ export const SUPPORT_FORGE_ACTS = [
 	"release.cut",
 	"release.approve",
 	"release.return",
+	// a landed release promoted on his go: the owner's own message cited on the release's record, its carried criteria named (ISS-1724)
+	"release.promote",
 	// a release's production deploy parked on a confirm, confirmed as his press (ISS-1441)
 	"release.confirmDeploy",
 	// the owner's ruling to remove a project: archived, its groups and deploy binding unbound, its repository and site untouched (ISS-1449)

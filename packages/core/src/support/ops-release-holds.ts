@@ -13,7 +13,8 @@
 import type { ReleaseDetail, ReleaseProof } from '@forge/contracts/releases';
 import { ANY_ROOM_MEMBER } from '@forge/contracts/support-channel';
 import { rulingDecidersOf } from '../knowledge/index.js';
-import { readRelease } from '../release-batch/index.js';
+import { releaseRunsByVersion } from '../pipeline/index.js';
+import { readRelease, readReleaseStanding } from '../release-batch/index.js';
 import { APPROVE_RELEASE, heldStewardOf, releaseTakerOf } from '../steward/index.js';
 import { titleWords } from './room-read-words.js';
 import { NO_PERSON, roomPerson, roomSay, roomWaits } from './room-voice.js';
@@ -107,6 +108,14 @@ const RECORD_THE_GO =
   'record their plain go or no at once with support.release_decision citing their own message, then your next reply says what the door answered: what follows where it was decided, or that it is kept with nothing decided yet where it says so (an owner whose chat account is linked to no Forge account), never that it counted';
 
 /**
+ * What a room does with the owner's go said in chat on a landed release (ISS-1724, FB-1029): the one
+ * act every kind of room can call. A landed release has no approval pending, so the door that
+ * decides one does not take it, and a room that cannot call that door never was told to.
+ */
+const PROMOTE_THE_GO =
+  'record their plain go at once with support.owner_forge_act { thread, message, project, act: release.promote, item: the release’s whole version } citing their own message, then your next reply says what the door answered: that their go is recorded and the release goes to production once it is promoted and its deploy recorded, or the refusal in plain words, never that it is live or promoted before the door says so';
+
+/**
  * Who decides a release's go, by name, as people: the accounts that may give it and the members the
  * project's rulings declare by chat identity for it, whom no account is needed for (ISS-1489).
  */
@@ -140,7 +149,7 @@ function waitsOnDeployConfirm(act: ReleaseDetail['waitingOn']['says']['act']): b
 }
 
 /** The approval a release owes or carries, as its page records it. */
-function approvalOf(r: ReleaseDetail, deciders: readonly string[]): string {
+function approvalOf(r: ReleaseDetail, deciders: readonly string[], promotable = false): string {
   const decided = r.approval?.decision ? r.approval : null;
   if (decided?.decidedBy && decided.decidedAt) {
     const said = decided.decision === 'approved' ? 'approved' : 'returned';
@@ -153,7 +162,7 @@ function approvalOf(r: ReleaseDetail, deciders: readonly string[]): string {
     deciders.length > 0
       ? `${deciders.join(', ')} decide it, and so does the owner`
       : 'the owner decides it, and the project names no one else yet';
-  const chat = `if the person speaking is one of them, ${RECORD_THE_GO}; if not, say who decides, as people`;
+  const chat = `if the person speaking is one of them, ${promotable ? PROMOTE_THE_GO : RECORD_THE_GO}; if not, say who decides, as people`;
   if (r.approval) {
     return `asked by ${r.approval.requestedBy.name} at ${r.approval.requestedAt}, not yet given: ${who}; ${chat}`;
   }
@@ -209,25 +218,37 @@ export async function releaseHoldOf(
             : (roomPerson(wait.says.who) ?? NO_PERSON);
   const owes = roomSay(wait.says.act);
   const waited = waitedFor(r.at, now);
+  // a landed release no master settled and no owner's go promoted yet is promoted by one act (ISS-1724)
+  const standing =
+    r.state === 'landed'
+      ? readReleaseStanding((await releaseRunsByVersion(projectId, version))[0]?.metadata)
+      : null;
+  const promotable =
+    r.state === 'landed' &&
+    r.attentionGroup !== 'done' &&
+    !standing?.settled &&
+    !standing?.promoted;
   const route = 'if the person wants it moved, record that on this project with support.record';
   // the steward's own reading (`release-ask.ts`) serves the web and the master; a room reads this one
-  const next = waitsOnDeployConfirm(wait.says.act)
-    ? DEPLOY_CONFIRM_NEXT
-    : approves
-      ? `if the person speaking is the owner${deciders.length > 0 ? ` or one of ${deciders.join(', ')}` : ' or a declared decider'}, ${RECORD_THE_GO}; if not, say in plain words that ${deciders.length > 0 ? `${deciders.join(', ')} decide it` : 'the owner decides it and the project names no one else yet'}`
-      : taker.to === 'master' || taker.to === 'system'
-        ? `it is waiting to ${owes} and nobody has to be asked: say that, ${forUsers ? 'never how long, ' : 'and how long, and '}${route}`
-        : taker.to === 'holders'
-          ? `it is waiting on ${waitsOn} to ${owes}: say so as people; mention only the one the channel lists for it`
-          : taker.to === 'nobody'
-            ? `nobody on this project can ${owes} yet: say so plainly, and ${route}`
-            : `it is waiting to ${owes}: nothing is owed by a person`;
+  const next = promotable
+    ? `if the person speaking is the owner${deciders.length > 0 ? ` or one of ${deciders.join(', ')}` : ' or a release approver'} and says go, ${PROMOTE_THE_GO}; if not, say in plain words that ${deciders.length > 0 ? `${deciders.join(', ')} decide it` : 'the owner decides it'}`
+    : waitsOnDeployConfirm(wait.says.act)
+      ? DEPLOY_CONFIRM_NEXT
+      : approves
+        ? `if the person speaking is the owner${deciders.length > 0 ? ` or one of ${deciders.join(', ')}` : ' or a declared decider'}, ${RECORD_THE_GO}; if not, say in plain words that ${deciders.length > 0 ? `${deciders.join(', ')} decide it` : 'the owner decides it and the project names no one else yet'}`
+        : taker.to === 'master' || taker.to === 'system'
+          ? `it is waiting to ${owes} and nobody has to be asked: say that, ${forUsers ? 'never how long, ' : 'and how long, and '}${route}`
+          : taker.to === 'holders'
+            ? `it is waiting on ${waitsOn} to ${owes}: say so as people; mention only the one the channel lists for it`
+            : taker.to === 'nobody'
+              ? `nobody on this project can ${owes} yet: say so plainly, and ${route}`
+              : `it is waiting to ${owes}: nothing is owed by a person`;
   if (forUsers) {
     return {
       live: false,
       outcome: 'not live yet',
       ...(waitsOn === NO_PERSON ? {} : { waitsOn, owes: withoutVersions(owes) }),
-      approval: withoutVersions(approvalOf(r, deciders)),
+      approval: withoutVersions(approvalOf(r, deciders, promotable)),
       next: withoutVersions(next),
     };
   }
@@ -251,7 +272,7 @@ export async function releaseHoldOf(
         owner: roomWaits(g.owner.says.who, g.owner.says.act),
         issues: g.issues,
       })),
-    approval: approvalOf(r, deciders),
+    approval: approvalOf(r, deciders, promotable),
     notReady: notReadyOf(r),
     next,
   };
