@@ -1347,6 +1347,7 @@
         "criterionVerdicts",
         "feedback",
         "issues",
+        "kernelTransitions",
         "pipelineRuns",
         "projectWorkflows",
         "requirements",
