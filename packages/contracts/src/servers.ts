@@ -34,19 +34,45 @@ export const SERVER_WRITE_ACTIONS = [
 	"backup_db",
 	"rollback",
 ] as const;
+/**
+ * Acts that wait for the approval permission holder on EVERY environment, dev and stg included, and
+ * are never Auto-grantable: a shell into a workload, deleting a pod, scaling, deleting a resource.
+ * They are not in SERVER_WRITE_ACTIONS on purpose: an Auto grant takes only that list.
+ */
+export const SERVER_APPROVAL_ACTIONS = [
+	"exec",
+	"delete_pod",
+	"scale",
+	"delete",
+] as const;
+export type ServerApprovalAction = (typeof SERVER_APPROVAL_ACTIONS)[number];
 export type ServerReadAction = (typeof SERVER_READ_ACTIONS)[number];
 export type ServerWriteAction = (typeof SERVER_WRITE_ACTIONS)[number];
-export type ServerAction = ServerReadAction | ServerWriteAction;
+export type ServerAction =
+	| ServerReadAction
+	| ServerWriteAction
+	| ServerApprovalAction;
 
 /**
- * The two history rows a scoped access grant leaves (BC-27, BC-28): one when a credential is
- * issued, one when it is revoked. They are not orderable commands: the command door refuses them.
+ * The history rows a scoped access grant leaves (BC-27, BC-28): one when a credential is issued,
+ * one when it is revoked, and one when a shell session under it ends (BC-15). They are not orderable commands: the command door refuses them.
  */
-export const SERVER_ACCESS_ACTIONS = ["grant_access", "revoke_access"] as const;
+export const SERVER_ACCESS_ACTIONS = [
+	"grant_access",
+	"revoke_access",
+	"session",
+] as const;
 export type ServerAccessAction = (typeof SERVER_ACCESS_ACTIONS)[number];
 
 /** Which kinds each write action applies to; every kind takes every read. */
-const WRITE_ACTION_KINDS: Record<ServerWriteAction, readonly ServerKind[]> = {
+const WRITE_ACTION_KINDS: Record<
+	ServerWriteAction | ServerApprovalAction,
+	readonly ServerKind[]
+> = {
+	exec: ["docker", "k8s", "coolify"],
+	delete_pod: ["k8s"],
+	scale: ["docker", "k8s"],
+	delete: ["docker", "k8s"],
 	set_env: ["docker", "k8s", "coolify"],
 	set_command: ["docker", "k8s", "coolify"],
 	restart: ["docker", "k8s", "coolify", "host"],
@@ -80,6 +106,13 @@ export function serverActionsOf(
 			action,
 			writes: true,
 			needsApproval: environment === "prod",
+		})),
+		...SERVER_APPROVAL_ACTIONS.filter((a) =>
+			WRITE_ACTION_KINDS[a].includes(kind),
+		).map((action) => ({
+			action,
+			writes: true,
+			needsApproval: true,
 		})),
 	];
 }
@@ -116,9 +149,17 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_ACCESS_SIGNATURE_MISMATCH",
 	"SERVER_ACCESS_REPORT_SECRET",
 	"SERVER_ACCESS_NOT_DROPPABLE",
-	"SERVER_ACCESS_CERT_NOT_REVOCABLE",
 	"SERVER_ACCESS_REPORT_INVALID",
 	"SERVER_SHELL_NOT_HELD",
+	"SERVER_ACCESS_STANDING_INVALID",
+	"SERVER_SESSION_UNKNOWN",
+	"SERVER_SESSION_GRANT_NOT_ACTIVE",
+	"SERVER_SESSION_NOT_OPEN",
+	"SERVER_SESSION_TOO_LARGE",
+	"SERVER_COOLIFY_NO_CONNECTION",
+	"SERVER_COOLIFY_APP_OF_OTHER_PROJECT",
+	"SERVER_COOLIFY_ROUTE_NOT_PASSED",
+	"SERVER_COOLIFY_WRITE_NOT_PASSED",
 	"SERVER_SERVICE_UNKNOWN",
 	"SERVER_SERVICE_OF_OTHER_PROJECT",
 	"SERVER_SERVICE_REQUIRED",
@@ -146,8 +187,15 @@ export const SERVER_REFUSAL_STATUSES = {
 	SERVER_ACCESS_NOT_READY: 409,
 	SERVER_ACCESS_NOT_ISSUING: 409,
 	SERVER_ACCESS_NOT_DROPPABLE: 409,
-	SERVER_ACCESS_CERT_NOT_REVOCABLE: 409,
 	SERVER_SHELL_NOT_HELD: 403,
+	SERVER_SESSION_UNKNOWN: 404,
+	SERVER_SESSION_GRANT_NOT_ACTIVE: 409,
+	SERVER_SESSION_NOT_OPEN: 409,
+	SERVER_SESSION_TOO_LARGE: 409,
+	SERVER_COOLIFY_NO_CONNECTION: 409,
+	SERVER_COOLIFY_APP_OF_OTHER_PROJECT: 403,
+	SERVER_COOLIFY_ROUTE_NOT_PASSED: 403,
+	SERVER_COOLIFY_WRITE_NOT_PASSED: 403,
 	SERVER_ACCESS_SELF_APPROVAL: 403,
 	SERVER_ACCESS_SIGNATURE_MISMATCH: 403,
 	SERVER_SERVICE_UNKNOWN: 404,
@@ -291,11 +339,15 @@ const jsonObject = z.record(z.string().min(1).max(120), z.unknown());
 export const serverCommandRequestSchema = z.strictObject({
 	server: z.string().trim().min(1).max(SERVER_LIMITS.name),
 	service: nameField.optional(),
-	action: z.enum([...SERVER_READ_ACTIONS, ...SERVER_WRITE_ACTIONS]),
+	action: z.enum([
+		...SERVER_READ_ACTIONS,
+		...SERVER_WRITE_ACTIONS,
+		...SERVER_APPROVAL_ACTIONS,
+	]),
 	params: jsonObject.optional(),
 });
 export type ServerCommandRequest = z.infer<typeof serverCommandRequestSchema>;
-export const SERVER_COMMAND_SHAPE = `{ server: the machine's name, service?: this project's service on it (needed when it has several there), action: ${[...SERVER_READ_ACTIONS, ...SERVER_WRITE_ACTIONS].join(" | ")}, params?: an object of names and values to change, no credential }`;
+export const SERVER_COMMAND_SHAPE = `{ server: the machine's name, service?: this project's service on it (needed when it has several there), action: ${[...SERVER_READ_ACTIONS, ...SERVER_WRITE_ACTIONS, ...SERVER_APPROVAL_ACTIONS].join(" | ")} (the last four wait for approval on every environment and take no Auto grant), params?: an object of names and values to change, no credential }`;
 
 /** `POST .../commands/:command/approve` and `/reject`. */
 export const serverCommandDecisionSchema = z.strictObject({
@@ -374,7 +426,8 @@ export const SERVER_COMMAND_LIST_SHAPE = `?server=<name>&state=${SERVER_COMMAND_
  */
 export const serverAutoGrantRequestSchema = z.strictObject({
 	environment: z.enum(SERVER_ENVIRONMENTS),
-	action: z.enum(SERVER_WRITE_ACTIONS),
+	/** An approval act is accepted here only to be refused by name: it is never Auto. */
+	action: z.enum([...SERVER_WRITE_ACTIONS, ...SERVER_APPROVAL_ACTIONS]),
 	granteeId: z.uuid(),
 	expiresAt: z.iso.datetime({ offset: true }),
 	server: z.string().trim().min(1).max(SERVER_LIMITS.name).optional(),
@@ -401,9 +454,11 @@ export type ServerAutoGrantListResponse = { grants: ServerAutoGrantView[] };
 export type ServerAutoGrantResponse = { grant: ServerAutoGrantView };
 export const serverAutoGrantListQuerySchema = z.strictObject({
 	all: z.enum(["true", "false"]).optional(),
+	/** `true` lists only the grants the caller holds: a grantee's own list. */
+	mine: z.enum(["true", "false"]).optional(),
 });
 export const SERVER_AUTO_GRANT_LIST_SHAPE =
-	"?all=true to include expired and revoked grants";
+	"?all=true to include expired and revoked grants, ?mine=true for the grants you hold";
 
 // ---- Scoped access grants: a credential for one database or named apps, minted on the host ----
 
@@ -414,12 +469,17 @@ export const SERVER_AUTO_GRANT_LIST_SHAPE =
  * infra agent on its host and handed to the grantee there, so core never holds, logs or prints it.
  * `ssh_cert` (BC-18) is a certificate for a public key the person passes, signed by the CA key the
  * infra agent holds on its host, valid one hour for one login; a certificate is public, so the agent
- * reports it whole and the grantee reads it from Forge.
+ * reports it whole and the grantee reads it from Forge. An `ssh_cert` may stand for N days
+ * (`standingDays`): while the grant stands and is not revoked, core asks for a fresh hour certificate
+ * before the last ends, so the grantee reads the current one from Forge and nothing long-lived is
+ * ever signed. `root_session` is host root for one approved, short session on a machine (shared
+ * hosts above all): it holds no credential, it is the approval that lets a recorded session open as root.
  */
 export const SERVER_ACCESS_KINDS = [
 	"db_readonly",
 	"app_token",
 	"ssh_cert",
+	"root_session",
 ] as const;
 export type ServerAccessKind = (typeof SERVER_ACCESS_KINDS)[number];
 
@@ -435,6 +495,7 @@ export const SERVER_ACCESS_KIND_SERVERS: Record<
 	db_readonly: ["docker"],
 	app_token: ["coolify"],
 	ssh_cert: ["host", "docker"],
+	root_session: ["host", "docker", "coolify"],
 };
 
 export const SERVER_ACCESS_LIMITS = {
@@ -443,6 +504,10 @@ export const SERVER_ACCESS_LIMITS = {
 	database: 63,
 	/** How long an SSH certificate lasts, from the request. */
 	sshCertMinutes: 60,
+	/** How long a root session lasts at most, from the request. */
+	rootSessionMinutes: 60,
+	/** A certificate is renewed when this few minutes of it remain. */
+	renewBeforeMinutes: 10,
 	sshPublicKey: 1200,
 	sshPrincipal: 32,
 	certificate: 6000,
@@ -465,9 +530,11 @@ export const serverAccessRequestSchema = z.strictObject({
 	scope: z.record(z.string().min(1).max(60), z.unknown()),
 	/** Required for every kind but `ssh_cert`, whose certificate always lasts the hour from the request. */
 	expiresAt: z.iso.datetime({ offset: true }).optional(),
+	/** An `ssh_cert` only: the days the grant stands, its hour certificate renewed meanwhile. */
+	standingDays: z.number().int().min(1).max(30).optional(),
 });
 export type ServerAccessRequest = z.infer<typeof serverAccessRequestSchema>;
-export const SERVER_ACCESS_REQUEST_SHAPE = `{ server: the machine's name, kind: ${SERVER_ACCESS_KINDS.join(" | ")}, scope: db_readonly { database: one database's name } | app_token { apps: 1 to ${SERVER_ACCESS_LIMITS.apps} application names, operations?: ${SERVER_APP_OPERATIONS.join(" and/or ")} }, expiresAt: an ISO time within ${SERVER_ACCESS_LIMITS.maxDays} days (not taken for ssh_cert, whose scope is { publicKey: one OpenSSH public key line, principal: the login on the machine } and which lasts ${SERVER_ACCESS_LIMITS.sshCertMinutes} minutes) }`;
+export const SERVER_ACCESS_REQUEST_SHAPE = `{ server: the machine's name, kind: ${SERVER_ACCESS_KINDS.join(" | ")}, scope: db_readonly { database: one database's name } | app_token { apps: 1 to ${SERVER_ACCESS_LIMITS.apps} application names, operations?: ${SERVER_APP_OPERATIONS.join(" and/or ")} }, expiresAt: an ISO time within ${SERVER_ACCESS_LIMITS.maxDays} days (not taken for ssh_cert, whose scope is { publicKey: one OpenSSH public key line, principal: the login on the machine } and which lasts ${SERVER_ACCESS_LIMITS.sshCertMinutes} minutes, renewed for standingDays: 1 to 30 when given) | root_session { reason: why host root is needed } (waits for approval, ends within ${SERVER_ACCESS_LIMITS.rootSessionMinutes} minutes) }`;
 
 /** What the infra agent reports after minting: an opaque handle and where the grantee reads it, never the credential. */
 export const SERVER_ACCESS_HANDLE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{2,79}$/;
@@ -478,7 +545,12 @@ export const serverAccessReportSchema = z.strictObject({
 	handle: z.string().regex(SERVER_ACCESS_HANDLE_PATTERN).optional(),
 	handoffPath: z.string().regex(SERVER_ACCESS_PATH_PATTERN).optional(),
 	/** An `ssh_cert`'s certificate, one OpenSSH line; public, so it is carried whole. */
-	certificate: z.string().trim().min(1).max(SERVER_ACCESS_LIMITS.certificate).optional(),
+	certificate: z
+		.string()
+		.trim()
+		.min(1)
+		.max(SERVER_ACCESS_LIMITS.certificate)
+		.optional(),
 	result: z.string().trim().min(1).max(SERVER_COMMAND_LIMITS.resultChars),
 });
 export type ServerAccessReport = z.infer<typeof serverAccessReportSchema>;
@@ -516,6 +588,8 @@ export type ServerAccessGrantView = {
 	revokedAt: string | null;
 	droppedAt: string | null;
 	createdAt: string;
+	/** A standing ssh_cert: the day it stops being renewed, and the chain its renewals share. */
+	standing: { until: string; chainId: string } | null;
 };
 export type ServerAccessGrantListResponse = { grants: ServerAccessGrantView[] };
 export type ServerAccessGrantResponse = { grant: ServerAccessGrantView };
@@ -529,5 +603,111 @@ export const serverAccessListQuerySchema = z.strictObject({
 	state: z.enum(SERVER_ACCESS_STATES).optional(),
 	/** `pending` lists issued credentials whose grant ended and that the agent has not yet dropped. */
 	drop: z.enum(["pending"]).optional(),
+	/** `true` lists only the grants the caller holds: a grantee's own list. */
+	mine: z.enum(["true", "false"]).optional(),
 });
-export const SERVER_ACCESS_LIST_SHAPE = `?state=${SERVER_ACCESS_STATES.join("|")}&drop=pending`;
+export const SERVER_ACCESS_LIST_SHAPE = `?state=${SERVER_ACCESS_STATES.join("|")}&drop=pending&mine=true`;
+
+// ---- Shell sessions: what was typed and what came back, scrubbed before it is stored (BC-15) ----
+
+export const SERVER_SESSION_STATES = ["open", "closed", "cut"] as const;
+export type ServerSessionState = (typeof SERVER_SESSION_STATES)[number];
+
+export const SERVER_SESSION_ENTRY_KINDS = ["command", "output"] as const;
+export type ServerSessionEntryKind =
+	(typeof SERVER_SESSION_ENTRY_KINDS)[number];
+
+export const SERVER_SESSION_LIMITS = {
+	/** Characters of one entry; a longer one is cut and marked. */
+	entryChars: 4000,
+	/** Entries one append carries. */
+	batch: 100,
+	/** Entries one session keeps. */
+	entries: 5000,
+	list: 100,
+} as const;
+
+/** `POST .../sessions`: open a recorded session under an active `ssh_cert` or `root_session` grant. */
+export const serverSessionOpenSchema = z.strictObject({
+	grantId: z.uuid(),
+});
+export type ServerSessionOpen = z.infer<typeof serverSessionOpenSchema>;
+export const SERVER_SESSION_OPEN_SHAPE =
+	"{ grantId: the uuid of an active ssh_cert or root_session access grant of this project }";
+
+/** `POST .../sessions/:session/entries`: what the machine's agent saw typed and answered. */
+export const serverSessionAppendSchema = z.strictObject({
+	entries: z
+		.array(
+			z.strictObject({
+				kind: z.enum(SERVER_SESSION_ENTRY_KINDS),
+				text: z.string().max(100_000),
+				at: z.iso.datetime({ offset: true }).optional(),
+			}),
+		)
+		.min(1)
+		.max(SERVER_SESSION_LIMITS.batch),
+});
+export type ServerSessionAppend = z.infer<typeof serverSessionAppendSchema>;
+export const SERVER_SESSION_APPEND_SHAPE = `{ entries: 1 to ${SERVER_SESSION_LIMITS.batch} of { kind: ${SERVER_SESSION_ENTRY_KINDS.join(" | ")}, text: what was typed or answered, at?: ISO time } }`;
+
+export const serverSessionListQuerySchema = z.strictObject({
+	server: z.string().trim().min(1).max(SERVER_LIMITS.name).optional(),
+	state: z.enum(SERVER_SESSION_STATES).optional(),
+	limit: z.coerce
+		.number()
+		.int()
+		.min(1)
+		.max(SERVER_SESSION_LIMITS.list)
+		.optional(),
+});
+export const SERVER_SESSION_LIST_SHAPE = `?server=<name>&state=${SERVER_SESSION_STATES.join("|")}&limit=1..${SERVER_SESSION_LIMITS.list}`;
+
+export type ServerSessionEntryView = {
+	seq: number;
+	kind: ServerSessionEntryKind;
+	/** Scrubbed of secrets before it was stored; a cut entry ends with a marker. */
+	text: string;
+	at: string;
+};
+
+export type ServerSessionView = {
+	id: string;
+	projectId: string;
+	server: string;
+	environment: ServerEnvironment;
+	/** The access grant the session runs under, and what kind of access that is. */
+	grantId: string;
+	level: "shell" | "root";
+	/** Who is in the session: the grantee of the grant. */
+	actor: { id: string; name: string };
+	state: ServerSessionState;
+	entryCount: number;
+	startedAt: string;
+	endedAt: string | null;
+	/** Why a cut session was cut. */
+	endReason: string | null;
+};
+export type ServerSessionResponse = { session: ServerSessionView };
+export type ServerSessionListResponse = { sessions: ServerSessionView[] };
+export type ServerSessionDetailResponse = {
+	session: ServerSessionView;
+	entries: ServerSessionEntryView[];
+};
+
+// ---- The Coolify door: a call passed only for the project's own applications ----
+
+/**
+ * `POST /api/projects/:id/servers/:server/coolify`: one call to the machine's Coolify API, passed
+ * only when it names an application of this project (its Coolify deploy bindings' targets).
+ * `path` is under /api/v1 (applications, deployments, deploy).
+ */
+export const serverCoolifyCallSchema = z.strictObject({
+	method: z.enum(["GET", "POST"]),
+	path: z.string().trim().min(1).max(300),
+	query: z.record(z.string().min(1).max(60), z.string().max(300)).optional(),
+});
+export type ServerCoolifyCall = z.infer<typeof serverCoolifyCallSchema>;
+export const SERVER_COOLIFY_CALL_SHAPE =
+	"{ method: GET | POST, path: GET /applications | /applications/<uuid> | /applications/<uuid>/logs | /applications/<uuid>/envs (names only) | POST /applications/<uuid>/restart | GET /deployments/applications/<uuid> | POST /deploy?uuid=<uuid>[&force=true], query?: { lines?, skip?, take?, uuid?, force? } } (a restart or deploy runs on dev and stg; on prod it waits for approval through the command door)";
+export type ServerCoolifyResponse = { status: number; body: unknown };

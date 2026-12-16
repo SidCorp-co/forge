@@ -5,6 +5,7 @@
 // credential: the row has no column for one, a report that looks like one is refused, and the
 // issue and the revoke are each one row of the history ledger.
 
+import { randomUUID } from 'node:crypto';
 import {
   SERVER_ACCESS_LIMITS,
   SERVER_COMMAND_LIMITS,
@@ -15,14 +16,14 @@ import {
   type ServerAccessRequest,
   type ServerAccessState,
 } from '@forge/contracts/servers';
-import { and, desc, eq, inArray, isNotNull, isNull, lt, lte, or } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, lt, lte, or } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { users } from '../db/schema-auth.js';
-import { serverAccessGrants, serverCommands } from '../db/schema-servers.js';
+import { serverAccessGrants } from '../db/schema-servers.js';
 import { env } from '../lib/env.js';
 import type { Refusal } from '../lib/refusal.js';
 import { actorFor, can, projectResource } from '../permissions/index.js';
 import { listProjectHeads } from '../projects/index.js';
+import { ledger, type Outcome, one, rowOf, signedOf, stateOf, viewsOf } from './access-rows.js';
 import {
   accessExpiryRefusal,
   accessKindRefusal,
@@ -34,125 +35,19 @@ import {
   accessSignatureRefusal,
   accessUnknownRefusal,
   certExpiryRefusal,
-  certNotRevocableRefusal,
   expiryRequiredRefusal,
   reportCertificateRefusal,
   reportSecretRefusal,
+  rootExpiryRefusal,
   scopeFault,
   shellNotHeldRefusal,
+  standingKindRefusal,
 } from './access-rules.js';
+import { renewStanding, revokeAccess } from './access-standing.js';
 import type { CommandActor } from './commands.js';
 import { claimCutoff, LEASE_ACCESS_RESULT } from './rules.js';
 import { resolveServer, type ServerOutcome } from './service.js';
 import { signatureMatches, signCommand } from './signature.js';
-
-type Row = typeof serverAccessGrants.$inferSelect;
-type Outcome = ServerOutcome<{ grant: ServerAccessGrantView }>;
-
-async function viewsOf(rows: Row[], now: Date): Promise<ServerAccessGrantView[]> {
-  const ids = [
-    ...new Set(rows.flatMap((r) => [r.granteeId, r.approverId]).filter((x) => x !== null)),
-  ];
-  const named =
-    ids.length === 0
-      ? []
-      : await db
-          .select({ id: users.id, name: users.displayName, email: users.email })
-          .from(users)
-          .where(inArray(users.id, ids as string[]));
-  const names = new Map(named.map((u) => [u.id, u.name ?? u.email ?? u.id]));
-  return rows.map((r) => ({
-    id: r.id,
-    projectId: r.projectId,
-    server: r.serverName,
-    environment: r.environment,
-    kind: r.kind,
-    scope: r.scope,
-    grantee: { id: r.granteeId, name: names.get(r.granteeId) ?? r.granteeId },
-    approver: r.approverId
-      ? { id: r.approverId, name: names.get(r.approverId) ?? r.approverId }
-      : null,
-    decisionNote: r.decisionNote,
-    state: stateOf(r, now),
-    handle: r.handle,
-    handoffPath: r.handoffPath,
-    certificate: r.certificate,
-    result: r.result,
-    expiresAt: r.expiresAt.toISOString(),
-    issuedAt: r.issuedAt?.toISOString() ?? null,
-    revokedAt: r.revokedAt?.toISOString() ?? null,
-    droppedAt: r.droppedAt?.toISOString() ?? null,
-    createdAt: r.createdAt.toISOString(),
-  }));
-}
-
-/** Where a grant stands: a revoke ends it at once and an expiry as the clock passes it. */
-export function stateOf(
-  row: { state: ServerAccessState; revokedAt: Date | null; expiresAt: Date },
-  now: Date,
-): ServerAccessGrantView['state'] {
-  if (row.revokedAt) return 'revoked';
-  if (row.expiresAt.getTime() <= now.getTime() && row.state !== 'rejected') return 'expired';
-  return row.state;
-}
-
-function signedOf(row: Row) {
-  return {
-    id: row.id,
-    projectId: row.projectId,
-    serverName: row.serverName,
-    environment: row.environment,
-    action: `access:${row.kind}`,
-    params: { scope: row.scope, expiresAt: row.expiresAt.toISOString(), granteeId: row.granteeId },
-  };
-}
-
-async function rowOf(projectId: string, id: string): Promise<Row | null> {
-  const [row] = await db
-    .select()
-    .from(serverAccessGrants)
-    .where(and(eq(serverAccessGrants.projectId, projectId), eq(serverAccessGrants.id, id)));
-  return row ?? null;
-}
-
-async function one(row: Row, now: Date): Promise<ServerAccessGrantView> {
-  const [grant] = await viewsOf([row], now);
-  if (!grant) throw new Error('an access grant has no view');
-  return grant;
-}
-
-/** One history row for an issue or a revoke: who, which machine, what scope, what happened. */
-async function ledger(
-  row: Row,
-  action: 'grant_access' | 'revoke_access',
-  by: { id: string | null; agency?: 'human' | 'agent' | null },
-  ok: boolean,
-  result: string,
-  now: Date,
-) {
-  await db.insert(serverCommands).values({
-    projectId: row.projectId,
-    serverId: row.serverId,
-    serverName: row.serverName,
-    environment: row.environment,
-    action,
-    params: {
-      grantId: row.id,
-      kind: row.kind,
-      scope: row.scope,
-      expiresAt: row.expiresAt.toISOString(),
-    },
-    state: ok ? 'succeeded' : 'failed',
-    mode: 'approved',
-    actorId: action === 'grant_access' ? row.granteeId : by.id,
-    actorAgency: action === 'grant_access' ? row.granteeAgency : (by.agency ?? null),
-    approverId: row.approverId,
-    grantId: null,
-    result,
-    decidedAt: now,
-    finishedAt: now,
-  });
-}
 
 /**
  * A grant the agent claimed and never reported stands `issuing` for good unless someone closes it
@@ -186,16 +81,23 @@ export async function reapStaleAccess(projectId: string, now: Date = new Date())
 /** The project's access grants, newest first; with `drop` the ended ones whose credential is still on the host. */
 export async function accessOfProject(
   projectId: string,
-  filter: { state?: ServerAccessState | undefined; drop?: 'pending' | undefined } = {},
+  filter: {
+    state?: ServerAccessState | undefined;
+    drop?: 'pending' | undefined;
+    /** Only the grants this user holds. */
+    granteeId?: string | undefined;
+  } = {},
   now: Date = new Date(),
 ): Promise<ServerAccessGrantView[]> {
   await reapStaleAccess(projectId, now);
+  await renewStanding(projectId, now);
   const rows = await db
     .select()
     .from(serverAccessGrants)
     .where(
       and(
         eq(serverAccessGrants.projectId, projectId),
+        filter.granteeId ? eq(serverAccessGrants.granteeId, filter.granteeId) : undefined,
         filter.state ? eq(serverAccessGrants.state, filter.state) : undefined,
         filter.drop
           ? and(
@@ -213,6 +115,16 @@ export async function accessOfProject(
 
 /** When a request ends: an ssh_cert lasts the hour from now (or less, if it asks for less); any other kind names it. */
 function expiryOf(request: ServerAccessRequest, now: Date): { at: Date } | { refusal: Refusal } {
+  if (request.kind === 'root_session') {
+    const longest = new Date(now.getTime() + SERVER_ACCESS_LIMITS.rootSessionMinutes * 60_000);
+    if (request.expiresAt === undefined) return { at: longest };
+    const at = new Date(request.expiresAt);
+    const late = accessExpiryRefusal(at, now);
+    if (late) return { refusal: late };
+    return at.getTime() > longest.getTime()
+      ? { refusal: rootExpiryRefusal(SERVER_ACCESS_LIMITS.rootSessionMinutes) }
+      : { at };
+  }
   if (request.kind !== 'ssh_cert') {
     if (request.expiresAt === undefined) return { refusal: expiryRequiredRefusal(request.kind) };
     const at = new Date(request.expiresAt);
@@ -251,11 +163,24 @@ export async function requestAccess(
   if (unsupported) return { ok: false, refusals: [unsupported] };
   const scoped = scopeFault(request.kind, request.scope);
   if ('refusal' in scoped) return { ok: false, refusals: [scoped.refusal] };
+  if (request.standingDays !== undefined && !cert) {
+    return { ok: false, refusals: [standingKindRefusal(request.kind)] };
+  }
   const expiresAt = expiryOf(request, now);
   if ('refusal' in expiresAt) return { ok: false, refusals: [expiresAt.refusal] };
+  const id = randomUUID();
+  const standing =
+    request.standingDays === undefined
+      ? {}
+      : {
+          standingId: id,
+          standingUntil: new Date(now.getTime() + request.standingDays * 86_400_000),
+        };
   const [row] = await db
     .insert(serverAccessGrants)
     .values({
+      id,
+      ...standing,
       projectId,
       serverId: server.id,
       serverName: server.name,
@@ -292,17 +217,38 @@ async function decide(
   if (decision === 'approved' && row.granteeId === approver.id && row.granteeAgency === 'agent') {
     return { ok: false, refusals: [accessSelfApprovalRefusal(id)] };
   }
+  // a root session mints nothing: the approval is the grant, so it is active the moment it is given
+  const opens = decision === 'approved' && row.kind === 'root_session';
   const [done] = await db
     .update(serverAccessGrants)
-    .set({ state: decision, approverId: approver.id, decisionNote: note ?? null })
+    .set({
+      state: opens ? 'active' : decision,
+      approverId: approver.id,
+      decisionNote: note ?? null,
+      ...(opens
+        ? { issuedAt: now, droppedAt: now, result: 'approved; a recorded root session may open' }
+        : {}),
+    })
     .where(and(eq(serverAccessGrants.id, id), eq(serverAccessGrants.state, 'waiting_approval')))
     .returning();
   if (!done) {
     const again = await rowOf(projectId, id);
     return { ok: false, refusals: [accessNotWaitingRefusal(id, again?.state ?? 'gone')] };
   }
+  if (opens) {
+    await ledger(
+      done,
+      'grant_access',
+      { id: approver.id, agency: approver.agency },
+      true,
+      `approved a root session on ${done.serverName} until ${done.expiresAt.toISOString()}: ${String((done.scope as { reason?: unknown }).reason)}`,
+      now,
+    );
+  }
   return { ok: true, grant: await one(done, now) };
 }
+
+export { revokeAccess };
 
 export const approveAccess = (
   projectId: string,
@@ -399,40 +345,6 @@ export async function reportAccess(
       : `not issued: ${report.result}`,
     now,
   );
-  return { ok: true, grant: await one(done, now) };
-}
-
-/** Revoke: from this moment the grant is ended, and the agent drops the credential on its host. */
-export async function revokeAccess(
-  projectId: string,
-  id: string,
-  by: CommandActor,
-  now: Date = new Date(),
-): Promise<Outcome> {
-  const row = await rowOf(projectId, id);
-  if (!row) return { ok: false, refusals: [accessUnknownRefusal(id)] };
-  if (row.revokedAt) return { ok: true, grant: await one(row, now) };
-  if (row.kind === 'ssh_cert' && row.handle) {
-    return { ok: false, refusals: [certNotRevocableRefusal(id, row.expiresAt)] };
-  }
-  const [kept] = await db
-    .update(serverAccessGrants)
-    .set({ revokedAt: now, revokedBy: by.id })
-    .where(and(eq(serverAccessGrants.id, id), isNull(serverAccessGrants.revokedAt)))
-    .returning();
-  const done = kept ?? row;
-  if (kept) {
-    await ledger(
-      done,
-      'revoke_access',
-      by,
-      true,
-      done.handle
-        ? `revoked ${done.kind} credential ${done.handle}; the agent drops it on the host`
-        : `revoked ${done.kind} grant before any credential was issued`,
-      now,
-    );
-  }
   return { ok: true, grant: await one(done, now) };
 }
 

@@ -2,19 +2,24 @@ import {
   SERVER_ACCESS_ACTIONS,
   SERVER_ACCESS_KINDS,
   SERVER_ACCESS_STATES,
+  SERVER_APPROVAL_ACTIONS,
   SERVER_COMMAND_MODES,
   SERVER_COMMAND_STATES,
   SERVER_ENVIRONMENTS,
   SERVER_KINDS,
   SERVER_READ_ACTIONS,
+  SERVER_SESSION_ENTRY_KINDS,
+  SERVER_SESSION_STATES,
   SERVER_WRITE_ACTIONS,
 } from '@forge/contracts/servers';
 import { sql } from 'drizzle-orm';
 import {
   check,
   index,
+  integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -85,6 +90,7 @@ export const serverServices = pgTable(
 const ALL_ACTIONS = [
   ...SERVER_READ_ACTIONS,
   ...SERVER_WRITE_ACTIONS,
+  ...SERVER_APPROVAL_ACTIONS,
   ...SERVER_ACCESS_ACTIONS,
 ] as const;
 
@@ -218,9 +224,17 @@ export const serverAccessGrants = pgTable(
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
     revokedBy: uuid('revoked_by').references(() => users.id, { onDelete: 'set null' }),
     droppedAt: timestamp('dropped_at', { withTimezone: true }),
+    /**
+     * A standing `ssh_cert`: the grant stands until this day and its hour certificate is renewed
+     * meanwhile; the renewals of one grant share `standing_id` (the first row's own id), so a
+     * revoke of any one ends the chain.
+     */
+    standingUntil: timestamp('standing_until', { withTimezone: true }),
+    standingId: uuid('standing_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({
+    standingIdx: index('server_access_grants_standing_idx').on(t.standingId, t.createdAt),
     projectIdx: index('server_access_grants_project_idx').on(t.projectId, t.createdAt),
     stateChk: check(
       'server_access_grants_state_chk',
@@ -230,5 +244,61 @@ export const serverAccessGrants = pgTable(
       'server_access_grants_kind_chk',
       sql`${t.kind} IN (${inList(SERVER_ACCESS_KINDS)})`,
     ),
+  }),
+);
+
+/**
+ * A recorded shell session (REQ-126 BC-15): one row per session a person or agent held on a
+ * machine under an `ssh_cert` or `root_session` grant. Its entries are scrubbed of secrets before
+ * they are stored, so the row and its entries hold no credential. A revoke of the grant cuts the
+ * session at once (`state` cut, `end_reason` says why).
+ */
+export const serverSessions = pgTable(
+  'server_sessions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    serverId: uuid('server_id').references(() => servers.id, { onDelete: 'set null' }),
+    serverName: text('server_name').notNull(),
+    environment: text('environment', { enum: SERVER_ENVIRONMENTS }).notNull(),
+    grantId: uuid('grant_id')
+      .notNull()
+      .references(() => serverAccessGrants.id, { onDelete: 'cascade' }),
+    level: text('level', { enum: ['shell', 'root'] }).notNull(),
+    actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+    /** Who opened it: the machine's agent account, which may differ from the grantee. */
+    openedBy: uuid('opened_by').references(() => users.id, { onDelete: 'set null' }),
+    state: text('state', { enum: SERVER_SESSION_STATES }).notNull().default('open'),
+    entryCount: integer('entry_count').notNull().default(0),
+    endReason: text('end_reason'),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+  },
+  (t) => ({
+    projectIdx: index('server_sessions_project_idx').on(t.projectId, t.startedAt),
+    grantIdx: index('server_sessions_grant_idx').on(t.grantId, t.state),
+    stateChk: check(
+      'server_sessions_state_chk',
+      sql`${t.state} IN (${inList(SERVER_SESSION_STATES)})`,
+    ),
+  }),
+);
+
+export const serverSessionEntries = pgTable(
+  'server_session_entries',
+  {
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => serverSessions.id, { onDelete: 'cascade' }),
+    seq: integer('seq').notNull(),
+    kind: text('kind', { enum: SERVER_SESSION_ENTRY_KINDS }).notNull(),
+    /** Scrubbed before it was stored (packages/observability's scrubLogText). */
+    text: text('text').notNull(),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.sessionId, t.seq] }),
   }),
 );

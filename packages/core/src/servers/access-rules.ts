@@ -92,6 +92,31 @@ function sshScope(
   return { scope: { publicKey: `${parts[1]} ${parts[2]}`, principal } };
 }
 
+function rootScope(
+  scope: Record<string, unknown>,
+  keys: string[],
+): { refusal: Refusal } | { scope: Record<string, unknown> } {
+  const extra = keys.find((k) => k !== 'reason');
+  if (extra) {
+    return {
+      refusal: denied(
+        `/scope/${extra}`,
+        `a root_session is for one recorded session as root, scope { reason }; ${extra} is outside it`,
+      ),
+    };
+  }
+  const reason = typeof scope.reason === 'string' ? scope.reason.trim() : '';
+  if (reason.length < 5 || reason.length > 300) {
+    return {
+      refusal: denied(
+        '/scope/reason',
+        'a root_session names why host root is needed (5 to 300 characters), so the approver decides on it and the history keeps it',
+      ),
+    };
+  }
+  return { scope: { reason } };
+}
+
 /** The scope as the kind allows it: one database, or named apps with deploy and logs only. */
 export function scopeFault(
   kind: ServerAccessKind,
@@ -124,6 +149,7 @@ export function scopeFault(
     return { scope: { database } };
   }
   if (kind === 'ssh_cert') return sshScope(scope, keys);
+  if (kind === 'root_session') return rootScope(scope, keys);
   const extra = keys.find((k) => k !== 'apps' && k !== 'operations');
   if (extra) {
     return {
@@ -200,20 +226,28 @@ export function shellNotHeldRefusal(projectSlug: string): Refusal {
   };
 }
 
-/** A certificate cannot be recalled once signed: it ends by its own expiry. */
-export function certNotRevocableRefusal(id: string, expiresAt: Date): Refusal {
-  return {
-    code: 'SERVER_ACCESS_CERT_NOT_REVOCABLE',
-    path: '/grant',
-    detail: `access grant ${id} is a signed SSH certificate; it cannot be recalled and ends on its own at ${expiresAt.toISOString()}. To close the machine to it sooner, remove its login from the machine's authorized principals`,
-  };
-}
-
 export function certExpiryRefusal(maxMinutes: number): Refusal {
   return {
     code: 'SERVER_ACCESS_EXPIRY_INVALID',
     path: '/expiresAt',
     detail: `an ssh_cert lasts at most ${maxMinutes} minutes from the request; leave expiresAt out for the full ${maxMinutes}, or send a nearer one`,
+  };
+}
+
+/** `standingDays` renews an ssh_cert; on any other kind it has nothing to renew. */
+export function standingKindRefusal(kind: string): Refusal {
+  return {
+    code: 'SERVER_ACCESS_STANDING_INVALID',
+    path: '/standingDays',
+    detail: `standingDays renews an ssh_cert's hour certificate while the grant stands; a ${kind} grant names its end with expiresAt instead`,
+  };
+}
+
+export function rootExpiryRefusal(maxMinutes: number): Refusal {
+  return {
+    code: 'SERVER_ACCESS_EXPIRY_INVALID',
+    path: '/expiresAt',
+    detail: `a root_session lasts at most ${maxMinutes} minutes from the request; leave expiresAt out for the full ${maxMinutes}, or send a nearer one`,
   };
 }
 

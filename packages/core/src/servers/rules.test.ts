@@ -1,4 +1,4 @@
-import { serverActionsOf } from '@forge/contracts/servers';
+import { SERVER_APPROVAL_ACTIONS, serverActionsOf } from '@forge/contracts/servers';
 import { describe, expect, it } from 'vitest';
 import { otherProjectRefusal, undeclaredRefusal } from './rules.js';
 
@@ -25,9 +25,18 @@ describe('what a machine allows', () => {
     const prod = serverActionsOf('k8s', 'prod');
     expect(dev.filter((a) => !a.writes).every((a) => !a.needsApproval)).toBe(true);
     expect(prod.filter((a) => !a.writes).every((a) => !a.needsApproval)).toBe(true);
-    expect(dev.filter((a) => a.writes).every((a) => !a.needsApproval)).toBe(true);
+    const ordinary = (a: { action: string }) =>
+      !SERVER_APPROVAL_ACTIONS.some((x) => x === a.action);
+    expect(dev.filter((a) => a.writes && ordinary(a)).every((a) => !a.needsApproval)).toBe(true);
     expect(prod.filter((a) => a.writes).every((a) => a.needsApproval)).toBe(true);
     expect(prod.some((a) => a.action === 'set_command')).toBe(true);
+  });
+
+  it('exec, delete_pod, scale and delete wait for approval on dev too', () => {
+    const dev = serverActionsOf('k8s', 'dev');
+    for (const action of SERVER_APPROVAL_ACTIONS) {
+      expect(dev.find((a) => a.action === action)?.needsApproval, action).toBe(true);
+    }
   });
 
   it('offers a plain host no workload edit', () => {

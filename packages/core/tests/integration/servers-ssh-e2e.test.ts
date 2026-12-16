@@ -4,8 +4,8 @@
  * one hour with no approval waiting; a member without the permission, an undeclared machine, another
  * project's machine, a machine kind that takes none, a private key in place of a public one and a
  * longer life are each refused by name. The infra agent claims it and reports the signed certificate
- * (public), core keeps no private key, the issue is a row of the machine's history, and a certificate
- * cannot be recalled, it ends at its expiry.
+ * (public), core keeps no private key, the issue is a row of the machine's history, and a revoke
+ * ends the grant at once while the signed certificate, which cannot be recalled, ends at its expiry.
  *
  * @direct-test-of packages/core/src/servers/access.ts
  * @direct-test-of packages/core/src/servers/access-rules.ts
@@ -178,17 +178,16 @@ describe('a certificate lasts one hour, is signed on the host, and shows in the 
     const pending = await api(member, 'GET', `${base()}?drop=pending`);
     expect((pending.body.grants as { id: string }[]).map((g) => g.id)).not.toContain(grant.id);
 
-    const recall = await api(owner, 'DELETE', one);
-    expect(recall.status).toBe(409);
-    expect(JSON.stringify(recall.body)).toContain('SERVER_ACCESS_CERT_NOT_REVOCABLE');
-
-    await rows(
-      sql`UPDATE server_access_grants SET expires_at = now() - interval '1 minute' WHERE id = ${grant.id}`,
+    const revoke = await api(owner, 'DELETE', one);
+    expect(revoke.status, JSON.stringify(revoke.body)).toBe(200);
+    const line = await rows<{ result: string }>(
+      sql`SELECT result FROM server_commands WHERE project_id = ${projectId} AND action = 'revoke_access' AND params->>'grantId' = ${grant.id}`,
     );
+    expect(line[0]?.result).toContain('cannot be recalled');
     const after = await api(member, 'GET', base());
     expect(
       (after.body.grants as { id: string; state: string }[]).find((g) => g.id === grant.id)?.state,
-    ).toBe('expired');
+    ).toBe('revoked');
   });
 
   it('a certificate asked and revoked before the agent signed it is never claimed', async () => {

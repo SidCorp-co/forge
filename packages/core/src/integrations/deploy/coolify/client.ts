@@ -264,6 +264,22 @@ export class CoolifyClient {
     );
   }
 
+  /** One application by uuid. */
+  async getApplication(resourceUuid: string): Promise<CoolifyApplicationResponse> {
+    return this.request<CoolifyApplicationResponse>(
+      'GET',
+      `/api/v1/applications/${encodeURIComponent(resourceUuid)}`,
+    );
+  }
+
+  /** Restart one application; only its message is handed on. */
+  async restartApplication(resourceUuid: string): Promise<{ message?: string }> {
+    return this.request<{ message?: string }>(
+      'POST',
+      `/api/v1/applications/${encodeURIComponent(resourceUuid)}/restart`,
+    );
+  }
+
   async listApplications(): Promise<CoolifyApplicationResponse[]> {
     const list = await this.request<CoolifyApplicationResponse[]>('GET', '/api/v1/applications');
     return Array.isArray(list) ? list : [];

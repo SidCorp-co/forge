@@ -4,6 +4,7 @@
 // with what it saw before and after. Each command is one row, written in the order it happens.
 
 import {
+  SERVER_APPROVAL_ACTIONS,
   SERVER_COMMAND_LIMITS,
   SERVER_PARAM_SECRET_PATTERN,
   type ServerCommandClaimResponse,
@@ -219,9 +220,11 @@ export async function orderCommand(
   const params = request.params ?? {};
   const fault = paramsFault(params, 'params');
   if (fault) return { ok: false, refusals: [fault] };
-  const grant = entry.needsApproval
-    ? await activeGrantFor(projectId, server.environment, request.action, actor.id, now)
-    : null;
+  // an approval act (exec, delete_pod, scale, delete) is never Auto: no grant is looked for
+  const grant =
+    entry.needsApproval && !(SERVER_APPROVAL_ACTIONS as readonly string[]).includes(request.action)
+      ? await activeGrantFor(projectId, server.environment, request.action, actor.id, now)
+      : null;
   const route = routeOf(entry, grant !== null);
   const [row] = await db
     .insert(serverCommands)

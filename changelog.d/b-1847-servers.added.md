@@ -1,0 +1,1 @@
+**Server access is governed and recorded.** Standing SSH certificates renew hourly, shell sessions are stored scrubbed and cut on revoke, host root is one approved session, and the Coolify door passes only the project's own apps.

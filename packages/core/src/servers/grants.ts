@@ -3,9 +3,11 @@
 // reads Waiting-approval by default; a grant is revoked at once; an expired one is simply not active.
 
 import {
+  SERVER_APPROVAL_ACTIONS,
   SERVER_AUTO_LIMITS,
   type ServerAutoGrantRequest,
   type ServerAutoGrantView,
+  type ServerWriteAction,
   serverActionsOf,
 } from '@forge/contracts/servers';
 import { and, desc, eq, inArray } from 'drizzle-orm';
@@ -56,20 +58,29 @@ async function viewsOf(rows: Row[], now: Date): Promise<ServerAutoGrantView[]> {
   }));
 }
 
-/** The project's Auto cells: the active grants, or with `all` the expired and revoked too (BC-25). */
+/** The project's Auto cells: the active grants, or with `all` the expired and revoked too (BC-25); with a grantee, the ones that holder has. */
 export async function grantsOfProject(
   projectId: string,
   all = false,
   now: Date = new Date(),
+  granteeId?: string,
 ): Promise<ServerAutoGrantView[]> {
   const rows = await db
     .select()
     .from(serverAutoGrants)
-    .where(eq(serverAutoGrants.projectId, projectId))
+    .where(
+      and(
+        eq(serverAutoGrants.projectId, projectId),
+        granteeId ? eq(serverAutoGrants.granteeId, granteeId) : undefined,
+      ),
+    )
     .orderBy(desc(serverAutoGrants.createdAt));
   const views = await viewsOf(rows, now);
   return all ? views : views.filter((g) => g.state === 'active');
 }
+
+const isWriteAction = (a: string): a is ServerWriteAction =>
+  !(SERVER_APPROVAL_ACTIONS as readonly string[]).includes(a);
 
 async function denial(projectId: string, request: ServerAutoGrantRequest): Promise<Refusal | null> {
   if (request.server) {
@@ -109,6 +120,17 @@ export async function grantAuto(
   request: ServerAutoGrantRequest,
   now: Date = new Date(),
 ): Promise<ServerOutcome<{ grant: ServerAutoGrantView }>> {
+  const { action } = request;
+  if (!isWriteAction(action)) {
+    return {
+      ok: false,
+      refusals: [
+        autoDeniedRefusal(
+          `${action} waits for the approval permission holder on every environment and is never Auto; each order is decided by a person`,
+        ),
+      ],
+    };
+  }
   const expiresAt = new Date(request.expiresAt);
   const late = expiryFault(expiresAt, now, SERVER_AUTO_LIMITS.maxDays);
   if (late) return { ok: false, refusals: [late] };
@@ -127,7 +149,7 @@ export async function grantAuto(
     .values({
       projectId,
       environment: request.environment,
-      action: request.action,
+      action,
       granteeId: request.granteeId,
       grantedBy: grantor.id,
       expiresAt,

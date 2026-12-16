@@ -68,6 +68,7 @@ import {
   removeService,
   resolveServer,
 } from './service.js';
+import { registerSessionRoutes } from './session-routes.js';
 
 export const projectServerRoutes = new Hono<{ Variables: AuthVars }>();
 
@@ -280,7 +281,12 @@ projectServerRoutes.get(
   zValidator('query', serverAutoGrantListQuerySchema, invalid(SERVER_AUTO_GRANT_LIST_SHAPE)),
   async (c) =>
     c.json({
-      grants: await grantsOfProject(c.req.valid('param').id, c.req.valid('query').all === 'true'),
+      grants: await grantsOfProject(
+        c.req.valid('param').id,
+        c.req.valid('query').all === 'true',
+        new Date(),
+        c.req.valid('query').mine === 'true' ? restActor(c).id : undefined,
+      ),
     }),
 );
 
@@ -324,8 +330,15 @@ projectServerRoutes.get(
   projectParam,
   requiresOnParam('servers.read', 'id'),
   zValidator('query', serverAccessListQuerySchema, invalid(SERVER_ACCESS_LIST_SHAPE)),
-  async (c) =>
-    c.json({ grants: await accessOfProject(c.req.valid('param').id, c.req.valid('query')) }),
+  async (c) => {
+    const { mine, ...filter } = c.req.valid('query');
+    return c.json({
+      grants: await accessOfProject(c.req.valid('param').id, {
+        ...filter,
+        granteeId: mine === 'true' ? restActor(c).id : undefined,
+      }),
+    });
+  },
 );
 
 projectServerRoutes.post(
@@ -410,3 +423,5 @@ projectServerRoutes.delete(
     return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
   },
 );
+
+registerSessionRoutes(projectServerRoutes);

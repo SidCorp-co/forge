@@ -45,6 +45,7 @@ const grant = (over: Partial<ServerAccessGrantView>): ServerAccessGrantView => (
   revokedAt: null,
   droppedAt: null,
   createdAt: "2026-12-01T11:00:00.000Z",
+  standing: null,
   ...over,
 });
 

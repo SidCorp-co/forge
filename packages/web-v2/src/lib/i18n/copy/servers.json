@@ -51,6 +51,12 @@
     "servers.what.rollback": "Rollback",
     "servers.what.grant_access": "Grant access",
     "servers.what.revoke_access": "Revoke access",
+    "servers.what.session": "Shell session",
+    "servers.what.exec": "Run in workload",
+    "servers.what.delete_pod": "Delete pod",
+    "servers.what.scale": "Scale",
+    "servers.what.delete": "Delete",
+    "servers.what.root_session": "Root session",
     "servers.what.db_readonly": "Read-only DB",
     "servers.what.app_token": "App token",
     "servers.what.ssh_cert": "SSH certificate"
