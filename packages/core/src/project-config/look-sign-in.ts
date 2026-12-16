@@ -133,6 +133,26 @@ function storageItems(secret: ActorSecret, body: unknown): [string, string][] | 
 }
 
 /**
+ * The secret a look signs in with: where it names no `signInOrigin` (ISS-1576), the judged
+ * environment's own web origin, which is the Origin a browser on that app's page sends (ISS-1849).
+ */
+export function withLoginOrigin(secret: ActorSecret, envUrl: string | null): ActorSecret {
+  if (secret.signInOrigin !== undefined || envUrl === null) return secret;
+  try {
+    return { ...secret, signInOrigin: new URL(envUrl).origin };
+  } catch {
+    return secret;
+  }
+}
+
+/** Why a refused sign-in is unsigned: its own line, naming UNTRUSTED_ORIGIN where the app said so. */
+export function refusedWhy(at: string, says: string, code: string | null): string {
+  return code === 'UNTRUSTED_ORIGIN'
+    ? `the sign-in at ${at} ${says}: the app's origin guard refused the Origin sent; name the one it accepts as the secret's \`signInOrigin\``
+    : `the sign-in at ${at} ${says}`;
+}
+
+/**
  * Sign in as `asked`, or the profile's least privileged actor, on `environment` of `projectId`.
  * `none` where the environment names no testing profile or its profile declares no actor.
  */
@@ -165,13 +185,16 @@ export async function lookSignIn(
   const deployment = judgedDeployment(document, environment);
   const target = signInUrl(parsed.secret.route, deployment);
   if ('why' in target) return unsigned(target.why);
-  const signed = await signInAt(parsed.secret, target.url);
+  const signed = await signInAt(
+    withLoginOrigin(parsed.secret, deployment?.url ?? null),
+    target.url,
+  );
   if (!signed.session) {
     const a = signed.answer;
     return unsigned(
       a.answer === 'signs-in'
         ? `the sign-in at ${a.at} gave no session`
-        : `the sign-in at ${a.at} ${a.says}`,
+        : refusedWhy(a.at, a.says, a.answer === 'refused' ? a.code : null),
     );
   }
   const cookies = signed.session.setCookies
