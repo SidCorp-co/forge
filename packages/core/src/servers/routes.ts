@@ -23,7 +23,7 @@ import {
   serverResolveRequestSchema,
   serverUpdateRequestSchema,
 } from '@forge/contracts/servers';
-import { type Context, Hono } from 'hono';
+import { Hono } from 'hono';
 import { z } from 'zod';
 import { refused } from '../lib/refusal.js';
 import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../middleware/auth.js';
@@ -141,22 +141,16 @@ projectServerRoutes.post(
   },
 );
 
-const decisionRoute =
-  (decide: typeof approveCommand) => async (c: Context<{ Variables: AuthVars }>) => {
-    const { id, command } = (
-      c.req as unknown as { valid(t: 'param'): { id: string; command: string } }
-    ).valid('param');
-    const body = (c.req as unknown as { valid(t: 'json'): { note?: string } }).valid('json');
-    const out = await decide(id, command, restActor(c), body.note);
-    return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
-  };
-
 projectServerRoutes.post(
   '/:id/servers/commands/:command/approve',
   commandParam,
   requiresOnParam('servers.approve', 'id'),
   strictBody(serverCommandDecisionSchema, SERVER_COMMAND_DECISION_SHAPE),
-  decisionRoute(approveCommand),
+  async (c) => {
+    const { id, command } = c.req.valid('param');
+    const out = await approveCommand(id, command, restActor(c), c.req.valid('json').note);
+    return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
+  },
 );
 
 projectServerRoutes.post(
@@ -164,7 +158,11 @@ projectServerRoutes.post(
   commandParam,
   requiresOnParam('servers.approve', 'id'),
   strictBody(serverCommandDecisionSchema, SERVER_COMMAND_DECISION_SHAPE),
-  decisionRoute(rejectCommand),
+  async (c) => {
+    const { id, command } = c.req.valid('param');
+    const out = await rejectCommand(id, command, restActor(c), c.req.valid('json').note);
+    return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
+  },
 );
 
 projectServerRoutes.post(
