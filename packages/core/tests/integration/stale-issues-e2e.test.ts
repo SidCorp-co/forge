@@ -1,0 +1,140 @@
+/**
+ * REQ-130 BC-1, BC-2, BC-3: unblocked work that sat 12 hours is flagged stale on its project with the
+ * hours and its holder; a block, an owed answer, a comment or a move keeps it out; at 24 hours the
+ * owner is told one line per issue, once per silence.
+ *
+ * @direct-test-of packages/core/src/issues/stale.ts
+ * @direct-test-of packages/core/src/stale-owner-sweep.ts
+ * @direct-test-of packages/core/src/masters/owed-stale.ts
+ * @direct-test-of packages/core/src/issues/park-answer-landed.ts
+ * @direct-test-of packages/core/src/masters/owed-parks.ts
+ */
+
+import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { db } from '../../src/db/client.js';
+import { api, userToken } from '../helpers/api.js';
+import { closeWorld, type Doc, startQueue, testEnv } from '../helpers/ecosystem-world.js';
+import { createTestIssue, createTestProject, createTestUser } from '../helpers/factories.js';
+
+let projectId = '';
+let ownerId = '';
+let token = '';
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000);
+
+beforeAll(async () => {
+  testEnv();
+  await import('../../src/index.js');
+  await startQueue();
+  ownerId = (await createTestUser({ verified: true })).id;
+  projectId = (await createTestProject(ownerId)).id;
+  token = await userToken(ownerId);
+}, 120_000);
+
+afterAll(async () => {
+  await closeWorld();
+});
+
+async function stale(): Promise<Doc[]> {
+  const res = await api(token, 'GET', `/api/projects/${projectId}/issues/stale`);
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return res.body.items as Doc[];
+}
+
+describe('stale unblocked work', () => {
+  it('flags silence over 12 hours with its hours and holder, and only that', async () => {
+    const quiet = await createTestIssue(projectId, ownerId, 1, {
+      status: 'in_progress',
+      createdAt: hoursAgo(13),
+    });
+    await createTestIssue(projectId, ownerId, 2, { status: 'open', createdAt: hoursAgo(11) });
+    const blocker = await createTestIssue(projectId, ownerId, 3, {
+      status: 'in_progress',
+      createdAt: hoursAgo(1),
+    });
+    const blocked = await createTestIssue(projectId, ownerId, 4, {
+      status: 'open',
+      createdAt: hoursAgo(30),
+    });
+    await db.execute(sql`
+      INSERT INTO issue_dependencies (project_id, from_issue_id, to_issue_id, kind)
+      VALUES (${projectId}, ${blocker.id}, ${blocked.id}, 'blocks')`);
+    const owed = await createTestIssue(projectId, ownerId, 5, {
+      status: 'needs_info',
+      createdAt: hoursAgo(30),
+      waitingKind: 'needs_answer',
+    });
+    await db.execute(sql`
+      INSERT INTO agent_questions (id, project_id, issue_id, status, blocker_kind, steps)
+      VALUES (${randomUUID()}, ${projectId}, ${owed.id}, 'open', 'human', '[]'::jsonb)`);
+
+    const items = await stale();
+    expect(items.map((i) => i.key)).toEqual([quiet.key]);
+    expect(items[0]).toMatchObject({
+      status: 'in_progress',
+      hours: 13,
+      stage: 'master',
+      holder: { kind: 'master' },
+    });
+  });
+
+  it('a comment restarts the clock', async () => {
+    const [row] = (await db.execute(
+      sql`SELECT id FROM issues WHERE project_id = ${projectId} AND iss_seq = 1`,
+    )) as unknown as { id: string }[];
+    await db.execute(sql`
+      INSERT INTO comments (issue_id, author_id, body) VALUES (${row?.id}, ${ownerId}, 'progress')`);
+    expect(await stale()).toEqual([]);
+    await db.execute(
+      sql`UPDATE issues SET created_at = ${hoursAgo(26).toISOString()} WHERE id = ${row?.id}`,
+    );
+    await db.execute(sql`UPDATE comments SET created_at = ${hoursAgo(25).toISOString()}
+                          WHERE issue_id = ${row?.id}`);
+  });
+
+  it('tells the owner one line per issue at 24 hours, once per silence', async () => {
+    const { tellStaleIssues } = await import('../../src/stale-owner-sweep.js');
+    expect((await stale())[0]).toMatchObject({ key: 'ISS-1', hours: 25, stage: 'owner' });
+    expect(await tellStaleIssues()).toBe(1);
+    await tellStaleIssues();
+    const told = (await db.execute(sql`
+      SELECT count(*)::int AS n FROM notifications
+       WHERE project_id = ${projectId} AND dedupe_key LIKE 'stale-issue:%'`)) as unknown as {
+      n: number;
+    }[];
+    expect(told[0]?.n).toBe(1);
+  });
+});
+
+describe('a park over an answer already given', () => {
+  it('names the park once a comment lands after the park, never for its own reason', async () => {
+    const { parksAnsweredByComment } = await import('../../src/issues/park-answer-landed.js');
+    const { parkAnswersLine } = await import('../../src/masters/owed-parks.js');
+    const parked = await createTestIssue(projectId, ownerId, 20, {
+      status: 'needs_info',
+      createdAt: hoursAgo(5),
+      waitingKind: 'needs_answer',
+    });
+    const questionId = randomUUID();
+    await db.execute(sql`
+      INSERT INTO agent_questions (id, project_id, issue_id, status, blocker_kind, steps)
+      VALUES (${questionId}, ${projectId}, ${parked.id}, 'open', 'human', '[]'::jsonb)`);
+    await db.execute(sql`
+      INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, actor_type, actor_agency, source, created_at)
+      VALUES ('issue', ${parked.id}, 'in_progress', 'needs_info', 'user', 'agent', 'test', ${hoursAgo(4).toISOString()})`);
+    const reason = new Date(hoursAgo(4).getTime() + 2_000).toISOString();
+    await db.execute(sql`
+      INSERT INTO comments (issue_id, author_id, body, created_at)
+      VALUES (${parked.id}, ${ownerId}, 'why it parked', ${reason})`);
+    expect(await parksAnsweredByComment(projectId)).toEqual([]);
+
+    await db.execute(sql`
+      INSERT INTO comments (issue_id, author_id, body, created_at)
+      VALUES (${parked.id}, ${ownerId}, 'the owner ruled: yes', ${hoursAgo(1).toISOString()})`);
+    const owed = await parksAnsweredByComment(projectId);
+    expect(owed).toHaveLength(1);
+    expect(owed[0]).toMatchObject({ key: 'ISS-20', questionIds: [questionId], comments: 1 });
+    expect(parkAnswersLine(owed)).toContain(`questions/<id>/answer`);
+  });
+});

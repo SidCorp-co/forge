@@ -26,6 +26,7 @@ import {
 } from './owed-drafts.js';
 import { admissibleNotHeld } from './owed-held.js';
 import { liveChecksLine, readLiveChecks } from './owed-live-checks.js';
+import { parkAnswersLine } from './owed-parks.js';
 import {
   recordingsLine,
   releaseHoldsLine,
@@ -35,9 +36,11 @@ import {
 import { reviewsLine } from './owed-reviews.js';
 import { roomAsksLine } from './owed-room-asks.js';
 import { ruleFindingsLine } from './owed-rules.js';
+import { staleWorkLine } from './owed-stale.js';
 import { standingActsDue, standingActsLine } from './owed-standings.js';
 import { stewardAsksLine } from './owed-steward-asks.js';
 import { type TriageOwed, triagesLine, triagesTheMasterTakes } from './owed-triages.js';
+import { wedgedWorkLine, wedgeLandedLine } from './owed-wedge.js';
 import { DIRECT_NUDGE, DIRECT_ORDER, NUDGE } from './pass-order.js';
 import { readPassedOver } from './passed-over.js';
 import {
@@ -50,12 +53,14 @@ import {
   type LiveCheckWaiting,
   type MarkOwed,
   mastersPorts,
+  type ParkAnswerOwed,
   type ReleaseActOwed,
   type ReleaseHoldOwed,
   type ReleaseMergeOwed,
   type ReviewOwed,
   type RoomAskOwed,
   type RuleFindingOwed,
+  type StaleWorkOwed,
   type StandingActOwed,
   type StewardAsk,
   type UnhandledRoomMessages,
@@ -149,6 +154,10 @@ export interface Owed {
   unhandledRoomMessages?: UnhandledRoomMessages[];
   cases?: CaseOwed[];
   roomAsks?: RoomAskOwed[];
+  /** Unblocked issues silent past 12 hours (REQ-130 BC-2). */
+  staleWork?: StaleWorkOwed[];
+  /** Parks whose question has a comment since they began (REQ-130 BC-3). */
+  parkAnswers?: ParkAnswerOwed[];
   ruleFindings?: RuleFindingOwed[];
   reviews: ReviewOwed[];
   /** Issues the latest shipped release closed, each owing its live verdict (ISS-1200). */
@@ -201,24 +210,13 @@ function mergeFiledLine(filed: Owed['landedWork']): string {
   return ` ${filed.length} issue${agrees(filed.length, '', 's')} Forge filed from a merge naming no issue ${agrees(filed.length, 'sits', 'sit')} at \`open\` with ${agrees(filed.length, 'its', 'their')} landing already recorded (${keys.join('; ')}): this project's gate profile lets code come first (gate issue_before_code off). Read what each merge changed and give the issue the title and release note it ships under, then claim it as you claim any issue and move it \`in_progress\` → \`awaiting_release\` (\`forge-runner api issues/<id>/transition -X POST -d '{"toStatus":"awaiting_release","reason":"<the commit it landed>"}'\`); a release ships and closes it.`;
 }
 
-/** Unlanded work nothing holds: the wedge pass moved none of it, so whether it is held or lost is the master's call. */
-function wedgedWorkLine(wedged: Owed['wedgedWork']): string {
-  if (wedged.length === 0) return '';
-  const keys = wedged.map((w) => `${w.key} ${w.issueId} since ${w.since}`);
-  return ` ${wedged.length} issue${agrees(wedged.length, ' sits', 's sit')} at \`in_progress\` with no job, run or live lease on ${agrees(wedged.length, 'it', 'them')} and no landing (${keys.join('; ')}): the reconciler moved none of ${agrees(wedged.length, 'it', 'them')}. Decide each: hand it back for the next dispatch (\`forge-runner api issues/<id>/transition -X POST -d '{"toStatus":"open","recovery":true,"reason":"<why>"}'\`), hold it (\`forge-runner api issues/<id>/transition -X POST -d '{"toStatus":"on_hold","reason":"<why, and what ends the hold>"}'\`; "no browser" is no why: a box is the browser, ${method('boxes')}), or claim it and carry it on; a run working it renews its lease. ${method('pipeline-and-issue-lifecycle')} holds the recovery move.`;
-}
-
-function wedgeLandedLine(landed: Owed['landedWork']): string {
-  if (landed.length === 0) return '';
-  const keys = landed.map((l) => `${l.key} ${l.issueId}${l.commit ? ` at ${l.commit}` : ''}`);
-  return ` ${landed.length} issue${agrees(landed.length, ' sits', 's sit')} at \`in_progress\` with ${agrees(landed.length, 'its', 'their')} work landed and nothing holding ${agrees(landed.length, 'it', 'them')} (${keys.join('; ')}): the reconciler left each there rather than hand it back. Check that the mark is this work, then move it on (\`forge-runner api issues/<id>/transition -X POST -d '{"toStatus":"awaiting_release","reason":"<the commit it landed>"}'\`), as ${method('issue-flow')} (Land, mark, move) says; a mark that is not this work is cleared (\`forge-runner api issues/<id>/merge -X DELETE\`), and the issue is then yours to hand back or carry on.`;
-}
-
 /** The sentence a nudge or a first brief carries for what is owed besides issues; empty when nothing is. */
 export function owedLine(owed: Owed): string {
   let line =
     casesLine(owed.cases) +
     roomAsksLine(owed.roomAsks) +
+    parkAnswersLine(owed.parkAnswers) +
+    staleWorkLine(owed.staleWork) +
     ruleFindingsLine(owed.ruleFindings) +
     returnedLine(owed) +
     approvalsLine(owed.designApprovals) +
@@ -501,6 +499,8 @@ export async function readMasterWork(
     unhandledRoomMessages,
     cases: (await ports.casesOwed?.(projectId)) ?? [],
     roomAsks: (await ports.roomAsksOwed?.(projectId)) ?? [],
+    staleWork: (await ports.staleWorkOwed?.(projectId)) ?? [],
+    parkAnswers: (await ports.parkAnswersOwed?.(projectId)) ?? [],
     ruleFindings: (await ports.ruleFindingsOwed?.(projectId)) ?? [],
     reviews,
     ...liveChecks,

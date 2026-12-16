@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/auth.js';
 import { gatedRoutes } from '../middleware/gated-routes.js';
 import { idParamSchema } from '../middleware/route-errors.js';
-import { zValidator } from '../middleware/zod-validator.js';
+import { noQuery, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam, requiresOnResolved } from '../permissions/index.js';
 import { type ActivityRow, listIssueActivity, listProjectActivity } from './activity-read.js';
 import { type ActorRef, type ActorType, actorKey, type ResolvedActor } from './actor-identity.js';
@@ -14,6 +14,7 @@ import {
   projectScopeQuerySchema,
   resolveIssueRouteRef,
 } from './issue-route-ref.js';
+import { staleIssuesOf } from './stale.js';
 
 const ACTIVITY_TYPES = ['issue', 'comment', 'member'] as const;
 
@@ -100,5 +101,17 @@ projectActivityRoutes.get(
     const rows = await listProjectActivity(projectId, limit, before, type);
     const withActors = await attachActors(rows);
     return c.json(envelope(withActors, limit));
+  },
+);
+
+// REQ-130 BC-1: the project's unblocked work that sat past 12 hours, with the hours and its holder.
+projectActivityRoutes.get(
+  '/:id/issues/stale',
+  zValidator('param', idParamSchema),
+  requiresOnParam('project.read', 'id'),
+  noQuery,
+  async (c) => {
+    const { id: projectId } = c.req.valid('param');
+    return c.json({ items: await staleIssuesOf(projectId) });
   },
 );

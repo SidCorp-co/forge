@@ -1,16 +1,17 @@
 // The timed half of what the master's health asks of core (ISS-1639): tell the owner of the failures
-// that have stood, close the empty runs a stand-down left, and say the one token line of each
-// finished day. Each part is isolated, so one that throws never starves the others.
+// that have stood, close the empty runs a stand-down left, say the one token line of each
+// finished day, and tell the owner each issue that sat a day (REQ-130). Each part is isolated, so one that throws never starves the others.
 
 import { tellStandingMasterFailures } from './devices/index.js';
 import { logger } from './lib/logger.js';
 import { tellTokenDays } from './master-token-days.js';
 import { reapStoodDownEmptyRuns } from './pipeline/index.js';
 import type { Timer } from './schedules/index.js';
+import { tellStaleIssues } from './stale-owner-sweep.js';
 
 export async function runMasterHealthSweep(
   now: Date = new Date(),
-): Promise<{ failuresTold: number; runsReaped: number; daysTold: number }> {
+): Promise<{ failuresTold: number; runsReaped: number; daysTold: number; staleTold: number }> {
   const part = async <T>(name: string, run: () => Promise<T>, none: T): Promise<T> => {
     try {
       return await run();
@@ -27,6 +28,7 @@ export async function runMasterHealthSweep(
       0,
     ),
     daysTold: await part('token-days', () => tellTokenDays(now), 0),
+    staleTold: await part('stale-issues', () => tellStaleIssues(now), 0),
   };
 }
 
@@ -37,7 +39,7 @@ export const masterHealthTimer: Timer = {
   cron: '* * * * *',
   run: async () => {
     const out = await runMasterHealthSweep();
-    if (out.failuresTold + out.runsReaped + out.daysTold > 0)
+    if (out.failuresTold + out.runsReaped + out.daysTold + out.staleTold > 0)
       logger.info(out, 'master-health: sweep');
   },
 };

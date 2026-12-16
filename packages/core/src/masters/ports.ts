@@ -41,6 +41,27 @@ export interface RoomAskOwed {
   order?: { resumed: boolean; issueId: string | null };
 }
 
+/** An unblocked issue silent for 12 hours or more (`issues/stale.ts`, REQ-130 BC-2), owed a move by the master. */
+export interface StaleWorkOwed {
+  issueId: string;
+  key: string;
+  status: string;
+  hours: number;
+  /** ISO 8601 of its last move or comment: a new one is a new stretch. */
+  lastActivityAt: string;
+  holder: string;
+}
+
+/** A park holding an open question with a comment written since it began (`issues/park-answer-landed.ts`, REQ-130 BC-3). */
+export interface ParkAnswerOwed {
+  issueId: string;
+  key: string;
+  questionIds: string[];
+  parkedAt: string;
+  lastCommentAt: string;
+  comments: number;
+}
+
 /** A rule the daily run found with no spec card, still standing (ISS-1539, `masters/owed-rules.ts`). */
 export interface RuleFindingOwed {
   slug: string;
@@ -334,6 +355,10 @@ export interface MastersPorts {
   casesOwed?(projectId: string): Promise<CaseOwed[]>;
   /** The direct questions room sessions asked this master and it has not yet answered, oldest first (ISS-1678). */
   roomAsksOwed?(projectId: string): Promise<RoomAskOwed[]>;
+  /** Parks whose open question has a comment since the park began, oldest first (REQ-130 BC-3). */
+  parkAnswersOwed?(projectId: string): Promise<ParkAnswerOwed[]>;
+  /** Unblocked issues silent past 12 hours, longest first (REQ-130 BC-2). */
+  staleWorkOwed?(projectId: string): Promise<StaleWorkOwed[]>;
   /** The rules the daily run found with no spec card and that still hold none (ISS-1539). */
   ruleFindingsOwed?(projectId: string): Promise<RuleFindingOwed[]>;
   /**

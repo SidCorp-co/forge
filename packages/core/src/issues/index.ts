@@ -231,6 +231,7 @@ export {
   owedMarks,
   settleReleaseOnMark,
 } from './owed-merges.js';
+export { type ParkAnswerLanded, parksAnsweredByComment } from './park-answer-landed.js';
 export { parkSinceSql } from './park-since.js';
 export { loadIssuePark } from './park-view.js';
 export {
@@ -328,6 +329,12 @@ export {
   leaseIsWorkInProgress,
   leaseShowsHolderGone,
 } from './session-claim.js';
+export {
+  STALE_MASTER_HOURS,
+  STALE_OWNER_HOURS,
+  type StaleIssue,
+  staleIssuesOf,
+} from './stale.js';
 export { type StallStart, startStall } from './stalls.js';
 export { stallsOfRoster } from './stalls-read.js';
 export { LIVE_BLOCKER_ACT_KEYS } from './standing-held.js';

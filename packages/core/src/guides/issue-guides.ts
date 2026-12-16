@@ -290,6 +290,9 @@ Within a pipeline step: do your real work, post your findings/decision comment, 
 ### Leaving a park goes back where it came from
 Leaving costs nothing beyond naming the status the park left — \`issue_work_state.left_status\` — or crossing to the other park, or \`dropped\`. Any other target is refused with \`ILLEGAL_TRANSITION\` naming the one it returns to. If you set it back and no job appears, that is a real fault (a stuck runner, a held job, a blocking dependency), not a rule — read \`pipelineHealth.waitingOn\`.
 
+### Unblocked work never sits 12 hours, and an answer ends its park
+An issue nothing blocks and no person owes an answer on, with no status move and no comment for 12 hours, is stale: \`GET /api/projects/:id/issues/stale\` lists each with its hours and who holds it, and the project's master reads them on its owed line, since a stale issue is its to move: take it, hand it back, hold it with the reason, or ask its run for progress. At 24 hours the owner is told, one line per issue. A comment on the issue or a move restarts the clock, so say what you did there as you work rather than at the end. A park does not end by itself when its answer lands in a comment or a room ruling an agent relayed: the master's owed line names such a park with its open question, and the agent that relays a ruling answers the question (\`POST /api/questions/:id/answer\`, with \`note\`) in the same breath as it comments, which returns the park to the status it left.
+
 ### \`needs_info\` says what it is stopped on
 **A human is needed.** Only an agent or a human ever writes it — no failure path, no gate, nothing in core. Three kinds, and the kind is REQUIRED (\`WAITING_KIND_REQUIRED\`); core never guesses it:
 
