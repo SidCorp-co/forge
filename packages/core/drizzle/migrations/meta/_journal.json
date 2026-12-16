@@ -4628,6 +4628,13 @@
       "when": 1845590400000,
       "tag": "0725_a_servers_catalogue_holds_each_machine_of_a_project",
       "breakpoints": true
+    },
+    {
+      "idx": 726,
+      "version": "7",
+      "when": 1845676800000,
+      "tag": "0726_a_server_command_is_one_ledger_row_and_an_auto_grant_has_an_end",
+      "breakpoints": true
     }
   ]
 }

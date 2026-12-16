@@ -90,6 +90,8 @@ export const CREDENTIAL_INPUTS: Readonly<Record<string, string>> = {
   'field:json:password': 'a password: checked at sign-in and re-auth, hashed at sign-up',
   'field:json:pairing_code': 'a device login’s pairing code, approved by a signed-in person',
   'field:query:pairing_code': 'the same code, polled with no session for the box credential',
+  'field:json:signature':
+    'the signature core made over a claimed server command, presented by the infra agent with its result',
   'field:json:token': 'a share link’s token, opening one share',
   'field:query:token': 'an email verification token',
   'field:query:code': 'an OAuth authorization code; /pair passes a pairing code on',
@@ -137,7 +139,8 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
   'what an agent is about to say is missing, in its own words, asked of Forge before it is said; no credential rides in it (ISS-1693)': words`
     field:json:want`,
   'a machine’s name and the user who holds it, as the servers catalogue stores them: a name and the id of a record, never a credential (ISS-1847)': words`
-    field:json:holderId field:json:server field:param:server`,
+    field:json:before field:json:granteeId field:json:holderId field:json:result field:json:server
+    field:param:command field:param:grant field:param:server field:query:server`,
   [ROW_KEYS]: words`
     param:bindingId param:fb param:file param:id param:projectId param:provider param:questionId param:slug param:target
     param:templateId param:version query:projectId

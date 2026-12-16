@@ -216,6 +216,12 @@ const SECRET_DOORS: Readonly<Record<string, string>> = {
     'serverKeyOf looks a feedback server key up by its SHA-256; mintServerKey stores only the digest of what it mints',
   'feedback/server-key-rules.ts':
     'mints a feedback server key and digests it for its lookup; a PAT never matches its shape',
+  'servers/signature.ts':
+    'signatureMatches compares a command signature core made with its own HMAC key; it is no PAT and sets no session',
+  'servers/commands.ts':
+    'reportCommand refuses a result whose signature is not the one claimCommand returned for that command; a PAT never matches',
+  'servers/routes.ts':
+    'the servers doors: each sits behind requireAuth and a declared permission; the report door carries a command signature core made, which is no PAT',
   'monitoring/routes.ts':
     'the monitoring doors (ISS-1225): the sd or alerts token Forge minted for the connection the path names, and a project’s agent token, each looked up by its SHA-256; each sets no session, and a PAT is none of them',
   'monitoring/connections.ts':

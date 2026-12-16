@@ -1,6 +1,22 @@
-import { SERVER_ENVIRONMENTS, SERVER_KINDS } from '@forge/contracts/servers';
+import {
+  SERVER_COMMAND_MODES,
+  SERVER_COMMAND_STATES,
+  SERVER_ENVIRONMENTS,
+  SERVER_KINDS,
+  SERVER_READ_ACTIONS,
+  SERVER_WRITE_ACTIONS,
+} from '@forge/contracts/servers';
 import { sql } from 'drizzle-orm';
-import { check, index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  check,
+  index,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { users } from './schema-auth.js';
 import { projects } from './schema-projects.js';
 
@@ -34,6 +50,95 @@ export const servers = pgTable(
     kindChk: check('servers_kind_chk', sql`${t.kind} IN (${inList(SERVER_KINDS)})`),
     environmentChk: check(
       'servers_environment_chk',
+      sql`${t.environment} IN (${inList(SERVER_ENVIRONMENTS)})`,
+    ),
+  }),
+);
+
+const ALL_ACTIONS = [...SERVER_READ_ACTIONS, ...SERVER_WRITE_ACTIONS] as const;
+
+/**
+ * The history ledger (ISS-1847, REQ-126 BC-7, BC-15): one row per command, from the order to its
+ * result: who ordered it, on which machine, what it was, the state before and after, and how it
+ * came to run (at once, approved, or under an Auto grant). The row keeps the machine's name beside
+ * its id, so the history stays readable after a machine is removed. It holds no secret: `params`,
+ * `before` and `after` are names and values to change, and an order naming a credential is refused.
+ */
+export const serverCommands = pgTable(
+  'server_commands',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    serverId: uuid('server_id').references(() => servers.id, { onDelete: 'set null' }),
+    serverName: text('server_name').notNull(),
+    environment: text('environment', { enum: SERVER_ENVIRONMENTS }).notNull(),
+    action: text('action', { enum: ALL_ACTIONS }).notNull(),
+    params: jsonb('params').$type<Record<string, unknown>>().notNull().default({}),
+    state: text('state', { enum: SERVER_COMMAND_STATES }).notNull(),
+    mode: text('mode', { enum: SERVER_COMMAND_MODES }).notNull(),
+    actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+    actorAgency: text('actor_agency', { enum: ['human', 'agent'] }),
+    approverId: uuid('approver_id').references(() => users.id, { onDelete: 'set null' }),
+    decisionNote: text('decision_note'),
+    grantId: uuid('grant_id').references(() => serverAutoGrants.id, { onDelete: 'set null' }),
+    before: jsonb('before').$type<Record<string, unknown>>(),
+    after: jsonb('after').$type<Record<string, unknown>>(),
+    result: text('result'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => ({
+    projectIdx: index('server_commands_project_idx').on(t.projectId, t.createdAt),
+    serverIdx: index('server_commands_server_idx').on(t.projectId, t.serverName, t.createdAt),
+    stateChk: check(
+      'server_commands_state_chk',
+      sql`${t.state} IN (${inList(SERVER_COMMAND_STATES)})`,
+    ),
+    modeChk: check('server_commands_mode_chk', sql`${t.mode} IN (${inList(SERVER_COMMAND_MODES)})`),
+  }),
+);
+
+/**
+ * An Auto grant (REQ-126 BC-23, BC-24): a cell (project x environment x action) that, for one
+ * grantee until `expires_at`, runs without a per-command approval. Without an active row a cell
+ * waits for approval. A revoke sets `revoked_at` and is read by the next command and by a claim, so
+ * it takes effect at once; an expiry is read as the clock passes it, so nothing sweeps.
+ */
+export const serverAutoGrants = pgTable(
+  'server_auto_grants',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    environment: text('environment', { enum: SERVER_ENVIRONMENTS }).notNull(),
+    action: text('action', { enum: SERVER_WRITE_ACTIONS }).notNull(),
+    granteeId: uuid('grantee_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    grantedBy: uuid('granted_by').references(() => users.id, { onDelete: 'set null' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    revokedBy: uuid('revoked_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    projectIdx: index('server_auto_grants_project_idx').on(t.projectId, t.createdAt),
+    cellIdx: index('server_auto_grants_cell_idx').on(
+      t.projectId,
+      t.environment,
+      t.action,
+      t.granteeId,
+    ),
+    actionChk: check(
+      'server_auto_grants_action_chk',
+      sql`${t.action} IN (${inList(SERVER_WRITE_ACTIONS)})`,
+    ),
+    environmentChk: check(
+      'server_auto_grants_environment_chk',
       sql`${t.environment} IN (${inList(SERVER_ENVIRONMENTS)})`,
     ),
   }),

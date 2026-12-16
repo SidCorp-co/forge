@@ -60,3 +60,176 @@ export function emptyUpdateRefusal(): Refusal {
     detail: 'a server update changes at least one of role, kind, environment, holderId',
   };
 }
+
+// ---- Commands and Auto grants (ISS-1847, REQ-126 BC-4..7, BC-23..26) ----
+
+export type CommandRoute = {
+  state: 'approved' | 'waiting_approval';
+  mode: 'immediate' | 'auto' | null;
+};
+
+/**
+ * How an order is routed. A read, or a write on dev or stg, runs at once. A write on prod waits for
+ * the approval permission holder, unless the orderer holds an active Auto grant for its cell.
+ */
+export function routeOf(entry: { needsApproval: boolean }, hasActiveGrant: boolean): CommandRoute {
+  if (!entry.needsApproval) return { state: 'approved', mode: 'immediate' };
+  if (hasActiveGrant) return { state: 'approved', mode: 'auto' };
+  return { state: 'waiting_approval', mode: null };
+}
+
+export function unsupportedActionRefusal(
+  serverName: string,
+  kind: string,
+  action: string,
+  offered: readonly string[],
+): Refusal {
+  return {
+    code: 'SERVER_ACTION_UNSUPPORTED',
+    path: '/action',
+    detail: `server ${serverName} is a ${kind} machine and takes no ${action}; it takes ${offered.join(', ')}`,
+  };
+}
+
+/** The first key, at any depth, of `value` that is named like a secret; null when there is none (BC-8). */
+export function secretKeyIn(value: unknown, pattern: RegExp, path = ''): string | null {
+  if (Array.isArray(value)) {
+    for (const [i, item] of value.entries()) {
+      const hit = secretKeyIn(item, pattern, `${path}/${i}`);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  if (value === null || typeof value !== 'object') return null;
+  for (const [key, inner] of Object.entries(value)) {
+    if (pattern.test(key)) return `${path}/${key}`;
+    const hit = secretKeyIn(inner, pattern, `${path}/${key}`);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+export function secretParamRefusal(where: string): Refusal {
+  return {
+    code: 'SERVER_COMMAND_PARAM_SECRET',
+    path: where,
+    detail: `${where} is named like a secret; a command carries the names and values to change, never a credential, and no machine's secret is stored in Forge`,
+  };
+}
+
+export function commandUnknownRefusal(id: string): Refusal {
+  return {
+    code: 'SERVER_COMMAND_UNKNOWN',
+    path: '/command',
+    detail: `this project has no server command ${id}; GET /api/projects/<id>/servers/commands lists its history`,
+  };
+}
+
+export function notWaitingRefusal(id: string, state: string): Refusal {
+  return {
+    code: 'SERVER_COMMAND_NOT_WAITING',
+    path: '/command',
+    detail: `command ${id} is ${state}, not waiting_approval, so it cannot be approved or rejected`,
+  };
+}
+
+export function notReadyRefusal(id: string, state: string): Refusal {
+  return {
+    code: 'SERVER_COMMAND_NOT_READY',
+    path: '/command',
+    detail: `command ${id} is ${state}; only an approved command is claimed to run, once`,
+  };
+}
+
+export function notRunningRefusal(id: string, state: string): Refusal {
+  return {
+    code: 'SERVER_COMMAND_NOT_RUNNING',
+    path: '/command',
+    detail: `command ${id} is ${state}; a result is reported once, for a command that was claimed`,
+  };
+}
+
+export function signatureMismatchRefusal(id: string): Refusal {
+  return {
+    code: 'SERVER_COMMAND_SIGNATURE_MISMATCH',
+    path: '/signature',
+    detail: `the signature does not match command ${id} as core signed it; report with the signature its claim returned`,
+  };
+}
+
+export function grantEndedRefusal(id: string): Refusal {
+  return {
+    code: 'SERVER_COMMAND_GRANT_ENDED',
+    path: '/command',
+    detail: `command ${id} was ordered under an Auto grant that has since expired or been revoked, so it did not run; order it again to wait for approval`,
+  };
+}
+
+/** An orderer that is an agent never decides its own order (the approval is a person's, or another holder's). */
+export function selfApprovalRefusal(id: string): Refusal {
+  return {
+    code: 'SERVER_COMMAND_SELF_APPROVAL',
+    path: '/command',
+    detail: `command ${id} was ordered by this same agent account; an agent does not approve its own order, so a holder of servers.approve who did not order it decides`,
+  };
+}
+
+export function autoNotWaitingRefusal(environment: string): Refusal {
+  return {
+    code: 'SERVER_AUTO_NOT_WAITING',
+    path: '/environment',
+    detail: `a write on ${environment} runs at once and waits for no approval, so there is nothing to switch to Auto; only a prod write waits`,
+  };
+}
+
+/** A cell that is a Deny cell (another project's machine, an undeclared one) never becomes Auto (BC-26). */
+export function autoDeniedRefusal(why: string): Refusal {
+  return {
+    code: 'SERVER_AUTO_CELL_DENIED',
+    path: '/server',
+    detail: `a Deny cell never becomes Auto: ${why}`,
+  };
+}
+
+export function granteeRefusal(granteeId: string, projectSlug: string): Refusal {
+  return {
+    code: 'SERVER_AUTO_GRANTEE_NOT_MEMBER',
+    path: '/granteeId',
+    detail: `user ${granteeId} holds no role on project ${projectSlug}, so cannot hold an Auto grant on its servers`,
+  };
+}
+
+export function expiryRefusal(maxDays: number, why: string): Refusal {
+  return {
+    code: 'SERVER_AUTO_EXPIRY_INVALID',
+    path: '/expiresAt',
+    detail: `${why}; an Auto grant ends in the future and within ${maxDays} days`,
+  };
+}
+
+export function grantUnknownRefusal(id: string): Refusal {
+  return {
+    code: 'SERVER_AUTO_GRANT_UNKNOWN',
+    path: '/grant',
+    detail: `this project has no Auto grant ${id}; GET /api/projects/<id>/servers/auto-grants lists them`,
+  };
+}
+
+/** The expiry an Auto grant asked for, as a refusal when it is not a future time within the cap. */
+export function expiryFault(expiresAt: Date, now: Date, maxDays: number): Refusal | null {
+  if (Number.isNaN(expiresAt.getTime())) return expiryRefusal(maxDays, 'expiresAt is not a time');
+  if (expiresAt.getTime() <= now.getTime()) return expiryRefusal(maxDays, 'expiresAt has passed');
+  if (expiresAt.getTime() > now.getTime() + maxDays * 86_400_000) {
+    return expiryRefusal(maxDays, `expiresAt is more than ${maxDays} days away`);
+  }
+  return null;
+}
+
+/** Whether a grant row lets a command run now: not revoked, not past its end. */
+export function grantStateOf(
+  grant: { expiresAt: Date; revokedAt: Date | null },
+  now: Date,
+): 'active' | 'expired' | 'revoked' {
+  if (grant.revokedAt) return 'revoked';
+  return grant.expiresAt.getTime() > now.getTime() ? 'active' : 'expired';
+}

@@ -1,0 +1,352 @@
+// The history ledger and the approval gate of infrastructure commands (ISS-1847, REQ-126 BC-4..7,
+// BC-15, BC-25): a command is ordered, routed (at once, waiting for the approval permission holder,
+// or under an Auto grant), claimed once by the infra agent under core's signature, and reported
+// with what it saw before and after. Each command is one row, written in the order it happens.
+
+import {
+  SERVER_COMMAND_LIMITS,
+  SERVER_PARAM_SECRET_PATTERN,
+  type ServerCommandClaimResponse,
+  type ServerCommandReport,
+  type ServerCommandRequest,
+  type ServerCommandState,
+  type ServerCommandView,
+  serverActionsOf,
+} from '@forge/contracts/servers';
+import { and, desc, eq, inArray } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { users } from '../db/schema-auth.js';
+import { serverAutoGrants, serverCommands } from '../db/schema-servers.js';
+import { env } from '../lib/env.js';
+import type { Refusal } from '../lib/refusal.js';
+import {
+  commandUnknownRefusal,
+  grantEndedRefusal,
+  grantStateOf,
+  notReadyRefusal,
+  notRunningRefusal,
+  notWaitingRefusal,
+  routeOf,
+  secretKeyIn,
+  secretParamRefusal,
+  selfApprovalRefusal,
+  signatureMismatchRefusal,
+  unsupportedActionRefusal,
+} from './rules.js';
+import { resolveServer, type ServerOutcome } from './service.js';
+import { type SignedCommand, signatureMatches, signCommand } from './signature.js';
+
+export type CommandActor = { id: string; agency: 'human' | 'agent' };
+
+type Row = typeof serverCommands.$inferSelect;
+
+async function namesOf(ids: (string | null)[]): Promise<Map<string, string>> {
+  const wanted = [...new Set(ids.filter((id): id is string => id !== null))];
+  if (wanted.length === 0) return new Map();
+  const rows = await db
+    .select({ id: users.id, name: users.displayName, email: users.email })
+    .from(users)
+    .where(inArray(users.id, wanted));
+  return new Map(rows.map((r) => [r.id, r.name ?? r.email ?? r.id]));
+}
+
+function viewOf(row: Row, names: Map<string, string>): ServerCommandView {
+  return {
+    id: row.id,
+    projectId: row.projectId,
+    server: row.serverName,
+    environment: row.environment,
+    action: row.action,
+    params: row.params,
+    state: row.state,
+    mode: row.mode,
+    actor: {
+      id: row.actorId,
+      name: row.actorId ? (names.get(row.actorId) ?? null) : null,
+      agency: row.actorAgency,
+    },
+    approver: row.approverId
+      ? { id: row.approverId, name: names.get(row.approverId) ?? row.approverId }
+      : null,
+    decisionNote: row.decisionNote,
+    grantId: row.grantId,
+    before: row.before,
+    after: row.after,
+    result: row.result,
+    createdAt: row.createdAt.toISOString(),
+    decidedAt: row.decidedAt?.toISOString() ?? null,
+    finishedAt: row.finishedAt?.toISOString() ?? null,
+  };
+}
+
+async function viewsOf(rows: Row[]): Promise<ServerCommandView[]> {
+  const names = await namesOf(rows.flatMap((r) => [r.actorId, r.approverId]));
+  return rows.map((r) => viewOf(r, names));
+}
+
+function signedOf(row: Row): SignedCommand {
+  return {
+    id: row.id,
+    projectId: row.projectId,
+    serverName: row.serverName,
+    environment: row.environment,
+    action: row.action,
+    params: row.params,
+  };
+}
+
+/** Every command of a project, newest first: who, when, the command, its result (BC-15). */
+export async function commandsOfProject(
+  projectId: string,
+  filter: {
+    server?: string | undefined;
+    state?: ServerCommandState | undefined;
+    limit?: number | undefined;
+  } = {},
+): Promise<ServerCommandView[]> {
+  const rows = await db
+    .select()
+    .from(serverCommands)
+    .where(
+      and(
+        eq(serverCommands.projectId, projectId),
+        filter.server ? eq(serverCommands.serverName, filter.server) : undefined,
+        filter.state ? eq(serverCommands.state, filter.state) : undefined,
+      ),
+    )
+    .orderBy(desc(serverCommands.createdAt), desc(serverCommands.id))
+    .limit(filter.limit ?? 50);
+  return viewsOf(rows);
+}
+
+async function rowOf(projectId: string, id: string): Promise<Row | null> {
+  const [row] = await db
+    .select()
+    .from(serverCommands)
+    .where(and(eq(serverCommands.projectId, projectId), eq(serverCommands.id, id)));
+  return row ?? null;
+}
+
+function paramsFault(params: Record<string, unknown>, label: string): Refusal | null {
+  const hit = secretKeyIn(params, SERVER_PARAM_SECRET_PATTERN, `/${label}`);
+  if (hit) return secretParamRefusal(hit);
+  if (JSON.stringify(params).length > SERVER_COMMAND_LIMITS.paramsBytes) {
+    return {
+      code: 'SERVER_COMMAND_PARAM_SECRET',
+      path: `/${label}`,
+      detail: `${label} is over ${SERVER_COMMAND_LIMITS.paramsBytes} characters; a command carries the names and values to change, not a payload`,
+    };
+  }
+  return null;
+}
+
+/** The active Auto grant of this orderer for the cell, if there is one. */
+async function activeGrantFor(
+  projectId: string,
+  environment: string,
+  action: string,
+  granteeId: string,
+  now: Date,
+) {
+  const rows = await db
+    .select()
+    .from(serverAutoGrants)
+    .where(
+      and(
+        eq(serverAutoGrants.projectId, projectId),
+        eq(serverAutoGrants.environment, environment as 'prod'),
+        eq(serverAutoGrants.action, action as 'deploy'),
+        eq(serverAutoGrants.granteeId, granteeId),
+      ),
+    )
+    .orderBy(desc(serverAutoGrants.expiresAt));
+  return rows.find((g) => grantStateOf(g, now) === 'active') ?? null;
+}
+
+/** Order a command: resolved against the project's machines, routed, and written as one ledger row. */
+export async function orderCommand(
+  projectId: string,
+  actor: CommandActor,
+  request: ServerCommandRequest,
+  now: Date = new Date(),
+): Promise<ServerOutcome<{ command: ServerCommandView }>> {
+  const found = await resolveServer(projectId, request.server);
+  if (!found.ok) return found;
+  const { server } = found;
+  const offered = serverActionsOf(server.kind, server.environment);
+  const entry = offered.find((a) => a.action === request.action);
+  if (!entry) {
+    return {
+      ok: false,
+      refusals: [
+        unsupportedActionRefusal(
+          server.name,
+          server.kind,
+          request.action,
+          offered.map((a) => a.action),
+        ),
+      ],
+    };
+  }
+  const params = request.params ?? {};
+  const fault = paramsFault(params, 'params');
+  if (fault) return { ok: false, refusals: [fault] };
+  const grant = entry.needsApproval
+    ? await activeGrantFor(projectId, server.environment, request.action, actor.id, now)
+    : null;
+  const route = routeOf(entry, grant !== null);
+  const [row] = await db
+    .insert(serverCommands)
+    .values({
+      projectId,
+      serverId: server.id,
+      serverName: server.name,
+      environment: server.environment,
+      action: request.action,
+      params,
+      state: route.state,
+      mode: route.mode ?? 'approved',
+      actorId: actor.id,
+      actorAgency: actor.agency,
+      grantId: grant?.id ?? null,
+      decidedAt: route.state === 'approved' ? now : null,
+    })
+    .returning();
+  if (!row) throw new Error('a server command insert returned no row');
+  const [command] = await viewsOf([row]);
+  if (!command) throw new Error('a server command row has no view');
+  return { ok: true, command };
+}
+
+async function decide(
+  projectId: string,
+  id: string,
+  approver: CommandActor,
+  decision: 'approved' | 'rejected',
+  note: string | undefined,
+  now: Date,
+): Promise<ServerOutcome<{ command: ServerCommandView }>> {
+  const row = await rowOf(projectId, id);
+  if (!row) return { ok: false, refusals: [commandUnknownRefusal(id)] };
+  if (row.state !== 'waiting_approval') {
+    return { ok: false, refusals: [notWaitingRefusal(id, row.state)] };
+  }
+  if (decision === 'approved' && row.actorId === approver.id && row.actorAgency === 'agent') {
+    return { ok: false, refusals: [selfApprovalRefusal(id)] };
+  }
+  const [done] = await db
+    .update(serverCommands)
+    .set({
+      state: decision,
+      mode: 'approved',
+      approverId: approver.id,
+      decisionNote: note ?? null,
+      decidedAt: now,
+      finishedAt: decision === 'rejected' ? now : null,
+    })
+    .where(and(eq(serverCommands.id, id), eq(serverCommands.state, 'waiting_approval')))
+    .returning();
+  if (!done) {
+    const again = await rowOf(projectId, id);
+    return { ok: false, refusals: [notWaitingRefusal(id, again?.state ?? 'gone')] };
+  }
+  const [command] = await viewsOf([done]);
+  if (!command) throw new Error('a decided command has no view');
+  return { ok: true, command };
+}
+
+export const approveCommand = (
+  projectId: string,
+  id: string,
+  approver: CommandActor,
+  note?: string,
+  now: Date = new Date(),
+) => decide(projectId, id, approver, 'approved', note, now);
+
+export const rejectCommand = (
+  projectId: string,
+  id: string,
+  approver: CommandActor,
+  note?: string,
+  now: Date = new Date(),
+) => decide(projectId, id, approver, 'rejected', note, now);
+
+/**
+ * The infra agent takes an approved command to run, once. A command ordered under an Auto grant is
+ * run only while that grant is still active, so a revoke or an expiry between the order and the
+ * claim stops it (BC-24); the command is then closed rejected, naming why.
+ */
+export async function claimCommand(
+  projectId: string,
+  id: string,
+  now: Date = new Date(),
+): Promise<ServerOutcome<ServerCommandClaimResponse>> {
+  const row = await rowOf(projectId, id);
+  if (!row) return { ok: false, refusals: [commandUnknownRefusal(id)] };
+  if (row.state !== 'approved') return { ok: false, refusals: [notReadyRefusal(id, row.state)] };
+  if (row.mode === 'auto') {
+    const [grant] = row.grantId
+      ? await db.select().from(serverAutoGrants).where(eq(serverAutoGrants.id, row.grantId))
+      : [];
+    if (!grant || grantStateOf(grant, now) !== 'active') {
+      await db
+        .update(serverCommands)
+        .set({
+          state: 'rejected',
+          result: 'the Auto grant it was ordered under ended before the command was claimed',
+          finishedAt: now,
+        })
+        .where(and(eq(serverCommands.id, id), eq(serverCommands.state, 'approved')));
+      return { ok: false, refusals: [grantEndedRefusal(id)] };
+    }
+  }
+  const [claimed] = await db
+    .update(serverCommands)
+    .set({ state: 'running' })
+    .where(and(eq(serverCommands.id, id), eq(serverCommands.state, 'approved')))
+    .returning();
+  if (!claimed) {
+    const again = await rowOf(projectId, id);
+    return { ok: false, refusals: [notReadyRefusal(id, again?.state ?? 'gone')] };
+  }
+  const [command] = await viewsOf([claimed]);
+  if (!command) throw new Error('a claimed command has no view');
+  return { ok: true, command, signature: signCommand(env.JWT_SECRET, signedOf(claimed)) };
+}
+
+/** The infra agent's result: the before and after it saw and what happened, under core's signature. */
+export async function reportCommand(
+  projectId: string,
+  id: string,
+  report: ServerCommandReport,
+  now: Date = new Date(),
+): Promise<ServerOutcome<{ command: ServerCommandView }>> {
+  const row = await rowOf(projectId, id);
+  if (!row) return { ok: false, refusals: [commandUnknownRefusal(id)] };
+  if (row.state !== 'running') return { ok: false, refusals: [notRunningRefusal(id, row.state)] };
+  if (!signatureMatches(signCommand(env.JWT_SECRET, signedOf(row)), report.signature)) {
+    return { ok: false, refusals: [signatureMismatchRefusal(id)] };
+  }
+  for (const label of ['before', 'after'] as const) {
+    const fault = report[label] ? paramsFault(report[label], label) : null;
+    if (fault) return { ok: false, refusals: [fault] };
+  }
+  const [done] = await db
+    .update(serverCommands)
+    .set({
+      state: report.ok ? 'succeeded' : 'failed',
+      before: report.before ?? null,
+      after: report.after ?? null,
+      result: report.result,
+      finishedAt: now,
+    })
+    .where(and(eq(serverCommands.id, id), eq(serverCommands.state, 'running')))
+    .returning();
+  if (!done) {
+    const again = await rowOf(projectId, id);
+    return { ok: false, refusals: [notRunningRefusal(id, again?.state ?? 'gone')] };
+  }
+  const [command] = await viewsOf([done]);
+  if (!command) throw new Error('a reported command has no view');
+  return { ok: true, command };
+}

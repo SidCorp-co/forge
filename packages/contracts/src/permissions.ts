@@ -15,6 +15,7 @@ const APPROVAL_RESOURCES = [
 	"plans",
 	"patterns",
 	"previews",
+	"servers",
 ] as const;
 export type ApprovalResource = (typeof APPROVAL_RESOURCES)[number];
 export type ApprovalPermission = `${ApprovalResource}.approve`;
@@ -196,6 +197,7 @@ export const PERMISSION_ROLE_LABELS: Readonly<Record<Permission, string>> = {
 	"plans.approve": "Plan approver",
 	"patterns.approve": "Pattern reviewer",
 	"previews.approve": "Preview approver",
+	"servers.approve": "Server approver",
 	"deploys.run": "Deployer",
 	"shares.public": "Admin",
 	"assistant.exec": "Admin",

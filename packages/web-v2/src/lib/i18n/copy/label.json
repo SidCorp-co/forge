@@ -278,6 +278,7 @@
     "label.permissionRole.patterns.approve": "Pattern reviewer",
     "label.permissionRole.plans.approve": "Plan approver",
     "label.permissionRole.previews.approve": "Preview approver",
+    "label.permissionRole.servers.approve": "Server approver",
     "label.permissionRole.project.admin": "Admin",
     "label.permissionRole.project.read": "Viewer",
     "label.permissionRole.project.write": "Member",

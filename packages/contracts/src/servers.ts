@@ -84,6 +84,20 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_NAME_TAKEN",
 	"SERVER_HOLDER_NOT_MEMBER",
 	"SERVER_UPDATE_EMPTY",
+	"SERVER_ACTION_UNSUPPORTED",
+	"SERVER_COMMAND_PARAM_SECRET",
+	"SERVER_COMMAND_UNKNOWN",
+	"SERVER_COMMAND_NOT_WAITING",
+	"SERVER_COMMAND_NOT_READY",
+	"SERVER_COMMAND_NOT_RUNNING",
+	"SERVER_COMMAND_SIGNATURE_MISMATCH",
+	"SERVER_COMMAND_GRANT_ENDED",
+	"SERVER_COMMAND_SELF_APPROVAL",
+	"SERVER_AUTO_CELL_DENIED",
+	"SERVER_AUTO_NOT_WAITING",
+	"SERVER_AUTO_GRANTEE_NOT_MEMBER",
+	"SERVER_AUTO_EXPIRY_INVALID",
+	"SERVER_AUTO_GRANT_UNKNOWN",
 ] as const;
 export type ServerRefusalCode = (typeof SERVER_REFUSAL_CODES)[number];
 
@@ -91,6 +105,15 @@ export const SERVER_REFUSAL_STATUSES = {
 	SERVER_UNKNOWN: 404,
 	SERVER_OF_OTHER_PROJECT: 403,
 	SERVER_NAME_TAKEN: 409,
+	SERVER_COMMAND_UNKNOWN: 404,
+	SERVER_COMMAND_NOT_WAITING: 409,
+	SERVER_COMMAND_NOT_READY: 409,
+	SERVER_COMMAND_NOT_RUNNING: 409,
+	SERVER_COMMAND_SIGNATURE_MISMATCH: 403,
+	SERVER_COMMAND_GRANT_ENDED: 409,
+	SERVER_COMMAND_SELF_APPROVAL: 403,
+	SERVER_AUTO_CELL_DENIED: 403,
+	SERVER_AUTO_GRANT_UNKNOWN: 404,
 } as const satisfies RefusalStatuses<ServerRefusalCode>;
 
 const nameField = z
@@ -149,3 +172,154 @@ export type ServerView = {
 
 export type ServerListResponse = { servers: ServerView[] };
 export type ServerResolveResponse = { server: ServerView };
+
+// ---- Commands: the history ledger and the approval gate (ISS-1847, REQ-126 BC-4..7, BC-15) ----
+
+/**
+ * Where a command stands. A read and a write on dev or stg are `approved` the moment core signs them;
+ * a write on prod is `waiting_approval` until the project's approval permission holder decides, unless
+ * the orderer holds an Auto grant for its cell. `running` is claimed by the infra agent, once.
+ */
+export const SERVER_COMMAND_STATES = [
+	"waiting_approval",
+	"approved",
+	"rejected",
+	"running",
+	"succeeded",
+	"failed",
+] as const;
+export type ServerCommandState = (typeof SERVER_COMMAND_STATES)[number];
+
+/** How a command came to run: at once (read, dev, stg), by a person's approval, or under an Auto grant. */
+export const SERVER_COMMAND_MODES = ["immediate", "approved", "auto"] as const;
+export type ServerCommandMode = (typeof SERVER_COMMAND_MODES)[number];
+
+export const SERVER_COMMAND_LIMITS = {
+	paramsBytes: 8192,
+	resultChars: 4000,
+	note: 500,
+	list: 200,
+} as const;
+
+/** A parameter named like a secret is refused: a command carries names and values to change, never a credential (BC-8). */
+export const SERVER_PARAM_SECRET_PATTERN =
+	/secret|passw|token|credential|private[_-]?key|api[_-]?key|auth/i;
+
+export const SERVER_AUTO_LIMITS = { maxDays: 90 } as const;
+
+const jsonObject = z.record(z.string().min(1).max(120), z.unknown());
+
+/** `POST /api/projects/:id/servers/commands`: order a named command on one of the project's machines. */
+export const serverCommandRequestSchema = z.strictObject({
+	server: z.string().trim().min(1).max(SERVER_LIMITS.name),
+	action: z.enum([...SERVER_READ_ACTIONS, ...SERVER_WRITE_ACTIONS]),
+	params: jsonObject.optional(),
+});
+export type ServerCommandRequest = z.infer<typeof serverCommandRequestSchema>;
+export const SERVER_COMMAND_SHAPE = `{ server: the machine's name, action: ${[...SERVER_READ_ACTIONS, ...SERVER_WRITE_ACTIONS].join(" | ")}, params?: an object of names and values to change, no credential }`;
+
+/** `POST .../commands/:command/approve` and `/reject`. */
+export const serverCommandDecisionSchema = z.strictObject({
+	note: z.string().trim().min(1).max(SERVER_COMMAND_LIMITS.note).optional(),
+});
+export type ServerCommandDecision = z.infer<typeof serverCommandDecisionSchema>;
+export const SERVER_COMMAND_DECISION_SHAPE =
+	"{ note?: why, up to 500 characters }";
+
+/** `POST .../commands/:command/report`: what the infra agent saw and did, with the signature it claimed the command under. */
+export const serverCommandReportSchema = z.strictObject({
+	signature: z.string().regex(/^[0-9a-f]{64}$/),
+	ok: z.boolean(),
+	before: jsonObject.nullable().optional(),
+	after: jsonObject.nullable().optional(),
+	result: z.string().trim().min(1).max(SERVER_COMMAND_LIMITS.resultChars),
+});
+export type ServerCommandReport = z.infer<typeof serverCommandReportSchema>;
+export const SERVER_COMMAND_REPORT_SHAPE =
+	"{ signature: the 64 hex characters the claim returned, ok: boolean, before?: object, after?: object, result: what happened, up to 4000 characters }";
+
+export type ServerCommandView = {
+	id: string;
+	projectId: string;
+	server: string;
+	environment: ServerEnvironment;
+	action: ServerAction;
+	params: Record<string, unknown>;
+	state: ServerCommandState;
+	mode: ServerCommandMode;
+	/** Who ordered it: a person or an agent account. */
+	actor: {
+		id: string | null;
+		name: string | null;
+		agency: "human" | "agent" | null;
+	};
+	approver: { id: string; name: string } | null;
+	decisionNote: string | null;
+	grantId: string | null;
+	before: Record<string, unknown> | null;
+	after: Record<string, unknown> | null;
+	result: string | null;
+	createdAt: string;
+	decidedAt: string | null;
+	finishedAt: string | null;
+};
+export type ServerCommandListResponse = { commands: ServerCommandView[] };
+export type ServerCommandResponse = { command: ServerCommandView };
+/** What a claim hands the infra agent: the command and the signature core made over it. */
+export type ServerCommandClaimResponse = {
+	command: ServerCommandView;
+	signature: string;
+};
+
+export const serverCommandListQuerySchema = z.strictObject({
+	server: z.string().trim().min(1).max(SERVER_LIMITS.name).optional(),
+	state: z.enum(SERVER_COMMAND_STATES).optional(),
+	limit: z.coerce
+		.number()
+		.int()
+		.min(1)
+		.max(SERVER_COMMAND_LIMITS.list)
+		.optional(),
+});
+export const SERVER_COMMAND_LIST_SHAPE = `?server=<name>&state=${SERVER_COMMAND_STATES.join("|")}&limit=1..${SERVER_COMMAND_LIMITS.list}`;
+
+// ---- Auto grants: a prod write that skips the per-command approval, for one agent and a while ----
+
+/**
+ * `POST /api/projects/:id/servers/auto-grants`: the cell (environment x action) switches from
+ * Waiting-approval to Auto for one grantee until `expiresAt`. `server`, when given, names the machine
+ * the cell is asked for, and a machine that is not the project's own is a Deny cell that never
+ * becomes Auto (BC-26).
+ */
+export const serverAutoGrantRequestSchema = z.strictObject({
+	environment: z.enum(SERVER_ENVIRONMENTS),
+	action: z.enum(SERVER_WRITE_ACTIONS),
+	granteeId: z.uuid(),
+	expiresAt: z.iso.datetime({ offset: true }),
+	server: z.string().trim().min(1).max(SERVER_LIMITS.name).optional(),
+});
+export type ServerAutoGrantRequest = z.infer<
+	typeof serverAutoGrantRequestSchema
+>;
+export const SERVER_AUTO_GRANT_SHAPE = `{ environment: prod, action: ${SERVER_WRITE_ACTIONS.join(" | ")}, granteeId: a project member's user uuid, expiresAt: an ISO time within ${SERVER_AUTO_LIMITS.maxDays} days, server?: the machine's name }`;
+
+export type ServerAutoGrantView = {
+	id: string;
+	projectId: string;
+	environment: ServerEnvironment;
+	action: ServerWriteAction;
+	grantee: { id: string; name: string };
+	grantedBy: { id: string; name: string } | null;
+	expiresAt: string;
+	/** `active` is the only state a command may run under. */
+	state: "active" | "expired" | "revoked";
+	revokedAt: string | null;
+	createdAt: string;
+};
+export type ServerAutoGrantListResponse = { grants: ServerAutoGrantView[] };
+export type ServerAutoGrantResponse = { grant: ServerAutoGrantView };
+export const serverAutoGrantListQuerySchema = z.strictObject({
+	all: z.enum(["true", "false"]).optional(),
+});
+export const SERVER_AUTO_GRANT_LIST_SHAPE =
+	"?all=true to include expired and revoked grants";
