@@ -1,1 +1,0 @@
-**A draft release whose work production already serves can now be declared live.** `POST releases/:version/standing` with `live` records it as the release it is and ends its wait on the master; any other decision on a draft is refused `RELEASE_STANDING_DRAFT`.

@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1057] - 2026-12-16
+
+A code-less draft release can be declared live at the standing door
+
+### Fixed
+
+- **A draft release whose work production already serves can now be declared live.** `POST releases/:version/standing` with `live` records it as the release it is and ends its wait on the master; any other decision on a draft is refused `RELEASE_STANDING_DRAFT`.
+
 ## [0.4.0-dev.1056] - 2026-12-16
 
 A keep-parked answer holds a parked issue parked, plus Coolify backup and rollback actions
