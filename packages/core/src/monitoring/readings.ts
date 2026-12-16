@@ -41,7 +41,12 @@ export async function machineReadings(
   const faults = reads.flatMap((r) => (r.ok ? [] : [r]));
   const first = faults.find((r) => r.kind === 'permission_lost') ?? faults[0];
   if (first) {
-    return { cpu: null, memory: null, disk: null, unreadable: { kind: first.kind, detail: first.why } };
+    return {
+      cpu: null,
+      memory: null,
+      disk: null,
+      unreadable: { kind: first.kind, detail: first.why },
+    };
   }
   const [cpu = null, memory = null, disk = null] = reads.map((r) => (r.ok ? whole(r.value) : null));
   return { cpu, memory, disk };

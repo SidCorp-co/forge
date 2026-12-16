@@ -98,10 +98,14 @@ describe('a machine page reads its figures from the monitoring connection (BC-13
       const res = await metrics(boundToken, bound, machine);
       expect(res.status, JSON.stringify(res.body)).toBe(200);
       expect(res.body.metrics).toMatchObject({ cpu: null, memory: null, disk: null });
-      expect((res.body.metrics as { unreadable: { kind: string } }).unreadable.kind).toBe('permission_lost');
+      expect((res.body.metrics as { unreadable: { kind: string } }).unreadable.kind).toBe(
+        'permission_lost',
+      );
       backend.refuseQuery = 502;
       const down = await metrics(boundToken, bound, machine);
-      expect((down.body.metrics as { unreadable: { kind: string } }).unreadable.kind).toBe('failed');
+      expect((down.body.metrics as { unreadable: { kind: string } }).unreadable.kind).toBe(
+        'failed',
+      );
     } finally {
       backend.refuseQuery = null;
     }

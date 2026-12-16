@@ -18,8 +18,8 @@ import { listProjectHeads } from '../projects/index.js';
 import { serverNamed, serversOfProject } from './read.js';
 import {
   emptyUpdateRefusal,
-  modeFault,
   holderRefusal,
+  modeFault,
   nameTakenRefusal,
   otherProjectRefusal,
   serviceNameTakenRefusal,

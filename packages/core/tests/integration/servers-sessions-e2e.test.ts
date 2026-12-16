@@ -45,6 +45,7 @@ async function declare(server: string, kind: string, environment = 'prod') {
     name: server,
     role: 'worker',
     kind,
+    ...(kind === 'k8s' ? { mode: 'direct_key' } : {}),
     environment,
   });
   expect(res.status, JSON.stringify(res.body)).toBe(201);

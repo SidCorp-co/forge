@@ -2,11 +2,21 @@ import type { ServerParityTarget, ServerView } from '@forge/contracts/servers';
 import { describe, expect, it } from 'vitest';
 import { parityOf } from './parity.js';
 
-const machine = (name: string, kind: ServerView['kind'], services: string[], environment: ServerView['environment'] = 'prod'): ServerView => ({
+const machine = (
+  name: string,
+  kind: ServerView['kind'],
+  services: string[],
+  environment: ServerView['environment'] = 'prod',
+): ServerView => ({
   id: name,
   projectId: 'p',
   projectSlug: 'forge',
-  services: services.map((s) => ({ id: s, name: s, projectId: s, projectSlug: s.endsWith('frontend') ? 'fe' : 'api' })),
+  services: services.map((s) => ({
+    id: s,
+    name: s,
+    projectId: s,
+    projectSlug: s.endsWith('frontend') ? 'fe' : 'api',
+  })),
   name,
   role: 'x',
   kind,
@@ -26,25 +36,40 @@ const target = (over: Partial<ServerParityTarget> = {}): ServerParityTarget => (
 
 describe('parity with the tool Forge replaces', () => {
   it('carries a target by the service of its name and its -frontend one, with no gap', () => {
-    const [row] = parityOf([target()], [machine('rke2', 'k8s', ['hub-cnw', 'hub-cnw-frontend', 'hub-lsm'])]);
+    const [row] = parityOf(
+      [target()],
+      [machine('rke2', 'k8s', ['hub-cnw', 'hub-cnw-frontend', 'hub-lsm'])],
+    );
     expect(row?.covered.map((c) => c.service)).toEqual(['hub-cnw', 'hub-cnw-frontend']);
     expect(row?.gaps).toEqual([]);
   });
 
   it('names a target no declared service carries', () => {
-    const [row] = parityOf([target({ name: 'stg-hub-api' })], [machine('rke2', 'k8s', ['hub-cnw'])]);
+    const [row] = parityOf(
+      [target({ name: 'stg-hub-api' })],
+      [machine('rke2', 'k8s', ['hub-cnw'])],
+    );
     expect(row?.covered).toEqual([]);
     expect(row?.gaps[0]).toContain('no declared service carries target stg-hub-api');
   });
 
   it('names a kind mismatch and a verb the machine kind lacks', () => {
-    const [row] = parityOf([target({ commands: { restart: true } })], [machine('h', 'host', ['hub-cnw'])]);
+    const [row] = parityOf(
+      [target({ commands: { restart: true } })],
+      [machine('h', 'host', ['hub-cnw'])],
+    );
     expect(row?.gaps.join(' ')).toContain('a host machine, but target hub-cnw is a k8s one');
   });
 
   it('names a versioned deploy a docker machine cannot take', () => {
     const [row] = parityOf(
-      [target({ name: 'epodsystem', kind: 'docker', commands: { shell: true, restart: true, env: true, deploy: 'versioned' } })],
+      [
+        target({
+          name: 'epodsystem',
+          kind: 'docker',
+          commands: { shell: true, restart: true, env: true, deploy: 'versioned' },
+        }),
+      ],
       [machine('epod', 'docker', ['epodsystem'])],
     );
     expect(row?.gaps).toEqual([expect.stringContaining('takes no version')]);

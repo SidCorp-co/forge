@@ -133,7 +133,10 @@ export type InstantRead =
   | { ok: true; value: number | null }
   | { ok: false; kind: 'permission_lost' | 'unreachable' | 'failed'; why: string };
 
-export async function instantRead(conn: MonitoringConnection, promql: string): Promise<InstantRead> {
+export async function instantRead(
+  conn: MonitoringConnection,
+  promql: string,
+): Promise<InstantRead> {
   const r = await call(
     `${base(conn.config.prometheusUrl)}/api/v1/query?query=${encodeURIComponent(promql)}`,
     {

@@ -1,1 +1,1 @@
-**A docker host's deploy keeps the image it replaces, and rollback runs it.** On a compose-scoped docker machine, a deploy tags the running image as retained before it pulls; a rollback brings the service back to that image without pulling, and is refused by name where none is retained or the container already runs it.
+**A docker deploy keeps the image it replaces, and rollback runs it.** On a compose-scoped docker machine, rollback returns the service to that retained image without pulling; it is refused by name where none is retained.

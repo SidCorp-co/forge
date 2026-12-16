@@ -37,6 +37,7 @@ async function declare(project: string, server: string, kind: string, environmen
     name: server,
     role: 'api',
     kind,
+    ...(kind === 'k8s' ? { mode: 'direct_key' } : {}),
     environment,
   });
   expect(res.status, JSON.stringify(res.body)).toBe(201);

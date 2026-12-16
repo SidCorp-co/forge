@@ -11,7 +11,12 @@ import {
 } from '@forge/contracts/servers';
 
 /** The Forge action each verb of the old tool is. */
-const VERB_ACTION = { shell: 'exec', restart: 'restart', env: 'set_env', deploy: 'deploy' } as const;
+const VERB_ACTION = {
+  shell: 'exec',
+  restart: 'restart',
+  env: 'set_env',
+  deploy: 'deploy',
+} as const;
 
 /**
  * A target `hub-cnw` is carried by the service of that name and by `hub-cnw-frontend`: the old tool
