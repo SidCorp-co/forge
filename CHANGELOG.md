@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1050] - 2026-12-16
+
+Room look signs in to live apps with a browser's Origin
+
+### Fixed
+
+- **A room's live look signs in with the Origin a browser sends.** It uses the actor secret's `signInOrigin`, else the environment's web origin, and an app's `UNTRUSTED_ORIGIN` refusal is reported by that name (ISS-1849).
+
 ## [0.4.0-dev.1049] - 2026-12-16
 
 A project's master gets its daily review reminder at most once per UTC day
