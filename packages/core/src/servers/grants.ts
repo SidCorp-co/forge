@@ -121,6 +121,16 @@ export async function grantAuto(
   now: Date = new Date(),
 ): Promise<ServerOutcome<{ grant: ServerAutoGrantView }>> {
   const { action } = request;
+  if (action === 'root_session') {
+    return {
+      ok: false,
+      refusals: [
+        autoDeniedRefusal(
+          'host root is one approved, recorded session of at most an hour and is never Auto, standing or renewed; each one is asked for with a reason and decided by a holder of servers.approve',
+        ),
+      ],
+    };
+  }
   if (!isWriteAction(action)) {
     return {
       ok: false,

@@ -52169,7 +52169,8 @@
                       "exec",
                       "delete_pod",
                       "scale",
-                      "delete"
+                      "delete",
+                      "root_session"
                     ],
                     "type": "string"
                   },

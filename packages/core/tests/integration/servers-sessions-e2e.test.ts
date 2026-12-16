@@ -13,11 +13,15 @@
  * @direct-test-of packages/core/src/servers/grants.ts
  * @direct-test-of packages/core/src/servers/commands.ts
  * @direct-test-of packages/contracts/src/servers.ts
+ * @direct-test-of packages/core/src/servers/standing-sweep.ts
+ * @direct-test-of packages/core/src/servers/index.ts
+ * @direct-test-of packages/core/src/timer-registry.ts
  */
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { coreTimers } from '../../src/timer-registry.js';
 import { api, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
 
@@ -31,6 +35,8 @@ let projectId: string;
 let owner: string;
 let member: string;
 let memberId: string;
+let otherOwner: string;
+let otherProjectId: string;
 const grants = () => `/api/projects/${projectId}/servers/access-grants`;
 const sessions = () => `/api/projects/${projectId}/servers/sessions`;
 
@@ -81,7 +87,24 @@ beforeAll(async () => {
   await declare(name('bastion'), 'host');
   await declare(name('cluster'), 'k8s', 'dev');
   await declare(name('coolify'), 'coolify');
+  const otherUser = await createTestUser({ verified: true });
+  otherProjectId = (await createTestProject(otherUser.id)).id;
+  otherOwner = await userToken(otherUser.id);
+  const theirs = await api(otherOwner, 'POST', `/api/projects/${otherProjectId}/servers`, {
+    name: name('their-host'),
+    role: 'worker',
+    kind: 'host',
+    environment: 'prod',
+  });
+  expect(theirs.status, JSON.stringify(theirs.body)).toBe(201);
 }, 120_000);
+
+/** The one timer core runs for standing renewal, as the scheduler would fire it. */
+const standingTimer = () => {
+  const timer = coreTimers().find((t) => t.name === 'servers.standing-renew');
+  if (!timer) throw new Error('core runs no servers.standing-renew timer');
+  return timer.run();
+};
 
 describe('a standing certificate is renewed while it stands', () => {
   it('asks for the next hour when the last is near its end, and never after a revoke', async () => {
@@ -119,6 +142,30 @@ describe('a standing certificate is renewed while it stands', () => {
       sql`SELECT revoked_at FROM server_access_grants WHERE standing_id = ${first}`,
     );
     expect(all.every((r) => r.revoked_at !== null)).toBe(true);
+  });
+
+  it('renews on the timer alone, with nobody listing grants, and the timer stops at a revoke', async () => {
+    const first = await activeCert({ standingDays: 3 });
+    const chain = () =>
+      rows<{ state: string }>(
+        sql`SELECT state FROM server_access_grants WHERE standing_id = ${first} AND id <> ${first}`,
+      );
+    await standingTimer();
+    expect(await chain()).toEqual([]);
+    await rows(
+      sql`UPDATE server_access_grants SET expires_at = now() + interval '5 minutes' WHERE id = ${first}`,
+    );
+    await standingTimer();
+    expect(await chain()).toEqual([{ state: 'approved' }]);
+    await standingTimer();
+    expect(await chain()).toHaveLength(1);
+    const revoke = await api(owner, 'DELETE', `${grants()}/${first}`);
+    expect(revoke.status).toBe(200);
+    await rows(
+      sql`UPDATE server_access_grants SET state = 'active', issued_at = now(), expires_at = now() + interval '1 minute' WHERE standing_id = ${first}`,
+    );
+    await standingTimer();
+    expect(await chain()).toHaveLength(1);
   });
 
   it('a standing grant asked on a kind that is not an ssh_cert is refused by name', async () => {
@@ -254,6 +301,52 @@ describe('host root is one approved, recorded session', () => {
       expiresAt: new Date(Date.now() + 5 * 3_600_000).toISOString(),
     });
     expect(JSON.stringify(long.body)).toContain('SERVER_ACCESS_EXPIRY_INVALID');
+  });
+});
+
+describe("host root is a Deny cell where the machine is not the project's, and never Auto (BC-26)", () => {
+  it("a root session on another project's machine is refused naming the machine and both projects", async () => {
+    const res = await api(member, 'POST', grants(), {
+      server: name('their-host'),
+      kind: 'root_session',
+      scope: { reason: 'free the full disk' },
+    });
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    const text = JSON.stringify(res.body);
+    expect(text).toContain('SERVER_OF_OTHER_PROJECT');
+    expect(text).toContain(name('their-host'));
+  });
+
+  it('a root session for a project with no machine is refused by the undeclared rule', async () => {
+    const lone = await createTestUser({ verified: true });
+    const bare = (await createTestProject(lone.id)).id;
+    const res = await api(
+      await userToken(lone.id),
+      'POST',
+      `/api/projects/${bare}/servers/access-grants`,
+      {
+        server: name('bastion'),
+        kind: 'root_session',
+        scope: { reason: 'free the full disk' },
+      },
+    );
+    expect(JSON.stringify(res.body)).toContain('SERVER_PROJECT_UNDECLARED');
+  });
+
+  it('an Auto grant for host root is refused by name, and nothing is stored', async () => {
+    const res = await api(owner, 'POST', `/api/projects/${projectId}/servers/auto-grants`, {
+      environment: 'prod',
+      action: 'root_session',
+      granteeId: memberId,
+      expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+    });
+    expect(res.status).toBe(403);
+    expect(JSON.stringify(res.body)).toContain('SERVER_AUTO_CELL_DENIED');
+    expect(JSON.stringify(res.body)).toContain('host root');
+    const stored = await rows<{ n: string }>(
+      sql`SELECT count(*)::text AS n FROM server_auto_grants WHERE project_id = ${projectId} AND action = 'root_session'`,
+    );
+    expect(stored[0]?.n).toBe('0');
   });
 });
 

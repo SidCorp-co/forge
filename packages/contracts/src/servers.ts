@@ -426,8 +426,12 @@ export const SERVER_COMMAND_LIST_SHAPE = `?server=<name>&state=${SERVER_COMMAND_
  */
 export const serverAutoGrantRequestSchema = z.strictObject({
 	environment: z.enum(SERVER_ENVIRONMENTS),
-	/** An approval act is accepted here only to be refused by name: it is never Auto. */
-	action: z.enum([...SERVER_WRITE_ACTIONS, ...SERVER_APPROVAL_ACTIONS]),
+	/** An approval act, and host root, are accepted here only to be refused by name: neither is ever Auto. */
+	action: z.enum([
+		...SERVER_WRITE_ACTIONS,
+		...SERVER_APPROVAL_ACTIONS,
+		"root_session",
+	]),
 	granteeId: z.uuid(),
 	expiresAt: z.iso.datetime({ offset: true }),
 	server: z.string().trim().min(1).max(SERVER_LIMITS.name).optional(),

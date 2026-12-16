@@ -41,6 +41,7 @@ import { sweepExpiredExecutions, sweepExpiredReportRuns } from './reports/index.
 import { criteriaFactsTick } from './requirements/index.js';
 import { reapGhostRunners, runRunnerStaleSweep } from './runners/index.js';
 import type { Timer } from './schedules/index.js';
+import { standingRenewTimer } from './servers/index.js';
 import {
   dispatchStewardRuns,
   type LessonsPassTally,
@@ -428,8 +429,8 @@ export function coreTimers(): Timer[] {
         return (r as { flagged: number }).flagged > 0;
       }),
     },
-
     // Domain sweeps.
+    standingRenewTimer,
     {
       kind: 'cluster',
       name: 'release-batch-unstarted-recovery',
@@ -482,7 +483,6 @@ export function coreTimers(): Timer[] {
     { kind: 'cluster', name: 'reference-releases', cron: '41 */6 * * *', run: followReferences },
     ...requirementTimers(),
     ...stewardTimers(),
-
     // Process timers: sub-minute, or bound to this process's sockets (preview tunnels), memory, disk.
     {
       kind: 'process',
