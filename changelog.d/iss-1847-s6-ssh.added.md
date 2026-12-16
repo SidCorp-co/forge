@@ -1,1 +1,0 @@
-**SSH certificates.** A holder of `servers.shell` asks for a one-hour SSH certificate to a project's own host or docker machine, signed by the CA key held only on the infra agent's host. Each issue is a history line.

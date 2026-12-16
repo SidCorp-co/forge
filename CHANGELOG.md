@@ -9,6 +9,30 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1051] - 2026-12-16
+
+Room agents can hand a case on once the owner has answered in its thread
+
+### Added
+
+- **Infra agent per service.** The agent enforces an allow-list per service on a shared machine, core closes a command the agent claimed and never reported, and the agent ships with a systemd unit and install notes.
+- **Server history.** A machine has a page listing every access to it, newest first: who, when, what, which service and how it ended. The approver, result and what changed open on a click.
+- **An infra agent runs approved server commands.** On the ops machine it runs each as a named docker, Kubernetes or Coolify command with the host's own keys, backs a database up with size and sha256, and reports into the history.
+- **Scoped server access.** A member asks for a read-only database account on its own project's machine; a holder of servers.approve decides, the infra agent mints it on the host, and core keeps only a handle and the history.
+- **Shared machines.** One machine can run services of several projects. A command is ordered for a service and runs only on its own project's; a foreign service is refused naming service, machine and project. Prod still waits for approval.
+- **A machine page shows its figures.** CPU, memory and disk used, read from the monitoring connection the responsible project already binds, by the `forge_server` label; nothing is shown where no connection is bound.
+- **SSH certificates.** A holder of `servers.shell` asks for a one-hour SSH certificate to a project's own host or docker machine, signed by the CA key held only on the infra agent's host. Each issue is a history line.
+- **Alerts follow the machine.** An Alertmanager alert naming a machine in `forge_server` files one feedback on the project responsible for it, even under another project's label; the mislabel is written on the item.
+- **Servers are now a Forge object.** A project declares its machines with environment and holder, a master reads what each allows, and a command to an undeclared or another project's machine is refused by name.
+
+### Changed
+
+- **Server commands keep a history.** A read or dev/stg write runs at once; a prod write waits for the servers.approve holder, unless the orderer holds a time-limited Auto grant, revocable at once.
+
+### Fixed
+
+- **A room agent hands a case off the owner once he answered.** It cites his own message from the case's thread with case_say ownerMessage; the case leaves his seat and the owner-wait alarm stops. Other messages stay refused.
+
 ## [0.4.0-dev.1050] - 2026-12-16
 
 Room look signs in to live apps with a browser's Origin

@@ -1,1 +1,0 @@
-**A machine page shows its figures.** CPU, memory and disk used, read from the monitoring connection the responsible project already binds, by the `forge_server` label; nothing is shown where no connection is bound.
