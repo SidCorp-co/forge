@@ -1,1 +1,0 @@
-**A k8s machine declares how its agent reaches the cluster.** `mode` is `direct_key` or `in_cluster`, held on the machine; a k8s machine without one is refused by name, and existing ones read `direct_key`.

@@ -9,6 +9,37 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1054] - 2026-12-16
+
+Doors to settle stale landed releases, hold promotions, and promote from chat
+
+### Added
+
+- **The infra agent guards a Kubernetes key.** Pod exec and delete reach only a listed workload's own pods; statefulset changes and deployment, service or configmap deletes need an approval. A docker host is scoped by compose project or label.
+- **The infra agent hosts Coolify and classifies a kubectl line.** A Coolify machine keeps the team token on the host, serves only declared applications and opens shells by docker exec; a free-form kubectl argv meets the pod and approval guards.
+- **A standing SSH certificate renews on its own clock, and a machine's page lists its recorded sessions.** Host root can be asked for from that page, and an Auto grant for it is refused by name.
+- **Server access is governed and recorded.** Standing SSH certificates renew hourly, shell sessions are stored scrubbed and cut on revoke, host root is one approved session, and the Coolify door passes only the project's own apps.
+- **A release's standing now has a door.** A landed release a later shipped release carries, or production already serves, is superseded or declared live, a master's reasoned wait is held, and an optional approval ask is withdrawn.
+- **The owner's go in chat promotes a landed release.** `support.owner_forge_act` takes `release.promote` from an operations or a product room, citing his own message and the release's carried criteria; `support.releases` names it.
+- **A session holder can run kubectl and docker exec lines through the infra agent.** Each is recorded, scrubbed, and cut by a revoke.
+- **A plain host runs status, logs and restart of its listed services.** The infra agent reaches a systemd unit or docker container on a declared host, locally or over ssh, refuses other targets by name, and scrubs its output.
+- **A k8s machine declares how its agent reaches the cluster.** `mode` is `direct_key` or `in_cluster`, held on the machine; a k8s machine without one is refused by name, and existing ones read `direct_key`.
+- **A project can check what the tool Forge replaces still carries.** `POST /api/projects/:id/servers/parity` takes forge-ops targets and answers, per target, the services that carry it and the gaps by name. It writes nothing.
+- **A docker deploy keeps the image it replaces, and rollback runs it.** On a compose-scoped docker machine, rollback returns the service to that retained image without pulling; it is refused by name where none is retained.
+- **An owner's ask an agent takes is now a record.** It has who carries it and a due time, and the owner gets one evening message listing the day's asks, naming any past due with no word since.
+- **Unblocked work that sits 12 hours is now flagged.** The project lists it with hours and holder, its master is nudged, the owner is told at 24 hours, and a comment on a parked issue reaches the master.
+
+### Changed
+
+- **Revoking an SSH certificate grant now works.** It cuts open sessions and stops renewals; exec, scale and delete wait for approval on every environment and are never Auto.
+- **A technical question or alert goes to the project master first.** A room bot hands it over; the master checks the machine against the server catalogue and answers. The bot asks a person only for a named decision or permission.
+- **A machine's figures say when the monitoring connection lost its permission.** A refused credential reads as lost permission on the machine page, never as a missing series, so the connection is mended instead of an incident hunted.
+
+### Fixed
+
+- **The whole suite reads the wording that ships again.** Tests pinned to older sentences, said-keys declaring words their text no longer fills, and two unlisted rule texts now agree with the code.
+- **A machine offers only the actions its agent runs.** Coolify, docker and host orders the agent refused are now refused at the order.
+
 ## [0.4.0-dev.1052] - 2026-12-16
 
 Room secret catcher spares prose, rescue cap resets on merge check, question-thread cases

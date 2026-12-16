@@ -1,1 +1,0 @@
-**A docker deploy keeps the image it replaces, and rollback runs it.** On a compose-scoped docker machine, rollback returns the service to that retained image without pulling; it is refused by name where none is retained.

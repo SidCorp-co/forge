@@ -1,1 +1,0 @@
-**A project can check what the tool Forge replaces still carries.** `POST /api/projects/:id/servers/parity` takes forge-ops targets and answers, per target, the services that carry it and the gaps by name. It writes nothing.

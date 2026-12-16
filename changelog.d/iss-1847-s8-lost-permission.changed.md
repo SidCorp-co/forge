@@ -1,1 +1,0 @@
-**A machine's figures say when the monitoring connection lost its permission.** A refused credential reads as lost permission on the machine page, never as a missing series, so the connection is mended instead of an incident hunted.

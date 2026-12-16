@@ -1,1 +1,0 @@
-**The infra agent guards a Kubernetes key.** Pod exec and delete reach only a listed workload's own pods; statefulset changes and deployment, service or configmap deletes need an approval. A docker host is scoped by compose project or label.

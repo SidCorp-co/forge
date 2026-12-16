@@ -1,1 +1,0 @@
-**A technical question or alert goes to the project master first.** A room bot hands it over; the master checks the machine against the server catalogue and answers. The bot asks a person only for a named decision or permission.

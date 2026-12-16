@@ -1,1 +1,0 @@
-**A release's standing now has a door.** A landed release a later shipped release carries, or production already serves, is superseded or declared live, a master's reasoned wait is held, and an optional approval ask is withdrawn.
