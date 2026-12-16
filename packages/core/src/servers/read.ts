@@ -1,12 +1,12 @@
 // Reads of the server catalogue (ISS-1847): the views a master and a person read. A view carries no
 // secret by construction: the table holds none.
 
-import { type ServerView, serverActionsOf } from '@forge/contracts/servers';
-import { asc, eq } from 'drizzle-orm';
+import { type ServerServiceView, type ServerView, serverActionsOf } from '@forge/contracts/servers';
+import { asc, eq, inArray, or, sql } from 'drizzle-orm';
 import { type Db, db } from '../db/client.js';
 import { users } from '../db/schema-auth.js';
 import { projects } from '../db/schema-projects.js';
-import { servers } from '../db/schema-servers.js';
+import { serverServices, servers } from '../db/schema-servers.js';
 
 const selection = {
   id: servers.id,
@@ -38,11 +38,12 @@ type Row = {
   updatedAt: Date;
 };
 
-export function serverView(row: Row): ServerView {
+export function serverView(row: Row, services: ServerServiceView[] = []): ServerView {
   return {
     id: row.id,
     projectId: row.projectId,
     projectSlug: row.projectSlug,
+    services,
     name: row.name,
     role: row.role,
     kind: row.kind,
@@ -65,17 +66,69 @@ function base(exec: Pick<Db, 'select'>) {
     .leftJoin(users, eq(users.id, servers.holderId));
 }
 
-/** Every machine a project declared, by name. */
-export async function serversOfProject(projectId: string): Promise<ServerView[]> {
-  const rows = await base(db).where(eq(servers.projectId, projectId)).orderBy(asc(servers.name));
-  return rows.map(serverView);
+type ServiceRow = ServerServiceView & { serverId: string };
+
+/** The services of these machines, by machine; `only` limits them to one project's own. */
+async function servicesOf(
+  serverIds: string[],
+  only: string | null,
+  exec: Pick<Db, 'select'> = db,
+): Promise<Map<string, ServerServiceView[]>> {
+  const out = new Map<string, ServerServiceView[]>();
+  if (serverIds.length === 0) return out;
+  const rows: ServiceRow[] = await exec
+    .select({
+      id: serverServices.id,
+      serverId: serverServices.serverId,
+      name: serverServices.name,
+      projectId: serverServices.projectId,
+      projectSlug: projects.slug,
+    })
+    .from(serverServices)
+    .innerJoin(projects, eq(projects.id, serverServices.projectId))
+    .where(inArray(serverServices.serverId, serverIds))
+    .orderBy(asc(serverServices.name));
+  for (const { serverId, ...service } of rows) {
+    if (only !== null && service.projectId !== only) continue;
+    out.set(serverId, [...(out.get(serverId) ?? []), service]);
+  }
+  return out;
 }
 
-/** The machine of that name in any project, or null: the catalogue's names are one space. */
+/**
+ * Every machine a project is responsible for or runs a service on, by name. The responsible
+ * project reads all of a machine's services; any other project reads its own.
+ */
+export async function serversOfProject(projectId: string): Promise<ServerView[]> {
+  const rows = await base(db)
+    .where(
+      or(
+        eq(servers.projectId, projectId),
+        sql`${servers.id} IN (SELECT ${serverServices.serverId} FROM ${serverServices} WHERE ${serverServices.projectId} = ${projectId})`,
+      ),
+    )
+    .orderBy(asc(servers.name));
+  const services = await servicesOf(
+    rows.map((r) => r.id),
+    null,
+  );
+  return rows.map((r) =>
+    serverView(
+      r,
+      (services.get(r.id) ?? []).filter(
+        (v) => r.projectId === projectId || v.projectId === projectId,
+      ),
+    ),
+  );
+}
+
+/** The machine of that name in any project, or null, with every one of its services: the names are one space. */
 export async function serverNamed(
   name: string,
   exec: Pick<Db, 'select'> = db,
 ): Promise<ServerView | null> {
   const [row] = await base(exec).where(eq(servers.name, name)).limit(1);
-  return row ? serverView(row) : null;
+  if (!row) return null;
+  const services = await servicesOf([row.id], null, exec);
+  return serverView(row, services.get(row.id) ?? []);
 }

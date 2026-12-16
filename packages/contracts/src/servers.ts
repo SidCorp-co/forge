@@ -116,6 +116,11 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_ACCESS_SIGNATURE_MISMATCH",
 	"SERVER_ACCESS_REPORT_SECRET",
 	"SERVER_ACCESS_NOT_DROPPABLE",
+	"SERVER_SERVICE_UNKNOWN",
+	"SERVER_SERVICE_OF_OTHER_PROJECT",
+	"SERVER_SERVICE_REQUIRED",
+	"SERVER_SERVICE_NAME_TAKEN",
+	"SERVER_SERVICE_PROJECT_UNKNOWN",
 ] as const;
 export type ServerRefusalCode = (typeof SERVER_REFUSAL_CODES)[number];
 
@@ -140,6 +145,10 @@ export const SERVER_REFUSAL_STATUSES = {
 	SERVER_ACCESS_NOT_DROPPABLE: 409,
 	SERVER_ACCESS_SELF_APPROVAL: 403,
 	SERVER_ACCESS_SIGNATURE_MISMATCH: 403,
+	SERVER_SERVICE_UNKNOWN: 404,
+	SERVER_SERVICE_OF_OTHER_PROJECT: 403,
+	SERVER_SERVICE_NAME_TAKEN: 409,
+	SERVER_SERVICE_PROJECT_UNKNOWN: 404,
 } as const satisfies RefusalStatuses<ServerRefusalCode>;
 
 const nameField = z
@@ -175,14 +184,42 @@ export const SERVER_UPDATE_SHAPE =
 /** `POST /api/projects/:id/servers/resolve`: whether a command may address this machine. */
 export const serverResolveRequestSchema = z.strictObject({
 	server: z.string().trim().min(1).max(SERVER_LIMITS.name),
+	service: nameField.optional(),
 });
 export type ServerResolveRequest = z.infer<typeof serverResolveRequestSchema>;
-export const SERVER_RESOLVE_SHAPE = "{ server: the machine's name }";
+export const SERVER_RESOLVE_SHAPE =
+	"{ server: the machine's name, service?: a service of this project on it (needed when the project has several there) }";
+
+/**
+ * A service is what runs inside a machine (a Kubernetes deployment or namespace, a Coolify
+ * application) and belongs to exactly one project. A command is ordered for a service and runs only
+ * if the service belongs to the commanding project; the machine itself belongs to the project
+ * responsible for it, which an alert that names only the machine is filed on.
+ */
+export type ServerServiceView = {
+	id: string;
+	name: string;
+	projectId: string;
+	projectSlug: string;
+};
+
+/** `POST /api/projects/:id/servers/:server/services`: `:id` is the machine's responsible project; `projectId` owns the service. */
+export const serverServiceCreateSchema = z.strictObject({
+	name: nameField,
+	projectId: z.uuid(),
+});
+export type ServerServiceCreateRequest = z.infer<
+	typeof serverServiceCreateSchema
+>;
+export const SERVER_SERVICE_CREATE_SHAPE = `{ name: the service's lower-case name on this machine, projectId: the project that owns it }`;
 
 export type ServerView = {
 	id: string;
+	/** The project responsible for the machine: where an alert naming only the machine is filed. */
 	projectId: string;
 	projectSlug: string;
+	/** The services the reading project may see: all of them for the responsible project, its own for any other. */
+	services: ServerServiceView[];
 	name: string;
 	role: string;
 	kind: ServerKind;
@@ -197,7 +234,10 @@ export type ServerView = {
 };
 
 export type ServerListResponse = { servers: ServerView[] };
-export type ServerResolveResponse = { server: ServerView };
+export type ServerResolveResponse = {
+	server: ServerView;
+	service: ServerServiceView;
+};
 
 // ---- Commands: the history ledger and the approval gate (ISS-1847, REQ-126 BC-4..7, BC-15) ----
 
@@ -238,11 +278,12 @@ const jsonObject = z.record(z.string().min(1).max(120), z.unknown());
 /** `POST /api/projects/:id/servers/commands`: order a named command on one of the project's machines. */
 export const serverCommandRequestSchema = z.strictObject({
 	server: z.string().trim().min(1).max(SERVER_LIMITS.name),
+	service: nameField.optional(),
 	action: z.enum([...SERVER_READ_ACTIONS, ...SERVER_WRITE_ACTIONS]),
 	params: jsonObject.optional(),
 });
 export type ServerCommandRequest = z.infer<typeof serverCommandRequestSchema>;
-export const SERVER_COMMAND_SHAPE = `{ server: the machine's name, action: ${[...SERVER_READ_ACTIONS, ...SERVER_WRITE_ACTIONS].join(" | ")}, params?: an object of names and values to change, no credential }`;
+export const SERVER_COMMAND_SHAPE = `{ server: the machine's name, service?: this project's service on it (needed when it has several there), action: ${[...SERVER_READ_ACTIONS, ...SERVER_WRITE_ACTIONS].join(" | ")}, params?: an object of names and values to change, no credential }`;
 
 /** `POST .../commands/:command/approve` and `/reject`. */
 export const serverCommandDecisionSchema = z.strictObject({
@@ -268,6 +309,8 @@ export type ServerCommandView = {
 	id: string;
 	projectId: string;
 	server: string;
+	/** The service the command was ordered for; null for a command that predates services or a machine-level one. */
+	service: string | null;
 	environment: ServerEnvironment;
 	action: ServerAction | ServerAccessAction;
 	params: Record<string, unknown>;

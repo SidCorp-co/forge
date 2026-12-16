@@ -16,6 +16,7 @@ import {
   SERVER_COMMAND_SHAPE,
   SERVER_CREATE_SHAPE,
   SERVER_RESOLVE_SHAPE,
+  SERVER_SERVICE_CREATE_SHAPE,
   SERVER_UPDATE_SHAPE,
   serverAccessDroppedSchema,
   serverAccessListQuerySchema,
@@ -29,6 +30,7 @@ import {
   serverCommandRequestSchema,
   serverCreateRequestSchema,
   serverResolveRequestSchema,
+  serverServiceCreateSchema,
   serverUpdateRequestSchema,
 } from '@forge/contracts/servers';
 import { Hono } from 'hono';
@@ -57,7 +59,14 @@ import {
 } from './commands.js';
 import { grantAuto, grantsOfProject, revokeAuto } from './grants.js';
 import { serversOfProject } from './read.js';
-import { changeServer, declareServer, removeServer, resolveServer } from './service.js';
+import {
+  addService,
+  changeServer,
+  declareServer,
+  removeServer,
+  removeService,
+  resolveServer,
+} from './service.js';
 
 export const projectServerRoutes = new Hono<{ Variables: AuthVars }>();
 
@@ -101,7 +110,11 @@ projectServerRoutes.post(
   requiresOnParam('servers.command', 'id'),
   strictBody(serverResolveRequestSchema, SERVER_RESOLVE_SHAPE),
   async (c) => {
-    const out = await resolveServer(c.req.valid('param').id, c.req.valid('json').server);
+    const out = await resolveServer(
+      c.req.valid('param').id,
+      c.req.valid('json').server,
+      c.req.valid('json').service,
+    );
     return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
   },
 );
@@ -126,6 +139,44 @@ projectServerRoutes.delete(
   async (c) => {
     const { id, server } = c.req.valid('param');
     const out = await removeServer(id, server);
+    return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
+  },
+);
+
+// ---- Services: what runs inside a machine, each owned by one project (BC-29) ----
+
+const serviceParam = zValidator(
+  'param',
+  z.object({
+    id: z.uuid(),
+    server: z.string().trim().min(1).max(200),
+    service: z.string().trim().min(1).max(200),
+  }),
+  invalid(
+    'invalid path: /api/projects/<project uuid>/servers/<server name>/services/<service name>',
+  ),
+);
+
+projectServerRoutes.post(
+  '/:id/servers/:server/services',
+  serverParam,
+  requiresOnParam('project.admin', 'id'),
+  strictBody(serverServiceCreateSchema, SERVER_SERVICE_CREATE_SHAPE),
+  async (c) => {
+    const { id, server } = c.req.valid('param');
+    const out = await addService(id, server, c.req.valid('json'));
+    return out.ok ? c.json(out, 201) : refused(c, out.refusals, 'SERVER_REFUSED');
+  },
+);
+
+projectServerRoutes.delete(
+  '/:id/servers/:server/services/:service',
+  serviceParam,
+  requiresOnParam('project.admin', 'id'),
+  noQuery,
+  async (c) => {
+    const { id, server, service } = c.req.valid('param');
+    const out = await removeService(id, server, service);
     return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
   },
 );

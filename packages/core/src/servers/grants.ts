@@ -88,7 +88,9 @@ async function denial(projectId: string, request: ServerAutoGrantRequest): Promi
       ? null
       : autoDeniedRefusal(`server ${server.name} (${server.kind}) takes no ${request.action}`);
   }
-  const own = await serversOfProject(projectId);
+  const own = (await serversOfProject(projectId)).filter((m) =>
+    m.services.some((v) => v.projectId === projectId),
+  );
   const covered = own.some(
     (s) =>
       s.environment === request.environment &&

@@ -4642,6 +4642,13 @@
       "when": 1845763200000,
       "tag": "0727_a_scoped_access_grant_names_its_credential_and_never_holds_it",
       "breakpoints": true
+    },
+    {
+      "idx": 728,
+      "version": "7",
+      "when": 1845849600000,
+      "tag": "0728_a_machine_has_services_and_each_service_belongs_to_one_project",
+      "breakpoints": true
     }
   ]
 }

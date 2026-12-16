@@ -55,6 +55,7 @@ function viewOf(row: Row, names: Map<string, string>): ServerCommandView {
     id: row.id,
     projectId: row.projectId,
     server: row.serverName,
+    service: row.serviceName,
     environment: row.environment,
     action: row.action,
     params: row.params,
@@ -170,9 +171,9 @@ export async function orderCommand(
   request: ServerCommandRequest,
   now: Date = new Date(),
 ): Promise<ServerOutcome<{ command: ServerCommandView }>> {
-  const found = await resolveServer(projectId, request.server);
+  const found = await resolveServer(projectId, request.server, request.service);
   if (!found.ok) return found;
-  const { server } = found;
+  const { server, service } = found;
   const offered = serverActionsOf(server.kind, server.environment);
   const entry = offered.find((a) => a.action === request.action);
   if (!entry) {
@@ -201,6 +202,7 @@ export async function orderCommand(
       projectId,
       serverId: server.id,
       serverName: server.name,
+      serviceName: service.name,
       environment: server.environment,
       action: request.action,
       params,

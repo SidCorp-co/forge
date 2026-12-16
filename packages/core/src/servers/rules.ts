@@ -29,6 +29,75 @@ export function otherProjectRefusal(
   };
 }
 
+// ---- Services of a machine (REQ-126 BC-29) ----
+
+export function serviceUnknownRefusal(
+  service: string,
+  machine: string,
+  projectSlug: string,
+): Refusal {
+  return {
+    code: 'SERVER_SERVICE_UNKNOWN',
+    path: '/service',
+    detail: `machine ${machine} has no service named ${service}; its services are listed by GET /api/projects/<id>/servers (project ${projectSlug} sees its own)`,
+  };
+}
+
+/** A service of another project is not this project's to command: the refusal names the service, the machine and the project. */
+export function serviceOtherProjectRefusal(
+  service: string,
+  machine: string,
+  ownerSlug: string,
+  commandSlug: string,
+): Refusal {
+  return {
+    code: 'SERVER_SERVICE_OF_OTHER_PROJECT',
+    path: '/service',
+    detail: `service ${service} on machine ${machine} belongs to project ${ownerSlug}, not ${commandSlug}; a command runs only on its own project's services`,
+  };
+}
+
+/** The machine's own responsible project has no service of its own on it: it commands nothing there until it attaches one. */
+export function serviceNoneRefusal(machine: string, projectSlug: string): Refusal {
+  return {
+    code: 'SERVER_SERVICE_UNKNOWN',
+    path: '/service',
+    detail: `project ${projectSlug} is responsible for machine ${machine} but owns no service on it, so it has nothing to command there; attach one with POST /api/projects/<id>/servers/${machine}/services`,
+  };
+}
+
+export function serviceRequiredRefusal(
+  machine: string,
+  projectSlug: string,
+  names: string[],
+): Refusal {
+  return {
+    code: 'SERVER_SERVICE_REQUIRED',
+    path: '/service',
+    detail: `project ${projectSlug} has ${names.length} services on machine ${machine} (${names.join(', ')}); name the one the command is for`,
+  };
+}
+
+export function serviceNameTakenRefusal(
+  service: string,
+  machine: string,
+  ownerSlug: string,
+): Refusal {
+  return {
+    code: 'SERVER_SERVICE_NAME_TAKEN',
+    path: '/name',
+    detail: `machine ${machine} already has a service named ${service}, owned by project ${ownerSlug}`,
+  };
+}
+
+export function serviceProjectRefusal(projectId: string): Refusal {
+  return {
+    code: 'SERVER_SERVICE_PROJECT_UNKNOWN',
+    path: '/projectId',
+    detail: `project ${projectId} does not exist, so it cannot own a service`,
+  };
+}
+
 export function unknownRefusal(name: string, projectSlug: string): Refusal {
   return {
     code: 'SERVER_UNKNOWN',

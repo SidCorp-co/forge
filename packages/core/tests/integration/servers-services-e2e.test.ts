@@ -1,0 +1,220 @@
+/**
+ * Services of a machine (ISS-1847, REQ-126 BC-29), through the app against real Postgres: one machine
+ * is shared by several projects, each owning its own services on it; a command is ordered for a
+ * service and runs only if the service is the commander's project's, a foreign service is refused
+ * naming service, machine and project, and prod still waits for servers.approve. A machine declared
+ * before services existed keeps its row and gains one service for its project.
+ *
+ * @direct-test-of packages/core/src/servers/service.ts
+ * @direct-test-of packages/core/src/servers/read.ts
+ * @direct-test-of packages/core/src/servers/rules.ts
+ * @direct-test-of packages/core/src/servers/routes.ts
+ * @direct-test-of packages/core/src/db/schema-servers.ts
+ */
+
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { sql } from 'drizzle-orm';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { api, userToken } from '../helpers/api.js';
+import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
+
+const tag = randomUUID().slice(0, 6).replace(/[0-9]/g, 'x');
+const name = (base: string) => `${base}-${tag}`;
+
+let apiProject: string;
+let webProject: string;
+let strangerProject: string;
+let apiOwner: string;
+let webMember: string;
+let webOwner: string;
+let strangerMember: string;
+let apiMemberId: string;
+
+const shared = () => name('shared-k8s');
+const order = (token: string, project: string, body: Record<string, unknown>) =>
+  api(token, 'POST', `/api/projects/${project}/servers/commands`, body);
+const services = (token: string, project: string, server: string) =>
+  api(token, 'GET', `/api/projects/${project}/servers`).then((r) =>
+    (
+      (
+        r.body.servers as { name: string; services: { name: string; projectSlug: string }[] }[]
+      ).find((s) => s.name === server)?.services ?? []
+    ).map((s) => s.name),
+  );
+
+beforeAll(async () => {
+  const a = await createTestUser({ verified: true });
+  const w = await createTestUser({ verified: true });
+  const m = await createTestUser({ verified: true });
+  const x = await createTestUser({ verified: true });
+  apiProject = (await createTestProject(a.id)).id;
+  webProject = (await createTestProject(w.id)).id;
+  strangerProject = (await createTestProject(x.id)).id;
+  await addProjectMember(webProject, m.id, 'member');
+  await addProjectMember(strangerProject, x.id, 'member');
+  apiMemberId = a.id;
+  apiOwner = await userToken(a.id);
+  webOwner = await userToken(w.id);
+  webMember = await userToken(m.id);
+  strangerMember = await userToken(x.id);
+  const declared = await api(apiOwner, 'POST', `/api/projects/${apiProject}/servers`, {
+    name: shared(),
+    role: 'cluster',
+    kind: 'k8s',
+    environment: 'prod',
+  });
+  expect(declared.status, JSON.stringify(declared.body)).toBe(201);
+  await api(apiOwner, 'POST', `/api/projects/${apiProject}/servers`, {
+    name: name('api-own'),
+    role: 'api',
+    kind: 'k8s',
+    environment: 'dev',
+  });
+  // the web project declares a machine of its own so it is not "undeclared"
+  await api(webOwner, 'POST', `/api/projects/${webProject}/servers`, {
+    name: name('web-own'),
+    role: 'web',
+    kind: 'k8s',
+    environment: 'dev',
+  });
+  // a stranger project with a machine, so that it too is declared
+  await api(strangerMember, 'POST', `/api/projects/${strangerProject}/servers`, {
+    name: name('stranger'),
+    role: 'x',
+    kind: 'k8s',
+    environment: 'dev',
+  });
+}, 120_000);
+
+describe('a machine starts with one service and gains more, each owned by one project', () => {
+  it('a declared machine carries one service of its own name for the declaring project', async () => {
+    expect(await services(apiOwner, apiProject, shared())).toEqual([shared()]);
+  });
+
+  it('only the responsible project admin attaches a service, to an existing project, once per name', async () => {
+    const url = `/api/projects/${apiProject}/servers/${shared()}/services`;
+    const body = { name: 'web', projectId: webProject };
+    expect((await api(webMember, 'POST', url, body)).status).toBeGreaterThanOrEqual(403);
+    const ok = await api(apiOwner, 'POST', url, body);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(201);
+    const twice = await api(apiOwner, 'POST', url, { ...body, projectId: apiProject });
+    expect(twice.status).toBe(409);
+    expect(JSON.stringify(twice.body)).toContain('SERVER_SERVICE_NAME_TAKEN');
+    const ghost = await api(apiOwner, 'POST', url, { name: 'ghost', projectId: randomUUID() });
+    expect(JSON.stringify(ghost.body)).toContain('SERVER_SERVICE_PROJECT_UNKNOWN');
+  });
+
+  it('the responsible project reads every service; another project reads its own only', async () => {
+    expect((await services(apiOwner, apiProject, shared())).sort()).toEqual(
+      [shared(), 'web'].sort(),
+    );
+    expect(await services(webOwner, webProject, shared())).toEqual(['web']);
+  });
+});
+
+describe('a command runs only on the commander’s own service (BC-29)', () => {
+  it('the web project commands the shared machine through its one service, without naming it', async () => {
+    const res = await order(webMember, webProject, { server: shared(), action: 'status' });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body.command).toMatchObject({ server: shared(), service: 'web', state: 'approved' });
+  });
+
+  it('a foreign service is refused naming the service, the machine and the project', async () => {
+    const res = await order(webMember, webProject, {
+      server: shared(),
+      service: shared(),
+      action: 'status',
+    });
+    expect(res.status).toBe(403);
+    const text = JSON.stringify(res.body);
+    expect(text).toContain('SERVER_SERVICE_OF_OTHER_PROJECT');
+    expect(text).toContain(`service ${shared()}`);
+    expect(text).toContain(`machine ${shared()}`);
+    const slugs = await rows<{ slug: string }>(
+      sql`SELECT slug FROM projects WHERE id = ${apiProject}`,
+    );
+    expect(text).toContain(slugs[0]?.slug ?? 'missing');
+    const stored = await rows<{ n: string }>(
+      sql`SELECT count(*)::text AS n FROM server_commands WHERE project_id = ${webProject} AND service_name = ${shared()}`,
+    );
+    expect(stored[0]?.n).toBe('0');
+  });
+
+  it('a project with no service on the machine is refused naming the machine and its owner; an unknown service by name', async () => {
+    const no = await order(strangerMember, strangerProject, { server: shared(), action: 'status' });
+    expect(no.status).toBe(403);
+    expect(JSON.stringify(no.body)).toContain('SERVER_OF_OTHER_PROJECT');
+    const unknown = await order(webMember, webProject, {
+      server: shared(),
+      service: 'nope',
+      action: 'status',
+    });
+    expect(JSON.stringify(unknown.body)).toContain('SERVER_SERVICE_UNKNOWN');
+  });
+
+  it('prod still waits for servers.approve, and the history row names the service', async () => {
+    const res = await order(webMember, webProject, { server: shared(), action: 'restart' });
+    expect(res.body.command).toMatchObject({ state: 'waiting_approval', service: 'web' });
+    const history = await api(
+      webMember,
+      'GET',
+      `/api/projects/${webProject}/servers/commands?server=${shared()}`,
+    );
+    expect((history.body.commands as { service: string }[]).map((c) => c.service)).toContain('web');
+  });
+
+  it('with several services of its own on one machine the project must name one', async () => {
+    await api(apiOwner, 'POST', `/api/projects/${apiProject}/servers/${shared()}/services`, {
+      name: 'web-two',
+      projectId: webProject,
+    });
+    const res = await order(webMember, webProject, { server: shared(), action: 'status' });
+    expect(JSON.stringify(res.body)).toContain('SERVER_SERVICE_REQUIRED');
+    expect(JSON.stringify(res.body)).toContain('web-two');
+    const named = await order(webMember, webProject, {
+      server: shared(),
+      service: 'web-two',
+      action: 'status',
+    });
+    expect(named.status).toBe(201);
+  });
+
+  it('the responsible project with no service of its own on the machine commands nothing there', async () => {
+    await api(
+      apiOwner,
+      'DELETE',
+      `/api/projects/${apiProject}/servers/${shared()}/services/${shared()}`,
+    );
+    const res = await order(apiOwner, apiProject, { server: shared(), action: 'status' });
+    expect(JSON.stringify(res.body)).toContain('SERVER_SERVICE_UNKNOWN');
+    expect(JSON.stringify(res.body)).toContain('owns no service');
+    expect(apiMemberId).toBeTruthy();
+  });
+});
+
+describe('a machine declared before services existed keeps its row and gains a service (migration)', () => {
+  it('the backfill gives each service-less machine one service of its own name and project, and is repeatable', async () => {
+    const legacy = name('legacy');
+    await rows(
+      sql`INSERT INTO servers (project_id, name, role, kind, environment) VALUES (${apiProject}, ${legacy}, 'old', 'docker', 'dev')`,
+    );
+    const migration = readFileSync(
+      new URL(
+        '../../drizzle/migrations/0728_a_machine_has_services_and_each_service_belongs_to_one_project.sql',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    const steps = migration.split('--> statement-breakpoint').map((s) => s.trim());
+    const backfill = steps.filter(
+      (s) => s.startsWith('INSERT INTO "server_services"') || s.startsWith('DO $$\nDECLARE'),
+    );
+    expect(backfill).toHaveLength(2);
+    for (const step of [...backfill, ...backfill]) await rows(sql.raw(step));
+    const after = await rows<{ name: string; project_id: string }>(
+      sql`SELECT v.name, v.project_id FROM server_services v JOIN servers s ON s.id = v.server_id WHERE s.name = ${legacy}`,
+    );
+    expect(after).toEqual([{ name: legacy, project_id: apiProject }]);
+  });
+});

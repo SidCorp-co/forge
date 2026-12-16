@@ -3,12 +3,14 @@
 
 import type {
   ServerCreateRequest,
+  ServerServiceCreateRequest,
+  ServerServiceView,
   ServerUpdateRequest,
   ServerView,
 } from '@forge/contracts/servers';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { servers } from '../db/schema-servers.js';
+import { serverServices, servers } from '../db/schema-servers.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { effectiveProjectRole } from '../lib/authz.js';
 import type { Refusal } from '../lib/refusal.js';
@@ -19,6 +21,12 @@ import {
   holderRefusal,
   nameTakenRefusal,
   otherProjectRefusal,
+  serviceNameTakenRefusal,
+  serviceNoneRefusal,
+  serviceOtherProjectRefusal,
+  serviceProjectRefusal,
+  serviceRequiredRefusal,
+  serviceUnknownRefusal,
   undeclaredRefusal,
   unknownRefusal,
 } from './rules.js';
@@ -61,14 +69,20 @@ export async function declareServer(
         ],
       };
     }
-    await tx.insert(servers).values({
-      projectId,
-      name: request.name,
-      role: request.role,
-      kind: request.kind,
-      environment: request.environment,
-      holderId: request.holderId ?? null,
-    });
+    const [machine] = await tx
+      .insert(servers)
+      .values({
+        projectId,
+        name: request.name,
+        role: request.role,
+        kind: request.kind,
+        environment: request.environment,
+        holderId: request.holderId ?? null,
+      })
+      .returning({ id: servers.id });
+    if (!machine) throw new Error(`server ${request.name} returned no row`);
+    // a machine starts with one service of its own name for the project that declared it
+    await tx.insert(serverServices).values({ serverId: machine.id, projectId, name: request.name });
     const server = await serverNamed(request.name, tx);
     if (!server) throw new Error(`server ${request.name} vanished after its insert`);
     return { ok: true as const, server };
@@ -83,7 +97,7 @@ export async function changeServer(
   if (Object.values(request).every((v) => v === undefined)) {
     return { ok: false, refusals: [emptyUpdateRefusal()] };
   }
-  const found = await resolveServer(projectId, name);
+  const found = await resolveOwnMachine(projectId, name);
   if (!found.ok) return found;
   const fault = await holderFault(request.holderId, projectId);
   if (fault) return { ok: false, refusals: [fault] };
@@ -102,28 +116,127 @@ export async function removeServer(
   projectId: string,
   name: string,
 ): Promise<ServerOutcome<{ removed: string }>> {
-  const found = await resolveServer(projectId, name);
+  const found = await resolveOwnMachine(projectId, name);
   if (!found.ok) return found;
   await db.delete(servers).where(eq(servers.id, found.server.id));
   return { ok: true, removed: name };
 }
 
-/**
- * The one door every infrastructure command passes: the machine `name` as a command of `projectId`
- * may address it. A project with no declared machine is refused by the rule (BC-2), a machine of
- * another project by naming the machine and its project (BC-3), an unknown name by name.
- */
-export async function resolveServer(
+/** The machine `name` as its responsible project's admin may change it: another project's is refused by name. */
+async function resolveOwnMachine(
   projectId: string,
   name: string,
 ): Promise<ServerOutcome<{ server: ServerView }>> {
   const projectSlug = await slugOf(projectId);
-  const own = await serversOfProject(projectId);
-  const undeclared = undeclaredRefusal(projectSlug, own.length);
-  if (undeclared) return { ok: false, refusals: [undeclared] };
   const named = await serverNamed(name);
   if (!named) return { ok: false, refusals: [unknownRefusal(name, projectSlug)] };
   const other = otherProjectRefusal(named, projectId, projectSlug);
   if (other) return { ok: false, refusals: [other] };
   return { ok: true, server: named };
+}
+
+/** Attach a service to a machine; `projectId` (the service's owner) need not be the machine's responsible project. */
+export async function addService(
+  machineProjectId: string,
+  machine: string,
+  request: ServerServiceCreateRequest,
+): Promise<ServerOutcome<{ service: ServerServiceView }>> {
+  const found = await resolveOwnMachine(machineProjectId, machine);
+  if (!found.ok) return found;
+  const [head] = await listProjectHeads([request.projectId]);
+  if (!head) return { ok: false, refusals: [serviceProjectRefusal(request.projectId)] };
+  return db.transaction(async (tx) => {
+    await lockXact(tx, 'servers', `${found.server.id}/${request.name}`);
+    const [taken] = await tx
+      .select({ projectId: serverServices.projectId })
+      .from(serverServices)
+      .where(
+        and(eq(serverServices.serverId, found.server.id), eq(serverServices.name, request.name)),
+      );
+    if (taken) {
+      const [owner] = await listProjectHeads([taken.projectId]);
+      return {
+        ok: false as const,
+        refusals: [serviceNameTakenRefusal(request.name, machine, owner?.slug ?? taken.projectId)],
+      };
+    }
+    const [row] = await tx
+      .insert(serverServices)
+      .values({ serverId: found.server.id, projectId: request.projectId, name: request.name })
+      .returning();
+    if (!row) throw new Error('a service insert returned no row');
+    return {
+      ok: true as const,
+      service: { id: row.id, name: row.name, projectId: row.projectId, projectSlug: head.slug },
+    };
+  });
+}
+
+export async function removeService(
+  machineProjectId: string,
+  machine: string,
+  service: string,
+): Promise<ServerOutcome<{ removed: string }>> {
+  const found = await resolveOwnMachine(machineProjectId, machine);
+  if (!found.ok) return found;
+  const slug = await slugOf(machineProjectId);
+  const [gone] = await db
+    .delete(serverServices)
+    .where(and(eq(serverServices.serverId, found.server.id), eq(serverServices.name, service)))
+    .returning({ id: serverServices.id });
+  if (!gone) return { ok: false, refusals: [serviceUnknownRefusal(service, machine, slug)] };
+  return { ok: true, removed: service };
+}
+
+/**
+ * The one door every infrastructure command passes: the service of machine `name` that a command of
+ * `projectId` is for. A project with no service anywhere is refused by the rule (BC-2); a machine
+ * the project has no service on, and a service of another project, by naming the service, the machine
+ * and the project (BC-3, BC-29); an unknown name by name. A project with one service on the machine
+ * needs not name it; with several it must.
+ */
+export async function resolveServer(
+  projectId: string,
+  name: string,
+  service?: string,
+): Promise<ServerOutcome<{ server: ServerView; service: ServerServiceView }>> {
+  const projectSlug = await slugOf(projectId);
+  const own = await serversOfProject(projectId);
+  const undeclared = undeclaredRefusal(
+    projectSlug,
+    own.filter((m) => m.services.some((v) => v.projectId === projectId)).length,
+  );
+  if (undeclared) return { ok: false, refusals: [undeclared] };
+  const named = await serverNamed(name);
+  if (!named) return { ok: false, refusals: [unknownRefusal(name, projectSlug)] };
+  const mine = named.services.filter((v) => v.projectId === projectId);
+  if (service !== undefined) {
+    const asked = named.services.find((v) => v.name === service);
+    if (!asked) return { ok: false, refusals: [serviceUnknownRefusal(service, name, projectSlug)] };
+    if (asked.projectId !== projectId) {
+      return {
+        ok: false,
+        refusals: [serviceOtherProjectRefusal(service, name, asked.projectSlug, projectSlug)],
+      };
+    }
+    return { ok: true, server: named, service: asked };
+  }
+  const [only, ...rest] = mine;
+  if (!only) {
+    const other = otherProjectRefusal(named, projectId, projectSlug);
+    return { ok: false, refusals: [other ?? serviceNoneRefusal(name, projectSlug)] };
+  }
+  if (rest.length > 0) {
+    return {
+      ok: false,
+      refusals: [
+        serviceRequiredRefusal(
+          name,
+          projectSlug,
+          mine.map((v) => v.name),
+        ),
+      ],
+    };
+  }
+  return { ok: true, server: named, service: only };
 }

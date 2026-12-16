@@ -58,6 +58,30 @@ export const servers = pgTable(
   }),
 );
 
+/**
+ * A service of a machine (REQ-126 BC-29): what runs inside it, owned by exactly one project. A
+ * command is ordered for a service and runs only if the service's project is the commander's. The
+ * machine's own `project_id` is the project responsible for it. A row holds no secret.
+ */
+export const serverServices = pgTable(
+  'server_services',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    serverId: uuid('server_id')
+      .notNull()
+      .references(() => servers.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    nameUq: uniqueIndex('server_services_name_uq').on(t.serverId, t.name),
+    projectIdx: index('server_services_project_idx').on(t.projectId, t.serverId),
+  }),
+);
+
 const ALL_ACTIONS = [
   ...SERVER_READ_ACTIONS,
   ...SERVER_WRITE_ACTIONS,
@@ -80,6 +104,8 @@ export const serverCommands = pgTable(
       .references(() => projects.id, { onDelete: 'cascade' }),
     serverId: uuid('server_id').references(() => servers.id, { onDelete: 'set null' }),
     serverName: text('server_name').notNull(),
+    /** The service the command was ordered for (BC-29); null on a row that predates services. */
+    serviceName: text('service_name'),
     environment: text('environment', { enum: SERVER_ENVIRONMENTS }).notNull(),
     action: text('action', { enum: ALL_ACTIONS }).notNull(),
     params: jsonb('params').$type<Record<string, unknown>>().notNull().default({}),
