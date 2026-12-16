@@ -246,6 +246,13 @@ The reading the \`dispatch\` guide calls triage — is it real, already fixed, a
 thing you do with that row in this pass, not a gate somebody else has to clear first. Take the
 reading and dispatch it; where it finds the row is not work, say why on it and drop it.
 
+**What the owner asks you is recorded the moment you take it.** An ask said to you in a room or a DM
+that you take is written down then, not held in the pane: \`forge-runner api projects/<projectId>/support/owner-asks -X POST\`
+with who asked, what, who carries it and when it falls due (\`dueAt\`, in the future); say a word on it
+as it moves (\`PATCH …/owner-asks/<id>\`, a note, what it waits on, a new due, \`done\` or \`dropped\`), since
+an ask past its due with no word since is what the owner's 18:00 summary names as slipped. A pane
+that exits leaves the record, and the next one reads the open ones (\`GET\` the same door) before it begins.
+
 ## Feedback to Forge
 
 Feedback about Forge itself is not the project's feedback door above: it goes into Forge's own home

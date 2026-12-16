@@ -2174,6 +2174,12 @@ export const SUPPORT_REFUSAL_CODES = [
 	/** A checkpoint or result on a work order that is already settled, or that no one holds (ISS-1785). */
 	"SUPPORT_WORK_ORDER_NOT_OPEN",
 	/** A master's post into a users' thread already told a recorded item's result, naming no follow-up of it (ISS-969, FB-498). */
+	/** An owner ask an update names that this project does not hold (ISS-1855). */
+	"SUPPORT_OWNER_ASK_UNKNOWN",
+	/** An update on an owner ask already done or dropped (ISS-1855). */
+	"SUPPORT_OWNER_ASK_SETTLED",
+	/** An owner ask whose due time is not after now (ISS-1855). */
+	"SUPPORT_OWNER_ASK_DUE_PAST",
 	"SUPPORT_MASTER_POST_ALREADY_TOLD",
 	/** A master's post into a room its project held once, whose binding is switched off or no longer names it (ISS-943). */
 	"SUPPORT_ROOM_SWITCHED_OFF",
@@ -2588,6 +2594,9 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_WORK_ORDER_HELD: 409,
 	SUPPORT_WORK_ORDER_UNKNOWN: 404,
 	SUPPORT_WORK_ORDER_NOT_OPEN: 409,
+	SUPPORT_OWNER_ASK_UNKNOWN: 404,
+	SUPPORT_OWNER_ASK_SETTLED: 409,
+	SUPPORT_OWNER_ASK_DUE_PAST: 422,
 	SUPPORT_MASTER_POST_ALREADY_TOLD: 409,
 	SUPPORT_ROOM_SWITCHED_OFF: 409,
 	SUPPORT_THREAD_OF_ANOTHER_ROOM: 409,

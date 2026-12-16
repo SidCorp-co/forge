@@ -22,6 +22,7 @@ import { requiresOnParam } from '../permissions/index.js';
 import { agentThreadsOf } from './agent-threads.js';
 import { mountCaseSessionRoutes } from './case-routes.js';
 import { tellRoomAgent } from './master-tell.js';
+import { mountOwnerAskRoutes } from './owner-ask-routes.js';
 import { mountRemovedDoors } from './removed-doors.js';
 import { act, SESSION_ONLY } from './session-door.js';
 import { mountMasterTellOutcomeRoute } from './tell-outcome.js';
@@ -70,6 +71,7 @@ export function mountSessionRoutes(app: Hono<{ Variables: AuthVars }>): void {
   mountWorkflowSessionRoutes(app);
   mountCaseSessionRoutes(app);
   mountWorkOrderRoutes(app);
+  mountOwnerAskRoutes(app);
   mountRemovedDoors(app);
 
   // a master hands a room's bot facts for a thread; the bot tells the room itself (ISS-1466)

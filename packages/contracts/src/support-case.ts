@@ -192,6 +192,83 @@ export type SupportWorkOrderCheckpoint = z.infer<
 	typeof supportWorkOrderCheckpointSchema
 >;
 
+/**
+ * The record of an owner's ask an agent took in a room or a DM (REQ-130 BC-4): who asked, what, who
+ * carries it, and when it falls due, written the moment it is taken so the owner's evening summary
+ * holds it and an ask nobody answered by its due shows there.
+ */
+export const supportOwnerAskFileSchema = z.strictObject({
+	askedBy: z
+		.string()
+		.trim()
+		.min(1)
+		.max(200)
+		.describe("who asked, as the room or the DM names them"),
+	source: z
+		.string()
+		.trim()
+		.min(1)
+		.max(300)
+		.optional()
+		.describe("where it was said: the room and thread, or the DM"),
+	what: z
+		.string()
+		.trim()
+		.min(3)
+		.max(2000)
+		.describe("what was asked, in your words, so the summary reads it alone"),
+	carriedBy: z
+		.string()
+		.trim()
+		.min(1)
+		.max(200)
+		.describe("who carries it: the agent or role that took it"),
+	dueAt: z
+		.iso.datetime({ offset: true })
+		.describe("when you will have answered or finished it, ISO 8601, in the future"),
+	waitsOn: z
+		.string()
+		.trim()
+		.min(1)
+		.max(300)
+		.optional()
+		.describe("what it waits on, where it waits: a person, an issue, a release"),
+	issueId: z
+		.uuid()
+		.optional()
+		.describe("the issue that carries the work, where one does"),
+});
+export type SupportOwnerAskFile = z.infer<typeof supportOwnerAskFileSchema>;
+
+/** What an agent says on an ask it carries: any word restarts its past-due clock; done or dropped settles it. */
+export const supportOwnerAskUpdateSchema = z.strictObject({
+	status: z
+		.enum(["open", "done", "dropped"])
+		.optional()
+		.describe("done: the owner has what he asked; dropped: it will not be done, with why in note"),
+	note: z
+		.string()
+		.trim()
+		.min(1)
+		.max(2000)
+		.optional()
+		.describe("the last word on it, in your words"),
+	waitsOn: z
+		.string()
+		.trim()
+		.min(1)
+		.max(300)
+		.nullable()
+		.optional()
+		.describe("what it waits on now; null where it waits on nothing"),
+	dueAt: z.iso
+		.datetime({ offset: true })
+		.optional()
+		.describe("a new due, in the future"),
+	issueId: z.uuid().nullable().optional(),
+});
+export type SupportOwnerAskUpdate = z.infer<typeof supportOwnerAskUpdateSchema>;
+
 /** The result of an order: what the room agent is handed as its next turn, and how the order ends. */
 export const supportWorkOrderResultSchema = z.strictObject({
 	status: z

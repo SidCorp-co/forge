@@ -202,3 +202,8 @@ export function registerSupportConsumers(): void {
     },
   });
 }
+export {
+  type OwnerAskSummary,
+  ownerAskSummaryOf,
+  projectsWithOwnerAsks,
+} from './owner-ask-summary.js';

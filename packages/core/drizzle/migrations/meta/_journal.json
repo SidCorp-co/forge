@@ -4663,6 +4663,13 @@
       "when": 1846022400000,
       "tag": "0730_an_access_grant_can_be_an_ssh_certificate_held_whole_because_it_is_public",
       "breakpoints": true
+    },
+    {
+      "idx": 731,
+      "version": "7",
+      "when": 1846108800000,
+      "tag": "0731_what_the_owner_asked_an_agent_is_a_record_with_who_carries_it_and_when_it_is_due",
+      "breakpoints": true
     }
   ]
 }
