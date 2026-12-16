@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { readOf } from "@/lib/api/query-kit";
+import { readOf, useWrite } from "@/lib/api/query-kit";
 import { serversApi } from "./api";
 
 export const serverKeys = {
@@ -8,9 +8,17 @@ export const serverKeys = {
   commands: (projectId: string, server: string) => [...serverKeys.all(projectId), "commands", server] as const,
   metrics: (projectId: string, server: string) => [...serverKeys.all(projectId), "metrics", server] as const,
   grants: (projectId: string) => [...serverKeys.all(projectId), "grants"] as const,
+  sessions: (projectId: string, server: string) => [...serverKeys.all(projectId), "sessions", server] as const,
+  session: (projectId: string, id: string) => [...serverKeys.all(projectId), "session", id] as const,
 };
 
 export const useServers = (projectId: string) => useQuery(readOf(serverKeys.list(projectId), () => serversApi.list(projectId)));
 export const useServerCommands = (projectId: string, server: string) => useQuery(readOf(serverKeys.commands(projectId, server), () => serversApi.commands(projectId, server)));
 export const useServerGrants = (projectId: string) => useQuery(readOf(serverKeys.grants(projectId), () => serversApi.grants(projectId)));
 export const useServerMetrics = (projectId: string, server: string) => useQuery(readOf(serverKeys.metrics(projectId, server), () => serversApi.metrics(projectId, server)));
+export const useServerSessions = (projectId: string, server: string) => useQuery(readOf(serverKeys.sessions(projectId, server), () => serversApi.sessions(projectId, server)));
+/** One session's entries; asked for only where a row is opened, never with the list. */
+export const useServerSession = (projectId: string, id: string) => useQuery(readOf(serverKeys.session(projectId, id), () => serversApi.session(projectId, id)));
+/** A root session asked for: it waits for the approval holder, and the machine's history shows the request. */
+export const useAskRoot = (projectId: string, server: string) =>
+  useWrite((reason: string) => serversApi.askRoot(projectId, server, reason), { touches: [serverKeys.grants(projectId), serverKeys.commands(projectId, server)] });

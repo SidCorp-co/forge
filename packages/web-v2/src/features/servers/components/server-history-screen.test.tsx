@@ -1,3 +1,6 @@
+// @direct-test-of packages/web-v2/src/features/servers/components/server-sessions.tsx
+// @direct-test-of packages/web-v2/src/features/servers/session-rows.ts
+// @direct-test-of packages/web-v2/src/features/servers/index.ts
 // @direct-test-of packages/web-v2/src/features/servers/api.ts
 // @direct-test-of packages/web-v2/src/features/servers/hooks.ts
 // A server's page (REQ-126 BC-15): the figures and the newest events, one line each; who approved it, the
@@ -57,8 +60,30 @@ const grant = {
   createdAt: "2026-12-01T11:00:00.000Z",
 };
 
-function core(commands: unknown[], grants: unknown[], metrics: unknown = null) {
+const session = (id: string, over: Record<string, unknown>) => ({
+  id,
+  projectId: P,
+  server: "hub",
+  environment: "prod",
+  grantId: "g1",
+  level: "shell",
+  actor: { id: "u", name: "Ana" },
+  state: "closed",
+  entryCount: 2,
+  startedAt: "2026-12-01T10:00:00.000Z",
+  endedAt: "2026-12-01T10:30:00.000Z",
+  endReason: null,
+  ...over,
+});
+
+function core(commands: unknown[], grants: unknown[], metrics: unknown = null, sessions: unknown[] = []) {
   return fakeCore((c) => {
+    if (c.path.startsWith(`/projects/${P}/servers/sessions/`)) {
+      const id = c.path.split("/").pop()?.split("?")[0];
+      const found = (sessions as { id: string }[]).find((x) => x.id === id);
+      return { body: { session: found, entries: [{ seq: 0, kind: "command", text: "uptime", at: "2026-12-01T10:01:00.000Z" }, { seq: 1, kind: "output", text: "up 12 days", at: "2026-12-01T10:01:01.000Z" }] } };
+    }
+    if (c.path.startsWith(`/projects/${P}/servers/sessions`)) return { body: { sessions } };
     if (c.path.startsWith(`/projects/${P}/servers/commands`)) return { body: { commands } };
     if (c.path === `/projects/${P}/servers/access-grants`) return { body: { grants } };
     if (c.path === `/projects/${P}/servers/hub/metrics`) return { body: { metrics } };
@@ -121,5 +146,26 @@ describe("the server history page (BC-15)", () => {
     fireEvent.click(await screen.findByRole("button", { name: /SSH certificate/ }));
     expect((await screen.findByTestId("server-event-detail")).textContent).toContain(cert);
     expect(screen.getByText("Expired")).toBeTruthy();
+  });
+
+  it("lists recorded sessions newest first and reads one's entries only when it is opened (BC-15)", async () => {
+    const calls = core([], [], null, [session("s1", { state: "cut", endReason: "the grant was revoked", level: "root" }), session("s2", { startedAt: "2026-11-30T10:00:00.000Z" }), session("other", { server: "elsewhere" })]);
+    renderWithQuery(<ServerHistoryScreen projectId={P} slug="forge" server="hub" />);
+    const rows = await screen.findAllByTestId("server-session");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.textContent).toContain("Root");
+    expect(within(rows[0]).getByText("Cut")).toBeTruthy();
+    expect(calls.some((c) => c.path.startsWith(`/projects/${P}/servers/sessions/`))).toBe(false);
+    fireEvent.click(await screen.findByRole("button", { name: /Root/ }));
+    const detail = await screen.findByTestId("server-session-entries");
+    expect(detail.textContent).toContain("uptime");
+    expect(detail.textContent).toContain("up 12 days");
+    expect(screen.getByText("the grant was revoked")).toBeTruthy();
+  });
+
+  it("says so, in one line, where no session was recorded", async () => {
+    core([], []);
+    renderWithQuery(<ServerHistoryScreen projectId={P} slug="forge" server="hub" />);
+    expect(await screen.findByTestId("server-sessions-empty")).toBeTruthy();
   });
 });

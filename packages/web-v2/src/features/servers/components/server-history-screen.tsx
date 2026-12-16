@@ -3,12 +3,13 @@
 // in a drawer. Commands and scoped credentials are one list, newest first, nothing inlined.
 
 import { useState } from "react";
-import { Button, EmptyState, ExpandRow, ExpandRows, PageTitle, Property, PropertyList, StatCell, StatRow, ToneBadge } from "@/design";
+import { Button, EmptyState, ExpandRow, ExpandRows, PageTitle, Property, PropertyList, SectionTitle, StatCell, StatRow, ToneBadge } from "@/design";
 import { QueryBoundary } from "@/lib/api/query-boundary";
 import { useCopy } from "@/lib/i18n/interface-language";
 import type { Copy, ProductCopyKey } from "@/lib/i18n/product-copy";
 import { Link } from "@/lib/navigation/router";
 import { useServerCommands, useServerGrants, useServerMetrics } from "../hooks";
+import { ServerSessions } from "./server-sessions";
 import { figuresOf, type HistoryRow, historyOf, RECENT_ROWS } from "../history";
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -79,9 +80,12 @@ export function ServerHistoryScreen({ projectId, slug, server }: { projectId: st
   return (
     <div className="grid min-h-full content-start bg-app" data-testid="server-history">
       <PageTitle>{server}</PageTitle>
-      <div className="px-5 pb-1 text-13 max-md:px-3">
+      <div className="flex items-center justify-between gap-3 px-5 pb-1 text-13 max-md:px-3">
         <Link href={`/projects/${slug}/servers`} className="text-link">
           {t("servers.back")}
+        </Link>
+        <Link href={`/projects/${slug}/servers/${encodeURIComponent(server)}/root`} className="text-link" data-testid="ask-root">
+          {t("servers.root.ask")}
         </Link>
       </div>
       <QueryBoundary query={query} loadingLabel={t("servers.loading")} height="40vh">
@@ -105,6 +109,10 @@ export function ServerHistoryScreen({ projectId, slug, server }: { projectId: st
                 <StatCell label={t("servers.stat.open")} value={f.open} />
                 <StatCell label={t("servers.stat.last")} value={f.last ? <span className="whitespace-nowrap text-16">{shortWhen(f.last)}</span> : "-"} />
               </StatRow>
+              <div className="px-5 pt-4 max-md:px-3">
+                <SectionTitle>{t("servers.sessions")}</SectionTitle>
+              </div>
+              <ServerSessions projectId={projectId} server={server} />
               {rows.length === 0 ? (
                 <div className="px-5 py-10">
                   <EmptyState message={t("servers.history.empty")} />

@@ -86,6 +86,7 @@ import { Route as WorkspaceProjectsSlugReleasesReleaseIndexRouteImport } from '.
 import { Route as WorkspaceProjectsSlugRequirementsRequirementIndexRouteImport } from './routes/_workspace/projects/$slug/requirements/$requirement/index'
 import { Route as WorkspaceProjectsSlugRoomsRoomIndexRouteImport } from './routes/_workspace/projects/$slug/rooms/$room/index'
 import { Route as WorkspaceProjectsSlugServersServerIndexRouteImport } from './routes/_workspace/projects/$slug/servers/$server/index'
+import { Route as WorkspaceProjectsSlugServersServerRootRouteImport } from './routes/_workspace/projects/$slug/servers/$server/root'
 import { Route as WorkspaceProjectsSlugWorkflowsWorkflowIndexRouteImport } from './routes/_workspace/projects/$slug/workflows/$workflow/index'
 import { Route as WorkspaceProjectsSlugAgentsRunsRunIdIndexRouteImport } from './routes/_workspace/projects/$slug/agents/runs/$runId/index'
 import { Route as WorkspaceProjectsSlugAutomationFiresFireIdIndexRouteImport } from './routes/_workspace/projects/$slug/automation/fires/$fireId/index'
@@ -524,6 +525,12 @@ const WorkspaceProjectsSlugServersServerIndexRoute =
     path: '/servers/$server/',
     getParentRoute: () => WorkspaceProjectsSlugRouteRoute,
   } as any)
+const WorkspaceProjectsSlugServersServerRootRoute =
+  WorkspaceProjectsSlugServersServerRootRouteImport.update({
+    id: '/servers/$server/root',
+    path: '/servers/$server/root',
+    getParentRoute: () => WorkspaceProjectsSlugRouteRoute,
+  } as any)
 const WorkspaceProjectsSlugWorkflowsWorkflowIndexRoute =
   WorkspaceProjectsSlugWorkflowsWorkflowIndexRouteImport.update({
     id: '/workflows/$workflow/',
@@ -629,6 +636,7 @@ export interface FileRoutesByFullPath {
   '/projects/$slug/settings/': typeof WorkspaceProjectsSlugSettingsIndexRoute
   '/projects/$slug/status/': typeof WorkspaceProjectsSlugStatusIndexRoute
   '/projects/$slug/workflows/': typeof WorkspaceProjectsSlugWorkflowsIndexRoute
+  '/projects/$slug/servers/$server/root': typeof WorkspaceProjectsSlugServersServerRootRoute
   '/projects/$slug/agents/$sessionId/': typeof WorkspaceProjectsSlugAgentsSessionIdIndexRoute
   '/projects/$slug/agents/master/': typeof WorkspaceProjectsSlugAgentsMasterIndexRoute
   '/projects/$slug/agents/runs/': typeof WorkspaceProjectsSlugAgentsRunsIndexRoute
@@ -711,6 +719,7 @@ export interface FileRoutesByTo {
   '/projects/$slug/settings': typeof WorkspaceProjectsSlugSettingsIndexRoute
   '/projects/$slug/status': typeof WorkspaceProjectsSlugStatusIndexRoute
   '/projects/$slug/workflows': typeof WorkspaceProjectsSlugWorkflowsIndexRoute
+  '/projects/$slug/servers/$server/root': typeof WorkspaceProjectsSlugServersServerRootRoute
   '/projects/$slug/agents/$sessionId': typeof WorkspaceProjectsSlugAgentsSessionIdIndexRoute
   '/projects/$slug/agents/master': typeof WorkspaceProjectsSlugAgentsMasterIndexRoute
   '/projects/$slug/agents/runs': typeof WorkspaceProjectsSlugAgentsRunsIndexRoute
@@ -798,6 +807,7 @@ export interface FileRoutesById {
   '/_workspace/projects/$slug/settings/': typeof WorkspaceProjectsSlugSettingsIndexRoute
   '/_workspace/projects/$slug/status/': typeof WorkspaceProjectsSlugStatusIndexRoute
   '/_workspace/projects/$slug/workflows/': typeof WorkspaceProjectsSlugWorkflowsIndexRoute
+  '/_workspace/projects/$slug/servers/$server/root': typeof WorkspaceProjectsSlugServersServerRootRoute
   '/_workspace/projects/$slug/agents/$sessionId/': typeof WorkspaceProjectsSlugAgentsSessionIdIndexRoute
   '/_workspace/projects/$slug/agents/master/': typeof WorkspaceProjectsSlugAgentsMasterIndexRoute
   '/_workspace/projects/$slug/agents/runs/': typeof WorkspaceProjectsSlugAgentsRunsIndexRoute
@@ -884,6 +894,7 @@ export interface FileRouteTypes {
     | '/projects/$slug/settings/'
     | '/projects/$slug/status/'
     | '/projects/$slug/workflows/'
+    | '/projects/$slug/servers/$server/root'
     | '/projects/$slug/agents/$sessionId/'
     | '/projects/$slug/agents/master/'
     | '/projects/$slug/agents/runs/'
@@ -966,6 +977,7 @@ export interface FileRouteTypes {
     | '/projects/$slug/settings'
     | '/projects/$slug/status'
     | '/projects/$slug/workflows'
+    | '/projects/$slug/servers/$server/root'
     | '/projects/$slug/agents/$sessionId'
     | '/projects/$slug/agents/master'
     | '/projects/$slug/agents/runs'
@@ -1052,6 +1064,7 @@ export interface FileRouteTypes {
     | '/_workspace/projects/$slug/settings/'
     | '/_workspace/projects/$slug/status/'
     | '/_workspace/projects/$slug/workflows/'
+    | '/_workspace/projects/$slug/servers/$server/root'
     | '/_workspace/projects/$slug/agents/$sessionId/'
     | '/_workspace/projects/$slug/agents/master/'
     | '/_workspace/projects/$slug/agents/runs/'
@@ -1630,6 +1643,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceProjectsSlugServersServerIndexRouteImport
       parentRoute: typeof WorkspaceProjectsSlugRouteRoute
     }
+    '/_workspace/projects/$slug/servers/$server/root': {
+      id: '/_workspace/projects/$slug/servers/$server/root'
+      path: '/servers/$server/root'
+      fullPath: '/projects/$slug/servers/$server/root'
+      preLoaderRoute: typeof WorkspaceProjectsSlugServersServerRootRouteImport
+      parentRoute: typeof WorkspaceProjectsSlugRouteRoute
+    }
     '/_workspace/projects/$slug/workflows/$workflow/': {
       id: '/_workspace/projects/$slug/workflows/$workflow/'
       path: '/workflows/$workflow'
@@ -1722,6 +1742,7 @@ interface WorkspaceProjectsSlugRouteRouteChildren {
   WorkspaceProjectsSlugSettingsIndexRoute: typeof WorkspaceProjectsSlugSettingsIndexRoute
   WorkspaceProjectsSlugStatusIndexRoute: typeof WorkspaceProjectsSlugStatusIndexRoute
   WorkspaceProjectsSlugWorkflowsIndexRoute: typeof WorkspaceProjectsSlugWorkflowsIndexRoute
+  WorkspaceProjectsSlugServersServerRootRoute: typeof WorkspaceProjectsSlugServersServerRootRoute
   WorkspaceProjectsSlugAgentsSessionIdIndexRoute: typeof WorkspaceProjectsSlugAgentsSessionIdIndexRoute
   WorkspaceProjectsSlugAgentsMasterIndexRoute: typeof WorkspaceProjectsSlugAgentsMasterIndexRoute
   WorkspaceProjectsSlugAgentsRunsIndexRoute: typeof WorkspaceProjectsSlugAgentsRunsIndexRoute
@@ -1794,6 +1815,8 @@ const WorkspaceProjectsSlugRouteRouteChildren: WorkspaceProjectsSlugRouteRouteCh
       WorkspaceProjectsSlugStatusIndexRoute,
     WorkspaceProjectsSlugWorkflowsIndexRoute:
       WorkspaceProjectsSlugWorkflowsIndexRoute,
+    WorkspaceProjectsSlugServersServerRootRoute:
+      WorkspaceProjectsSlugServersServerRootRoute,
     WorkspaceProjectsSlugAgentsSessionIdIndexRoute:
       WorkspaceProjectsSlugAgentsSessionIdIndexRoute,
     WorkspaceProjectsSlugAgentsMasterIndexRoute:
