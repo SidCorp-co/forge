@@ -31,6 +31,7 @@ import {
 import { listShippedReleases } from '../../src/release-batch/release-list-read.js';
 import { closeWorld, testEnv } from '../helpers/ecosystem-world.js';
 import { createTestIssue, createTestProject, createTestUser } from '../helpers/factories.js';
+import { seedProjectDocument } from '../helpers/release-world.js';
 
 let ownerId: string;
 let projectId: string;
@@ -75,6 +76,12 @@ beforeAll(async () => {
   await import('../../src/index.js');
   ownerId = (await createTestUser({ verified: true })).id;
   projectId = (await createTestProject(ownerId)).id;
+  // approval required and enforced: an ask on a project that requires none is optional and waits on
+  // the master's next attempt, not on a viewer (ISS-1537, `approval-withdraw.ts:optionalAskNotice`)
+  await seedProjectDocument(projectId, ownerId, {
+    environments: {},
+    extra: { release: { approval: { required: true }, changeRequests: false } },
+  });
   const names = [
     'plain',
     'twice',
@@ -163,9 +170,9 @@ describe('Needs you weighs only the releases that can still wait on someone', ()
     expect(all.some((r) => ended.has(r.state))).toBe(true);
     expect(inPlay.length).toBeGreaterThan(0);
     expect(inPlay).toEqual(all.filter((r) => !ended.has(r.state)));
-    // the draft is weighed: the gate standing against its cut (no release target declared) is read
+    // the draft is weighed: where approval is required the draft waits on it before its cut
     expect(inPlay.find((r) => r.state === 'draft')?.waitingOn.says.act.key).toBe(
-      'standing.act.declareTarget',
+      'standing.act.approveDraftOrReturn',
     );
   });
 
@@ -180,8 +187,10 @@ describe('Needs you weighs only the releases that can still wait on someone', ()
     expect(owedOf(inPlay.rows)).toEqual(owedOf(whole.rows));
     const fromWhole = await needsYouListOf(projectId, viewer, access, whole, now);
     const fromInPlay = await needsYouListOf(projectId, viewer, access, inPlay, now);
-    // the release's decision is built, and left to the master as a routine one (REQ-68 BC-3)
-    expect(fromWhole.left.get('agent_takes')?.map((t) => t.key)).toEqual(['1.6.0']);
+    // the release's approval is required, so its decision stays a person's (`who-owes.ts:whoOwes`);
+    // what the master takes is pinned in needs-you-agent-takes-e2e
+    expect(fromWhole.decisions.map((d) => d.key)).toContain('1.6.0');
+    expect(fromWhole.left.get('agent_takes')?.map((t) => t.key) ?? []).not.toContain('1.6.0');
     expect(fromInPlay.decisions).toEqual(fromWhole.decisions);
     expect([...fromInPlay.left]).toEqual([...fromWhole.left]);
   });
