@@ -47,7 +47,7 @@ describe('the owner-ask record', () => {
 
   it('is written with its carrier and due, and a due not in the future is refused by name', async () => {
     const past = await api(token, 'POST', base(), { ...filed, dueAt: inHours(-1) });
-    expect(past.status, JSON.stringify(past.body)).toBe(422);
+    expect(past.status, JSON.stringify(past.body)).toBe(400);
     expect(JSON.stringify(past.body)).toContain('SUPPORT_OWNER_ASK_DUE_PAST');
 
     const bare = await api(token, 'POST', base(), { askedBy: 'roto', what: 'a thing to do' });
@@ -67,7 +67,7 @@ describe('the owner-ask record', () => {
     expect((listed.body.asks as Doc[])[0]).toMatchObject({ id, slipped: true });
 
     const late = await api(token, 'PATCH', `${base()}/${id}`, { dueAt: inHours(-1) });
-    expect(late.status).toBe(422);
+    expect(late.status).toBe(400);
     const said = await api(token, 'PATCH', `${base()}/${id}`, {
       note: 'cause found',
       dueAt: inHours(6),
