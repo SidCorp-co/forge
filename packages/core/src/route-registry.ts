@@ -239,7 +239,6 @@ function mountPublicDoors(app: Hono<{ Variables: RequestIdVars }>): void {
   // a product server's feedback key, first; no router gates past its own routes since ISS-925
   app.route('/api/projects', feedbackServerKeyDoor);
   for (const at of ['/', '/api']) app.route(at, publicHealthRoutes);
-
   // an MCP client that reaches /mcp with no token is pointed here to sign in through the browser
   for (const path of [
     PROTECTED_RESOURCE_PATH,
@@ -267,7 +266,6 @@ function mountPublicDoors(app: Hono<{ Variables: RequestIdVars }>): void {
     mcpNoBody,
     mcpMethodNotAllowed,
   );
-
   // install routes reach nothing else (.arch.json install-is-pure): their query validator is here
   declareInstallRoutes(app, PUBLIC_INSTALL_PATHS);
   for (const at of ['/', '/api']) app.route(at, installRoutes);
@@ -328,13 +326,15 @@ function mountProjectDocumentRoutes(app: Hono<{ Variables: RequestIdVars }>): vo
   app.route('/api/projects', referenceSourceRoutes);
   app.route('/api/projects', feedbackChecklistRoutes);
   app.route('/api/projects', mockupRoutes);
-  app.route('/api/projects', lessonRoutes).route('/api/projects', baDoorRoutes);
+  app.route('/api/projects', lessonRoutes);
+  app.route('/api/projects', baDoorRoutes);
   app.route('/api/projects', onboardingRoutes);
   app.route('/api/projects', questionnaireRoutes);
   app.route('/api/projects', contentLanguageRoutes);
   app.route('/api/projects', entityCommentRoutes);
   app.route('/api/projects', automationRoutes);
-  app.route('/api/projects', projectMonitoringRoutes).route('/api/projects', projectServerRoutes);
+  app.route('/api/projects', projectMonitoringRoutes);
+  app.route('/api/projects', projectServerRoutes);
 }
 
 /** Ecosystems, their channels, contracts and memberships. */

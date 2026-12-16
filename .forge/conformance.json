@@ -485,6 +485,10 @@
           "why": "The monitoring module exists only for the Prometheus integration (ISS-1225): its connections, readiness read, discovery, rules and alert doors are all ABOUT that one provider's server, so naming it is describing the provider, and no generic integration path reads this module."
         },
         {
+          "glob": "packages/contracts/src/servers.ts",
+          "why": "The server catalogue's kind enum (ISS-1847, REQ-126) names a coolify instance as one kind of machine a project declares and lists which actions it takes; it declares what a machine is, calls no provider and no generic path reads it by name."
+        },
+        {
           "glob": "packages/core/src/project-config/binding-target-codec.ts",
           "why": "The codec between a binding-v1 target and its integration_bindings row: it switches exhaustively on the same per-provider union schema.ts declares (a coolify applicationUuid onto the targets[] its deploy adapter reads, a shopify store onto the binding config, epodsystem refused by name), so each arm names the provider whose row shape it writes. A provider added to the union is a compile error here, not a silent default."
         },
