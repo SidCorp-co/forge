@@ -101,8 +101,20 @@ and before any process starts (`src/k8s-guard.mjs`):
   rollback, `scale`) and `delete` of a statefulset, deployment, service or configmap runs only on a
   command core marked `approved`, never `immediate` or `auto`, whatever the environment's name.
 
-`exec`, `delete_pod`, `scale` and `delete` are not yet in core's action list
-(`packages/contracts/src/servers.ts`); core must add them before a master can order them.
+`exec`, `delete_pod`, `scale` and `delete` are core approval acts (`SERVER_APPROVAL_ACTIONS` in
+`packages/contracts/src/servers.ts`): they wait for `servers.approve` on every environment and are never Auto.
+
+The machine's `mode` in core (`direct_key` or `in_cluster`, declared when the machine is) is also an optional
+`"mode"` here: `direct_key` is the only one this agent has an executor for, and `in_cluster` is refused at start by name.
+
+## Docker: deploy keeps the image it replaces, rollback runs it
+
+On a docker machine scoped by compose project or label, `deploy` tags the image the container runs as
+`forge-retained/<project>-<service>:previous` before it pulls, and pulls nothing if that tag cannot be set. `rollback`
+tags the retained image back as the reference the container was started from and brings the compose service up with
+`--pull never`; the image it leaves becomes the retained one, so a second rollback goes forward again.
+`AGENT_NO_RETAINED_IMAGE` (no deploy through this agent has kept one) and `AGENT_NOTHING_TO_ROLL_BACK` (the container
+already runs it) are refused before anything changes.
 
 ## A Coolify host
 
