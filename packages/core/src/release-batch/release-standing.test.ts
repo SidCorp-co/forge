@@ -31,7 +31,7 @@ const POLICY = {
   releaseApproval: false,
 };
 const NOW = new Date('2026-12-16T00:00:00Z');
-const NONE: ReleaseStandingRecord = { settled: null, hold: null };
+const NONE: ReleaseStandingRecord = { settled: null, hold: null, promoted: null };
 const BY = { userId: 'u', agency: 'agent', isAdmin: false, mayApprove: false } as const;
 
 const landed = (standing: ReleaseStandingRecord | null, over: object = {}) =>
@@ -59,6 +59,7 @@ const landed = (standing: ReleaseStandingRecord | null, over: object = {}) =>
 
 const HOLD = (over: Partial<NonNullable<ReleaseStandingRecord['hold']>> = {}) => ({
   settled: null,
+  promoted: null,
   hold: {
     act: 'standing.act.reviewAndPromote',
     why: 'ISS-246 ships first',
@@ -80,6 +81,7 @@ describe('a landed release the master settled', () => {
   it('reads done, naming the later release, once superseded', () => {
     const t = landed({
       hold: null,
+      promoted: null,
       settled: { kind: 'superseded', by: '0.38.0', why: 'shipped in 0.38.0', actor: 'u', at: 'x' },
     });
     expect(t.attentionGroup).toBe('done');
@@ -90,6 +92,7 @@ describe('a landed release the master settled', () => {
   it('reads done once declared live in production', () => {
     const t = landed({
       hold: null,
+      promoted: null,
       settled: {
         kind: 'live',
         why: 'MR !5020 served',

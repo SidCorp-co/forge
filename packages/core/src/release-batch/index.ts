@@ -111,6 +111,11 @@ export { readReleaseOwes } from './release-owes.js';
 export { parkSentence, type ReleasePark, releaseRunParked } from './release-park.js';
 export { type ReleaseRecord, readRelease, readReleaseRecord } from './release-read.js';
 export type { WeighedIssue } from './release-read-views.js';
+export {
+  type PromotedStanding,
+  readReleaseStanding,
+  recordReleasePromotion,
+} from './release-standing.js';
 export { type AutomaticReleaseSweepResult, sweepAutomaticReleases } from './release-sweep.js';
 export { registerReleaseTag } from './release-tag.js';
 export type { ViewerFacts } from './release-view.js';
@@ -130,8 +135,3 @@ export { type CommitPlacement, commitPlacedOnLanding } from './verdict-commit-pl
 export { deploymentConfirms } from './verify.js';
 export { parseReleaseVersion } from './version.js';
 export { issueIdsOf } from './versions.js';
-export {
-  type PromotedStanding,
-  readReleaseStanding,
-  recordReleasePromotion,
-} from './release-standing.js';

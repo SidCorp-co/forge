@@ -7,8 +7,8 @@ vi.hoisted(() => {
 });
 
 import { db } from '../../src/db/client.js';
-import { replaceCriteria } from '../../src/issues/criteria/service.js';
 import { namespaceFromServerUrl } from '../../src/integrations/rocketchat/namespace.js';
+import { replaceCriteria } from '../../src/issues/criteria/service.js';
 import { releaseHoldOf } from '../../src/support/ops-release-holds.js';
 import { addProjectMember, createTestIssue, createTestUser, rows } from '../helpers/factories.js';
 import { seedProduction } from '../helpers/release-world.js';
