@@ -1,1 +1,0 @@
-**A shipped draft release no longer asks the master for a cut.** Needs you, the master's owed acts, chat, room releases and project status now read a draft behind an already-tagged head as nothing waiting (ISS-1645).

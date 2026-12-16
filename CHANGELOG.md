@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1048] - 2026-12-16
+
+Shipped draft releases stop asking the master for a cut on every read
+
+### Fixed
+
+- **A shipped draft release no longer asks the master for a cut.** Needs you, the master's owed acts, chat, room releases and project status now read a draft behind an already-tagged head as nothing waiting (ISS-1645).
+
 ## [0.4.0-dev.1047] - 2026-12-16
 
 Room reply audit respects technical askers and what-changed follow-ups
