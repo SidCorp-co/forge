@@ -240,6 +240,55 @@ describe('a compose or plain docker host is scoped by compose project or label',
     expect(log).toContainEqual([...base, 'up', '-d', '--no-deps', 'api']);
   });
 
+  it('deploy keeps the image it replaces under a retained tag before it pulls (BC-9)', async () => {
+    const { report, log } = await order(dc('deploy', { target: 'hub-api' }), docker(), dockerRun);
+    expect(report.ok).toBe(true);
+    const keep = log.findIndex((a) => a[1] === 'tag');
+    const pull = log.findIndex((a) => a.includes('pull'));
+    expect(log[keep]).toEqual(['docker', 'tag', 'sha256:abcdef0123456789abcdef', 'forge-retained/hub-api:previous']);
+    expect(keep).toBeGreaterThan(-1);
+    expect(keep).toBeLessThan(pull);
+  });
+
+  it('deploy pulls nothing when the old image cannot be kept', async () => {
+    const run = (log) => async (file, args) => (args[0] === 'tag' ? (log.push([file, ...args]), { code: 1, stdout: '', stderr: 'no space' }) : dockerRun(log)(file, args));
+    const { report, log } = await order(dc('deploy', { target: 'hub-api' }), docker(), run);
+    expect(report.ok).toBe(false);
+    expect(report.result).toContain('as the rollback image');
+    expect(log.some((a) => a.includes('pull'))).toBe(false);
+  });
+
+  describe('rollback runs the retained image', () => {
+    const rollRun = (id) => (log) => async (file, args) => {
+      if (args[0] === 'image' && args[1] === 'inspect') return (log.push([file, ...args]), id ? { code: 0, stdout: `${id}\n`, stderr: '' } : { code: 1, stdout: '', stderr: 'No such image' });
+      return dockerRun(log)(file, args);
+    };
+    it('tags the retained image back as the started reference and brings the service up without pulling', async () => {
+      const { report, log } = await order(dc('rollback', { target: 'hub-api' }), docker(), rollRun('sha256:0000111122223333444455'));
+      expect(report.ok).toBe(true);
+      expect(log).toContainEqual(['docker', 'tag', 'sha256:0000111122223333444455', 'hub:1']);
+      const base = ['docker', 'compose', '-p', 'hub', '--project-directory', '/srv/hub', '-f', '/srv/hub/compose.yml'];
+      expect(log).toContainEqual([...base, 'up', '-d', '--no-deps', '--pull', 'never', 'api']);
+      expect(log.some((a) => a.includes('pull') && !a.includes('never'))).toBe(false);
+    });
+    it('is refused by name where nothing is retained, before any change', async () => {
+      const { report, log } = await order(dc('rollback', { target: 'hub-api' }), docker(), rollRun(null));
+      expect(report.ok).toBe(false);
+      expect(report.result).toContain('AGENT_NO_RETAINED_IMAGE');
+      expect(log.some((a) => a[1] === 'tag' || a.includes('up'))).toBe(false);
+    });
+    it('is refused where the container already runs the retained image', async () => {
+      const { report } = await order(dc('rollback', { target: 'hub-api' }), docker(), rollRun('sha256:abcdef0123456789abcdef'));
+      expect(report.result).toContain('AGENT_NOTHING_TO_ROLL_BACK');
+    });
+    it('is refused on another project container and on an unscoped machine', async () => {
+      const other = await order(dc('rollback', { target: 'sso-api' }), docker(), rollRun('sha256:0000111122223333444455'));
+      expect(other.report.result).toContain('AGENT_TARGET_OUT_OF_SCOPE');
+      const bare = await order(dc('rollback', { target: 'hub-api' }), docker({ scope: undefined }), rollRun('sha256:00'));
+      expect(bare.report.result).toContain('AGENT_ACTION_UNSUPPORTED');
+    });
+  });
+
   it('exec runs an argv in an in-scope container only', async () => {
     const ok = await order(dc('exec', { target: 'hub-api', command: ['ls', '/'] }), docker(), dockerRun);
     expect(ok.log).toContainEqual(['docker', 'exec', 'hub-api', 'ls', '/']);

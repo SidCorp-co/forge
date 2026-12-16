@@ -37,6 +37,20 @@ async function inspect(ctx, target) {
   };
 }
 
+/** The image a container runs, whole id and the reference it was started from; read before anything replaces it. */
+async function imageOf(ctx, target) {
+  const r = await docker(ctx, ['inspect', '--type', 'container', target]);
+  if (r.code !== 0) {
+    throw new AgentRefusal('AGENT_TARGET_UNREADABLE', `docker could not inspect ${target}: ${r.stderr.trim()}`);
+  }
+  const [c] = JSON.parse(r.stdout);
+  return { id: c.Image ?? '', ref: c.Config?.Image ?? '' };
+}
+
+/** The tag a deploy keeps the image it replaces under, so a rollback has something to run (BC-9). */
+const retainedTag = (project, service) =>
+  `forge-retained/${`${project}-${service}`.toLowerCase().replace(/[^a-z0-9_.-]/g, '-')}:previous`;
+
 const text = (r, what) => {
   if (r.code !== 0) throw new AgentRefusal('AGENT_COMMAND_FAILED', `${what} exited ${r.code}: ${r.stderr.trim()}`);
   return r.stdout.trim() || r.stderr.trim() || '(no output)';
@@ -118,6 +132,11 @@ const dockerActionsRaw = {
     }
     const compose = ['compose', '-p', project, '--project-directory', dir, ...files.flatMap((f) => ['-f', f])];
     const before = await inspect(ctx, p.target);
+    const held = await imageOf(ctx, p.target);
+    const keep = await docker(ctx, ['tag', held.id, retainedTag(project, service)]);
+    if (keep.code !== 0) {
+      return { ok: false, before, result: `docker could not keep ${before.imageId} as the rollback image (exit ${keep.code}: ${keep.stderr.trim()}), so nothing was pulled` };
+    }
     const pull = await docker(ctx, [...compose, 'pull', service], { timeoutMs: 300_000 });
     if (pull.code !== 0) return { ok: false, before, result: `docker compose pull ${service} exited ${pull.code}: ${pull.stderr.trim()}` };
     const up = await docker(ctx, [...compose, 'up', '-d', '--no-deps', service], { timeoutMs: 300_000 });
@@ -132,8 +151,40 @@ const dockerActionsRaw = {
     const out = tailChars(`${r.stdout}${r.stderr}`.trim() || '(no output)', 3800);
     return { ok: r.code === 0 && !r.timedOut, result: r.code === 0 ? out : `exec in ${p.target} exited ${r.code}${r.timedOut ? ' (timed out)' : ''}: ${out}` };
   },
-  rollback: () => {
-    throw unsupported('docker', 'rollback');
+  // brings the compose service back to the image the last deploy retained: the retained image is
+  // tagged back as the reference the container was started from and compose is told not to pull.
+  async rollback(ctx) {
+    const p = paramsOf('rollback', ctx.params, T);
+    if (!ctx.server.scope) throw unsupported('docker', 'rollback');
+    targetAllowed(ctx.server, p.target);
+    const labels = await scopedLabels(ctx, p.target);
+    const project = labels['com.docker.compose.project'];
+    const service = labels['com.docker.compose.service'];
+    const dir = labels['com.docker.compose.project.working_dir'];
+    const files = (labels['com.docker.compose.project.config_files'] ?? '').split(',').filter(Boolean);
+    if (!project || !service || !dir) {
+      throw new AgentRefusal('AGENT_TARGET_NOT_COMPOSE', `${p.target} carries no compose labels, so there is no compose service to roll back`);
+    }
+    const tag = retainedTag(project, service);
+    const kept = await docker(ctx, ['image', 'inspect', '--format', '{{.Id}}', tag]);
+    if (kept.code !== 0 || !kept.stdout.trim()) {
+      throw new AgentRefusal('AGENT_NO_RETAINED_IMAGE', `no image is retained for compose service ${service} of ${project} on ${ctx.server.name}: a deploy through this agent keeps the image it replaces, and none has run here, so there is nothing to roll back to`);
+    }
+    const retainedId = kept.stdout.trim();
+    const held = await imageOf(ctx, p.target);
+    if (retainedId === held.id) {
+      throw new AgentRefusal('AGENT_NOTHING_TO_ROLL_BACK', `${p.target} already runs the retained image ${retainedId.slice(0, 19)}`);
+    }
+    const before = await inspect(ctx, p.target);
+    const compose = ['compose', '-p', project, '--project-directory', dir, ...files.flatMap((f) => ['-f', f])];
+    const back = await docker(ctx, ['tag', retainedId, held.ref]);
+    if (back.code !== 0) return { ok: false, before, result: `docker tag of the retained image as ${held.ref} exited ${back.code}: ${back.stderr.trim()}` };
+    const up = await docker(ctx, [...compose, 'up', '-d', '--no-deps', '--pull', 'never', service], { timeoutMs: 300_000 });
+    if (up.code !== 0) return { ok: false, before, result: `docker compose up ${service} exited ${up.code}: ${up.stderr.trim()}` };
+    // the image just left becomes the retained one, so a second rollback goes forward again
+    await docker(ctx, ['tag', held.id, tag]);
+    const after = await inspect(ctx, p.target);
+    return { ok: after.running, before, after, result: `${service} of compose project ${project} rolled back to the retained image: ${before.imageId} -> ${after.imageId}` };
   },
 };
 
