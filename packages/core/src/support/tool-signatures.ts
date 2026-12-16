@@ -77,7 +77,7 @@ export const SIGNATURES = [
   'keep_moving { thread, do: nudge|decision|replace_master|redispatch|dispatch|land|release_cut|deploy, text?, message?, job?, issue?, issues?, target?, commit?, project? }',
   'workflow { flow?, project? }',
   'workflow_edit { thread, flow, baseRevision, document, why, issue?, project? }',
-  'case_say { case | title, body, thread?, waitOn?, options?, recommendation?, followUpAt?, resolve?, project? }',
+  'case_say { case | title, body, thread?, waitOn?, options?, recommendation?, followUpAt?, resolve?, ownerMessage?, project? }',
   'case_read { case?, after?, project? }',
   'case_wait { case, after, project? }',
   'master_ask { project, thread, question } (a project fact asked of its master, no case)',
