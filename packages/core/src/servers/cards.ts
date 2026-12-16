@@ -21,6 +21,5 @@ export const SERVERS_REST_CARDS = {
     redFlag: 'Asking the owner for a machine’s address or key before resolving its name.',
     family: 'setup',
     audience: ['master'],
-    scenarios: ['a master resolves a machine name and is refused for a machine of another project'],
   },
 } satisfies Record<string, CapabilityCardBody>;

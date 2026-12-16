@@ -600,7 +600,7 @@
     "by": "ISS-1284"
   },
   "POST /api/projects/:id/servers/resolve": {
-    "hash": "328af171189f0315",
+    "hash": "9d7a2f655d669c8e",
     "on": "2026-12-16",
     "by": "ISS-1847"
   },
