@@ -15,6 +15,7 @@ import {
   SERVER_COMMAND_REPORT_SHAPE,
   SERVER_COMMAND_SHAPE,
   SERVER_CREATE_SHAPE,
+  SERVER_PARITY_SHAPE,
   SERVER_RESOLVE_SHAPE,
   SERVER_SERVICE_CREATE_SHAPE,
   SERVER_UPDATE_SHAPE,
@@ -29,6 +30,7 @@ import {
   serverCommandReportSchema,
   serverCommandRequestSchema,
   serverCreateRequestSchema,
+  serverParityRequestSchema,
   serverResolveRequestSchema,
   serverServiceCreateSchema,
   serverUpdateRequestSchema,
@@ -59,6 +61,7 @@ import {
 } from './commands.js';
 import { grantAuto, grantsOfProject, revokeAuto } from './grants.js';
 import { metricsOfServer } from './metrics.js';
+import { parityOf } from './parity.js';
 import { serversOfProject } from './read.js';
 import {
   addService,
@@ -115,6 +118,21 @@ projectServerRoutes.post(
   async (c) => {
     const out = await declareServer(c.req.valid('param').id, c.req.valid('json'));
     return out.ok ? c.json(out, 201) : refused(c, out.refusals, 'SERVER_REFUSED');
+  },
+);
+
+// Read-only: whether the tool Forge replaces carries a target the catalogue does not (BC-10).
+projectServerRoutes.post(
+  '/:id/servers/parity',
+  projectParam,
+  requiresOnParam('servers.read', 'id'),
+  strictBody(serverParityRequestSchema, SERVER_PARITY_SHAPE),
+  async (c) => {
+    const rows = parityOf(
+      c.req.valid('json').targets,
+      await serversOfProject(c.req.valid('param').id),
+    );
+    return c.json({ complete: rows.every((r) => r.gaps.length === 0), targets: rows });
   },
 );
 

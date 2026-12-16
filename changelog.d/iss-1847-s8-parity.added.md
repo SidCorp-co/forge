@@ -1,0 +1,1 @@
+**A project can ask whether the tool Forge replaces still carries a target Forge does not.** `POST /api/projects/:id/servers/parity` takes the target names, kinds and verbs of forge-ops' `ops-mcp check` (no access block) and answers, per target, the services that carry it and the gaps by name, writing nothing.

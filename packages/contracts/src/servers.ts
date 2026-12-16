@@ -736,3 +736,49 @@ export type ServerCoolifyCall = z.infer<typeof serverCoolifyCallSchema>;
 export const SERVER_COOLIFY_CALL_SHAPE =
 	"{ method: GET | POST, path: GET /applications | /applications/<uuid> | /applications/<uuid>/logs | /applications/<uuid>/envs (names only) | POST /applications/<uuid>/restart | GET /deployments/applications/<uuid> | POST /deploy?uuid=<uuid>[&force=true], query?: { lines?, skip?, take?, uuid?, force? } } (a restart or deploy runs on dev and stg; on prod it waits for approval through the command door)";
 export type ServerCoolifyResponse = { status: number; body: unknown };
+
+// ---- Parity with the tool Forge replaces (ISS-1847, REQ-126 BC-10) ----
+
+/**
+ * One target of the tool Forge replaces (forge-ops' `ops-mcp check`), as the move reads it: its name,
+ * what it is, and the verbs it offers. No access block and no secret: names and flags only.
+ */
+export const serverParityTargetSchema = z.strictObject({
+	name: nameField,
+	kind: z.enum(["k8s", "docker"]),
+	commands: z.strictObject({
+		shell: z.boolean().optional(),
+		restart: z.boolean().optional(),
+		env: z.boolean().optional(),
+		/** `versioned` is a deploy that needs a vX.Y.Z tag. */
+		deploy: z.enum(["no", "yes", "versioned"]).optional(),
+	}),
+});
+export type ServerParityTarget = z.infer<typeof serverParityTargetSchema>;
+
+/** `POST /api/projects/:id/servers/parity`: read-only, writes nothing. */
+export const serverParityRequestSchema = z.strictObject({
+	targets: z.array(serverParityTargetSchema).min(1).max(100),
+});
+export type ServerParityRequest = z.infer<typeof serverParityRequestSchema>;
+export const SERVER_PARITY_SHAPE = `{ targets: 1 to 100 of { name: the target's name, kind: k8s | docker, commands: { shell?, restart?, env?: boolean, deploy?: no | yes | versioned } } }`;
+
+export type ServerParityCover = {
+	machine: string;
+	service: string;
+	project: string;
+	kind: ServerKind;
+	environment: ServerEnvironment;
+};
+export type ServerParityRow = {
+	target: string;
+	/** The services that carry this target: its own name, and `<name>-frontend`. */
+	covered: ServerParityCover[];
+	/** What is missing for the target to run through Forge, by name; empty when it is fully carried. */
+	gaps: string[];
+};
+export type ServerParityResponse = {
+	/** True when every target is carried with no gap: the tool it replaces can be switched off for them. */
+	complete: boolean;
+	targets: ServerParityRow[];
+};

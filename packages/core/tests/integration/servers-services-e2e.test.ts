@@ -228,6 +228,37 @@ describe('a k8s machine declares how its agent reaches the cluster (mode is data
   });
 });
 
+describe('parity with the tool Forge replaces (BC-10)', () => {
+  const parity = (token: string, project: string, targets: unknown) =>
+    api(token, 'POST', `/api/projects/${project}/servers/parity`, { targets });
+
+  it('answers per target what carries it and what does not, and writes nothing', async () => {
+    const made = await api(apiOwner, 'POST', `/api/projects/${apiProject}/servers`, {
+      name: name('parity-m'), role: 'x', kind: 'k8s', mode: 'direct_key', environment: 'prod',
+    });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const res = await parity(apiOwner, apiProject, [
+      { name: name('parity-m'), kind: 'k8s', commands: { shell: true, restart: true, deploy: 'yes' } },
+      { name: name('not-declared'), kind: 'k8s', commands: {} },
+    ]);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const body = res.body as { complete: boolean; targets: { target: string; covered: unknown[]; gaps: string[] }[] };
+    expect(body.complete).toBe(false);
+    expect(body.targets[0]?.covered.length, JSON.stringify(res.body)).toBeGreaterThan(0);
+    expect(body.targets[0]?.gaps).toEqual([]);
+    expect(body.targets[1]?.gaps[0]).toContain('no declared service carries target');
+  });
+
+  it('refuses a body with an access block, and a reader without servers.read', async () => {
+    const stray = await api(apiOwner, 'POST', `/api/projects/${apiProject}/servers/parity`, {
+      targets: [{ name: 'x', kind: 'k8s', commands: {}, access: { key: 'k' } }],
+    });
+    expect(stray.status).toBeGreaterThanOrEqual(400);
+    const out = await parity(strangerMember, apiProject, [{ name: 'x', kind: 'k8s', commands: {} }]);
+    expect(out.status).toBeGreaterThanOrEqual(400);
+  });
+});
+
 describe('a machine declared before services existed keeps its row and gains a service (migration)', () => {
   it('the backfill gives each service-less machine one service of its own name and project, and is repeatable', async () => {
     const legacy = name('legacy');
