@@ -9,6 +9,20 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1056] - 2026-12-16
+
+A keep-parked answer holds a parked issue parked, plus Coolify backup and rollback actions
+
+### Added
+
+- **Servers: an in-cluster Kubernetes machine and Coolify backup and rollback.** A k8s machine declared in_cluster runs through the agent pod's service account, and a Coolify application takes a database backup (size, sha256) and a rollback to the image Coolify kept.
+
+### Fixed
+
+- **A machine page lists every command run there, says why it has no figures, and its own project is no longer refused as declaring no server.**
+- **A shell session on a Coolify machine finds the application's real containers.** Coolify v4 names them `<uuid>-<timestamp>`, or `<service>-<uuid>-<timestamp>` for a compose application, which exec refused as no owned container; a compose service is chosen by label.
+- **An answer can keep a park parked.** `stillWaits` leaves the issue at needs_info and off the master owed line and the stall nudge until the condition is met; it is refused on a question whose issue is not parked.
+
 ## [0.4.0-dev.1054] - 2026-12-16
 
 Doors to settle stale landed releases, hold promotions, and promote from chat
