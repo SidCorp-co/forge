@@ -87,10 +87,33 @@ export function targetAllowed(server, target) {
   if (!server.targets.includes(target)) {
     throw new AgentRefusal(
       'AGENT_TARGET_NOT_ALLOWED',
-      `${target} is not one of the targets this agent was configured to touch on ${server.name}`,
+      `${target} is not one of the targets this agent was configured to touch on ${server.name}${server.service ? ` for service ${server.service}` : ''}`,
     );
   }
   return target;
+}
+
+/**
+ * The machine as one command may see it. Where the host listed the machine's services, the command's
+ * service must be one of them and only that service's targets are reachable; the machine's own list
+ * is the union, never what a command gets. A machine that lists no services keeps its one list.
+ */
+export function scopeToService(server, service) {
+  if (!server.services) return server;
+  if (!service) {
+    throw new AgentRefusal(
+      'AGENT_SERVICE_REQUIRED',
+      `${server.name} is shared by services (${Object.keys(server.services).join(', ')}); the command names none`,
+    );
+  }
+  const held = server.services[service];
+  if (!held) {
+    throw new AgentRefusal(
+      'AGENT_SERVICE_NOT_HELD',
+      `${service} is not a service this agent was configured to serve on ${server.name} (${Object.keys(server.services).join(', ')})`,
+    );
+  }
+  return { ...server, targets: held.targets, service };
 }
 
 export const unsupported = (kind, action) =>

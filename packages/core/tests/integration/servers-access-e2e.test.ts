@@ -112,6 +112,42 @@ describe('an out-of-scope request is refused by name', () => {
   });
 });
 
+describe('a grant claim the agent never reports is closed failed after the lease (ISS-1847 debt)', () => {
+  it('closes a lapsed issuing grant failed with the reason and leaves the history line a failed issue leaves', async () => {
+    const asked = await ask(member, dbBody());
+    const grant = asked.body.grant as { id: string };
+    const one = `${base()}/${grant.id}`;
+    expect((await api(owner, 'POST', `${one}/approve`, {})).status).toBe(200);
+    const claim = await api(member, 'POST', `${one}/claim`, {});
+    expect(claim.status, JSON.stringify(claim.body)).toBe(200);
+    const read = async () => {
+      const all = await api(member, 'GET', base());
+      return (all.body.grants as Record<string, unknown>[]).find((g) => g.id === grant.id);
+    };
+    expect(await read()).toMatchObject({ state: 'issuing' });
+
+    await rows(
+      sql`UPDATE server_access_grants SET claimed_at = now() - interval '31 minutes' WHERE id = ${grant.id}`,
+    );
+    const closed = await read();
+    expect(closed).toMatchObject({ state: 'failed' });
+    expect(String(closed?.result)).toContain('did not report within 30 minutes');
+    const ledger = await rows(
+      sql`SELECT state FROM server_commands WHERE action = 'grant_access' AND params->>'grantId' = ${grant.id}`,
+    );
+    expect(ledger.map((r) => (r as { state: string }).state)).toEqual(['failed']);
+
+    const late = await api(member, 'POST', `${one}/report`, {
+      signature: claim.body.signature,
+      ok: true,
+      handle: 'forge_ro_deadbeef',
+      handoffPath: '/var/lib/forge-infra/handoff/x',
+      result: 'minted',
+    });
+    expect(late.status).toBe(409);
+  });
+});
+
 describe('a grant waits for servers.approve, is claimed once, and reports a handle only', () => {
   it('runs the whole life: ask, approve, claim, report, history, revoke, drop', async () => {
     const asked = await ask(member, dbBody());

@@ -121,6 +121,8 @@ export const serverCommands = pgTable(
     result: text('result'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
+    /** When the infra agent took it to run; a claim with no report within the lease is closed failed. */
+    claimedAt: timestamp('claimed_at', { withTimezone: true }),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
   },
   (t) => ({
@@ -208,6 +210,8 @@ export const serverAccessGrants = pgTable(
     handoffPath: text('handoff_path'),
     result: text('result'),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    /** When the infra agent took it to mint; a claim with no report within the lease is closed failed. */
+    claimedAt: timestamp('claimed_at', { withTimezone: true }),
     issuedAt: timestamp('issued_at', { withTimezone: true }),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
     revokedBy: uuid('revoked_by').references(() => users.id, { onDelete: 'set null' }),

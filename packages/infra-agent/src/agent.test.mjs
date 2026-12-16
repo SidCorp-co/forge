@@ -191,6 +191,62 @@ describe('what leaves the machine carries no secret (BC-8)', () => {
   });
 });
 
+describe('a machine shared by services lets each command touch its own service’s targets only (BC-29)', () => {
+  const shared = () =>
+    server({
+      targets: ['catalog-api', 'catalog-web', 'sso-api'],
+      services: { 'catalog-cnw': { targets: ['catalog-api', 'catalog-web'] }, 'sso-main': { targets: ['sso-api'] } },
+    });
+  const run = async (command) => {
+    const core = fakeCore(command);
+    const log = [];
+    const agent = createAgent(configOf({ 'hub-dev': shared() }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run: dockerRun(log) });
+    await agent.tick();
+    return { report: core.reports[0], log };
+  };
+
+  it('runs a command on a target its own service lists', async () => {
+    const { report, log } = await run(cmd({ service: 'catalog-cnw', params: { target: 'catalog-web' } }));
+    expect(report.ok).toBe(true);
+    expect(log.map((a) => a[1])).toEqual(['inspect', 'restart', 'inspect']);
+  });
+
+  it('refuses a target that belongs to another service of the same machine, before any process starts', async () => {
+    const { report, log } = await run(cmd({ service: 'catalog-cnw', params: { target: 'sso-api' } }));
+    expect(report.ok).toBe(false);
+    expect(report.result).toContain('AGENT_TARGET_NOT_ALLOWED');
+    expect(report.result).toContain('catalog-cnw');
+    expect(log).toEqual([]);
+  });
+
+  it('refuses a service the host did not list, naming it and the machine', async () => {
+    const { report, log } = await run(cmd({ service: 'billing', params: { target: 'catalog-api' } }));
+    expect(report.result).toContain('AGENT_SERVICE_NOT_HELD');
+    expect(report.result).toContain('billing');
+    expect(report.result).toContain('hub-dev');
+    expect(log).toEqual([]);
+  });
+
+  it('refuses a command naming no service on a machine whose host lists its services', async () => {
+    const { report, log } = await run(cmd({ service: null, params: { target: 'catalog-api' } }));
+    expect(report.result).toContain('AGENT_SERVICE_REQUIRED');
+    expect(log).toEqual([]);
+  });
+
+  it('refuses a config whose service lists a target the machine does not', () => {
+    expect(() => configOf({ s: server({ services: { web: { targets: ['not-a-machine-target'] } } }) })).toThrow(/services\.web\.targets.*not-a-machine-target/);
+    expect(() => configOf({ s: server({ services: { Web: { targets: ['hub-api'] } } }) })).toThrow(/services\.Web.*lower-case/);
+    expect(() => configOf({ s: server({ services: { web: { targets: [] } } }) })).toThrow(/services\.web\.targets/);
+  });
+
+  it('keeps the machine-wide list for a machine that lists no services', async () => {
+    const core = fakeCore(cmd({ service: 'anything', params: { target: 'hub-api' } }));
+    const agent = createAgent(configOf({ 'hub-dev': server() }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run: dockerRun([]) });
+    await agent.tick();
+    expect(core.reports[0].ok).toBe(true);
+  });
+});
+
 describe('kubernetes: namespace and cluster are the config’s, never a parameter', () => {
   const k = server({ kind: 'k8s', environment: 'stg', namespace: 'catalog', kubeconfig: '/etc/k.cfg', targets: ['deployment/worker'] });
   const deployment = JSON.stringify({

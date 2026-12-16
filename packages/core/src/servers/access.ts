@@ -14,7 +14,7 @@ import {
   type ServerAccessRequest,
   type ServerAccessState,
 } from '@forge/contracts/servers';
-import { and, desc, eq, inArray, isNotNull, isNull, lte, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, lt, lte, or } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { users } from '../db/schema-auth.js';
 import { serverAccessGrants, serverCommands } from '../db/schema-servers.js';
@@ -33,6 +33,7 @@ import {
   scopeFault,
 } from './access-rules.js';
 import type { CommandActor } from './commands.js';
+import { claimCutoff, LEASE_ACCESS_RESULT } from './rules.js';
 import { resolveServer, type ServerOutcome } from './service.js';
 import { signatureMatches, signCommand } from './signature.js';
 
@@ -143,12 +144,42 @@ async function ledger(
   });
 }
 
+/**
+ * A grant the agent claimed and never reported stands `issuing` for good unless someone closes it
+ * (a lease, ISS-1847's open debt). Reading a project's grants closes the lapsed ones failed, with the
+ * history line a failed issue leaves, naming why.
+ */
+export async function reapStaleAccess(projectId: string, now: Date = new Date()): Promise<number> {
+  const reaped = await db
+    .update(serverAccessGrants)
+    .set({ state: 'failed', result: LEASE_ACCESS_RESULT })
+    .where(
+      and(
+        eq(serverAccessGrants.projectId, projectId),
+        eq(serverAccessGrants.state, 'issuing'),
+        lt(serverAccessGrants.claimedAt, claimCutoff(now)),
+      ),
+    )
+    .returning();
+  for (const row of reaped)
+    await ledger(
+      row,
+      'grant_access',
+      { id: null },
+      false,
+      `not issued: ${LEASE_ACCESS_RESULT}`,
+      now,
+    );
+  return reaped.length;
+}
+
 /** The project's access grants, newest first; with `drop` the ended ones whose credential is still on the host. */
 export async function accessOfProject(
   projectId: string,
   filter: { state?: ServerAccessState | undefined; drop?: 'pending' | undefined } = {},
   now: Date = new Date(),
 ): Promise<ServerAccessGrantView[]> {
+  await reapStaleAccess(projectId, now);
   const rows = await db
     .select()
     .from(serverAccessGrants)
@@ -263,7 +294,7 @@ export async function claimAccess(
   }
   const [claimed] = await db
     .update(serverAccessGrants)
-    .set({ state: 'issuing' })
+    .set({ state: 'issuing', claimedAt: now })
     .where(and(eq(serverAccessGrants.id, id), eq(serverAccessGrants.state, 'approved')))
     .returning();
   if (!claimed) {

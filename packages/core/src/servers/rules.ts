@@ -302,3 +302,16 @@ export function grantStateOf(
   if (grant.revokedAt) return 'revoked';
   return grant.expiresAt.getTime() > now.getTime() ? 'active' : 'expired';
 }
+
+/**
+ * How long a claimed command or grant waits for the infra agent's report before core closes it
+ * failed. The agent's longest single step is a database backup, capped at ten minutes, so a claim
+ * older than this is one whose agent died, was restarted or lost its way to core.
+ */
+export const CLAIM_LEASE_MS = 30 * 60 * 1000;
+
+export const claimCutoff = (now: Date): Date => new Date(now.getTime() - CLAIM_LEASE_MS);
+
+export const LEASE_COMMAND_RESULT = `the infra agent claimed this command and did not report within ${CLAIM_LEASE_MS / 60_000} minutes; what ran on the host is unknown, so read its state before ordering it again`;
+
+export const LEASE_ACCESS_RESULT = `the infra agent claimed this grant and did not report within ${CLAIM_LEASE_MS / 60_000} minutes; no credential is recorded for it, so check the host before asking again`;

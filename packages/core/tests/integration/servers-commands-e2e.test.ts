@@ -369,6 +369,37 @@ describe('an Auto grant (BC-23, BC-24, BC-25, BC-26)', () => {
   });
 });
 
+describe('a claim the agent never reports is closed failed after the lease (ISS-1847 debt)', () => {
+  it('leaves a fresh claim running, and closes a lapsed one failed with the reason, so its late report is refused', async () => {
+    const ordered = await order(member, name('dev-k8s'), 'restart', { workload: 'worker' });
+    const id = (ordered.body.command as { id: string }).id;
+    const base = `/api/projects/${projectId}/servers/commands/${id}`;
+    const claim = await api(member, 'POST', `${base}/claim`, {});
+    expect(claim.status, JSON.stringify(claim.body)).toBe(200);
+    const stateOf = async () => {
+      const all = await api(member, 'GET', `/api/projects/${projectId}/servers/commands?limit=200`);
+      return list(all.body, 'commands').find((c) => c.id === id);
+    };
+    expect(await stateOf()).toMatchObject({ state: 'running' });
+
+    await rows(
+      sql`UPDATE server_commands SET claimed_at = now() - interval '31 minutes' WHERE id = ${id}`,
+    );
+    const closed = await stateOf();
+    expect(closed).toMatchObject({ state: 'failed' });
+    expect(String(closed?.result)).toContain('did not report within 30 minutes');
+    expect(closed?.finishedAt).toBeTruthy();
+
+    const late = await api(member, 'POST', `${base}/report`, {
+      signature: claim.body.signature,
+      ok: true,
+      result: 'done',
+    });
+    expect(late.status).toBe(409);
+    expect(JSON.stringify(late.body)).toContain('SERVER_COMMAND_NOT_RUNNING');
+  });
+});
+
 describe('who may command, read and approve', () => {
   it('a viewer reads the catalogue and the history but orders nothing', async () => {
     const viewer = await createTestUser({ verified: true });

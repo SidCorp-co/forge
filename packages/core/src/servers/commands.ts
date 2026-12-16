@@ -13,16 +13,18 @@ import {
   type ServerCommandView,
   serverActionsOf,
 } from '@forge/contracts/servers';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { users } from '../db/schema-auth.js';
 import { serverAutoGrants, serverCommands } from '../db/schema-servers.js';
 import { env } from '../lib/env.js';
 import type { Refusal } from '../lib/refusal.js';
 import {
+  claimCutoff,
   commandUnknownRefusal,
   grantEndedRefusal,
   grantStateOf,
+  LEASE_COMMAND_RESULT,
   notReadyRefusal,
   notRunningRefusal,
   notWaitingRefusal,
@@ -104,7 +106,9 @@ export async function commandsOfProject(
     state?: ServerCommandState | undefined;
     limit?: number | undefined;
   } = {},
+  now: Date = new Date(),
 ): Promise<ServerCommandView[]> {
+  await reapStaleCommands(projectId, now);
   const rows = await db
     .select()
     .from(serverCommands)
@@ -118,6 +122,29 @@ export async function commandsOfProject(
     .orderBy(desc(serverCommands.createdAt), desc(serverCommands.id))
     .limit(filter.limit ?? 50);
   return viewsOf(rows);
+}
+
+/**
+ * A command the agent claimed and never reported stands `running` for good unless someone closes it
+ * (a lease, ISS-1847's open debt). Reading a project's commands closes the lapsed ones failed,
+ * naming why; the agent lists every pass, so no separate sweeper is needed.
+ */
+export async function reapStaleCommands(
+  projectId: string,
+  now: Date = new Date(),
+): Promise<number> {
+  const reaped = await db
+    .update(serverCommands)
+    .set({ state: 'failed', result: LEASE_COMMAND_RESULT, finishedAt: now })
+    .where(
+      and(
+        eq(serverCommands.projectId, projectId),
+        eq(serverCommands.state, 'running'),
+        lt(serverCommands.claimedAt, claimCutoff(now)),
+      ),
+    )
+    .returning({ id: serverCommands.id });
+  return reaped.length;
 }
 
 async function rowOf(projectId: string, id: string): Promise<Row | null> {
@@ -304,7 +331,7 @@ export async function claimCommand(
   }
   const [claimed] = await db
     .update(serverCommands)
-    .set({ state: 'running' })
+    .set({ state: 'running', claimedAt: now })
     .where(and(eq(serverCommands.id, id), eq(serverCommands.state, 'approved')))
     .returning();
   if (!claimed) {

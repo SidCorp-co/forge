@@ -9,7 +9,7 @@ import { coolifyActions } from './coolify.mjs';
 import { dockerActions } from './docker.mjs';
 import { digestOfFile, runFile, runToFile } from './exec.mjs';
 import { k8sActions } from './k8s.mjs';
-import { AgentRefusal, unsupported } from './params.mjs';
+import { AgentRefusal, scopeToService, unsupported } from './params.mjs';
 import { scrub, tailChars } from './scrub.mjs';
 
 const EXECUTORS = { docker: dockerActions, k8s: k8sActions, coolify: coolifyActions };
@@ -65,7 +65,7 @@ export function createAgent(config, deps = {}) {
     const executor = EXECUTORS[server.kind];
     const action = executor?.[command.action];
     if (!executor || typeof action !== 'function') throw unsupported(server.kind, command.action);
-    const ctx = { server, env, params: command.params ?? {}, run, toFile, digest, fetch: fetchImpl, now };
+    const ctx = { server: scopeToService(server, command.service), env, params: command.params ?? {}, run, toFile, digest, fetch: fetchImpl, now };
     return action(ctx);
   }
 

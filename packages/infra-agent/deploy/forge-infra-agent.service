@@ -1,0 +1,39 @@
+# The infra agent as a service on the ops host (ISS-1847, REQ-126). Install steps and the files this
+# unit reads are in README.md beside it.
+[Unit]
+Description=Forge infra agent: runs the commands Forge approved against this host's machines
+Documentation=file:///opt/forge-infra-agent/README.md
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=forge-infra
+Group=forge-infra
+# The groups that reach what the agent manages: docker's socket. Add none the config does not use.
+SupplementaryGroups=docker
+# One file of KEY=value lines, mode 0600, owned by root: the project tokens and every key the config
+# names by environment variable. systemd reads it as root, so the agent's own user cannot open it.
+EnvironmentFile=/etc/forge-infra/env
+ExecStart=/usr/bin/node /opt/forge-infra-agent/bin/forge-infra-agent.mjs /etc/forge-infra/config.json
+Restart=on-failure
+RestartSec=10
+# SIGTERM ends the loop after the pass in hand; a backup may take minutes, so give it room.
+TimeoutStopSec=660
+
+# What the unit may touch. The agent writes only its backup and hand-off directories.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=/var/backups/forge-infra /var/lib/forge-infra
+# CAP_CHOWN is for the hand-off file of a minted credential (handoffUid in the config); drop it
+# here, and from the config, on a host that mints none.
+CapabilityBoundingSet=CAP_CHOWN
+AmbientCapabilities=CAP_CHOWN
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,1 @@
+**Infra agent per service.** The agent enforces an allow-list per service on a shared machine, core closes a command the agent claimed and never reported, and the agent ships with a systemd unit and install notes.

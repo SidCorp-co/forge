@@ -1,0 +1,22 @@
+{
+  "coreUrl": "https://forge-dev.example",
+  "pollSeconds": 5,
+  "projects": [
+    {
+      "id": "00000000-0000-4000-8000-000000000000",
+      "tokenEnv": "FORGE_INFRA_TOKEN_CATALOG",
+      "servers": {
+        "shared-docker": {
+          "kind": "docker",
+          "environment": "prod",
+          "targets": ["catalog-api", "sso-api"],
+          "services": {
+            "catalog-cnw": { "targets": ["catalog-api"] },
+            "sso-main": { "targets": ["sso-api"] }
+          },
+          "backupDir": "/var/backups/forge-infra"
+        }
+      }
+    }
+  ]
+}

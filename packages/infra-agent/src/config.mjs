@@ -13,6 +13,8 @@
 //         "catalog-stg": { "kind": "k8s", "environment": "stg", "targets": ["deployment/worker"],
 //                          "kubeconfig": "/etc/forge-infra/catalog.kubeconfig", "namespace": "catalog",
 //                          "backupDir": "/var/backups/forge-infra" },
+//         "shared":      { "kind": "docker", "environment": "prod", "targets": ["catalog-api", "sso-api"],
+//                          "services": { "catalog-cnw": { "targets": ["catalog-api"] }, "sso-main": { "targets": ["sso-api"] } } },
 //         "hub-dev":     { "kind": "docker", "environment": "dev", "targets": ["hub-api"], "host": "unix:///var/run/docker.sock" },
 //         "sso":         { "kind": "coolify", "environment": "prod", "targets": ["<application uuid>"],
 //                          "url": "https://coolify.example", "tokenEnv": "COOLIFY_TOKEN_SSO" }
@@ -26,6 +28,8 @@ import { SERVER_ENVIRONMENTS, SERVER_KINDS } from './vocabulary.mjs';
 const fail = (where, what) => {
   throw new Error(`infra-agent config ${where}: ${what}`);
 };
+
+const SERVICE_NAME = /^[a-z0-9][a-z0-9-]*$/;
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
@@ -42,6 +46,21 @@ function serverOf(where, name, raw) {
   if (raw.kind === 'coolify') {
     if (typeof raw.url !== 'string') fail(`${where}.url`, 'a coolify machine needs its url');
     if (typeof raw.tokenEnv !== 'string') fail(`${where}.tokenEnv`, 'a coolify machine names the environment variable that holds its API token');
+  }
+  if (raw.services !== undefined) {
+    if (!isObject(raw.services) || Object.keys(raw.services).length === 0) {
+      fail(`${where}.services`, 'a machine shared by services lists each as { "<service>": { "targets": [...] } }');
+    }
+    for (const [service, s] of Object.entries(raw.services)) {
+      const at = `${where}.services.${service}`;
+      if (!SERVICE_NAME.test(service)) fail(at, 'a service is named by its lower-case name in Forge: letters, digits and dashes');
+      if (!isObject(s) || !Array.isArray(s.targets) || s.targets.length === 0 || !s.targets.every((t) => typeof t === 'string' && t)) {
+        fail(`${at}.targets`, 'must list the targets this service may touch (at least one)');
+      }
+      for (const t of s.targets) {
+        if (!raw.targets.includes(t)) fail(`${at}.targets`, `${t} is not one of the machine's targets (${raw.targets.join(', ')})`);
+      }
+    }
   }
   if (raw.databases !== undefined) {
     if (raw.kind !== 'docker' || !isObject(raw.databases)) fail(`${where}.databases`, 'a docker machine lists the databases it may open as { "<name>": { "container": "<container>" } }');
