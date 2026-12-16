@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { signInAt } from '../integrations/deploy/index.js';
-import { withLoginOrigin, refusedWhy } from './look-sign-in.js';
 import { parseActorSecret } from './actor-sign-in.js';
+import { refusedWhy, withLoginOrigin } from './look-sign-in.js';
 
 function secret(extra: Record<string, unknown> = {}) {
   const parsed = parseActorSecret(
