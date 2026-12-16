@@ -302,9 +302,12 @@ describe('a compose or plain docker host is scoped by compose project or label',
     expect(report.result).toContain('AGENT_ACTION_UNSUPPORTED');
   });
 
-  it('takes a declared direct_key mode and refuses in_cluster, another mode, and a mode on any other kind by name', () => {
+  it('takes direct_key and in_cluster modes and refuses another mode, a kubeconfig on in_cluster, and a mode on any other kind by name', () => {
     expect(() => configOf({ rke2: k8s({ mode: 'direct_key' }) })).not.toThrow();
-    expect(() => configOf({ rke2: k8s({ mode: 'in_cluster' }) })).toThrow(/no in-cluster executor/);
+    const { kubeconfig, ...bare } = k8s({ mode: 'in_cluster' });
+    expect(() => configOf({ rke2: bare })).not.toThrow();
+    expect(() => configOf({ rke2: { ...bare, kubeconfig } })).toThrow(/in_cluster machine.*takes no kubeconfig/);
+    expect(() => configOf({ rke2: k8s({ mode: 'in_cluster' }) })).toThrow(/takes no kubeconfig/);
     expect(() => configOf({ rke2: k8s({ mode: 'tunnel' }) })).toThrow(/direct_key/);
     expect(() => configOf({ rke2: docker({ mode: 'direct_key' }) })).toThrow(/only a k8s machine declares a mode/);
   });

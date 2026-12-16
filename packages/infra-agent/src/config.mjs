@@ -29,6 +29,8 @@
 //
 // A k8s machine reaches its cluster with the kubeconfig file named here (direct key), mode 0600 and
 // owned by the agent's user; kubectl alone reads it. A machine without one is refused at start.
+// "mode": "in_cluster" is the other way: the agent runs as a pod and kubectl uses its service
+// account; such a machine names no kubeconfig and the agent refuses to run it outside a pod.
 //
 // A plain host (kind "host") runs status, logs and restart of the systemd units and docker containers
 // its targets list (`systemd:<unit>`, `docker:<name>`, a bare name is a unit), reached by
@@ -63,15 +65,16 @@ function serverOf(where, name, raw) {
   }
   if (raw.mode !== undefined && raw.kind !== 'k8s') fail(`${where}.mode`, 'only a k8s machine declares a mode');
   if (raw.kind === 'k8s') {
-    // the mode core holds on the machine; the agent runs the one it has an executor for
-    if (raw.mode !== undefined && raw.mode !== 'direct_key') {
-      fail(`${where}.mode`, raw.mode === 'in_cluster'
-        ? 'in_cluster is a supported kind of cluster in Forge, but this agent has no in-cluster executor yet; run it as direct_key with a kubeconfig, or leave this cluster to an agent that has one'
-        : 'must be direct_key (a kubeconfig on this host) or in_cluster (an agent inside the cluster)');
+    if (raw.mode !== undefined && !['direct_key', 'in_cluster'].includes(raw.mode)) {
+      fail(`${where}.mode`, 'must be direct_key (a kubeconfig on this host) or in_cluster (this agent runs as a pod in the cluster)');
     }
     if (typeof raw.namespace !== 'string') fail(`${where}.namespace`, 'a k8s machine needs its namespace');
-    if (typeof raw.kubeconfig !== 'string' || !raw.kubeconfig.startsWith('/')) {
-      fail(`${where}.kubeconfig`, 'a k8s machine names the absolute path of its kubeconfig file on this host (direct key); the file is read by kubectl only and its content is never put in the config. The in-cluster kind is not built');
+    if (raw.mode === 'in_cluster') {
+      if (raw.kubeconfig !== undefined || raw.context !== undefined) {
+        fail(`${where}.kubeconfig`, 'an in_cluster machine reaches the API with the pod\'s service account and takes no kubeconfig or context; remove it, or declare the machine direct_key');
+      }
+    } else if (typeof raw.kubeconfig !== 'string' || !raw.kubeconfig.startsWith('/')) {
+      fail(`${where}.kubeconfig`, 'a direct_key k8s machine names the absolute path of its kubeconfig file on this host; the file is read by kubectl only and its content is never put in the config (an in_cluster machine declares "mode": "in_cluster" and has none)');
     }
   }
   if (raw.shell !== undefined && raw.kind !== 'coolify') fail(`${where}.shell`, 'only a coolify machine opens shells through its host docker socket');

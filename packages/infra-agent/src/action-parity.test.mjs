@@ -42,8 +42,8 @@ describe('core offers only what the agent runs', () => {
     });
   }
 
-  it('the probe goes red on an action the agent does not hold (planted: a coolify rollback)', async () => {
-    expect(await refusedAsUnsupported(coolifyActions, 'rollback')).toBe(true);
-    expect(serverActionsOf('coolify', 'prod').map((a) => a.action)).not.toContain('rollback');
+  it('the probe goes red on an action the agent does not hold (planted: a coolify set_command)', async () => {
+    expect(await refusedAsUnsupported(coolifyActions, 'set_command')).toBe(true);
+    expect(serverActionsOf('coolify', 'prod').map((a) => a.action)).not.toContain('set_command');
   });
 });

@@ -13,7 +13,25 @@ const ROLLOUT_WAIT = '--timeout=180s';
 
 // direct_key: the machine's kubeconfig is a file on this host (config.mjs holds its path next to the
 // namespace); kubectl reads it, nothing here opens it, prints it or sends it to core.
-function base(server) {
+//
+// in_cluster: the agent runs as a pod and kubectl reaches the API with the pod's service account.
+// Nothing is read from a kubeconfig: HOME is pointed at nowhere so no ambient ~/.kube/config can
+// answer, and a pod that is not in a cluster is refused by name rather than falling to one.
+const IN_CLUSTER_HOME = '/nonexistent-forge-infra';
+
+function base(server, env = process.env) {
+  if (server.mode === 'in_cluster') {
+    const host = env.KUBERNETES_SERVICE_HOST;
+    const port = env.KUBERNETES_SERVICE_PORT;
+    if (!host || !port) {
+      throw new AgentRefusal('AGENT_NOT_IN_CLUSTER', `${server.name} is declared in_cluster but this agent is not running in a pod (KUBERNETES_SERVICE_HOST and KUBERNETES_SERVICE_PORT are not set); it will not fall back to a kubeconfig`);
+    }
+    return {
+      file: 'kubectl',
+      args: ['-n', server.namespace],
+      env: childEnv({ HOME: IN_CLUSTER_HOME, KUBERNETES_SERVICE_HOST: host, KUBERNETES_SERVICE_PORT: port }),
+    };
+  }
   const args = ['--kubeconfig', server.kubeconfig];
   if (server.context) args.push('--context', server.context);
   args.push('-n', server.namespace);
@@ -21,7 +39,7 @@ function base(server) {
 }
 
 export async function kubectl(ctx, args, opts = {}) {
-  const b = base(ctx.server);
+  const b = base(ctx.server, ctx.env);
   return ctx.run(b.file, [...b.args, ...args], { env: b.env, ...opts });
 }
 
@@ -211,7 +229,7 @@ export const k8sActions = {
     return rolled(ctx, p.target, before, r.code === 0, `pod ${pod} of ${p.target} deleted${r.code === 0 ? '' : `: ${r.stderr.trim()}`}`);
   },
   backup_db(ctx) {
-    const b = base(ctx.server);
+    const b = base(ctx.server, ctx.env);
     const target = paramsOf('backup_db', ctx.params, { target: ['workload', true], db: ['name', true], user: ['name', false] }).target;
     return backupDb(ctx, {
       exec: { file: b.file, env: b.env, args: [...b.args, 'exec', target, '--'] },

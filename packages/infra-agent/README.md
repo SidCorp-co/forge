@@ -105,7 +105,10 @@ and before any process starts (`src/k8s-guard.mjs`):
 `packages/contracts/src/servers.ts`): they wait for `servers.approve` on every environment and are never Auto.
 
 The machine's `mode` in core (`direct_key` or `in_cluster`, declared when the machine is) is also an optional
-`"mode"` here: `direct_key` is the only one this agent has an executor for, and `in_cluster` is refused at start by name.
+`"mode"` here. `direct_key` names a kubeconfig file on this host. `in_cluster` is for an agent running as a pod: kubectl uses
+the pod's service account (`KUBERNETES_SERVICE_HOST` and `_PORT`), HOME is pointed at nowhere so no ambient kubeconfig answers,
+and the machine names no `kubeconfig` or `context` (refused at start). Outside a pod every command is refused
+`AGENT_NOT_IN_CLUSTER` and nothing runs.
 
 ## Docker: deploy keeps the image it replaces, rollback runs it
 
@@ -117,6 +120,11 @@ tags the retained image back as the reference the container was started from and
 already runs it) are refused before anything changes.
 
 ## A Coolify host
+
+On a Coolify machine with `shell`, `backup_db` runs `pg_dump` inside the declared resource's own container through the host
+docker (size, sha256 and entry count read back, file kept in `backupDir`), and `rollback` points the application at the newest
+kept image other than the running one (git commit, or the tag of a docker-image application) and deploys with `force=false`,
+so Coolify starts the kept image without a rebuild. `AGENT_NO_RETAINED_IMAGE` is refused when none is kept.
 
 A `coolify` machine is the Coolify host adapter: the agent holds the team API token (named by
 `tokenEnv`, an upper-case environment variable NAME; a value there is refused when the agent starts) and
@@ -154,7 +162,7 @@ A machine kind with no line (a host: its shell is the person's own certificate) 
 
 Core offers a machine only the actions this agent has an executor for (`serverActionsOf` in
 `packages/contracts/src/servers.ts`; `src/action-parity.test.mjs` holds the two equal): a Coolify application takes no
-`rollback`, `backup_db`, `set_command`, `events` or `metrics`, a docker container no `set_env`, `set_command`, `scale` or `delete`,
+`set_command`, `events` or `metrics`, a docker container no `set_env`, `set_command`, `scale` or `delete`,
 and a plain host `status`, `logs` and `restart` only. An order for any other is refused at core by name before it can wait for an approval.
 
 ## A compose or plain docker host

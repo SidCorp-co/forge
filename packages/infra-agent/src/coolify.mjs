@@ -3,6 +3,7 @@
 // variable its config names; it is never sent to core and never appears in what the agent reports.
 
 import { childEnv } from './exec.mjs';
+import { backupDb, backupParamsOf as backupParamsOfKind } from './backup.mjs';
 import { AgentRefusal, paramsOf, targetAllowed, unsupported } from './params.mjs';
 import { tailChars } from './scrub.mjs';
 
@@ -61,11 +62,11 @@ const STAMP = '\\d{8}T\\d{6}';
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Containers of the application, as `{ name, service }` sorted by name; `service` is the compose service or null. */
-export async function appContainers(ctx, uuid) {
+export async function appContainers(ctx, uuid, type = 'application') {
   const extra = ctx.server.shell?.dockerHost ? { DOCKER_HOST: ctx.server.shell.dockerHost } : {};
   const r = await ctx.run(
     'docker',
-    ['ps', '--filter', `name=${uuid}`, '--filter', 'label=coolify.type=application', '--format', '{{.Names}}\t{{.Label "com.docker.compose.service"}}'],
+    ['ps', '--filter', `name=${uuid}`, '--filter', `label=coolify.type=${type}`, '--format', '{{.Names}}\t{{.Label "com.docker.compose.service"}}'],
     { env: childEnv(extra) },
   );
   if (r.code !== 0) throw new AgentRefusal('AGENT_TARGET_UNREADABLE', `docker could not list the containers of application ${uuid}: ${r.stderr.trim()}`);
@@ -78,6 +79,19 @@ export async function appContainers(ctx, uuid) {
     .map(([n, svc]) => ({ name: (n ?? '').trim(), service: (svc ?? '').trim() || null }))
     .filter((c) => plain.test(c.name) || composed.test(c.name))
     .sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0));
+}
+
+const dockerEnv = (ctx) => childEnv(ctx.server.shell?.dockerHost ? { DOCKER_HOST: ctx.server.shell.dockerHost } : {});
+
+/** Images of `repo` on the host, newest first, as `{ tag, id }` with the full image id; a build stage image (`-build`) and `latest` are not rollback targets. */
+async function keptImages(ctx, repo) {
+  const r = await ctx.run('docker', ['images', repo, '--no-trunc', '--format', '{{.Tag}}\t{{.ID}}'], { env: dockerEnv(ctx) });
+  if (r.code !== 0) throw new AgentRefusal('AGENT_TARGET_UNREADABLE', `docker could not list the images of ${repo}: ${r.stderr.trim()}`);
+  return r.stdout
+    .split('\n')
+    .map((l) => l.split('\t'))
+    .map(([tag, id]) => ({ tag: (tag ?? '').trim(), id: (id ?? '').trim() }))
+    .filter((i) => i.tag && i.id && i.tag !== '<none>' && i.tag !== 'latest' && !i.tag.endsWith('-build'));
 }
 
 const appOf = (a) => ({ status: a.status ?? null, name: a.name ?? null, image: a.docker_registry_image_name ?? null, tag: a.docker_registry_image_tag ?? null });
@@ -149,10 +163,51 @@ export const coolifyActions = {
   set_command: () => {
     throw unsupported('coolify', 'set_command');
   },
-  backup_db: () => {
-    throw unsupported('coolify', 'backup_db');
+  // The dump runs as a database user inside the declared resource's own container (a Coolify database
+  // resource, else an application's container) through the host docker the machine's shell names, so
+  // no password is read here and the file stays in the machine's backupDir (BC-8, BC-9).
+  async backup_db(ctx) {
+    if (!ctx.server.shell) throw unsupported('coolify', 'backup_db');
+    const p = backupParamsOfKind('coolify', ctx.params);
+    targetAllowed(ctx.server, p.target);
+    const found = [...(await appContainers(ctx, p.target, 'database')), ...(await appContainers(ctx, p.target, 'application'))];
+    if (found.length === 0) {
+      throw new AgentRefusal('AGENT_NO_OWNED_POD', `resource ${p.target} has no running database or application container on this host, so there is nothing to dump from`);
+    }
+    const env = dockerEnv(ctx);
+    return backupDb(ctx, {
+      exec: { file: 'docker', env, args: ['exec', found[0].name] },
+      execStdin: { file: 'docker', env, args: ['exec', '-i', found[0].name] },
+    });
   },
-  rollback: () => {
-    throw unsupported('coolify', 'rollback');
+  // Runs the image Coolify kept: the application is pointed back at the tag or commit of the newest
+  // kept image other than the running one, and deployed without a rebuild (force=false), so Coolify
+  // finds that image on the host and starts it. Nothing changes if no other image is kept.
+  async rollback(ctx) {
+    if (!ctx.server.shell) throw unsupported('coolify', 'rollback');
+    const p = paramsOf('rollback', ctx.params, A);
+    targetAllowed(ctx.server, p.target);
+    const app = await api(ctx, 'GET', `/applications/${p.target}`);
+    const before = appOf(app);
+    const image = typeof app.docker_registry_image_name === 'string' && app.docker_registry_image_name ? app.docker_registry_image_name : null;
+    const [running] = await appContainers(ctx, p.target);
+    if (!running) throw new AgentRefusal('AGENT_NO_OWNED_POD', `application ${p.target} has no running container on this host, so the image it runs cannot be told from the ones kept`);
+    const ins = await ctx.run('docker', ['inspect', '--format', '{{.Image}}', running.name], { env: dockerEnv(ctx) });
+    const runningId = ins.stdout.trim();
+    if (ins.code !== 0 || !runningId) throw new AgentRefusal('AGENT_TARGET_UNREADABLE', `docker could not read the image of ${running.name}: ${ins.stderr.trim()}`);
+    const kept = (await keptImages(ctx, image ?? p.target)).filter((i) => i.id !== runningId);
+    if (kept.length === 0) {
+      throw new AgentRefusal('AGENT_NO_RETAINED_IMAGE', `no image other than the running one is kept on this host for ${p.target}, so there is nothing to roll back to`);
+    }
+    const [back] = kept;
+    before.commit = app.git_commit_sha ?? null;
+    await api(ctx, 'PATCH', `/applications/${p.target}`, image ? { docker_registry_image_tag: back.tag } : { git_commit_sha: back.tag });
+    const out = await api(ctx, 'GET', `/deploy?uuid=${encodeURIComponent(p.target)}&force=false`);
+    return {
+      ok: true,
+      before,
+      after: { ...before, [image ? 'tag' : 'commit']: back.tag, imageId: back.id.slice(0, 19) },
+      result: `${p.target} pointed back at kept image ${back.tag} and deployment queued without a rebuild: ${JSON.stringify(out).slice(0, 200)}`,
+    };
   },
 };
