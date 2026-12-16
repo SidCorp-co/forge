@@ -89,3 +89,59 @@ describe('a release performed by hand wears the version its agent recorded', () 
     expect(shown).toHaveLength(3);
   });
 });
+
+/**
+ * ISS-1864: a draft with no cut and no run holding only work production already serves has a door at
+ * `POST releases/:version/standing`: declared live it is recorded as that release, its roster closes and
+ * it stops waiting; every other decision on a draft is refused by name and writes nothing.
+ */
+describe('a draft declared live at the standing door (ISS-1864)', () => {
+  const standing = (version: string, body: unknown) =>
+    api(token, 'POST', `/api/projects/${projectId}/releases/${version}/standing`, body);
+  const draftOf = async () => {
+    const list = await ok(api(token, 'GET', `/api/projects/${projectId}/releases`));
+    return (
+      list.releases as Array<{ version: string; state: string; attentionGroup: string }>
+    ).find((r) => r.state === 'draft');
+  };
+
+  it('records the draft as the release production serves and ends its wait', async () => {
+    const issue = await landedIssue(7, F4);
+    await judgedAll(issue, F4);
+    const draft = await draftOf();
+    expect(draft, 'the landed issue stands as a draft').toBeDefined();
+    const version = (draft as { version: string }).version;
+
+    const r = await standing(version, {
+      decision: 'live',
+      why: 'its code is already served',
+      evidence: 'curl /api/version answered its commit',
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(r.body).toMatchObject({ version, recorded: { closed: [issue], failed: [] } });
+    expect(await draftOf()).toBeUndefined();
+    const list = await ok(api(token, 'GET', `/api/projects/${projectId}/releases`));
+    expect(
+      (list.releases as Array<{ version: string; state: string }>).find(
+        (x) => x.version === version,
+      ),
+    ).toMatchObject({ state: 'shipped' });
+  });
+
+  it('refuses a supersede, a hold and a lift on a draft by name, writing nothing', async () => {
+    await landedIssue(8, F4);
+    const version = (await draftOf())?.version as string;
+    for (const body of [
+      { decision: 'supersede', by: '0.0.1', why: 'x' },
+      { decision: 'hold', why: 'x', condition: 'c' },
+      { decision: 'lift', why: 'x' },
+    ]) {
+      const r = await standing(version, body);
+      expect([r.status, JSON.stringify(r.body)]).toEqual([
+        409,
+        expect.stringContaining('RELEASE_STANDING_DRAFT'),
+      ]);
+    }
+    expect((await draftOf())?.version).toBe(version);
+  });
+});

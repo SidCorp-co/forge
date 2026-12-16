@@ -1262,6 +1262,8 @@ export const RELEASE_REFUSAL_CODES = [
 	"RELEASE_STANDING_SHAPE",
 	/** A standing decision naming a version no release of the project wears. */
 	"RELEASE_STANDING_UNKNOWN",
+	/** A standing decision other than `live` on a draft release: a draft has no cut and no run to carry a supersede, a hold or a lift (ISS-1864). */
+	"RELEASE_STANDING_DRAFT",
 	/** A supersede or live declaration of a release that does not read `landed`. */
 	"RELEASE_STANDING_NOT_LANDED",
 	/** A supersede or live declaration of a release already settled by one. */
@@ -1307,6 +1309,7 @@ export const RELEASE_REFUSAL_STATUSES = {
 	RELEASE_ATTEMPT_ENDED: 409,
 	RELEASE_ATTEMPT_NOT_ON_RUN: 409,
 	RELEASE_STANDING_UNKNOWN: 404,
+	RELEASE_STANDING_DRAFT: 409,
 	RELEASE_STANDING_NOT_LANDED: 409,
 	RELEASE_STANDING_SETTLED: 409,
 	RELEASE_SUPERSEDE_NOT_OLDER: 409,

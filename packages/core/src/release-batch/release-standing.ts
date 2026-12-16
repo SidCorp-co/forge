@@ -23,6 +23,7 @@ import { z } from 'zod';
 import { pipelineRuns } from '../db/schema.js';
 import { innermostAct, waitNamesMaster } from '../lib/master-wait.js';
 import { releaseRunsByVersion, writeRunMetadata } from '../pipeline/index.js';
+import { recordRelease } from './record-door.js';
 import { refuseRelease } from './refuse.js';
 import { listReleases } from './release-list-read.js';
 import { compareReleaseVersions, parseReleaseVersion } from './version.js';
@@ -187,6 +188,50 @@ const ENDED: ReadonlySet<ReleaseState> = new Set(['shipped', 'failed', 'aborted'
 export interface ReleaseStandingResult {
   version: string;
   standing: ReleaseStandingRecord;
+  /** Where a draft with no run was declared live (ISS-1864): the release record it was written as, and the issues it closed. */
+  recorded?: { runId: string; closed: string[]; failed: { id: string; reason: string }[] };
+}
+
+/**
+ * A draft release has no cut and no run to carry a standing (ISS-1864). Declared live, it is recorded
+ * as the release production already serves, on the agent's word and under the version the draft
+ * wears: its roster closes into that release, so the draft stops waiting on the master. Any other
+ * decision needs a run and is refused by name.
+ */
+async function declareDraftLive(args: {
+  projectId: string;
+  version: string;
+  userId: string;
+  body: ReleaseStandingBody;
+  issueIds: string[];
+  production: boolean;
+}): Promise<ReleaseStandingResult> {
+  const { projectId, version, userId, body } = args;
+  if (body.decision !== 'live') {
+    throw refuseRelease(
+      'RELEASE_STANDING_DRAFT',
+      `Release ${version} is a draft with no cut and no run, so a \`${body.decision}\` decision has nothing to be written on: a draft whose work production already serves is declared \`live\` (${STANDING_BODY_HINT}), and one with work still to ship is cut.`,
+      '/decision',
+    );
+  }
+  if (!args.production) {
+    throw refuseRelease(
+      'RELEASE_LIVE_NO_PRODUCTION',
+      `This project declares no production environment, so no release of it is declared live there: declare production in the project document first.`,
+    );
+  }
+  const done = await recordRelease({
+    projectId,
+    userId,
+    issueIds: args.issueIds,
+    version,
+    account: `Declared live at the release standing door: ${body.why}\n\nEvidence: ${body.evidence}`,
+  });
+  return {
+    version,
+    standing: { settled: null, hold: null, promoted: null },
+    recorded: { runId: done.runId, closed: done.closed, failed: done.failed },
+  };
 }
 
 /** Record one decision on the release `version` of `projectId`, or refuse it by name and write nothing. */
@@ -202,6 +247,16 @@ export async function decideReleaseStanding(args: {
   const [run] = await releaseRunsByVersion(projectId, version);
   const { releases, production } = await listReleasesWithProduction(projectId);
   const release = releases.find((r) => r.version === version);
+  if (!run && release?.state === 'draft') {
+    return declareDraftLive({
+      projectId,
+      version,
+      userId,
+      body,
+      issueIds: release.contents.flatMap((g) => g.issues.map((i) => i.id)),
+      production,
+    });
+  }
   if (!run || !release) {
     throw refuseRelease(
       'RELEASE_STANDING_UNKNOWN',
