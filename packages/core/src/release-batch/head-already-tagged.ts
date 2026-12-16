@@ -7,9 +7,9 @@
 // is read only where that release holds a tag, and a head nobody could read refuses nothing: the
 // run's own range report reads it again, so an unread head is never taken for a tagged one.
 
-import { eq, inArray } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { issues, pipelineRuns } from '../db/schema.js';
+import { issues } from '../db/schema.js';
 import { readLandingBranches } from '../project-config/index.js';
 import { refuseRelease } from './refuse.js';
 import { releaseTagOf } from './release-tag-record.js';
@@ -57,12 +57,8 @@ export async function headHeldBy(projectId: string): Promise<HeldHead | null> {
   const shipped = await shippedReleaseRuns(projectId);
   const previous = shipped.at(-1);
   if (!previous) return null;
-  const [row] = await db
-    .select({ metadata: pipelineRuns.metadata })
-    .from(pipelineRuns)
-    .where(eq(pipelineRuns.id, previous.runId))
-    .limit(1);
-  const tag = releaseTagOf(row?.metadata);
+  // the shipped read already carries the run's record: no statement of its own per project (ISS-1645)
+  const tag = releaseTagOf(previous.metadata);
   const tagged = tag && (tag.state === 'tagged' || tag.state === 'owed') ? tag : null;
   const on = tagged?.on ?? tagged?.commit ?? null;
   // ISS-1808: where the release itself promotes landing into production, the production branch sits on

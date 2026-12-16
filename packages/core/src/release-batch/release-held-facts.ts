@@ -1,5 +1,5 @@
 // What a project's own release page reads beyond the cheap facts (ISS-1645, ISS-1731): the release
-// already holding the head a draft's cut would carry, and the request that promoted a landed
+// already holding the head a draft's cut would carry (every read), and the request that promoted a landed
 // release's branch. The cross-project reads skip both, since each is a few statements per project.
 
 import { readReleasePath } from '../project-config/index.js';
@@ -19,9 +19,10 @@ export async function heldFactsOf(
   withHeld: boolean,
 ): Promise<{ headHeldBy: string | null; promotedBy: Map<string, number> }> {
   const promotedBy = new Map<string, number>();
-  if (!withHeld) return { headHeldBy: null, promotedBy };
-  // a cut no door would take names no act, so only a draft reads the head (ISS-1645)
+  // a cut no door would take names no act, so every read that places a draft asks the head, from rows
+  // the shipped read holds for every project at once; only a draft reads it (ISS-1645)
   const held = parts.some((p) => p.state === 'draft') ? await headHeldBy(projectId) : null;
+  if (!withHeld) return { headHeldBy: held?.version ?? null, promotedBy };
   const deploysFrom = await deploysFromOf(projectId);
   if (deploysFrom !== null) {
     for (const p of parts) {

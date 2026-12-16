@@ -3,8 +3,9 @@
 // core decides). Asked over the box's socket and answered on the device route; never stored here.
 
 import { parseRepository } from '@forge/contracts/git-repository';
-import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { rowsPerProject } from '../db/read-memo.js';
 import { devices, runners } from '../db/schema.js';
 import { boxAsks } from './box-ask.js';
 import { runnersPorts } from './ports.js';
@@ -120,20 +121,34 @@ export function sameRepository(origin: string, declared: string): boolean {
 }
 
 export async function boundCheckouts(projectId: string): Promise<BoundCheckout[]> {
-  const rows = await db
-    .select({ deviceId: runners.deviceId, runnerId: runners.id, repoPath: runners.repoPath })
-    .from(runners)
-    .innerJoin(devices, eq(devices.id, runners.deviceId))
-    .where(
-      and(
-        eq(runners.projectId, projectId),
-        isNotNull(runners.repoPath),
-        eq(runners.provisionStatus, 'ready'),
-        isNull(devices.disabledAt),
-      ),
-    )
-    .orderBy(asc(runners.createdAt));
-  return rows.flatMap((r) => (r.repoPath ? [{ ...r, repoPath: r.repoPath }] : []));
+  // inside a read, every project asked before its quiet point is read in one statement (ISS-1645)
+  const rows = await rowsPerProject(
+    'boundCheckouts',
+    projectId,
+    (ids) =>
+      db
+        .select({
+          projectId: runners.projectId,
+          deviceId: runners.deviceId,
+          runnerId: runners.id,
+          repoPath: runners.repoPath,
+        })
+        .from(runners)
+        .innerJoin(devices, eq(devices.id, runners.deviceId))
+        .where(
+          and(
+            inArray(runners.projectId, [...ids]),
+            isNotNull(runners.repoPath),
+            eq(runners.provisionStatus, 'ready'),
+            isNull(devices.disabledAt),
+          ),
+        )
+        .orderBy(asc(runners.createdAt)),
+    (r) => r.projectId,
+  );
+  return rows.flatMap((r) =>
+    r.repoPath ? [{ deviceId: r.deviceId, runnerId: r.runnerId, repoPath: r.repoPath }] : [],
+  );
 }
 
 function defaultDeps(): CheckoutHeadDeps {

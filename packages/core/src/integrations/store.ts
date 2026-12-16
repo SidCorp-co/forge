@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { type Said, sayEn } from '@forge/contracts/said';
 import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
+import { rowsPerProject } from '../db/read-memo.js';
 import {
   type BindingRole,
   INSTANCE_OWNER_ID,
@@ -375,15 +376,22 @@ export async function findBindingWithConnectionById(
 
 /** All bindings (+ connections) for a project, any active state, newest first. */
 export async function listBindingsForProject(projectId: string): Promise<BindingWithConnection[]> {
-  return db
-    .select({ binding: integrationBindings, connection: integrationConnections })
-    .from(integrationBindings)
-    .innerJoin(
-      integrationConnections,
-      eq(integrationBindings.connectionId, integrationConnections.id),
-    )
-    .where(eq(integrationBindings.projectId, projectId))
-    .orderBy(desc(integrationBindings.createdAt));
+  // inside a read, every project asked before its quiet point is read in one statement (ISS-1645)
+  return rowsPerProject(
+    'bindingsForProject',
+    projectId,
+    (ids) =>
+      db
+        .select({ binding: integrationBindings, connection: integrationConnections })
+        .from(integrationBindings)
+        .innerJoin(
+          integrationConnections,
+          eq(integrationBindings.connectionId, integrationConnections.id),
+        )
+        .where(inArray(integrationBindings.projectId, [...ids]))
+        .orderBy(desc(integrationBindings.createdAt)),
+    (r) => r.binding.projectId,
+  );
 }
 
 /**

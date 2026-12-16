@@ -21,6 +21,8 @@ export interface ShippedRelease {
 export interface ShippedReleaseRun extends ShippedRelease {
   issueIds: string[];
   cutAt: Date;
+  /** The run's own record, already read with the row: what the tag the release holds is read from (`head-already-tagged.ts`, ISS-1645). */
+  metadata?: unknown;
 }
 
 /**
@@ -59,6 +61,7 @@ export async function shippedReleaseRuns(
             commit: r.commit.toLowerCase(),
             issueIds: issueIdsOf((r.metadata ?? {}) as Record<string, unknown>),
             cutAt: r.cutAt,
+            metadata: r.metadata,
           },
         ]
       : [],
