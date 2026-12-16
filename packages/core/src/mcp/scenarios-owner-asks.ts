@@ -8,7 +8,7 @@ const SOURCE =
 
 export const OWNER_ASK_SCENARIOS: readonly CardScenario[] = [
   {
-    name: 'an owner’s ruling relayed into a master pane that exited, so nothing carried it (adminhub-api ISS-300)',
+    name: 'an owner’s ruling relayed into a session that then ended, so nothing carried it (adminhub-api ISS-300)',
     card: 'POST /api/projects/:id/support/owner-asks',
     source: SOURCE,
     situation: 'the owner asked an agent for something in a DM and it said yes',
@@ -22,7 +22,7 @@ export const OWNER_ASK_SCENARIOS: readonly CardScenario[] = [
     source: SOURCE,
     situation: 'an ask moved on and its carrier said nothing before the due passed',
     bad: 'it said nothing, so the owner’s evening summary named the ask as slipped',
-    good: 'say a word on the ask when it moves, which restarts its past-due clock',
-    teaches: [/restarts its past-due clock/i],
+    good: 'say a word on the ask when it moves, which counts as a word so it no longer reads as slipped',
+    teaches: [/counts as a word, so the ask no longer reads as slipped/i],
   },
 ];
