@@ -67,7 +67,7 @@ describe('parity with the tool Forge replaces', () => {
         target({
           name: 'epodsystem',
           kind: 'docker',
-          commands: { shell: true, restart: true, env: true, deploy: 'versioned' },
+          commands: { shell: true, restart: true, env: false, deploy: 'versioned' },
         }),
       ],
       [machine('epod', 'docker', ['epodsystem'])],

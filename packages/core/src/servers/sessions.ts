@@ -255,7 +255,7 @@ export async function sessionStanding(
   now: Date = new Date(),
 ): Promise<Row | null> {
   const row = await rowOf(projectId, id);
-  if (!row || row.state !== 'open') return row;
+  if (row?.state !== 'open') return row;
   const [grant] = await db
     .select()
     .from(serverAccessGrants)

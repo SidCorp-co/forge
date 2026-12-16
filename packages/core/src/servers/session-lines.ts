@@ -25,7 +25,7 @@ import type { CommandActor } from './commands.js';
 import { claimCutoff } from './rules.js';
 import type { ServerOutcome } from './service.js';
 import { appendEntries, sessionStanding, storedText } from './sessions.js';
-import { signCommand, signatureMatches } from './signature.js';
+import { signatureMatches, signCommand } from './signature.js';
 
 type Row = typeof serverSessionLines.$inferSelect;
 
@@ -220,7 +220,7 @@ export async function claimLine(
   }
   // a revoke between the order and the claim: the session is cut here (which cancels its lines) and the line refused
   const standing = await sessionStanding(projectId, row.sessionId, now);
-  if (!standing || standing.state !== 'open') {
+  if (standing?.state !== 'open') {
     return {
       ok: false,
       refusals: [

@@ -1,1 +1,1 @@
-**The infra agent runs the lines of a recorded session.** A holder of an approved session orders a kubectl line on a cluster or a docker exec on a Coolify or docker machine; the agent claims it under core's signature, runs it under its pod-ownership and owner-approval guards, and the scrubbed output is stored as the session's own record. A revoke cuts the session and cancels its lines.
+**A session holder can run kubectl and docker exec lines through the infra agent.** Each is recorded, scrubbed, and cut by a revoke.
