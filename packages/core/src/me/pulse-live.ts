@@ -79,8 +79,8 @@ async function projectLive(
   const reason = noRelease
     ? say('pulse.gap.noRelease', { n: unrecorded, live })
     : unrecorded === 1
-      ? say('pulse.gap.unrecordedOne', { live })
-      : say('pulse.gap.unrecordedMany', { n: unrecorded, live });
+      ? say('pulse.gap.unrecordedOne', {})
+      : say('pulse.gap.unrecordedMany', { n: unrecorded });
   return {
     notOnLive,
     gap: {

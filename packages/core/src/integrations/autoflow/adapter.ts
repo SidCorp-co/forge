@@ -1,4 +1,4 @@
-import { type Said, say, sayEn, verbatim } from '@forge/contracts/said';
+import { say, sayEn, verbatim } from '@forge/contracts/said';
 import { logger } from '../../lib/logger.js';
 import {
   type AdapterContext,
@@ -42,14 +42,6 @@ const PROBE_TIMEOUT_MS = 15_000;
 const CONTEXT_QUERY =
   'query ForgeAutoflowContext { apiKeyContext { organization_id stores { id slug name commerce_enabled active_theme_id } } }';
 
-/** Where to store a fresh token, said wherever a token is refused. */
-function signIn(config: AutoflowConfig): Said {
-  const at = { base: autoflowBaseUrl(config), mcp: autoflowMcpUrl(config) };
-  return config.shop
-    ? say('integrations.health.autoflow.signInShop', { ...at, shop: config.shop })
-    : say('integrations.health.autoflow.signIn', at);
-}
-
 /**
  * The token's own standing — present, fresh, refused, the one site it was minted for — is the
  * connection's, read alike by every binding of it. Whether that site is this binding's `shop` is the
@@ -88,7 +80,6 @@ const autoflowAdapterMethods: IntegrationAdapterMethods<AutoflowConfig, Autoflow
             ? reauthDetail(fresh.reason, autoflowBaseUrl(ctx.config))
             : say('integrations.health.autoflow.expired', {
                 reason: fresh.reason,
-                hint: signIn(ctx.config),
               }),
           { refresh: fresh.reason },
         ),
@@ -140,7 +131,6 @@ const autoflowAdapterMethods: IntegrationAdapterMethods<AutoflowConfig, Autoflow
             'needs_reauth',
             say('integrations.health.autoflow.refused', {
               why: verbatim(probe.message),
-              hint: signIn(ctx.config),
             }),
             { httpStatus: probe.status },
           ),
@@ -179,7 +169,6 @@ const autoflowAdapterMethods: IntegrationAdapterMethods<AutoflowConfig, Autoflow
             'needs_reauth',
             say('integrations.health.autoflow.sites', {
               n: stores.length,
-              hint: signIn(ctx.config),
             }),
           ),
         );
@@ -190,7 +179,6 @@ const autoflowAdapterMethods: IntegrationAdapterMethods<AutoflowConfig, Autoflow
         const otherSite = say('integrations.health.autoflow.otherSite', {
           site: store.slug ? verbatim(store.slug) : say('integrations.health.autoflow.noSlug'),
           shop: ctx.config.shop,
-          hint: signIn(ctx.config),
         });
         await recordHealth(ctx, {
           connection: { status: 'ok', detail: null },

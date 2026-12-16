@@ -110,13 +110,6 @@ function refusalRule(r: LockRefusal): Said {
     at: r.refusedAt.toISOString(),
     run: r.holderRunId,
     environment: r.environment,
-    subject: r.holderSubject ? verbatim(r.holderSubject) : say('runs.rule.lockUnnamedSubject'),
-    since: r.holderAcquiredAt
-      ? say('runs.rule.lockSince', { at: r.holderAcquiredAt.toISOString() })
-      : null,
-    until: r.refusedUntil
-      ? say('runs.rule.lockUntilExpiry', { at: r.refusedUntil.toISOString() })
-      : say('runs.rule.lockUntilEnds'),
   });
 }
 

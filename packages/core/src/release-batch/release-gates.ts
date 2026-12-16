@@ -71,8 +71,6 @@ function subjectOf(d: Details): Subject {
   };
 }
 
-const theirs = (d: Details, one: string, many: string): string => agrees(subjectOf(d).n, one, many);
-
 /** What each held issue still owes, one sentence each; `none` where nothing names one. */
 const owes = (d: Details, none: Said): Said[] => {
   const held = heldOf(d);
@@ -101,9 +99,9 @@ const withSubject = (
   const s = subjectOf(d);
   const agree = agrees(s.n, ...verb);
   return key === 'standing.gate.claimed'
-    ? say(key, { subject: s.said, verb: agree, obj: theirs(d, 'it', 'them') })
+    ? say(key, { subject: s.said, verb: agree })
     : key === 'standing.gate.unmerged'
-      ? say(key, { subject: s.said, verb: agree, their: theirs(d, 'its', 'their') })
+      ? say(key, { subject: s.said, verb: agree })
       : key === 'standing.gate.shippedInOwed'
         ? say(key, { subject: s.said, verb: agree, versions })
         : say(key, { subject: s.said, verb: agree });

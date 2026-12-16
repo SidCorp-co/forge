@@ -64,7 +64,7 @@ export function passNotOpenRefusal(args: {
   open: MasterOpenPass | null;
 }): MasterRefusal {
   const now = args.open
-    ? say('masters.refusal.passOpenNow', { pass: passName(args.open), id: args.open.id })
+    ? say('masters.refusal.passOpenNow', { pass: passName(args.open) })
     : say('masters.refusal.noPassOpen', { call: OPEN_CALL });
   return refusal(
     'MASTER_PASS_NOT_OPEN',

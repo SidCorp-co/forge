@@ -369,12 +369,9 @@ export async function repinAs(input: {
             step,
             actor,
             reason: say('designs.reason.repinOnly', {
-              act,
               actWords,
               flow: base.flow,
               pins: pinWords(step),
-              fp: step.change.fingerprint.slice(0, 12),
-              r: step.design.approvedRevision ?? 0,
             }),
             ...(pending ? { pending } : {}),
           };
