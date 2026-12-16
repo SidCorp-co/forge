@@ -208,6 +208,8 @@ export const serverAccessGrants = pgTable(
     decisionNote: text('decision_note'),
     handle: text('handle'),
     handoffPath: text('handoff_path'),
+    /** An `ssh_cert`'s signed certificate: public material, held whole. */
+    certificate: text('certificate'),
     result: text('result'),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     /** When the infra agent took it to mint; a claim with no report within the lease is closed failed. */

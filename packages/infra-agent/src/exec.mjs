@@ -15,11 +15,11 @@ export function childEnv(extra = {}) {
   return { ...env, ...extra };
 }
 
-/** Runs `file args`, collecting at most `maxBytes` of each stream; `stdinPath` feeds a file to its stdin and `stdin` a string (so a value never rides in argv). */
+/** Runs `file args` (in `cwd` where given), collecting at most `maxBytes` of each stream; `stdinPath` feeds a file to its stdin and `stdin` a string (so a value never rides in argv). */
 export function runFile(file, args, opts = {}) {
-  const { timeoutMs = 60_000, maxBytes = 262_144, env = childEnv(), stdinPath, stdin } = opts;
+  const { timeoutMs = 60_000, maxBytes = 262_144, env = childEnv(), stdinPath, stdin, cwd } = opts;
   return new Promise((resolve) => {
-    const child = spawn(file, args, { env, stdio: [stdinPath || stdin !== undefined ? 'pipe' : 'ignore', 'pipe', 'pipe'] });
+    const child = spawn(file, args, { env, ...(cwd ? { cwd } : {}), stdio: [stdinPath || stdin !== undefined ? 'pipe' : 'ignore', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
     let timedOut = false;

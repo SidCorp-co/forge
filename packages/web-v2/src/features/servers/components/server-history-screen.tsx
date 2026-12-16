@@ -27,6 +27,11 @@ function Detail({ row }: { row: HistoryRow }) {
       {row.service ? <Property label={t("servers.detail.service")}>{row.service}</Property> : null}
       {row.approver ? <Property label={t("servers.detail.approver")}>{row.approver}</Property> : null}
       {row.expiresAt ? <Property label={t("servers.detail.expires")}>{when(row.expiresAt)}</Property> : null}
+      {row.certificate ? (
+        <Property label={t("servers.detail.certificate")}>
+          <pre className="min-w-0 max-w-full select-all whitespace-pre-wrap break-all font-mono text-12">{row.certificate}</pre>
+        </Property>
+      ) : null}
       {row.result ? <Property label={t("servers.detail.result")}><span className="min-w-0 break-all">{row.result}</span></Property> : null}
       {row.note ? <Property label={t("servers.detail.note")}><span className="min-w-0 break-words">{row.note}</span></Property> : null}
       {row.before ? (

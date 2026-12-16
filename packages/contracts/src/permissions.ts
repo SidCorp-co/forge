@@ -43,6 +43,13 @@ const SERVERS_READ = ["servers.read"] as const;
 const SERVERS_COMMAND = ["servers.command"] as const;
 
 /**
+ * Ask Forge for a short-lived SSH certificate to a project's own machine (ISS-1847, REQ-126 BC-18).
+ * Admin's by default, like a deploy: a member or an agent's membership holds it only where the
+ * project's grant names it. The certificate lasts one hour; no approval waits behind it.
+ */
+const SERVERS_SHELL = ["servers.shell"] as const;
+
+/**
  * Write a project's rows. The resource-named writes are acts that once read the actor's agency; they
  * are plain writes now, held by whoever holds the role.
  */
@@ -127,6 +134,7 @@ export const PROJECT_PERMISSIONS = [
 	...READ,
 	...SERVERS_READ,
 	...SERVERS_COMMAND,
+	...SERVERS_SHELL,
 	...WRITE,
 	...BOXES,
 	...PERSONAL,
@@ -176,6 +184,7 @@ export const ROLE_PERMISSIONS: Readonly<
 		...READ,
 		...SERVERS_READ,
 		...SERVERS_COMMAND,
+		...SERVERS_SHELL,
 		...WRITE,
 		...BOXES,
 		...PERSONAL,
@@ -199,6 +208,7 @@ export const PERMISSION_ROLE_LABELS: Readonly<Record<Permission, string>> = {
 	"project.read": "Viewer",
 	"servers.read": "Viewer",
 	"servers.command": "Member",
+	"servers.shell": "Admin",
 	"project.write": "Member",
 	"workflow-designs.write": "Member",
 	"workflow-observations.write": "Member",
@@ -269,6 +279,7 @@ export const TOKEN_EXPLICIT_PERMISSIONS: readonly Permission[] = [
 	"assistant.exec",
 	"env.manage",
 	"gates.lower",
+	"servers.shell",
 	...APPROVE,
 ];
 

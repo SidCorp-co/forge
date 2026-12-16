@@ -28,6 +28,7 @@
     "servers.detail.before": "Before",
     "servers.detail.after": "After",
     "servers.detail.expires": "Expires",
+    "servers.detail.certificate": "Certificate",
     "servers.state.waiting_approval": "Waiting",
     "servers.state.approved": "Approved",
     "servers.state.rejected": "Rejected",
@@ -51,6 +52,7 @@
     "servers.what.grant_access": "Grant access",
     "servers.what.revoke_access": "Revoke access",
     "servers.what.db_readonly": "Read-only DB",
-    "servers.what.app_token": "App token"
+    "servers.what.app_token": "App token",
+    "servers.what.ssh_cert": "SSH certificate"
   }
 }

@@ -12,6 +12,10 @@ import {
 import type { Refusal } from '../lib/refusal.js';
 
 const DATABASE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_-]*$/;
+/** One OpenSSH public key line: its type, the base64 key, and an optional comment (dropped). */
+const SSH_PUBLIC_KEY =
+  /^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com) ([A-Za-z0-9+/]+={0,3})(?: .*)?$/;
+const SSH_PRINCIPAL = /^[a-z_][a-z0-9_-]*$/;
 const APP_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 const denied = (path: string, detail: string): Refusal => ({
@@ -38,6 +42,54 @@ export function accessKindRefusal(
     path: '/kind',
     detail: `server ${serverName} is a ${serverKind} machine; ${kind} is minted on ${takes.join(' or ')} machines${alt}`,
   };
+}
+
+function sshScope(
+  scope: Record<string, unknown>,
+  keys: string[],
+): { refusal: Refusal } | { scope: Record<string, unknown> } {
+  const extra = keys.find((k) => k !== 'publicKey' && k !== 'principal');
+  if (extra) {
+    return {
+      refusal: denied(
+        `/scope/${extra}`,
+        `an ssh_cert is for one public key and one login, scope { publicKey, principal }; ${extra} is outside it`,
+      ),
+    };
+  }
+  const key = scope.publicKey;
+  if (typeof key === 'string' && /PRIVATE KEY/.test(key)) {
+    return {
+      refusal: denied(
+        '/scope/publicKey',
+        'publicKey carries a private key; send only the one-line public key (the .pub file), and treat the private key you pasted as exposed',
+      ),
+    };
+  }
+  const line = typeof key === 'string' ? key.trim() : '';
+  const parts = SSH_PUBLIC_KEY.exec(line);
+  if (!parts || line.length > SERVER_ACCESS_LIMITS.sshPublicKey || /[\r\n]/.test(line)) {
+    return {
+      refusal: denied(
+        '/scope/publicKey',
+        `publicKey is one OpenSSH public key line ("ssh-ed25519 AAAA… comment", up to ${SERVER_ACCESS_LIMITS.sshPublicKey} characters), the content of a .pub file`,
+      ),
+    };
+  }
+  const principal = scope.principal;
+  if (
+    typeof principal !== 'string' ||
+    principal.length > SERVER_ACCESS_LIMITS.sshPrincipal ||
+    !SSH_PRINCIPAL.test(principal)
+  ) {
+    return {
+      refusal: denied(
+        '/scope/principal',
+        `principal is the one login the certificate admits on the machine (lower-case letters, digits, _ and -, up to ${SERVER_ACCESS_LIMITS.sshPrincipal}); never a list or a pattern`,
+      ),
+    };
+  }
+  return { scope: { publicKey: `${parts[1]} ${parts[2]}`, principal } };
 }
 
 /** The scope as the kind allows it: one database, or named apps with deploy and logs only. */
@@ -71,6 +123,7 @@ export function scopeFault(
     }
     return { scope: { database } };
   }
+  if (kind === 'ssh_cert') return sshScope(scope, keys);
   const extra = keys.find((k) => k !== 'apps' && k !== 'operations');
   if (extra) {
     return {
@@ -138,6 +191,40 @@ export function accessExpiryRefusal(expiresAt: Date, now: Date): Refusal | null 
     : null;
 }
 
+/** An ssh_cert asked by someone without the shell permission: no approval stands in for it. */
+export function shellNotHeldRefusal(projectSlug: string): Refusal {
+  return {
+    code: 'SERVER_SHELL_NOT_HELD',
+    path: '/kind',
+    detail: `an ssh_cert needs the servers.shell permission on project ${projectSlug}, which its admins hold and a member holds only where the project's grant names it; ask an admin of ${projectSlug} for it, or to ask for the certificate`,
+  };
+}
+
+/** A certificate cannot be recalled once signed: it ends by its own expiry. */
+export function certNotRevocableRefusal(id: string, expiresAt: Date): Refusal {
+  return {
+    code: 'SERVER_ACCESS_CERT_NOT_REVOCABLE',
+    path: '/grant',
+    detail: `access grant ${id} is a signed SSH certificate; it cannot be recalled and ends on its own at ${expiresAt.toISOString()}. To close the machine to it sooner, remove its login from the machine's authorized principals`,
+  };
+}
+
+export function certExpiryRefusal(maxMinutes: number): Refusal {
+  return {
+    code: 'SERVER_ACCESS_EXPIRY_INVALID',
+    path: '/expiresAt',
+    detail: `an ssh_cert lasts at most ${maxMinutes} minutes from the request; leave expiresAt out for the full ${maxMinutes}, or send a nearer one`,
+  };
+}
+
+export function expiryRequiredRefusal(kind: string): Refusal {
+  return {
+    code: 'SERVER_ACCESS_EXPIRY_INVALID',
+    path: '/expiresAt',
+    detail: `a ${kind} grant names when it ends: expiresAt is required (only an ssh_cert takes none, its certificate lasting one hour)`,
+  };
+}
+
 const at = (code: Refusal['code'], path: string, detail: string): Refusal => ({
   code,
   path,
@@ -201,5 +288,18 @@ export function reportSecretRefusal(where: string, text: string): Refusal | null
     'SERVER_ACCESS_REPORT_SECRET',
     where,
     `${where} looks like it carries a credential (a connection string or a password or token pair); a grant reports its handle and the host path only, and the value stays on the host`,
+  );
+}
+
+const CERTIFICATE_LINE =
+  /^(?:ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521))-cert-v01@openssh\.com [A-Za-z0-9+/]+={0,3}(?: [^\r\n]*)?$/;
+
+/** A reported certificate is one OpenSSH certificate line; anything else, a private key above all, is refused. */
+export function reportCertificateRefusal(certificate: string): Refusal | null {
+  if (CERTIFICATE_LINE.test(certificate.trim())) return null;
+  return at(
+    'SERVER_ACCESS_REPORT_INVALID',
+    '/certificate',
+    'certificate is one OpenSSH certificate line ("ssh-ed25519-cert-v01@openssh.com AAAA…"), the content of the -cert.pub file ssh-keygen -s writes; nothing else is stored',
   );
 }

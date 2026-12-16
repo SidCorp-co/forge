@@ -6,6 +6,7 @@
 // issue and the revoke are each one row of the history ledger.
 
 import {
+  SERVER_ACCESS_LIMITS,
   SERVER_COMMAND_LIMITS,
   type ServerAccessClaimResponse,
   type ServerAccessDropped,
@@ -19,6 +20,9 @@ import { db } from '../db/client.js';
 import { users } from '../db/schema-auth.js';
 import { serverAccessGrants, serverCommands } from '../db/schema-servers.js';
 import { env } from '../lib/env.js';
+import type { Refusal } from '../lib/refusal.js';
+import { actorFor, can, projectResource } from '../permissions/index.js';
+import { listProjectHeads } from '../projects/index.js';
 import {
   accessExpiryRefusal,
   accessKindRefusal,
@@ -29,8 +33,13 @@ import {
   accessSelfApprovalRefusal,
   accessSignatureRefusal,
   accessUnknownRefusal,
+  certExpiryRefusal,
+  certNotRevocableRefusal,
+  expiryRequiredRefusal,
+  reportCertificateRefusal,
   reportSecretRefusal,
   scopeFault,
+  shellNotHeldRefusal,
 } from './access-rules.js';
 import type { CommandActor } from './commands.js';
 import { claimCutoff, LEASE_ACCESS_RESULT } from './rules.js';
@@ -67,6 +76,7 @@ async function viewsOf(rows: Row[], now: Date): Promise<ServerAccessGrantView[]>
     state: stateOf(r, now),
     handle: r.handle,
     handoffPath: r.handoffPath,
+    certificate: r.certificate,
     result: r.result,
     expiresAt: r.expiresAt.toISOString(),
     issuedAt: r.issuedAt?.toISOString() ?? null,
@@ -201,13 +211,39 @@ export async function accessOfProject(
   return viewsOf(rows, now);
 }
 
-/** Ask for a scoped credential on one of the project's own machines; it waits for servers.approve. */
+/** When a request ends: an ssh_cert lasts the hour from now (or less, if it asks for less); any other kind names it. */
+function expiryOf(request: ServerAccessRequest, now: Date): { at: Date } | { refusal: Refusal } {
+  if (request.kind !== 'ssh_cert') {
+    if (request.expiresAt === undefined) return { refusal: expiryRequiredRefusal(request.kind) };
+    const at = new Date(request.expiresAt);
+    const late = accessExpiryRefusal(at, now);
+    return late ? { refusal: late } : { at };
+  }
+  const longest = new Date(now.getTime() + SERVER_ACCESS_LIMITS.sshCertMinutes * 60_000);
+  if (request.expiresAt === undefined) return { at: longest };
+  const at = new Date(request.expiresAt);
+  const late = accessExpiryRefusal(at, now);
+  if (late) return { refusal: late };
+  return at.getTime() > longest.getTime()
+    ? { refusal: certExpiryRefusal(SERVER_ACCESS_LIMITS.sshCertMinutes) }
+    : { at };
+}
+
+/** Ask for a scoped credential on one of the project's own machines; it waits for servers.approve, an ssh_cert for none. */
 export async function requestAccess(
   projectId: string,
   actor: CommandActor,
   request: ServerAccessRequest,
   now: Date = new Date(),
 ): Promise<Outcome> {
+  const cert = request.kind === 'ssh_cert';
+  if (
+    cert &&
+    !(await can(actorFor(actor.id, actor.agency), 'servers.shell', projectResource(projectId)))
+  ) {
+    const [head] = await listProjectHeads([projectId]);
+    return { ok: false, refusals: [shellNotHeldRefusal(head?.slug ?? projectId)] };
+  }
   const found = await resolveServer(projectId, request.server);
   if (!found.ok) return found;
   const { server } = found;
@@ -215,9 +251,8 @@ export async function requestAccess(
   if (unsupported) return { ok: false, refusals: [unsupported] };
   const scoped = scopeFault(request.kind, request.scope);
   if ('refusal' in scoped) return { ok: false, refusals: [scoped.refusal] };
-  const expiresAt = new Date(request.expiresAt);
-  const late = accessExpiryRefusal(expiresAt, now);
-  if (late) return { ok: false, refusals: [late] };
+  const expiresAt = expiryOf(request, now);
+  if ('refusal' in expiresAt) return { ok: false, refusals: [expiresAt.refusal] };
   const [row] = await db
     .insert(serverAccessGrants)
     .values({
@@ -227,10 +262,14 @@ export async function requestAccess(
       environment: server.environment,
       kind: request.kind,
       scope: scoped.scope,
-      state: 'waiting_approval',
+      // a certificate is the shell permission's own act: nothing waits behind it
+      state: cert ? 'approved' : 'waiting_approval',
+      decisionNote: cert
+        ? 'asked by a holder of servers.shell; no approval waits behind a certificate'
+        : null,
       granteeId: actor.id,
       granteeAgency: actor.agency,
-      expiresAt,
+      expiresAt: expiresAt.at,
     })
     .returning();
   if (!row) throw new Error('an access grant insert returned no row');
@@ -324,15 +363,23 @@ export async function reportAccess(
   }
   const leak = reportSecretRefusal('/result', report.result);
   if (leak) return { ok: false, refusals: [leak] };
-  const minted = report.ok && report.handle && report.handoffPath;
+  const cert = row.kind === 'ssh_cert';
+  if (cert && report.certificate !== undefined) {
+    const bad = reportCertificateRefusal(report.certificate);
+    if (bad) return { ok: false, refusals: [bad] };
+  }
+  const minted = report.ok && report.handle && (cert ? report.certificate : report.handoffPath);
   const [done] = await db
     .update(serverAccessGrants)
     .set({
       state: minted ? 'active' : 'failed',
       handle: report.handle ?? null,
       handoffPath: report.handoffPath ?? null,
+      certificate: cert && minted ? (report.certificate?.trim() ?? null) : null,
       result: report.result,
       issuedAt: minted ? now : null,
+      // the host keeps no certificate, so there is nothing for the agent to drop when it ends
+      droppedAt: cert && minted ? now : null,
     })
     .where(and(eq(serverAccessGrants.id, id), eq(serverAccessGrants.state, 'issuing')))
     .returning();
@@ -346,7 +393,9 @@ export async function reportAccess(
     { id: null },
     Boolean(minted),
     minted
-      ? `issued credential ${done.handle} (${done.kind}) until ${done.expiresAt.toISOString()}; read on the host at ${done.handoffPath}`
+      ? cert
+        ? `issued ssh certificate ${done.handle} for login ${String((done.scope as { principal?: unknown }).principal)} until ${done.expiresAt.toISOString()}; the machine refuses it after that`
+        : `issued credential ${done.handle} (${done.kind}) until ${done.expiresAt.toISOString()}; read on the host at ${done.handoffPath}`
       : `not issued: ${report.result}`,
     now,
   );
@@ -363,6 +412,9 @@ export async function revokeAccess(
   const row = await rowOf(projectId, id);
   if (!row) return { ok: false, refusals: [accessUnknownRefusal(id)] };
   if (row.revokedAt) return { ok: true, grant: await one(row, now) };
+  if (row.kind === 'ssh_cert' && row.handle) {
+    return { ok: false, refusals: [certNotRevocableRefusal(id, row.expiresAt)] };
+  }
   const [kept] = await db
     .update(serverAccessGrants)
     .set({ revokedAt: now, revokedBy: by.id })

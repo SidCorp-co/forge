@@ -23,6 +23,8 @@ export interface HistoryRow {
   before: Record<string, unknown> | null;
   after: Record<string, unknown> | null;
   expiresAt: string | null;
+  /** An SSH certificate's signed line (public), for the person who asked to copy. */
+  certificate: string | null;
 }
 
 const COMMAND_TONES: Record<ServerCommandView["state"], LegendTone> = {
@@ -62,6 +64,7 @@ function commandRow(c: ServerCommandView): HistoryRow {
     before: c.before,
     after: c.after,
     expiresAt: null,
+    certificate: null,
   };
 }
 
@@ -82,6 +85,7 @@ function grantRow(g: ServerAccessGrantView): HistoryRow {
     before: null,
     after: null,
     expiresAt: g.expiresAt,
+    certificate: g.certificate,
   };
 }
 

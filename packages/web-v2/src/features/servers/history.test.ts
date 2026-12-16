@@ -38,6 +38,7 @@ const grant = (over: Partial<ServerAccessGrantView>): ServerAccessGrantView => (
   state: "active",
   handle: null,
   handoffPath: null,
+  certificate: null,
   result: null,
   expiresAt: "2026-12-01T12:00:00.000Z",
   issuedAt: null,

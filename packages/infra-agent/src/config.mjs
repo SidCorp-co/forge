@@ -21,6 +21,10 @@
 //       }
 //     }]
 //   }
+//
+// A host or docker machine that takes SSH certificates adds
+//   "ssh": { "caKeyFile": "/etc/forge-infra/ssh-ca", "principals": ["deploy"] }
+// whose sshd trusts the CA's public half (TrustedUserCAKeys); the key stays in that file.
 
 import { readFileSync } from 'node:fs';
 import { SERVER_ENVIRONMENTS, SERVER_KINDS } from './vocabulary.mjs';
@@ -39,7 +43,7 @@ function serverOf(where, name, raw) {
   if (!SERVER_ENVIRONMENTS.includes(raw.environment)) {
     fail(`${where}.environment`, `must be one of ${SERVER_ENVIRONMENTS.join(', ')}`);
   }
-  if (!Array.isArray(raw.targets) || raw.targets.length === 0 || !raw.targets.every((t) => typeof t === 'string' && t)) {
+  if (!raw.ssh && (!Array.isArray(raw.targets) || raw.targets.length === 0 || !raw.targets.every((t) => typeof t === 'string' && t))) {
     fail(`${where}.targets`, 'must list the containers, workloads or applications this agent may touch (at least one)');
   }
   if (raw.kind === 'k8s' && typeof raw.namespace !== 'string') fail(`${where}.namespace`, 'a k8s machine needs its namespace');
@@ -58,7 +62,7 @@ function serverOf(where, name, raw) {
         fail(`${at}.targets`, 'must list the targets this service may touch (at least one)');
       }
       for (const t of s.targets) {
-        if (!raw.targets.includes(t)) fail(`${at}.targets`, `${t} is not one of the machine's targets (${raw.targets.join(', ')})`);
+        if (!(raw.targets ?? []).includes(t)) fail(`${at}.targets`, `${t} is not one of the machine's targets (${(raw.targets ?? []).join(', ')})`);
       }
     }
   }
@@ -68,12 +72,22 @@ function serverOf(where, name, raw) {
       if (!isObject(d) || typeof d.container !== 'string' || !d.container) fail(`${where}.databases.${db}.container`, 'must name the container that runs the database');
     }
   }
+  if (raw.ssh !== undefined) {
+    const ssh = raw.ssh;
+    if (!isObject(ssh) || typeof ssh.caKeyFile !== 'string' || !ssh.caKeyFile.startsWith('/')) {
+      fail(`${where}.ssh.caKeyFile`, 'must be the absolute path of the SSH CA private key on this host; the key stays in that file and is never put in the config');
+    }
+    if (!Array.isArray(ssh.principals) || ssh.principals.length === 0 || !ssh.principals.every((p) => typeof p === 'string' && /^[a-z_][a-z0-9_-]{0,31}$/.test(p))) {
+      fail(`${where}.ssh.principals`, 'must list the logins this agent may certify on the machine, each a lower-case unix login (at least one)');
+    }
+    if (ssh.principals.includes('root')) fail(`${where}.ssh.principals`, 'root is not certified through Forge; certify a named login that may sudo');
+  }
   for (const key of Object.keys(raw)) {
     if (/^(token|password|secret|key|apiKey)$/i.test(key)) {
       fail(`${where}.${key}`, 'holds a secret value; name the environment variable (…Env) that holds it instead');
     }
   }
-  return { ...raw, name };
+  return { ...raw, targets: raw.targets ?? [], name };
 }
 
 /** A validated config; a wrong shape is refused naming the path and what is valid. */

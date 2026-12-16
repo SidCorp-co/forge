@@ -48,6 +48,7 @@ const grant = {
   state: "active",
   handle: null,
   handoffPath: null,
+  certificate: null,
   result: null,
   expiresAt: "2026-12-01T12:00:00.000Z",
   issuedAt: null,
@@ -111,5 +112,14 @@ describe("the server history page (BC-15)", () => {
     renderWithQuery(<ServerHistoryScreen projectId={P} slug="forge" server="hub" />);
     await screen.findByText("No history");
     expect(screen.queryByText("CPU")).toBeNull();
+  });
+
+  it("lists an SSH certificate with its signed line in the drawer, ended after its hour", async () => {
+    const cert = "ssh-ed25519-cert-v01@openssh.com AAAAIHNzaC1lZDI1NTE5LWNlcnQ";
+    core([], [{ ...grant, id: "g2", kind: "ssh_cert", scope: { principal: "deploy" }, certificate: cert, state: "expired" }]);
+    renderWithQuery(<ServerHistoryScreen projectId={P} slug="forge" server="hub" />);
+    fireEvent.click(await screen.findByRole("button", { name: /SSH certificate/ }));
+    expect((await screen.findByTestId("server-event-detail")).textContent).toContain(cert);
+    expect(screen.getByText("Expired")).toBeTruthy();
   });
 });

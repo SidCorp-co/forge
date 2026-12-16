@@ -143,7 +143,7 @@ export function createAgent(config, deps = {}) {
     }
     const report = minted.failed
       ? { signature, ok: false, result: tailChars(scrub(minted.failed, [...held(), ...secrets]), RESULT_MAX) }
-      : { signature, ok: true, handle: minted.handle, handoffPath: minted.handoffPath, result: tailChars(scrub(minted.result, [...held(), ...secrets]), RESULT_MAX) };
+      : { signature, ok: true, handle: minted.handle, ...(minted.handoffPath ? { handoffPath: minted.handoffPath } : {}), ...(minted.certificate ? { certificate: minted.certificate } : {}), result: tailChars(scrub(minted.result, [...held(), ...secrets]), RESULT_MAX) };
     const sent = await accessCore(project, 'POST', `/${grant.id}/report`, report);
     if (!sent.ok) log(`access report ${grant.id} refused: ${sent.status} ${sent.text.slice(0, 200)}`);
     return { id: grant.id, kind: grant.kind, ok: report.ok, reported: sent.ok };

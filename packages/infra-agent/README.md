@@ -44,6 +44,29 @@ of another service is reported failed, before any process starts, as `AGENT_SERV
 `AGENT_SERVICE_REQUIRED` or `AGENT_TARGET_NOT_ALLOWED`. A machine that lists no `services` keeps its one
 list of targets for every command: list services on any machine two projects share.
 
+## SSH certificates
+
+A person holding `servers.shell` on a project asks Forge for a certificate to one of its `host` or
+`docker` machines (`POST /api/projects/:id/servers/access-grants`, kind `ssh_cert`, scope `{ publicKey,
+principal }`). Core passes the public key along; this agent signs it with the CA key on its own host and
+reports the certificate, which is public. The certificate names one login, allows a terminal and
+nothing else (no agent or port forwarding), and ends one hour after the request. Core never holds the
+CA key, and the host's sshd refuses the certificate by itself after its end.
+
+Set it up once per machine:
+
+1. `ssh-keygen -t ed25519 -f /etc/forge-infra/ssh-ca -N ''` as root, then `chown forge-infra
+   /etc/forge-infra/ssh-ca` and keep it mode 0600. The key never leaves the host.
+2. On the machine's sshd: `TrustedUserCAKeys` naming the public half, and `AuthorizedPrincipalsFile`
+   listing the logins Forge may certify.
+3. In the config, on the machine: `"ssh": { "caKeyFile": "/etc/forge-infra/ssh-ca", "principals": ["deploy"] }`.
+   A login outside that list, `root`, a machine with no `ssh`, and a grant that ended before the agent
+   signed it are refused by name (`AGENT_SSH_PRINCIPAL_DENIED`, `AGENT_SSH_NOT_CONFIGURED`,
+   `AGENT_SSH_EXPIRED`). A machine that only takes certificates needs no `targets`.
+
+A signed certificate cannot be recalled; to close the machine to it sooner, remove its login from the
+authorized principals. Each issue is a line of the machine's history, with who asked and until when.
+
 ## When a command is never reported
 
 Core stamps the time of every claim. A command or access grant claimed and not reported within 30

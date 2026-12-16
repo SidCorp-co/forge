@@ -9,6 +9,7 @@ import { chmodSync, chownSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path';
 import { childEnv } from './exec.mjs';
 import { AgentRefusal } from './params.mjs';
+import { mintSshCert } from './ssh.mjs';
 import { tailChars } from './scrub.mjs';
 
 const DATABASE = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,62}$/;
@@ -99,6 +100,7 @@ async function mintDbReadonly(ctx) {
 export async function mintAccess(ctx) {
   const { grant } = ctx;
   if (grant.kind === 'db_readonly' && ctx.server.kind === 'docker') return mintDbReadonly(ctx);
+  if (grant.kind === 'ssh_cert') return mintSshCert(ctx);
   if (grant.kind === 'app_token') {
     throw new AgentRefusal(
       'AGENT_ACCESS_UNSUPPORTED',
