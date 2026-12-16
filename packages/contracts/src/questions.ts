@@ -33,6 +33,10 @@ export const QUESTION_REFUSAL_CODES = [
 	"QUESTION_HOLD_NO_ISSUE",
 	"QUESTION_HOLD_REASON_REQUIRED",
 	"QUESTION_HOLD_BLOCKER_UNKNOWN",
+	/** `stillWaits` on an answer to a question whose issue is not parked at `needs_info`: there is no park to keep (ISS-1862). */
+	"QUESTION_HOLD_NOT_PARKED",
+	/** `stillWaits.blockedBy` names an issue already closed or dropped: it holds nothing (ISS-1862). */
+	"QUESTION_HOLD_BLOCKER_DONE",
 	"QUESTION_ABOUT_UNKNOWN",
 	"QUESTION_ABOUT_NO_REQUIREMENT",
 	/** `{feedback: null}` on an issue that carries no feedback item, or several (name it by key). */

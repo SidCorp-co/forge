@@ -206,6 +206,51 @@ describe('an answer that says the issue still waits (ISS-257)', () => {
   });
 });
 
+describe('a keep-parked answer stays parked and off the stall (ISS-1862, FB-1159)', () => {
+  it('names the park on no owed act of the master while its hold stands, and a settling answer still resumes', async () => {
+    const { masterStandingsOwed } = await import('../../src/standing/index.js');
+    const keep = await parked();
+    ok(await answer(keep.questionId, { stillWaits: { reason: 'the owner has not replied yet' } }));
+    await settleOutbox();
+    expect(await statusOf(keep.id)).toBe('needs_info');
+    // the standing page still names the wait; the master's owed line and the stall count none of it
+    expect(ok(await standingOf(keep.key)).standing.waitingOn.act).toContain('resume once');
+    const owed = await masterStandingsOwed(projectId);
+    expect(owed.acts.map((a) => a.subject.key)).not.toContain(keep.key);
+    expect(owed.heldIssues.has(keep.id)).toBe(true);
+
+    const settled = await parked();
+    ok(await answer(settled.questionId));
+    await settleOutbox();
+    expect(await statusOf(settled.id)).toBe('open');
+  });
+
+  it('refuses a keep-parked answer to a question whose issue is not parked, by name', async () => {
+    const issue = await plantIssue('in_progress');
+    const posted = ok(
+      await say('master', 'POST', `/api/issues/${issue.id}/comments`, {
+        body: 'Should the export include archived rows?',
+        intent: 'question',
+      }),
+      201,
+    );
+    const res = await answer(posted.id, { stillWaits: { reason: 'waits' } });
+    expect(codesOf(res), JSON.stringify(res.json)).toEqual(['QUESTION_HOLD_NOT_PARKED']);
+    expect(ok(await say('owner', 'GET', `/api/questions/${posted.id}`)).status).toBe('open');
+  });
+
+  it('refuses a hold on a blocker that is already out of the way, by name', async () => {
+    const issue = await parked();
+    const gone = await plantIssue('dropped');
+    const res = await answer(issue.questionId, {
+      stillWaits: { reason: 'waits', blockedBy: gone.key },
+    });
+    expect(codesOf(res), JSON.stringify(res.json)).toEqual(['QUESTION_HOLD_BLOCKER_DONE']);
+    const [q] = await questionsOn(issue.id);
+    expect(q?.status).toBe('open');
+  });
+});
+
 describe('what an answer did to its park is recorded and named (ISS-258)', () => {
   it('records the return to the status the park left', async () => {
     const issue = await parked();

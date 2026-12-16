@@ -143,9 +143,20 @@ async function holdOf(
       '`stillWaits.reason` is blank — say what the issue still waits on after this answer, in words a person can check',
     );
   }
+  const [parked] = await tx
+    .select({ status: issues.status })
+    .from(issues)
+    .where(eq(issues.id, issueId))
+    .limit(1);
+  if (parked?.status !== 'needs_info') {
+    throw refuseQuestion(
+      'QUESTION_HOLD_NOT_PARKED',
+      `\`stillWaits\` keeps a park parked, and the issue this question stops is ${parked?.status ?? 'gone'}, not \`needs_info\` — answer it without \`stillWaits\``,
+    );
+  }
   if (!wait.blockedBy) return { reason };
   const [blocker] = await tx
-    .select({ id: issues.id })
+    .select({ id: issues.id, status: issues.status })
     .from(issues)
     .where(and(eq(issues.id, wait.blockedBy), eq(issues.projectId, row.projectId)))
     .limit(1);
@@ -153,6 +164,12 @@ async function holdOf(
     throw refuseQuestion(
       'QUESTION_HOLD_BLOCKER_UNKNOWN',
       `\`stillWaits.blockedBy\` names ${wait.blockedBy}, which is no issue of this question's project — name an issue of the same project by its key or id`,
+    );
+  }
+  if (blocker.status === 'closed' || blocker.status === 'dropped') {
+    throw refuseQuestion(
+      'QUESTION_HOLD_BLOCKER_DONE',
+      `\`stillWaits.blockedBy\` names ${wait.blockedBy}, which is ${blocker.status} and holds nothing — name the issue the park still waits on, or send \`stillWaits\` with \`reason\` alone`,
     );
   }
   await writeIssueRelations(

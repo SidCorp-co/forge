@@ -15,7 +15,9 @@
  */
 
 import type { ItemStanding, StandingSubject } from '@forge/contracts/steward';
+import { sql } from 'drizzle-orm';
 import { reasonedDecisionsOnItems } from '../comments/index.js';
+import { db } from '../db/client.js';
 import { reasonedDecisionsOn } from '../issues/index.js';
 import { actChain, innermostAct, waitNamesMaster } from '../lib/master-wait.js';
 import { heldByDecision } from '../requirements/index.js';
@@ -83,6 +85,36 @@ async function newestDecisions(
 }
 
 /**
+ * The parked issues an answer kept parked (`stillWaits`, ISS-257): the park's newest answered round
+ * carries a hold that names no blocking issue, and was answered after the park was entered. The
+ * answer is the recorded park decision: its condition is unmet until whoever owes it says so, and
+ * the master's one resume act on it is not owed while it stands (ISS-1862, FB-1159), so the stall
+ * never counts it. A hold naming an issue waits on that issue, not the master, and is not here.
+ */
+async function parksKeptByAnswer(ids: readonly string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const rows = (await db.execute(sql`
+    SELECT i.id::text AS id
+      FROM issues i
+     WHERE i.id IN (${sql.join(
+       ids.map((id) => sql`${id}::uuid`),
+       sql`, `,
+     )})
+       AND i.status = 'needs_info'
+       AND EXISTS (
+         SELECT 1 FROM agent_questions q
+          WHERE q.issue_id = i.id AND q.status = 'answered'
+            AND q.steps -> -1 -> 'hold' IS NOT NULL
+            AND q.steps -> -1 -> 'hold' -> 'blockedBy' IS NULL
+            AND (q.steps -> -1 ->> 'answeredAt')::timestamptz >
+                COALESCE((SELECT max(k.created_at) FROM kernel_transitions k
+                           WHERE k.entity = 'issue' AND k.entity_id = i.id
+                             AND k.to_status = 'needs_info'), 'epoch'::timestamptz))
+  `)) as unknown as Array<{ id: string }>;
+  return new Set(rows.map((r) => r.id));
+}
+
+/**
  * The items a decision holds: a requirement's standing already names the hold in its rule; an
  * issue's, feedback item's or workflow's newest decision is read by the same rule against when its
  * wait began, so one recorded after it with a date to come or a condition holds it.
@@ -102,6 +134,9 @@ async function heldIds(
       kind,
       ofKind.map((i) => i.subject.id),
     );
+    if (kind === 'issue') {
+      for (const id of await parksKeptByAnswer(ofKind.map((i) => i.subject.id))) held.add(id);
+    }
     for (const i of ofKind) {
       const d = newest.get(i.subject.id) ?? null;
       const hold = heldByDecision(d, new Date(i.since), now);
