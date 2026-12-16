@@ -109,6 +109,11 @@
     "on": "2026-11-17",
     "by": "ISS-1251"
   },
+  "PATCH /api/projects/:id/support/owner-asks/:ask": {
+    "hash": "80a83ddd649bccb3",
+    "on": "2026-12-16",
+    "by": "ISS-1855"
+  },
   "PATCH /api/projects/:projectId/integrations/:id": {
     "hash": "fa54380c26a7d84a",
     "on": "2026-11-17",
@@ -643,6 +648,11 @@
     "hash": "df2c30295b61abf8",
     "on": "2026-12-09",
     "by": "ISS-1717"
+  },
+  "POST /api/projects/:id/support/owner-asks": {
+    "hash": "bb6239a2540c640a",
+    "on": "2026-12-16",
+    "by": "ISS-1855"
   },
   "POST /api/projects/:id/support/technical-needs": {
     "hash": "db29481c29e5e859",
