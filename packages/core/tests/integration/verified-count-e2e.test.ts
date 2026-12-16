@@ -189,7 +189,7 @@ describe('a short is not verified', () => {
 
     expect(one).toMatchObject({ verdict: 'not_judged', counts: null });
     expect(one.why).toBe(
-      'no verdict counts yet: ISS-1 criterion 1: judged short; only a pass counts as verified',
+      'unjudged: ISS-1 criterion 1: judged short; only a pass counts as verified',
     );
     expect((await standingOf(req)).facts).toMatchObject({ criteria: 2, passing: 0, judged: 0 });
   });

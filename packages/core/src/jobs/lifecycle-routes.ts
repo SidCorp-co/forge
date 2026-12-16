@@ -87,7 +87,7 @@ const ON_DEVICE_OR_PREPARED = requiresByRule(
  * whose master session for its project could not prepare it (ISS-1651), naming that session. A
  * queued job failed without one is refused by name, never read as another box's.
  */
-async function assertMayFail(
+export async function assertMayFail(
   job: JobGateRow,
   deviceId: string,
   prepare: { sessionId: string } | undefined,

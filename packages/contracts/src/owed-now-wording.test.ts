@@ -13,7 +13,7 @@ describe("a deadline reads as owed now, the date as the latest day", () => {
 			say("standing.act.check", { criteria: "“Exports” and “Imports”", when }),
 		);
 		expect(act).toBe(
-			"check “Exports” and “Imports” against the traceability matrix now; latest 2026-11-13",
+			"check “Exports” and “Imports” against the matrix; latest 2026-11-13",
 		);
 	});
 
@@ -51,9 +51,7 @@ describe("a deadline reads as owed now, the date as the latest day", () => {
 		const late = say("standing.overdueSince", { date: "2026-11-13" });
 		expect(
 			sayEn(say("standing.act.check", { criteria: "“Exports”", when: late })),
-		).toBe(
-			"check “Exports” against the traceability matrix now; overdue since 2026-11-13",
-		);
+		).toBe("check “Exports” against the matrix; overdue since 2026-11-13");
 	});
 
 	it("never words a deadline as a date to wait for", () => {

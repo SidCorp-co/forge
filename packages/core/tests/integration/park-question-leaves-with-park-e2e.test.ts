@@ -158,7 +158,7 @@ describe('BC-11: a park question leaves with its park', () => {
     expect(await openOn(released.id), 'the park question is no longer open').toEqual([]);
     const shown = (await issueQuestions(released.id)).find((q) => q.id === parkQuestion);
     expect(shown?.status).toBe('void');
-    expect(shown?.voidReason).toContain('Needs info');
+    expect(shown?.voidReason).toContain('its park ended');
     expect(shown?.voidReason).toContain('Awaiting release');
     expect(shown?.voidReason).toContain('Released by hand; nothing waits on a person.');
     expect(await homeDecisionKeys()).not.toContain(parkQuestion);

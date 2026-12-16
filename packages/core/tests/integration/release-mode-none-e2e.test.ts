@@ -237,15 +237,16 @@ describe('a landing is recorded as the release of a project with no production e
 
 // REQ-45 r7 BC-11 (owner, 2026-11-01): a landing is the agent's record; its commit is evidence, never checked
 describe("a landing is recorded on its agent's word", () => {
-  it('records a commit that does not hold the merge, checking nothing', async () => {
+  // ISS-1827: a commit that lacks an issue's merge mark is refused by name, nothing written
+  it('refuses a commit that does not hold the merge by name, writing nothing', async () => {
     const issue = await landedIssue(5, ASIDE);
     await judgedAll(issue, F4);
 
     const res = await record([issue], F4);
 
-    expect(res.status, JSON.stringify(res.body)).toBe(201);
-    expect(res.body).toMatchObject({ commit: F4, closed: [issue], failed: [] });
-    expect(await statusOf(issue)).toBe('closed');
+    expect(res.status, JSON.stringify(res.body)).toBe(422);
+    expect(res.body).toMatchObject({ code: 'RELEASE_RECORD_COMMIT_LACKS_MARK' });
+    expect(await statusOf(issue)).not.toBe('closed');
   });
 
   it("records a landing in the agent's own words, with no commit", async () => {
@@ -478,7 +479,7 @@ describe("a requirement's coverage counts a verdict on its issue's landing", () 
 
     // no landing Forge recorded is at D9, so nothing on record places it after F4; the host is not asked
     expect(read.verdict).toBe('not_judged');
-    expect(read.why).toContain('no verdict counts yet');
+    expect(read.why).toContain('unjudged: ISS-5 criterion 1');
     expect(read.issues[0]?.notCounted).toContain(
       `judged at commit ${D9.slice(0, 12)}, not at its issue's landing ${F4.slice(0, 12)}, and no record of Forge's says it holds that landing: no merge mark records a landing at ${D9.slice(0, 12)}`,
     );

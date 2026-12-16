@@ -360,10 +360,10 @@ describe('every verdict identity is checked by a rule or named as not counting',
     const unresolved = await bc(req, 'BC-2');
     expect(unresolved).toMatchObject({ verdict: 'not_judged', counts: null });
     expect(unresolved.issues[0]?.notCounted).toBe(
-      `runtime ${digest.slice(0, 12)} is not a commit and no release Forge verified served it, so nothing says which build it was`,
+      `runtime ${digest.slice(0, 12)} names no build`,
     );
     expect(unresolved.why).toContain(
-      'no verdict counts yet: ISS-2 criterion 1: runtime dddddddddddd',
+      'unjudged: ISS-2 criterion 1: runtime dddddddddddd',
     );
   });
 
@@ -410,7 +410,7 @@ describe('every verdict identity is checked by a rule or named as not counting',
     const later = await bc(req, 'BC-2');
     expect(later).toMatchObject({ verdict: 'not_judged', counts: null });
     expect(later.issues[0]?.notCounted).toBe(
-      "judged against design reminders-flow rev 2, and the requirement's latest baseline pins rev 1",
+      "design reminders-flow rev 2, but the baseline pins rev 1",
     );
   });
 
@@ -479,10 +479,10 @@ describe('a verdict nobody could check against the live build does not count', (
     ] as const) {
       expect(c).toMatchObject({ verdict: 'not_judged', counts: null });
       expect(landingAside(c.issues[0]?.notCounted)).toEqual([
-        `judged at ${judged}, and whether the live build holds it could not be checked: the live build could not be read: the project declares no production environment, so no build is live`,
+        `judged at ${judged}; the live build unchecked: the live build could not be read: the project declares no production environment, so no build is live`,
         true,
       ]);
-      expect(c.why).toContain('no verdict counts yet:');
+      expect(c.why).toContain('unjudged:');
     }
     expect((await standingOf(req)).facts).toMatchObject({ passing: 0, judged: 0 });
   });
@@ -507,7 +507,7 @@ describe('a verdict nobody could check against the live build does not count', (
       expect(c).toMatchObject({ verdict: 'not_judged', counts: null });
       expect(c.issues[0]).toMatchObject({ inLiveBuild: null });
       expect(landingAside(c.issues[0]?.notCounted)).toEqual([
-        `judged at ${judged}, and whether the live build (888888888888) holds it could not be checked: no release Forge verified, and no answer the source host gave Forge, shows whether the live build \`${live}\` holds it`,
+        `judged at ${judged}; the live build (888888888888) unchecked: no release Forge verified, and no answer the source host gave Forge, shows whether the live build \`${live}\` holds it`,
         true,
       ]);
     }

@@ -173,7 +173,7 @@ describe('one GitLab connection, two projects: each reads its own hook (ISS-983)
     const b = await standing(bare());
 
     expect(b.status).toBe('degraded');
-    expect(b.detail).toContain(`no GitLab webhook calls`);
+    expect(b.detail).toContain(`GitLab has no webhook calling`);
     expect(b.detail).toContain(doorOf(bare()));
     expect(b.reportStatus).toBe('degraded');
     expect(b.reportDetail).toContain(doorOf(bare()));

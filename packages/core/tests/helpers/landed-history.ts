@@ -23,6 +23,8 @@ const HISTORY: Record<string, readonly string[]> = {
   [C1]: [C1],
   [D9]: [D9, C1],
   [F4]: [F4, D9, C1],
+  // a short sha an agent sends, as the source host resolves it
+  [F4.slice(0, 7)]: [F4, D9, C1],
   [LATER]: [LATER, F4, D9, C1],
   [ASIDE]: [ASIDE],
 };

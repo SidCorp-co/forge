@@ -239,7 +239,7 @@ describe('a decision park naming no revision waits on the one proposed under its
       awaits_revision: 1,
     });
     expect(await promptOf(asked?.id)).toContain(
-      '(linked to drawn-here-flow r1, proposed under this issue',
+      '(linked to drawn-here-flow r1: its decision answers this)',
     );
 
     ok(await decide(workflowId, 1, 'approve'));

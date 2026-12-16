@@ -151,7 +151,7 @@ describe('forge_requirements over /mcp', () => {
       done: false,
       why: 'it is a draft, and issues are planned only after a person agrees it',
     });
-    expect(p.says).toContain('No estimate: it is a draft');
+    expect(p.says).toContain('Unestimated: it is a draft');
   });
 
   it('drafts a requirement from a title, revises the draft and proposes it', async () => {

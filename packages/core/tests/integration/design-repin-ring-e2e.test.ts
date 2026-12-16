@@ -225,8 +225,8 @@ describe('designs whose bases name each other in a ring', () => {
       { workflow: 'access', revision: 2 },
       { workflow: 'intake', revision: 3 },
     ]);
-    expect(intake.revisions[0].reason).toContain(done.act);
-    expect(care.revisions[0].reason).toContain(done.act);
+    expect(intake.revisions[0].reason).toContain('r1 → r2');
+    expect(care.revisions[0].reason).toContain('r1 → r2');
     expect((await read('care-ux')).revisions[0].document.basedOn).toEqual([
       { workflow: 'care', revision: 2 },
     ]);

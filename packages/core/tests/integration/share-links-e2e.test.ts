@@ -247,7 +247,7 @@ describe('reading which audiences a person may share with', () => {
     expect(byMember.link?.code).toBe('PERMISSION_FORBIDDEN');
     expect(String(byMember.link?.message)).toContain('shares.public');
     const refused = await create(member, { audience: 'link' });
-    expect(byMember.link?.message).toBe(refused.body.detail);
+    expect(refused.body.detail).toContain(byMember.link?.message ?? '\u0000');
     const byViewer = await audiences(viewer);
     expect(byViewer.members?.code).toBe('PERMISSION_FORBIDDEN');
     expect(String(byViewer.members?.message)).toContain('shares.write');

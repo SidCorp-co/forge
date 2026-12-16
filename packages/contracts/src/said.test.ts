@@ -140,7 +140,7 @@ describe("saying a sentence", () => {
 				}),
 			),
 		).toBe(
-			"the session closed (ended) with ISS-110 at needs_info, short of an outcome",
+			"session closed (ended) with ISS-110 at needs_info, short of an outcome",
 		);
 	});
 
@@ -152,7 +152,7 @@ describe("saying a sentence", () => {
 					rule: verbatim("the abort is blocked."),
 				}),
 			),
-		).toBe("It waits on Lan first: the abort is blocked.");
+		).toBe("It waits on Lan: the abort is blocked.");
 		expect(
 			sayEn(
 				say("standing.stuck.blocked", {
@@ -160,7 +160,7 @@ describe("saying a sentence", () => {
 					rule: verbatim("the abort is blocked"),
 				}),
 			),
-		).toBe("It waits on Lan first: the abort is blocked.");
+		).toBe("It waits on Lan: the abort is blocked.");
 		expect(
 			sayEn(
 				say("standing.stuck.blocked", {
@@ -168,7 +168,7 @@ describe("saying a sentence", () => {
 					rule: verbatim("is it blocked?"),
 				}),
 			),
-		).toBe("It waits on Lan first: is it blocked?");
+		).toBe("It waits on Lan: is it blocked?");
 	});
 
 	it("carries words a person wrote as written", () => {

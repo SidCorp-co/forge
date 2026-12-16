@@ -1237,7 +1237,7 @@ export const SAID = {
 	},
 	"standing.gate.claimed": {
 		en: "{subject} {verb} not at the gate, or held elsewhere.",
-		vars: { subject: "said", verb: "agreement", obj: "agreement" },
+		vars: { subject: "said", verb: "agreement" },
 	},
 	"standing.gate.empty": { en: "Nothing waiting" },
 	"standing.gate.heldBack": {
@@ -1339,7 +1339,7 @@ export const SAID = {
 	},
 	"standing.gate.unmerged": {
 		en: "{subject} {verb} no merge mark.",
-		vars: { subject: "said", verb: "agreement", their: "agreement" },
+		vars: { subject: "said", verb: "agreement" },
 	},
 	"standing.gate.unprovable": {
 		en: "Production declares no source-commit probe: an admin adds one.",
@@ -1461,7 +1461,7 @@ export const SAID = {
 		en: "no box has a checkout: `forge-runner bind <slug> --path <dir>` on one",
 	},
 	"runs.act.answerDialog": {
-		en: "answer the dialog on {pane}: \"{text}\"",
+		en: 'answer the dialog on {pane}: "{text}"',
 		vars: { pane: "said", text: "text" },
 	},
 	"runs.act.itsMasterPane": { en: "its master pane" },
@@ -1572,9 +1572,6 @@ export const SAID = {
 			at: "instant",
 			run: "key",
 			environment: "name",
-			subject: "said",
-			since: "said?",
-			until: "said",
 		},
 	},
 	"runs.rule.issueParked": {
@@ -2117,7 +2114,7 @@ export const SAID = {
 	},
 	"masters.who.whoeverReachesPane": { en: "Whoever can reach the master pane" },
 	"masters.act.answerDialog": {
-		en: "Answer the dialog on {pane}: \"{text}\"",
+		en: 'Answer the dialog on {pane}: "{text}"',
 		vars: { pane: "said", text: "text" },
 	},
 	"masters.act.theMasterPane": { en: "the master pane" },
@@ -2970,7 +2967,7 @@ export const SAID = {
 	},
 	"masters.verdict.retire": {
 		en: "idle: last hook `{event}` {m}m ago, {declared}",
-		vars: { event: "code", m: "count", idle: "count", declared: "said" },
+		vars: { event: "code", m: "count", declared: "said" },
 	},
 	"masters.verdict.archived": {
 		en: "project archived at {at}; unarchive to drive it again",
@@ -3027,7 +3024,7 @@ export const SAID = {
 	},
 	"masters.verdict.passEndedReplace": {
 		en: "pass over, nothing running; fresh session next",
-		vars: { why: "said" },
+		vars: {},
 	},
 	"masters.verdict.replaceIdle": {
 		en: "outdated ({why}); no run, no turn",
@@ -3142,7 +3139,7 @@ export const SAID = {
 	},
 	"masters.refusal.passOpenNow": {
 		en: " Open now: {pass}.",
-		vars: { pass: "said", id: "code" },
+		vars: { pass: "said" },
 	},
 	"masters.refusal.noPassOpen": {
 		en: " No pass is open; open one with {call} first.",
@@ -3449,11 +3446,11 @@ export const SAID = {
 	},
 	"integrations.health.autoflow.expired": {
 		en: "Autoflow token expired, no refresh ({reason})",
-		vars: { reason: "code", hint: "said" },
+		vars: { reason: "code" },
 	},
 	"integrations.health.autoflow.refused": {
 		en: "Autoflow refused the token ({why})",
-		vars: { why: "said", hint: "said" },
+		vars: { why: "said" },
 	},
 	"integrations.health.autoflow.http": {
 		en: "Autoflow API error (HTTP {status}) at {url}",
@@ -3465,11 +3462,11 @@ export const SAID = {
 	},
 	"integrations.health.autoflow.sites": {
 		en: "token resolves to {n} sites; it serves one",
-		vars: { n: "count", hint: "said" },
+		vars: { n: "count" },
 	},
 	"integrations.health.autoflow.otherSite": {
-		en: "token is for \"{site}\", binding names \"{shop}\"",
-		vars: { site: "said", shop: "name", hint: "said" },
+		en: 'token is for "{site}", binding names "{shop}"',
+		vars: { site: "said", shop: "name" },
 	},
 	"integrations.health.autoflow.noSlug": { en: "(no slug)" },
 	"integrations.health.autoflow.valid": {
@@ -3551,21 +3548,18 @@ export const SAID = {
 	},
 	"pulse.gap.unrecordedOne": {
 		en: "1 closed issue no release names",
-		vars: { live: "name" },
+		vars: {},
 	},
 	"pulse.gap.unrecordedMany": {
 		en: "{n} closed issues no release names",
-		vars: { n: "count", live: "name" },
+		vars: { n: "count" },
 	},
 	"designs.reason.repinOnly": {
-		en: "Re-pin of \"{actWords}\" on {flow}: {pins}",
+		en: 'Re-pin of "{actWords}" on {flow}: {pins}',
 		vars: {
-			act: "code",
 			actWords: "said",
 			flow: "name",
 			pins: "text",
-			fp: "code",
-			r: "count",
 		},
 	},
 	"designs.reason.pinOnlyKernel": {
@@ -3623,7 +3617,7 @@ export const SAID = {
 	},
 	"standing.stuck.overdue": {
 		en: "{who} owes it since {date}.",
-		vars: { who: "said", date: "date", act: "said" },
+		vars: { who: "said", date: "date" },
 	},
 	"standing.stuck.answerOverdue": {
 		en: "{what} was due by {date}.",

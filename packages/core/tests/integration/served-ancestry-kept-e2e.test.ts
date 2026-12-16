@@ -317,9 +317,7 @@ describe('a reopen voids only the criterion that was not passing at it (ISS-780,
 
     expect(read.get(1)).toMatchObject({ earned: true, standing: 'stands' });
     expect(read.get(2)).toMatchObject({ earned: false });
-    expect(read.get(2)?.reason).toContain(
-      `it was recorded at ${failedAt.toISOString()}, before this issue's latest reopen`,
-    );
+    expect(read.get(2)?.reason).toContain('recorded before the latest reopen');
   });
 
   it('keeps a commit verdict before the reopen where the project declares no production', async () => {

@@ -246,8 +246,9 @@ describe('release-readiness and the create door answer the same question', () =>
     expect(refused.body.code).toBe('RELEASE_REFUSED');
     expect(listed.map((r) => r.code)).toEqual(answer.body.blockers.map((b) => b.code));
     expect(listed[0]?.code).toBe('RELEASE_RECORD_MISSING');
-    expect(listed[0]?.detail).toBe(
-      answer.body.blockers.find((b) => b.code === 'RELEASE_RECORD_MISSING')?.message,
+    // the refusal's detail carries the way through after the readiness message
+    expect(listed[0]?.detail).toContain(
+      answer.body.blockers.find((b) => b.code === 'RELEASE_RECORD_MISSING')?.message ?? '\u0000',
     );
   });
 

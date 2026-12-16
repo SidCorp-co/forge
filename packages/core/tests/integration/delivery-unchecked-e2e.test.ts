@@ -137,7 +137,7 @@ describe('a delivery whose pass nobody could check against the live build', () =
       ['CHECKLIST_INCOMPLETE', '/answers/verdicts'],
     ]);
     expect(refusals[0]?.detail).toContain('BC-1 (not judged');
-    expect(refusals[0]?.detail).toContain('could not be checked');
+    expect(refusals[0]?.detail).toContain('the live build unchecked');
     expect(refusals[0]?.detail).toContain('the production probe timed out');
   });
 

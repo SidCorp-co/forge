@@ -242,8 +242,7 @@ describe('a base approved at a new revision, with designs that only need their p
 
     const done = ok(await act(2, named([...ACTED, ...FILED])));
     expect(done.approved).toHaveLength(6);
-    const actId = done.act as string;
-    expect(actId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(done.act).toMatch(/^[0-9a-f-]{36}$/);
 
     for (const flow of ACTED) {
       const d = await read(flow);
@@ -253,7 +252,6 @@ describe('a base approved at a new revision, with designs that only need their p
       expect(d.approvalBlocked, flow).toBe(null);
       expect(latest.decision, flow).toBe('approve');
       expect(latest.decidedBy, flow).toBe(ownerId);
-      expect(latest.reason, flow).toContain(actId);
       expect(latest.reason, flow).toContain('access r1 → r2');
       // the act's reason is Forge's own sentence, so a vi reader reads it in vi (ISS-368)
       expect(latest.says?.reason?.key, flow).toBe('designs.reason.repinOnly');

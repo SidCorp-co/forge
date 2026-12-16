@@ -718,5 +718,30 @@
     "file": "support/limit-handed.ts",
     "text": "Facts for this thread. The model that answers this room is at its provider usage limit",
     "why": "a note addressed to the bot (ISS-1766): a fact it tells the asker in its own words, never posted as written"
+  },
+  {
+    "file": "support/owner-ask-cards.ts",
+    "text": "Find why ISS-300 sat at needs_info after the ruling and tell him.",
+    "why": "a worked example of an owner question the bot is taught to ask; addressed to the agent, never posted as written"
+  },
+  {
+    "file": "support/reply-gate.ts",
+    "text": "you never say them back, not even when the facts you are handed",
+    "why": "the rule taught to the agent: the words of our own working it never says back (ISS-1784); speaks to no one"
+  },
+  {
+    "file": "support/room-voice-scan.fixture.ts",
+    "text": "our own working has words that are not theirs",
+    "why": "a fixture of the rule taught to the agent (ISS-1784); speaks to no one"
+  },
+  {
+    "file": "support/room-voice-scan.fixture.ts",
+    "text": "the rule itself, taught to the agent: it lists the words of our own working",
+    "why": "a fixture describing the rule taught to the agent (ISS-1784); speaks to no one"
+  },
+  {
+    "file": "support/semantic-judge.ts",
+    "text": "It CARRIES NEWS when it says a fact, state, result, block or slipped promise",
+    "why": "the judge's own brief on what a reply carries; addressed to the judge model, never posted"
   }
 ]
