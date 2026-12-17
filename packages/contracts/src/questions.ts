@@ -27,6 +27,8 @@ export const QUESTION_REFUSAL_CODES = [
 	"QUESTION_DESIGN_UNKNOWN",
 	"QUESTION_DESIGN_NOT_AWAITING",
 	"QUESTION_DESIGN_AMBIGUOUS",
+	/** `askedOf` on a park names an account that is no member of the project: nobody there could answer it (ISS-1863). */
+	"QUESTION_ASKED_OF_NOT_MEMBER",
 	/** A park naming another issue's mark: ordering between issues is a `blocks` edge, never a park (ISS-738). */
 	"QUESTION_MERGE_IS_ORDERING",
 	"QUESTION_MERGE_ALREADY_MARKED",

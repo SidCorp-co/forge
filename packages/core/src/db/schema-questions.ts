@@ -191,6 +191,11 @@ export const agentQuestions = pgTable(
     /** Where the answered item landed: the proposed revisions and suggestions an onboarding update cites it from. */
     landedIn: jsonb('landed_in').$type<QuestionnaireLanding[]>(),
     status: text('status', { enum: questionStatuses }).notNull().default('open'),
+    /**
+     * The one member a park's question is asked of (ISS-1863); null asks every writer, as before. Needs
+     * you, the waits list, the morning reminder and the owner-wait hand-over name only this person.
+     */
+    askedOfUserId: uuid('asked_of_user_id').references(() => users.id, { onDelete: 'set null' }),
     blockerKind: text('blocker_kind', { enum: questionBlockerKinds }).notNull(),
     /**
      * Whether its asker judged it serious: irreversible, real money, credentials or product direction

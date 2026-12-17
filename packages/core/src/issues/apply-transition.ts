@@ -124,6 +124,8 @@ interface ApplyStatusTransitionOptions {
    * writing the mark answers the question the park mints, which moves the issue on as an answer does.
    */
   awaitsMerge?: { issueId: string } | undefined;
+  /** The one project member the park's question is asked of (ISS-1863); a park naming none asks every writer. */
+  askedOf?: string | undefined;
   /**
    * What the park's question is about (ISS-583): the requirement it delivers, another by key, or a
    * contract, in the shapes `POST /api/questions` takes. Stored on the question it mints, so its

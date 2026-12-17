@@ -3,10 +3,11 @@ import {
   AUTONOMOUS_QUESTION_STATUS,
   ISSUE_TERMINAL_STATUSES,
 } from '@forge/contracts/issue-machine';
-import type { QuestionAboutRequest } from '@forge/contracts/questions';
+import type { QuestionAboutRequest, QuestionRefusalCode } from '@forge/contracts/questions';
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
-import { type IssueStatus, issues, type WaitingKind } from '../db/schema.js';
+import { type IssueStatus, issues, projectMembers, users, type WaitingKind } from '../db/schema.js';
 import { LEGACY_ISSUE_PREFIX } from '../lib/issue-ref.js';
+import { refuser } from '../lib/refusal.js';
 import { actorAgency, type TransitionActor } from './actor-agency.js';
 import type { DrizzleTx } from './dependency-executor.js';
 import { landedSql } from './host-landing.js';
@@ -15,6 +16,7 @@ import { issuesNamedBy, type ParkBlockerKind, parkOwedBy, seqOfNamed } from './p
 import { askParkQuestion, pendingDesignOfPark, personOwesAnAnswer } from './ports.js';
 
 const DECISION_KIND: WaitingKind = 'needs_decision';
+const refuseAskedOf = refuser<QuestionRefusalCode>('QUESTION_REFUSED');
 
 /** A design revision a park waits on: its approver's decision answers the question minted for it. */
 export interface AwaitedDesignRef {
@@ -48,6 +50,8 @@ interface MintParkQuestionInput {
     transitionReason?: string | undefined;
     reason?: string | undefined;
     waitingKind?: WaitingKind | undefined;
+    /** The one member the park's question is asked of (ISS-1863): an account that is a member of the project. */
+    askedOf?: string | undefined;
   };
 }
 
@@ -100,6 +104,7 @@ export async function mintParkQuestion(
       ...(about ? { about } : {}),
       ...(linked ? { linkedUnderIssue: true } : {}),
       ...(awaited.awaitsDesign ? {} : { blockerKind: owed.blockerKind }),
+      ...(owed.askedOfUserId && !awaited.awaitsDesign ? { askedOfUserId: owed.askedOfUserId } : {}),
     });
   const first = (q: { id: string; steps: Array<{ prompt: string }> }): ParkQuestion => ({
     id: q.id,
@@ -129,7 +134,9 @@ async function parkOwedOf(input: MintParkQuestionInput, tx: DrizzleTx, needs: st
   const prefixes = [LEGACY_ISSUE_PREFIX, ...(active ? [active] : []), ...held];
   const ownSeq = own?.issSeq ?? 0;
   const named = issuesNamedBy(needs ?? '', prefixes, ownSeq);
+  const askedOf = await askedOfMember(input, tx);
   return parkOwedBy({
+    askedOf,
     waitingKind: input.options.waitingKind,
     needs,
     awaitsMerge: input.options.awaitsMerge !== undefined,
@@ -137,6 +144,35 @@ async function parkOwedOf(input: MintParkQuestionInput, tx: DrizzleTx, needs: st
     ownSeq,
     shipped: await shippedAmong(tx, input.issue.projectId, named),
   });
+}
+
+/**
+ * The member a park names as who owes its question, or undefined where it names none. An account
+ * that is no member of the project is refused by name: nobody there could be asked, so the park would
+ * wait on a person who never sees it (ISS-1863).
+ */
+async function askedOfMember(
+  input: MintParkQuestionInput,
+  tx: DrizzleTx,
+): Promise<{ userId: string; name: string } | undefined> {
+  const userId = input.options.askedOf;
+  if (!userId) return undefined;
+  const [row] = await tx
+    .select({ name: users.displayName, email: users.email })
+    .from(projectMembers)
+    .innerJoin(users, eq(users.id, projectMembers.userId))
+    .where(
+      and(eq(projectMembers.projectId, input.issue.projectId), eq(projectMembers.userId, userId)),
+    )
+    .limit(1);
+  if (!row) {
+    throw refuseAskedOf(
+      'QUESTION_ASKED_OF_NOT_MEMBER',
+      `\`askedOf\` names account ${userId}, which is no member of this project, so nobody there could be asked and the park would wait on someone who never sees it. Send the user id of a project member (GET /api/projects/${input.issue.projectId}/members), or leave \`askedOf\` out to ask every member who may write; nothing was written`,
+      '/askedOf',
+    );
+  }
+  return { userId, name: row.name?.trim() || row.email };
 }
 
 /**
@@ -176,6 +212,17 @@ async function designDrawnHere(input: MintParkQuestionInput, tx: DrizzleTx) {
 
 /** Why `needs`, `about`, `awaitsDesign` or `awaitsMerge` cannot be taken on this move: each shapes the question an agent's park mints. */
 export function needsNotApplicable(input: MintParkQuestionInput): string | null {
+  if (input.options.askedOf) {
+    if (!mintsAt(input.toStatus)) {
+      return `\`askedOf\` was sent with \`${input.toStatus}\`, which mints no question — only a park at \`${AUTONOMOUS_QUESTION_STATUS}\` asks one, and \`askedOf\` names the member it is asked of.`;
+    }
+    if (actorAgency(input.actor) !== 'agent') {
+      return '`askedOf` was sent on a credential owned by a person, which mints no question to name an answerer for — a person parking their own work owns their own resume. If an agent made this call, it is running on the wrong credential: it wants an agent account or a paired device.';
+    }
+    if (input.options.awaitsMerge || input.options.awaitsDesign?.length) {
+      return "`askedOf` was sent with `awaitsMerge` or `awaitsDesign`, whose own fact answers the park (a merge mark, an approver's decision), so no member is asked and the name would be dropped. Send `askedOf` on a park for an answer a person owes, without them.";
+    }
+  }
   if (input.options.awaitsDesign?.length && input.options.awaitsMerge) {
     return '`awaitsDesign` and `awaitsMerge` were both sent, and a park question waits on one fact — a design decision or a merge mark. Park on the one whose arrival settles this, and say the other in `needs`.';
   }

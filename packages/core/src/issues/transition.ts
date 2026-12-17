@@ -199,6 +199,7 @@ transitionRoutes.post(
       needs,
       awaitsDesign,
       awaitsMerge,
+      askedOf,
       about,
       voidQuestions,
       recovery,
@@ -237,6 +238,7 @@ transitionRoutes.post(
               : [awaitsDesign]
             : undefined,
           awaitsMerge,
+          askedOf,
           about,
           voidQuestions,
           answers,

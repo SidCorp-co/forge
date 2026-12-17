@@ -24,6 +24,8 @@ export const transitionBodySchema = z
     needs: z.string().trim().min(1).max(2000).optional(),
     awaitsDesign: awaitsDesignSchema.optional(),
     awaitsMerge: z.object({ issueId: z.uuid() }).strict().optional(),
+    // the one project member a park's question is asked of; a non-member is refused by name (ISS-1863)
+    askedOf: z.uuid().optional(),
     // what the park's question is about, in the shapes and under the refusal POST /api/questions has
     about: questionAboutRequestSchema.optional(),
     voidQuestions: z.string().max(2000).optional(),

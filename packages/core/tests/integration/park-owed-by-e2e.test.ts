@@ -31,7 +31,15 @@ import { addProjectMember, createTestUser, rows } from '../helpers/factories.js'
 let w: EcosystemWorld;
 let projectId: string;
 let ownerId: string;
-let say: (who: 'owner' | 'master', method: string, path: string, body?: Doc) => Promise<Reply>;
+let askedMember = '';
+let otherMember = '';
+let outsider = '';
+let say: (
+  who: 'owner' | 'master' | 'asked' | 'other',
+  method: string,
+  path: string,
+  body?: Doc,
+) => Promise<Reply>;
 
 beforeAll(async () => {
   w = await openWorld();
@@ -42,7 +50,15 @@ beforeAll(async () => {
   const { mintPat } = await import('../../src/credentials/pat.js');
   const agent = (await createTestUser({ kind: 'agent' })).id;
   await addProjectMember(projectId, agent, 'member');
+  const { userToken } = await import('../helpers/api.js');
+  askedMember = (await createTestUser({ verified: true })).id;
+  otherMember = (await createTestUser({ verified: true })).id;
+  await addProjectMember(projectId, askedMember, 'member');
+  await addProjectMember(projectId, otherMember, 'member');
+  outsider = (await createTestUser({ verified: true })).id;
   say = requester(w.app, {
+    asked: await userToken(askedMember),
+    other: await userToken(otherMember),
     owner: w.token.platform,
     master: (
       await mintPat({ permissions: ['*'], userId: agent, name: 'master', projectIds: [projectId] })
@@ -185,5 +201,84 @@ describe('a park on a resource or another issue is no person’s (ISS-1127)', ()
     expect(q.blocker_kind).toBe('human');
     // the read the planted parks were in: a person's park question is there
     expect(await ownersNeedsYou()).toContain(q.id);
+  });
+});
+
+describe('a park names the one member it is asked of (ISS-1863, FB-1160)', () => {
+  const needsYouOf = async (who: 'owner' | 'asked' | 'other') =>
+    JSON.stringify(ok(await say(who, 'GET', `/api/projects/${projectId}/needs-you/decisions`)));
+
+  it('stands in the named member’s Needs you alone and says whom it asks', async () => {
+    const issue = await plantIssue();
+    const q = await park(issue.id, {
+      reason: 'Does the read-only production role go ahead?',
+      waitingKind: 'needs_answer',
+      needs: 'a yes or no on the production role',
+      askedOf: askedMember,
+    });
+    expect(q.blocker_kind).toBe('human');
+    const [row] = await rows<{ asked_of_user_id: string | null }>(
+      sql`SELECT asked_of_user_id FROM agent_questions WHERE id = ${q.id}`,
+    );
+    expect(row?.asked_of_user_id).toBe(askedMember);
+    expect(await needsYouOf('asked')).toContain(q.id);
+    expect(await needsYouOf('other')).not.toContain(q.id);
+    expect(await needsYouOf('owner')).not.toContain(q.id);
+  });
+
+  it('the waits list and the owner-wait hand-over name only that member', async () => {
+    const issue = await plantIssue();
+    const q = await park(issue.id, {
+      reason: 'Does the read-only production role go ahead?',
+      waitingKind: 'needs_answer',
+      needs: 'a yes or no on the production role',
+      askedOf: askedMember,
+    });
+    const { projectWaits } = await import('../../src/support/wait-reminder-waits.js');
+    const waits = await projectWaits(projectId, 'forge', null, new Date());
+    const wait = waits.find((x) => x.id.includes(q.id) || x.link.includes(issue.id));
+    expect(wait, 'the park is in the waits list').toBeDefined();
+    expect(wait?.owes.map((o) => o.userId)).toEqual([askedMember]);
+  });
+
+  it('a park naming nobody still asks every writer, as before', async () => {
+    const issue = await plantIssue();
+    const q = await park(issue.id, {
+      reason: 'Which of the two?',
+      waitingKind: 'needs_answer',
+      needs: 'which of the two',
+    });
+    expect(await needsYouOf('asked')).toContain(q.id);
+    expect(await needsYouOf('other')).toContain(q.id);
+  });
+
+  it('an account that is no member of the project is refused by name, writing nothing', async () => {
+    const issue = await plantIssue();
+    const res = await say('master', 'POST', `/api/issues/${issue.id}/transition`, {
+      toStatus: 'needs_info',
+      reason: 'Does the read-only production role go ahead?',
+      waitingKind: 'needs_answer',
+      needs: 'a yes or no',
+      askedOf: outsider,
+    });
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(res.json)).toContain('QUESTION_ASKED_OF_NOT_MEMBER');
+    const [now] = await rows<{ status: string }>(
+      sql`SELECT status FROM issues WHERE id = ${issue.id}`,
+    );
+    expect(now?.status).toBe('in_progress');
+  });
+
+  it('askedOf beside a merge mark is refused: the mark answers, no member is asked', async () => {
+    const issue = await plantIssue();
+    const res = await say('master', 'POST', `/api/issues/${issue.id}/transition`, {
+      toStatus: 'needs_info',
+      reason: 'Waiting on my own merge.',
+      waitingKind: 'needs_answer',
+      awaitsMerge: { issueId: issue.id },
+      askedOf: askedMember,
+    });
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(res.json)).toContain('askedOf');
   });
 });

@@ -181,6 +181,8 @@ interface IssuePorts {
       /** What the question is about (ISS-583), in the ask door's shapes. */
       about?: QuestionAboutRequest | undefined;
       blockerKind?: 'human' | 'machine' | 'master_or_peer' | undefined; // `park-owed.ts:parkOwedBy`
+      /** The one member it is asked of (ISS-1863). */
+      askedOfUserId?: string | undefined;
     },
   ) => Promise<{ id: string; steps: Array<{ prompt: string }> }>;
   /** Answer the open questions waiting on this issue's mark, in the stamp's transaction. */

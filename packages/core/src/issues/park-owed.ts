@@ -26,12 +26,16 @@ export interface ParkWaitFacts {
   /** The sequence numbers of the issues `needs` names that have landed, closed or been dropped:
    *  each is a reference, never a delivery the park waits on (ISS-1292). */
   shipped: ReadonlySet<number>;
+  /** The one member the park's question is asked of (ISS-1863): a person named, never every writer. */
+  askedOf?: { userId: string; name: string } | undefined;
 }
 
 /** Who owes a park's question, and why: the transition's answer says both (ISS-1292). */
 export interface ParkOwed {
   blockerKind: ParkBlockerKind;
   because: string;
+  /** The account that owes it where the park named one; absent, every project writer may answer. */
+  askedOfUserId?: string;
 }
 
 const PERSON_OWES: Record<WaitingKind, string> = {
@@ -71,6 +75,16 @@ export const namesTheOrchestrator = (text: string | null | undefined): boolean =
 /** Who owes the question a park mints, and why. */
 export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
   if (f.awaitsMerge) return { blockerKind: 'machine', because: 'its own merge mark answers it' };
+  if (f.askedOf) {
+    // the park names its answerer: that is a person's question whatever its words say, and Needs you,
+    // the waits list and the owner-wait hand-over ask only them (ISS-1863)
+    const kind = f.waitingKind ? PERSON_OWES[f.waitingKind] : 'it waits on a person';
+    return {
+      blockerKind: 'human',
+      because: `${kind}, and ${f.askedOf.name} owes it, so no other member is asked`,
+      askedOfUserId: f.askedOf.userId,
+    };
+  }
   if (namesTheOrchestrator(f.needs)) {
     return {
       blockerKind: 'human',
@@ -92,8 +106,6 @@ export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
     };
   }
   const person = f.waitingKind ? PERSON_OWES[f.waitingKind] : 'it waits on a person';
-  return {
-    blockerKind: 'human',
-    because: named.length > 0 ? `${person}; ${named.join(', ')} already landed, no wait` : person,
-  };
+  const landed = named.length > 0 ? `; ${named.join(', ')} already landed, no wait` : '';
+  return { blockerKind: 'human', because: `${person}${landed}` };
 }

@@ -73,6 +73,8 @@ export type AskInput = {
   agentSessionId?: string;
   prompt: string;
   blockerKind: QuestionBlockerKind;
+  /** The one member a park's question is asked of (ISS-1863). */
+  askedOfUserId?: string;
   /** Who owes it (REQ-79 BC-13, `owed.ts:owedBlockerOf`): serious, a decision core asks, an agent's ask. */
   serious?: boolean;
   /** The slug of the project rule naming the person's act this asks for (ISS-869, `owed.ts`). */
@@ -287,6 +289,8 @@ export async function askParkQuestion(
      * reads `human`, as a comment's question is.
      */
     blockerKind?: QuestionBlockerKind | undefined;
+    /** The one member it is asked of (ISS-1863); the park door has checked they are a project member. */
+    askedOfUserId?: string | undefined;
   },
 ) {
   const blockerKind = input.blockerKind ?? 'human';
@@ -328,6 +332,7 @@ export async function askParkQuestion(
       prompt,
       blockerKind,
       answer,
+      ...(input.askedOfUserId ? { askedOfUserId: input.askedOfUserId } : {}),
       ...(input.awaitsDesign ? { awaitsDesign: input.awaitsDesign } : {}),
       ...(input.awaitsMerge ? { awaitsMerge: input.awaitsMerge } : {}),
     },
@@ -416,6 +421,7 @@ async function insertQuestion(executor: QuestionExecutor, input: AskInput, about
       agentSessionId: input.agentSessionId,
       askedBy: input.askedBy,
       blockerKind: input.blockerKind,
+      askedOfUserId: input.askedOfUserId,
       serious: input.serious === true,
       rule: input.rule ?? null,
       steps: [first],

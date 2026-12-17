@@ -17,6 +17,7 @@ import { formatIssueRef } from '../lib/issue-ref.js';
 import { blockedByUnsettledSql } from './blocked-by.js';
 import { activeIssuePrefix } from './issue-prefix-read.js';
 import { holdsOpenHumanQuestion } from './ports.js';
+import { reasonedDecisionsOn } from './record-events/decision-read.js';
 
 /** Hours of silence after which the project's master is nudged (REQ-130 BC-2). */
 export const STALE_MASTER_HOURS = 12;
@@ -57,7 +58,10 @@ type Row = {
 /**
  * The stale issues of one project (every project where `projectId` is null), longest silent first. An issue a live `blocks` edge holds, one a
  * person owes an answer on (an open human question) and one parked `on_hold` is never stale: each
- * names who it waits on already. A `needs_info` park nobody owes (a resource the master gets) is.
+ * names who it waits on already. A `needs_info` park nobody owes (a resource the master gets) is. So is
+ * no issue whose latest reasoned decision names a date still to come (`until`): its master recorded
+ * why it waits and when it is revisited, so the silence is the decision's, not a lapse, and the clock
+ * counts again from that date (ISS-1863, FB-1164: sidpeak ISS-14 and ISS-199).
  */
 export async function staleIssuesOf(
   projectId: string | null,
@@ -90,11 +94,14 @@ export async function staleIssuesOf(
      ORDER BY a.last_at, i.id
   `)) as unknown as Row[];
   if (rows.length === 0) return [];
+  const decided = heldByDecision(await reasonedDecisionsOn(rows.map((r) => r.id)), now);
+  const live = rows.filter((r) => !decided.has(r.id));
+  if (live.length === 0) return [];
   const prefixes = new Map<string, string | null>();
-  for (const id of new Set(rows.map((r) => r.project_id))) {
+  for (const id of new Set(live.map((r) => r.project_id))) {
     prefixes.set(id, await activeIssuePrefix(id));
   }
-  return rows.map((r) => {
+  return live.map((r) => {
     const at = new Date(r.last_at);
     const hours = Math.floor((now.getTime() - at.getTime()) / 3_600_000);
     return {
@@ -111,4 +118,20 @@ export async function staleIssuesOf(
       stage: hours >= STALE_OWNER_HOURS ? 'owner' : 'master',
     };
   });
+}
+
+/**
+ * The issues whose newest reasoned decision still holds on a date: `until` names a day after `now`.
+ * `decisions` is newest first (`reasonedDecisionsOn`), so the first of each issue is its latest; an
+ * older one never holds an issue its master has since decided otherwise. A condition holds no clock.
+ */
+export function heldByDecision(
+  decisions: readonly { issueId: string; until: Date | null }[],
+  now: Date,
+): Set<string> {
+  const latest = new Map<string, Date | null>();
+  for (const d of decisions) if (!latest.has(d.issueId)) latest.set(d.issueId, d.until);
+  return new Set(
+    [...latest].filter(([, until]) => until !== null && until > now).map(([id]) => id),
+  );
 }

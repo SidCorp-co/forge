@@ -90,6 +90,8 @@ export interface OpenPersonQuestion {
   issueItem: { kind: 'requirement' | 'feedback'; key: string } | null;
   /** The account that asked through a door of its own; null where the system asked (a park, a sweep). */
   askedBy: string | null;
+  /** The one member a park named as who owes it (ISS-1863); null asks every member who may write. */
+  askedOf: string | null;
   /** The round being asked, as written; null only on a row with no steps, which the read refuses. */
   current: QuestionStep;
   /** The assistant's record for a round, or null; the round it was drafted for decides whether it stands. */
@@ -121,6 +123,7 @@ function openPersonRowsOf(projectIds: readonly string[]) {
           AND f.id = (${agentQuestions.about} ->> 'feedbackId')::uuid)`,
       about: agentQuestions.about,
       askedBy: agentQuestions.askedBy,
+      askedOf: agentQuestions.askedOfUserId,
       issueRequirement: sql<string | null>`(SELECT 'REQ-' || r.req_seq FROM issues i
         JOIN requirements r ON r.id = i.requirement_id WHERE i.id = "agent_questions"."issue_id")`,
       issueFeedback: sql<string | null>`(SELECT 'FB-' || f.fb_seq FROM feedback_route_issues ri
@@ -179,6 +182,7 @@ export async function readOpenPersonQuestions(projectId: string): Promise<OpenPe
       feedbackId: r.feedbackId,
       aboutFeedback: r.aboutFeedback,
       askedBy: r.askedBy,
+      askedOf: r.askedOf,
       subject: subjects[i] ?? null,
       issueItem: r.issueRequirement
         ? { kind: 'requirement', key: r.issueRequirement }

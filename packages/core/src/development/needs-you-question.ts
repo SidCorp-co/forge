@@ -28,7 +28,7 @@ const owedAnswer: WaitingOn = waitingOn('you', {
 
 export async function questionRowsOf(
   projectId: string,
-  viewer: { mayWrite: boolean },
+  viewer: { mayWrite: boolean; userId?: string },
 ): Promise<QuestionRow[]> {
   if (!viewer.mayWrite) return [];
   const [detached, open] = await Promise.all([
@@ -36,6 +36,8 @@ export async function questionRowsOf(
     readOpenPersonQuestions(projectId),
   ]);
   const onIssues = open
+    // a park that named who owes it waits on that member alone (ISS-1863)
+    .filter((q) => !q.askedOf || q.askedOf === viewer.userId)
     .filter((q) => q.issueId !== null && q.requirementId === null && q.feedbackId === null)
     .map((q) => ({ id: q.id, prompt: q.current.prompt, at: q.at }));
   return [...detached, ...onIssues].map((q) => ({

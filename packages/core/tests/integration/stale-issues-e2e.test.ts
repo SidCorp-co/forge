@@ -138,3 +138,35 @@ describe('a park over an answer already given', () => {
     expect(parkAnswersLine(owed)).toContain(`questions/<id>/answer`);
   });
 });
+
+describe('a decision that waits on a person until its revisit date (ISS-1863, FB-1164)', () => {
+  const decide = async (issueId: string, until: string, ageHours = 2) =>
+    db.execute(sql`
+      INSERT INTO activity_log (issue_id, actor_type, actor_id, actor_agency, action, payload, created_at)
+      VALUES (${issueId}, 'user', ${ownerId}, 'agent', 'record.decision',
+              ${JSON.stringify({
+                contract: 1,
+                fields: [
+                  { key: 'decision', value: 'wait for the owner' },
+                  { key: 'why', value: 'the owner decides on the production role' },
+                  { key: 'until', value: until },
+                ],
+              })}::jsonb, ${hoursAgo(ageHours).toISOString()})`);
+
+  it('is not counted stale before its date, and is again once the date has passed', async () => {
+    const waiting = await createTestIssue(projectId, ownerId, 40, {
+      status: 'open',
+      createdAt: hoursAgo(40),
+    });
+    expect((await stale()).map((i) => i.key)).toContain(waiting.key);
+
+    const future = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    await decide(waiting.id, future);
+    // the decision is itself written moments ago, but a comment restarts a clock and a decision does not
+    expect((await stale()).map((i) => i.key)).not.toContain(waiting.key);
+
+    // a later decision with its date passed no longer holds the issue
+    await decide(waiting.id, new Date(Date.now() - 86_400_000).toISOString(), 1);
+    expect((await stale()).map((i) => i.key)).toContain(waiting.key);
+  });
+});

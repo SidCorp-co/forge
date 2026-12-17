@@ -105,3 +105,27 @@ describe('the issue keys a park’s words name', () => {
     expect(issuesNamedBy('ISS-9', [], 1)).toEqual([]);
   });
 });
+
+describe('a park that names who owes it (ISS-1863)', () => {
+  const askedOf = { userId: 'u-tuyen', name: 'Tuyen' };
+
+  it('is that person’s alone, even where its words name the orchestrator or a resource', () => {
+    for (const waitingKind of ['needs_answer', 'needs_resource'] as const) {
+      const owed = parkOwedBy({
+        ...base,
+        waitingKind,
+        needs: 'the orchestrator grants a read-only production role',
+        askedOf,
+      });
+      expect(owed).toMatchObject({ blockerKind: 'human', askedOfUserId: 'u-tuyen' });
+      expect(owed.because).toContain('Tuyen owes it');
+    }
+  });
+
+  it('a park naming nobody still asks every writer, and its own merge mark still answers it', () => {
+    expect(
+      parkOwedBy({ ...base, waitingKind: 'needs_answer', needs: 'a yes or no' }),
+    ).not.toHaveProperty('askedOfUserId');
+    expect(parkOwedBy({ ...base, awaitsMerge: true, askedOf }).blockerKind).toBe('machine');
+  });
+});
