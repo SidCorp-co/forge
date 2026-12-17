@@ -407,6 +407,44 @@ export const SERVER_DEPLOY_VERSION_PATTERN =
 export const SERVER_PARAM_SECRET_PATTERN =
 	/secret|passw|token|credential|private[_-]?key|api[_-]?key|auth/i;
 
+/**
+ * A parameter VALUE that is itself a credential is refused whatever its name is called (BC-8): a
+ * connection string carrying `user:password@`, a PEM private key, a known token prefix, or a long
+ * mixed-case-and-digit run. Returns the rule that matched, or null. A hex digest or an image
+ * reference is not a token and passes.
+ */
+export const SERVER_PARAM_SECRET_VALUE_RULES = [
+	{
+		rule: "connection string with a password",
+		test: (v: string) => /[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@/i.test(v),
+	},
+	{
+		rule: "private key",
+		test: (v: string) => /-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(v),
+	},
+	{
+		rule: "token prefix",
+		test: (v: string) =>
+			/\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|sk-[A-Za-z0-9_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|Bearer\s+[A-Za-z0-9._~+/-]{16,})/.test(
+				v,
+			),
+	},
+	{
+		rule: "long random-looking value",
+		test: (v: string) =>
+			v.length >= 32 &&
+			/^[A-Za-z0-9_+=-]+$/.test(v) &&
+			!/^[0-9a-f]+$/i.test(v) &&
+			/[a-z]/.test(v) &&
+			/[A-Z]/.test(v) &&
+			/[0-9]/.test(v),
+	},
+] as const;
+
+export function secretRuleOfValue(value: string): string | null {
+	return SERVER_PARAM_SECRET_VALUE_RULES.find((r) => r.test(value))?.rule ?? null;
+}
+
 export const SERVER_AUTO_LIMITS = { maxDays: 90 } as const;
 
 const jsonObject = z.record(z.string().min(1).max(120), z.unknown());

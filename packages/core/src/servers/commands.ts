@@ -35,8 +35,12 @@ import {
   routeOf,
   secretKeyIn,
   secretParamRefusal,
+  secretValueIn,
+  secretValueRefusal,
   selfApprovalRefusal,
   signatureMismatchRefusal,
+  UNCLAIMED_COMMAND_RESULT,
+  unclaimedCutoff,
   unsupportedActionRefusal,
 } from './rules.js';
 import { resolveServer, type ServerOutcome } from './service.js';
@@ -155,7 +159,18 @@ export async function reapStaleCommands(
       ),
     )
     .returning({ id: serverCommands.id });
-  return reaped.length;
+  const unclaimed = await db
+    .update(serverCommands)
+    .set({ state: 'failed', result: UNCLAIMED_COMMAND_RESULT, finishedAt: now })
+    .where(
+      and(
+        eq(serverCommands.projectId, projectId),
+        eq(serverCommands.state, 'approved'),
+        lt(serverCommands.decidedAt, unclaimedCutoff(now)),
+      ),
+    )
+    .returning({ id: serverCommands.id });
+  return reaped.length + unclaimed.length;
 }
 
 async function rowOf(projectId: string, id: string): Promise<Row | null> {
@@ -166,9 +181,15 @@ async function rowOf(projectId: string, id: string): Promise<Row | null> {
   return row ?? null;
 }
 
-function paramsFault(params: Record<string, unknown>, label: string): Refusal | null {
+function paramsFault(
+  params: Record<string, unknown>,
+  label: string,
+  screenValues = false,
+): Refusal | null {
   const hit = secretKeyIn(params, SERVER_PARAM_SECRET_PATTERN, `/${label}`);
   if (hit) return secretParamRefusal(hit);
+  const valued = screenValues ? secretValueIn(params, `/${label}`) : null;
+  if (valued) return secretValueRefusal(valued.where, valued.rule);
   if (JSON.stringify(params).length > SERVER_COMMAND_LIMITS.paramsBytes) {
     return {
       code: 'SERVER_COMMAND_PARAM_SECRET',
@@ -228,7 +249,7 @@ export async function orderCommand(
     };
   }
   const params = request.params ?? {};
-  const fault = paramsFault(params, 'params');
+  const fault = paramsFault(params, 'params', true);
   if (fault) return { ok: false, refusals: [fault] };
   const versionFault = deployVersionRefusal(server.kind, request.action, params);
   if (versionFault) return { ok: false, refusals: [versionFault] };

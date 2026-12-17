@@ -84,6 +84,14 @@
     "servers.what.root_session": "Root session",
     "servers.what.db_readonly": "Read-only DB",
     "servers.what.app_token": "App token",
-    "servers.what.ssh_cert": "SSH certificate"
+    "servers.what.ssh_cert": "SSH certificate",
+    "servers.auto.title": "Default approval",
+    "servers.auto.who": "Who",
+    "servers.auto.action": "Action",
+    "servers.auto.days": "Days",
+    "servers.auto.grant": "Grant",
+    "servers.auto.revoke": "Revoke",
+    "servers.auto.empty": "None",
+    "servers.auto.until": "Until {date}"
   }
 }

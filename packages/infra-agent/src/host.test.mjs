@@ -150,3 +150,20 @@ describe('a host’s config is checked when it is read', () => {
     expect(one({ ...base, kind: 'docker', exec: { mode: 'local' } })).toThrow('only a host machine');
   });
 });
+
+describe('a host order with no target takes the service’s own single target (ISS-1847 c4)', () => {
+  it('runs status on the one target the service holds', async () => {
+    const seen = [];
+    const out = await hostActions.status(ctxOf({ targets: ['systemd:stalwart-mail'], service: 'sidcorp-mail', exec: { mode: 'local' } }, fakeRun(seen), {}));
+    expect(out.ok).toBe(true);
+    expect(seen[0]).toEqual(expect.arrayContaining(['show', 'stalwart-mail']));
+  });
+
+  it('refuses a service of several targets, naming them', async () => {
+    await expect(hostActions.status(ctxOf({ service: 'two' }, fakeRun([]), {}))).rejects.toThrow(/AGENT_PARAM_INVALID.*nginx\.service, docker:hub-api/);
+  });
+
+  it('still refuses a target outside the service’s list', async () => {
+    await expect(hostActions.status(ctxOf({ targets: ['systemd:a'] }, fakeRun([]), { target: 'systemd:b' }))).rejects.toThrow(/AGENT_TARGET_NOT_ALLOWED/);
+  });
+});

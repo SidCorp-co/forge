@@ -57,3 +57,26 @@ describe('a deploy that names a version takes only v<digits>.<digits>.<digits>',
     expect(deployVersionRefusal('k8s', 'deploy', { image: 'x:1' })).toBeNull();
   });
 });
+
+describe('a parameter value that is a credential is refused whatever its name (BC-8, ISS-1847 c8)', () => {
+  it('refuses a connection string with a password, a key, a token; passes plain values', async () => {
+    const { secretValueIn } = await import('./rules.js');
+    const bad = {
+      DATABASE_URL: 'postgres://app:s3cr3tPw@db.internal:5432/app',
+      KEY: '-----BEGIN RSA PRIVATE KEY-----\nabc',
+      T: 'ghp_abcdefghijklmnopqrstuvwxyz0123456789',
+      R: 'Zk3jQp9XaLmN2vB7cT5wYh8RdF4uEs6G',
+    };
+    for (const [k, v] of Object.entries(bad)) {
+      const hit = secretValueIn({ env: { [k]: v } }, '/params');
+      expect(hit?.where, k).toBe(`/params/env/${k}`);
+    }
+    const ok = {
+      DATABASE_URL: 'postgres://db.internal:5432/app',
+      DIGEST: 'a'.repeat(64),
+      IMAGE: 'registry.example/app/hub-api:v1.4.2',
+      LEVEL: 'debug',
+    };
+    expect(secretValueIn({ env: ok }, '/params')).toBeNull();
+  });
+});

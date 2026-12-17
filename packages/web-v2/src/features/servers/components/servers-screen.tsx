@@ -5,6 +5,7 @@ import { EmptyState, PageTitle, RowItem, RowList, ToneBadge } from "@/design";
 import { QueryBoundary } from "@/lib/api/query-boundary";
 import { useCopy } from "@/lib/i18n/interface-language";
 import { useServers } from "../hooks";
+import { DefaultApproval } from "./default-approval";
 
 export function ServersScreen({ projectId, slug }: { projectId: string; slug: string }) {
   const t = useCopy();
@@ -34,6 +35,7 @@ export function ServersScreen({ projectId, slug }: { projectId: string; slug: st
           )
         }
       </QueryBoundary>
+      <DefaultApproval projectId={projectId} />
     </div>
   );
 }

@@ -220,6 +220,17 @@ describe('a command is refused by name', () => {
       sql`SELECT count(*)::text AS n FROM server_commands WHERE params::text LIKE '%hunter2%'`,
     );
     expect(stored[0]?.n).toBe('0');
+    const valued = await order(member, name('dev-k8s'), 'set_env', {
+      target: 'deployment/api',
+      env: { DATABASE_URL: 'postgres://app:pw-from-prod@db:5432/app' },
+    });
+    expect(valued.status).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(valued.body)).toContain('SERVER_COMMAND_PARAM_SECRET');
+    expect(JSON.stringify(valued.body)).toContain('/params/env/DATABASE_URL');
+    const keptPw = await rows<{ n: string }>(
+      sql`SELECT count(*)::text AS n FROM server_commands WHERE params::text LIKE '%pw-from-prod%'`,
+    );
+    expect(keptPw[0]?.n).toBe('0');
   });
 });
 
@@ -441,5 +452,23 @@ describe('who may command, read and approve', () => {
     expect(ROOM_ACCOUNT_GRANT).toContain('servers.command');
     expect(ROOM_ACCOUNT_GRANT).not.toContain('servers.approve');
     expect(ROOM_ACCOUNT_GRANT).not.toContain('project.write');
+  });
+});
+
+describe('an approved order no agent claims is closed failed, not left approved (ISS-1847 c4)', () => {
+  it('stays approved while fresh and reads failed with the reason after ten minutes', async () => {
+    const ordered = await order(member, name('dev-k8s'), 'status', { workload: 'worker' });
+    const id = (ordered.body.command as { id: string }).id;
+    const stateOf = async () => {
+      const all = await api(member, 'GET', `/api/projects/${projectId}/servers/commands?limit=200`);
+      return list(all.body, 'commands').find((c) => c.id === id);
+    };
+    expect(await stateOf()).toMatchObject({ state: 'approved' });
+    await rows(
+      sql`UPDATE server_commands SET decided_at = now() - interval '11 minutes' WHERE id = ${id}`,
+    );
+    const closed = await stateOf();
+    expect(closed).toMatchObject({ state: 'failed' });
+    expect(String(closed?.result)).toContain('no infra agent claimed');
   });
 });

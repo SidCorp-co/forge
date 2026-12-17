@@ -1,7 +1,7 @@
 // Pure guards of a project's server catalogue (ISS-1847, REQ-126): which machine a command may
 // address. Each returns a refusal naming the rule, or null. No database, no throwing.
 
-import { SERVER_DEPLOY_VERSION_PATTERN } from '@forge/contracts/servers';
+import { SERVER_DEPLOY_VERSION_PATTERN, secretRuleOfValue } from '@forge/contracts/servers';
 import type { Refusal } from '../lib/refusal.js';
 
 export type ServerOwner = { name: string; projectId: string; projectSlug: string };
@@ -227,6 +227,35 @@ export function secretKeyIn(value: unknown, pattern: RegExp, path = ''): string 
   return null;
 }
 
+/** The first string value, at any depth, that is itself a credential: its path and the rule it broke (BC-8). */
+export function secretValueIn(value: unknown, path = ''): { where: string; rule: string } | null {
+  if (typeof value === 'string') {
+    const rule = secretRuleOfValue(value);
+    return rule ? { where: path || '/', rule } : null;
+  }
+  if (Array.isArray(value)) {
+    for (const [i, item] of value.entries()) {
+      const hit = secretValueIn(item, `${path}/${i}`);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  if (value === null || typeof value !== 'object') return null;
+  for (const [key, inner] of Object.entries(value)) {
+    const hit = secretValueIn(inner, `${path}/${key}`);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+export function secretValueRefusal(where: string, rule: string): Refusal {
+  return {
+    code: 'SERVER_COMMAND_PARAM_SECRET',
+    path: where,
+    detail: `${where} holds a ${rule}; a command carries names and plain values to change, never a credential. Keep the secret on the machine and order the variable by its reference, such as a secret name the machine already holds`,
+  };
+}
+
 export function secretParamRefusal(where: string): Refusal {
   return {
     code: 'SERVER_COMMAND_PARAM_SECRET',
@@ -376,6 +405,13 @@ export function grantStateOf(
 export const CLAIM_LEASE_MS = 30 * 60 * 1000;
 
 export const claimCutoff = (now: Date): Date => new Date(now.getTime() - CLAIM_LEASE_MS);
+
+/** An approved command no agent claimed within this long is closed failed, never left `approved` for ever. */
+export const UNCLAIMED_MS = 10 * 60 * 1000;
+
+export const unclaimedCutoff = (now: Date): Date => new Date(now.getTime() - UNCLAIMED_MS);
+
+export const UNCLAIMED_COMMAND_RESULT = `no infra agent claimed this command within ${UNCLAIMED_MS / 60_000} minutes, so it did not run; the machine's agent may be stopped, not holding this machine or service, or its environment differs. Check the agent, then order it again`;
 
 export const LEASE_COMMAND_RESULT = `the infra agent claimed this command and did not report within ${CLAIM_LEASE_MS / 60_000} minutes; what ran on the host is unknown, so read its state before ordering it again`;
 

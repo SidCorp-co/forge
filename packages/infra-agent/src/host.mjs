@@ -131,9 +131,23 @@ function systemdActions() {
 const SYSTEMD = systemdActions();
 const SUPPORTED = ['status', 'logs', 'restart'];
 
+/**
+ * The params with the service's own target where none was given: a service holding one target is
+ * that target; one holding several is refused naming them, so the order says which.
+ */
+function withOwnTarget(action, ctx) {
+  if (ctx.params.target !== undefined) return ctx.params;
+  const held = ctx.server.targets ?? [];
+  if (held.length === 1) return { ...ctx.params, target: held[0] };
+  throw new AgentRefusal(
+    'AGENT_PARAM_INVALID',
+    `${action} needs "target": ${ctx.server.service ?? ctx.server.name} holds ${held.length} targets (${held.join(', ')}); order one of them`,
+  );
+}
+
 function hostAction(action) {
   return async (ctx) => {
-    const p = paramsOf(action, ctx.params, action === 'logs' ? LOGS : T);
+    const p = paramsOf(action, withOwnTarget(action, ctx), action === 'logs' ? LOGS : T);
     const { via, name } = hostTargetOf(targetAllowed(ctx.server, p.target));
     if (via === 'docker') return viaDocker(ctx, action, name);
     return SYSTEMD[action](ctx, name, hostRunner(ctx));
