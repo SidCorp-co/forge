@@ -21,6 +21,7 @@ import { serverAutoGrants, serverCommands, servers } from '../db/schema-servers.
 import { env } from '../lib/env.js';
 import type { Refusal } from '../lib/refusal.js';
 import { approverFault } from './approvers.js';
+import { machineStanding } from './machine-standing.js';
 import {
   claimCutoff,
   commandUnknownRefusal,
@@ -358,7 +359,12 @@ export async function claimCommand(
   }
   const [command] = await viewsOf([claimed]);
   if (!command) throw new Error('a claimed command has no view');
-  return { ok: true, command, signature: signCommand(env.JWT_SECRET, signedOf(claimed)) };
+  return {
+    ok: true,
+    command,
+    signature: signCommand(env.JWT_SECRET, signedOf(claimed)),
+    machine: await machineStanding(claimed.serverName),
+  };
 }
 
 /** The infra agent's result: the before and after it saw and what happened, under core's signature. */

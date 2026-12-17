@@ -474,10 +474,16 @@ export type ServerCommandView = {
 };
 export type ServerCommandListResponse = { commands: ServerCommandView[] };
 export type ServerCommandResponse = { command: ServerCommandView };
+/** What a claim tells the agent of the machine it runs on: its declared standing full rights and how many projects it carries. */
+export type ServerMachineStanding = {
+	standingFullRights: boolean;
+	projects: number;
+};
 /** What a claim hands the infra agent: the command and the signature core made over it. */
 export type ServerCommandClaimResponse = {
 	command: ServerCommandView;
 	signature: string;
+	machine: ServerMachineStanding;
 };
 
 export const serverCommandListQuerySchema = z.strictObject({
@@ -856,6 +862,7 @@ export type ServerSessionLineClaimResponse = {
 	line: ServerSessionLineView;
 	order: ServerSessionLineOrder["line"];
 	signature: string;
+	machine: ServerMachineStanding;
 };
 
 export type ServerSessionResponse = { session: ServerSessionView };

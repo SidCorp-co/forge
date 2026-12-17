@@ -22,6 +22,7 @@ import { serverSessionLines, serverSessions, servers } from '../db/schema-server
 import { env } from '../lib/env.js';
 import type { Refusal } from '../lib/refusal.js';
 import type { CommandActor } from './commands.js';
+import { machineStanding } from './machine-standing.js';
 import { claimCutoff } from './rules.js';
 import type { ServerOutcome } from './service.js';
 import { appendEntries, sessionStanding, storedText } from './sessions.js';
@@ -255,6 +256,7 @@ export async function claimLine(
     line: viewOf(claimed),
     order: claimed.line as ServerSessionLineOrder['line'],
     signature: signCommand(env.JWT_SECRET, signedOf(claimed)),
+    machine: await machineStanding(claimed.serverName),
   };
 }
 

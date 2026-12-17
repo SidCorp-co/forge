@@ -195,6 +195,14 @@ the pod's service account (`KUBERNETES_SERVICE_HOST` and `_PORT`), HOME is point
 and the machine names no `kubeconfig` or `context` (refused at start). Outside a pod every command is refused
 `AGENT_NOT_IN_CLUSTER` and nothing runs.
 
+## Standing full rights
+
+A machine that carries one project may declare `standingFullRights` in core. Each claim tells the agent the
+flag and how many projects the machine carries (`machine`); the agent holds the flag only for one project and
+ignores it on a shared machine, logging `AGENT_STANDING_SHARED`. Core approves nothing from the flag: host
+root stays one approved session of at most an hour, and a statefulset change or delete still waits for an
+approval. The flag widens no guard here.
+
 ## The cluster agent runs in the cluster
 
 On a shared host a kubeconfig is a standing credential for every project that can read the host. The cluster

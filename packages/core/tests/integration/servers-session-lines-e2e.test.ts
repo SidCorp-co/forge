@@ -114,6 +114,7 @@ describe('the agent runs the lines of a recorded session (claim, run, report)', 
     const claim = await api(member, 'POST', `${lines()}/${line.id}/claim`, {});
     expect(claim.status, JSON.stringify(claim.body)).toBe(200);
     expect(claim.body.order).toEqual(kubectl(['get', 'deployment/hub-api']));
+    expect(claim.body.machine).toEqual({ standingFullRights: false, projects: 1 });
     const again = await api(member, 'POST', `${lines()}/${line.id}/claim`, {});
     expect(again.status).toBe(409);
     expect(JSON.stringify(again.body)).toContain('SERVER_SESSION_LINE_NOT_PENDING');

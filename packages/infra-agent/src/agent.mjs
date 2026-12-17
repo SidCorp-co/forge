@@ -13,6 +13,7 @@ import { k8sActions } from './k8s.mjs';
 import { runKubectl } from './kubectl-argv.mjs';
 import { AgentRefusal, scopeToService, unsupported } from './params.mjs';
 import { scrub, tailChars } from './scrub.mjs';
+import { withStanding } from './standing.mjs';
 
 const EXECUTORS = { docker: dockerActions, k8s: k8sActions, coolify: coolifyActions, host: hostActions };
 const SECRET_KEY = /secret|passw|token|credential|private[_-]?key|api[_-]?key|auth/i;
@@ -84,10 +85,10 @@ export function createAgent(config, deps = {}) {
       log(`claim ${command.id} refused: ${code}`);
       return { id: command.id, skipped: `claim refused ${code}` };
     }
-    const { signature, command: claimed } = claim.data;
+    const { signature, command: claimed, machine } = claim.data;
     let outcome;
     try {
-      outcome = await execute(server, claimed);
+      outcome = await execute(withStanding(server, machine, log), claimed);
     } catch (e) {
       outcome =
         e instanceof AgentRefusal
@@ -225,10 +226,10 @@ export function createAgent(config, deps = {}) {
       log(`claim of session line ${line.id} refused: ${code}`);
       return { id: line.id, skipped: `claim refused ${code}` };
     }
-    const { signature, order, line: claimed } = claim.data;
+    const { signature, order, line: claimed, machine } = claim.data;
     let outcome;
     try {
-      outcome = await executeLine(server, order, claimed.mode);
+      outcome = await executeLine(withStanding(server, machine, log), order, claimed.mode);
     } catch (e) {
       outcome = e instanceof AgentRefusal ? { ok: false, result: e.message } : { ok: false, result: `AGENT_COMMAND_ERROR: ${e?.message ?? e}` };
     }

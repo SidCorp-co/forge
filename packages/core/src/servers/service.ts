@@ -67,7 +67,7 @@ async function approversFault(
 }
 
 /** The slugs of every project the machine carries: its responsible project and the owner of each service. */
-async function projectsOf(machineId: string, responsibleId: string): Promise<string[]> {
+export async function projectsOf(machineId: string, responsibleId: string): Promise<string[]> {
   const rows = await db
     .select({ id: serverServices.projectId, slug: projects.slug })
     .from(serverServices)

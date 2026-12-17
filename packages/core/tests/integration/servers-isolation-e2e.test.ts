@@ -10,6 +10,7 @@
  * @direct-test-of packages/core/src/servers/service.ts
  * @direct-test-of packages/core/src/servers/approvers.ts
  * @direct-test-of packages/core/src/servers/read.ts
+ * @direct-test-of packages/core/src/servers/machine-standing.ts
  */
 
 import { randomUUID } from 'node:crypto';
@@ -180,5 +181,29 @@ describe('a machine of one project declares standing full rights, a shared one c
     });
     expect(JSON.stringify(again.body)).toContain('SERVER_STANDING_SHARED');
     expect(await history(name('plain'), 'set_standing')).toHaveLength(2);
+  });
+});
+
+describe('a claim tells the agent the flag and how many projects the machine carries (ISS-1877)', () => {
+  const claimOf = async (server: string) => {
+    const ordered = await api(member, 'POST', `${base()}/commands`, {
+      server,
+      action: 'status',
+      params: { target: 'systemd:nginx.service' },
+    });
+    expect(ordered.status, JSON.stringify(ordered.body)).toBe(201);
+    const id = (ordered.body.command as { id: string }).id;
+    return api(member, 'POST', `${base()}/commands/${id}/claim`, {});
+  };
+
+  it('says true and one project for a standing one-project machine', async () => {
+    const claim = await claimOf(name('solo'));
+    expect(claim.status, JSON.stringify(claim.body)).toBe(200);
+    expect(claim.body.machine).toEqual({ standingFullRights: true, projects: 1 });
+  });
+
+  it('says false for a machine without the flag, and counts a second project on a shared one', async () => {
+    const shared = await claimOf(name('shared'));
+    expect(shared.body.machine).toEqual({ standingFullRights: false, projects: 2 });
   });
 });
