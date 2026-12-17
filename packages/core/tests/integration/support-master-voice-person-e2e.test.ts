@@ -13,6 +13,8 @@ import {
   retractBacklogBlocks,
 } from '../../src/support/master-voice-backlog.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
+import { roomById } from '../../src/support/store.js';
+import { roomAuth } from '../../src/support/thread.js';
 import { rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
@@ -49,7 +51,7 @@ async function seed(o: {
   const [r] = await rows<{ id: string }>(
     kind === 'message_in'
       ? sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, input, output, external_id, delivered_at, created_at)
-            VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${o.thread}, 'message_in', 'member', ${o.key ?? 'u-bob'}, ${o.key ?? 'bob'},
+            VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${o.thread}, 'message_in', 'member', ${o.key ?? 'u-bob'}, ${(o.key ?? 'bob').replace(/^u-/, '')},
                     ${JSON.stringify({ text: o.text, ...o.input })}::jsonb, ${o.output ? JSON.stringify(o.output) : null}::jsonb,
                     ${`ext-${o.text}`}, ${o.deliveredAt ? sqlTimestamp(o.deliveredAt) : null}, ${sqlTimestamp(at)})
             RETURNING id`
@@ -213,5 +215,150 @@ describe('the conversion backlog carries a person open question only', () => {
     expect(await retractBacklogBlocks()).toBe(7);
     expect(await owedTexts()).toEqual(want);
     expect(await retractBacklogBlocks()).toBe(0);
+  });
+});
+
+describe('a room that answers only mentions, a team member and an acknowledgement', () => {
+  const setAnswers = (mode: 'mentions' | null) =>
+    db.execute(
+      mode
+        ? sql`UPDATE integration_bindings SET config = config || jsonb_build_object('support', COALESCE(config->'support', '{}'::jsonb) || '{"answers":"mentions"}'::jsonb) WHERE id = ${bindingId}::uuid`
+        : sql`UPDATE integration_bindings SET config = jsonb_set(config, '{support}', (config->'support') - 'answers') WHERE id = ${bindingId}::uuid`,
+    );
+  const block = () => ({ voiced: { projects: [w.projectId] } });
+
+  it('owes a mention-only room only what mentions the bot: context rows, unstamped rows and the account answering a mention are no wait', async () => {
+    await db.execute(sql`DELETE FROM support_actions WHERE room_id = ${roomId}::uuid`);
+    await setAnswers('mentions');
+    try {
+      // the data of #sid-catalog: kept as context by the live path, then given a block by the first sweep
+      await seed({
+        thread: 'M1',
+        text: 'tắt n295 schedule @jarvis CTX',
+        key: 'u-thanh',
+        input: { context: true },
+        output: block(),
+        at: ago(80 * MIN),
+      });
+      await seed({
+        thread: 'M1',
+        text: 'JARVIS replies in the thread',
+        key: 'u-jarvis',
+        input: { context: true },
+        output: block(),
+        at: ago(70 * MIN),
+      });
+      await seed({
+        thread: 'M2',
+        text: 'standalone post UNSTAMPED',
+        key: 'u-jarvis',
+        output: block(),
+        at: ago(60 * MIN),
+      });
+      // the live path heard these: stamped for the bot
+      await seed({
+        thread: 'M3',
+        text: '@babo YOU asked',
+        key: 'u-thanh',
+        input: { addressed: 'you' },
+        output: block(),
+        at: ago(50 * MIN),
+      });
+      expect(await owedTexts()).toEqual(['@babo YOU asked']);
+      // the boot sweep takes the three failing blocks back, once
+      expect(await retractBacklogBlocks()).toBe(3);
+      expect(await owedTexts()).toEqual(['@babo YOU asked']);
+      expect(await retractBacklogBlocks()).toBe(0);
+    } finally {
+      await setAnswers(null);
+    }
+    // plant: the same context row in a room that answers every message is still no wait (never owed)
+    await db.execute(sql`DELETE FROM support_actions WHERE room_id = ${roomId}::uuid`);
+    await seed({
+      thread: 'M4',
+      text: 'CTX in an every-message room',
+      input: { context: true },
+      output: block(),
+    });
+    await seed({ thread: 'M5', text: 'PLAIN in an every-message room', output: block() });
+    expect(await owedTexts()).toEqual(['PLAIN in an every-message room']);
+  });
+
+  it('computes the stamp of an unstamped row from its text: an @name of an account of the room is addressed away, and that account answering is an exchange', async () => {
+    await db.execute(sql`DELETE FROM support_actions WHERE room_id = ${roomId}::uuid`);
+    await seed({
+      thread: 'U1',
+      text: '@levy kiểm giúp UNSTAMPED',
+      key: 'u-thanh',
+      output: block(),
+      at: ago(90 * MIN),
+    });
+    await seed({
+      thread: 'U1',
+      text: '@thanh Dạ xong REPLY',
+      key: 'u-levy',
+      output: block(),
+      at: ago(80 * MIN),
+    });
+    await seed({
+      thread: 'U2',
+      text: '@nobodyknown hello STRANGER',
+      key: 'u-thanh',
+      output: block(),
+      at: ago(70 * MIN),
+    });
+    expect(await owedTexts()).toEqual(['@nobodyknown hello STRANGER']);
+  });
+
+  it('owes a team member no question, and an acknowledgement after an answer is none, but one with no answer before it is', async () => {
+    await db.execute(sql`DELETE FROM support_actions WHERE room_id = ${roomId}::uuid`);
+    const room = await roomById(roomId);
+    const { namespace } = await roomAuth(room as never);
+    await db.execute(
+      sql`INSERT INTO assistant_speaker_links (source, external_namespace, external_id, user_id, confirmed_via)
+          VALUES ('rocketchat', ${namespace}, 'u-roto', ${w.ownerId}::uuid, 'chat_code')`,
+    );
+    try {
+      await seed({
+        thread: 'C1',
+        text: 'REPORT lỗi đã sửa xong',
+        key: 'u-roto',
+        output: block(),
+        at: ago(90 * MIN),
+      });
+      await seed({
+        thread: 'C2',
+        text: 'a real question from a person',
+        key: 'u-nhi',
+        at: ago(120 * MIN),
+        output: block(),
+      });
+      await seed({ thread: 'C2', text: 'the answer', kind: 'master_post', at: ago(110 * MIN) });
+      await seed({
+        thread: 'C2',
+        text: 'oki nhé',
+        key: 'u-nhi',
+        output: block(),
+        at: ago(100 * MIN),
+      });
+      await seed({
+        thread: 'C3',
+        text: 'oki nhé later',
+        key: 'u-nhi',
+        output: block(),
+        at: ago(60 * MIN),
+      });
+      await seed({
+        thread: 'C4',
+        text: 'ok nhưng cho em hỏi thêm',
+        key: 'u-nhi',
+        at: ago(60 * MIN),
+        output: block(),
+      });
+      await seed({ thread: 'C4', text: 'x', kind: 'reply', at: ago(70 * MIN) });
+      expect(await owedTexts()).toEqual(['ok nhưng cho em hỏi thêm', 'oki nhé later']);
+    } finally {
+      await db.execute(sql`DELETE FROM assistant_speaker_links WHERE external_id = 'u-roto'`);
+    }
   });
 });

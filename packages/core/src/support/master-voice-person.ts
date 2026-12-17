@@ -9,6 +9,11 @@ import { and, eq, gt, inArray, ne, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { supportChannelSwitches } from '../db/schema-support-switches.js';
+import { resolveSpeaker } from '../assistant/identity/speaker-link.js';
+import { isProjectMember } from '../issues/read-service.js';
+import { answersOfConfig, supportConfigOf } from './grants.js';
+import { type RoomRow, roomsOnRid } from './store.js';
+import { roomAuth } from './thread.js';
 import { MASTER_POST } from './thread-answer.js';
 
 export interface HeardRow {
@@ -21,8 +26,41 @@ export interface HeardRow {
   createdAt: Date;
 }
 
+type Stamp = 'you' | 'others' | 'nobody';
+
 const inputOf = (r: HeardRow) =>
-  (r.input ?? {}) as { bot?: unknown; addressed?: unknown; editOf?: unknown; text?: unknown };
+  (r.input ?? {}) as {
+    bot?: unknown;
+    addressed?: unknown;
+    editOf?: unknown;
+    text?: unknown;
+    context?: unknown;
+  };
+
+const baseId = (id: string | null) => (id ?? '').split('@')[0] as string;
+
+/**
+ * A short acknowledgement ("oki", "thanks", a thumbs-up): shaped, small, and a question to nobody.
+ * Its limit: only this closed list of words, up to 40 characters; any other short reply still counts.
+ */
+export const ACKNOWLEDGEMENT =
+  /^\s*(?:ok(?:i|ie|e|ay)?|thanks?(?:\s+you)?|thx|cảm\s+ơn|cám\s+ơn|dạ|vâng|ừ|👍|🙏)(?:[\s!.,~]|xong|nhé|nha|nhỉ|ạ|rồi|em|anh|chị|bạn|nhiều|nhe|👍|🙏|❤️)*$/iu; // i18n-allow: Vietnamese acknowledgement words
+export const isAcknowledgement = (text: unknown) =>
+  typeof text === 'string' && text.length <= 40 && ACKNOWLEDGEMENT.test(text);
+
+/**
+ * Whom a stored message is for: the stamp the live path wrote, else computed from its text. An unstamped
+ * row (one kept as context, or recorded before the stamp) whose text leads with the @name of an account
+ * that has posted in this chat room is addressed to that account; any other is plain.
+ */
+function stampOf(r: HeardRow, names: ReadonlySet<string>): Stamp {
+  const given = inputOf(r).addressed;
+  if (given === 'you' || given === 'others' || given === 'nobody') return given;
+  const text = inputOf(r).text;
+  const lead = typeof text === 'string' ? /^\s*@([A-Za-z0-9._-]+)/.exec(text) : null;
+  const name = lead?.[1]?.replace(/[.]+$/, '').toLowerCase();
+  return name && names.has(name) ? 'others' : 'nobody';
+}
 
 /**
  * A status line a machine posts (`✅ Machine "x" has room again; ...`): a status mark, then the word
@@ -54,16 +92,35 @@ export async function personsOpenQuestions(rid: string, rows: HeardRow[]): Promi
       ),
     );
   const bots = new Set([...outside, ...flagged].flatMap((b) => (b.key ? [b.key] : [])));
+  const records = await roomsOnRid(rid);
+  // the accounts that posted in this chat room, by the name a mention uses
+  const labels = await db
+    .selectDistinct({ label: supportActions.actorLabel })
+    .from(supportActions)
+    .where(
+      and(
+        inArray(supportActions.roomId, roomIds),
+        eq(supportActions.kind, 'message_in'),
+        eq(supportActions.actorKind, 'member'),
+      ),
+    );
+  const names = new Set(labels.flatMap((l) => (l.label ? [l.label.toLowerCase()] : [])));
+  // a room whose binding answers only mentions owes a message only where the live path heard it
+  const mentionsOnly = new Map<string, boolean>();
+  for (const rec of records)
+    mentionsOnly.set(rec.id, answersOfConfig({ rid }, await supportConfigOf(rec)) === 'mentions');
   // who answers others in a thread: an account whose message directly follows a message another
   // account addressed to someone besides the bot (`addressed: 'others'`: a mention of that someone) is
   // that someone answering, so its posts in the thread are an exchange among others, no master's wait
   const exchange = await db
     .select({
+      id: supportActions.id,
+      roomId: supportActions.roomId,
       thread: supportActions.thread,
-      key: supportActions.actorKey,
+      actorKey: supportActions.actorKey,
       externalId: supportActions.externalId,
       input: supportActions.input,
-      at: supportActions.createdAt,
+      createdAt: supportActions.createdAt,
     })
     .from(supportActions)
     .where(
@@ -76,29 +133,70 @@ export async function personsOpenQuestions(rid: string, rows: HeardRow[]): Promi
       ),
     )
     .orderBy(supportActions.createdAt);
+  // one decision per message across the room's records: a copy addressed to others on any record is so on all
+  const othersOf = new Set<string>();
+  for (const e of exchange)
+    if (stampOf(e, names) === 'others') othersOf.add(`${e.thread}\u0000${baseId(e.externalId)}`);
+  const isOthers = (r: HeardRow) =>
+    stampOf(r, names) === 'others' || othersOf.has(`${r.thread}\u0000${baseId(r.externalId)}`);
   const responders = new Set<string>();
   const seen = new Set<string>();
   const lastOf = new Map<string, { key: string | null; others: boolean }>();
   for (const e of exchange) {
-    const once = `${e.thread}\u0000${(e.externalId ?? '').split('@')[0]}`;
+    const once = `${e.thread}\u0000${baseId(e.externalId)}`;
     if (seen.has(once)) continue; // the same message on a sibling record
     seen.add(once);
     const before = lastOf.get(e.thread);
-    if (before?.others && before.key !== e.key && e.key)
-      responders.add(`${e.thread}\u0000${e.key}`);
-    lastOf.set(e.thread, {
-      key: e.key,
-      others: (e.input as { addressed?: unknown } | null)?.addressed === 'others',
-    });
+    if (before?.others && before.key !== e.actorKey && e.actorKey)
+      responders.add(`${e.thread}\u0000${e.actorKey}`);
+    lastOf.set(e.thread, { key: e.actorKey, others: isOthers(e) });
   }
-  const persons = rows.filter(
-    (r) =>
-      inputOf(r).bot !== true &&
-      !isMachineNotice(inputOf(r).text) &&
-      inputOf(r).addressed !== 'others' &&
-      !(r.actorKey && bots.has(r.actorKey)) &&
-      !(r.actorKey && responders.has(`${r.thread}\u0000${r.actorKey}`)),
-  );
+  // the project's own team (a linked account holding a seat on it) reports and coordinates; it asks no member question
+  const team = new Set<string>();
+  const first = records[0];
+  if (first) {
+    const { namespace } = await roomAuth(first);
+    const keyed = new Map<string, RoomRow>();
+    for (const r of rows)
+      if (r.actorKey && !keyed.has(r.actorKey))
+        keyed.set(r.actorKey, records.find((x) => x.id === r.roomId) ?? first);
+    for (const [key, rec] of keyed) {
+      const who = await resolveSpeaker(
+        { source: 'rocketchat', namespace, externalId: key },
+        rec.projectId,
+      );
+      if (who.linked && (await isProjectMember(rec.projectId, who.userId))) team.add(key);
+    }
+  }
+  // what an agent or master posted in these threads, for the acknowledgement rule
+  const posted = await db
+    .select({ thread: supportActions.thread, at: supportActions.createdAt })
+    .from(supportActions)
+    .where(
+      and(
+        inArray(supportActions.roomId, roomIds),
+        inArray(supportActions.thread, [...new Set(rows.map((r) => r.thread))]),
+        or(
+          eq(supportActions.kind, 'reply'),
+          and(eq(supportActions.kind, 'routed'), eq(supportActions.tool, MASTER_POST)),
+        ),
+      ),
+    );
+  const persons = rows.filter((r) => {
+    const i = inputOf(r);
+    if (i.bot === true || isMachineNotice(i.text)) return false;
+    if (i.context === true) return false; // kept as the thread's context, handed to no turn
+    if (isOthers(r)) return false;
+    if (mentionsOnly.get(r.roomId) && i.addressed === undefined) return false;
+    if (r.actorKey && (bots.has(r.actorKey) || team.has(r.actorKey))) return false;
+    if (r.actorKey && responders.has(`${r.thread}\u0000${r.actorKey}`)) return false;
+    if (
+      isAcknowledgement(i.text) &&
+      posted.some((p) => p.thread === r.thread && p.at < r.createdAt)
+    )
+      return false;
+    return true;
+  });
   if (persons.length === 0) return new Set();
   const later = await db
     .select({
@@ -131,7 +229,6 @@ export async function personsOpenQuestions(rid: string, rows: HeardRow[]): Promi
         ne(supportActions.actorKind, 'core'),
       ),
     );
-  const baseId = (id: string | null) => (id ?? '').split('@')[0];
   return new Set(
     persons
       .filter(
