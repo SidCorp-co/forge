@@ -1,0 +1,1 @@
+**A converted room's backlog carries only a person's open question.** Bot, answered, old and addressed-away messages are owed to no master; the first sweep's such rows are taken back; an owed line names the newest ten and counts the rest.

@@ -146,7 +146,12 @@ describe('a message of a room three projects share', () => {
       projectId: A,
     });
     expect(carried.length).toBeGreaterThanOrEqual(all.length);
-    for (const id of all) expect(await voicedOf(id), id).toEqual(live.get(id));
+    // the backlog marks the block it writes (`backlog`), which a live row never carries
+    for (const id of all) {
+      const { backlog, ...block } = ((await voicedOf(id)) ?? {}) as { backlog?: boolean };
+      expect(backlog, id).toBe(true);
+      expect(block, id).toEqual(live.get(id));
+    }
   });
 });
 
