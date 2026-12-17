@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1062] - 2026-12-17
+
+Agents report deploy and repository-read refusals as observed, then retry once access returns
+
+### Fixed
+
+- **An agent reports a refused deploy or repository read as observed, not diagnosed.** The master guide says: name the refusal, call ancestry unknown, case the access seat first, retry once restored (ISS-1873).
+
 ## [0.4.0-dev.1061] - 2026-12-17
 
 Change-request refusals name who grants access; watches check fix history first
