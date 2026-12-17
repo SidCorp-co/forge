@@ -1,4 +1,5 @@
 export {
+	ENV_SECRET_ASSIGNMENT_PATTERN,
 	escapeRegExp,
 	FILTERED,
 } from "./secret-patterns.js";

@@ -1,3 +1,8 @@
+// BC-8 honest limit: no rule set can prove an arbitrary free-form command holds no secret. The
+// tables in credential-rules.ts cover the clients and names they list; uncovered: a client missing
+// from the table, a password fed by here-doc or pipe, one built by shell expansion or $(...), a
+// literal under a name no table lists (DB_SALT), and a password in free text. A judge finding the
+// next shape adds a table row and a line here, never a regex.
 import { SERVER_APPROVAL_ACTIONS, serverActionsOf } from '@forge/contracts/servers';
 import { describe, expect, it } from 'vitest';
 import { deployVersionRefusal, otherProjectRefusal, undeclaredRefusal } from './rules.js';
@@ -143,6 +148,82 @@ describe('a parameter value that is a credential is refused whatever its name (B
       { command: ['cp', '-p', 'a', 'b'] },
       { command: ['ssh', '-p', '2222', 'host'] },
       { image: 'mysql:8', command: ['tar', '-pxf', 'a.tar'] },
+    ];
+    for (const params of ok) {
+      expect(secretValueIn(params, '/params'), JSON.stringify(params)).toBeNull();
+    }
+  });
+
+  it('judges clients by a table over the whole order: each plant is refused, each must-pass passes (ISS-1847 c8 slice 16)', async () => {
+    const { secretValueIn } = await import('./rules.js');
+    const bad: Record<string, unknown>[] = [
+      { env: { MYSQL_OPTS: '-uroot -pSecret123' } },
+      { command: ['redis-cli', '-h', 'redis', '-a', 'Secret123', 'ping'] },
+      { command: 'redis-cli -h redis -a Secret123 ping' },
+      { command: ['mongosh', '-u', 'root', '-p', 'Secret123', 'admin'] },
+      { command: 'mongosh -u root -p Secret123 admin' },
+      { command: ['docker', 'login', '-u', 'ci', '-p', 'Secret123', 'registry'] },
+      { command: 'sshpass -p Secret123 ssh host' },
+      { command: ['sshpass', '-pSecret123', 'ssh', 'host'] },
+      { command: ['curl', '-u', 'admin:Secret123', 'https://x.internal/api'] },
+      { command: 'curl -u admin:Secret123 https://x.internal/api' },
+      { command: 'sudo -u app curl --user admin:Secret123 https://x.internal' },
+      { command: 'sqlplus scott/Secret123@orcl' },
+      { command: ['sqlplus', '-S', 'scott/Secret123@orcl'] },
+      { env: { DB_PASS: 'Secret123' } },
+      { env: { PASS: 'Secret123' } },
+      { env: { dbPass: 'Secret123' } },
+      { env: { MYSQL_PWD: 'Secret123' } },
+      { command: 'DB_PASS=Secret123 run' },
+      { command: 'psql postgres://app:Secret123@db/app' },
+      { command: 'scp app:Secret123@host:/f .' },
+      { command: 'sh -c "mysql -uroot -pSecret123 db"' },
+      { command: ['sh', '-c', 'mysql -uroot -pSecret123 db'] },
+      { command: 'docker exec -it db mysql -uroot -pSecret123' },
+      { command: 'kubectl exec pod -- mysql -uroot -pSecret123' },
+      { command: 'docker run --rm mysql:8 mysql -uroot -pSecret123' },
+      { command: 'cd /srv && /usr/bin/mysql -uroot -pSecret123' },
+      { command: 'openssl enc -d -in f -passin pass:Secret123' },
+      { command: ['mysql'], env: { A: '-uroot -pSecret123' } },
+    ];
+    for (const params of bad) {
+      expect(secretValueIn(params, '/params'), JSON.stringify(params)).not.toBeNull();
+    }
+    const ok: Record<string, unknown>[] = [
+      { command: 'cp -pr /var/lib/mysql /backup/mysql' },
+      { command: 'sh -c "mkdir -pv /var/lib/mysql && chown mysql:mysql /var/lib/mysql"' },
+      { command: ['cp', '-pr', '/var/lib/mysql', '/backup/mysql'] },
+      { image: 'mysql:8', command: ['tar', '-pxf', 'a.tar'] },
+      { image: `registry.example/app@sha256:${'a'.repeat(64)}` },
+      { digest: `sha256:${'b'.repeat(64)}` },
+      { command: 'mysql -u root -p' },
+      { command: 'mysqldump -uroot -p hub' },
+      { command: 'psql -p 5432 app' },
+      { command: 'psql -p5432 app' },
+      { command: 'tar -pxf a.tar' },
+      { command: 'mkdir -p /srv/app' },
+      { command: 'cp -p a b' },
+      { command: 'ssh -p 2222 host' },
+      { command: 'docker run -p3306:3306 mysql:8' },
+      { command: 'docker run -p 3306:3306 mysql:8' },
+      { command: 'mysql --password-file=/run/secrets/pw db' },
+      { command: 'docker login --password-stdin registry' },
+      { command: 'docker login -u ci registry' },
+      { command: 'redis-cli -h redis -p 6379 ping' },
+      { command: 'curl -u admin https://x.internal' },
+      { command: 'curl -u admin:$API_PW https://x.internal' },
+      { command: 'curl -pf https://x.internal' },
+      { command: 'mongosh --port 27017' },
+      { command: 'sqlplus -S /nolog' },
+      { env: { DB_PASS: '$DB_PASS_REF' } },
+      { env: { PASS_FILE: '/run/secrets/pw' } },
+      { env: { PASSWORD_FILE: '/run/secrets/pw' } },
+      { env: { MYSQL_OPTS: '-uroot -p' } },
+      { env: { MYSQL_HOST: 'db.internal' } },
+      { command: 'password=$REF run' },
+      { command: 'PASSWORD_FILE=/run/secrets/pw run' },
+      { command: `docker pull app:v1@sha256:${'c'.repeat(64)}` },
+      { env: { BYPASS: '1', PASSENGER_APP: 'x' } },
     ];
     for (const params of ok) {
       expect(secretValueIn(params, '/params'), JSON.stringify(params)).toBeNull();

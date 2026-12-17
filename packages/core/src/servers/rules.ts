@@ -1,12 +1,9 @@
 // Pure guards of a project's server catalogue (ISS-1847, REQ-126): which machine a command may
 // address. Each returns a refusal naming the rule, or null. No database, no throwing.
 
-import {
-  gluedPasswordIndexIn,
-  SERVER_DEPLOY_VERSION_PATTERN,
-  secretRuleOfValue,
-} from '@forge/contracts/servers';
+import { SERVER_DEPLOY_VERSION_PATTERN, secretRuleOfValue } from '@forge/contracts/servers';
 import type { Refusal } from '../lib/refusal.js';
+import { credentialIn } from './credential-rules.js';
 
 export type ServerOwner = { name: string; projectId: string; projectSlug: string };
 
@@ -238,23 +235,7 @@ export function secretKeyIn(value: unknown, pattern: RegExp, path = ''): string 
 export function secretValueIn(value: unknown, path = ''): { where: string; rule: string } | null {
   const own = secretValueOwnIn(value, path);
   if (own) return own;
-  const leaves: { where: string; text: string }[] = [];
-  collectStrings(value, path, leaves);
-  const at = gluedPasswordIndexIn(leaves.map((l) => l.text));
-  const leaf = leaves[at];
-  return leaf ? { where: leaf.where || '/', rule: 'glued password flag' } : null;
-}
-
-function collectStrings(
-  value: unknown,
-  path: string,
-  out: { where: string; text: string }[],
-): void {
-  if (typeof value === 'string') out.push({ where: path, text: value });
-  else if (Array.isArray(value))
-    for (const [i, item] of value.entries()) collectStrings(item, `${path}/${i}`, out);
-  else if (value !== null && typeof value === 'object')
-    for (const [k, inner] of Object.entries(value)) collectStrings(inner, `${path}/${k}`, out);
+  return credentialIn(value, path);
 }
 
 function secretValueOwnIn(value: unknown, path: string): { where: string; rule: string } | null {

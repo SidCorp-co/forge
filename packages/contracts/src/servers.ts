@@ -417,9 +417,6 @@ export const SERVER_PARAM_SECRET_PATTERN =
  * mixed-case-and-digit run. Returns the rule that matched, or null. A hex digest or an image
  * reference is not a token and passes.
  */
-const MYSQL_FAMILY_WORD = /(?:^|[\s/;&|(])(?:mysql|mysqldump|mysqladmin|mariadb)(?=\s|$)/i;
-const GLUED_P_FLAG = /(?:^|\s)-p(?![\s-])\S/;
-
 export const SERVER_PARAM_SECRET_VALUE_RULES = [
 	{
 		rule: "connection string with a password",
@@ -445,11 +442,6 @@ export const SERVER_PARAM_SECRET_VALUE_RULES = [
 		rule: "short password key",
 		// a bare `pass=x`; `pass=$REF` is a reference
 		test: (v: string) => /(?:^|[\s;&|(])(?:export\s+)?pass=(?![$\s"']?\$|\s|$)\S/i.test(v),
-	},
-	{
-		rule: "glued password flag",
-		// `mysql -uroot -pSecret123 db`: the mysql family takes the password glued to -p, digits included (a port is -P); `-p` alone prompts and names none
-		test: (v: string) => MYSQL_FAMILY_WORD.test(v) && GLUED_P_FLAG.test(v),
 	},
 	{
 		rule: "secret assignment",
@@ -481,17 +473,6 @@ export const SERVER_PARAM_SECRET_VALUE_RULES = [
 			/[0-9]/.test(v),
 	},
 ] as const;
-
-/**
- * An order is judged whole: a mysql-family command word in any of its values makes a glued `-p<x>`
- * in any other value that opens with a flag (`["mysql","-uroot","-pSecret123"]`, or an env value `-uroot -pSecret123`) a password. Returns the index of the first
- * such value, or -1.
- */
-export function gluedPasswordIndexIn(values: readonly string[]): number {
-	if (!values.some((v) => MYSQL_FAMILY_WORD.test(v))) return -1;
-	// only a value that opens with a flag is an argument of some command; `tar -pxf x` is a command of its own
-	return values.findIndex((v) => /^\s*-/.test(v) && GLUED_P_FLAG.test(v));
-}
 
 export function secretRuleOfValue(value: string): string | null {
 	return SERVER_PARAM_SECRET_VALUE_RULES.find((r) => r.test(value))?.rule ?? null;
