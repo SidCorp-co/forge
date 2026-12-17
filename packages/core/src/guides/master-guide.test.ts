@@ -198,3 +198,20 @@ describe('the master guide teaches filing an announced round up front (ISS-1817)
     );
   });
 });
+
+// @direct-test-of packages/core/src/guides/master-guide.ts
+describe('a refused deploy or repository read is reported as observed, not diagnosed (ISS-1873)', () => {
+  it('teaches the refusal, the unplaced verdicts, the case first and the retry', () => {
+    for (const rule of [
+      'observed refusal of a named integration, not a diagnosis',
+      'never "the token expired" or "was revoked" until something shows it',
+      '"suspected"',
+      'unknown ancestry is not negative ancestry',
+      'Print no credential',
+      'open the case to the seat that holds it first, naming the refused access or act',
+      'retry the verification',
+    ]) {
+      expect(MASTER, rule).toContain(rule);
+    }
+  });
+});

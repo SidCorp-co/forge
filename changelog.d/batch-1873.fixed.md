@@ -1,0 +1,1 @@
+**An agent reports a refused deploy or repository read as observed, not diagnosed.** The master guide says: name the refusal, call ancestry unknown, case the access seat first, retry once restored (ISS-1873).

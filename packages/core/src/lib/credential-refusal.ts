@@ -5,7 +5,7 @@
  * rejected credential from a repository that could not be read (ISS-1757).
  */
 export function credentialRefusedText(host: string, repository: string, status: number): string {
-  return `credential refused (HTTP ${status}) by ${host} for ${repository}: the access token the tracker holds for this repository was rejected, so nothing was read; a person with access to ${repository} replaces the credential`;
+  return `credential refused (HTTP ${status}) by ${host} for ${repository}: the access token the tracker holds for this repository was rejected, so nothing was read and no ancestry is known (unknown, not negative); the seat that holds access to ${repository} replaces the credential`;
 }
 
 const CREDENTIAL_REFUSED = /credential refused \(HTTP (401|403)\) by (\S+) for (\S+?):/;

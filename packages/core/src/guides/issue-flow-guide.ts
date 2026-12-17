@@ -364,7 +364,8 @@ says what was out of reach. A token, key or connection string in the reason or e
 \`VERDICT_SECRET\` at its path, as a comment holding one is refused. Once the issue's merge is
 recorded, a commit verdict names the landing, a later commit holding it, or an earlier commit it
 descends from: any other is refused \`VERDICT_COMMIT_OFF_LANDING\` naming the landing, and one whose
-place neither Forge's landings nor the project's ancestry reader can say \`VERDICT_COMMIT_UNPLACED\`.
+place neither Forge's landings nor the project's ancestry reader can say \`VERDICT_COMMIT_UNPLACED\`. A host's 401 or 403 on that read
+is a refusal to name, not a negative ancestry; the forge-master guide says how to report it.
 A commit pass the owner's \`decision\` record on the issue accepts as proven by that test run carries
 \`acceptedOn: <its event id>\`: the release reads it accepted, never proven, and owes no live verdict.
 
