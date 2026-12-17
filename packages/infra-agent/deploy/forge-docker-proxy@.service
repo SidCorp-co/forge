@@ -1,0 +1,36 @@
+# The filtering Docker socket proxy of one project's agent (ISS-1875, REQ-132 BC-1). The instance is the
+# project's slug. The proxy is wollomatic/socket-proxy, installed once at /usr/local/bin/socket-proxy; this
+# unit gives each project its own socket and its own allowlist. README.md beside it has the install steps.
+# The proxy is the only holder of the root Docker socket on the host, and it forwards only what
+# /etc/forge-infra/<project>.proxy.env allows (generate it with bin/forge-infra-proxy-rules.mjs).
+[Unit]
+Description=Forge infra agent Docker proxy for %i: forwards only that project's exec and reads
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+User=forge-socket-proxy
+# The proxy's socket takes this group, so only the project's agent user (a member) can open it.
+Group=forge-dp-%i
+SupplementaryGroups=docker
+EnvironmentFile=/etc/forge-infra/%i.proxy.env
+RuntimeDirectory=forge-docker-proxy/%i
+RuntimeDirectoryMode=0750
+ExecStart=/usr/local/bin/socket-proxy \
+  -proxysocketendpoint=/run/forge-docker-proxy/%i/docker.sock \
+  -proxysocketendpointfilemode=0660 \
+  -socketpath=/var/run/docker.sock \
+  -allowGET=${SP_ALLOWGET} \
+  -allowHEAD=${SP_ALLOWHEAD} \
+  -allowPOST=${SP_ALLOWPOST} \
+  -watchdoginterval=30 \
+  -stoponwatchdog
+Restart=on-failure
+RestartSec=5
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+CapabilityBoundingSet=

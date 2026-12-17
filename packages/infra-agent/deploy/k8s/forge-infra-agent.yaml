@@ -1,0 +1,77 @@
+# The cluster agent of one project, running inside its cluster (ISS-1875, REQ-132 BC-3). It runs as the
+# project's existing service account (hub-catalog), whose Role is already scoped by resourceNames and is NOT
+# defined here: this file adds a ConfigMap, a Secret reference and one Deployment, so no kubeconfig
+# remains on the shared host. README.md, "The cluster agent runs in the cluster", has the steps and the
+# `kubectl auth can-i` checks to run before the host agent lets go of its kubeconfig.
+# Replace every <...>; the namespace is the one hub-catalog lives in.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: forge-infra-agent
+  namespace: <namespace>
+data:
+  config.json: |
+    {
+      "coreUrl": "https://<core host>",
+      "pollSeconds": 5,
+      "projects": [
+        {
+          "id": "<project uuid>",
+          "tokenEnv": "FORGE_INFRA_TOKEN_CATALOG",
+          "servers": {
+            "rke2-catalog": {
+              "kind": "k8s",
+              "mode": "in_cluster",
+              "environment": "prod",
+              "namespace": "<namespace>",
+              "targets": ["deployment/<workload>"]
+            }
+          }
+        }
+      ]
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: forge-infra-agent
+  namespace: <namespace>
+  labels: { app: forge-infra-agent }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: forge-infra-agent }
+  template:
+    metadata:
+      labels: { app: forge-infra-agent }
+    spec:
+      serviceAccountName: hub-catalog
+      automountServiceAccountToken: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: agent
+          image: <registry>/forge-infra-agent:<version>
+          args: ["/etc/forge-infra/config.json"]
+          env:
+            - name: FORGE_INFRA_TOKEN_CATALOG
+              valueFrom:
+                secretKeyRef: { name: forge-infra-agent-token, key: token }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 10m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - { name: config, mountPath: /etc/forge-infra, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: config
+          configMap: { name: forge-infra-agent }
+        - name: tmp
+          emptyDir: {}

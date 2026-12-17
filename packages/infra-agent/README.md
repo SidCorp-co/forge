@@ -7,33 +7,118 @@ the agent only runs what it can run as a named command and refuses the rest by n
 
 ## What the host holds, and what core holds
 
-| Held on the host | Never held by core |
+| Held on the host, per project | Never held by core |
 |---|---|
-| the config (`/etc/forge-infra/config.json`): which machines this host reaches, their targets and services | a machine's key, kubeconfig or API token |
-| the env file (`/etc/forge-infra/env`): one project token per project and each key the config names | any value the env file holds |
+| the config (`/etc/forge-infra/<project>.json`): which machines that project reaches, their targets and services | a machine's key, kubeconfig or API token |
+| the env file (`/etc/forge-infra/<project>.env`): that project's token and each key its config names | any value the env file holds |
 
 Core is told none of the config: a command names a machine and a service, and the agent finds the way
 here. A config key named token, password, secret, key or apiKey is refused when the agent starts
 (`src/config.mjs`): name the environment variable that holds it instead.
 
+## One agent per project
+
+An agent holds one project's identity and nothing else (REQ-132). On a host shared by projects each one
+has its own copy of everything below, so a leaked token or a compromised process reaches that project's
+machines only:
+
+| Per project `<p>` | Path or name |
+|---|---|
+| unix user and group | `forge-infra-<p>` (no `docker` group, no shell) |
+| config, mode 0644 | `/etc/forge-infra/<p>.json` (one project in `projects`) |
+| env file, root, mode 0600 | `/etc/forge-infra/<p>.env` (its token, `FORGE_INFRA_TOKEN_<P>`, and its keys) |
+| working directories | `/var/backups/forge-infra/<p>`, `/var/lib/forge-infra/<p>` |
+| unit | `forge-infra-agent@<p>.service` |
+| Docker proxy (below) | `forge-docker-proxy@<p>.service`, socket `/run/forge-docker-proxy/<p>/docker.sock` |
+
+A config naming two projects, and an environment that holds a second `FORGE_INFRA_TOKEN_*`, are each
+refused when the agent starts as `AGENT_ONE_PROJECT_ONLY`, naming the tokens it found
+(`src/config.mjs:parseConfig`, `assertOneIdentity`).
+
 ## Install
 
+Once per host:
+
+1. The code: copy `bin` and `src` to `/opt/forge-infra-agent`, and `deploy/forge-infra-agent@.service`
+   and `deploy/forge-docker-proxy@.service` to `/etc/systemd/system/`.
+2. The proxy (only where a config lists a docker or Coolify-shell machine), see *Docker through a
+   filtering proxy*.
+
+Then for each project `<p>` (its slug), as root:
+
 1. A user and the directories it writes:
-   `useradd --system --home /var/lib/forge-infra --shell /usr/sbin/nologin forge-infra`, then
-   `install -d -o forge-infra -m 0700 /var/backups/forge-infra /var/lib/forge-infra /var/lib/forge-infra/handoff`.
-   Put the user in the `docker` group only if the config lists a docker machine.
-2. The code: copy `bin` and `src` to `/opt/forge-infra-agent`.
-3. The config: start from `deploy/config.example.json`, to `/etc/forge-infra/config.json`, mode 0644 (it
+   `useradd --system --home /var/lib/forge-infra/<p> --shell /usr/sbin/nologin forge-infra-<p>`, then
+   `install -d -o forge-infra-<p> -m 0700 /var/backups/forge-infra/<p> /var/lib/forge-infra/<p> /var/lib/forge-infra/<p>/handoff`.
+   Never put the user in the `docker` group.
+2. The config: start from `deploy/config.example.json`, to `/etc/forge-infra/<p>.json`, mode 0644 (it
    holds no secret). Every machine lists its `targets`; a machine shared by services also lists
    `services`, below.
-4. The tokens: `deploy/env.example` to `/etc/forge-infra/env`, owner root, mode 0600. One token per
-   project in `projects[].tokenEnv`: the token of an agent account that holds `servers.command` on that
-   project, created by that project's admin. The token reaches only that project's commands, so one
-   host serving several projects holds one token each.
-5. The unit: `deploy/forge-infra-agent.service` to `/etc/systemd/system/`, then
-   `systemctl daemon-reload && systemctl enable --now forge-infra-agent`.
-6. Prove it once before trusting the unit: `forge-infra-agent /etc/forge-infra/config.json --once` as the
-   `forge-infra` user, with the env file exported, makes one pass and prints each command it ran.
+3. The token: `deploy/env.example` to `/etc/forge-infra/<p>.env`, owner root, mode 0600: the token of an
+   agent account that holds `servers.command` on that project, created by that project's admin, and the
+   keys that config names. It reaches only that project's commands.
+4. The unit: `systemctl daemon-reload && systemctl enable --now forge-infra-agent@<p>`.
+5. Prove it once before trusting the unit: `forge-infra-agent /etc/forge-infra/<p>.json --once` as
+   `forge-infra-<p>`, with that env file exported, makes one pass and prints each command it ran.
+
+Moving a host that runs one agent for several projects: write one config and one env file per project
+from the old one, start each unit, and only then stop and remove the old unit, its `forge-infra` user and
+its shared env file.
+
+## Docker through a filtering proxy
+
+A user in the `docker` group is host root: it can start a privileged container that mounts `/`. On a shared
+host the agent therefore never holds the root socket. Each project's agent talks to its own filtering proxy,
+which alone holds the socket and forwards only what this agent sends.
+
+**Bought, not built: [wollomatic/socket-proxy](https://github.com/wollomatic/socket-proxy).** A single
+static Go binary with one path regex per HTTP method, listening on a unix socket whose file mode and group
+decide who may connect. Cost to run: one small process per project (a few MB of memory, no measurable CPU
+on this traffic, no container, no database, no network port), one binary to update by hand, and its release
+notes to read when it does. The flag names in `deploy/forge-docker-proxy@.service` are those of its
+documentation at the time of writing: check `socket-proxy -h` after installing it and correct the unit if
+a flag differs.
+
+What the shipped allowlist (`src/socket-proxy.mjs`) permits, and nothing else:
+
+| Method | Path (any `/v1.NN` prefix) | Used by |
+|---|---|---|
+| GET | `/_ping`, `/version`, `/containers/json`, `/images/json` | `docker ps`, `docker images`, version negotiation |
+| GET | `/containers/<own>/json`, `/exec/<id>/json` | `docker inspect`, the exit code of an exec |
+| POST | `/containers/<own>/exec`, `/exec/<id>/start`, `/exec/<id>/resize` | `docker exec` |
+
+`<own>` is a name written out from the project's own machines: the listed container names of its docker
+machines and `docker:` host targets, and for a Coolify shell the application uuid with its timestamp. A
+container run or create, a start or kill of any container, a volume operation, a build, an image pull, and
+an exec on any container that is not one of those names (any `coolify-*` container included) match nothing
+and the proxy answers 403 (`src/socket-proxy.test.mjs`).
+
+Set it up, once per host as root and then per project `<p>`:
+
+1. Install the binary at `/usr/local/bin/socket-proxy` (release asset, checksum verified) and create its
+   user: `useradd --system --shell /usr/sbin/nologin forge-socket-proxy`, then `usermod -aG docker forge-socket-proxy`.
+   This is the only account on the host that holds the root socket, and it forwards filtered calls only.
+2. Per project: `groupadd --system forge-dp-<p>` and `usermod -aG forge-dp-<p> forge-infra-<p>`.
+3. Render the allowlist from the project's config:
+   `node /opt/forge-infra-agent/bin/forge-infra-proxy-rules.mjs /etc/forge-infra/<p>.json > /etc/forge-infra/<p>.proxy.env`
+   (`deploy/docker-proxy.env.example` is the output for `deploy/config.example.json`). Re-run it whenever the
+   config's targets change, then `systemctl restart forge-docker-proxy@<p>`.
+4. In the config add the top-level `"dockerHost": "unix:///run/forge-docker-proxy/<p>/docker.sock"`. Every
+   docker machine without its own `host` and every Coolify `shell` without its own `dockerHost` then speaks to
+   that socket (`DOCKER_HOST`); a machine that names its own endpoint keeps it. A value that is not a
+   `unix:///` path is refused when the agent starts.
+5. `systemctl enable --now forge-docker-proxy@<p> forge-infra-agent@<p>`, then prove it as `forge-infra-<p>`:
+   `DOCKER_HOST=unix:///run/forge-docker-proxy/<p>/docker.sock docker ps` lists, `docker exec <a target> true`
+   runs, and `docker run --rm alpine true` and `docker exec coolify true` are each refused (403).
+6. Remove the agent's user from the `docker` group (`gpasswd -d forge-infra-<p> docker`, and `forge-infra`
+   once its units are gone), restart its unit, and check with `id forge-infra-<p>`.
+
+What the proxy does not give: it sees paths, not request bodies, so an `exec` on an own container can still ask
+for `Privileged` or `User: root` inside that container (a container-level limit, not the host's). With the
+proxy only reads and exec reach Docker, so `restart`, `deploy`, `rollback` and `set_env` on a docker machine
+(`docker restart`, `compose up`, `docker tag`) are refused by it: on a shared host they go through Coolify or a
+tier-2 grant, and a machine that needs them keeps its own dedicated host. `container list` returns every
+container's name on the host, which the proxy cannot filter. A `host` machine in `local` mode runs `docker:`
+targets through the host's own transport, not the proxy: keep systemd units there on a shared host.
 
 ## Services on a shared machine
 
@@ -90,7 +175,7 @@ read its state before ordering the command again.
 A `k8s` machine names the `kubeconfig` file of its cluster next to its `namespace` (direct key): an
 absolute path on this host, owned by the agent's user, mode 0600. Only `kubectl` reads it; the agent
 never opens, prints or reports it, and a machine without the path is refused when the agent starts
-(the in-cluster kind is not built). The key reaches the whole namespace, so the agent refuses, by name
+(on a shared host use the in-cluster kind, below). The key reaches the whole namespace, so the agent refuses, by name
 and before any process starts (`src/k8s-guard.mjs`):
 
 - `AGENT_TARGET_NOT_ALLOWED`: a workload the machine (or the command's service) did not list.
@@ -109,6 +194,29 @@ The machine's `mode` in core (`direct_key` or `in_cluster`, declared when the ma
 the pod's service account (`KUBERNETES_SERVICE_HOST` and `_PORT`), HOME is pointed at nowhere so no ambient kubeconfig answers,
 and the machine names no `kubeconfig` or `context` (refused at start). Outside a pod every command is refused
 `AGENT_NOT_IN_CLUSTER` and nothing runs.
+
+## The cluster agent runs in the cluster
+
+On a shared host a kubeconfig is a standing credential for every project that can read the host. The cluster
+agent therefore runs as a pod, with the cluster's own service account, and the host holds no kubeconfig
+(REQ-132 BC-3). `deploy/k8s/forge-infra-agent.yaml` is a ConfigMap (the config, one `in_cluster` machine) and
+a Deployment (one replica, non-root, read-only root, no capability) under the project's existing
+`hub-catalog` service account, whose Role is already scoped by `resourceNames`; the manifest defines no
+Role. The token is a Secret `forge-infra-agent-token`. `deploy/k8s/Dockerfile` builds the image: node, a
+pinned `kubectl` and a copy of `bin` and `src`.
+
+1. Build and push the image (`--build-arg KUBECTL_VERSION=v1.xx.y`, the cluster's own minor), fill the
+   `<...>` of the manifest, create the Secret
+   (`kubectl -n <ns> create secret generic forge-infra-agent-token --from-literal=token=...`), apply it.
+2. Check what the account can do before the host agent lets go: `kubectl auth can-i --as=system:serviceaccount:<ns>:hub-catalog
+   <verb> <resource>/<name> -n <ns>` for each action the project's machines use. A pod list and a namespace
+   `get` cannot be named by `resourceNames`; the agent's guards (below) are what narrow those.
+3. Stop the host agent holding it: remove the machine's `kubeconfig` and `mode` from the host config (the machine
+   now lives in the pod's config), restart the host unit, then delete the kubeconfig file from the host
+   (`/etc/forge-infra/<p>.kubeconfig`) and from any other user's home on it. A machine left `direct_key`
+   without its file is refused when the agent starts, so a forgotten line shows at once.
+4. In-cluster, `kubectl get pods -n <ns>` as that pod works and `kubectl -n <other> get pods` is forbidden.
+
 
 ## Docker: deploy keeps the image it replaces, rollback runs it
 
@@ -131,7 +239,7 @@ A `coolify` machine is the Coolify host adapter: the agent holds the team API to
 makes only per-application calls on the application uuids in `targets`. The token reaches every team
 application, so the filter is the agent's (`src/coolify.mjs:assertDeclaredPath`): an application it did
 not declare is `AGENT_COOLIFY_APP_NOT_DECLARED`, a list or any other path `AGENT_COOLIFY_CALL_UNSCOPED`,
-both before the token is read. Adding `"shell": {}` (or `{ "dockerHost": "unix:///var/run/docker.sock" }`)
+both before the token is read. Adding `"shell": {}` (or `{ "dockerHost": "unix:///run/forge-docker-proxy/<p>/docker.sock" }`, the top-level `dockerHost` filling it by default)
 gives the machine `exec`: `docker exec` into the containers named `<application uuid>[-<digits>]`, found
 by the agent, never named by the caller (`index` picks among them). Without `shell` there is no `exec`.
 

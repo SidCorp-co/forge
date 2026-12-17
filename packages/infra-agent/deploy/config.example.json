@@ -1,6 +1,7 @@
 {
   "coreUrl": "https://forge-dev.example",
   "pollSeconds": 5,
+  "dockerHost": "unix:///run/forge-docker-proxy/catalog/docker.sock",
   "projects": [
     {
       "id": "00000000-0000-4000-8000-000000000000",

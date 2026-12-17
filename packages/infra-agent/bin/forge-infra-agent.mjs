@@ -3,7 +3,7 @@
 // Polls core for approved server commands and runs them; --once makes one pass and exits.
 
 import { createAgent } from '../src/agent.mjs';
-import { loadConfig } from '../src/config.mjs';
+import { assertOneIdentity, loadConfig } from '../src/config.mjs';
 
 const [path, flag] = process.argv.slice(2);
 if (!path || (flag && flag !== '--once')) {
@@ -12,6 +12,7 @@ if (!path || (flag && flag !== '--once')) {
 }
 
 const config = loadConfig(path);
+assertOneIdentity(config);
 const agent = createAgent(config, { log: (m) => process.stderr.write(`${new Date().toISOString()} ${m}\n`) });
 
 let stopping = false;

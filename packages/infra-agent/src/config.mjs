@@ -4,6 +4,8 @@
 // finds the way here.
 //
 //   {
+//     // one project per config and per agent; "dockerHost": "unix:///run/forge-docker-proxy/<project>.sock" is the
+//     // default docker endpoint of its docker machines and Coolify shells (the filtering proxy, never the root socket)
 //     "coreUrl": "https://forge-dev.example",
 //     "pollSeconds": 5,
 //     "projects": [{
@@ -162,17 +164,49 @@ export function parseConfig(raw) {
   if (!Array.isArray(raw.projects) || raw.projects.length === 0) fail('.projects', 'must list at least one project');
   const pollSeconds = raw.pollSeconds ?? 5;
   if (!Number.isInteger(pollSeconds) || pollSeconds < 1 || pollSeconds > 300) fail('.pollSeconds', 'must be a whole number from 1 to 300');
+  if (raw.projects.length > 1) {
+    const named = raw.projects.map((p) => (isObject(p) && typeof p.tokenEnv === 'string' ? p.tokenEnv : '?')).join(', ');
+    fail('.projects', `AGENT_ONE_PROJECT_ONLY: this agent holds one project's identity, and the config names ${raw.projects.length} (tokens ${named}); give each project its own agent, unix user, token and config`);
+  }
+  let dockerHost;
+  if (raw.dockerHost !== undefined) {
+    if (typeof raw.dockerHost !== 'string' || !/^unix:\/\/\/[^\s]+$/.test(raw.dockerHost)) {
+      fail('.dockerHost', 'must be the filtering proxy socket of this project, as unix:///absolute/path.sock');
+    }
+    dockerHost = raw.dockerHost;
+  }
   const projects = raw.projects.map((p, i) => {
     const where = `.projects[${i}]`;
     if (!isObject(p) || !/^[0-9a-f-]{36}$/i.test(p.id ?? '')) fail(`${where}.id`, 'must be the project uuid');
     if (typeof p.tokenEnv !== 'string' || !p.tokenEnv) fail(`${where}.tokenEnv`, 'must name the environment variable that holds the token');
     if (!isObject(p.servers) || Object.keys(p.servers).length === 0) fail(`${where}.servers`, 'must declare at least one machine');
     const servers = Object.fromEntries(
-      Object.entries(p.servers).map(([name, s]) => [name, serverOf(`${where}.servers.${name}`, name, s)]),
+      Object.entries(p.servers).map(([name, s]) => [name, withDockerHost(serverOf(`${where}.servers.${name}`, name, s), dockerHost)]),
     );
     return { id: p.id, tokenEnv: p.tokenEnv, servers };
   });
-  return { coreUrl: raw.coreUrl.replace(/\/$/, ''), pollSeconds, projects };
+  return { coreUrl: raw.coreUrl.replace(/\/$/, ''), pollSeconds, projects, ...(dockerHost ? { dockerHost } : {}) };
+}
+
+/** The config's one docker endpoint is the default of a docker machine and of a Coolify shell that names none. */
+function withDockerHost(server, dockerHost) {
+  if (!dockerHost) return server;
+  if (server.kind === 'docker' && !server.host) return { ...server, host: dockerHost };
+  if (server.kind === 'coolify' && server.shell && !server.shell.dockerHost) return { ...server, shell: { ...server.shell, dockerHost } };
+  return server;
+}
+
+/**
+ * One agent holds one project's identity. Beside the config, the environment it starts with may hold no
+ * other project's token: a shared env file is how one compromised process reaches every project.
+ * Token variables are named FORGE_INFRA_TOKEN_<PROJECT>; the one the config names is the only one allowed.
+ */
+export function assertOneIdentity(config, env = process.env) {
+  const own = config.projects[0].tokenEnv;
+  const others = Object.keys(env).filter((k) => /^FORGE_INFRA_TOKEN_/.test(k) && k !== own && env[k]);
+  if (others.length > 0) {
+    fail('.projects', `AGENT_ONE_PROJECT_ONLY: the environment also holds ${others.join(', ')} beside ${own}; start this agent with its own project's env file only`);
+  }
 }
 
 export function loadConfig(path) {
