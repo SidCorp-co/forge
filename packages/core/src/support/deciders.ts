@@ -88,8 +88,17 @@ export async function declarationAsk(
   who: string,
   acts: readonly ChannelDeciderAct[],
 ): Promise<string> {
+  return `${who} is not declared to decide ${actsWords(acts)} on this project. ${await declarationQuestion(projectId, who, acts)}`;
+}
+
+/** `declarationAsk` without its opening statement, for a refusal that has already said the speaker is not declared. */
+export async function declarationQuestion(
+  projectId: string,
+  who: string,
+  acts: readonly ChannelDeciderAct[],
+): Promise<string> {
   const ruling = (await rulingDecidersOf(projectId)).find((d) => d.speaker)?.ruling;
-  return `${who} is not declared to decide ${actsWords(acts)} on this project. Ask the project's owner once, as a yes or no: "Declare ${who} to decide ${actsWords(acts)} here?" On his yes, a project admin declares them by chat identity (metadata.deciders[].speaker on ${ruling ? `the ruling knowledge:${ruling}` : 'a rule knowledge entry'}, PUT /api/projects/${projectId}/knowledge/<slug>), and their word then decides it as theirs. Never ask anyone to link, invite or make an account for them: a declared decider needs none`;
+  return `Ask the project's owner once, as a yes or no: "Declare ${who} to decide ${actsWords(acts)} here?" On his yes, a project admin declares them by chat identity (metadata.deciders[].speaker on ${ruling ? `the ruling knowledge:${ruling}` : 'a rule knowledge entry'}, PUT /api/projects/${projectId}/knowledge/<slug>), and their word then decides it as theirs. Never ask anyone to link, invite or make an account for them: a declared decider needs none`;
 }
 
 /**

@@ -3628,7 +3628,7 @@ export const SAID = {
 		vars: { what: "said", date: "date" },
 	},
 	"standing.config.noProductionEnvironment": {
-		en: "Deploy binding held, no production environment: declare one so releases ship.",
+		en: "Deploy binding held, no environment of tier production (the name does not count): declare one so releases ship.",
 	},
 	"standing.stuck.via": {
 		en: "{key}: {reason}",

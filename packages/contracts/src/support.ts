@@ -2419,10 +2419,13 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_FORGE_ACT_NO_DOOR",
 	/** A production ruling naming an environment the project declares as no production-tier one (ISS-1431). */
 	"SUPPORT_RULING_NOT_PRODUCTION",
+	/** An issue.rule ruling naming a production-tier environment, which only issue.rule_production records. */
 	"SUPPORT_RULING_ENVIRONMENT_IS_PRODUCTION",
+	/** An issue.rule ruling naming an environment the project does not declare. */
 	"SUPPORT_RULING_ENVIRONMENT_UNKNOWN",
 	/** A production ruling on an issue that is closed or dropped, where no ruling holds (ISS-1431). */
 	"SUPPORT_RULING_ISSUE_CLOSED",
+	/** An issue.rule reason too long to leave room for the citation of the owner's message in the ruling. */
 	"SUPPORT_RULING_REASON_TOO_LONG",
 	/** A landed release's promotion from a room for a release that does not read landed, saying its state (ISS-1724). */
 	"SUPPORT_RELEASE_PROMOTE_NOT_LANDED",

@@ -273,6 +273,16 @@ describe('a door is taught on its card, and every page that names it renders tha
     expect(res.status).toBe(404);
     expect(await res.text()).toContain('POST /api/nowhere is no door Forge serves');
   });
+
+  it('says a served route with no card is served, and names the contract to read', async () => {
+    const res = await guideRoutes.request(
+      `/guides/doors.md?door=${encodeURIComponent('GET /api/projects/:id/automation/fires/:fireId')}`,
+    );
+    expect(res.status).toBe(404);
+    const text = await res.text();
+    expect(text).toContain('is a route Forge serves, and it carries no card');
+    expect(text).not.toContain('is no door Forge serves');
+  });
 });
 
 // ISS-1376 (FB-788, gwork L-89): a money figure in a criterion or a suite names its source, and a

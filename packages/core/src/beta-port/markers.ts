@@ -324,7 +324,7 @@ export function landingMark(
   }
   if (!dev.mergedCommitSha) {
     if (release?.commit) {
-      const fromRelease = `the commit of forge-dev release ${release.version}, which shipped it and whose own mark holds none`;
+      const fromRelease = `the commit of forge-dev release ${release.version}, which shipped it, as the dev issue's own mark holds none`;
       return {
         ok: true,
         mark: {

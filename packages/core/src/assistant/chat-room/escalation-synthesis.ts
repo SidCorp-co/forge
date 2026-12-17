@@ -109,7 +109,7 @@ const EMPTY_SYNTHESIS = {
 } as const;
 
 const correctiveSynthesis = (refusals: readonly MessageRefusal[]): string =>
-  `[SYSTEM CHECK — not from the user] Your previous answer cannot be sent as-is: ${refusals.map((r) => r.why).join('; ')}. Rewrite it now, keep only verified facts, and reply in the user's language.`;
+  `[SYSTEM CHECK — not from the user] Your previous answer cannot be sent as-is: ${refusals.map((r) => r.why).join('; ')}. Rewrite it now, keep only verified facts, and reply in the language of your previous reply.`;
 
 export async function synthesizeViaBao(
   session: SessionRow,

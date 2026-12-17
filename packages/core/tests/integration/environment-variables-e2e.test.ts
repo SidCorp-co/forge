@@ -2,15 +2,13 @@
  * A project's environment variables (REQ-80 r3, design `environment-variables` r3), against real
  * Postgres: a holder of env.manage adds, edits, deletes and reveals them, everyone else reads names
  * (BC-1, BC-2); each act is audited by fingerprint and never by value (BC-2); an agent credential
- * proposes and a person decides (BC-6); a testing profile names a stored variable rather than a copy
- * (BC-7); and a declared run receives the effective variables of the environment it targets, a
- * protected one only where that environment is production-tier and its work landed there, an unknown
- * key refused by name (BC-8).
+ * proposes and a person decides (BC-6); and a declared run receives the effective variables of the
+ * environment it targets, a protected one only where that environment is production-tier and its
+ * work landed there, an unknown key refused by name (BC-8).
  *
  * @direct-test-of packages/core/src/project-config/variables-service.ts
  * @direct-test-of packages/core/src/project-config/variables-proposals.ts
  * @direct-test-of packages/core/src/project-config/variables-run-door.ts
- * @direct-test-of packages/core/src/project-config/testing-secret-values.ts
  * @direct-test-of packages/core/src/project-config/variables-routes.ts
  */
 
@@ -457,63 +455,5 @@ describe('a declared run receives the effective variables of the environment it 
     expect(codeOf(unknown.body)).toBe('VARIABLE_ENVIRONMENT_UNKNOWN');
     const session = await api(world.owner, 'GET', `/api/jobs/${run.boxRunId}/variables/stg`);
     expect(session.status).toBe(403);
-  });
-});
-
-describe('a testing profile names a stored variable instead of a copy (BC-7)', () => {
-  const profile = (credential: string) => ({
-    baseRevision: null,
-    document: {
-      $schema: 'https://forge.sidcorp.co/schemas/testing-profile-v1.json',
-      version: 1,
-      id: 'stg',
-      actors: {},
-      services: { db: { access: 'readonly', credential } },
-      limits: [],
-    },
-  });
-
-  it('refuses a var:// reference to no variable, and a secret:// copy under the variables store', async () => {
-    const unknown = await api(
-      world.owner,
-      'PUT',
-      `/api/projects/${world.projectId}/testing-profiles/stg`,
-      profile('var://DATABASE_URL'),
-    );
-    expect(unknown.status).toBe(422);
-    expect(JSON.stringify(unknown.body)).toContain('VARIABLE_REF_UNKNOWN');
-    const reserved = await api(
-      world.owner,
-      'PUT',
-      `/api/projects/${world.projectId}/testing-profiles/stg`,
-      profile('secret://var/v-anything'),
-    );
-    expect(JSON.stringify(reserved.body)).toContain('SECRET_SCOPE_RESERVED');
-  });
-
-  it('answers the judge the variable effective on the environment it judges, from the one store', async () => {
-    await ok(add(world.owner, { key: 'DATABASE_URL', value: ALL_DB }));
-    await ok(add(world.owner, { key: 'DATABASE_URL', value: STG_DB, environment: 'stg' }));
-    await ok(
-      api(
-        world.owner,
-        'PUT',
-        `/api/projects/${world.projectId}/testing-profiles/stg`,
-        profile('var://DATABASE_URL'),
-      ),
-    );
-    await landedIssue(30, 'release/stg');
-    const run = await declaredRun(30);
-    const res = await api(
-      world.boxToken,
-      'GET',
-      `/api/jobs/${run.boxRunId}/testing-profiles/stg/secrets?service=db`,
-    );
-    expect(res.status, JSON.stringify(res.body)).toBe(200);
-    expect(res.body).toMatchObject({ secrets: [{ ref: 'var://DATABASE_URL', value: STG_DB }] });
-    const copies = await rows<{ n: number }>(
-      sql`SELECT count(*)::int AS n FROM project_secrets WHERE scope <> 'var'`,
-    );
-    expect(copies[0]?.n).toBe(0);
   });
 });

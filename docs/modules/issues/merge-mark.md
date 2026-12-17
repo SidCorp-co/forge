@@ -63,11 +63,11 @@ was read as ISS-46's alone).
 Such a commit amends in place a mark that stands asserted, at any status, closed included, with no
 reopen (`packages/core/src/issues/merge-record.ts:recordIssueMerge`, `amendsAsserted`; ISS-1445,
 sidpeak 0.32.0: its release run marked each issue at the run's shared commit, and the beta mirror
-refused the rows for an empty `merged_commit_sha`). Where an asserted mark still holds no commit, the beta port sends the commit of the dev release record that shipped the issue and says so on beta's mark; with neither it refuses `BETA_PORT_NO_MERGED_COMMIT` (`packages/core/src/beta-port/markers.ts:landingMark`; ISS-1471). It fills `merged_commit_sha` and `merged_target`,
+refused the rows for an empty `merged_commit_sha`). Such a commit fills `merged_commit_sha` and `merged_target`,
 keeps the asserted mark's `merged_at`, so neither the status nor the order against a release moves,
 and drops the paths a box read at another commit, which the paths it names replace. Both trail records
 stand, and the answer and the mark's comment say what it wrote over
-(`packages/core/src/issues/landing-evidence.ts:amendedAssertedSentence`). A design approval's stamp is
+(`packages/core/src/issues/landing-evidence.ts:amendedAssertedSentence`). Where a dev issue's asserted mark still holds no commit, the beta port sends the commit of the dev release record that shipped the issue and says so on beta's mark; with neither it refuses `BETA_PORT_NO_MERGED_COMMIT` (`packages/core/src/beta-port/markers.ts:landingMark`; ISS-1471). A design approval's stamp is
 not such a mark: code marked over it is read as above and takes its own time. An observed mark is never
 written over: a commit the repository vouches for, named over a merge observed at another commit, is
 refused `MARK_ALREADY_STANDS` (`standingObservedRefusal`), naming the clear and, on a closed issue, the

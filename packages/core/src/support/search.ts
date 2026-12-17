@@ -4,6 +4,7 @@
 // carries the source the session cites.
 
 import type { FindType } from '@forge/contracts/find';
+import { parse as parseYaml } from 'yaml';
 import { db } from '../db/client.js';
 import { findRecords } from '../knowledge/index.js';
 import { contractVersionReads } from '../lib/contract-versions.js';
@@ -41,7 +42,8 @@ async function openApiHits(projectId: string, query: string): Promise<SearchHit[
   for (const v of current) {
     let doc: { paths?: Record<string, Record<string, unknown>> };
     try {
-      doc = JSON.parse(artifacts.get(v.artifactSha256 as string) ?? '{}');
+      // an openapi version is JSON or YAML, and YAML reads JSON too
+      doc = parseYaml(artifacts.get(v.artifactSha256 as string) ?? '{}') ?? {};
     } catch {
       continue;
     }

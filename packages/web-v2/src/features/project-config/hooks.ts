@@ -61,7 +61,7 @@ export function invalidateBindingChange(qc: QueryClient, id: string | undefined)
 
 function useRead<T>(key: readonly unknown[], id: string | undefined, read: (id: string) => Promise<T>) {
 	return useQuery({
-		queryKey: key,
+		queryKey: [...key, id],
 		queryFn: () => read(id as string),
 		enabled: Boolean(id),
 		retry: false,

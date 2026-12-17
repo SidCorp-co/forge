@@ -43,7 +43,7 @@ export const INPUT_SCHEMA: Record<string, unknown> = {
       'contract_version_publish: graphql, mcp-tools, openapi, json-schema or cli; the publication type.',
     ),
     source: prop(
-      'contract_version_publish: the artifact, SDL text for graphql, the { tools } JSON for mcp-tools, the { program, commands } JSON for cli.',
+      'contract_version_publish: the artifact, SDL text for graphql, the { tools } JSON for mcp-tools, the { program, commands } JSON for cli, the JSON or YAML text for openapi.',
       {
         type: ['string', 'object'],
       },

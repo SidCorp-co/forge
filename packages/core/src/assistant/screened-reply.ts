@@ -62,7 +62,7 @@ export function declinedTail(text: string): string {
 }
 
 const correctiveMessage = (refusals: readonly MessageRefusal[]): string =>
-  `${CORRECTIVE_PREFIX} Your previous reply cannot be sent as-is: ${refusals.map((r) => r.why).join('; ')}. Rewrite it now, keep only verified facts, actually CALL the tools if work is needed, cite issue ids/links only exactly as tools returned them, and reply in the user's language.`;
+  `${CORRECTIVE_PREFIX} Your previous reply cannot be sent as-is: ${refusals.map((r) => r.why).join('; ')}. Rewrite it now, keep only verified facts, actually CALL the tools if work is needed, cite issue ids/links only exactly as tools returned them, and reply in the language of your previous reply.`;
 
 /**
  * Record, on every turn, what language the person's message and the reply read as, so how well the

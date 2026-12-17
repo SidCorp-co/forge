@@ -21,7 +21,7 @@ afterEach(() => {
 beforeEach(() => {
   // and measures every string as 0 wide, which recharts reads as "no room" and drops each tick label
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
-    () => ({ width: 24, height: 12, top: 0, left: 0, right: 24, bottom: 12, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect,
+    () => ({ width: 24, height: 12, top: 0, left: 0, right: 24, bottom: 12, x: 0, y: 0, toJSON: () => ({}) }),
   );
   // and no DOMMatrixReadOnly, which the flow canvas reads its zoom from
   vi.stubGlobal("DOMMatrixReadOnly", class { m22 = 1; });
@@ -30,7 +30,7 @@ beforeEach(() => {
     class {
       constructor(private readonly cb: ResizeObserverCallback) {}
       observe(target: Element) {
-        this.cb([{ target, contentRect: { width: 480, height: 240 } } as unknown as ResizeObserverEntry], this as never);
+        this.cb([{ target, contentRect: { width: 480, height: 240 } } as unknown as ResizeObserverEntry], this);
       }
       unobserve() {}
       disconnect() {}
@@ -182,7 +182,7 @@ describe("timeline block", () => {
     expect(m.maxText).toBe("2026-10-20");
     expect(m.undated).toEqual(["W3"]);
     show(tl);
-    const spans = screen.getAllByTestId("timeline-span") as HTMLElement[];
+    const spans = screen.getAllByTestId<HTMLElement>("timeline-span");
     expect(spans).toHaveLength(2);
     // 1 Oct to 10 Oct of a 19-day axis: starts at 0, ends at 9/19
     expect(spans[0]?.style.left).toBe("0%");
@@ -195,7 +195,7 @@ describe("timeline block", () => {
 
   it("draws the forecast from p50 to p85 and says so in the legend", () => {
     show(tl);
-    const f = screen.getByTestId("timeline-forecast") as HTMLElement;
+    const f = screen.getByTestId<HTMLElement>("timeline-forecast");
     expect(Number.parseFloat(f.style.left)).toBeCloseTo((11 / 19) * 100, 2);
     expect(Number.parseFloat(f.style.width)).toBeCloseTo((8 / 19) * 100, 2);
     expect(within(screen.getByTestId("timeline-legend")).getAllByRole("listitem").map((l) => l.textContent)).toEqual(["Planned", "Forecast, p50 to p85"]);

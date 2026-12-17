@@ -137,6 +137,7 @@ export type SupportActInput =
       issue: string;
       to: IssueStatus;
       reason?: string | undefined;
+      voidQuestions?: string | undefined;
     }
   | { action: 'build'; thread: string; branch: string; title: string; summary: string }
   | { action: 'deploy'; thread: string; target: string }

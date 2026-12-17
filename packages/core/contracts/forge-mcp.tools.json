@@ -1405,7 +1405,7 @@
                 "type": "object"
               }
             ],
-            "description": "contract_version_publish: the artifact, SDL text for graphql, the { tools } JSON for mcp-tools, the { program, commands } JSON for cli."
+            "description": "contract_version_publish: the artifact, SDL text for graphql, the { tools } JSON for mcp-tools, the { program, commands } JSON for cli, the JSON or YAML text for openapi."
           },
           "sourceRef": {
             "description": "contract_version_publish: where the artifact was read, <repository path>@<commit sha>.",
@@ -4739,6 +4739,7 @@
             "type": "string"
           },
           "voidQuestions": {
+            "description": "send it again with this where the move was refused OPEN_QUESTIONS: why the issue's open questions died with the work",
             "maxLength": 2000,
             "type": "string"
           },
@@ -5334,5 +5335,5 @@
       }
     }
   ],
-  "version": "14.0.0"
+  "version": "14.0.1"
 }

@@ -173,7 +173,13 @@ export const operationsMoveRequestSchema = z.strictObject({
 	to: z.enum(ISSUE_STATUSES),
 	reason: z.string().trim().min(1).max(REASON_PARAGRAPH_MAX).optional(),
 	/** The sentence each open question on the issue is voided with, in the same write as the move. */
-	voidQuestions: z.string().max(2000).optional(),
+	voidQuestions: z
+		.string()
+		.max(2000)
+		.optional()
+		.describe(
+			"send it again with this where the move was refused OPEN_QUESTIONS: why the issue's open questions died with the work",
+		),
 });
 export const operationsDraftRequirementRequestSchema = z.strictObject({
 	thread: threadId,

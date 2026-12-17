@@ -19,7 +19,7 @@ import type { SupportReleaseDecisionRequest } from '@forge/contracts/support-cha
 import { isRefusal } from '../lib/refusal.js';
 import { listReleases, parseReleaseVersion } from '../release-batch/index.js';
 import { memberMessage } from './channel-store.js';
-import { actsWords, declarationAsk, declarationsOf } from './deciders.js';
+import { actsWords, declarationQuestion, declarationsOf } from './deciders.js';
 import { grantsOf, isNamedOwner, supportConfigOf } from './grants.js';
 import { keepOwnerGo, ownerSetupStep } from './kept-answers.js';
 import { forgeUserOrSilence } from './ops-asker.js';
@@ -121,13 +121,13 @@ async function byDeclaration(
       return no(
         'SUPPORT_DECIDER_ACT_NOT_DECLARED',
         '/message',
-        `${who} is declared on ${project.slug} by chat identity to decide ${actsWords(acts)} [knowledge:${declared[0]?.ruling}], not ${actsWords(['release'])}${declared.some((d) => d.targets) ? ` on ${project.slug}` : ''}: a declaration lends the acts it names and no other. ${await declarationAsk(project.id, who, ['release'])}. Nothing was decided`,
+        `${who} is declared on ${project.slug} by chat identity to decide ${actsWords(acts)} [knowledge:${declared[0]?.ruling}], not ${actsWords(['release'])}${declared.some((d) => d.targets) ? ` on ${project.slug}` : ''}: a declaration lends the acts it names and no other. ${await declarationQuestion(project.id, who, ['release'])}. Nothing was decided`,
       );
     }
     return no(
       'SUPPORT_DECIDER_NOT_DECLARED',
       '/message',
-      `${who} holds no Forge account and is not declared to decide ${project.slug}'s releases, so their word decides none. ${await declarationAsk(project.id, who, ['release'])}. Nothing was decided`,
+      `${who} holds no Forge account and is not declared to decide ${project.slug}'s releases, so their word decides none. ${await declarationQuestion(project.id, who, ['release'])}. Nothing was decided`,
     );
   }
   // the declaration is the project's own: it lends the act to the speaker's word in that project's

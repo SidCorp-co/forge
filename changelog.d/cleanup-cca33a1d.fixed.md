@@ -1,0 +1,1 @@
+**Small cleanups.** A refusal names who may decide once, a served route with no card says it is served, a YAML contract shows in room search, and a screened-reply retry asks for the language of the earlier reply.

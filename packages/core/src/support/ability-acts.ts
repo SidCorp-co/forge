@@ -42,6 +42,7 @@ export async function moveIssue(
     issue: string;
     to: IssueStatus;
     reason?: string | undefined;
+    voidQuestions?: string | undefined;
   },
 ): Promise<OpsOutcome<unknown>> {
   const refused = await abilityRefusal(room, await grantOf(room), 'deliver');

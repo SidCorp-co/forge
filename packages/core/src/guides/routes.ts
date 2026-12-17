@@ -157,6 +157,13 @@ guideRoutes.get(
     if (!door) return c.body(doorsPage(catalog), 200, md);
     const found = doorNamed(catalog, door);
     if (!found) {
+      const served = catalog.servedRoute(door);
+      if (served) {
+        throw new HTTPException(404, {
+          message: `${served} is a route Forge serves, and it carries no card: read what it takes in /api/openapi.json; every door with a card: guides/doors.md`,
+          cause: { code: 'NOT_FOUND' },
+        });
+      }
       throw new HTTPException(404, {
         message: `${door} is no door Forge serves: name an MCP action (\`feedback.door\`) or a REST write as the contract lists it (\`POST /api/projects/:id/feedback\`); every door: guides/doors.md`,
         cause: { code: 'NOT_FOUND' },
