@@ -1,1 +1,0 @@
-**A master's group read no longer lists core's own threads.** Forge question threads and the missed-message replay marker join the stall, top and session-check threads left out, so members' threads fill the five places.

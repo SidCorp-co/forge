@@ -1,1 +1,0 @@
-**A message the old bot never answered is no longer lost when a room converts.** Unanswered member messages from the last three days become owed to the room's master, once, at conversion and for rooms already converted.

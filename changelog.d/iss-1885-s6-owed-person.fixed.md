@@ -1,1 +1,0 @@
-**A master's owed line holds a person's open question only.** A bot's answer to a mention, a machine notice and a message with a later post are dropped on read; the boot sweep clears their blocks, live ones too.

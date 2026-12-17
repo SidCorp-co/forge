@@ -1,1 +1,0 @@
-**A binding can hand its rooms to its project's master.** The master answers as the room's account, opens threads, and reads the thread, quotes, attached files and other groups through a context door; edits are kept per version.

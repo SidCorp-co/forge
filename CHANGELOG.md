@@ -9,6 +9,54 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1068] - 2026-12-17
+
+Masters see critical and past-cap admissible issues; steward runs close done after a retry
+
+### Added
+
+- **A project declares its production read path.** `productionRead` in the project config names an acting secret and its role; the master guide says to read it before asking anyone for access.
+
+### Changed
+
+- **A binding can hand its rooms to its project's master.** The master answers as the room's account, opens threads, and reads the thread, quotes, attached files and other groups through a context door; edits are kept per version.
+- **A converted-room reply.** The forge-master guide now teaches accounting for the whole thread, answering in the person's terms, and keeping a room post to four lines (ISS-1885).
+- **Moved and unrecorded notices read as state.** The Questions, Memory and Decisions moved notices name only where they went, and an unrecorded run input reads Not recorded.
+
+### Fixed
+
+- **A server order now refuses more fake secrets, and access requests name their service.** A rejected or Auto order opens with its true state, decider and result; a redis URL, password flag or secret assignment is refused by name.
+- **A server order refuses a password in a connection string, and an app token stays on its own apps.** A libpq password, a glued mysql -p password or a bare PASSWORD= is refused; so is another project's app.
+- **A server order refuses a mysql password given as separate arguments, and a variable ending _FILE that holds a path is allowed.** A bare pass= key and an all-digit -p password are refused too.
+- **A server order refuses a credential by a client table, not a regex per shape.** redis-cli, mongosh, docker login, sshpass, curl -u, sqlplus and *_PASS names are refused; a path naming mysql is not.
+- **A master of a voiced room answers it itself.** Its pass and the dispatch guide no longer send it to a bot, its context shows named feedback and files, and a converted room reads healthy.
+- **Small cleanups.** A refusal names who may decide once, a served route with no card says it is served, a YAML contract shows in room search, and a screened-reply retry asks for the language of the earlier reply.
+- **A master pane is replaced when its work needs the other model.** A pane placed on one model gets a fresh session for work of the other, and its brief no longer promises a same-session wake.
+- **A server order refuses the secrets a judge still got through, and passes settings about one.** Piped or here-doc passwords, `htpasswd -b` and credential headers are refused by name; `PASSWORD_MIN_LENGTH` passes. A machine page without figures names who owes them.
+- **A server order refuses a base64 key and a password written in Vietnamese, and lets settings through.** `APP_KEY=base64:…` and `mật khẩu db là …` are refused by name; `PASSWORD_HASH_ROUNDS`, `SECRET_STORE`, `SECRETS_DIR` and `secret://` references pass.
+- **The note on an approve or reject, and a root session's reason, are now screened for credentials like the order itself.** A password written there is refused by name before anything is stored (ISS-1847).
+- **A server order now refuses JSON secrets, `pw` names, more clients' password flags, and passwords in more languages.** `PWD=/app` and `PASSWORD_REQUIRE_SYMBOL` are no longer read as secrets.
+- **A machine role and an infra agent's reported result no longer store a credential.** They pass the order's secret screen, and a login pair or client flag inside free text is refused too (ISS-1847).
+- **A server agent's report and a recorded session no longer keep a secret.** A reported before or after is screened by value like an order, a session line when ordered; session text masked; a release tag is no password.
+- **A voiced room is told no case answer.** A master's say in a case no longer writes a note into a room its master voices, telling an agent that no longer exists to pass the answer on.
+- **The master's context door reads the whole thread.** It counts keys the master names in its own posts, resolves a paired beta key to its dev item, and keeps stall and check threads out of a group's list.
+- **A master's ask of a room agent stays where it was put.** The room-conversion sweep runs at boot, not every tick, and no longer moves a wait the master set back to the master.
+- **A message the old bot never answered is no longer lost when a room converts.** Unanswered member messages from the last three days become owed to the room's master, once, at conversion and for rooms already converted.
+- **A room several projects share wakes only the master the thread belongs to.** The thread's project, else the one the message names, else the room's clarifier; the conversion backlog chooses the same way.
+- **A converted room's backlog carries only a person's open question.** Bot, answered, old and addressed-away messages are owed to no master; the first sweep's such rows are taken back; an owed line names the newest ten and counts the rest.
+- **The context door reads a bare issue key as the room's projects do.** A key two projects of one chat room hold, or only another holds, no longer links as the reader's own, so a master skips another project's thread.
+- **A chat room several projects bind owes a message to one master.** The thread's last master post on any binding's record decides; the other records keep it as context. An answer on any record answers it.
+- **A master's owed line holds a person's open question only.** A bot's answer to a mention, a machine notice and a message with a later post are dropped on read; the boot sweep clears their blocks, live ones too.
+- **A master's group read no longer lists core's own threads.** Forge question threads and the missed-message replay marker join the stall, top and session-check threads left out, so members' threads fill the five places.
+- **A dated hold no longer hides a critical issue, and a hold is always named.** `GET masters/owed` lists `withheld` (each issue, its gate, the decision's text and date) and `refused`; a retire over held issues names them.
+- **A master no longer reads idle while unheld issues wait.** The owed line now removes decision-held issues before its 20-issue cut, so the first 20 admissible issues are read. A held issue is named by its hold, never as unlisted.
+- **A decision-held issue is never reported as unlisted.** The owed read now takes every held issue from the hold set, uncapped, lists the first 50 by name and counts the rest in `heldMore`.
+- **A steward run whose refused write was corrected and resent no longer closes failed.** The job's closing step now says to list in refused or broken only a write that never landed, matching the done door's card.
+
+### Removed
+
+- **Work orders are gone.** A room agent's `work_order` act and the three master doors that claimed, checkpointed and settled one are removed, with their wake, owed line and table; a master answers in its own rooms.
+
 ## [0.4.0-dev.1067] - 2026-12-17
 
 Shared verdict flags in multi-criterion forge record calls; server order credential refusals

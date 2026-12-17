@@ -1,1 +1,0 @@
-**Work orders are gone.** A room agent's `work_order` act and the three master doors that claimed, checkpointed and settled one are removed, with their wake, owed line and table; a master answers in its own rooms.

@@ -1,1 +1,0 @@
-**A chat room several projects bind owes a message to one master.** The thread's last master post on any binding's record decides; the other records keep it as context. An answer on any record answers it.
