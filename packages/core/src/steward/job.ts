@@ -52,7 +52,7 @@ export const jobDoneStep = (run: RunRow) =>
   [
     `Your last act, whatever happened: \`POST /api/projects/${run.projectId}/steward-runs/${run.id}/done\` with \`{"refused": []}\`.`,
     'Audit your run in the same call where you can: `failed` names each line of the steward rubric or card red flag you tripped (`{ line | redFlag, why }`), `missed` each capability you should have reached for (`{ door, why }`); its card says how.',
-    'Name in `refused` each write a door refused (a 4xx), as `METHOD path: CODE detail`, and in `broken` each a door could not answer (a 5xx); leave both empty where every write landed.',
+    'Any entry in `refused` or `broken` closes the run failed, and your token ends with this call, so list only a write that never landed: name in `refused` one a door refused (a 4xx) that no corrected resend landed, as `METHOD path: CODE detail`, and in `broken` one a door could not answer (a 5xx) that never landed. A write you corrected and resent, or a probe you expected to be refused, is not refused; leave both empty where every write landed.',
     'This is what ends the job. Without it the box reads a finished agent as a failed job a quarter hour later, and the run fails with it.',
   ].join('\n');
 
