@@ -153,7 +153,10 @@ export const isCheckThread = (thread: string) => thread.startsWith(CHECK_THREAD_
 export const RELEASE_THREAD_PREFIX = 'release:';
 
 /** The thread a parked Forge question is handed to a channel agent under (ISS-873): no member's. */
-const QUESTION_THREAD_PREFIX = 'question-';
+export const QUESTION_THREAD_PREFIX = 'question-';
+
+/** The thread a room's one replay of missed messages is recorded under: core's, no member's. */
+export const REPLAY_THREAD = 'replay_missed';
 export const questionThreadOf = (questionId: string, round: number) =>
   `${QUESTION_THREAD_PREFIX}${questionId}-${round}`;
 export const isQuestionThread = (thread: string) => thread.startsWith(QUESTION_THREAD_PREFIX);

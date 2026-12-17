@@ -199,13 +199,22 @@ describe('what the master reads before it answers', () => {
     await rows(sql`
       INSERT INTO support_actions (room_id, project_id, kind, tool, thread, input, actor_kind, created_at)
       SELECT ${room?.id}::uuid, ${w.projectId}::uuid, 'routed', 'stall_wake', t, '{}'::jsonb, 'core', now() + interval '1 hour'
-        FROM unnest(ARRAY['stall-aaa', 'stall-bbb', 'check-room-session', 'top']) AS t`);
-    const skip = { exact: ['top', 'check-room-session'], prefix: ['stall-'] };
+        FROM unnest(ARRAY['stall-aaa', 'stall-bbb', 'check-room-session', 'top', 'replay_missed', 'question-6ae8-1', 'question-6a59-1']) AS t`);
+    // the very list the master's context door skips (round 3: question threads and the replay marker crowded it)
+    const { SYNTHETIC_THREADS: skip } = await import('../../src/support/master-context.js');
     const kept = (await recentThreadsNamed(String(room?.id), 100, undefined, skip)).map(
       (t) => t.thread,
     );
     expect(kept.length).toBeGreaterThan(0);
-    for (const t of ['stall-aaa', 'stall-bbb', 'check-room-session', 'top'])
+    for (const t of [
+      'stall-aaa',
+      'stall-bbb',
+      'check-room-session',
+      'top',
+      'replay_missed',
+      'question-6ae8-1',
+      'question-6a59-1',
+    ])
       expect(kept).not.toContain(t);
     const all = (await recentThreadsNamed(String(room?.id), 100)).map((t) => t.thread);
     expect(all).toContain('stall-aaa');

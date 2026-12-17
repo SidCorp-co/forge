@@ -48,6 +48,7 @@ import { scrubUnlessVoiced } from './master-voice.js';
 import type { Outcome } from './outcome.js';
 import { recentThreadsNamed } from './room-reads.js';
 import { ROOM_SESSION_THREAD } from './room-session-watch.js';
+import { QUESTION_THREAD_PREFIX, REPLAY_THREAD } from './rules.js';
 import { STALL_THREAD_PREFIX } from './stall-wake.js';
 import { type RoomRow, roomsOnRid } from './store.js';
 import { projectThreadOfRoom, TOP_LEVEL } from './thread.js';
@@ -60,10 +61,10 @@ const LINE_CLIP = 400;
 /** How many lines a search over the groups returns. */
 const MATCHES_MAX = 12;
 
-/** The threads core writes under itself, not people's: the top level, the session check and a stall wake. */
-const SYNTHETIC_THREADS = {
-  exact: [TOP_LEVEL, ROOM_SESSION_THREAD],
-  prefix: [STALL_THREAD_PREFIX],
+/** The threads core writes under itself, not people's: the top level, the session check, the missed-message replay, a stall wake and a Forge question handed to the room. */
+export const SYNTHETIC_THREADS = {
+  exact: [TOP_LEVEL, ROOM_SESSION_THREAD, REPLAY_THREAD],
+  prefix: [STALL_THREAD_PREFIX, QUESTION_THREAD_PREFIX],
 } as const;
 
 type Actor = { userId: string; projectId: string };

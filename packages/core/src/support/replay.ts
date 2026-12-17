@@ -27,7 +27,7 @@ import {
   recordedMessageIdsOn,
 } from './replay-store.js';
 import { roomIsBound } from './rooms.js';
-import { threadOf } from './rules.js';
+import { REPLAY_THREAD, threadOf } from './rules.js';
 import { insertAction, type RoomRow, roomsHoldingSessions } from './store.js';
 import { roomAuth, threadConversationOf } from './thread.js';
 
@@ -42,7 +42,7 @@ export const REPLAY_WINDOW_MS = 24 * 60 * 60_000;
 export const REPLAY_COUNT = 100;
 
 /** The marker a room's one replay leaves, so it is never read twice. */
-const REPLAY_TOOL = 'replay_missed';
+const REPLAY_TOOL = REPLAY_THREAD;
 
 /**
  * Hand a placed room the messages people wrote in its group since Forge last recorded one there,
