@@ -104,6 +104,11 @@
     "on": "2026-11-17",
     "by": "ISS-1251"
   },
+  "PATCH /api/projects/:id/servers/:server": {
+    "hash": "f089da559fbe19bb",
+    "on": "2026-12-17",
+    "by": "ISS-1868"
+  },
   "PATCH /api/projects/:id/support/master-posts/:messageId": {
     "hash": "17613cb7c310ef30",
     "on": "2026-11-17",

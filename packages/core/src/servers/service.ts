@@ -18,8 +18,8 @@ import { listProjectHeads } from '../projects/index.js';
 import { recordSetChange } from './approvers.js';
 import { serverNamed, serversOfProject } from './read.js';
 import {
-  emptyUpdateRefusal,
   approverRefusal,
+  emptyUpdateRefusal,
   holderRefusal,
   modeFault,
   nameTakenRefusal,
@@ -134,9 +134,7 @@ export async function changeServer(
   const fault = await holderFault(request.holderId, projectId);
   if (fault) return { ok: false, refusals: [fault] };
   const approvers =
-    request.approverIds === undefined
-      ? null
-      : await approversFault(request.approverIds, projectId);
+    request.approverIds === undefined ? null : await approversFault(request.approverIds, projectId);
   if (approvers && 'refusal' in approvers) return { ok: false, refusals: [approvers.refusal] };
   const set: Partial<typeof servers.$inferInsert> = { updatedAt: new Date() };
   if (approvers) set.approverIds = approvers.ids;
@@ -147,11 +145,7 @@ export async function changeServer(
   if (request.holderId !== undefined) set.holderId = request.holderId;
   await db.update(servers).set(set).where(eq(servers.id, found.server.id));
   const was = (found.server.approvers ?? []).map((a) => a.id);
-  if (
-    approvers &&
-    by &&
-    [...was].sort().join() !== [...approvers.ids].sort().join()
-  ) {
+  if (approvers && by && [...was].sort().join() !== [...approvers.ids].sort().join()) {
     await recordSetChange(found.server, by, was, approvers.ids);
   }
   const server = await serverNamed(name);

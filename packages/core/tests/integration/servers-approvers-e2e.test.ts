@@ -88,20 +88,41 @@ describe('a prod command on a machine with a set is decided only by a member of 
   });
 
   it('lets a named holder decide, and a machine with no set keeps the project-wide permission', async () => {
-    const named = await api(roto, 'POST', `${servers()}/commands/${await waiting(name('host04'))}/approve`, {});
+    const named = await api(
+      roto,
+      'POST',
+      `${servers()}/commands/${await waiting(name('host04'))}/approve`,
+      {},
+    );
     expect(named.status, JSON.stringify(named.body)).toBe(200);
-    const plain = await api(roto, 'POST', `${servers()}/commands/${await waiting(name('plain'))}/approve`, {});
+    const plain = await api(
+      roto,
+      'POST',
+      `${servers()}/commands/${await waiting(name('plain'))}/approve`,
+      {},
+    );
     expect(plain.status, JSON.stringify(plain.body)).toBe(200);
   });
 
   it('refuses an Auto grant by one outside the set, for the machine and for the whole cell', async () => {
-    const body = { environment: 'prod', action: 'restart', granteeId: memberId, expiresAt: new Date(Date.now() + 86_400_000).toISOString() };
-    const one = await api(roto, 'POST', `${servers()}/auto-grants`, { ...body, server: name('rke2') });
+    const body = {
+      environment: 'prod',
+      action: 'restart',
+      granteeId: memberId,
+      expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+    };
+    const one = await api(roto, 'POST', `${servers()}/auto-grants`, {
+      ...body,
+      server: name('rke2'),
+    });
     expect(one.status).toBe(403);
     expect(JSON.stringify(one.body)).toContain('SERVER_APPROVER_NOT_IN_SET');
     const wide = await api(roto, 'POST', `${servers()}/auto-grants`, body);
     expect(JSON.stringify(wide.body)).toContain('SERVER_APPROVER_NOT_IN_SET');
-    const named = await api(roto, 'POST', `${servers()}/auto-grants`, { ...body, server: name('host04') });
+    const named = await api(roto, 'POST', `${servers()}/auto-grants`, {
+      ...body,
+      server: name('host04'),
+    });
     expect(named.status, JSON.stringify(named.body)).toBe(201);
   });
 
@@ -131,7 +152,9 @@ describe('the set is written through the machine door by a project admin only', 
 
     const set = await api(roto, 'PATCH', at, { approverIds: [ownerId, ownerId] });
     expect(set.status, JSON.stringify(set.body)).toBe(200);
-    expect((set.body.server as { approvers: { id: string }[] }).approvers.map((a) => a.id)).toEqual([ownerId]);
+    expect((set.body.server as { approvers: { id: string }[] }).approvers.map((a) => a.id)).toEqual(
+      [ownerId],
+    );
     const cleared = await api(roto, 'PATCH', at, { approverIds: [] });
     expect((cleared.body.server as { approvers: unknown[] }).approvers).toEqual([]);
 
@@ -144,6 +167,6 @@ describe('the set is written through the machine door by a project admin only', 
   it('a set of 21 is refused as a contract break', async () => {
     const ids = Array.from({ length: 21 }, () => randomUUID());
     const res = await api(roto, 'PATCH', `${servers()}/${name('plain')}`, { approverIds: ids });
-    expect(res.status).toBe(422);
+    expect(res.status).toBe(400);
   });
 });

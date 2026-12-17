@@ -20,6 +20,7 @@ import { users } from '../db/schema-auth.js';
 import { serverAutoGrants, serverCommands, servers } from '../db/schema-servers.js';
 import { env } from '../lib/env.js';
 import type { Refusal } from '../lib/refusal.js';
+import { approverFault } from './approvers.js';
 import {
   claimCutoff,
   commandUnknownRefusal,
@@ -36,7 +37,6 @@ import {
   signatureMismatchRefusal,
   unsupportedActionRefusal,
 } from './rules.js';
-import { approverFault } from './approvers.js';
 import { resolveServer, type ServerOutcome } from './service.js';
 import { type SignedCommand, signatureMatches, signCommand } from './signature.js';
 
@@ -234,8 +234,7 @@ export async function orderCommand(
       ? await activeGrantFor(projectId, server.environment, request.action, actor.id, now)
       : null;
   // an Auto grant minted before the machine named its set counts only if its grantor is in that set
-  const kept =
-    grant && !(await approverFault([server.id], grant.grantedBy ?? null)) ? grant : null;
+  const kept = grant && !(await approverFault([server.id], grant.grantedBy ?? null)) ? grant : null;
   const route = routeOf(entry, kept !== null);
   const [row] = await db
     .insert(serverCommands)

@@ -1,1 +1,1 @@
-**A machine can name who alone decides its approvals.** A prod write or credential grant on a machine with an approver set is decided only by a holder of `servers.approve` in that set; a machine with none keeps the project-wide permission (ISS-1868).
+**A machine can name who alone decides its approvals.** A prod write or credential grant there is decided only by a named `servers.approve` holder; a machine with no set keeps the project-wide permission (ISS-1868).
