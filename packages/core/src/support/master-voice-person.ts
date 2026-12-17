@@ -22,7 +22,16 @@ export interface HeardRow {
 }
 
 const inputOf = (r: HeardRow) =>
-  (r.input ?? {}) as { bot?: unknown; addressed?: unknown; editOf?: unknown };
+  (r.input ?? {}) as { bot?: unknown; addressed?: unknown; editOf?: unknown; text?: unknown };
+
+/**
+ * A status line a machine posts (`✅ Machine "x" has room again; ...`): a status mark, then the word
+ * Machine and a quoted name. A person-shaped chat account may post it, so the account says nothing;
+ * the line's own shape does.
+ */
+export const MACHINE_NOTICE = /^\s*\p{Extended_Pictographic}\uFE0F?\s*Machine\s+["“]/u;
+export const isMachineNotice = (text: unknown) =>
+  typeof text === 'string' && MACHINE_NOTICE.test(text);
 
 /** The ids among `rows` (all of chat room `rid`) that are a person's message with nothing posted after it. */
 export async function personsOpenQuestions(rid: string, rows: HeardRow[]): Promise<Set<string>> {
@@ -45,11 +54,50 @@ export async function personsOpenQuestions(rid: string, rows: HeardRow[]): Promi
       ),
     );
   const bots = new Set([...outside, ...flagged].flatMap((b) => (b.key ? [b.key] : [])));
+  // who answers others in a thread: an account whose message directly follows a message another
+  // account addressed to someone besides the bot (`addressed: 'others'`: a mention of that someone) is
+  // that someone answering, so its posts in the thread are an exchange among others, no master's wait
+  const exchange = await db
+    .select({
+      thread: supportActions.thread,
+      key: supportActions.actorKey,
+      externalId: supportActions.externalId,
+      input: supportActions.input,
+      at: supportActions.createdAt,
+    })
+    .from(supportActions)
+    .where(
+      and(
+        inArray(supportActions.roomId, roomIds),
+        inArray(supportActions.thread, [...new Set(rows.map((r) => r.thread))]),
+        eq(supportActions.kind, 'message_in'),
+        eq(supportActions.actorKind, 'member'),
+        sql`${supportActions.input}->>'editOf' IS NULL`,
+      ),
+    )
+    .orderBy(supportActions.createdAt);
+  const responders = new Set<string>();
+  const seen = new Set<string>();
+  const lastOf = new Map<string, { key: string | null; others: boolean }>();
+  for (const e of exchange) {
+    const once = `${e.thread}\u0000${(e.externalId ?? '').split('@')[0]}`;
+    if (seen.has(once)) continue; // the same message on a sibling record
+    seen.add(once);
+    const before = lastOf.get(e.thread);
+    if (before?.others && before.key !== e.key && e.key)
+      responders.add(`${e.thread}\u0000${e.key}`);
+    lastOf.set(e.thread, {
+      key: e.key,
+      others: (e.input as { addressed?: unknown } | null)?.addressed === 'others',
+    });
+  }
   const persons = rows.filter(
     (r) =>
       inputOf(r).bot !== true &&
+      !isMachineNotice(inputOf(r).text) &&
       inputOf(r).addressed !== 'others' &&
-      !(r.actorKey && bots.has(r.actorKey)),
+      !(r.actorKey && bots.has(r.actorKey)) &&
+      !(r.actorKey && responders.has(`${r.thread}\u0000${r.actorKey}`)),
   );
   if (persons.length === 0) return new Set();
   const later = await db

@@ -121,7 +121,7 @@ describe('the conversion backlog carries a person open question only', () => {
     expect(await owedTexts()).toEqual(['OPEN person asks', 'SECOND of two']);
   });
 
-  it('takes back a first-sweep block that fails the test, keeps a live row and a person open one', async () => {
+  it('takes back a block that fails the test, whoever wrote it, and keeps a person open one', async () => {
     await db.execute(sql`DELETE FROM support_actions WHERE room_id = ${roomId}::uuid`);
     const block = { projects: [w.projectId] };
     const late = (min: number) => ago(min * MIN - 60_000); // delivered a minute after it was recorded
@@ -165,12 +165,53 @@ describe('the conversion backlog carries a person open question only', () => {
     });
     await seed({ thread: 'rMarkAns', text: 'answer', kind: 'master_post', at: ago(70 * MIN) });
 
-    expect(await retractBacklogBlocks()).toBe(3);
+    expect(await retractBacklogBlocks()).toBe(4);
     expect(await voicedOf(botOld)).toBeNull();
     expect(await voicedOf(answeredOld)).toBeNull();
     expect(await voicedOf(markedAnswered)).toBeNull();
-    expect(await voicedOf(liveBot)).toEqual(block);
+    // a live row of the same kind (a bot's) goes with them: no master waits on it
+    expect(await voicedOf(liveBot)).toBeNull();
     expect(await voicedOf(markedOpen)).toEqual({ ...block, backlog: true });
+    expect(await retractBacklogBlocks()).toBe(0);
+  });
+
+  it('reads rows as the live path wrote them: a bot answering a mention, machine notices from a member-shaped account, an answered thread', async () => {
+    await db.execute(sql`DELETE FROM support_actions WHERE room_id = ${roomId}::uuid`);
+    const block = { projects: [w.projectId] };
+    // live rows: voiced as they were recorded, delivered the moment they were recorded, no basis
+    const live = (o: Parameters<typeof seed>[0]) => {
+      const at = o.at ?? ago(60 * MIN);
+      return seed({ ...o, at, output: { voiced: block }, deliveredAt: at });
+    };
+    // a person asks a bot by mention, the bot answers twice (no bot flag anywhere)
+    await live({
+      thread: 'W',
+      text: 'ASK @jarvis hộ em',
+      key: 'u-anh',
+      input: { addressed: 'others' },
+      at: ago(120 * MIN),
+    });
+    await live({ thread: 'W', text: 'JARVIS ack', key: 'u-jarvis', at: ago(110 * MIN) });
+    await live({ thread: 'W', text: 'JARVIS final', key: 'u-jarvis', at: ago(100 * MIN) });
+    // machine notices from an account that looks like a member
+    for (const [i, min] of [90, 80, 70].entries())
+      await live({
+        thread: 'B',
+        text: `✅ Machine "m${i}" has room again; these schedules run again:`,
+        key: 'u-amanda',
+        at: ago(min * MIN),
+      });
+    // a member posting twice: the first has a later post, the second stands
+    await live({ thread: 'L', text: 'LEVY first', key: 'u-levy', at: ago(60 * MIN) });
+    await live({ thread: 'L', text: 'LEVY second', key: 'u-levy', at: ago(50 * MIN) });
+    await live({ thread: 'P', text: 'PERSON open', key: 'u-thanh', at: ago(40 * MIN) });
+
+    const want = ['LEVY second', 'PERSON open'];
+    // the owed read holds whatever the rows carry
+    expect(await owedTexts()).toEqual(want);
+    // and the boot sweep takes the failing blocks back, the live ones of the same kind too
+    expect(await retractBacklogBlocks()).toBe(7);
+    expect(await owedTexts()).toEqual(want);
     expect(await retractBacklogBlocks()).toBe(0);
   });
 });

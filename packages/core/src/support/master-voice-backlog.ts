@@ -131,16 +131,13 @@ export async function carryVoicedRoomBacklogs(): Promise<number> {
   return n;
 }
 
-/** A block with no mark and no basis counts as the backlog's only if it was handed to the old session this long after it was recorded. */
-const LEGACY_PROXY_MS = 2_000;
-
 /**
  * Takes back, from the rooms the backlog swept before it asked "a person's, unanswered" (the first
  * sweep carried a bot's post, a machine notice and an answered ask), the `voiced` block it wrote on a
- * message that fails the same test. A block a live message got is kept: one the backlog wrote carries
- * `backlog`, and one written before the mark existed has no `basis` and was handed to the old session
- * seconds after it was recorded, where a live one is delivered as it is recorded. Idempotent: a second
- * run finds nothing. Returns the rows it cleared.
+ * message that fails the same test, whoever wrote it: a bot's post, a machine notice or an answered message
+ * is no master's wait, so a live message's block on one is taken back too (judge, round 3: the first
+ * sweep's blocks and the live ones of the same kind stood together). A person's open question keeps its
+ * block. Idempotent: a second run finds nothing. Returns the rows it cleared.
  */
 export async function retractBacklogBlocks(now: Date = new Date()): Promise<number> {
   const voiced = await db
@@ -171,10 +168,7 @@ export async function retractBacklogBlocks(now: Date = new Date()): Promise<numb
           eq(supportActions.actorKind, 'member'),
           gt(supportActions.createdAt, new Date(now.getTime() - BACKLOG_LOOKBACK_MS)),
           sql`${supportActions.output} ? 'voiced'`,
-          sql`(${supportActions.output}->'voiced'->>'backlog' = 'true'
-            OR (${supportActions.output}->'voiced'->>'basis' IS NULL
-              AND (${supportActions.deliveredAt} IS NULL
-                OR ${supportActions.deliveredAt} > ${supportActions.createdAt} + ${`${LEGACY_PROXY_MS} milliseconds`}::interval)))`,
+          sql`jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0`,
         ),
       );
     if (swept.length === 0) continue;

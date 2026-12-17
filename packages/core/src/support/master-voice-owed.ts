@@ -8,6 +8,7 @@
 import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
+import { personsOpenQuestions } from './master-voice-person.js';
 import type { VoicedBasis } from './master-voice-reach.js';
 import { answersThread } from './thread-answer.js';
 
@@ -43,6 +44,7 @@ export async function roomMessagesOwed(
       rid: supportRooms.rid,
       thread: supportActions.thread,
       externalId: supportActions.externalId,
+      actorKey: supportActions.actorKey,
       actorLabel: supportActions.actorLabel,
       input: supportActions.input,
       basis: sql<VoicedBasis | null>`${supportActions.output}->'voiced'->>'basis'`,
@@ -76,7 +78,7 @@ export async function roomMessagesOwed(
         answersThread,
       ),
     );
-  return rows
+  const unanswered = rows
     .map((r) => {
       const input = r.input as { text?: unknown; editOf?: unknown } | null;
       return {
@@ -96,4 +98,13 @@ export async function roomMessagesOwed(
       };
     })
     .filter((m) => !m.answered);
+  // and only a person's open question: a bot's post, a machine notice and a message with a later post
+  // in its thread, on any record of the chat room, are no master's wait, whoever recorded a block on it
+  // (`master-voice-person.ts`); read here so it holds for rows recorded live as for those a sweep carried
+  const keep = new Set<string>();
+  for (const rid of new Set(unanswered.map((m) => m.rid))) {
+    const ofRid = rows.filter((r) => r.rid === rid);
+    for (const id of await personsOpenQuestions(rid, ofRid)) keep.add(id);
+  }
+  return unanswered.filter((m) => keep.has(m.id));
 }
