@@ -9,6 +9,18 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1064] - 2026-12-17
+
+Infra agent reads standing full rights and its host units are corrected
+
+### Added
+
+- **The infra agent holds a machine's standing full rights only where it carries one project.** Each claim tells the agent the flag; a shared machine's agent ignores it and logs AGENT_STANDING_SHARED.
+
+### Fixed
+
+- **The infra agent's units start node through env.** A k8s-only unit carries no proxy group, and the install steps say how to build the socket proxy and which parent directories to open (ISS-1877).
+
 ## [0.4.0-dev.1063] - 2026-12-17
 
 Infra agents isolated per project; host root becomes an approved one-hour session
