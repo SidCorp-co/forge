@@ -197,7 +197,7 @@ const MARK = ' …[cut]';
  * it flags is replaced by a marker naming the rule, and a text it flags only across lines is
  * replaced whole.
  */
-function maskedByOrderRules(text: string): string {
+export function maskedByOrderRules(text: string): string {
   const mark = (rule: string) => `[Filtered: ${rule}]`;
   const lines = text.split('\n').map((line) => {
     const hit = line.trim() ? secretValueIn(line) : null;
@@ -407,7 +407,7 @@ export async function sessionDetail(
     entries: entries.map((e) => ({
       seq: e.seq,
       kind: e.kind,
-      text: e.text,
+      text: maskedByOrderRules(e.text),
       at: e.at.toISOString(),
     })),
   };

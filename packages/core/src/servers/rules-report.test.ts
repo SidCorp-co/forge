@@ -88,3 +88,13 @@ describe('a credential in a key is refused as a value is, and no refusal path ec
     ).toBeNull();
   });
 });
+
+describe('a session text stored before the masking is masked again when read (BC-8)', () => {
+  it('masks a stored kubectl line with a literal secret, and leaves a plain line alone', async () => {
+    const { maskedByOrderRules } = await import('./sessions.js');
+    expect(maskedByOrderRules('kubectl set env deploy/hub DB_PASSWORD=Secret123')).not.toContain(
+      'Secret123',
+    );
+    expect(maskedByOrderRules('kubectl get pods -n hub')).toBe('kubectl get pods -n hub');
+  });
+});

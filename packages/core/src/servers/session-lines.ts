@@ -25,7 +25,7 @@ import type { CommandActor } from './commands.js';
 import { machineStanding } from './machine-standing.js';
 import { claimCutoff, secretFault } from './rules.js';
 import type { ServerOutcome } from './service.js';
-import { appendEntries, sessionStanding, storedText } from './sessions.js';
+import { appendEntries, maskedByOrderRules, sessionStanding, storedText } from './sessions.js';
 import { signatureMatches, signCommand } from './signature.js';
 
 type Row = typeof serverSessionLines.$inferSelect;
@@ -59,7 +59,7 @@ const viewOf = (row: Row): ServerSessionLineView => ({
   environment: row.environment,
   kind: row.kind,
   state: row.state,
-  text: row.text,
+  text: maskedByOrderRules(row.text),
   mode: row.mode,
   createdAt: row.createdAt.toISOString(),
   finishedAt: row.finishedAt?.toISOString() ?? null,
