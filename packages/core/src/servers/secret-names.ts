@@ -27,7 +27,9 @@ const SECRET_WORDS: ReadonlySet<string> = new Set([
 const GLUED_SECRET = /(?:PASSWORD|PASSWD|PASSPHRASE|SECRET|TOKEN)S?$/;
 /** Words that say a literal is a credential only as the LAST word (`DB_PASS`); `PASS_THROUGH` is not one. */
 const SECRET_LAST_WORDS: ReadonlySet<string> = new Set(['AUTH']);
-const SECRET_LAST_WORDS_FOR_LITERALS: ReadonlySet<string> = new Set(['PASS', 'PWD']);
+const SECRET_LAST_WORDS_FOR_LITERALS: ReadonlySet<string> = new Set(['PASS', 'PWD', 'PW']);
+/** A word that says the variable holds NO credential (`LIBPQ_NO_PW`): a short form after one is no secret. */
+const NEGATING_WORDS: ReadonlySet<string> = new Set(['NO', 'NOT', 'WITHOUT']);
 /** `<qualifier>_KEY` holds a key: `API_KEY`, `JWT_SIGNING_KEY`; a bare `CACHE_KEY` or `SORT_KEY` does not. */
 const KEY_QUALIFIERS: ReadonlySet<string> = new Set([
   'API',
@@ -64,6 +66,7 @@ export function isSecretParamName(name: string, forLiteral = false): boolean {
   if (last === undefined || SERVER_SETTING_WORDS.has(last)) return false;
   if (words.some((w) => SECRET_WORDS.has(w) || GLUED_SECRET.test(w))) return true;
   if (SECRET_LAST_WORDS.has(last)) return true;
-  if (forLiteral && SECRET_LAST_WORDS_FOR_LITERALS.has(last)) return true;
+  if (forLiteral && SECRET_LAST_WORDS_FOR_LITERALS.has(last))
+    return !words.some((w) => NEGATING_WORDS.has(w));
   return last === 'KEY' && words.slice(0, -1).some((w) => KEY_QUALIFIERS.has(w));
 }

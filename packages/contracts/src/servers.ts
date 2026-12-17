@@ -362,7 +362,10 @@ export type ServerMetrics = {
 	 * connection's own credential (a lost permission to mend, not an incident on the machine),
 	 * `unreachable` and `failed` are the monitoring server's. The figures are then null.
 	 */
-	unreadable?: { kind: "permission_lost" | "unreachable" | "failed"; detail: string };
+	unreadable?: {
+		kind: "permission_lost" | "unreachable" | "failed";
+		detail: string;
+	};
 };
 /** Why a machine's page has no figures: no monitoring connection is bound, or the connection holds no series for the machine. */
 export type ServerMetricsReason = "not_connected" | "no_figures";
@@ -418,14 +421,95 @@ export const SERVER_DEPLOY_VERSION_PATTERN =
  * both the name rule (core's `isSecretParamName`) and the assignment-in-a-command rule read.
  */
 export const SERVER_SETTING_WORDS: ReadonlySet<string> = new Set([
-	"LENGTH", "SECONDS", "SECS", "MS", "MINUTES", "HOURS", "DAYS", "TTL", "EXPIRY", "EXPIRES",
-	"EXPIRATION", "LIFETIME", "TIMEOUT", "NAME", "REF", "REFERENCE", "ENABLED", "DISABLED",
-	"REQUIRED", "TYPE", "POLICY", "COUNT", "MAX", "MIN", "SIZE", "LIMIT", "RATE", "INTERVAL",
-	"ALGORITHM", "ISSUER", "AUDIENCE", "PREFIX", "FORMAT", "URL", "ENDPOINT",
-	"ROUNDS", "ALGO", "STORE", "MANAGER", "DIR", "DIRECTORY", "MODE", "DRIVER", "PROVIDER",
-	"BACKEND", "VERSION", "COST", "ITERATIONS", "ENGINE", "SCHEME", "LEVEL", "STRATEGY",
-	"LOCATION", "MOUNT", "CLASS", "LABEL",
+	"LENGTH",
+	"SECONDS",
+	"SECS",
+	"MS",
+	"MINUTES",
+	"HOURS",
+	"DAYS",
+	"TTL",
+	"EXPIRY",
+	"EXPIRES",
+	"EXPIRATION",
+	"LIFETIME",
+	"TIMEOUT",
+	"NAME",
+	"REF",
+	"REFERENCE",
+	"ENABLED",
+	"DISABLED",
+	"REQUIRED",
+	"TYPE",
+	"POLICY",
+	"COUNT",
+	"MAX",
+	"MIN",
+	"SIZE",
+	"LIMIT",
+	"RATE",
+	"INTERVAL",
+	"ALGORITHM",
+	"ISSUER",
+	"AUDIENCE",
+	"PREFIX",
+	"FORMAT",
+	"URL",
+	"ENDPOINT",
+	"ROUNDS",
+	"ALGO",
+	"STORE",
+	"MANAGER",
+	"DIR",
+	"DIRECTORY",
+	"MODE",
+	"DRIVER",
+	"PROVIDER",
+	"BACKEND",
+	"VERSION",
+	"COST",
+	"ITERATIONS",
+	"ENGINE",
+	"SCHEME",
+	"LEVEL",
+	"STRATEGY",
+	"LOCATION",
+	"MOUNT",
+	"CLASS",
+	"LABEL",
+	"SYMBOL",
+	"SYMBOLS",
+	"UPPERCASE",
+	"LOWERCASE",
+	"NUMBER",
+	"NUMBERS",
+	"DIGIT",
+	"DIGITS",
+	"SPECIAL",
+	"REQUIRE",
+	"COMPLEXITY",
+	"HISTORY",
+	"ATTEMPTS",
+	"CHARS",
+	"CHARACTERS",
 ]);
+
+/**
+ * A name that holds a PATH, not a secret, whatever its words say: `PWD` is the shell's working
+ * directory, so `PWD=/app` is no password (`PWD=Secret123` still is). One row per such name.
+ */
+export const SERVER_PATH_VALUED_NAMES: ReadonlySet<string> = new Set([
+	"PWD",
+	"OLDPWD",
+]);
+
+/** Whether `name` set to `value` is a path under a path-valued name (`PWD=/app`, `OLDPWD=../x`). */
+export function isServerPathAssignment(name: string, value: string): boolean {
+	return (
+		SERVER_PATH_VALUED_NAMES.has(name.toUpperCase()) &&
+		/^["']?\.{0,2}\//.test(value.trim())
+	);
+}
 
 /** The words of a variable name: `APP_KEY`, `appKey` and `app-key` all read `APP`, `KEY`. */
 export function serverNameWords(name: string): string[] {
@@ -448,29 +532,145 @@ const ASCII_FOLD = (v: string) =>
 		.replace(/\u0111/g, "d")
 		.replace(/\u0110/g, "D");
 
-const PROSE_SECRET_WORD =
-	"(?:passphrase|password|passwd|pwd|pass|pw|secret|token|api[ _-]?key|mat khau|ma bi mat|mk)";
-/** `<word> [db la|is|:|=] <value with a digit or symbol>`: the word, up to three plain words, an explicit joiner, then the value. */
+/**
+ * The word for a credential, by language: one row per language, a finding in another language adds
+ * its word here and nothing else. Written as escapes so the source stays English; each is folded
+ * (accents stripped) the way the text is before it is read. A space inside a word stands for
+ * any run of spaces, `_` or `-`.
+ */
+const SECRET_WORDS_BY_LANGUAGE: Record<string, readonly string[]> = {
+	en: [
+		"passphrase",
+		"password",
+		"passwd",
+		"pwd",
+		"pass",
+		"pw",
+		"secret",
+		"token",
+		"api key",
+	],
+	vi: ["m\u1EADt kh\u1EA9u", "m\u00E3 b\u00ED m\u1EADt", "mk"],
+	es: ["contrase\u00F1a", "clave"],
+	fr: ["mot de passe", "mdp"],
+	de: ["passwort", "kennwort"],
+	pt: ["senha"],
+	id: ["kata sandi", "sandi"],
+	nl: ["wachtwoord"],
+	tr: ["\u015Fifre", "parola"],
+	ru: ["\u043F\u0430\u0440\u043E\u043B\u044C"],
+	zh: ["\u5BC6\u7801", "\u53E3\u4EE4", "mima"],
+	ja: [
+		"\u30D1\u30B9\u30EF\u30FC\u30C9",
+		"\u6697\u8A3C\u756A\u53F7",
+		"pasuwado",
+	],
+	ko: ["\uBE44\uBC00\uBC88\uD638", "\uC554\uD638"],
+	th: ["\u0E23\u0E2B\u0E31\u0E2A\u0E1C\u0E48\u0E32\u0E19"],
+};
+/** Words that join the credential word to its value (`password IS x`, `changed TO x`, `la`, `thanh`): one row per language. */
+const JOINER_WORDS: readonly string[] = [
+	"is",
+	"are",
+	"was",
+	"to",
+	"now",
+	"equals", // en
+	"la",
+	"thanh",
+	"sang",
+	"bang", // vi
+	"es",
+	"est",
+	"ist",
+	"adalah",
+	"e", // es, fr, de, id, pt
+];
+/** Glyphs that join with no space around them (`:`, `=`, the fullwidth colon, the Chinese and Japanese copula). */
+const JOINER_GLYPHS = "=:\uFF1A\u662F\u4E3A\u306F";
+/** Words that may stand between the credential word and a bare value (`MK moi X`, `new root password X`). */
+const QUALIFIER_WORDS: readonly string[] = [
+	"new",
+	"old",
+	"root",
+	"admin",
+	"db",
+	"user",
+	"of",
+	"for", // en
+	"moi",
+	"cu",
+	"la", // vi, folded
+	"baru",
+	"nueva",
+	"nuevo",
+	"neu",
+	"neues",
+	"nouveau",
+	"novo",
+	"nova", // id, es, de, fr, pt
+];
+const escapeWord = (w: string) =>
+	ASCII_FOLD(w)
+		.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+		.replace(/ /g, "[\\s_-]*");
+const PROSE_SECRET_WORD = `(?:${Object.values(SECRET_WORDS_BY_LANGUAGE)
+	.flat()
+	.map(escapeWord)
+	.join("|")})`;
+const JOINER = `(?:\\s+(?:${JOINER_WORDS.join("|")})\\s+|\\s*[${JOINER_GLYPHS}]\\s*)`;
+/** `<word> [db la|is|:|=|changed to] <value with a digit or symbol>`: the word, up to three plain words, an explicit joiner, then the value. */
 const PROSE_SECRET_JOINED = new RegExp(
-	`(?<![\\p{L}\\p{N}_])${PROSE_SECRET_WORD}(?![\\p{L}\\p{N}_])(?:\\s+[a-z]{1,8}){0,3}?(?:\\s+(?:is|are|was|la)\\s+|\\s*[=:]\\s*)["']?(?![$\\s]|secret:\\/\\/)(?=[^\\s"']*[0-9!@#%^&*+=])[^\\s"']{4,}`,
+	`(?<![A-Za-z0-9_])${PROSE_SECRET_WORD}(?![A-Za-z0-9_])(?:\\s+[a-z]{1,8}){0,3}?${JOINER}["']?(?![$\\s]|secret:\\/\\/)(?=[^\\s"']*[0-9!@#%^&*+=])[^\\s"']{4,}`,
 	"iu",
 );
-/** `<word> <value>` with no joiner (`pass Secret123 for root`): the value must mix letters and digits. */
+/** `<word> [qualifier] <value>` with no joiner (`pass Secret123 for root`, `MK moi Secret123`): the value must mix letters and digits. */
 const PROSE_SECRET_BARE = new RegExp(
-	`(?<![\\p{L}\\p{N}_])${PROSE_SECRET_WORD}\\s+(?=[A-Za-z0-9!@#%^&*+=_-]*[A-Za-z])(?=[A-Za-z0-9!@#%^&*+=_-]*[0-9])[A-Za-z0-9!@#%^&*+=_-]{6,}(?![\\p{L}\\p{N}])`,
+	`(?<![A-Za-z0-9_])${PROSE_SECRET_WORD}(?:\\s+(?:${QUALIFIER_WORDS.join("|")})){0,2}\\s+(?=[A-Za-z0-9!@#%^&*+=_-]*[A-Za-z])(?=[A-Za-z0-9!@#%^&*+=_-]*[0-9])[A-Za-z0-9!@#%^&*+=_-]{6,}(?![\\p{L}\\p{N}])`,
 	"iu",
 );
-const SECRET_ASSIGNMENT_AT = /(?:^|[\s;&|(])(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(?![$\s"']?\$|\s|$)("?'?)(\S*)/g;
-const SECRET_WORD_IN_NAME = /secret|passw(?:or)?d|pwd|token|credential|api_?key|private_?key/i;
+/** A credential key set to a quoted literal inside a JSON-ish value (`{"password":"x"}`, `{'pass': 'x'}`, nested): one row per key word, no parsing, so a malformed or escaped blob is read too. */
+const JSON_SECRET_KEYS_LONG: readonly string[] = [
+	"password",
+	"passwd",
+	"passphrase",
+	"secret",
+	"token",
+	"apikey",
+	"api_key",
+	"privatekey",
+	"private_key",
+	"credential",
+	"credentials",
+];
+/** Short key words need a boundary before them (`db_pw`, not `bypass`). */
+const JSON_SECRET_KEYS_SHORT: readonly string[] = ["pass", "pwd", "pw"];
+const JSON_SECRET_PAIR = new RegExp(
+	`\\\\?["'](?:[\\w.-]*(?:${JSON_SECRET_KEYS_LONG.join("|")})|(?:[\\w.-]*[_.-])?(?:${JSON_SECRET_KEYS_SHORT.join("|")}))\\\\?["']\\s*:\\s*\\\\?["'](?![$\\s]|secret:\\/\\/)[^"'\\\\\\s]{3,}`,
+	"i",
+);
+const SECRET_ASSIGNMENT_AT =
+	/(?:^|[\s;&|(])(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(?![$\s"']?\$|\s|$)("?'?)(\S*)/g;
+/** Fragments that make a name in free text a candidate secret name; one row per spelling. */
+const SECRET_NAME_FRAGMENTS: readonly RegExp[] = [
+	/secret|passw(?:or)?d|pwd|token|credential|api_?key|private_?key/i,
+	/(?:^|[_-])pw(?:$|[_-])/i,
+];
+const SECRET_WORD_IN_NAME = {
+	test: (n: string) => SECRET_NAME_FRAGMENTS.some((r) => r.test(n)),
+};
 
 /** A secret-named variable set to a literal in free text; `$REF`, `secret://…`, `*_FILE`/`*_PATH` and a setting (`*_ROUNDS`, `*_STORE`) are not. */
 function hasSecretAssignment(v: string): boolean {
 	for (const m of v.matchAll(SECRET_ASSIGNMENT_AT)) {
 		const name = m[1] as string;
-		if (!SECRET_WORD_IN_NAME.test(name) || /_(?:FILE|PATH)$/i.test(name)) continue;
+		if (!SECRET_WORD_IN_NAME.test(name) || /_(?:FILE|PATH)$/i.test(name))
+			continue;
 		const words = serverNameWords(name);
 		if (SERVER_SETTING_WORDS.has(words[words.length - 1] as string)) continue;
-		if (isServerSecretReference((m[3] as string).replace(/^["']/, ""))) continue;
+		if (isServerSecretReference((m[3] as string).replace(/^["']/, "")))
+			continue;
+		if (isServerPathAssignment(name, m[3] as string)) continue;
 		return true;
 	}
 	return false;
@@ -506,7 +706,8 @@ export const SERVER_PARAM_SECRET_VALUE_RULES = [
 	{
 		rule: "short password key",
 		// a bare `pass=x`; `pass=$REF` is a reference
-		test: (v: string) => /(?:^|[\s;&|(])(?:export\s+)?pass=(?![$\s"']?\$|\s|$)\S/i.test(v),
+		test: (v: string) =>
+			/(?:^|[\s;&|(])(?:export\s+)?pass=(?![$\s"']?\$|\s|$)\S/i.test(v),
 	},
 	{
 		rule: "secret assignment",
@@ -527,7 +728,13 @@ export const SERVER_PARAM_SECRET_VALUE_RULES = [
 	{
 		rule: "base64-encoded key",
 		// `base64:<key>`, the form a Laravel `APP_KEY` takes
-		test: (v: string) => /(?:^|[^A-Za-z0-9])base64:[A-Za-z0-9+/_-]{8,}={0,2}/.test(v),
+		test: (v: string) =>
+			/(?:^|[^A-Za-z0-9])base64:[A-Za-z0-9+/_-]{8,}={0,2}/.test(v),
+	},
+	{
+		rule: "secret key in a JSON value",
+		// `{"password":"x"}`, `{'pass':'x'}`, `{"db":{"secret":"x"}}`; a `$REF` or `secret://` value, a number and a key that only ENDS in a setting word (`token_ttl`) are not one
+		test: (v: string) => JSON_SECRET_PAIR.test(v),
 	},
 	{
 		rule: "secret stated in prose",
@@ -550,7 +757,9 @@ export const SERVER_PARAM_SECRET_VALUE_RULES = [
 ] as const;
 
 export function secretRuleOfValue(value: string): string | null {
-	return SERVER_PARAM_SECRET_VALUE_RULES.find((r) => r.test(value))?.rule ?? null;
+	return (
+		SERVER_PARAM_SECRET_VALUE_RULES.find((r) => r.test(value))?.rule ?? null
+	);
 }
 
 export const SERVER_AUTO_LIMITS = { maxDays: 90 } as const;

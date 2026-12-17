@@ -44,6 +44,24 @@ function mysqladminPassword(word: string, args: readonly string[]): boolean {
   return next !== undefined && !next.startsWith('-') && !REFERENCE_VALUE.test(next);
 }
 
+/**
+ * A password given as a positional argument after a subcommand: `rabbitmqctl add_user <user> <pw>`.
+ * One row per subcommand: the index of the password among the arguments that FOLLOW the subcommand.
+ */
+const POSITIONAL_PASSWORDS: Record<string, Record<string, number>> = {
+  rabbitmqctl: { add_user: 1, change_password: 1, authenticate_user: 1 },
+  net: { user: 1 },
+};
+function positionalPassword(word: string, args: readonly string[]): boolean {
+  const subs = POSITIONAL_PASSWORDS[base(word)];
+  if (!subs) return false;
+  const plain = args.filter((a) => !a.startsWith('-'));
+  const at = plain.findIndex((a) => a in subs);
+  if (at < 0) return false;
+  const value = plain[at + 1 + (subs[plain[at] as string] as number)];
+  return value !== undefined && value !== '' && value !== '*' && !REFERENCE_VALUE.test(value);
+}
+
 /** A header that carries a credential: `Authorization`, `X-Api-Key`, `Cookie`, set to a literal (a `$REF` is a reference). */
 const SECRET_HEADER_NAME =
   /^(?:proxy-)?authorization$|^x-[\w-]*(?:key|token|secret|auth|password|passwd)|api[-_]?key|^(?:set-)?cookie$/i;
@@ -160,7 +178,84 @@ export const CLIENTS: readonly Client[] = [
       { long: '-passin', takes: 'next', value: /^pass:(?!\$)\S/ },
       { long: '-passout', takes: 'next', value: /^pass:(?!\$)\S/ },
       { long: '-pass', takes: 'next', value: /^pass:(?!\$)\S/ },
+      { short: '-k', takes: 'next' },
     ],
+  },
+  {
+    words: ['zip', 'unzip', 'zipcloak'],
+    names: ['zip'],
+    rule: 'password flag of zip',
+    flags: [{ short: '-P', takes: 'either' }],
+  },
+  {
+    words: ['7z', '7za', '7zr', '7zz'],
+    names: ['7z'],
+    rule: 'glued password flag of 7z',
+    flags: [{ short: '-p', takes: 'glued' }],
+  },
+  {
+    words: ['keytool'],
+    names: ['keytool'],
+    rule: 'password flag of keytool',
+    flags: [
+      '-storepass',
+      '-keypass',
+      '-srcstorepass',
+      '-srckeypass',
+      '-deststorepass',
+      '-destkeypass',
+    ].map((long) => ({ long, takes: 'next' as const })),
+  },
+  {
+    words: ['sqlcmd', 'bcp'],
+    names: ['sqlcmd'],
+    rule: 'password flag of sqlcmd',
+    flags: [{ short: '-P', takes: 'either' }],
+  },
+  {
+    words: ['gpg', 'gpg2'],
+    names: ['gpg'],
+    rule: 'passphrase flag of gpg',
+    flags: [{ long: '--passphrase', takes: 'next' }],
+  },
+  {
+    words: ['ssh-keygen'],
+    names: ['keygen'],
+    rule: 'passphrase flag of ssh-keygen',
+    flags: [
+      { short: '-N', takes: 'either' },
+      { short: '-P', takes: 'either' },
+    ],
+  },
+  {
+    words: ['influx'],
+    names: ['influx'],
+    rule: 'password flag of influx',
+    flags: [
+      { long: '-password', takes: 'next' },
+      { long: '--password', takes: 'next' },
+      { long: '--token', short: '-t', takes: 'next' },
+    ],
+  },
+  {
+    words: ['az'],
+    names: ['az'],
+    needs: 'login',
+    rule: 'password flag of az login',
+    flags: [{ short: '-p', long: '--password', takes: 'either' }],
+  },
+  {
+    words: ['rabbitmqctl', 'net'],
+    names: ['rabbitmq'],
+    rule: 'password argument after a subcommand',
+    flags: [],
+    custom: positionalPassword,
+  },
+  {
+    words: ['useradd', 'usermod'],
+    names: ['useradd'],
+    rule: 'password flag of useradd',
+    flags: [{ short: '-p', long: '--password', takes: 'either' }],
   },
   {
     words: ['sqlplus', 'sqlcl', 'sql', 'rman', 'sqlldr', 'expdp', 'impdp'],

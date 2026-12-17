@@ -1,4 +1,5 @@
 // @direct-test-of packages/core/src/servers/secret-names.ts
+// @direct-test-of packages/core/src/servers/credential-clients.ts
 // BC-8 honest limit: no rule set can prove an arbitrary free-form command holds no secret. The
 // tables in credential-rules.ts cover the clients and names they list; uncovered: a client missing
 // from the table, a password fed by here-doc or pipe, one built by shell expansion or $(...), a
@@ -272,7 +273,7 @@ describe('the credential screen holds every shape a judge planted (BC-8)', () =>
   const refusalOf = (params: Record<string, unknown>) => secretFault(params, 'params', true);
 
   it('refuses each must-refuse plant by name and lets each must-pass through', () => {
-    expect(plants.length).toBeGreaterThanOrEqual(230);
+    expect(plants.length).toBeGreaterThanOrEqual(395);
     for (const p of plants) {
       if (NOT_A_PASSWORD.has(p.label.split(' ')[0] as string)) continue;
       const refusal = refusalOf(p.params);

@@ -1,7 +1,17 @@
-// BC-8 over a whole order, table-driven. Three tables decide (CLIENTS in credential-clients.ts), and a new shape is a new row, never a
-// new regex: CLIENTS (which command takes a password on which flag), secret-names.ts (which
-// variable names hold one, read by the words of the name) and the two
-// positional shapes (`user:password@host`, `user/password@db`).
+// BC-8 over a whole order, table-driven. A judge's finding is a new ROW in one of these tables,
+// never a regex per example; the replay fixture (secret-plants.fixture.json) keeps every plant refused.
+//
+//   credential-clients.ts   CLIENTS                  which command takes a password on which flag
+//                           POSITIONAL_PASSWORDS     which subcommand takes one as an argument (`rabbitmqctl add_user u pw`)
+//   secret-names.ts         SECRET_WORDS, GLUED_SECRET, SECRET_LAST_WORDS(_FOR_LITERALS),
+//                           KEY_QUALIFIERS, NEGATING_WORDS     which variable names hold one, read by the words of the name
+//   contracts servers.ts    SERVER_SETTING_WORDS     last words that make a name a SETTING (`PASSWORD_REQUIRE_SYMBOL`)
+//                           SERVER_PATH_VALUED_NAMES names that hold a path (`PWD=/app`)
+//                           SECRET_NAME_FRAGMENTS    names read inside free text
+//                           SERVER_PARAM_SECRET_VALUE_RULES   value shapes: URL, flag, DSN, token prefix, JSON key
+//                                                    pairs (JSON_SECRET_KEYS_*), prose (SECRET_WORDS_BY_LANGUAGE,
+//                                                    JOINER_WORDS, JOINER_GLYPHS, QUALIFIER_WORDS)
+//   here                    the two positional shapes `user:password@host` and `user/password@db`
 //
 // A command word counts only AT a command position: first word of a segment, after sudo/env/exec/
 // nohup, after `--`, after `docker|kubectl exec <target>` or `docker run <image>`. A word inside a
@@ -12,7 +22,11 @@
 // a secret in a URL query of a client's own flag; a literal under a name no table lists
 // (`DB_SALT`); and a password in prose that states it without a digit or symbol.
 
-import { isServerSecretReference } from '@forge/contracts/servers';
+import {
+  isServerPathAssignment,
+  isServerSecretReference,
+  secretRuleOfValue,
+} from '@forge/contracts/servers';
 import { base, CLIENTS, type Client, REFERENCE_VALUE, secretHeader } from './credential-clients.js';
 import { isSecretParamName } from './secret-names.js';
 
@@ -27,7 +41,8 @@ export function isLiteralSecretAssignment(name: string, value: string): boolean 
     isSecretName(name) &&
     value.trim() !== '' &&
     !REFERENCE_VALUE.test(value.trim()) &&
-    !isServerSecretReference(value.trim())
+    !isServerSecretReference(value.trim()) &&
+    !isServerPathAssignment(name, value)
   );
 }
 
@@ -346,6 +361,12 @@ export function credentialIn(value: unknown, path = ''): CredentialHit | null {
   for (const l of lines) {
     const hit = visit(l.text, l.where, 0);
     if (hit) return hit;
+  }
+  // after the client tables, so a client's own rule names it first: an argument array is one command: the value rules (an inline password flag, a prose secret) read
+  // its words joined, which no single word shows
+  for (const a of arrays) {
+    const rule = secretRuleOfValue(a.text);
+    if (rule) return { where: a.where, rule };
   }
   for (const l of leaves) {
     if (BARE_URL_PASSWORD.test(l.text)) return { where: l.where, rule: 'user:password@host' };
