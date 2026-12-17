@@ -2,10 +2,10 @@
 // BC-8), so a row stored before a rule existed is served masked. One function for a session line
 // (text), a command and a grant (objects): `secretValueIn`, the screen an order's params get.
 
-import { isSecretParamName } from './secret-names.js';
 import { isServerSecretReference } from '@forge/contracts/servers';
 import { keyCredentialRule } from './credential-rules.js';
 import { secretValueIn } from './rules.js';
+import { isSecretParamName } from './secret-names.js';
 
 /**
  * What a session records is host output and typed lines, verbatim, so it is masked, never refused:
@@ -42,9 +42,7 @@ export function maskedObject<T>(value: T): T {
       isSecretParamName(k) &&
       !isServerSecretReference(inner) &&
       !(/_(?:file|path)$/i.test(k) && /^\.?\//.test(inner));
-    out[flagged ? `<key #${n}>` : k] = named
-      ? '[Filtered: secret-named key]'
-      : maskedObject(inner);
+    out[flagged ? `<key #${n}>` : k] = named ? '[Filtered: secret-named key]' : maskedObject(inner);
   }
   return out as T;
 }

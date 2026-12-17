@@ -69,7 +69,7 @@ describe('a refusal never echoes a key that is a credential', () => {
       );
     }
     // an ordinary unknown key is named exactly as before
-    expect(await body(app, '/q?colour=1')).toContain("Unknown query parameter: `colour`");
+    expect(await body(app, '/q?colour=1')).toContain('Unknown query parameter: `colour`');
     const own = await body(app, '/body', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },

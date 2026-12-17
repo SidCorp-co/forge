@@ -7,7 +7,8 @@ import {
   secretRuleOfValue,
 } from '@forge/contracts/servers';
 import type { Refusal } from '../lib/refusal.js';
-import { credentialIn, credentialKeyIn, keyStep, screened } from './credential-rules.js';
+import { credentialIn, credentialKeyIn, keyStep } from './credential-rules.js';
+import { screened } from './screen-text.js';
 import { isSecretParamName } from './secret-names.js';
 
 export type ServerOwner = { name: string; projectId: string; projectSlug: string };
@@ -394,29 +395,7 @@ export function commandUnknownRefusal(id: string): Refusal {
   };
 }
 
-export function notWaitingRefusal(id: string, state: string): Refusal {
-  return {
-    code: 'SERVER_COMMAND_NOT_WAITING',
-    path: '/command',
-    detail: `command ${id} is ${state}, not waiting_approval, so it cannot be approved or rejected`,
-  };
-}
-
-export function notReadyRefusal(id: string, state: string): Refusal {
-  return {
-    code: 'SERVER_COMMAND_NOT_READY',
-    path: '/command',
-    detail: `command ${id} is ${state}; only an approved command is claimed to run, once`,
-  };
-}
-
-export function notRunningRefusal(id: string, state: string): Refusal {
-  return {
-    code: 'SERVER_COMMAND_NOT_RUNNING',
-    path: '/command',
-    detail: `command ${id} is ${state}; a result is reported once, for a command that was claimed`,
-  };
-}
+export { notReadyRefusal, notRunningRefusal, notWaitingRefusal } from './command-refusals.js';
 
 export function signatureMismatchRefusal(id: string): Refusal {
   return {

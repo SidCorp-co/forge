@@ -31,8 +31,7 @@ const shapes = new WeakMap<object, Shape>();
 export function hideSecretKeys(error: z.core.$ZodError | undefined): void {
   if (!error) return;
   let n = 0;
-  const hide = (k: PropertyKey) =>
-    typeof k === 'string' && keyIsHidden(k) ? `<key #${n++}>` : k;
+  const hide = (k: PropertyKey) => (typeof k === 'string' && keyIsHidden(k) ? `<key #${n++}>` : k);
   for (const issue of error.issues) {
     const path = issue.path.map(hide);
     if (path.some((k, i) => k !== issue.path[i])) (issue as { path: PropertyKey[] }).path = path;
@@ -40,7 +39,8 @@ export function hideSecretKeys(error: z.core.$ZodError | undefined): void {
       const keys = issue.keys.map((k) => (keyIsHidden(k) ? `<key #${n++}>` : k));
       if (keys.some((k, i) => k !== issue.keys[i])) {
         (issue as { keys: string[] }).keys = keys;
-        (issue as { message: string }).message = `Unrecognized key${keys.length > 1 ? 's' : ''}: ${keys.map((k) => `"${k}"`).join(', ')}`;
+        (issue as { message: string }).message =
+          `Unrecognized key${keys.length > 1 ? 's' : ''}: ${keys.map((k) => `"${k}"`).join(', ')}`;
       }
     }
   }
