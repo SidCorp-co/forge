@@ -648,9 +648,16 @@ const LABELED_USER_PASSWORD_PAIR = new RegExp(
 	`(?<![A-Za-z0-9_])(?:${PAIR_LABEL_WORDS.join("|")})(?![A-Za-z0-9_])[\\s:=-]*[A-Za-z][\\w.-]{0,30}\\s*[/:]\\s*${PAIR_VALUE}`,
 	"iu",
 );
+/** A value that is a release or version label (`Release2024`, `Version2`, `build7`): never half of a user and password pair (an image tag, a path under a version). */
+export const NOT_A_PAIR_PASSWORD =
+	"(?!(?:[Rr]elease|[Vv]ersion|[Bb]uild|[Rr]ev|[Ss]napshot|[Bb]eta|[Aa]lpha)[-_.]?[0-9]+\\s*$)";
 /** A text that is only `admin:Secret123`: no login word, so the value must mix upper and lower case with a digit. */
-const BARE_USER_PASSWORD_PAIR =
-	/^\s*[A-Za-z][\w.-]{0,30}:(?=[A-Za-z0-9!@#%^&*+=]*[a-z])(?=[A-Za-z0-9!@#%^&*+=]*[A-Z])(?=[A-Za-z0-9!@#%^&*+=]*[0-9])[A-Za-z0-9!@#%^&*+=]{6,}\s*$/u;
+const BARE_USER_PASSWORD_PAIR = new RegExp(
+	"^\\s*[A-Za-z][\\w.-]{0,30}:" +
+		NOT_A_PAIR_PASSWORD +
+		"(?=[A-Za-z0-9!@#%^&*+=]*[a-z])(?=[A-Za-z0-9!@#%^&*+=]*[A-Z])(?=[A-Za-z0-9!@#%^&*+=]*[0-9])[A-Za-z0-9!@#%^&*+=]{6,}\\s*$",
+	"u",
+);
 /** A credential key set to a quoted literal inside a JSON-ish value (`{"password":"x"}`, `{'pass': 'x'}`, nested): one row per key word, no parsing, so a malformed or escaped blob is read too. */
 const JSON_SECRET_KEYS_LONG: readonly string[] = [
 	"password",

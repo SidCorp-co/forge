@@ -382,6 +382,17 @@ export async function droppedAccess(
   const row = await rowOf(projectId, id);
   if (!row) return { ok: false, refusals: [accessUnknownRefusal(id)] };
   const ended = row.revokedAt !== null || row.expiresAt.getTime() <= now.getTime();
+  if (!row.handle) {
+    return {
+      ok: false,
+      refusals: [
+        accessNotDroppableRefusal(
+          id,
+          `was never issued (it is ${row.state}), so no credential exists to drop`,
+        ),
+      ],
+    };
+  }
   if (!ended) {
     return {
       ok: false,
@@ -393,16 +404,13 @@ export async function droppedAccess(
       ],
     };
   }
-  if (!row.handle) {
-    return {
-      ok: false,
-      refusals: [
-        accessNotDroppableRefusal(id, 'was never issued, so no credential exists to drop'),
-      ],
-    };
-  }
   const leak =
-    reportSecretRefusal('/result', report.result) ?? reportTextFault(report.result, '/result');
+    reportSecretRefusal('/result', report.result) ??
+    reportTextFault(
+      report.result,
+      '/result',
+      'The credential stays on the host until the drop is confirmed',
+    );
   if (leak) return { ok: false, refusals: [leak] };
   if (!report.ok) return { ok: true, grant: await one(row, now) };
   const [done] = await db

@@ -31,6 +31,7 @@ import {
   notReadyRefusal,
   notRunningRefusal,
   notWaitingRefusal,
+  reportObjectFault,
   reportTextFault,
   routeOf,
   secretFault,
@@ -400,7 +401,8 @@ export async function reportCommand(
     return { ok: false, refusals: [signatureMismatchRefusal(id)] };
   }
   for (const label of ['before', 'after'] as const) {
-    const fault = report[label] ? paramsFault(report[label], label) : null;
+    const given = report[label];
+    const fault = given ? (reportObjectFault(given, label) ?? paramsFault(given, label)) : null;
     if (fault) return { ok: false, refusals: [fault] };
   }
   const leak = reportTextFault(report.result, '/result');

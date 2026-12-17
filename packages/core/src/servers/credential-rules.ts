@@ -25,6 +25,7 @@
 import {
   isServerPathAssignment,
   isServerSecretReference,
+  NOT_A_PAIR_PASSWORD,
   secretRuleOfValue,
 } from '@forge/contracts/servers';
 import { base, CLIENTS, type Client, REFERENCE_VALUE, secretHeader } from './credential-clients.js';
@@ -414,8 +415,9 @@ const CREDENTIAL_PAIR_NAME_WORDS = new Set([
 ]);
 
 /** The userinfo-style pair `name/Secret123` or `name:Secret123`: a name, one separator, a value mixing upper and lower case with a digit. */
-const USER_PASSWORD_PAIR =
-  /^[A-Za-z][\w.-]{0,30}\s*[/:]\s*(?=[A-Za-z0-9!@#%^&*+=]*[a-z])(?=[A-Za-z0-9!@#%^&*+=]*[A-Z])(?=[A-Za-z0-9!@#%^&*+=]*[0-9])[A-Za-z0-9!@#%^&*+=]{6,}$/;
+const USER_PASSWORD_PAIR = new RegExp(
+  `^[A-Za-z][\\w.-]{0,30}\\s*[/:]\\s*${NOT_A_PAIR_PASSWORD}(?=[A-Za-z0-9!@#%^&*+=]*[a-z])(?=[A-Za-z0-9!@#%^&*+=]*[A-Z])(?=[A-Za-z0-9!@#%^&*+=]*[0-9])[A-Za-z0-9!@#%^&*+=]{6,}$`,
+);
 
 function isCredentialPairName(key: string): boolean {
   return key

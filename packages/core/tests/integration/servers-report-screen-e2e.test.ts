@@ -91,4 +91,42 @@ describe('a machine role and an agent report are screened like the order (ISS-18
     expect(clean.status, JSON.stringify(clean.body)).toBe(200);
     expect(clean.body.command).toMatchObject({ state: 'succeeded' });
   });
+
+  it('screens the values of a reported before and after like the order params, and takes the clean report after (round 7)', async () => {
+    const ordered = await order(member, name('dev-k8s'), 'status', { workload: 'worker' });
+    const id = (ordered.body.command as { id: string }).id;
+    const base = `/api/projects/${projectId}/servers/commands/${id}`;
+    const claim = await api(member, 'POST', `${base}/claim`, {});
+    const signature = claim.body.signature as string;
+    const planted: [string, Record<string, unknown>][] = [
+      ['before', { url: 'redis://:Secret123@cache:6379' }],
+      ['after', { env: { DATABASE_URL: 'postgres://app:Secret123@db:5432/hub' } }],
+      ['after', { note: 'creds admin/Secret123' }],
+      ['after', { command: ['mysql', '-uroot', '-pSecret123'] }],
+      ['before', { log_tail: `token gh${'p_'}0123456789abcdefghijABCDEFGHIJ012345` }],
+      ['before', { aws: `AK${'IA'}0123456789ABCDEF` }],
+    ];
+    for (const [label, value] of planted) {
+      const res = await api(member, 'POST', `${base}/report`, {
+        signature,
+        ok: true,
+        [label]: value,
+        result: 'status read',
+      });
+      expect(res.status, JSON.stringify(value)).toBe(422);
+      expect(JSON.stringify(res.body)).toContain('SERVER_COMMAND_PARAM_SECRET');
+      expect(JSON.stringify(res.body)).toContain('report again');
+      expect(JSON.stringify(res.body)).not.toContain('Secret123');
+    }
+    const clean = await api(member, 'POST', `${base}/report`, {
+      signature,
+      ok: true,
+      before: { replicas: 1, env: { IMAGE: 'app:Release2024', ACCOUNT_PATH: 'billing/Version2' } },
+      after: { replicas: 2 },
+      result: 'scaled to 2',
+    });
+    expect(clean.status, JSON.stringify(clean.body)).toBe(200);
+    const read = await api(member, 'GET', `/api/projects/${projectId}/servers/commands`);
+    expect(JSON.stringify(read.body)).not.toContain('Secret123');
+  });
 });

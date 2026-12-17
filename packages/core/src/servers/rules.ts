@@ -264,7 +264,9 @@ function secretValueOwnIn(value: unknown, path: string): { where: string; rule: 
   return null;
 }
 
-const withArticle = (rule: string) => `${/^[aeiou]/i.test(rule) ? 'an' : 'a'} ${rule}`;
+// "a user", not "an user": a vowel letter that is sounded as a consonant takes `a`
+const withArticle = (rule: string) =>
+  `${/^[aeiou]/i.test(rule) && !/^(?:user|uni|use)/i.test(rule) ? 'an' : 'a'} ${rule}`;
 
 /** The refusal for a credential in a command's `label` object, by name or by value; null when there is none (BC-8). */
 export function secretFault(
@@ -289,17 +291,56 @@ export function textSecretFault(text: string | undefined, where: string): Refusa
   return hit ? secretValueRefusal(hit.where, hit.rule) : null;
 }
 
+/** What the agent does after a refused report: the report is not taken, so it sends it again without the value. */
+function reportAgain(where: string, what: string, ends: string): string {
+  return `${where} ${what}; nothing was written and the report is still open: report again and say what happened (what changed, what failed, the variable's name) without the value, which stays on the host. ${ends}`;
+}
+
+const orderEnds = () =>
+  `An order not reported within ${CLAIM_LEASE_MS / 60_000} minutes closes failed`;
+
 /**
  * The same screen for a field the infra agent reports back (a result, a certificate's comment): the
  * refusal says what the agent then does, because the order stays claimed until it reports again.
+ * `ends` names what happens if it never does (the default is an order's lease; a drop has none).
  */
-export function reportTextFault(text: string | undefined, where: string): Refusal | null {
+export function reportTextFault(
+  text: string | undefined,
+  where: string,
+  ends: string = orderEnds(),
+): Refusal | null {
   const leak = textSecretFault(text, where);
   if (!leak) return null;
+  const rule = secretValueIn(text as string, where)?.rule ?? 'credential';
   return {
     code: leak.code,
     path: where,
-    detail: `${where} holds ${withArticle(secretValueIn(text as string, where)?.rule ?? 'credential')}; nothing was written and the order is still open: report again with the same signature and say what happened (what changed, what failed, the variable's name) without the value, which stays on the host. An order not reported within ${CLAIM_LEASE_MS / 60_000} minutes closes failed`,
+    detail: reportAgain(where, `holds ${withArticle(rule)}`, ends),
+  };
+}
+
+/**
+ * The same screen for an object the infra agent reports back (the `before` and `after` of a
+ * command): keys by name and every string value by the rules an order's params get, so a Redis URL
+ * or an argv with `-pX` is refused here as it is in an order. Null when clean.
+ */
+export function reportObjectFault(
+  object: Record<string, unknown>,
+  label: string,
+  ends: string = orderEnds(),
+): Refusal | null {
+  const fault = secretFault(object, label, true);
+  if (!fault) return null;
+  const named = secretKeyIn(object, `/${label}`);
+  const rule = named ? null : secretValueIn(object, `/${label}`)?.rule;
+  return {
+    code: fault.code,
+    path: fault.path,
+    detail: reportAgain(
+      fault.path,
+      named ? 'is named like a secret' : `holds ${withArticle(rule ?? 'credential')}`,
+      ends,
+    ),
   };
 }
 

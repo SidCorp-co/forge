@@ -205,6 +205,54 @@ describe('the agent runs the lines of a recorded session (claim, run, report)', 
     expect(shape.status).toBe(400);
   });
 
+  it('refuses a line that carries a credential by name, and masks the output the agent cannot rewrite (round 7)', async () => {
+    const { id } = await rootSession(name('cluster'));
+    const refused = await api(member, 'POST', lines(), {
+      sessionId: id,
+      line: kubectl(['set', 'env', 'deploy/hub', 'DB_PASSWORD=Secret123']),
+    });
+    expect(refused.status).toBe(422);
+    expect(JSON.stringify(refused.body)).toContain('SERVER_COMMAND_PARAM_SECRET');
+    expect(JSON.stringify(refused.body)).not.toContain('Secret123');
+    const ok = await api(member, 'POST', lines(), {
+      sessionId: id,
+      line: kubectl(['get', 'pods']),
+    });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(201);
+    const lineId = (ok.body.line as { id: string }).id;
+    const claim = await api(member, 'POST', `${lines()}/${lineId}/claim`, {});
+    const printed =
+      'NAME READY\ncreds admin/Secret123\nran mysql -uroot -pSecret123 ok\nlogin: admin / Secret123\napi-0 1/1';
+    const done = await api(member, 'POST', `${lines()}/${lineId}/report`, {
+      signature: claim.body.signature,
+      ok: true,
+      result: printed,
+    });
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+    const typed = [
+      'mysql -uroot -pSecret123 hub',
+      'sshpass -p Secret123 ssh root@hub',
+      'redis-cli -h cache -a Secret123 ping',
+    ];
+    const appended = await api(member, 'POST', `${sessions()}/${id}/entries`, {
+      entries: [
+        ...typed.map((text) => ({ kind: 'command', text })),
+        { kind: 'output', text: 'tài khoản admin / Secret123' },
+        { kind: 'output', text: 'admin:Secret123' },
+        { kind: 'output', text: 'app:Release2024 is up' },
+      ],
+    });
+    expect(appended.status, JSON.stringify(appended.body)).toBe(200);
+    const detail = await api(member, 'GET', `${sessions()}/${id}`);
+    const stored = JSON.stringify(detail.body);
+    expect(stored).not.toContain('Secret123');
+    const entries = detail.body.entries as { text: string }[];
+    expect(entries.at(1)?.text).toContain('NAME READY');
+    expect(entries.at(1)?.text).toContain('api-0 1/1');
+    expect(entries.at(-1)?.text).toBe('app:Release2024 is up');
+    expect(JSON.stringify(await api(member, 'GET', lines()))).not.toContain('Secret123');
+  });
+
   it('is a door of servers.command: a reader cannot order, claim or list lines', async () => {
     const outsider = await userToken((await createTestUser({ verified: true })).id);
     expect((await api(outsider, 'GET', lines())).status).toBe(403);
