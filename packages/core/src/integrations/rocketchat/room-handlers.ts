@@ -85,15 +85,17 @@ export interface AgentProjectsGate {
     named: readonly string[];
     /** The slugs the binding held before this write: kept ones are not asked for again. */
     held: readonly string[];
-    /** Whose list it is: `agent.projects` (the default) or `roomSession.projects`, which may name the home (ISS-1678). */
-    block?: 'agent' | 'roomSession';
+    /** Whose list it is: `agent.projects` (the default) `roomSession.projects` or `masterVoice.projects`, which may name the home (ISS-1678, ISS-1885). */
+    block?: 'agent' | 'roomSession' | 'masterVoice';
   }): Promise<
     {
       code:
         | 'SUPPORT_AGENT_PROJECT_UNKNOWN'
         | 'SUPPORT_AGENT_PROJECT_NOT_ADMIN'
         | 'ROOM_SESSION_PROJECT_UNKNOWN'
-        | 'ROOM_SESSION_PROJECT_NOT_ADMIN';
+        | 'ROOM_SESSION_PROJECT_NOT_ADMIN'
+        | 'MASTER_VOICE_PROJECT_UNKNOWN'
+        | 'MASTER_VOICE_PROJECT_NOT_ADMIN';
       path: string;
       detail: string;
     }[]

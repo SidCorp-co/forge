@@ -8,6 +8,7 @@
 import type { SupportMasterAskRequest } from '@forge/contracts/support-case';
 import { db } from '../db/client.js';
 import { emitEvent } from '../outbox/index.js';
+import { relayClosedRefusal } from './master-voice.js';
 import { namedProject } from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
 import { knownThread, no } from './outcome.js';
@@ -21,6 +22,12 @@ export async function masterAskAct(
   room: RoomRow,
   input: MasterAskActInput,
 ): Promise<OpsOutcome<unknown>> {
+  const closed = await relayClosedRefusal(
+    room,
+    '`master_ask`',
+    "The master reads this room's messages itself and answers in the thread.",
+  );
+  if (closed) return closed;
   const terms = await roomSessionOf(room);
   if (!terms) {
     return no(

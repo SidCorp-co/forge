@@ -118,6 +118,12 @@ const BINDING_TARGET_REFUSAL_CODES = [
 	"ROOM_SESSION_PROJECT_UNKNOWN",
 	/** The writer names a project in `roomSession.projects` they are not an admin of (ISS-1678). */
 	"ROOM_SESSION_PROJECT_NOT_ADMIN",
+	/** A `masterVoice.projects` slug that is no project of the home's organization (ISS-1885). */
+	"MASTER_VOICE_PROJECT_UNKNOWN",
+	/** The writer names a project in `masterVoice.projects` they are not an admin of (ISS-1885). */
+	"MASTER_VOICE_PROJECT_NOT_ADMIN",
+	/** A binding names both `masterVoice` and `roomSession`: two voices for one room (ISS-1885). */
+	"MASTER_VOICE_WITH_ROOM_SESSION",
 	/** The writer saves or changes a `roomSession.delegation` without project.admin on the project (ISS-1783). */
 	"SUPPORT_DELEGATION_NOT_ADMIN",
 	/** A `roomSession.delegation` on a binding whose rooms outsiders read (ISS-1783). */

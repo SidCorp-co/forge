@@ -9,6 +9,7 @@ import { REASON_NOTE_MAX } from "./reason-text.js";
 import {
 	chatUsernameSchema,
 	ROOM_IMAGE_CAPS,
+	masterVoiceSchema,
 	roomSessionSchema,
 	SUPPORT_PROPOSAL_KINDS,
 	supportProjectSlugSchema,
@@ -105,6 +106,8 @@ export const rocketchatBindingTargetShape = {
 	outsideRids: outsideRidsSchema.optional(),
 	/** One long-running session voices every room the binding names (ISS-1678). */
 	roomSession: roomSessionSchema.optional(),
+	/** The project's master voices every room the binding names; no room session (ISS-1885). */
+	masterVoice: masterVoiceSchema.optional(),
 };
 
 export const channelRolesSchema = z

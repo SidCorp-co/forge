@@ -368,6 +368,35 @@ async function roomSessionProjectRefusals(
 }
 
 /**
+ * A binding's `masterVoice`: each slug a project of the home's organization the writer may name, and
+ * never beside a `roomSession` (ISS-1885): a room has one voice, so the block that would add a second
+ * is refused by name, never merged or preferred.
+ */
+async function masterVoiceRefusals(args: VerifyBindingTargetArgs): Promise<BindingTargetRefusal[]> {
+  const block = args.config.masterVoice as { projects?: string[] } | null | undefined;
+  if (!block) return [];
+  if (args.config.roomSession) {
+    return [
+      {
+        code: 'MASTER_VOICE_WITH_ROOM_SESSION',
+        path: '/masterVoice',
+        detail:
+          'a room has one voice: this binding names both `masterVoice` (the project master answers) and `roomSession` (a room session answers); drop `roomSession` to convert the room, or drop `masterVoice`. Nothing was saved',
+      },
+    ];
+  }
+  const held =
+    (args.held?.masterVoice as { projects?: string[] } | null | undefined)?.projects ?? [];
+  return agentProjectsGate().refusals({
+    projectId: args.projectId,
+    userId: args.userId,
+    named: block.projects ?? [],
+    held,
+    block: 'masterVoice',
+  });
+}
+
+/**
  * A group the binding held in `outsideRids`, answered by a bot outside Forge, joins the channel agent
  * only through its switch (REQ-77 BC-16): the support domain names what still stands before it.
  */
@@ -413,6 +442,8 @@ export async function verifySupportGrant(
   if (twice.length > 0) return twice;
   const following = await agentProjectRefusals(args);
   if (following.length > 0) return following;
+  const voiced = await masterVoiceRefusals(args);
+  if (voiced.length > 0) return voiced;
   const serving = await roomSessionProjectRefusals(args);
   if (serving.length > 0) return serving;
   const delegating = (await roomDelegationGate().refusals(args)).map((r) => ({

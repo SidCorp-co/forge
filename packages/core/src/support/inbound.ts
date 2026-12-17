@@ -23,6 +23,7 @@ import { recordedFilesOf } from './files.js';
 import { answersOfConfig } from './grants.js';
 import { recordedImagesOf } from './images.js';
 import { tellLastResort, tellRoomNotice } from './last-resort.js';
+import { assignOwner, masterVoiceOf, type RecordedOwner, wakeOwner } from './master-voice.js';
 import { capReached } from './member-cap.js';
 import { settleOwnerAnswer } from './owner-answer.js';
 import { noteRoomMessage } from './room-replies.js';
@@ -225,7 +226,12 @@ async function takeIntoRoom(
   const recordAndFlag = async (
     message: RocketChatIncomingMessage,
     by: { key: string; label: string | null },
-    opts: { deliver: boolean; maxChars?: number; addressed?: Addressed },
+    opts: {
+      deliver: boolean;
+      maxChars?: number;
+      addressed?: Addressed;
+      owner?: RecordedOwner | undefined;
+    },
   ): Promise<boolean> => {
     const fresh = await recordInbound(room, conversation.id, thread, message, by, opts);
     if (fresh && held) await flagSecret(room, conversation.id, thread, m.id, by, held);
@@ -295,13 +301,19 @@ async function takeIntoRoom(
     return;
   }
 
+  // a converted room is voiced by its project's master (ISS-1885): core names the one owner and writes
+  // it with the message, and no room session is handed anything
+  const voice = await masterVoiceOf(room);
+  const owner = voice ? await assignOwner(room, voice, { thread, text: m.text }) : undefined;
   const fresh = await recordAndFlag(m, author, {
     deliver: true,
     maxChars: limits.messageMaxChars,
     addressed,
+    owner,
   });
   if (!fresh) return;
   void reactToMessage(auth, m.id, RECEIVED_EMOJI, true).catch(() => {});
+  if (owner) return;
   await deliverWaiting(room.id);
 }
 
@@ -316,7 +328,12 @@ async function recordInbound(
   thread: string,
   m: RocketChatIncomingMessage,
   author: { key: string; label: string | null },
-  opts: { deliver: boolean; maxChars?: number; addressed?: Addressed },
+  opts: {
+    deliver: boolean;
+    maxChars?: number;
+    addressed?: Addressed;
+    owner?: RecordedOwner | undefined;
+  },
 ): Promise<boolean> {
   const text = opts.maxChars ? clipMessage(m.text, opts.maxChars) : m.text;
   return db.transaction(async (tx) => {
@@ -345,11 +362,18 @@ async function recordInbound(
           ...recordedFilesOf(m.files),
         },
         externalId: m.id,
-        deliveredAt: opts.deliver ? null : new Date(),
+        // a master-owned message is no session's turn: its wait is read from the owner it names
+        ...(opts.owner ? { output: { owner: opts.owner } } : {}),
+        deliveredAt: opts.deliver && !opts.owner ? null : new Date(),
       },
       tx,
     );
     if (!action) return false;
+    // the owner's master is woken in the same transaction that wrote the owner: the wake only brings
+    // its sweep sooner, what it owes is read from the record (`master-voice-owed.ts`)
+    if (opts.owner && opts.deliver) {
+      await wakeOwner(tx, opts.owner, action.id);
+    }
     // a member's message is the event a confirm waiting on the next message in this thread of this
     // group waits for (ISS-902, ISS-1038); the item keeps which message it was
     await meetRoomConfirmWaits(tx, {

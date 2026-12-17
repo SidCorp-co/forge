@@ -33,6 +33,7 @@ import { supportSessionTurns } from '../db/schema-support-turns.js';
 import { logger } from '../lib/logger.js';
 import { answersOfConfig, supportConfigOf } from './grants.js';
 import { tellRoomNotice } from './last-resort.js';
+import { masterVoiceOf } from './master-voice.js';
 import { ENDED } from './room-session.js';
 import { ASK_TOOL, askSession } from './room-session-ask-note.js';
 import { keptMinutesOf } from './room-session-config.js';
@@ -472,6 +473,8 @@ export async function keepRoomSession(
 ): Promise<Kept | null> {
   const room = await roomById(roomId);
   if (!room || !(await roomIsBound(room))) return null;
+  // a room its project's master voices runs no session to keep (ISS-1885)
+  if (await masterVoiceOf(room)) return null;
   const minutes = await keptMinutesOf(room);
   if (minutes === null) return null;
   const fault = await faultOf(room, minutes, now);

@@ -38,6 +38,8 @@ import {
 } from './master-post-refusals.js';
 import { withoutRoomSessionRooms } from './master-post-room-session.js';
 import { reportRefusal } from './master-report.js';
+import { masterVoiceOf } from './master-voice.js';
+import { postInVoicedThread, voicedThread } from './master-voice-post.js';
 import { placedAs, postInOneVoice } from './one-voice.js';
 import { agentProjectSlugs } from './ops-scope.js';
 import { no, type Outcome } from './outcome.js';
@@ -124,7 +126,12 @@ async function followedRoomsOf(projectId: string): Promise<Postable[]> {
   for (const home of siblings) {
     if (home.id === projectId) continue;
     for (const room of await roomsOfProject(home.id)) {
-      if (!isShared(room) && !(await agentProjectSlugs(room)).includes(self.slug)) continue;
+      const follows =
+        isShared(room) ||
+        (await agentProjectSlugs(room)).includes(self.slug) ||
+        // a room whose binding gives this project's master the voice is its to post in (ISS-1885)
+        ((await masterVoiceOf(room))?.projects ?? []).includes(self.slug);
+      if (!follows) continue;
       if (await roomIsBound(room)) out.push({ room, team: await teamOnlyRoom(room) });
     }
   }
@@ -301,6 +308,9 @@ async function postInNamedThread(
   if (!found.ok) return found;
   const { at, conversationId } = found.value;
   const room = at.room;
+  // a thread of a room its project's master voices, where core named an owner: the master answers (ISS-1885)
+  const voiced = await voicedThread(room, input.thread);
+  if (voiced) return postInVoicedThread(actor, room, conversationId, input, voiced);
   if (!at.team) return usersThreadRefusal(room.rid, input.thread);
   if (!input.report) return notAReportRefusal(room.rid);
   const unreal = await reportRefusal(actor.projectId, room.rid, input.report);

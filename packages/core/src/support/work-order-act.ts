@@ -18,6 +18,7 @@ import { currentPatScope } from '../credentials/pat-scope.js';
 import { memberMessage } from './channel-store.js';
 import { issueOf } from './delegated-acts.js';
 import { writerOfHandedMessage } from './delivery.js';
+import { relayClosedRefusal } from './master-voice.js';
 import { namedProject } from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
 import { knownThread, no } from './outcome.js';
@@ -32,6 +33,12 @@ export async function workOrderAct(
   room: RoomRow,
   input: WorkOrderActInput,
 ): Promise<OpsOutcome<unknown>> {
+  const closed = await relayClosedRefusal(
+    room,
+    'a work order',
+    'The master hears the request in the thread itself and does the work.',
+  );
+  if (closed) return closed;
   const terms = await roomSessionOf(room);
   if (!terms) {
     return no(

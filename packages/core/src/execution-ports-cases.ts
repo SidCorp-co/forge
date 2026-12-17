@@ -6,7 +6,12 @@ import { casesOwedMaster } from './cases/index.js';
 import { parksAnsweredByComment, staleIssuesOf } from './issues/index.js';
 import { readRuleLedgerCheck } from './knowledge/index.js';
 import type { MastersPorts } from './masters/index.js';
-import { roomAsksOwed, ruleFindingsOwed, workOrdersOwed } from './support/index.js';
+import {
+  roomAsksOwed,
+  roomMessagesOwed,
+  ruleFindingsOwed,
+  workOrdersOwed,
+} from './support/index.js';
 
 export const casesOwedPorts: Pick<
   MastersPorts,
@@ -16,6 +21,15 @@ export const casesOwedPorts: Pick<
   // a work order a room agent filed is owed on the same list as a question, told apart by `order` (ISS-1785)
   roomAsksOwed: async (projectId) => [
     ...(await roomAsksOwed(projectId)),
+    // a message core named this master the owner of, in a room it voices (ISS-1885)
+    ...(await roomMessagesOwed(projectId)).map((m) => ({
+      id: m.id,
+      rid: m.rid,
+      thread: m.thread,
+      question: m.text,
+      sinceMs: m.sinceMs,
+      heard: { author: m.author, messageId: m.messageId, chooser: m.owner.chooser === true },
+    })),
     ...(await workOrdersOwed(projectId)).map((o) => ({
       id: o.id,
       rid: o.rid,

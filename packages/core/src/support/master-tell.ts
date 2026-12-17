@@ -20,6 +20,7 @@ import { recordCaseEvent } from './case-events.js';
 import { deliverWaiting } from './dispatch.js';
 import { masterReach, roomOfThread, roomRefusal } from './master-post.js';
 import { checkPostImages, postImagesAfter, stagePostImages } from './master-post-images.js';
+import { relayClosedRefusal } from './master-voice.js';
 import { no, type Outcome } from './outcome.js';
 import { ALREADY_ANSWERED, NEVER_NAME_THE_HAND, OPENABLE_IN_CHAT } from './room-voice.js';
 import { roomById } from './store.js';
@@ -139,6 +140,12 @@ export async function tellRoomAgent(
   const found = await roomOfThread(rooms, input.rid, input.thread, nothing);
   if (!found.ok) return found;
   const { at } = found.value;
+  const closed = await relayClosedRefusal(
+    at.room,
+    '`master-tells`',
+    'Answer in the thread yourself: `master-posts` with `thread` and `text`.',
+  );
+  if (closed) return closed;
   // a thread the chat server holds in this room that no member wrote in has no conversation yet: the
   // facts open the agent's turn there, as a notice thread Forge opened for it does (`thread.ts:actingThread`)
   const conversationId =

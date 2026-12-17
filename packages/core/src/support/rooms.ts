@@ -22,6 +22,7 @@ import {
 import type { RocketChatBindingConfig } from '../integrations/rocketchat/index.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { logger } from '../lib/logger.js';
+import { masterVoiceOf } from './master-voice.js';
 import {
   agentRoomsOfBinding,
   insertRoom,
@@ -220,6 +221,8 @@ export async function ensureSupportRoom(binding: SupportBinding): Promise<RoomRo
   }
   if (minted) await setUserDisplayName(minted, ROOM_NAMES[room.kind].account);
   if (room.sessionId) return room;
+  // a room its project's master voices holds no session (ISS-1885)
+  if (await masterVoiceOf(room)) return room;
   return withSession(room, binding);
 }
 

@@ -13,6 +13,7 @@ import { deviceProjectIds } from '../runners/index.js';
 import { briefStale } from './brief-told.js';
 import { hasReady, roomsOfProjects, roomsToWarm } from './delivery.js';
 import { deliverWaiting, followedCheckouts, handTurn, noteTurn } from './dispatch.js';
+import { masterVoiceOf } from './master-voice.js';
 import { replayPlacedRooms } from './replay.js';
 import { titleWords } from './room-read-words.js';
 import { roomWithSession, sessionToHand } from './room-session.js';
@@ -66,6 +67,8 @@ async function warmOnce(roomId: string, why: WarmReason): Promise<WarmOutcome> {
   if (!found) return 'none';
   // a room whose binding is off or no longer names its group is not answered, so it is not warmed
   if (!(await roomIsBound(found))) return 'unbound';
+  // a room its project's master voices holds no session to warm (ISS-1885)
+  if (await masterVoiceOf(found)) return 'none';
   const declared = await roomWithSession(roomId);
   if (!declared) return 'none';
   // a session that ended is never warmed again; one ended on a cause its checkout meets again is

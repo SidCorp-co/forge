@@ -1,4 +1,8 @@
-import type { RoomSessionConfig, SupportRoomConfig } from '@forge/contracts/support';
+import type {
+  MasterVoiceConfig,
+  RoomSessionConfig,
+  SupportRoomConfig,
+} from '@forge/contracts/support';
 import type { ChatRole, OperationsRoomConfig } from '@forge/contracts/support-operations';
 
 export interface RocketChatConfig extends Record<string, unknown> {
@@ -28,4 +32,6 @@ export interface RocketChatBindingConfig extends Record<string, unknown> {
   outsideRids?: string[];
   /** Present, one long-running session voices every room the binding names (ISS-1678). */
   roomSession?: RoomSessionConfig;
+  /** Present, the project's master voices every room the binding names (ISS-1885). */
+  masterVoice?: MasterVoiceConfig;
 }
