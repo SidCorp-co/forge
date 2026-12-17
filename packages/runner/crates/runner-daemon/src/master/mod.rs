@@ -110,8 +110,9 @@ fn standing_prompt(
     reach: &runner_workspace::mcp::config::PaneReach,
 ) -> String {
     let mut out = format!(
-        "{} You are the resident master for project `{project}` on this box, and you will be \
-woken again in this same session rather than started fresh.\n",
+        "{} You are the resident master for project `{project}` on this box. \
+Every pass is a fresh session: you will not be resumed, so read what you need from Forge's records \
+(not from memory of an earlier pass) and leave anything the next pass must know on those records.\n",
         STANDING_OPENING
     );
     if let Some(base) = base_branch {

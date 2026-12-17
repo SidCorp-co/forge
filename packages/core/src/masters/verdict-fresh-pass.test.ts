@@ -74,3 +74,33 @@ describe('pass_ended: a pass is a fresh session', () => {
     expect(masterVerdict(absent, online)).toMatchObject({ act: 'place', model: 'large' });
   });
 });
+
+describe('a pane keeps the tier it was placed on (REQ-122 BC-5)', () => {
+  // the box reported no turn read as ended: only the tier mismatch can replace this pane
+  const unread = facts({
+    turn: { kind: 'in_turn', what: 'busy' },
+    nudge: { digest: 'd2', last: { digest: 'd1', agoSeconds: 0 }, since: 'unreported' },
+  });
+  const quiet = { ...online, model: 'large' as const };
+
+  it('replaces a small pane handed work that needs the large tier, and the reverse', () => {
+    expect(masterVerdict(unread, { ...quiet, paneModel: 'small' })).toMatchObject({
+      act: 'replace',
+      reason: 'pass_ended',
+      resume: null,
+      model: 'large',
+    });
+    expect(masterVerdict(unread, { ...online, model: 'small', paneModel: 'large' })).toMatchObject({
+      act: 'replace',
+      model: 'small',
+    });
+  });
+
+  it('keeps a pane on the tier its work needs, one with no recorded tier, and one mid-pass', () => {
+    expect(masterVerdict(unread, { ...quiet, paneModel: 'large' }).act).toBe('keep');
+    expect(masterVerdict(unread, { ...quiet, paneModel: null }).act).toBe('keep');
+    expect(masterVerdict(unread, { ...quiet, paneModel: 'small', passOpen: true }).act).toBe(
+      'keep',
+    );
+  });
+});

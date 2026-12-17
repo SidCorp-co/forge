@@ -395,6 +395,7 @@ export async function judgeMaster(args: {
     passOpen,
     mcpRestarted,
     model: work.model,
+    paneModel: master ? await readPaneModel(master.id) : null,
     archivedAt: runner.archivedAt?.toISOString() ?? null,
   });
   // an empty delta is no line to type: a nudge with nothing to say starts no turn (ISS-1632)
@@ -424,6 +425,17 @@ export async function judgeMaster(args: {
     },
   });
   return { verdict, work: toType };
+}
+
+/** The tier the live pane was placed on: the model its newest pass recorded, null before one has. */
+async function readPaneModel(sessionId: string): Promise<MasterPassModel | null> {
+  const [row] = rowsOf<{ model: string | null }>(
+    await db.execute(sql`
+      SELECT model FROM master_passes
+       WHERE master_session_id = ${sessionId} AND model IS NOT NULL
+       ORDER BY started_at DESC LIMIT 1`),
+  );
+  return row?.model === 'small' || row?.model === 'large' ? row.model : null;
 }
 
 /**

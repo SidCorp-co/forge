@@ -6,9 +6,9 @@ import {
   type MasterVerdict,
 } from '@forge/contracts/master-verdict';
 import { type Said, say, sayEn, verbatim } from '@forge/contracts/said';
-import { subagentOver } from '../devices/index.js';
 import { mcpLostVerdict } from './mcp-lost.js';
 import { retryOwed } from './nudge-retry.js';
+import { heldRuns, paneNeedsReplacing } from './pane-spent.js';
 import { retireBecause } from './retire-because.js';
 
 /**
@@ -81,6 +81,8 @@ export interface MasterRecord {
   mcpRestarted?: boolean;
   /** The tier a pass on the work read this sweep runs on; `large` where the caller names none. */
   model?: MasterPassModel;
+  /** The tier the live pane was placed on (the model its last pass recorded); null or absent where no pass has recorded one (ISS-1633). */
+  paneModel?: MasterPassModel | null;
   archivedAt: string | null;
 }
 
@@ -241,19 +243,6 @@ export interface OutdatedHold {
   why: Said;
   heldBy: Said[];
   drain: boolean;
-}
-
-/** The runs a pane holds, split by whether core reads each one's subagent as over, and why. */
-function heldRuns(holding: MasterFacts['holding']): { working: string[]; over: Said[] } {
-  const working: string[] = [];
-  const over: Said[] = [];
-  if (holding.kind !== 'these') return { working, over };
-  for (const run of holding.runs) {
-    const ended = subagentOver(run.subagent);
-    if (ended === null) working.push(run.name);
-    else over.push(say('masters.verdict.inherited', { name: run.name, ended }));
-  }
-  return { working, over };
 }
 
 /**
@@ -503,18 +492,6 @@ export function masterVerdict(facts: MasterJudged, record: MasterRecord): Master
   return liveChecksWait(facts, judgeMaster(facts, record));
 }
 
-/**
- * Whether the pane's last pass is over and nothing it started still runs: its turn ran and ended, no
- * pass is open, it holds no run and no child is unfinished. Work owed after that is a new pass, and
- * a new pass is a new session, so the pane is replaced rather than nudged again.
- */
-function passSpent(facts: MasterJudged, record: MasterRecord): boolean {
-  if (record.passOpen || facts.nudge.since !== 'ran') return false;
-  if (facts.idle.children.unfinished.length > 0 || facts.idle.pane?.doing !== 'idle') return false;
-  if (facts.turn.kind !== 'ended' || facts.holding.kind === 'unknown') return false;
-  return heldRuns(facts.holding).working.length === 0;
-}
-
 function judgeMaster(facts: MasterJudged, record: MasterRecord): MasterVerdict {
   const held = withheld(facts, record);
   if (held) return held;
@@ -537,7 +514,7 @@ function judgeMaster(facts: MasterJudged, record: MasterRecord): MasterVerdict {
   if (replace) return replace;
   if (facts.capability === 'stale') return deafVerdict(facts, model);
   const nudge = nudgeDue(facts, record.passOpen);
-  if (!outdated && nudge.due && passSpent(facts, record)) {
+  if (!outdated && nudge.due && paneNeedsReplacing(facts, record, model)) {
     return {
       act: 'replace',
       reason: 'pass_ended',
