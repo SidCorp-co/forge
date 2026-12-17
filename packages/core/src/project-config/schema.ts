@@ -30,7 +30,11 @@ import {
 import { z } from 'zod';
 import { agentAccessValues, bindingRoles } from '../db/release-axes.js';
 import { servedSchemaUrl } from '../lib/served-schema.js';
-import { actingSecretsSchema } from './acting-secrets-schema.js';
+import {
+  actingSecretsSchema,
+  productionReadFaults,
+  productionReadSchema,
+} from './acting-secrets-schema.js';
 import { routesFaults } from './environment-routes.js';
 import { releaseRuleSchema } from './release-rule-schema.js';
 import { surfacesSchema } from './surfaces-schema.js';
@@ -198,7 +202,7 @@ export const environmentSchema = z
   })
   .superRefine(routesFaults);
 
-export const projectDocumentSchema = z.strictObject({
+const projectDocumentObject = z.strictObject({
   $schema: z.literal(`${SCHEMA_BASE}/project-v1.json`),
   version: z.literal(1),
   project: z.strictObject({
@@ -372,6 +376,9 @@ export const projectDocumentSchema = z.strictObject({
   // the secrets the project's master or its declared runs act with, each naming its readers
   // (REQ-88, `acting-secrets-schema.ts`); read at `acting-secret-door.ts`. Absent is none.
   actingSecrets: actingSecretsSchema.optional(),
+  // which acting secret reads production, and as which role (ISS-1780): a master reads it before
+  // asking anyone for read access. The secret must be one of `actingSecrets` the master reads. Absent is none.
+  productionRead: productionReadSchema.optional(),
   execution: z.strictObject({
     plugin: z.strictObject({
       source: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
@@ -379,6 +386,8 @@ export const projectDocumentSchema = z.strictObject({
     }),
   }),
 });
+
+export const projectDocumentSchema = projectDocumentObject.superRefine(productionReadFaults);
 
 export type ProjectDocument = z.infer<typeof projectDocumentSchema>;
 export type EnvironmentDeclaration = ProjectDocument['environments'][string];

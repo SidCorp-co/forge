@@ -123,6 +123,13 @@ with its sender, kind, state and door; read a usable one at its \`valueAt\`
 (\`projects/<projectId>/acting-secrets/kept/<name>\`, a run adding \`?run=<run id>\`), each read audited.
 A pending one waits for a project admin's approval: never ask the sender for it again.
 
+**Read production's declared read path before you park to ask for read access.** A project declares it
+as \`productionRead\` (an acting secret and the role it connects as) in its config: \`forge-runner api
+projects/<projectId>/acting-secrets\` returns it with the door to read it at (\`valueAt\`), and
+\`projects/<projectId>/config\` holds the same document. Read the secret there, as the master, and connect as the
+named role; each read is audited. Only where \`productionRead\` is \`null\`, or the read is refused by name, do you
+ask the project's owner to declare or grant one.
+
 **A mark names what landed.** On an outside-git project, the mark (\`forge-runner api issues/<id>/merge\`)
 carries \`landing\` and \`artifacts\` \`[{surface, ref, change}]\` — Autoflow workflows are \`logic\`, routes \`api\`,
 tables \`data\`, storefront pages and themes \`ui\`, a \`forge-workflow:\` revision \`design\` — so its release says what

@@ -328,7 +328,11 @@ export async function readActingSecretRecord(projectId: string): Promise<ActingS
   const kept = (await keptEntries(projectId))
     .filter((e) => e.state === 'usable')
     .map((e) => ({ secret: e.ref, readers: KEPT_READERS }));
+  const path = (await readProjectConfig(projectId))?.document.productionRead;
   return {
+    productionRead: path
+      ? { secret: path.secret, role: path.role, valueAt: actingSecretDoor(projectId, path.secret) }
+      : null,
     declared: [...declared, ...kept].map((d) => ({
       secret: d.secret,
       readers: d.readers,

@@ -107,6 +107,7 @@ export const CONFIG_GROUP_WORDS: Record<string, string> = {
   waitReminder: 'the morning reminder of what still waits',
   agentDeny: 'which acts the room agents are kept from',
   actingSecrets: 'which secrets the project\u2019s runs act with',
+  productionRead: 'which secret and role read production',
   execution: 'which plugin version runs the project\u2019s work',
 };
 

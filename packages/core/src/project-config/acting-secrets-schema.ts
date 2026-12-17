@@ -53,3 +53,43 @@ export const actingSecretsSchema = z
   );
 
 export type ActingSecretDeclaration = z.infer<typeof actingSecretSchema>;
+
+/**
+ * The project's production read path (ISS-1780): which of its acting secrets reads production, and
+ * the database role that secret connects as. A master reads this instead of parking to ask for
+ * read access; the value itself is read at the acting door like any acting secret.
+ */
+export const productionReadSchema = z.strictObject({
+  secret: secretRef,
+  role: z
+    .string()
+    .regex(/^[A-Za-z][A-Za-z0-9_.-]{0,62}$/, 'a role is a name such as teamix_ro, no spaces'),
+});
+
+export type ProductionReadDeclaration = z.infer<typeof productionReadSchema>;
+
+/** The declared path must be an acting secret of the same document that its master may read. */
+export function productionReadFaults(
+  doc: {
+    actingSecrets?: ActingSecretDeclaration[] | undefined;
+    productionRead?: ProductionReadDeclaration | undefined;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  const path = doc.productionRead;
+  if (!path) return;
+  const found = (doc.actingSecrets ?? []).find((a) => a.secret === path.secret);
+  if (!found) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['productionRead', 'secret'],
+      message: `PRODUCTION_READ_SECRET_NOT_ACTING: ${path.secret} is not an acting secret of this project; it declares ${(doc.actingSecrets ?? []).map((a) => a.secret).join(', ') || 'none'}. Declare it in \`actingSecrets\` first.`,
+    });
+  } else if (!found.readers.includes('master')) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['productionRead', 'secret'],
+      message: `PRODUCTION_READ_MASTER_NOT_READER: ${path.secret} is declared for ${found.readers.join(' and ')} only; the master reads the production path, so add \`master\` to its readers.`,
+    });
+  }
+}

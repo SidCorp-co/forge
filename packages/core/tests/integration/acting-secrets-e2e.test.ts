@@ -134,6 +134,45 @@ describe('BC-1: a project owner declares a secret for acting, naming its readers
   });
 });
 
+describe('ISS-1780: the production read path is declared on the project', () => {
+  async function declareRead(productionRead: unknown): Promise<{ status: number; body: unknown }> {
+    const token = await userToken(world.ownerId);
+    const held = (await ok(api(token, 'GET', `/api/projects/${world.projectId}/config`))) as {
+      revision: number;
+      document: Record<string, unknown>;
+    };
+    return api(token, 'PUT', `/api/projects/${world.projectId}/config`, {
+      baseRevision: held.revision,
+      document: { ...held.document, productionRead },
+    });
+  }
+
+  it('refuses a secret that is no acting secret of the project, by name', async () => {
+    const res = await declareRead({ secret: 'secret://prod/not-declared', role: 'teamix_ro' });
+    expect(res.status, JSON.stringify(res.body)).toBe(422);
+    expect(JSON.stringify(res.body)).toContain('PRODUCTION_READ_SECRET_NOT_ACTING');
+    const runsOnly = await declareRead({ secret: RUNS_ONLY, role: 'teamix_ro' });
+    expect(runsOnly.status).toBe(422);
+    expect(JSON.stringify(runsOnly.body)).toContain('PRODUCTION_READ_MASTER_NOT_READER');
+  });
+
+  it('keeps the declaration on the config and shows it with its door', async () => {
+    const res = await declareRead({ secret: ACTING, role: 'teamix_ro' });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const token = await userToken(world.ownerId);
+    const held = (await ok(api(token, 'GET', `/api/projects/${world.projectId}/config`))) as {
+      document: { productionRead?: unknown };
+    };
+    expect(held.document.productionRead).toEqual({ secret: ACTING, role: 'teamix_ro' });
+    const record = (await ok(
+      api(token, 'GET', `/api/projects/${world.projectId}/acting-secrets`),
+    )) as { productionRead: Record<string, unknown> | null };
+    expect(record.productionRead).toMatchObject({ secret: ACTING, role: 'teamix_ro' });
+    expect(String(record.productionRead?.valueAt)).toContain('acting-secrets');
+    expect((await declareRead(undefined)).status).toBe(200);
+  });
+});
+
 describe('BC-2: the master reads an acting secret with its box credential', () => {
   it('answers the value to the box holding the live master, with no merge mark and no profile', async () => {
     const session = await liveMaster(world.projectId);
