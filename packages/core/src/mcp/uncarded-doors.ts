@@ -16,6 +16,7 @@ export const UNCARDED_WHY = {
     'retired or only a refusal: it answers a refusal naming the door that replaces it (AGENT_REPORT_RETIRED; a guessed source-door merge, ISS-1505; a room agent ask of a master, its raise to the owner and the in-flight read, SUPPORT_DOOR_REMOVED, ISS-1536)',
   gateway:
     "posted by core's own code around an agent's session (the steward gateway's decisions, the room box's git helper), never by the model",
+  debt: 'an agent calls it but no card is written yet (trade, ISS-1885 batch gate): an agent reads no card for the door and meets it by its refusals alone, which costs a first call that may be wrong; it ends when the cards land under debt 2ec56f54-ed23-4eae-baf7-8218da795c01 on ISS-1847, and each id leaves this list with its card',
 } as const;
 
 /** Each REST write no agent reaches for, by why. */
@@ -302,5 +303,34 @@ export const UNCARDED_DOORS: Readonly<Record<keyof typeof UNCARDED_WHY, readonly
   gateway: [
     'POST /api/projects/:id/steward-runs/:runId/decisions',
     'POST /api/projects/:id/support/session/git-credential',
+  ],
+  debt: [
+    'POST /api/projects/:id/servers',
+    'POST /api/projects/:id/servers/access-grants',
+    'DELETE /api/projects/:id/servers/access-grants/:grant',
+    'POST /api/projects/:id/servers/access-grants/:grant/approve',
+    'POST /api/projects/:id/servers/access-grants/:grant/claim',
+    'POST /api/projects/:id/servers/access-grants/:grant/dropped',
+    'POST /api/projects/:id/servers/access-grants/:grant/reject',
+    'POST /api/projects/:id/servers/access-grants/:grant/report',
+    'POST /api/projects/:id/servers/auto-grants',
+    'DELETE /api/projects/:id/servers/auto-grants/:grant',
+    'POST /api/projects/:id/servers/commands/:command/approve',
+    'POST /api/projects/:id/servers/commands/:command/claim',
+    'POST /api/projects/:id/servers/commands/:command/reject',
+    'POST /api/projects/:id/servers/commands/:command/report',
+    'POST /api/projects/:id/servers/parity',
+    'POST /api/projects/:id/servers/session-lines',
+    'POST /api/projects/:id/servers/session-lines/:line/claim',
+    'POST /api/projects/:id/servers/session-lines/:line/report',
+    'POST /api/projects/:id/servers/sessions',
+    'POST /api/projects/:id/servers/sessions/:session/close',
+    'POST /api/projects/:id/servers/sessions/:session/entries',
+    'DELETE /api/projects/:id/servers/:server',
+    'POST /api/projects/:id/servers/:server/coolify',
+    'POST /api/projects/:id/servers/:server/services',
+    'DELETE /api/projects/:id/servers/:server/services/:service',
+    'POST /api/projects/:projectId/release-batches/:runId/approvals/:approvalId/withdraw',
+    'POST /api/projects/:projectId/releases/:version/standing',
   ],
 };

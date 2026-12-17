@@ -9,12 +9,17 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": ["self"],
+            "enum": [
+              "self"
+            ],
             "type": "string"
           },
           "as": {
             "description": "the role whose rubric you audit by: master, or run for a session building an issue",
-            "enum": ["master", "run"],
+            "enum": [
+              "master",
+              "run"
+            ],
             "type": "string"
           },
           "failed": {
@@ -40,7 +45,9 @@
                   "type": "string"
                 }
               },
-              "required": ["why"],
+              "required": [
+                "why"
+              ],
               "type": "object"
             },
             "maxItems": 12,
@@ -62,7 +69,10 @@
                   "type": "string"
                 }
               },
-              "required": ["door", "why"],
+              "required": [
+                "door",
+                "why"
+              ],
               "type": "object"
             },
             "maxItems": 8,
@@ -73,7 +83,9 @@
             "description": "what you audit: { kind: issue, ref: ISS-n }",
             "properties": {
               "kind": {
-                "enum": ["issue"],
+                "enum": [
+                  "issue"
+                ],
                 "type": "string"
               },
               "ref": {
@@ -82,7 +94,10 @@
                 "type": "string"
               }
             },
-            "required": ["kind", "ref"],
+            "required": [
+              "kind",
+              "ref"
+            ],
             "type": "object"
           },
           "projectId": {
@@ -91,7 +106,13 @@
             "type": "string"
           }
         },
-        "required": ["action", "projectId", "as", "output", "failed"],
+        "required": [
+          "action",
+          "projectId",
+          "as",
+          "output",
+          "failed"
+        ],
         "type": "object"
       },
       "name": "forge_audit",
@@ -110,7 +131,10 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": ["get", "write"],
+            "enum": [
+              "get",
+              "write"
+            ],
             "type": "string"
           },
           "baseRevision": {
@@ -141,7 +165,10 @@
             "type": "string"
           }
         },
-        "required": ["action", "projectId"],
+        "required": [
+          "action",
+          "projectId"
+        ],
         "type": "object"
       },
       "name": "forge_bindings",
@@ -175,15 +202,31 @@
                 "type": "string"
               },
               "kind": {
-                "enum": ["issue", "requirement", "feedback", "workflow", "mockup", "release"],
+                "enum": [
+                  "issue",
+                  "requirement",
+                  "feedback",
+                  "workflow",
+                  "mockup",
+                  "release"
+                ],
                 "type": "string"
               }
             },
-            "required": ["kind", "key"],
+            "required": [
+              "kind",
+              "key"
+            ],
             "type": "object"
           },
           "action": {
-            "enum": ["threads", "read", "open", "send", "cancel"],
+            "enum": [
+              "threads",
+              "read",
+              "open",
+              "send",
+              "cancel"
+            ],
             "type": "string"
           },
           "after": {
@@ -210,7 +253,10 @@
           },
           "mode": {
             "description": "send: the first message only",
-            "enum": ["assistant", "agent"],
+            "enum": [
+              "assistant",
+              "agent"
+            ],
             "type": "string"
           },
           "projectId": {
@@ -242,7 +288,10 @@
             "type": "integer"
           }
         },
-        "required": ["action", "projectId"],
+        "required": [
+          "action",
+          "projectId"
+        ],
         "type": "object"
       },
       "name": "forge_bot",
@@ -297,7 +346,15 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": ["open", "act", "attach", "span", "record", "close", "read"],
+            "enum": [
+              "open",
+              "act",
+              "attach",
+              "span",
+              "record",
+              "close",
+              "read"
+            ],
             "type": "string"
           },
           "boxId": {
@@ -321,7 +378,10 @@
           },
           "edge": {
             "description": "span: start or end",
-            "enum": ["start", "end"],
+            "enum": [
+              "start",
+              "end"
+            ],
             "type": "string"
           },
           "issueId": {
@@ -367,11 +427,16 @@
                 "type": "integer"
               }
             },
-            "required": ["width", "height"],
+            "required": [
+              "width",
+              "height"
+            ],
             "type": "object"
           }
         },
-        "required": ["action"],
+        "required": [
+          "action"
+        ],
         "type": "object"
       },
       "name": "forge_box",
@@ -426,7 +491,13 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": ["list", "read", "open", "say", "join"],
+            "enum": [
+              "list",
+              "read",
+              "open",
+              "say",
+              "join"
+            ],
             "type": "string"
           },
           "after": {
@@ -437,7 +508,13 @@
           },
           "as": {
             "description": "open, say, join: the seat you speak as",
-            "enum": ["asker", "room_agent", "master", "owner", "peer_master"],
+            "enum": [
+              "asker",
+              "room_agent",
+              "master",
+              "owner",
+              "peer_master"
+            ],
             "type": "string"
           },
           "asProjectId": {
@@ -480,7 +557,9 @@
                   "type": "string"
                 }
               },
-              "required": ["label"],
+              "required": [
+                "label"
+              ],
               "type": "object"
             },
             "maxItems": 6,
@@ -518,11 +597,19 @@
                 "type": "string"
               },
               "role": {
-                "enum": ["asker", "room_agent", "master", "owner", "peer_master"],
+                "enum": [
+                  "asker",
+                  "room_agent",
+                  "master",
+                  "owner",
+                  "peer_master"
+                ],
                 "type": "string"
               }
             },
-            "required": ["role"],
+            "required": [
+              "role"
+            ],
             "type": "object"
           },
           "seats": {
@@ -536,11 +623,19 @@
                   "type": "string"
                 },
                 "role": {
-                  "enum": ["asker", "room_agent", "master", "owner", "peer_master"],
+                  "enum": [
+                    "asker",
+                    "room_agent",
+                    "master",
+                    "owner",
+                    "peer_master"
+                  ],
                   "type": "string"
                 }
               },
-              "required": ["role"],
+              "required": [
+                "role"
+              ],
               "type": "object"
             },
             "maxItems": 8,
@@ -548,7 +643,11 @@
           },
           "state": {
             "description": "list: only cases in this state",
-            "enum": ["open", "waiting", "resolved"],
+            "enum": [
+              "open",
+              "waiting",
+              "resolved"
+            ],
             "type": "string"
           },
           "title": {
@@ -565,20 +664,36 @@
                 "type": "string"
               },
               "role": {
-                "enum": ["asker", "room_agent", "master", "owner", "peer_master"],
+                "enum": [
+                  "asker",
+                  "room_agent",
+                  "master",
+                  "owner",
+                  "peer_master"
+                ],
                 "type": "string"
               }
             },
-            "required": ["role"],
+            "required": [
+              "role"
+            ],
             "type": "object"
           },
           "waitingOn": {
             "description": "list: only cases waiting on this seat",
-            "enum": ["asker", "room_agent", "master", "owner", "peer_master"],
+            "enum": [
+              "asker",
+              "room_agent",
+              "master",
+              "owner",
+              "peer_master"
+            ],
             "type": "string"
           }
         },
-        "required": ["action"],
+        "required": [
+          "action"
+        ],
         "type": "object"
       },
       "name": "forge_cases",
@@ -647,7 +762,10 @@
           },
           "decision": {
             "description": "gate: approve, or return to the writer.",
-            "enum": ["approve", "return"],
+            "enum": [
+              "approve",
+              "return"
+            ],
             "type": "string"
           },
           "dueBy": {
@@ -688,7 +806,13 @@
           },
           "status": {
             "description": "register filter.",
-            "enum": ["awaiting", "overdue", "held", "answered", "closed"],
+            "enum": [
+              "awaiting",
+              "overdue",
+              "held",
+              "answered",
+              "closed"
+            ],
             "type": "string"
           },
           "subject": {
@@ -708,11 +832,19 @@
           },
           "type": {
             "description": "Document type.",
-            "enum": ["change-notice", "acknowledgement", "rfi", "change-request", "decision"],
+            "enum": [
+              "change-notice",
+              "acknowledgement",
+              "rfi",
+              "change-request",
+              "decision"
+            ],
             "type": "string"
           }
         },
-        "required": ["action"],
+        "required": [
+          "action"
+        ],
         "type": "object"
       },
       "name": "forge_channel",
@@ -819,7 +951,13 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": ["get", "write", "gates_get", "gates_write", "gate_profiles"],
+            "enum": [
+              "get",
+              "write",
+              "gates_get",
+              "gates_write",
+              "gate_profiles"
+            ],
             "type": "string"
           },
           "baseRevision": {
@@ -840,7 +978,11 @@
           },
           "overrides": {
             "additionalProperties": {
-              "enum": ["enforce", "advise", "off"],
+              "enum": [
+                "enforce",
+                "advise",
+                "off"
+              ],
               "type": "string"
             },
             "description": "gates_write: each gate the profile does not set as you want, by id",
@@ -849,7 +991,11 @@
           },
           "profile": {
             "description": "gates_write: the profile",
-            "enum": ["strict", "standard", "yolo"],
+            "enum": [
+              "strict",
+              "standard",
+              "yolo"
+            ],
             "type": "string"
           },
           "projectId": {
@@ -862,7 +1008,10 @@
             "type": "string"
           }
         },
-        "required": ["action", "projectId"],
+        "required": [
+          "action",
+          "projectId"
+        ],
         "type": "object"
       },
       "name": "forge_config",
@@ -935,7 +1084,10 @@
             "description": "the action's REST body, as its entry names it"
           },
           "decision": {
-            "enum": ["approve", "return"],
+            "enum": [
+              "approve",
+              "return"
+            ],
             "type": "string"
           },
           "feedback": {
@@ -975,7 +1127,13 @@
           },
           "status": {
             "items": {
-              "enum": ["proposed", "accepted", "rejected", "stale", "withdrawn"],
+              "enum": [
+                "proposed",
+                "accepted",
+                "rejected",
+                "stale",
+                "withdrawn"
+              ],
               "type": "string"
             },
             "type": "array"
@@ -997,7 +1155,11 @@
           },
           "view": {
             "description": "design_list: summary | full; design_get: summary | steps | full",
-            "enum": ["summary", "steps", "full"],
+            "enum": [
+              "summary",
+              "steps",
+              "full"
+            ],
             "type": "string"
           },
           "workflow": {
@@ -1011,7 +1173,10 @@
             "type": "string"
           }
         },
-        "required": ["action", "projectId"],
+        "required": [
+          "action",
+          "projectId"
+        ],
         "type": "object"
       },
       "name": "forge_design",
@@ -1184,7 +1349,10 @@
           },
           "decision": {
             "description": "contract_version_decide: approve or return.",
-            "enum": ["approve", "return"],
+            "enum": [
+              "approve",
+              "return"
+            ],
             "type": "string"
           },
           "document": {
@@ -1248,7 +1416,9 @@
             "type": "string"
           }
         },
-        "required": ["action"],
+        "required": [
+          "action"
+        ],
         "type": "object"
       },
       "name": "forge_ecosystem",
@@ -1331,7 +1501,16 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": ["submit", "list", "get", "progress", "verify", "reopen", "reply", "door"],
+            "enum": [
+              "submit",
+              "list",
+              "get",
+              "progress",
+              "verify",
+              "reopen",
+              "reply",
+              "door"
+            ],
             "type": "string"
           },
           "body": {
@@ -1382,11 +1561,21 @@
             "type": "object"
           },
           "kind": {
-            "enum": ["bug", "change_request", "question", "idea"],
+            "enum": [
+              "bug",
+              "change_request",
+              "question",
+              "idea"
+            ],
             "type": "string"
           },
           "severity": {
-            "enum": ["low", "medium", "high", "critical"],
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ],
             "type": "string"
           },
           "signalKey": {
@@ -1400,7 +1589,15 @@
             "description": "submit: the ONE place in Forge it was met — { kind: command, ref: \"forge claim --next\" }; kind is page (a web address), command, route (METHOD /path), tool (an MCP tool), guide, skill or other",
             "properties": {
               "kind": {
-                "enum": ["page", "command", "route", "tool", "guide", "skill", "other"],
+                "enum": [
+                  "page",
+                  "command",
+                  "route",
+                  "tool",
+                  "guide",
+                  "skill",
+                  "other"
+                ],
                 "type": "string"
               },
               "ref": {
@@ -1409,7 +1606,10 @@
                 "type": "string"
               }
             },
-            "required": ["kind", "ref"],
+            "required": [
+              "kind",
+              "ref"
+            ],
             "type": "object"
           },
           "title": {
@@ -1419,7 +1619,11 @@
           },
           "verdict": {
             "description": "door: did_not_help (it did not do what you needed), unclear (its teaching did not say when or how), missing (no door does it)",
-            "enum": ["did_not_help", "unclear", "missing"],
+            "enum": [
+              "did_not_help",
+              "unclear",
+              "missing"
+            ],
             "type": "string"
           },
           "what": {
@@ -1429,11 +1633,16 @@
             "type": "string"
           },
           "writtenLang": {
-            "enum": ["en", "vi"],
+            "enum": [
+              "en",
+              "vi"
+            ],
             "type": "string"
           }
         },
-        "required": ["action"],
+        "required": [
+          "action"
+        ],
         "type": "object"
       },
       "name": "forge_feedback",
@@ -1487,7 +1696,11 @@
             "description": "create: its criteria on the record, numbered lines `1. …`; a list only in the description is none"
           },
           "action": {
-            "enum": ["list", "get", "create"],
+            "enum": [
+              "list",
+              "get",
+              "create"
+            ],
             "type": "string"
           },
           "category": {
@@ -1530,7 +1743,13 @@
             "type": "integer"
           },
           "priority": {
-            "enum": ["critical", "high", "medium", "low", "none"],
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low",
+              "none"
+            ],
             "type": "string"
           },
           "projectId": {
@@ -1555,7 +1774,10 @@
                 },
                 "kind": {
                   "default": "blocks",
-                  "enum": ["blocks", "relates"],
+                  "enum": [
+                    "blocks",
+                    "relates"
+                  ],
                   "type": "string"
                 },
                 "reason": {
@@ -1568,7 +1790,9 @@
                   "type": "string"
                 }
               },
-              "required": ["kind"],
+              "required": [
+                "kind"
+              ],
               "type": "object"
             },
             "maxItems": 20,
@@ -1624,7 +1848,10 @@
             "type": "string"
           }
         },
-        "required": ["action", "projectId"],
+        "required": [
+          "action",
+          "projectId"
+        ],
         "type": "object"
       },
       "name": "forge_issues",
@@ -1655,7 +1882,13 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": ["get", "pillar", "place", "relate", "unrelate"],
+            "enum": [
+              "get",
+              "pillar",
+              "place",
+              "relate",
+              "unrelate"
+            ],
             "type": "string"
           },
           "from": {
@@ -1669,7 +1902,10 @@
                 "type": "string"
               }
             },
-            "required": ["type", "ref"],
+            "required": [
+              "type",
+              "ref"
+            ],
             "type": "object"
           },
           "kind": {
@@ -1711,7 +1947,10 @@
                 "type": "string"
               }
             },
-            "required": ["type", "ref"],
+            "required": [
+              "type",
+              "ref"
+            ],
             "type": "object"
           },
           "type": {
@@ -1719,7 +1958,10 @@
             "type": "string"
           }
         },
-        "required": ["action", "projectId"],
+        "required": [
+          "action",
+          "projectId"
+        ],
         "type": "object"
       },
       "name": "forge_module",
@@ -1762,7 +2004,11 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": ["status", "needs_you", "decisions"],
+            "enum": [
+              "status",
+              "needs_you",
+              "decisions"
+            ],
             "type": "string"
           },
           "days": {
@@ -1783,7 +2029,10 @@
             "type": "string"
           }
         },
-        "required": ["action", "projectId"],
+        "required": [
+          "action",
+          "projectId"
+        ],
         "type": "object"
       },
       "name": "forge_project",
@@ -1814,7 +2063,11 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": ["list", "get", "create"],
+            "enum": [
+              "list",
+              "get",
+              "create"
+            ],
             "type": "string"
           },
           "archived": {
@@ -1845,7 +2098,9 @@
             "type": "string"
           }
         },
-        "required": ["action"],
+        "required": [
+          "action"
+        ],
         "type": "object"
       },
       "name": "forge_projects",
@@ -1869,7 +2124,12 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": ["list", "get", "answer", "ask"],
+            "enum": [
+              "list",
+              "get",
+              "answer",
+              "ask"
+            ],
             "type": "string"
           },
           "body": {
@@ -1922,7 +2182,13 @@
           },
           "status": {
             "description": "list: open by default",
-            "enum": ["open", "answered", "void", "expired", "needs_info"],
+            "enum": [
+              "open",
+              "answered",
+              "void",
+              "expired",
+              "needs_info"
+            ],
             "type": "string"
           },
           "stillWaits": {},
@@ -1930,7 +2196,10 @@
             "type": "string"
           }
         },
-        "required": ["action", "projectId"],
+        "required": [
+          "action",
+          "projectId"
+        ],
         "type": "object"
       },
       "name": "forge_questions",
@@ -1967,7 +2236,16 @@
             "type": "string"
           },
           "action": {
-            "enum": ["search", "add", "propose", "update", "remove", "cite", "signals", "timeline"],
+            "enum": [
+              "search",
+              "add",
+              "propose",
+              "update",
+              "remove",
+              "cite",
+              "signals",
+              "timeline"
+            ],
             "type": "string"
           },
           "area": {
@@ -1988,7 +2266,13 @@
             "type": "boolean"
           },
           "kind": {
-            "enum": ["repo", "product", "project", "pattern", "doc"],
+            "enum": [
+              "repo",
+              "product",
+              "project",
+              "pattern",
+              "doc"
+            ],
             "type": "string"
           },
           "priority": {
@@ -2029,7 +2313,10 @@
             "type": "string"
           },
           "verdict": {
-            "enum": ["take", "reject"],
+            "enum": [
+              "take",
+              "reject"
+            ],
             "type": "string"
           },
           "why": {
@@ -2037,7 +2324,10 @@
             "type": "string"
           }
         },
-        "required": ["action", "projectId"],
+        "required": [
+          "action",
+          "projectId"
+        ],
         "type": "object"
       },
       "name": "forge_references",
@@ -2098,14 +2388,23 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": ["list", "get", "page", "name", "decide"],
+            "enum": [
+              "list",
+              "get",
+              "page",
+              "name",
+              "decide"
+            ],
             "type": "string"
           },
           "carry": {
             "description": "decide approve: the unproven criteria carried by your word, [{ issue: \"ISS-n\", n, why }] or { all: true, why }"
           },
           "decision": {
-            "enum": ["approve", "return"],
+            "enum": [
+              "approve",
+              "return"
+            ],
             "type": "string"
           },
           "limit": {
@@ -2156,7 +2455,10 @@
             "type": "string"
           }
         },
-        "required": ["action", "projectId"],
+        "required": [
+          "action",
+          "projectId"
+        ],
         "type": "object"
       },
       "name": "forge_releases",
@@ -2261,7 +2563,10 @@
                   "type": "string"
                 },
                 "form": {
-                  "enum": ["statement", "scenario"],
+                  "enum": [
+                    "statement",
+                    "scenario"
+                  ],
                   "type": "string"
                 },
                 "title": {
@@ -2277,7 +2582,9 @@
                   ]
                 }
               },
-              "required": ["body"],
+              "required": [
+                "body"
+              ],
               "type": "object"
             },
             "maxItems": 200,
@@ -2312,7 +2619,10 @@
                   "type": "string"
                 }
               },
-              "required": ["from", "to"],
+              "required": [
+                "from",
+                "to"
+              ],
               "type": "object"
             },
             "maxItems": 120,
@@ -2321,7 +2631,12 @@
           "kind": {
             "anyOf": [
               {
-                "enum": ["process", "rule", "screen", "report"],
+                "enum": [
+                  "process",
+                  "rule",
+                  "screen",
+                  "report"
+                ],
                 "type": "string"
               },
               {
@@ -2363,7 +2678,10 @@
                               "type": "string"
                             }
                           },
-                          "required": ["from", "to"],
+                          "required": [
+                            "from",
+                            "to"
+                          ],
                           "type": "object"
                         },
                         "maxItems": 200,
@@ -2383,7 +2701,10 @@
                               "type": "string"
                             }
                           },
-                          "required": ["id", "label"],
+                          "required": [
+                            "id",
+                            "label"
+                          ],
                           "type": "object"
                         },
                         "maxItems": 60,
@@ -2396,15 +2717,23 @@
                         "type": "string"
                       }
                     },
-                    "required": ["nodes", "edges"],
+                    "required": [
+                      "nodes",
+                      "edges"
+                    ],
                     "type": "object"
                   },
                   "kind": {
-                    "enum": ["flow"],
+                    "enum": [
+                      "flow"
+                    ],
                     "type": "string"
                   }
                 },
-                "required": ["kind", "content"],
+                "required": [
+                  "kind",
+                  "content"
+                ],
                 "type": "object"
               },
               {
@@ -2440,15 +2769,22 @@
                         "type": "string"
                       }
                     },
-                    "required": ["rows"],
+                    "required": [
+                      "rows"
+                    ],
                     "type": "object"
                   },
                   "kind": {
-                    "enum": ["example_table"],
+                    "enum": [
+                      "example_table"
+                    ],
                     "type": "string"
                   }
                 },
-                "required": ["kind", "content"],
+                "required": [
+                  "kind",
+                  "content"
+                ],
                 "type": "object"
               },
               {
@@ -2463,15 +2799,22 @@
                     "properties": {
                       "board": {}
                     },
-                    "required": ["board"],
+                    "required": [
+                      "board"
+                    ],
                     "type": "object"
                   },
                   "kind": {
-                    "enum": ["wireframe"],
+                    "enum": [
+                      "wireframe"
+                    ],
                     "type": "string"
                   }
                 },
-                "required": ["kind", "content"],
+                "required": [
+                  "kind",
+                  "content"
+                ],
                 "type": "object"
               },
               {
@@ -2502,7 +2845,14 @@
                                   "type": "string"
                                 },
                                 "type": {
-                                  "enum": ["string", "number", "date", "duration", "status", "ref"],
+                                  "enum": [
+                                    "string",
+                                    "number",
+                                    "date",
+                                    "duration",
+                                    "status",
+                                    "ref"
+                                  ],
                                   "type": "string"
                                 },
                                 "unit": {
@@ -2511,11 +2861,19 @@
                                   "type": "string"
                                 },
                                 "vocabulary": {
-                                  "enum": ["requirement", "releaseState", "bcVerdict"],
+                                  "enum": [
+                                    "requirement",
+                                    "releaseState",
+                                    "bcVerdict"
+                                  ],
                                   "type": "string"
                                 }
                               },
-                              "required": ["name", "type", "label"],
+                              "required": [
+                                "name",
+                                "type",
+                                "label"
+                              ],
                               "type": "object"
                             },
                             "maxItems": 64,
@@ -2544,7 +2902,10 @@
                             "type": "array"
                           }
                         },
-                        "required": ["fields", "rows"],
+                        "required": [
+                          "fields",
+                          "rows"
+                        ],
                         "type": "object"
                       },
                       "series": {
@@ -2558,7 +2919,11 @@
                         "type": "string"
                       },
                       "variant": {
-                        "enum": ["bar", "line", "burndown"],
+                        "enum": [
+                          "bar",
+                          "line",
+                          "burndown"
+                        ],
                         "type": "string"
                       },
                       "x": {
@@ -2577,15 +2942,25 @@
                         "type": "array"
                       }
                     },
-                    "required": ["variant", "x", "y", "frame"],
+                    "required": [
+                      "variant",
+                      "x",
+                      "y",
+                      "frame"
+                    ],
                     "type": "object"
                   },
                   "kind": {
-                    "enum": ["chart"],
+                    "enum": [
+                      "chart"
+                    ],
                     "type": "string"
                   }
                 },
-                "required": ["kind", "content"],
+                "required": [
+                  "kind",
+                  "content"
+                ],
                 "type": "object"
               }
             ]
@@ -2670,7 +3045,11 @@
                       "type": "string"
                     }
                   },
-                  "required": ["text", "owner", "confirmBy"],
+                  "required": [
+                    "text",
+                    "owner",
+                    "confirmBy"
+                  ],
                   "type": "object"
                 },
                 "maxItems": 50,
@@ -2703,7 +3082,11 @@
                       "type": "string"
                     }
                   },
-                  "required": ["question", "whoAnswers", "blocking"],
+                  "required": [
+                    "question",
+                    "whoAnswers",
+                    "blocking"
+                  ],
                   "type": "object"
                 },
                 "type": "array"
@@ -2788,11 +3171,16 @@
             "type": "string"
           },
           "writtenLang": {
-            "enum": ["en", "vi"],
+            "enum": [
+              "en",
+              "vi"
+            ],
             "type": "string"
           }
         },
-        "required": ["action"],
+        "required": [
+          "action"
+        ],
         "type": "object"
       },
       "name": "forge_requirements",
@@ -3149,7 +3537,10 @@
                       "type": "string"
                     }
                   },
-                  "required": ["title", "value"],
+                  "required": [
+                    "title",
+                    "value"
+                  ],
                   "type": "object"
                 },
                 "maxItems": 6,
@@ -3162,7 +3553,11 @@
                 "type": "string"
               },
               "kind": {
-                "enum": ["issue", "release", "requirement"],
+                "enum": [
+                  "issue",
+                  "release",
+                  "requirement"
+                ],
                 "type": "string"
               },
               "link": {
@@ -3191,11 +3586,20 @@
               },
               "tone": {
                 "description": "the colour: done (green), active (blue), waiting (amber), blocked (red); core reads it from English state words when omitted, so set it when the state is said in another language",
-                "enum": ["done", "active", "waiting", "blocked"],
+                "enum": [
+                  "done",
+                  "active",
+                  "waiting",
+                  "blocked"
+                ],
                 "type": "string"
               }
             },
-            "required": ["kind", "title", "state"],
+            "required": [
+              "kind",
+              "title",
+              "state"
+            ],
             "type": "object"
           },
           "carry": {
@@ -3204,7 +3608,9 @@
                 "additionalProperties": false,
                 "properties": {
                   "all": {
-                    "enum": [true],
+                    "enum": [
+                      true
+                    ],
                     "type": "boolean"
                   },
                   "why": {
@@ -3212,7 +3618,10 @@
                     "type": "string"
                   }
                 },
-                "required": ["all", "why"],
+                "required": [
+                  "all",
+                  "why"
+                ],
                 "type": "object"
               },
               {
@@ -3233,7 +3642,11 @@
                       "type": "string"
                     }
                   },
-                  "required": ["issue", "n", "why"],
+                  "required": [
+                    "issue",
+                    "n",
+                    "why"
+                  ],
                   "type": "object"
                 },
                 "minItems": 1,
@@ -3278,12 +3691,20 @@
             "type": "string"
           },
           "concerns": {
-            "enum": ["project", "problem", "user"],
+            "enum": [
+              "project",
+              "problem",
+              "user"
+            ],
             "type": "string"
           },
           "confidence": {
             "description": "how sure you are of the project and the decision",
-            "enum": ["high", "medium", "low"],
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
             "type": "string"
           },
           "confirmation": {
@@ -3294,7 +3715,10 @@
           },
           "confirmedBy": {
             "description": "person: they confirmed the result in this thread; live_read: a read this turn showed it. Without it the summary is a lead, never handed as an answer",
-            "enum": ["person", "live_read"],
+            "enum": [
+              "person",
+              "live_read"
+            ],
             "type": "string"
           },
           "decision": {
@@ -3328,7 +3752,10 @@
                   "type": "string"
                 }
               },
-              "required": ["to", "text"],
+              "required": [
+                "to",
+                "text"
+              ],
               "type": "object"
             },
             "maxItems": 10,
@@ -3362,7 +3789,11 @@
           },
           "entry": {
             "description": "rule (default): a standing instruction. decision: what the room's decider decided, so it is never asked again. wait: what is open and who owes it. The last two need recheck.",
-            "enum": ["rule", "decision", "wait"],
+            "enum": [
+              "rule",
+              "decision",
+              "wait"
+            ],
             "type": "string"
           },
           "environment": {
@@ -3419,7 +3850,10 @@
                   "type": "string"
                 }
               },
-              "required": ["line", "why"],
+              "required": [
+                "line",
+                "why"
+              ],
               "type": "object"
             },
             "maxItems": 13,
@@ -3464,7 +3898,11 @@
           },
           "form": {
             "description": "diagram: a process or logic as mermaid text; chart: numbers or a trend as Chart.js config JSON; drawing: one SVG document",
-            "enum": ["diagram", "chart", "drawing"],
+            "enum": [
+              "diagram",
+              "chart",
+              "drawing"
+            ],
             "type": "string"
           },
           "host": {
@@ -3473,7 +3911,10 @@
           },
           "in": {
             "description": "search your own project's bound rooms' messages, or its cases, instead of its knowledge",
-            "enum": ["rooms", "cases"],
+            "enum": [
+              "rooms",
+              "cases"
+            ],
             "type": "string"
           },
           "issue": {
@@ -3581,7 +4022,12 @@
                     "type": "number"
                   }
                 },
-                "required": ["x", "y", "width", "height"],
+                "required": [
+                  "x",
+                  "y",
+                  "width",
+                  "height"
+                ],
                 "type": "object"
               },
               "blur": {
@@ -3597,7 +4043,11 @@
               },
               "kind": {
                 "description": "how the spot is marked: a red box (the default), an arrow pointing at it, or a highlight over it",
-                "enum": ["box", "arrow", "highlight"],
+                "enum": [
+                  "box",
+                  "arrow",
+                  "highlight"
+                ],
                 "type": "string"
               },
               "label": {
@@ -3648,7 +4098,10 @@
                   "type": "string"
                 }
               },
-              "required": ["door", "why"],
+              "required": [
+                "door",
+                "why"
+              ],
               "type": "object"
             },
             "maxItems": 8,
@@ -3673,7 +4126,12 @@
           },
           "need": {
             "description": "what it is: a permission or an approval you need, a technical finding, or an ask of the owner",
-            "enum": ["permission", "approval", "finding", "ask"],
+            "enum": [
+              "permission",
+              "approval",
+              "finding",
+              "ask"
+            ],
             "type": "string"
           },
           "option": {
@@ -3698,7 +4156,9 @@
                   "type": "string"
                 }
               },
-              "required": ["label"],
+              "required": [
+                "label"
+              ],
               "type": "object"
             },
             "maxItems": 6,
@@ -3735,7 +4195,9 @@
                   "type": "integer"
                 }
               },
-              "required": ["message"],
+              "required": [
+                "message"
+              ],
               "type": "object"
             },
             "maxItems": 10,
@@ -3860,7 +4322,10 @@
                 "type": "string"
               }
             },
-            "required": ["thread", "message"],
+            "required": [
+              "thread",
+              "message"
+            ],
             "type": "object"
           },
           "requirement": {
@@ -3878,7 +4343,9 @@
                 "type": "string"
               }
             },
-            "required": ["outcome"],
+            "required": [
+              "outcome"
+            ],
             "type": "object"
           },
           "rid": {
@@ -3889,7 +4356,13 @@
           },
           "roles": {
             "items": {
-              "enum": ["user", "product", "technical", "maintenance", "bot"],
+              "enum": [
+                "user",
+                "product",
+                "technical",
+                "maintenance",
+                "bot"
+              ],
               "type": "string"
             },
             "maxItems": 5,
@@ -3918,7 +4391,11 @@
                 "type": "string"
               },
               "injection": {
-                "enum": ["always", "on_demand", "none"],
+                "enum": [
+                  "always",
+                  "on_demand",
+                  "none"
+                ],
                 "type": "string"
               },
               "module": {
@@ -3942,7 +4419,9 @@
                 "type": "string"
               }
             },
-            "required": ["body"],
+            "required": [
+              "body"
+            ],
             "type": "object"
           },
           "ruling": {
@@ -3960,7 +4439,10 @@
                 "type": "string"
               }
             },
-            "required": ["act", "environment"],
+            "required": [
+              "act",
+              "environment"
+            ],
             "type": "object"
           },
           "scope": {
@@ -3976,7 +4458,9 @@
           },
           "separate": {
             "description": "true only where the owner asks for new work beside an open item of the thread; his approval of that item is support.approve",
-            "enum": [true],
+            "enum": [
+              true
+            ],
             "type": "boolean"
           },
           "service": {
@@ -3999,7 +4483,10 @@
                   "description": "what the setting is to stand as: a boolean, number, text or object"
                 }
               },
-              "required": ["path", "value"],
+              "required": [
+                "path",
+                "value"
+              ],
               "type": "object"
             },
             "maxItems": 20,
@@ -4009,7 +4496,12 @@
           "shape": {
             "anyOf": [
               {
-                "enum": ["value", "file", "mailbox", "signin"],
+                "enum": [
+                  "value",
+                  "file",
+                  "mailbox",
+                  "signin"
+                ],
                 "type": "string"
               },
               {
@@ -4044,7 +4536,10 @@
                           "type": "boolean"
                         }
                       },
-                      "required": ["key", "label"],
+                      "required": [
+                        "key",
+                        "label"
+                      ],
                       "type": "object"
                     },
                     "maxItems": 12,
@@ -4052,7 +4547,9 @@
                     "type": "array"
                   }
                 },
-                "required": ["fields"],
+                "required": [
+                  "fields"
+                ],
                 "type": "object"
               }
             ],
@@ -4221,7 +4718,10 @@
             "type": "string"
           },
           "verdict": {
-            "enum": ["take", "reject"],
+            "enum": [
+              "take",
+              "reject"
+            ],
             "type": "string"
           },
           "version": {
@@ -4232,7 +4732,10 @@
           },
           "viewport": {
             "description": "a first look: desktop (1440×900, the default) or phone (390×844)",
-            "enum": ["desktop", "phone"],
+            "enum": [
+              "desktop",
+              "phone"
+            ],
             "type": "string"
           },
           "voidQuestions": {
@@ -4249,11 +4752,19 @@
                 "type": "string"
               },
               "role": {
-                "enum": ["asker", "room_agent", "master", "owner", "peer_master"],
+                "enum": [
+                  "asker",
+                  "room_agent",
+                  "master",
+                  "owner",
+                  "peer_master"
+                ],
                 "type": "string"
               }
             },
-            "required": ["role"],
+            "required": [
+              "role"
+            ],
             "type": "object"
           },
           "want": {
@@ -4273,7 +4784,9 @@
             "type": "string"
           }
         },
-        "required": ["action"],
+        "required": [
+          "action"
+        ],
         "type": "object"
       },
       "name": "forge_support",
@@ -4500,7 +5013,9 @@
         "properties": {
           "action": {
             "default": "fetch",
-            "enum": ["fetch"],
+            "enum": [
+              "fetch"
+            ],
             "type": "string"
           },
           "data": {
@@ -4512,15 +5027,26 @@
                 "type": "string"
               },
               "target": {
-                "enum": ["issue", "comment", "session", "feedback"],
+                "enum": [
+                  "issue",
+                  "comment",
+                  "session",
+                  "feedback"
+                ],
                 "type": "string"
               }
             },
-            "required": ["target", "attachmentId"],
+            "required": [
+              "target",
+              "attachmentId"
+            ],
             "type": "object"
           }
         },
-        "required": ["action", "data"],
+        "required": [
+          "action",
+          "data"
+        ],
         "type": "object"
       },
       "name": "forge_uploads",
@@ -4539,7 +5065,16 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": ["list", "get", "progress", "similar", "submit", "clarify", "attach", "detach"],
+            "enum": [
+              "list",
+              "get",
+              "progress",
+              "similar",
+              "submit",
+              "clarify",
+              "attach",
+              "detach"
+            ],
             "type": "string"
           },
           "attachment": {
@@ -4562,11 +5097,18 @@
             "type": "string"
           },
           "kind": {
-            "enum": ["bug", "change_request", "question", "idea"],
+            "enum": [
+              "bug",
+              "change_request",
+              "question",
+              "idea"
+            ],
             "type": "string"
           },
           "label": {
-            "enum": ["approved_design"],
+            "enum": [
+              "approved_design"
+            ],
             "type": "string"
           },
           "mime": {
@@ -4594,7 +5136,9 @@
                     "type": "string"
                   }
                 },
-                "required": ["step"],
+                "required": [
+                  "step"
+                ],
                 "type": "object"
               },
               {
@@ -4617,11 +5161,16 @@
                         "type": "string"
                       }
                     },
-                    "required": ["from", "to"],
+                    "required": [
+                      "from",
+                      "to"
+                    ],
                     "type": "object"
                   }
                 },
-                "required": ["edge"],
+                "required": [
+                  "edge"
+                ],
                 "type": "object"
               }
             ]
@@ -4629,7 +5178,15 @@
           "phase": {
             "description": "list: keep these phases",
             "items": {
-              "enum": ["new", "triaged", "planned", "resolved", "reopened", "verified", "declined"],
+              "enum": [
+                "new",
+                "triaged",
+                "planned",
+                "resolved",
+                "reopened",
+                "verified",
+                "declined"
+              ],
               "type": "string"
             },
             "minItems": 1,
@@ -4670,7 +5227,12 @@
             "type": "string"
           },
           "severity": {
-            "enum": ["low", "medium", "high", "critical"],
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ],
             "type": "string"
           },
           "target": {
@@ -4695,7 +5257,10 @@
                 "type": "string"
               }
             },
-            "required": ["kind", "ref"],
+            "required": [
+              "kind",
+              "ref"
+            ],
             "type": "object"
           },
           "title": {
@@ -4708,11 +5273,16 @@
             "type": "string"
           },
           "writtenLang": {
-            "enum": ["en", "vi"],
+            "enum": [
+              "en",
+              "vi"
+            ],
             "type": "string"
           }
         },
-        "required": ["action"],
+        "required": [
+          "action"
+        ],
         "type": "object"
       },
       "name": "project_feedback",

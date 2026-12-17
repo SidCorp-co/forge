@@ -105,9 +105,9 @@
     "by": "ISS-1251"
   },
   "PATCH /api/projects/:id/servers/:server": {
-    "hash": "63b4f8b2c2a4dc4f",
+    "hash": "a9e2a8814f76583a",
     "on": "2026-12-17",
-    "by": "ISS-1875"
+    "by": "ISS-1885"
   },
   "PATCH /api/projects/:id/support/master-posts/:messageId": {
     "hash": "17613cb7c310ef30",
@@ -610,14 +610,14 @@
     "by": "ISS-1284"
   },
   "POST /api/projects/:id/servers/commands": {
-    "hash": "fc9224752bc5c183",
+    "hash": "9c94b6fef67c4e1a",
     "on": "2026-12-17",
-    "by": "ISS-1847"
+    "by": "ISS-1885"
   },
   "POST /api/projects/:id/servers/resolve": {
-    "hash": "9d7a2f655d669c8e",
-    "on": "2026-12-16",
-    "by": "ISS-1847"
+    "hash": "e9bd5f616522ce13",
+    "on": "2026-12-17",
+    "by": "ISS-1885"
   },
   "POST /api/projects/:id/shares": {
     "hash": "9870c8f3ff623cb0",
