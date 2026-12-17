@@ -10,7 +10,7 @@ vi.mock('../integrations/index.js', () => ({ findBindingWithConnectionById: m.bi
 vi.mock('../db/client.js', () => ({ db: {} }));
 vi.mock('../projects/index.js', () => ({ orgSiblingProjects: m.siblings }));
 
-import { masterVoiceOf, mastersOfVoicedRoom, relayClosedRefusal } from './master-voice.js';
+import { mastersOfVoicedRoom, masterVoiceOf, relayClosedRefusal } from './master-voice.js';
 
 describe('the binding names one voice', () => {
   it('masterVoice names at least one project, each once, and nothing else', () => {

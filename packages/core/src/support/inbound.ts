@@ -15,6 +15,7 @@ import {
   type RoomShape,
   type Route,
   reactToMessage,
+  versionedKey,
 } from '../integrations/rocketchat/index.js';
 import { logger } from '../lib/logger.js';
 import { isRefusal } from '../lib/refusal.js';
@@ -23,7 +24,7 @@ import { recordedFilesOf } from './files.js';
 import { answersOfConfig } from './grants.js';
 import { recordedImagesOf } from './images.js';
 import { tellLastResort, tellRoomNotice } from './last-resort.js';
-import { masterVoiceOf, mastersOfVoicedRoom, wakeMasters } from './master-voice.js';
+import { mastersOfVoicedRoom, masterVoiceOf, wakeMasters } from './master-voice.js';
 import { capReached } from './member-cap.js';
 import { settleOwnerAnswer } from './owner-answer.js';
 import { noteRoomMessage } from './room-replies.js';
@@ -96,6 +97,9 @@ export async function handleSupportMessage(input: {
   shape: RoomShape;
 }): Promise<void> {
   const { route } = input;
+  // an edit is taken only by a room its project's master voices, one record per version of the message
+  // (ISS-1885); every other room has never taken one
+  if (input.m.isEdited && !(await masterVoiceOf({ bindingId: route.bindingId }))) return;
   // an operations room runs under the default limits
   const config: SupportRoomConfig = route.support ?? route.agent ?? {};
   if (input.shape !== 'group') {
@@ -312,7 +316,7 @@ async function takeIntoRoom(
     voiced,
   });
   if (!fresh) return;
-  void reactToMessage(auth, m.id, RECEIVED_EMOJI, true).catch(() => {});
+  if (!m.isEdited) void reactToMessage(auth, m.id, RECEIVED_EMOJI, true).catch(() => {});
   if (voiced) return;
   await deliverWaiting(room.id);
 }
@@ -336,6 +340,9 @@ async function recordInbound(
   },
 ): Promise<boolean> {
   const text = opts.maxChars ? clipMessage(m.text, opts.maxChars) : m.text;
+  // an edit is its own record under the id and the version of the edit: taken once per version, and the
+  // master reads it beside the message it corrects (`editOf`)
+  const externalId = versionedKey(m);
   return db.transaction(async (tx) => {
     const action = await insertAction(
       {
@@ -354,6 +361,9 @@ async function recordInbound(
           // the chat server's own display name, read by the session as written (ISS-1741)
           ...(m.displayName ? { displayName: m.displayName } : {}),
           ...(opts.addressed ? { addressed: opts.addressed } : {}),
+          // the message it quotes, which a master reads through the context door (BC-8)
+          ...(m.replyToId && m.replyToId !== m.tmid ? { replyTo: m.replyToId } : {}),
+          ...(m.isEdited ? { editOf: m.id } : {}),
           // kept as the thread's context, handed to no turn: no one's wait (ISS-1678)
           ...(opts.deliver ? {} : { context: true }),
           // the pictures it carries, which the session reads through support.image (ISS-1010)
@@ -361,7 +371,7 @@ async function recordInbound(
           // and every other upload, which attach_file carries to an item (ISS-1512)
           ...recordedFilesOf(m.files),
         },
-        externalId: m.id,
+        externalId,
         // a voiced room's message is no session's turn: the masters woken for it read their wait from this
         ...(opts.voiced ? { output: { voiced: { projects: opts.voiced } } } : {}),
         deliveredAt: opts.deliver && !opts.voiced ? null : new Date(),
@@ -376,15 +386,17 @@ async function recordInbound(
     }
     // a member's message is the event a confirm waiting on the next message in this thread of this
     // group waits for (ISS-902, ISS-1038); the item keeps which message it was
-    await meetRoomConfirmWaits(tx, {
-      projectId: room.projectId,
-      rid: room.rid,
-      thread,
-      id: m.id,
-      author: author.label ?? author.key,
-      text,
-      at: new Date(),
-    });
+    // an edit is no new message: it confirms nothing waiting on the next one
+    if (!m.isEdited)
+      await meetRoomConfirmWaits(tx, {
+        projectId: room.projectId,
+        rid: room.rid,
+        thread,
+        id: m.id,
+        author: author.label ?? author.key,
+        text,
+        at: new Date(),
+      });
     // the bar on the project's pages reads the room's waiting message (REQ-15 BC-10)
     await pushProjectNow(tx, room.projectId, 'rooms');
     const written = await appendMessagesIn(tx, {
@@ -396,7 +408,7 @@ async function recordInbound(
           authorUserId: null,
           authorLabel: author.label ?? author.key,
           authorKey: author.key,
-          externalId: m.id,
+          externalId,
           replyToExternalId: m.replyToId ?? null,
         },
       ],

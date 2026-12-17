@@ -35,7 +35,9 @@ export async function mastersOfVoicedRoom(
 ): Promise<string[]> {
   const siblings = await orgSiblingProjects(room.projectId);
   if (!siblings.some((p) => p.id === room.projectId)) {
-    throw new Error(`master voice: room of ${room.projectId} has no home project in its organization`);
+    throw new Error(
+      `master voice: room of ${room.projectId} has no home project in its organization`,
+    );
   }
   const named = terms.projects.map((slug) => {
     const project = siblings.find((p) => p.slug === slug);
@@ -76,4 +78,3 @@ export async function wakeMasters(
     await emitEvent(tx, 'roomAsk.asked', { projectId, askId: messageRow });
   }
 }
-

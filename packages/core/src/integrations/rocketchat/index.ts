@@ -22,7 +22,7 @@ export {
 } from './connection-manager.js';
 export type { RocketChatDdpClient, RocketChatIncomingMessage } from './ddp-client.js';
 export { directRoomFor, openDirectRoom } from './direct-room.js';
-export { decideSkip } from './inbound-gate.js';
+export { decideSkip, versionedKey } from './inbound-gate.js';
 export { type LiveConnection, liveConnectionFor } from './live-connections.js';
 export { fetchRoomMessagesSince } from './missed-messages.js';
 export { namespaceFromServerUrl } from './namespace.js';

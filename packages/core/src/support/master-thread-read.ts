@@ -113,7 +113,11 @@ function postOf(row: Row): (Omit<ThreadPost, 'project'> & { projectId?: string }
 }
 
 /** The thread's newest posts on every binding's record of the group, oldest first. */
-async function threadPosts(room: RoomRow, thread: string): Promise<ThreadPost[]> {
+export async function threadPosts(
+  room: RoomRow,
+  thread: string,
+  shown: number = POSTS_SHOWN,
+): Promise<ThreadPost[]> {
   const holders = await roomsOnRid(room.rid);
   const rooms = holders.some((r) => r.id === room.id) ? holders : [room, ...holders];
   const projectOf = new Map(rooms.map((r) => [r.id, r.projectId]));
@@ -157,12 +161,12 @@ async function threadPosts(room: RoomRow, thread: string): Promise<ThreadPost[]>
     if (r.externalId) byMessage.set(r.externalId, posts.length);
     posts.push(post);
   }
-  const shown = posts.slice(-POSTS_SHOWN);
-  const ids = [...new Set(shown.flatMap((p) => (p.projectId ? [p.projectId] : [])))];
+  const newest = posts.slice(-shown);
+  const ids = [...new Set(newest.flatMap((p) => (p.projectId ? [p.projectId] : [])))];
   const projects = ids.length ? await forgeReads().projectsByIds(ids) : [];
   const slugOf = (id: string) => projects.find((p) => p.id === id)?.slug ?? id;
   return Promise.all(
-    shown.map(async ({ projectId, ...p }) => ({
+    newest.map(async ({ projectId, ...p }) => ({
       ...p,
       ...(projectId ? { project: slugOf(projectId) } : {}),
       // screened as a master's post is: the room's secrets and every pattern the scrubber knows

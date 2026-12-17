@@ -34,6 +34,8 @@ export interface RocketChatIncomingMessage {
   isSystem: boolean;
   /** An edit of an existing message, not a new one. */
   isEdited: boolean;
+  /** When the edit was made, the version of the message it is (ISS-1885): an edit is taken once per version. */
+  editedAt?: string | undefined;
   /** Parent thread message id when the message was posted inside a thread. */
   tmid?: string | undefined;
   /** Images uploaded with the message, as absolute credentialed refs. */
@@ -133,6 +135,7 @@ export function parseStreamMessage(arg: unknown, serverUrl = ''): RocketChatInco
     ts: tsOf(m.ts),
     isSystem: typeof m.t === 'string' && m.t.length > 0,
     isEdited: m.editedAt != null,
+    ...(tsOf(m.editedAt) ? { editedAt: tsOf(m.editedAt) } : {}),
     tmid: typeof m.tmid === 'string' ? m.tmid : undefined,
     images: extractMessageImages(m as Parameters<typeof extractMessageImages>[0], serverUrl),
     files: extractMessageFiles(m as Parameters<typeof extractMessageFiles>[0], serverUrl),

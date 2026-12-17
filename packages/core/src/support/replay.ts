@@ -84,8 +84,7 @@ export async function replayMissed(room: RoomRow, now = new Date()): Promise<num
   const person = read.filter((m) => {
     if (m.isBot || !inWindow(m)) return false;
     // an edit is still the person's message; their own bot, a system line or an empty one is not
-    const skip = decideSkip(m, auth.userId);
-    return skip === null || skip === 'edited';
+    return decideSkip(m, auth.userId) === null;
   });
   const recorded = await recordedMessageIdsOn(
     room.rid,

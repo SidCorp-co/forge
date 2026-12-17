@@ -1,6 +1,6 @@
 import type { RocketChatIncomingMessage } from './ddp-client.js';
 
-type InboundSkipReason = 'own-message' | 'system' | 'edited' | 'empty';
+type InboundSkipReason = 'own-message' | 'system' | 'empty';
 
 /**
  * The facts about a message that hold in any room it came from.
@@ -11,10 +11,19 @@ export function decideSkip(
 ): InboundSkipReason | null {
   if (msg.userId === botUserId) return 'own-message';
   if (msg.isSystem) return 'system';
-  if (msg.isEdited) return 'edited';
   if (!msg.text.trim() && msg.images.length === 0 && !msg.files?.length) return 'empty';
   return null;
 }
+
+/**
+ * The key a message is tracked and taken under: its id, and for an edit the id with the version of the
+ * edit, so a message edited twice is taken as two versions and a redelivered frame of one is taken once
+ * (ISS-1885). A room whose binding voices it by its master takes edits; every other room drops them where
+ * it is handed the message (`support/inbound.ts`).
+ */
+export const versionedKey = (
+  msg: Pick<RocketChatIncomingMessage, 'id' | 'isEdited' | 'editedAt'>,
+) => (msg.isEdited && msg.editedAt ? `${msg.id}@${msg.editedAt}` : msg.id);
 
 export interface SeenTracker {
   /** True when this id has already been taken in. Marks it otherwise. */

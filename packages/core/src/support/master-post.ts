@@ -39,7 +39,7 @@ import {
 import { withoutRoomSessionRooms } from './master-post-room-session.js';
 import { reportRefusal } from './master-report.js';
 import { masterVoiceOf } from './master-voice.js';
-import { isVoiced, postInVoicedThread } from './master-voice-post.js';
+import { isVoiced, openVoicedThread, postInVoicedThread } from './master-voice-post.js';
 import { placedAs, postInOneVoice } from './one-voice.js';
 import { agentProjectSlugs } from './ops-scope.js';
 import { no, type Outcome } from './outcome.js';
@@ -494,6 +494,11 @@ export async function postAsMaster(actor: Actor, input: SupportMasterPostRequest
     const open = rooms.filter((r) => !shared.includes(r));
     return postInNamedThread(actor, open, { ...input, thread: input.thread });
   }
+  // a room its project's master voices takes a post naming it and no thread as the opening of one: how a
+  // master asks a person there for an approval (FB-1130, ISS-1885); a room nobody voices keeps its refusal
+  const opening = input.rid ? rooms.find((r) => r.room.rid === input.rid) : undefined;
+  if (opening && (await isVoiced(opening.room)))
+    return openVoicedThread(actor, opening.room, input);
   // naming no room, a post goes to the project's own; a followed room takes one it names
   const chosen = topLevelRoomOf(input.rid ? rooms : own, input.rid);
   if (!chosen.ok) return chosen;

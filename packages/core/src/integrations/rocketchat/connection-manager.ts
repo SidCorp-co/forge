@@ -22,7 +22,7 @@ import { reportFailure } from '../../lib/error-tracking.js';
 import { logger } from '../../lib/logger.js';
 import { decryptConnectionSecrets } from '../index.js';
 import { RocketChatDdpClient, type RocketChatIncomingMessage } from './ddp-client.js';
-import { createSeenTracker, decideSkip, type SeenTracker } from './inbound-gate.js';
+import { createSeenTracker, decideSkip, type SeenTracker, versionedKey } from './inbound-gate.js';
 import { registerLiveConnection, unregisterLiveConnection } from './live-connections.js';
 import { namespaceFromServerUrl } from './namespace.js';
 import { fetchOwnIdentity } from './rest-client.js';
@@ -314,12 +314,12 @@ class RocketChatConnectionManager {
     // room is handed the message, and their prompts say who answers (ISS-933)
     const answered = (r: Route) => Boolean(r.support || r.operations || r.agent);
     if (answered(route)) {
-      if (ac.seenMessage(m.id)) return;
+      if (ac.seenMessage(versionedKey(m))) return;
       for (const each of [route, ...route.shared.filter(answered)]) {
         await supportRoomHandler()
           .handle({ connectionId, ac, route: each, m, shape })
           .catch((err) => {
-            ac.seenMessage.forget(m.id);
+            ac.seenMessage.forget(versionedKey(m));
             logger.error({ err, connectionId, rid: m.rid }, 'rocketchat: support message failed');
             reportFailure(err, {
               tags: { area: 'rocketchat', phase: 'support' },
@@ -329,6 +329,8 @@ class RocketChatConnectionManager {
       }
       return;
     }
+    // an edit is a support room's to take (a voiced one keeps each version); nothing else collects it
+    if (m.isEdited) return;
     const owned = m.tmid
       ? await subjectForThread({ connectionId, rid: m.rid, tmid: m.tmid })
       : null;

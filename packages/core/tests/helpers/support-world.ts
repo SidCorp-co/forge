@@ -182,7 +182,8 @@ export class SupportWorld {
     await settleOutbox();
     const { startRocketChatManager } = await import('../../src/integrations/rocketchat/index.js');
     await startRocketChatManager();
-    await this.settleWarm();
+    // a room its project's master voices runs no session, so there is nothing to warm (ISS-1885)
+    if (!target.masterVoice) await this.settleWarm();
   }
 
   /**

@@ -428,6 +428,21 @@ export class StandInRocketChat implements ChatServer {
     this.push(this.messageOf(id, this.rid, who, text, tmid));
   }
 
+  /** `who` edits message `id` at `editedAt`: the stream carries it again with its edit stamp. */
+  async edited(
+    id: string,
+    who: Member,
+    text: string,
+    editedAt: number,
+    tmid?: string,
+  ): Promise<void> {
+    await expect.poll(() => this.subs.size, { timeout: 15_000 }).toBeGreaterThan(0);
+    this.push(
+      { ...this.messageOf(id, this.rid, who, text, tmid), editedAt: { $date: editedAt } },
+      Date.now(),
+    );
+  }
+
   /** A member's message as the stream carries it. */
   private messageOf(
     id: string,

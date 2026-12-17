@@ -1,1 +1,1 @@
-**A binding can hand its rooms to its project's master.** A binding naming `masterVoice` records each message and wakes the masters of the projects it names, runs no room session, and refuses the bot-to-master relay there.
+**A binding can hand its rooms to its project's master.** The master answers as the room's account, opens threads, and reads the thread, quotes, attached files and other groups through a context door; edits are kept per version.
