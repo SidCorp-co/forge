@@ -416,7 +416,24 @@ export const SERVER_PARAM_SECRET_PATTERN =
 export const SERVER_PARAM_SECRET_VALUE_RULES = [
 	{
 		rule: "connection string with a password",
-		test: (v: string) => /[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@/i.test(v),
+		// the user may be empty: `redis://:pw@host` carries the password all the same
+		test: (v: string) => /[a-z][a-z0-9+.-]*:\/\/[^\s/:@]*:[^\s/@]+@/i.test(v),
+	},
+	{
+		rule: "inline password flag",
+		// `--password=x`, `--passwd x`, `--token=x`; `--password-file=…` and `--password-stdin` name no value
+		test: (v: string) =>
+			/(?:^|\s)--?(?:password|passwd|pwd|pass|token|secret|api-?key|auth-?token)(?:=|\s+)(?![$\s-])\S/i.test(
+				v,
+			),
+	},
+	{
+		rule: "secret assignment",
+		// `PGPASSWORD=x cmd`, `export API_TOKEN=x`: a secret-named variable set to a literal; `$REF` and `*_FILE`/`*_PATH` are references
+		test: (v: string) =>
+			/(?:^|[\s;&|(])(?:export\s+)?(?![A-Za-z0-9_]*_(?:FILE|PATH)=)[A-Za-z_][A-Za-z0-9_]*(?:secret|passw(?:or)?d|pwd|token|credential|api_?key|private_?key)[A-Za-z0-9_]*=(?![$\s"']?\$|\s|$)\S/i.test(
+				v,
+			),
 	},
 	{
 		rule: "private key",

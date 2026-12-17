@@ -66,6 +66,11 @@ describe('a parameter value that is a credential is refused whatever its name (B
       KEY: '-----BEGIN RSA PRIVATE KEY-----\nabc',
       T: 'ghp_abcdefghijklmnopqrstuvwxyz0123456789',
       R: 'Zk3jQp9XaLmN2vB7cT5wYh8RdF4uEs6G',
+      REDIS: 'redis://:hunter2@cache.internal:6379/0',
+      FLAGS: '--port 5432 --password=hunter2',
+      FLAG_SPACED: 'psql --password hunter2 -h db',
+      CMD: 'PGPASSWORD=hunter2 pg_dump app',
+      CMD_AFTER: 'cd /srv && export API_TOKEN=abc123 && run',
     };
     for (const [k, v] of Object.entries(bad)) {
       const hit = secretValueIn({ env: { [k]: v } }, '/params');
@@ -76,6 +81,12 @@ describe('a parameter value that is a credential is refused whatever its name (B
       DIGEST: 'a'.repeat(64),
       IMAGE: 'registry.example/app/hub-api:v1.4.2',
       LEVEL: 'debug',
+      REDIS_URL: 'redis://cache.internal:6379/0',
+      BY_FILE: '--password-file=/run/secrets/db',
+      BY_REF: 'PGPASSWORD=$DB_PASSWORD pg_dump app',
+      BY_PATH: 'TOKEN_FILE=/run/secrets/token run',
+      PLAIN: 'LOG_LEVEL=debug NODE_ENV=production run',
+      OPT: '--password-stdin',
     };
     expect(secretValueIn({ env: ok }, '/params')).toBeNull();
   });
