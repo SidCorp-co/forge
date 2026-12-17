@@ -9,7 +9,9 @@ describe('the steward job closing step lists only writes that never landed', () 
   it('limits refused and broken to a write no resend landed, and clears a corrected one', () => {
     expect(step).toContain('one a door refused (a 4xx) that no corrected resend landed');
     expect(step).toContain('that never landed');
-    expect(step).toContain('A write you corrected and resent, or a probe you expected to be refused, is not refused');
+    expect(step).toContain(
+      'A write you corrected and resent, or a probe you expected to be refused, is not refused',
+    );
     expect(step).toContain('leave both empty where every write landed');
     expect(step).toContain('{"refused": []}');
   });
