@@ -40,11 +40,11 @@ export interface RoomAskOwed {
   /** Set where this is a work order a room agent filed (ISS-1785), not a question: the master claims it. */
   order?: { resumed: boolean; issueId: string | null };
   /**
-   * Set where this is a member's message in a room this project's master voices (ISS-1885): core named
-   * the master its owner, and the master answers in the thread itself. `chooser` where no rule named a
-   * project and this master owns only the question "which project is this?".
+   * Set where this is a member's message in a room this project's master voices (ISS-1885): core woke
+   * the masters of the projects the binding names, and each reads it; who answers first is their convention.
+   * `edit` where it is a later version of a message already heard.
    */
-  heard?: { author: string | null; messageId: string | null; chooser: boolean };
+  heard?: { author: string | null; messageId: string | null; edit: boolean };
 }
 
 /** An unblocked issue silent for 12 hours or more (`issues/stale.ts`, REQ-130 BC-2), owed a move by the master. */

@@ -482,11 +482,12 @@ export const roomSessionSchema = z.strictObject({
 export type RoomSessionConfig = z.infer<typeof roomSessionSchema>;
 
 /**
- * A binding's `masterVoice` (ISS-1885, REQ-128 revision 2): its rooms are voiced by the master of the
- * project each message belongs to, posting as the room's chat account. `projects` are the slugs whose
- * masters may own a message here (the binding's home included when it is one). No room session runs
- * for such a room and the bot-to-master relay (`master_ask`, `master-tells`, work orders) is closed
- * for it; a binding names `masterVoice` or `roomSession`, never both (one voice per room).
+ * A binding's `masterVoice` (ISS-1885, REQ-128): every room the binding names is voiced by the masters
+ * of the projects it binds, posting as the room's chat account. `projects` are the slugs woken for a
+ * message here, beside the binding's home. The switch is the binding's, not a room's: one session
+ * spans all its rooms. No room session runs for such a room and the bot-to-master relay
+ * (`master_ask`, `master-tells`, work orders) is closed for it; a binding names `masterVoice` or
+ * `roomSession`, never both. Who answers first is the masters' convention, not core's.
  */
 export const masterVoiceSchema = z.strictObject({
 	projects: z
@@ -498,9 +499,6 @@ export const masterVoiceSchema = z.strictObject({
 		}),
 });
 export type MasterVoiceConfig = z.infer<typeof masterVoiceSchema>;
-
-/** Why core named a message's owner (ISS-1885): the thread already had one, the room serves one project, the text names one, or none was nameable and the home's master asks which. */
-export const MASTER_VOICE_OWNER_RULES = ["thread", "room", "named", "ask-which"] as const;
 
 export const supportRoomConfigSchema = z.strictObject({
 	/** What the product is, in a sentence or two, for the session's brief. */
@@ -2188,10 +2186,6 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_MASTER_POST_ROOM_SESSION",
 	/** A room that is not a session room asks a master directly, or names a project its session does not serve (ISS-1678). */
 	"SUPPORT_MASTER_ASK_NOT_SERVED",
-	/** A master posts in a thread of a room it voices whose recorded owner is another project's master (ISS-1885). */
-	"MASTER_VOICE_NOT_OWNER",
-	/** A master posts a second answer to a message of its own that already has one, naming no new fact (ISS-1885). */
-	"MASTER_VOICE_ALREADY_ANSWERED",
 	/** A bot-to-master relay act in a room its project's master voices: the master answers there itself (ISS-1885). */
 	"SUPPORT_RELAY_CLOSED",
 	/** A work order a pane claimed while another holder's lease on it still stands (ISS-1785). */
@@ -2624,8 +2618,6 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_MASTER_POST_MEMBER_THREAD: 409,
 	SUPPORT_MASTER_POST_ROOM_SESSION: 409,
 	SUPPORT_MASTER_ASK_NOT_SERVED: 409,
-	MASTER_VOICE_NOT_OWNER: 409,
-	MASTER_VOICE_ALREADY_ANSWERED: 409,
 	SUPPORT_RELAY_CLOSED: 409,
 	SUPPORT_WORK_ORDER_HELD: 409,
 	SUPPORT_WORK_ORDER_UNKNOWN: 404,

@@ -21,14 +21,14 @@ export const casesOwedPorts: Pick<
   // a work order a room agent filed is owed on the same list as a question, told apart by `order` (ISS-1785)
   roomAsksOwed: async (projectId) => [
     ...(await roomAsksOwed(projectId)),
-    // a message core named this master the owner of, in a room it voices (ISS-1885)
+    // a message in a room this master voices, which core woke it for (ISS-1885)
     ...(await roomMessagesOwed(projectId)).map((m) => ({
       id: m.id,
       rid: m.rid,
       thread: m.thread,
       question: m.text,
       sinceMs: m.sinceMs,
-      heard: { author: m.author, messageId: m.messageId, chooser: m.owner.chooser === true },
+      heard: { author: m.author, messageId: m.messageId, edit: m.edit },
     })),
     ...(await workOrdersOwed(projectId)).map((o) => ({
       id: o.id,

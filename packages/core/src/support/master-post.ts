@@ -39,7 +39,7 @@ import {
 import { withoutRoomSessionRooms } from './master-post-room-session.js';
 import { reportRefusal } from './master-report.js';
 import { masterVoiceOf } from './master-voice.js';
-import { postInVoicedThread, voicedThread } from './master-voice-post.js';
+import { isVoiced, postInVoicedThread } from './master-voice-post.js';
 import { placedAs, postInOneVoice } from './one-voice.js';
 import { agentProjectSlugs } from './ops-scope.js';
 import { no, type Outcome } from './outcome.js';
@@ -308,9 +308,8 @@ async function postInNamedThread(
   if (!found.ok) return found;
   const { at, conversationId } = found.value;
   const room = at.room;
-  // a thread of a room its project's master voices, where core named an owner: the master answers (ISS-1885)
-  const voiced = await voicedThread(room, input.thread);
-  if (voiced) return postInVoicedThread(actor, room, conversationId, input, voiced);
+  // a room its project's master voices: the master answers in the thread, trusted with what it posts (ISS-1885)
+  if (await isVoiced(room)) return postInVoicedThread(actor, room, conversationId, input);
   if (!at.team) return usersThreadRefusal(room.rid, input.thread);
   if (!input.report) return notAReportRefusal(room.rid);
   const unreal = await reportRefusal(actor.projectId, room.rid, input.report);

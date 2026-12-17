@@ -1,1 +1,1 @@
-**A room can be voiced by its project's master.** A binding naming `masterVoice` gets one owner written on each message, no room session, and the bot-to-master relay refused there.
+**A binding can hand its rooms to its project's master.** A binding naming `masterVoice` records each message and wakes the masters of the projects it names, runs no room session, and refuses the bot-to-master relay there.

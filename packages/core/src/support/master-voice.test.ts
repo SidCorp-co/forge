@@ -1,67 +1,44 @@
-// ISS-1885 (REQ-128 revision 2, BC-5): a converted room's owner is named by core by a fixed order, one
-// owner per message; the relay acts are closed there by name; a binding names one voice, never two.
+// ISS-1885 (REQ-128): a voiced binding wakes the masters of the projects it names, names no owner, and
+// closes the relay acts by name; a binding names one voice, never two.
 // @direct-test-of packages/core/src/support/master-voice.ts
 
 import { masterVoiceSchema } from '@forge/contracts/support';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const m = vi.hoisted(() => ({ binding: vi.fn() }));
+const m = vi.hoisted(() => ({ binding: vi.fn(), siblings: vi.fn() }));
 vi.mock('../integrations/index.js', () => ({ findBindingWithConnectionById: m.binding }));
 vi.mock('../db/client.js', () => ({ db: {} }));
-vi.mock('../projects/index.js', () => ({ orgSiblingProjects: vi.fn() }));
+vi.mock('../projects/index.js', () => ({ orgSiblingProjects: m.siblings }));
 
-import { masterVoiceOf, ownerOfMessage, relayClosedRefusal } from './master-voice.js';
-
-const base = {
-  served: ['adminhub-api', 'sid-sso'],
-  home: 'adminhub-api',
-  threadOwner: null,
-  text: '',
-};
-
-describe('the owner of a message, in the proposal order', () => {
-  it('a thread that has an owner keeps it, whatever the text names', () => {
-    expect(
-      ownerOfMessage({ ...base, threadOwner: 'sid-sso', text: 'adminhub-api is down' }),
-    ).toEqual({
-      project: 'sid-sso',
-      rule: 'thread',
-    });
-  });
-  it('a room serving one project is that project, with nothing to read', () => {
-    expect(ownerOfMessage({ ...base, served: ['epod'], home: 'epod', text: 'hi' })).toEqual({
-      project: 'epod',
-      rule: 'room',
-    });
-  });
-  it('a room serving several takes the one project the text names', () => {
-    expect(ownerOfMessage({ ...base, text: 'login on SID-SSO fails' })).toEqual({
-      project: 'sid-sso',
-      rule: 'named',
-    });
-  });
-  it.each([
-    ['names none', 'it does not work'],
-    ['names two', 'adminhub-api and sid-sso both fail'],
-    ['names one only inside another word', 'the sid-sso-proxy is slow'],
-  ])('a room serving several whose text %s asks the home master which project', (_, text) => {
-    expect(ownerOfMessage({ ...base, text })).toEqual({
-      project: 'adminhub-api',
-      rule: 'ask-which',
-      chooser: true,
-    });
-  });
-  it('a thread owner the binding no longer serves is not kept: the order goes on', () => {
-    expect(ownerOfMessage({ ...base, threadOwner: 'gone', text: 'sid-sso' }).rule).toBe('named');
-  });
-});
+import { masterVoiceOf, mastersOfVoicedRoom, relayClosedRefusal } from './master-voice.js';
 
 describe('the binding names one voice', () => {
-  it('masterVoice names at least one project, each once', () => {
+  it('masterVoice names at least one project, each once, and nothing else', () => {
     expect(masterVoiceSchema.safeParse({ projects: ['a'] }).success).toBe(true);
     expect(masterVoiceSchema.safeParse({ projects: [] }).success).toBe(false);
     expect(masterVoiceSchema.safeParse({ projects: ['a', 'a'] }).success).toBe(false);
     expect(masterVoiceSchema.safeParse({ projects: ['a'], delegation: {} }).success).toBe(false);
+  });
+});
+
+describe('the masters a voiced message wakes', () => {
+  beforeEach(() => vi.resetAllMocks());
+  it('are the room home and every named project, once each, with none picked as owner', async () => {
+    m.siblings.mockResolvedValue([
+      { id: 'p-home', slug: 'adminhub-api' },
+      { id: 'p-sso', slug: 'sid-sso' },
+    ]);
+    const ids = await mastersOfVoicedRoom(
+      { projectId: 'p-home' },
+      { projects: ['adminhub-api', 'sid-sso'] },
+    );
+    expect(ids).toEqual(['p-home', 'p-sso']);
+  });
+  it('refuse by name a slug that left the organization, never wake another in its place', async () => {
+    m.siblings.mockResolvedValue([{ id: 'p-home', slug: 'adminhub-api' }]);
+    await expect(
+      mastersOfVoicedRoom({ projectId: 'p-home' }, { projects: ['gone'] }),
+    ).rejects.toThrow(/gone is named by the binding's masterVoice/);
   });
 });
 
