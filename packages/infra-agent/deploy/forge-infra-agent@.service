@@ -12,12 +12,12 @@ Type=simple
 User=forge-infra-%i
 Group=forge-infra-%i
 # The group that reaches this project's filtering Docker proxy socket and nothing else. Never `docker`:
-# that group is host root. Leave the line out where the config lists no docker machine.
+# that group is host root. A project whose config lists no docker machine uses `forge-infra-agent-k8s@.service`.
 SupplementaryGroups=forge-dp-%i
 # One project's file of KEY=value lines, mode 0600, owned by root: its token and every key its config names
 # by environment variable. systemd reads it as root, so the agent's own user cannot open it.
 EnvironmentFile=/etc/forge-infra/%i.env
-ExecStart=/usr/bin/node /opt/forge-infra-agent/bin/forge-infra-agent.mjs /etc/forge-infra/%i.json
+ExecStart=/usr/bin/env node /opt/forge-infra-agent/bin/forge-infra-agent.mjs /etc/forge-infra/%i.json
 Restart=on-failure
 RestartSec=10
 # SIGTERM ends the loop after the pass in hand; a backup may take minutes, so give it room.

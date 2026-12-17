@@ -56,11 +56,11 @@ Then for each project `<p>` (its slug), as root:
 3. The token: `deploy/env.example` to `/etc/forge-infra/<p>.env`, owner root, mode 0600: the token of an
    agent account that holds `servers.command` on that project, created by that project's admin, and the
    keys that config names. It reaches only that project's commands.
-4. The unit: `systemctl daemon-reload && systemctl enable --now forge-infra-agent@<p>`.
+4. The unit: `systemctl daemon-reload && systemctl enable --now forge-infra-agent@<p>`; for a project whose config lists no docker machine copy `deploy/forge-infra-agent-k8s@.service` instead and enable `forge-infra-agent-k8s@<p>`, which carries no proxy group. The units start `node` through `env`; where node is outside the unit's PATH, add `Environment=PATH=...` in a drop-in.
 5. Prove it once before trusting the unit: `forge-infra-agent /etc/forge-infra/<p>.json --once` as
    `forge-infra-<p>`, with that env file exported, makes one pass and prints each command it ran.
 
-Moving a host that runs one agent for several projects: write one config and one env file per project
+Moving a host that runs one agent for several projects: first `chown root:root /var/lib/forge-infra /var/backups/forge-infra && chmod 0711` both, since the old `forge-infra` user owned them at 0700 and each project's user must traverse them to reach its own directory; write one config and one env file per project
 from the old one, start each unit, and only then stop and remove the old unit, its `forge-infra` user and
 its shared env file.
 
@@ -94,7 +94,7 @@ and the proxy answers 403 (`src/socket-proxy.test.mjs`).
 
 Set it up, once per host as root and then per project `<p>`:
 
-1. Install the binary at `/usr/local/bin/socket-proxy` (release asset, checksum verified) and create its
+1. Install the binary at `/usr/local/bin/socket-proxy` (wollomatic/socket-proxy publishes no binary: build it from the tag commit with `go build`, or copy it out of the image by digest, and record its sha256 with the host's notes) and create its
    user: `useradd --system --shell /usr/sbin/nologin forge-socket-proxy`, then `usermod -aG docker forge-socket-proxy`.
    This is the only account on the host that holds the root socket, and it forwards filtered calls only.
 2. Per project: `groupadd --system forge-dp-<p>` and `usermod -aG forge-dp-<p> forge-infra-<p>`.

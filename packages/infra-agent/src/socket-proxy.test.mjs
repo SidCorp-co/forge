@@ -166,3 +166,14 @@ describe('the cluster agent manifest runs in the cluster as the project\'s own s
     expect(() => parseConfig(bad)).toThrow(/in_cluster machine reaches the API with the pod/);
   });
 });
+
+describe('the systemd units', () => {
+  const unit = (name) => readFileSync(new URL(`../deploy/${name}`, import.meta.url), 'utf8');
+  it('start node through env, never a fixed path', () => {
+    for (const f of ['forge-infra-agent@.service', 'forge-infra-agent-k8s@.service']) expect(unit(f)).toMatch(/^ExecStart=\/usr\/bin\/env node /m);
+  });
+  it('give only the docker unit a proxy group, so a k8s-only host starts', () => {
+    expect(unit('forge-infra-agent@.service')).toMatch(/^SupplementaryGroups=forge-dp-%i$/m);
+    expect(unit('forge-infra-agent-k8s@.service')).not.toMatch(/^SupplementaryGroups=|forge-docker-proxy@/m);
+  });
+});
