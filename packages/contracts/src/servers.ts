@@ -629,6 +629,28 @@ const PROSE_SECRET_BARE = new RegExp(
 	`(?<![A-Za-z0-9_])${PROSE_SECRET_WORD}(?:\\s+(?:${QUALIFIER_WORDS.join("|")})){0,2}\\s+(?=[A-Za-z0-9!@#%^&*+=_-]*[A-Za-z])(?=[A-Za-z0-9!@#%^&*+=_-]*[0-9])[A-Za-z0-9!@#%^&*+=_-]{6,}(?![\\p{L}\\p{N}])`,
 	"iu",
 );
+/** The value half of a user and password pair; the BARE form (no login word beside it) also needs upper and lower case, so an image tag, a version or a hash is no password. */
+const PAIR_VALUE =
+	"(?=[A-Za-z0-9!@#%^&*+=]*[A-Za-z])(?=[A-Za-z0-9!@#%^&*+=]*[0-9])[A-Za-z0-9!@#%^&*+=]{6,}(?![\\p{L}\\p{N}])";
+/** Words that say a pair is a login (folded): one row per language. */
+const PAIR_LABEL_WORDS: readonly string[] = [
+	"creds?",
+	"credentials?",
+	"logins?",
+	"accounts?",
+	"acct",
+	"auth",
+	"tai[\\s_-]*khoan",
+	"tk",
+];
+/** `<name> / <value>` or `<name>:<value>` after a login word (`creds admin/X`, `login: admin / X`, `tài khoản admin / X`). */
+const LABELED_USER_PASSWORD_PAIR = new RegExp(
+	`(?<![A-Za-z0-9_])(?:${PAIR_LABEL_WORDS.join("|")})(?![A-Za-z0-9_])[\\s:=-]*[A-Za-z][\\w.-]{0,30}\\s*[/:]\\s*${PAIR_VALUE}`,
+	"iu",
+);
+/** A text that is only `admin:Secret123`: no login word, so the value must mix upper and lower case with a digit. */
+const BARE_USER_PASSWORD_PAIR =
+	/^\s*[A-Za-z][\w.-]{0,30}:(?=[A-Za-z0-9!@#%^&*+=]*[a-z])(?=[A-Za-z0-9!@#%^&*+=]*[A-Z])(?=[A-Za-z0-9!@#%^&*+=]*[0-9])[A-Za-z0-9!@#%^&*+=]{6,}\s*$/u;
 /** A credential key set to a quoted literal inside a JSON-ish value (`{"password":"x"}`, `{'pass': 'x'}`, nested): one row per key word, no parsing, so a malformed or escaped blob is read too. */
 const JSON_SECRET_KEYS_LONG: readonly string[] = [
 	"password",
@@ -743,6 +765,13 @@ export const SERVER_PARAM_SECRET_VALUE_RULES = [
 			const t = ASCII_FOLD(v);
 			return PROSE_SECRET_JOINED.test(t) || PROSE_SECRET_BARE.test(t);
 		},
+	},
+	{
+		rule: "user and password pair",
+		// `creds admin/Secret123`, `login: admin / Secret123`, `tài khoản admin / Secret123`, a text that is only `admin:Secret123`; a value without upper and lower case and a digit is none
+		test: (v: string) =>
+			LABELED_USER_PASSWORD_PAIR.test(ASCII_FOLD(v)) ||
+			BARE_USER_PASSWORD_PAIR.test(v),
 	},
 	{
 		rule: "long random-looking value",

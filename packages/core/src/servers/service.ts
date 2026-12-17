@@ -32,6 +32,7 @@ import {
   serviceRequiredRefusal,
   serviceUnknownRefusal,
   standingSharedRefusal,
+  textSecretFault,
   undeclaredRefusal,
   unknownRefusal,
 } from './rules.js';
@@ -86,6 +87,8 @@ export async function declareServer(
 ): Promise<ServerOutcome<{ server: ServerView }>> {
   const kindFault = modeFault(request.name, request.kind, request.mode ?? null);
   if (kindFault) return { ok: false, refusals: [kindFault] };
+  const roleLeak = textSecretFault(request.role, '/role');
+  if (roleLeak) return { ok: false, refusals: [roleLeak] };
   const fault = await holderFault(request.holderId, projectId);
   if (fault) return { ok: false, refusals: [fault] };
   const approvers = await approversFault(request.approverIds, projectId);
@@ -150,6 +153,8 @@ export async function changeServer(
   const finalMode = request.mode === undefined ? found.server.mode : request.mode;
   const kindFault = modeFault(name, finalKind, finalMode);
   if (kindFault) return { ok: false, refusals: [kindFault] };
+  const roleLeak = textSecretFault(request.role, '/role');
+  if (roleLeak) return { ok: false, refusals: [roleLeak] };
   const fault = await holderFault(request.holderId, projectId);
   if (fault) return { ok: false, refusals: [fault] };
   const approvers =

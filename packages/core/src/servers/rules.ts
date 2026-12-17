@@ -289,6 +289,20 @@ export function textSecretFault(text: string | undefined, where: string): Refusa
   return hit ? secretValueRefusal(hit.where, hit.rule) : null;
 }
 
+/**
+ * The same screen for a field the infra agent reports back (a result, a certificate's comment): the
+ * refusal says what the agent then does, because the order stays claimed until it reports again.
+ */
+export function reportTextFault(text: string | undefined, where: string): Refusal | null {
+  const leak = textSecretFault(text, where);
+  if (!leak) return null;
+  return {
+    code: leak.code,
+    path: where,
+    detail: `${where} holds ${withArticle(secretValueIn(text as string, where)?.rule ?? 'credential')}; nothing was written and the order is still open: report again with the same signature and say what happened (what changed, what failed, the variable's name) without the value, which stays on the host. An order not reported within ${CLAIM_LEASE_MS / 60_000} minutes closes failed`,
+  };
+}
+
 export function secretValueRefusal(where: string, rule: string): Refusal {
   return {
     code: 'SERVER_COMMAND_PARAM_SECRET',

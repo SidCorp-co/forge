@@ -348,6 +348,14 @@ export function credentialIn(value: unknown, path = ''): CredentialHit | null {
           return { where, rule: 'password piped to standard input' };
         }
       }
+      // free text is a command line too: a client named anywhere in a sentence ("run mysql -uroot -pX first") is read with the same flag rules
+      const starts = commandStarts(seg.words);
+      for (const [i, word] of seg.words.entries()) {
+        if (starts.includes(i)) continue;
+        const args = seg.words.slice(i + 1);
+        const client = clientOf(word, args);
+        if (client && passwordIn(client, word, args)) return { where, rule: client.rule };
+      }
       if (depth < 3)
         for (const w of seg.words) {
           if (/\s/.test(w)) {
@@ -393,6 +401,29 @@ function hintedClient(key: string): Client | null {
   return CLIENTS.find((c) => c.names.some((n) => parts.includes(n))) ?? null;
 }
 
+const CREDENTIAL_PAIR_NAME_WORDS = new Set([
+  'login',
+  'logins',
+  'creds',
+  'cred',
+  'credential',
+  'credentials',
+  'account',
+  'auth',
+  'basic',
+]);
+
+/** The userinfo-style pair `name/Secret123` or `name:Secret123`: a name, one separator, a value mixing upper and lower case with a digit. */
+const USER_PASSWORD_PAIR = /^[A-Za-z][\w.-]{0,30}\s*[/:]\s*(?=[A-Za-z0-9!@#%^&*+=]*[a-z])(?=[A-Za-z0-9!@#%^&*+=]*[A-Z])(?=[A-Za-z0-9!@#%^&*+=]*[0-9])[A-Za-z0-9!@#%^&*+=]{6,}$/;
+
+function isCredentialPairName(key: string): boolean {
+  return key
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .some((w) => CREDENTIAL_PAIR_NAME_WORDS.has(w));
+}
+
 function namedLiteralIn(value: unknown, path: string): CredentialHit | null {
   if (Array.isArray(value)) {
     for (const [i, item] of value.entries()) {
@@ -405,6 +436,8 @@ function namedLiteralIn(value: unknown, path: string): CredentialHit | null {
   for (const [k, inner] of Object.entries(value)) {
     if (typeof inner === 'string' && isLiteralSecretAssignment(k, inner))
       return { where: `${path}/${k}`, rule: 'secret-named variable set to a literal' };
+    if (typeof inner === 'string' && isCredentialPairName(k) && USER_PASSWORD_PAIR.test(inner.trim()))
+      return { where: `${path}/${k}`, rule: 'user and password pair' };
     const hit = namedLiteralIn(inner, `${path}/${k}`);
     if (hit) return hit;
   }

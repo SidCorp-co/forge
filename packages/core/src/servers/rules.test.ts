@@ -11,6 +11,7 @@ import {
   deployVersionRefusal,
   otherProjectRefusal,
   secretFault,
+  reportTextFault,
   textSecretFault,
   undeclaredRefusal,
 } from './rules.js';
@@ -449,5 +450,21 @@ describe('a free-text field beside an order is screened by the order\u2019s own 
       expect(textSecretFault(note, '/note'), note).toBeNull();
     }
     expect(textSecretFault(undefined, '/note')).toBeNull();
+  });
+});
+
+// Round 6 (j8201): a field the door stored without calling the order's screen function.
+describe('a role and an agent report are screened by the same function (BC-8)', () => {
+  it('refuses a credential in a machine role and in a reported result, saying what the agent does next', () => {
+    for (const text of ['DB_PASSWORD=Secret123', 'db root pw: Secret123', 'root password: Secret123']) {
+      expect(textSecretFault(text, '/role')?.path, text).toBe('/role');
+      const report = reportTextFault(text, '/result');
+      expect(report?.code, text).toBe('SERVER_COMMAND_PARAM_SECRET');
+      expect(report?.detail, text).toContain('report again');
+    }
+    for (const text of ['mail relay', 'ran 3 steps, restarted api', 'password rotation done']) {
+      expect(textSecretFault(text, '/role'), text).toBeNull();
+      expect(reportTextFault(text, '/result'), text).toBeNull();
+    }
   });
 });

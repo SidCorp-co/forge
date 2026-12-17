@@ -48,7 +48,7 @@ import { renewStanding, revokeAccess } from './access-standing.js';
 import { approverFault } from './approvers.js';
 import type { CommandActor } from './commands.js';
 import { serverNamed } from './read.js';
-import { claimCutoff, LEASE_ACCESS_RESULT, textSecretFault } from './rules.js';
+import { claimCutoff, LEASE_ACCESS_RESULT, reportTextFault, textSecretFault } from './rules.js';
 import { resolveServer, type ServerOutcome } from './service.js';
 import { signatureMatches, signCommand } from './signature.js';
 
@@ -326,12 +326,17 @@ export async function reportAccess(
   if (!signatureMatches(signCommand(env.JWT_SECRET, signedOf(row)), report.signature)) {
     return { ok: false, refusals: [accessSignatureRefusal(id)] };
   }
-  const leak = reportSecretRefusal('/result', report.result);
+  const leak =
+    reportSecretRefusal('/result', report.result) ?? reportTextFault(report.result, '/result');
   if (leak) return { ok: false, refusals: [leak] };
   const cert = row.kind === 'ssh_cert';
   if (cert && report.certificate !== undefined) {
     const bad = reportCertificateRefusal(report.certificate);
     if (bad) return { ok: false, refusals: [bad] };
+    // the comment after the key is free text; the key itself is public
+    const comment = report.certificate.trim().split(' ').slice(2).join(' ');
+    const leakyComment = reportTextFault(comment, '/certificate');
+    if (leakyComment) return { ok: false, refusals: [leakyComment] };
   }
   const minted = report.ok && report.handle && (cert ? report.certificate : report.handoffPath);
   const [done] = await db
@@ -396,7 +401,8 @@ export async function droppedAccess(
       ],
     };
   }
-  const leak = reportSecretRefusal('/result', report.result);
+  const leak =
+    reportSecretRefusal('/result', report.result) ?? reportTextFault(report.result, '/result');
   if (leak) return { ok: false, refusals: [leak] };
   if (!report.ok) return { ok: true, grant: await one(row, now) };
   const [done] = await db

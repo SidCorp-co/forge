@@ -35,6 +35,7 @@ import {
   secretFault,
   selfApprovalRefusal,
   signatureMismatchRefusal,
+  reportTextFault,
   textSecretFault,
   UNCLAIMED_COMMAND_RESULT,
   unclaimedCutoff,
@@ -402,6 +403,8 @@ export async function reportCommand(
     const fault = report[label] ? paramsFault(report[label], label) : null;
     if (fault) return { ok: false, refusals: [fault] };
   }
+  const leak = reportTextFault(report.result, '/result');
+  if (leak) return { ok: false, refusals: [leak] };
   const [done] = await db
     .update(serverCommands)
     .set({

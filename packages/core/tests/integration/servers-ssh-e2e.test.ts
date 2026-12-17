@@ -146,6 +146,24 @@ describe('a certificate lasts one hour, is signed on the host, and shows in the 
     });
     expect(JSON.stringify(priv.body)).toContain('SERVER_ACCESS_REPORT_INVALID');
 
+    const leakedResult = await api(member, 'POST', `${one}/report`, {
+      signature,
+      ok: true,
+      handle: `forge-${grant.id}`,
+      certificate: CERT,
+      result: 'signed; login creds admin/Secret123',
+    });
+    expect(leakedResult.status).toBe(422);
+    expect(JSON.stringify(leakedResult.body)).toContain('report again');
+    const leakedComment = await api(member, 'POST', `${one}/report`, {
+      signature,
+      ok: true,
+      handle: `forge-${grant.id}`,
+      certificate: `${CERT} password: Secret123`,
+      result: 'signed',
+    });
+    expect(leakedComment.status).toBe(422);
+
     const done = await api(member, 'POST', `${one}/report`, {
       signature,
       ok: true,
