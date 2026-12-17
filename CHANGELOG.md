@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1060] - 2026-12-17
+
+A machine names who approves its production changes
+
+### Added
+
+- **A machine can name who alone decides its approvals.** A prod write or credential grant there is decided only by a named `servers.approve` holder; a machine with no set keeps the project-wide permission (ISS-1868).
+
 ## [0.4.0-dev.1059] - 2026-12-17
 
 Comments on waiting parks reach their master; dated holds stay off the owed list
