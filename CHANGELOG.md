@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1059] - 2026-12-17
+
+Comments on waiting parks reach their master; dated holds stay off the owed list
+
+### Fixed
+
+- **A comment on a park kept waiting now reaches its master.** The owed line names it and teaches the move that returns it; a dated decision keeps it parked until its date.
+
 ## [0.4.0-dev.1058] - 2026-12-17
 
 Parked questions name one answerer; compose services take env and versioned deploys
