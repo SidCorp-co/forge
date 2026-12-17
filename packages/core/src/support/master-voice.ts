@@ -13,6 +13,7 @@ import { emitEvent } from '../outbox/index.js';
 import { orgSiblingProjects } from '../projects/index.js';
 import { no, type Outcome } from './outcome.js';
 import type { RoomRow } from './store.js';
+import { scrubbedForRoom } from './thread.js';
 
 /** The terms of a binding config's `masterVoice` block, or null for a binding that carries none. */
 export function masterVoiceTermsOf(config: unknown): MasterVoiceConfig | null {
@@ -77,4 +78,12 @@ export async function wakeMasters(
   for (const projectId of projectIds) {
     await emitEvent(tx, 'roomAsk.asked', { projectId, askId: messageRow });
   }
+}
+
+/**
+ * A text a master reads, scrubbed for the room as every other path does, except in a room its project's
+ * master voices, where it is carried as written (ISS-1885, owner 17/12: no secret masking there).
+ */
+export async function scrubUnlessVoiced(room: RoomRow, text: string): Promise<string> {
+  return (await masterVoiceOf(room)) ? text : scrubbedForRoom(room, text);
 }

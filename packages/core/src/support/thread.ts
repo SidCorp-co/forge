@@ -128,10 +128,13 @@ export async function postInThread(input: {
   text: string;
   proof?: ReplySendProof;
   attachments?: readonly RocketChatAttachment[];
+  /** A master's words in a voiced room: carried as written, never scrubbed (ISS-1885). */
+  verbatim?: true;
 }): Promise<{ messageId: string | null; conversationId: string; text: string }> {
   const { auth, namespace } = await roomAuth(input.room);
   const conversation = await threadConversationOf(input.room, namespace, input.thread);
-  const text = input.proof ? input.text : await scrubbedForRoom(input.room, input.text);
+  const text =
+    input.proof || input.verbatim ? input.text : await scrubbedForRoom(input.room, input.text);
   const { messageId } = await sendFixedReply(
     {
       kind: 'rest',
@@ -139,6 +142,7 @@ export async function postInThread(input: {
       rid: input.room.rid,
       tmid: input.thread,
       ...(input.attachments ? { attachments: input.attachments } : {}),
+      ...(input.verbatim ? { verbatim: true as const } : {}),
     },
     text,
     input.proof ?? FIXED_REPLY_CONSTANT,
@@ -280,11 +284,17 @@ export async function postTopLevel(input: {
   room: RoomRow;
   text: string;
   proof: ReplySendProof;
+  verbatim?: true;
 }): Promise<{ messageId: string | null; conversationId: string }> {
   const { auth, namespace } = await roomAuth(input.room);
   const conversation = await threadConversationOf(input.room, namespace, TOP_LEVEL);
   const { messageId } = await sendFixedReply(
-    { kind: 'rest', auth, rid: input.room.rid },
+    {
+      kind: 'rest',
+      auth,
+      rid: input.room.rid,
+      ...(input.verbatim ? { verbatim: true as const } : {}),
+    },
     input.text,
     input.proof,
   );

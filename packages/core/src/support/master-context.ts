@@ -43,10 +43,11 @@ import {
   roomRefusal,
 } from './master-post.js';
 import { mountMasterThreadRoute, threadPosts } from './master-thread-read.js';
+import { scrubUnlessVoiced } from './master-voice.js';
 import type { Outcome } from './outcome.js';
 import { recentThreadsNamed } from './room-reads.js';
 import { type RoomRow, roomsOnRid } from './store.js';
-import { projectThreadOfRoom, scrubbedForRoom } from './thread.js';
+import { projectThreadOfRoom } from './thread.js';
 
 /** How many recent threads of each other group are shown, with how many of their newest lines. */
 const GROUP_THREADS = 5;
@@ -258,7 +259,7 @@ async function matchesIn(
             by: r.kind === 'message_in' ? 'member' : r.kind === 'routed' ? 'master' : 'agent',
             name: r.label ?? undefined,
             at: r.at.toISOString(),
-            text: clip(await scrubbedForRoom(at.room, r.text), LINE_CLIP),
+            text: clip(await scrubUnlessVoiced(at.room, r.text), LINE_CLIP),
           },
           r.id ?? undefined,
         ),

@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({ binding: vi.fn(), siblings: vi.fn() }));
 vi.mock('../integrations/index.js', () => ({ findBindingWithConnectionById: m.binding }));
 vi.mock('../db/client.js', () => ({ db: {} }));
 vi.mock('../projects/index.js', () => ({ orgSiblingProjects: m.siblings }));
+vi.mock('./thread.js', () => ({ scrubbedForRoom: vi.fn() }));
 
 import { mastersOfVoicedRoom, masterVoiceOf, relayClosedRefusal } from './master-voice.js';
 

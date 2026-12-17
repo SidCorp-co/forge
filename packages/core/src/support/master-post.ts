@@ -309,7 +309,7 @@ async function postInNamedThread(
   const { at, conversationId } = found.value;
   const room = at.room;
   // a room its project's master voices: the master answers in the thread, trusted with what it posts (ISS-1885)
-  if (await isVoiced(room)) return postInVoicedThread(actor, room, conversationId, input);
+  if (await isVoiced(room)) return postInVoicedThread(actor, room, input);
   if (!at.team) return usersThreadRefusal(room.rid, input.thread);
   if (!input.report) return notAReportRefusal(room.rid);
   const unreal = await reportRefusal(actor.projectId, room.rid, input.report);
@@ -479,7 +479,16 @@ export async function postAsMaster(actor: Actor, input: SupportMasterPostRequest
   }
   if (input.thread) {
     const recording = await roomRecording(actor.projectId, rooms, input.rid, input.thread);
-    if (recording) return postAtTop(actor, recording, input.text, input.thread, input.report);
+    if (recording) {
+      // a voiced room's master answers in its own thread as in any other: before the report branch (ISS-1885)
+      if (await isVoiced(recording.room))
+        return postInVoicedThread(
+          actor,
+          recording.room,
+          input as typeof input & { thread: string },
+        );
+      return postAtTop(actor, recording, input.text, input.thread, input.report);
+    }
     // another project's shared operations room takes this project's posts in its own thread alone
     const shared = followed.filter((f) => isShared(f.room));
     // ... but also in a thread it has standing in there (ISS-1439)

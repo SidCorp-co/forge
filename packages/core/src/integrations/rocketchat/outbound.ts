@@ -20,6 +20,8 @@ export type ReplyTransport =
       tmid?: string | undefined;
       /** What a line draws beside its words: a card, buttons (a decision's options, a support fix's confirm). */
       attachments?: readonly RocketChatAttachment[] | undefined;
+      /** A master's words in a room it voices (ISS-1885): posted as written; only the bot's own token is taken out. */
+      verbatim?: true | undefined;
     };
 
 const MAX_REPLY_CHARS = 4500;
@@ -33,7 +35,11 @@ function transportAuthToken(transport: ReplyTransport): string {
 }
 
 async function deliver(transport: ReplyTransport, text: string): Promise<string | null> {
-  const safe = scrubLogText(clipReply(text), [transportAuthToken(transport)]);
+  const token = transportAuthToken(transport);
+  const safe =
+    transport.kind === 'rest' && transport.verbatim
+      ? clipReply(text).split(token).join('[redacted]')
+      : scrubLogText(clipReply(text), [token]);
   if (transport.kind === 'ddp') {
     return transport.client.sendMessage(transport.rid, safe, transport.tmid);
   }

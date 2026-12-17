@@ -10,8 +10,9 @@ import { issueAttachments, issues } from '../db/schema-issues.js';
 import { supportActions, supportFeedbackLinks } from '../db/schema-support.js';
 import { fetchMessage } from '../integrations/rocketchat/index.js';
 import { issueKeysAndTitles } from '../issues/index.js';
+import { scrubUnlessVoiced } from './master-voice.js';
 import type { RoomRow } from './store.js';
-import { roomAuth, scrubbedForRoom } from './thread.js';
+import { roomAuth } from './thread.js';
 
 /** How many quoted messages are followed, and how deep a quote of a quote goes. */
 const QUOTES_MAX = 5;
@@ -90,7 +91,7 @@ export async function rootOf(room: RoomRow, thread: string): Promise<ContextLine
         by: 'member',
         name: held.label ?? 'member',
         at: held.at.toISOString(),
-        text: await scrubbedForRoom(room, text),
+        text: await scrubUnlessVoiced(room, text),
       },
       thread,
     );
@@ -103,7 +104,7 @@ export async function rootOf(room: RoomRow, thread: string): Promise<ContextLine
       by: 'member',
       name: message.username,
       at: message.ts,
-      text: await scrubbedForRoom(room, message.text),
+      text: await scrubUnlessVoiced(room, message.text),
     },
     thread,
   );
@@ -144,7 +145,7 @@ async function messageById(
           by: held.kind === 'message_in' ? 'member' : 'agent',
           name: held.label ?? undefined,
           at: held.at.toISOString(),
-          text: await scrubbedForRoom(home, input.text),
+          text: await scrubUnlessVoiced(home, input.text),
         },
         id,
       ),
@@ -162,7 +163,7 @@ async function messageById(
           by: 'member',
           name: message.username,
           at: message.ts,
-          text: await scrubbedForRoom(room, message.text),
+          text: await scrubUnlessVoiced(room, message.text),
         },
         id,
       ),

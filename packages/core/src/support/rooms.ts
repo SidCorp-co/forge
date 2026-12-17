@@ -220,9 +220,14 @@ export async function ensureSupportRoom(binding: SupportBinding): Promise<RoomRo
     });
   }
   if (minted) await setUserDisplayName(minted, ROOM_NAMES[room.kind].account);
+  // a room its project's master voices holds no session (ISS-1885): one it held before its binding
+  // converted is let go through the same release a room's ended session takes, so the room has one voice
+  if (await masterVoiceOf(room)) {
+    if (!room.sessionId) return room;
+    await letGoOfEndedSession(room, room.sessionId);
+    return { ...room, sessionId: null };
+  }
   if (room.sessionId) return room;
-  // a room its project's master voices holds no session (ISS-1885)
-  if (await masterVoiceOf(room)) return room;
   return withSession(room, binding);
 }
 

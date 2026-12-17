@@ -24,9 +24,9 @@ import {
   roomRefusal,
   TOOL,
 } from './master-post.js';
+import { scrubUnlessVoiced } from './master-voice.js';
 import type { Outcome } from './outcome.js';
 import { type RoomRow, roomsOnRid } from './store.js';
-import { scrubbedForRoom } from './thread.js';
 
 /** How many of the thread's newest posts are shown. */
 const POSTS_SHOWN = 20;
@@ -169,8 +169,8 @@ export async function threadPosts(
     newest.map(async ({ projectId, ...p }) => ({
       ...p,
       ...(projectId ? { project: slugOf(projectId) } : {}),
-      // screened as a master's post is: the room's secrets and every pattern the scrubber knows
-      text: await scrubbedForRoom(room, p.text),
+      // screened as a master's post is: the room's secrets and every pattern the scrubber knows; a voiced room's is as written
+      text: await scrubUnlessVoiced(room, p.text),
     })),
   );
 }
