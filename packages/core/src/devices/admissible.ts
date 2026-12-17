@@ -216,9 +216,7 @@ export async function readAdmissibleIssues(args: {
 }): Promise<{ items: AdmissibleIssue[]; heldOff: AdmissibleIssue[]; refused: AdmissionRefusal[] }> {
   const { admissions, refused } = await readAdmissions(args);
   const { items } = await admissibleIn(admissions, args.holdOff);
-  const heldOff = args.holdOff
-    ? (await admissibleIn(admissions, args.holdOff, 'held')).items
-    : [];
+  const heldOff = args.holdOff ? (await admissibleIn(admissions, args.holdOff, 'held')).items : [];
   return { items, heldOff, refused };
 }
 

@@ -284,9 +284,9 @@ describe('the owed read names why an open issue is on no line (ISS-1888)', () =>
     expect(read.work.admissible).toBe(20);
     const held = read.withheld.filter((x) => x.code === 'ISSUE_HELD_BY_DECISION');
     expect(held.map((x) => x.issueKey).sort()).toEqual(['ISS-1', 'ISS-2', 'ISS-3']);
-    expect(read.withheld.filter((x) => x.code === 'ISSUE_NOT_LISTED').map((x) => x.issueKey)).toEqual(
-      ['ISS-24', 'ISS-25'],
-    );
+    expect(
+      read.withheld.filter((x) => x.code === 'ISSUE_NOT_LISTED').map((x) => x.issueKey),
+    ).toEqual(['ISS-24', 'ISS-25']);
   });
 
   it('a project whose runner row is on another box reads no issue there: PROJECT_NOT_BOUND_TO_DEVICE, not silence', async () => {
