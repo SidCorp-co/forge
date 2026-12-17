@@ -25,7 +25,7 @@ import { answersOfConfig } from './grants.js';
 import { recordedImagesOf } from './images.js';
 import { tellLastResort, tellRoomNotice } from './last-resort.js';
 import { mastersOfVoicedRoom, masterVoiceOf, wakeMasters } from './master-voice.js';
-import { type VoicedReach, reachOfMessage } from './master-voice-reach.js';
+import { reachOfMessage, type VoicedReach } from './master-voice-reach.js';
 import { capReached } from './member-cap.js';
 import { settleOwnerAnswer } from './owner-answer.js';
 import { noteRoomMessage } from './room-replies.js';

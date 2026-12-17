@@ -8,7 +8,12 @@ vi.hoisted(() => {
 import { db } from '../../src/db/client.js';
 import { carryRoomBacklogToMasters } from '../../src/support/master-voice-backlog.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
-import { addProjectMember, createTestIssue, createTestProject, rows } from '../helpers/factories.js';
+import {
+  addProjectMember,
+  createTestIssue,
+  createTestProject,
+  rows,
+} from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
@@ -39,9 +44,7 @@ const voicedOf = async (id: string): Promise<Voiced> =>
     )
   )[0]?.voiced;
 const recorded = async (id: string) => {
-  await expect
-    .poll(async () => (await voicedOf(id)) !== undefined, { timeout: 20_000 })
-    .toBe(true);
+  await expect.poll(async () => (await voicedOf(id)) !== undefined, { timeout: 20_000 }).toBe(true);
   return voicedOf(id) as Promise<NonNullable<Voiced>>;
 };
 const owedTo = async (project: string, id: string) =>
@@ -132,9 +135,16 @@ describe('a message of a room three projects share', () => {
     for (const id of all) live.set(id, await recorded(id));
     // the same rows as a room converting would find them: no block yet
     await db.execute(
-      sql`UPDATE support_actions SET output = output - 'voiced' WHERE external_id IN (${sql.join(all.map((id) => sql`${id}`), sql`, `)}) AND kind = 'message_in'`,
+      sql`UPDATE support_actions SET output = output - 'voiced' WHERE external_id IN (${sql.join(
+        all.map((id) => sql`${id}`),
+        sql`, `,
+      )}) AND kind = 'message_in'`,
     );
-    const carried = await carryRoomBacklogToMasters({ id: roomId, bindingId: await bindingId(), projectId: A });
+    const carried = await carryRoomBacklogToMasters({
+      id: roomId,
+      bindingId: await bindingId(),
+      projectId: A,
+    });
     expect(carried.length).toBeGreaterThanOrEqual(all.length);
     for (const id of all) expect(await voicedOf(id), id).toEqual(live.get(id));
   });

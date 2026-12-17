@@ -33,7 +33,10 @@ async function namedIn(
   const found = new Set<string>();
   for (const p of candidates) {
     for (const word of [p.slug, p.name]) {
-      if (word && new RegExp(`(^|[^\\p{L}\\p{N}])${escaped(word)}($|[^\\p{L}\\p{N}])`, 'iu').test(text))
+      if (
+        word &&
+        new RegExp(`(^|[^\\p{L}\\p{N}])${escaped(word)}($|[^\\p{L}\\p{N}])`, 'iu').test(text)
+      )
         found.add(p.id);
     }
   }
