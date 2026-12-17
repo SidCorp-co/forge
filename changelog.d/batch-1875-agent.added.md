@@ -1,1 +1,0 @@
-**The infra agent on a shared host no longer holds host root.** One agent per project, Docker through a filtering socket proxy, and the cluster agent as an in-cluster Deployment with no kubeconfig on the host.

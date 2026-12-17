@@ -1,1 +1,0 @@
-**An infra agent's wider rights are time-boxed or single-project.** Host root or wide kubectl is one approved hour, never a root certificate; a machine of one project may declare standing full rights, a shared one is refused.

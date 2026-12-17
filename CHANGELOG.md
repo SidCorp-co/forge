@@ -9,6 +9,16 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1063] - 2026-12-17
+
+Infra agents isolated per project; host root becomes an approved one-hour session
+
+### Added
+
+- **A deploy order with a malformed version is refused when placed, and set_env can unset a variable.** Docker deploy takes only vX.Y.Z; unset works on k8s, Coolify and compose machines under the same approval rules.
+- **The infra agent on a shared host no longer holds host root.** One agent per project, Docker through a filtering socket proxy, and the cluster agent as an in-cluster Deployment with no kubeconfig on the host.
+- **An infra agent's wider rights are time-boxed or single-project.** Host root or wide kubectl is one approved hour, never a root certificate; a machine of one project may declare standing full rights, a shared one is refused.
+
 ## [0.4.0-dev.1062] - 2026-12-17
 
 Agents report deploy and repository-read refusals as observed, then retry once access returns
