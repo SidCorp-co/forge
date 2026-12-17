@@ -20,7 +20,7 @@ describe("the root request screen", () => {
     renderWithQuery(<RootRequestScreen projectId={P} slug="forge" server="hub" />);
     const send = screen.getByRole<HTMLButtonElement>("button", { name: "Ask" });
     expect(send.disabled).toBe(true);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "free the full disk" } });
+    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: "free the full disk" } });
     fireEvent.click(send);
     expect(await screen.findByText("Waiting for approval")).toBeTruthy();
     const post = calls.find((c) => c.method === "POST");
@@ -28,10 +28,21 @@ describe("the root request screen", () => {
     expect(post?.body).toEqual({ server: "hub", kind: "root_session", scope: { reason: "free the full disk" } });
   });
 
+  it("names the service when one is typed, for a machine that carries several", async () => {
+    const calls = fakeCore(() => ({ status: 201, body: { grant: { id: "g1" } } }));
+    renderWithQuery(<RootRequestScreen projectId={P} slug="forge" server="rke2" />);
+    fireEvent.change(screen.getByLabelText("Service"), { target: { value: "adminhub-api" } });
+    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: "free the full disk" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    expect(await screen.findByText("Waiting for approval")).toBeTruthy();
+    const post = calls.find((c) => c.method === "POST");
+    expect(post?.body).toEqual({ server: "rke2", service: "adminhub-api", kind: "root_session", scope: { reason: "free the full disk" } });
+  });
+
   it("shows a refusal by name and sends nothing twice", async () => {
     fakeCore(() => ({ status: 403, body: { error: { code: "SERVER_OF_OTHER_PROJECT", message: "refused", refusals: [{ code: "SERVER_OF_OTHER_PROJECT", detail: "server hub belongs to project hub, not forge" }] } } }));
     renderWithQuery(<RootRequestScreen projectId={P} slug="forge" server="hub" />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "why" } });
+    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: "why" } });
     fireEvent.click(screen.getByRole("button", { name: "Ask" }));
     expect(await screen.findByText(/belongs to project hub, not forge/)).toBeTruthy();
     expect(screen.queryByText("Waiting for approval")).toBeNull();

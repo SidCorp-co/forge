@@ -667,6 +667,8 @@ export type ServerAccessState = (typeof SERVER_ACCESS_STATES)[number];
 /** `scope` is checked by core against the kind, so an out-of-scope request is refused naming what is out. */
 export const serverAccessRequestSchema = z.strictObject({
 	server: z.string().trim().min(1).max(SERVER_LIMITS.name),
+	/** This project's service on the machine; needed when it has several there. */
+	service: nameField.optional(),
 	kind: z.enum(SERVER_ACCESS_KINDS),
 	scope: z.record(z.string().min(1).max(60), z.unknown()),
 	/** Required for every kind but `ssh_cert`, whose certificate always lasts the hour from the request. */
@@ -675,7 +677,7 @@ export const serverAccessRequestSchema = z.strictObject({
 	standingDays: z.number().int().min(1).max(30).optional(),
 });
 export type ServerAccessRequest = z.infer<typeof serverAccessRequestSchema>;
-export const SERVER_ACCESS_REQUEST_SHAPE = `{ server: the machine's name, kind: ${SERVER_ACCESS_KINDS.join(" | ")}, scope: db_readonly { database: one database's name } | app_token { apps: 1 to ${SERVER_ACCESS_LIMITS.apps} application names, operations?: ${SERVER_APP_OPERATIONS.join(" and/or ")} }, expiresAt: an ISO time within ${SERVER_ACCESS_LIMITS.maxDays} days (not taken for ssh_cert, whose scope is { publicKey: one OpenSSH public key line, principal: the login on the machine } and which lasts ${SERVER_ACCESS_LIMITS.sshCertMinutes} minutes, renewed for standingDays: 1 to 30 when given) | root_session { reason: why host root is needed } (waits for approval, ends within ${SERVER_ACCESS_LIMITS.rootSessionMinutes} minutes) }`;
+export const SERVER_ACCESS_REQUEST_SHAPE = `{ server: the machine's name, service?: this project's service on it (needed when it has several there), kind: ${SERVER_ACCESS_KINDS.join(" | ")}, scope: db_readonly { database: one database's name } | app_token { apps: 1 to ${SERVER_ACCESS_LIMITS.apps} application names, operations?: ${SERVER_APP_OPERATIONS.join(" and/or ")} }, expiresAt: an ISO time within ${SERVER_ACCESS_LIMITS.maxDays} days (not taken for ssh_cert, whose scope is { publicKey: one OpenSSH public key line, principal: the login on the machine } and which lasts ${SERVER_ACCESS_LIMITS.sshCertMinutes} minutes, renewed for standingDays: 1 to 30 when given) | root_session { reason: why host root is needed } (waits for approval, ends within ${SERVER_ACCESS_LIMITS.rootSessionMinutes} minutes) }`;
 
 /** What the infra agent reports after minting: an opaque handle and where the grantee reads it, never the credential. */
 export const SERVER_ACCESS_HANDLE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{2,79}$/;

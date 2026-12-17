@@ -157,7 +157,7 @@ export async function requestAccess(
     const [head] = await listProjectHeads([projectId]);
     return { ok: false, refusals: [shellNotHeldRefusal(head?.slug ?? projectId)] };
   }
-  const found = await resolveServer(projectId, request.server);
+  const found = await resolveServer(projectId, request.server, request.service);
   if (!found.ok) return found;
   const { server } = found;
   const unsupported = accessKindRefusal(server.name, server.kind, request.kind);

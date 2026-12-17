@@ -3,7 +3,7 @@
 // with no machine, is refused by core by name and the refusal is shown as it came.
 
 import { useState } from "react";
-import { Banner, Button, Field, PageTitle, Textarea } from "@/design";
+import { Banner, Button, Field, Input, PageTitle, Textarea } from "@/design";
 import { formatApiError } from "@/lib/api/error";
 import { useCopy } from "@/lib/i18n/interface-language";
 import { Link } from "@/lib/navigation/router";
@@ -12,6 +12,7 @@ import { useAskRoot } from "../hooks";
 export function RootRequestScreen({ projectId, slug, server }: { projectId: string; slug: string; server: string }) {
   const t = useCopy();
   const [reason, setReason] = useState("");
+  const [service, setService] = useState("");
   const ask = useAskRoot(projectId, server);
   const sent = ask.isSuccess;
   return (
@@ -26,9 +27,12 @@ export function RootRequestScreen({ projectId, slug, server }: { projectId: stri
         className="grid max-w-xl gap-4 px-5 pb-6 max-md:px-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (reason.trim() && !ask.isPending) ask.mutate(reason.trim());
+          if (reason.trim() && !ask.isPending) ask.mutate({ reason: reason.trim(), ...(service.trim() ? { service: service.trim() } : {}) });
         }}
       >
+        <Field label={t("servers.root.service")}>
+          <Input value={service} maxLength={64} onChange={(e) => setService(e.target.value)} disabled={sent} />
+        </Field>
         <Field label={t("servers.root.reason")} required>
           <Textarea rows={3} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} disabled={sent} />
         </Field>
@@ -36,7 +40,7 @@ export function RootRequestScreen({ projectId, slug, server }: { projectId: stri
         {sent ? <Banner tone="success">{t("servers.root.sent")}</Banner> : null}
         <div className="flex gap-2">
           {sent ? (
-            <Button type="button" variant="ghost" onClick={() => { ask.reset(); setReason(""); }}>
+            <Button type="button" variant="ghost" onClick={() => { ask.reset(); setReason(""); setService(""); }}>
               {t("servers.root.again")}
             </Button>
           ) : (

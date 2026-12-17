@@ -112,6 +112,36 @@ describe('an out-of-scope request is refused by name', () => {
   });
 });
 
+describe('a machine of several services takes the access request for one named service (BC-18, BC-27, BC-28)', () => {
+  const rootBody = (over: Record<string, unknown> = {}) => ({
+    server: name('multi'),
+    kind: 'root_session',
+    scope: { reason: 'free the full disk' },
+    ...over,
+  });
+  it('refuses without a service, accepts the named one, and refuses an unknown or another project’s by name', async () => {
+    await declare(projectId, name('multi'), 'docker', 'prod');
+    const add = (svc: string, project: string) =>
+      api(owner, 'POST', `/api/projects/${projectId}/servers/${name('multi')}/services`, {
+        name: svc,
+        projectId: project,
+      });
+    expect((await add('adminhub-api', projectId)).status).toBe(201);
+    expect((await add('theirs', otherProjectId)).status).toBe(201);
+
+    const bare = await ask(member, rootBody());
+    expect(JSON.stringify(bare.body)).toContain('SERVER_SERVICE_REQUIRED');
+    const named = await ask(member, rootBody({ service: 'adminhub-api' }));
+    expect(named.status, JSON.stringify(named.body)).toBe(201);
+    expect(JSON.stringify((await ask(member, rootBody({ service: 'nope' }))).body)).toContain(
+      'SERVER_SERVICE_UNKNOWN',
+    );
+    expect(JSON.stringify((await ask(member, rootBody({ service: 'theirs' }))).body)).toContain(
+      'SERVER_SERVICE_OF_OTHER_PROJECT',
+    );
+  });
+});
+
 describe('a grant claim the agent never reports is closed failed after the lease (ISS-1847 debt)', () => {
   it('closes a lapsed issuing grant failed with the reason and leaves the history line a failed issue leaves', async () => {
     const asked = await ask(member, dbBody());

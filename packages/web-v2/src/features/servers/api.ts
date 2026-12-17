@@ -21,8 +21,8 @@ export const serversApi = {
   /** `GET .../servers/sessions/:id`: one session with what was typed and answered, scrubbed before it was stored. */
   session: (projectId: string, id: string) => apiClient<ServerSessionDetailResponse>(`${base(projectId)}/sessions/${encodeURIComponent(id)}`),
   /** `POST .../servers/access-grants`: ask for host root on one machine, for a reason; it waits for the approval holder. */
-  askRoot: (projectId: string, server: string, reason: string) =>
-    apiClient<ServerAccessGrantResponse>(`${base(projectId)}/access-grants`, { method: "POST", body: JSON.stringify({ server, kind: "root_session", scope: { reason } }) }),
+  askRoot: (projectId: string, server: string, reason: string, service?: string) =>
+    apiClient<ServerAccessGrantResponse>(`${base(projectId)}/access-grants`, { method: "POST", body: JSON.stringify({ server, ...(service ? { service } : {}), kind: "root_session", scope: { reason } }) }),
   /** `GET .../servers/auto-grants`: the default approvals standing on the project's machines. */
   autoGrants: (projectId: string) => apiClient<ServerAutoGrantListResponse>(`${base(projectId)}/auto-grants`),
   /** `POST .../servers/auto-grants`: a person with servers.approve lets one member's named write run without waiting, until a date. */

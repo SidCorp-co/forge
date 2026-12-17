@@ -51,6 +51,7 @@
     "servers.root.ask": "Ask for root",
     "servers.root.title": "Root access",
     "servers.root.reason": "Reason",
+    "servers.root.service": "Service",
     "servers.root.send": "Ask",
     "servers.root.sent": "Waiting for approval",
     "servers.root.again": "Ask again",
