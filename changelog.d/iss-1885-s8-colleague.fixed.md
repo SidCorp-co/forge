@@ -1,0 +1,1 @@
+**A colleague from another project and a bot-shaped report open no member question.** A linked member of another org project, or a post opening with a bold dated report title, is no wait owed to the room master.

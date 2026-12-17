@@ -15,7 +15,12 @@ import {
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { roomById } from '../../src/support/store.js';
 import { roomAuth } from '../../src/support/thread.js';
-import { rows } from '../helpers/factories.js';
+import {
+  addProjectMember,
+  createTestProject,
+  createTestUser,
+  rows,
+} from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
@@ -408,5 +413,41 @@ describe('ISS-1885 s8: the old session decisions and the 24-hour window', () => 
     await retractBacklogBlocks();
     expect(await voicedOf(stale)).toBeNull();
     expect(await voicedOf(live)).toBeTruthy();
+  });
+});
+
+describe('ISS-1885 s8: a colleague of another project and a bot-shaped report open no question', () => {
+  it('owes no question to an account linked to a member of another project of the org, nor to a report shaped like a bot, but still to a person', async () => {
+    await db.execute(sql`DELETE FROM support_actions WHERE room_id = ${roomId}::uuid`);
+    const [home] = await rows<{ org_id: string }>(
+      sql`SELECT org_id FROM projects WHERE id = ${w.projectId}::uuid`,
+    );
+    const other = await createTestProject(w.ownerId, { orgId: String(home?.org_id) });
+    const colleague = await createTestUser();
+    await addProjectMember(other.id, colleague.id, 'member'); // a member of another project only
+    const room = await roomById(roomId);
+    const { namespace } = await roomAuth(room as never);
+    await db.execute(
+      sql`INSERT INTO assistant_speaker_links (source, external_namespace, external_id, user_id, confirmed_via)
+          VALUES ('rocketchat', ${namespace}, 'u-roto2', ${colleague.id}::uuid, 'chat_code')`,
+    );
+    try {
+      await seed({ thread: 'X1', text: 'X colleague report to the customer', key: 'u-roto2' });
+      await seed({
+        thread: 'X2',
+        text: '**CDP hằng ngày – 15/12/2026** - 114 đơn',
+        key: 'u-levy',
+      });
+      await seed({ thread: 'X3', text: '**Kiểm tra mail 17/12: không có lỗi**', key: 'u-levy' });
+      await seed({ thread: 'X5', text: 'X a customer asks about an order', key: 'u-tram' });
+      await seed({ thread: 'X6', text: 'X a person writing 3/4 of the order is late', key: 'u-tram' });
+      await carryRoomBacklogToMasters({ id: roomId, bindingId, projectId: w.projectId });
+      expect(await owedTexts()).toEqual([
+        'X a customer asks about an order',
+        'X a person writing 3/4 of the order is late',
+      ]);
+    } finally {
+      await db.execute(sql`DELETE FROM assistant_speaker_links WHERE external_id = 'u-roto2'`);
+    }
   });
 });

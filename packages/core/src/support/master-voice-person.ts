@@ -12,6 +12,7 @@ import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { supportChannelSwitches } from '../db/schema-support-switches.js';
 import { isProjectMember } from '../issues/index.js';
+import { orgSiblingProjects } from '../projects/index.js';
 import { answersOfConfig, supportConfigOf } from './grants.js';
 import { type RoomRow, roomsOnRid } from './store.js';
 import { roomAuth } from './thread.js';
@@ -72,6 +73,16 @@ export const MACHINE_NOTICE = /^\s*\p{Extended_Pictographic}\uFE0F?\s*Machine\s+
 export const isMachineNotice = (text: unknown) =>
   typeof text === 'string' && MACHINE_NOTICE.test(text);
 
+/**
+ * A post shaped like a bot's report: it opens with a bold title carrying a day and
+ * month (`**CDP hằng ngày – 15/12/2026**`, `**Kiểm tra mail 17/12: ...**`). Core holds no bot flag for an // i18n-allow: Vietnamese report titles
+ * account a chat server marks as a person (levy posts as one), so the shape of the post is what is read.
+ * Limit: `@babo` is not read (people address the bot by it); a person who writes a bold dated title is read as a bot and owes the master
+ * nothing here; a bot that posts in another shape is read as a person.
+ */
+export const BOT_SHAPED = /^\s*\*\*[^\n]{0,120}?\b\d{1,2}\/\d{1,2}\b/u;
+export const isBotShaped = (text: unknown) => typeof text === 'string' && BOT_SHAPED.test(text);
+
 /** The chat accounts among `rows` that are linked to a member of the project whose record holds them. */
 async function teamAccountsOf(records: RoomRow[], rows: HeardRow[]): Promise<Set<string>> {
   // the project's own team (a linked account holding a seat on it) reports and coordinates; it asks no member question
@@ -79,6 +90,11 @@ async function teamAccountsOf(records: RoomRow[], rows: HeardRow[]): Promise<Set
   const first = records[0];
   if (!first) return team;
   const { namespace } = await roomAuth(first);
+  const orgOf = new Map<string, string[]>();
+  for (const rec of records)
+    if (!orgOf.has(rec.projectId))
+      orgOf.set(rec.projectId, (await orgSiblingProjects(rec.projectId)).map((p) => p.id));
+  const siblings = (projectId: string) => orgOf.get(projectId) ?? [];
   const keyed = new Map<string, RoomRow>();
   for (const r of rows)
     if (r.actorKey && !keyed.has(r.actorKey))
@@ -88,7 +104,18 @@ async function teamAccountsOf(records: RoomRow[], rows: HeardRow[]): Promise<Set
       { source: 'rocketchat', namespace, externalId: key },
       rec.projectId,
     );
-    if (who.linked && (await isProjectMember(rec.projectId, who.userId))) team.add(key);
+    if (!who.linked) continue;
+    if (await isProjectMember(rec.projectId, who.userId)) {
+      team.add(key);
+      continue;
+    }
+    // a linked member of ANOTHER project of the same org (roto in AdminHub's room) is a colleague reporting,
+    // not a member asking: its report is no question owed to this room's master
+    for (const p of siblings(rec.projectId))
+      if (p !== rec.projectId && (await isProjectMember(p, who.userId))) {
+        team.add(key);
+        break;
+      }
   }
   return team;
 }
@@ -190,7 +217,7 @@ export async function personsOpenQuestions(rid: string, rows: HeardRow[]): Promi
     );
   const persons = rows.filter((r) => {
     const i = inputOf(r);
-    if (i.bot === true || isMachineNotice(i.text)) return false;
+    if (i.bot === true || isMachineNotice(i.text) || isBotShaped(i.text)) return false;
     if (i.context === true) return false; // kept as the thread's context, handed to no turn
     if (isOthers(r)) return false;
     if (mentionsOnly.get(r.roomId) && i.addressed === undefined) return false;
