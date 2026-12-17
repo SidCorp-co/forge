@@ -22,7 +22,7 @@ export const casesOwedPorts: Pick<
       thread: m.thread,
       question: m.text,
       sinceMs: m.sinceMs,
-      heard: { author: m.author, messageId: m.messageId, edit: m.edit },
+      heard: { author: m.author, messageId: m.messageId, edit: m.edit, basis: m.basis },
     })),
   ],
   parkAnswersOwed: (projectId) => parksAnsweredByComment(projectId),

@@ -11,12 +11,13 @@
 // `roomMessagesOwed` stops listing a message anyway. Run twice, the second finds every message already carrying
 // its block and adds nothing.
 
-import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { integrationBindings } from '../db/schema-project-config.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
 import { mastersOfVoicedRoom, masterVoiceOf, wakeMasters } from './master-voice.js';
+import { reachOfMessage } from './master-voice-reach.js';
 import type { RoomRow } from './store.js';
 import { settlesThread } from './thread-answer.js';
 
@@ -34,6 +35,7 @@ export async function carryRoomBacklogToMasters(
     .select({
       id: supportActions.id,
       thread: supportActions.thread,
+      text: sql<string>`${supportActions.input}->>'text'`,
       createdAt: supportActions.createdAt,
     })
     .from(supportActions)
@@ -63,27 +65,42 @@ export async function carryRoomBacklogToMasters(
     (m) => !settled.some((s) => s.thread === m.thread && s.at > m.createdAt),
   );
   if (owed.length === 0) return [];
-  const projects = await mastersOfVoicedRoom(room, voice);
+  const candidates = await mastersOfVoicedRoom(room, voice);
+  // each message reaches the masters the live path would have chosen for it (`master-voice-reach.ts`)
+  const reached = new Map<string, Awaited<ReturnType<typeof reachOfMessage>>>();
+  for (const m of owed) {
+    reached.set(
+      m.id,
+      await reachOfMessage(room, candidates, {
+        thread: m.thread,
+        text: m.text ?? '',
+        before: m.createdAt,
+      }),
+    );
+  }
   return db.transaction(async (tx) => {
-    const carried = await tx
-      .update(supportActions)
-      .set({
-        output: sql`COALESCE(${supportActions.output}, '{}'::jsonb) || ${JSON.stringify({ voiced: { projects } })}::jsonb`,
-      })
-      .where(
-        and(
-          inArray(
-            supportActions.id,
-            owed.map((m) => m.id),
+    const carriedIds: string[] = [];
+    for (const m of owed) {
+      const reach = reached.get(m.id);
+      if (!reach) continue;
+      const [carried] = await tx
+        .update(supportActions)
+        .set({
+          output: sql`COALESCE(${supportActions.output}, '{}'::jsonb) || ${JSON.stringify({ voiced: reach })}::jsonb`,
+        })
+        .where(
+          and(
+            eq(supportActions.id, m.id),
+            sql`NOT (COALESCE(${supportActions.output}, '{}'::jsonb) ? 'voiced')`,
           ),
-          sql`NOT (COALESCE(${supportActions.output}, '{}'::jsonb) ? 'voiced')`,
-        ),
-      )
-      .returning({ id: supportActions.id });
-    // one wake for the room: it only brings the masters' sweep sooner, what they owe is read from the rows
-    const last = carried.at(-1);
-    if (last) await wakeMasters(tx, projects, last.id);
-    return carried.map((c) => c.id);
+        )
+        .returning({ id: supportActions.id });
+      if (!carried) continue;
+      carriedIds.push(carried.id);
+      // a wake only brings the masters' sweep sooner, what they owe is read from the rows
+      await wakeMasters(tx, reach.projects, carried.id);
+    }
+    return carriedIds;
   });
 }
 

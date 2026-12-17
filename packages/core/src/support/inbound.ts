@@ -25,6 +25,7 @@ import { answersOfConfig } from './grants.js';
 import { recordedImagesOf } from './images.js';
 import { tellLastResort, tellRoomNotice } from './last-resort.js';
 import { mastersOfVoicedRoom, masterVoiceOf, wakeMasters } from './master-voice.js';
+import { type VoicedReach, reachOfMessage } from './master-voice-reach.js';
 import { capReached } from './member-cap.js';
 import { settleOwnerAnswer } from './owner-answer.js';
 import { noteRoomMessage } from './room-replies.js';
@@ -234,7 +235,7 @@ async function takeIntoRoom(
       deliver: boolean;
       maxChars?: number;
       addressed?: Addressed;
-      voiced?: string[] | undefined;
+      voiced?: VoicedReach | undefined;
     },
   ): Promise<boolean> => {
     const fresh = await recordInbound(room, conversation.id, thread, message, by, opts);
@@ -308,7 +309,13 @@ async function takeIntoRoom(
   // a converted room is voiced by its project's master (ISS-1885): the message is recorded with the
   // projects whose masters it wakes, and no room session is handed anything
   const voice = await masterVoiceOf(room);
-  const voiced = voice ? await mastersOfVoicedRoom(room, voice) : undefined;
+  const voiced = voice
+    ? await reachOfMessage(room, await mastersOfVoicedRoom(room, voice), {
+        thread,
+        text: m.text,
+        before: new Date(),
+      })
+    : undefined;
   const fresh = await recordAndFlag(m, author, {
     deliver: true,
     maxChars: limits.messageMaxChars,
@@ -336,7 +343,7 @@ async function recordInbound(
     deliver: boolean;
     maxChars?: number;
     addressed?: Addressed;
-    voiced?: string[] | undefined;
+    voiced?: VoicedReach | undefined;
   },
 ): Promise<boolean> {
   const text = opts.maxChars ? clipMessage(m.text, opts.maxChars) : m.text;
@@ -373,7 +380,7 @@ async function recordInbound(
         },
         externalId,
         // a voiced room's message is no session's turn: the masters woken for it read their wait from this
-        ...(opts.voiced ? { output: { voiced: { projects: opts.voiced } } } : {}),
+        ...(opts.voiced ? { output: { voiced: opts.voiced } } : {}),
         deliveredAt: opts.deliver && !opts.voiced ? null : new Date(),
       },
       tx,
@@ -382,7 +389,7 @@ async function recordInbound(
     // the masters are woken in the same transaction that recorded the message: the wake only brings
     // their sweep sooner, what they owe is read from the record (`master-voice-owed.ts`)
     if (opts.voiced && opts.deliver) {
-      await wakeMasters(tx, opts.voiced, action.id);
+      await wakeMasters(tx, opts.voiced.projects, action.id);
     }
     // a member's message is the event a confirm waiting on the next message in this thread of this
     // group waits for (ISS-902, ISS-1038); the item keeps which message it was

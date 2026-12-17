@@ -50,7 +50,13 @@ export interface RoomAskOwed {
    * the masters of the projects the binding names, and each reads it; who answers first is their convention.
    * `edit` where it is a later version of a message already heard.
    */
-  heard?: { author: string | null; messageId: string | null; edit: boolean };
+  heard?: {
+    author: string | null;
+    messageId: string | null;
+    edit: boolean;
+    /** Why core chose this master (`support/master-voice-reach.ts`); absent on a message recorded before it was kept. */
+    basis?: 'only' | 'thread' | 'named' | 'clarifier';
+  };
 }
 
 /** An unblocked issue silent for 12 hours or more (`issues/stale.ts`, REQ-130 BC-2), owed a move by the master. */
