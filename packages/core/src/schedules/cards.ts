@@ -23,6 +23,7 @@ export const SCHEDULE_REST_CARDS = {
     ],
     practice: [
       'A script files a breach only when the previous firing saw it too, under a stable signalKey.',
+      'A watch, script or prompt, reads the check’s latest firings and the closed issues naming it before it proposes work: guide script-schedules, rule 3.',
       'Every ops call is declared read-only; anything that can write is refused at save.',
     ],
     example: {

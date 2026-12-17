@@ -865,9 +865,9 @@
     "by": "ISS-1251"
   },
   "POST /api/schedules": {
-    "hash": "6f2484f82b3ed73a",
-    "on": "2026-11-17",
-    "by": "ISS-1251"
+    "hash": "fbee213d12ca41f5",
+    "on": "2026-12-17",
+    "by": "ISS-1870"
   },
   "POST /api/schedules/:id/run": {
     "hash": "eaf7e312fedcd11a",

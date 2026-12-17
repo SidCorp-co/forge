@@ -1,0 +1,1 @@
+**A watch reads a check's firings and the issues naming it before proposing work.** The script-schedules guide says so in one rule: a failure that stopped after a recorded fix gets no proposal (ISS-1870).

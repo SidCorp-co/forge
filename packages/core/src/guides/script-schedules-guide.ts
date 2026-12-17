@@ -22,7 +22,7 @@ export const SCRIPT_SCHEDULES_GUIDE: CoreGuide = {
   },
   summary:
     "A script schedule runs a check no standard tool does (a business read) through read-only calls it declares on the forge-ops target, keeps a small state between firings and files deduplicated feedback on a breach seen twice, with no agent session. Production monitoring is the monitoring guide's.",
-  version: 4,
+  version: 5,
   body: `## Script schedules: business reads that file a confirmed breach
 
 A \`script\` schedule runs a JavaScript script in Forge's sandbox on its cron, with no agent session:
@@ -65,9 +65,12 @@ monitoring (up, latency, errors, disk) is never a script: it is the Prometheus i
    \`SCRIPT_OPS_OVER_TARGET_LIMIT\`. A firing left running by a core restart is closed as failed, naming it.
 2. **Call only what you declared.** \`ctx.ops.deploy()\` on a schedule that does not declare it is refused
    \`SCRIPT_OPS_UNDECLARED\`, nothing reaches the box, and the refusal is on the firing's record.
-3. **Confirm before filing.** File a breach only when the state says the same signal was seen on the
-   previous firing too, drop a signal from the state the firing it reads healthy, and file with a stable
-   \`signalKey\` per signal: one breach is one item however long it lasts.
+3. **Confirm before filing or proposing.** A script files a breach only when the state says the same
+   signal was seen on the previous firing too, drops a signal from the state the firing it reads healthy,
+   and files with a stable \`signalKey\` per signal: one breach is one item however long it lasts. A
+   watch (a script, or a \`prompt\` schedule's run) never files or proposes an issue for a failing check
+   before it reads that check's latest firings and the closed or shipped issues that name it: if the
+   failure stopped after a recorded fix, it says so and proposes nothing.
 4. **Never write production from a script.** A metric only a query can read is exposed as something a
    read-only call reads (a file the service writes, a log line, a forge-ops read tool), never a query
    command in the declaration.
