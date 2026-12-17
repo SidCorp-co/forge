@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1067] - 2026-12-17
+
+Shared verdict flags in multi-criterion forge record calls; server order credential refusals
+
+### Fixed
+
+- **A server order carrying a credential value is refused, and an unclaimed order now fails.** Connection strings with passwords and tokens are refused by name, a host service takes its single target, and the servers page holds the default-approval switch.
+- **One `forge record verdict` call with a shared verdict and reason records it for every criterion listed.** A call missing a flag is refused naming each criterion that lacks it; shipped in forge CLI 3.36.751.
+
 ## [0.4.0-dev.1066] - 2026-12-17
 
 Empty draft releases can be declared live on promotion projects
