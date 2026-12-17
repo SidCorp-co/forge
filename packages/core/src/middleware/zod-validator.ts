@@ -3,6 +3,7 @@ import type { Context, MiddlewareHandler, Next } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { acceptedBodySentence } from '../lib/body-shape.js';
+import { keyIsHidden } from '../lib/key-screen.js';
 import { jsonPointer, type Refusal, RefusalError } from '../lib/refusal.js';
 
 type Args = Parameters<typeof honoZodValidator>;
@@ -22,6 +23,28 @@ type Failed = { success: boolean; error?: z.core.$ZodError };
 type Shape = { hint?: string | undefined; code: string };
 
 const shapes = new WeakMap<object, Shape>();
+
+/**
+ * A refusal never prints a key that is a credential or too long to be a name: each such key, in an
+ * issue's path or its `Unrecognized key` list, becomes `<key #n>`. An ordinary key is left as it is.
+ */
+export function hideSecretKeys(error: z.core.$ZodError | undefined): void {
+  if (!error) return;
+  let n = 0;
+  const hide = (k: PropertyKey) =>
+    typeof k === 'string' && keyIsHidden(k) ? `<key #${n++}>` : k;
+  for (const issue of error.issues) {
+    const path = issue.path.map(hide);
+    if (path.some((k, i) => k !== issue.path[i])) (issue as { path: PropertyKey[] }).path = path;
+    if (issue.code === 'unrecognized_keys') {
+      const keys = issue.keys.map((k) => (keyIsHidden(k) ? `<key #${n++}>` : k));
+      if (keys.some((k, i) => k !== issue.keys[i])) {
+        (issue as { keys: string[] }).keys = keys;
+        (issue as { message: string }).message = `Unrecognized key${keys.length > 1 ? 's' : ''}: ${keys.map((k) => `"${k}"`).join(', ')}`;
+      }
+    }
+  }
+}
 
 // a query key a route refuses because another route reads it: the refusal names that route
 const elsewhere = new WeakMap<object, Readonly<Record<string, string>>>();
@@ -230,7 +253,10 @@ export const zValidator = ((...args: Args) => {
   const shape = (hook && shapes.get(hook)) ?? (hook ? null : { code: 'BAD_REQUEST' });
   // a route's own hook answers first; one that lets a failure through gets the shared answer
   const answer = (async (r: Failed, c: Context) => {
-    if (r.error) dropBoundsOfWrongType(r.error);
+    if (r.error) {
+      dropBoundsOfWrongType(r.error);
+      hideSecretKeys(r.error);
+    }
     const own = shape ? undefined : await (hook as (r: Failed, c: Context) => unknown)(r, c);
     if (own !== undefined || r.success) return own;
     const unknown =

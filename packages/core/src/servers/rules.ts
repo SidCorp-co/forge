@@ -7,7 +7,7 @@ import {
   secretRuleOfValue,
 } from '@forge/contracts/servers';
 import type { Refusal } from '../lib/refusal.js';
-import { credentialIn, credentialKeyIn, keyStep } from './credential-rules.js';
+import { credentialIn, credentialKeyIn, keyStep, screened } from './credential-rules.js';
 import { isSecretParamName } from './secret-names.js';
 
 export type ServerOwner = { name: string; projectId: string; projectSlug: string };
@@ -216,10 +216,14 @@ export function unsupportedActionRefusal(
 }
 
 /** The first key, at any depth, of `value` that is named like a secret; null when there is none (BC-8). */
-export function secretKeyIn(value: unknown, path = ''): string | null {
+export function secretKeyIn(raw: unknown, path = ''): string | null {
+  return secretKeyWalk(screened(raw), path);
+}
+
+function secretKeyWalk(value: unknown, path: string): string | null {
   if (Array.isArray(value)) {
     for (const [i, item] of value.entries()) {
-      const hit = secretKeyIn(item, `${path}/${i}`);
+      const hit = secretKeyWalk(item, `${path}/${i}`);
       if (hit) return hit;
     }
     return null;
@@ -232,14 +236,15 @@ export function secretKeyIn(value: unknown, path = ''): string | null {
       typeof inner === 'string' &&
       (isServerSecretReference(inner) || (/_(?:file|path)$/i.test(key) && /^\.?\//.test(inner)));
     if (isSecretParamName(key) && !byReference) return `${path}/${step}`;
-    const hit = secretKeyIn(inner, `${path}/${step}`);
+    const hit = secretKeyWalk(inner, `${path}/${step}`);
     if (hit) return hit;
   }
   return null;
 }
 
 /** The first string value, at any depth, that is itself a credential: its path and the rule it broke (BC-8). */
-export function secretValueIn(value: unknown, path = ''): { where: string; rule: string } | null {
+export function secretValueIn(raw: unknown, path = ''): { where: string; rule: string } | null {
+  const value = screened(raw);
   const own = secretValueOwnIn(value, path);
   if (own) return own;
   return credentialIn(value, path);

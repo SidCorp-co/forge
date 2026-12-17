@@ -24,7 +24,7 @@ import {
 } from '../db/schema-servers.js';
 import type { Refusal } from '../lib/refusal.js';
 import type { CommandActor } from './commands.js';
-import { secretValueIn } from './rules.js';
+import { maskedByOrderRules } from './masking.js';
 import type { ServerOutcome } from './service.js';
 
 type Row = typeof serverSessions.$inferSelect;
@@ -189,24 +189,7 @@ export async function openSession(
 
 const MARK = ' …[cut]';
 
-/**
- * What a session records is host output and typed lines, verbatim, so it is masked, never refused:
- * the agent cannot rewrite what a shell printed, and a refused entry would drop the history (a
- * refused line report would leave its line running until the lease closes it failed). The masking
- * is the order screen (`secretValueIn`, the one function an order's params and notes get): a line
- * it flags is replaced by a marker naming the rule, and a text it flags only across lines is
- * replaced whole.
- */
-export function maskedByOrderRules(text: string): string {
-  const mark = (rule: string) => `[Filtered: ${rule}]`;
-  const lines = text.split('\n').map((line) => {
-    const hit = line.trim() ? secretValueIn(line) : null;
-    return hit ? mark(hit.rule) : line;
-  });
-  const masked = lines.join('\n');
-  const across = secretValueIn(masked);
-  return across ? mark(across.rule) : masked;
-}
+export { maskedByOrderRules } from './masking.js';
 
 /** An entry as it is stored: secrets masked first, then the length cap, so a cut never splits a secret open. */
 export function storedText(text: string): string {

@@ -28,8 +28,27 @@ import {
   NOT_A_PAIR_PASSWORD,
   secretRuleOfValue,
 } from '@forge/contracts/servers';
+import { registerKeyScreen } from '../lib/key-screen.js';
 import { base, CLIENTS, type Client, REFERENCE_VALUE, secretHeader } from './credential-clients.js';
 import { isSecretParamName } from './secret-names.js';
+
+/**
+ * The text as a screen reads it: format characters (zero-width, soft hyphen, bidi marks) removed,
+ * every Unicode space a plain space, full-width and compatibility forms folded (NFKC). The ONE
+ * normalisation: `DB_PASS<ZWSP>WORD` and `postgres:<ZWSP>//` read as what they spell.
+ */
+export function screenText(text: string): string {
+  return text.replace(/\p{Cf}/gu, '').normalize('NFKC').replace(/\p{Zs}/gu, ' ');
+}
+
+/** `value` with every string and every object key passed through `screenText`. */
+export function screened<T>(value: T): T {
+  if (typeof value === 'string') return screenText(value) as T;
+  if (Array.isArray(value)) return value.map(screened) as T;
+  if (value !== null && typeof value === 'object')
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [screenText(k), screened(v)])) as T;
+  return value;
+}
 
 /** Whether `name` is a variable that holds a secret and is not the `*_FILE`/`*_PATH` form that holds where one is. */
 export function isSecretName(name: string): boolean {
@@ -276,6 +295,24 @@ function literalFed(segs: readonly Segment[], at: number, heredoc: boolean): boo
     .some((w) => !w.startsWith('-') && !w.startsWith('%') && literal(w));
 }
 
+/** Commands that SET a password from what they read: anything piped or here-stringed into one is the password. */
+const SETS_PASSWORD = new Set(['passwd', 'chpasswd']);
+
+/**
+ * Whether the segment piped into `at` is any producer given a literal (`yes X |`, `cat <<< X |`,
+ * `echo X |`); an argument that is a path or a reference names where a secret stays.
+ */
+function producerGivesLiteral(segs: readonly Segment[], at: number): boolean {
+  const prev = segs[at - 1];
+  if ((segs[at] as Segment).after !== '|' || !prev) return false;
+  if (prev.words.includes('<<<')) return true;
+  const [s] = commandStarts(prev.words);
+  if (s === undefined) return false;
+  return prev.words
+    .slice(s + 1)
+    .some((w) => !w.startsWith('-') && !w.startsWith('%') && !w.includes('/') && literal(w));
+}
+
 /** `user:password@host` without a scheme; an image pinned by digest (`app:v1@sha256:…`) is not one. */
 const BARE_URL_PASSWORD = /(?<![\w./@-])[A-Za-z][\w.-]*:[^\s:@/'"$]+@(?!sha\d+:)[\w.[-]/;
 
@@ -318,7 +355,8 @@ function walk(
 }
 
 /** The first credential a client table, a name rule or a positional shape finds in the order, judged over all its strings together. */
-export function credentialIn(value: unknown, path = ''): CredentialHit | null {
+export function credentialIn(raw: unknown, path = ''): CredentialHit | null {
+  const value = screened(raw);
   const leaves: Leaf[] = [];
   const arrays: { where: string; text: string }[] = [];
   walk(value, path, undefined, leaves, arrays);
@@ -351,7 +389,11 @@ export function credentialIn(value: unknown, path = ''): CredentialHit | null {
           if (passwordIn(client, seg.words[s] as string, args)) return { where, rule: client.rule };
           if (fed && promptsFor(client, args)) return { where, rule: 'password fed to a prompt' };
         }
-        if (fed && readsPasswordFromStdin(seg.words, s)) {
+        const setsPassword = SETS_PASSWORD.has(base(seg.words[s] as string));
+        if (
+          (fed || (setsPassword && producerGivesLiteral(segs, at))) &&
+          readsPasswordFromStdin(seg.words, s)
+        ) {
           return { where, rule: 'password piped to standard input' };
         }
       }
@@ -462,7 +504,8 @@ function namedLiteralIn(value: unknown, path: string): CredentialHit | null {
  * The rule an object KEY breaks when read as text (a key is text: `DATABASE_URL=postgres://app:X@db`,
  * `creds admin/X` are keys too); null for a name. The same screens a value gets.
  */
-export function keyCredentialRule(key: string): string | null {
+export function keyCredentialRule(raw: string): string | null {
+  const key = screenText(raw);
   const rule = secretRuleOfValue(key) ?? credentialIn(key)?.rule;
   if (rule) return rule;
   // "creds admin/X": a credential-naming word, then the pair, inside one key
@@ -488,9 +531,13 @@ export function keyStep(key: string, index: number): string {
 
 /** The first object key, at any depth, that is itself a credential: its path (placeholders for flagged keys) and the rule. */
 export function credentialKeyIn(value: unknown, path = ''): CredentialHit | null {
+  return credentialKeyWalk(screened(value), path);
+}
+
+function credentialKeyWalk(value: unknown, path: string): CredentialHit | null {
   if (Array.isArray(value)) {
     for (const [i, item] of value.entries()) {
-      const hit = credentialKeyIn(item, `${path}/${i}`);
+      const hit = credentialKeyWalk(item, `${path}/${i}`);
       if (hit) return hit;
     }
     return null;
@@ -499,8 +546,11 @@ export function credentialKeyIn(value: unknown, path = ''): CredentialHit | null
   for (const [n, [k, inner]] of Object.entries(value).entries()) {
     const rule = keyCredentialRule(k);
     if (rule) return { where: `${path}/<key #${n}>`, rule };
-    const hit = credentialKeyIn(inner, `${path}/${keyStep(k, n)}`);
+    const hit = credentialKeyWalk(inner, `${path}/${keyStep(k, n)}`);
     if (hit) return hit;
   }
   return null;
 }
+
+// the request validator names keys in its refusals and may not import this module: it asks through the registry
+registerKeyScreen((key) => keyCredentialRule(key) !== null);

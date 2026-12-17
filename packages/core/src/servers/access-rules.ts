@@ -10,6 +10,7 @@ import {
   type ServerKind,
 } from '@forge/contracts/servers';
 import type { Refusal } from '../lib/refusal.js';
+import { keyStep } from './credential-rules.js';
 import { textSecretFault } from './rules.js';
 
 const DATABASE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_-]*$/;
@@ -50,11 +51,12 @@ function sshScope(
   keys: string[],
 ): { refusal: Refusal } | { scope: Record<string, unknown> } {
   const extra = keys.find((k) => k !== 'publicKey' && k !== 'principal');
+  const shown = extra === undefined ? '' : keyStep(extra, keys.indexOf(extra));
   if (extra) {
     return {
       refusal: denied(
-        `/scope/${extra}`,
-        `an ssh_cert is for one public key and one login, scope { publicKey, principal }; ${extra} is outside it`,
+        `/scope/${shown}`,
+        `an ssh_cert is for one public key and one login, scope { publicKey, principal }; ${shown} is outside it`,
       ),
     };
   }
@@ -106,11 +108,12 @@ function rootScope(
   keys: string[],
 ): { refusal: Refusal } | { scope: Record<string, unknown> } {
   const extra = keys.find((k) => k !== 'reason');
+  const shown = extra === undefined ? '' : keyStep(extra, keys.indexOf(extra));
   if (extra) {
     return {
       refusal: denied(
-        `/scope/${extra}`,
-        `a root_session is for one recorded session as root, scope { reason }; ${extra} is outside it`,
+        `/scope/${shown}`,
+        `a root_session is for one recorded session as root, scope { reason }; ${shown} is outside it`,
       ),
     };
   }
@@ -169,11 +172,12 @@ export function scopeFault(
   const keys = Object.keys(scope);
   if (kind === 'db_readonly') {
     const extra = keys.find((k) => k !== 'database');
+    const shown = extra === undefined ? '' : keyStep(extra, keys.indexOf(extra));
     if (extra) {
       return {
         refusal: denied(
-          `/scope/${extra}`,
-          `a db_readonly grant is for one database, scope { database }; ${extra} is outside it`,
+          `/scope/${shown}`,
+          `a db_readonly grant is for one database, scope { database }; ${shown} is outside it`,
         ),
       };
     }
@@ -195,11 +199,12 @@ export function scopeFault(
   if (kind === 'ssh_cert') return sshScope(scope, keys);
   if (kind === 'root_session') return rootScope(scope, keys);
   const extra = keys.find((k) => k !== 'apps' && k !== 'operations');
+  const shown = extra === undefined ? '' : keyStep(extra, keys.indexOf(extra));
   if (extra) {
     return {
       refusal: denied(
-        `/scope/${extra}`,
-        `an app_token is for named apps and the operations ${SERVER_APP_OPERATIONS.join(' and ')}, scope { apps, operations? }; ${extra} is outside it`,
+        `/scope/${shown}`,
+        `an app_token is for named apps and the operations ${SERVER_APP_OPERATIONS.join(' and ')}, scope { apps, operations? }; ${shown} is outside it`,
       ),
     };
   }

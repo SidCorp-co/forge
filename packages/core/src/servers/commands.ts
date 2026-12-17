@@ -21,6 +21,7 @@ import { env } from '../lib/env.js';
 import type { Refusal } from '../lib/refusal.js';
 import { approverFault } from './approvers.js';
 import { machineStanding } from './machine-standing.js';
+import { maskedByOrderRules, maskedObject } from './masking.js';
 import {
   claimCutoff,
   commandUnknownRefusal,
@@ -67,7 +68,7 @@ function viewOf(row: Row, names: Map<string, string>): ServerCommandView {
     service: row.serviceName,
     environment: row.environment,
     action: row.action,
-    params: row.params,
+    params: maskedObject(row.params),
     state: row.state,
     mode: row.mode,
     actor: {
@@ -78,11 +79,11 @@ function viewOf(row: Row, names: Map<string, string>): ServerCommandView {
     approver: row.approverId
       ? { id: row.approverId, name: names.get(row.approverId) ?? row.approverId }
       : null,
-    decisionNote: row.decisionNote,
+    decisionNote: row.decisionNote === null ? null : maskedByOrderRules(row.decisionNote),
     grantId: row.grantId,
-    before: row.before,
-    after: row.after,
-    result: row.result,
+    before: maskedObject(row.before),
+    after: maskedObject(row.after),
+    result: row.result === null ? null : maskedByOrderRules(row.result),
     createdAt: row.createdAt.toISOString(),
     decidedAt: row.decidedAt?.toISOString() ?? null,
     finishedAt: row.finishedAt?.toISOString() ?? null,

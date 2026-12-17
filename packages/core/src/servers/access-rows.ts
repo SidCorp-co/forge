@@ -6,6 +6,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { users } from '../db/schema-auth.js';
 import { serverAccessGrants, serverCommands } from '../db/schema-servers.js';
+import { maskedByOrderRules, maskedObject } from './masking.js';
 import type { ServerOutcome } from './service.js';
 
 export type Row = typeof serverAccessGrants.$inferSelect;
@@ -29,17 +30,17 @@ export async function viewsOf(rows: Row[], now: Date): Promise<ServerAccessGrant
     server: r.serverName,
     environment: r.environment,
     kind: r.kind,
-    scope: r.scope,
+    scope: maskedObject(r.scope),
     grantee: { id: r.granteeId, name: names.get(r.granteeId) ?? r.granteeId },
     approver: r.approverId
       ? { id: r.approverId, name: names.get(r.approverId) ?? r.approverId }
       : null,
-    decisionNote: r.decisionNote,
+    decisionNote: r.decisionNote === null ? null : maskedByOrderRules(r.decisionNote),
     state: stateOf(r, now),
     handle: r.handle,
     handoffPath: r.handoffPath,
     certificate: r.certificate,
-    result: r.result,
+    result: r.result === null ? null : maskedByOrderRules(r.result),
     expiresAt: r.expiresAt.toISOString(),
     issuedAt: r.issuedAt?.toISOString() ?? null,
     revokedAt: r.revokedAt?.toISOString() ?? null,
