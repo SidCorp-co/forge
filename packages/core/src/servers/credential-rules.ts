@@ -216,6 +216,9 @@ function passwordIn(client: Client, word: string, args: readonly string[]): bool
   return false;
 }
 
+/** `IDENTIFIED BY 'literal'` (MySQL, Oracle, MariaDB): the statement that sets a password; a `$ref` or `?` placeholder is none. */
+const SQL_PASSWORD = /\bIDENTIFIED\s+(?:WITH\s+\w+\s+)?BY\s+(?:RANDOM\s+)?['"](?![$?])[^'"]+['"]/i;
+
 const HEREDOC = /<<-?\s*['"]?[A-Za-z_]/;
 
 /** A client's own password flag given with no value: it prompts, and the order then feeds the prompt. */
@@ -233,7 +236,8 @@ function promptsFor(client: Client, args: readonly string[]): boolean {
 /** Commands that read a password on standard input, and the flag that makes them do it. */
 const STDIN_READERS: readonly { words: readonly string[]; needs?: string; flag?: RegExp }[] = [
   { words: ['docker', 'podman', 'nerdctl'], needs: 'login', flag: /^--password-stdin$/ },
-  { words: ['passwd'], flag: /^--stdin$/ },
+  // reached only when the order feeds it (a here-string, here-doc or pipe): `passwd root <<< X` is a password with no flag
+  { words: ['passwd'] },
   { words: ['htpasswd'], flag: /^-[A-Za-z]*i/ },
   { words: ['chpasswd'] },
   { words: ['kinit'] },
@@ -309,7 +313,8 @@ function walk(
     for (const [i, item] of value.entries())
       walk(item, `${path}/${i}`, key, leaves, arrays, strings.length > 1);
   } else if (value !== null && typeof value === 'object')
-    for (const [k, inner] of Object.entries(value)) walk(inner, `${path}/${k}`, k, leaves, arrays);
+    for (const [n, [k, inner]] of Object.entries(value).entries())
+      walk(inner, `${path}/${keyStep(k, n)}`, k, leaves, arrays);
 }
 
 /** The first credential a client table, a name rule or a positional shape finds in the order, judged over all its strings together. */
@@ -330,6 +335,7 @@ export function credentialIn(value: unknown, path = ''): CredentialHit | null {
   const visit = (text: string, where: string, depth: number): CredentialHit | null => {
     const segs = segmentsOf(text);
     const heredoc = HEREDOC.test(text);
+    if (SQL_PASSWORD.test(text)) return { where, rule: 'password in an SQL statement' };
     for (const [at, seg] of segs.entries()) {
       const fed = literalFed(segs, at, heredoc);
       for (const w of seg.words) {
@@ -436,16 +442,65 @@ function namedLiteralIn(value: unknown, path: string): CredentialHit | null {
     return null;
   }
   if (value === null || typeof value !== 'object') return null;
-  for (const [k, inner] of Object.entries(value)) {
+  for (const [n, [k, inner]] of Object.entries(value).entries()) {
+    const step = keyStep(k, n);
     if (typeof inner === 'string' && isLiteralSecretAssignment(k, inner))
-      return { where: `${path}/${k}`, rule: 'secret-named variable set to a literal' };
+      return { where: `${path}/${step}`, rule: 'secret-named variable set to a literal' };
     if (
       typeof inner === 'string' &&
       isCredentialPairName(k) &&
       USER_PASSWORD_PAIR.test(inner.trim())
     )
-      return { where: `${path}/${k}`, rule: 'user and password pair' };
-    const hit = namedLiteralIn(inner, `${path}/${k}`);
+      return { where: `${path}/${step}`, rule: 'user and password pair' };
+    const hit = namedLiteralIn(inner, `${path}/${step}`);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/**
+ * The rule an object KEY breaks when read as text (a key is text: `DATABASE_URL=postgres://app:X@db`,
+ * `creds admin/X` are keys too); null for a name. The same screens a value gets.
+ */
+export function keyCredentialRule(key: string): string | null {
+  const rule = secretRuleOfValue(key) ?? credentialIn(key)?.rule;
+  if (rule) return rule;
+  // "creds admin/X": a credential-naming word, then the pair, inside one key
+  const words = key.trim().split(/\s+/);
+  for (let i = 1; i < words.length; i++) {
+    if (
+      isCredentialPairName(words[i - 1] as string) &&
+      USER_PASSWORD_PAIR.test(words.slice(i).join(' '))
+    )
+      return 'user and password pair';
+  }
+  return null;
+}
+
+const KEY_NAME_SHAPE = /^[A-Za-z_][\w.-]{0,63}$/;
+
+/**
+ * A key as it appears in a refusal path: its name when it is a plain name no screen flags, else a
+ * stable placeholder, so a refusal never echoes the text it refused.
+ */
+export function keyStep(key: string, index: number): string {
+  return KEY_NAME_SHAPE.test(key) && !keyCredentialRule(key) ? key : `<key #${index}>`;
+}
+
+/** The first object key, at any depth, that is itself a credential: its path (placeholders for flagged keys) and the rule. */
+export function credentialKeyIn(value: unknown, path = ''): CredentialHit | null {
+  if (Array.isArray(value)) {
+    for (const [i, item] of value.entries()) {
+      const hit = credentialKeyIn(item, `${path}/${i}`);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  if (value === null || typeof value !== 'object') return null;
+  for (const [n, [k, inner]] of Object.entries(value).entries()) {
+    const rule = keyCredentialRule(k);
+    if (rule) return { where: `${path}/<key #${n}>`, rule };
+    const hit = credentialKeyIn(inner, `${path}/${keyStep(k, n)}`);
     if (hit) return hit;
   }
   return null;

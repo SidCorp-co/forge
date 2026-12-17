@@ -7,7 +7,7 @@ import {
   secretRuleOfValue,
 } from '@forge/contracts/servers';
 import type { Refusal } from '../lib/refusal.js';
-import { credentialIn } from './credential-rules.js';
+import { credentialIn, credentialKeyIn, keyStep } from './credential-rules.js';
 import { isSecretParamName } from './secret-names.js';
 
 export type ServerOwner = { name: string; projectId: string; projectSlug: string };
@@ -225,13 +225,14 @@ export function secretKeyIn(value: unknown, path = ''): string | null {
     return null;
   }
   if (value === null || typeof value !== 'object') return null;
-  for (const [key, inner] of Object.entries(value)) {
+  for (const [n, [key, inner]] of Object.entries(value).entries()) {
+    const step = keyStep(key, n);
     // a secret-named key holding where the secret is names no secret: `$REF`, `secret://name`, or the Docker secrets convention (`*_FILE` / `*_PATH` holding a path)
     const byReference =
       typeof inner === 'string' &&
       (isServerSecretReference(inner) || (/_(?:file|path)$/i.test(key) && /^\.?\//.test(inner)));
-    if (isSecretParamName(key) && !byReference) return `${path}/${key}`;
-    const hit = secretKeyIn(inner, `${path}/${key}`);
+    if (isSecretParamName(key) && !byReference) return `${path}/${step}`;
+    const hit = secretKeyIn(inner, `${path}/${step}`);
     if (hit) return hit;
   }
   return null;
@@ -257,8 +258,8 @@ function secretValueOwnIn(value: unknown, path: string): { where: string; rule: 
     return null;
   }
   if (value === null || typeof value !== 'object') return null;
-  for (const [key, inner] of Object.entries(value)) {
-    const hit = secretValueOwnIn(inner, `${path}/${key}`);
+  for (const [n, [key, inner]] of Object.entries(value).entries()) {
+    const hit = secretValueOwnIn(inner, `${path}/${keyStep(key, n)}`);
     if (hit) return hit;
   }
   return null;
@@ -274,6 +275,8 @@ export function secretFault(
   label: string,
   screenValues: boolean,
 ): Refusal | null {
+  const keyText = credentialKeyIn(params, `/${label}`);
+  if (keyText) return secretValueRefusal(keyText.where, keyText.rule);
   const keyed = secretKeyIn(params, `/${label}`);
   if (keyed) return secretParamRefusal(keyed);
   const valued = screenValues ? secretValueIn(params, `/${label}`) : null;
@@ -331,8 +334,10 @@ export function reportObjectFault(
 ): Refusal | null {
   const fault = secretFault(object, label, true);
   if (!fault) return null;
-  const named = secretKeyIn(object, `/${label}`);
-  const rule = named ? null : secretValueIn(object, `/${label}`)?.rule;
+  const named = credentialKeyIn(object, `/${label}`) ? null : secretKeyIn(object, `/${label}`);
+  const rule =
+    credentialKeyIn(object, `/${label}`)?.rule ??
+    (named ? null : secretValueIn(object, `/${label}`)?.rule);
   return {
     code: fault.code,
     path: fault.path,

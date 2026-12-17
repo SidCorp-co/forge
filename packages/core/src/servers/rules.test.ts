@@ -274,7 +274,7 @@ describe('the credential screen holds every shape a judge planted (BC-8)', () =>
   const refusalOf = (params: Record<string, unknown>) => secretFault(params, 'params', true);
 
   it('refuses each must-refuse plant by name and lets each must-pass through', () => {
-    expect(plants.length).toBeGreaterThanOrEqual(395);
+    expect(plants.length).toBeGreaterThanOrEqual(400);
     for (const p of plants) {
       if (NOT_A_PASSWORD.has(p.label.split(' ')[0] as string)) continue;
       const refusal = refusalOf(p.params);

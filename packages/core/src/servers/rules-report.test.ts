@@ -49,3 +49,42 @@ describe('a reported before and after are screened by value, and a release label
     expect(drop?.detail).not.toContain('minutes');
   });
 });
+
+// Round 8 (jdfb7): a credential in an object KEY is text too, and a refusal never echoes what it refused.
+describe('a credential in a key is refused as a value is, and no refusal path echoes it (BC-8)', () => {
+  const token = `gh${'p_'}0123456789abcdefghijABCDEFGHIJ012345`;
+  const keyed: Record<string, unknown>[] = [
+    { 'postgres://app:Secret123@db:5432/hub': 'url' },
+    { 'creds admin/Secret123': true },
+    { env: { 'REDIS_URL=redis://:Secret123@cache:6379': 'x' } },
+    { env: { [token]: 'x' } },
+    { env: { [`GITHUB_TOKEN=${token}`]: 'x' } },
+  ];
+
+  it('refuses a key that is a credential in a report and in an order, by name', () => {
+    for (const object of keyed) {
+      for (const refusal of [
+        reportObjectFault(object, 'after'),
+        secretFault(object, 'params', true),
+      ]) {
+        expect(refusal?.code, JSON.stringify(object)).toBe('SERVER_COMMAND_PARAM_SECRET');
+        const text = JSON.stringify(refusal);
+        expect(text).not.toContain('Secret123');
+        expect(text).not.toContain('0123456789abcdef');
+        expect(refusal?.path).toContain('<key #0>');
+      }
+    }
+  });
+
+  it('keeps the name of a plain key in a path, and passes plain keys', () => {
+    expect(secretFault({ env: { DB_PASSWORD: 'x' } }, 'params', true)?.path).toBe(
+      '/params/env/DB_PASSWORD',
+    );
+    expect(secretFault({ env: { ACCOUNT: 'admin/Secret123' } }, 'params', true)?.path).toBe(
+      '/params/env/ACCOUNT',
+    );
+    expect(
+      secretFault({ env: { 'app:Release2024': 'x', ACCOUNT_PATH: 'billing/Version2' } }, 'p', true),
+    ).toBeNull();
+  });
+});
