@@ -232,3 +232,19 @@ describe('the master is the voice of a converted room (ISS-1885, REQ-128)', () =
     }
   });
 });
+
+describe("a master accounts for the whole thread and answers in the person's terms, short (owner 16-17/12)", () => {
+  it("teaches the private accounting, the person's numbering, no internal codes and the four-line limit", () => {
+    for (const rule of [
+      'Before you post, account for the whole thread',
+      'In your own working notes, not in the room',
+      'An acknowledgement is not a result',
+      'never renumbered',
+      'leave out internal identifiers',
+      'a room post is at most four short lines plus the choices a decision needs',
+      'A later post carries only the new result, never the whole status again.',
+    ]) {
+      expect(MASTER, rule).toContain(rule);
+    }
+  });
+});
