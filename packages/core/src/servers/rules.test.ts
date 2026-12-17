@@ -71,6 +71,13 @@ describe('a parameter value that is a credential is refused whatever its name (B
       FLAG_SPACED: 'psql --password hunter2 -h db',
       CMD: 'PGPASSWORD=hunter2 pg_dump app',
       CMD_AFTER: 'cd /srv && export API_TOKEN=abc123 && run',
+      LIBPQ: 'host=db.internal port=5432 user=app password=Secret123 dbname=app',
+      LIBPQ_QUOTED: "host=db user=app password='my secret' dbname=app",
+      MYSQL_GLUED: 'mysql -uroot -pSecret123 db',
+      MYSQLDUMP_GLUED: 'mysqldump -h db -u app -pS3cret app',
+      BARE_UPPER: 'PASSWORD=hunter2',
+      BARE_LOWER: 'password=hunter2',
+      BARE_EXPORT: 'export PASSWORD=hunter2; run',
     };
     for (const [k, v] of Object.entries(bad)) {
       const hit = secretValueIn({ env: { [k]: v } }, '/params');
@@ -87,6 +94,17 @@ describe('a parameter value that is a credential is refused whatever its name (B
       BY_PATH: 'TOKEN_FILE=/run/secrets/token run',
       PLAIN: 'LOG_LEVEL=debug NODE_ENV=production run',
       OPT: '--password-stdin',
+      PW_FILE_FLAG: 'mysql --password-file=/run/secrets/pw db',
+      MYSQL_PROMPT: 'mysql -uroot -p db',
+      MYSQL_PROMPT_END: 'mysql -u root -p',
+      PORT_SPACED: 'psql -h db -p 5432 app',
+      PORT_GLUED: 'psql -h db -p5432 app',
+      LIBPQ_NO_PW: 'host=db.internal port=5432 user=app dbname=app',
+      LIBPQ_REF: 'host=db user=app password=$DB_PASSWORD dbname=app',
+      BARE_REF: 'PASSWORD=$DB_PASSWORD run',
+      BARE_FILE: 'PASSWORD_FILE=/run/secrets/pw run',
+      BARE_PATH: 'password_path=/run/secrets/pw run',
+      TAR: 'tar -pxf backup.tar',
     };
     expect(secretValueIn({ env: ok }, '/params')).toBeNull();
   });

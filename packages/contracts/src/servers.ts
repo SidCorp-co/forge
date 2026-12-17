@@ -175,6 +175,8 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_AUTO_GRANT_UNKNOWN",
 	"SERVER_ACCESS_KIND_UNSUPPORTED",
 	"SERVER_ACCESS_SCOPE_DENIED",
+	"SERVER_ACCESS_APP_UNKNOWN",
+	"SERVER_ACCESS_APP_OF_OTHER_PROJECT",
 	"SERVER_ACCESS_EXPIRY_INVALID",
 	"SERVER_ACCESS_UNKNOWN",
 	"SERVER_ACCESS_NOT_WAITING",
@@ -226,6 +228,8 @@ export const SERVER_REFUSAL_STATUSES = {
 	SERVER_AUTO_CELL_DENIED: 403,
 	SERVER_AUTO_GRANT_UNKNOWN: 404,
 	SERVER_ACCESS_SCOPE_DENIED: 403,
+	SERVER_ACCESS_APP_UNKNOWN: 404,
+	SERVER_ACCESS_APP_OF_OTHER_PROJECT: 403,
 	SERVER_ACCESS_UNKNOWN: 404,
 	SERVER_ACCESS_NOT_WAITING: 409,
 	SERVER_ACCESS_NOT_READY: 409,
@@ -428,10 +432,24 @@ export const SERVER_PARAM_SECRET_VALUE_RULES = [
 			),
 	},
 	{
+		rule: "password in a key=value connection string",
+		// libpq `host=db user=app password=x dbname=app`: a password key beside other key=value pairs; `password=$REF` is a reference
+		test: (v: string) =>
+			/(?:^|\s)(?:password|passwd|pwd)=(?![$\s"']?\$|\s|$)\S/i.test(v) &&
+			/\S=\S*\s+\S+=/.test(v),
+	},
+	{
+		rule: "glued password flag",
+		// `mysql -uroot -pSecret123 db`: the mysql family takes the password glued to -p; `-p` alone (prompt) and `-p5432` (a port) name none
+		test: (v: string) =>
+			/\b(?:mysql|mysqldump|mysqladmin|mariadb)\b/i.test(v) &&
+			/(?:^|\s)-p(?![\s-])(?!\d+(?:\s|$))\S/.test(v),
+	},
+	{
 		rule: "secret assignment",
 		// `PGPASSWORD=x cmd`, `export API_TOKEN=x`: a secret-named variable set to a literal; `$REF` and `*_FILE`/`*_PATH` are references
 		test: (v: string) =>
-			/(?:^|[\s;&|(])(?:export\s+)?(?![A-Za-z0-9_]*_(?:FILE|PATH)=)[A-Za-z_][A-Za-z0-9_]*(?:secret|passw(?:or)?d|pwd|token|credential|api_?key|private_?key)[A-Za-z0-9_]*=(?![$\s"']?\$|\s|$)\S/i.test(
+			/(?:^|[\s;&|(])(?:export\s+)?(?![A-Za-z0-9_]*_(?:FILE|PATH)=)(?:[A-Za-z_][A-Za-z0-9_]*)?(?:secret|passw(?:or)?d|pwd|token|credential|api_?key|private_?key)[A-Za-z0-9_]*=(?![$\s"']?\$|\s|$)\S/i.test(
 				v,
 			),
 	},

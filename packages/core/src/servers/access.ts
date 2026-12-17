@@ -34,6 +34,7 @@ import {
   accessSelfApprovalRefusal,
   accessSignatureRefusal,
   accessUnknownRefusal,
+  appsOwnershipRefusal,
   certExpiryRefusal,
   expiryRequiredRefusal,
   reportCertificateRefusal,
@@ -46,6 +47,7 @@ import {
 import { renewStanding, revokeAccess } from './access-standing.js';
 import { approverFault } from './approvers.js';
 import type { CommandActor } from './commands.js';
+import { serverNamed } from './read.js';
 import { claimCutoff, LEASE_ACCESS_RESULT } from './rules.js';
 import { resolveServer, type ServerOutcome } from './service.js';
 import { signatureMatches, signCommand } from './signature.js';
@@ -164,6 +166,18 @@ export async function requestAccess(
   if (unsupported) return { ok: false, refusals: [unsupported] };
   const scoped = scopeFault(request.kind, request.scope);
   if ('refusal' in scoped) return { ok: false, refusals: [scoped.refusal] };
+  if (request.kind === 'app_token') {
+    const machine = await serverNamed(server.name);
+    const [head] = await listProjectHeads([projectId]);
+    const outside = appsOwnershipRefusal(
+      scoped.scope,
+      server.name,
+      machine?.services ?? [],
+      projectId,
+      head?.slug ?? projectId,
+    );
+    if (outside) return { ok: false, refusals: [outside] };
+  }
   if (request.standingDays !== undefined && !cert) {
     return { ok: false, refusals: [standingKindRefusal(request.kind)] };
   }

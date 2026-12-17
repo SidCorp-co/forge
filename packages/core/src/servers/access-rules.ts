@@ -125,6 +125,39 @@ function rootScope(
   return { scope: { reason } };
 }
 
+/**
+ * An app_token names apps of the requesting project on that machine (BC-28). The catalogue maps an
+ * app to a service by NAME only (a `server_services` row holds no Coolify uuid), so an app name is
+ * read as the service name. An app that is another project's service, or no service of the machine,
+ * is refused naming the app, the machine and the owning project.
+ */
+export function appsOwnershipRefusal(
+  scope: Record<string, unknown>,
+  machine: string,
+  services: { name: string; projectId: string; projectSlug: string }[],
+  projectId: string,
+  projectSlug: string,
+): Refusal | null {
+  for (const app of scope.apps as string[]) {
+    const service = services.find((v) => v.name === app);
+    if (!service) {
+      return {
+        code: 'SERVER_ACCESS_APP_UNKNOWN',
+        path: '/scope/apps',
+        detail: `app ${app} is no service of machine ${machine}, so project ${projectSlug} cannot hold a token for it; an app_token names services of its own project on the machine (listed by GET /api/projects/<id>/servers)`,
+      };
+    }
+    if (service.projectId !== projectId) {
+      return {
+        code: 'SERVER_ACCESS_APP_OF_OTHER_PROJECT',
+        path: '/scope/apps',
+        detail: `app ${app} on machine ${machine} belongs to project ${service.projectSlug}, not ${projectSlug}; an app_token is for its own project's services only`,
+      };
+    }
+  }
+  return null;
+}
+
 /** The scope as the kind allows it: one database, or named apps with deploy and logs only. */
 export function scopeFault(
   kind: ServerAccessKind,

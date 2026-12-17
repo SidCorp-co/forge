@@ -142,6 +142,42 @@ describe('a machine of several services takes the access request for one named s
   });
 });
 
+describe('an app_token names only apps that are services of its own project on that machine (BC-28)', () => {
+  it('refuses another project’s service and an unknown app by name, accepts its own', async () => {
+    const machine = name('apps-coolify');
+    await declare(projectId, machine, 'coolify', 'prod');
+    const add = (svc: string, project: string) =>
+      api(owner, 'POST', `/api/projects/${projectId}/servers/${machine}/services`, {
+        name: svc,
+        projectId: project,
+      });
+    expect((await add('sidcorp-mail', projectId)).status).toBe(201);
+    expect((await add('sidpeak-live-backend', otherProjectId)).status).toBe(201);
+    const app = (apps: string[]) =>
+      ask(member, {
+        server: machine,
+        service: 'sidcorp-mail',
+        kind: 'app_token',
+        scope: { apps },
+        expiresAt: inOneDay(),
+      });
+
+    const theirs = await app(['sidpeak-live-backend']);
+    expect(theirs.status, JSON.stringify(theirs.body)).toBe(403);
+    const text = JSON.stringify(theirs.body);
+    expect(text).toContain('SERVER_ACCESS_APP_OF_OTHER_PROJECT');
+    expect(text).toContain('sidpeak-live-backend');
+    expect(text).toContain(machine);
+    const mixed = await app(['sidcorp-mail', 'sidpeak-live-backend']);
+    expect(JSON.stringify(mixed.body)).toContain('SERVER_ACCESS_APP_OF_OTHER_PROJECT');
+    const unknown = await app(['no-such-app']);
+    expect(JSON.stringify(unknown.body)).toContain('SERVER_ACCESS_APP_UNKNOWN');
+    expect(JSON.stringify(unknown.body)).toContain(machine);
+    const own = await app(['sidcorp-mail']);
+    expect(own.status, JSON.stringify(own.body)).toBe(201);
+  });
+});
+
 describe('a grant claim the agent never reports is closed failed after the lease (ISS-1847 debt)', () => {
   it('closes a lapsed issuing grant failed with the reason and leaves the history line a failed issue leaves', async () => {
     const asked = await ask(member, dbBody());
