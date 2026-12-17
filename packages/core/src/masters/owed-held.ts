@@ -1,44 +1,79 @@
 import type { Admissible } from './owed.js';
 import { readPassedOver } from './passed-over.js';
+import type { IssueHold } from './ports.js';
+
+type Standings = {
+  heldIssues: ReadonlySet<string>;
+  conditionHeldIssues: ReadonlySet<string>;
+  holds?: ReadonlyMap<string, IssueHold>;
+};
+
+/** What ends a hold, as the master reads it on the issue. */
+export const holdEnds = (h: IssueHold): string =>
+  h.until ? `until ${h.until}` : h.condition ? `while ${h.condition}` : 'with no end named';
 
 /**
- * The admissible issues no decision of the master holds off the line (ISS-1297). A hold that names
+ * The admissible issues no decision of the master holds off the line (ISS-1297). A critical issue is
+ * never withheld by a hold, dated or conditional: a reason that has gone (its blocker closed) must not
+ * hide it for a day, so it stays listed with the hold shown on it as a note (ISS-1888). A hold that names
  * a condition, no date, ends only by the master settling it, and a project whose master was retired
  * (or never placed) because this read found nothing owed has none to settle it: such a hold never
- * withholds a critical or high issue, which Activity lists as next and a master must be placed for
- * (ISS-1706). A dated hold ends by itself and still holds until its date.
+ * withholds a high issue either (ISS-1706). A dated hold on a high or lower issue ends by itself and
+ * still holds until its date.
  */
-export function admissibleNotHeld(
-  items: Admissible[],
-  standings: { heldIssues: ReadonlySet<string>; conditionHeldIssues: ReadonlySet<string> },
-): Admissible[] {
+export function admissibleNotHeld(items: Admissible[], standings: Standings): Admissible[] {
   return items.filter(
     (a) =>
       !standings.heldIssues.has(a.issueId) ||
-      (standings.conditionHeldIssues.has(a.issueId) &&
-        (a.priority === 'critical' || a.priority === 'high')),
+      a.priority === 'critical' ||
+      (standings.conditionHeldIssues.has(a.issueId) && a.priority === 'high'),
   );
 }
 
+/** Each listed issue a decision holds, with the note that says so: the hold shown on a row the line keeps. */
+export function holdNotes(items: Admissible[], standings: Standings): Admissible[] {
+  return items.map((a) => {
+    const hold = standings.heldIssues.has(a.issueId) ? standings.holds?.get(a.issueId) : undefined;
+    return hold
+      ? {
+          ...a,
+          holdNote: `your decision on it${hold.decision ? ` ("${hold.decision}")` : ''} holds it ${holdEnds(hold)}, but it is ${a.priority}, so it stays on the line: read that decision, and if its reason has gone, supersede it`,
+        }
+      : a;
+  });
+}
+
 /** What the gates passed: every issue they listed, and those a decision of the master then held off (ISS-1888). */
-export function passedOf(listed: Admissible[], notHeld: Admissible[]) {
+export function passedOf(
+  listed: Admissible[],
+  notHeld: Admissible[],
+  holds: ReadonlyMap<string, IssueHold> | undefined,
+) {
   const kept = new Set(notHeld.map((a) => a.issueId));
   return {
     heldByDecision: listed.filter((a) => !kept.has(a.issueId)),
     listed: new Set(listed.map((a) => a.issueId)),
+    holds: holds ?? new Map<string, IssueHold>(),
   };
 }
 
 /** The line a master is handed: the rows no decision holds off, each marked where a pass ended over it (ISS-1706). */
-export async function lineOf(
-  projectId: string,
-  items: Admissible[],
-  standings: Parameters<typeof admissibleNotHeld>[1],
-) {
-  const heldOff = admissibleNotHeld(items, standings);
+export async function lineOf(projectId: string, items: Admissible[], standings: Standings) {
+  const heldOff = holdNotes(admissibleNotHeld(items, standings), standings);
   const silent = new Set((await readPassedOver(projectId, heldOff)).map((a) => a.issueId));
   const admissibleNow = heldOff.map(
     (a): Admissible => (silent.has(a.issueId) ? { ...a, passedOver: true } : a),
   );
   return { heldOff, admissibleNow };
+}
+
+/** The sentence a retire carries where decisions hold issues off an empty line: no master is ever idle with the cause unsaid (ISS-1888). */
+export function heldBecause(passed: ReturnType<typeof passedOf>): string {
+  const held = passed.heldByDecision.map((a) => {
+    const hold = passed.holds.get(a.issueId);
+    return `${a.issueKey ?? a.issueId}${hold ? ` ${holdEnds(hold)}` : ''}`;
+  });
+  return held.length === 0
+    ? ''
+    : `Not idle for want of work: a decision of the master holds ${held.join('; ')} off the line, and each returns when its date passes or a later decision supersedes it.`;
 }

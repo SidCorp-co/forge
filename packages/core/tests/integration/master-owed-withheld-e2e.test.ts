@@ -11,12 +11,14 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { masterFactsSchema } from '@forge/contracts/master-verdict';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { withKernelMarker } from '../../src/db/kernel-marker.js';
 import { readAdmissibleIssues } from '../../src/devices/index.js';
 import { readMasterOwedNow } from '../../src/masters/owed-read.js';
+import { judgeMaster } from '../../src/masters/service.js';
 import { DEFAULT_POLICY } from '../../src/project-config/default-policy.js';
 import {
   closeWorld,
@@ -34,6 +36,30 @@ import {
   createTestUser,
 } from '../helpers/factories.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
+
+const hour = 3600;
+/** A master's box facts: its pane alive and idle for an hour, nothing running. */
+const idleFacts = () =>
+  masterFactsSchema.parse({
+    restarting: null,
+    terminal: true,
+    standing: 'proceed',
+    pane: 'alive',
+    capability: 'current',
+    serversReadable: true,
+    work: { poolWaits: false, jobPanes: 0 },
+    conversation: { id: 'conv-1', transcript: 'present', elsewhere: 'none' },
+    placement: null,
+    holding: { kind: 'nothing' },
+    turn: { kind: 'ended' },
+    idle: {
+      noWorkForSeconds: hour,
+      pane: { doing: 'idle', lastEvent: 'Stop', lastEventAgoSeconds: hour },
+      children: { total: 0, unfinished: [], lastClosedAgoSeconds: null },
+    },
+    limit: { refusal: null, hooks: 'unheard', turnStartedAgoMs: null },
+    nudge: { last: null, since: 'unreported' },
+  });
 
 let ownerId = '';
 let say: (method: string, path: string, body?: unknown) => Promise<Reply>;
@@ -55,21 +81,21 @@ afterAll(async () => {
 });
 
 /** A project bound to its own box with two open critical issues (1 and 2), as sid-growth holds. */
-async function world(policy?: Record<string, unknown>) {
+async function world(policy?: Record<string, unknown>, priority = 'critical') {
   const project = await createTestProject(ownerId, policy ? { policy } : {});
   const deviceId = await createTestDevice(ownerId);
-  await bindTestRunner(project.id, deviceId);
+  const runnerId = await bindTestRunner(project.id, deviceId);
   const issues = [];
   for (const seq of [1, 2]) {
     issues.push(
       await createTestIssue(project.id, ownerId, seq, {
         status: 'open',
         createdAt: hourAgo(),
-        priority: 'critical',
+        priority,
       }),
     );
   }
-  return { projectId: project.id, deviceId, issues: issues as [Issue, Issue] };
+  return { projectId: project.id, deviceId, runnerId, issues: issues as [Issue, Issue] };
 }
 type Issue = { id: string; key: string };
 
@@ -143,37 +169,68 @@ describe('the owed read names why an open issue is on no line (ISS-1888)', () =>
     });
   });
 
-  it('a decision of the master dated to come holds a critical issue off the line, and the read names it', async () => {
-    const w = await world();
+  /** A dated hold at the issues' events door, as the master records one, on both issues. */
+  async function holdBoth(w: Awaited<ReturnType<typeof world>>, until: string) {
     await seedProjectDocument(w.projectId, ownerId, {
       environments: {
         dev: { tier: 'production', deploysFrom: 'main', deployment: { mode: 'external' } },
       },
     });
-    const nextWeek = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
     for (const issue of w.issues) {
       ok(
         await say('POST', `/api/issues/${issue.id}/events`, {
           kind: 'decision',
           contract: 1,
           fields: [
-            { key: 'decision', value: 'Wait for the window.' },
+            { key: 'decision', value: 'Sequence after ISS-124.' },
             { key: 'why', value: 'A deploy freeze runs until then.' },
-            { key: 'until', value: nextWeek },
+            { key: 'until', value: until },
           ],
         }),
         201,
       );
     }
+  }
+  const nextWeek = () => new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
+
+  it('a dated hold on a HIGH issue withholds it, and the read names the decision text and its date', async () => {
+    const w = await world(undefined, 'high');
+    const until = nextWeek();
+    await holdBoth(w, until);
     // every gate passes, the SQL list holds both, and the line is empty: the silence ISS-1888 read
     expect(await listed(w.deviceId, w.projectId)).toHaveLength(2);
     const read = await readMasterOwedNow(w.projectId);
     expect(read.work.admissible).toBe(0);
-    expect(read.work.owed).toBe(0);
     expect(reasons(read)).toEqual({
       'ISS-1': 'ISSUE_HELD_BY_DECISION',
       'ISS-2': 'ISSUE_HELD_BY_DECISION',
     });
+    expect(read.withheld[0]?.detail).toContain('Sequence after ISS-124.');
+    expect(read.withheld[0]?.detail).toContain(`until ${until}`);
+  });
+
+  it('an idle master retired over decision-held issues says which hold, never a bare retire', async () => {
+    const w = await world(undefined, 'high');
+    await holdBoth(w, nextWeek());
+    const { verdict } = await judgeMaster({
+      deviceId: w.deviceId,
+      runnerId: w.runnerId,
+      projectId: w.projectId,
+      facts: idleFacts(),
+    });
+    expect(verdict.act).toBe('retire');
+    expect(verdict.because).toContain('a decision of the master holds ISS-1');
+    expect(verdict.because).toContain('ISS-2');
+  });
+
+  it('a dated hold on a CRITICAL issue does not withhold it: both stay listed, each with the hold as a note', async () => {
+    const w = await world();
+    await holdBoth(w, nextWeek());
+    const read = await readMasterOwedNow(w.projectId);
+    expect(read.work.admissible).toBe(2);
+    expect(read.withheld).toEqual([]);
+    expect(read.work.owedLine).toContain('Note on ISS-1');
+    expect(read.work.owedLine).toContain('Sequence after ISS-124.');
   });
 
   it('a project whose runner row is on another box reads no issue there: PROJECT_NOT_BOUND_TO_DEVICE, not silence', async () => {

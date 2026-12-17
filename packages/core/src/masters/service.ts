@@ -44,6 +44,7 @@ import { isExclusive } from '../runners/index.js';
 import { noteMasterHealth } from './health.js';
 import { limitNudge } from './limit-nudge.js';
 import { readMasterWork } from './owed.js';
+import { heldBecause } from './owed-held.js';
 import { passEnd } from './pass-end.js';
 import { openPassOf, PASS_COLUMNS, readClosedPass, readOpenPass, storedOutdated } from './read.js';
 import {
@@ -376,7 +377,7 @@ export async function judgeMaster(args: {
   const passOpen = master ? (await readOpenPass(db, master.id)) !== null : false;
   // one reading of the project for the whole verdict: the releases the acts and the live checks are
   // read from, and every other fact two owed reads share, are each one statement under the memo
-  const { work, waits, added, heldSeconds } = await withReadMemo(() =>
+  const { work, waits, added, heldSeconds, passed } = await withReadMemo(() =>
     readMasterWork(
       args.deviceId,
       args.projectId,
@@ -399,10 +400,13 @@ export async function judgeMaster(args: {
     archivedAt: runner.archivedAt?.toISOString() ?? null,
   });
   // an empty delta is no line to type: a nudge with nothing to say starts no turn (ISS-1632)
-  const verdict =
+  const quiet =
     judgedVerdict.act === 'keep' && judgedVerdict.nudge && toType.nudge === ''
       ? { ...judgedVerdict, nudge: false }
       : judgedVerdict;
+  // a retire over an empty line says which decisions hold issues off it (ISS-1888)
+  const heldWord = quiet.act === 'retire' ? heldBecause(passed) : '';
+  const verdict = heldWord ? { ...quiet, because: `${quiet.because} ${heldWord}` } : quiet;
   if (master && verdict.act === 'keep') {
     await recordOutdated(master.id, master.outdated, outdatedHold(facts));
   }

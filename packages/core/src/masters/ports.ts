@@ -7,6 +7,14 @@ import type { ReleaseEndedRunHold } from '@forge/contracts/releases';
 import type { StandingSubject, StandingSubjectKind } from '@forge/contracts/steward';
 import { portSlot } from '../lib/port-slot.js';
 
+/** The decision holding an issue: what it says, why, and what ends it (`standing/master-owed.ts:IssueHold`). */
+export interface IssueHold {
+  decision: string | null;
+  why: string;
+  until: string | null;
+  condition: string | null;
+}
+
 /**
  * Member messages one room could not take, for one cause (ISS-1046), or dropped with no turn taking
  * them (`HELD_TOO_LONG`, ISS-1417), with the threads they wait in where known.
@@ -285,6 +293,7 @@ export interface MastersPorts {
     acts: StandingActOwed[];
     heldIssues: ReadonlySet<string>;
     conditionHeldIssues: ReadonlySet<string>;
+    holds: ReadonlyMap<string, IssueHold>;
   }>;
   /** Running releases the project requires approval for that have asked none (ISS-591). */
   releaseApprovalsOwed(projectId: string): Promise<{ runId: string; version: string | null }[]>;

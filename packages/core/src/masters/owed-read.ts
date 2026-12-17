@@ -16,6 +16,7 @@ import { refuser } from '../lib/refusal.js';
 import { runnerTakesUndeclaredWorkSql } from '../runners/index.js';
 import { liveMaster } from './live-master.js';
 import { readMasterWork } from './owed.js';
+import { holdEnds } from './owed-held.js';
 
 export const MASTER_OWED_NO_BOX = 'MASTER_OWED_NO_BOX' as const;
 const refuseOwedRead = refuser<DeviceRefusalCode>(MASTER_OWED_NO_BOX);
@@ -58,14 +59,18 @@ export async function readMasterOwedNow(projectId: string): Promise<MasterOwedRe
     projectId,
     listed: passed.listed,
   });
-  const byDecision: MasterWithheldIssue[] = passed.heldByDecision.map((a) => ({
-    issueKey: a.issueKey ?? a.issueId,
-    priority: a.priority,
-    status: a.status,
-    code: 'ISSUE_HELD_BY_DECISION',
-    detail:
-      'a decision of the master on it holds it off the line until a date to come or while a condition holds; read it (`forge-runner api issues/<id>/events`) and record a new decision to release it',
-  }));
+  const byDecision: MasterWithheldIssue[] = passed.heldByDecision.map((a) => {
+    const hold = passed.holds.get(a.issueId);
+    return {
+      issueKey: a.issueKey ?? a.issueId,
+      priority: a.priority,
+      status: a.status,
+      code: 'ISSUE_HELD_BY_DECISION',
+      detail: hold
+        ? `your decision${hold.decision ? ` "${hold.decision}"` : ''} (${hold.why}) holds it ${holdEnds(hold)}; supersede it with a decision that names no date to release it`
+        : 'a decision of the master holds it off the line; read its newest decision (`forge-runner api issues/<id>/events`)',
+    };
+  });
   return {
     generatedAt: new Date().toISOString(),
     projectId,

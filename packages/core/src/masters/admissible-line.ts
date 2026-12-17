@@ -18,6 +18,8 @@ export interface AdmissibleNamed {
   priority: string | null;
   /** The last pass left it in silence: admissible, nothing dispatched, no decision on it (ISS-1706). */
   passedOver?: true;
+  /** A decision of the master holds it, and it is listed anyway (`masters/owed-held.ts:holdNotes`). */
+  holdNote?: string;
 }
 
 /** The project's run slots on its master's box now (`devices/run-slots-read.ts:subagentSlotsOf`). */
@@ -40,7 +42,15 @@ export const slotsFull = (slots: RunSlotsNow): boolean => slots.inUse >= slots.h
 /** The sentence naming the admissible issues in the order to take them; empty when there are none. */
 export function admissibleLine(admissible: readonly AdmissibleNamed[], slots: RunSlotsNow): string {
   if (admissible.length === 0) return '';
-  return admissibleRows(admissible, slots) + silenceLine(admissible);
+  return admissibleRows(admissible, slots) + silenceLine(admissible) + holdNoteLine(admissible);
+}
+
+/** A listed issue a decision of the master holds is named with it, so a hold whose reason has gone is read, not obeyed. */
+function holdNoteLine(admissible: readonly AdmissibleNamed[]): string {
+  return admissible
+    .filter((a) => a.holdNote)
+    .map((a) => ` Note on ${a.issueKey ?? a.issueId}: ${a.holdNote}.`)
+    .join('');
 }
 
 /** A critical or high issue the last pass ended over without a run or a decision is named, so the next pass takes it or says why not. */

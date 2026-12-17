@@ -68,7 +68,18 @@ function counted(item: ItemStanding): boolean {
 /** The rule a requirement's standing names where a decision on it holds its wait (`requirements/standing-held.ts:heldRule`). */
 const HELD_RULE = 'requirements.rule.heldByDecision';
 
-type Decided = Parameters<typeof heldByDecision>[0] & { subjectId: string };
+type Decided = Parameters<typeof heldByDecision>[0] & {
+  subjectId: string;
+  decision?: string | null;
+};
+
+/** The decision that holds an issue: what it says, why, and what ends it (a date or a condition). */
+export interface IssueHold {
+  decision: string | null;
+  why: string;
+  until: string | null;
+  condition: string | null;
+}
 
 /** The newest reasoned decision on each of these items of one kind, by the item's id. */
 async function newestDecisions(
@@ -122,12 +133,13 @@ async function parksKeptByAnswer(ids: readonly string[]): Promise<Set<string>> {
 async function heldIds(
   items: readonly ItemStanding[],
   now: Date,
-): Promise<{ held: Set<string>; byCondition: Set<string> }> {
+): Promise<{ held: Set<string>; byCondition: Set<string>; holds: Map<string, IssueHold> }> {
   const held = new Set(
     items.filter((i) => i.waitingOn.says.rule.key === HELD_RULE).map((i) => i.subject.id),
   );
   // held where no date ends the hold: the decision's `until` names a condition (ISS-1706)
   const byCondition = new Set<string>();
+  const holds = new Map<string, IssueHold>();
   for (const kind of ['issue', 'feedback', 'workflow'] as const) {
     const ofKind = items.filter((i) => i.subject.kind === kind);
     const newest = await newestDecisions(
@@ -143,9 +155,15 @@ async function heldIds(
       if (!hold) continue;
       held.add(i.subject.id);
       if (!d?.until) byCondition.add(i.subject.id);
+      holds.set(i.subject.id, {
+        decision: d?.decision ?? null,
+        why: d?.why ?? '',
+        until: d?.until ? d.until.toISOString().slice(0, 10) : null,
+        condition: d?.condition ?? null,
+      });
     }
   }
-  return { held, byCondition };
+  return { held, byCondition, holds };
 }
 
 /**
@@ -180,12 +198,14 @@ export interface MasterStandingsOwed {
    * withheld by it (`masters/owed.ts:admissibleNotHeld`).
    */
   conditionHeldIssues: ReadonlySet<string>;
+  /** The decision holding each held issue, so a line that withholds or keeps it can say which (ISS-1888). */
+  holds: ReadonlyMap<string, IssueHold>;
 }
 
 /** Every open item whose standing waits on the master, with the act it names, as the standing read orders them. */
 export async function masterStandingsOwed(projectId: string): Promise<MasterStandingsOwed> {
   const waits = (await openStandings(projectId)).filter((i) => waitNamesMaster(i.waitingOn));
-  const { held, byCondition } = await heldIds(waits, new Date());
+  const { held, byCondition, holds } = await heldIds(waits, new Date());
   const acts = waits
     .filter((i) => counted(i) && !held.has(i.subject.id))
     .map((i) => ({
@@ -199,5 +219,5 @@ export async function masterStandingsOwed(projectId: string): Promise<MasterStan
       .map((i) => i.subject.id),
   );
   const conditionHeldIssues = new Set([...heldIssues].filter((id) => byCondition.has(id)));
-  return { acts, heldIssues, conditionHeldIssues };
+  return { acts, heldIssues, conditionHeldIssues, holds };
 }

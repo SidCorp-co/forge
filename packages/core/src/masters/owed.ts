@@ -12,6 +12,7 @@ import { type GuideSlug, guideCall } from '../guides/index.js';
 import { agrees } from '../lib/plural.js';
 import { admissibleLine, type RunSlotsNow, runSlotsOf, slotsFull } from './admissible-line.js';
 import { withHandover } from './carried.js';
+import { contentLanguageLine } from './content-language-line.js';
 import { lastFinishedPassStart } from './last-pass.js';
 import { actionableOwed } from './owed-actionable.js';
 import { type AnswerOwed, answersLine } from './owed-answers.js';
@@ -90,6 +91,8 @@ type MasterRead = {
 export type Admissible = Awaited<ReturnType<typeof readAdmissibleIssues>>['items'][number] & {
   /** The last pass ended with this critical or high issue admissible, dispatched nothing and recorded no decision on it (ISS-1706). */
   passedOver?: true;
+  /** A decision holds it, yet it stays on the line (critical): the note names that decision (ISS-1888). */
+  holdNote?: string;
 };
 
 /** Everything a project's master is owed besides its admissible issues, as one read. */
@@ -292,16 +295,6 @@ export function workDigest(admissible: Admissible[], owed: Owed, slotWait = fals
   const hash = createHash('sha256');
   for (const line of workLines(admissible, owed, slotWait)) hash.update(`${line}\n`);
   return hash.digest('hex').slice(0, 32);
-}
-
-/**
- * REQ-13 BC-1: what the master writes onto this project's records is in its content language, not
- * the language this nudge is written in; said on every nudge where that language is not English.
- */
-export function contentLanguageLine(tag: string): string {
-  if (tag.toLowerCase().split('-')[0] === 'en') return '';
-  const name = contentLanguageName(tag);
-  return ` Write everything you put on this project's records in ${name} (\`${tag}\`): comments and replies, decision records, questions to a person, triage text, suggestions, plans and release notes, and the briefs you give a run so its records are too. Code, identifiers, commit messages and branch names stay English.`;
 }
 
 /**
@@ -515,5 +508,11 @@ export async function readMasterWork(
     ...releaseActs.map((r) => ({ on: r.version, act: r.act })),
     ...standingDue.map((a) => ({ on: a.subject.key, act: a.act })),
   ];
-  return { work, waits, added, heldSeconds, passed: passedOf(admissible.items, heldOff) };
+  return {
+    work,
+    waits,
+    added,
+    heldSeconds,
+    passed: passedOf(admissible.items, heldOff, standings.holds),
+  };
 }
