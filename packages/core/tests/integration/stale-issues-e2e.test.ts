@@ -169,4 +169,39 @@ describe('a decision that waits on a person until its revisit date (ISS-1863, FB
     await decide(waiting.id, new Date(Date.now() - 86_400_000).toISOString(), 1);
     expect((await stale()).map((i) => i.key)).toContain(waiting.key);
   });
+
+  it('names a park kept by stillWaits once a comment lands after that answer, unless a dated decision holds it', async () => {
+    const { parksAnsweredByComment } = await import('../../src/issues/park-answer-landed.js');
+    const { parkAnswersLine } = await import('../../src/masters/owed-parks.js');
+    const kept = await createTestIssue(projectId, ownerId, 21, {
+      status: 'needs_info',
+      createdAt: hoursAgo(8),
+      waitingKind: 'needs_answer',
+    });
+    const questionId = randomUUID();
+    const steps = JSON.stringify([
+      { answeredAt: hoursAgo(3).toISOString(), hold: { reason: 'the vendor has not shipped' } },
+    ]);
+    await db.execute(sql`
+      INSERT INTO agent_questions (id, project_id, issue_id, status, blocker_kind, steps)
+      VALUES (${questionId}, ${projectId}, ${kept.id}, 'answered', 'human', ${steps}::jsonb)`);
+    await db.execute(sql`
+      INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, actor_type, actor_agency, source, created_at)
+      VALUES ('issue', ${kept.id}, 'in_progress', 'needs_info', 'user', 'agent', 'test', ${hoursAgo(6).toISOString()})`);
+    const none = (await parksAnsweredByComment(projectId)).filter((p) => p.key === 'ISS-21');
+    expect(none).toEqual([]);
+
+    await db.execute(sql`
+      INSERT INTO comments (issue_id, author_id, body, created_at)
+      VALUES (${kept.id}, ${ownerId}, 'the vendor shipped it', ${hoursAgo(1).toISOString()})`);
+    const owed = (await parksAnsweredByComment(projectId)).filter((p) => p.key === 'ISS-21');
+    expect(owed).toHaveLength(1);
+    expect(owed[0]).toMatchObject({ held: true, questionIds: [questionId], comments: 1 });
+    expect(parkAnswersLine(owed)).toContain('issues/<id>/transition');
+
+    const later = new Date(Date.now() + 3 * 86_400_000);
+    await decide(kept.id, later.toISOString());
+    const dated = (await parksAnsweredByComment(projectId)).filter((p) => p.key === 'ISS-21');
+    expect(dated).toEqual([]);
+  });
 });

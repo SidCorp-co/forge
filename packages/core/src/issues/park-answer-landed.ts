@@ -14,6 +14,9 @@ import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { activeIssuePrefix } from './issue-prefix-read.js';
+import { parkSinceSql } from './park-since.js';
+import { reasonedDecisionsOn } from './record-events/decision-read.js';
+import { heldByDecision } from './stale.js';
 
 /** A comment inside this window of the park's own move is the park's reason, not an answer to it. */
 const PARK_REASON_WINDOW_SECONDS = 30;
@@ -28,6 +31,8 @@ export interface ParkAnswerLanded {
   /** ISO 8601 of the newest comment since; a new one is new for the master. */
   lastCommentAt: string;
   comments: number;
+  /** True where the question was answered `stillWaits` and the comment came after: the park has no open question. */
+  held: boolean;
 }
 
 type Row = {
@@ -37,11 +42,15 @@ type Row = {
   last_at: Date | string;
   n: number;
   question_ids: string[];
+  held?: boolean;
 };
 
-export async function parksAnsweredByComment(projectId: string): Promise<ParkAnswerLanded[]> {
-  const rows = (await db.execute(sql`
-    SELECT i.id, i.iss_seq, p.parked_at, c.last_at, c.n,
+export async function parksAnsweredByComment(
+  projectId: string,
+  now: Date = new Date(),
+): Promise<ParkAnswerLanded[]> {
+  const open = (await db.execute(sql`
+    SELECT i.id, i.iss_seq, p.parked_at, c.last_at, c.n, false AS held,
            ARRAY(SELECT q.id::text FROM agent_questions q
                   WHERE q.issue_id = i.id AND q.status = 'open' ORDER BY q.created_at) AS question_ids
       FROM issues i
@@ -57,8 +66,35 @@ export async function parksAnsweredByComment(projectId: string): Promise<ParkAns
        AND p.parked_at IS NOT NULL
        AND c.n > 0
        AND EXISTS (SELECT 1 FROM agent_questions q WHERE q.issue_id = i.id AND q.status = 'open')
-     ORDER BY c.last_at, i.id
   `)) as unknown as Row[];
+  // a park kept by `stillWaits` has no open question, so a comment saying its condition is met
+  // would otherwise never reach anyone: it is read from the newest answer that kept it parked
+  const held = (await db.execute(sql`
+    SELECT i.id, i.iss_seq, p.parked_at, c.last_at, c.n, true AS held, ARRAY[a.id::text] AS question_ids
+      FROM issues i
+      CROSS JOIN LATERAL (SELECT ${parkSinceSql(sql`i.id`)} AS parked_at) p
+      CROSS JOIN LATERAL (SELECT q.id, (q.steps -> -1 ->> 'answeredAt')::timestamptz AS answered_at
+                            FROM agent_questions q
+                           WHERE q.issue_id = i.id AND q.status = 'answered'
+                             AND q.steps -> -1 -> 'hold' IS NOT NULL
+                             AND (q.steps -> -1 ->> 'answeredAt')::timestamptz > p.parked_at
+                           ORDER BY (q.steps -> -1 ->> 'answeredAt')::timestamptz DESC LIMIT 1) a
+      CROSS JOIN LATERAL (SELECT max(m.created_at) AS last_at, count(*)::int AS n FROM comments m
+                           WHERE m.issue_id = i.id
+                             AND m.created_at > a.answered_at + make_interval(secs => ${PARK_REASON_WINDOW_SECONDS})) c
+     WHERE i.project_id = ${projectId}::uuid
+       AND i.status = 'needs_info'
+       AND i.archived_at IS NULL
+       AND c.n > 0
+       AND NOT EXISTS (SELECT 1 FROM agent_questions q WHERE q.issue_id = i.id AND q.status = 'open')
+  `)) as unknown as Row[];
+  const all = [...open, ...held];
+  if (all.length === 0) return [];
+  // a dated decision (`until`) is its master's own hold: the park stays parked until that date
+  const dated = heldByDecision(await reasonedDecisionsOn(all.map((r) => r.id)), now);
+  const rows = all
+    .filter((r) => !dated.has(r.id))
+    .sort((a, b) => +new Date(a.last_at) - +new Date(b.last_at) || a.id.localeCompare(b.id));
   if (rows.length === 0) return [];
   const prefix = await activeIssuePrefix(projectId);
   return rows.map((r) => ({
@@ -68,5 +104,6 @@ export async function parksAnsweredByComment(projectId: string): Promise<ParkAns
     parkedAt: new Date(r.parked_at).toISOString(),
     lastCommentAt: new Date(r.last_at).toISOString(),
     comments: r.n,
+    held: r.held === true,
   }));
 }

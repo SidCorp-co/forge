@@ -60,6 +60,8 @@ export interface ParkAnswerOwed {
   parkedAt: string;
   lastCommentAt: string;
   comments: number;
+  /** The question was answered `stillWaits`: no open question, the park is kept by that hold. */
+  held?: boolean;
 }
 
 /** A rule the daily run found with no spec card, still standing (ISS-1539, `masters/owed-rules.ts`). */
