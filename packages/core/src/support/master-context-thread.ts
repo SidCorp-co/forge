@@ -13,8 +13,8 @@ import { supportActions, supportFeedbackLinks } from '../db/schema-support.js';
 import { fetchMessage } from '../integrations/rocketchat/index.js';
 import { issueKeysAndTitles } from '../issues/index.js';
 import { scrubUnlessVoiced } from './master-voice.js';
-import { candidatesOfChatRoom, projectOfKey } from './master-voice-reach.js';
-import type { RoomRow } from './store.js';
+import { candidatesOfChatRoom, projectOfKey, threadProjectOf } from './master-voice-reach.js';
+import { type RoomRow, roomsOnRid } from './store.js';
 import { roomAuth } from './thread.js';
 
 /** How many quoted messages are followed, and how deep a quote of a quote goes. */
@@ -223,6 +223,16 @@ const fileOf = (projectId: string, fb: number, a: typeof feedbackAttachments.$in
 
 const NAMED_MAX = 10;
 
+/** Whether the project holds an issue of this number. */
+async function holdsKey(projectId: string, seq: number): Promise<boolean> {
+  const [row] = await db
+    .select({ id: issues.id })
+    .from(issues)
+    .where(and(eq(issues.projectId, projectId), eq(issues.issSeq, seq)))
+    .limit(1);
+  return Boolean(row);
+}
+
 /**
  * The feedback and issues of this project the thread's own lines name (`FB-62`, `ISS-118`), newest
  * mention first: a subject the people brought to the thread without a filing recorded from it.
@@ -265,12 +275,21 @@ async function namedIn(
   // sibling project of the same chat room also holds, or only a sibling holds, is not this project's
   // (the key resolution the reach choice uses, `master-voice-reach.ts:projectOfKey`)
   const candidates = rooms[0] ? await candidatesOfChatRoom(rooms[0]) : [];
+  // a key several projects hold is the thread's own project's where the thread has one (the project of
+  // the master who posted last in it) and that project holds it; with no thread project it names no one
+  const threadProject =
+    candidates.length > 1 && rooms[0]
+      ? await threadProjectOf(await roomsOnRid(rooms[0].rid), thread)
+      : null;
   const mine: number[] = [];
   for (const n of seqs(issueKey)) {
-    if (
-      candidates.length <= 1 ||
-      (await projectOfKey(candidates, project?.prefix ?? 'ISS', n)) === projectId
-    )
+    if (candidates.length <= 1) {
+      mine.push(n);
+      continue;
+    }
+    const owner = await projectOfKey(candidates, project?.prefix ?? 'ISS', n);
+    if (owner === projectId) mine.push(n);
+    else if (owner === null && threadProject === projectId && (await holdsKey(projectId, n)))
       mine.push(n);
   }
   const named = mine.slice(0, NAMED_MAX);

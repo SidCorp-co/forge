@@ -61,10 +61,13 @@ const LINE_CLIP = 400;
 /** How many lines a search over the groups returns. */
 const MATCHES_MAX = 12;
 
+/** The prefix of the notice thread core opens to hand an owed task (`thread.ts:actingThread`). */
+const OWED_THREAD_PREFIX = 'owed-';
+
 /** The threads core writes under itself, not people's: the top level, the session check, the missed-message replay, a stall wake and a Forge question handed to the room. */
 export const SYNTHETIC_THREADS = {
   exact: [TOP_LEVEL, ROOM_SESSION_THREAD, REPLAY_THREAD],
-  prefix: [STALL_THREAD_PREFIX, QUESTION_THREAD_PREFIX],
+  prefix: [STALL_THREAD_PREFIX, QUESTION_THREAD_PREFIX, OWED_THREAD_PREFIX],
 } as const;
 
 type Actor = { userId: string; projectId: string };

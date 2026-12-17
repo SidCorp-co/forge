@@ -7,6 +7,7 @@ vi.hoisted(() => {
 
 import { db } from '../../src/db/client.js';
 import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
+import { SYNTHETIC_THREADS } from '../../src/support/master-context.js';
 import { linkedTo } from '../../src/support/master-context-thread.js';
 import { carryRoomBacklogToMasters } from '../../src/support/master-voice-backlog.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
@@ -45,18 +46,24 @@ let recB = '';
 const MIN = 60_000;
 const ago = (ms: number) => new Date(Date.now() - ms);
 
-async function message(room: string, thread: string, text: string, at: Date, input = {}) {
+async function message(
+  room: string,
+  thread: string,
+  text: string,
+  at: Date,
+  input: Record<string, unknown> = { addressed: 'you' },
+) {
   await db.execute(
     sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, input, external_id, delivered_at, created_at)
         VALUES (${room}::uuid, (SELECT project_id FROM support_rooms WHERE id = ${room}::uuid), ${thread}, 'message_in', 'member', 'u-bob', 'bob',
                 ${JSON.stringify({ text, ...input })}::jsonb, ${`ext-${text}`}, ${sqlTimestamp(at)}, ${sqlTimestamp(at)})`,
   );
 }
-async function post(room: string, thread: string, at: Date, forProject?: string) {
+async function post(room: string, thread: string, at: Date, forProject?: string, said = 'trả lời') {
   await db.execute(
     sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
         VALUES (${room}::uuid, (SELECT project_id FROM support_rooms WHERE id = ${room}::uuid), ${thread}, 'routed', 'session', 'master_post',
-                ${JSON.stringify({ text: 'trả lời', voice: 'master', ...(forProject ? { for: forProject } : {}) })}::jsonb, ${sqlTimestamp(at)})`,
+                ${JSON.stringify({ text: said, voice: 'master', ...(forProject ? { for: forProject } : {}) })}::jsonb, ${sqlTimestamp(at)})`,
   );
 }
 const owedTo = async (p: string, text: string) =>
@@ -137,8 +144,8 @@ describe('a chat room bound by two projects has one choice for a message', () =>
     });
     expect(blockB).toEqual({ projects: [B], basis: 'thread' });
     expect(blockA).toEqual({ projects: [], basis: 'thread', notYours: true });
-    await message(recA, 'T1', asked, at, {});
-    await message(recB, 'T1', asked, at, {});
+    await message(recA, 'T1', asked, at);
+    await message(recB, 'T1', asked, at);
     await db.execute(
       sql`UPDATE support_actions SET output = ${JSON.stringify({ voiced: blockA })}::jsonb WHERE room_id = ${recA}::uuid AND input->>'text' = ${asked}`,
     );
@@ -210,5 +217,67 @@ describe('a chat room bound by two projects has one choice for a message', () =>
         .sort();
     expect(await keysOf(recA)).toEqual(['ISS-46']);
     expect(await keysOf(recB)).toEqual(['ISS-47']);
+  });
+
+  it("reads a key two projects hold as the thread project's, and as no one's where the thread has no project", async () => {
+    await post(recB, 'T5', ago(60 * MIN)); // sid-desk posted in T5
+    const text = 'ISS-45 sao rồi?';
+    await message(recA, 'T5', text, ago(30 * MIN));
+    await message(recB, 'T5', text, ago(30 * MIN));
+    const keysOf = async (room: string, thread: string) =>
+      (
+        await linkedTo(
+          String((await roomById(room))?.projectId),
+          [(await roomById(room)) as never],
+          thread,
+        )
+      )
+        .filter((i) => i.kind === 'issue')
+        .map((i) => i.key);
+    expect(await keysOf(recB, 'T5')).toEqual(['ISS-45']);
+    expect(await keysOf(recA, 'T5')).toEqual([]);
+    // no post in the thread: no thread project, so the held-by-both key names no one (T4, above)
+    expect(await keysOf(recB, 'T4')).not.toContain('ISS-45');
+  });
+
+  it('never makes a master that hands the thread off its owner: the earlier post decides', async () => {
+    await post(recB, 'T6', ago(90 * MIN), undefined, 'ISS-46 đã chốt');
+    await post(recA, 'T6', ago(50 * MIN), undefined, 'Not mine, nothing to do here');
+    const text = 'Hỏi tiếp T6';
+    await message(recA, 'T6', text, ago(20 * MIN));
+    await message(recB, 'T6', text, ago(20 * MIN));
+    for (const [id, p] of [
+      [recA, A],
+      [recB, B],
+    ] as const)
+      await carryRoomBacklogToMasters({
+        id,
+        bindingId: String((await roomById(id))?.bindingId),
+        projectId: p,
+      });
+    expect(await owedTo(B, text)).toBe(true);
+    expect(await owedTo(A, text)).toBe(false);
+  });
+
+  it("owes a reply among others once across the room's records: one copy stamped others, the other unstamped", async () => {
+    const asked = '@levy kiểm giúp T7';
+    const reply = '@thanhnh Dạ xong T7';
+    const row = (room: string, key: string, text: string, at: Date, input = {}) =>
+      db.execute(
+        sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, input, output, external_id, delivered_at, created_at)
+            VALUES (${room}::uuid, (SELECT project_id FROM support_rooms WHERE id = ${room}::uuid), 'T7', 'message_in', 'member', ${`u-${key}`}, ${key},
+                    ${JSON.stringify({ text, ...input })}::jsonb, ${JSON.stringify({ voiced: { projects: [A], basis: 'thread' } })}::jsonb,
+                    ${`ext-${text}`}, ${sqlTimestamp(at)}, ${sqlTimestamp(at)})`,
+      );
+    await row(recB, 'thanhnh', asked, ago(40 * MIN), { addressed: 'others' });
+    await row(recA, 'thanhnh', asked, ago(40 * MIN));
+    await row(recB, 'levy', reply, ago(30 * MIN), { addressed: 'others' });
+    await row(recA, 'levy', reply, ago(30 * MIN)); // no stamp on this copy, the block is on it
+    expect(await owedTo(A, reply)).toBe(false);
+    expect(await owedTo(A, asked)).toBe(false);
+  });
+
+  it("leaves the owed- notice threads core opens out of the door's other-thread lists", () => {
+    expect(SYNTHETIC_THREADS.prefix).toContain('owed-');
   });
 });

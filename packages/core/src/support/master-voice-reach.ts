@@ -133,6 +133,49 @@ async function voicedGroupOf(room: RoomRow): Promise<VoicedGroup | null> {
   return { rooms, candidates: [...new Set(rooms.flatMap((r) => r.candidates))] };
 }
 
+/** The shape of a master post that gives the thread away instead of taking it. */
+export const HANDOFF =
+  /\b(?:not (?:mine|ours|my project|our project)|nothing to do here|not for (?:me|us)|hand(?:ing)?\s+(?:it\s+)?(?:off|over) to|belongs to (?:another|a different)|không phải (?:của|việc của) (?:em|mình|tôi|project này|dự án này)|không thuộc (?:về )?(?:em|mình|dự án này)|chuyển (?:cho|sang) (?:master|dự án|project))/iu; // i18n-allow: Vietnamese handoff phrasings
+
+/**
+ * The thread's project: the project of the master who posted last in it, on any of `rooms` (records of
+ * one chat room) before `before`. A post `for` another project names that project; one without names the
+ * record's own project. Null where no master has posted. One reading for the reach choice and the context door.
+ */
+export async function threadProjectOf(
+  rooms: readonly Pick<RoomRow, 'id' | 'projectId'>[],
+  thread: string,
+  before: Date = new Date(),
+): Promise<string | null> {
+  const posts = await db
+    .select({
+      roomId: supportActions.roomId,
+      forProject: sql<string | null>`${supportActions.input}->>'for'`,
+      text: sql<string | null>`${supportActions.input}->>'text'`,
+    })
+    .from(supportActions)
+    .where(
+      and(
+        inArray(
+          supportActions.roomId,
+          rooms.map((r) => r.id),
+        ),
+        eq(supportActions.thread, thread),
+        eq(supportActions.kind, 'routed'),
+        eq(supportActions.tool, 'master_post'),
+        sql`${supportActions.input}->>'report' IS NULL`,
+        lt(supportActions.createdAt, before),
+      ),
+    )
+    .orderBy(desc(supportActions.createdAt))
+    .limit(20);
+  // a post that hands the thread off ("not mine", "nothing to do here") makes no one its owner: the
+  // newest post that does not is the thread's (limit: a short closed list of phrasings, English and Vietnamese)
+  const post = posts.find((p) => !HANDOFF.test(p.text ?? ''));
+  if (!post) return null;
+  return post.forProject ?? rooms.find((r) => r.id === post.roomId)?.projectId ?? null;
+}
+
 /** The projects of a chat room's voiced records that a message of `thread` is owed to, whichever record asks. */
 async function chooseReach(
   group: VoicedGroup,
@@ -142,31 +185,11 @@ async function chooseReach(
   if (candidates.length <= 1) return { projects: [...candidates], basis: 'only' };
   const home = (group.rooms[0] as VoicedGroup['rooms'][number]).room.projectId;
   const roomIds = group.rooms.map((r) => r.room.id);
-  // the thread's project: the project of the master who posted last in it, on any record of the room
-  // (a post `for` another project names that project; one without names the record's home)
-  const [post] = await db
-    .select({
-      roomId: supportActions.roomId,
-      forProject: sql<string | null>`${supportActions.input}->>'for'`,
-    })
-    .from(supportActions)
-    .where(
-      and(
-        inArray(supportActions.roomId, roomIds),
-        eq(supportActions.thread, message.thread),
-        eq(supportActions.kind, 'routed'),
-        eq(supportActions.tool, 'master_post'),
-        sql`${supportActions.input}->>'report' IS NULL`,
-        lt(supportActions.createdAt, message.before),
-      ),
-    )
-    .orderBy(desc(supportActions.createdAt))
-    .limit(1);
-  const poster = post
-    ? (post.forProject ??
-      group.rooms.find((r) => r.room.id === post.roomId)?.room.projectId ??
-      home)
-    : null;
+  const poster = await threadProjectOf(
+    group.rooms.map((r) => r.room),
+    message.thread,
+    message.before,
+  );
   if (poster && candidates.includes(poster)) return { projects: [poster], basis: 'thread' };
 
   const siblings = (await orgSiblingProjects(home)).filter((p) => candidates.includes(p.id));
