@@ -22,6 +22,7 @@ import {
 import type { RocketChatBindingConfig } from '../integrations/rocketchat/index.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { logger } from '../lib/logger.js';
+import { carryRoomBacklogToMasters } from './master-voice-backlog.js';
 import { repointRoomCases } from './case-repoint.js';
 import { masterVoiceOf } from './master-voice.js';
 import {
@@ -228,6 +229,8 @@ export async function ensureSupportRoom(binding: SupportBinding): Promise<RoomRo
     await letGoOfEndedSession(room, room.sessionId);
     // and its agent's open cases, carried to the master (BC-14)
     await repointRoomCases(room);
+    // and its members' messages the old bot never answered, owed to the master as a new one is
+    await carryRoomBacklogToMasters(room);
     return { ...room, sessionId: null };
   }
   if (room.sessionId) return room;

@@ -20,6 +20,7 @@ import {
 } from '../integrations/rocketchat/index.js';
 import { provideAccountGrants } from '../lib/authz.js';
 import { logger } from '../lib/logger.js';
+import { carryVoicedRoomBacklogs } from './master-voice-backlog.js';
 import { onBoxListening } from '../lib/ws-listening.js';
 import { consume } from '../outbox/index.js';
 import { agentProjectsGate } from './agent-projects.js';
@@ -126,6 +127,8 @@ async function repointVoicedRoomCasesOnce(): Promise<void> {
   if (repointedAtBoot) return;
   repointedAtBoot = true;
   await repointVoicedRoomCases();
+  // and a member message its old bot never answered becomes owed to the master as a new one is (BC-14)
+  await carryVoicedRoomBacklogs();
 }
 
 export {
