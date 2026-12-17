@@ -4,6 +4,7 @@
 import { SERVER_DEPLOY_VERSION_PATTERN, secretRuleOfValue } from '@forge/contracts/servers';
 import type { Refusal } from '../lib/refusal.js';
 import { credentialIn } from './credential-rules.js';
+import { isSecretParamName } from './secret-names.js';
 
 export type ServerOwner = { name: string; projectId: string; projectSlug: string };
 
@@ -211,10 +212,10 @@ export function unsupportedActionRefusal(
 }
 
 /** The first key, at any depth, of `value` that is named like a secret; null when there is none (BC-8). */
-export function secretKeyIn(value: unknown, pattern: RegExp, path = ''): string | null {
+export function secretKeyIn(value: unknown, path = ''): string | null {
   if (Array.isArray(value)) {
     for (const [i, item] of value.entries()) {
-      const hit = secretKeyIn(item, pattern, `${path}/${i}`);
+      const hit = secretKeyIn(item, `${path}/${i}`);
       if (hit) return hit;
     }
     return null;
@@ -224,8 +225,8 @@ export function secretKeyIn(value: unknown, pattern: RegExp, path = ''): string 
     // the Docker secrets convention: `*_FILE` / `*_PATH` holding a path names where a secret is, not the secret
     const byPath =
       /_(?:file|path)$/i.test(key) && typeof inner === 'string' && /^\.?\//.test(inner);
-    if (pattern.test(key) && !byPath) return `${path}/${key}`;
-    const hit = secretKeyIn(inner, pattern, `${path}/${key}`);
+    if (isSecretParamName(key) && !byPath) return `${path}/${key}`;
+    const hit = secretKeyIn(inner, `${path}/${key}`);
     if (hit) return hit;
   }
   return null;
@@ -258,11 +259,25 @@ function secretValueOwnIn(value: unknown, path: string): { where: string; rule: 
   return null;
 }
 
+const withArticle = (rule: string) => `${/^[aeiou]/i.test(rule) ? 'an' : 'a'} ${rule}`;
+
+/** The refusal for a credential in a command's `label` object, by name or by value; null when there is none (BC-8). */
+export function secretFault(
+  params: Record<string, unknown>,
+  label: string,
+  screenValues: boolean,
+): Refusal | null {
+  const keyed = secretKeyIn(params, `/${label}`);
+  if (keyed) return secretParamRefusal(keyed);
+  const valued = screenValues ? secretValueIn(params, `/${label}`) : null;
+  return valued ? secretValueRefusal(valued.where, valued.rule) : null;
+}
+
 export function secretValueRefusal(where: string, rule: string): Refusal {
   return {
     code: 'SERVER_COMMAND_PARAM_SECRET',
     path: where,
-    detail: `${where} holds a ${rule}; a command carries names and plain values to change, never a credential. Keep the secret on the machine and order the variable by its reference, such as a secret name the machine already holds`,
+    detail: `${where} holds ${withArticle(rule)}; a command carries names and plain values to change, never a credential. Keep the secret on the machine and order the variable by its reference, such as a secret name the machine already holds`,
   };
 }
 

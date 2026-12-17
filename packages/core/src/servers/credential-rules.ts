@@ -1,6 +1,6 @@
-// BC-8 over a whole order, table-driven. Three tables decide, and a new shape is a new row, never a
-// new regex: CLIENTS (which command takes a password on which flag), SECRET_NAME_SEGMENTS (which
-// variable names hold one, read through the shared scrubber's own assignment pattern) and the two
+// BC-8 over a whole order, table-driven. Three tables decide (CLIENTS in credential-clients.ts), and a new shape is a new row, never a
+// new regex: CLIENTS (which command takes a password on which flag), secret-names.ts (which
+// variable names hold one, read by the words of the name) and the two
 // positional shapes (`user:password@host`, `user/password@db`).
 //
 // A command word counts only AT a command position: first word of a segment, after sudo/env/exec/
@@ -8,163 +8,15 @@
 // path argument (`cp -pr /var/lib/mysql /backup`) is no client.
 //
 // Honest limit: no rule set proves an arbitrary free-form command holds no secret. Not covered:
-// a client missing from CLIENTS; a password read from a here-doc or a pipe; one built by shell
-// expansion or `$(...)`; a secret in a URL query of a client's own flag; a literal under a name no
-// table lists (`DB_SALT`); and a password in a free-text note.
-import { ENV_SECRET_ASSIGNMENT_PATTERN } from '@forge/observability';
-
-type Takes = 'glued' | 'next' | 'either' | 'user:pw' | 'user,pw' | 'user%pw';
-interface ClientFlag {
-  short?: string;
-  long?: string;
-  takes: Takes;
-  /** the value must look like this to be a password (`pass:<x>` for openssl) */
-  value?: RegExp;
-}
-interface Client {
-  words: readonly string[];
-  /** variable-name words that say the value is this client's arguments (`MYSQL_OPTS`) */
-  names: readonly string[];
-  /** a subcommand that must follow the word (`docker login`) */
-  needs?: string;
-  rule: string;
-  flags: readonly ClientFlag[];
-  /** a bare `user/password@db` argument (the Oracle clients) */
-  positional?: boolean;
-}
-
-export const CLIENTS: readonly Client[] = [
-  {
-    words: [
-      'mysql',
-      'mysqldump',
-      'mysqladmin',
-      'mysqlshow',
-      'mysqlimport',
-      'mysqlcheck',
-      'mysqlpump',
-      'mariadb',
-      'mariadb-dump',
-      'mariadb-admin',
-    ],
-    names: ['mysql', 'mariadb'],
-    rule: 'glued password flag',
-    flags: [{ short: '-p', takes: 'glued' }],
-  },
-  {
-    words: ['redis-cli'],
-    names: ['redis'],
-    rule: 'password flag of redis-cli',
-    flags: [{ short: '-a', long: '--pass', takes: 'next' }],
-  },
-  {
-    words: [
-      'mongosh',
-      'mongo',
-      'mongodump',
-      'mongorestore',
-      'mongoexport',
-      'mongoimport',
-      'mongostat',
-    ],
-    names: ['mongo', 'mongosh'],
-    rule: 'password flag of mongo',
-    flags: [{ short: '-p', takes: 'either' }],
-  },
-  {
-    words: ['docker', 'podman', 'nerdctl'],
-    names: [],
-    needs: 'login',
-    rule: 'password flag of docker login',
-    flags: [{ short: '-p', takes: 'either' }],
-  },
-  {
-    words: ['sshpass'],
-    names: ['sshpass'],
-    rule: 'password flag of sshpass',
-    flags: [{ short: '-p', takes: 'either' }],
-  },
-  {
-    words: ['curl'],
-    names: ['curl'],
-    rule: 'user:password argument of curl',
-    flags: [
-      { short: '-u', long: '--user', takes: 'user:pw' },
-      { long: '--proxy-user', short: '-U', takes: 'user:pw' },
-    ],
-  },
-  {
-    words: ['wget'],
-    names: ['wget'],
-    rule: 'password flag of wget',
-    flags: [
-      { long: '--http-password', takes: 'next' },
-      { long: '--ftp-password', takes: 'next' },
-      { long: '--proxy-password', takes: 'next' },
-    ],
-  },
-  {
-    words: ['lftp'],
-    names: ['lftp'],
-    rule: 'user,password argument of lftp',
-    flags: [{ short: '-u', takes: 'user,pw' }],
-  },
-  {
-    words: ['smbclient'],
-    names: ['smbclient'],
-    rule: 'user%password argument of smbclient',
-    flags: [{ short: '-U', long: '--user', takes: 'user%pw' }],
-  },
-  {
-    words: ['ldapsearch', 'ldapmodify', 'ldapadd', 'ldapdelete', 'ldapwhoami'],
-    names: ['ldap'],
-    rule: 'password flag of ldap client',
-    flags: [{ short: '-w', long: '--password', takes: 'next' }],
-  },
-  {
-    words: ['openssl'],
-    names: ['openssl'],
-    rule: 'password flag of openssl',
-    flags: [
-      { long: '-passin', takes: 'next', value: /^pass:(?!\$)\S/ },
-      { long: '-passout', takes: 'next', value: /^pass:(?!\$)\S/ },
-      { long: '-pass', takes: 'next', value: /^pass:(?!\$)\S/ },
-    ],
-  },
-  {
-    words: ['sqlplus', 'sqlcl', 'sql', 'rman', 'sqlldr', 'expdp', 'impdp'],
-    names: ['sqlplus', 'oracle'],
-    rule: 'user/password@db argument',
-    flags: [],
-    positional: true,
-  },
-  // psql, pg_dump, pg_restore, ssh, scp, tar, cp, mkdir take no password on a flag: `-p` is a port
-  // or a mode there, and a password reaches them by PGPASSWORD (a name rule) or a prompt.
-];
-
-/** A name that holds a credential: its last word is in this set (the scrubber's list, plus PWD). */
-const SECRET_NAME_SEGMENTS: ReadonlySet<string> = new Set([
-  'PASSWORD',
-  'PASSWD',
-  'PASS',
-  'PWD',
-  'SECRET',
-  'TOKEN',
-  'PEPPER',
-  'CREDENTIALS',
-  'CREDENTIAL',
-]);
-
-const REFERENCE_VALUE = /^["']?\$/;
+// a client missing from CLIENTS or STDIN_READERS; a password built by shell expansion or `$(...)`;
+// a secret in a URL query of a client's own flag; a literal under a name no table lists
+// (`DB_SALT`); and a password in prose that states it without a digit or symbol.
+import { base, CLIENTS, type Client, REFERENCE_VALUE, secretHeader } from './credential-clients.js';
+import { isSecretParamName } from './secret-names.js';
 
 /** Whether `name` is a variable that holds a secret and is not the `*_FILE`/`*_PATH` form that holds where one is. */
 export function isSecretName(name: string): boolean {
-  if (/_(?:FILE|PATH)$/i.test(name)) return false;
-  const upper = name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase();
-  const m = ENV_SECRET_ASSIGNMENT_PATTERN.exec(`${upper}=x`);
-  // the name ENDS in the secret word (`DB_PASS`); `PASS_REF` names a reference and `PASSENGER` is another word
-  const last = upper.split('_').pop() ?? '';
-  return (m !== null || last === 'PWD') && SECRET_NAME_SEGMENTS.has(last);
+  return !/_(?:FILE|PATH)$/i.test(name) && isSecretParamName(name, true);
 }
 
 /** A secret-named variable set to a literal (a `$REF` is a reference). */
@@ -180,13 +32,21 @@ function unquote(t: string): string {
 }
 
 /** The command segments of a line, each a list of words with quotes removed. */
-function segmentsOf(line: string): { words: string[]; raw: string[] }[] {
-  const out: { words: string[]; raw: string[] }[] = [];
-  let cur = { words: [] as string[], raw: [] as string[] };
+interface Segment {
+  words: string[];
+  raw: string[];
+  /** the operator that ended the segment before this one (`|`, `&&`, `;`) */
+  after: string | null;
+}
+function segmentsOf(line: string): Segment[] {
+  const out: Segment[] = [];
+  let after: string | null = null;
+  let cur: Segment = { words: [], raw: [], after };
   for (const raw of line.match(TOKEN_RE) ?? []) {
     if (OPERATOR_RE.test(raw)) {
       if (cur.words.length) out.push(cur);
-      cur = { words: [], raw: [] };
+      after = raw;
+      cur = { words: [], raw: [], after };
     } else {
       cur.words.push(unquote(raw));
       cur.raw.push(raw);
@@ -241,7 +101,6 @@ const DOCKER_VALUE_OPTS = new Set([
   '--add-host',
 ]);
 
-const base = (w: string) => w.slice(w.lastIndexOf('/') + 1);
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 
 /** Indexes of `words` where a command begins. */
@@ -302,7 +161,8 @@ const literal = (v: string | undefined): v is string =>
   v !== undefined && v !== '' && !REFERENCE_VALUE.test(v);
 
 /** The first token among `args` that is a password for `client`, or null. */
-function passwordIn(client: Client, args: readonly string[]): boolean {
+function passwordIn(client: Client, word: string, args: readonly string[]): boolean {
+  if (client.custom?.(word, args)) return true;
   for (let i = 0; i < args.length; i++) {
     const a = args[i] as string;
     if (client.positional && /^[^\s/@$-][^\s/@]*\/[^\s@$]+(?:@\S*)?$/.test(a) && !a.startsWith('.'))
@@ -323,6 +183,7 @@ function passwordIn(client: Client, args: readonly string[]): boolean {
       }
       if (value === undefined || !literal(value)) continue;
       if (f.value && !f.value.test(value)) continue;
+      if (f.takes === 'header' && !secretHeader(value)) continue;
       if (f.takes === 'user:pw' && !/^[^:]*:(?!["']?\$)\S+$/.test(value)) continue;
       if (f.takes === 'user,pw' && !/^[^,]+,(?!\$)\S+$/.test(value)) continue;
       if (f.takes === 'user%pw' && !/^[^%]+%(?!\$)\S+$/.test(value)) continue;
@@ -330,6 +191,62 @@ function passwordIn(client: Client, args: readonly string[]): boolean {
     }
   }
   return false;
+}
+
+const HEREDOC = /<<-?\s*['"]?[A-Za-z_]/;
+
+/** A client's own password flag given with no value: it prompts, and the order then feeds the prompt. */
+function promptsFor(client: Client, args: readonly string[]): boolean {
+  return client.flags.some(
+    (f) =>
+      f.takes !== 'header' &&
+      f.takes !== 'user:pw' &&
+      args.some(
+        (a) => (f.short !== undefined && a === f.short) || (f.long !== undefined && a === f.long),
+      ),
+  );
+}
+
+/** Commands that read a password on standard input, and the flag that makes them do it. */
+const STDIN_READERS: readonly { words: readonly string[]; needs?: string; flag?: RegExp }[] = [
+  { words: ['docker', 'podman', 'nerdctl'], needs: 'login', flag: /^--password-stdin$/ },
+  { words: ['passwd'], flag: /^--stdin$/ },
+  { words: ['htpasswd'], flag: /^-[A-Za-z]*i/ },
+  { words: ['chpasswd'] },
+  { words: ['kinit'] },
+];
+
+/** `sudo -S` / `sudo --stdin`, or a STDIN_READERS command with its flag, whose command word is at `start`. */
+function readsPasswordFromStdin(words: readonly string[], start: number): boolean {
+  const first = words.findIndex((w) => !ASSIGNMENT.test(w));
+  if (first >= 0 && base(words[first] as string) === 'sudo') {
+    for (const w of words.slice(first + 1, start)) {
+      if (w === '--stdin' || /^-[A-Za-z]*S/.test(w)) return true;
+    }
+  }
+  const head = base(words[start] as string);
+  const args = words.slice(start + 1);
+  return STDIN_READERS.some(
+    (r) =>
+      r.words.includes(head) &&
+      (!r.needs || args.slice(0, 4).includes(r.needs)) &&
+      (!r.flag || args.some((a) => (r.flag as RegExp).test(a))),
+  );
+}
+
+/** Whether a literal is fed to segment `at`: piped from `echo`/`printf`, a here-string, or a here-doc. */
+function literalFed(segs: readonly Segment[], at: number, heredoc: boolean): boolean {
+  const seg = segs[at] as Segment;
+  if (heredoc) return true;
+  const here = seg.words.indexOf('<<<');
+  if (here >= 0 && literal(seg.words[here + 1])) return true;
+  const prev = segs[at - 1];
+  if (seg.after !== '|' || !prev) return false;
+  const [s] = commandStarts(prev.words);
+  if (s === undefined || !['echo', 'printf'].includes(base(prev.words[s] as string))) return false;
+  return prev.words
+    .slice(s + 1)
+    .some((w) => !w.startsWith('-') && !w.startsWith('%') && literal(w));
 }
 
 /** `user:password@host` without a scheme; an image pinned by digest (`app:v1@sha256:…`) is not one. */
@@ -388,7 +305,10 @@ export function credentialIn(value: unknown, path = ''): CredentialHit | null {
   ];
   const present = new Map<Client, true>();
   const visit = (text: string, where: string, depth: number): CredentialHit | null => {
-    for (const seg of segmentsOf(text)) {
+    const segs = segmentsOf(text);
+    const heredoc = HEREDOC.test(text);
+    for (const [at, seg] of segs.entries()) {
+      const fed = literalFed(segs, at, heredoc);
       for (const w of seg.words) {
         const m = ASSIGNMENT.exec(w);
         if (m && isLiteralSecretAssignment(w.slice(0, m[0].length - 1), w.slice(m[0].length)))
@@ -399,7 +319,11 @@ export function credentialIn(value: unknown, path = ''): CredentialHit | null {
         const client = clientOf(seg.words[s] as string, args);
         if (client) {
           present.set(client, true);
-          if (passwordIn(client, args)) return { where, rule: client.rule };
+          if (passwordIn(client, seg.words[s] as string, args)) return { where, rule: client.rule };
+          if (fed && promptsFor(client, args)) return { where, rule: 'password fed to a prompt' };
+        }
+        if (fed && readsPasswordFromStdin(seg.words, s)) {
+          return { where, rule: 'password piped to standard input' };
         }
       }
       if (depth < 3)
@@ -425,10 +349,10 @@ export function credentialIn(value: unknown, path = ''): CredentialHit | null {
     const words = segmentsOf(l.text).flatMap((s) => s.words);
     const flagLeading = /^\s*-/.test(l.text);
     const hinted = l.key ? hintedClient(l.key) : null;
-    if (hinted && passwordIn(hinted, words)) return { where: l.where, rule: hinted.rule };
+    if (hinted && passwordIn(hinted, '', words)) return { where: l.where, rule: hinted.rule };
     if (!flagLeading) continue;
     for (const c of present.keys())
-      if (passwordIn(c, words)) return { where: l.where, rule: c.rule };
+      if (passwordIn(c, c.words[0] ?? '', words)) return { where: l.where, rule: c.rule };
   }
   return null;
 }

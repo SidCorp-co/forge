@@ -5,7 +5,13 @@
 // next shape adds a table row and a line here, never a regex.
 import { SERVER_APPROVAL_ACTIONS, serverActionsOf } from '@forge/contracts/servers';
 import { describe, expect, it } from 'vitest';
-import { deployVersionRefusal, otherProjectRefusal, undeclaredRefusal } from './rules.js';
+import {
+  deployVersionRefusal,
+  otherProjectRefusal,
+  secretFault,
+  undeclaredRefusal,
+} from './rules.js';
+import plants from './secret-plants.fixture.json' with { type: 'json' };
 
 describe('a command addresses only its own project’s declared machines', () => {
   it('refuses a project that declared none, naming the rule (BC-2)', () => {
@@ -232,14 +238,13 @@ describe('a parameter value that is a credential is refused whatever its name (B
 
   it('allows a *_FILE or *_PATH variable holding a path, and still refuses a secret-named literal', async () => {
     const { secretKeyIn } = await import('./rules.js');
-    const { SERVER_PARAM_SECRET_PATTERN: P } = await import('@forge/contracts/servers');
     for (const env of [
       { PASSWORD_FILE: '/run/secrets/pw' },
       { DB_PASSWORD_FILE: './secrets/pw' },
       { API_SECRET_FILE: '/run/secrets/s' },
       { TOKEN_PATH: '/run/secrets/t' },
     ]) {
-      expect(secretKeyIn({ env }, P, '/params'), JSON.stringify(env)).toBeNull();
+      expect(secretKeyIn({ env }, '/params'), JSON.stringify(env)).toBeNull();
     }
     for (const env of [
       { PASSWORD_FILE: 'hunter2' },
@@ -248,7 +253,126 @@ describe('a parameter value that is a credential is refused whatever its name (B
       { DB_PASSWORD: 'hunter2' },
       { SECRET_FILE: 4 },
     ]) {
-      expect(secretKeyIn({ env }, P, '/params'), JSON.stringify(env)).not.toBeNull();
+      expect(secretKeyIn({ env }, '/params'), JSON.stringify(env)).not.toBeNull();
+    }
+  });
+});
+
+// Every shape a judge planted against BC-8 (runs 6a26a561 and bf81a264, fake values only), replayed
+// through the one function the order door calls. A `must-refuse` that is accepted is a leak; a
+// `must-pass` that is refused is an affordance defect.
+describe('the credential screen holds every shape a judge planted (BC-8)', () => {
+  // mysql reads `-p <word>` and `--password <word>` as the database after a prompt: not a password
+  const NOT_A_PASSWORD = new Set(['A01', 'A31', 'N24', 'R93']);
+  const refusalOf = (params: Record<string, unknown>) => secretFault(params, 'params', true);
+
+  it('refuses each must-refuse plant by name and lets each must-pass through', () => {
+    expect(plants.length).toBeGreaterThanOrEqual(140);
+    for (const p of plants) {
+      if (NOT_A_PASSWORD.has(p.label.split(' ')[0] as string)) continue;
+      const refusal = refusalOf(p.params);
+      if (p.kind === 'must-refuse') {
+        expect(refusal?.code, p.label).toBe('SERVER_COMMAND_PARAM_SECRET');
+        expect(refusal?.detail, p.label).toContain('credential');
+      } else {
+        expect(refusal, p.label).toBeNull();
+      }
+    }
+  });
+
+  it('names the rule in plain grammar: an inline password flag, never a inline', () => {
+    const refusal = refusalOf({ command: ['psql', '--password=Secret123', '-h', 'db'] });
+    expect(refusal?.detail).toContain('holds an inline password flag');
+    expect(refusal?.detail).not.toMatch(/\ba inline/);
+  });
+
+  it('reads a command word whatever its case (a refused mysql stays refused as MySQL)', () => {
+    for (const command of [
+      ['MySQL', '-uroot', '-pSecret123'],
+      ['/usr/bin/MYSQL', '-uroot', '-pSecret123'],
+    ]) {
+      expect(refusalOf({ command })?.detail, command.join(' ')).toContain('glued password flag');
+    }
+    expect(refusalOf({ command: ['MySQL', '-u', 'root', '-p', 'hub'] })).toBeNull();
+  });
+
+  it('refuses a password piped or fed to a prompt, and passes the same command fed from a file', () => {
+    const sh = (line: string) => ({ command: ['sh', '-c', line] });
+    expect(
+      refusalOf(sh('echo Secret123 | docker login -u ci --password-stdin r.io'))?.detail,
+    ).toContain('password piped to standard input');
+    expect(refusalOf(sh("echo 'Secret123' | sudo -S systemctl restart app"))?.detail).toContain(
+      'password piped to standard input',
+    );
+    expect(refusalOf(sh('docker login --password-stdin r.io <<< Secret123'))?.detail).toContain(
+      'password piped to standard input',
+    );
+    expect(refusalOf(sh('mysql -uroot -p hub <<EOF\nSecret123\nEOF'))?.detail).toContain(
+      'password fed to a prompt',
+    );
+    expect(
+      refusalOf(sh('cat /run/secrets/reg | docker login -u ci --password-stdin r.io')),
+    ).toBeNull();
+    expect(refusalOf(sh('echo ready | sudo -n systemctl restart app'))).toBeNull();
+    expect(refusalOf(sh('echo "$REG_PW" | docker login -u ci --password-stdin r.io'))).toBeNull();
+    expect(refusalOf(sh('kubectl apply -f - <<EOF\nkind: ConfigMap\nEOF'))).toBeNull();
+  });
+
+  it('refuses htpasswd -b, a credential header, a stripe key under a plain name, a signing key and a note', () => {
+    const cases: [Record<string, unknown>, string][] = [
+      [
+        { command: ['htpasswd', '-b', '/etc/nginx/.htpasswd', 'admin', 'Secret123'] },
+        'password argument of htpasswd',
+      ],
+      [{ command: ['htpasswd', '-nb', 'admin', 'Secret123'] }, 'password argument of htpasswd'],
+      [
+        { command: ['curl', '-H', 'X-Api-Key: abcdefghijklmnop', 'https://a.example'] },
+        'credential argument of curl',
+      ],
+      [
+        { command: ['curl', '--header', 'Cookie: sid=abc123', 'https://a.example'] },
+        'credential argument of curl',
+      ],
+      [{ env: { STRIPE: 'sk_live_AbCdEf0123456789GhIjKl' } }, 'token prefix'],
+      [{ env: { JWT_SIGNING_KEY: 'Secret123abcdef' } }, 'named like a secret'],
+      [{ note: 'db password is Secret123' }, 'secret stated in prose'],
+      [{ command: ['mysqladmin', '-uroot', 'password', 'NewSecret123'] }, 'glued password flag'],
+    ];
+    for (const [params, rule] of cases) {
+      expect(refusalOf(params)?.detail, JSON.stringify(params)).toContain(rule);
+    }
+    for (const params of [
+      { command: ['htpasswd', '-c', '/etc/nginx/.htpasswd', 'admin'] },
+      { command: ['curl', '-H', 'X-Api-Key: $API_KEY', 'https://a.example'] },
+      { command: ['curl', '-H', 'Authorization: Bearer $TOKEN', 'https://a.example'] },
+      { command: ['curl', '-H', 'Accept: application/json', 'https://a.example'] },
+      { env: { CACHE_KEY: 'user:42' } },
+      { note: 'the password is required before restart' },
+      { note: 'restart after the token rotation' },
+    ]) {
+      expect(refusalOf(params), JSON.stringify(params)).toBeNull();
+    }
+  });
+
+  it('reads a name by its words, so a setting ABOUT a secret is not one', () => {
+    for (const env of [
+      { PASSWORD_MIN_LENGTH: '12' },
+      { TOKEN_TTL_SECONDS: '3600' },
+      { DB_SECRET_NAME: 'hub-db-credentials' },
+      { AUTHORS: 'a,b' },
+      { PASS_THROUGH: 'true' },
+    ]) {
+      expect(refusalOf({ env }), JSON.stringify(env)).toBeNull();
+    }
+    for (const env of [
+      { DB_PASSWORD: 'x' },
+      { API_KEY: 'x' },
+      { JWT_SIGNING_KEY: 'x' },
+      { clientSecret: 'x' },
+      { SMTP_PASSWD: 'x' },
+      { AUTH: 'x' },
+    ]) {
+      expect(refusalOf({ env })?.code, JSON.stringify(env)).toBe('SERVER_COMMAND_PARAM_SECRET');
     }
   });
 });

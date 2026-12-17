@@ -407,10 +407,6 @@ export const SERVER_COMMAND_LIMITS = {
 export const SERVER_DEPLOY_VERSION_PATTERN =
 	/^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 
-/** A parameter named like a secret is refused: a command carries names and values to change, never a credential (BC-8). */
-export const SERVER_PARAM_SECRET_PATTERN =
-	/secret|passw|token|credential|private[_-]?key|api[_-]?key|auth/i;
-
 /**
  * A parameter VALUE that is itself a credential is refused whatever its name is called (BC-8): a
  * connection string carrying `user:password@`, a PEM private key, a known token prefix, or a long
@@ -458,7 +454,15 @@ export const SERVER_PARAM_SECRET_VALUE_RULES = [
 	{
 		rule: "token prefix",
 		test: (v: string) =>
-			/\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|sk-[A-Za-z0-9_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|Bearer\s+[A-Za-z0-9._~+/-]{16,})/.test(
+			/\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|sk-[A-Za-z0-9_-]{20,}|(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{10,}|AIza[0-9A-Za-z_-]{35}|npm_[A-Za-z0-9]{36}|shpat_[0-9a-f]{20,}|dop_v1_[0-9a-f]{20,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}|Bearer\s+[A-Za-z0-9._~+/-]{16,})/.test(
+				v,
+			),
+	},
+	{
+		rule: "secret stated in prose",
+		// a note such as `db password is Secret123` or `token: abc123`: the word, then a value with a digit or a symbol (a bare word such as `required` is prose); `password=$REF` and `password is required` pass
+		test: (v: string) =>
+			/\b(?:password|passwd|passphrase|pwd|pw|secret|token|api[ _-]?key)\s*(?:is|are|was|=|:)\s*["']?(?![$\s])(?=[^\s"']*[0-9!@#%^&*+=])[^\s"']{4,}/i.test(
 				v,
 			),
 	},

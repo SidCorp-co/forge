@@ -6,7 +6,6 @@
 import {
   SERVER_APPROVAL_ACTIONS,
   SERVER_COMMAND_LIMITS,
-  SERVER_PARAM_SECRET_PATTERN,
   type ServerCommandClaimResponse,
   type ServerCommandReport,
   type ServerCommandRequest,
@@ -33,10 +32,7 @@ import {
   notRunningRefusal,
   notWaitingRefusal,
   routeOf,
-  secretKeyIn,
-  secretParamRefusal,
-  secretValueIn,
-  secretValueRefusal,
+  secretFault,
   selfApprovalRefusal,
   signatureMismatchRefusal,
   UNCLAIMED_COMMAND_RESULT,
@@ -186,10 +182,8 @@ function paramsFault(
   label: string,
   screenValues = false,
 ): Refusal | null {
-  const hit = secretKeyIn(params, SERVER_PARAM_SECRET_PATTERN, `/${label}`);
-  if (hit) return secretParamRefusal(hit);
-  const valued = screenValues ? secretValueIn(params, `/${label}`) : null;
-  if (valued) return secretValueRefusal(valued.where, valued.rule);
+  const secret = secretFault(params, label, screenValues);
+  if (secret) return secret;
   if (JSON.stringify(params).length > SERVER_COMMAND_LIMITS.paramsBytes) {
     return {
       code: 'SERVER_COMMAND_PARAM_SECRET',
