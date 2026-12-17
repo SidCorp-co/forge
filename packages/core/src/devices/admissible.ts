@@ -33,9 +33,6 @@ import { devicesPorts } from './ports.js';
 
 const DEFAULT_ADMISSIBLE_LIMIT = 20;
 
-/** How many held-off issues are read back to be named: a master holds few. */
-const HELD_OFF_LIMIT = 50;
-
 /**
  * How many projects' admissible reads run at once, of the pool's ten connections: enough that a
  * workspace's projects are not read one round trip after another, few enough to leave the rest of
@@ -211,7 +208,7 @@ const enforced = (a: Admission, gate: GateId, filter: SQL): SQL =>
 export async function readAdmissibleIssues(args: {
   deviceId: string;
   projectId?: string | undefined;
-  /** Decisions that hold issues off the line: applied before the limit, and the held-off rows returned apart. */
+  /** Decisions that hold issues off the line: applied before the limit, and every held-off row returned apart, uncapped: the hold set is what names an issue held, so it is never cut (ISS-1890). */
   holdOff?: HoldOff | undefined;
 }): Promise<{ items: AdmissibleIssue[]; heldOff: AdmissibleIssue[]; refused: AdmissionRefusal[] }> {
   const { admissions, refused } = await readAdmissions(args);
@@ -286,7 +283,6 @@ async function admissibleRows(
       ? sql`AND ${heldOffSql(holdOff)}`
       : sql`AND NOT ${heldOffSql(holdOff)}`
     : sql``;
-  const limit = side === 'held' ? HELD_OFF_LIMIT : a.limit;
   const takeableList = sql.join(
     a.statuses.map((s) => sql`${s}`),
     sql`, `,
@@ -326,6 +322,6 @@ async function admissibleRows(
     ${holdFilter}
     -- priority first, then oldest (issues/dispatch-order.ts), the order a master takes it top-down
     ORDER BY ${dispatchOrderSql('i')}
-    LIMIT ${limit}
+    ${side === 'held' ? sql`` : sql`LIMIT ${a.limit}`}
   `)) as unknown as Array<Record<string, unknown>>;
 }

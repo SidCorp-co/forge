@@ -289,6 +289,16 @@ describe('the owed read names why an open issue is on no line (ISS-1888)', () =>
     ).toEqual(['ISS-24', 'ISS-25']);
   });
 
+  it('ISS-1890: 60 decision-held issues and 3 unheld: none of the held reads ISSUE_NOT_LISTED, the rest are counted', async () => {
+    const w = await crowded(63, 60);
+    const read = await readMasterOwedNow(w.projectId);
+    // planted red: with the held read capped at 50, ISS-51..60 read ISSUE_NOT_LISTED ("no gate withholds it")
+    expect(read.work.admissible).toBe(3);
+    expect(read.withheld.filter((x) => x.code === 'ISSUE_NOT_LISTED')).toEqual([]);
+    expect(read.withheld.filter((x) => x.code === 'ISSUE_HELD_BY_DECISION')).toHaveLength(50);
+    expect(read.heldMore).toBe(10);
+  }, 120_000);
+
   it('a project whose runner row is on another box reads no issue there: PROJECT_NOT_BOUND_TO_DEVICE, not silence', async () => {
     const w = await world();
     const other = await createTestDevice(ownerId);

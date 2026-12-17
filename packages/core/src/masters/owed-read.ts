@@ -18,6 +18,9 @@ import { liveMaster } from './live-master.js';
 import { readMasterWork } from './owed.js';
 import { holdEnds } from './owed-held.js';
 
+/** How many decision-held issues the read lists by name; the rest are counted in `heldMore`. */
+const HELD_LISTED = 50;
+
 export const MASTER_OWED_NO_BOX = 'MASTER_OWED_NO_BOX' as const;
 const refuseOwedRead = refuser<DeviceRefusalCode>(MASTER_OWED_NO_BOX);
 
@@ -59,7 +62,7 @@ export async function readMasterOwedNow(projectId: string): Promise<MasterOwedRe
     projectId,
     listed: passed.listed,
   });
-  const byDecision: MasterWithheldIssue[] = passed.heldByDecision.map((a) => {
+  const byDecision: MasterWithheldIssue[] = passed.heldByDecision.slice(0, HELD_LISTED).map((a) => {
     const hold = passed.holds.get(a.issueId);
     return {
       issueKey: a.issueKey ?? a.issueId,
@@ -79,6 +82,7 @@ export async function readMasterOwedNow(projectId: string): Promise<MasterOwedRe
     work,
     waits,
     withheld: [...byDecision, ...left.withheld],
+    heldMore: Math.max(0, passed.heldByDecision.length - HELD_LISTED),
     refused: left.refused,
   };
 }

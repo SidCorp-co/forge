@@ -91,13 +91,16 @@ export async function lineOf(projectId: string, items: Admissible[], standings: 
   return { heldOff, admissibleNow };
 }
 
+const HELD_NAMED = 20;
+
 /** The sentence a retire carries where decisions hold issues off an empty line: no master is ever idle with the cause unsaid (ISS-1888). */
 export function heldBecause(passed: ReturnType<typeof passedOf>): string {
-  const held = passed.heldByDecision.map((a) => {
+  const held = passed.heldByDecision.slice(0, HELD_NAMED).map((a) => {
     const hold = passed.holds.get(a.issueId);
     return `${a.issueKey ?? a.issueId}${hold ? ` ${holdEnds(hold)}` : ''}`;
   });
+  const more = passed.heldByDecision.length - held.length;
   return held.length === 0
     ? ''
-    : `Not idle for want of work: a decision of the master holds ${held.join('; ')} off the line, and each returns when its date passes or a later decision supersedes it.`;
+    : `Not idle for want of work: a decision of the master holds ${held.join('; ')}${more > 0 ? ` and ${more} more` : ''} off the line, and each returns when its date passes or a later decision supersedes it.`;
 }

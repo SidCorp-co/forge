@@ -514,6 +514,8 @@ export interface MasterOwedRead {
 	waits: { on: string; act: string }[];
 	/** Every open issue the line leaves out, each with the gate that withholds it: an empty `work.admissible` is never unexplained (ISS-1888). */
 	withheld: MasterWithheldIssue[];
+	/** Issues a decision of the master holds beyond the ones `withheld` lists: counted, each still held and never named unlisted (ISS-1890). */
+	heldMore: number;
 	/** What the project admits nothing for on this box, named; empty where it admits its takeable statuses. */
 	refused: MasterAdmissionRefusal[];
 }
