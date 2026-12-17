@@ -5,8 +5,8 @@
 import { isServerSecretReference } from '@forge/contracts/servers';
 import { keyCredentialRule } from './credential-rules.js';
 import { secretValueIn } from './rules.js';
-import { isSecretParamName } from './secret-names.js';
 import { screenText } from './screen-text.js';
+import { isSecretParamName } from './secret-names.js';
 
 /**
  * What a session records is host output and typed lines, verbatim, so it is masked, never refused:

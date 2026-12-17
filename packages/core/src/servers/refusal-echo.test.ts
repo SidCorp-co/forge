@@ -96,7 +96,7 @@ describe('a stored row is served masked (read time)', () => {
   });
 
   it('reads a secret-named key through the same normalisation the screens use (zero-width inside the name)', () => {
-    const out = maskedObject({ [`DB_PASS\u200bWORD`]: PLANT, ok: 'hello' });
+    const out = maskedObject({ 'DB_PASS\u200bWORD': PLANT, ok: 'hello' });
     expect(JSON.stringify(out)).not.toContain(PLANT);
     expect(JSON.stringify(out)).toContain('[Filtered: secret-named key]');
   });
