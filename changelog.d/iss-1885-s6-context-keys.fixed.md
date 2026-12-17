@@ -1,1 +1,1 @@
-**The context door reads a bare issue key as the room's projects do.** A key two projects of one chat room hold, or only another holds, no longer links as the reader's own issue, so a master skips another project's thread.
+**The context door reads a bare issue key as the room's projects do.** A key two projects of one chat room hold, or only another holds, no longer links as the reader's own, so a master skips another project's thread.
