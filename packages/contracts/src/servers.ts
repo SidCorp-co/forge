@@ -23,7 +23,7 @@ export type ServerK8sMode = (typeof SERVER_K8S_MODES)[number];
 export const SERVER_ENVIRONMENTS = ["dev", "stg", "prod"] as const;
 export type ServerEnvironment = (typeof SERVER_ENVIRONMENTS)[number];
 
-export const SERVER_LIMITS = { name: 60, role: 60 } as const;
+export const SERVER_LIMITS = { name: 60, role: 60, approvers: 20 } as const;
 
 /** The lower-case name a command addresses a machine by, unique inside its project. */
 export const SERVER_NAME_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
@@ -64,12 +64,13 @@ export type ServerAction =
 
 /**
  * The history rows a scoped access grant leaves (BC-27, BC-28): one when a credential is issued,
- * one when it is revoked, and one when a shell session under it ends (BC-15). They are not orderable commands: the command door refuses them.
+ * one when it is revoked, one when a shell session under it ends (BC-15), and one when a machine's approver set changes (BC-6). They are not orderable commands: the command door refuses them.
  */
 export const SERVER_ACCESS_ACTIONS = [
 	"grant_access",
 	"revoke_access",
 	"session",
+	"set_approvers",
 ] as const;
 export type ServerAccessAction = (typeof SERVER_ACCESS_ACTIONS)[number];
 
@@ -150,6 +151,8 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_UNKNOWN",
 	"SERVER_NAME_TAKEN",
 	"SERVER_HOLDER_NOT_MEMBER",
+	"SERVER_APPROVER_NOT_MEMBER",
+	"SERVER_APPROVER_NOT_IN_SET",
 	"SERVER_UPDATE_EMPTY",
 	"SERVER_K8S_MODE_REQUIRED",
 	"SERVER_MODE_NOT_K8S",
@@ -207,6 +210,8 @@ export const SERVER_REFUSAL_STATUSES = {
 	SERVER_UNKNOWN: 404,
 	SERVER_OF_OTHER_PROJECT: 403,
 	SERVER_NAME_TAKEN: 409,
+	SERVER_APPROVER_NOT_MEMBER: 409,
+	SERVER_APPROVER_NOT_IN_SET: 403,
 	SERVER_COMMAND_UNKNOWN: 404,
 	SERVER_COMMAND_NOT_WAITING: 409,
 	SERVER_COMMAND_NOT_READY: 409,
@@ -251,6 +256,8 @@ const nameField = z
 	.min(1)
 	.max(SERVER_LIMITS.name)
 	.regex(SERVER_NAME_PATTERN);
+/** The machine's approver set (BC-6): who of the servers.approve holders may decide its approvals; empty keeps the project-wide permission. */
+const approverIdsField = z.array(z.uuid()).max(SERVER_LIMITS.approvers);
 const roleField = z.string().trim().min(1).max(SERVER_LIMITS.role);
 
 /** `POST /api/projects/:id/servers`: declare a machine of this project. */
@@ -260,10 +267,11 @@ export const serverCreateRequestSchema = z.strictObject({
 	kind: z.enum(SERVER_KINDS),
 	environment: z.enum(SERVER_ENVIRONMENTS),
 	holderId: z.uuid().nullable().optional(),
+	approverIds: approverIdsField.optional(),
 	mode: z.enum(SERVER_K8S_MODES).optional(),
 });
 export type ServerCreateRequest = z.infer<typeof serverCreateRequestSchema>;
-export const SERVER_CREATE_SHAPE = `{ name: lower-case letters, digits and dashes (1 to ${SERVER_LIMITS.name}), role: what it runs, kind: ${SERVER_KINDS.join(" | ")}, environment: ${SERVER_ENVIRONMENTS.join(" | ")}, holderId?: a project member's user uuid, mode: ${SERVER_K8S_MODES.join(" | ")} for a k8s machine and for no other }`;
+export const SERVER_CREATE_SHAPE = `{ name: lower-case letters, digits and dashes (1 to ${SERVER_LIMITS.name}), role: what it runs, kind: ${SERVER_KINDS.join(" | ")}, environment: ${SERVER_ENVIRONMENTS.join(" | ")}, holderId?: a project member's user uuid, approverIds?: member uuids, the only deciders of its approvals (empty: any servers.approve holder), mode: ${SERVER_K8S_MODES.join(" | ")} for a k8s machine and for no other }`;
 
 /** `PATCH /api/projects/:id/servers/:server`: the fields it changes, at least one. */
 export const serverUpdateRequestSchema = z.strictObject({
@@ -271,11 +279,12 @@ export const serverUpdateRequestSchema = z.strictObject({
 	kind: z.enum(SERVER_KINDS).optional(),
 	environment: z.enum(SERVER_ENVIRONMENTS).optional(),
 	holderId: z.uuid().nullable().optional(),
+	approverIds: approverIdsField.optional(),
 	mode: z.enum(SERVER_K8S_MODES).nullable().optional(),
 });
 export type ServerUpdateRequest = z.infer<typeof serverUpdateRequestSchema>;
 export const SERVER_UPDATE_SHAPE =
-	"{ role?, kind?, environment?, holderId?: user uuid or null, mode?: in_cluster | direct_key (null when the kind stops being k8s) } with at least one field";
+	"{ role?, kind?, environment?, holderId?: user uuid or null, approverIds?: member uuids or [] (admin only), mode?: in_cluster | direct_key (null when the kind stops being k8s) } with at least one field";
 
 /** `POST /api/projects/:id/servers/resolve`: whether a command may address this machine. */
 export const serverResolveRequestSchema = z.strictObject({
@@ -323,6 +332,8 @@ export type ServerView = {
 	mode: ServerK8sMode | null;
 	environment: ServerEnvironment;
 	holder: { id: string; name: string } | null;
+	/** Who may decide this machine's approvals; empty when any holder of servers.approve may; null where the reading project is not the machine's own. */
+	approvers: { id: string; name: string }[] | null;
 	/** What a master may run on it, and which of that waits for an approval. */
 	actions: ServerActionEntry[];
 	createdAt: string;

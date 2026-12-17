@@ -44,6 +44,7 @@ import {
   standingKindRefusal,
 } from './access-rules.js';
 import { renewStanding, revokeAccess } from './access-standing.js';
+import { approverFault } from './approvers.js';
 import type { CommandActor } from './commands.js';
 import { claimCutoff, LEASE_ACCESS_RESULT } from './rules.js';
 import { resolveServer, type ServerOutcome } from './service.js';
@@ -214,6 +215,8 @@ async function decide(
   if (row.state !== 'waiting_approval' || row.revokedAt) {
     return { ok: false, refusals: [accessNotWaitingRefusal(id, stateOf(row, now))] };
   }
+  const outside = await approverFault([row.serverId], approver.id);
+  if (outside) return { ok: false, refusals: [outside] };
   if (decision === 'approved' && row.granteeId === approver.id && row.granteeAgency === 'agent') {
     return { ok: false, refusals: [accessSelfApprovalRefusal(id)] };
   }

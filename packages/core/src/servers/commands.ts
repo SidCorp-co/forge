@@ -36,6 +36,7 @@ import {
   signatureMismatchRefusal,
   unsupportedActionRefusal,
 } from './rules.js';
+import { approverFault } from './approvers.js';
 import { resolveServer, type ServerOutcome } from './service.js';
 import { type SignedCommand, signatureMatches, signCommand } from './signature.js';
 
@@ -232,7 +233,10 @@ export async function orderCommand(
     entry.needsApproval && !(SERVER_APPROVAL_ACTIONS as readonly string[]).includes(request.action)
       ? await activeGrantFor(projectId, server.environment, request.action, actor.id, now)
       : null;
-  const route = routeOf(entry, grant !== null);
+  // an Auto grant minted before the machine named its set counts only if its grantor is in that set
+  const kept =
+    grant && !(await approverFault([server.id], grant.grantedBy ?? null)) ? grant : null;
+  const route = routeOf(entry, kept !== null);
   const [row] = await db
     .insert(serverCommands)
     .values({
@@ -247,7 +251,7 @@ export async function orderCommand(
       mode: route.mode ?? 'approved',
       actorId: actor.id,
       actorAgency: actor.agency,
-      grantId: grant?.id ?? null,
+      grantId: kept?.id ?? null,
       decidedAt: route.state === 'approved' ? now : null,
     })
     .returning();
@@ -270,6 +274,8 @@ async function decide(
   if (row.state !== 'waiting_approval') {
     return { ok: false, refusals: [notWaitingRefusal(id, row.state)] };
   }
+  const outside = await approverFault([row.serverId], approver.id);
+  if (outside) return { ok: false, refusals: [outside] };
   if (decision === 'approved' && row.actorId === approver.id && row.actorAgency === 'agent') {
     return { ok: false, refusals: [selfApprovalRefusal(id)] };
   }

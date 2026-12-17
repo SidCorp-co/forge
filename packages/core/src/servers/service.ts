@@ -15,9 +15,11 @@ import { lockXact } from '../lib/advisory-lock.js';
 import { effectiveProjectRole } from '../lib/authz.js';
 import type { Refusal } from '../lib/refusal.js';
 import { listProjectHeads } from '../projects/index.js';
+import { recordSetChange } from './approvers.js';
 import { serverNamed, serversOfProject } from './read.js';
 import {
   emptyUpdateRefusal,
+  approverRefusal,
   holderRefusal,
   modeFault,
   nameTakenRefusal,
@@ -49,15 +51,31 @@ async function holderFault(
   return access?.role ? null : holderRefusal(holderId, await slugOf(projectId));
 }
 
+/** The set as written: each user once, each a member of the project; a user outside it is refused by name. */
+async function approversFault(
+  ids: string[] | undefined,
+  projectId: string,
+): Promise<{ refusal: Refusal } | { ids: string[] }> {
+  const unique = [...new Set(ids ?? [])];
+  for (const id of unique) {
+    const access = await effectiveProjectRole(id, projectId);
+    if (!access?.role) return { refusal: approverRefusal(id, await slugOf(projectId)) };
+  }
+  return { ids: unique };
+}
+
 export async function declareServer(
   projectId: string,
   request: ServerCreateRequest,
+  by?: { id: string; agency: 'human' | 'agent' },
 ): Promise<ServerOutcome<{ server: ServerView }>> {
   const kindFault = modeFault(request.name, request.kind, request.mode ?? null);
   if (kindFault) return { ok: false, refusals: [kindFault] };
   const fault = await holderFault(request.holderId, projectId);
   if (fault) return { ok: false, refusals: [fault] };
-  return db.transaction(async (tx) => {
+  const approvers = await approversFault(request.approverIds, projectId);
+  if ('refusal' in approvers) return { ok: false, refusals: [approvers.refusal] };
+  const declared = await db.transaction(async (tx) => {
     await lockXact(tx, 'servers', request.name);
     const taken = await serverNamed(request.name, tx);
     if (taken) {
@@ -82,6 +100,7 @@ export async function declareServer(
         environment: request.environment,
         k8sMode: request.mode ?? null,
         holderId: request.holderId ?? null,
+        approverIds: approvers.ids,
       })
       .returning({ id: servers.id });
     if (!machine) throw new Error(`server ${request.name} returned no row`);
@@ -91,12 +110,17 @@ export async function declareServer(
     if (!server) throw new Error(`server ${request.name} vanished after its insert`);
     return { ok: true as const, server };
   });
+  if (declared.ok && by && approvers.ids.length > 0) {
+    await recordSetChange(declared.server, by, [], approvers.ids);
+  }
+  return declared;
 }
 
 export async function changeServer(
   projectId: string,
   name: string,
   request: ServerUpdateRequest,
+  by?: { id: string; agency: 'human' | 'agent' },
 ): Promise<ServerOutcome<{ server: ServerView }>> {
   if (Object.values(request).every((v) => v === undefined)) {
     return { ok: false, refusals: [emptyUpdateRefusal()] };
@@ -109,13 +133,27 @@ export async function changeServer(
   if (kindFault) return { ok: false, refusals: [kindFault] };
   const fault = await holderFault(request.holderId, projectId);
   if (fault) return { ok: false, refusals: [fault] };
+  const approvers =
+    request.approverIds === undefined
+      ? null
+      : await approversFault(request.approverIds, projectId);
+  if (approvers && 'refusal' in approvers) return { ok: false, refusals: [approvers.refusal] };
   const set: Partial<typeof servers.$inferInsert> = { updatedAt: new Date() };
+  if (approvers) set.approverIds = approvers.ids;
   if (request.role !== undefined) set.role = request.role;
   if (request.kind !== undefined) set.kind = request.kind;
   set.k8sMode = finalMode;
   if (request.environment !== undefined) set.environment = request.environment;
   if (request.holderId !== undefined) set.holderId = request.holderId;
   await db.update(servers).set(set).where(eq(servers.id, found.server.id));
+  const was = (found.server.approvers ?? []).map((a) => a.id);
+  if (
+    approvers &&
+    by &&
+    [...was].sort().join() !== [...approvers.ids].sort().join()
+  ) {
+    await recordSetChange(found.server, by, was, approvers.ids);
+  }
   const server = await serverNamed(name);
   if (!server) throw new Error(`server ${name} vanished after its update`);
   return { ok: true, server };
@@ -197,6 +235,10 @@ export async function removeService(
   return { ok: true, removed: service };
 }
 
+/** The machine as `projectId` may read it: only its responsible project reads who decides it. */
+const readBy = (machine: ServerView, projectId: string): ServerView =>
+  machine.projectId === projectId ? machine : { ...machine, approvers: null };
+
 /**
  * The one door every infrastructure command passes: the service of machine `name` that a command of
  * `projectId` is for. A project with no machine of its own and no service anywhere is refused by the rule (BC-2); a machine
@@ -226,7 +268,7 @@ export async function resolveServer(
         refusals: [serviceOtherProjectRefusal(service, name, asked.projectSlug, projectSlug)],
       };
     }
-    return { ok: true, server: named, service: asked };
+    return { ok: true, server: readBy(named, projectId), service: asked };
   }
   const [only, ...rest] = mine;
   if (!only) {
@@ -245,5 +287,5 @@ export async function resolveServer(
       ],
     };
   }
-  return { ok: true, server: named, service: only };
+  return { ok: true, server: readBy(named, projectId), service: only };
 }

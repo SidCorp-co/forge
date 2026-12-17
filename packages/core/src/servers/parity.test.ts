@@ -18,6 +18,7 @@ const machine = (
     projectSlug: s.endsWith('frontend') ? 'fe' : 'api',
   })),
   name,
+  approvers: [],
   role: 'x',
   kind,
   mode: kind === 'k8s' ? 'direct_key' : null,

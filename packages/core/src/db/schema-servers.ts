@@ -54,6 +54,11 @@ export const servers = pgTable(
     /** How a k8s machine's agent reaches its cluster (in_cluster or direct_key); null for any other kind. */
     k8sMode: text('k8s_mode', { enum: SERVER_K8S_MODES }),
     holderId: uuid('holder_id').references(() => users.id, { onDelete: 'set null' }),
+    /** The users who alone decide this machine's approvals (REQ-126 BC-6); empty keeps the project-wide servers.approve. */
+    approverIds: uuid('approver_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

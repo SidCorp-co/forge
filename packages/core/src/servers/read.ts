@@ -18,6 +18,7 @@ const selection = {
   environment: servers.environment,
   mode: servers.k8sMode,
   holderId: servers.holderId,
+  approverIds: servers.approverIds,
   holderName: users.displayName,
   holderEmail: users.email,
   createdAt: servers.createdAt,
@@ -34,13 +35,18 @@ type Row = {
   environment: ServerView['environment'];
   mode: ServerView['mode'];
   holderId: string | null;
+  approverIds: string[];
   holderName: string | null;
   holderEmail: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
 
-export function serverView(row: Row, services: ServerServiceView[] = []): ServerView {
+export function serverView(
+  row: Row,
+  services: ServerServiceView[] = [],
+  approvers: ServerView['approvers'] = [],
+): ServerView {
   return {
     id: row.id,
     projectId: row.projectId,
@@ -54,6 +60,7 @@ export function serverView(row: Row, services: ServerServiceView[] = []): Server
     holder: row.holderId
       ? { id: row.holderId, name: row.holderName ?? row.holderEmail ?? row.holderId }
       : null,
+    approvers,
     actions: serverActionsOf(row.kind, row.environment),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -97,6 +104,25 @@ async function servicesOf(
   return out;
 }
 
+/** The approvers of these machines by name; one no longer a user reads by its id. */
+async function approversOf(
+  rows: { id: string; approverIds: string[] }[],
+  exec: Pick<Db, 'select'> = db,
+): Promise<Map<string, { id: string; name: string }[]>> {
+  const ids = [...new Set(rows.flatMap((r) => r.approverIds))];
+  const named =
+    ids.length === 0
+      ? []
+      : await exec
+          .select({ id: users.id, name: users.displayName, email: users.email })
+          .from(users)
+          .where(inArray(users.id, ids));
+  const names = new Map(named.map((u) => [u.id, u.name ?? u.email ?? u.id]));
+  return new Map(
+    rows.map((r) => [r.id, r.approverIds.map((id) => ({ id, name: names.get(id) ?? id }))]),
+  );
+}
+
 /**
  * Every machine a project is responsible for or runs a service on, by name. The responsible
  * project reads all of a machine's services; any other project reads its own.
@@ -114,12 +140,15 @@ export async function serversOfProject(projectId: string): Promise<ServerView[]>
     rows.map((r) => r.id),
     null,
   );
+  const approvers = await approversOf(rows);
   return rows.map((r) =>
     serverView(
       r,
       (services.get(r.id) ?? []).filter(
         (v) => r.projectId === projectId || v.projectId === projectId,
       ),
+      // another project's service on the machine does not read who may decide it
+      r.projectId === projectId ? (approvers.get(r.id) ?? []) : null,
     ),
   );
 }
@@ -132,7 +161,8 @@ export async function serverNamed(
   const [row] = await base(exec).where(eq(servers.name, name)).limit(1);
   if (!row) return null;
   const services = await servicesOf([row.id], null, exec);
-  return serverView(row, services.get(row.id) ?? []);
+  const approvers = await approversOf([row], exec);
+  return serverView(row, services.get(row.id) ?? [], approvers.get(row.id) ?? []);
 }
 
 /** The project responsible for the machine of that name: where an alert naming only the machine is filed. */

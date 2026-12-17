@@ -122,6 +122,23 @@ export function holderRefusal(holderId: string, projectSlug: string): Refusal {
   };
 }
 
+export function approverRefusal(userId: string, projectSlug: string): Refusal {
+  return {
+    code: 'SERVER_APPROVER_NOT_MEMBER',
+    path: '/approverIds',
+    detail: `user ${userId} holds no role on project ${projectSlug}, so cannot decide its machine's approvals`,
+  };
+}
+
+/** A decision by someone outside the machine's set: names the machine and its set, never the members. */
+export function notInSetRefusal(machine: string): Refusal {
+  return {
+    code: 'SERVER_APPROVER_NOT_IN_SET',
+    path: '/server',
+    detail: `${machine} names its own approvers and you are not one; ask them via GET /api/projects/<id>/servers`,
+  };
+}
+
 export function k8sModeRequiredRefusal(name: string): Refusal {
   return {
     code: 'SERVER_K8S_MODE_REQUIRED',

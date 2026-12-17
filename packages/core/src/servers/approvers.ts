@@ -1,0 +1,64 @@
+// The per-machine approver set (ISS-1868, REQ-126 BC-6): a machine may name the users who alone decide
+// its approvals. A holder of servers.approve outside the set is refused by name; a machine with no set
+// keeps the project-wide permission, unchanged. Reads the set from the table, so a view that hides it
+// from another project cannot hide it from the check.
+
+import { inArray } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { serverCommands, servers } from '../db/schema-servers.js';
+import type { Refusal } from '../lib/refusal.js';
+import { notInSetRefusal } from './rules.js';
+
+/** The set of a machine by id: empty when it names none or is gone. */
+async function setsOf(serverIds: string[]): Promise<{ name: string; approverIds: string[] }[]> {
+  if (serverIds.length === 0) return [];
+  return db
+    .select({ name: servers.name, approverIds: servers.approverIds })
+    .from(servers)
+    .where(inArray(servers.id, serverIds));
+}
+
+/** A refusal when any of these machines names a set that leaves `userId` out; null when none does. */
+export async function approverFault(
+  serverIds: (string | null)[],
+  userId: string | null,
+): Promise<Refusal | null> {
+  const ids = serverIds.filter((x): x is string => x !== null);
+  for (const m of await setsOf(ids)) {
+    if (m.approverIds.length > 0 && (userId === null || !m.approverIds.includes(userId))) {
+      return notInSetRefusal(m.name);
+    }
+  }
+  return null;
+}
+
+/** One history row for a change of a machine's set: who changed it, and the set before and after. */
+export async function recordSetChange(
+  machine: { id: string; projectId: string; name: string; environment: 'dev' | 'stg' | 'prod' },
+  by: { id: string; agency: 'human' | 'agent' },
+  before: string[],
+  after: string[],
+): Promise<void> {
+  const now = new Date();
+  await db.insert(serverCommands).values({
+    projectId: machine.projectId,
+    serverId: machine.id,
+    serverName: machine.name,
+    environment: machine.environment,
+    action: 'set_approvers',
+    params: {},
+    state: 'succeeded',
+    mode: 'approved',
+    actorId: by.id,
+    actorAgency: by.agency,
+    before: { approverIds: before },
+    after: { approverIds: after },
+    result:
+      after.length === 0
+        ? 'approver set cleared; any holder of servers.approve decides'
+        : `approver set is now ${after.length} user(s)`,
+    decidedAt: now,
+    finishedAt: now,
+  });
+}
+

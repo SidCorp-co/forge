@@ -116,7 +116,7 @@ projectServerRoutes.post(
   requiresOnParam('project.admin', 'id'),
   strictBody(serverCreateRequestSchema, SERVER_CREATE_SHAPE),
   async (c) => {
-    const out = await declareServer(c.req.valid('param').id, c.req.valid('json'));
+    const out = await declareServer(c.req.valid('param').id, c.req.valid('json'), restActor(c));
     return out.ok ? c.json(out, 201) : refused(c, out.refusals, 'SERVER_REFUSED');
   },
 );
@@ -158,7 +158,7 @@ projectServerRoutes.patch(
   strictBody(serverUpdateRequestSchema, SERVER_UPDATE_SHAPE),
   async (c) => {
     const { id, server } = c.req.valid('param');
-    const out = await changeServer(id, server, c.req.valid('json'));
+    const out = await changeServer(id, server, c.req.valid('json'), restActor(c));
     return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
   },
 );

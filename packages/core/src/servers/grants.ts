@@ -13,10 +13,11 @@ import {
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { users } from '../db/schema-auth.js';
-import { serverAutoGrants } from '../db/schema-servers.js';
+import { serverAutoGrants, servers } from '../db/schema-servers.js';
 import { effectiveProjectRole } from '../lib/authz.js';
 import type { Refusal } from '../lib/refusal.js';
 import { listProjectHeads } from '../projects/index.js';
+import { approverFault } from './approvers.js';
 import { serversOfProject } from './read.js';
 import {
   autoDeniedRefusal,
@@ -146,6 +147,21 @@ export async function grantAuto(
   if (late) return { ok: false, refusals: [late] };
   const denied = await denial(projectId, request);
   if (denied) return { ok: false, refusals: [denied] };
+  // a cell for a machine with its own approver set is granted only by one of them; a project-wide
+  // cell covers every machine of the project, so it is granted only by one named on each set
+  const machines = await db
+    .select({ id: servers.id })
+    .from(servers)
+    .where(
+      request.server
+        ? eq(servers.name, request.server)
+        : and(eq(servers.projectId, projectId), eq(servers.environment, request.environment)),
+    );
+  const outside = await approverFault(
+    machines.map((m) => m.id),
+    grantor.id,
+  );
+  if (outside) return { ok: false, refusals: [outside] };
   if (request.environment !== 'prod') {
     return { ok: false, refusals: [autoNotWaitingRefusal(request.environment)] };
   }

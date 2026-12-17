@@ -22,4 +22,22 @@ export const SERVERS_REST_CARDS = {
     family: 'setup',
     audience: ['master'],
   },
+  'PATCH /api/projects/:id/servers/:server': {
+    purpose:
+      'Changes a machine; approverIds names the users who alone decide its prod writes and credential grants.',
+    situations: [
+      {
+        when: 'an owner rules who approves writes on one machine',
+        do: 'send approverIds with those members’ user uuids; [] returns the machine to any servers.approve holder',
+      },
+    ],
+    practice: [
+      'Only a project admin writes it, and each change leaves a history row naming who changed it.',
+      'A decision by anyone outside the set is refused SERVER_APPROVER_NOT_IN_SET.',
+    ],
+    example: { approverIds: ['<owner user uuid>'] },
+    redFlag: 'Granting servers.approve to scope one machine; the permission is project-wide.',
+    family: 'setup',
+    audience: ['master'],
+  },
 } satisfies Record<string, CapabilityCardBody>;
