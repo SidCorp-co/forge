@@ -379,8 +379,8 @@ describe("the dispatch guide teaches a master to tell a users' room through the 
   });
 });
 
-// ISS-1568 c2: the forge-master skill (runner asset) teaches master-posts as a team-only report
-describe('the forge-master runner skill teaches master-posts as a team-only report', () => {
+// ISS-1568 c2, rewritten by ISS-1885: the forge-master skill (runner asset) teaches who speaks in a room
+describe('the forge-master runner skill teaches who speaks in a room', () => {
   const skill = readFileSync(
     new URL(
       '../../../runner/crates/runner-workspace/assets/forge-master-skill.md',
@@ -388,10 +388,16 @@ describe('the forge-master runner skill teaches master-posts as a team-only repo
     ),
     'utf8',
   ).replace(/\s+/g, ' ');
-  it('says answers, results and needs never go through master-posts', () => {
+  // ISS-1885 (REQ-128 r5, owner 2026-12-17): in a converted room the master is the voice; an
+  // unconverted room keeps its agent and the facts hand-over.
+  it('makes the master the voice of a converted room and keeps the hand-over for the rest', () => {
+    expect(skill).toContain('In a room your project has converted, you are the one who answers');
     expect(skill).toContain(
-      '`support/master-posts` is only a team-only report, until a member writes in the thread (your own operations room included); what a member reads goes by `master-tells`',
+      'A room not yet converted keeps its room agent, and there what a person should hear still goes to that agent as facts',
     );
+    expect(skill).toContain('while you wait on anyone the thread says whom and for what');
+    expect(skill).toContain('How to read, whom to ask and what to keep: the `forge-master` guide.');
+    expect(skill).not.toContain('You never answer in a room.');
   });
 });
 
