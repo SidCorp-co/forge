@@ -74,7 +74,7 @@ export type Admission = {
 };
 
 /** A project this device serves that admits nothing, and the refusal that says why. */
-type AdmissionRefusal = { projectId: string; code: PolicyRefusalCode; message: string };
+export type AdmissionRefusal = { projectId: string; code: PolicyRefusalCode; message: string };
 
 /**
  * A project's admission under its policy, and a refusal for each takeable status the policy declares
@@ -150,7 +150,7 @@ async function admissionsOf(
  * device principal sees
  * its own bindings and nothing its owner's account could otherwise reach.
  */
-async function readAdmissions(args: {
+export async function readAdmissions(args: {
   deviceId: string;
   projectId?: string | undefined;
 }): Promise<{ admissions: Admission[]; refused: AdmissionRefusal[] }> {

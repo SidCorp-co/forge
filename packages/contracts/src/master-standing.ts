@@ -472,6 +472,36 @@ export function slotsNoteOf(
  * master would be shown now, composed by the verdict's own read and writing nothing, so a judge reads
  * what a master owes without making the box's verdict call, which records state on the master.
  */
+/** Why an open issue is on no master's line (ISS-1888): each names the gate that withholds it. */
+export const MASTER_WITHHELD_CODES = [
+	"POLICY_UNDECLARED",
+	"POLICY_STATE_UNDECLARED",
+	"ISSUE_ENTRY_NOT_RELEASED",
+	"ISSUE_BLOCKED",
+	"CONTRACT_WAIT_UNSETTLED",
+	"PATTERN_REVIEW_PENDING",
+	"ISSUE_SCOPE_HELD",
+	"ISSUE_WORK_IN_FLIGHT",
+	"ISSUE_HELD_BY_DECISION",
+	"ISSUE_NOT_LISTED",
+] as const;
+export type MasterWithheldCode = (typeof MASTER_WITHHELD_CODES)[number];
+
+/** An issue a master could take by its status that the admissible line withholds, and the reason. */
+export interface MasterWithheldIssue {
+	issueKey: string;
+	priority: string | null;
+	status: string;
+	code: MasterWithheldCode;
+	detail: string;
+}
+
+/** A project that admits nothing to this box: its policy refusal, or the box not being bound to it. */
+export interface MasterAdmissionRefusal {
+	code: string;
+	message: string;
+}
+
 export interface MasterOwedRead {
 	generatedAt: string;
 	projectId: string;
@@ -482,4 +512,8 @@ export interface MasterOwedRead {
 	work: MasterWork;
 	/** Each act a release or an item waits on the master for, named by what it stands on. */
 	waits: { on: string; act: string }[];
+	/** Every open issue the line leaves out, each with the gate that withholds it: an empty `work.admissible` is never unexplained (ISS-1888). */
+	withheld: MasterWithheldIssue[];
+	/** What the project admits nothing for on this box, named; empty where it admits its takeable statuses. */
+	refused: MasterAdmissionRefusal[];
 }

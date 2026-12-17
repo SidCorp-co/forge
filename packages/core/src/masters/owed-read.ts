@@ -8,9 +8,10 @@
  */
 
 import type { DeviceRefusalCode } from '@forge/contracts/devices';
-import type { MasterOwedRead } from '@forge/contracts/master-standing';
+import type { MasterOwedRead, MasterWithheldIssue } from '@forge/contracts/master-standing';
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { readWithheldIssues } from '../devices/index.js';
 import { refuser } from '../lib/refusal.js';
 import { runnerTakesUndeclaredWorkSql } from '../runners/index.js';
 import { liveMaster } from './live-master.js';
@@ -51,7 +52,20 @@ export async function readMasterOwedNow(projectId: string): Promise<MasterOwedRe
       `project ${projectId} has no live master and no runner box, so no master is shown an owed line here; bind a box to the project (\`forge-runner bind\`) and read again`,
     );
   }
-  const { work, waits } = await readMasterWork(box.id, projectId);
+  const { work, waits, passed } = await readMasterWork(box.id, projectId);
+  const left = await readWithheldIssues({
+    deviceId: box.id,
+    projectId,
+    listed: passed.listed,
+  });
+  const byDecision: MasterWithheldIssue[] = passed.heldByDecision.map((a) => ({
+    issueKey: a.issueKey ?? a.issueId,
+    priority: a.priority,
+    status: a.status,
+    code: 'ISSUE_HELD_BY_DECISION',
+    detail:
+      'a decision of the master on it holds it off the line until a date to come or while a condition holds; read it (`forge-runner api issues/<id>/events`) and record a new decision to release it',
+  }));
   return {
     generatedAt: new Date().toISOString(),
     projectId,
@@ -59,5 +73,7 @@ export async function readMasterOwedNow(projectId: string): Promise<MasterOwedRe
     sessionId: master?.id ?? null,
     work,
     waits,
+    withheld: [...byDecision, ...left.withheld],
+    refused: left.refused,
   };
 }

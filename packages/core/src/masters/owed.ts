@@ -85,6 +85,8 @@ type MasterRead = {
   added: number | null;
   /** How long ago core first composed this digest, so a nudge that started no turn is retried a bounded while (ISS-1632). */
   heldSeconds: number;
+  /** The issues every gate passed that a decision of the master holds off the line, and every issue the gates passed (ISS-1888). */
+  passed: { heldByDecision: Admissible[]; listed: ReadonlySet<string> };
 };
 
 export type Admissible = Awaited<ReturnType<typeof readAdmissibleIssues>>['items'][number] & {
@@ -519,5 +521,9 @@ export async function readMasterWork(
     ...releaseActs.map((r) => ({ on: r.version, act: r.act })),
     ...standingDue.map((a) => ({ on: a.subject.key, act: a.act })),
   ];
-  return { work, waits, added, heldSeconds };
+  const passed = {
+    heldByDecision: admissible.items.filter((a) => !heldOff.some((h) => h.issueId === a.issueId)),
+    listed: new Set(admissible.items.map((a) => a.issueId)),
+  };
+  return { work, waits, added, heldSeconds, passed };
 }

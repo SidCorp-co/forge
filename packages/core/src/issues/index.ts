@@ -1,4 +1,5 @@
 export { accountActor } from './account-actor.js';
+export { withheldAmong } from './standing-withheld-read.js';
 export { type Actor, recordActivityTx, resolveActor, safeRecordActivity } from './activity.js';
 export { runActivityFieldChangesBackfillOnce } from './activity-backfill.js';
 export { registerActivitySubscribers } from './activity-subscribers.js';
