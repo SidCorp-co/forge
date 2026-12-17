@@ -142,7 +142,10 @@ export const HANDOFF =
  * and case ignored ("SidDesk", "Sid Desk" and `sid-desk` are one), or an issue key that resolves to one project
  * (`projectOfKey`). Limit: a project spoken of by a nickname that is neither its slug nor its name names no one.
  */
-async function projectsNamedBy(text: string, candidates: readonly KeyCandidate[]): Promise<Set<string>> {
+async function projectsNamedBy(
+  text: string,
+  candidates: readonly KeyCandidate[],
+): Promise<Set<string>> {
   const compact = (v: string) => v.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
   const flat = compact(text);
   const found = await namedIn(text, candidates);

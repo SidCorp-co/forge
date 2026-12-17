@@ -241,7 +241,7 @@ describe('a chat room bound by two projects has one choice for a message', () =>
   });
 
   it('never makes a master that hands the thread off its owner: the earlier post decides', async () => {
-    await post(recB, 'T6', ago(90 * MIN), undefined, 'ISS-46 đã chốt');
+    await post(recB, 'T6', ago(90 * MIN), undefined, 'ISS-47 đã chốt');
     await post(recA, 'T6', ago(50 * MIN), undefined, 'Not mine, nothing to do here');
     const text = 'Hỏi tiếp T6';
     await message(recA, 'T6', text, ago(20 * MIN));

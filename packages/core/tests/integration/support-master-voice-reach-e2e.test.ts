@@ -6,9 +6,9 @@ vi.hoisted(() => {
 });
 
 import { db } from '../../src/db/client.js';
-import { threadProjectOf } from '../../src/support/master-voice-reach.js';
 import { carryRoomBacklogToMasters } from '../../src/support/master-voice-backlog.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
+import { threadProjectOf } from '../../src/support/master-voice-reach.js';
 import {
   addProjectMember,
   createTestIssue,
@@ -167,7 +167,9 @@ describe('the thread owner is read from what the masters post names, not from a 
   const owner = (thread: string) =>
     threadProjectOf([{ id: roomId, projectId: A, rid: chat.rid }], thread);
   const nameOfA = async () =>
-    String((await rows<{ name: string }>(sql`SELECT name FROM projects WHERE id = ${A}::uuid`))[0]?.name);
+    String(
+      (await rows<{ name: string }>(sql`SELECT name FROM projects WHERE id = ${A}::uuid`))[0]?.name,
+    );
 
   it('a post that names another project as the owner gives it the thread, whatever its wording', async () => {
     await post(A, 'own-1', '2 việc này do bên SidDesk làm nhé', 30);
@@ -185,7 +187,7 @@ describe('the thread owner is read from what the masters post names, not from a 
     expect(await owner('own-3')).toBe(B);
   });
 
-  it('a post naming no project is its poster\'s, and a thread with no post has no owner', async () => {
+  it("a post naming no project is its poster's, and a thread with no post has no owner", async () => {
     await post(A, 'own-4', 'đã trả lời anh rồi', 10);
     expect(await owner('own-4')).toBe(A);
     expect(await owner('own-none')).toBeNull();

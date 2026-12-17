@@ -93,7 +93,10 @@ async function teamAccountsOf(records: RoomRow[], rows: HeardRow[]): Promise<Set
   const orgOf = new Map<string, string[]>();
   for (const rec of records)
     if (!orgOf.has(rec.projectId))
-      orgOf.set(rec.projectId, (await orgSiblingProjects(rec.projectId)).map((p) => p.id));
+      orgOf.set(
+        rec.projectId,
+        (await orgSiblingProjects(rec.projectId)).map((p) => p.id),
+      );
   const siblings = (projectId: string) => orgOf.get(projectId) ?? [];
   const keyed = new Map<string, RoomRow>();
   for (const r of rows)

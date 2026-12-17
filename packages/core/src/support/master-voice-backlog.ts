@@ -181,11 +181,7 @@ export async function retractBacklogBlocks(now: Date = new Date()): Promise<numb
     // a backlog block on a row older than the window is taken back too, whatever the person test says
     const cutoff = now.getTime() - BACKLOG_LOOKBACK_MS;
     const failing = swept
-      .filter(
-        (m) =>
-          !open.has(m.id) ||
-          (m.createdAt.getTime() < cutoff && backlogIds.has(m.id)),
-      )
+      .filter((m) => !open.has(m.id) || (m.createdAt.getTime() < cutoff && backlogIds.has(m.id)))
       .map((m) => m.id);
     if (failing.length === 0) continue;
     const done = await db

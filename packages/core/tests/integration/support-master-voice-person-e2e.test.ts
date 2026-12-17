@@ -15,12 +15,7 @@ import {
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { roomById } from '../../src/support/store.js';
 import { roomAuth } from '../../src/support/thread.js';
-import {
-  addProjectMember,
-  createTestProject,
-  createTestUser,
-  rows,
-} from '../helpers/factories.js';
+import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
@@ -440,7 +435,11 @@ describe('ISS-1885 s8: a colleague of another project and a bot-shaped report op
       });
       await seed({ thread: 'X3', text: '**Kiểm tra mail 17/12: không có lỗi**', key: 'u-levy' });
       await seed({ thread: 'X5', text: 'X a customer asks about an order', key: 'u-tram' });
-      await seed({ thread: 'X6', text: 'X a person writing 3/4 of the order is late', key: 'u-tram' });
+      await seed({
+        thread: 'X6',
+        text: 'X a person writing 3/4 of the order is late',
+        key: 'u-tram',
+      });
       await carryRoomBacklogToMasters({ id: roomId, bindingId, projectId: w.projectId });
       expect(await owedTexts()).toEqual([
         'X a customer asks about an order',
