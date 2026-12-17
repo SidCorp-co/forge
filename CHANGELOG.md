@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1066] - 2026-12-17
+
+Empty draft releases can be declared live on promotion projects
+
+### Fixed
+
+- **A draft declared live now settles on a promotion project.** The standing door records it as the release production serves, asking no promotion request; a draft already recorded under earlier releases settles with no production.
+
 ## [0.4.0-dev.1064] - 2026-12-17
 
 Infra agent reads standing full rights and its host units are corrected
