@@ -22,7 +22,7 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/client.js';
 import { pipelineRuns } from '../db/schema.js';
-import { releasedSql } from '../issues/release-evidence.js';
+import { releasedSql } from '../issues/index.js';
 import { innermostAct, waitNamesMaster } from '../lib/master-wait.js';
 import { releaseRunsByVersion, writeRunMetadata } from '../pipeline/index.js';
 import { recordPerformedRelease } from './recorded.js';
