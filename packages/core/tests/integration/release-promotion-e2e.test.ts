@@ -26,6 +26,7 @@ import {
   EXTERNAL,
   HEAD,
   heldOnSource,
+  LANDED,
   landedIssues,
   MERGE,
   PROD,
@@ -455,5 +456,39 @@ describe('a promotion gates only the requests into the branch production deploys
     await expect(
       admitChangeRequestMerge({ projectId: world.projectId, pullRequestId: randomUUID() }),
     ).rejects.toMatchObject({ refusals: [{ code: 'RELEASE_MERGE_TARGET_UNREAD' }] });
+  });
+});
+
+/**
+ * ISS-1872: a draft with no cut and no run, declared live at its standing door, has nothing left to
+ * promote, so it is recorded as the release production serves and never asks a promotion request.
+ */
+describe('a draft declared live on a promotion project (ISS-1872)', () => {
+  it('records the draft without a promotion, and the record door still demands one', async () => {
+    const [issue] = await landedIssues(LANDED.slice(0, 1));
+    const list = await call('GET', '/releases');
+    const draft = (list.body.releases as Array<{ version: string; state: string }>).find(
+      (r) => r.state === 'draft',
+    );
+    expect(draft, JSON.stringify(list.body)).toBeDefined();
+    const version = (draft as { version: string }).version;
+
+    const r = await call('POST', `/releases/${version}/standing`, {
+      decision: 'live',
+      why: 'its work is already served',
+      evidence: 'curl /version answered the landed commit',
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(r.body).toMatchObject({ version, recorded: { closed: [issue], failed: [] } });
+    const after = await call('GET', '/releases');
+    expect(
+      (after.body.releases as Array<{ version: string; state: string }>).find(
+        (x) => x.version === version,
+      ),
+    ).toMatchObject({ state: 'shipped' });
+
+    // the record door on a cut-less promotion project still refuses by name
+    const refused = await record([issue as string], '9.9.9');
+    expect(codeOf(refused.body)).toBe('RELEASE_PROMOTION_MISSING');
   });
 });

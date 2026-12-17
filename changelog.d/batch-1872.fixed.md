@@ -1,0 +1,1 @@
+**A draft declared live now settles on a promotion project.** The standing door records it as the release production serves, asking no promotion request; a draft already recorded under earlier releases settles with no production.

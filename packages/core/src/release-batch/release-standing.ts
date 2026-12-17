@@ -20,13 +20,16 @@ import { say, sayEn } from '@forge/contracts/said';
 import type { WaitingOn } from '@forge/contracts/standing';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { db } from '../db/client.js';
 import { pipelineRuns } from '../db/schema.js';
+import { releasedSql } from '../issues/release-evidence.js';
 import { innermostAct, waitNamesMaster } from '../lib/master-wait.js';
 import { releaseRunsByVersion, writeRunMetadata } from '../pipeline/index.js';
-import { recordRelease } from './record-door.js';
+import { recordPerformedRelease } from './recorded.js';
 import { refuseRelease } from './refuse.js';
 import { listReleases } from './release-list-read.js';
 import { compareReleaseVersions, parseReleaseVersion } from './version.js';
+import { givenVersionOrRefuse } from './version-store.js';
 
 const WHY_MAX = 1_000;
 
@@ -192,6 +195,21 @@ export interface ReleaseStandingResult {
   recorded?: { runId: string; closed: string[]; failed: { id: string; reason: string }[] };
 }
 
+/** True where a non-empty roster is held entirely by shipped releases already. */
+async function allRecordedEarlier(projectId: string, issueIds: string[]): Promise<boolean> {
+  if (issueIds.length === 0) return false;
+  const rows = (await db.execute(sql`
+    SELECT count(*)::int AS open FROM issues i
+     WHERE i.project_id = ${projectId} AND i.id IN (${sql.join(
+       issueIds.map((id) => sql`${id}`),
+       sql`, `,
+     )})
+       AND NOT ${releasedSql(sql`i.id`, sql`${projectId}`)}`)) as unknown as Array<{
+    open: number;
+  }>;
+  return rows[0]?.open === 0;
+}
+
 /**
  * A draft release has no cut and no run to carry a standing (ISS-1864). Declared live, it is recorded
  * as the release production already serves, on the agent's word and under the version the draft
@@ -214,17 +232,20 @@ async function declareDraftLive(args: {
       '/decision',
     );
   }
-  if (!args.production) {
+  // no production environment: a draft is settled only where every issue it holds is already recorded
+  // under an earlier release (ISS-1872): nothing is left to ship, and the record carries them again
+  if (!args.production && !(await allRecordedEarlier(projectId, args.issueIds))) {
     throw refuseRelease(
       'RELEASE_LIVE_NO_PRODUCTION',
-      `This project declares no production environment, so no release of it is declared live there: declare production in the project document first.`,
+      `This project declares no production environment, so no release of it is declared live there: declare production in the project document first. A draft whose every issue an earlier release already records is settled here.`,
     );
   }
-  const done = await recordRelease({
+  // a draft has no cut and so no promotion to wait on: the record is the performed release, not a promotion's
+  const done = await recordPerformedRelease({
     projectId,
     userId,
     issueIds: args.issueIds,
-    version,
+    version: givenVersionOrRefuse(version),
     account: `Declared live at the release standing door: ${body.why}\n\nEvidence: ${body.evidence}`,
   });
   return {
