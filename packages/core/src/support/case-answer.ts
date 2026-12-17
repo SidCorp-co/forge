@@ -16,6 +16,7 @@ import { markUntrusted } from '../lib/untrusted-text.js';
 import { consume } from '../outbox/index.js';
 import { recordCaseEvent } from './case-events.js';
 import { deliverWaiting } from './dispatch.js';
+import { masterVoiceOf } from './master-voice.js';
 import { RESULT_HAND_IN_PREFIXES } from './reply-investigation.js';
 import { titleWords } from './room-read-words.js';
 import { roomById } from './store.js';
@@ -65,6 +66,8 @@ export async function tellCaseAnswer(p: { caseId: string; seq: number }): Promis
   if (!msg) return false;
   const room = await roomById(asked.roomId);
   if (!room) return false;
+  // a voiced room has no agent to hand the answer to: its master answers the thread itself (ISS-1885, REQ-128 BC-5)
+  if (await masterVoiceOf(room)) return false;
   const recorded = await recordCaseEvent({
     roomId: room.id,
     projectId: room.projectId,

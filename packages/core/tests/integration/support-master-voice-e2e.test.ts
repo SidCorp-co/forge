@@ -293,4 +293,27 @@ describe('a converted room reads as its binding says', () => {
     );
     expect(after).toMatchObject({ waiting_on_role: 'room_agent', last_seq: 2 });
   });
+  it('hands no case answer to a voiced room: the master answers the thread itself (ISS-1885 round 3)', async () => {
+    const [room] = await rows<{ id: string }>(
+      sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid}`,
+    );
+    const [c] = await rows<{ id: string }>(sql`
+      INSERT INTO cases (project_id, title, state, opened_by_role, last_seq)
+      VALUES (${w.projectId}::uuid, 'answered by the master', 'open', 'room_agent', 1) RETURNING id`);
+    await rows(sql`
+      INSERT INTO case_messages (case_id, seq, author_role, author_project_id, move, body)
+      VALUES (${c?.id}::uuid, 1, 'master', ${w.projectId}::uuid, 'say', 'the answer')`);
+    const [conv] = await rows<{ id: string }>(sql`
+      INSERT INTO conversations (adapter, external_id, shape) VALUES ('web', ${`answer-${c?.id}`}, 'direct') RETURNING id`);
+    await rows(sql`
+      INSERT INTO support_actions (room_id, project_id, kind, tool, thread, conversation_id, output, actor_kind)
+      VALUES (${room?.id}::uuid, ${w.projectId}::uuid, 'operation', 'case_say', 't3', ${conv?.id}::uuid,
+              ${JSON.stringify({ case: c?.id })}::jsonb, 'session')`);
+    const { tellCaseAnswer } = await import('../../src/support/case-answer.js');
+    expect(await tellCaseAnswer({ caseId: String(c?.id), seq: 1 })).toBe(false);
+    const noted = await rows(
+      sql`SELECT 1 FROM support_actions WHERE tool = 'case_answered' AND room_id = ${room?.id}::uuid`,
+    );
+    expect(noted).toHaveLength(0);
+  });
 });
