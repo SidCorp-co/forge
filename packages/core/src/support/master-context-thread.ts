@@ -13,6 +13,7 @@ import { supportActions, supportFeedbackLinks } from '../db/schema-support.js';
 import { fetchMessage } from '../integrations/rocketchat/index.js';
 import { issueKeysAndTitles } from '../issues/index.js';
 import { scrubUnlessVoiced } from './master-voice.js';
+import { candidatesOfChatRoom, projectOfKey } from './master-voice-reach.js';
 import type { RoomRow } from './store.js';
 import { roomAuth } from './thread.js';
 
@@ -260,7 +261,19 @@ async function namedIn(
     ...new Set(lines.flatMap((l) => [...(l.text ?? '').matchAll(re)].map((m) => Number(m[1])))),
   ];
   // a key the beta port paired (`ISS-626` for `FB-62`) names its dev item, and no dev issue of that number
-  const named = seqs(issueKey).slice(0, NAMED_MAX);
+  // a bare key names the reading project's issue only where the room's projects agree it does: one a
+  // sibling project of the same chat room also holds, or only a sibling holds, is not this project's
+  // (the key resolution the reach choice uses, `master-voice-reach.ts:projectOfKey`)
+  const candidates = rooms[0] ? await candidatesOfChatRoom(rooms[0]) : [];
+  const mine: number[] = [];
+  for (const n of seqs(issueKey)) {
+    if (
+      candidates.length <= 1 ||
+      (await projectOfKey(candidates, project?.prefix ?? 'ISS', n)) === projectId
+    )
+      mine.push(n);
+  }
+  const named = mine.slice(0, NAMED_MAX);
   const paired = await devItemsOfBetaKeys(
     project?.slug ?? '',
     named.map((n) => `${project?.prefix ?? 'ISS'}-${n}`),

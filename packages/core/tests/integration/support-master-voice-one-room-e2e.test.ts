@@ -7,19 +7,26 @@ vi.hoisted(() => {
 
 import { db } from '../../src/db/client.js';
 import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
+import { linkedTo } from '../../src/support/master-context-thread.js';
 import { carryRoomBacklogToMasters } from '../../src/support/master-voice-backlog.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { voicedBlockOf } from '../../src/support/master-voice-reach.js';
 import { roomById } from '../../src/support/store.js';
 import { api } from '../helpers/api.js';
 import { settleOutbox } from '../helpers/ecosystem-world.js';
-import { addProjectMember, createTestProject, rows } from '../helpers/factories.js';
+import {
+  addProjectMember,
+  createTestIssue,
+  createTestProject,
+  rows,
+} from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/master-voice-reach.ts
 // @direct-test-of packages/core/src/support/master-voice-backlog.ts
 // @direct-test-of packages/core/src/support/master-voice-owed.ts
+// @direct-test-of packages/core/src/support/master-context-thread.ts
 //
 // ISS-1885 (REQ-128, round 3 finding A): a chat room bound by two projects has two room records, and the
 // message is owed to ONE master, chosen once for the room: the last master post of the thread on ANY
@@ -179,5 +186,29 @@ describe('a chat room bound by two projects has one choice for a message', () =>
     expect(await owedTo(A, text)).toBe(true);
     await post(recB, 'T3', ago(5 * MIN));
     expect(await owedTo(A, text)).toBe(false);
+  });
+
+  it("reads a bare key in a thread the way the choice does: a key two projects hold, or only the other holds, is not the reader's", async () => {
+    const now = new Date();
+    await createTestIssue(A, w.ownerId, 45, { status: 'open', createdAt: now }); // held by both
+    await createTestIssue(B, w.ownerId, 45, { status: 'open', createdAt: now });
+    await createTestIssue(A, w.ownerId, 46, { status: 'open', createdAt: now }); // sidcorp-mail's alone
+    await createTestIssue(B, w.ownerId, 47, { status: 'open', createdAt: now }); // sid-desk's alone
+    const text = 'ISS-45, ISS-46 và ISS-47 đã xong chưa?';
+    await message(recA, 'T4', text, ago(20 * MIN));
+    await message(recB, 'T4', text, ago(20 * MIN));
+    const keysOf = async (room: string) =>
+      (
+        await linkedTo(
+          String((await roomById(room))?.projectId),
+          [(await roomById(room)) as never],
+          'T4',
+        )
+      )
+        .filter((i) => i.kind === 'issue')
+        .map((i) => i.key)
+        .sort();
+    expect(await keysOf(recA)).toEqual(['ISS-46']);
+    expect(await keysOf(recB)).toEqual(['ISS-47']);
   });
 });

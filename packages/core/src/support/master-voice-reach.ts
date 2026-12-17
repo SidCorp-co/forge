@@ -16,6 +16,7 @@
 import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { issues } from '../db/schema-issues.js';
+import { projects } from '../db/schema-projects.js';
 import { supportActions } from '../db/schema-support.js';
 import { orgSiblingProjects } from '../projects/index.js';
 import { mastersOfVoicedRoom, masterVoiceOf } from './master-voice.js';
@@ -37,11 +38,67 @@ export interface VoicedReach {
 const KEY_RE = /\b([A-Za-z][A-Za-z0-9]{0,9})-(\d{1,6})\b/g;
 const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+export interface KeyCandidate {
+  id: string;
+  slug: string;
+  name: string;
+  issuePrefix: string | null;
+}
+
+/**
+ * The project, among `candidates`, a bare issue key names, or null where it names none: a prefix only one
+ * candidate uses names that one; a prefix several share names the project that alone holds that number,
+ * and a number two of them hold names nothing. One rule for the reach choice and the context door.
+ */
+export async function projectOfKey(
+  candidates: readonly KeyCandidate[],
+  prefix: string,
+  seq: number,
+): Promise<string | null> {
+  const withPrefix = candidates.filter(
+    (p) => (p.issuePrefix ?? 'ISS').toLowerCase() === prefix.toLowerCase(),
+  );
+  if (withPrefix.length === 0) return null;
+  if (withPrefix.length === 1) return (withPrefix[0] as KeyCandidate).id;
+  const held = await db
+    .select({ projectId: issues.projectId })
+    .from(issues)
+    .where(
+      and(
+        inArray(
+          issues.projectId,
+          withPrefix.map((p) => p.id),
+        ),
+        eq(issues.issSeq, seq),
+      ),
+    );
+  const owners = new Set(held.map((h) => h.projectId));
+  return owners.size === 1 ? ([...owners][0] as string) : null;
+}
+
+/** Every project a chat room's records reach: the projects of its records and every project its voiced bindings name. */
+export async function candidatesOfChatRoom(
+  room: Pick<RoomRow, 'rid' | 'projectId'>,
+): Promise<KeyCandidate[]> {
+  const ids = new Set<string>([room.projectId]);
+  for (const r of await roomsOnRid(room.rid)) {
+    ids.add(r.projectId);
+    const voice = await masterVoiceOf(r);
+    if (voice) for (const id of await mastersOfVoicedRoom(r, voice)) ids.add(id);
+  }
+  return db
+    .select({
+      id: projects.id,
+      slug: projects.slug,
+      name: projects.name,
+      issuePrefix: projects.issuePrefix,
+    })
+    .from(projects)
+    .where(inArray(projects.id, [...ids]));
+}
+
 /** The projects, among `candidates`, a text names: by slug, by name, or by an issue key only one of them holds. */
-async function namedIn(
-  text: string,
-  candidates: { id: string; slug: string; name: string; issuePrefix: string | null }[],
-): Promise<Set<string>> {
+async function namedIn(text: string, candidates: readonly KeyCandidate[]): Promise<Set<string>> {
   const found = new Set<string>();
   for (const p of candidates) {
     for (const word of [p.slug, p.name]) {
@@ -53,29 +110,8 @@ async function namedIn(
     }
   }
   for (const [, prefix, seq] of text.matchAll(KEY_RE)) {
-    const withPrefix = candidates.filter(
-      (p) => (p.issuePrefix ?? 'ISS').toLowerCase() === prefix?.toLowerCase(),
-    );
-    if (withPrefix.length === 0) continue;
-    if (withPrefix.length === 1) {
-      found.add((withPrefix[0] as { id: string }).id);
-      continue;
-    }
-    // a prefix several projects share: the key names a project only where one of them holds that number
-    const held = await db
-      .select({ projectId: issues.projectId })
-      .from(issues)
-      .where(
-        and(
-          inArray(
-            issues.projectId,
-            withPrefix.map((p) => p.id),
-          ),
-          eq(issues.issSeq, Number(seq)),
-        ),
-      );
-    const owners = new Set(held.map((h) => h.projectId));
-    if (owners.size === 1) found.add([...owners][0] as string);
+    const owner = await projectOfKey(candidates, prefix as string, Number(seq));
+    if (owner) found.add(owner);
   }
   return found;
 }
