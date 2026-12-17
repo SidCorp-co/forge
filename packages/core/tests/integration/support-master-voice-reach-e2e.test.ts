@@ -6,6 +6,7 @@ vi.hoisted(() => {
 });
 
 import { db } from '../../src/db/client.js';
+import { threadProjectOf } from '../../src/support/master-voice-reach.js';
 import { carryRoomBacklogToMasters } from '../../src/support/master-voice-backlog.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import {
@@ -152,6 +153,42 @@ describe('a message of a room three projects share', () => {
       expect(backlog, id).toBe(true);
       expect(block, id).toEqual(live.get(id));
     }
+  });
+});
+
+describe('the thread owner is read from what the masters post names, not from a phrase list', () => {
+  const post = (project: string, thread: string, text: string, minutesAgo: number) =>
+    db.execute(
+      sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
+          VALUES (${roomId}::uuid, ${A}::uuid, ${thread}, 'routed', 'session', 'master_post',
+                  ${JSON.stringify({ text, voice: 'master', ...(project === A ? {} : { for: project }) })}::jsonb,
+                  now() - (${minutesAgo} * interval '1 minute'))`,
+    );
+  const owner = (thread: string) =>
+    threadProjectOf([{ id: roomId, projectId: A, rid: chat.rid }], thread);
+  const nameOfA = async () =>
+    String((await rows<{ name: string }>(sql`SELECT name FROM projects WHERE id = ${A}::uuid`))[0]?.name);
+
+  it('a post that names another project as the owner gives it the thread, whatever its wording', async () => {
+    await post(A, 'own-1', '2 việc này do bên SidDesk làm nhé', 30);
+    expect(await owner('own-1')).toBe(B);
+  });
+
+  it('a post naming its own project and another is a hand-over: the earlier owner stands (the later sidcorp-mail post must not win)', async () => {
+    await post(B, 'own-2', 'ISS-46 đang xử lý bên em', 60); // sid-desk's own post (its key is B's alone)
+    await post(A, 'own-2', `ISS-45 đến ISS-49 là việc SidDesk, không phải ${await nameOfA()}`, 20);
+    expect(await owner('own-2')).toBe(B);
+  });
+
+  it('an issue key only one project holds, in a post that names no project, gives the thread to that project', async () => {
+    await post(A, 'own-3', 'ISS-46 sẽ xong hôm nay', 10);
+    expect(await owner('own-3')).toBe(B);
+  });
+
+  it('a post naming no project is its poster\'s, and a thread with no post has no owner', async () => {
+    await post(A, 'own-4', 'đã trả lời anh rồi', 10);
+    expect(await owner('own-4')).toBe(A);
+    expect(await owner('own-none')).toBeNull();
   });
 });
 

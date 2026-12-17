@@ -138,12 +138,33 @@ export const HANDOFF =
   /\b(?:not (?:mine|ours|my project|our project)|nothing to do here|not for (?:me|us)|hand(?:ing)?\s+(?:it\s+)?(?:off|over) to|belongs to (?:another|a different)|không phải (?:của|việc của) (?:em|mình|tôi|project này|dự án này)|không thuộc (?:về )?(?:em|mình|dự án này)|chuyển (?:cho|sang) (?:master|dự án|project))/iu; // i18n-allow: Vietnamese handoff phrasings
 
 /**
- * The thread's project: the project of the master who posted last in it, on any of `rooms` (records of
- * one chat room) before `before`. A post `for` another project names that project; one without names the
- * record's own project. Null where no master has posted. One reading for the reach choice and the context door.
+ * The projects a master post NAMES, read loosely for the thread's owner: a slug or name with spaces, hyphens
+ * and case ignored ("SidDesk", "Sid Desk" and `sid-desk` are one), or an issue key that resolves to one project
+ * (`projectOfKey`). Limit: a project spoken of by a nickname that is neither its slug nor its name names no one.
+ */
+async function projectsNamedBy(text: string, candidates: readonly KeyCandidate[]): Promise<Set<string>> {
+  const compact = (v: string) => v.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  const flat = compact(text);
+  const found = await namedIn(text, candidates);
+  for (const p of candidates)
+    for (const word of [p.slug, p.name]) {
+      const w = compact(word ?? '');
+      if (w.length >= 4 && flat.includes(w)) found.add(p.id);
+    }
+  return found;
+}
+
+/**
+ * The thread's project: the project that owns the thread, read from what the master posts in it NAME, on any
+ * of `rooms` (records of one chat room) before `before`, newest first. A post that names another project
+ * (by slug, name, or an issue key that is one project's alone) and not its own project gives the thread to
+ * that project; a post that names its own project and another is a hand-over (a split, "not ours") and decides
+ * nothing; a post that names no project is its poster's (a post `for` another project names that project).
+ * Null where no post decides. One reading for the reach choice and the context door. Limit: it reads names
+ * and keys, not meaning; the closed `HANDOFF` phrase list stays only as a second way to skip a post.
  */
 export async function threadProjectOf(
-  rooms: readonly Pick<RoomRow, 'id' | 'projectId'>[],
+  rooms: readonly Pick<RoomRow, 'id' | 'projectId' | 'rid'>[],
   thread: string,
   before: Date = new Date(),
 ): Promise<string | null> {
@@ -169,11 +190,20 @@ export async function threadProjectOf(
     )
     .orderBy(desc(supportActions.createdAt))
     .limit(20);
-  // a post that hands the thread off ("not mine", "nothing to do here") makes no one its owner: the
-  // newest post that does not is the thread's (limit: a short closed list of phrasings, English and Vietnamese)
-  const post = posts.find((p) => !HANDOFF.test(p.text ?? ''));
-  if (!post) return null;
-  return post.forProject ?? rooms.find((r) => r.id === post.roomId)?.projectId ?? null;
+  const first = rooms[0];
+  if (!first || posts.length === 0) return null;
+  const candidates = await candidatesOfChatRoom(first);
+  for (const post of posts) {
+    const text = post.text ?? '';
+    const poster = post.forProject ?? rooms.find((r) => r.id === post.roomId)?.projectId ?? null;
+    if (!poster || HANDOFF.test(text)) continue;
+    const named = await projectsNamedBy(text, candidates);
+    const others = [...named].filter((id) => id !== poster);
+    if (others.length === 0) return poster;
+    if (named.has(poster)) continue; // names itself and another: a hand-over, not an ownership
+    if (others.length === 1) return others[0] as string;
+  }
+  return null;
 }
 
 /** The projects of a chat room's voiced records that a message of `thread` is owed to, whichever record asks. */
