@@ -135,6 +135,11 @@
     "why": "states what a turn was handed or what was not handed on; speaks to no one"
   },
   {
+    "file": "support/owner-promote-act.ts",
+    "text": "nothing was recorded; tell them who may give it",
+    "why": "a refusal read by the agent after the result is known: says nothing was recorded and who may give the word; promises no later report"
+  },
+  {
     "file": "support/owner-ruling-act.ts",
     "text": "tell them one of the project's ",
     "why": "refusal next step: names who gives the ruling"
