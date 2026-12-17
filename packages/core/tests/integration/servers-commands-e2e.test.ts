@@ -223,6 +223,27 @@ describe('a command is refused by name', () => {
   });
 });
 
+describe('a deploy version is checked when the order is placed (ISS-1847)', () => {
+  it('refuses a malformed tag by name and writes nothing; a valid tag or none is ordered', async () => {
+    const server = name('dev-docker');
+    await declare(projectId, server, 'docker', 'dev');
+    const before = await rows<{ n: string }>(
+      sql`SELECT count(*)::text AS n FROM server_commands WHERE server_name = ${server}`,
+    );
+    const bad = await order(member, server, 'deploy', { target: 'web', version: '1.4' });
+    expect(bad.status).toBe(422);
+    expect(JSON.stringify(bad.body)).toContain('SERVER_COMMAND_VERSION_INVALID');
+    const after = await rows<{ n: string }>(
+      sql`SELECT count(*)::text AS n FROM server_commands WHERE server_name = ${server}`,
+    );
+    expect(after[0]?.n).toBe(before[0]?.n);
+    expect(
+      (await order(member, server, 'deploy', { target: 'web', version: 'v1.4.2' })).status,
+    ).toBe(201);
+    expect((await order(member, server, 'deploy', { target: 'web' })).status).toBe(201);
+  });
+});
+
 describe('an Auto grant (BC-23, BC-24, BC-25, BC-26)', () => {
   const grant = (body: Record<string, unknown>, token = owner) =>
     api(token, 'POST', `/api/projects/${projectId}/servers/auto-grants`, body);

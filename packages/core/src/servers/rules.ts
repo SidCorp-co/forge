@@ -1,6 +1,7 @@
 // Pure guards of a project's server catalogue (ISS-1847, REQ-126): which machine a command may
 // address. Each returns a refusal naming the rule, or null. No database, no throwing.
 
+import { SERVER_DEPLOY_VERSION_PATTERN } from '@forge/contracts/servers';
 import type { Refusal } from '../lib/refusal.js';
 
 export type ServerOwner = { name: string; projectId: string; projectSlug: string };
@@ -222,6 +223,22 @@ export function secretParamRefusal(where: string): Refusal {
     code: 'SERVER_COMMAND_PARAM_SECRET',
     path: where,
     detail: `${where} is named like a secret; a command carries the names and values to change, never a credential, and no machine's secret is stored in Forge`,
+  };
+}
+
+/** A `deploy` that names a `version` takes only the shape `v<digits>.<digits>.<digits>`; null when it names none or names a valid one. */
+export function deployVersionRefusal(
+  kind: string,
+  action: string,
+  params: Record<string, unknown>,
+): Refusal | null {
+  if (action !== 'deploy' || kind !== 'docker' || params.version === undefined) return null;
+  const version = params.version;
+  if (typeof version === 'string' && SERVER_DEPLOY_VERSION_PATTERN.test(version)) return null;
+  return {
+    code: 'SERVER_COMMAND_VERSION_INVALID',
+    path: '/params/version',
+    detail: 'version must look like v1.4.2: v, then three whole numbers joined by dots',
   };
 }
 

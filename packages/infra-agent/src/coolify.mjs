@@ -4,7 +4,7 @@
 
 import { childEnv } from './exec.mjs';
 import { backupDb, backupParamsOf as backupParamsOfKind } from './backup.mjs';
-import { AgentRefusal, paramsOf, targetAllowed, unsupported } from './params.mjs';
+import { AgentRefusal, envChangeOf, paramsOf, SECRET_NAME, targetAllowed, unsupported } from './params.mjs';
 import { tailChars } from './scrub.mjs';
 
 const A = { target: ['name', true] };
@@ -109,18 +109,31 @@ export const coolifyActions = {
     return { ok: true, result: tailChars(String(out.logs ?? out.raw ?? '(no log lines)'), 3800) };
   },
   async set_env(ctx) {
-    const p = paramsOf('set_env', ctx.params, { ...A, env: ['env', true] });
+    const p = paramsOf('set_env', ctx.params, { ...A, env: ['env', false], unset: ['unset', false] });
+    const change = envChangeOf(p);
     targetAllowed(ctx.server, p.target);
     const had = await api(ctx, 'GET', `/applications/${p.target}/envs`);
-    const names = (Array.isArray(had) ? had : []).map((e) => e.key);
-    for (const [key, value] of Object.entries(p.env)) {
+    const held = Array.isArray(had) ? had : [];
+    const names = held.map((e) => e.key);
+    // Coolify removes a variable by its own uuid: a name it does not hold is refused before anything is written
+    const missing = change.unset.filter((k) => !names.includes(k));
+    if (missing.length) {
+      throw new AgentRefusal('AGENT_ENV_NOT_HELD', `${missing.filter((n) => !SECRET_NAME.test(n)).join(', ') || `${missing.length} variable(s)`} not set on ${p.target} in coolify, so there is nothing to unset`);
+    }
+    for (const [key, value] of Object.entries(change.set)) {
       await api(ctx, 'PATCH', `/applications/${p.target}/envs`, { key, value });
     }
+    for (const key of change.unset) {
+      for (const e of held.filter((x) => x.key === key && x.uuid)) {
+        await api(ctx, 'DELETE', `/applications/${p.target}/envs/${encodeURIComponent(e.uuid)}`);
+      }
+    }
+    const after = [...new Set([...names, ...Object.keys(change.set)])].filter((n) => !change.unset.includes(n));
     return {
       ok: true,
       before: { names },
-      after: { names: [...new Set([...names, ...Object.keys(p.env)])] },
-      result: `set ${Object.keys(p.env).length} variables on ${p.target}; they apply from the next restart`,
+      after: { names: after },
+      result: `set ${Object.keys(change.set).length} and unset ${change.unset.length} variables on ${p.target}; they apply from the next restart`,
     };
   },
   async restart(ctx) {

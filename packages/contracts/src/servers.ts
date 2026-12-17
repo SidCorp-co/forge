@@ -158,6 +158,7 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_MODE_NOT_K8S",
 	"SERVER_ACTION_UNSUPPORTED",
 	"SERVER_COMMAND_PARAM_SECRET",
+	"SERVER_COMMAND_VERSION_INVALID",
 	"SERVER_COMMAND_UNKNOWN",
 	"SERVER_COMMAND_NOT_WAITING",
 	"SERVER_COMMAND_NOT_READY",
@@ -390,6 +391,10 @@ export const SERVER_COMMAND_LIMITS = {
 	note: 500,
 	list: 200,
 } as const;
+
+/** The tag a versioned deploy takes: `v<digits>.<digits>.<digits>`, no leading zero (the agent's own rule). */
+export const SERVER_DEPLOY_VERSION_PATTERN =
+	/^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 
 /** A parameter named like a secret is refused: a command carries names and values to change, never a credential (BC-8). */
 export const SERVER_PARAM_SECRET_PATTERN =

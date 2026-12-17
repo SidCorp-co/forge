@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileS
 import { join } from 'node:path';
 import { backupDb } from './backup.mjs';
 import { childEnv } from './exec.mjs';
-import { AgentRefusal, paramsOf, SECRET_NAME, targetAllowed, unsupported } from './params.mjs';
+import { AgentRefusal, envChangeOf, paramsOf, SECRET_NAME, targetAllowed, unsupported } from './params.mjs';
 import { tailChars } from './scrub.mjs';
 
 const T = { target: ['name', true] };
@@ -181,7 +181,8 @@ const dockerActionsRaw = {
   // machine's envDir, which compose reads after the project's own files; the service is then recreated.
   // The values go to that file (mode 0600) and nowhere else: results and history carry names only.
   async set_env(ctx) {
-    const p = paramsOf('set_env', ctx.params, { ...T, env: ['env', true] });
+    const p = paramsOf('set_env', ctx.params, { ...T, env: ['env', false], unset: ['unset', false] });
+    const change = envChangeOf(p);
     if (!ctx.server.scope) throw unsupported('docker', 'set_env');
     targetAllowed(ctx.server, p.target);
     if (!ctx.server.envDir) {
@@ -191,7 +192,14 @@ const dockerActionsRaw = {
     const { project, service, path } = composeOf(ctx, labels, p.target, 'set the environment of');
     const before = await inspect(ctx, p.target);
     const held = readOverride(path, service);
-    const next = { environment: { ...held.environment, ...p.env }, image: held.image };
+    // only a variable this agent's own file holds can be unset; one the project's compose files set is theirs
+    const notHeld = change.unset.filter((k) => !(k in held.environment));
+    if (notHeld.length) {
+      throw new AgentRefusal('AGENT_ENV_NOT_HELD', `${notHeld.filter((n) => !SECRET_NAME.test(n)).join(', ') || `${notHeld.length} variable(s)`} not set through this agent on ${p.target}, so there is nothing of the agent's to unset; the project's own compose files set the rest`);
+    }
+    const environment = { ...held.environment, ...change.set };
+    for (const k of change.unset) delete environment[k];
+    const next = { environment, image: held.image };
     writeOverride(path, service, next);
     const { base } = composeOf(ctx, labels, p.target, 'set the environment of');
     const up = await docker(ctx, [...base, 'up', '-d', '--no-deps', service], { timeoutMs: 300_000 });
@@ -200,12 +208,13 @@ const dockerActionsRaw = {
       return { ok: false, before, result: `docker compose up ${service} exited ${up.code}: ${up.stderr.trim()}; the environment was left as it was` };
     }
     const after = await inspect(ctx, p.target);
-    const shown = Object.keys(p.env).filter((n) => !SECRET_NAME.test(n));
+    const shown = Object.keys(change.set).filter((n) => !SECRET_NAME.test(n));
+    const gone = change.unset.filter((n) => !SECRET_NAME.test(n));
     return {
       ok: after.running,
       before: { ...before, envNames: Object.keys(held.environment).filter((n) => !SECRET_NAME.test(n)) },
       after: { ...after, envNames: Object.keys(next.environment).filter((n) => !SECRET_NAME.test(n)) },
-      result: `${service} of compose project ${project} recreated with ${Object.keys(p.env).length} variables set${shown.length ? `: ${shown.join(', ')}` : ''}`,
+      result: `${service} of compose project ${project} recreated with ${Object.keys(change.set).length} variables set${shown.length ? `: ${shown.join(', ')}` : ''}${change.unset.length ? `, ${change.unset.length} unset${gone.length ? `: ${gone.join(', ')}` : ''}` : ''}`,
     };
   },
   set_command: () => {

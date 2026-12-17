@@ -183,6 +183,14 @@ bring the service up with it.
   (`compose up -d --no-deps`). The values live in that file only: results and history list the names, and leave out a
   name that reads as a secret. A service that does not come up leaves the file as it was. A scoped machine only, as for
   `deploy`; dev and stg run at once, prod waits for `servers.approve`.
+- `set_env { target, unset: [NAME, ...] }` removes variables, with or without `env` in the same command (a name in both is
+  `AGENT_PARAM_INVALID`). On `k8s` it is `kubectl set env NAME-` and on `coolify` a delete of the variable by its own uuid;
+  a compose service drops it from the override file. A name the agent has nothing to remove (not in coolify; in a compose
+  service, not set through the agent: the project's own compose files set it) is refused `AGENT_ENV_NOT_HELD` before any
+  change. The result and history list names only, and never a secret-named one. Core refuses nothing here: the same
+  approval and Auto rules as a set apply.
+- Core refuses a `deploy` whose `version` is not `vX.Y.Z` at order time (`SERVER_COMMAND_VERSION_INVALID`), before the
+  command exists; the agent keeps the same check at run time.
 - `deploy { target, version }` takes an optional `version` of the shape `vX.Y.Z` (`v1.4.2`; anything else is refused
   `AGENT_PARAM_INVALID` naming that shape). It pins the service's image to `<repository>:<version>` in the file,
   keeps the image it replaces as the rollback image, then pulls and brings up. A `deploy` without `version` drops the

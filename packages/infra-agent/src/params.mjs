@@ -43,6 +43,12 @@ const kinds = {
     Object.entries(v).every(
       ([k, x]) => ENV_KEY.test(k) && typeof x === 'string' && x.length <= 2000 && !x.includes('\0'),
     ),
+  unset: (v) =>
+    Array.isArray(v) &&
+    v.length > 0 &&
+    v.length <= 50 &&
+    new Set(v).size === v.length &&
+    v.every((k) => typeof k === 'string' && ENV_KEY.test(k)),
   argv: (v) =>
     Array.isArray(v) &&
     v.length > 0 &&
@@ -62,6 +68,7 @@ const SHAPES = {
   since: 'a number and one of s, m, h, d, such as 30m',
   tail: 'a whole number from 1 to 500',
   env: 'an object of 1 to 50 NAME: "value" pairs',
+  unset: 'a list of 1 to 50 different variable names',
   argv: 'a list of 1 to 40 non-empty strings, one per argument',
 };
 
@@ -96,6 +103,23 @@ export function paramsOf(action, params, table) {
     out[key] = value;
   }
   return out;
+}
+
+/**
+ * What a `set_env` changes: `env` sets, `unset` removes by name, at least one of the two, and a name
+ * in both is refused so one command never says two things about a variable. Returns both as lists.
+ */
+export function envChangeOf(p) {
+  const set = p.env ?? {};
+  const unset = p.unset ?? [];
+  if (!p.env && !p.unset) {
+    throw new AgentRefusal('AGENT_PARAM_INVALID', `set_env needs "env" (${SHAPES.env}) or "unset" (${SHAPES.unset}), or both`);
+  }
+  const both = unset.filter((k) => k in set);
+  if (both.length) {
+    throw new AgentRefusal('AGENT_PARAM_INVALID', `set_env names ${both.filter((k) => !SECRET_NAME.test(k)).join(', ') || 'a variable'} in both "env" and "unset"; a variable is set or unset, not both`);
+  }
+  return { set, unset };
 }
 
 /** The target must be one the host's operator listed for this machine; anything else is refused by name. */

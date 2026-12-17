@@ -1,6 +1,6 @@
 import { SERVER_APPROVAL_ACTIONS, serverActionsOf } from '@forge/contracts/servers';
 import { describe, expect, it } from 'vitest';
-import { otherProjectRefusal, undeclaredRefusal } from './rules.js';
+import { deployVersionRefusal, otherProjectRefusal, undeclaredRefusal } from './rules.js';
 
 describe('a command addresses only its own project’s declared machines', () => {
   it('refuses a project that declared none, naming the rule (BC-2)', () => {
@@ -41,5 +41,19 @@ describe('what a machine allows', () => {
 
   it('offers a plain host no workload edit', () => {
     expect(serverActionsOf('host', 'dev').some((a) => a.action === 'set_command')).toBe(false);
+  });
+});
+
+describe('a deploy that names a version takes only v<digits>.<digits>.<digits>', () => {
+  it('refuses a tag of another shape by name, and passes a valid or absent one', () => {
+    for (const bad of ['1.4.2', 'v1.4', 'v1.4.2-rc.1', 'latest', 'v01.4.2', 4, null]) {
+      const refusal = deployVersionRefusal('docker', 'deploy', { version: bad });
+      expect(refusal?.code, String(bad)).toBe('SERVER_COMMAND_VERSION_INVALID');
+      expect(refusal?.detail.split(/\s+/).length).toBeLessThanOrEqual(20);
+    }
+    expect(deployVersionRefusal('docker', 'deploy', { version: 'v1.4.2' })).toBeNull();
+    expect(deployVersionRefusal('docker', 'deploy', {})).toBeNull();
+    expect(deployVersionRefusal('docker', 'restart', { version: 'latest' })).toBeNull();
+    expect(deployVersionRefusal('k8s', 'deploy', { image: 'x:1' })).toBeNull();
   });
 });

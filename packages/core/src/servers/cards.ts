@@ -22,6 +22,32 @@ export const SERVERS_REST_CARDS = {
     family: 'setup',
     audience: ['master'],
   },
+  'POST /api/projects/:id/servers/commands': {
+    purpose:
+      'Orders a named command on one of the project’s machines; a prod write waits for the approval holder.',
+    situations: [
+      {
+        when: 'a deploy of a docker service names a tag',
+        do: 'send params.version as v1.4.2; any other shape is refused SERVER_COMMAND_VERSION_INVALID and nothing is written',
+      },
+      {
+        when: 'a variable has to go, not change',
+        do: 'send set_env with params.unset, a list of names; env and unset may come together, a name in both is refused',
+      },
+    ],
+    practice: [
+      'A name the machine does not hold is refused by the agent AGENT_ENV_NOT_HELD; values are never listed back.',
+      'The history row keeps names before and after, and leaves out any name that reads as a secret.',
+    ],
+    example: {
+      server: 'epod',
+      action: 'set_env',
+      params: { target: 'epod-api', unset: ['OLD_FLAG'] },
+    },
+    redFlag: 'Putting a credential in params; it is refused, and the vault holds the secret.',
+    family: 'setup',
+    audience: ['master'],
+  },
   'PATCH /api/projects/:id/servers/:server': {
     purpose:
       'Changes a machine; approverIds names the users who alone decide its prod writes and credential grants.',

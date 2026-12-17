@@ -609,6 +609,11 @@
     "on": "2026-11-17",
     "by": "ISS-1284"
   },
+  "POST /api/projects/:id/servers/commands": {
+    "hash": "fc9224752bc5c183",
+    "on": "2026-12-17",
+    "by": "ISS-1847"
+  },
   "POST /api/projects/:id/servers/resolve": {
     "hash": "9d7a2f655d669c8e",
     "on": "2026-12-16",

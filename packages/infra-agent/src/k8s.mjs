@@ -5,7 +5,7 @@
 import { backupDb } from './backup.mjs';
 import { childEnv } from './exec.mjs';
 import { ownedPodNames, podAt, requireOwnerApproval } from './k8s-guard.mjs';
-import { AgentRefusal, paramsOf, SECRET_NAME, targetAllowed } from './params.mjs';
+import { AgentRefusal, envChangeOf, paramsOf, SECRET_NAME, targetAllowed } from './params.mjs';
 import { tailChars } from './scrub.mjs';
 
 const W = { target: ['workload', true] };
@@ -153,16 +153,21 @@ export const k8sActions = {
     return rolled(ctx, p.target, before, r.code === 0, `${p.target} restarted${r.code === 0 ? '' : `: ${r.stderr.trim()}`}`);
   },
   async set_env(ctx) {
-    const p = paramsOf('set_env', ctx.params, { ...W, env: ['env', true], container: ['name', false] });
+    const p = paramsOf('set_env', ctx.params, { ...W, env: ['env', false], unset: ['unset', false], container: ['name', false] });
+    const change = envChangeOf(p);
     targetAllowed(ctx.server, p.target);
     requireOwnerApproval(ctx, 'patch', p.target);
     const found = await snapshot(ctx, p.target);
     const container = containerOf(found, p.container, p.target);
     const r = await kubectl(ctx, [
-      'set', 'env', p.target, '-c', container, ...Object.entries(p.env).map(([k, v]) => `${k}=${v}`),
+      'set', 'env', p.target, '-c', container, ...Object.entries(change.set).map(([k, v]) => `${k}=${v}`), ...change.unset.map((k) => `${k}-`),
     ]);
-    const names = Object.keys(p.env);
-    return rolled(ctx, p.target, found.snapshot, r.code === 0, `${container} env set: ${names.filter((n) => !SECRET_NAME.test(n)).join(', ')}${r.code === 0 ? '' : ` (${r.stderr.trim()})`}`);
+    const shown = (names) => names.filter((n) => !SECRET_NAME.test(n)).join(', ');
+    const said = [
+      Object.keys(change.set).length ? `env set: ${shown(Object.keys(change.set))}` : '',
+      change.unset.length ? `${change.unset.length} unset: ${shown(change.unset)}` : '',
+    ].filter(Boolean).join('; ');
+    return rolled(ctx, p.target, found.snapshot, r.code === 0, `${container} ${said}${r.code === 0 ? '' : ` (${r.stderr.trim()})`}`);
   },
   async set_command(ctx) {
     const p = paramsOf('set_command', ctx.params, { ...W, command: ['argv', true], container: ['name', false] });

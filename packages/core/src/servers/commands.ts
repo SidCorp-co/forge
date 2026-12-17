@@ -24,6 +24,7 @@ import { approverFault } from './approvers.js';
 import {
   claimCutoff,
   commandUnknownRefusal,
+  deployVersionRefusal,
   grantEndedRefusal,
   grantStateOf,
   LEASE_COMMAND_RESULT,
@@ -228,6 +229,8 @@ export async function orderCommand(
   const params = request.params ?? {};
   const fault = paramsFault(params, 'params');
   if (fault) return { ok: false, refusals: [fault] };
+  const versionFault = deployVersionRefusal(server.kind, request.action, params);
+  if (versionFault) return { ok: false, refusals: [versionFault] };
   // an approval act (exec, delete_pod, scale, delete) is never Auto: no grant is looked for
   const grant =
     entry.needsApproval && !(SERVER_APPROVAL_ACTIONS as readonly string[]).includes(request.action)
