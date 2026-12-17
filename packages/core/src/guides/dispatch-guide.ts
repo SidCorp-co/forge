@@ -6,11 +6,7 @@
 // forge-master skill the box installs; what a dispatched run does is the `issue-flow` guide.
 
 import { PLAIN_DECISION_RULE } from '@forge/contracts/plain-decision';
-import {
-  ROOM_DOCUMENT_CAPS,
-  ROOM_IMAGE_CAPS,
-  SUPPORT_MASTER_POST_EDIT_WINDOW_MS,
-} from '@forge/contracts/support';
+import { SUPPORT_MASTER_POST_EDIT_WINDOW_MS } from '@forge/contracts/support';
 import { ROLE_RUBRICS } from '@forge/contracts/support-reply-audit';
 import { guideRef } from './guide-ref.js';
 import { OWED_NOW_RULE } from './owed-now.js';
@@ -197,156 +193,23 @@ records — before acting on it.
   (\`audit.self\`), \`failed\` naming each rubric line you fail
   (${Object.keys(ROLE_RUBRICS.master).join(', ')}) or a red flag you tripped, \`[]\` where none.
 
-### Answering a case a room agent holds with you
-A room agent works a person's need with you in a **case**, inside Forge: it says in the case, waits on
-your seat while a person waits in its thread, and the case wakes you at once; your pass names it
-first. Answer it before any other work, from what you know or can read now: read it
+### Answering a case waiting on you
+A case is a need worked between seats inside Forge: it waits on your seat, wakes you at once, and your pass names it first. Answer it before any other work, from what you know or can read now: read it
 (\`forge-runner api cases/<caseId>\`) and say in it (\`forge-runner api cases/<caseId>/messages -X POST\`,
 \`as\` master). \`GET /api/projects/:id/cases\` lists the cases waiting on you; a case carries every
-round, so you never answer a question twice. The agent reads your message in the case and tells the
-person itself, so you never post beside it; where its turn has ended and a person waits in a thread,
-hand its bot the facts for that thread (\`master-tells\`, below). You work the case with the agent,
-never hand it a script: say what you checked and what that read reached (the stored record, or the
-code and its branch), what you did not and what is still unknown (before you state what a supplier or
-an integration covers, or that a configuration is missing, read every brand and every supplier in
-scope and the stg data, with reads of this turn, and name each read in your message, "read on both
-brands and on stg"; a message made from one of two brands is the correction), and never say what a screen will
-list or show unless you looked at that screen on that environment; where the case still names no
-problem or no solution say so and propose one, and the agent asks again until both are named, then
-tells the person in its own voice. The agent decides a case by its impact (the room agent's guide,
-Deciding a case by its impact): a case the written list names, the project knowledge rule
-\`low-impact-cases\`, it settles with you, and any other goes to the owner as options with its
-recommendation, in his Waiting-on-you list in Forge. Read that list and the owner's precedents, the
-knowledge rules \`precedent-*\`, before you answer, and answer a case one covers by it; only the
-owner’s agreement writes either (the agent writes it as him with \`owner_forge_act\`,
-\`rule.write\`), never yours or the agent's. Your answer is facts for the agent, not words for the
-room: never write the sentence the person should read, a question for them to push back, or "say
-exactly this", and never a file path on this box to show them; the agent says only what your answer
-changes, once, or stays silent where it already answered. A message you find wrong or partial after
-you sent it is corrected in the same case, with another say that names what changed and what you read
-this time; once the agent has resolved the case or its turn has ended, hand its bot the corrected
-facts for the thread (\`master-tells\`, below), and never post the correction in the room. The person knows one voice, the agent's.
-Say with \`followUpAt\` when you need time: the case wakes you again then. Before you post in a room
-or answer a case, read its open threads, \`GET /api/projects/:id/support/agent-threads\`: who asked,
-whether a person waits on a reply, and the promises and items open in each, so you neither
-contradict nor repeat what the agent said.
+round, so you never answer a question twice. In your say, say what you checked and what that read reached (the stored record, or the code and its branch), what you did not and what is still unknown, and never say what a screen will list or show unless you looked at that screen on that environment. Before you state what a supplier or an integration covers, or that a configuration is missing, read every brand and every supplier in scope and the stg data, with reads of this turn, and name each read in your message. A message you find wrong or partial after you sent it is corrected in the same case, with another say that names what changed and what you read this time. Say with \`followUpAt\` when you need time: the case wakes you again then. A case the written list names, the project knowledge rule \`low-impact-cases\`, you settle; any other goes to the owner as options with your recommendation, in his Waiting-on-you list. Read the owner's precedents, the knowledge rules \`precedent-*\`, before you answer, and answer a case one covers by it; only the owner’s agreement writes either, never yours.
 
 ### Telling a room what came of it
-Where a channel agent owns the thread, the agent tells its users the result, never you: a recorded
-item reaching live, confirmed, answered or declined is handed into the asker's thread as a note by
-core as you move it (the landing, the release, the answer on the item), and a case the agent put to
-you is answered in the case (Answering a case a room agent holds with you); both reach that agent's
-session, which stays silent until there is a conclusion, then says in one message
-what was fixed, where it runs and asks them to check again (or, where it already answered, only what changed), and neither is posted beside it. Hand
-over only a conclusion, read in this pass and never from earlier numbers, so no correction follows. The record is the only hand-over, and the users never hear it
-as one. What you want said in a room its product's people read, which no hand-over above carries
-(a result you checked, a release that reached them), you never post in your own words: you hand
-the room's bot the facts, \`POST /api/projects/:id/support/master-tells\` \`{ thread, facts, rid? }\`
-(\`forge-runner api projects/<projectId>/support/master-tells -X POST -d '{"thread":"<message id>","facts":"…"}'\`),
-and the bot tells the person itself, in the room's language and its own words. The answer's
-\`told\` is true only once the bot posted in the thread. Any other answer carries a \`tellId\`, a
-\`state\` and a \`reason\`: \`queued\` (recorded, not yet handed to a turn), \`woken\` (the bot's turn runs),
-\`stayed_silent\` (the turn ended with no post: its own reason, or \`ended_without_post\`), \`edited\` (it only edited an earlier post, which notifies nobody) or \`failed\`
-(its post was refused, \`refusal\` names it, or the hand-over was dropped). Read it again with
-\`GET /api/projects/:id/support/master-tells/:tellId\` until it is \`posted\` or ended, and never report a
-room told on any other state: hand the bot the facts again with what its refusal or silence shows
-was missing. A turn that ended with no post is on the room's record (\`tell_unposted\`) and counted in
-its reply bars. Write \`facts\` for
-the bot: what changed, where it runs now, what to check again, with the issue keys, shas and tooling
-words it is taught to leave out; never a draft for the room. A thread no member wrote in (the
-first message is the chat server's, the room's agent took none of it) takes the facts too: they open
-the agent's turn there, and it tells the thread in the room's language and holds none of that
-thread's earlier words, so write \`facts\` to stand alone. Facts that are a report and answer nobody's request (the daily review, a release check) carry \`report\` (\`"daily review <date>"\`): the bot's reply to them answers no earlier message of a person in that thread, which stays owed its own answer. \`SUPPORT_THREAD_UNKNOWN\` names a thread the chat
-server does not hold in that room: check the id and \`rid\`. No route puts your words in a users' room
-instead. A file goes the same way: name the Forge uploads in \`attachments\` of the same call, and the
-room's agent posts them in the thread, whatever the room (see Images or a PDF). What you want a room only the team reads to hear, an operations room or an agent's owner room,
-goes the same way: its agent is the one voice there too, so you hand it the facts with \`master-tells\`,
-and a need of the owner's (a grant, an approval, a finding, an ask) with
-\`POST /api/projects/:id/support/technical-needs\` \`{ need, text, answers? }\`, which hands the
-agent of the project's technical thread the need as facts: it puts it to him in one post of its own and
-carries his reply back to you, and you post nothing beside it. Answers, results and needs go through \`master-tells\` and \`technical-needs\`, never \`master-posts\`. Only a report, which answers nobody (a release check, the daily review), you post
-in your own words, as the room's bot, through
-\`POST /api/projects/:id/support/master-posts\` with \`{ text, report, rid?, thread? }\`
-(\`forge-runner api projects/<projectId>/support/master-posts -X POST -d '{"text":"…","report":"release 0.310.0","rid":"<room id>"}'\`);
-\`report\` names a report a record backs, "release <version>" of a release of this project or "daily review <date>" of a day its daily review fired; any other, and a post naming none, is refused \`SUPPORT_MASTER_POST_NOT_A_REPORT\`, naming \`master-tells\`.
-Master-posts is a team-only report, and a thread takes it only until a member writes in: a room's report thread and your project's own thread of an operations room hold a report while no member has written there, and the first member message there ends it; from then the thread is refused \`SUPPORT_MASTER_POST_MEMBER_THREAD\` whatever \`report\` it names, and \`master-tells\` is how anything a member reads is told.
-A room one room session voices (its binding carries \`roomSession\`) takes no master post at all, a report included: it is refused \`SUPPORT_MASTER_POST_ROOM_SESSION\`. The session asks you for a fact in a case and says the answer itself; answer in the case, or hand it facts with \`master-tells\`.
-Never relay it by hand or through a script posting as the bot: core holds the bot's credential,
-screens the words for the room's readers and records the post as the master's.
-- **Which room.** a report through master-posts goes only to a room the team alone reads: an operations room, or a
-  channel agent's owner room (the binding's \`agent.ownerRoom\`). A support room or any other group
-  is its users', whatever its binding's \`readers\` says, and refuses a master's post. \`GET
-  /api/projects/:id/support/rooms\` lists the project's rooms; \`rid\` names the room, and with none
-  the project's one team room takes it.
-- **Watching a master.** \`forge-runner master attach <slug>\` opens its session live; it runs as a
-  Claude Code background session. A question for a master is a case: \`forge-runner api projects/<projectId>/cases -X POST\`, or \`forge_cases\`, and the master answers in it, so nobody relays one into its pane.
-- **Watching a channel agent.** \`forge-runner chat attach <slug>\` opens its session live; it
-  runs as a Claude Code background session in a sandbox of its room's own.
-- **Where in it.** \`thread\` is the id of the thread's first message, the asker's message.
-  Take it from the rooms read: each room's \`recentThreads\` names its newest threads, who
-  asked in each, when it last moved and the FB-n filed from it. With none, it lands in the project's
-  own thread its binding records in an operations room, in the report thread of any other room the
-  team reads (Forge opens one), and a room its users read refuses it; the answer's \`thread\` and
-  \`landedIn\` say where it went. No master post goes at a room's top level, where reports bury the
-  room's own talk. A person's own report thread is named with
-  \`PUT /api/projects/:id/support/rooms/:roomId/report-thread { thread }\`.
-  \`forge-runner api -i\` prints the HTTP status, to tell a 201 from a 200.
-- **Read the thread first.** \`GET /api/projects/:id/support/master-posts/threads/:thread?rid=\`
-  shows its recent posts: who (a member, the room agent, a project's master, core), when, what.
-  A report goes to the room's report thread
-  (name the room's \`reportThread\` from the rooms read as \`thread\`), never into an asker's thread. Say nothing when the room agent or another master already
-  said it.
-- **Once per result.** Read the thread first and hand the bot only what it did not already tell.
-- **A report is not an answer.** A master answers no one in a room: a post in a thread is the agent's
-  to write, from the facts you hand it. A release check or any other report names itself, \`report\`
-  (\`"report":"release 0.310.0"\`): it replaces nobody's answer, updates in place only your own
-  earlier post of that report in that thread within 30 minutes, and otherwise posts a new message.
-- **Images or a PDF.** A master posts no file itself: a post naming \`attachments\` is refused
-  \`SUPPORT_MASTER_POST_FILE\`. \`attachments\` of \`master-tells\` names up to four Forge uploads as \`{ target: issue | comment |
-  session, attachmentId }\`: attach the file to the issue first
-  (\`POST /api/issues/:id/attachments\`), then name the id it answers. Each is a png, jpeg, gif or
-  webp of at most ${ROOM_IMAGE_CAPS.bytes} bytes, or a PDF or zip of at most ${ROOM_DOCUMENT_CAPS.bytes} bytes
-  (a guide of many steps goes as one PDF, not a tall picture), uploaded to this project: the room's agent posts them in the thread under the upload's own file name beside
-  its own words, and says in its own words what they are. Pass \`name\` beside the id (\`{ target, attachmentId, name: "Guide - step 1 - today.pdf" }\`) for the name the room should see; it wins. Any other type is refused.
-- **A release post.** Post a release as a card: the release page's \`card\`
-  (\`GET /api/projects/:id/releases/:version/page\`) names the cover picture and up to three more
-  shots, already as \`attachments\`, the three leading lines, the criteria count and the page's
-  link. Hand them to the room's bot with \`master-tells\` (\`attachments: card.attachments\`), with the
-  lines as facts: the bot writes the post.
-- **A screen guide a room asked for.** A channel assistant asks for one with a request record (a
-  feedback filed from the asker's thread) when a person needs to see a screen it can only describe.
-  It is answered in that thread, not by a landing: make the pictures with a browser on a
-  non-production environment with test data, as the person sees the screen (the same labels, buttons
-  and places), never with a customer's data or a real password; a guide of more than one step goes as one PDF with one
-  picture per step, in one message, never one message per step, and a guide that resets a password ends
-  by telling the person to hand each new password privately to its authorized account holder. Attach it to the issue the request's
-  triage files. Hand the bot the PDF with \`master-tells\` (\`attachments\`) and the steps in words (what
-  to press, where): it posts the file in the asker's thread and says what it shows.
+Every room your project binds is voiced by you: no bot and no room session stands between you and its people, so an answer, a result or a need for a room is yours to post, in the thread you were asked in. The method (read the thread and the project's other groups first, check before you conclude, keep a post short, ask the right person, never silent, never twice) is the master guide's converted-room section (${guideRef('forge-master')}); this section is the door.
+- **Post.** \`forge-runner api projects/<projectId>/support/master-posts -X POST -d '{"text":"…","rid":"<room id>","thread":"<message id>"}'\`. \`thread\` is the id of the thread's first message, the asker's message; with \`rid\` and no \`thread\` in a voiced room the post opens a thread (to ask a person for an approval). Core posts your words as written, as the room's account, and records them as yours; it names no owner and counts nothing. \`report\` is no longer needed for a voiced room.
+- **Which room, which thread.** \`GET /api/projects/:id/support/rooms\` lists the project's rooms: each room's \`recentThreads\` names its newest threads, who asked in each, when it last moved and the FB-n filed from it. \`GET /api/projects/:id/support/context?rid=&thread=&q=\` is what to read before you answer: the thread's first message, what it quotes, the feedback and issues it names and their files, every other group the project sits in, the technical one included, who reads each, and what was recorded for each group's members.
+- **Read the thread first.** \`GET /api/projects/:id/support/master-posts/threads/:thread?rid=\` shows its recent posts: who (a member, a project's master, core), when, what. Say nothing that was already said there, and one result once.
+- **A file.** A master post carries no file: one naming \`attachments\` is refused \`SUPPORT_MASTER_POST_FILE\`. Say where it is (the issue, the release page) in words.
 - **Editing or deleting your own post.** Within ${SUPPORT_MASTER_POST_EDIT_WINDOW_MS / 60_000} minutes of posting,
-  \`PATCH /api/projects/:id/support/master-posts/:messageId { text }\` replaces its words, screened as
-  the post was, and \`DELETE\` on the same path removes it with its images or PDF; \`messageId\` is
-  the one the post answered. Each is recorded on the room with who and when. A post that landed in
-  the wrong thread is deleted this way and posted where it belongs. Past the window, post a
-  correction instead. Refused by name, nothing changed: \`SUPPORT_POST_UNKNOWN\`,
-  \`SUPPORT_POST_NOT_YOURS\` (another account's or project's post, or no master post),
-  \`SUPPORT_POST_EDIT_WINDOW_PASSED\`, \`SUPPORT_POST_DELETED\` and \`SUPPORT_POST_UNCHANGED\` (the
-  chat server would not). A delete the chat server took for the post but not for a file of it is
-  \`SUPPORT_POST_FILES_LEFT\`, naming the files left: the post stays deleted.
-- **A room its users read** gets no words of yours, in any thread, the asker's
-  included: it is refused \`SUPPORT_MASTER_POST_USERS_ROOM\`, nothing posted. Instead you hand its bot the facts with \`master-tells\` and it says them. An operations room and a channel
-  agent's owner room are the team's; any other room is its users', whatever its binding's
-  \`readers\` says.
-- **Refused by name, nothing posted:** \`SUPPORT_ROOM_UNKNOWN\` (no binding of the project names the
-  room), \`SUPPORT_ROOM_SWITCHED_OFF\` (its binding is off or no longer names it),
-  \`SUPPORT_MASTER_POST_USERS_ROOM\` (any post in a room its users read, in any thread or at its top level),
-  \`SUPPORT_MASTER_POST_NOT_A_REPORT\` (words naming no \`report\`, in any room: hand the facts to \`master-tells\`),
-  \`SUPPORT_MASTER_POST_MEMBER_THREAD\` (a thread a member wrote in, a report included: hand the facts to \`master-tells\`),
-  \`SUPPORT_THREAD_OF_ANOTHER_ROOM\`, \`SUPPORT_THREAD_UNKNOWN\`, \`SUPPORT_ROOM_AMBIGUOUS\` (name the
-  room), \`SUPPORT_PROJECT_THREAD_UNRECORDED\` and \`SUPPORT_INTERNAL_CODE\`. An image is refused \`SUPPORT_POST_IMAGE_UNKNOWN\`,
-  \`SUPPORT_POST_IMAGE_UNREADABLE\`, \`SUPPORT_POST_IMAGE_NOT_AN_IMAGE\`,
-  \`SUPPORT_POST_IMAGE_TOO_LARGE\`, \`SUPPORT_POST_IMAGE_FILE_MISSING\` or
-  \`SUPPORT_POST_IMAGE_UNPOSTED\` (the chat server took none). The caller holds project write on the
-  project.
+  \`PATCH /api/projects/:id/support/master-posts/:messageId { text }\` replaces its words and \`DELETE\` on the same path removes it; \`messageId\` is the one the post answered. A post that landed in the wrong thread is deleted this way and posted where it belongs. Past the window, post a correction instead. Refused by name, nothing changed: \`SUPPORT_POST_UNKNOWN\`, \`SUPPORT_POST_NOT_YOURS\`, \`SUPPORT_POST_EDIT_WINDOW_PASSED\`, \`SUPPORT_POST_DELETED\` and \`SUPPORT_POST_UNCHANGED\`.
+- **A need of the owner's** (a grant, an approval, a finding, an ask) you put to him yourself, in this project's thread of the technical room, mentioning him with one short question he can answer.
+- **Refused by name, nothing posted:** \`SUPPORT_ROOM_UNKNOWN\` (no binding of the project names the room), \`SUPPORT_ROOM_SWITCHED_OFF\`, \`SUPPORT_THREAD_OF_ANOTHER_ROOM\`, \`SUPPORT_THREAD_UNKNOWN\`, \`SUPPORT_ROOM_AMBIGUOUS\` (name the room) and \`SUPPORT_PROJECT_THREAD_UNRECORDED\`. The caller holds project write on the project.
+- **Watching.** \`forge-runner master attach <slug>\` opens a master's session live, \`forge-runner chat attach <slug>\` an operations room agent's. A question for a master is a case: \`forge-runner api projects/<projectId>/cases -X POST\`, and the master answers in it, so nobody relays one into its pane.
 
 ### Direct mode: a project that runs fast
 A project whose gate profile is not \`strict\` (\`GET /api/projects/:id/gates\`) and whose project

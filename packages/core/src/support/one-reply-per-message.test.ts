@@ -3,7 +3,6 @@
 // @direct-test-of packages/core/src/support/master-tell.ts
 // @direct-test-of packages/core/src/support/reply-audit/judge.ts
 // @direct-test-of packages/core/src/support/reply-audit/audit.ts
-// @direct-test-of packages/core/src/guides/dispatch-guide.ts
 // ISS-1523 (owner 2026-12-02, Forge-Communicate, AdminHub): each message got two replies, the room
 // turn's and a second one carrying a master's facts in the master's words, and the master handed the
 // owner a path on its box. The room agent is taught, where a master's answer lands on a message it
@@ -11,7 +10,6 @@
 // for the agent. Each sentence is held here; the audit names a second answer, never refuses it.
 
 import { describe, expect, it } from 'vitest';
-import { DISPATCH_GUIDE } from '../guides/dispatch-guide.js';
 import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.js';
 import { actCard } from './act-cards.js';
 import { masterToldNote } from './master-tell.js';
@@ -44,13 +42,6 @@ describe('a message already answered stays answered when a master’s facts land
     expect(actCard('case_read').practice.join(' ')).toContain(
       'an answered message gets only what changed, or silence',
     );
-  });
-
-  it('the dispatch guide says a master’s answer in the case is facts for the agent, with no path on its box, and the agent says only what changed', () => {
-    const g = flat(DISPATCH_GUIDE.body);
-    expect(g).toContain('Your answer is facts for the agent, not words for the room');
-    expect(g).toContain('never a file path on this box to show them');
-    expect(g).toContain('or, where it already answered, only what changed');
   });
 });
 

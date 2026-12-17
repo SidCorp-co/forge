@@ -1,13 +1,13 @@
 // The fixed words a master's pass is typed with (`owed.ts:masterWork`): the order of a dispatching
-// pass, the order of a direct one, and the room door a master posts its own results through. Each
+// pass, the order of a direct one, and the room door a master posts through. Each
 // names the served guide that holds its method, never restates it (REQ-23 BC-2).
 
 import { guideCall } from '../guides/index.js';
 
-const method = (slug: 'dispatch') => `\`${guideCall(slug)}\``;
+const method = (slug: 'dispatch' | 'forge-master') => `\`${guideCall(slug)}\``;
 
-/** The room door a master posts its own results through, named on every pass (ISS-943). */
-const ROOM_POST = ` A result for a room your project binds, where no channel agent owns the thread (an agent tells its own thread's result, handed to it as you move the item, or as you answer its case), you post yourself only a team-only report, never an answer, a result or a need, and only where the team alone reads it and only until a member writes in the thread, the operations-room one of your project included: from then whatever a member reads goes by master-tells (\`forge-runner api projects/<projectId>/support/master-posts -X POST\` with \`{ text, report, rid?, thread? }\`, refused without \`report\`); what you want any room told, an answer, a result or a need of the owner's, you never write in your own words, you hand its bot the facts (\`forge-runner api projects/<projectId>/support/master-tells -X POST\` with \`{ thread, facts, rid? }\`) and the bot says it (a thread no member wrote in takes it too and opens the agent's turn there), as ${method('dispatch')} (Telling a room what came of it) says.`;
+/** The room door a master posts through, named on every pass (ISS-943). */
+const ROOM_POST = ` In a room your project binds you are the voice: post its answer, result or need yourself, in the thread you were asked in, through \`forge-runner api projects/<projectId>/support/master-posts -X POST\` with \`{ text, rid, thread }\`, as ${method('forge-master')} (the converted-room section) says, reading what the context door shows first.`;
 
 /** The dispatch pass names the served guide, never a skill a plugin on the pane could answer to (ISS-304). */
 export const NUDGE = `Pass. Run the wave by ${method('dispatch')}; a builder serves a scope, so ask \`forge-runner run owner --scope <scope>\` before you dispatch one.${ROOM_POST}`;

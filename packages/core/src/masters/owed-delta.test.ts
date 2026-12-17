@@ -64,7 +64,7 @@ describe('a delta nudge (ISS-1632, REQ-122 BC-2)', () => {
     const delta = masterWork(standing, none, 'dispatch', FREE, before);
     expect(delta.digest).toBe(full.digest);
     expect(delta.nudge).toBe('');
-    expect(full.nudge.length).toBeGreaterThan(1000);
+    expect(full.nudge.length).toBeGreaterThan(400);
   });
 
   it('a one-comment delta is a few lines, naming only the new comment', () => {

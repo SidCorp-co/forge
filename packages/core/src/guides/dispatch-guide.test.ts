@@ -180,29 +180,15 @@ describe('the dispatch guide teaches batches by default', () => {
   });
 });
 
-// ISS-1243 items 20, 21 and ISS-1536 phase 5: the master answers the case a room agent holds with it
-// before any other work, in the case, and reads the agent's open threads before it posts
-describe("the dispatch guide names the doors of a room agent's case and its open threads", () => {
-  it('names the case door, the cases waiting read, and the open threads read', () => {
-    expect(prose).toContain('### Answering a case a room agent holds with you');
+// ISS-1885: a case waiting on the master is answered in the case before any other work; a person
+// waiting in a room thread behind it is told by the master itself.
+describe('the dispatch guide names the door of a case waiting on the master', () => {
+  it('names the case door and the cases waiting read', () => {
+    expect(prose).toContain('### Answering a case waiting on you');
     expect(prose).toContain('Answer it before any other work');
     expect(prose).toContain('`forge-runner api cases/<caseId>/messages -X POST`');
     expect(prose).toContain('`GET /api/projects/:id/cases` lists the cases waiting on you');
-    expect(prose).toContain('`GET /api/projects/:id/support/agent-threads`');
     expect(prose).not.toContain('master-asks');
-    expect(prose).not.toContain('master say');
-  });
-
-  // ISS-1465: where an agent owns the thread it tells the result; the master's result reaches it by
-  // the item's move or the case's answer, never a master post beside it
-  it('says the agent tells its thread the result, which reaches it by the item or the case', () => {
-    const section = prose.slice(prose.indexOf('### Telling a room what came of it'));
-    expect(section).toContain(
-      'Where a channel agent owns the thread, the agent tells its users the result, never you',
-    );
-    expect(section).toContain("handed into the asker's thread as a note by core as you move it");
-    expect(section).toContain('Answering a case a room agent holds with you');
-    expect(section).toContain('Only a report, which answers nobody');
   });
 });
 
@@ -222,83 +208,41 @@ describe('the dispatch guide asks for no triage ritual', () => {
   });
 });
 
-// ISS-943: a master with a result for its project's support room found no door, and the result was
-// relayed by hand as the bot. The guide names the door with its body, every room kind it takes, and
-// the rules a room the product's users read keeps.
-describe('the dispatch guide names the room door a master posts its own results through', () => {
-  it('names the door with its body and the rooms it takes', () => {
-    expect(prose).toContain(
-      '`POST /api/projects/:id/support/master-posts` with `{ text, report, rid?, thread? }`',
-    );
-    // ISS-1024: the images a post carries, named by their Forge uploads
-    expect(prose).toContain('`{ target: issue | comment | session, attachmentId }`');
-    for (const code of ['SUPPORT_POST_IMAGE_NOT_AN_IMAGE', 'SUPPORT_POST_IMAGE_UNREADABLE']) {
-      expect(prose).toContain(code);
+// ISS-1885 (REQ-128, owner 2026-12-17): every room is voiced by its project's master, so the guide
+// teaches one door, master-posts, and no relay through a bot or a room agent.
+describe('the dispatch guide names the one door a master answers a room through', () => {
+  it('names master-posts with its body, the context door, and the thread read first', () => {
+    expect(prose).toContain('{"text":"…","rid":"<room id>","thread":"<message id>"}');
+    expect(prose).toContain('`GET /api/projects/:id/support/context?rid=&thread=&q=`');
+    expect(prose).toContain('`GET /api/projects/:id/support/master-posts/threads/:thread?rid=`');
+    expect(prose).toContain('Every room your project binds is voiced by you');
+  });
+
+  it('teaches no relay: no master-tells, no bot to hand facts, no room agent to answer through', () => {
+    for (const gone of [
+      'master-tells',
+      'hand its bot',
+      "hand the room's bot",
+      'SUPPORT_MASTER_POST_USERS_ROOM',
+      'SUPPORT_MASTER_POST_NOT_A_REPORT',
+      'SUPPORT_MASTER_POST_ROOM_SESSION',
+      'SUPPORT_RELAY_CLOSED',
+    ]) {
+      expect(prose).not.toContain(gone);
     }
-    expect(prose).toContain(
-      "a report through master-posts goes only to a room the team alone reads: an operations room, or a channel agent's owner room",
-    );
-    expect(prose).toContain(
-      "A support room or any other group is its users', whatever its binding's `readers` says",
-    );
-    expect(prose).toContain('Never relay it by hand or through a script posting as the bot');
   });
 
-  // ISS-1466: a master never speaks in a users' room in its own words; it hands the room's bot facts
-  it("names the door that hands a room's bot facts, and that a post there carries no code whatever readers say", () => {
-    expect(prose).toContain(
-      '`POST /api/projects/:id/support/master-tells` `{ thread, facts, rid? }`',
-    );
-    expect(prose).toContain('you never post in your own words');
-    expect(prose).toContain('and the bot tells the person itself, in the room');
-    expect(prose).toContain("whatever its binding's `readers` says");
-  });
-
-  // ISS-1568 (owner, 2026-12-04): a master answers no one in a room; the room's agent is the one voice
-  it('teaches that a need of the owner and every answer go to the agent, and only a named report is posted', () => {
-    expect(prose).toContain('goes the same way: its agent is the one voice there too');
-    expect(prose).toContain(
-      '`POST /api/projects/:id/support/technical-needs` `{ need, text, answers? }`',
-    );
-    expect(prose).toContain('carries his reply back to you, and you post nothing beside it');
-    expect(prose).toContain('Only a report, which answers nobody');
-    expect(prose).toContain('SUPPORT_MASTER_POST_NOT_A_REPORT');
-    expect(prose).not.toContain("Your post replaces the bot's answer to the current request");
-    expect(prose).not.toContain('`followsUp`');
-  });
-
-  // ISS-1468: a thread no member wrote in takes the facts too, so no result is left without a route
-  it('teaches that a thread no member wrote in takes the facts and opens the agent turn', () => {
-    expect(prose).toContain('A thread no member wrote in');
-    expect(prose).toContain("they open the agent's turn there");
-    expect(prose).not.toContain('no route opens that');
-  });
-
-  it("names the refusals of a post, and that a users room takes none of a master's words", () => {
-    expect(prose).toContain('A room its users read** gets no words of yours');
+  it('names the refusals of a post, the file rule and the edit window', () => {
     for (const code of [
       'SUPPORT_ROOM_UNKNOWN',
       'SUPPORT_ROOM_SWITCHED_OFF',
       'SUPPORT_THREAD_OF_ANOTHER_ROOM',
       'SUPPORT_THREAD_UNKNOWN',
-      'SUPPORT_MASTER_POST_USERS_ROOM',
+      'SUPPORT_MASTER_POST_FILE',
+      'SUPPORT_POST_EDIT_WINDOW_PASSED',
     ]) {
       expect(prose).toContain(code);
     }
-  });
-
-  // ISS-1433 (FB-832): a post naming no thread landed in the project's thread beside a room agent's
-  // ask, and the guide never said where such a post goes, nor how to take a misplaced one back
-  it('says where a post naming no thread lands in each room, never at the top level, and how to undo it', () => {
-    expect(prose).toContain(
-      "With none, it lands in the project's own thread its binding records in an operations room, in the report thread of any other room the team reads (Forge opens one), and a room its users read refuses it",
-    );
-    expect(prose).toMatch(/No master post goes at a room's top level, where [^.]+/);
-    expect(prose).toContain("name the room's `reportThread` from the rooms read as `thread`");
-    expect(prose).toContain('`landedIn`');
-    expect(prose).toContain(
-      'A post that landed in the wrong thread is deleted this way and posted where it belongs',
-    );
   });
 });
 
@@ -329,48 +273,8 @@ describe('the dispatch guide gives the command that attaches to a channel agent'
   });
 });
 
-// ISS-1466 (owner, 2026-11-25, masters-speak-through-the-room-bot): a master never writes words for
-// a users' room; it hands the room's bot the facts, and posts itself only where the team alone reads
-describe("the dispatch guide teaches a master to tell a users' room through the bot only", () => {
-  it('teaches master-tells for a users room and master-posts for a team room', () => {
-    expect(prose).toContain('you hand its bot the facts with `master-tells` and it says them');
-    expect(prose).toContain(
-      'Only a report, which answers nobody (a release check, the daily review), you post in your own words',
-    );
-    expect(prose).toContain(
-      "A file goes the same way: name the Forge uploads in `attachments` of the same call, and the room's agent posts them in the thread",
-    );
-    expect(prose).not.toContain("ask the room's owner to have a member write in it");
-  });
-
-  // ISS-1568 c2 (judge k920b): master-posts is taught as a team-only report, never as a master's answer
-  it('teaches master-posts as a team-only report and the member thread as refused', () => {
-    expect(prose).toContain(
-      'Answers, results and needs go through `master-tells` and `technical-needs`, never `master-posts`.',
-    );
-    // judge k923: the operations-room thread holds a report only until a member writes in
-    expect(prose).toContain(
-      'Master-posts is a team-only report, and a thread takes it only until a member writes in',
-    );
-    expect(prose).toContain(
-      'the first member message there ends it; from then the thread is refused',
-    );
-    expect(prose).toContain('`master-tells` is how anything a member reads is told');
-    expect(prose).not.toContain(
-      "it takes a thread or room no member wrote in (a room's report thread, your project's own thread",
-    );
-    expect(prose).toContain('`SUPPORT_MASTER_POST_MEMBER_THREAD` whatever `report` it names');
-  });
-
-  it('no longer lets a master post in a users room, nor carry a screen guide file there', () => {
-    expect(prose).not.toContain("A room its users read** takes a master's words");
-    expect(prose).not.toContain('A result for a room with no agent in the thread');
-    expect(prose).not.toContain("A users' thread already told an item's result takes a post");
-    expect(prose).not.toContain("post it with `attachments` in the asker's thread, then close");
-    expect(prose).toContain('a post naming `attachments` is refused `SUPPORT_MASTER_POST_FILE`');
-  });
-
-  // ISS-1473: the decision door takes `fields` as a list of { key, value }, never an object
+// ISS-1473 (describe kept from ISS-1466, whose relay teaching ISS-1885 deleted)
+describe('the dispatch guide teaches the decision record', () => {
   it('teaches the decision record in the shape the door takes', () => {
     expect(prose).toContain(
       '`fields` is a list of `{ key, value }` with keys `decision`, `why` and `until`',

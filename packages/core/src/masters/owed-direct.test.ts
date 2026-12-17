@@ -117,24 +117,17 @@ describe('masterWork under direct mode: the pass is told to build, not to dispat
     expect(direct.nudge).not.toContain('comment what shipped');
   });
 
-  // ISS-943: the room door is named on every pass, so no master relays a result by hand
-  it('names the room door with its body on the nudge, in either mode', () => {
+  // ISS-1885 (REQ-128, judge 85fd3b2aa1): every room is voiced by its master, so the pass teaches the one door
+  it('tells the master it voices every room it binds, through master-posts, and names no bot to hand facts', () => {
     for (const nudge of [direct.nudge, dispatch.nudge]) {
+      expect(nudge).toContain('In a room your project binds you are the voice');
       expect(nudge).toContain(
-        '`forge-runner api projects/<projectId>/support/master-posts -X POST` with `{ text, report, rid?, thread? }`',
+        '`forge-runner api projects/<projectId>/support/master-posts -X POST` with `{ text, rid, thread }`',
       );
-      expect(nudge).toContain('(Telling a room what came of it)');
-      // ISS-1568: master-posts is a team-only report, never an answer, a result or a need
-      expect(nudge).toContain('only a team-only report, never an answer, a result or a need');
-      // judge k923: it holds only until a member writes in, the operations-room thread included
-      expect(nudge).toContain(
-        'only until a member writes in the thread, the operations-room one of your project included: from then whatever a member reads goes by master-tells',
-      );
-      expect(nudge).not.toContain('no member wrote in the thread');
-      // ISS-1466: a users' room is told through its bot, never by the master's own words
-      expect(nudge).toContain('support/master-tells -X POST');
-      expect(nudge).toContain('you hand its bot the facts');
-      expect(nudge).toContain('where no channel agent owns the thread');
+      expect(nudge).toContain('the context door');
+      expect(nudge).not.toContain('master-tells');
+      expect(nudge).not.toContain('hand its bot');
+      expect(nudge).not.toContain('team-only report');
     }
   });
 
@@ -202,7 +195,7 @@ describe('a case waiting on the master comes first in the pass, its wait and fol
         'c2 "Is the size-M print rule live?", waiting on you 14 min, follow-up time past',
       );
       expect(work.nudge).toContain('forge-runner api cases/<caseId>/messages -X POST');
-      expect(work.nudge).toContain('master-tells');
+      expect(work.nudge).toContain('(`master-posts`)');
       expect(work.nudge).not.toContain('master-asks');
       expect(work.owed).toBe(3);
       // an answered case leaves the work, so the digest moves and the box nudges again

@@ -245,7 +245,7 @@ describe('a judge marks the release visual and a master posts the card (ISS-1308
     },
   );
 
-  it.each(['forge-master', 'dispatch'])(
+  it.each(['forge-master'])(
     "%s teaches handing the release page's card with its attachments to the room bot (ISS-1568)",
     (slug) => {
       const text = prose(slug);

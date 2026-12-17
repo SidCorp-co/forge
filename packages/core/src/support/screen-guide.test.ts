@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { DISPATCH_GUIDE } from '../guides/dispatch-guide.js';
 import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.js';
 import { agentOpening, supportBrief } from './prompt.js';
 
@@ -11,7 +10,6 @@ const taught = (b: string): string => {
 };
 
 // @direct-test-of packages/core/src/support/prompt.ts
-// @direct-test-of packages/core/src/guides/dispatch-guide.ts
 //
 // ISS-1239 (REQ-103, FB-641/FB-642, 2026-11-14): a user took many rounds to find a button because
 // the channel assistant guided them in words alone, and a guide of many steps arrived as a stream of
@@ -30,8 +28,6 @@ const briefs = [
   }),
 ].map(flat);
 
-const guide = flat(DISPATCH_GUIDE.body);
-
 describe('a person asking about a screen is shown that screen', () => {
   it('the room brief has the assistant say the steps in words, and promise the guide only once the request record landed', () => {
     for (const b of briefs) {
@@ -44,17 +40,5 @@ describe('a person asking about a screen is shown that screen', () => {
         'once that record landed say plainly that you have not seen the screen and that an illustrated guide follows in this thread, never a date',
       );
     }
-  });
-
-  it('the dispatch guide has the master build it on test data and make one PDF', () => {
-    expect(guide).toContain('**A screen guide a room asked for.**');
-    expect(guide).toContain('non-production environment with test data');
-    expect(guide).toContain("never with a customer's data");
-    expect(guide).toContain('goes as one PDF with one picture per step, in one message');
-    expect(guide).toContain(
-      'ends by telling the person to hand each new password privately to its authorized account holder',
-    );
-    expect(guide).toContain("never with a customer's data or a real password");
-    expect(guide).toContain('Hand the bot the PDF with `master-tells` (`attachments`)');
   });
 });
