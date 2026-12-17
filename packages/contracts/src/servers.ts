@@ -367,7 +367,12 @@ export type ServerMetrics = {
 /** Why a machine's page has no figures: no monitoring connection is bound, or the connection holds no series for the machine. */
 export type ServerMetricsReason = "not_connected" | "no_figures";
 /** `metrics` is null where the responsible project binds no monitoring connection; `reason` then says so, and also where every figure is null. */
-export type ServerMetricsResponse = { metrics: ServerMetrics | null; reason?: ServerMetricsReason };
+export type ServerMetricsResponse = {
+	metrics: ServerMetrics | null;
+	reason?: ServerMetricsReason;
+	/** With a `reason`: what is not declared and who owes it, in one sentence. */
+	owed?: string;
+};
 
 export type ServerListResponse = { servers: ServerView[] };
 export type ServerResolveResponse = {

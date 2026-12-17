@@ -76,7 +76,7 @@ const session = (id: string, over: Record<string, unknown>) => ({
   ...over,
 });
 
-function core(commands: unknown[], grants: unknown[], metrics: unknown = null, sessions: unknown[] = [], reason?: string) {
+function core(commands: unknown[], grants: unknown[], metrics: unknown = null, sessions: unknown[] = [], reason?: string, owed?: string) {
   return fakeCore((c) => {
     if (c.path.startsWith(`/projects/${P}/servers/sessions/`)) {
       const id = c.path.split("/").pop()?.split("?")[0];
@@ -86,7 +86,7 @@ function core(commands: unknown[], grants: unknown[], metrics: unknown = null, s
     if (c.path.startsWith(`/projects/${P}/servers/sessions`)) return { body: { sessions } };
     if (c.path.startsWith(`/projects/${P}/servers/commands`)) return { body: { commands } };
     if (c.path === `/projects/${P}/servers/access-grants`) return { body: { grants } };
-    if (c.path === `/projects/${P}/servers/hub/metrics`) return { body: { metrics, reason } };
+    if (c.path === `/projects/${P}/servers/hub/metrics`) return { body: { metrics, reason, owed } };
     return undefined;
   });
 }
@@ -147,9 +147,10 @@ describe("the server history page (BC-15)", () => {
     const { unmount } = renderWithQuery(<ServerHistoryScreen projectId={P} slug="forge" server="hub" />);
     expect((await screen.findByTestId("server-metrics-reason")).textContent).toBe("Monitoring not connected");
     unmount();
-    core([], [], { cpu: null, memory: null, disk: null }, [], "no_figures");
+    core([], [], { cpu: null, memory: null, disk: null }, [], "no_figures", "whoever runs its Prometheus declares the label");
     renderWithQuery(<ServerHistoryScreen projectId={P} slug="forge" server="hub" />);
     expect((await screen.findByTestId("server-metrics-reason")).textContent).toBe("No figures");
+    expect(screen.getByTestId("server-metrics-reason").getAttribute("title")).toBe("whoever runs its Prometheus declares the label");
   });
 
   it("shows the machine's figures where monitoring is bound, a dash for a series the server lacks, and none where it is not", async () => {

@@ -109,7 +109,7 @@ export function ServerHistoryScreen({ projectId, slug, server }: { projectId: st
           return (
             <>
               {why ? (
-                <p className="px-5 pt-3 text-13 text-subtle max-md:px-3" data-testid="server-metrics-reason">
+                <p className="px-5 pt-3 text-13 text-subtle max-md:px-3" data-testid="server-metrics-reason" title={read?.owed}>
                   {why}
                 </p>
               ) : null}

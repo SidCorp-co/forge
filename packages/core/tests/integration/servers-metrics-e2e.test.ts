@@ -91,6 +91,7 @@ describe('a machine page reads its figures from the monitoring connection (BC-13
     expect(res.status).toBe(200);
     expect(res.body.metrics).toBeNull();
     expect(res.body.reason).toBe('not_connected');
+    expect(res.body.owed).toContain('binds no monitoring connection');
   });
 
   it('says no_figures where the connection holds no series for the machine', async () => {
@@ -98,6 +99,8 @@ describe('a machine page reads its figures from the monitoring connection (BC-13
     try {
       const res = await metrics(boundToken, bound, machine);
       expect(res.body.reason).toBe('no_figures');
+      expect(res.body.owed).toContain(`forge_server="${machine}"`);
+      expect(res.body.owed).toContain('declares that label');
     } finally {
       backend.noSeries = false;
     }
