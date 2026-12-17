@@ -6,10 +6,10 @@
 // flagged account, a message already answered and a human-to-human exchange are no master's wait.
 
 import { and, eq, gt, inArray, ne, or, sql } from 'drizzle-orm';
+import { resolveSpeaker } from '../assistant/identity/speaker-link.js';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { supportChannelSwitches } from '../db/schema-support-switches.js';
-import { resolveSpeaker } from '../assistant/identity/speaker-link.js';
 import { isProjectMember } from '../issues/read-service.js';
 import { answersOfConfig, supportConfigOf } from './grants.js';
 import { type RoomRow, roomsOnRid } from './store.js';
@@ -70,6 +70,27 @@ function stampOf(r: HeardRow, names: ReadonlySet<string>): Stamp {
 export const MACHINE_NOTICE = /^\s*\p{Extended_Pictographic}\uFE0F?\s*Machine\s+["“]/u;
 export const isMachineNotice = (text: unknown) =>
   typeof text === 'string' && MACHINE_NOTICE.test(text);
+
+/** The chat accounts among `rows` that are linked to a member of the project whose record holds them. */
+async function teamAccountsOf(records: RoomRow[], rows: HeardRow[]): Promise<Set<string>> {
+  // the project's own team (a linked account holding a seat on it) reports and coordinates; it asks no member question
+  const team = new Set<string>();
+  const first = records[0];
+  if (!first) return team;
+  const { namespace } = await roomAuth(first);
+  const keyed = new Map<string, RoomRow>();
+  for (const r of rows)
+    if (r.actorKey && !keyed.has(r.actorKey))
+      keyed.set(r.actorKey, records.find((x) => x.id === r.roomId) ?? first);
+  for (const [key, rec] of keyed) {
+    const who = await resolveSpeaker(
+      { source: 'rocketchat', namespace, externalId: key },
+      rec.projectId,
+    );
+    if (who.linked && (await isProjectMember(rec.projectId, who.userId))) team.add(key);
+  }
+  return team;
+}
 
 /** The ids among `rows` (all of chat room `rid`) that are a person's message with nothing posted after it. */
 export async function personsOpenQuestions(rid: string, rows: HeardRow[]): Promise<Set<string>> {
@@ -151,23 +172,7 @@ export async function personsOpenQuestions(rid: string, rows: HeardRow[]): Promi
       responders.add(`${e.thread}\u0000${e.actorKey}`);
     lastOf.set(e.thread, { key: e.actorKey, others: isOthers(e) });
   }
-  // the project's own team (a linked account holding a seat on it) reports and coordinates; it asks no member question
-  const team = new Set<string>();
-  const first = records[0];
-  if (first) {
-    const { namespace } = await roomAuth(first);
-    const keyed = new Map<string, RoomRow>();
-    for (const r of rows)
-      if (r.actorKey && !keyed.has(r.actorKey))
-        keyed.set(r.actorKey, records.find((x) => x.id === r.roomId) ?? first);
-    for (const [key, rec] of keyed) {
-      const who = await resolveSpeaker(
-        { source: 'rocketchat', namespace, externalId: key },
-        rec.projectId,
-      );
-      if (who.linked && (await isProjectMember(rec.projectId, who.userId))) team.add(key);
-    }
-  }
+  const team = await teamAccountsOf(records, rows);
   // what an agent or master posted in these threads, for the acknowledgement rule
   const posted = await db
     .select({ thread: supportActions.thread, at: supportActions.createdAt })
