@@ -5,15 +5,15 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
-import { settleOutbox } from '../helpers/ecosystem-world.js';
-import { rows } from '../helpers/factories.js';
-import type { StandInRocketChat } from '../helpers/support-chat-server.js';
-import { SupportWorld } from '../helpers/support-world.js';
-import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import {
   BACKLOG_LOOKBACK_MS,
   carryVoicedRoomBacklogs,
 } from '../../src/support/master-voice-backlog.js';
+import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
+import { settleOutbox } from '../helpers/ecosystem-world.js';
+import { rows } from '../helpers/factories.js';
+import type { StandInRocketChat } from '../helpers/support-chat-server.js';
+import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/master-voice-backlog.ts
 // @direct-test-of packages/core/src/support/master-voice-owed.ts
@@ -26,8 +26,7 @@ vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
 
 const w = new SupportWorld();
 let chat: StandInRocketChat;
-const owedTexts = async () =>
-  (await roomMessagesOwed(w.projectId)).map((m) => m.text).sort();
+const owedTexts = async () => (await roomMessagesOwed(w.projectId)).map((m) => m.text).sort();
 // what was carried is read from the rows themselves: the owed read filters the answered and the old on its own
 const carriedTexts = async () =>
   (
@@ -60,7 +59,15 @@ describe('a binding converting with messages its old bot left', () => {
     const stale = await chat.say(chat.bob, TOO_OLD);
     await settleOutbox();
     await expect
-      .poll(async () => (await rows(sql`SELECT 1 FROM support_actions WHERE room_id = ${room?.id}::uuid AND kind = 'message_in'`)).length, { timeout: 20_000 })
+      .poll(
+        async () =>
+          (
+            await rows(
+              sql`SELECT 1 FROM support_actions WHERE room_id = ${room?.id}::uuid AND kind = 'message_in'`,
+            )
+          ).length,
+        { timeout: 20_000 },
+      )
       .toBeGreaterThanOrEqual(3);
     await rows(
       sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input)

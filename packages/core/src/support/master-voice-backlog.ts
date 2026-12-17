@@ -59,7 +59,9 @@ export async function carryRoomBacklogToMasters(
         settlesThread,
       ),
     );
-  const owed = heard.filter((m) => !settled.some((s) => s.thread === m.thread && s.at > m.createdAt));
+  const owed = heard.filter(
+    (m) => !settled.some((s) => s.thread === m.thread && s.at > m.createdAt),
+  );
   if (owed.length === 0) return [];
   const projects = await mastersOfVoicedRoom(room, voice);
   return db.transaction(async (tx) => {
@@ -103,7 +105,10 @@ export async function carryVoicedRoomBacklogs(): Promise<number> {
     try {
       n += (await carryRoomBacklogToMasters(room)).length;
     } catch (err) {
-      logger.error({ err, roomId: room.id }, 'master voice: a room backlog was not carried to its master');
+      logger.error(
+        { err, roomId: room.id },
+        'master voice: a room backlog was not carried to its master',
+      );
     }
   }
   return n;
