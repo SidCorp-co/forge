@@ -10,6 +10,8 @@ import { createTestFeedback, rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 
+// @direct-test-of packages/core/src/cases/repoint.ts
+// @direct-test-of packages/core/src/support/case-repoint.ts
 // @direct-test-of packages/core/src/support/master-voice.ts
 // @direct-test-of packages/core/src/support/master-voice-post.ts
 // @direct-test-of packages/core/src/support/master-voice-owed.ts
@@ -224,33 +226,47 @@ describe('a converted room reads as its binding says', () => {
     expect(room?.health.causes.map((c) => c.code)).not.toContain('SESSION_NOT_LISTENING');
   });
 
-  it('drains the cases its agent held open when an existing room converts', async () => {
-    const [room] = await rows<{ id: string; principal_user_id: string }>(
-      sql`SELECT id, principal_user_id FROM support_rooms WHERE rid = ${chat.rid}`,
+  it('carries the cases its agent held to the master, leaves owner and asker waits, and a second run moves nothing', async () => {
+    const [room] = await rows<{ id: string }>(
+      sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid}`,
     );
-    const [c] = await rows<{ id: string }>(sql`
-      INSERT INTO cases (project_id, title, state, opened_by_role, waiting_on_role, waiting_on_project_id)
-      VALUES (${w.projectId}::uuid, 'asked from the room', 'waiting', 'room_agent', 'master', ${w.projectId}::uuid)
-      RETURNING id`);
-    await rows(sql`
-      INSERT INTO support_actions (room_id, project_id, kind, tool, thread, output, actor_kind)
-      VALUES (${room?.id}::uuid, ${w.projectId}::uuid, 'operation', 'case_say', 't1',
-              ${JSON.stringify({ case: c?.id })}::jsonb, 'session')`);
-    const { drainRoomCases } = await import('../../src/support/case-drain.js');
-    const drained = await drainRoomCases({
-      id: String(room?.id),
-      principalUserId: String(room?.principal_user_id),
+    const seed = async (title: string, state: string, on: string | null) => {
+      const [c] = await rows<{ id: string }>(sql`
+        INSERT INTO cases (project_id, title, state, opened_by_role, waiting_on_role, waiting_on_project_id)
+        VALUES (${w.projectId}::uuid, ${title}, ${state}, 'room_agent', ${on},
+                ${on ? sql`${w.projectId}::uuid` : sql`NULL`})
+        RETURNING id`);
+      await rows(sql`
+        INSERT INTO support_actions (room_id, project_id, kind, tool, thread, output, actor_kind)
+        VALUES (${room?.id}::uuid, ${w.projectId}::uuid, 'operation', 'case_say', 't1',
+                ${JSON.stringify({ case: c?.id })}::jsonb, 'session')`);
+      return String(c?.id);
+    };
+    const onAgent = await seed('waits on the room agent', 'waiting', 'room_agent');
+    const openOne = await seed('open', 'open', null);
+    const onOwner = await seed('waits on the owner', 'waiting', 'owner');
+    const onAsker = await seed('waits on the asker', 'waiting', 'asker');
+    const { repointVoicedRoomCases } = await import('../../src/support/case-repoint.js');
+    const { casesOwedMaster } = await import('../../src/cases/owed.js');
+    expect(await repointVoicedRoomCases()).toBe(2);
+    const state = (id: string) =>
+      rows<{ state: string; waiting_on_role: string | null; messages: number }>(
+        sql`SELECT state, waiting_on_role, last_seq AS messages FROM cases WHERE id = ${id}::uuid`,
+      );
+    expect((await state(onAgent))[0]).toMatchObject({
+      state: 'waiting',
+      waiting_on_role: 'master',
     });
-    expect(drained).toEqual([c?.id]);
-    const [after] = await rows<{ state: string; waiting_on_role: string | null }>(
-      sql`SELECT state, waiting_on_role FROM cases WHERE id = ${c?.id}::uuid`,
-    );
-    expect(after).toEqual({ state: 'resolved', waiting_on_role: null });
-    expect(
-      await drainRoomCases({
-        id: String(room?.id),
-        principalUserId: String(room?.principal_user_id),
-      }),
-    ).toEqual([]);
+    expect((await state(openOne))[0]).toMatchObject({ state: 'open' });
+    expect((await state(onOwner))[0]).toMatchObject({ waiting_on_role: 'owner', messages: 0 });
+    expect((await state(onAsker))[0]).toMatchObject({ waiting_on_role: 'asker', messages: 0 });
+    const owed = (await casesOwedMaster(w.projectId)).map((c) => c.id);
+    expect(owed).toContain(onAgent);
+    expect(owed).toContain(openOne);
+    expect(owed).not.toContain(onOwner);
+    expect(owed).not.toContain(onAsker);
+    const before = (await state(onAgent))[0]?.messages;
+    expect(await repointVoicedRoomCases()).toBe(0);
+    expect((await state(onAgent))[0]?.messages).toBe(before);
   });
 });

@@ -26,6 +26,7 @@ import { agentProjectsGate } from './agent-projects.js';
 import { briefGrantRefusals } from './brief-grant.js';
 import { registerSupportCaseAnswer } from './case-answer.js';
 import { sweepStrandedAnswers } from './case-answer-sweep.js';
+import { repointVoicedRoomCases } from './case-repoint.js';
 import { fireDueChecks } from './checks.js';
 import { sendDirectTurn } from './direct-turn.js';
 import { deliverWaiting, drainSupportRooms, onSupportTurnEnded } from './dispatch.js';
@@ -112,6 +113,8 @@ export async function recoverLostWork(): Promise<void> {
   await sweepStrandedAnswers();
   // a room session down, or a message left unanswered past its minutes, is restarted (ISS-1678)
   await superviseRoomSessions();
+  // a case a room's agent held, carried to the master of a room converted before the conversion did it (ISS-1885)
+  await repointVoicedRoomCases();
 }
 
 export {
