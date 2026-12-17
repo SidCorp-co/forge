@@ -6,6 +6,7 @@ import { isServerSecretReference } from '@forge/contracts/servers';
 import { keyCredentialRule } from './credential-rules.js';
 import { secretValueIn } from './rules.js';
 import { isSecretParamName } from './secret-names.js';
+import { screenText } from './screen-text.js';
 
 /**
  * What a session records is host output and typed lines, verbatim, so it is masked, never refused:
@@ -37,11 +38,13 @@ export function maskedObject<T>(value: T): T {
   const out: Record<string, unknown> = {};
   for (const [n, [k, inner]] of Object.entries(value).entries()) {
     const flagged = keyCredentialRule(k);
+    // the name as the screens read it: `DB_PASS<ZWSP>WORD` is DB_PASSWORD
+    const name = screenText(k);
     const named =
       typeof inner === 'string' &&
-      isSecretParamName(k) &&
+      isSecretParamName(name) &&
       !isServerSecretReference(inner) &&
-      !(/_(?:file|path)$/i.test(k) && /^\.?\//.test(inner));
+      !(/_(?:file|path)$/i.test(name) && /^\.?\//.test(inner));
     out[flagged ? `<key #${n}>` : k] = named ? '[Filtered: secret-named key]' : maskedObject(inner);
   }
   return out as T;
