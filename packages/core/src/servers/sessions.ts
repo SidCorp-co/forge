@@ -210,7 +210,7 @@ function maskedByOrderRules(text: string): string {
 
 /** An entry as it is stored: secrets masked first, then the length cap, so a cut never splits a secret open. */
 export function storedText(text: string): string {
-  const clean = scrubLogText(maskedByOrderRules(text));
+  const clean = maskedByOrderRules(scrubLogText(text));
   return clean.length > SERVER_SESSION_LIMITS.entryChars
     ? `${clean.slice(0, SERVER_SESSION_LIMITS.entryChars)}${MARK}`
     : clean;
