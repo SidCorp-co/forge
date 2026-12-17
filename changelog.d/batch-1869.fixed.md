@@ -1,0 +1,1 @@
+**A change request refused for a binding with no agent access says how to ask.** `SOURCE_HOST_UNAVAILABLE (not_granted)` names the binding's `agentAccess`, who may change it and the door that asks them; the integration-door card and master guide teach it (ISS-1869).

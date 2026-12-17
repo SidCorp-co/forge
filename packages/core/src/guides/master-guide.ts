@@ -258,6 +258,14 @@ as it moves (\`PATCH …/owner-asks/<id>\`, a note, what it waits on, a new due,
 an ask past its due with no word since is what the owner's 18:00 summary names as slipped. A pane
 that exits leaves the record, and the next one reads the open ones (\`GET\` the same door) before it begins.
 
+**A change request refused \`SOURCE_HOST_UNAVAILABLE (not_granted)\` is a grant a person owes.** The
+github binding's \`agentAccess\` (in the project document, \`GET projects/<projectId>/config\`) is
+\`none\`, and only a project admin or the owner changes it (\`PUT projects/<projectId>/bindings/<bindingId>\`
+sets it to \`all\`). You do not write it yourself and you do not land by another route: put it to them
+with \`POST /api/questions\`, name the binding and what you will open once it is granted, and park the
+work on the answer. A missing or switched-off binding is refused with its own reason (\`no_binding\`,
+\`binding_disabled\`), and the refusal says which.
+
 ## Feedback to Forge
 
 Feedback about Forge itself is not the project's feedback door above: it goes into Forge's own home

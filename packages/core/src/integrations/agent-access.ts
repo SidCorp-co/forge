@@ -35,7 +35,10 @@ export function agentAccessRefusedMessage(
   return `\`${provider}\` declares no agent path, so there is nothing for an agent to be granted. Whether agents may use an integration is only a question for a provider core answers tools from, or one whose MCP server the run reaches through Forge's relay.`;
 }
 
-/** The sentence an agent-facing tool gives for a binding nobody has granted. */
+/**
+ * The sentence an agent-facing tool gives for a binding nobody has granted: the setting, who may
+ * change it and the door that asks them. The why lives in the integration-door card and the master guide.
+ */
 export function notGrantedMessage(provider: string, bindingId: string): string {
-  return `binding ${bindingId} (${provider}) is connected but no agent on this project may use it: its agent access is \`none\`. An org owner or admin turns it on where the integration is connected — Settings → Integrations — and connection health does not gate it.`;
+  return `binding ${bindingId} (${provider}) has agentAccess none. A project admin or owner sets it, PUT /api/projects/:id/bindings/${bindingId}; ask them with POST /api/questions.`;
 }

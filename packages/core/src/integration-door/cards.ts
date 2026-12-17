@@ -20,6 +20,12 @@ export const INTEGRATION_DOOR_REST_CARDS = {
         do: 'open it through core with head, base and a title naming the issue key',
         watch: 'a missing, off or ungranted binding is refused SOURCE_HOST_UNAVAILABLE, naming why',
       },
+      {
+        when: 'the refusal says not_granted: the binding’s `agentAccess` is `none`',
+        do: 'ask a project admin or owner to set `agentAccess` to `all` on that binding (PUT /api/projects/:id/bindings/:bindingId); put it to them with POST /api/questions, then park the issue on the answer',
+        watch:
+          'the grant is a project admin’s or owner’s to give: do not write it yourself, and do not open the request with a host token of your own',
+      },
     ],
     practice: [
       'Name the issue key in the title or body: the host’s merge then links the issue on its own. A batch in one request: `Batch ISS-206..210: …` (a range, at most 50 keys, none cut) or `ISS-206/208/210`.',

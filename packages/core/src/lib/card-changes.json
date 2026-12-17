@@ -765,9 +765,9 @@
     "by": "ISS-1575"
   },
   "POST /api/projects/:projectId/integrations/source/change-requests": {
-    "hash": "ef2819c7c79e4de4",
-    "on": "2026-11-17",
-    "by": "ISS-1264"
+    "hash": "be35c545f438f2d9",
+    "on": "2026-12-17",
+    "by": "ISS-1869"
   },
   "POST /api/projects/:projectId/release-batches": {
     "hash": "07fb33b18dac55fc",
