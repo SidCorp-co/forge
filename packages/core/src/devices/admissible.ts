@@ -33,6 +33,9 @@ import { devicesPorts } from './ports.js';
 
 const DEFAULT_ADMISSIBLE_LIMIT = 20;
 
+/** How many held-off issues are read back to be named: a master holds few. */
+const HELD_OFF_LIMIT = 50;
+
 /**
  * How many projects' admissible reads run at once, of the pool's ten connections: enough that a
  * workspace's projects are not read one round trip after another, few enough to leave the rest of
@@ -62,6 +65,35 @@ export type AdmissibleIssue = {
    */
   pullRequests: unknown[];
 };
+
+/**
+ * Issues a decision of the master holds off its line, as groups: an issue in a group's `ids` is held
+ * off unless its priority is in the group's `keeps`. The caller owns the rule (`masters/owed-held.ts`);
+ * this read applies it BEFORE the limit, so the first `limit` rows are admissible and unheld, never
+ * the first `limit` of which a hold then removed (ISS-1890).
+ */
+export type HoldOff = ReadonlyArray<{ ids: readonly string[]; keeps: readonly string[] }>;
+
+/** The SQL that is true of an issue `holdOff` takes off the line. */
+function heldOffSql(holdOff: HoldOff): SQL {
+  const groups = holdOff
+    .filter((g) => g.ids.length > 0)
+    .map((g) => {
+      const ids = sql.join(
+        g.ids.map((id) => sql`${id}`),
+        sql`, `,
+      );
+      const keeps =
+        g.keeps.length === 0
+          ? sql`true`
+          : sql`(i.priority IS NULL OR i.priority NOT IN (${sql.join(
+              g.keeps.map((k) => sql`${k}`),
+              sql`, `,
+            )}))`;
+      return sql`(i.id::text IN (${ids}) AND ${keeps})`;
+    });
+  return groups.length === 0 ? sql`false` : sql`(${sql.join(groups, sql` OR `)})`;
+}
 
 export type Admission = {
   projectId: string;
@@ -179,10 +211,15 @@ const enforced = (a: Admission, gate: GateId, filter: SQL): SQL =>
 export async function readAdmissibleIssues(args: {
   deviceId: string;
   projectId?: string | undefined;
-}): Promise<{ items: AdmissibleIssue[]; refused: AdmissionRefusal[] }> {
+  /** Decisions that hold issues off the line: applied before the limit, and the held-off rows returned apart. */
+  holdOff?: HoldOff | undefined;
+}): Promise<{ items: AdmissibleIssue[]; heldOff: AdmissibleIssue[]; refused: AdmissionRefusal[] }> {
   const { admissions, refused } = await readAdmissions(args);
-  const { items } = await admissibleIn(admissions);
-  return { items, refused };
+  const { items } = await admissibleIn(admissions, args.holdOff);
+  const heldOff = args.holdOff
+    ? (await admissibleIn(admissions, args.holdOff, 'held')).items
+    : [];
+  return { items, heldOff, refused };
 }
 
 /**
@@ -202,10 +239,12 @@ export async function readAdmissibleForProjects(
 
 async function admissibleIn(
   admissions: readonly Admission[],
+  holdOff?: HoldOff,
+  side: 'line' | 'held' = 'line',
 ): Promise<{ items: AdmissibleIssue[]; totals: Map<string, number> }> {
   // each project's own read, at once, then one read of the change requests for every issue listed
   const perProject = await Promise.all(
-    admissions.map((a) => ADMISSIBLE_READS.run(() => admissibleRows(a))),
+    admissions.map((a) => ADMISSIBLE_READS.run(() => admissibleRows(a, holdOff, side))),
   );
   const totals = new Map<string, number>();
   admissions.forEach((a, i) => {
@@ -238,7 +277,18 @@ async function admissibleIn(
 }
 
 /** One project's admissible issues, in the order its master takes them, up to its limit. */
-async function admissibleRows(a: Admission): Promise<Array<Record<string, unknown>>> {
+async function admissibleRows(
+  a: Admission,
+  holdOff: HoldOff | undefined,
+  side: 'line' | 'held',
+): Promise<Array<Record<string, unknown>>> {
+  // `held`: the admissible rows a decision takes off the line, named apart so the owed read says why
+  const holdFilter = holdOff
+    ? side === 'held'
+      ? sql`AND ${heldOffSql(holdOff)}`
+      : sql`AND NOT ${heldOffSql(holdOff)}`
+    : sql``;
+  const limit = side === 'held' ? HELD_OFF_LIMIT : a.limit;
   const takeableList = sql.join(
     a.statuses.map((s) => sql`${s}`),
     sql`, `,
@@ -275,8 +325,9 @@ async function admissibleRows(a: Admission): Promise<Array<Record<string, unknow
         projectId: sql`i.project_id`,
         issueKey: sql`'ISS-' || i.iss_seq`, // ISS-992:canonical
       })}
+    ${holdFilter}
     -- priority first, then oldest (issues/dispatch-order.ts), the order a master takes it top-down
     ORDER BY ${dispatchOrderSql('i')}
-    LIMIT ${a.limit}
+    LIMIT ${limit}
   `)) as unknown as Array<Record<string, unknown>>;
 }

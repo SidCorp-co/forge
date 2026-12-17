@@ -25,7 +25,7 @@ import {
   requestsLine,
   unhandledRoomLine,
 } from './owed-drafts.js';
-import { lineOf, passedOf } from './owed-held.js';
+import { holdOffOf, lineOf, passedOf } from './owed-held.js';
 import { liveChecksLine, readLiveChecks } from './owed-live-checks.js';
 import { parkAnswersLine } from './owed-parks.js';
 import {
@@ -383,6 +383,8 @@ export async function readMasterWork(
   whole = false,
 ): Promise<MasterRead> {
   const ports = mastersPorts();
+  // read first: the admissible read applies its holds before its limit (ISS-1890)
+  const standingsRead = ports.masterStandingsOwed(projectId);
   const [
     admissible,
     comments,
@@ -407,7 +409,7 @@ export async function readMasterWork(
     standings,
     slots,
   ] = await Promise.all([
-    readAdmissibleIssues({ deviceId, projectId }),
+    standingsRead.then((s) => readAdmissibleIssues({ deviceId, projectId, holdOff: holdOffOf(s) })),
     readOwedComments(projectId),
     ports.channelOwed(projectId),
     ports.breakdownsOwed(projectId),
@@ -427,7 +429,7 @@ export async function readMasterWork(
     ports.wedgedWorkOwed(projectId),
     ports.mergesOwed(projectId),
     ports.releaseActsOwed(projectId),
-    ports.masterStandingsOwed(projectId),
+    standingsRead,
     runSlotsOf(deviceId, projectId),
   ]);
   const held = new Set(await ports.breakdownsHeldBySteward(projectId));
@@ -456,7 +458,7 @@ export async function readMasterWork(
     ...{ landedWork, wedgedWork, releaseHolds, reviews },
   });
   const before = lastDigest === null || whole ? null : await workLinesAt(projectId, lastDigest);
-  const { heldOff, admissibleNow } = await lineOf(projectId, admissible.items, standings);
+  const { admissibleNow } = await lineOf(projectId, admissible.items, standings);
   const owedNow: Owed = actionableOwed({
     designs,
     designApprovals,
@@ -513,6 +515,6 @@ export async function readMasterWork(
     waits,
     added,
     heldSeconds,
-    passed: passedOf(admissible.items, heldOff, standings.holds),
+    passed: passedOf(admissible.items, admissible.heldOff, standings.holds),
   };
 }

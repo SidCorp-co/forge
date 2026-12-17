@@ -1,4 +1,4 @@
-export { readAdmissibleForProjects, readAdmissibleIssues } from './admissible.js';
+export { type HoldOff, readAdmissibleForProjects, readAdmissibleIssues } from './admissible.js';
 export { type BoxDevice, boxDeviceOf, projectBoxDevices, runDeviceOf } from './box-devices.js';
 export { modeReportOf, readStoredBoxHealth, type StoredBoxHealth } from './box-health.js';
 export { DEVICE_REST_CARDS } from './cards.js';

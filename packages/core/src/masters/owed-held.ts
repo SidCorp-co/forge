@@ -1,3 +1,4 @@
+import type { HoldOff } from '../devices/index.js';
 import type { Admissible } from './owed.js';
 import { readPassedOver } from './passed-over.js';
 import type { IssueHold } from './ports.js';
@@ -12,6 +13,23 @@ type Standings = {
 export const holdEnds = (h: IssueHold): string =>
   h.until ? `until ${h.until}` : h.condition ? `while ${h.condition}` : 'with no end named';
 
+/** The priorities a hold never withholds: a critical issue always, a high one where only a condition holds it. */
+const KEPT_BY_DATED_HOLD = ['critical'];
+const KEPT_BY_CONDITION_HOLD = ['critical', 'high'];
+
+/**
+ * The one rule `admissibleNotHeld` applies, as the groups the admissible read applies before its limit
+ * (ISS-1890): held by a date, kept where critical; held by a condition, kept where critical or high.
+ */
+export function holdOffOf(standings: Standings): HoldOff {
+  const condition = [...standings.conditionHeldIssues];
+  const dated = [...standings.heldIssues].filter((id) => !standings.conditionHeldIssues.has(id));
+  return [
+    { ids: dated, keeps: KEPT_BY_DATED_HOLD },
+    { ids: condition, keeps: KEPT_BY_CONDITION_HOLD },
+  ];
+}
+
 /**
  * The admissible issues no decision of the master holds off the line (ISS-1297). A critical issue is
  * never withheld by a hold, dated or conditional: a reason that has gone (its blocker closed) must not
@@ -22,12 +40,13 @@ export const holdEnds = (h: IssueHold): string =>
  * still holds until its date.
  */
 export function admissibleNotHeld(items: Admissible[], standings: Standings): Admissible[] {
-  return items.filter(
-    (a) =>
-      !standings.heldIssues.has(a.issueId) ||
-      a.priority === 'critical' ||
-      (standings.conditionHeldIssues.has(a.issueId) && a.priority === 'high'),
-  );
+  return items.filter((a) => {
+    if (!standings.heldIssues.has(a.issueId)) return true;
+    const keeps = standings.conditionHeldIssues.has(a.issueId)
+      ? KEPT_BY_CONDITION_HOLD
+      : KEPT_BY_DATED_HOLD;
+    return keeps.includes(a.priority ?? '');
+  });
 }
 
 /** Each listed issue a decision holds, with the note that says so: the hold shown on a row the line keeps. */
@@ -43,16 +62,21 @@ export function holdNotes(items: Admissible[], standings: Standings): Admissible
   });
 }
 
-/** What the gates passed: every issue they listed, and those a decision of the master then held off (ISS-1888). */
+/**
+ * What the gates passed: the issues the read listed (a decision's holds already applied before its
+ * limit, ISS-1890), and those a decision of the master held off, which the read returned apart (ISS-1888).
+ * `listed` names both, so the withheld read never calls a held issue unlisted.
+ */
 export function passedOf(
   listed: Admissible[],
-  notHeld: Admissible[],
+  heldOff: Admissible[],
   holds: ReadonlyMap<string, IssueHold> | undefined,
 ) {
-  const kept = new Set(notHeld.map((a) => a.issueId));
+  const kept = new Set(listed.map((a) => a.issueId));
+  const heldByDecision = heldOff.filter((a) => !kept.has(a.issueId));
   return {
-    heldByDecision: listed.filter((a) => !kept.has(a.issueId)),
-    listed: new Set(listed.map((a) => a.issueId)),
+    heldByDecision,
+    listed: new Set([...kept, ...heldByDecision.map((a) => a.issueId)]),
     holds: holds ?? new Map<string, IssueHold>(),
   };
 }

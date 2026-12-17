@@ -233,6 +233,62 @@ describe('the owed read names why an open issue is on no line (ISS-1888)', () =>
     expect(read.work.owedLine).toContain('Sequence after ISS-124.');
   });
 
+  /** A project of `n` open medium issues, oldest first, the first `held` of them decision-held on a date. */
+  async function crowded(n: number, held: number) {
+    const w = await world();
+    await db.execute(sql`DELETE FROM issues WHERE project_id = ${w.projectId}`);
+    await seedProjectDocument(w.projectId, ownerId, {
+      environments: {
+        dev: { tier: 'production', deploysFrom: 'main', deployment: { mode: 'external' } },
+      },
+    });
+    const issues: Issue[] = [];
+    for (let seq = 1; seq <= n; seq++) {
+      issues.push(
+        await createTestIssue(w.projectId, ownerId, seq, {
+          status: 'open',
+          createdAt: new Date(Date.now() - (n - seq + 1) * 60_000),
+          priority: 'medium',
+        }),
+      );
+    }
+    for (const issue of issues.slice(0, held)) {
+      ok(
+        await say('POST', `/api/issues/${issue.id}/events`, {
+          kind: 'decision',
+          contract: 1,
+          fields: [
+            { key: 'decision', value: 'Sequence after ISS-124.' },
+            { key: 'why', value: 'A deploy freeze runs until then.' },
+            { key: 'until', value: nextWeek() },
+          ],
+        }),
+        201,
+      );
+    }
+    return w;
+  }
+
+  it('ISS-1890: 25 open issues, the first 20 decision-held: the line is the 5 unheld, not idle', async () => {
+    const w = await crowded(25, 20);
+    const read = await readMasterOwedNow(w.projectId);
+    // planted red: with the hold applied after the limit this read 0 admissible and 5 ISSUE_NOT_LISTED
+    expect(read.work.admissible).toBe(5);
+    expect(read.work.owedLine).toContain('ISS-21');
+    expect(read.work.owedLine).toContain('ISS-25');
+  });
+
+  it('ISS-1890: a held issue is named by its hold, and only a row truly past the limit is unlisted', async () => {
+    const w = await crowded(25, 3);
+    const read = await readMasterOwedNow(w.projectId);
+    expect(read.work.admissible).toBe(20);
+    const held = read.withheld.filter((x) => x.code === 'ISSUE_HELD_BY_DECISION');
+    expect(held.map((x) => x.issueKey).sort()).toEqual(['ISS-1', 'ISS-2', 'ISS-3']);
+    expect(read.withheld.filter((x) => x.code === 'ISSUE_NOT_LISTED').map((x) => x.issueKey)).toEqual(
+      ['ISS-24', 'ISS-25'],
+    );
+  });
+
   it('a project whose runner row is on another box reads no issue there: PROJECT_NOT_BOUND_TO_DEVICE, not silence', async () => {
     const w = await world();
     const other = await createTestDevice(ownerId);

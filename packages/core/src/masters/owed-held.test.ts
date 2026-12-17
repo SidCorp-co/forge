@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { admissibleNotHeld, holdNotes } from './owed-held.js';
+import { admissibleNotHeld, holdNotes, holdOffOf } from './owed-held.js';
 
 // ISS-1706: a project's two high issues sat with no master for hours. Activity listed them as next,
 // but the master's own read dropped them because a decision of a prior master held each by a
@@ -51,5 +51,18 @@ describe('admissibleNotHeld: what a hold by decision withholds (ISS-1706, ISS-18
     expect(kept.map((a) => a.issueId)).toEqual(['88', '89', '90', '91']);
     expect(kept.find((a) => a.issueId === '89')?.holdNote).toContain('until 2026-12-18');
     expect(kept.find((a) => a.issueId === '88')?.holdNote).toBeUndefined();
+  });
+});
+
+describe('holdOffOf: the same rule, handed to the read to apply before its limit (ISS-1890)', () => {
+  it('names dated holds kept where critical and condition holds kept where critical or high', () => {
+    const standings = {
+      heldIssues: new Set(['a', 'b']),
+      conditionHeldIssues: new Set(['b']),
+    };
+    expect(holdOffOf(standings)).toEqual([
+      { ids: ['a'], keeps: ['critical'] },
+      { ids: ['b'], keeps: ['critical', 'high'] },
+    ]);
   });
 });
