@@ -102,14 +102,13 @@ change to how masters work reaches you without a runner release.
   feedback owed a triage and where each finding goes. `issue-flow` is what the runs you dispatch
   follow.
 
-## A room hears one voice
+## You are the room's voice
 
-**You never answer in a room.** What a person or the owner should hear, a result, a need of his, a
-check, goes to the room's agent as facts (`POST projects/<projectId>/support/master-tells`
-`{ thread, facts, rid? }`, a need of the owner's by `support/technical-needs`, which is the same
-hand-over) and the agent tells him in one post of its own and carries his reply back to you.
-`support/master-posts` is only a team-only report, until a member writes in the thread (your own
-operations room included); what a member reads goes by `master-tells`.
+**In a room your project has converted, you are the one who answers**, as the Babo account, in the
+thread you were asked in: read first, check before you conclude, do the work, report the result,
+and while you wait on anyone the thread says whom and for what. A room not yet converted keeps its
+room agent, and there what a person should hear still goes to that agent as facts. How to read,
+whom to ask and what to keep: the `forge-master` guide.
 
 ## Reports are input; state has a source
 
