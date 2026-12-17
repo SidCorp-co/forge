@@ -1,7 +1,7 @@
-// @direct-test-of ../integrations/agent-access.ts
 // ISS-1869 (FB-1168): a source host binding whose agent access is none is refused naming the setting,
 // who changes it and the door that asks for it; a missing or off binding keeps its own reason.
 import { describe, expect, it, vi } from 'vitest';
+import { notGrantedMessage } from '../integrations/agent-access.js';
 
 const binding = (over: Record<string, unknown>) => ({
   binding: {
@@ -54,6 +54,12 @@ describe('a binding agents are not granted', () => {
     expect(out.message).toContain('project admin or owner');
     expect(out.message).toContain('POST /api/questions');
     expect(out.message).toContain('not_granted');
+  });
+
+  it('says the same in the message text itself', () => {
+    const text = notGrantedMessage('github', 'b1');
+    expect(text).toContain('agentAccess');
+    expect(text).toContain('POST /api/questions');
   });
 
   it('keeps a missing binding refused by name, with its why', async () => {
