@@ -17,10 +17,10 @@ import { db } from '../db/client.js';
 import { integrationBindings } from '../db/schema-project-config.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
-import { mastersOfVoicedRoom, masterVoiceOf, wakeMasters } from './master-voice.js';
+import { masterVoiceOf, wakeMasters } from './master-voice.js';
 import { personsOpenQuestions } from './master-voice-person.js';
-import { reachOfMessage } from './master-voice-reach.js';
-import type { RoomRow } from './store.js';
+import { voicedBlockOf } from './master-voice-reach.js';
+import { type RoomRow, roomById } from './store.js';
 
 /** How far back an unanswered message is carried: the age `master-voice-owed.ts` stops listing at. */
 export const BACKLOG_LOOKBACK_MS = 3 * 24 * 60 * 60_000;
@@ -64,18 +64,17 @@ export async function carryRoomBacklogToMasters(
   const open = await personsOpenQuestions(rid, heard);
   const owed = heard.filter((m) => open.has(m.id));
   if (owed.length === 0) return [];
-  const candidates = await mastersOfVoicedRoom(room, voice);
-  // each message reaches the masters the live path would have chosen for it (`master-voice-reach.ts`)
-  const reached = new Map<string, Awaited<ReturnType<typeof reachOfMessage>>>();
+  // each message gets the block the live path would have written on this record (`master-voice-reach.ts`)
+  const record = await roomById(room.id);
+  if (!record) return [];
+  const reached = new Map<string, NonNullable<Awaited<ReturnType<typeof voicedBlockOf>>>>();
   for (const m of owed) {
-    reached.set(
-      m.id,
-      await reachOfMessage(room, candidates, {
-        thread: m.thread,
-        text: m.text ?? '',
-        before: m.createdAt,
-      }),
-    );
+    const block = await voicedBlockOf(record, {
+      thread: m.thread,
+      text: m.text ?? '',
+      before: m.createdAt,
+    });
+    if (block) reached.set(m.id, block);
   }
   return db.transaction(async (tx) => {
     const carriedIds: string[] = [];

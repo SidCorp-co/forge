@@ -1,0 +1,1 @@
+**A chat room several projects bind owes a message to one master.** The choice is made once for the room across every binding's record: the thread's last master post anywhere decides; other records keep the message as context. An answer on any record answers it.

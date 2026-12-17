@@ -1,0 +1,183 @@
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+vi.hoisted(() => {
+  process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
+});
+
+import { db } from '../../src/db/client.js';
+import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
+import { carryRoomBacklogToMasters } from '../../src/support/master-voice-backlog.js';
+import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
+import { voicedBlockOf } from '../../src/support/master-voice-reach.js';
+import { roomById } from '../../src/support/store.js';
+import { api } from '../helpers/api.js';
+import { settleOutbox } from '../helpers/ecosystem-world.js';
+import { addProjectMember, createTestProject, rows } from '../helpers/factories.js';
+import type { StandInRocketChat } from '../helpers/support-chat-server.js';
+import { SupportWorld } from '../helpers/support-world.js';
+
+// @direct-test-of packages/core/src/support/master-voice-reach.ts
+// @direct-test-of packages/core/src/support/master-voice-backlog.ts
+// @direct-test-of packages/core/src/support/master-voice-owed.ts
+//
+// ISS-1885 (REQ-128, round 3 finding A): a chat room bound by two projects has two room records, and the
+// message is owed to ONE master, chosen once for the room: the last master post of the thread on ANY
+// record, among the projects of every binding. Seen in #sid-email: sid-desk's binding covered one project
+// and always chose sid-desk, sidcorp-mail's looked for a post on its own record and chose sidcorp-mail.
+
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
+
+const w = new SupportWorld();
+let chat: StandInRocketChat;
+let A = ''; // sidcorp-mail: home of the first record, which also binds epod
+let B = ''; // sid-desk: the second record
+let E = ''; // epod
+let recA = '';
+let recB = '';
+const MIN = 60_000;
+const ago = (ms: number) => new Date(Date.now() - ms);
+
+async function message(room: string, thread: string, text: string, at: Date, input = {}) {
+  await db.execute(
+    sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, input, external_id, delivered_at, created_at)
+        VALUES (${room}::uuid, (SELECT project_id FROM support_rooms WHERE id = ${room}::uuid), ${thread}, 'message_in', 'member', 'u-bob', 'bob',
+                ${JSON.stringify({ text, ...input })}::jsonb, ${`ext-${text}`}, ${sqlTimestamp(at)}, ${sqlTimestamp(at)})`,
+  );
+}
+async function post(room: string, thread: string, at: Date, forProject?: string) {
+  await db.execute(
+    sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
+        VALUES (${room}::uuid, (SELECT project_id FROM support_rooms WHERE id = ${room}::uuid), ${thread}, 'routed', 'session', 'master_post',
+                ${JSON.stringify({ text: 'trả lời', voice: 'master', ...(forProject ? { for: forProject } : {}) })}::jsonb, ${sqlTimestamp(at)})`,
+  );
+}
+const owedTo = async (p: string, text: string) =>
+  (await roomMessagesOwed(p)).some((m) => m.text === text);
+
+beforeAll(async () => {
+  await w.start();
+  chat = w.chat as StandInRocketChat;
+  A = w.projectId;
+  const [home] = await rows<{ org_id: string; slug: string }>(
+    sql`SELECT org_id, slug FROM projects WHERE id = ${A}::uuid`,
+  );
+  const orgId = String(home?.org_id);
+  B = (await createTestProject(w.ownerId, { orgId, name: 'Sid Desk' })).id;
+  E = (await createTestProject(w.ownerId, { orgId, name: 'Epod' })).id;
+  await db.execute(sql`UPDATE projects SET slug = 'sid-desk' WHERE id = ${B}::uuid`);
+  await db.execute(sql`UPDATE projects SET slug = 'epod' WHERE id = ${E}::uuid`);
+  await addProjectMember(B, w.ownerId, 'owner');
+  await addProjectMember(E, w.ownerId, 'owner');
+  await w.bindTarget({
+    rids: [chat.rid],
+    support: { readers: 'users' },
+    masterVoice: { projects: [String(home?.slug), 'epod'] },
+  });
+  const second = await api(w.owner, 'POST', '/api/integration-connections', {
+    provider: 'rocketchat',
+    displayName: 'Support bot of sid-desk',
+    config: { serverUrl: chat.serverUrl },
+    secrets: { authToken: chat.bot.authToken, userId: chat.bot.userId },
+    bindings: [
+      {
+        projectId: B,
+        role: 'service',
+        target: {
+          provider: 'rocketchat',
+          rids: [chat.rid],
+          support: { readers: 'users', answers: 'mentions' },
+          masterVoice: { projects: ['sid-desk'] },
+        },
+      },
+    ],
+  });
+  expect(second.status, JSON.stringify(second.body)).toBe(201);
+  await settleOutbox();
+  const idOf = async (p: string) => {
+    for (let i = 0; i < 60; i++) {
+      const [r] = await rows<{ id: string }>(
+        sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid} AND project_id = ${p}::uuid`,
+      );
+      if (r) return r.id;
+      await new Promise((ok) => setTimeout(ok, 500));
+    }
+    throw new Error(`no room record of ${p}`);
+  };
+  recA = await idOf(A);
+  recB = await idOf(B);
+}, 150_000);
+
+afterAll(() => w.stop());
+
+describe('a chat room bound by two projects has one choice for a message', () => {
+  it('owes it to sid-desk alone where sid-desk posted last, though the post is on the other record', async () => {
+    await message(recA, 'T1', 'Phiếu ISS-47 sao rồi?', ago(80 * MIN));
+    await post(recB, 'T1', ago(70 * MIN), undefined); // sid-desk's master, stored on its own record
+    await post(recA, 'T1', ago(60 * MIN)); // sidcorp-mail's master, earlier... then sid-desk speaks last
+    await post(recB, 'T1', ago(50 * MIN));
+    const at = ago(10 * MIN);
+    const asked = 'Còn ISS-47 thì sao?';
+    const blockA = await voicedBlockOf((await roomById(recA)) as never, {
+      thread: 'T1',
+      text: asked,
+      before: new Date(),
+    });
+    const blockB = await voicedBlockOf((await roomById(recB)) as never, {
+      thread: 'T1',
+      text: asked,
+      before: new Date(),
+    });
+    expect(blockB).toEqual({ projects: [B], basis: 'thread' });
+    expect(blockA).toEqual({ projects: [], basis: 'thread', notYours: true });
+    await message(recA, 'T1', asked, at, {});
+    await message(recB, 'T1', asked, at, {});
+    await db.execute(
+      sql`UPDATE support_actions SET output = ${JSON.stringify({ voiced: blockA })}::jsonb WHERE room_id = ${recA}::uuid AND input->>'text' = ${asked}`,
+    );
+    await db.execute(
+      sql`UPDATE support_actions SET output = ${JSON.stringify({ voiced: blockB })}::jsonb WHERE room_id = ${recB}::uuid AND input->>'text' = ${asked}`,
+    );
+    expect(await owedTo(B, asked)).toBe(true);
+    expect(await owedTo(A, asked)).toBe(false);
+    expect(await owedTo(E, asked)).toBe(false);
+  });
+
+  it('is chosen the same by the conversion backlog on each record, owing sid-desk once', async () => {
+    const text = 'Hỏi nữa về T2';
+    await message(recA, 'T2', text, ago(40 * MIN));
+    await message(recB, 'T2', text, ago(40 * MIN));
+    await post(recB, 'T2', ago(90 * MIN)); // an earlier sid-desk post, before the question
+    for (const [id, p] of [
+      [recA, A],
+      [recB, B],
+    ] as const) {
+      await carryRoomBacklogToMasters({
+        id,
+        bindingId: String((await roomById(id))?.bindingId),
+        projectId: p,
+      });
+    }
+    const owed = (p: string) => roomMessagesOwed(p).then((o) => o.filter((m) => m.text === text));
+    expect(await owed(B)).toHaveLength(1);
+    expect(await owed(A)).toHaveLength(0);
+    expect(await owed(E)).toHaveLength(0);
+  });
+
+  it('is answered when the answer is stored on the other record', async () => {
+    const text = 'Hỏi T3';
+    await message(recA, 'T3', text, ago(30 * MIN));
+    const block = await voicedBlockOf((await roomById(recA)) as never, {
+      thread: 'T3',
+      text,
+      before: new Date(),
+    });
+    expect(block).toEqual({ projects: [A], basis: 'clarifier' });
+    await db.execute(
+      sql`UPDATE support_actions SET output = ${JSON.stringify({ voiced: block })}::jsonb WHERE room_id = ${recA}::uuid AND input->>'text' = ${text}`,
+    );
+    expect(await owedTo(A, text)).toBe(true);
+    await post(recB, 'T3', ago(5 * MIN));
+    expect(await owedTo(A, text)).toBe(false);
+  });
+});

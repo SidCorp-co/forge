@@ -62,14 +62,16 @@ export async function roomMessagesOwed(
   if (rows.length === 0) return [];
   const answers = await db
     .select({
-      roomId: supportActions.roomId,
+      rid: supportRooms.rid,
       thread: supportActions.thread,
       at: supportActions.createdAt,
     })
     .from(supportActions)
+    .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
     .where(
       and(
-        inArray(supportActions.roomId, [...new Set(rows.map((r) => r.roomId))]),
+        // an answer stored on any record of the chat room answers it: a room several projects bind has one each
+        inArray(supportRooms.rid, [...new Set(rows.map((r) => r.rid))]),
         gt(supportActions.createdAt, rows[0]?.createdAt as Date),
         answersThread,
       ),
@@ -88,7 +90,7 @@ export async function roomMessagesOwed(
         ...(r.basis ? { basis: r.basis } : {}),
         createdAt: r.createdAt,
         answered: answers.some(
-          (a) => a.roomId === r.roomId && a.thread === r.thread && a.at > r.createdAt,
+          (a) => a.rid === r.rid && a.thread === r.thread && a.at > r.createdAt,
         ),
         sinceMs: Math.max(0, now.getTime() - r.createdAt.getTime()),
       };

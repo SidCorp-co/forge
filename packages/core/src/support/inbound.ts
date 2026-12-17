@@ -24,8 +24,8 @@ import { recordedFilesOf } from './files.js';
 import { answersOfConfig } from './grants.js';
 import { recordedImagesOf } from './images.js';
 import { tellLastResort, tellRoomNotice } from './last-resort.js';
-import { mastersOfVoicedRoom, masterVoiceOf, wakeMasters } from './master-voice.js';
-import { reachOfMessage, type VoicedReach } from './master-voice-reach.js';
+import { masterVoiceOf, wakeMasters } from './master-voice.js';
+import { type VoicedReach, voicedBlockOf } from './master-voice-reach.js';
 import { capReached } from './member-cap.js';
 import { settleOwnerAnswer } from './owner-answer.js';
 import { noteRoomMessage } from './room-replies.js';
@@ -308,14 +308,11 @@ async function takeIntoRoom(
 
   // a converted room is voiced by its project's master (ISS-1885): the message is recorded with the
   // projects whose masters it wakes, and no room session is handed anything
-  const voice = await masterVoiceOf(room);
-  const voiced = voice
-    ? await reachOfMessage(room, await mastersOfVoicedRoom(room, voice), {
-        thread,
-        text: m.text,
-        before: new Date(),
-      })
-    : undefined;
+  // the choice is the chat room's, made once across every voiced record of it (`master-voice-reach.ts`);
+  // a bot's post is a member's wait to no master
+  const block = await voicedBlockOf(room, { thread, text: m.text, before: new Date() });
+  const voiced =
+    block && m.isBot ? { ...block, projects: [], notYours: true as const } : (block ?? undefined);
   const fresh = await recordAndFlag(m, author, {
     deliver: true,
     maxChars: limits.messageMaxChars,
@@ -371,6 +368,8 @@ async function recordInbound(
           // the message it quotes, which a master reads through the context door (BC-8)
           ...(m.replyToId && m.replyToId !== m.tmid ? { replyTo: m.replyToId } : {}),
           ...(m.isEdited ? { editOf: m.id } : {}),
+          // posted by a bot or an app, as the server marks it: never a member's wait (ISS-1885)
+          ...(m.isBot ? { bot: true } : {}),
           // kept as the thread's context, handed to no turn: no one's wait (ISS-1678)
           ...(opts.deliver ? {} : { context: true }),
           // the pictures it carries, which the session reads through support.image (ISS-1010)
