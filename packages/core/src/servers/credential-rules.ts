@@ -414,7 +414,8 @@ const CREDENTIAL_PAIR_NAME_WORDS = new Set([
 ]);
 
 /** The userinfo-style pair `name/Secret123` or `name:Secret123`: a name, one separator, a value mixing upper and lower case with a digit. */
-const USER_PASSWORD_PAIR = /^[A-Za-z][\w.-]{0,30}\s*[/:]\s*(?=[A-Za-z0-9!@#%^&*+=]*[a-z])(?=[A-Za-z0-9!@#%^&*+=]*[A-Z])(?=[A-Za-z0-9!@#%^&*+=]*[0-9])[A-Za-z0-9!@#%^&*+=]{6,}$/;
+const USER_PASSWORD_PAIR =
+  /^[A-Za-z][\w.-]{0,30}\s*[/:]\s*(?=[A-Za-z0-9!@#%^&*+=]*[a-z])(?=[A-Za-z0-9!@#%^&*+=]*[A-Z])(?=[A-Za-z0-9!@#%^&*+=]*[0-9])[A-Za-z0-9!@#%^&*+=]{6,}$/;
 
 function isCredentialPairName(key: string): boolean {
   return key
@@ -436,7 +437,11 @@ function namedLiteralIn(value: unknown, path: string): CredentialHit | null {
   for (const [k, inner] of Object.entries(value)) {
     if (typeof inner === 'string' && isLiteralSecretAssignment(k, inner))
       return { where: `${path}/${k}`, rule: 'secret-named variable set to a literal' };
-    if (typeof inner === 'string' && isCredentialPairName(k) && USER_PASSWORD_PAIR.test(inner.trim()))
+    if (
+      typeof inner === 'string' &&
+      isCredentialPairName(k) &&
+      USER_PASSWORD_PAIR.test(inner.trim())
+    )
       return { where: `${path}/${k}`, rule: 'user and password pair' };
     const hit = namedLiteralIn(inner, `${path}/${k}`);
     if (hit) return hit;
