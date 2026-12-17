@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1061] - 2026-12-17
+
+Change-request refusals name who grants access; watches check fix history first
+
+### Fixed
+
+- **A change request refused for a binding with no agent access says how to ask.** `SOURCE_HOST_UNAVAILABLE (not_granted)` names the binding's `agentAccess`, who may change it and the door that asks them; the integration-door card and master guide teach it (ISS-1869).
+- **A watch reads a check's firings and the issues naming it before proposing work.** The script-schedules guide says so in one rule: a failure that stopped after a recorded fix gets no proposal (ISS-1870).
+
 ## [0.4.0-dev.1060] - 2026-12-17
 
 A machine names who approves its production changes
