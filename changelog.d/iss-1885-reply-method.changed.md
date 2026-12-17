@@ -1,1 +1,1 @@
-The forge-master guide teaches a converted room post: account for the whole thread, answer in the person's terms, keep it to four lines (ISS-1885).
+**A converted-room reply.** The forge-master guide now teaches accounting for the whole thread, answering in the person's terms, and keeping a room post to four lines (ISS-1885).
