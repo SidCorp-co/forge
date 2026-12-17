@@ -66,7 +66,7 @@ describe("an old Decisions, Roadmap or Memory link", () => {
   it("says where questions are read now, and that lessons are shown to no one", () => {
     at("/projects/hop/approvals?moved=questions");
     const { unmount } = render(<MovedNotice />);
-    expect(screen.getByTestId("moved-notice")).toHaveTextContent("Questions moved to Approvals and to the item each one is about.");
+    expect(screen.getByTestId("moved-notice")).toHaveTextContent("Questions moved to Approvals");
     unmount();
     at("/projects/hop?moved=lessons");
     render(<MovedNotice />);

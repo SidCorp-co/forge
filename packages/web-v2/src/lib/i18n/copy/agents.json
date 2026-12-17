@@ -350,7 +350,7 @@
     "runs.given.designs": "Designs",
     "runs.given.noIssues": "No issue",
     "runs.given.none": "None",
-    "runs.given.notRecorded": "Opened before runs recorded what they were given.",
+    "runs.given.notRecorded": "Not recorded",
     "runs.given.requirement": "Requirement",
     "runs.given.revisions": "planned on r{planned}, r{now} at open",
     "runs.given.unapproved": "not approved",
