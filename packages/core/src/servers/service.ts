@@ -10,12 +10,13 @@ import type {
 } from '@forge/contracts/servers';
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { projects } from '../db/schema-projects.js';
 import { serverServices, servers } from '../db/schema-servers.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { effectiveProjectRole } from '../lib/authz.js';
 import type { Refusal } from '../lib/refusal.js';
 import { listProjectHeads } from '../projects/index.js';
-import { recordSetChange } from './approvers.js';
+import { recordSetChange, recordStandingChange } from './approvers.js';
 import { serverNamed, serversOfProject } from './read.js';
 import {
   approverRefusal,
@@ -30,6 +31,7 @@ import {
   serviceProjectRefusal,
   serviceRequiredRefusal,
   serviceUnknownRefusal,
+  standingSharedRefusal,
   undeclaredRefusal,
   unknownRefusal,
 } from './rules.js';
@@ -62,6 +64,19 @@ async function approversFault(
     if (!access?.role) return { refusal: approverRefusal(id, await slugOf(projectId)) };
   }
   return { ids: unique };
+}
+
+/** The slugs of every project the machine carries: its responsible project and the owner of each service. */
+async function projectsOf(machineId: string, responsibleId: string): Promise<string[]> {
+  const rows = await db
+    .select({ id: serverServices.projectId, slug: projects.slug })
+    .from(serverServices)
+    .innerJoin(projects, eq(projects.id, serverServices.projectId))
+    .where(eq(serverServices.serverId, machineId));
+  const [own] = await listProjectHeads([responsibleId]);
+  const bySlug = new Map(rows.map((r) => [r.id, r.slug]));
+  if (own) bySlug.set(responsibleId, own.slug);
+  return [...bySlug.values()].sort();
 }
 
 export async function declareServer(
@@ -101,6 +116,7 @@ export async function declareServer(
         k8sMode: request.mode ?? null,
         holderId: request.holderId ?? null,
         approverIds: approvers.ids,
+        standingFullRights: request.standingFullRights ?? false,
       })
       .returning({ id: servers.id });
     if (!machine) throw new Error(`server ${request.name} returned no row`);
@@ -112,6 +128,9 @@ export async function declareServer(
   });
   if (declared.ok && by && approvers.ids.length > 0) {
     await recordSetChange(declared.server, by, [], approvers.ids);
+  }
+  if (declared.ok && by && request.standingFullRights) {
+    await recordStandingChange(declared.server, by, false, true);
   }
   return declared;
 }
@@ -136,7 +155,14 @@ export async function changeServer(
   const approvers =
     request.approverIds === undefined ? null : await approversFault(request.approverIds, projectId);
   if (approvers && 'refusal' in approvers) return { ok: false, refusals: [approvers.refusal] };
+  if (request.standingFullRights === true && !found.server.standingFullRights) {
+    const carried = await projectsOf(found.server.id, found.server.projectId);
+    if (carried.length > 1) {
+      return { ok: false, refusals: [standingSharedRefusal(name, carried)] };
+    }
+  }
   const set: Partial<typeof servers.$inferInsert> = { updatedAt: new Date() };
+  if (request.standingFullRights !== undefined) set.standingFullRights = request.standingFullRights;
   if (approvers) set.approverIds = approvers.ids;
   if (request.role !== undefined) set.role = request.role;
   if (request.kind !== undefined) set.kind = request.kind;
@@ -147,6 +173,18 @@ export async function changeServer(
   const was = (found.server.approvers ?? []).map((a) => a.id);
   if (approvers && by && [...was].sort().join() !== [...approvers.ids].sort().join()) {
     await recordSetChange(found.server, by, was, approvers.ids);
+  }
+  if (
+    by &&
+    request.standingFullRights !== undefined &&
+    request.standingFullRights !== found.server.standingFullRights
+  ) {
+    await recordStandingChange(
+      found.server,
+      by,
+      found.server.standingFullRights,
+      request.standingFullRights,
+    );
   }
   const server = await serverNamed(name);
   if (!server) throw new Error(`server ${name} vanished after its update`);
@@ -188,6 +226,15 @@ export async function addService(
   if (!head) return { ok: false, refusals: [serviceProjectRefusal(request.projectId)] };
   return db.transaction(async (tx) => {
     await lockXact(tx, 'servers', `${found.server.id}/${request.name}`);
+    if (found.server.standingFullRights) {
+      const carried = await projectsOf(found.server.id, found.server.projectId);
+      if (!carried.includes(head.slug)) {
+        return {
+          ok: false as const,
+          refusals: [standingSharedRefusal(machine, [...carried, head.slug].sort())],
+        };
+      }
+    }
     const [taken] = await tx
       .select({ projectId: serverServices.projectId })
       .from(serverServices)

@@ -140,6 +140,15 @@ export function notInSetRefusal(machine: string): Refusal {
   };
 }
 
+/** Standing full rights asked for a machine that carries services of more than one project. */
+export function standingSharedRefusal(machine: string, projectSlugs: string[]): Refusal {
+  return {
+    code: 'SERVER_STANDING_SHARED',
+    path: '/standingFullRights',
+    detail: `${machine} carries projects ${projectSlugs.join(', ')}; standing full rights need one project`,
+  };
+}
+
 export function k8sModeRequiredRefusal(name: string): Refusal {
   return {
     code: 'SERVER_K8S_MODE_REQUIRED',

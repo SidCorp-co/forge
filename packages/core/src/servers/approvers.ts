@@ -61,3 +61,32 @@ export async function recordSetChange(
     finishedAt: now,
   });
 }
+
+/** One history row for a change of a machine's standing full rights: who changed it, and the flag before and after. */
+export async function recordStandingChange(
+  machine: { id: string; projectId: string; name: string; environment: 'dev' | 'stg' | 'prod' },
+  by: { id: string; agency: 'human' | 'agent' },
+  before: boolean,
+  after: boolean,
+): Promise<void> {
+  const now = new Date();
+  await db.insert(serverCommands).values({
+    projectId: machine.projectId,
+    serverId: machine.id,
+    serverName: machine.name,
+    environment: machine.environment,
+    action: 'set_standing',
+    params: {},
+    state: 'succeeded',
+    mode: 'approved',
+    actorId: by.id,
+    actorAgency: by.agency,
+    before: { standingFullRights: before },
+    after: { standingFullRights: after },
+    result: after
+      ? 'standing full rights declared for the one project this machine holds'
+      : 'standing full rights removed',
+    decidedAt: now,
+    finishedAt: now,
+  });
+}

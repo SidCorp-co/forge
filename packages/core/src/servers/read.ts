@@ -19,6 +19,7 @@ const selection = {
   mode: servers.k8sMode,
   holderId: servers.holderId,
   approverIds: servers.approverIds,
+  standingFullRights: servers.standingFullRights,
   holderName: users.displayName,
   holderEmail: users.email,
   createdAt: servers.createdAt,
@@ -36,6 +37,7 @@ type Row = {
   mode: ServerView['mode'];
   holderId: string | null;
   approverIds: string[];
+  standingFullRights: boolean;
   holderName: string | null;
   holderEmail: string | null;
   createdAt: Date;
@@ -61,6 +63,7 @@ export function serverView(
       ? { id: row.holderId, name: row.holderName ?? row.holderEmail ?? row.holderId }
       : null,
     approvers,
+    standingFullRights: row.standingFullRights,
     actions: serverActionsOf(row.kind, row.environment),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),

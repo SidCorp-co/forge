@@ -17,6 +17,7 @@ import {
 } from '@forge/contracts/servers';
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   index,
   integer,
@@ -56,6 +57,8 @@ export const servers = pgTable(
     holderId: uuid('holder_id').references(() => users.id, { onDelete: 'set null' }),
     /** The users who alone decide this machine's approvals (REQ-126 BC-6); empty keeps the project-wide servers.approve. */
     approverIds: uuid('approver_ids').array().notNull().default(sql`'{}'::uuid[]`),
+    /** The one project this machine holds declares full rights for its agent (REQ-132 BC-6); never set on a machine of several projects. */
+    standingFullRights: boolean('standing_full_rights').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

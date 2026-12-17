@@ -71,6 +71,7 @@ export const SERVER_ACCESS_ACTIONS = [
 	"revoke_access",
 	"session",
 	"set_approvers",
+	"set_standing",
 ] as const;
 export type ServerAccessAction = (typeof SERVER_ACCESS_ACTIONS)[number];
 
@@ -153,6 +154,7 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_HOLDER_NOT_MEMBER",
 	"SERVER_APPROVER_NOT_MEMBER",
 	"SERVER_APPROVER_NOT_IN_SET",
+	"SERVER_STANDING_SHARED",
 	"SERVER_UPDATE_EMPTY",
 	"SERVER_K8S_MODE_REQUIRED",
 	"SERVER_MODE_NOT_K8S",
@@ -213,6 +215,7 @@ export const SERVER_REFUSAL_STATUSES = {
 	SERVER_NAME_TAKEN: 409,
 	SERVER_APPROVER_NOT_MEMBER: 409,
 	SERVER_APPROVER_NOT_IN_SET: 403,
+	SERVER_STANDING_SHARED: 409,
 	SERVER_COMMAND_UNKNOWN: 404,
 	SERVER_COMMAND_NOT_WAITING: 409,
 	SERVER_COMMAND_NOT_READY: 409,
@@ -270,9 +273,10 @@ export const serverCreateRequestSchema = z.strictObject({
 	holderId: z.uuid().nullable().optional(),
 	approverIds: approverIdsField.optional(),
 	mode: z.enum(SERVER_K8S_MODES).optional(),
+	standingFullRights: z.boolean().optional(),
 });
 export type ServerCreateRequest = z.infer<typeof serverCreateRequestSchema>;
-export const SERVER_CREATE_SHAPE = `{ name: lower-case letters, digits and dashes (1 to ${SERVER_LIMITS.name}), role: what it runs, kind: ${SERVER_KINDS.join(" | ")}, environment: ${SERVER_ENVIRONMENTS.join(" | ")}, holderId?: a project member's user uuid, approverIds?: member uuids, the only deciders of its approvals (empty: any servers.approve holder), mode: ${SERVER_K8S_MODES.join(" | ")} for a k8s machine and for no other }`;
+export const SERVER_CREATE_SHAPE = `{ name: lower-case letters, digits and dashes (1 to ${SERVER_LIMITS.name}), role: what it runs, kind: ${SERVER_KINDS.join(" | ")}, environment: ${SERVER_ENVIRONMENTS.join(" | ")}, holderId?: a project member's user uuid, approverIds?: member uuids, the only deciders of its approvals (empty: any servers.approve holder), mode: ${SERVER_K8S_MODES.join(" | ")} for a k8s machine and for no other, standingFullRights?: true only on a machine that holds one project }`;
 
 /** `PATCH /api/projects/:id/servers/:server`: the fields it changes, at least one. */
 export const serverUpdateRequestSchema = z.strictObject({
@@ -282,10 +286,11 @@ export const serverUpdateRequestSchema = z.strictObject({
 	holderId: z.uuid().nullable().optional(),
 	approverIds: approverIdsField.optional(),
 	mode: z.enum(SERVER_K8S_MODES).nullable().optional(),
+	standingFullRights: z.boolean().optional(),
 });
 export type ServerUpdateRequest = z.infer<typeof serverUpdateRequestSchema>;
 export const SERVER_UPDATE_SHAPE =
-	"{ role?, kind?, environment?, holderId?: user uuid or null, approverIds?: member uuids or [] (admin only), mode?: in_cluster | direct_key (null when the kind stops being k8s) } with at least one field";
+	"{ role?, kind?, environment?, holderId?: user uuid or null, approverIds?: member uuids or [] (admin only), mode?: in_cluster | direct_key (null when the kind stops being k8s), standingFullRights?: boolean (admin only; true only on a machine holding one project) } with at least one field";
 
 /** `POST /api/projects/:id/servers/resolve`: whether a command may address this machine. */
 export const serverResolveRequestSchema = z.strictObject({
@@ -335,6 +340,8 @@ export type ServerView = {
 	holder: { id: string; name: string } | null;
 	/** Who may decide this machine's approvals; empty when any holder of servers.approve may; null where the reading project is not the machine's own. */
 	approvers: { id: string; name: string }[] | null;
+	/** The machine holds one project and declares its agent's standing full rights; never true on a shared machine. */
+	standingFullRights: boolean;
 	/** What a master may run on it, and which of that waits for an approval. */
 	actions: ServerActionEntry[];
 	createdAt: string;

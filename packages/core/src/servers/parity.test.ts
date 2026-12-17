@@ -24,6 +24,7 @@ const machine = (
   mode: kind === 'k8s' ? 'direct_key' : null,
   environment,
   holder: null,
+  standingFullRights: false,
   actions: [],
   createdAt: '',
   updatedAt: '',

@@ -4705,6 +4705,13 @@
       "when": 1846540800000,
       "tag": "0736_a_machine_names_the_users_who_alone_decide_its_approvals",
       "breakpoints": true
+    },
+    {
+      "idx": 737,
+      "version": "7",
+      "when": 1846627200000,
+      "tag": "0737_a_machine_of_one_project_declares_standing_full_rights",
+      "breakpoints": true
     }
   ]
 }

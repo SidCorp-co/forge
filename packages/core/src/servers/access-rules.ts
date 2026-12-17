@@ -77,6 +77,14 @@ function sshScope(
     };
   }
   const principal = scope.principal;
+  if (principal === 'root') {
+    return {
+      refusal: denied(
+        '/scope/principal',
+        'an ssh_cert never admits root; host root is a root_session, one approved session of at most an hour',
+      ),
+    };
+  }
   if (
     typeof principal !== 'string' ||
     principal.length > SERVER_ACCESS_LIMITS.sshPrincipal ||
@@ -236,6 +244,14 @@ export function certExpiryRefusal(maxMinutes: number): Refusal {
 
 /** `standingDays` renews an ssh_cert; on any other kind it has nothing to renew. */
 export function standingKindRefusal(kind: string): Refusal {
+  if (kind === 'root_session') {
+    return {
+      code: 'SERVER_ACCESS_STANDING_INVALID',
+      path: '/standingDays',
+      detail:
+        'host root is never standing or renewed; a root_session is one approved session of at most an hour, asked again each time',
+    };
+  }
   return {
     code: 'SERVER_ACCESS_STANDING_INVALID',
     path: '/standingDays',

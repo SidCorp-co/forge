@@ -60,6 +60,7 @@ export const SERVERS_REST_CARDS = {
     practice: [
       'Only a project admin writes it, and each change leaves a history row naming who changed it.',
       'A decision by anyone outside the set is refused SERVER_APPROVER_NOT_IN_SET.',
+      'standingFullRights: true is for a one-project machine; a shared one is refused SERVER_STANDING_SHARED. Host root is a root_session grant of at most an hour.',
     ],
     example: { approverIds: ['<owner user uuid>'] },
     redFlag: 'Granting servers.approve to scope one machine; the permission is project-wide.',
