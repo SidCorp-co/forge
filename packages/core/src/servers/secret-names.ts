@@ -1,3 +1,5 @@
+import { SERVER_SETTING_WORDS, serverNameWords } from '@forge/contracts/servers';
+
 // Which variable names hold a credential, read by the words of the name (BC-8).
 
 /** A word that says the variable IS a credential, wherever it stands in the name (`DB_PASSWORD`, `PASSWORD_HASH`). */
@@ -19,6 +21,7 @@ const SECRET_WORDS: ReadonlySet<string> = new Set([
   'ACCESSKEY',
   'SIGNINGKEY',
   'AUTHTOKEN',
+  'APPKEY',
 ]);
 /** A secret word run into another (`PGPASSWORD`, `CSRFTOKEN`): the word ends it. */
 const GLUED_SECRET = /(?:PASSWORD|PASSWD|PASSPHRASE|SECRET|TOKEN)S?$/;
@@ -40,46 +43,15 @@ const KEY_QUALIFIERS: ReadonlySet<string> = new Set([
   'HMAC',
   'SESSION',
   'CRYPTO',
+  'APP',
+  'LICENSE',
+  'WEBHOOK',
+  'SERVICE',
+  'SSH',
+  'GPG',
+  'TLS',
+  'SSL',
 ]);
-/** A last word that says the variable is ABOUT a secret, not the secret (`PASSWORD_MIN_LENGTH`, `TOKEN_TTL_SECONDS`, `DB_SECRET_NAME`). */
-const ABOUT_A_SECRET: ReadonlySet<string> = new Set([
-  'LENGTH',
-  'SECONDS',
-  'SECS',
-  'MS',
-  'MINUTES',
-  'HOURS',
-  'DAYS',
-  'TTL',
-  'EXPIRY',
-  'EXPIRES',
-  'EXPIRATION',
-  'LIFETIME',
-  'TIMEOUT',
-  'NAME',
-  'REF',
-  'REFERENCE',
-  'ENABLED',
-  'DISABLED',
-  'REQUIRED',
-  'TYPE',
-  'POLICY',
-  'COUNT',
-  'MAX',
-  'MIN',
-  'SIZE',
-  'LIMIT',
-  'RATE',
-  'INTERVAL',
-  'ALGORITHM',
-  'ISSUER',
-  'AUDIENCE',
-  'PREFIX',
-  'FORMAT',
-  'URL',
-  'ENDPOINT',
-]);
-
 /**
  * Whether `name` says its value is a credential, read by the words of the name and never by a
  * substring: `DB_PASSWORD`, `API_KEY`, `JWT_SIGNING_KEY` are; `PASSWORD_MIN_LENGTH`,
@@ -87,13 +59,9 @@ const ABOUT_A_SECRET: ReadonlySet<string> = new Set([
  * forms (`DB_PASS`, `PWD`) that only a literal value makes a secret.
  */
 export function isSecretParamName(name: string, forLiteral = false): boolean {
-  const words = name
-    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
-    .toUpperCase()
-    .split(/[^A-Z0-9]+/)
-    .filter(Boolean);
+  const words = serverNameWords(name);
   const last = words[words.length - 1];
-  if (last === undefined || ABOUT_A_SECRET.has(last)) return false;
+  if (last === undefined || SERVER_SETTING_WORDS.has(last)) return false;
   if (words.some((w) => SECRET_WORDS.has(w) || GLUED_SECRET.test(w))) return true;
   if (SECRET_LAST_WORDS.has(last)) return true;
   if (forLiteral && SECRET_LAST_WORDS_FOR_LITERALS.has(last)) return true;

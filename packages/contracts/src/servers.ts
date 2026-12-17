@@ -413,6 +413,70 @@ export const SERVER_DEPLOY_VERSION_PATTERN =
 	/^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 
 /**
+ * A last word that says a variable is a SETTING about a credential, not the credential
+ * (`PASSWORD_HASH_ROUNDS`, `SECRET_STORE`, `SECRETS_DIR`, `TOKEN_TTL`, `DB_SECRET_NAME`): the one list
+ * both the name rule (core's `isSecretParamName`) and the assignment-in-a-command rule read.
+ */
+export const SERVER_SETTING_WORDS: ReadonlySet<string> = new Set([
+	"LENGTH", "SECONDS", "SECS", "MS", "MINUTES", "HOURS", "DAYS", "TTL", "EXPIRY", "EXPIRES",
+	"EXPIRATION", "LIFETIME", "TIMEOUT", "NAME", "REF", "REFERENCE", "ENABLED", "DISABLED",
+	"REQUIRED", "TYPE", "POLICY", "COUNT", "MAX", "MIN", "SIZE", "LIMIT", "RATE", "INTERVAL",
+	"ALGORITHM", "ISSUER", "AUDIENCE", "PREFIX", "FORMAT", "URL", "ENDPOINT",
+	"ROUNDS", "ALGO", "STORE", "MANAGER", "DIR", "DIRECTORY", "MODE", "DRIVER", "PROVIDER",
+	"BACKEND", "VERSION", "COST", "ITERATIONS", "ENGINE", "SCHEME", "LEVEL", "STRATEGY",
+	"LOCATION", "MOUNT", "CLASS", "LABEL",
+]);
+
+/** The words of a variable name: `APP_KEY`, `appKey` and `app-key` all read `APP`, `KEY`. */
+export function serverNameWords(name: string): string[] {
+	return name
+		.replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+		.toUpperCase()
+		.split(/[^A-Z0-9]+/)
+		.filter(Boolean);
+}
+
+/** A value that names where a secret is, not the secret: `$REF` or `secret://name`. (A path counts only under a `*_FILE`/`*_PATH` name or a setting name such as `*_DIR`.) */
+export function isServerSecretReference(value: string): boolean {
+	return /^["']?(?:\$|secret:\/\/)/.test(value.trim());
+}
+
+const ASCII_FOLD = (v: string) =>
+	v
+		.normalize("NFD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.replace(/\u0111/g, "d")
+		.replace(/\u0110/g, "D");
+
+const PROSE_SECRET_WORD =
+	"(?:passphrase|password|passwd|pwd|pass|pw|secret|token|api[ _-]?key|mat khau|ma bi mat|mk)";
+/** `<word> [db la|is|:|=] <value with a digit or symbol>`: the word, up to three plain words, an explicit joiner, then the value. */
+const PROSE_SECRET_JOINED = new RegExp(
+	`(?<![\\p{L}\\p{N}_])${PROSE_SECRET_WORD}(?![\\p{L}\\p{N}_])(?:\\s+[a-z]{1,8}){0,3}?(?:\\s+(?:is|are|was|la)\\s+|\\s*[=:]\\s*)["']?(?![$\\s]|secret:\\/\\/)(?=[^\\s"']*[0-9!@#%^&*+=])[^\\s"']{4,}`,
+	"iu",
+);
+/** `<word> <value>` with no joiner (`pass Secret123 for root`): the value must mix letters and digits. */
+const PROSE_SECRET_BARE = new RegExp(
+	`(?<![\\p{L}\\p{N}_])${PROSE_SECRET_WORD}\\s+(?=[A-Za-z0-9!@#%^&*+=_-]*[A-Za-z])(?=[A-Za-z0-9!@#%^&*+=_-]*[0-9])[A-Za-z0-9!@#%^&*+=_-]{6,}(?![\\p{L}\\p{N}])`,
+	"iu",
+);
+const SECRET_ASSIGNMENT_AT = /(?:^|[\s;&|(])(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(?![$\s"']?\$|\s|$)("?'?)(\S*)/g;
+const SECRET_WORD_IN_NAME = /secret|passw(?:or)?d|pwd|token|credential|api_?key|private_?key/i;
+
+/** A secret-named variable set to a literal in free text; `$REF`, `secret://…`, `*_FILE`/`*_PATH` and a setting (`*_ROUNDS`, `*_STORE`) are not. */
+function hasSecretAssignment(v: string): boolean {
+	for (const m of v.matchAll(SECRET_ASSIGNMENT_AT)) {
+		const name = m[1] as string;
+		if (!SECRET_WORD_IN_NAME.test(name) || /_(?:FILE|PATH)$/i.test(name)) continue;
+		const words = serverNameWords(name);
+		if (SERVER_SETTING_WORDS.has(words[words.length - 1] as string)) continue;
+		if (isServerSecretReference((m[3] as string).replace(/^["']/, ""))) continue;
+		return true;
+	}
+	return false;
+}
+
+/**
  * A parameter VALUE that is itself a credential is refused whatever its name is called (BC-8): a
  * connection string carrying `user:password@`, a PEM private key, a known token prefix, or a long
  * mixed-case-and-digit run. Returns the rule that matched, or null. A hex digest or an image
@@ -446,11 +510,8 @@ export const SERVER_PARAM_SECRET_VALUE_RULES = [
 	},
 	{
 		rule: "secret assignment",
-		// `PGPASSWORD=x cmd`, `export API_TOKEN=x`: a secret-named variable set to a literal; `$REF` and `*_FILE`/`*_PATH` are references
-		test: (v: string) =>
-			/(?:^|[\s;&|(])(?:export\s+)?(?![A-Za-z0-9_]*_(?:FILE|PATH)=)(?:[A-Za-z_][A-Za-z0-9_]*)?(?:secret|passw(?:or)?d|pwd|token|credential|api_?key|private_?key)[A-Za-z0-9_]*=(?![$\s"']?\$|\s|$)\S/i.test(
-				v,
-			),
+		// `PGPASSWORD=x cmd`, `export API_TOKEN=x`: a secret-named variable set to a literal; `$REF`, `secret://…`, `*_FILE`/`*_PATH` and a setting name are not
+		test: hasSecretAssignment,
 	},
 	{
 		rule: "private key",
@@ -464,12 +525,17 @@ export const SERVER_PARAM_SECRET_VALUE_RULES = [
 			),
 	},
 	{
+		rule: "base64-encoded key",
+		// `base64:<key>`, the form a Laravel `APP_KEY` takes
+		test: (v: string) => /(?:^|[^A-Za-z0-9])base64:[A-Za-z0-9+/_-]{8,}={0,2}/.test(v),
+	},
+	{
 		rule: "secret stated in prose",
-		// a note such as `db password is Secret123` or `token: abc123`: the word, then a value with a digit or a symbol (a bare word such as `required` is prose); `password=$REF` and `password is required` pass
-		test: (v: string) =>
-			/\b(?:password|passwd|passphrase|pwd|pw|secret|token|api[ _-]?key)\s*(?:is|are|was|=|:)\s*["']?(?![$\s])(?=[^\s"']*[0-9!@#%^&*+=])[^\s"']{4,}/i.test(
-				v,
-			),
+		// `db password is Secret123`, `mật khẩu db là Secret123`, `mk: Secret123`, `pass Secret123 for root`: the word (English, Vietnamese or ASCII-folded), then a value with a digit or a symbol; `password is required` and `restart after the password rotation` pass
+		test: (v: string) => {
+			const t = ASCII_FOLD(v);
+			return PROSE_SECRET_JOINED.test(t) || PROSE_SECRET_BARE.test(t);
+		},
 	},
 	{
 		rule: "long random-looking value",

@@ -1,7 +1,11 @@
 // Pure guards of a project's server catalogue (ISS-1847, REQ-126): which machine a command may
 // address. Each returns a refusal naming the rule, or null. No database, no throwing.
 
-import { SERVER_DEPLOY_VERSION_PATTERN, secretRuleOfValue } from '@forge/contracts/servers';
+import {
+  isServerSecretReference,
+  SERVER_DEPLOY_VERSION_PATTERN,
+  secretRuleOfValue,
+} from '@forge/contracts/servers';
 import type { Refusal } from '../lib/refusal.js';
 import { credentialIn } from './credential-rules.js';
 import { isSecretParamName } from './secret-names.js';
@@ -222,10 +226,11 @@ export function secretKeyIn(value: unknown, path = ''): string | null {
   }
   if (value === null || typeof value !== 'object') return null;
   for (const [key, inner] of Object.entries(value)) {
-    // the Docker secrets convention: `*_FILE` / `*_PATH` holding a path names where a secret is, not the secret
-    const byPath =
-      /_(?:file|path)$/i.test(key) && typeof inner === 'string' && /^\.?\//.test(inner);
-    if (isSecretParamName(key) && !byPath) return `${path}/${key}`;
+    // a secret-named key holding where the secret is names no secret: `$REF`, `secret://name`, or the Docker secrets convention (`*_FILE` / `*_PATH` holding a path)
+    const byReference =
+      typeof inner === 'string' &&
+      (isServerSecretReference(inner) || (/_(?:file|path)$/i.test(key) && /^\.?\//.test(inner)));
+    if (isSecretParamName(key) && !byReference) return `${path}/${key}`;
     const hit = secretKeyIn(inner, `${path}/${key}`);
     if (hit) return hit;
   }

@@ -11,6 +11,8 @@
 // a client missing from CLIENTS or STDIN_READERS; a password built by shell expansion or `$(...)`;
 // a secret in a URL query of a client's own flag; a literal under a name no table lists
 // (`DB_SALT`); and a password in prose that states it without a digit or symbol.
+
+import { isServerSecretReference } from '@forge/contracts/servers';
 import { base, CLIENTS, type Client, REFERENCE_VALUE, secretHeader } from './credential-clients.js';
 import { isSecretParamName } from './secret-names.js';
 
@@ -21,7 +23,12 @@ export function isSecretName(name: string): boolean {
 
 /** A secret-named variable set to a literal (a `$REF` is a reference). */
 export function isLiteralSecretAssignment(name: string, value: string): boolean {
-  return isSecretName(name) && value.trim() !== '' && !REFERENCE_VALUE.test(value.trim());
+  return (
+    isSecretName(name) &&
+    value.trim() !== '' &&
+    !REFERENCE_VALUE.test(value.trim()) &&
+    !isServerSecretReference(value.trim())
+  );
 }
 
 const TOKEN_RE = /&&|\|\||[;&|\n]|(?:[^\s"';&|]+|"[^"]*"|'[^']*')+/g;

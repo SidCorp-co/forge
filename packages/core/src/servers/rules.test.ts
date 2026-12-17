@@ -1,3 +1,4 @@
+// @direct-test-of packages/core/src/servers/secret-names.ts
 // BC-8 honest limit: no rule set can prove an arbitrary free-form command holds no secret. The
 // tables in credential-rules.ts cover the clients and names they list; uncovered: a client missing
 // from the table, a password fed by here-doc or pipe, one built by shell expansion or $(...), a
@@ -11,15 +12,18 @@ import {
   secretFault,
   undeclaredRefusal,
 } from './rules.js';
-import plants from './secret-plants.fixture.json' with { type: 'json' };
+import rawPlants from './secret-plants.fixture.json' with { type: 'json' };
 
-describe('a command addresses only its own project’s declared machines', () => {
+// a token-shaped plant is stored with a `{{x}}` marker inside so push protection never sees a whole token
+const plants: typeof rawPlants = JSON.parse(JSON.stringify(rawPlants).replaceAll('{{x}}', ''));
+
+describe('a command addresses only its own project\u2019s declared machines', () => {
   it('refuses a project that declared none, naming the rule (BC-2)', () => {
     expect(undeclaredRefusal('catalog', 0)?.code).toBe('SERVER_PROJECT_UNDECLARED');
     expect(undeclaredRefusal('catalog', 1)).toBeNull();
   });
 
-  it('refuses another project’s machine naming the machine and both projects (BC-3)', () => {
+  it('refuses another project\u2019s machine naming the machine and both projects (BC-3)', () => {
     const owner = { name: 'hub-api', projectId: 'p-hub', projectSlug: 'hub' };
     const refusal = otherProjectRefusal(owner, 'p-cat', 'catalog');
     expect(refusal?.code).toBe('SERVER_OF_OTHER_PROJECT');
@@ -267,7 +271,7 @@ describe('the credential screen holds every shape a judge planted (BC-8)', () =>
   const refusalOf = (params: Record<string, unknown>) => secretFault(params, 'params', true);
 
   it('refuses each must-refuse plant by name and lets each must-pass through', () => {
-    expect(plants.length).toBeGreaterThanOrEqual(140);
+    expect(plants.length).toBeGreaterThanOrEqual(230);
     for (const p of plants) {
       if (NOT_A_PASSWORD.has(p.label.split(' ')[0] as string)) continue;
       const refusal = refusalOf(p.params);
@@ -373,6 +377,56 @@ describe('the credential screen holds every shape a judge planted (BC-8)', () =>
       { AUTH: 'x' },
     ]) {
       expect(refusalOf({ env })?.code, JSON.stringify(env)).toBe('SERVER_COMMAND_PARAM_SECRET');
+    }
+  });
+  it('refuses a key by its shape and a password stated in Vietnamese or short English, naming the rule (ISS-1847 c8 round 4)', () => {
+    const cases: [Record<string, unknown>, string][] = [
+      [
+        { env: { APP_KEY: 'base64:AbCdEf0123456789GhIjKlMnOpQrStUvWxYz012345=' } },
+        'named like a secret',
+      ],
+      [{ env: { SOME_VAR: 'base64:Secret123abcdef=' } }, 'base64-encoded key'],
+      [
+        { command: ['sh', '-c', 'APP_KEY=base64:AbCdEf0123456789GhIjKl= php artisan serve'] },
+        'base64-encoded key',
+      ],
+      [{ env: { APP_KEY: 'Secret123' } }, 'named like a secret'],
+      [{ note: 'm\u1eadt kh\u1ea9u db l\u00e0 Secret123' }, 'secret stated in prose'],
+      [{ note: 'mat khau db la Secret123' }, 'secret stated in prose'],
+      [{ note: 'mk: Secret123' }, 'secret stated in prose'],
+      [{ note: 'pass Secret123 for root' }, 'secret stated in prose'],
+      [{ note: 'token m\u1edbi l\u00e0 abcd1234efgh5678ijkl' }, 'secret stated in prose'],
+    ];
+    for (const [params, rule] of cases) {
+      expect(refusalOf(params)?.detail, JSON.stringify(params)).toContain(rule);
+    }
+  });
+
+  it('reads a name by its words: a setting about a credential, or a reference to one, passes', () => {
+    for (const env of [
+      { PASSWORD_HASH_ROUNDS: '12' },
+      { PASSWORD_HASH_ALGO: 'bcrypt' },
+      { SECRET_STORE: 'vault' },
+      { SECRET_MANAGER: 'aws' },
+      { SECRETS_DIR: '/run/secrets' },
+      { APP_KEY: 'secret://hub/app-key' },
+      { DB_PASSWORD: '$DB_PASSWORD' },
+    ]) {
+      expect(refusalOf({ env }), JSON.stringify(env)).toBeNull();
+    }
+    for (const command of [
+      ['sh', '-c', 'PASSWORD_HASH_ROUNDS=12 php artisan serve'],
+      ['sh', '-c', 'SECRETS_DIR=/run/secrets php artisan serve'],
+    ]) {
+      expect(refusalOf({ command }), command.join(' ')).toBeNull();
+    }
+    for (const note of [
+      'kh\u1edfi \u0111\u1ed9ng l\u1ea1i sau khi \u0111\u1ed5i m\u1eadt kh\u1ea9u',
+      '\u0111\u00e3 \u0111\u1ed5i m\u1eadt kh\u1ea9u, restart \u0111\u1ec3 nh\u1eadn',
+      'the pass was rotated, token expired',
+      'password rotated 2024',
+    ]) {
+      expect(refusalOf({ note }), note).toBeNull();
     }
   });
 });
