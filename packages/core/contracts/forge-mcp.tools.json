@@ -9,17 +9,12 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": [
-              "self"
-            ],
+            "enum": ["self"],
             "type": "string"
           },
           "as": {
             "description": "the role whose rubric you audit by: master, or run for a session building an issue",
-            "enum": [
-              "master",
-              "run"
-            ],
+            "enum": ["master", "run"],
             "type": "string"
           },
           "failed": {
@@ -45,9 +40,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "why"
-              ],
+              "required": ["why"],
               "type": "object"
             },
             "maxItems": 12,
@@ -69,10 +62,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "door",
-                "why"
-              ],
+              "required": ["door", "why"],
               "type": "object"
             },
             "maxItems": 8,
@@ -83,9 +73,7 @@
             "description": "what you audit: { kind: issue, ref: ISS-n }",
             "properties": {
               "kind": {
-                "enum": [
-                  "issue"
-                ],
+                "enum": ["issue"],
                 "type": "string"
               },
               "ref": {
@@ -94,10 +82,7 @@
                 "type": "string"
               }
             },
-            "required": [
-              "kind",
-              "ref"
-            ],
+            "required": ["kind", "ref"],
             "type": "object"
           },
           "projectId": {
@@ -106,13 +91,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "action",
-          "projectId",
-          "as",
-          "output",
-          "failed"
-        ],
+        "required": ["action", "projectId", "as", "output", "failed"],
         "type": "object"
       },
       "name": "forge_audit",
@@ -131,10 +110,7 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": [
-              "get",
-              "write"
-            ],
+            "enum": ["get", "write"],
             "type": "string"
           },
           "baseRevision": {
@@ -165,10 +141,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "action",
-          "projectId"
-        ],
+        "required": ["action", "projectId"],
         "type": "object"
       },
       "name": "forge_bindings",
@@ -202,31 +175,15 @@
                 "type": "string"
               },
               "kind": {
-                "enum": [
-                  "issue",
-                  "requirement",
-                  "feedback",
-                  "workflow",
-                  "mockup",
-                  "release"
-                ],
+                "enum": ["issue", "requirement", "feedback", "workflow", "mockup", "release"],
                 "type": "string"
               }
             },
-            "required": [
-              "kind",
-              "key"
-            ],
+            "required": ["kind", "key"],
             "type": "object"
           },
           "action": {
-            "enum": [
-              "threads",
-              "read",
-              "open",
-              "send",
-              "cancel"
-            ],
+            "enum": ["threads", "read", "open", "send", "cancel"],
             "type": "string"
           },
           "after": {
@@ -253,10 +210,7 @@
           },
           "mode": {
             "description": "send: the first message only",
-            "enum": [
-              "assistant",
-              "agent"
-            ],
+            "enum": ["assistant", "agent"],
             "type": "string"
           },
           "projectId": {
@@ -288,10 +242,7 @@
             "type": "integer"
           }
         },
-        "required": [
-          "action",
-          "projectId"
-        ],
+        "required": ["action", "projectId"],
         "type": "object"
       },
       "name": "forge_bot",
@@ -346,15 +297,7 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": [
-              "open",
-              "act",
-              "attach",
-              "span",
-              "record",
-              "close",
-              "read"
-            ],
+            "enum": ["open", "act", "attach", "span", "record", "close", "read"],
             "type": "string"
           },
           "boxId": {
@@ -378,10 +321,7 @@
           },
           "edge": {
             "description": "span: start or end",
-            "enum": [
-              "start",
-              "end"
-            ],
+            "enum": ["start", "end"],
             "type": "string"
           },
           "issueId": {
@@ -427,16 +367,11 @@
                 "type": "integer"
               }
             },
-            "required": [
-              "width",
-              "height"
-            ],
+            "required": ["width", "height"],
             "type": "object"
           }
         },
-        "required": [
-          "action"
-        ],
+        "required": ["action"],
         "type": "object"
       },
       "name": "forge_box",
@@ -491,13 +426,7 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": [
-              "list",
-              "read",
-              "open",
-              "say",
-              "join"
-            ],
+            "enum": ["list", "read", "open", "say", "join"],
             "type": "string"
           },
           "after": {
@@ -508,13 +437,7 @@
           },
           "as": {
             "description": "open, say, join: the seat you speak as",
-            "enum": [
-              "asker",
-              "room_agent",
-              "master",
-              "owner",
-              "peer_master"
-            ],
+            "enum": ["asker", "room_agent", "master", "owner", "peer_master"],
             "type": "string"
           },
           "asProjectId": {
@@ -557,9 +480,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "label"
-              ],
+              "required": ["label"],
               "type": "object"
             },
             "maxItems": 6,
@@ -597,19 +518,11 @@
                 "type": "string"
               },
               "role": {
-                "enum": [
-                  "asker",
-                  "room_agent",
-                  "master",
-                  "owner",
-                  "peer_master"
-                ],
+                "enum": ["asker", "room_agent", "master", "owner", "peer_master"],
                 "type": "string"
               }
             },
-            "required": [
-              "role"
-            ],
+            "required": ["role"],
             "type": "object"
           },
           "seats": {
@@ -623,19 +536,11 @@
                   "type": "string"
                 },
                 "role": {
-                  "enum": [
-                    "asker",
-                    "room_agent",
-                    "master",
-                    "owner",
-                    "peer_master"
-                  ],
+                  "enum": ["asker", "room_agent", "master", "owner", "peer_master"],
                   "type": "string"
                 }
               },
-              "required": [
-                "role"
-              ],
+              "required": ["role"],
               "type": "object"
             },
             "maxItems": 8,
@@ -643,11 +548,7 @@
           },
           "state": {
             "description": "list: only cases in this state",
-            "enum": [
-              "open",
-              "waiting",
-              "resolved"
-            ],
+            "enum": ["open", "waiting", "resolved"],
             "type": "string"
           },
           "title": {
@@ -664,36 +565,20 @@
                 "type": "string"
               },
               "role": {
-                "enum": [
-                  "asker",
-                  "room_agent",
-                  "master",
-                  "owner",
-                  "peer_master"
-                ],
+                "enum": ["asker", "room_agent", "master", "owner", "peer_master"],
                 "type": "string"
               }
             },
-            "required": [
-              "role"
-            ],
+            "required": ["role"],
             "type": "object"
           },
           "waitingOn": {
             "description": "list: only cases waiting on this seat",
-            "enum": [
-              "asker",
-              "room_agent",
-              "master",
-              "owner",
-              "peer_master"
-            ],
+            "enum": ["asker", "room_agent", "master", "owner", "peer_master"],
             "type": "string"
           }
         },
-        "required": [
-          "action"
-        ],
+        "required": ["action"],
         "type": "object"
       },
       "name": "forge_cases",
@@ -762,10 +647,7 @@
           },
           "decision": {
             "description": "gate: approve, or return to the writer.",
-            "enum": [
-              "approve",
-              "return"
-            ],
+            "enum": ["approve", "return"],
             "type": "string"
           },
           "dueBy": {
@@ -806,13 +688,7 @@
           },
           "status": {
             "description": "register filter.",
-            "enum": [
-              "awaiting",
-              "overdue",
-              "held",
-              "answered",
-              "closed"
-            ],
+            "enum": ["awaiting", "overdue", "held", "answered", "closed"],
             "type": "string"
           },
           "subject": {
@@ -832,19 +708,11 @@
           },
           "type": {
             "description": "Document type.",
-            "enum": [
-              "change-notice",
-              "acknowledgement",
-              "rfi",
-              "change-request",
-              "decision"
-            ],
+            "enum": ["change-notice", "acknowledgement", "rfi", "change-request", "decision"],
             "type": "string"
           }
         },
-        "required": [
-          "action"
-        ],
+        "required": ["action"],
         "type": "object"
       },
       "name": "forge_channel",
@@ -951,13 +819,7 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": [
-              "get",
-              "write",
-              "gates_get",
-              "gates_write",
-              "gate_profiles"
-            ],
+            "enum": ["get", "write", "gates_get", "gates_write", "gate_profiles"],
             "type": "string"
           },
           "baseRevision": {
@@ -978,11 +840,7 @@
           },
           "overrides": {
             "additionalProperties": {
-              "enum": [
-                "enforce",
-                "advise",
-                "off"
-              ],
+              "enum": ["enforce", "advise", "off"],
               "type": "string"
             },
             "description": "gates_write: each gate the profile does not set as you want, by id",
@@ -991,11 +849,7 @@
           },
           "profile": {
             "description": "gates_write: the profile",
-            "enum": [
-              "strict",
-              "standard",
-              "yolo"
-            ],
+            "enum": ["strict", "standard", "yolo"],
             "type": "string"
           },
           "projectId": {
@@ -1008,10 +862,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "action",
-          "projectId"
-        ],
+        "required": ["action", "projectId"],
         "type": "object"
       },
       "name": "forge_config",
@@ -1084,10 +935,7 @@
             "description": "the action's REST body, as its entry names it"
           },
           "decision": {
-            "enum": [
-              "approve",
-              "return"
-            ],
+            "enum": ["approve", "return"],
             "type": "string"
           },
           "feedback": {
@@ -1127,13 +975,7 @@
           },
           "status": {
             "items": {
-              "enum": [
-                "proposed",
-                "accepted",
-                "rejected",
-                "stale",
-                "withdrawn"
-              ],
+              "enum": ["proposed", "accepted", "rejected", "stale", "withdrawn"],
               "type": "string"
             },
             "type": "array"
@@ -1155,11 +997,7 @@
           },
           "view": {
             "description": "design_list: summary | full; design_get: summary | steps | full",
-            "enum": [
-              "summary",
-              "steps",
-              "full"
-            ],
+            "enum": ["summary", "steps", "full"],
             "type": "string"
           },
           "workflow": {
@@ -1173,10 +1011,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "action",
-          "projectId"
-        ],
+        "required": ["action", "projectId"],
         "type": "object"
       },
       "name": "forge_design",
@@ -1349,10 +1184,7 @@
           },
           "decision": {
             "description": "contract_version_decide: approve or return.",
-            "enum": [
-              "approve",
-              "return"
-            ],
+            "enum": ["approve", "return"],
             "type": "string"
           },
           "document": {
@@ -1416,9 +1248,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "action"
-        ],
+        "required": ["action"],
         "type": "object"
       },
       "name": "forge_ecosystem",
@@ -1501,16 +1331,7 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": [
-              "submit",
-              "list",
-              "get",
-              "progress",
-              "verify",
-              "reopen",
-              "reply",
-              "door"
-            ],
+            "enum": ["submit", "list", "get", "progress", "verify", "reopen", "reply", "door"],
             "type": "string"
           },
           "body": {
@@ -1561,21 +1382,11 @@
             "type": "object"
           },
           "kind": {
-            "enum": [
-              "bug",
-              "change_request",
-              "question",
-              "idea"
-            ],
+            "enum": ["bug", "change_request", "question", "idea"],
             "type": "string"
           },
           "severity": {
-            "enum": [
-              "low",
-              "medium",
-              "high",
-              "critical"
-            ],
+            "enum": ["low", "medium", "high", "critical"],
             "type": "string"
           },
           "signalKey": {
@@ -1589,15 +1400,7 @@
             "description": "submit: the ONE place in Forge it was met — { kind: command, ref: \"forge claim --next\" }; kind is page (a web address), command, route (METHOD /path), tool (an MCP tool), guide, skill or other",
             "properties": {
               "kind": {
-                "enum": [
-                  "page",
-                  "command",
-                  "route",
-                  "tool",
-                  "guide",
-                  "skill",
-                  "other"
-                ],
+                "enum": ["page", "command", "route", "tool", "guide", "skill", "other"],
                 "type": "string"
               },
               "ref": {
@@ -1606,10 +1409,7 @@
                 "type": "string"
               }
             },
-            "required": [
-              "kind",
-              "ref"
-            ],
+            "required": ["kind", "ref"],
             "type": "object"
           },
           "title": {
@@ -1619,11 +1419,7 @@
           },
           "verdict": {
             "description": "door: did_not_help (it did not do what you needed), unclear (its teaching did not say when or how), missing (no door does it)",
-            "enum": [
-              "did_not_help",
-              "unclear",
-              "missing"
-            ],
+            "enum": ["did_not_help", "unclear", "missing"],
             "type": "string"
           },
           "what": {
@@ -1633,16 +1429,11 @@
             "type": "string"
           },
           "writtenLang": {
-            "enum": [
-              "en",
-              "vi"
-            ],
+            "enum": ["en", "vi"],
             "type": "string"
           }
         },
-        "required": [
-          "action"
-        ],
+        "required": ["action"],
         "type": "object"
       },
       "name": "forge_feedback",
@@ -1696,11 +1487,7 @@
             "description": "create: its criteria on the record, numbered lines `1. …`; a list only in the description is none"
           },
           "action": {
-            "enum": [
-              "list",
-              "get",
-              "create"
-            ],
+            "enum": ["list", "get", "create"],
             "type": "string"
           },
           "category": {
@@ -1743,13 +1530,7 @@
             "type": "integer"
           },
           "priority": {
-            "enum": [
-              "critical",
-              "high",
-              "medium",
-              "low",
-              "none"
-            ],
+            "enum": ["critical", "high", "medium", "low", "none"],
             "type": "string"
           },
           "projectId": {
@@ -1774,10 +1555,7 @@
                 },
                 "kind": {
                   "default": "blocks",
-                  "enum": [
-                    "blocks",
-                    "relates"
-                  ],
+                  "enum": ["blocks", "relates"],
                   "type": "string"
                 },
                 "reason": {
@@ -1790,9 +1568,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "kind"
-              ],
+              "required": ["kind"],
               "type": "object"
             },
             "maxItems": 20,
@@ -1848,10 +1624,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "action",
-          "projectId"
-        ],
+        "required": ["action", "projectId"],
         "type": "object"
       },
       "name": "forge_issues",
@@ -1882,13 +1655,7 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": [
-              "get",
-              "pillar",
-              "place",
-              "relate",
-              "unrelate"
-            ],
+            "enum": ["get", "pillar", "place", "relate", "unrelate"],
             "type": "string"
           },
           "from": {
@@ -1902,10 +1669,7 @@
                 "type": "string"
               }
             },
-            "required": [
-              "type",
-              "ref"
-            ],
+            "required": ["type", "ref"],
             "type": "object"
           },
           "kind": {
@@ -1947,10 +1711,7 @@
                 "type": "string"
               }
             },
-            "required": [
-              "type",
-              "ref"
-            ],
+            "required": ["type", "ref"],
             "type": "object"
           },
           "type": {
@@ -1958,10 +1719,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "action",
-          "projectId"
-        ],
+        "required": ["action", "projectId"],
         "type": "object"
       },
       "name": "forge_module",
@@ -2004,11 +1762,7 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": [
-              "status",
-              "needs_you",
-              "decisions"
-            ],
+            "enum": ["status", "needs_you", "decisions"],
             "type": "string"
           },
           "days": {
@@ -2029,10 +1783,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "action",
-          "projectId"
-        ],
+        "required": ["action", "projectId"],
         "type": "object"
       },
       "name": "forge_project",
@@ -2063,11 +1814,7 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": [
-              "list",
-              "get",
-              "create"
-            ],
+            "enum": ["list", "get", "create"],
             "type": "string"
           },
           "archived": {
@@ -2098,9 +1845,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "action"
-        ],
+        "required": ["action"],
         "type": "object"
       },
       "name": "forge_projects",
@@ -2124,12 +1869,7 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": [
-              "list",
-              "get",
-              "answer",
-              "ask"
-            ],
+            "enum": ["list", "get", "answer", "ask"],
             "type": "string"
           },
           "body": {
@@ -2182,13 +1922,7 @@
           },
           "status": {
             "description": "list: open by default",
-            "enum": [
-              "open",
-              "answered",
-              "void",
-              "expired",
-              "needs_info"
-            ],
+            "enum": ["open", "answered", "void", "expired", "needs_info"],
             "type": "string"
           },
           "stillWaits": {},
@@ -2196,10 +1930,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "action",
-          "projectId"
-        ],
+        "required": ["action", "projectId"],
         "type": "object"
       },
       "name": "forge_questions",
@@ -2236,16 +1967,7 @@
             "type": "string"
           },
           "action": {
-            "enum": [
-              "search",
-              "add",
-              "propose",
-              "update",
-              "remove",
-              "cite",
-              "signals",
-              "timeline"
-            ],
+            "enum": ["search", "add", "propose", "update", "remove", "cite", "signals", "timeline"],
             "type": "string"
           },
           "area": {
@@ -2266,13 +1988,7 @@
             "type": "boolean"
           },
           "kind": {
-            "enum": [
-              "repo",
-              "product",
-              "project",
-              "pattern",
-              "doc"
-            ],
+            "enum": ["repo", "product", "project", "pattern", "doc"],
             "type": "string"
           },
           "priority": {
@@ -2313,10 +2029,7 @@
             "type": "string"
           },
           "verdict": {
-            "enum": [
-              "take",
-              "reject"
-            ],
+            "enum": ["take", "reject"],
             "type": "string"
           },
           "why": {
@@ -2324,10 +2037,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "action",
-          "projectId"
-        ],
+        "required": ["action", "projectId"],
         "type": "object"
       },
       "name": "forge_references",
@@ -2388,23 +2098,14 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": [
-              "list",
-              "get",
-              "page",
-              "name",
-              "decide"
-            ],
+            "enum": ["list", "get", "page", "name", "decide"],
             "type": "string"
           },
           "carry": {
             "description": "decide approve: the unproven criteria carried by your word, [{ issue: \"ISS-n\", n, why }] or { all: true, why }"
           },
           "decision": {
-            "enum": [
-              "approve",
-              "return"
-            ],
+            "enum": ["approve", "return"],
             "type": "string"
           },
           "limit": {
@@ -2455,10 +2156,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "action",
-          "projectId"
-        ],
+        "required": ["action", "projectId"],
         "type": "object"
       },
       "name": "forge_releases",
@@ -2563,10 +2261,7 @@
                   "type": "string"
                 },
                 "form": {
-                  "enum": [
-                    "statement",
-                    "scenario"
-                  ],
+                  "enum": ["statement", "scenario"],
                   "type": "string"
                 },
                 "title": {
@@ -2582,9 +2277,7 @@
                   ]
                 }
               },
-              "required": [
-                "body"
-              ],
+              "required": ["body"],
               "type": "object"
             },
             "maxItems": 200,
@@ -2619,10 +2312,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "from",
-                "to"
-              ],
+              "required": ["from", "to"],
               "type": "object"
             },
             "maxItems": 120,
@@ -2631,12 +2321,7 @@
           "kind": {
             "anyOf": [
               {
-                "enum": [
-                  "process",
-                  "rule",
-                  "screen",
-                  "report"
-                ],
+                "enum": ["process", "rule", "screen", "report"],
                 "type": "string"
               },
               {
@@ -2678,10 +2363,7 @@
                               "type": "string"
                             }
                           },
-                          "required": [
-                            "from",
-                            "to"
-                          ],
+                          "required": ["from", "to"],
                           "type": "object"
                         },
                         "maxItems": 200,
@@ -2701,10 +2383,7 @@
                               "type": "string"
                             }
                           },
-                          "required": [
-                            "id",
-                            "label"
-                          ],
+                          "required": ["id", "label"],
                           "type": "object"
                         },
                         "maxItems": 60,
@@ -2717,23 +2396,15 @@
                         "type": "string"
                       }
                     },
-                    "required": [
-                      "nodes",
-                      "edges"
-                    ],
+                    "required": ["nodes", "edges"],
                     "type": "object"
                   },
                   "kind": {
-                    "enum": [
-                      "flow"
-                    ],
+                    "enum": ["flow"],
                     "type": "string"
                   }
                 },
-                "required": [
-                  "kind",
-                  "content"
-                ],
+                "required": ["kind", "content"],
                 "type": "object"
               },
               {
@@ -2769,22 +2440,15 @@
                         "type": "string"
                       }
                     },
-                    "required": [
-                      "rows"
-                    ],
+                    "required": ["rows"],
                     "type": "object"
                   },
                   "kind": {
-                    "enum": [
-                      "example_table"
-                    ],
+                    "enum": ["example_table"],
                     "type": "string"
                   }
                 },
-                "required": [
-                  "kind",
-                  "content"
-                ],
+                "required": ["kind", "content"],
                 "type": "object"
               },
               {
@@ -2799,22 +2463,15 @@
                     "properties": {
                       "board": {}
                     },
-                    "required": [
-                      "board"
-                    ],
+                    "required": ["board"],
                     "type": "object"
                   },
                   "kind": {
-                    "enum": [
-                      "wireframe"
-                    ],
+                    "enum": ["wireframe"],
                     "type": "string"
                   }
                 },
-                "required": [
-                  "kind",
-                  "content"
-                ],
+                "required": ["kind", "content"],
                 "type": "object"
               },
               {
@@ -2845,14 +2502,7 @@
                                   "type": "string"
                                 },
                                 "type": {
-                                  "enum": [
-                                    "string",
-                                    "number",
-                                    "date",
-                                    "duration",
-                                    "status",
-                                    "ref"
-                                  ],
+                                  "enum": ["string", "number", "date", "duration", "status", "ref"],
                                   "type": "string"
                                 },
                                 "unit": {
@@ -2861,19 +2511,11 @@
                                   "type": "string"
                                 },
                                 "vocabulary": {
-                                  "enum": [
-                                    "requirement",
-                                    "releaseState",
-                                    "bcVerdict"
-                                  ],
+                                  "enum": ["requirement", "releaseState", "bcVerdict"],
                                   "type": "string"
                                 }
                               },
-                              "required": [
-                                "name",
-                                "type",
-                                "label"
-                              ],
+                              "required": ["name", "type", "label"],
                               "type": "object"
                             },
                             "maxItems": 64,
@@ -2902,10 +2544,7 @@
                             "type": "array"
                           }
                         },
-                        "required": [
-                          "fields",
-                          "rows"
-                        ],
+                        "required": ["fields", "rows"],
                         "type": "object"
                       },
                       "series": {
@@ -2919,11 +2558,7 @@
                         "type": "string"
                       },
                       "variant": {
-                        "enum": [
-                          "bar",
-                          "line",
-                          "burndown"
-                        ],
+                        "enum": ["bar", "line", "burndown"],
                         "type": "string"
                       },
                       "x": {
@@ -2942,25 +2577,15 @@
                         "type": "array"
                       }
                     },
-                    "required": [
-                      "variant",
-                      "x",
-                      "y",
-                      "frame"
-                    ],
+                    "required": ["variant", "x", "y", "frame"],
                     "type": "object"
                   },
                   "kind": {
-                    "enum": [
-                      "chart"
-                    ],
+                    "enum": ["chart"],
                     "type": "string"
                   }
                 },
-                "required": [
-                  "kind",
-                  "content"
-                ],
+                "required": ["kind", "content"],
                 "type": "object"
               }
             ]
@@ -3045,11 +2670,7 @@
                       "type": "string"
                     }
                   },
-                  "required": [
-                    "text",
-                    "owner",
-                    "confirmBy"
-                  ],
+                  "required": ["text", "owner", "confirmBy"],
                   "type": "object"
                 },
                 "maxItems": 50,
@@ -3082,11 +2703,7 @@
                       "type": "string"
                     }
                   },
-                  "required": [
-                    "question",
-                    "whoAnswers",
-                    "blocking"
-                  ],
+                  "required": ["question", "whoAnswers", "blocking"],
                   "type": "object"
                 },
                 "type": "array"
@@ -3171,16 +2788,11 @@
             "type": "string"
           },
           "writtenLang": {
-            "enum": [
-              "en",
-              "vi"
-            ],
+            "enum": ["en", "vi"],
             "type": "string"
           }
         },
-        "required": [
-          "action"
-        ],
+        "required": ["action"],
         "type": "object"
       },
       "name": "forge_requirements",
@@ -3258,7 +2870,7 @@
       }
     },
     {
-      "description": "Answer a Rocket.Chat support group, or an operations room, as its assistant. Every answer people see goes through this tool; nothing you write outside it reaches the room. Each act's card, read with forge_describe, says when to reach for it and how; an act your room is not granted, or a project outside its scope, is refused by name and posts nothing: hand it on in a case with case_say, or raise the grant with technical. any action may add rid: the group, where you answer several and the act names no thread; a channel agent following several projects names one as project on search, project, record, issues, releases and requirements, and on promise where the key alone does not say; its home when omitted. A refusal answers { error: { code, message, refusals: [{ code, path, detail }] } } and posts nothing. search { query, project?, in?: 'rooms' | 'cases' }: Searches your project’s records, or a followed one’s, through the find door, and looks up its published API contracts; each hit carries its citation. thread { thread, room?, lines? }: Reads a thread so far, oldest first, each message with the id you cite it by. tools {}: Lists the checks (diagnose) and changes (fix) this room grants you, by name. reply { thread, text, why?, request?: { thread, message }, shots?: [<a picture>], card?, choices? }: Posts your answer in a thread, screened before posting; nothing you write reaches the room any other way. run { thread, tool, args? }: Runs a diagnose check this room grants and hands you what came back; the thread is shown nothing. propose_fix { thread, tool, args?, asker }: Proposes a fix this room grants for the person who asked; it runs only once they agree in their own words. record { thread, kind: defect | feature | request, title, summary, whereSeen?, asker?, project?, separate?, pictures?: [{ message, n? }] }: Proposes filing work as Feedback on the project that owns it; the asker’s own request is their agreement. move_issue { thread, message, issue, to, reason?, voidQuestions? }: Moves an issue of this room’s project as the member whose message asked, under their own permissions. build { thread, branch, title, summary }: Proposes pushing the room’s working copy as a build on a branch of its own, reviewed into the development branch. deploy { thread, target }: Proposes a deploy of a target this room’s grant names; it runs once a confirmer agrees. deployment { target }: Reads a granted deploy target’s latest deployment: its status, when, and the revision it runs. project { project? }: Reads the project document of your project or one you follow: its source, environments and their deploy bindings. command { thread, host, command }: Runs a command on a host this room’s grant names: a read runs at once, a change once a confirmer agrees. channel {}: Reads the channel record: each group’s members, roles, rules, routes and common issues. member { member, roles: (user | product | technical | maintenance | bot)[], askFor?, address?, message, thread? }: Keeps a member’s roles in the channel record (user, product, technical, maintenance, bot) and what to ask them for. rule { thread, message, text, entry?, recheck?, replaces? }: Keeps an instruction a confirmed team member or the owner gave for this channel as a rule linked to their message. common_issue { threads, question, answer, feedback? }: Keeps a question asked in two or more threads with its one answer, a defect’s with its Feedback key. route { thread, to: technical | product, member? (technical, product), title?, text }: Sends a need where it belongs: a technical act to one Technical member, a business rule to one Product member. announce { text }: Posts the one top-level message, news affecting everyone, at most once an hour. ask_owner { thread, question, record?, forgeQuestion?, case? }: Asks the owner what no record, log or code can answer, in the project’s technical channel; his reply returns to this thread. answer_question { thread, forgeQuestion?, ask?, case?, source | message, option? | answer? }: Answers a parked Forge question from the record, or records the owner’s chat answer to one he owes. check_result { check, finding: string | null, direct?: [{ to, text }] }: Answers a scheduled check with one finding or nothing, posted in the report thread; a morning reminder’s posts in its project’s technical channel. agree { thread, proposal, message, decision?: agree | decline }: Cites a person’s own message as their answer to a proposal, so Forge runs or files it and tells you what came of it. link { thread, member }: Tells whether a member’s chat account is linked to a Forge account, and hands the page to give them where it is not. read { name, args?, thread?, check? }: Runs a production read the room’s grant declares, by name and parameters; you get what it printed, scrubbed. image { message?, n?, thread? }: Reads a picture a member’s message carries, fetched by Forge from the chat server your box cannot reach. promise { thread, issue, environment, asker?, project? }: Promises a person to tell them in their thread when an issue reaches an environment; Forge tells you when it does. owner_consent { thread, message, decision: give | withdraw, product? }: Records, in the owner’s own room, that he agreed to this room acting as him in a product, or took it back. owner_act { thread, message, tool, args?, agreement? }: Makes an owner act in his product, as him, while his consent stands, from his own room. owner_sign_in { thread, product? }: Starts the owner’s sign-in to a product, handing you the link to give him. release_decision { thread, message, project, version, decision: approve | return, reason? }: Records a person’s plain word on a named release, approve or return, as their own decision, citing their message. owner_forge_act { thread, message, project, act: requirement.propose | requirement.agree | requirement.accept | requirement.return | requirement.defer | requirement.undefer | requirement.drop | requirement.accept_delivery | workflow.propose | workflow.approve | workflow.return | release.cut | release.approve | release.return | release.promote | release.confirmDeploy | project.archive | issue.merge | config.write | config.set | binding.write | rule.write | issue.rule_production | issue.rule | membership.invite | membership.accept | membership.decline | membership.leave | feedback.verify | feedback.reopen | suggestion.accept | suggestion.reject | mockup.accept | mockup.return, item, reason?, carry?, commit?, baseRevision?, document?, set?, rule?, ruling? }: Makes the Forge act the owner asks for in chat (accept, approve, cut, confirm a deploy, mark merged, a setting, a rule or ruling) as him, citing his message. silent { thread, message?, reason }: Posts nothing for a message you were handed and keeps why, so a silence is a recorded decision. decide { thread, message?, decision: answer | gather | ask | silent, project?, signals: (message | sender | sender_history | thread_history | room_projects | search)[], confidence: high | medium | low, why }: Records what you decided for each message you were handed: answer, gather, ask or stay silent, and which project it concerns. approve { thread, message, feedback, project? }: Attaches the owner’s approving message to the open item recorded from his thread, instead of filing a new one. technical { thread, need: permission | approval | finding | ask, text, answers? }: Raises what you need (a permission, an approval, a finding, an ask of the owner) in the project’s one technical channel. asker { thread, message }: Reads who wrote a message and the thread around it: their Forge account and roles, how to address them, and the lines before it. audit { thread, message, failed: [{ line, why }], missed?: [{ door, why }] }: Scores your own reply against the one rubric right after you post it; the verdict is kept and a failed line becomes a lesson. Rubric: answered (It answers what was asked, or does the act asked for.); in_context (It reads the message as a ruling on the thread's last messages, never one line alone.); used_context (It uses what the thread holds: what was posted, asked and decided.); knew_asker (It knows who it answers: name, role, what they asked before.); tone_fit_role (Its tone and depth fit the asker's role: an owner gets decisions and results, no internals.); no_grant_talk (It never speaks of its grants, permissions or what the room lets it do.); no_ui_directions (It never sends a person to click through a UI; it acts or hands it on.); accurate (Every claim it makes is true, and none is beside the point.); one_voice (It speaks as the one voice the person knows: no master, team, hand-off or restart is named, and nothing a master wrote stands as written.); short (It says what this person needs and asked for, and no more: detail a technical asker asked for (a route, a field, a contract) is needed, never surplus.); web_links (Every link for a person points at the web host, never the API host.); language (It is in the language of the message it answers, else the one the persona names; never the records' language.); silence (Speaking was right here: the message asked for a reply.); failed names each line the reply fails with why ([] where none). guide {}: Hands you this room’s guide, the detail behind each line of your brief, by situation: the project’s or its organization’s where kept. references { project?, area?, q? }: Reads the reference sources a project learns from first, by area or topic: repositories, products and docs, each with why. reference_add { thread, message, project?, kind: repo | product | project | pattern | doc, url, why, areas, title?, priority?, followReleases?, shared? }: Adds the source a person tells you to follow or learn from, as their own add, under their Forge permission. reference_cite { source, ref, verdict: take | reject, why, about?, project? }: Records one use of a reference source: what you read, whether you took or rejected it, and why. reference_propose { kind, url, why, areas, evidence, title?, priority?, followReleases?, project? }: Proposes a source you kept using that the project does not list, recorded as yours with the work it helped. term { thread, message, slug, title, means, module, quote, aliases?, anchor?, project? }: Writes a thing a person names into the project's glossary under its module: their word an alias, their message quoted as who named it. keep { thread, topic, concerns, title, learned, scope, recheckWhen, confirmedBy?, confirmation?, project? }: Keeps what you learned of the project, a recurring problem or a user as one summary with its scope and source, handed back when a later turn bears on it. secret_link { thread, why, project?, kind: variable, environment (null: every environment), key | kind: testing, profile, actor | service | kind: integration, provider; shape?: value | file | mailbox | signin | { fields }, example?, presign? }: Gives a person the one Forge link to the field where a secret you need is entered, and a one-time write URL where asked; the value never passes through chat. look { thread, environment?, path?, viewport?: desktop | phone, as?, box?, step?, mark?, close? }: Opens a Forge Box on your project's environment and answers what its screen shows: the snapshot, a screenshot and where a person watches it. react { thread, message, emoji: any emoji name the chat server has }: Sets one reaction on a message of your own thread: the acknowledgement, in place of a message saying you are checking. edit { thread, message, text }: Replaces the words of your own earlier post in place, to fix a typo or a wrong word; a new question or a change of state is a new post, never an edit. render { thread, form: diagram | chart | drawing, spec }: Draws a diagram, chart or drawing as a picture for a reply’s shots. attach_file { message, n?, thread?, attachTo: ISS-n | FB-n, project? }: Attaches one upload of a member’s message, of any type, to an issue or feedback (support.file_text reads it); fetched with the chat credential you lack. file_text { message, n?, thread? }: Reads a docx, pdf or text upload of a member’s message as text, cut to a cap, fetched with the chat credential your box lacks. sheet { thread, link?, spreadsheetId?, tab?, range?, rows? }: Reads the rows of a Google Sheet a person linked, read-only. holds { thread, want }: Names what Forge holds and the door for each. system { project? }: Reads the live state of your project’s work, fresh: what drives it, built work not landed, releases, deploys, errors and what stands still. keep_moving { thread, do: nudge|decision|replace_master|redispatch|dispatch|land|release_cut|deploy, text?, message?, job?, issue?, issues?, target?, commit?, project? }: Keeps your project’s work moving: wakes what drives it, hands it a decision the room made, places one where none lives, puts held work back. workflow { flow?, project? }: Reads your workflow designs and the log of their revisions. workflow_edit { thread, flow, baseRevision, document, why, issue?, project? }: Edits a workflow design in the case; the log keeps who, when, why. case_say { case | title, body, thread?, waitOn?, options?, recommendation?, followUpAt?, resolve?, ownerMessage?, project? }: Works a need with your project’s master, or one you follow, in a case: ask, clarify, hand on, wait, resolve, inside Forge, never in the room. case_read { case?, after?, project? }: Reads a case with its messages, or lists the project’s open cases. case_wait { case, after, project? }: Holds until another seat speaks in a case, or 30 seconds pass. master_ask { project, thread, question }: Asks a project’s master one fact it holds, directly: no case and no issue is opened for a read, and its answer is your next turn of the thread. work_order { project, thread, message, work, issue? }: Orders work of the project’s hands; its result is your next turn, even across a session change. projects {}: Lists the projects in this operations room’s scope, each with its slug and issue prefix. issues { project, status?, key? }: Reads a project’s issues, with what a parked one waits for and from whom; one issue by key carries its description, latest notes, handoffs and attachments. releases { project }: Reads a project’s releases: what each holds, where it is live, and what a draft waits for and the approval it owes. requirements { project }: Reads a project’s requirements in this room’s scope, with state and whom each waits on. feedback { project, key? }: Reads a project’s feedback, newest first, each item with where it stands, or one item by its key. move { thread, message, issue, to, reason?, voidQuestions?, project? }: Moves an issue of a project in this room’s scope as the member whose message asked. draft_requirement { thread, message, project, title, summary }: Drafts a requirement in a scoped project as the member who asked; a person then decides it. draft_feedback { thread, message, project, kind: defect | feature | request, title, summary, one of requirement | issue | screen }: Drafts a feedback item in a scoped project as the member who asked, on a requirement, an issue or a screen. research { thread, url }: Reads one public web page for a member’s question, when your role is granted research.",
+      "description": "Answer a Rocket.Chat support group, or an operations room, as its assistant. Every answer people see goes through this tool; nothing you write outside it reaches the room. Each act's card, read with forge_describe, says when to reach for it and how; an act your room is not granted, or a project outside its scope, is refused by name and posts nothing: hand it on in a case with case_say, or raise the grant with technical. any action may add rid: the group, where you answer several and the act names no thread; a channel agent following several projects names one as project on search, project, record, issues, releases and requirements, and on promise where the key alone does not say; its home when omitted. A refusal answers { error: { code, message, refusals: [{ code, path, detail }] } } and posts nothing. search { query, project?, in?: 'rooms' | 'cases' }: Searches your project’s records, or a followed one’s, through the find door, and looks up its published API contracts; each hit carries its citation. thread { thread, room?, lines? }: Reads a thread so far, oldest first, each message with the id you cite it by. tools {}: Lists the checks (diagnose) and changes (fix) this room grants you, by name. reply { thread, text, why?, request?: { thread, message }, shots?: [<a picture>], card?, choices? }: Posts your answer in a thread, screened before posting; nothing you write reaches the room any other way. run { thread, tool, args? }: Runs a diagnose check this room grants and hands you what came back; the thread is shown nothing. propose_fix { thread, tool, args?, asker }: Proposes a fix this room grants for the person who asked; it runs only once they agree in their own words. record { thread, kind: defect | feature | request, title, summary, whereSeen?, asker?, project?, separate?, pictures?: [{ message, n? }] }: Proposes filing work as Feedback on the project that owns it; the asker’s own request is their agreement. move_issue { thread, message, issue, to, reason?, voidQuestions? }: Moves an issue of this room’s project as the member whose message asked, under their own permissions. build { thread, branch, title, summary }: Proposes pushing the room’s working copy as a build on a branch of its own, reviewed into the development branch. deploy { thread, target }: Proposes a deploy of a target this room’s grant names; it runs once a confirmer agrees. deployment { target }: Reads a granted deploy target’s latest deployment: its status, when, and the revision it runs. project { project? }: Reads the project document of your project or one you follow: its source, environments and their deploy bindings. command { thread, host, command }: Runs a command on a host this room’s grant names: a read runs at once, a change once a confirmer agrees. channel {}: Reads the channel record: each group’s members, roles, rules, routes and common issues. member { member, roles: (user | product | technical | maintenance | bot)[], askFor?, address?, message, thread? }: Keeps a member’s roles in the channel record (user, product, technical, maintenance, bot) and what to ask them for. rule { thread, message, text, entry?, recheck?, replaces? }: Keeps an instruction a confirmed team member or the owner gave for this channel as a rule linked to their message. common_issue { threads, question, answer, feedback? }: Keeps a question asked in two or more threads with its one answer, a defect’s with its Feedback key. route { thread, to: technical | product, member? (technical, product), title?, text }: Sends a need where it belongs: a technical act to one Technical member, a business rule to one Product member. announce { text }: Posts the one top-level message, news affecting everyone, at most once an hour. ask_owner { thread, question, record?, forgeQuestion?, case? }: Asks the owner what no record, log or code can answer, in the project’s technical channel; his reply returns to this thread. answer_question { thread, forgeQuestion?, ask?, case?, source | message, option? | answer? }: Answers a parked Forge question from the record, or records the owner’s chat answer to one he owes. check_result { check, finding: string | null, direct?: [{ to, text }] }: Answers a scheduled check with one finding or nothing, posted in the report thread; a morning reminder’s posts in its project’s technical channel. agree { thread, proposal, message, decision?: agree | decline }: Cites a person’s own message as their answer to a proposal, so Forge runs or files it and tells you what came of it. link { thread, member }: Tells whether a member’s chat account is linked to a Forge account, and hands the page to give them where it is not. read { name, args?, thread?, check? }: Runs a production read the room’s grant declares, by name and parameters; you get what it printed, scrubbed. image { message?, n?, thread? }: Reads a picture a member’s message carries, fetched by Forge from the chat server your box cannot reach. promise { thread, issue, environment, asker?, project? }: Promises a person to tell them in their thread when an issue reaches an environment; Forge tells you when it does. owner_consent { thread, message, decision: give | withdraw, product? }: Records, in the owner’s own room, that he agreed to this room acting as him in a product, or took it back. owner_act { thread, message, tool, args?, agreement? }: Makes an owner act in his product, as him, while his consent stands, from his own room. owner_sign_in { thread, product? }: Starts the owner’s sign-in to a product, handing you the link to give him. release_decision { thread, message, project, version, decision: approve | return, reason? }: Records a person’s plain word on a named release, approve or return, as their own decision, citing their message. owner_forge_act { thread, message, project, act: requirement.propose | requirement.agree | requirement.accept | requirement.return | requirement.defer | requirement.undefer | requirement.drop | requirement.accept_delivery | workflow.propose | workflow.approve | workflow.return | release.cut | release.approve | release.return | release.promote | release.confirmDeploy | project.archive | issue.merge | config.write | config.set | binding.write | rule.write | issue.rule_production | issue.rule | membership.invite | membership.accept | membership.decline | membership.leave | feedback.verify | feedback.reopen | suggestion.accept | suggestion.reject | mockup.accept | mockup.return, item, reason?, carry?, commit?, baseRevision?, document?, set?, rule?, ruling? }: Makes the Forge act the owner asks for in chat (accept, approve, cut, confirm a deploy, mark merged, a setting, a rule or ruling) as him, citing his message. silent { thread, message?, reason }: Posts nothing for a message you were handed and keeps why, so a silence is a recorded decision. decide { thread, message?, decision: answer | gather | ask | silent, project?, signals: (message | sender | sender_history | thread_history | room_projects | search)[], confidence: high | medium | low, why }: Records what you decided for each message you were handed: answer, gather, ask or stay silent, and which project it concerns. approve { thread, message, feedback, project? }: Attaches the owner’s approving message to the open item recorded from his thread, instead of filing a new one. technical { thread, need: permission | approval | finding | ask, text, answers? }: Raises what you need (a permission, an approval, a finding, an ask of the owner) in the project’s one technical channel. asker { thread, message }: Reads who wrote a message and the thread around it: their Forge account and roles, how to address them, and the lines before it. audit { thread, message, failed: [{ line, why }], missed?: [{ door, why }] }: Scores your own reply against the one rubric right after you post it; the verdict is kept and a failed line becomes a lesson. Rubric: answered (It answers what was asked, or does the act asked for.); in_context (It reads the message as a ruling on the thread's last messages, never one line alone.); used_context (It uses what the thread holds: what was posted, asked and decided.); knew_asker (It knows who it answers: name, role, what they asked before.); tone_fit_role (Its tone and depth fit the asker's role: an owner gets decisions and results, no internals.); no_grant_talk (It never speaks of its grants, permissions or what the room lets it do.); no_ui_directions (It never sends a person to click through a UI; it acts or hands it on.); accurate (Every claim it makes is true, and none is beside the point.); one_voice (It speaks as the one voice the person knows: no master, team, hand-off or restart is named, and nothing a master wrote stands as written.); short (It says what this person needs and asked for, and no more: detail a technical asker asked for (a route, a field, a contract) is needed, never surplus.); web_links (Every link for a person points at the web host, never the API host.); language (It is in the language of the message it answers, else the one the persona names; never the records' language.); silence (Speaking was right here: the message asked for a reply.); failed names each line the reply fails with why ([] where none). guide {}: Hands you this room’s guide, the detail behind each line of your brief, by situation: the project’s or its organization’s where kept. references { project?, area?, q? }: Reads the reference sources a project learns from first, by area or topic: repositories, products and docs, each with why. reference_add { thread, message, project?, kind: repo | product | project | pattern | doc, url, why, areas, title?, priority?, followReleases?, shared? }: Adds the source a person tells you to follow or learn from, as their own add, under their Forge permission. reference_cite { source, ref, verdict: take | reject, why, about?, project? }: Records one use of a reference source: what you read, whether you took or rejected it, and why. reference_propose { kind, url, why, areas, evidence, title?, priority?, followReleases?, project? }: Proposes a source you kept using that the project does not list, recorded as yours with the work it helped. term { thread, message, slug, title, means, module, quote, aliases?, anchor?, project? }: Writes a thing a person names into the project's glossary under its module: their word an alias, their message quoted as who named it. keep { thread, topic, concerns, title, learned, scope, recheckWhen, confirmedBy?, confirmation?, project? }: Keeps what you learned of the project, a recurring problem or a user as one summary with its scope and source, handed back when a later turn bears on it. secret_link { thread, why, project?, kind: variable, environment (null: every environment), key | kind: testing, profile, actor | service | kind: integration, provider; shape?: value | file | mailbox | signin | { fields }, example?, presign? }: Gives a person the one Forge link to the field where a secret you need is entered, and a one-time write URL where asked; the value never passes through chat. look { thread, environment?, path?, viewport?: desktop | phone, as?, box?, step?, mark?, close? }: Opens a Forge Box on your project's environment and answers what its screen shows: the snapshot, a screenshot and where a person watches it. react { thread, message, emoji: any emoji name the chat server has }: Sets one reaction on a message of your own thread: the acknowledgement, in place of a message saying you are checking. edit { thread, message, text }: Replaces the words of your own earlier post in place, to fix a typo or a wrong word; a new question or a change of state is a new post, never an edit. render { thread, form: diagram | chart | drawing, spec }: Draws a diagram, chart or drawing as a picture for a reply’s shots. attach_file { message, n?, thread?, attachTo: ISS-n | FB-n, project? }: Attaches one upload of a member’s message, of any type, to an issue or feedback (support.file_text reads it); fetched with the chat credential you lack. file_text { message, n?, thread? }: Reads a docx, pdf or text upload of a member’s message as text, cut to a cap, fetched with the chat credential your box lacks. sheet { thread, link?, spreadsheetId?, tab?, range?, rows? }: Reads the rows of a Google Sheet a person linked, read-only. holds { thread, want }: Names what Forge holds and the door for each. system { project? }: Reads the live state of your project’s work, fresh: what drives it, built work not landed, releases, deploys, errors and what stands still. keep_moving { thread, do: nudge|decision|replace_master|redispatch|dispatch|land|release_cut|deploy, text?, message?, job?, issue?, issues?, target?, commit?, project? }: Keeps your project’s work moving: wakes what drives it, hands it a decision the room made, places one where none lives, puts held work back. workflow { flow?, project? }: Reads your workflow designs and the log of their revisions. workflow_edit { thread, flow, baseRevision, document, why, issue?, project? }: Edits a workflow design in the case; the log keeps who, when, why. case_say { case | title, body, thread?, waitOn?, options?, recommendation?, followUpAt?, resolve?, ownerMessage?, project? }: Works a need with your project’s master, or one you follow, in a case: ask, clarify, hand on, wait, resolve, inside Forge, never in the room. case_read { case?, after?, project? }: Reads a case with its messages, or lists the project’s open cases. case_wait { case, after, project? }: Holds until another seat speaks in a case, or 30 seconds pass. master_ask { project, thread, question }: Asks a project’s master one fact it holds, directly: no case and no issue is opened for a read, and its answer is your next turn of the thread. projects {}: Lists the projects in this operations room’s scope, each with its slug and issue prefix. issues { project, status?, key? }: Reads a project’s issues, with what a parked one waits for and from whom; one issue by key carries its description, latest notes, handoffs and attachments. releases { project }: Reads a project’s releases: what each holds, where it is live, and what a draft waits for and the approval it owes. requirements { project }: Reads a project’s requirements in this room’s scope, with state and whom each waits on. feedback { project, key? }: Reads a project’s feedback, newest first, each item with where it stands, or one item by its key. move { thread, message, issue, to, reason?, voidQuestions?, project? }: Moves an issue of a project in this room’s scope as the member whose message asked. draft_requirement { thread, message, project, title, summary }: Drafts a requirement in a scoped project as the member who asked; a person then decides it. draft_feedback { thread, message, project, kind: defect | feature | request, title, summary, one of requirement | issue | screen }: Drafts a feedback item in a scoped project as the member who asked, on a requirement, an issue or a screen. research { thread, url }: Reads one public web page for a member’s question, when your role is granted research.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -3336,7 +2948,6 @@
               "case_read",
               "case_wait",
               "master_ask",
-              "work_order",
               "projects",
               "issues",
               "releases",
@@ -3538,10 +3149,7 @@
                       "type": "string"
                     }
                   },
-                  "required": [
-                    "title",
-                    "value"
-                  ],
+                  "required": ["title", "value"],
                   "type": "object"
                 },
                 "maxItems": 6,
@@ -3554,11 +3162,7 @@
                 "type": "string"
               },
               "kind": {
-                "enum": [
-                  "issue",
-                  "release",
-                  "requirement"
-                ],
+                "enum": ["issue", "release", "requirement"],
                 "type": "string"
               },
               "link": {
@@ -3587,20 +3191,11 @@
               },
               "tone": {
                 "description": "the colour: done (green), active (blue), waiting (amber), blocked (red); core reads it from English state words when omitted, so set it when the state is said in another language",
-                "enum": [
-                  "done",
-                  "active",
-                  "waiting",
-                  "blocked"
-                ],
+                "enum": ["done", "active", "waiting", "blocked"],
                 "type": "string"
               }
             },
-            "required": [
-              "kind",
-              "title",
-              "state"
-            ],
+            "required": ["kind", "title", "state"],
             "type": "object"
           },
           "carry": {
@@ -3609,9 +3204,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "all": {
-                    "enum": [
-                      true
-                    ],
+                    "enum": [true],
                     "type": "boolean"
                   },
                   "why": {
@@ -3619,10 +3212,7 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "all",
-                  "why"
-                ],
+                "required": ["all", "why"],
                 "type": "object"
               },
               {
@@ -3643,11 +3233,7 @@
                       "type": "string"
                     }
                   },
-                  "required": [
-                    "issue",
-                    "n",
-                    "why"
-                  ],
+                  "required": ["issue", "n", "why"],
                   "type": "object"
                 },
                 "minItems": 1,
@@ -3692,20 +3278,12 @@
             "type": "string"
           },
           "concerns": {
-            "enum": [
-              "project",
-              "problem",
-              "user"
-            ],
+            "enum": ["project", "problem", "user"],
             "type": "string"
           },
           "confidence": {
             "description": "how sure you are of the project and the decision",
-            "enum": [
-              "high",
-              "medium",
-              "low"
-            ],
+            "enum": ["high", "medium", "low"],
             "type": "string"
           },
           "confirmation": {
@@ -3716,10 +3294,7 @@
           },
           "confirmedBy": {
             "description": "person: they confirmed the result in this thread; live_read: a read this turn showed it. Without it the summary is a lead, never handed as an answer",
-            "enum": [
-              "person",
-              "live_read"
-            ],
+            "enum": ["person", "live_read"],
             "type": "string"
           },
           "decision": {
@@ -3753,10 +3328,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "to",
-                "text"
-              ],
+              "required": ["to", "text"],
               "type": "object"
             },
             "maxItems": 10,
@@ -3790,11 +3362,7 @@
           },
           "entry": {
             "description": "rule (default): a standing instruction. decision: what the room's decider decided, so it is never asked again. wait: what is open and who owes it. The last two need recheck.",
-            "enum": [
-              "rule",
-              "decision",
-              "wait"
-            ],
+            "enum": ["rule", "decision", "wait"],
             "type": "string"
           },
           "environment": {
@@ -3851,10 +3419,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "line",
-                "why"
-              ],
+              "required": ["line", "why"],
               "type": "object"
             },
             "maxItems": 13,
@@ -3899,11 +3464,7 @@
           },
           "form": {
             "description": "diagram: a process or logic as mermaid text; chart: numbers or a trend as Chart.js config JSON; drawing: one SVG document",
-            "enum": [
-              "diagram",
-              "chart",
-              "drawing"
-            ],
+            "enum": ["diagram", "chart", "drawing"],
             "type": "string"
           },
           "host": {
@@ -3912,10 +3473,7 @@
           },
           "in": {
             "description": "search your own project's bound rooms' messages, or its cases, instead of its knowledge",
-            "enum": [
-              "rooms",
-              "cases"
-            ],
+            "enum": ["rooms", "cases"],
             "type": "string"
           },
           "issue": {
@@ -4023,12 +3581,7 @@
                     "type": "number"
                   }
                 },
-                "required": [
-                  "x",
-                  "y",
-                  "width",
-                  "height"
-                ],
+                "required": ["x", "y", "width", "height"],
                 "type": "object"
               },
               "blur": {
@@ -4044,11 +3597,7 @@
               },
               "kind": {
                 "description": "how the spot is marked: a red box (the default), an arrow pointing at it, or a highlight over it",
-                "enum": [
-                  "box",
-                  "arrow",
-                  "highlight"
-                ],
+                "enum": ["box", "arrow", "highlight"],
                 "type": "string"
               },
               "label": {
@@ -4099,10 +3648,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "door",
-                "why"
-              ],
+              "required": ["door", "why"],
               "type": "object"
             },
             "maxItems": 8,
@@ -4127,12 +3673,7 @@
           },
           "need": {
             "description": "what it is: a permission or an approval you need, a technical finding, or an ask of the owner",
-            "enum": [
-              "permission",
-              "approval",
-              "finding",
-              "ask"
-            ],
+            "enum": ["permission", "approval", "finding", "ask"],
             "type": "string"
           },
           "option": {
@@ -4157,9 +3698,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "label"
-              ],
+              "required": ["label"],
               "type": "object"
             },
             "maxItems": 6,
@@ -4196,9 +3735,7 @@
                   "type": "integer"
                 }
               },
-              "required": [
-                "message"
-              ],
+              "required": ["message"],
               "type": "object"
             },
             "maxItems": 10,
@@ -4323,10 +3860,7 @@
                 "type": "string"
               }
             },
-            "required": [
-              "thread",
-              "message"
-            ],
+            "required": ["thread", "message"],
             "type": "object"
           },
           "requirement": {
@@ -4344,9 +3878,7 @@
                 "type": "string"
               }
             },
-            "required": [
-              "outcome"
-            ],
+            "required": ["outcome"],
             "type": "object"
           },
           "rid": {
@@ -4357,13 +3889,7 @@
           },
           "roles": {
             "items": {
-              "enum": [
-                "user",
-                "product",
-                "technical",
-                "maintenance",
-                "bot"
-              ],
+              "enum": ["user", "product", "technical", "maintenance", "bot"],
               "type": "string"
             },
             "maxItems": 5,
@@ -4392,11 +3918,7 @@
                 "type": "string"
               },
               "injection": {
-                "enum": [
-                  "always",
-                  "on_demand",
-                  "none"
-                ],
+                "enum": ["always", "on_demand", "none"],
                 "type": "string"
               },
               "module": {
@@ -4420,9 +3942,7 @@
                 "type": "string"
               }
             },
-            "required": [
-              "body"
-            ],
+            "required": ["body"],
             "type": "object"
           },
           "ruling": {
@@ -4440,10 +3960,7 @@
                 "type": "string"
               }
             },
-            "required": [
-              "act",
-              "environment"
-            ],
+            "required": ["act", "environment"],
             "type": "object"
           },
           "scope": {
@@ -4459,9 +3976,7 @@
           },
           "separate": {
             "description": "true only where the owner asks for new work beside an open item of the thread; his approval of that item is support.approve",
-            "enum": [
-              true
-            ],
+            "enum": [true],
             "type": "boolean"
           },
           "service": {
@@ -4484,10 +3999,7 @@
                   "description": "what the setting is to stand as: a boolean, number, text or object"
                 }
               },
-              "required": [
-                "path",
-                "value"
-              ],
+              "required": ["path", "value"],
               "type": "object"
             },
             "maxItems": 20,
@@ -4497,12 +4009,7 @@
           "shape": {
             "anyOf": [
               {
-                "enum": [
-                  "value",
-                  "file",
-                  "mailbox",
-                  "signin"
-                ],
+                "enum": ["value", "file", "mailbox", "signin"],
                 "type": "string"
               },
               {
@@ -4537,10 +4044,7 @@
                           "type": "boolean"
                         }
                       },
-                      "required": [
-                        "key",
-                        "label"
-                      ],
+                      "required": ["key", "label"],
                       "type": "object"
                     },
                     "maxItems": 12,
@@ -4548,9 +4052,7 @@
                     "type": "array"
                   }
                 },
-                "required": [
-                  "fields"
-                ],
+                "required": ["fields"],
                 "type": "object"
               }
             ],
@@ -4719,10 +4221,7 @@
             "type": "string"
           },
           "verdict": {
-            "enum": [
-              "take",
-              "reject"
-            ],
+            "enum": ["take", "reject"],
             "type": "string"
           },
           "version": {
@@ -4733,10 +4232,7 @@
           },
           "viewport": {
             "description": "a first look: desktop (1440×900, the default) or phone (390×844)",
-            "enum": [
-              "desktop",
-              "phone"
-            ],
+            "enum": ["desktop", "phone"],
             "type": "string"
           },
           "voidQuestions": {
@@ -4753,19 +4249,11 @@
                 "type": "string"
               },
               "role": {
-                "enum": [
-                  "asker",
-                  "room_agent",
-                  "master",
-                  "owner",
-                  "peer_master"
-                ],
+                "enum": ["asker", "room_agent", "master", "owner", "peer_master"],
                 "type": "string"
               }
             },
-            "required": [
-              "role"
-            ],
+            "required": ["role"],
             "type": "object"
           },
           "want": {
@@ -4783,17 +4271,9 @@
             "description": "reply, decide: one line, why; reference_add, reference_propose: what the project learns from the source; reference_cite: why you took or rejected it; secret_link: what the value is for, in plain words a person reads above the field",
             "maxLength": 600,
             "type": "string"
-          },
-          "work": {
-            "description": "the outcome wanted, in plain words, and where it must reach (a build and push, nothing past dev); never a password or key",
-            "maxLength": 3000,
-            "minLength": 10,
-            "type": "string"
           }
         },
-        "required": [
-          "action"
-        ],
+        "required": ["action"],
         "type": "object"
       },
       "name": "forge_support",
@@ -5005,9 +4485,6 @@
         "tools": {
           "none": "only the room's own session, under its current turn's token, is admitted (support/access.ts)"
         },
-        "work_order": {
-          "none": "only the room's own session, under its current turn's token, is admitted (support/access.ts)"
-        },
         "workflow": {
           "none": "only the room's own session, under its current turn's token, is admitted (support/access.ts)"
         },
@@ -5023,9 +4500,7 @@
         "properties": {
           "action": {
             "default": "fetch",
-            "enum": [
-              "fetch"
-            ],
+            "enum": ["fetch"],
             "type": "string"
           },
           "data": {
@@ -5037,26 +4512,15 @@
                 "type": "string"
               },
               "target": {
-                "enum": [
-                  "issue",
-                  "comment",
-                  "session",
-                  "feedback"
-                ],
+                "enum": ["issue", "comment", "session", "feedback"],
                 "type": "string"
               }
             },
-            "required": [
-              "target",
-              "attachmentId"
-            ],
+            "required": ["target", "attachmentId"],
             "type": "object"
           }
         },
-        "required": [
-          "action",
-          "data"
-        ],
+        "required": ["action", "data"],
         "type": "object"
       },
       "name": "forge_uploads",
@@ -5075,16 +4539,7 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": [
-              "list",
-              "get",
-              "progress",
-              "similar",
-              "submit",
-              "clarify",
-              "attach",
-              "detach"
-            ],
+            "enum": ["list", "get", "progress", "similar", "submit", "clarify", "attach", "detach"],
             "type": "string"
           },
           "attachment": {
@@ -5107,18 +4562,11 @@
             "type": "string"
           },
           "kind": {
-            "enum": [
-              "bug",
-              "change_request",
-              "question",
-              "idea"
-            ],
+            "enum": ["bug", "change_request", "question", "idea"],
             "type": "string"
           },
           "label": {
-            "enum": [
-              "approved_design"
-            ],
+            "enum": ["approved_design"],
             "type": "string"
           },
           "mime": {
@@ -5146,9 +4594,7 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "step"
-                ],
+                "required": ["step"],
                 "type": "object"
               },
               {
@@ -5171,16 +4617,11 @@
                         "type": "string"
                       }
                     },
-                    "required": [
-                      "from",
-                      "to"
-                    ],
+                    "required": ["from", "to"],
                     "type": "object"
                   }
                 },
-                "required": [
-                  "edge"
-                ],
+                "required": ["edge"],
                 "type": "object"
               }
             ]
@@ -5188,15 +4629,7 @@
           "phase": {
             "description": "list: keep these phases",
             "items": {
-              "enum": [
-                "new",
-                "triaged",
-                "planned",
-                "resolved",
-                "reopened",
-                "verified",
-                "declined"
-              ],
+              "enum": ["new", "triaged", "planned", "resolved", "reopened", "verified", "declined"],
               "type": "string"
             },
             "minItems": 1,
@@ -5237,12 +4670,7 @@
             "type": "string"
           },
           "severity": {
-            "enum": [
-              "low",
-              "medium",
-              "high",
-              "critical"
-            ],
+            "enum": ["low", "medium", "high", "critical"],
             "type": "string"
           },
           "target": {
@@ -5267,10 +4695,7 @@
                 "type": "string"
               }
             },
-            "required": [
-              "kind",
-              "ref"
-            ],
+            "required": ["kind", "ref"],
             "type": "object"
           },
           "title": {
@@ -5283,16 +4708,11 @@
             "type": "string"
           },
           "writtenLang": {
-            "enum": [
-              "en",
-              "vi"
-            ],
+            "enum": ["en", "vi"],
             "type": "string"
           }
         },
-        "required": [
-          "action"
-        ],
+        "required": ["action"],
         "type": "object"
       },
       "name": "project_feedback",
@@ -5344,5 +4764,5 @@
       }
     }
   ],
-  "version": "13.6.1"
+  "version": "14.0.0"
 }

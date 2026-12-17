@@ -26,7 +26,6 @@ import { mountOwnerAskRoutes } from './owner-ask-routes.js';
 import { mountRemovedDoors } from './removed-doors.js';
 import { act, SESSION_ONLY } from './session-door.js';
 import { mountMasterTellOutcomeRoute } from './tell-outcome.js';
-import { mountWorkOrderRoutes } from './work-order-routes.js';
 import { mountWorkflowSessionRoutes } from './workflow-routes.js';
 
 const projectParam = zValidator(
@@ -70,7 +69,6 @@ export function mountSessionRoutes(app: Hono<{ Variables: AuthVars }>): void {
 
   mountWorkflowSessionRoutes(app);
   mountCaseSessionRoutes(app);
-  mountWorkOrderRoutes(app);
   mountOwnerAskRoutes(app);
   mountRemovedDoors(app);
 

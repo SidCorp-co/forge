@@ -79,7 +79,6 @@ export const OUTBOX_EVENT_TYPES = [
 	"case.seatWoken",
 	"case.masterSaid",
 	"roomAsk.asked",
-	"workOrder.filed",
 ] as const;
 export type OutboxEventType = (typeof OUTBOX_EVENT_TYPES)[number];
 
@@ -559,16 +558,6 @@ export interface OutboxEventPayloads
 		projectId: string;
 		/** The `master_ask` action row. */
 		askId: string;
-	};
-	/**
-	 * A room agent filed a work order for a project's hands (ISS-1785): the master is woken into its
-	 * pane; the durable half is the ledger (`support/work-order-store.ts`), read on the next box sweep.
-	 */
-	"workOrder.filed": {
-		/** The project whose hands are ordered. */
-		projectId: string;
-		/** The ledger row. */
-		orderId: string;
 	};
 	/** A person answered the last question holding an item's value check; the intake assistant drafts it again (REQ-65 BC-3). */
 	"intake.answered": {

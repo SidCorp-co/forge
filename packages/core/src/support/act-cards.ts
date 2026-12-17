@@ -28,7 +28,6 @@ import { SHEET_ACT_CARDS } from './sheet-cards.js';
 import { SYSTEM_ACT_CARDS } from './system-cards.js';
 import { TERM_ACT_CARDS } from './term-cards.js';
 import { WORK_ACT_CARDS } from './work-cards.js';
-import { WORK_ORDER_ACT_CARDS } from './work-order-cards.js';
 import { WORKFLOW_ACT_CARDS } from './workflow-cards.js';
 
 /** An act of forge_support: a support group's, a channel agent's, or an operations room's. */
@@ -42,7 +41,6 @@ export const SUPPORT_ACT_CARDS: Readonly<Partial<Record<SupportAction, Capabilit
   ...KEEP_ACT_CARDS,
   ...CASE_ACT_CARDS,
   ...MASTER_ASK_ACT_CARDS,
-  ...WORK_ORDER_ACT_CARDS,
   ...EDIT_ACT_CARDS,
   ...WORKFLOW_ACT_CARDS,
   ...SECRET_ACT_CARDS,

@@ -20,7 +20,6 @@ import {
 } from '../integrations/rocketchat/index.js';
 import { provideAccountGrants } from '../lib/authz.js';
 import { logger } from '../lib/logger.js';
-import { carryVoicedRoomBacklogs } from './master-voice-backlog.js';
 import { onBoxListening } from '../lib/ws-listening.js';
 import { consume } from '../outbox/index.js';
 import { agentProjectsGate } from './agent-projects.js';
@@ -35,6 +34,7 @@ import { expireSupportFixes } from './fixes.js';
 import { handleSupportMessage } from './inbound.js';
 import { INJECT_INTENT, onInjectRefused, settleInjects } from './inject.js';
 import { recoverLostTurns } from './lost-turns.js';
+import { carryVoicedRoomBacklogs } from './master-voice-backlog.js';
 import { ownerRoundPort } from './owner-round.js';
 import { sweepOwnerWaits } from './owner-wait-surface.js';
 import { tellAllPromises } from './promise-watch.js';
@@ -80,7 +80,6 @@ export { unhandledMessagesOf } from './room-reads.js';
 export { supportRoutes } from './routes.js';
 export { RULE_CARD_RULE, ruleCheckOf, ruleFindingsOwed } from './rule-findings.js';
 export { forgeSupportTool, SUPPORT_TOOL_READS } from './tool.js';
-export { workOrdersOwed } from './work-order-store.js';
 /**
  * What a recorded item or a release came to, and each promise an environment answered (ISS-1012),
  * handed on to the sessions owed it (a process timer).

@@ -4712,6 +4712,13 @@
       "when": 1846627200000,
       "tag": "0737_a_machine_of_one_project_declares_standing_full_rights",
       "breakpoints": true
+    },
+    {
+      "idx": 738,
+      "version": "7",
+      "when": 1846713600000,
+      "tag": "0738_a_room_agent_orders_no_work_of_the_projects_hands",
+      "breakpoints": true
     }
   ]
 }

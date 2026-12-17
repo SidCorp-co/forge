@@ -37,36 +37,6 @@ export const SUPPORT_SCENARIOS: readonly CardScenario[] = [
     ],
   },
   {
-    name: 'a replacement pane asked the member to say a work order again instead of claiming it',
-    card: 'POST /api/projects/:id/support/work-orders/:order/claim',
-    source:
-      'ISS-1785, 2026-12-15 (REQ-128: work ordered by a room agent is claimed, kept and returned through these doors)',
-    situation: 'a pane replaced mid-order saw the order owed',
-    bad: 'it asked the member to say the request again',
-    good: 'claim the order by its id and resume from the request, the member’s words and the checkpoint it returns',
-    teaches: [/resume with no word from the member/i],
-  },
-  {
-    name: 'a pane held a work order silently until its lease lapsed',
-    card: 'POST /api/projects/:id/support/work-orders/:order/checkpoint',
-    source:
-      'ISS-1785, 2026-12-15 (REQ-128: work ordered by a room agent is claimed, kept and returned through these doors)',
-    situation: 'a build ran past the lease of its order',
-    bad: 'it posted nothing until another claimant took the order',
-    good: 'post a note of what is done and what is left, which renews its lease',
-    teaches: [/renews its lease/i],
-  },
-  {
-    name: 'a master posted the outcome of a work order in the room instead of handing the room agent the result',
-    card: 'POST /api/projects/:id/support/work-orders/:order/result',
-    source:
-      'ISS-1785, 2026-12-15 (REQ-128: work ordered by a room agent is claimed, kept and returned through these doors)',
-    situation: 'a work order’s fix reached dev',
-    bad: 'the master wrote a post for the room itself',
-    good: 'post status and facts to the result door, for the room agent, never the sentence the room reads',
-    teaches: [/for the room agent/i],
-  },
-  {
     name: 'a room post deleted by a chat id no master post held: SUPPORT_POST_UNKNOWN',
     card: 'DELETE /api/projects/:id/support/master-posts/:messageId',
     source: `${USE}: its one call refused SUPPORT_POST_UNKNOWN`,

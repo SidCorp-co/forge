@@ -1418,7 +1418,6 @@
         "supportChannelRules",
         "supportChannelCommonIssues",
         "supportChannelSwitches",
-        "supportWorkOrders",
         "supportOwnerAsks"
       ],
       "serves": ["REQ-75", "REQ-77"]

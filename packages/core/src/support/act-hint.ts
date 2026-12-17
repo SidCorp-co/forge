@@ -28,7 +28,6 @@ const ANY_ROOM = new Set<SupportAction>([
   'case_read',
   'case_wait',
   'master_ask',
-  'work_order',
 ]);
 
 /** What an act names that places it in one group of a channel agent's (REQ-77). */

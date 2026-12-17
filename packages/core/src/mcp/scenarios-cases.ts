@@ -64,19 +64,6 @@ export const CASE_SCENARIOS: readonly CardScenario[] = [
     teaches: [/one question per fact/i, /never open a case for a read/i],
   },
   {
-    name: 'a room agent promised a fix and filed no order, so the work was lost when its session changed',
-    card: 'support.work_order',
-    source:
-      'ISS-1785, 2026-12-15 (REQ-128: the 2026-12-12 hotfix lived only in a coordinator’s relay and was dropped when a session changed)',
-    situation: 'A member of a delegated room asks for a fix to be shipped to dev',
-    bad: 'the agent said it would be done, filed nothing, and the work vanished with its session',
-    good: 'order the work citing the member’s message, end the turn with nothing posted, and tell the member once when the result arrives as the next turn',
-    teaches: [
-      /work_order \{ project, thread, message, work/,
-      /ordering from the same message returns the order already held/i,
-    ],
-  },
-  {
     name: 'an owner attached to a master pane to answer a case (list)',
     card: 'cases.list',
     source: `${ISSUE}: the owner, translated: he has to attach straight to hphome’s master session to interact`,

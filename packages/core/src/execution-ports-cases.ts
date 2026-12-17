@@ -6,19 +6,13 @@ import { casesOwedMaster } from './cases/index.js';
 import { parksAnsweredByComment, staleIssuesOf } from './issues/index.js';
 import { readRuleLedgerCheck } from './knowledge/index.js';
 import type { MastersPorts } from './masters/index.js';
-import {
-  roomAsksOwed,
-  roomMessagesOwed,
-  ruleFindingsOwed,
-  workOrdersOwed,
-} from './support/index.js';
+import { roomAsksOwed, roomMessagesOwed, ruleFindingsOwed } from './support/index.js';
 
 export const casesOwedPorts: Pick<
   MastersPorts,
   'casesOwed' | 'roomAsksOwed' | 'ruleFindingsOwed' | 'staleWorkOwed' | 'parkAnswersOwed'
 > = {
   casesOwed: (projectId) => casesOwedMaster(projectId),
-  // a work order a room agent filed is owed on the same list as a question, told apart by `order` (ISS-1785)
   roomAsksOwed: async (projectId) => [
     ...(await roomAsksOwed(projectId)),
     // a message in a room this master voices, which core woke it for (ISS-1885)
@@ -29,14 +23,6 @@ export const casesOwedPorts: Pick<
       question: m.text,
       sinceMs: m.sinceMs,
       heard: { author: m.author, messageId: m.messageId, edit: m.edit },
-    })),
-    ...(await workOrdersOwed(projectId)).map((o) => ({
-      id: o.id,
-      rid: o.rid,
-      thread: o.thread,
-      question: o.work,
-      sinceMs: o.sinceMs,
-      order: { resumed: o.resumed, issueId: o.issueId },
     })),
   ],
   parkAnswersOwed: (projectId) => parksAnsweredByComment(projectId),

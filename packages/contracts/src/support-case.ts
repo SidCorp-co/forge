@@ -136,63 +136,6 @@ export type SupportMasterAskRequest = z.infer<
 >;
 
 /**
- * `work_order` (ISS-1785, REQ-128 BC-1/BC-2): a room agent orders work of its project's hands, the
- * pane or the pipeline, where a `master_ask` carries only a fact. The order cites the member's message
- * that asked for it, is kept in a ledger until the work is settled, and its result reaches the thread
- * as the agent's next turn. Filed only where the room's binding delegates `fix_and_land`.
- */
-export const supportWorkOrderRequestSchema = z.strictObject({
-	project: supportProjectSlugSchema.describe(
-		"the project whose hands do the work, by slug: this room's own project, which its session serves",
-	),
-	thread: supportThreadIdSchema.describe(
-		"the room thread the member asked in: the result is handed back to it as your next turn",
-	),
-	message: z
-		.string()
-		.min(1)
-		.max(64)
-		.regex(/^[A-Za-z0-9_-]+$/, "a Rocket.Chat message id")
-		.describe(
-			"the member's message that asked for the work, as you were handed it: the order is kept against it, so a replacement session resumes it from there",
-		),
-	work: z
-		.string()
-		.trim()
-		.min(10)
-		.max(3000)
-		.describe(
-			"the outcome wanted, in plain words, and where it must reach (a build and push, nothing past dev); never a password or key",
-		),
-	issue: z
-		.string()
-		.trim()
-		.regex(/^ISS-\d+$/, "an issue key such as ISS-12")
-		.optional()
-		.describe(
-			"the issue the work is, where one exists: the order is written on it beside the delegation",
-		),
-});
-export type SupportWorkOrderRequest = z.infer<
-	typeof supportWorkOrderRequestSchema
->;
-
-/** What a pane or the pipeline says of an order it holds: a progress note, which renews its lease. */
-export const supportWorkOrderCheckpointSchema = z.strictObject({
-	note: z
-		.string()
-		.trim()
-		.min(3)
-		.max(2000)
-		.describe(
-			"where the work stands and what is left, so a replacement resumes from it",
-		),
-});
-export type SupportWorkOrderCheckpoint = z.infer<
-	typeof supportWorkOrderCheckpointSchema
->;
-
-/**
  * The record of an owner's ask an agent took in a room or a DM (REQ-130 BC-4): who asked, what, who
  * carries it, and when it falls due, written the moment it is taken so the owner's evening summary
  * holds it and an ask nobody answered by its due shows there.
@@ -269,22 +212,3 @@ export const supportOwnerAskUpdateSchema = z.strictObject({
 });
 export type SupportOwnerAskUpdate = z.infer<typeof supportOwnerAskUpdateSchema>;
 
-/** The result of an order: what the room agent is handed as its next turn, and how the order ends. */
-export const supportWorkOrderResultSchema = z.strictObject({
-	status: z
-		.enum(["done", "failed", "declined"])
-		.describe(
-			"done: the work is in and where it was asked to reach; failed: it could not be done, with why; declined: it will not be done, with why",
-		),
-	facts: z
-		.string()
-		.trim()
-		.min(3)
-		.max(4000)
-		.describe(
-			"what is true now, for the room agent: what changed, where it runs, what to recheck; never written for the room",
-		),
-});
-export type SupportWorkOrderResult = z.infer<
-	typeof supportWorkOrderResultSchema
->;

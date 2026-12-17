@@ -37,8 +37,6 @@ export interface RoomAskOwed {
   thread: string;
   question: string;
   sinceMs: number;
-  /** Set where this is a work order a room agent filed (ISS-1785), not a question: the master claims it. */
-  order?: { resumed: boolean; issueId: string | null };
   /**
    * Set where this is a member's message in a room this project's master voices (ISS-1885): core woke
    * the masters of the projects the binding names, and each reads it; who answers first is their convention.
