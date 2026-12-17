@@ -162,7 +162,7 @@ A machine kind with no line (a host: its shell is the person's own certificate) 
 
 Core offers a machine only the actions this agent has an executor for (`serverActionsOf` in
 `packages/contracts/src/servers.ts`; `src/action-parity.test.mjs` holds the two equal): a Coolify application takes no
-`set_command`, `events` or `metrics`, a docker container no `set_env`, `set_command`, `scale` or `delete`,
+`set_command`, `events` or `metrics`, a docker container no `set_command`, `scale` or `delete`,
 and a plain host `status`, `logs` and `restart` only. An order for any other is refused at core by name before it can wait for an approval.
 
 ## A compose or plain docker host
@@ -171,6 +171,23 @@ A `docker` machine shared by projects carries `"scope": { "composeProject": "<na
 `{ "label": "forge.project=<slug>" }`. Every action checks the container's own labels first and refuses
 `AGENT_TARGET_OUT_OF_SCOPE`. On a scoped machine `deploy` pulls and brings up the container's compose
 service (files from the container's labels) and `exec` runs an argv in it.
+
+### Environment and versions of a compose service
+
+`set_env` and a versioned `deploy` keep their state in one file per service, `<envDir>/<project>-<service>.override.json`
+(mode 0600; the machine's `"envDir": "/abs/dir"`, owned by the agent's user; a machine without it refuses
+`AGENT_ENV_DIR_UNSET`). Compose reads it after the project's own files, so `deploy`, `rollback` and `set_env` all
+bring the service up with it.
+
+- `set_env { target, env }` merges the variables into the file and recreates the service
+  (`compose up -d --no-deps`). The values live in that file only: results and history list the names, and leave out a
+  name that reads as a secret. A service that does not come up leaves the file as it was. A scoped machine only, as for
+  `deploy`; dev and stg run at once, prod waits for `servers.approve`.
+- `deploy { target, version }` takes an optional `version` of the shape `vX.Y.Z` (`v1.4.2`; anything else is refused
+  `AGENT_PARAM_INVALID` naming that shape). It pins the service's image to `<repository>:<version>` in the file,
+  keeps the image it replaces as the rollback image, then pulls and brings up. A `deploy` without `version` drops the
+  pin, so the compose file's own tag rules again.
+- `rollback` is unchanged: it runs the kept image, and the pin and variables stay in the file.
 
 ## Logs and stopping
 

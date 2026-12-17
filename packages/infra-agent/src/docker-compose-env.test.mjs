@@ -1,0 +1,147 @@
+// @direct-test-of packages/infra-agent/src/docker.mjs
+// @direct-test-of packages/infra-agent/src/params.mjs
+
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { dockerActions } from './docker.mjs';
+
+const LABELS = {
+  'com.docker.compose.project': 'epod',
+  'com.docker.compose.service': 'api',
+  'com.docker.compose.project.working_dir': '/srv/epod',
+  'com.docker.compose.project.config_files': '/srv/epod/compose.yml',
+};
+const inspectJson = JSON.stringify([{ State: { Status: 'running', Running: true, StartedAt: 't', Health: null }, RestartCount: 0, Image: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaa', Config: { Image: 'registry.test/epod/api:v1.0.0' } }]);
+
+let dir;
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'forge-infra-env-'));
+});
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
+
+const OVERRIDE = () => join(dir, 'epod-api.override.json');
+
+function ctxOf(action, params, { fail = null, server = {}, retained = 'sha256:bbbbbbbbbbbbbbbbbbbbbbbb' } = {}) {
+  const log = [];
+  const run = async (file, args) => {
+    log.push([file, ...args]);
+    if (args[0] === 'inspect' && args.includes('--format')) return { code: 0, stdout: JSON.stringify(LABELS), stderr: '' };
+    if (args[0] === 'inspect') return { code: 0, stdout: inspectJson, stderr: '' };
+    if (args[0] === 'image') return { code: 0, stdout: `${retained}\n`, stderr: '' };
+    if (fail && args.includes(fail)) return { code: 1, stdout: '', stderr: `${fail} broke` };
+    return { code: 0, stdout: '', stderr: '' };
+  };
+  return {
+    log,
+    ctx: {
+      server: { name: 'epod', kind: 'docker', environment: 'prod', targets: ['epod-api'], scope: { composeProject: 'epod' }, envDir: dir, ...server },
+      mode: 'immediate',
+      env: {},
+      params: { target: 'epod-api', ...params },
+      run,
+      now: () => new Date(0),
+    },
+  };
+}
+const composeArgs = (log, verb) => log.find((a) => a[1] === 'compose' && a.includes(verb));
+
+describe('docker set_env: a compose service takes an environment through the agent’s own override file', () => {
+  it('writes the values to a 0600 file, recreates the service with it, and reports names only', async () => {
+    const { ctx, log } = ctxOf('set_env', { env: { LOG_LEVEL: 'debug', DB_PASSWORD: 'hunter2hunter2' } });
+    const out = await dockerActions.set_env(ctx);
+    expect(out.ok).toBe(true);
+    expect(JSON.parse(readFileSync(OVERRIDE(), 'utf8'))).toEqual({ services: { api: { environment: { LOG_LEVEL: 'debug', DB_PASSWORD: 'hunter2hunter2' } } } });
+    expect(statSync(OVERRIDE()).mode & 0o777).toBe(0o600);
+    const up = composeArgs(log, 'up');
+    expect(up.slice(up.indexOf('-f'))).toEqual(['-f', '/srv/epod/compose.yml', '-f', OVERRIDE(), 'up', '-d', '--no-deps', 'api']);
+    const said = JSON.stringify(out);
+    expect(said).toContain('LOG_LEVEL');
+    expect(said).not.toMatch(/hunter2|DB_PASSWORD/);
+  });
+
+  it('keeps what an earlier call set, escapes a dollar sign, and reads it back unescaped', async () => {
+    await dockerActions.set_env(ctxOf('set_env', { env: { A: 'one$two' } }).ctx);
+    expect(readFileSync(OVERRIDE(), 'utf8')).toContain('one$$two');
+    await dockerActions.set_env(ctxOf('set_env', { env: { B: 'x' } }).ctx);
+    const env = JSON.parse(readFileSync(OVERRIDE(), 'utf8')).services.api.environment;
+    expect(env).toEqual({ A: 'one$$two', B: 'x' });
+  });
+
+  it('leaves the file as it was when the service does not come up', async () => {
+    await dockerActions.set_env(ctxOf('set_env', { env: { A: '1' } }).ctx);
+    const was = readFileSync(OVERRIDE(), 'utf8');
+    const out = await dockerActions.set_env(ctxOf('set_env', { env: { A: '2' } }, { fail: 'up' }).ctx);
+    expect(out.ok).toBe(false);
+    expect(readFileSync(OVERRIDE(), 'utf8')).toBe(was);
+    await dockerActions.set_env(ctxOf('set_env', { env: { Z: '1' } }, { fail: 'up', server: { envDir: join(dir, 'fresh') } }).ctx);
+    expect(existsSync(join(dir, 'fresh', 'epod-api.override.json'))).toBe(false);
+  });
+
+  it('refuses by name: a machine without envDir, an unscoped machine, a target not listed, a bad env', async () => {
+    await expect(dockerActions.set_env(ctxOf('set_env', { env: { A: '1' } }, { server: { envDir: undefined } }).ctx)).rejects.toThrow(/AGENT_ENV_DIR_UNSET/);
+    await expect(dockerActions.set_env(ctxOf('set_env', { env: { A: '1' } }, { server: { scope: undefined } }).ctx)).rejects.toThrow(/AGENT_ACTION_UNSUPPORTED/);
+    await expect(dockerActions.set_env(ctxOf('set_env', { target: 'other', env: { A: '1' } }).ctx)).rejects.toThrow(/AGENT_TARGET_NOT_ALLOWED/);
+    await expect(dockerActions.set_env(ctxOf('set_env', { env: { 'bad name': '1' } }).ctx)).rejects.toThrow(/AGENT_PARAM_INVALID/);
+    await expect(dockerActions.set_env(ctxOf('set_env', {}).ctx)).rejects.toThrow(/AGENT_PARAM_INVALID/);
+    expect(existsSync(OVERRIDE())).toBe(false);
+  });
+});
+
+describe('docker deploy at a version, and rollback to the image it kept', () => {
+  it('pins repo:vX.Y.Z in the override, keeps the replaced image, pulls and brings up with it', async () => {
+    const { ctx, log } = ctxOf('deploy', { version: 'v1.4.2' });
+    const out = await dockerActions.deploy(ctx);
+    expect(out.ok).toBe(true);
+    expect(out.result).toContain('at v1.4.2');
+    expect(JSON.parse(readFileSync(OVERRIDE(), 'utf8')).services.api.image).toBe('registry.test/epod/api:v1.4.2');
+    const verbs = log.filter((a) => a[1] === 'tag' || (a[1] === 'compose' && (a.includes('pull') || a.includes('up')))).map((a) => (a[1] === 'compose' ? (a.includes('pull') ? 'pull' : 'up') : 'tag'));
+    expect(verbs).toEqual(['tag', 'pull', 'up']);
+    expect(composeArgs(log, 'pull')).toContain(OVERRIDE());
+  });
+
+  it.each(['1.4.2', 'v1.4', 'v1.4.2-rc.1', 'latest', 'v1.4.2 ', 'v01.4.2', 'V1.4.2'])('refuses %j naming the shape vX.Y.Z, and runs nothing', async (version) => {
+    const { ctx, log } = ctxOf('deploy', { version });
+    await expect(dockerActions.deploy(ctx)).rejects.toThrow(/AGENT_PARAM_INVALID.*vX\.Y\.Z/);
+    expect(log.filter((a) => a[1] === 'compose' || a[1] === 'tag')).toEqual([]);
+  });
+
+  it('refuses a versioned deploy on a machine with no envDir, and does not change the pin when the pull fails', async () => {
+    await expect(dockerActions.deploy(ctxOf('deploy', { version: 'v1.0.1' }, { server: { envDir: undefined } }).ctx)).rejects.toThrow(/AGENT_ENV_DIR_UNSET/);
+    const out = await dockerActions.deploy(ctxOf('deploy', { version: 'v1.0.1' }, { fail: 'pull' }).ctx);
+    expect(out.ok).toBe(false);
+    expect(existsSync(OVERRIDE())).toBe(false);
+  });
+
+  it('a plain deploy afterwards lets the compose file’s tag rule again and keeps the environment', async () => {
+    await dockerActions.set_env(ctxOf('set_env', { env: { A: '1' } }).ctx);
+    await dockerActions.deploy(ctxOf('deploy', { version: 'v2.0.0' }).ctx);
+    expect(JSON.parse(readFileSync(OVERRIDE(), 'utf8')).services.api).toEqual({ environment: { A: '1' }, image: 'registry.test/epod/api:v2.0.0' });
+    await dockerActions.deploy(ctxOf('deploy', {}).ctx);
+    expect(JSON.parse(readFileSync(OVERRIDE(), 'utf8')).services.api).toEqual({ environment: { A: '1' } });
+  });
+
+  it('a set_env after a versioned deploy keeps the pinned image', async () => {
+    await dockerActions.deploy(ctxOf('deploy', { version: 'v2.0.0' }).ctx);
+    await dockerActions.set_env(ctxOf('set_env', { env: { A: '1' } }).ctx);
+    expect(JSON.parse(readFileSync(OVERRIDE(), 'utf8')).services.api.image).toBe('registry.test/epod/api:v2.0.0');
+  });
+
+  it('a rollback runs the retained image with the override still in the compose argv', async () => {
+    await dockerActions.deploy(ctxOf('deploy', { version: 'v2.0.0' }).ctx);
+    const { ctx, log } = ctxOf('rollback', {});
+    const out = await dockerActions.rollback(ctx);
+    expect(out.ok).toBe(true);
+    const up = composeArgs(log, 'up');
+    expect(up).toContain(OVERRIDE());
+    expect(up).toContain('never');
+  });
+
+  it('a rollback with nothing retained is refused by name', async () => {
+    const { ctx } = ctxOf('rollback', {}, { retained: '' });
+    await expect(dockerActions.rollback(ctx)).rejects.toThrow(/AGENT_NO_RETAINED_IMAGE/);
+  });
+});

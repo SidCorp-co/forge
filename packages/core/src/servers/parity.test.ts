@@ -61,18 +61,19 @@ describe('parity with the tool Forge replaces', () => {
     expect(row?.gaps.join(' ')).toContain('a host machine, but target hub-cnw is a k8s one');
   });
 
-  it('names a versioned deploy a docker machine cannot take', () => {
+  it('reads a docker machine as covering env and a versioned deploy', () => {
     const [row] = parityOf(
       [
         target({
           name: 'epodsystem',
           kind: 'docker',
-          commands: { shell: true, restart: true, env: false, deploy: 'versioned' },
+          commands: { shell: true, restart: true, env: true, deploy: 'versioned' },
         }),
       ],
       [machine('epod', 'docker', ['epodsystem'])],
     );
-    expect(row?.gaps).toEqual([expect.stringContaining('takes no version')]);
+    expect(row?.covered.map((c) => c.service)).toEqual(['epodsystem']);
+    expect(row?.gaps).toEqual([]);
   });
 
   it('does not take a service whose name only starts with the target', () => {

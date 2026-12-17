@@ -5,7 +5,7 @@
 import { backupDb } from './backup.mjs';
 import { childEnv } from './exec.mjs';
 import { ownedPodNames, podAt, requireOwnerApproval } from './k8s-guard.mjs';
-import { AgentRefusal, paramsOf, targetAllowed } from './params.mjs';
+import { AgentRefusal, paramsOf, SECRET_NAME, targetAllowed } from './params.mjs';
 import { tailChars } from './scrub.mjs';
 
 const W = { target: ['workload', true] };
@@ -99,7 +99,6 @@ const containerOf = (found, wanted, target) => {
   return name;
 };
 
-const SECRET_NAME = /secret|passw|token|credential|private[_-]?key|api[_-]?key|auth/i;
 
 async function rolled(ctx, target, before, ok, say) {
   const wait = await kubectl(ctx, ['rollout', 'status', target, ROLLOUT_WAIT], { timeoutMs: 200_000 });

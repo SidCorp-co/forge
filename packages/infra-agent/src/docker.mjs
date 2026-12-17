@@ -1,9 +1,11 @@
 // The docker executor (ISS-1847, REQ-126 BC-4, BC-5, BC-9): named commands against the containers
 // the machine's operator listed. Each is one `docker` argv built from checked parameters.
 
+import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { backupDb } from './backup.mjs';
 import { childEnv } from './exec.mjs';
-import { AgentRefusal, paramsOf, targetAllowed, unsupported } from './params.mjs';
+import { AgentRefusal, paramsOf, SECRET_NAME, targetAllowed, unsupported } from './params.mjs';
 import { tailChars } from './scrub.mjs';
 
 const T = { target: ['name', true] };
@@ -50,6 +52,71 @@ async function imageOf(ctx, target) {
 /** The tag a deploy keeps the image it replaces under, so a rollback has something to run (BC-9). */
 const retainedTag = (project, service) =>
   `forge-retained/${`${project}-${service}`.toLowerCase().replace(/[^a-z0-9_.-]/g, '-')}:previous`;
+
+const safeName = (project, service) => `${project}-${service}`.toLowerCase().replace(/[^a-z0-9_.-]/g, '-');
+
+/** What this agent has set on a compose service: its environment and the image tag a versioned deploy pinned. */
+function overridePathOf(ctx, project, service) {
+  return ctx.server.envDir ? join(ctx.server.envDir, `${safeName(project, service)}.override.json`) : null;
+}
+
+// compose interpolates `$` in a file it reads, so a value is stored with it doubled and read back single
+const escapeDollar = (v) => v.replaceAll('$', '$$$$');
+const unescapeDollar = (v) => v.replaceAll('$$', '$');
+
+function readOverride(path, service) {
+  if (!path || !existsSync(path)) return { raw: null, environment: {}, image: null };
+  const raw = readFileSync(path, 'utf8');
+  const entry = JSON.parse(raw)?.services?.[service] ?? {};
+  return {
+    raw,
+    environment: Object.fromEntries(Object.entries(entry.environment ?? {}).map(([k, v]) => [k, unescapeDollar(String(v))])),
+    image: entry.image ?? null,
+  };
+}
+
+function writeOverride(path, service, { environment, image }) {
+  const entry = {};
+  if (Object.keys(environment).length) entry.environment = Object.fromEntries(Object.entries(environment).map(([k, v]) => [k, escapeDollar(v)]));
+  if (image) entry.image = image;
+  if (Object.keys(entry).length === 0) {
+    if (existsSync(path)) unlinkSync(path);
+    return;
+  }
+  mkdirSync(join(path, '..'), { recursive: true, mode: 0o700 });
+  const tmp = `${path}.tmp`;
+  writeFileSync(tmp, JSON.stringify({ services: { [service]: entry } }), { mode: 0o600 });
+  renameSync(tmp, path);
+}
+
+/** Puts the override file back as it was when a command that changed it did not come up. */
+function restoreOverride(path, raw) {
+  if (raw === null) {
+    if (existsSync(path)) unlinkSync(path);
+    return;
+  }
+  writeFileSync(path, raw, { mode: 0o600 });
+}
+
+/** The compose project, service and argv base of a container, with the override this agent keeps for it. */
+function composeOf(ctx, labels, target, doing) {
+  const project = labels['com.docker.compose.project'];
+  const service = labels['com.docker.compose.service'];
+  const dir = labels['com.docker.compose.project.working_dir'];
+  const files = (labels['com.docker.compose.project.config_files'] ?? '').split(',').filter(Boolean);
+  if (!project || !service || !dir) {
+    throw new AgentRefusal('AGENT_TARGET_NOT_COMPOSE', `${target} carries no compose labels, so there is no compose service to ${doing}`);
+  }
+  const path = overridePathOf(ctx, project, service);
+  const extra = path && existsSync(path) ? [path] : [];
+  return { project, service, path, base: ['compose', '-p', project, '--project-directory', dir, ...[...files, ...extra].flatMap((f) => ['-f', f])] };
+}
+
+/** The image reference with its tag swapped for the version. */
+function atVersion(ref, version) {
+  const repo = ref.includes('@') ? ref.slice(0, ref.indexOf('@')) : ref.replace(/:[^:/]*$/, '');
+  return `${repo}:${version}`;
+}
 
 const text = (r, what) => {
   if (r.code !== 0) throw new AgentRefusal('AGENT_COMMAND_FAILED', `${what} exited ${r.code}: ${r.stderr.trim()}`);
@@ -110,8 +177,36 @@ const dockerActionsRaw = {
       exec: { ...dockerOf(ctx.server), args: ['exec', targetOf(ctx)] },
       execStdin: { ...dockerOf(ctx.server), args: ['exec', '-i', targetOf(ctx)] },
     }),
-  set_env: () => {
-    throw unsupported('docker', 'set_env');
+  // An environment variable of a compose service lives in a small override file this agent keeps in the
+  // machine's envDir, which compose reads after the project's own files; the service is then recreated.
+  // The values go to that file (mode 0600) and nowhere else: results and history carry names only.
+  async set_env(ctx) {
+    const p = paramsOf('set_env', ctx.params, { ...T, env: ['env', true] });
+    if (!ctx.server.scope) throw unsupported('docker', 'set_env');
+    targetAllowed(ctx.server, p.target);
+    if (!ctx.server.envDir) {
+      throw new AgentRefusal('AGENT_ENV_DIR_UNSET', `${ctx.server.name} has no envDir in this agent's config, so there is nowhere to keep a service's environment`);
+    }
+    const labels = await scopedLabels(ctx, p.target);
+    const { project, service, path } = composeOf(ctx, labels, p.target, 'set the environment of');
+    const before = await inspect(ctx, p.target);
+    const held = readOverride(path, service);
+    const next = { environment: { ...held.environment, ...p.env }, image: held.image };
+    writeOverride(path, service, next);
+    const { base } = composeOf(ctx, labels, p.target, 'set the environment of');
+    const up = await docker(ctx, [...base, 'up', '-d', '--no-deps', service], { timeoutMs: 300_000 });
+    if (up.code !== 0) {
+      restoreOverride(path, held.raw);
+      return { ok: false, before, result: `docker compose up ${service} exited ${up.code}: ${up.stderr.trim()}; the environment was left as it was` };
+    }
+    const after = await inspect(ctx, p.target);
+    const shown = Object.keys(p.env).filter((n) => !SECRET_NAME.test(n));
+    return {
+      ok: after.running,
+      before: { ...before, envNames: Object.keys(held.environment).filter((n) => !SECRET_NAME.test(n)) },
+      after: { ...after, envNames: Object.keys(next.environment).filter((n) => !SECRET_NAME.test(n)) },
+      result: `${service} of compose project ${project} recreated with ${Object.keys(p.env).length} variables set${shown.length ? `: ${shown.join(', ')}` : ''}`,
+    };
   },
   set_command: () => {
     throw unsupported('docker', 'set_command');
@@ -119,30 +214,41 @@ const dockerActionsRaw = {
   // pull and up of the compose service the container belongs to; only a machine scoped by compose
   // project or label takes it, and the compose files come from the container's own labels.
   async deploy(ctx) {
-    const p = paramsOf('deploy', ctx.params, T);
+    const p = paramsOf('deploy', ctx.params, { ...T, version: ['version', false] });
     if (!ctx.server.scope) throw unsupported('docker', 'deploy');
     targetAllowed(ctx.server, p.target);
-    const labels = await scopedLabels(ctx, p.target);
-    const project = labels['com.docker.compose.project'];
-    const service = labels['com.docker.compose.service'];
-    const dir = labels['com.docker.compose.project.working_dir'];
-    const files = (labels['com.docker.compose.project.config_files'] ?? '').split(',').filter(Boolean);
-    if (!project || !service || !dir) {
-      throw new AgentRefusal('AGENT_TARGET_NOT_COMPOSE', `${p.target} carries no compose labels, so there is no compose service to pull and bring up`);
+    if (p.version && !ctx.server.envDir) {
+      throw new AgentRefusal('AGENT_ENV_DIR_UNSET', `${ctx.server.name} has no envDir in this agent's config, so there is nowhere to keep the pinned ${p.version}`);
     }
-    const compose = ['compose', '-p', project, '--project-directory', dir, ...files.flatMap((f) => ['-f', f])];
+    const labels = await scopedLabels(ctx, p.target);
+    const { project, service, path } = composeOf(ctx, labels, p.target, 'pull and bring up');
     const before = await inspect(ctx, p.target);
     const held = await imageOf(ctx, p.target);
+    const kept = readOverride(path, service);
+    // a versioned deploy pins the tag in the override; a plain one lets the compose file's own tag rule again
+    const image = p.version ? atVersion(held.ref, p.version) : null;
+    const pinChanges = kept.image !== image;
     const keep = await docker(ctx, ['tag', held.id, retainedTag(project, service)]);
     if (keep.code !== 0) {
       return { ok: false, before, result: `docker could not keep ${before.imageId} as the rollback image (exit ${keep.code}: ${keep.stderr.trim()}), so nothing was pulled` };
     }
-    const pull = await docker(ctx, [...compose, 'pull', service], { timeoutMs: 300_000 });
-    if (pull.code !== 0) return { ok: false, before, result: `docker compose pull ${service} exited ${pull.code}: ${pull.stderr.trim()}` };
-    const up = await docker(ctx, [...compose, 'up', '-d', '--no-deps', service], { timeoutMs: 300_000 });
-    if (up.code !== 0) return { ok: false, before, result: `docker compose up ${service} exited ${up.code}: ${up.stderr.trim()}` };
+    if (pinChanges) writeOverride(path, service, { environment: kept.environment, image });
+    const undo = () => {
+      if (pinChanges) restoreOverride(path, kept.raw);
+    };
+    const { base } = composeOf(ctx, labels, p.target, 'pull and bring up');
+    const pull = await docker(ctx, [...base, 'pull', service], { timeoutMs: 300_000 });
+    if (pull.code !== 0) {
+      undo();
+      return { ok: false, before, result: `docker compose pull ${service} exited ${pull.code}: ${pull.stderr.trim()}` };
+    }
+    const up = await docker(ctx, [...base, 'up', '-d', '--no-deps', service], { timeoutMs: 300_000 });
+    if (up.code !== 0) {
+      undo();
+      return { ok: false, before, result: `docker compose up ${service} exited ${up.code}: ${up.stderr.trim()}` };
+    }
     const after = await inspect(ctx, p.target);
-    return { ok: after.running, before, after, result: `${service} of compose project ${project} pulled and brought up: image ${before.imageId} -> ${after.imageId}` };
+    return { ok: after.running, before, after, result: `${service} of compose project ${project} pulled and brought up${p.version ? ` at ${p.version}` : ''}: image ${before.imageId} -> ${after.imageId}` };
   },
   async exec(ctx) {
     const p = paramsOf('exec', ctx.params, { ...T, command: ['argv', true] });
@@ -158,13 +264,7 @@ const dockerActionsRaw = {
     if (!ctx.server.scope) throw unsupported('docker', 'rollback');
     targetAllowed(ctx.server, p.target);
     const labels = await scopedLabels(ctx, p.target);
-    const project = labels['com.docker.compose.project'];
-    const service = labels['com.docker.compose.service'];
-    const dir = labels['com.docker.compose.project.working_dir'];
-    const files = (labels['com.docker.compose.project.config_files'] ?? '').split(',').filter(Boolean);
-    if (!project || !service || !dir) {
-      throw new AgentRefusal('AGENT_TARGET_NOT_COMPOSE', `${p.target} carries no compose labels, so there is no compose service to roll back`);
-    }
+    const { project, service, base: compose } = composeOf(ctx, labels, p.target, 'roll back');
     const tag = retainedTag(project, service);
     const kept = await docker(ctx, ['image', 'inspect', '--format', '{{.Id}}', tag]);
     if (kept.code !== 0 || !kept.stdout.trim()) {
@@ -176,7 +276,6 @@ const dockerActionsRaw = {
       throw new AgentRefusal('AGENT_NOTHING_TO_ROLL_BACK', `${p.target} already runs the retained image ${retainedId.slice(0, 19)}`);
     }
     const before = await inspect(ctx, p.target);
-    const compose = ['compose', '-p', project, '--project-directory', dir, ...files.flatMap((f) => ['-f', f])];
     const back = await docker(ctx, ['tag', retainedId, held.ref]);
     if (back.code !== 0) return { ok: false, before, result: `docker tag of the retained image as ${held.ref} exited ${back.code}: ${back.stderr.trim()}` };
     const up = await docker(ctx, [...compose, 'up', '-d', '--no-deps', '--pull', 'never', service], { timeoutMs: 300_000 });

@@ -17,6 +17,7 @@
 //                          "services": { "catalog-cnw": { "targets": ["catalog-api"] }, "sso-main": { "targets": ["sso-api"] } } },
 //         "hub-compose": { "kind": "docker", "environment": "dev", "targets": ["hub-api"], "scope": { "composeProject": "hub" } },
 //                          // or "scope": { "label": "forge.project=hub" }: a target outside it is refused
+//                          // "envDir": "/var/lib/forge-infra/env" keeps the environment and pinned version set through Forge
 //         "hub-dev":     { "kind": "docker", "environment": "dev", "targets": ["hub-api"], "host": "unix:///var/run/docker.sock" },
 //         "sso":         { "kind": "coolify", "environment": "prod", "targets": ["<application uuid>"],
 //                          "url": "https://coolify.example", "tokenEnv": "COOLIFY_TOKEN_SSO" }
@@ -85,6 +86,10 @@ function serverOf(where, name, raw) {
     if (keys.length !== 1 || !['composeProject', 'label'].includes(keys[0])) fail(`${where}.scope`, 'must be exactly one of { "composeProject": "<name>" } or { "label": "forge.project=<slug>" }');
     if (keys[0] === 'composeProject' && !(typeof s.composeProject === 'string' && /^[a-z0-9][a-z0-9_-]*$/.test(s.composeProject))) fail(`${where}.scope.composeProject`, 'must be a compose project name');
     if (keys[0] === 'label' && !(typeof s.label === 'string' && /^forge\.project=[a-z0-9][a-z0-9-]*$/.test(s.label))) fail(`${where}.scope.label`, 'must be forge.project=<project slug>');
+  }
+  if (raw.envDir !== undefined) {
+    if (raw.kind !== 'docker') fail(`${where}.envDir`, 'only a docker machine keeps service environments and pinned versions in an envDir');
+    if (typeof raw.envDir !== 'string' || !raw.envDir.startsWith('/')) fail(`${where}.envDir`, 'must be the absolute path of a directory on this host, owned by the agent\'s user');
   }
   if (raw.exec !== undefined) {
     const e = raw.exec;

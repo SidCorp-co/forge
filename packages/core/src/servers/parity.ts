@@ -58,11 +58,6 @@ export function parityOf(
         if (t.commands.deploy && t.commands.deploy !== 'no' && !offered.has('deploy')) {
           gaps.push(`target ${t.name} deploys, which a ${m.kind} machine takes no deploy for`);
         }
-        if (t.commands.deploy === 'versioned' && m.kind === 'docker') {
-          gaps.push(
-            `target ${t.name} deploys a vX.Y.Z tag; a docker machine's deploy pulls and brings up the compose service and takes no version`,
-          );
-        }
       }
     }
     if (covered.length === 0) {

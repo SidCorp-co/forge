@@ -87,8 +87,8 @@ const READ_ACTION_KINDS: Record<ServerReadAction, readonly ServerKind[]> = {
 /**
  * Which kinds each write action applies to. An action the agent refuses by name for a kind
  * (`AGENT_ACTION_UNSUPPORTED`) is not listed for it: Coolify has no start-command door the agent
- * uses (its backup and rollback run through the host docker the machine's shell names), a docker container's env and command
- * are its image's, and a plain host takes restart only.
+ * uses (its backup and rollback run through the host docker the machine's shell names), a docker container's command
+ * is its image's, and a plain host takes restart only.
  */
 const WRITE_ACTION_KINDS: Record<
 	ServerWriteAction | ServerApprovalAction,
@@ -98,7 +98,7 @@ const WRITE_ACTION_KINDS: Record<
 	delete_pod: ["k8s"],
 	scale: ["k8s"],
 	delete: ["k8s"],
-	set_env: ["k8s", "coolify"],
+	set_env: ["docker", "k8s", "coolify"],
 	set_command: ["k8s"],
 	restart: ["docker", "k8s", "coolify", "host"],
 	deploy: ["docker", "k8s", "coolify"],
