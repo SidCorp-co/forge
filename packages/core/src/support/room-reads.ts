@@ -8,12 +8,15 @@ import { db } from '../db/client.js';
  * A room's most recent threads, newest first and at most `limit`, each with who opened it (the first
  * member to write in it, by the label the room shows), when it last moved, and the feedback filed
  * from it, FB-n (ISS-969): the read a master takes a users' thread from before it posts there.
- * `only` keeps just those threads, chosen before the newest are cut.
+ * `only` keeps just those threads, chosen before the newest are cut; `skip` drops the threads core
+ * itself writes under (a stall wake, the session check, the top level), so a real discussion is not
+ * pushed out of the newest by them (ISS-1885).
  */
 export async function recentThreadsNamed(
   roomId: string,
   limit: number,
   only?: readonly string[],
+  skip?: { exact: readonly string[]; prefix: readonly string[] },
 ): Promise<{ thread: string; asker: string | null; lastAt: Date; feedback: string[] }[]> {
   const rows = (await db.execute(sql`
     SELECT a.thread,
@@ -31,7 +34,17 @@ export async function recentThreadsNamed(
              sql`, `,
            )})`
          : sql``
-     }
+     }${
+       skip && skip.exact.length > 0
+         ? sql` AND a.thread NOT IN (${sql.join(
+             skip.exact.map((t) => sql`${t}`),
+             sql`, `,
+           )})`
+         : sql``
+     }${sql.join(
+       (skip?.prefix ?? []).map((p) => sql` AND a.thread NOT LIKE ${`${p}%`}`),
+       sql``,
+     )}
      GROUP BY a.thread
      ORDER BY max(a.created_at) DESC
      LIMIT ${limit}

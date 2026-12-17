@@ -250,6 +250,31 @@ export async function betaKeysOf(
   return [...new Set(rows.map((r) => r.betaKey))];
 }
 
+/**
+ * The dev items a beta key names in a project's own words (ISS-1885): the Feedback or the issue a pair of
+ * `betaKeys` on that project's beta slug was ported to. A key no pair holds names nothing here.
+ */
+export async function devItemsOfBetaKeys(
+  projectSlug: string,
+  betaKeys: readonly string[],
+): Promise<{ betaKey: string; feedbackId: string | null; issueId: string | null }[]> {
+  if (betaKeys.length === 0) return [];
+  const rows = await db
+    .select({
+      betaKey: betaPortPairs.betaKey,
+      feedbackId: betaPortPairs.devFeedbackId,
+      issueId: betaPortPairs.devIssueId,
+    })
+    .from(betaPortPairs)
+    .where(
+      and(
+        eq(betaPortPairs.betaProjectSlug, projectSlug),
+        inArray(betaPortPairs.betaKey, [...betaKeys]),
+      ),
+    );
+  return rows;
+}
+
 /** A pair whose dev issue may hold only its provenance line, with what its backfill writes as. */
 export interface StubPair {
   betaIssueId: string;

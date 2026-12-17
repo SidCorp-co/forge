@@ -3,7 +3,8 @@
 // files. Read only; each text passes the room's own secret scrub (`master-context.ts` composes them).
 
 import { feedbackKey } from '@forge/contracts/feedback';
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
+import { devItemsOfBetaKeys } from '../beta-port/index.js';
 import { db } from '../db/client.js';
 import { feedback, feedbackAttachments, feedbackRouteIssues } from '../db/schema-feedback.js';
 import { issueAttachments, issues } from '../db/schema-issues.js';
@@ -229,9 +230,9 @@ async function namedIn(
   projectId: string,
   rooms: readonly RoomRow[],
   thread: string,
-): Promise<{ fb: number[]; iss: number[] }> {
+): Promise<{ fb: number[]; iss: number[]; betaFeedback: string[]; betaIssues: string[] }> {
   const [project] = await db
-    .select({ prefix: projects.issuePrefix })
+    .select({ prefix: projects.issuePrefix, slug: projects.slug })
     .from(projects)
     .where(eq(projects.id, projectId))
     .limit(1);
@@ -244,7 +245,11 @@ async function namedIn(
           supportActions.roomId,
           rooms.map((r) => r.id),
         ),
-        eq(supportActions.kind, 'message_in'),
+        // the people's lines and the master's own posts (kind `routed`, tool `master_post`)
+        or(
+          eq(supportActions.kind, 'message_in'),
+          and(eq(supportActions.kind, 'routed'), eq(supportActions.tool, 'master_post')),
+        ),
         sql`(${supportActions.thread} = ${thread} OR ${supportActions.externalId} = ${thread})`,
       ),
     )
@@ -254,9 +259,18 @@ async function namedIn(
   const seqs = (re: RegExp) => [
     ...new Set(lines.flatMap((l) => [...(l.text ?? '').matchAll(re)].map((m) => Number(m[1])))),
   ];
+  // a key the beta port paired (`ISS-626` for `FB-62`) names its dev item, and no dev issue of that number
+  const named = seqs(issueKey).slice(0, NAMED_MAX);
+  const paired = await devItemsOfBetaKeys(
+    project?.slug ?? '',
+    named.map((n) => `${project?.prefix ?? 'ISS'}-${n}`),
+  );
+  const pairedSeqs = new Set(paired.map((p) => Number(p.betaKey.replace(/\D+/g, ''))));
   return {
     fb: seqs(/\bFB-(\d{1,6})\b/g).slice(0, NAMED_MAX),
-    iss: seqs(issueKey).slice(0, NAMED_MAX),
+    iss: named.filter((n) => !pairedSeqs.has(n)),
+    betaFeedback: paired.flatMap((p) => (p.feedbackId ? [p.feedbackId] : [])),
+    betaIssues: paired.flatMap((p) => (p.issueId ? [p.issueId] : [])),
   };
 }
 
@@ -298,7 +312,7 @@ export async function linkedTo(
   const mentions = await namedIn(projectId, rooms, thread);
   const filed = new Set(links.map((l) => l.seq));
   const mentioned = mentions.fb.filter((n) => !filed.has(n));
-  if (mentioned.length > 0) {
+  if (mentioned.length > 0 || mentions.betaFeedback.length > 0) {
     const rows = await db
       .select({
         id: feedback.id,
@@ -307,8 +321,20 @@ export async function linkedTo(
         issueId: feedback.issueId,
       })
       .from(feedback)
-      .where(and(eq(feedback.projectId, projectId), inArray(feedback.fbSeq, mentioned)));
-    links.push(...rows.map((r) => ({ ...r, phase: null })));
+      .where(
+        and(
+          eq(feedback.projectId, projectId),
+          or(
+            mentioned.length > 0 ? inArray(feedback.fbSeq, mentioned) : sql`false`,
+            mentions.betaFeedback.length > 0
+              ? inArray(feedback.id, mentions.betaFeedback)
+              : sql`false`,
+          ),
+        ),
+      );
+    for (const r of rows) {
+      if (!links.some((l) => l.id === r.id)) links.push({ ...r, phase: null });
+    }
   }
   const namedIssues = mentions.iss.length
     ? await db
@@ -316,6 +342,7 @@ export async function linkedTo(
         .from(issues)
         .where(and(eq(issues.projectId, projectId), inArray(issues.issSeq, mentions.iss)))
     : [];
+  namedIssues.push(...mentions.betaIssues.map((id) => ({ id })));
   if (links.length === 0 && namedIssues.length === 0) return [];
   const fbIds = links.map((l) => l.id);
   const files = fbIds.length

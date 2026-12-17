@@ -22,4 +22,4 @@ export {
   MAX_PORTS_PER_FIRE,
   startBetaPort,
 } from './run.js';
-export { betaKeysOf } from './store.js';
+export { betaKeysOf, devItemsOfBetaKeys } from './store.js';

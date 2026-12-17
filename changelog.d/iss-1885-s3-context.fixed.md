@@ -1,0 +1,1 @@
+**The master's context door reads the whole thread.** It counts keys the master names in its own posts, resolves a paired beta key to its dev item, and keeps stall and check threads out of a group's list.

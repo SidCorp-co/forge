@@ -20,7 +20,7 @@ import { type Stall, stallsOf } from './stall.js';
 import { insertAction, type RoomRow, roomsHoldingSessions } from './store.js';
 import { roomAuth, threadConversationOf } from './thread.js';
 
-const STALL_THREAD = 'stall-';
+export const STALL_THREAD_PREFIX = 'stall-';
 
 /** The agent room a project's stalls are handed in: its owner's room, else its first. */
 async function agentRoomOf(rooms: RoomRow[]): Promise<RoomRow | null> {
@@ -43,7 +43,7 @@ export function stallThreadOf(projectId: string, stalls: readonly Stall[]): stri
     .map((s) => `${s.kind}:${s.since}:${roundOf(s)}`)
     .sort()
     .join('|');
-  return `${STALL_THREAD}${createHash('sha256').update(`${projectId}|${key}`).digest('hex').slice(0, 24)}`;
+  return `${STALL_THREAD_PREFIX}${createHash('sha256').update(`${projectId}|${key}`).digest('hex').slice(0, 24)}`;
 }
 
 /** What the agent reads: that no person asked, what to do first, then each stall as the record reads it. */

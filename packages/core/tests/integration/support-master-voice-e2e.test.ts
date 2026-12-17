@@ -173,6 +173,44 @@ describe('what the master reads before it answers', () => {
     ]);
   });
 
+  it('lists what the master names in its own post, and the dev item of a beta key the beta port paired (ISS-1885 round 3)', async () => {
+    const ownerId = String(w.ownerId);
+    await createTestFeedback(w.projectId, ownerId, 6202);
+    await createTestFeedback(w.projectId, ownerId, 6203);
+    await rows(sql`
+      INSERT INTO beta_port_pairs (beta_issue_id, beta_key, beta_project_slug, dev_feedback_id)
+      SELECT 'beta-issue-626', 'ISS-626', ${slug}, id FROM feedback
+       WHERE project_id = ${w.projectId}::uuid AND fb_seq = 6203`);
+    const root = await chat.say(chat.alice, 'Việc ISS-626 đã xong chưa?');
+    await expect.poll(async () => (await recorded(root)).length, { timeout: 15_000 }).toBe(1);
+    const posted = await post({ thread: root, rid: chat.rid, text: 'Mình xem FB-6202 trước nhé.' });
+    expect(posted.status, JSON.stringify(posted.body)).toBe(201);
+    const read = await get(`context?rid=${chat.rid}&thread=${root}`);
+    const keys = (read.body as { linked: { key: string }[] }).linked.map((l) => l.key);
+    expect(keys).toContain('FB-6202');
+    expect(keys).toContain('FB-6203');
+  });
+
+  it('leaves the threads core writes under out of a group read, so a member thread is not pushed out', async () => {
+    const { recentThreadsNamed } = await import('../../src/support/room-reads.js');
+    const [room] = await rows<{ id: string }>(
+      sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid}`,
+    );
+    await rows(sql`
+      INSERT INTO support_actions (room_id, project_id, kind, tool, thread, input, actor_kind, created_at)
+      SELECT ${room?.id}::uuid, ${w.projectId}::uuid, 'routed', 'stall_wake', t, '{}'::jsonb, 'core', now() + interval '1 hour'
+        FROM unnest(ARRAY['stall-aaa', 'stall-bbb', 'check-room-session', 'top']) AS t`);
+    const skip = { exact: ['top', 'check-room-session'], prefix: ['stall-'] };
+    const kept = (await recentThreadsNamed(String(room?.id), 100, undefined, skip)).map(
+      (t) => t.thread,
+    );
+    expect(kept.length).toBeGreaterThan(0);
+    for (const t of ['stall-aaa', 'stall-bbb', 'check-room-session', 'top'])
+      expect(kept).not.toContain(t);
+    const all = (await recentThreadsNamed(String(room?.id), 100)).map((t) => t.thread);
+    expect(all).toContain('stall-aaa');
+  });
+
   it('shows the own thread of a shared room even when newer threads crowd it out', async () => {
     // the group read keeps a project's own thread before it cuts the newest (judge, 85fd3b2aa1)
     const { recentThreadsNamed } = await import('../../src/support/room-reads.js');

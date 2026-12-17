@@ -47,8 +47,10 @@ import { mountMasterThreadRoute, threadPosts } from './master-thread-read.js';
 import { scrubUnlessVoiced } from './master-voice.js';
 import type { Outcome } from './outcome.js';
 import { recentThreadsNamed } from './room-reads.js';
+import { ROOM_SESSION_THREAD } from './room-session-watch.js';
+import { STALL_THREAD_PREFIX } from './stall-wake.js';
 import { type RoomRow, roomsOnRid } from './store.js';
-import { projectThreadOfRoom } from './thread.js';
+import { projectThreadOfRoom, TOP_LEVEL } from './thread.js';
 
 /** How many recent threads of each other group are shown, with how many of their newest lines. */
 const GROUP_THREADS = 5;
@@ -57,6 +59,12 @@ const GROUP_LINES = 3;
 const LINE_CLIP = 400;
 /** How many lines a search over the groups returns. */
 const MATCHES_MAX = 12;
+
+/** The threads core writes under itself, not people's: the top level, the session check and a stall wake. */
+const SYNTHETIC_THREADS = {
+  exact: [TOP_LEVEL, ROOM_SESSION_THREAD],
+  prefix: [STALL_THREAD_PREFIX],
+} as const;
 
 type Actor = { userId: string; projectId: string };
 
@@ -152,7 +160,12 @@ async function groupOf(
 ): Promise<ContextGroup | null> {
   const only = await seenThreads(at, projectId, followed);
   if (only?.length === 0) return null;
-  const recent = await recentThreadsNamed(at.room.id, GROUP_THREADS, only ?? undefined);
+  const recent = await recentThreadsNamed(
+    at.room.id,
+    GROUP_THREADS,
+    only ?? undefined,
+    SYNTHETIC_THREADS,
+  );
   const threads: GroupThread[] = [];
   for (const t of recent) {
     const posts = await threadPosts(at.room, t.thread, GROUP_LINES);
