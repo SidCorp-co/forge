@@ -269,4 +269,28 @@ describe('a converted room reads as its binding says', () => {
     expect(await repointVoicedRoomCases()).toBe(0);
     expect((await state(onAgent))[0]?.messages).toBe(before);
   });
+  it('leaves a case the master put in wait on the room agent where it is, across two sweeps (ISS-1885 round 3)', async () => {
+    const [room] = await rows<{ id: string }>(
+      sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid}`,
+    );
+    const [c] = await rows<{ id: string }>(sql`
+      INSERT INTO cases (project_id, title, state, opened_by_role, waiting_on_role, waiting_on_project_id, last_seq)
+      VALUES (${w.projectId}::uuid, 'master asks the ops agent', 'waiting', 'room_agent', 'room_agent', ${w.projectId}::uuid, 2)
+      RETURNING id`);
+    await rows(sql`
+      INSERT INTO case_messages (case_id, seq, author_role, author_project_id, move, body) VALUES
+        (${c?.id}::uuid, 1, 'room_agent', ${w.projectId}::uuid, 'say', 'the agent spoke'),
+        (${c?.id}::uuid, 2, 'master', ${w.projectId}::uuid, 'wait', 'the master waits on the room agent')`);
+    await rows(sql`
+      INSERT INTO support_actions (room_id, project_id, kind, tool, thread, output, actor_kind)
+      VALUES (${room?.id}::uuid, ${w.projectId}::uuid, 'operation', 'case_say', 't2',
+              ${JSON.stringify({ case: c?.id })}::jsonb, 'session')`);
+    const { repointVoicedRoomCases } = await import('../../src/support/case-repoint.js');
+    await repointVoicedRoomCases();
+    await repointVoicedRoomCases();
+    const [after] = await rows<{ waiting_on_role: string; last_seq: number }>(
+      sql`SELECT waiting_on_role, last_seq FROM cases WHERE id = ${c?.id}::uuid`,
+    );
+    expect(after).toMatchObject({ waiting_on_role: 'room_agent', last_seq: 2 });
+  });
 });

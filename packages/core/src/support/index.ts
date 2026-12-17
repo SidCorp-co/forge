@@ -113,7 +113,18 @@ export async function recoverLostWork(): Promise<void> {
   await sweepStrandedAnswers();
   // a room session down, or a message left unanswered past its minutes, is restarted (ISS-1678)
   await superviseRoomSessions();
-  // a case a room's agent held, carried to the master of a room converted before the conversion did it (ISS-1885)
+  await repointVoicedRoomCasesOnce();
+}
+
+let repointedAtBoot = false;
+
+/**
+ * A case a room's agent held, carried to the master of a room converted before the conversion did it
+ * (ISS-1885, REQ-128 BC-14): once per process, at its first sweep, never on each tick.
+ */
+async function repointVoicedRoomCasesOnce(): Promise<void> {
+  if (repointedAtBoot) return;
+  repointedAtBoot = true;
   await repointVoicedRoomCases();
 }
 

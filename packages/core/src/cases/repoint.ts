@@ -5,13 +5,26 @@
 // owner, the asker or any other seat is left as it is. Each moved case gets one log line saying so.
 // Idempotent: a case that already carries the line or no longer waits on the room agent is skipped.
 
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { caseMessages, caseParticipants, cases } from '../db/schema-cases.js';
 import { emitSeatWoken } from './service.js';
 
 export const REPOINTED_NOTE =
   'This room is now voiced by its master; the master carries this case and answers the thread itself.';
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** True where the latest wait on the case was put by the master: a master's ask of a room agent is never carried back. */
+async function masterSetTheWait(tx: Tx, caseId: string): Promise<boolean> {
+  const [last] = await tx
+    .select({ role: caseMessages.authorRole })
+    .from(caseMessages)
+    .where(and(eq(caseMessages.caseId, caseId), eq(caseMessages.move, 'wait')))
+    .orderBy(desc(caseMessages.seq))
+    .limit(1);
+  return last?.role === 'master';
+}
 
 /** Moves the unresolved cases among `caseIds` that the room's agent held to the master; returns the ids moved. */
 export async function repointCasesToMaster(
@@ -31,6 +44,7 @@ export async function repointCasesToMaster(
       const onAgent = c.state === 'waiting' && c.waitingOnRole === 'room_agent';
       const open = c.state === 'open';
       if (!onAgent && !open) continue; // owner, asker, master and peer waits stay as they are
+      if (onAgent && (await masterSetTheWait(tx, c.id))) continue; // the master asked the room agent: its wait stays
       const [noted] = await tx
         .select({ id: caseMessages.id })
         .from(caseMessages)
