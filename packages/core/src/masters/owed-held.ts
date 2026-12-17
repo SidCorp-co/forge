@@ -1,4 +1,5 @@
 import type { Admissible } from './owed.js';
+import { readPassedOver } from './passed-over.js';
 
 /**
  * The admissible issues no decision of the master holds off the line (ISS-1297). A hold that names
@@ -17,4 +18,27 @@ export function admissibleNotHeld(
       (standings.conditionHeldIssues.has(a.issueId) &&
         (a.priority === 'critical' || a.priority === 'high')),
   );
+}
+
+/** What the gates passed: every issue they listed, and those a decision of the master then held off (ISS-1888). */
+export function passedOf(listed: Admissible[], notHeld: Admissible[]) {
+  const kept = new Set(notHeld.map((a) => a.issueId));
+  return {
+    heldByDecision: listed.filter((a) => !kept.has(a.issueId)),
+    listed: new Set(listed.map((a) => a.issueId)),
+  };
+}
+
+/** The line a master is handed: the rows no decision holds off, each marked where a pass ended over it (ISS-1706). */
+export async function lineOf(
+  projectId: string,
+  items: Admissible[],
+  standings: Parameters<typeof admissibleNotHeld>[1],
+) {
+  const heldOff = admissibleNotHeld(items, standings);
+  const silent = new Set((await readPassedOver(projectId, heldOff)).map((a) => a.issueId));
+  const admissibleNow = heldOff.map(
+    (a): Admissible => (silent.has(a.issueId) ? { ...a, passedOver: true } : a),
+  );
+  return { heldOff, admissibleNow };
 }

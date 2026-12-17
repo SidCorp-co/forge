@@ -1,5 +1,4 @@
 export { accountActor } from './account-actor.js';
-export { withheldAmong } from './standing-withheld-read.js';
 export { type Actor, recordActivityTx, resolveActor, safeRecordActivity } from './activity.js';
 export { runActivityFieldChangesBackfillOnce } from './activity-backfill.js';
 export { registerActivitySubscribers } from './activity-subscribers.js';
@@ -340,6 +339,7 @@ export { type StallStart, startStall } from './stalls.js';
 export { stallsOfRoster } from './stalls-read.js';
 export { LIVE_BLOCKER_ACT_KEYS } from './standing-held.js';
 export { issueWaitsOf, listIssueStanding, openIssueIds } from './standing-read.js';
+export { withheldAmong } from './standing-withheld-read.js';
 export {
   heldReleaseWait,
   landedWait,

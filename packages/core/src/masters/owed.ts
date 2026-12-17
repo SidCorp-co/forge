@@ -24,7 +24,7 @@ import {
   requestsLine,
   unhandledRoomLine,
 } from './owed-drafts.js';
-import { admissibleNotHeld } from './owed-held.js';
+import { lineOf, passedOf } from './owed-held.js';
 import { liveChecksLine, readLiveChecks } from './owed-live-checks.js';
 import { parkAnswersLine } from './owed-parks.js';
 import {
@@ -42,7 +42,6 @@ import { stewardAsksLine } from './owed-steward-asks.js';
 import { type TriageOwed, triagesLine, triagesTheMasterTakes } from './owed-triages.js';
 import { wedgedWorkLine, wedgeLandedLine } from './owed-wedge.js';
 import { DIRECT_NUDGE, DIRECT_ORDER, NUDGE } from './pass-order.js';
-import { readPassedOver } from './passed-over.js';
 import {
   type AgentConfirmOwed,
   type CaseOwed,
@@ -85,8 +84,7 @@ type MasterRead = {
   added: number | null;
   /** How long ago core first composed this digest, so a nudge that started no turn is retried a bounded while (ISS-1632). */
   heldSeconds: number;
-  /** The issues every gate passed that a decision of the master holds off the line, and every issue the gates passed (ISS-1888). */
-  passed: { heldByDecision: Admissible[]; listed: ReadonlySet<string> };
+  passed: ReturnType<typeof passedOf>;
 };
 
 export type Admissible = Awaited<ReturnType<typeof readAdmissibleIssues>>['items'][number] & {
@@ -465,11 +463,7 @@ export async function readMasterWork(
     ...{ landedWork, wedgedWork, releaseHolds, reviews },
   });
   const before = lastDigest === null || whole ? null : await workLinesAt(projectId, lastDigest);
-  const heldOff = admissibleNotHeld(admissible.items, standings);
-  const silent = new Set((await readPassedOver(projectId, heldOff)).map((a) => a.issueId));
-  const admissibleNow: Admissible[] = heldOff.map((a) =>
-    silent.has(a.issueId) ? { ...a, passedOver: true } : a,
-  );
+  const { heldOff, admissibleNow } = await lineOf(projectId, admissible.items, standings);
   const owedNow: Owed = actionableOwed({
     designs,
     designApprovals,
@@ -521,9 +515,5 @@ export async function readMasterWork(
     ...releaseActs.map((r) => ({ on: r.version, act: r.act })),
     ...standingDue.map((a) => ({ on: a.subject.key, act: a.act })),
   ];
-  const passed = {
-    heldByDecision: admissible.items.filter((a) => !heldOff.some((h) => h.issueId === a.issueId)),
-    listed: new Set(admissible.items.map((a) => a.issueId)),
-  };
-  return { work, waits, added, heldSeconds, passed };
+  return { work, waits, added, heldSeconds, passed: passedOf(admissible.items, heldOff) };
 }

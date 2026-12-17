@@ -1,5 +1,4 @@
 export { readAdmissibleForProjects, readAdmissibleIssues } from './admissible.js';
-export { readWithheldIssues } from './withheld.js';
 export { type BoxDevice, boxDeviceOf, projectBoxDevices, runDeviceOf } from './box-devices.js';
 export { modeReportOf, readStoredBoxHealth, type StoredBoxHealth } from './box-health.js';
 export { DEVICE_REST_CARDS } from './cards.js';
@@ -52,5 +51,6 @@ export {
 export { subagentOver } from './run-verdict.js';
 export { SESSION_SILENCE_TIMEOUT_MS, SESSION_SILENCE_TIMEOUT_S } from './session-silence.js';
 export { runDeviceStaleSweep } from './stale-detector.js';
+export { readWithheldIssues } from './withheld.js';
 export { deviceHolderUserId, workspaceHolderUserId } from './workspace-credential.js';
 export { setMaxJobPanes, setMaxSubagents } from './writes.js';
