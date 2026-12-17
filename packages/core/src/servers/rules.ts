@@ -1,7 +1,11 @@
 // Pure guards of a project's server catalogue (ISS-1847, REQ-126): which machine a command may
 // address. Each returns a refusal naming the rule, or null. No database, no throwing.
 
-import { SERVER_DEPLOY_VERSION_PATTERN, secretRuleOfValue } from '@forge/contracts/servers';
+import {
+  gluedPasswordIndexIn,
+  SERVER_DEPLOY_VERSION_PATTERN,
+  secretRuleOfValue,
+} from '@forge/contracts/servers';
 import type { Refusal } from '../lib/refusal.js';
 
 export type ServerOwner = { name: string; projectId: string; projectSlug: string };
@@ -220,7 +224,10 @@ export function secretKeyIn(value: unknown, pattern: RegExp, path = ''): string 
   }
   if (value === null || typeof value !== 'object') return null;
   for (const [key, inner] of Object.entries(value)) {
-    if (pattern.test(key)) return `${path}/${key}`;
+    // the Docker secrets convention: `*_FILE` / `*_PATH` holding a path names where a secret is, not the secret
+    const byPath =
+      /_(?:file|path)$/i.test(key) && typeof inner === 'string' && /^\.?\//.test(inner);
+    if (pattern.test(key) && !byPath) return `${path}/${key}`;
     const hit = secretKeyIn(inner, pattern, `${path}/${key}`);
     if (hit) return hit;
   }
@@ -229,20 +236,42 @@ export function secretKeyIn(value: unknown, pattern: RegExp, path = ''): string 
 
 /** The first string value, at any depth, that is itself a credential: its path and the rule it broke (BC-8). */
 export function secretValueIn(value: unknown, path = ''): { where: string; rule: string } | null {
+  const own = secretValueOwnIn(value, path);
+  if (own) return own;
+  const leaves: { where: string; text: string }[] = [];
+  collectStrings(value, path, leaves);
+  const at = gluedPasswordIndexIn(leaves.map((l) => l.text));
+  const leaf = leaves[at];
+  return leaf ? { where: leaf.where || '/', rule: 'glued password flag' } : null;
+}
+
+function collectStrings(
+  value: unknown,
+  path: string,
+  out: { where: string; text: string }[],
+): void {
+  if (typeof value === 'string') out.push({ where: path, text: value });
+  else if (Array.isArray(value))
+    for (const [i, item] of value.entries()) collectStrings(item, `${path}/${i}`, out);
+  else if (value !== null && typeof value === 'object')
+    for (const [k, inner] of Object.entries(value)) collectStrings(inner, `${path}/${k}`, out);
+}
+
+function secretValueOwnIn(value: unknown, path: string): { where: string; rule: string } | null {
   if (typeof value === 'string') {
     const rule = secretRuleOfValue(value);
     return rule ? { where: path || '/', rule } : null;
   }
   if (Array.isArray(value)) {
     for (const [i, item] of value.entries()) {
-      const hit = secretValueIn(item, `${path}/${i}`);
+      const hit = secretValueOwnIn(item, `${path}/${i}`);
       if (hit) return hit;
     }
     return null;
   }
   if (value === null || typeof value !== 'object') return null;
   for (const [key, inner] of Object.entries(value)) {
-    const hit = secretValueIn(inner, `${path}/${key}`);
+    const hit = secretValueOwnIn(inner, `${path}/${key}`);
     if (hit) return hit;
   }
   return null;

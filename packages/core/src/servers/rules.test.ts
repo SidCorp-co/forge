@@ -78,6 +78,9 @@ describe('a parameter value that is a credential is refused whatever its name (B
       BARE_UPPER: 'PASSWORD=hunter2',
       BARE_LOWER: 'password=hunter2',
       BARE_EXPORT: 'export PASSWORD=hunter2; run',
+      PASS_KEY: 'pass=hunter2',
+      PASS_LIBPQ: 'host=db user=app pass=Secret123 dbname=app',
+      MYSQL_DIGITS: 'mysql -uroot -p123456 db',
     };
     for (const [k, v] of Object.entries(bad)) {
       const hit = secretValueIn({ env: { [k]: v } }, '/params');
@@ -105,7 +108,66 @@ describe('a parameter value that is a credential is refused whatever its name (B
       BARE_FILE: 'PASSWORD_FILE=/run/secrets/pw run',
       BARE_PATH: 'password_path=/run/secrets/pw run',
       TAR: 'tar -pxf backup.tar',
+      MKDIR: 'mkdir -p /srv/app',
+      CP: 'cp -p a b',
+      SSH: 'ssh -p 2222 host',
+      PASS_REF: 'pass=$REF',
+      PASSENGER: 'PASSENGER_APP=x run',
     };
     expect(secretValueIn({ env: ok }, '/params')).toBeNull();
+  });
+
+  it('judges the whole order: a glued mysql password given as separate arguments is refused', async () => {
+    const { secretValueIn } = await import('./rules.js');
+    const bad: Record<string, unknown>[] = [
+      { command: ['mysql', '-uroot', '-pSecret123', 'db'] },
+      { command: ['mysqldump', '-uroot', '-pSecret123', 'db'] },
+      { command: ['mysql', '-uroot', '-p123456', 'db'] },
+      { command: ['mariadb', '-u', 'root', '-pS3cret'] },
+      { command: ['mysql', '-u', 'root'], env: { OPTS: '-uroot -pSecret123' } },
+    ];
+    for (const params of bad) {
+      expect(secretValueIn(params, '/params')?.rule, JSON.stringify(params)).toBe(
+        'glued password flag',
+      );
+    }
+    const ok: Record<string, unknown>[] = [
+      { command: ['mysql', '-uroot', '-p', 'db'] },
+      { command: ['mysql', '-u', 'root', '-p'] },
+      { command: ['mysql', '--password-file=/run/secrets/pw', 'db'] },
+      { command: ['mysql', '-uroot', '-P', '3306', 'db'] },
+      { command: ['psql', '-p', '5432', 'app'] },
+      { command: ['psql', '-p5432', 'app'] },
+      { command: ['tar', '-pxf', 'a.tar'] },
+      { command: ['mkdir', '-p', '/srv'] },
+      { command: ['cp', '-p', 'a', 'b'] },
+      { command: ['ssh', '-p', '2222', 'host'] },
+      { image: 'mysql:8', command: ['tar', '-pxf', 'a.tar'] },
+    ];
+    for (const params of ok) {
+      expect(secretValueIn(params, '/params'), JSON.stringify(params)).toBeNull();
+    }
+  });
+
+  it('allows a *_FILE or *_PATH variable holding a path, and still refuses a secret-named literal', async () => {
+    const { secretKeyIn } = await import('./rules.js');
+    const { SERVER_PARAM_SECRET_PATTERN: P } = await import('@forge/contracts/servers');
+    for (const env of [
+      { PASSWORD_FILE: '/run/secrets/pw' },
+      { DB_PASSWORD_FILE: './secrets/pw' },
+      { API_SECRET_FILE: '/run/secrets/s' },
+      { TOKEN_PATH: '/run/secrets/t' },
+    ]) {
+      expect(secretKeyIn({ env }, P, '/params'), JSON.stringify(env)).toBeNull();
+    }
+    for (const env of [
+      { PASSWORD_FILE: 'hunter2' },
+      { PASSWORD_FILE: '../x' },
+      { PASSWORD: '/run/secrets/pw' },
+      { DB_PASSWORD: 'hunter2' },
+      { SECRET_FILE: 4 },
+    ]) {
+      expect(secretKeyIn({ env }, P, '/params'), JSON.stringify(env)).not.toBeNull();
+    }
   });
 });
