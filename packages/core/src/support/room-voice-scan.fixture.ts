@@ -35,6 +35,17 @@ export interface Allowed {
 
 export const ALLOWED: readonly Allowed[] = [
   {
+    file: 'support/master-voice.ts',
+    reason:
+      'the refusals of the master voice, read by the admin who saves a binding or the master at its door (ISS-1885): they name the voice a room is given, and no sentence here reaches a room reader',
+  },
+  {
+    file: 'support/agent-projects.ts',
+    phrase: "giving 's master the voice",
+    reason:
+      'a refusal read by the admin who saves the binding or the master at its door (ISS-1885), no sentence a room reads: it names the master voice the room is given, not a hand acting for a person',
+  },
+  {
     file: 'support/health.ts',
     phrase: 'so it restarts',
     reason:
