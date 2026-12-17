@@ -8,8 +8,8 @@
 // What is carried is a PERSON's open question (`master-voice-person.ts`): not a bot's post or a machine notice,
 // not a message addressed to someone else, and with no later post by anyone in its thread, on any record of
 // the chat room; and the message was not dropped. Rows the first sweep marked that fail the same test are
-// taken back (`retractBacklogBlocks`). The look-back is capped at three days, the age past which
-// `roomMessagesOwed` stops listing a message anyway. Run twice, the second finds every message already carrying
+// taken back (`retractBacklogBlocks`). The look-back is 24 hours (BACKLOG_LOOKBACK_MS); past it
+// a block on an older backlog row is taken back too. Run twice, the second finds every message already carrying
 // its block and adds nothing.
 
 import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
@@ -22,8 +22,12 @@ import { personsOpenQuestions } from './master-voice-person.js';
 import { voicedBlockOf } from './master-voice-reach.js';
 import { type RoomRow, roomById } from './store.js';
 
-/** How far back an unanswered message is carried: the age `master-voice-owed.ts` stops listing at. */
-export const BACKLOG_LOOKBACK_MS = 3 * 24 * 60 * 60_000;
+/**
+ * How far back an unanswered message is carried. Held at 24 hours because a boot backlog handed masters a
+ * 2.5-day-old message and adminhub-api posted a late reply under the wrong name (ISS-1885, 19:41Z live harm):
+ * a message older than a day has been answered or dropped by a person already, and a late master post is worse than none.
+ */
+export const BACKLOG_LOOKBACK_MS = 24 * 60 * 60_000;
 
 /** Makes each unanswered member message of a voiced room owed to its masters; returns the message rows it carried. */
 export async function carryRoomBacklogToMasters(
@@ -159,6 +163,7 @@ export async function retractBacklogBlocks(now: Date = new Date()): Promise<numb
         externalId: supportActions.externalId,
         input: supportActions.input,
         createdAt: supportActions.createdAt,
+        backlog: sql<boolean>`COALESCE((${supportActions.output}->'voiced'->>'backlog')::boolean, false)`,
       })
       .from(supportActions)
       .where(
@@ -166,14 +171,22 @@ export async function retractBacklogBlocks(now: Date = new Date()): Promise<numb
           inArray(supportActions.roomId, roomIds),
           eq(supportActions.kind, 'message_in'),
           eq(supportActions.actorKind, 'member'),
-          gt(supportActions.createdAt, new Date(now.getTime() - BACKLOG_LOOKBACK_MS)),
           sql`${supportActions.output} ? 'voiced'`,
           sql`jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0`,
         ),
       );
     if (swept.length === 0) continue;
+    const backlogIds = new Set(swept.filter((m) => m.backlog).map((m) => m.id));
     const open = await personsOpenQuestions(rid, swept);
-    const failing = swept.filter((m) => !open.has(m.id)).map((m) => m.id);
+    // a backlog block on a row older than the window is taken back too, whatever the person test says
+    const cutoff = now.getTime() - BACKLOG_LOOKBACK_MS;
+    const failing = swept
+      .filter(
+        (m) =>
+          !open.has(m.id) ||
+          (m.createdAt.getTime() < cutoff && backlogIds.has(m.id)),
+      )
+      .map((m) => m.id);
     if (failing.length === 0) continue;
     const done = await db
       .update(supportActions)
