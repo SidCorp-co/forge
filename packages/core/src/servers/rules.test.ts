@@ -10,6 +10,7 @@ import {
   deployVersionRefusal,
   otherProjectRefusal,
   secretFault,
+  textSecretFault,
   undeclaredRefusal,
 } from './rules.js';
 import rawPlants from './secret-plants.fixture.json' with { type: 'json' };
@@ -428,5 +429,24 @@ describe('the credential screen holds every shape a judge planted (BC-8)', () =>
     ]) {
       expect(refusalOf({ note }), note).toBeNull();
     }
+  });
+});
+
+// Round 5 (jd569): the note of an approve or a reject was never screened, so a text refused in the
+// order's own note was kept as its decision note.
+describe('a free-text field beside an order is screened by the order\u2019s own function (BC-8)', () => {
+  it('refuses a credential in a decision note and a root reason, passes a plain one', () => {
+    for (const note of [
+      'mật khẩu db là Secret123', // i18n-allow: a Vietnamese password note is the plant
+      'PGPASSWORD=Secret123 ran it',
+      'mk: Secret123',
+    ]) {
+      expect(textSecretFault(note, '/note')?.code, note).toBe('SERVER_COMMAND_PARAM_SECRET');
+      expect(textSecretFault(note, '/note')?.path).toBe('/note');
+    }
+    for (const note of ['checked the diff', 'not now', 'password rotation is due, restart after']) {
+      expect(textSecretFault(note, '/note'), note).toBeNull();
+    }
+    expect(textSecretFault(undefined, '/note')).toBeNull();
   });
 });

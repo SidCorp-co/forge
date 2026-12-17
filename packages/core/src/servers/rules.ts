@@ -278,6 +278,17 @@ export function secretFault(
   return valued ? secretValueRefusal(valued.where, valued.rule) : null;
 }
 
+/**
+ * The refusal for a credential in a free-text field a person or agent writes beside an order (the
+ * note of an approve or a reject, the reason of a root session): the same function as the order's
+ * own params, so a text refused in one place is refused in all of them (BC-8). Null when clean.
+ */
+export function textSecretFault(text: string | undefined, where: string): Refusal | null {
+  if (text === undefined) return null;
+  const hit = secretValueIn(text, where);
+  return hit ? secretValueRefusal(hit.where, hit.rule) : null;
+}
+
 export function secretValueRefusal(where: string, rule: string): Refusal {
   return {
     code: 'SERVER_COMMAND_PARAM_SECRET',

@@ -35,6 +35,7 @@ import {
   secretFault,
   selfApprovalRefusal,
   signatureMismatchRefusal,
+  textSecretFault,
   UNCLAIMED_COMMAND_RESULT,
   unclaimedCutoff,
   unsupportedActionRefusal,
@@ -287,6 +288,8 @@ async function decide(
   note: string | undefined,
   now: Date,
 ): Promise<ServerOutcome<{ command: ServerCommandView }>> {
+  const leak = textSecretFault(note, '/note');
+  if (leak) return { ok: false, refusals: [leak] };
   const row = await rowOf(projectId, id);
   if (!row) return { ok: false, refusals: [commandUnknownRefusal(id)] };
   if (row.state !== 'waiting_approval') {

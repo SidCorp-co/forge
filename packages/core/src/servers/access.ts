@@ -48,7 +48,7 @@ import { renewStanding, revokeAccess } from './access-standing.js';
 import { approverFault } from './approvers.js';
 import type { CommandActor } from './commands.js';
 import { serverNamed } from './read.js';
-import { claimCutoff, LEASE_ACCESS_RESULT } from './rules.js';
+import { claimCutoff, LEASE_ACCESS_RESULT, textSecretFault } from './rules.js';
 import { resolveServer, type ServerOutcome } from './service.js';
 import { signatureMatches, signCommand } from './signature.js';
 
@@ -224,6 +224,8 @@ async function decide(
   note: string | undefined,
   now: Date,
 ): Promise<Outcome> {
+  const leak = textSecretFault(note, '/note');
+  if (leak) return { ok: false, refusals: [leak] };
   const row = await rowOf(projectId, id);
   if (!row) return { ok: false, refusals: [accessUnknownRefusal(id)] };
   if (row.state !== 'waiting_approval' || row.revokedAt) {

@@ -179,6 +179,15 @@ describe('a prod write waits for the holder of servers.approve (BC-6)', () => {
     const res = await order(member, name('prod-host'), 'restart');
     const id = (res.body.command as { id: string }).id;
     const base = `/api/projects/${projectId}/servers/commands/${id}`;
+    // a credential in the decision note is refused as in the order's own note, and the order stays waiting
+    for (const verb of ['approve', 'reject']) {
+      const leaky = await api(owner, 'POST', `${base}/${verb}`, {
+        note: 'mật khẩu db là Secret123', // i18n-allow: a Vietnamese password note is the plant
+      });
+      expect(leaky.status).toBeGreaterThanOrEqual(400);
+      expect(JSON.stringify(leaky.body)).toContain('SERVER_COMMAND_PARAM_SECRET');
+      expect(JSON.stringify(leaky.body)).toContain('/note');
+    }
     const no = await api(owner, 'POST', `${base}/reject`, { note: 'not now' });
     expect(no.body.command).toMatchObject({ state: 'rejected' });
     expect((await api(owner, 'POST', `${base}/claim`, {})).status).toBe(409);

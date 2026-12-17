@@ -10,6 +10,7 @@ import {
   type ServerKind,
 } from '@forge/contracts/servers';
 import type { Refusal } from '../lib/refusal.js';
+import { textSecretFault } from './rules.js';
 
 const DATABASE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_-]*$/;
 /** One OpenSSH public key line: its type, the base64 key, and an optional comment (dropped). */
@@ -122,6 +123,8 @@ function rootScope(
       ),
     };
   }
+  const leak = textSecretFault(reason, '/scope/reason');
+  if (leak) return { refusal: leak };
   return { scope: { reason } };
 }
 
