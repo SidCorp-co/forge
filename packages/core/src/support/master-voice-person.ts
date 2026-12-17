@@ -6,11 +6,11 @@
 // flagged account, a message already answered and a human-to-human exchange are no master's wait.
 
 import { and, eq, gt, inArray, ne, or, sql } from 'drizzle-orm';
-import { resolveSpeaker } from '../assistant/identity/speaker-link.js';
+import { resolveSpeaker } from '../assistant/index.js';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { supportChannelSwitches } from '../db/schema-support-switches.js';
-import { isProjectMember } from '../issues/read-service.js';
+import { isProjectMember } from '../issues/index.js';
 import { answersOfConfig, supportConfigOf } from './grants.js';
 import { type RoomRow, roomsOnRid } from './store.js';
 import { roomAuth } from './thread.js';

@@ -249,7 +249,12 @@ export {
   computeProjectProgress,
   type ProjectProgress,
 } from './progress.js';
-export { findIssueById, issueScopeOf, readIssueAttachments } from './read-service.js';
+export {
+  findIssueById,
+  isProjectMember,
+  issueScopeOf,
+  readIssueAttachments,
+} from './read-service.js';
 export { afterReleaseOf } from './record-events/after-release.js';
 export { type CollapseResult, collapseNarration } from './record-events/collapse.js';
 export { type ReasonedDecision, reasonedDecisionsOn } from './record-events/decision-read.js';
