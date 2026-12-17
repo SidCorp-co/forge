@@ -248,3 +248,13 @@ describe("a master accounts for the whole thread and answers in the person's ter
     }
   });
 });
+
+// ISS-1885 BC-4 (owner 2026-12-17): a master reaches production data through resources already granted to
+// its project and never asks to have a read path declared, so the old teaching must be gone.
+describe('the master guide teaches production reads through what is already granted (ISS-1885)', () => {
+  it('says the granted resources are the way, and no longer teaches declaring productionRead', () => {
+    expect(MASTER).toContain('**Reach production data through what your project already holds.**');
+    expect(MASTER).not.toContain("Read production's declared read path before you park");
+    expect(MASTER).not.toContain("ask the project's owner to declare or grant one");
+  });
+});
