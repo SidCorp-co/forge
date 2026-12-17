@@ -22,6 +22,7 @@ import {
 import type { RocketChatBindingConfig } from '../integrations/rocketchat/index.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { logger } from '../lib/logger.js';
+import { drainRoomCases } from './case-drain.js';
 import { masterVoiceOf } from './master-voice.js';
 import {
   agentRoomsOfBinding,
@@ -225,6 +226,8 @@ export async function ensureSupportRoom(binding: SupportBinding): Promise<RoomRo
   if (await masterVoiceOf(room)) {
     if (!room.sessionId) return room;
     await letGoOfEndedSession(room, room.sessionId);
+    // and the cases its agent still held open, which no agent is left to carry (BC-14)
+    await drainRoomCases(room);
     return { ...room, sessionId: null };
   }
   if (room.sessionId) return room;

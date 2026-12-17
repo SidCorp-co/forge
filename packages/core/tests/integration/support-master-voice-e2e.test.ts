@@ -6,7 +6,7 @@ vi.hoisted(() => {
 });
 
 import { api } from '../helpers/api.js';
-import { rows } from '../helpers/factories.js';
+import { createTestFeedback, rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 
@@ -141,10 +141,47 @@ describe('what the master reads before it answers', () => {
     );
     expect(put.status, JSON.stringify(put.body)).toBe(200);
     const read = await get('context');
-    const records = (read.body as { records: { rid: string; members: { username: string }[] }[] })
-      .records;
     expect(read.status).toBe(200);
-    expect(records.flatMap((r) => r.members.map((m) => m.username))).toContain(chat.alice.username);
+    const here = (
+      read.body as {
+        records: {
+          rid: string;
+          members: { username: string; roles: string[]; askFor: string | null }[];
+        }[];
+      }
+    ).records.find((r) => r.rid === chat.rid);
+    const alice = here?.members.find((m) => m.username === chat.alice.username);
+    expect(alice?.roles).toEqual(['product']);
+    expect(alice?.askFor).toBe('Customer Request');
+  });
+
+  it('lists the feedback a thread names though it never filed it, with its files', async () => {
+    const ownerId = String(w.ownerId);
+    await createTestFeedback(w.projectId, ownerId, 6201);
+    await rows(sql`
+      INSERT INTO feedback_attachments (project_id, feedback_id, name, mime, size, storage_path, flagged, uploaded_by)
+      SELECT project_id, id, 'mockup-37.png', 'image/png', 12, 'feedback/x/mockup-37.png', false, reported_by
+        FROM feedback WHERE project_id = ${w.projectId}::uuid AND fb_seq = 6201`);
+    const root = await chat.say(chat.alice, 'Gửi lại mockup cho FB-6201 giúp em.');
+    await expect.poll(async () => (await recorded(root)).length, { timeout: 15_000 }).toBe(1);
+    const read = await get(`context?rid=${chat.rid}&thread=${root}`);
+    const linked = (read.body as { linked: { key: string; files: { name: string }[] }[] }).linked;
+    expect(linked.find((l) => l.key === 'FB-6201')?.files.map((f) => f.name)).toEqual([
+      'mockup-37.png',
+    ]);
+  });
+
+  it('shows the own thread of a shared room even when newer threads crowd it out', async () => {
+    // the group read keeps a project's own thread before it cuts the newest (judge, 85fd3b2aa1)
+    const { recentThreadsNamed } = await import('../../src/support/room-reads.js');
+    const [room] = await rows<{ id: string }>(
+      sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid}`,
+    );
+    const all = await recentThreadsNamed(String(room?.id), 100);
+    const oldest = all[all.length - 1];
+    expect(all.length).toBeGreaterThan(2);
+    const only = await recentThreadsNamed(String(room?.id), 1, [String(oldest?.thread)]);
+    expect(only.map((t) => t.thread)).toEqual([oldest?.thread]);
   });
 
   it('refuses a room the project does not reach, by name', async () => {
@@ -165,5 +202,55 @@ describe('a master opens a thread in a room its project binds (FB-1130)', () => 
     expect(thread).toBe((opened.body as { messageId: string }).messageId);
     const again = await post({ rid: chat.rid, thread, text: 'Em chờ chị trả lời để triển khai.' });
     expect(again.status, JSON.stringify(again.body)).toBe(201);
+  });
+});
+
+describe('a converted room reads as its binding says', () => {
+  it("is healthy with no session, and its readers are the binding's", async () => {
+    await rows(sql`
+      UPDATE integration_bindings SET config = jsonb_set(config, '{support,readers}', '"team"')
+       WHERE connection_id = ${w.rcConnectionId}::uuid AND config ? 'masterVoice'`);
+    const root = await chat.say(chat.alice, 'Một câu hỏi nội bộ.');
+    await expect.poll(async () => (await recorded(root)).length, { timeout: 15_000 }).toBe(1);
+    const read = await get(`context?rid=${chat.rid}&thread=${root}`);
+    expect((read.body as { readers: string }).readers).toBe('team');
+    const list = await get('rooms');
+    const room = (
+      list.body as {
+        rooms?: { rid: string; health: { healthy: boolean; causes: { code: string }[] } }[];
+      }
+    ).rooms?.find((r) => r.rid === chat.rid);
+    expect(room).toBeDefined();
+    expect(room?.health.causes.map((c) => c.code)).not.toContain('SESSION_NOT_LISTENING');
+  });
+
+  it('drains the cases its agent held open when an existing room converts', async () => {
+    const [room] = await rows<{ id: string; principal_user_id: string }>(
+      sql`SELECT id, principal_user_id FROM support_rooms WHERE rid = ${chat.rid}`,
+    );
+    const [c] = await rows<{ id: string }>(sql`
+      INSERT INTO cases (project_id, title, state, opened_by_role, waiting_on_role, waiting_on_project_id)
+      VALUES (${w.projectId}::uuid, 'asked from the room', 'waiting', 'room_agent', 'master', ${w.projectId}::uuid)
+      RETURNING id`);
+    await rows(sql`
+      INSERT INTO support_actions (room_id, project_id, kind, tool, thread, output, actor_kind)
+      VALUES (${room?.id}::uuid, ${w.projectId}::uuid, 'operation', 'case_say', 't1',
+              ${JSON.stringify({ case: c?.id })}::jsonb, 'session')`);
+    const { drainRoomCases } = await import('../../src/support/case-drain.js');
+    const drained = await drainRoomCases({
+      id: String(room?.id),
+      principalUserId: String(room?.principal_user_id),
+    });
+    expect(drained).toEqual([c?.id]);
+    const [after] = await rows<{ state: string; waiting_on_role: string | null }>(
+      sql`SELECT state, waiting_on_role FROM cases WHERE id = ${c?.id}::uuid`,
+    );
+    expect(after).toEqual({ state: 'resolved', waiting_on_role: null });
+    expect(
+      await drainRoomCases({
+        id: String(room?.id),
+        principalUserId: String(room?.principal_user_id),
+      }),
+    ).toEqual([]);
   });
 });

@@ -24,6 +24,7 @@ import type { AuthVars } from '../middleware/auth.js';
 import { invalid, zValidator } from '../middleware/zod-validator.js';
 import { actorFor, projectResource, requireCan, requiresOnParam } from '../permissions/index.js';
 import { sessionChannelView } from './channel-read.js';
+import { readersOf } from './grants.js';
 import {
   asLine,
   type ContextLine,
@@ -128,6 +129,11 @@ export interface MasterContext {
   matches?: GroupMatch[];
 }
 
+/** Who reads a group: the team where the room is team-only or its binding says `readers: team`, else the users. */
+async function readersOfPostable(at: Postable): Promise<'users' | 'team'> {
+  return at.team || (await readersOf(at.room)) === 'team' ? 'team' : 'users';
+}
+
 /** The thread of a followed shared operations room this project may see: its own, alone (ISS-1242). */
 async function seenThreads(
   at: Postable,
@@ -146,9 +152,7 @@ async function groupOf(
 ): Promise<ContextGroup | null> {
   const only = await seenThreads(at, projectId, followed);
   if (only?.length === 0) return null;
-  const recent = (await recentThreadsNamed(at.room.id, GROUP_THREADS * 2))
-    .filter((t) => !only || only.includes(t.thread))
-    .slice(0, GROUP_THREADS);
+  const recent = await recentThreadsNamed(at.room.id, GROUP_THREADS, only ?? undefined);
   const threads: GroupThread[] = [];
   for (const t of recent) {
     const posts = await threadPosts(at.room, t.thread, GROUP_LINES);
@@ -163,7 +167,7 @@ async function groupOf(
   return {
     rid: at.room.rid,
     kind: at.room.kind,
-    readers: at.team ? 'team' : 'users',
+    readers: await readersOfPostable(at),
     followed,
     threads,
   };
@@ -253,7 +257,7 @@ async function matchesIn(
       out.push({
         rid: at.room.rid,
         thread: r.thread,
-        readers: at.team ? 'team' : 'users',
+        readers: await readersOfPostable(at),
         ...asLine(
           {
             by: r.kind === 'message_in' ? 'member' : r.kind === 'routed' ? 'master' : 'agent',
@@ -300,7 +304,7 @@ export async function readContextAsMaster(
   const base: MasterContext = {
     rid: at?.room.rid ?? null,
     thread: input.thread ?? null,
-    readers: at ? (at.team ? 'team' : 'users') : null,
+    readers: at ? await readersOfPostable(at) : null,
     root: null,
     quoted: [],
     linked: [],

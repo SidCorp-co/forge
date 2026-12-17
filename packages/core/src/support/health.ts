@@ -21,6 +21,7 @@ import {
 } from '../integrations/rocketchat/index.js';
 import { grantsOf, supportConfigOf } from './grants.js';
 import { LOGIN_EXPIRED_DETAIL, lastTurnFailedLogin } from './login-failed.js';
+import { masterVoiceOf } from './master-voice.js';
 import { agentProjectSlugs } from './ops-scope.js';
 import { titleWords } from './room-read-words.js';
 import { bindingNamesRoom } from './rooms.js';
@@ -164,6 +165,9 @@ export async function roomHealth(
         : "this core holds the bot's connection and its socket is reconnecting; messages sent now are not heard until it is live",
     );
   }
+
+  // a room its project's master voices runs no session by design (ISS-1885): none is a fault there
+  if (await masterVoiceOf(room)) return { health: done(causes), name };
 
   const session = room.sessionId ? await sessionRowById(room.sessionId) : null;
   if (!session) {

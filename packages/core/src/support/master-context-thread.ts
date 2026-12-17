@@ -7,6 +7,7 @@ import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { feedback, feedbackAttachments, feedbackRouteIssues } from '../db/schema-feedback.js';
 import { issueAttachments, issues } from '../db/schema-issues.js';
+import { projects } from '../db/schema-projects.js';
 import { supportActions, supportFeedbackLinks } from '../db/schema-support.js';
 import { fetchMessage } from '../integrations/rocketchat/index.js';
 import { issueKeysAndTitles } from '../issues/index.js';
@@ -218,13 +219,63 @@ const fileOf = (projectId: string, fb: number, a: typeof feedbackAttachments.$in
   url: `/api/projects/${projectId}/feedback/${feedbackKey(fb)}/attachments/${a.id}`,
 });
 
-/** The feedback filed from the thread and the issues it became, each with the files already attached. */
+const NAMED_MAX = 10;
+
+/**
+ * The feedback and issues of this project the thread's own lines name (`FB-62`, `ISS-118`), newest
+ * mention first: a subject the people brought to the thread without a filing recorded from it.
+ */
+async function namedIn(
+  projectId: string,
+  rooms: readonly RoomRow[],
+  thread: string,
+): Promise<{ fb: number[]; iss: number[] }> {
+  const [project] = await db
+    .select({ prefix: projects.issuePrefix })
+    .from(projects)
+    .where(eq(projects.id, projectId))
+    .limit(1);
+  const lines = await db
+    .select({ text: sql<string>`${supportActions.input}->>'text'` })
+    .from(supportActions)
+    .where(
+      and(
+        inArray(
+          supportActions.roomId,
+          rooms.map((r) => r.id),
+        ),
+        eq(supportActions.kind, 'message_in'),
+        sql`(${supportActions.thread} = ${thread} OR ${supportActions.externalId} = ${thread})`,
+      ),
+    )
+    .orderBy(desc(supportActions.createdAt))
+    .limit(200);
+  const issueKey = new RegExp(`\\b${project?.prefix ?? 'ISS'}-(\\d{1,6})\\b`, 'g');
+  const seqs = (re: RegExp) => [
+    ...new Set(lines.flatMap((l) => [...(l.text ?? '').matchAll(re)].map((m) => Number(m[1])))),
+  ];
+  return {
+    fb: seqs(/\bFB-(\d{1,6})\b/g).slice(0, NAMED_MAX),
+    iss: seqs(issueKey).slice(0, NAMED_MAX),
+  };
+}
+
+/**
+ * The feedback filed from the thread, the feedback and issues its lines name, and the issues they
+ * became, each with the files already attached.
+ */
 export async function linkedTo(
   projectId: string,
   rooms: readonly RoomRow[],
   thread: string,
 ): Promise<LinkedItem[]> {
-  const links = await db
+  const links: {
+    id: string;
+    seq: number;
+    title: string;
+    issueId: string | null;
+    phase: string | null;
+  }[] = await db
     .select({
       id: feedback.id,
       seq: feedback.fbSeq,
@@ -244,28 +295,48 @@ export async function linkedTo(
       ),
     )
     .orderBy(asc(supportFeedbackLinks.createdAt));
-  if (links.length === 0) return [];
-  const files = await db
-    .select()
-    .from(feedbackAttachments)
-    .where(
-      inArray(
-        feedbackAttachments.feedbackId,
-        links.map((l) => l.id),
-      ),
-    )
-    .orderBy(asc(feedbackAttachments.createdAt));
-  const routed = await db
-    .select({ feedbackId: feedbackRouteIssues.feedbackId, issueId: feedbackRouteIssues.issueId })
-    .from(feedbackRouteIssues)
-    .where(
-      inArray(
-        feedbackRouteIssues.feedbackId,
-        links.map((l) => l.id),
-      ),
-    );
+  const mentions = await namedIn(projectId, rooms, thread);
+  const filed = new Set(links.map((l) => l.seq));
+  const mentioned = mentions.fb.filter((n) => !filed.has(n));
+  if (mentioned.length > 0) {
+    const rows = await db
+      .select({
+        id: feedback.id,
+        seq: feedback.fbSeq,
+        title: feedback.title,
+        issueId: feedback.issueId,
+      })
+      .from(feedback)
+      .where(and(eq(feedback.projectId, projectId), inArray(feedback.fbSeq, mentioned)));
+    links.push(...rows.map((r) => ({ ...r, phase: null })));
+  }
+  const namedIssues = mentions.iss.length
+    ? await db
+        .select({ id: issues.id })
+        .from(issues)
+        .where(and(eq(issues.projectId, projectId), inArray(issues.issSeq, mentions.iss)))
+    : [];
+  if (links.length === 0 && namedIssues.length === 0) return [];
+  const fbIds = links.map((l) => l.id);
+  const files = fbIds.length
+    ? await db
+        .select()
+        .from(feedbackAttachments)
+        .where(inArray(feedbackAttachments.feedbackId, fbIds))
+        .orderBy(asc(feedbackAttachments.createdAt))
+    : [];
+  const routed = fbIds.length
+    ? await db
+        .select({
+          feedbackId: feedbackRouteIssues.feedbackId,
+          issueId: feedbackRouteIssues.issueId,
+        })
+        .from(feedbackRouteIssues)
+        .where(inArray(feedbackRouteIssues.feedbackId, fbIds))
+    : [];
   const issueIds = [
     ...new Set([
+      ...namedIssues.map((r) => r.id),
       ...routed.map((r) => r.issueId),
       ...links.flatMap((l) => (l.issueId ? [l.issueId] : [])),
     ]),

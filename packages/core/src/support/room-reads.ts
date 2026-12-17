@@ -8,10 +8,12 @@ import { db } from '../db/client.js';
  * A room's most recent threads, newest first and at most `limit`, each with who opened it (the first
  * member to write in it, by the label the room shows), when it last moved, and the feedback filed
  * from it, FB-n (ISS-969): the read a master takes a users' thread from before it posts there.
+ * `only` keeps just those threads, chosen before the newest are cut.
  */
 export async function recentThreadsNamed(
   roomId: string,
   limit: number,
+  only?: readonly string[],
 ): Promise<{ thread: string; asker: string | null; lastAt: Date; feedback: string[] }[]> {
   const rows = (await db.execute(sql`
     SELECT a.thread,
@@ -22,7 +24,14 @@ export async function recentThreadsNamed(
                        FROM support_feedback_links l JOIN feedback f ON f.id = l.feedback_id
                       WHERE l.room_id = ${roomId} AND l.thread = a.thread), '{}') AS feedback
       FROM support_actions a
-     WHERE a.room_id = ${roomId}
+     WHERE a.room_id = ${roomId}${
+       only
+         ? sql` AND a.thread IN (${sql.join(
+             only.map((t) => sql`${t}`),
+             sql`, `,
+           )})`
+         : sql``
+     }
      GROUP BY a.thread
      ORDER BY max(a.created_at) DESC
      LIMIT ${limit}
