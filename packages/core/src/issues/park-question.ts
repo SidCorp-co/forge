@@ -168,7 +168,7 @@ async function askedOfMember(
   if (!row) {
     throw refuseAskedOf(
       'QUESTION_ASKED_OF_NOT_MEMBER',
-      `\`askedOf\` names account ${userId}, which is no member of this project, so nobody there could be asked and the park would wait on someone who never sees it. Send the user id of a project member (GET /api/projects/${input.issue.projectId}/members), or leave \`askedOf\` out to ask every member who may write; nothing was written`,
+      `\`askedOf\` ${userId} is no member of this project; nothing was written`,
       '/askedOf',
     );
   }
