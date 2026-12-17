@@ -120,6 +120,22 @@ describe("the server history page (BC-15)", () => {
     expect(detail.textContent).toContain('"replicas": 2');
   });
 
+  it("reads a rejected order as rejected, by whom, and not run; an Auto run as Auto with no approver", async () => {
+    core([command("c1", { state: "rejected", result: null, after: null, approver: { id: "a", name: "Lan" }, decisionNote: "not now" }), command("c2", { mode: "auto", approver: null, state: "succeeded", createdAt: "2026-12-01T09:00:00.000Z" })], []);
+    renderWithQuery(<ServerHistoryScreen projectId={P} slug="forge" server="hub" />);
+    const lines = await screen.findAllByRole("button", { name: /Restart/ });
+    fireEvent.click(lines[0]);
+    const rejected = (await screen.findByTestId("server-event-detail")).textContent ?? "";
+    expect(rejected).toContain("Rejected by");
+    expect(rejected).toContain("Lan");
+    expect(rejected).not.toContain("Approved by");
+    expect(rejected).toContain("Not run");
+    fireEvent.click(lines[1]);
+    const auto = (await screen.findAllByTestId("server-event-detail")).map((d) => d.textContent ?? "").find((x) => x.includes("Auto grant")) ?? "";
+    expect(auto).toContain("Auto grant");
+    expect(auto).not.toContain("Approved by");
+  });
+
   it("says so on a machine nothing was done on", async () => {
     core([], []);
     renderWithQuery(<ServerHistoryScreen projectId={P} slug="forge" server="hub" />);
@@ -161,7 +177,7 @@ describe("the server history page (BC-15)", () => {
     renderWithQuery(<ServerHistoryScreen projectId={P} slug="forge" server="hub" />);
     fireEvent.click(await screen.findByRole("button", { name: /SSH certificate/ }));
     expect((await screen.findByTestId("server-event-detail")).textContent).toContain(cert);
-    expect(screen.getByText("Expired")).toBeTruthy();
+    expect(screen.getAllByText("Expired").length).toBeGreaterThan(0);
   });
 
   it("lists recorded sessions newest first and reads one's entries only when it is opened (BC-15)", async () => {

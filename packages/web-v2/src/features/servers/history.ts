@@ -17,7 +17,10 @@ export interface HistoryRow {
   state: string;
   tone: LegendTone;
   result: string | null;
+  /** Who decided it: approved it or rejected it, as `state` says; null for a read, a certificate or an Auto run. */
   approver: string | null;
+  /** How a command came to run; null for a credential. */
+  mode: ServerCommandView["mode"] | null;
   note: string | null;
   /** What changed, key by key; empty when nothing was recorded. */
   before: Record<string, unknown> | null;
@@ -60,6 +63,7 @@ function commandRow(c: ServerCommandView): HistoryRow {
     tone: COMMAND_TONES[c.state],
     result: c.result,
     approver: c.approver?.name ?? null,
+    mode: c.mode,
     note: c.decisionNote,
     before: c.before,
     after: c.after,
@@ -81,6 +85,7 @@ function grantRow(g: ServerAccessGrantView): HistoryRow {
     tone: GRANT_TONES[g.state],
     result: g.result,
     approver: g.approver?.name ?? null,
+    mode: null,
     note: g.decisionNote,
     before: null,
     after: null,
