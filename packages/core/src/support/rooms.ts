@@ -22,9 +22,9 @@ import {
 import type { RocketChatBindingConfig } from '../integrations/rocketchat/index.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { logger } from '../lib/logger.js';
-import { carryRoomBacklogToMasters } from './master-voice-backlog.js';
 import { repointRoomCases } from './case-repoint.js';
 import { masterVoiceOf } from './master-voice.js';
+import { carryRoomBacklogToMasters } from './master-voice-backlog.js';
 import {
   agentRoomsOfBinding,
   insertRoom,
