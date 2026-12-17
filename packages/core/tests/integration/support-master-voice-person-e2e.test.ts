@@ -362,3 +362,51 @@ describe('a room that answers only mentions, a team member and an acknowledgemen
     }
   });
 });
+
+describe('ISS-1885 s8: the old session decisions and the 24-hour window', () => {
+  const sessionRow = (thread: string, kind: string, at: Date, text = 'decided') =>
+    db.execute(
+      sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, created_at)
+          VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${thread}, ${kind}, 'session', ${JSON.stringify({ reason: text })}::jsonb, ${sqlTimestamp(at)})`,
+    );
+
+  it('a message the old session decided on (silent, diagnose, filed as feedback) is handled; one it did not decide on stays owed', async () => {
+    await db.execute(sql`DELETE FROM support_actions WHERE room_id = ${roomId}::uuid`);
+    await seed({ thread: 'dSilent', text: 'D silent image', at: ago(120 * MIN) });
+    await sessionRow('dSilent', 'silent', ago(119 * MIN));
+    await seed({ thread: 'dDiag', text: 'D diagnosed', at: ago(120 * MIN) });
+    await sessionRow('dDiag', 'diagnose', ago(119 * MIN));
+    await seed({ thread: 'dFb', text: 'D merged into feedback', at: ago(120 * MIN) });
+    await sessionRow('dFb', 'feedback_recorded', ago(119 * MIN));
+    await seed({ thread: 'dEarlier', text: 'D decided BEFORE it', at: ago(100 * MIN) });
+    await sessionRow('dEarlier', 'silent', ago(150 * MIN));
+    await seed({ thread: 'dOpen', text: 'D open, nothing decided', at: ago(120 * MIN) });
+    await carryRoomBacklogToMasters({ id: roomId, bindingId, projectId: w.projectId });
+    expect(await owedTexts()).toEqual(['D decided BEFORE it', 'D open, nothing decided']);
+  });
+
+  it('carries nothing older than 24 hours (2.5 days old is dropped) and takes an older backlog block back', async () => {
+    await db.execute(sql`DELETE FROM support_actions WHERE room_id = ${roomId}::uuid`);
+    const day = 24 * 60 * MIN;
+    await seed({ thread: 'wFresh', text: 'W fresh', at: ago(5 * 60 * MIN) });
+    await seed({ thread: 'wOld', text: 'W two and a half days old', at: ago(2.5 * day) });
+    await carryRoomBacklogToMasters({ id: roomId, bindingId, projectId: w.projectId });
+    expect(await owedTexts()).toEqual(['W fresh']);
+    // an earlier sweep's block (the old 3-day window) on a 2.5-day-old row is taken back; a live block of that age is not touched
+    const stale = await seed({
+      thread: 'wStale',
+      text: 'W stale block',
+      at: ago(2.5 * day),
+      output: { voiced: { projects: [w.projectId], basis: 'only', backlog: true } },
+    });
+    const live = await seed({
+      thread: 'wLive',
+      text: 'W live block',
+      at: ago(2.5 * day),
+      output: { voiced: { projects: [w.projectId], basis: 'only' } },
+    });
+    await retractBacklogBlocks();
+    expect(await voicedOf(stale)).toBeNull();
+    expect(await voicedOf(live)).toBeTruthy();
+  });
+});

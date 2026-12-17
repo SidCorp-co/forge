@@ -2,7 +2,8 @@
 // BC-14). The backlog carries a message to a master only if all of these hold, read from the record:
 // it was written by a person (not an account the server marks a bot, not the group's outside bot, not
 // an account that has posted a flagged bot message), it does not address someone else, and no later post
-// by anyone stands in its thread on any record of the chat room. A bot's post, a machine notice from a
+// by anyone stands in its thread on any record of the chat room, and the old session decided nothing on
+// it (a `silent`, `diagnose` or `feedback_recorded` row it wrote on the thread after the message). A bot's post, a machine notice from a
 // flagged account, a message already answered and a human-to-human exchange are no master's wait.
 
 import { and, eq, gt, inArray, ne, or, sql } from 'drizzle-orm';
@@ -14,7 +15,7 @@ import { isProjectMember } from '../issues/index.js';
 import { answersOfConfig, supportConfigOf } from './grants.js';
 import { type RoomRow, roomsOnRid } from './store.js';
 import { roomAuth } from './thread.js';
-import { MASTER_POST } from './thread-answer.js';
+import { MASTER_POST, settlesThread } from './thread-answer.js';
 
 export interface HeardRow {
   id: string;
@@ -230,6 +231,13 @@ export async function personsOpenQuestions(rid: string, rows: HeardRow[]): Promi
           ),
           eq(supportActions.kind, 'reply'),
           and(eq(supportActions.kind, 'routed'), eq(supportActions.tool, MASTER_POST)),
+          // what the old room session decided on the thread (a reply, `silent`, a routed-elsewhere note)
+          // and the rows it wrote when it took the message in hand: the message is settled, not owed
+          settlesThread,
+          and(
+            eq(supportActions.actorKind, 'session'),
+            inArray(supportActions.kind, ['diagnose', 'feedback_recorded']),
+          ),
         ),
         ne(supportActions.actorKind, 'core'),
       ),

@@ -1,0 +1,1 @@
+**A message the old room session already decided on is no master wait.** A `silent`, `diagnose` or feedback-filed row the session wrote on the thread after the message now counts as handled in the backlog, so a settled message is not answered late.
