@@ -9,6 +9,18 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1058] - 2026-12-17
+
+Parked questions name one answerer; compose services take env and versioned deploys
+
+### Added
+
+- **A docker service now takes env and versioned deploys.** The infra agent sets env through its own override file and deploys a `vX.Y.Z` tag; epod reads as covered (ISS-1847).
+
+### Fixed
+
+- **A parked question can name the one member it is asked of, and a dated decision stops the stale clock.** Needs you and reminders then ask only that person; an issue held until a future date is not flagged stale.
+
 ## [0.4.0-dev.1057] - 2026-12-16
 
 A code-less draft release can be declared live at the standing door
