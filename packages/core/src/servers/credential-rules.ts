@@ -467,14 +467,13 @@ export function keyCredentialRule(key: string): string | null {
   if (rule) return rule;
   // "creds admin/X": a credential-naming word, then the pair, inside one key
   const words = key.trim().split(/\s+/);
-  for (let i = 1; i < words.length; i++) {
-    if (
+  const paired = words.some(
+    (w, i) =>
+      i > 0 &&
       isCredentialPairName(words[i - 1] as string) &&
-      USER_PASSWORD_PAIR.test(words.slice(i).join(' '))
-    )
-      return 'user and password pair';
-  }
-  return null;
+      USER_PASSWORD_PAIR.test(words.slice(i).join(' ')),
+  );
+  return paired ? 'user and password pair' : null;
 }
 
 const KEY_NAME_SHAPE = /^[A-Za-z_][\w.-]{0,63}$/;
