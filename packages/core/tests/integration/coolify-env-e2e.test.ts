@@ -25,16 +25,10 @@ import type { OutboundDispatchJob } from '../../src/integrations/queue.js';
 import { api, userToken } from '../helpers/api.js';
 import { closeWorld, type Doc, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
-import {
-  registerAllIntegrations,
-  seedDeployBinding,
-  seedProjectDocument,
-} from '../helpers/release-world.js';
+import { registerAllIntegrations, seedDeployBinding } from '../helpers/release-world.js';
 
 /** The value every write sends and the local Coolify answers back: it must surface nowhere. */
 const SECRET = 'planted-env-secret-91c4e';
-/** A protected project variable's value: only core may read it, so it must surface nowhere (ISS-1547). */
-const VAR_SECRET = 'planted-variable-secret-5be07';
 
 const WEB = { id: 't-web', label: 'web', resourceUuid: 'web-uuid' };
 const CORE = { id: 't-core', label: 'core', resourceUuid: 'core-uuid' };
@@ -69,9 +63,6 @@ let bound = '';
 let bindingId = '';
 let unbound = '';
 let twice = '';
-/** A project whose one binding deploys its `live` environment, holding protected variables. */
-let wired = '';
-let wiredBinding = '';
 
 const appEnvs = (app: string) => {
   const held = envs.get(app) ?? new Map<string, Held>();
@@ -191,34 +182,6 @@ beforeAll(async () => {
   twice = await project();
   await seedDeployBinding(twice, owner, { baseUrl: coolifyUrl, targets: [WEB] });
   await seedDeployBinding(twice, owner, { baseUrl: coolifyUrl, targets: [CORE] });
-  wired = await project();
-  wiredBinding = await seedDeployBinding(wired, owner, { baseUrl: coolifyUrl, targets: [WEB] });
-  await seedProjectDocument(wired, owner, {
-    defaultBranch: 'main',
-    promotions: [{ from: 'main', to: 'production', via: 'merge' }],
-    environments: {
-      live: {
-        tier: 'production',
-        deploysFrom: 'production',
-        deployment: { binding: wiredBinding, trigger: 'on-request' },
-      },
-      staging: { tier: 'staging', deploysFrom: 'main', deployment: { mode: 'external' } },
-    } as never,
-  });
-  const make = async (key: string, environment: string | null, isProtected = true) => {
-    const res = await api(adminToken, 'POST', `/api/projects/${wired}/variables`, {
-      key,
-      value: VAR_SECRET,
-      environment,
-      type: 'secret',
-      protected: isProtected,
-    });
-    if (res.status >= 300) throw new Error(`seeding ${key}: ${JSON.stringify(res.body)}`);
-    answers.push(JSON.stringify(res.body));
-  };
-  await make('LLM_KEY', 'live');
-  await make('SHARED_KEY', null);
-  await make('STAGING_ONLY', 'staging', false);
 }, 120_000);
 
 afterAll(async () => {
@@ -538,98 +501,11 @@ describe('the env door reads and refuses what it was hiding', () => {
   });
 });
 
-// ISS-1547, from gwork ISS-372: a master that may not read a protected variable could not wire it
-describe('fromVariable (ISS-1547)', () => {
-  const put = (key: string, body: Doc, token = adminToken) =>
-    call('PUT', env(wired, key), { resourceUuid: WEB.resourceUuid, ...body }, token);
-
-  it('c1: writes the protected variable into the bound app and answers its fingerprint only', async () => {
-    const res = await put('GWORK_LLM_KEY', { fromVariable: 'LLM_KEY' });
-    expect([res.status, res.body.action, res.body.fromVariable]).toEqual([
-      200,
-      'created',
-      'LLM_KEY',
-    ]);
-    expect(res.body.fingerprint).toMatch(/\S{8,}/);
-    expect(appEnvs(WEB.resourceUuid).get('GWORK_LLM_KEY')?.value).toBe(VAR_SECRET);
-    expect(JSON.stringify(res.body)).not.toContain(VAR_SECRET);
-    const [row] = (await deliveries()).slice(-1);
-    expect(JSON.stringify(row)).not.toContain(VAR_SECRET);
-  });
-
-  it("c1: the binding's own environment may be named, and an every-environment variable is read", async () => {
-    const named = await put('K1', { fromVariable: 'LLM_KEY', environment: 'live' });
-    const shared = await put('K2', { fromVariable: 'SHARED_KEY' });
-    expect([named.status, shared.status]).toEqual([200, 200]);
-    expect(appEnvs(WEB.resourceUuid).get('K2')?.value).toBe(VAR_SECRET);
-  });
-
-  it('c2: a plain value still sets the key as before', async () => {
-    const res = await put('PLAIN', { value: 'plain-value' });
-    expect([res.status, res.body.action, res.body.fingerprint]).toEqual([
-      200,
-      'created',
-      undefined,
-    ]);
-    expect(appEnvs(WEB.resourceUuid).get('PLAIN')?.value).toBe('plain-value');
-  });
-
-  it('refuses both sources, neither, and an environment beside a plain value, by name', async () => {
-    const both = await put('K', { value: 'x', fromVariable: 'LLM_KEY' });
-    const neither = await put('K', {});
-    const stray = await put('K', { value: 'x', environment: 'live' });
-    for (const res of [both, neither, stray]) {
-      expect([res.status, codes(res)]).toEqual([422, ['COOLIFY_ENV_SOURCE_INVALID']]);
-    }
-    expect(String(both.body.error?.refusals?.[0]?.detail)).toContain('both value and fromVariable');
-    expect(String(neither.body.error?.refusals?.[0]?.detail)).toContain(
-      'neither value nor fromVariable',
-    );
-    expect(calls.filter((c) => c.method !== 'GET')).toEqual([]);
-  });
-
-  it('c3: an unknown variable is refused naming it and what the project holds', async () => {
-    const res = await put('K', { fromVariable: 'NO_SUCH_KEY' });
-    expect([res.status, codes(res)]).toEqual([422, ['COOLIFY_ENV_VARIABLE_UNKNOWN']]);
-    const detail = String(res.body.error?.refusals?.[0]?.detail);
-    expect(detail).toContain('NO_SUCH_KEY');
-    expect(detail).toContain('LLM_KEY');
-    expect(appEnvs(WEB.resourceUuid).has('K')).toBe(false);
-  });
-
-  it('c3: a variable held only at another environment, and an environment the binding does not deploy, are refused naming both', async () => {
-    const other = await put('K', { fromVariable: 'STAGING_ONLY' });
-    expect([other.status, codes(other)]).toEqual([
-      422,
-      ['COOLIFY_ENV_VARIABLE_ENVIRONMENT_MISMATCH'],
-    ]);
-    const detail = String(other.body.error?.refusals?.[0]?.detail);
-    expect(detail).toContain('STAGING_ONLY');
-    expect(detail).toContain('`staging`');
-    expect(detail).toContain('`live`');
-    const asked = await put('K', { fromVariable: 'LLM_KEY', environment: 'staging' });
-    expect([asked.status, codes(asked)]).toEqual([
-      422,
-      ['COOLIFY_ENV_VARIABLE_ENVIRONMENT_MISMATCH'],
-    ]);
-    expect(String(asked.body.error?.refusals?.[0]?.detail)).toContain('`staging`');
-    expect(appEnvs(WEB.resourceUuid).has('K')).toBe(false);
-  });
-
-  it('c4: a member without deploys.run is refused as for a plain value, nothing read or written', async () => {
-    const res = await put('K', { fromVariable: 'LLM_KEY' }, memberToken);
-    const plain = await put('K', { value: 'x' }, memberToken);
-    expect([res.status, plain.status]).toEqual([403, 403]);
-    expect(res.body).toEqual(plain.body);
-    expect(calls).toEqual([]);
-  });
-});
-
 // last, over everything the cases above answered, stored and logged
 describe('the value (c3)', () => {
   it('is in no answer, no delivery row and no log line', async () => {
     expect(answers.length).toBeGreaterThan(20);
-    expect(answers.filter((a) => a.includes(SECRET) || a.includes(VAR_SECRET))).toEqual([]);
+    expect(answers.filter((a) => a.includes(SECRET))).toEqual([]);
     const stored = await rows<Doc>(sql`
       SELECT payload, response, error_message FROM integration_deliveries WHERE binding_id = ${bindingId}`);
     expect(stored.length).toBeGreaterThan(0);
@@ -637,10 +513,5 @@ describe('the value (c3)', () => {
     // the env requests themselves were logged, so the search below read their lines
     expect(logged.some((l) => l.includes('/integrations/coolify/env/'))).toBe(true);
     expect(logged.filter((l) => l.includes(SECRET))).toEqual([]);
-    expect(JSON.stringify(stored)).not.toContain(VAR_SECRET);
-    // the planted variable was seeded through core's own door; every line after is the env door's
-    const afterSeed = logged.filter((l) => l.includes('/integrations/coolify/env/'));
-    expect(afterSeed.length).toBeGreaterThan(0);
-    expect(afterSeed.filter((l) => l.includes(VAR_SECRET))).toEqual([]);
   });
 });

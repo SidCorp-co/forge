@@ -940,9 +940,9 @@
     "by": "ISS-1831"
   },
   "PUT /api/projects/:projectId/integrations/coolify/env/:key": {
-    "hash": "a3cbdfa3e14b8f52",
-    "on": "2026-11-17",
-    "by": "ISS-1251"
+    "hash": "a79e2858e75f0825",
+    "on": "2026-12-18",
+    "by": "ISS-1547"
   },
   "PUT /api/questions/:id/plain": {
     "hash": "7cafe48d03f457a9",

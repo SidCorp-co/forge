@@ -89,7 +89,7 @@ const named = (envs: readonly (string | null)[]) =>
  * read here, server-side, at the binding's environment. Exactly one is given; the variable's value
  * is never in the request, the answer or an audit row, which carry its fingerprint.
  */
-async function valueOf(
+async function sourceOf(
   input: EnvSetInput,
   row: CoolifyIntegrationRow,
 ): Promise<{ value: string; fingerprint: string | null }> {
@@ -147,7 +147,7 @@ async function valueOf(
 /** Create the variable, or update it where the application already holds that key. */
 export async function setCoolifyEnv(input: EnvSetInput) {
   const { row, target, client } = await scoped(input);
-  const source = await valueOf(input, row);
+  const source = await sourceOf(input, row);
   const held = await heldKey(client, target, input.key);
   const env = { key: input.key, value: source.value };
   await audited(
