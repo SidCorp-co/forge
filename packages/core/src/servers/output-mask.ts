@@ -86,7 +86,10 @@ export function outputCredentialIn(raw: unknown, path = ''): OutputHit | null {
       const keyRule = outputRuleOf(k);
       if (keyRule) return { where: `${at}/<key #${n}>`, rule: keyRule };
       if (keyHoldsSecret(k, inner)) {
-        return { where: `${at}/${/^[A-Za-z_][A-Za-z0-9_]{0,31}$/.test(k) ? k : `<key #${n}>`}`, rule: 'credential' };
+        return {
+          where: `${at}/${/^[A-Za-z_][A-Za-z0-9_]{0,31}$/.test(k) ? k : `<key #${n}>`}`,
+          rule: 'credential',
+        };
       }
       const hit = walk(
         inner,

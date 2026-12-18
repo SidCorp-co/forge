@@ -432,29 +432,41 @@ describe('host output is read for structure only, never refused as an order is (
   // ISS-1889 / ISS-1847 BC-8: host output holds no plain-text machine secret, though it has no structure
   const plain = [
     ['a password line', 'password: hunter2', 'hunter2'],
-    ['an Authorization header', 'Authorization: Bearer fakeTokenValue0123456789', 'fakeTokenValue0123456789'],
+    [
+      'an Authorization header',
+      'Authorization: Bearer fakeTokenValue0123456789',
+      'fakeTokenValue0123456789',
+    ],
     ['a PGPASSWORD assignment', 'PGPASSWORD=hunter2 psql -h db -U app', 'hunter2'],
     ['a URL with userinfo', 'connecting to postgres://app:hunter2@db:5432/x', 'hunter2'],
   ] as const;
 
-  it.each(plain)('session output masks %s, and a report holding it is refused', (_n, line, value) => {
-    const masked = maskedByOrderRules(`ok\n${line}\ndone`);
-    expect(masked).not.toContain(value);
-    expect(masked).toContain('ok');
-    expect(masked).toContain('done');
-    expect(reportTextFault(line, '/result')?.code).toBe('SERVER_COMMAND_PARAM_SECRET');
-    expect(JSON.stringify(reportObjectFault({ note: line }, 'after'))).not.toContain(value);
-    expect(reportObjectFault({ note: line }, 'after')?.code).toBe('SERVER_COMMAND_PARAM_SECRET');
-    expect(JSON.stringify(maskedObject({ before: { log: line } }))).not.toContain(value);
-  });
+  it.each(plain)(
+    'session output masks %s, and a report holding it is refused',
+    (_n, line, value) => {
+      const masked = maskedByOrderRules(`ok\n${line}\ndone`);
+      expect(masked).not.toContain(value);
+      expect(masked).toContain('ok');
+      expect(masked).toContain('done');
+      expect(reportTextFault(line, '/result')?.code).toBe('SERVER_COMMAND_PARAM_SECRET');
+      expect(JSON.stringify(reportObjectFault({ note: line }, 'after'))).not.toContain(value);
+      expect(reportObjectFault({ note: line }, 'after')?.code).toBe('SERVER_COMMAND_PARAM_SECRET');
+      expect(JSON.stringify(maskedObject({ before: { log: line } }))).not.toContain(value);
+    },
+  );
 
   it('masks a value stored under a secret-named key and refuses it in a report', () => {
-    expect(JSON.stringify(maskedObject({ after: { password: 'hunter2', replicas: 2 } }))).not.toContain('hunter2');
-    expect(reportObjectFault({ password: 'hunter2' }, 'after')?.code).toBe('SERVER_COMMAND_PARAM_SECRET');
+    expect(
+      JSON.stringify(maskedObject({ after: { password: 'hunter2', replicas: 2 } })),
+    ).not.toContain('hunter2');
+    expect(reportObjectFault({ password: 'hunter2' }, 'after')?.code).toBe(
+      'SERVER_COMMAND_PARAM_SECRET',
+    );
   });
 
   it('leaves a public key, a certificate and plain prose readable', () => {
-    const publicKey = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOZk0yZBOmdzzmPDVsqYDDabcdefghijklmnopqrstu me@host';
+    const publicKey =
+      'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOZk0yZBOmdzzmPDVsqYDDabcdefghijklmnopqrstu me@host';
     const cert =
       'ssh-ed25519-cert-v01@openssh.com AAAAIHNzaC1lZDI1NTE5LWNlcnQtdjAxQG9wZW5zc2guY29tAAAAIBabcdefghijklmnopqrstuvwxyz0123456789ABCD';
     for (const text of [publicKey, cert, 'password: required', 'nginx reloaded, 3 workers']) {
