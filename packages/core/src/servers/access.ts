@@ -334,7 +334,10 @@ export async function reportAccess(
   // the machine already issued (or failed to): what it reports is kept in typed shapes only, never refused
   const at = (field: string) => ({ kind: row.kind, action: 'grant', field });
   const result = withheldText(report.result, at('result'));
-  const minted = report.ok && report.handle && (cert ? report.certificate : report.handoffPath);
+  // an app_token hands nothing over on the host: the grantee calls core, which relays to the agent (ISS-1960)
+  const relayed = row.kind === 'app_token';
+  const minted =
+    report.ok && report.handle && (cert ? report.certificate : relayed || report.handoffPath);
   const [done] = await db
     .update(serverAccessGrants)
     .set({
@@ -364,7 +367,9 @@ export async function reportAccess(
     minted
       ? cert
         ? `issued ssh certificate ${done.handle} for login ${String((done.scope as { principal?: unknown }).principal)} until ${done.expiresAt.toISOString()}; the machine refuses it after that`
-        : `issued credential ${done.handle} (${done.kind}) until ${done.expiresAt.toISOString()}; read on the host at ${done.handoffPath}`
+        : relayed
+          ? `issued broker grant ${done.handle} (${done.kind}) until ${done.expiresAt.toISOString()}; called through core, nothing is handed over on the host`
+          : `issued credential ${done.handle} (${done.kind}) until ${done.expiresAt.toISOString()}; read on the host at ${done.handoffPath}`
       : `not issued: ${result}`,
     now,
   );

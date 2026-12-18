@@ -76,9 +76,7 @@ export const SERVERS_REST_CARDS = {
     example: { grantId: '00000000-0000-4000-8000-000000000000' },
     redFlag:
       'Reading a handoff file or asking a person with root on the host to deploy for you; the grant is the capability and core relays it.',
-    scenarios: [
-      'a master asked a host administrator to deploy an app it held an app_token grant for',
-    ],
+    scenarios: [],
     family: 'setup',
     audience: ['master'],
   },
