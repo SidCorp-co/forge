@@ -1,7 +1,7 @@
 // @direct-test-of packages/infra-agent/src/docker.mjs
 // @direct-test-of packages/infra-agent/src/params.mjs
 
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -25,11 +25,11 @@ afterEach(() => {
 
 const OVERRIDE = () => join(dir, 'epod-api.override.json');
 
-function ctxOf(action, params, { fail = null, server = {}, retained = 'sha256:bbbbbbbbbbbbbbbbbbbbbbbb' } = {}) {
+function ctxOf(action, params, { fail = null, server = {}, retained = 'sha256:bbbbbbbbbbbbbbbbbbbbbbbb', labels = LABELS } = {}) {
   const log = [];
   const run = async (file, args) => {
     log.push([file, ...args]);
-    if (args[0] === 'inspect' && args.includes('--format')) return { code: 0, stdout: JSON.stringify(LABELS), stderr: '' };
+    if (args[0] === 'inspect' && args.includes('--format')) return { code: 0, stdout: JSON.stringify(labels), stderr: '' };
     if (args[0] === 'inspect') return { code: 0, stdout: inspectJson, stderr: '' };
     if (args[0] === 'image') return { code: 0, stdout: `${retained}\n`, stderr: '' };
     if (fail && args.includes(fail)) return { code: 1, stdout: '', stderr: `${fail} broke` };
@@ -143,5 +143,74 @@ describe('docker deploy at a version, and rollback to the image it kept', () => 
   it('a rollback with nothing retained is refused by name', async () => {
     const { ctx } = ctxOf('rollback', {}, { retained: '' });
     await expect(dockerActions.rollback(ctx)).rejects.toThrow(/AGENT_NO_RETAINED_IMAGE/);
+  });
+});
+
+describe('compose actions pass the project’s own env file (the label com.docker.compose.project.environment_file)', () => {
+  const ENV_LABEL = 'com.docker.compose.project.environment_file';
+  const withEnv = (value) => ({ labels: { ...LABELS, [ENV_LABEL]: value } });
+  const HEAD = ['docker', 'compose', '-p', 'epod', '--project-directory', '/srv/epod'];
+  const touch = (name, body = 'AI_BASE_URL=http://secret.invalid\n') => {
+    const f = join(dir, name);
+    writeFileSync(f, body);
+    return f;
+  };
+
+  it('one path goes before the -f flags, on pull, up, and set_env', async () => {
+    const env = touch('prod.env');
+    const a = ctxOf('deploy', {}, withEnv(env));
+    await dockerActions.deploy(a.ctx);
+    expect(a.log).toContainEqual([...HEAD, '--env-file', env, '-f', '/srv/epod/compose.yml', 'pull', 'api']);
+    expect(a.log).toContainEqual([...HEAD, '--env-file', env, '-f', '/srv/epod/compose.yml', 'up', '-d', '--no-deps', 'api']);
+    const b = ctxOf('set_env', { env: { A: '1' } }, withEnv(env));
+    await dockerActions.set_env(b.ctx);
+    expect(composeArgs(b.log, 'up')).toEqual([...HEAD, '--env-file', env, '-f', '/srv/epod/compose.yml', '-f', OVERRIDE(), 'up', '-d', '--no-deps', 'api']);
+  });
+
+  it('a rollback carries it too', async () => {
+    const env = touch('prod.env');
+    await dockerActions.deploy(ctxOf('deploy', { version: 'v2.0.0' }, withEnv(env)).ctx);
+    const { ctx, log } = ctxOf('rollback', {}, withEnv(env));
+    await dockerActions.rollback(ctx);
+    const up = composeArgs(log, 'up');
+    expect(up.slice(0, 8)).toEqual([...HEAD, '--env-file', env]);
+  });
+
+  it('two paths each get their own --env-file, in label order', async () => {
+    const a = touch('a.env');
+    const b = touch('b.env');
+    const { ctx, log } = ctxOf('deploy', {}, withEnv(`${a},${b}`));
+    await dockerActions.deploy(ctx);
+    expect(log).toContainEqual([...HEAD, '--env-file', a, '--env-file', b, '-f', '/srv/epod/compose.yml', 'pull', 'api']);
+  });
+
+  it('no label keeps today’s argv: compose reads the project directory’s .env itself', async () => {
+    const { ctx, log } = ctxOf('deploy', {});
+    await dockerActions.deploy(ctx);
+    expect(log).toContainEqual([...HEAD, '-f', '/srv/epod/compose.yml', 'pull', 'api']);
+    expect(JSON.stringify(log)).not.toContain('--env-file');
+  });
+
+  it('a listed path that is absent is left out while another exists', async () => {
+    const here = touch('here.env');
+    const gone = join(dir, 'gone.env');
+    const { ctx, log } = ctxOf('deploy', {}, withEnv(`${gone},${here}`));
+    await dockerActions.deploy(ctx);
+    expect(log).toContainEqual([...HEAD, '--env-file', here, '-f', '/srv/epod/compose.yml', 'pull', 'api']);
+  });
+
+  it('when none of the listed paths exist it is refused by name, naming the path, and runs no compose', async () => {
+    const gone = join(dir, 'gone.env');
+    const { ctx, log } = ctxOf('deploy', {}, withEnv(gone));
+    await expect(dockerActions.deploy(ctx)).rejects.toThrow(new RegExp(`AGENT_COMPOSE_ENV_FILE_MISSING.*${gone}`));
+    expect(log.filter((a) => a[1] === 'compose')).toEqual([]);
+  });
+
+  it('a path with a space is one argument, and the file contents never appear in the result', async () => {
+    const env = touch('my prod.env', 'AI_KEY=hunter2hunter2\n');
+    const { ctx, log } = ctxOf('deploy', {}, withEnv(env));
+    const out = await dockerActions.deploy(ctx);
+    expect(log).toContainEqual([...HEAD, '--env-file', env, '-f', '/srv/epod/compose.yml', 'pull', 'api']);
+    expect(JSON.stringify(out)).not.toContain('hunter2');
   });
 });

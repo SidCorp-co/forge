@@ -1,0 +1,1 @@
+**Infra agent compose set_env, deploy and rollback now pass the project's own `--env-file`**, read from its container label, so a project started with one no longer fails on a missing variable. A listed file missing on the host is refused.
