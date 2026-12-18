@@ -153,3 +153,38 @@ describe('secret-named keys', () => {
     (k) => expect(secretNamedKey(k)).toBe(false),
   );
 });
+
+// ISS-1960: a grant's uuid, a credential handle and a short prose approver note are typed shapes, so a
+// revoked grant's history row reads whole (its link to the grant, its note) and not withheld.
+describe('a grant link, a handle and an approver note read whole in the server history (ISS-1960)', () => {
+  const grantId = '0ac7d571-43b0-448a-b2fe-be2130fd7f35';
+  const at = { kind: 'coolify', action: 'revoke_access', field: 'params' };
+
+  it('keeps the grant uuid and the handle of a revoke row, and its other typed fields', () => {
+    const params = { grantId, kind: 'app_token', scope: { apps: ['sidpeak-staging-backend'] } };
+    expect(maskedObject(params, at)).toEqual(params);
+    expect(
+      withheldText('revoked app_token credential forge_at_2577120c6889ce7b; 0 open sessions cut', {
+        ...at,
+        field: 'result',
+      }),
+    ).toContain('forge_at_2577120c6889ce7b');
+    expect(withheldText('forge_ro_0a1b2c3d', { ...at, field: 'result' })).toBe('forge_ro_0a1b2c3d');
+  });
+
+  it('keeps a short prose note of an approver, slashes and quoted names included', () => {
+    const note =
+      'approved on sight under the owner’s delegation: sidpeak staging deploy/logs only, proof of c11/c26 for ISS-1960/BC-28 (BC-28), `no per-call approval`';
+    const note_ctx = { kind: 'app_token', action: 'grant', field: 'note' };
+    expect(maskedByOrderRules(note, note_ctx)).toBe(note);
+  });
+
+  it('still withholds a note that carries a value, and a uuid-shaped key as a secret-named field', () => {
+    const note_ctx = { kind: 'app_token', action: 'grant', field: 'note' };
+    for (const value of ['password=hunter2hunter2', `the key is ${V}`, `token/${V}`])
+      expect(maskedByOrderRules(value, note_ctx), value).toMatch(/withheld|Filtered|filtered/);
+    expect(JSON.stringify(maskedObject({ grantId, apiToken: grantId }, at))).toContain('secret-named field');
+    // the relaxed rule is the note's own: the same prose in a result field stays withheld
+    expect(withheldText('approved on sight: ISS-1960/BC-28 only', { ...at, field: 'result' })).toContain('withheld');
+  });
+});

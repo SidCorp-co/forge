@@ -64,7 +64,7 @@ export type ServerAction =
 
 /**
  * The history rows a scoped access grant leaves (BC-27, BC-28): one when a credential is issued,
- * one when it is revoked, one when a shell session under it ends (BC-15), and one when a machine's approver set changes (BC-6). They are not orderable commands: the command door refuses them.
+ * one when it is revoked, one when a shell session under it ends (BC-15), and one when a machine's approver set changes (BC-6), and one per call a grantee makes through core's broker relay (`broker_deploy`, `broker_logs`, ISS-1960). They are not orderable commands: the command door refuses them.
  */
 export const SERVER_ACCESS_ACTIONS = [
 	"grant_access",
@@ -72,6 +72,8 @@ export const SERVER_ACCESS_ACTIONS = [
 	"session",
 	"set_approvers",
 	"set_standing",
+	"broker_deploy",
+	"broker_logs",
 ] as const;
 export type ServerAccessAction = (typeof SERVER_ACCESS_ACTIONS)[number];
 
@@ -209,6 +211,14 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_SERVICE_REQUIRED",
 	"SERVER_SERVICE_NAME_TAKEN",
 	"SERVER_SERVICE_PROJECT_UNKNOWN",
+	"AGENT_BROKER_GRANT_UNKNOWN",
+	"AGENT_BROKER_GRANT_NOT_APP_TOKEN",
+	"AGENT_BROKER_GRANT_NOT_YOURS",
+	"AGENT_BROKER_GRANT_NOT_ACTIVE",
+	"AGENT_BROKER_GRANT_REVOKED",
+	"AGENT_BROKER_GRANT_EXPIRED",
+	"AGENT_BROKER_APP_DENIED",
+	"AGENT_BROKER_OPERATION_DENIED",
 ] as const;
 export type ServerRefusalCode = (typeof SERVER_REFUSAL_CODES)[number];
 
@@ -257,6 +267,14 @@ export const SERVER_REFUSAL_STATUSES = {
 	SERVER_SERVICE_OF_OTHER_PROJECT: 403,
 	SERVER_SERVICE_NAME_TAKEN: 409,
 	SERVER_SERVICE_PROJECT_UNKNOWN: 404,
+	AGENT_BROKER_GRANT_UNKNOWN: 404,
+	AGENT_BROKER_GRANT_NOT_APP_TOKEN: 409,
+	AGENT_BROKER_GRANT_NOT_YOURS: 403,
+	AGENT_BROKER_GRANT_NOT_ACTIVE: 409,
+	AGENT_BROKER_GRANT_REVOKED: 409,
+	AGENT_BROKER_GRANT_EXPIRED: 409,
+	AGENT_BROKER_APP_DENIED: 403,
+	AGENT_BROKER_OPERATION_DENIED: 403,
 } as const satisfies RefusalStatuses<ServerRefusalCode>;
 
 const nameField = z
@@ -711,6 +729,42 @@ export const serverAccessListQuerySchema = z.strictObject({
 	mine: z.enum(["true", "false"]).optional(),
 });
 export const SERVER_ACCESS_LIST_SHAPE = `?state=${SERVER_ACCESS_STATES.join("|")}&drop=pending&mine=true`;
+
+// ---- The broker relay: a grantee's deploy or logs call, queued by core for the infra agent (ISS-1960) ----
+
+/** The lines a `logs` call may ask for. */
+export const SERVER_BROKER_TAIL = { min: 1, max: 500, default: 100 } as const;
+
+export const serverBrokerDeploySchema = z.strictObject({
+	/** The active `app_token` grant the call is made under; the caller must be its grantee. */
+	grantId: z.uuid(),
+});
+export type ServerBrokerDeploy = z.infer<typeof serverBrokerDeploySchema>;
+export const SERVER_BROKER_DEPLOY_SHAPE =
+	"{ grantId: the uuid of your active app_token grant that names this app and the deploy operation }";
+
+export const serverBrokerLogsQuerySchema = z.strictObject({
+	grantId: z.uuid(),
+	tail: z.coerce
+		.number()
+		.int()
+		.min(SERVER_BROKER_TAIL.min)
+		.max(SERVER_BROKER_TAIL.max)
+		.optional(),
+});
+export type ServerBrokerLogsQuery = z.infer<typeof serverBrokerLogsQuerySchema>;
+export const SERVER_BROKER_LOGS_SHAPE = `?grantId=<your active app_token grant that names this app and the logs operation>&tail=${SERVER_BROKER_TAIL.min}..${SERVER_BROKER_TAIL.max} (default ${SERVER_BROKER_TAIL.default})`;
+
+/** What a relayed call answers: finished (succeeded or failed) with the agent's reply, or still waiting for the agent. */
+export type ServerBrokerCallView = {
+	commandId: string;
+	app: string;
+	operation: ServerAppOperation;
+	state: ServerCommandState;
+	/** What the agent reported (the deploy answer, or the log tail); null while the call waits. */
+	result: string | null;
+	finishedAt: string | null;
+};
 
 // ---- Shell sessions: what was typed and what came back, scrubbed before it is stored (BC-15) ----
 

@@ -260,9 +260,16 @@ both before the token is read. Adding `"shell": {}` (or `{ "dockerHost": "unix:/
 gives the machine `exec`: `docker exec` into the containers named `<application uuid>[-<digits>]`, found
 by the agent, never named by the caller (`index` picks among them). Without `shell` there is no `exec`.
 
-**Broker logs come from the host's containers, not Coolify.** An `app_token` grant's `logs` call (`src/broker.mjs`)
+**An `app_token` grant is a broker record, relayed by core.** The agent mints no credential and opens no port: it
+keeps a record (`src/broker.mjs`) of the grant's handle, apps, operations and end under `brokerDir`, and the grantee (a
+master on any host) calls core, which checks the grant and queues a `broker_deploy` or `broker_logs` command on the queue
+the agent already polls. The agent re-checks the call against its own record (`AGENT_BROKER_APP_DENIED`,
+`AGENT_BROKER_OPERATION_DENIED`, `AGENT_BROKER_GRANT_REVOKED`, `AGENT_BROKER_GRANT_EXPIRED`), runs it and reports; a
+revoke drops the record at once. The old top-level `"broker": { listen, url }` key is refused when the agent starts.
+
+**Broker logs come from the host's containers, not Coolify.** A `logs` call
 would need `read:sensitive` on the Coolify token if it used Coolify's logs API, and that scope reads every team app's
-environment, so the token stays deploy-only. The broker instead asks the machine's `shell.dockerHost`, the read-only proxy,
+environment, so the token stays deploy-only. The agent instead asks the machine's `shell.dockerHost`, the read-only proxy,
 for `GET /containers/<name>/logs?stdout=1&stderr=1&tail=<1..500>` of the declared app's containers (found the way `exec`
 finds them); it does not use the docker CLI, which would resolve the name to an id the proxy refuses. The endpoint is
 `unix:///<path>` or `tcp://<host>:<port>`; anything else is refused `AGENT_TARGET_UNREADABLE`. An app whose containers cannot be found, or a machine with no `shell`, is refused

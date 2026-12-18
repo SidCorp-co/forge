@@ -60,6 +60,9 @@ const LOWER_NAME = /^[a-z][a-z0-9._-]{0,62}$/;
 const KIND_NAME = /^[a-z0-9][a-z0-9._-]{0,62}(?:\/[a-z0-9][a-z0-9._-]{0,62}){1,4}$/;
 const USER_AT_HOST = /^[a-z][a-z0-9._-]{0,31}@[a-z0-9][a-z0-9.-]{0,62}$/;
 const FLAG = /^(?:-[A-Za-z]|--[a-z][a-z0-9-]{1,30})$/;
+// a grant's id and a credential's opaque handle name a record, never hold a value (ISS-1960)
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const HANDLE = /^forge_(?:at|ro)_[0-9a-f]{8,16}$/;
 
 /** A name as a key: plain characters, short words, hardly any digits, so a value used as a key is not echoed. */
 function plainKey(key: string): boolean {
@@ -76,7 +79,7 @@ export function isTypedToken(raw: string, depth = 0): boolean {
   if (w === '') return true;
   if (PUNCT.test(w)) return true;
   if (isProseWord(w) || K8S_STATES.has(w)) return true;
-  if (HEX.test(w) || STAMP.test(w) || QUANTITY.test(w)) return true;
+  if (HEX.test(w) || STAMP.test(w) || QUANTITY.test(w) || UUID.test(w) || HANDLE.test(w)) return true;
   if (LOWER_NAME.test(w) || KIND_NAME.test(w) || FLAG.test(w) || USER_AT_HOST.test(w)) return true;
   if (isServerSecretReference(w) || envValueType(w) !== null || isPath(w)) return true;
   const eq = w.indexOf('=');
@@ -96,8 +99,20 @@ const PUBLIC_KEY_LINE =
 const PEM_PUBLIC_EDGE = /^-----(?:BEGIN|END) (?:CERTIFICATE|PUBLIC KEY)-----$/;
 const PEM_BODY = /^[A-Za-z0-9+/]{1,100}={0,3}$/;
 
-const lineIsTyped = (line: string): boolean =>
-  line.length <= LINE_MAX && line.split(/\s+/).every((t) => isTypedToken(t));
+/**
+ * An approver's note is prose a person wrote, at most NOTE_MAX characters, already refused at the
+ * door when it held a secret: its words may also join typed words with a slash or a plus (deploy/logs,
+ * c11/c26) and wear backticks. A value (an assignment, a URL, a mixed-case token with digits) is no
+ * such word. Only the `note` field reads so; the same prose in any other field stays typed-only.
+ */
+function isNoteToken(raw: string): boolean {
+  const w = raw.replace(/^[`("'“‘]+/, '').replace(/[`.,;:!?)"'”’]+$/, '');
+  return w.split(/[/+&|]/).every((part) => part === '' || isProseWord(part) || isTypedToken(part));
+}
+
+const lineIsTyped = (line: string, ctx?: ReportContext): boolean =>
+  line.length <= (ctx?.field === 'note' ? NOTE_MAX : LINE_MAX) &&
+  line.split(/\s+/).every((t) => isTypedToken(t) || (ctx?.field === 'note' && isNoteToken(t)));
 
 /** A host's text, line by line: a typed line stays, any other becomes one placeholder (adjacent ones share it). */
 export function withheldText(raw: string, ctx: ReportContext): string {
@@ -137,7 +152,7 @@ export function withheldText(raw: string, ctx: ReportContext): string {
       continue;
     }
     if (line.length > LINE_MAX) withhold('too long');
-    else if (lineIsTyped(line)) keep(line);
+    else if (lineIsTyped(line, ctx)) keep(line);
     else withhold('unknown shape');
   }
   return out.join('\n');

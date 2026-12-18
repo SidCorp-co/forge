@@ -19,7 +19,9 @@ import { users } from '../db/schema-auth.js';
 import { serverAutoGrants, serverCommands, servers } from '../db/schema-servers.js';
 import { env } from '../lib/env.js';
 import type { Refusal } from '../lib/refusal.js';
+import { rowOf as accessRowOf } from './access-rows.js';
 import { approverFault } from './approvers.js';
+import { brokerGrantRefusal } from './broker-relay.js';
 import { machineStanding } from './machine-standing.js';
 import { maskedByOrderRules, maskedObject } from './masking.js';
 import { orderParamsFault } from './order-shapes.js';
@@ -380,6 +382,28 @@ export async function claimCommand(
         })
         .where(and(eq(serverCommands.id, id), eq(serverCommands.state, 'approved')));
       return { ok: false, refusals: [grantEndedRefusal(id)] };
+    }
+  }
+  if (row.action === 'broker_deploy' || row.action === 'broker_logs') {
+    // a relayed call runs only while its grant stands: a revoke or expiry between the queue and the claim stops it
+    const given = row.params as { grantId?: unknown; app?: unknown };
+    const grantId = typeof given.grantId === 'string' ? given.grantId : '';
+    const refusal = brokerGrantRefusal(
+      grantId ? await accessRowOf(row.projectId, grantId) : null,
+      {
+        grantId,
+        app: typeof given.app === 'string' ? given.app : '',
+        operation: row.action === 'broker_deploy' ? 'deploy' : 'logs',
+        actorId: row.actorId ?? '',
+      },
+      now,
+    );
+    if (refusal) {
+      await db
+        .update(serverCommands)
+        .set({ state: 'rejected', result: `${refusal.code}: ${refusal.detail}`, finishedAt: now })
+        .where(and(eq(serverCommands.id, id), eq(serverCommands.state, 'approved')));
+      return { ok: false, refusals: [refusal] };
     }
   }
   const [claimed] = await db

@@ -71,6 +71,7 @@ import {
   removeService,
   resolveServer,
 } from './service.js';
+import { registerBrokerRoutes } from './broker-routes.js';
 import { registerSessionRoutes } from './session-routes.js';
 
 export const projectServerRoutes = new Hono<{ Variables: AuthVars }>();
@@ -443,3 +444,4 @@ projectServerRoutes.delete(
 );
 
 registerSessionRoutes(projectServerRoutes);
+registerBrokerRoutes(projectServerRoutes);
