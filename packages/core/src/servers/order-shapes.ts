@@ -137,17 +137,19 @@ function tableOf(kind: ServerKind, action: string): Record<string, Field> | null
     case 'rollback':
       return kind === 'docker' && action === 'events' ? { ...T, since: opt('since') } : T;
     case 'logs':
-      return kind === 'coolify'
-        ? { ...T, tail: opt('tail') }
-        : { ...T, tail: opt('tail'), since: opt('since') };
+      // a managed platform's log door takes a line count only; docker and a host take `since` as well
+      return kind === 'docker' || kind === 'host'
+        ? { ...T, tail: opt('tail'), since: opt('since') }
+        : { ...T, tail: opt('tail') };
     case 'set_env':
       return { ...T, env: opt('env'), unset: opt('unset') };
     case 'deploy':
       return kind === 'docker' ? { ...T, version: opt('version') } : T;
     case 'exec':
-      return kind === 'coolify'
-        ? { ...T, command: req('argv'), index: opt('index'), composeService: opt('name') }
-        : { ...T, command: req('argv') };
+      // exec reaches here for docker and the managed platform (k8s is above); only the platform names a compose service
+      return kind === 'docker'
+        ? { ...T, command: req('argv') }
+        : { ...T, command: req('argv'), index: opt('index'), composeService: opt('name') };
     case 'backup_db':
       return { ...T, db: req('name'), user: opt('name') };
     default:
