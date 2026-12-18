@@ -40,13 +40,7 @@ const STRUCTURE: readonly { rule: string; test: (v: string) => boolean }[] = [
 /** The structural rule a text breaks, or null. The text is read as a screen reads it (invisible characters gone). */
 export function outputRuleOf(raw: string): string | null {
   const text = screenText(raw);
-  const whole = STRUCTURE.find((r) => r.test(text));
-  if (whole) return whole.rule;
-  for (const word of text.split(/\s+/)) {
-    const hit = STRUCTURE.find((r) => r.test(word));
-    if (hit) return hit.rule;
-  }
-  return null;
+  return STRUCTURE.find((r) => r.test(text))?.rule ?? null;
 }
 
 export interface OutputHit {

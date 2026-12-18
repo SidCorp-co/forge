@@ -43,7 +43,11 @@ async function declare(server: string, approverIds?: string[]) {
 }
 
 async function waiting(server: string): Promise<string> {
-  const res = await api(member, 'POST', `${servers()}/commands`, { server, action: 'restart' });
+  const res = await api(member, 'POST', `${servers()}/commands`, {
+    server,
+    action: 'restart',
+    params: { target: 'nginx' },
+  });
   expect(res.status, JSON.stringify(res.body)).toBe(201);
   expect(res.body.command).toMatchObject({ state: 'waiting_approval' });
   return (res.body.command as { id: string }).id;

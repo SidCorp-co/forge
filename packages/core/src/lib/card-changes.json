@@ -615,9 +615,9 @@
     "by": "ISS-1284"
   },
   "POST /api/projects/:id/servers/commands": {
-    "hash": "9c94b6fef67c4e1a",
-    "on": "2026-12-17",
-    "by": "ISS-1885"
+    "hash": "fe0f11918c0a5e83",
+    "on": "2026-12-18",
+    "by": "ISS-1889"
   },
   "POST /api/projects/:id/servers/resolve": {
     "hash": "e9bd5f616522ce13",
