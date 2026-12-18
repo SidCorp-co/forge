@@ -183,8 +183,12 @@ describe('a grant link, a handle and an approver note read whole in the server h
     const note_ctx = { kind: 'app_token', action: 'grant', field: 'note' };
     for (const value of ['password=hunter2hunter2', `the key is ${V}`, `token/${V}`])
       expect(maskedByOrderRules(value, note_ctx), value).toMatch(/withheld|Filtered|filtered/);
-    expect(JSON.stringify(maskedObject({ grantId, apiToken: grantId }, at))).toContain('secret-named field');
+    expect(JSON.stringify(maskedObject({ grantId, apiToken: grantId }, at))).toContain(
+      'secret-named field',
+    );
     // the relaxed rule is the note's own: the same prose in a result field stays withheld
-    expect(withheldText('approved on sight: ISS-1960/BC-28 only', { ...at, field: 'result' })).toContain('withheld');
+    expect(
+      withheldText('approved on sight: ISS-1960/BC-28 only', { ...at, field: 'result' }),
+    ).toContain('withheld');
   });
 });

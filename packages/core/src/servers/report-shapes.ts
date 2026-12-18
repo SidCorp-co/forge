@@ -79,7 +79,8 @@ export function isTypedToken(raw: string, depth = 0): boolean {
   if (w === '') return true;
   if (PUNCT.test(w)) return true;
   if (isProseWord(w) || K8S_STATES.has(w)) return true;
-  if (HEX.test(w) || STAMP.test(w) || QUANTITY.test(w) || UUID.test(w) || HANDLE.test(w)) return true;
+  if (HEX.test(w) || STAMP.test(w) || QUANTITY.test(w) || UUID.test(w) || HANDLE.test(w))
+    return true;
   if (LOWER_NAME.test(w) || KIND_NAME.test(w) || FLAG.test(w) || USER_AT_HOST.test(w)) return true;
   if (isServerSecretReference(w) || envValueType(w) !== null || isPath(w)) return true;
   const eq = w.indexOf('=');

@@ -15,12 +15,12 @@ import {
 } from '@forge/contracts/servers';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { serverAccessGrants, serverCommands } from '../db/schema-servers.js';
+import { type serverAccessGrants, serverCommands } from '../db/schema-servers.js';
 import type { Refusal } from '../lib/refusal.js';
 import { rowOf as grantRowOf, stateOf } from './access-rows.js';
 import type { CommandActor } from './commands.js';
-import { resolveServer, type ServerOutcome } from './service.js';
 import { withheldText } from './report-shapes.js';
+import { resolveServer, type ServerOutcome } from './service.js';
 
 const at = (code: string, path: string, detail: string): Refusal => ({ code, path, detail });
 
@@ -181,4 +181,3 @@ export async function relayBrokerCall(
   }
   return { ok: true, call: viewOf(current, call) };
 }
-

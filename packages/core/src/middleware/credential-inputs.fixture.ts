@@ -145,6 +145,8 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:query:server`,
   'a recorded shell session’s grant, its id and the entries an agent appends, which core scrubs of secrets before storing them (ISS-1847)': words`
     field:json:entries field:json:grantId field:param:session`,
+  'the app a grantee names and the id of the app_token grant a broker relay call runs under: a service name and the id of a record, never the credential (there is none, ISS-1960)': words`
+    field:param:app field:query:grantId`,
   'who asked, who carries it and what it waits on, as an agent writes them on an owner ask: stored text read back in the owner’s summary, never a secret (ISS-1855)': words`
     field:json:askedBy field:json:carriedBy field:json:waitsOn`,
   'the file name of a renderer core serves a room render’s box page (ISS-1526), matched against a fixed list of two; no credential rides in it': words`

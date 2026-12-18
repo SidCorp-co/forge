@@ -32,7 +32,8 @@ let stranger: string;
 let agent: string;
 let masterId: string;
 
-const NOTE = 'approved on sight under the owner’s delegation: deploy/logs of this app only (ISS-1960)';
+const NOTE =
+  'approved on sight under the owner delegation, deploy and logs of this app only, ISS-1960';
 const inOneDay = () => new Date(Date.now() + 86_400_000).toISOString();
 const grants = () => `/api/projects/${projectId}/servers/access-grants`;
 const commands = () => `/api/projects/${projectId}/servers/commands`;
@@ -52,9 +53,15 @@ const queued = async () =>
   )[0]?.n;
 
 /** The infra agent: lists the approved broker commands, claims each and reports `reply`'s answer. */
-async function agentTick(reply: (c: { action: string; params: Record<string, unknown> }) => string) {
+async function agentTick(
+  reply: (c: { action: string; params: Record<string, unknown> }) => string,
+) {
   const listed = await api(agent, 'GET', `${commands()}?state=approved&limit=100`);
-  for (const c of listed.body.commands as { id: string; action: string; params: Record<string, unknown> }[]) {
+  for (const c of listed.body.commands as {
+    id: string;
+    action: string;
+    params: Record<string, unknown>;
+  }[]) {
     if (!c.action.startsWith('broker_')) continue;
     const claim = await api(agent, 'POST', `${commands()}/${c.id}/claim`, {});
     if (claim.status !== 200) continue;
@@ -114,7 +121,8 @@ beforeAll(async () => {
   const agentUser = await createTestUser({ kind: 'agent' });
   projectId = (await createTestProject(ownerUser.id)).id;
   otherProjectId = (await createTestProject(ownerUser.id)).id;
-  for (const u of [masterUser, strangerUser, agentUser]) await addProjectMember(projectId, u.id, 'member');
+  for (const u of [masterUser, strangerUser, agentUser])
+    await addProjectMember(projectId, u.id, 'member');
   masterId = masterUser.id;
   owner = await userToken(ownerUser.id);
   master = await userToken(masterUser.id);
@@ -151,12 +159,15 @@ describe('the master deploys and reads logs of its named app through core, as it
       state: 'succeeded',
       result: 'deployed the application',
     });
-    const read = await withAgent(
-      logs(master, APP, grantId, '&tail=5'),
-      (c) => (c.params.tail === 5 ? 'server started' : 'wrong tail'),
+    const read = await withAgent(logs(master, APP, grantId, '&tail=5'), (c) =>
+      c.params.tail === 5 ? 'server started' : 'wrong tail',
     );
     expect(read.status, JSON.stringify(read.body)).toBe(200);
-    expect(read.body.call).toMatchObject({ operation: 'logs', state: 'succeeded', result: 'server started' });
+    expect(read.body.call).toMatchObject({
+      operation: 'logs',
+      state: 'succeeded',
+      result: 'server started',
+    });
     const mine = await rows<{ action: string; actor_id: string; params: Record<string, unknown> }>(
       sql`SELECT action, actor_id, params FROM server_commands WHERE project_id = ${projectId} AND action IN ('broker_deploy', 'broker_logs') AND params->>'grantId' = ${grantId} ORDER BY created_at`,
     );
@@ -193,17 +204,30 @@ describe('a call the grant does not name is refused by name before anything is q
   it('another account, an unknown grant and a malformed call are refused by name', async () => {
     const grantId = await issued([APP]);
     const before = await queued();
-    expect(JSON.stringify((await deploy(stranger, APP, grantId)).body)).toContain('AGENT_BROKER_GRANT_NOT_YOURS');
-    expect(JSON.stringify((await deploy(master, APP, randomUUID())).body)).toContain('AGENT_BROKER_GRANT_UNKNOWN');
+    expect(JSON.stringify((await deploy(stranger, APP, grantId)).body)).toContain(
+      'AGENT_BROKER_GRANT_NOT_YOURS',
+    );
+    expect(JSON.stringify((await deploy(master, APP, randomUUID())).body)).toContain(
+      'AGENT_BROKER_GRANT_UNKNOWN',
+    );
     expect((await logs(master, APP, grantId, '&tail=501')).status).toBeGreaterThanOrEqual(400);
-    expect((await api(master, 'POST', `/api/projects/${projectId}/servers/broker/${APP}/deploy`, {})).status).toBeGreaterThanOrEqual(400);
+    expect(
+      (await api(master, 'POST', `/api/projects/${projectId}/servers/broker/${APP}/deploy`, {}))
+        .status,
+    ).toBeGreaterThanOrEqual(400);
     expect(await queued()).toBe(before);
   });
 
   it('a revoked grant is refused by name, and a call queued before the revoke is rejected at the claim', async () => {
     const grantId = await issued([APP]);
     const waiting = await relayBrokerCall(
-      { projectId, actor: { id: masterId, agency: 'agent' }, grantId, app: APP, operation: 'deploy' },
+      {
+        projectId,
+        actor: { id: masterId, agency: 'agent' },
+        grantId,
+        app: APP,
+        operation: 'deploy',
+      },
       new Date(),
       0,
     );
@@ -221,24 +245,33 @@ describe('a call the grant does not name is refused by name before anything is q
 
     // the revoked grant's history reads whole: its link to the grant and its approver's note
     const history = await api(master, 'GET', `${commands()}?server=${machine}&limit=200`);
-    const revokeRow = (history.body.commands as { action: string; params: { grantId?: string } }[]).find(
-      (c) => c.action === 'revoke_access' && c.params.grantId === grantId,
-    );
+    const revokeRow = (
+      history.body.commands as { action: string; params: { grantId?: string } }[]
+    ).find((c) => c.action === 'revoke_access' && c.params.grantId === grantId);
     expect(revokeRow, 'the revoke row names its grant').toBeTruthy();
     const listed = await api(master, 'GET', `${grants()}?mine=true`);
-    const row = (listed.body.grants as { id: string; decisionNote: string; state: string }[]).find((g) => g.id === grantId);
+    const row = (listed.body.grants as { id: string; decisionNote: string; state: string }[]).find(
+      (g) => g.id === grantId,
+    );
     expect(row).toMatchObject({ state: 'revoked', decisionNote: NOTE });
 
     const before = await queued();
     const out = await deploy(master, APP, grantId);
     expect(out.status).toBe(409);
     expect(JSON.stringify(out.body)).toContain('AGENT_BROKER_GRANT_REVOKED');
-    expect(JSON.stringify((await logs(master, APP, grantId)).body)).toContain('AGENT_BROKER_GRANT_REVOKED');
+    expect(JSON.stringify((await logs(master, APP, grantId)).body)).toContain(
+      'AGENT_BROKER_GRANT_REVOKED',
+    );
     expect(await queued()).toBe(before);
   });
 
   it('the command door does not order a broker call by hand', async () => {
-    const out = await api(master, 'POST', commands(), { server: machine, service: APP, action: 'broker_deploy', params: {} });
+    const out = await api(master, 'POST', commands(), {
+      server: machine,
+      service: APP,
+      action: 'broker_deploy',
+      params: {},
+    });
     expect(out.status).toBeGreaterThanOrEqual(400);
   });
 });

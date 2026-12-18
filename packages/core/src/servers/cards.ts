@@ -61,6 +61,10 @@ export const SERVERS_REST_CARDS = {
         do: 'send { grantId } to the app’s path; core checks the grant, queues the call for the infra agent, which re-checks it and answers; read call.result',
       },
       {
+        when: 'you need the app’s recent logs under the same grant',
+        do: 'GET projects/<id>/servers/broker/<app>/logs?grantId=<grant>&tail=<1..500>; the answer is call.result, scrubbed and cut to its tail, a line in no typed shape reading as a withheld mark',
+      },
+      {
         when: 'you hold no grant yet',
         do: 'ask for one: POST projects/<id>/servers/access-grants { server, kind: "app_token", scope: { apps: [<service name>] }, expiresAt }; a holder of servers.approve decides it once',
       },
@@ -72,25 +76,9 @@ export const SERVERS_REST_CARDS = {
     example: { grantId: '00000000-0000-4000-8000-000000000000' },
     redFlag:
       'Reading a handoff file or asking a person with root on the host to deploy for you; the grant is the capability and core relays it.',
-    scenarios: ['a master asked a host administrator to deploy an app it held an app_token grant for'],
-    family: 'setup',
-    audience: ['master'],
-  },
-  'GET /api/projects/:id/servers/broker/:app/logs': {
-    purpose:
-      'Reads the log tail of one app you hold an active app_token grant for, through core, from the app’s own containers.',
-    situations: [
-      {
-        when: 'you need an app’s recent logs and an approved app_token grant names it and the logs operation',
-        do: 'GET the app’s path with ?grantId=<grant>&tail=<1..500>; the answer is call.result, scrubbed and cut to its tail',
-      },
+    scenarios: [
+      'a master asked a host administrator to deploy an app it held an app_token grant for',
     ],
-    practice: [
-      'The same refusals as a deploy, by name, before anything is queued; a log line in no typed shape reads as a withheld mark, as every host output does.',
-    ],
-    example: { grantId: '00000000-0000-4000-8000-000000000000', tail: 100 },
-    redFlag: 'Fetching logs with a Coolify token or by asking for a shell on the host.',
-    scenarios: ['a master asked for a host shell to read the logs of an app it held a grant for'],
     family: 'setup',
     audience: ['master'],
   },

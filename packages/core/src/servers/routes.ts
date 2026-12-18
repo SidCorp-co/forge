@@ -51,6 +51,7 @@ import {
   requestAccess,
   revokeAccess,
 } from './access.js';
+import { registerBrokerRoutes } from './broker-routes.js';
 import {
   approveCommand,
   claimCommand,
@@ -71,7 +72,6 @@ import {
   removeService,
   resolveServer,
 } from './service.js';
-import { registerBrokerRoutes } from './broker-routes.js';
 import { registerSessionRoutes } from './session-routes.js';
 
 export const projectServerRoutes = new Hono<{ Variables: AuthVars }>();
