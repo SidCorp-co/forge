@@ -23,6 +23,14 @@ const told = {
   'the QA guide': QA_GUIDE.body,
 };
 
+describe('a judge reads an origin refusal as a missing signInOrigin (ISS-1824)', () => {
+  it('the QA guide says judge-login sends signInOrigin and the secret holds it', () => {
+    expect(QA_GUIDE.body).toContain('UNTRUSTED_ORIGIN');
+    expect(QA_GUIDE.body).toContain('`signInOrigin` as the login');
+    expect(QA_GUIDE.body).toContain('`https://<host>[:<port>]`');
+  });
+});
+
 describe('a judge is told to sign in through judge-login and handed only a session', () => {
   for (const [where, text] of Object.entries(told)) {
     it(`${where} names judge-login's session files and never a file holding the value`, () => {

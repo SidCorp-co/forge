@@ -85,7 +85,11 @@ Read these before judging anything, while whoever sent you can still equip you.
   writes only a session, a header file for \`curl -H @<file>\` and a Playwright storage state, whose
   paths it prints. You never hold the password: never open, print or measure either file, and the
   run's close removes them. A secret it cannot sign in with, or a sign-in refused, is refused by name
-  and nothing is written: report it, never read the value instead. It reads
+  and nothing is written: report it, never read the value instead. A \`403\` naming \`UNTRUSTED_ORIGIN\`
+  (or any origin) is not \`judge-login\` unable to send an Origin: it sends the actor secret's
+  \`signInOrigin\` as the login's Origin, so the secret, not the command, lacks it or holds the wrong
+  one. Report that the actor's sign-in secret needs \`signInOrigin\`: \`https://<host>[:<port>]\`, the origin
+  a browser signs in from. It reads
   \`GET /api/jobs/<run>/testing-profiles/<profile>/secrets?actor=<actor>\`, the one secret behind that
   actor (\`service=<service>\` for a service, \`ref=<ref>\` for one reference), which answers the value
   itself. Name the one actor the criterion needs: a read naming none is refused

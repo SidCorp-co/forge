@@ -464,6 +464,26 @@ pub(crate) fn parse_set_cookie(header: &str, host: &str, now: i64) -> Option<Coo
     Some(cookie)
 }
 
+/// What a 403 that reads as an origin refusal (its code names an origin, or the request carried no
+/// Origin) adds to the refusal: `signInOrigin` exists, judge-login sends it, where it is set and
+/// its shape (ISS-1824, after ISS-1576). Empty for any other answer.
+fn origin_hint(status: reqwest::StatusCode, code: &str, sent: Option<&str>) -> String {
+    let named = code.to_ascii_lowercase().contains("origin");
+    if status != reqwest::StatusCode::FORBIDDEN || !(named || sent.is_none()) {
+        return String::new();
+    }
+    let sent_line = match sent {
+        Some(o) => format!("the secret's `signInOrigin` {o} was sent as its Origin and refused; name the origin the app admits"),
+        None => "this request carried no Origin".to_string(),
+    };
+    format!(
+        ". judge-login can send an Origin: {sent_line}. `signInOrigin` is a key of the actor's \
+         sign-in secret, the origin a browser signs in from: `https://<host>[:<port>]`, or \
+         `http://` to this machine alone, with no path, user part, query or fragment, such as \
+         `https://admin.example.com`"
+    )
+}
+
 /// Sign in at `url` with `secret`, following no redirect. The refusal names the status and the
 /// code the route answered, never the body, the account or the password.
 pub(crate) async fn sign_in(
@@ -519,8 +539,9 @@ pub(crate) async fn sign_in(
             .and_then(shown)
             .map(|c| format!(" {c}"))
             .unwrap_or_default();
+        let hint = origin_hint(status, &code, secret.sign_in_origin.as_deref());
         return Err(format!(
-            "the sign-in at {shown_at} was refused: {status}{code}; nothing was written"
+            "the sign-in at {shown_at} was refused: {status}{code}; nothing was written{hint}"
         ));
     }
     let bearer = bearer_of(&answer, secret.token_path.as_deref(), &shown_at, status)?;

@@ -591,6 +591,12 @@ async fn a_sign_in_origin_is_sent_as_the_logins_origin_and_a_login_without_it_is
         err.contains("403") && err.contains("UNTRUSTED_ORIGIN"),
         "{err}"
     );
+    // ISS-1824: the refusal says `signInOrigin` exists, where it is set and its shape
+    assert!(
+        err.contains("`signInOrigin` is a key of the actor's sign-in secret")
+            && err.contains("`https://<host>[:<port>]`"),
+        "{err}"
+    );
 
     let named = guarded(json!({ "signInOrigin": "https://web.forge.test" }));
     login_into(&named, &root.0.join("named"), "dev", "member")
