@@ -7,7 +7,7 @@ import { guideCall } from '../guides/index.js';
 const method = (slug: 'dispatch' | 'forge-master') => `\`${guideCall(slug)}\``;
 
 /** The room door a master posts through, named on every pass (ISS-943). */
-const ROOM_POST = ` In a room your project binds you are the voice: post its answer, result or need yourself, in the thread you were asked in, through \`forge-runner api projects/<projectId>/support/master-posts -X POST\` with \`{ text, rid, thread }\`, as ${method('forge-master')} (the converted-room section) says, reading what the context door shows first.`;
+const ROOM_POST = ` In a room your project binds you are the voice: post its answer, result or need yourself, in the thread you were asked in, through \`forge-runner api projects/<projectId>/support/master-posts -X POST\` with \`{ text, rid, thread }\`, as ${method('forge-master')} (the converted-room section) says, reading what the context door shows first. A reversible choice with a recommended option you act on and report in one post; the owner is asked only for what is his alone.`;
 
 /** The dispatch pass names the served guide, never a skill a plugin on the pane could answer to (ISS-304). */
 export const NUDGE = `Pass. Run the wave by ${method('dispatch')}; a builder serves a scope, so ask \`forge-runner run owner --scope <scope>\` before you dispatch one.${ROOM_POST}`;
