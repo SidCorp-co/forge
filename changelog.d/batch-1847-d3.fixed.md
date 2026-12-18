@@ -1,1 +1,0 @@
-**Broker logs read host containers.** An app_token logs call is served from the declared app's own containers through the read-only docker endpoint, scrubbed and tail-limited, so the Coolify token stays deploy-only; an app without containers is refused by name (ISS-1847).

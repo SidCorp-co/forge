@@ -1,1 +1,0 @@
-**A project members PATCH no longer drops held grants silently.** A `grants` list that would remove one is refused `PROJECT_MEMBER_GRANTS_WOULD_DROP` unless `replace: true`; `addGrants`/`removeGrants` change named grants; the answer lists `added` and `removed` (ISS-1953).

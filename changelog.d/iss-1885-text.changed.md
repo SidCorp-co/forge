@@ -1,1 +1,0 @@
-**A master acts on a reversible choice with a recommended option and reports it, instead of asking the owner (a)/(b).** Only what is his alone goes to him. The master guide, dispatch guide and pass text say so (ISS-1885).

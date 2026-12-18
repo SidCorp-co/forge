@@ -9,6 +9,28 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1071] - 2026-12-18
+
+Scoped grants, ops-room deploy reads, judge sign-in origin and the Coolify deploy broker
+
+### Changed
+
+- **A master acts on a reversible choice with a recommended option and reports it, instead of asking the owner (a)/(b).** Only what is his alone goes to him. The master guide, dispatch guide and pass text say so (ISS-1885).
+
+### Fixed
+
+- **A room agent's diagram and chart now draw with no network.** The render act loads mermaid and Chart.js from core's own `/api/render-libs/` instead of a CDN, so a box whose browser loads no outside script no longer shows them blank.
+- **A judge-login sign-in refused 403 for its Origin now names `signInOrigin`.** The refusal says judge-login does send an Origin, that `signInOrigin` is set on the actor's sign-in secret, and its shape; the QA guide teaches the same (ISS-1824).
+- **A k8s rollback no longer needs to list ReplicaSets.** The infra agent records the pod template before set_env, set_command or deploy and re-applies it; with none recorded it refuses AGENT_ROLLBACK_NO_RECORD. A failed command now opens with FAILED.
+- **The infra agent deploys on Coolify again, and no longer strands a grant.** Coolify deploys use POST. An app_token result carries no token-looking handle, and a refused report drops the credential and fails the grant (ISS-1847).
+- **Broker logs read host containers.** An app_token logs call is served from the declared app's own containers through the read-only docker endpoint, scrubbed and tail-limited, so the Coolify token stays deploy-only; an app without containers is refused by name (ISS-1847).
+- **A voiced master's wake line now carries the thread's recent turns, its linked records with attached files, and recorded decisions** (ISS-1885).
+- **A voiced room keeps its owner and grants on its binding.** A binding naming `masterVoice` now carries `grants`, `readers` and `answers`; a migration moves the old `agent` block's onto it, and `masterVoice` beside `agent` is refused by name.
+- **The ops room now reads the deploy state of every project in its scope.** Read-only: its binding holds no deploy grant, so a deploy stays refused by name; a project's own room still reads only the targets its grant names.
+- **A Coolify app_token now works.** The agent issues a broker credential that deploys and reads logs of its named apps only, refuses other apps and verbs by name, and stops at revoke; the team token stays on the host.
+- **An operations room can name its owner.** `operations.owner` on its binding is read by every owner check, so his word in the room is shown to be his. It adds no ability; a room naming none is refused by name.
+- **A project members PATCH no longer drops held grants silently.** A `grants` list that would remove one is refused `PROJECT_MEMBER_GRANTS_WOULD_DROP` unless `replace: true`; `addGrants`/`removeGrants` change named grants; the answer lists `added` and `removed` (ISS-1953).
+
 ## [0.4.0-dev.1070] - 2026-12-18
 
 Gates keep outcome reasons readable; release brief names the live judge

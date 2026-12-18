@@ -1,1 +1,0 @@
-**A judge-login sign-in refused 403 for its Origin now names `signInOrigin`.** The refusal says judge-login does send an Origin, that `signInOrigin` is set on the actor's sign-in secret, and its shape; the QA guide teaches the same (ISS-1824).
