@@ -53,6 +53,7 @@ import {
 import { type ProductDebt, productDebtBreach } from './product-debt.js';
 import { readProductDebt } from './product-debt-read.js';
 import {
+  handQuotesOwed,
   type QUOTE_RULE,
   type QuotedRecord,
   quoteFinding,
@@ -169,6 +170,8 @@ export interface DailyBarsDeps {
   records?: (projectId: string, since: Date, until: Date) => Promise<QuotedRecord[]>;
   /** The owner messages a working day old with no record (`owner-ideas.ts`). */
   ideas?: (projectId: string, from: Date, before: Date) => Promise<UnlinkedIdea[]>;
+  /** Hands the Audit each quoted record's owed rewrite as an open debt (`record-bars.ts`). */
+  handQuotes?: (projectId: string, records: readonly QuotedRecord[]) => Promise<number>;
   /** Hands the agent each owed idea in its thread. */
   handIdeas?: (ideas: readonly UnlinkedIdea[]) => Promise<number>;
   /** The replies of the day with their turn's tools (ISS-1561): a "cannot" with no ask of the master, observed. */
@@ -319,9 +322,8 @@ export async function runDailyBars(deps: DailyBarsDeps = {}): Promise<DailyBarsO
       );
       const facts = await (deps.cases ?? readCaseQuestionFacts)(projectId, since, until);
       const debt = productDebtBreach(await (deps.debt ?? readProductDebt)(projectId));
-      const quoted = quoteFinding(
-        await (deps.records ?? readQuotedRecords)(projectId, since, until),
-      );
+      const quotedRecords = await (deps.records ?? readQuotedRecords)(projectId, since, until);
+      const quoted = quoteFinding(quotedRecords);
       const ideas = await (deps.ideas ?? readUnlinkedIdeas)(
         projectId,
         new Date(until.getTime() - IDEA_LOOKBACK_DAYS * DAY_MS),
@@ -338,7 +340,17 @@ export async function runDailyBars(deps: DailyBarsDeps = {}): Promise<DailyBarsO
         ...ideaFindings(ideas),
         ...(await roomTurnFindings(projectId)),
       ];
-      if (ideas.length > 0) await (deps.handIdeas ?? handIdeasOwed)(ideas);
+      // a hand-on that fails is logged and the day's count goes on: the finding is kept either way
+      if (quotedRecords.length > 0) {
+        await (deps.handQuotes ?? handQuotesOwed)(projectId, quotedRecords).catch((err) =>
+          logger.error({ err, projectId }, 'support: an owed quoted record was not handed on'),
+        );
+      }
+      if (ideas.length > 0) {
+        await (deps.handIdeas ?? handIdeasOwed)(ideas).catch((err) =>
+          logger.error({ err, projectId }, 'support: an owed owner idea was not handed on'),
+        );
+      }
       await keep(projectId, found);
     } catch (err) {
       failure = err;

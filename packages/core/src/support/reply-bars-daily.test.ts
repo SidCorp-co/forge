@@ -162,6 +162,7 @@ const run = (
     ideas: async () => [],
     blocked: async () => [],
     handIdeas: async () => 0,
+    handQuotes: async () => 0,
     ruleCheck: async () => ruleLedgerCheck([]),
     judge: async () => ({ breaches: [], unjudged: 0 }),
     mayReopen: async () => false,
@@ -297,6 +298,38 @@ describe('the record bars in the daily run', () => {
     const second = await run(m, 4, [], { records });
     expect(second.outcome.breaches.map((b) => b.stage)).toEqual(['observed']);
     expect(second.reopened).toEqual([]);
+  });
+
+  it('planted: a long quote hands the Audit its owed rewrite, and a hand-on that fails neither loses the finding nor the day', async () => {
+    const m = memory();
+    const given: string[][] = [];
+    const records: DailyBarsDeps['records'] = async () => [
+      { ref: 'REQ-9 BC-2', writer: 'author u1' },
+    ];
+    const first = await run(m, 3, [], {
+      records,
+      handQuotes: async (_p, list) => {
+        given.push(list.map((r) => r.ref));
+        return list.length;
+      },
+    });
+    expect(given).toEqual([['REQ-9 BC-2']]);
+    expect(first.outcome.breaches.map((b) => b.rule)).toEqual(['quoted_utterance']);
+    const failing = memory();
+    const broke = await run(failing, 3, [], {
+      records,
+      ideas: async () => [idea('t1')],
+      handQuotes: async () => {
+        throw new Error('debt door down');
+      },
+      handIdeas: async () => {
+        throw new Error('room down');
+      },
+    });
+    expect(broke.outcome.breaches.map((b) => b.rule).sort()).toEqual([
+      'owner_idea_unlinked',
+      'quoted_utterance',
+    ]);
   });
 
   it('planted: an owner idea with no record goes red naming its rule, hands the agent the owed idea, and reopens nothing', async () => {

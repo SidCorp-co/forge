@@ -8,7 +8,7 @@ vi.hoisted(() => {
 
 import { db } from '../../src/db/client.js';
 import { readUnlinkedIdeas, workingDayCutoff } from '../../src/support/owner-ideas.js';
-import { readQuotedRecords } from '../../src/support/record-bars.js';
+import { handQuotesOwed, readQuotedRecords } from '../../src/support/record-bars.js';
 import { createTestFeedback, createTestRequirement } from '../helpers/factories.js';
 import { AgentWorld, OWNER_ID } from '../helpers/support-agent-world.js';
 
@@ -118,5 +118,28 @@ describe('a long quoted utterance in a record write (BC-5)', () => {
       new Date('2026-11-02T00:00:00Z'),
     );
     expect(found).toEqual([]);
+  });
+});
+
+describe('the owed rewrite of a quoted record reaches the Audit (BC-5)', () => {
+  it('records one open debt per quoted record, naming the record and never the quote, once', async () => {
+    const found = await readQuotedRecords(
+      w.projectId,
+      new Date(NOW.getTime() - 86_400_000),
+      new Date(NOW.getTime() + 86_400_000),
+    );
+    expect(await handQuotesOwed(w.projectId, found)).toBe(3);
+    expect(await handQuotesOwed(w.projectId, found)).toBe(0);
+    const rows = (await db.execute(
+      sql`SELECT location, detail, check_name FROM delivery_debts
+           WHERE project_id = ${w.projectId}::uuid AND cleared_at IS NULL ORDER BY location`,
+    )) as unknown as { location: string; detail: string; check_name: string }[];
+    expect(rows.map((r) => r.location).sort()).toEqual([
+      'REQ-4141 BC-1',
+      'knowledge quoted-rule',
+      'memory note:n-1',
+    ]);
+    expect(rows.every((r) => r.check_name === 'quoted_utterance')).toBe(true);
+    expect(rows.some((r) => r.detail.includes('said3'))).toBe(false);
   });
 });

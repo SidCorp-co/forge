@@ -7,6 +7,7 @@
 // is `observeOnly`). Counts and record keys only: the finding never carries the quote.
 
 import { and, eq, gte, isNull, lt } from 'drizzle-orm';
+import { insertDebts, openDebtStands } from '../cleanup/store.js';
 import { db } from '../db/client.js';
 import { knowledgeEntries } from '../db/schema-knowledge.js';
 import { memories } from '../db/schema-memory.js';
@@ -15,6 +16,7 @@ import {
   requirementRevisions,
   requirements,
 } from '../db/schema-requirements.js';
+import { readFastDelivery } from '../project-config/index.js';
 
 /**
  * A quoted span is LONG past this many words. The short quotes records keep on purpose (a term's name
@@ -138,4 +140,47 @@ export function quoteFinding(
     rule: QUOTE_RULE,
     detail: `${records.length} record write(s) carry a quoted span over ${LONG_QUOTE_WORDS} words, the bar is none; each is owed a rewrite as logic in the writer's own words: ${named}${more}`,
   };
+}
+
+/** The owed rewrite as the debt's detail: facts, never the quote; the writer or the Audit decides. */
+export const quoteOwedDetail = (r: QuotedRecord): string =>
+  `${r.ref}${r.writer ? ` (${r.writer})` : ''} carries a quoted span over ${LONG_QUOTE_WORDS} words of a person. A record holds the logic: rewrite it in your own words (what is wanted, the rule, the fact), keeping only a short term or who named it. It blocks nothing.`;
+
+/**
+ * Hands each quoted record's owed rewrite to the place the Audit reads (ISS-1541, REQ-117 BC-5): one
+ * open debt per record, named by the rule and the record, kept once while it stands open. A project
+ * that turned fast delivery off takes no debt, so nothing is written there. Returns how many were
+ * recorded now.
+ */
+export async function handQuotesOwed(
+  projectId: string,
+  records: readonly QuotedRecord[],
+): Promise<number> {
+  if (records.length === 0 || !(await readFastDelivery(projectId))) return 0;
+  let handed = 0;
+  for (const r of records) {
+    const key = { projectId, kind: 'debt' as const, check: QUOTE_RULE, where: r.ref };
+    if (await openDebtStands(db, key)) continue;
+    await insertDebts(db, {
+      projectId,
+      issueId: null,
+      recordedBy: null,
+      items: [
+        {
+          kind: 'debt',
+          check: QUOTE_RULE,
+          where: r.ref,
+          detail: quoteOwedDetail(r),
+          impact: {
+            type: 'data',
+            rating: 'low',
+            reason:
+              'a record states what a person said, not the logic it carries; it blocks nothing',
+          },
+        },
+      ],
+    });
+    handed += 1;
+  }
+  return handed;
 }
