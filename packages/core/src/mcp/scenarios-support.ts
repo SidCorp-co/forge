@@ -182,4 +182,22 @@ export const SUPPORT_SCENARIOS: readonly CardScenario[] = [
     good: 'send approverIds with those members’ user uuids',
     teaches: [/approverIds with those members/i],
   },
+  {
+    name: 'a master told a member they need not resend files it had not carried (SidCRM, FB-62)',
+    card: 'POST /api/projects/:id/support/master-carries',
+    source: 'roto, 2026-12-18, SidCRM: FB-62 and ISS-125 carried none of the three files its member sent',
+    situation: 'A member’s room message with three files is filed as a feedback',
+    bad: 'it filed from the message and left the files in the chat, then said the person need not resend',
+    good: 'carry the files onto the item, and say the person need not resend only of what the answer lists complete',
+    teaches: [/ask for that one again/i],
+  },
+  {
+    name: 'a member was asked again for a choice they had made in the room (SidCRM, ISS-124)',
+    card: 'POST /api/projects/:id/support/room-decisions',
+    source: 'roto, 2026-12-18, SidCRM: tungdd chose 1b and ISS-124’s judge planned to put the default back to him',
+    situation: 'A member answered a choice in a room thread and the issue’s judge reads the spec',
+    bad: 'the choice stayed in the chat and the plan, build and judge never read it',
+    good: 'record it once under a stable key on the item, and read the held decisions before asking a member anything',
+    teaches: [/a member is never asked what they already answered/i],
+  },
 ];

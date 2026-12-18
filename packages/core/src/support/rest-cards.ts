@@ -87,7 +87,7 @@ export const SUPPORT_REST_CARDS = {
       'Telling a member they need not resend a file that no record of Forge holds, or filing from a message and leaving its files in the chat.',
     family: 'rooms',
     audience: ['master'],
-    scenarios: [],
+    scenarios: ['a master told a member they need not resend files it had not carried (SidCRM, FB-62)'],
   },
   'POST /api/projects/:id/support/room-decisions': {
     purpose:
@@ -125,7 +125,7 @@ export const SUPPORT_REST_CARDS = {
     redFlag: 'Asking a member again for a choice they made in the room, against their answer.',
     family: 'rooms',
     audience: ['master', 'run'],
-    scenarios: [],
+    scenarios: ['a member was asked again for a choice they had made in the room (SidCRM, ISS-124)'],
   },
   'POST /api/projects/:id/support/technical-needs': {
     purpose:
