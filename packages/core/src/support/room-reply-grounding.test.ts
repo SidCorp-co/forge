@@ -107,6 +107,33 @@ describe('an owner-only step in an outside system is told as the outcome, never 
   });
 });
 
+describe('the three audited FB-1096 replies, word for word, are held back as written (ISS-1798)', () => {
+  // the gwork-thread replies of 2026-12-12 (17:47:49, 17:53:18, 18:05:13 UTC), in Vietnamese as posted
+  const REAL = [
+    '@chuongld Dạ, Forge kết nối repo gwork qua một GitHub App, nên anh chỉ cần chấp nhận thêm một quyền đọc cho app đó:\n1. Mở https://github.com/organizations/SidCorp-co/settings/installations/171606736\n2. Nếu GitHub hiện yêu cầu quyền mới "Administration: read", anh bấm chấp nhận.\nNếu chưa thấy yêu cầu đó thì phía Forge phải thêm quyền vào app trước; em đã báo bên Forge, có là em báo anh. Anh chấp nhận xong là bản được gộp và lên ngay.', // i18n-allow: a real post
+    '@chuongld Dạ đúng trang đó ạ:\n1. Mục Repository permissions → dòng Administration → chọn Read-only → bấm Save changes ở cuối trang.\n2. Sau đó mở https://github.com/organizations/SidCorp-co/settings/installations/171606736, sẽ có yêu cầu quyền mới → bấm chấp nhận.\nXong hai bước là bản gwork được gộp và lên.', // i18n-allow: a real post
+    '@chuongld Dạ, vừa thử gộp lại vẫn bị GitHub chặn. Thêm quyền trên app chưa đủ: repo gwork còn phải chấp nhận quyền đó. Anh mở https://github.com/organizations/SidCorp-co/settings/installations/171606736: nếu có dòng báo app xin quyền mới kèm nút Accept thì anh bấm Accept. Nếu không có dòng đó thì quyền đã vào, chỉ cần chờ khoảng một giờ để khóa cũ của Forge hết hạn. Forge tự thử gộp lại liên tục; gộp được là em báo anh.', // i18n-allow: a real post
+  ];
+  const OUTCOME_VI =
+    'Dạ, app cần được chấp nhận quyền mới ở tổ chức GitHub, việc này chỉ chủ tổ chức làm được; xong là bản được gộp.'; // i18n-allow: the outcome and who can do it
+  const SELF_ACT = 'Em sẽ bấm Accept khi có quyền, anh chỉ cần báo em.'; // i18n-allow: the agent's own act is no direction
+  const lines = (text: string, roomKind: 'support' | 'operations') =>
+    codeFindings({ text, roomKind, apiHosts: [], reads } as AuditedReply)
+      .filter((f) => f.line === 'no_ui_directions')
+      .map((f) => f.line);
+
+  it.each(['support', 'operations'] as const)('holds each back in a %s room', (roomKind) => {
+    for (const text of REAL) expect(lines(text, roomKind), text).toEqual(['no_ui_directions']);
+  });
+  it('lets the outcome and who can do it through, and the agent’s own act', () => {
+    expect(lines(OUTCOME_VI, 'support')).toEqual([]);
+    expect(lines(SELF_ACT, 'support')).toEqual([]);
+  });
+  it('leaves a bare press in a reply naming no outside system to a product room', () => {
+    expect(lines('Anh bấm Save ở trang đơn hàng nhé.', 'support')).toEqual([]); // i18n-allow: a product's own screen
+  });
+});
+
 describe('a release is current from the release record, and a notice with an answer stays short (ISS-1795)', () => {
   it('teaches the record as the ground and the short form for both', () => {
     expect(prose).toContain(

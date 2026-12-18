@@ -50,6 +50,21 @@ const DIRECTIONS: readonly RegExp[] = [
     `${NOT_SELF_EN}\\b(?:create|file|add|submit)\\s+(?:it|them|this|one)?\\s*(?:yourself\\s+)?(?:in|under|from)\\s+(?:the\\s+)?[\\w-]+\\s+(?:section|page|screen|tab)\\b`,
     'i',
   ),
+  // a Vietnamese press verb on a control said bare, with no quote marks, as the three FB-1096 replies
+  // told them: press accept, press Save changes, press Accept (ISS-1798, the 2026-12-15 replay)
+  new RegExp(
+    `${START}${NOT_SELF_VI}(?:bấm|nhấn|ấn)\\s+(?:vào\\s+|chọn\\s+|nút\\s+)*(?:chấp\\s+nhận|đồng\\s+ý|lưu|xác\\s+nhận|cho\\s+phép|\\p{Lu}[\\p{L}\\p{N}-]*)`, // i18n-allow: the Vietnamese phrasing being recorded
+    'iu',
+  ),
+  // sending a person to an outside system's settings address: open https://github.com/org/settings/installations/1
+  new RegExp(
+    `${START}${NOT_SELF_VI}(?:vào|mở|truy\\s+cập)\\s+https?://\\S*?(?:settings|installations?|permissions?|apps)(?![\\p{L}\\p{N}_])`, // i18n-allow: the Vietnamese phrasing being recorded
+    'iu',
+  ),
+  new RegExp(
+    `${NOT_SELF_EN}\\b(?:go\\s+to|open|visit|head\\s+to|navigate\\s+to)\\s+https?://\\S*?(?:settings|installations?|permissions?|apps)\\b`,
+    'i',
+  ),
   /\b(?:click|press|tap)\s+(?:on\s+)?(?:the\s+)?["'“‘]/i,
   /\b(?:click|press|tap)\s+(?:on\s+)?(?:the\s+)?[\w-]+(?:\s+[\w-]+)?\s+(?:button|link|tab)\b/i,
   new RegExp(
@@ -78,9 +93,13 @@ const EXTERNAL_NAMED =
  * or an outside system whose owner-only steps are the owner's (ISS-1798).
  */
 export function uiDirectionIn(text: string, forgeRoom: boolean): string | null {
-  for (const sentence of text.split(/(?<=[.!?…\n])/u)) {
+  // an outside system named anywhere in the reply puts its whole list of steps in scope: the three FB-1096
+  // replies named GitHub in one line and walked its screens in the next (ISS-1798)
+  const outside = EXTERNAL_NAMED.test(text);
+  // a full stop inside an address ends no sentence: "https://github.com/org/settings" is one word
+  for (const sentence of text.split(/(?<=[.!?…](?=\s)|\n)/u)) {
     // i18n-allow: the Vietnamese phrasing being recorded
-    if (!forgeRoom && !FORGE_NAMED.test(sentence) && !EXTERNAL_NAMED.test(sentence)) continue;
+    if (!forgeRoom && !outside && !FORGE_NAMED.test(sentence)) continue;
     for (const form of DIRECTIONS) {
       const found = form.exec(sentence);
       if (found) return found[0];
