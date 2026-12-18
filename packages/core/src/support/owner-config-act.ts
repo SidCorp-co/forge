@@ -122,6 +122,11 @@ export function wordsOfSetting(path: string, now: unknown): string {
   const own = SAYS[path]?.(now);
   if (own) return own;
   const group = path.split('.')[0] as string;
+  if (group === 'gates') {
+    throw new Error(
+      `owner-config-act: ${path} is a gate, which is written only at its own door (config.gates_write, PUT /api/projects/:id/gates), never as a setting`,
+    );
+  }
   const words = CONFIG_GROUP_WORDS[group];
   if (!words) {
     throw new Error(

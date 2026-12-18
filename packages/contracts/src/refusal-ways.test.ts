@@ -50,4 +50,9 @@ describe("refusal-ways: every refusal of the release, merge, transition and case
 		expect(kernel).toContain("No gate profile relaxes it");
 		expect(kernel).not.toContain("gates.overrides");
 	});
+
+	it("advises no gate for a code several gates list", () => {
+		const way = refusalWayOf("PERMISSION_FORBIDDEN")?.way ?? "";
+		expect(way).not.toContain("gates.overrides");
+	});
 });

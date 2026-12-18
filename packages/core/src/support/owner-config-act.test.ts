@@ -57,6 +57,7 @@ describe('what the act tells him of each setting it accepts', () => {
 
   it('refuses a setting whose group has no wording, loudly, rather than say nothing of it', () => {
     expect(() => wordsOfSetting('brandNew.value', true)).toThrow(/brandNew.*no plain wording/);
+    expect(() => wordsOfSetting('gates.overrides.merge_check', 'off')).toThrow(/gates_write/);
   });
 
   it('teaches the agent to say what could not change and why on a refusal', () => {

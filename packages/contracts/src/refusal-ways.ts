@@ -347,7 +347,7 @@ export function wayDoorOf(code: string): WayDoor | null {
 
 /**
  * The way through a refusal code and who may take it; null for a code of no door of the four.
- * An entry of its own wins over its door's default; a code a gate owns adds the gate's relaxing,
+ * An entry of its own wins over its door's default; a code one gate alone owns adds the gate's relaxing,
  * and a code a kernel rule owns says no profile relaxes it.
  */
 export function refusalWayOf(code: string): RefusalWay | null {
@@ -356,9 +356,11 @@ export function refusalWayOf(code: string): RefusalWay | null {
 	const own = WAYS[code];
 	if (!door && !own) return null;
 	const base = own ?? DOOR_DEFAULT[door as WayDoor];
-	const gate = GATE_CATALOG.find((g) =>
+	const owners = GATE_CATALOG.filter((g) =>
 		(g.codes as readonly string[]).includes(code),
 	);
+	// A code several gates list (PERMISSION_FORBIDDEN) names none of them, so no gate's relaxing is advised.
+	const gate = owners.length === 1 ? owners[0] : undefined;
 	if (gate) {
 		const relaxable = gate.modes.some((m) => m !== "enforce");
 		return {
