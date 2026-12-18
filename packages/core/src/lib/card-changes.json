@@ -649,6 +649,11 @@
     "on": "2026-11-17",
     "by": "ISS-1251"
   },
+  "POST /api/projects/:id/support/master-carries": {
+    "hash": "d9825bec45d4666c",
+    "on": "2026-12-18",
+    "by": "ISS-1885"
+  },
   "POST /api/projects/:id/support/master-posts": {
     "hash": "ee9c5dc03afa9278",
     "on": "2026-12-05",

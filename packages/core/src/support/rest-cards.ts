@@ -54,6 +54,35 @@ export const SUPPORT_REST_CARDS = {
       'a post naming no thread landed in the project’s thread beside a room agent’s ask (FB-832)',
     ],
   },
+  'POST /api/projects/:id/support/master-carries': {
+    purpose:
+      'Stores every file and picture of a member’s room message on the feedback or issue filed from it, and a feedback’s on its issues.',
+    situations: [
+      {
+        when: 'you file or update a feedback or an issue from a member’s message that carries files or pictures',
+        do: 'name the room, the member’s message and the item (`attachTo`: FB-n or ISS-n) once it exists; the answer lists each file as carried, already there or not carried, with why',
+        watch:
+          'say the person need not resend only of what the answer lists `complete: true`; a file listed in `notCarried` is not on the record, so ask for that one again',
+      },
+      {
+        when: 'a file of the message is listed in `notCarried`',
+        do: 'tell the person that file did not arrive and ask for it again; the rest is on the record',
+        watch:
+          'a message whose text held a secret carries none of its files: SUPPORT_FILE_HELD_SECRET',
+      },
+    ],
+    practice: [
+      'Read the files first through the context door (`GET …/support/context`): it shows what is already on the item, so you carry only what is missing; carrying twice adds nothing.',
+      'The files are the record’s from then on: the builder of the issue reads them there, never from your session.',
+    ],
+    example: { rid: 'GENERAL', message: 'q7XkP2mN9aB4cD8e', attachTo: 'FB-62' },
+    // roto, 2026-12-18, SidCRM: FB-62 and ISS-125 carried none of the three files its member sent
+    redFlag:
+      'Telling a member they need not resend a file that no record of Forge holds, or filing from a message and leaving its files in the chat.',
+    family: 'rooms',
+    audience: ['master'],
+    scenarios: [],
+  },
   'POST /api/projects/:id/support/technical-needs': {
     purpose:
       'Hands the agent of its project’s technical thread a need the master holds (a grant, an approval, a finding, an ask); the agent puts it to the owner.',

@@ -40,6 +40,7 @@ import {
 } from '../permissions/index.js';
 import { readRecording } from '../previews/index.js';
 import { personGateOf } from '../project-config/index.js';
+import { carryAfterTriage } from './carry-files.js';
 import { feedbackTriageRecord } from './checklist-record.js';
 import { keepTriageAsCorrection } from './correction.js';
 import { phaseOfRow } from './list-read.js';
@@ -533,7 +534,9 @@ export async function triageFeedback(input: {
   triage: FeedbackTriage;
   channel: FeedbackChannel;
 }): Promise<FeedbackOutcome> {
-  return actOn(input, await triageActRefusal(input.projectId, input.triage), (tx, row) =>
+  const out = await actOn(input, await triageActRefusal(input.projectId, input.triage), (tx, row) =>
     triageIn(tx, { ...input, row }),
   );
+  await carryAfterTriage(input.projectId, input.actor.userId, out);
+  return out;
 }

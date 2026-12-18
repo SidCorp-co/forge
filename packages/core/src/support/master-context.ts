@@ -23,6 +23,7 @@ import { refused } from '../lib/refusal.js';
 import type { AuthVars } from '../middleware/auth.js';
 import { invalid, zValidator } from '../middleware/zod-validator.js';
 import { actorFor, projectResource, requireCan, requiresOnParam } from '../permissions/index.js';
+import { mountCarryRoute } from './carry-route.js';
 import { sessionChannelView } from './channel-read.js';
 import { readersOf } from './grants.js';
 import {
@@ -363,6 +364,7 @@ const CHAT_ID = z
 /** `GET /:id/support/context`: what the master reads before it answers (BC-8, BC-9). */
 export function mountMasterReadRoutes(routes: Hono<{ Variables: AuthVars }>): void {
   mountMasterThreadRoute(routes);
+  mountCarryRoute(routes);
   routes.get(
     '/:id/support/context',
     zValidator('param', z.object({ id: z.uuid() }), invalid('invalid path: a project uuid')),
