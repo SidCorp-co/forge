@@ -82,7 +82,7 @@ describe('who owes the question a park mints (ISS-1127)', () => {
       ]) {
         const owed = parkOwedBy({ ...base, waitingKind, needs });
         expect(owed.blockerKind).toBe('master_or_peer');
-        expect(owed.because).toContain('not the owner');
+        expect(owed.because).toContain('it waits on');
       }
     }
   });
@@ -191,7 +191,7 @@ describe('a park that states whom it waits on (ISS-1865)', () => {
       });
       expect(owed.blockerKind, words).toBe('master_or_peer');
       expect(owed.because).toContain('no owner is asked');
-      expect(owed.because).not.toContain('read from');
+      expect(owed.because).not.toContain('guessed from');
     }
   });
 
@@ -208,10 +208,10 @@ describe('a park that states whom it waits on (ISS-1865)', () => {
     const ba = parkOwedBy({ ...base, waitingKind: 'needs_answer', needs: 'the BA confirms it' });
     expect(ba.blockerKind).toBe('master_or_peer');
     expect(ba.because).toBe(
-      'read from "BA" in needs, not stated: it waits on the BA, not the owner',
+      'guessed from "BA" in needs: it waits on the BA',
     );
     const orch = parkOwedBy({ ...base, waitingKind: 'needs_resource', needs: 'the orchestrator' });
-    expect(orch.because).toContain('read from "orchestrator"');
+    expect(orch.because).toContain('guessed from "orchestrator"');
   });
 
   it('a stated party does not outrank the park’s own merge mark or a named member', () => {

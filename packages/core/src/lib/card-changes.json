@@ -280,9 +280,9 @@
     "by": "ISS-1251"
   },
   "POST /api/issues/:id/transition": {
-    "hash": "2ae82719507b511e",
-    "on": "2026-11-23",
-    "by": "ISS-1429"
+    "hash": "42db0b68d8ff3963",
+    "on": "2026-12-18",
+    "by": "ISS-1865"
   },
   "POST /api/issues/:id/undo": {
     "hash": "f38e6c0aae59fdbd",
@@ -1470,9 +1470,9 @@
     "by": "ISS-1251"
   },
   "questions.answer": {
-    "hash": "34641fd6eec853cb",
-    "on": "2026-11-16",
-    "by": "ISS-1251"
+    "hash": "9726f7167114edb2",
+    "on": "2026-12-18",
+    "by": "ISS-1865"
   },
   "questions.ask": {
     "hash": "a7a70be7f34c0d27",

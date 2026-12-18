@@ -147,14 +147,14 @@ export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
   if (orchestrator) {
     return {
       blockerKind: 'human',
-      because: `read from "${orchestrator[0]}" in needs, not stated: the orchestrator supplies it, so it stands in Needs you`,
+      because: `guessed from "${orchestrator[0]}" in needs: the orchestrator supplies it`,
     };
   }
   const party = otherPartyNamedBy(f.needs);
   if (party) {
     return {
       blockerKind: 'master_or_peer',
-      because: `read from "${party}" in needs, not stated: it waits on the ${party}, not the owner`,
+      because: `guessed from "${party}" in needs: it waits on the ${party}`,
     };
   }
   if (f.waitingKind === 'needs_resource') {
