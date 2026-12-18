@@ -23,6 +23,7 @@ import {
   coolifyAbilityForRoute,
 } from '../integrations/deploy/index.js';
 import { buildContextFromBinding, recordDelivery, updateDelivery } from '../integrations/index.js';
+import { readVariableForApp } from '../project-config/index.js';
 import { type CoolifyIntegrationRow, refuseCoolify, runCoolifyDeploy } from './coolify-commands.js';
 import { requireIntegration, requireTarget } from './coolify-controls.js';
 
@@ -41,6 +42,15 @@ interface EnvWriteInput extends EnvScope {
   actorId: string | null;
   /** Redeploy the application after the write, through the deploy act (`runCoolifyDeploy`). */
   redeploy?: boolean | undefined;
+}
+
+interface EnvSetInput extends EnvWriteInput {
+  /** A literal value; exactly one of this and `fromVariable`. */
+  value?: string | undefined;
+  /** A project variable's key: core reads its value, the caller never holds it (ISS-1547). */
+  fromVariable?: string | undefined;
+  /** Qualifies `fromVariable`; it must be the binding's own environment. */
+  environment?: string | undefined;
 }
 
 async function scoped(input: EnvScope) {
@@ -70,20 +80,94 @@ export async function listCoolifyEnv(input: EnvScope) {
   };
 }
 
+/** The environment names a refusal reads, `every environment` for the unscoped variable. */
+const named = (envs: readonly (string | null)[]) =>
+  envs.map((e) => (e === null ? 'every environment' : `\`${e}\``)).join(', ');
+
+/**
+ * ISS-1547: the one source of the value, a caller's `value` or a project variable's `fromVariable`
+ * read here, server-side, at the binding's environment. Exactly one is given; the variable's value
+ * is never in the request, the answer or an audit row, which carry its fingerprint.
+ */
+async function valueOf(
+  input: EnvSetInput,
+  row: CoolifyIntegrationRow,
+): Promise<{ value: string; fingerprint: string | null }> {
+  const hasValue = input.value !== undefined;
+  const hasVariable = input.fromVariable !== undefined;
+  if (hasValue === hasVariable) {
+    throw refuseCoolify(
+      'COOLIFY_ENV_SOURCE_INVALID',
+      hasValue
+        ? 'the body names both value and fromVariable: send exactly one — value to set a literal, fromVariable to copy a project variable core reads itself'
+        : 'the body names neither value nor fromVariable: send exactly one — value to set a literal, fromVariable (a project variable key) to copy a project variable core reads itself',
+      '/fromVariable',
+    );
+  }
+  if (input.fromVariable === undefined) {
+    if (input.environment !== undefined) {
+      throw refuseCoolify(
+        'COOLIFY_ENV_SOURCE_INVALID',
+        'environment qualifies a fromVariable and means nothing beside a plain value: drop it, or send fromVariable instead of value',
+        '/environment',
+      );
+    }
+    return { value: input.value as string, fingerprint: null };
+  }
+  const binds = row.environment;
+  if (input.environment !== undefined && binds !== null && input.environment !== binds) {
+    throw refuseCoolify(
+      'COOLIFY_ENV_VARIABLE_ENVIRONMENT_MISMATCH',
+      `environment \`${input.environment}\` is not the environment this binding deploys (\`${binds}\`): ${input.fromVariable} is read at \`${binds}\` only, omit environment or send \`${binds}\``,
+      '/environment',
+    );
+  }
+  const read = await readVariableForApp({
+    projectId: input.projectId,
+    key: input.fromVariable,
+    environment: binds ?? input.environment ?? null,
+  });
+  if (!read.ok && read.reason === 'unknown') {
+    throw refuseCoolify(
+      'COOLIFY_ENV_VARIABLE_UNKNOWN',
+      `the project holds no variable named ${input.fromVariable}; it holds ${read.held.join(', ') || 'none'}`,
+      '/fromVariable',
+    );
+  }
+  if (!read.ok) {
+    throw refuseCoolify(
+      'COOLIFY_ENV_VARIABLE_ENVIRONMENT_MISMATCH',
+      `variable ${input.fromVariable} is held at ${named(read.held)} only, and this binding deploys \`${binds ?? input.environment ?? 'no declared environment'}\`: write it for that environment or for every environment`,
+      '/fromVariable',
+    );
+  }
+  return { value: read.value, fingerprint: read.fingerprint };
+}
+
 /** Create the variable, or update it where the application already holds that key. */
-export async function setCoolifyEnv(input: EnvWriteInput & { value: string }) {
+export async function setCoolifyEnv(input: EnvSetInput) {
   const { row, target, client } = await scoped(input);
+  const source = await valueOf(input, row);
   const held = await heldKey(client, target, input.key);
-  const env = { key: input.key, value: input.value };
-  await audited(row, target, input, held ? 'deploy.env.updated' : 'deploy.env.created', () =>
-    held
-      ? client.updateApplicationEnv(target.resourceUuid, env)
-      : client.createApplicationEnv(target.resourceUuid, env),
+  const env = { key: input.key, value: source.value };
+  await audited(
+    row,
+    target,
+    input,
+    held ? 'deploy.env.updated' : 'deploy.env.created',
+    () =>
+      held
+        ? client.updateApplicationEnv(target.resourceUuid, env)
+        : client.createApplicationEnv(target.resourceUuid, env),
+    source.fingerprint,
   );
   return {
     ...where(row, target),
     key: input.key,
     action: held ? ('updated' as const) : ('created' as const),
+    ...(source.fingerprint
+      ? { fromVariable: input.fromVariable, fingerprint: source.fingerprint }
+      : {}),
     redeploy: await redeployAfter(input, row, target),
   };
 }
@@ -122,9 +206,10 @@ async function heldKey(client: ReturnType<typeof buildClient>, target: CoolifyTa
 async function audited(
   row: CoolifyIntegrationRow,
   target: CoolifyTarget,
-  input: EnvWriteInput,
+  input: EnvWriteInput & { fromVariable?: string | undefined },
   eventName: string,
   call: () => Promise<void>,
+  fingerprint: string | null = null,
 ): Promise<void> {
   const deliveryId = await recordDelivery({
     bindingId: row.id,
@@ -138,6 +223,7 @@ async function audited(
       actorId: input.actorId,
       runId: null,
       environment: row.environment,
+      ...(fingerprint ? { fromVariable: input.fromVariable, fingerprint } : {}),
     },
     requestId: `env:${row.id}:${Date.now()}-${randomUUID().slice(0, 8)}`,
     status: 'pending',

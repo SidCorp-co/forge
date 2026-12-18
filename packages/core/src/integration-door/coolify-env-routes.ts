@@ -37,8 +37,18 @@ const envQuerySchema = z.object(scope).strict();
 
 const envParamSchema = z.object({ projectId: z.string(), key: envKey });
 
+/**
+ * Exactly one of `value` and `fromVariable` is checked by the command, which refuses by name
+ * (`COOLIFY_ENV_SOURCE_INVALID`) rather than answering a bare 400 (ISS-1547).
+ */
 const setBodySchema = z
-  .object({ ...scope, value: z.string().max(65_536), redeploy: z.boolean().optional() })
+  .object({
+    ...scope,
+    value: z.string().max(65_536).optional(),
+    fromVariable: envKey.optional(),
+    environment: z.string().min(1).max(100).optional(),
+    redeploy: z.boolean().optional(),
+  })
   .strict();
 
 const deleteBodySchema = z.object({ ...scope, redeploy: z.boolean().optional() }).strict();

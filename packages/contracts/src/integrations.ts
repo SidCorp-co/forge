@@ -609,6 +609,12 @@ export const COOLIFY_REFUSAL_CODES = [
 	"COOLIFY_ENV_KEY_UNKNOWN",
 	/** Coolify refused an env write with 403: the connection's token lacks `api.ability:write`. */
 	"COOLIFY_TOKEN_CANNOT_WRITE",
+	/** An env write named both a `value` and a `fromVariable`, or neither, or an `environment` with no `fromVariable`. */
+	"COOLIFY_ENV_SOURCE_INVALID",
+	/** `fromVariable` names no project variable at the binding's environment or at every environment. */
+	"COOLIFY_ENV_VARIABLE_UNKNOWN",
+	/** The project holds `fromVariable`, only at environments other than the binding's. */
+	"COOLIFY_ENV_VARIABLE_ENVIRONMENT_MISMATCH",
 	"MISSING_CREDENTIALS",
 ] as const;
 export type CoolifyRefusalCode = (typeof COOLIFY_REFUSAL_CODES)[number];
