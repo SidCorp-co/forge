@@ -46,6 +46,11 @@ export interface RoomAskOwed {
   question: string;
   sinceMs: number;
   /**
+   * Set where this is a promise the master made in a room thread and no delivered post has kept
+   * (ISS-1885, `support/master-promise.ts`): `question` holds what it promised, `sinceMs` the time past its due.
+   */
+  promise?: true;
+  /**
    * Set where this is a member's message in a room this project's master voices (ISS-1885): core woke
    * the masters of the projects the binding names, and each reads it; who answers first is their convention.
    * `edit` where it is a later version of a message already heard.

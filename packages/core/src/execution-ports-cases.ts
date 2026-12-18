@@ -6,7 +6,12 @@ import { casesOwedMaster } from './cases/index.js';
 import { parksAnsweredByComment, staleIssuesOf } from './issues/index.js';
 import { readRuleLedgerCheck } from './knowledge/index.js';
 import type { MastersPorts } from './masters/index.js';
-import { roomAsksOwed, roomMessagesOwed, ruleFindingsOwed } from './support/index.js';
+import {
+  roomAsksOwed,
+  roomMessagesOwed,
+  roomPromisesOwed,
+  ruleFindingsOwed,
+} from './support/index.js';
 
 export const casesOwedPorts: Pick<
   MastersPorts,
@@ -15,6 +20,15 @@ export const casesOwedPorts: Pick<
   casesOwed: (projectId) => casesOwedMaster(projectId),
   roomAsksOwed: async (projectId) => [
     ...(await roomAsksOwed(projectId)),
+    // a promise the master made in a room thread, past its time and not yet kept by a delivered post (ISS-1885)
+    ...(await roomPromisesOwed(projectId)).map((p) => ({
+      id: p.id,
+      rid: p.rid,
+      thread: p.thread,
+      question: p.what,
+      sinceMs: p.sinceMs,
+      promise: true as const,
+    })),
     // a message in a room this master voices, which core woke it for (ISS-1885)
     ...(await roomMessagesOwed(projectId)).map((m) => ({
       id: m.id,

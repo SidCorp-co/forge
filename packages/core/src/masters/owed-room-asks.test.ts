@@ -27,4 +27,21 @@ describe('the owed line of messages heard in a voiced room', () => {
     expect(line).not.toContain('older');
     expect(line).toContain('m2 in thread');
   });
+
+  it('names a due promise with how to close it, and counts it no room ask (ISS-1885)', () => {
+    const line = roomAsksLine([
+      {
+        id: 'p1',
+        rid: 'r1',
+        thread: 't1',
+        question: 'ask the mismatches',
+        sinceMs: 5 * 3_600_000,
+        promise: true,
+      },
+    ]);
+    expect(line).toContain('you promised 1 thing');
+    expect(line).toContain('p1 in thread t1 of room r1, 5 h past its time: "ask the mismatches"');
+    expect(line).toContain('"closes":"<id>"');
+    expect(line).not.toContain('asks you');
+  });
 });

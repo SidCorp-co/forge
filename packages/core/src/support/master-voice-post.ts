@@ -6,6 +6,7 @@
 
 import type { SupportMasterPostRequest } from '@forge/contracts/support-channel';
 import { FIXED_REPLY_CONSTANT } from '../integrations/rocketchat/index.js';
+import { closesRefusal, forgetPromise, recordPromise } from './master-promise.js';
 import { masterVoiceOf } from './master-voice.js';
 import { no, type Outcome } from './outcome.js';
 import { insertAction, type RoomRow } from './store.js';
@@ -21,14 +22,21 @@ export async function isVoiced(room: RoomRow): Promise<boolean> {
 export async function postInVoicedThread(
   actor: { userId: string; projectId: string },
   room: RoomRow,
-  input: Pick<SupportMasterPostRequest, 'text'> & { thread: string },
-): Promise<Outcome<{ rid: string; messageId: string | null; thread: string }>> {
-  const posted = await postInThread({
-    room,
-    thread: input.thread,
-    text: input.text,
-    verbatim: true,
-  });
+  input: Pick<SupportMasterPostRequest, 'text' | 'promise' | 'closes'> & { thread: string },
+): Promise<Outcome<{ rid: string; messageId: string | null; thread: string; promise?: string }>> {
+  const unkept = await closesRefusal(room, input.thread, input.closes);
+  if (unkept) return unkept;
+  // the owed item is stored before the words go out; a post that fails takes it back (ISS-1885)
+  const promise = input.promise
+    ? await recordPromise(room, input.thread, actor.userId, input.promise)
+    : undefined;
+  let posted: Awaited<ReturnType<typeof postInThread>>;
+  try {
+    posted = await postInThread({ room, thread: input.thread, text: input.text, verbatim: true });
+  } catch (err) {
+    if (promise) await forgetPromise(promise);
+    throw err;
+  }
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,
@@ -41,11 +49,21 @@ export async function postInVoicedThread(
       text: input.text,
       by: actor.userId,
       voice: 'master',
+      ...(input.closes ? { closes: input.closes } : {}),
+      ...(promise ? { promise } : {}),
       ...(room.projectId === actor.projectId ? {} : { for: actor.projectId }),
     },
     externalId: posted.messageId,
   });
-  return { ok: true, value: { rid: room.rid, messageId: posted.messageId, thread: input.thread } };
+  return {
+    ok: true,
+    value: {
+      rid: room.rid,
+      messageId: posted.messageId,
+      thread: input.thread,
+      ...(promise ? { promise } : {}),
+    },
+  };
 }
 
 /**
@@ -57,8 +75,16 @@ export async function postInVoicedThread(
 export async function openVoicedThread(
   actor: { userId: string; projectId: string },
   room: RoomRow,
-  input: Pick<SupportMasterPostRequest, 'text'>,
+  input: Pick<SupportMasterPostRequest, 'text' | 'promise' | 'closes'>,
 ): Promise<Outcome<{ rid: string; messageId: string | null; thread: string }>> {
+  // a thread that does not exist yet holds no promise to make or keep
+  if (input.closes || input.promise) {
+    return no(
+      'SUPPORT_PROMISE_NOT_VOICED',
+      input.promise ? '/promise' : '/closes',
+      'a post opening a thread has no thread yet to hold a promise: open it, then make or keep the promise in a post naming its `thread`. Nothing was posted.',
+    );
+  }
   const posted = await postTopLevel({
     room,
     text: input.text,

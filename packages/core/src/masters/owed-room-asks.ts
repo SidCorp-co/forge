@@ -9,8 +9,8 @@ import type { RoomAskOwed } from './ports.js';
  */
 export function roomAsksLine(owed: readonly RoomAskOwed[] | undefined): string {
   const heard = (owed ?? []).filter((a) => a.heard);
-  const asks = (owed ?? []).filter((a) => !a.heard);
-  const voiced = heardLine(heard);
+  const asks = (owed ?? []).filter((a) => !a.heard && !a.promise);
+  const voiced = heardLine(heard) + promisesLine((owed ?? []).filter((a) => a.promise));
   if (asks.length === 0) return voiced;
   const minutes = (ms: number) => Math.max(1, Math.round(ms / 60_000));
   const named = asks.map(
@@ -27,6 +27,21 @@ function basisNote(basis: 'only' | 'thread' | 'named' | 'clarifier' | undefined)
   if (basis === 'clarifier')
     return " (no project shows in it, and you are the room's clarifier: decide whose it is; where it is another project's, post nothing in the thread and hand it to that project's master by a channel handoff, else answer it or ask one question)";
   return '';
+}
+
+/**
+ * Promises the master made in a room thread whose time is out (ISS-1885): each was recorded by the post that
+ * made it, and only a later post the chat server delivered, naming it in `closes`, settles it. The master owes the
+ * search or the question itself; it never hands the work back to the person it promised.
+ */
+function promisesLine(all: readonly RoomAskOwed[]): string {
+  if (all.length === 0) return '';
+  const hours = (ms: number) => Math.max(1, Math.round(ms / 3_600_000));
+  const named = all.map(
+    (p) =>
+      `${p.id} in thread ${p.thread} of room ${p.rid}, ${hours(p.sinceMs)} h past its time: "${p.question}"`,
+  );
+  return ` Before other work in this pass, you promised ${all.length} thing${agrees(all.length, '', 's')} in a room you voice and ${agrees(all.length, 'it', 'they')} ${agrees(all.length, 'is', 'are')} due (${named.join('; ')}). Do what you promised yourself, then post the result in that thread naming the promise (\`forge-runner api projects/<projectId>/support/master-posts -X POST -d '{"thread":"<thread>","rid":"<room>","text":"…","closes":"<id>"}'\`): only a delivered post closes it, and a question you prepared and did not send leaves it open.`;
 }
 
 /** How many waiting messages one owed line names; the rest are counted, oldest first, and read from the context door. */

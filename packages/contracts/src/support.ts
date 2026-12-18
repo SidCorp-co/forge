@@ -2176,6 +2176,12 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_MASTER_POST_USERS_ROOM",
 	/** A master's post naming a file: a master carries none into a room, its agent posts what master-tells names (ISS-1568). */
 	"SUPPORT_MASTER_POST_FILE",
+	/** A master's post naming a promise to make or to close in a room no master voices: a promise is recorded only in a thread of a voiced room (ISS-1885). */
+	"SUPPORT_PROMISE_NOT_VOICED",
+	/** A master's post closing a promise its project's record holds none of, or one made in another thread (ISS-1885). */
+	"SUPPORT_PROMISE_UNKNOWN",
+	/** A master's post closing a promise a delivered post already closed (ISS-1885). */
+	"SUPPORT_PROMISE_CLOSED",
 	/** A master's words naming no report, in any room: a master answers no one in a room, its facts go to the room's agent (ISS-1568). */
 	"SUPPORT_MASTER_POST_NOT_A_REPORT",
 	/** A master's post into a thread a member wrote in, a report included: the words are the room agent's, handed over with master-tells (ISS-1568). */
@@ -2609,6 +2615,9 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_INTERNAL_CODE: 400,
 	SUPPORT_MASTER_POST_USERS_ROOM: 409,
 	SUPPORT_MASTER_POST_FILE: 409,
+	SUPPORT_PROMISE_NOT_VOICED: 409,
+	SUPPORT_PROMISE_UNKNOWN: 404,
+	SUPPORT_PROMISE_CLOSED: 409,
 	SUPPORT_MASTER_POST_NOT_A_REPORT: 409,
 	SUPPORT_MASTER_POST_MEMBER_THREAD: 409,
 	SUPPORT_MASTER_POST_ROOM_SESSION: 409,

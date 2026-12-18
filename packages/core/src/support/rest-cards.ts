@@ -27,6 +27,12 @@ export const SUPPORT_REST_CARDS = {
           'a `report` no record backs is refused SUPPORT_MASTER_POST_NOT_A_REPORT, and any post in a thread a member wrote in, your project’s own thread of an operations room included, SUPPORT_MASTER_POST_MEMBER_THREAD, naming master-tells: master-posts is a team-only report that holds only until a member writes in, and master-tells is how anything a member reads is told',
       },
       {
+        when: 'a post in a thread of a room you voice promises something (“I will ask you X”, “I will send Y”)',
+        do: 'name it in `promise` (`what`, `dueInHours`, default 24); core stores it before the words go out and the answer’s `promise` is its id. When you do it, post the result naming that id in `closes`',
+        watch:
+          'only a post the chat server delivered closes it, so a prepared question never sent leaves it open and it comes back in your pass once due; a promise or `closes` in any room you do not voice is refused SUPPORT_PROMISE_NOT_VOICED, an id that is no promise of that thread SUPPORT_PROMISE_UNKNOWN, one already kept SUPPORT_PROMISE_CLOSED',
+      },
+      {
         when: 'your post landed in the wrong thread',
         do: '`DELETE /api/projects/:id/support/master-posts/:messageId` by the messageId it answered, within its edit window, then post it where it belongs',
       },

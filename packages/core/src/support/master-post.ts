@@ -37,6 +37,7 @@ import {
   usersThreadRefusal,
 } from './master-post-refusals.js';
 import { withoutRoomSessionRooms } from './master-post-room-session.js';
+import { promiseNotVoicedRefusal } from './master-promise.js';
 import { reportRefusal } from './master-report.js';
 import { masterVoiceOf } from './master-voice.js';
 import { isVoiced, openVoicedThread, postInVoicedThread } from './master-voice-post.js';
@@ -73,6 +74,8 @@ type Posted = Outcome<{
   thread?: string;
   /** Whose answer the post replaced in place, so one voice stands in the thread (ISS-1243). */
   replaced?: 'agent' | 'master';
+  /** The id of the promise this post recorded (ISS-1885): what a later post names in `closes`. */
+  promise?: string;
   updated?: true; // a report updated its own earlier post in place (ISS-1417)
   landedIn?: 'project-thread' | 'report-thread'; // where a post bound for a top level went (ISS-1433)
 }>;
@@ -310,6 +313,8 @@ async function postInNamedThread(
   const room = at.room;
   // a room its project's master voices: the master answers in the thread, trusted with what it posts (ISS-1885)
   if (await isVoiced(room)) return postInVoicedThread(actor, room, input);
+  const unvoiced = promiseNotVoicedRefusal(input);
+  if (unvoiced) return unvoiced;
   if (!at.team) return usersThreadRefusal(room.rid, input.thread);
   if (!input.report) return notAReportRefusal(room.rid);
   const unreal = await reportRefusal(actor.projectId, room.rid, input.report);
@@ -378,8 +383,11 @@ async function postAtTop(
   given: string,
   thread: string | null,
   report: string | undefined,
+  promised: Pick<SupportMasterPostRequest, 'promise' | 'closes'> = {},
 ): Promise<Posted> {
   const room = at.room;
+  const unvoiced = promiseNotVoicedRefusal(promised);
+  if (unvoiced) return unvoiced;
   if (!report) return notAReportRefusal(room.rid);
   const unreal = await reportRefusal(actor.projectId, room.rid, report);
   if (unreal) return unreal;
@@ -487,7 +495,7 @@ export async function postAsMaster(actor: Actor, input: SupportMasterPostRequest
           recording.room,
           input as typeof input & { thread: string },
         );
-      return postAtTop(actor, recording, input.text, input.thread, input.report);
+      return postAtTop(actor, recording, input.text, input.thread, input.report, input);
     }
     // another project's shared operations room takes this project's posts in its own thread alone
     const shared = followed.filter((f) => isShared(f.room));
@@ -514,5 +522,5 @@ export async function postAsMaster(actor: Actor, input: SupportMasterPostRequest
   // a shared operations room takes it in the project's own thread; any other in its report thread
   const to = await topLevelThreadOf(chosen.value.room, actor.projectId, true);
   if (!to.ok) return to;
-  return postAtTop(actor, chosen.value, input.text, to.value, input.report);
+  return postAtTop(actor, chosen.value, input.text, to.value, input.report, input);
 }

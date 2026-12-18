@@ -57717,10 +57717,34 @@
                     "minItems": 1,
                     "type": "array"
                   },
+                  "closes": {
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  },
                   "followsUp": {
                     "maxLength": 100,
                     "minLength": 1,
                     "type": "string"
+                  },
+                  "promise": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "dueInHours": {
+                        "maximum": 720,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "what": {
+                        "maxLength": 300,
+                        "minLength": 3,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "what"
+                    ],
+                    "type": "object"
                   },
                   "report": {
                     "maxLength": 100,

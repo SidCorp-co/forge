@@ -64,6 +64,7 @@ export { mountSupportDoors } from './doors.js';
 export { droppedUnansweredOf } from './dropped-unanswered.js';
 export { forgetMemberships } from './health.js';
 export { provideSupportLivePorts } from './live-ports.js';
+export { roomPromisesOwed } from './master-promise.js';
 export { roomMessagesOwed } from './master-voice-owed.js';
 export { roomWriterUserId } from './ops-asker.js';
 export { debtLine, type ProductDebt } from './product-debt.js';

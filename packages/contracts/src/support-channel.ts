@@ -657,6 +657,23 @@ export const supportMasterPostRequestSchema = z.strictObject({
 	 * within the edit window, and otherwise posts a new message.
 	 */
 	report: z.string().trim().min(1).max(100).optional(),
+	/**
+	 * What this post promises the room (ISS-1885): "I will ask you X", "I will send Y". Core stores it as
+	 * an owed item of the thread before the post goes out, so a master that stops right after posting
+	 * still leaves exactly one open item; it surfaces to the master's pass when `dueInHours` (default 24)
+	 * has run out. Only a thread of a room its project's master voices takes one.
+	 */
+	promise: z
+		.strictObject({
+			what: z.string().trim().min(3).max(300),
+			dueInHours: z.number().int().min(1).max(720).optional(),
+		})
+		.optional(),
+	/**
+	 * The promise (its id, as a post that made one or the owed line named it) this post keeps: only a post
+	 * the chat server delivered closes it, so a question prepared and never sent leaves it open.
+	 */
+	closes: z.uuid().optional(),
 });
 export type SupportMasterPostRequest = z.infer<
 	typeof supportMasterPostRequestSchema
