@@ -6,8 +6,8 @@
 // Every value below is fake. The plants are the judge's (r12-c8-secret-plants-b1b19c5f).
 import { describe, expect, it } from 'vitest';
 import { maskedByOrderRules, maskedObject } from './masking.js';
-import { screenText } from './screen-text.js';
 import { secretNamedKey, withheldMark, withheldObject, withheldText } from './report-shapes.js';
+import { screenText } from './screen-text.js';
 
 const V = 'Fk12Secret987';
 const ctx = { kind: 'k8s', action: 'set_env', field: 'after' };
@@ -148,7 +148,8 @@ describe('secret-named keys', () => {
     'DATABASE_DSN',
     'passwd',
   ])('%s is secret-named', (k) => expect(secretNamedKey(k)).toBe(true));
-  it.each(['replicas', 'image', 'keyspace', 'DATABASE_HOST', 'monkeys'])('%s is not', (k) =>
-    expect(secretNamedKey(k)).toBe(false),
+  it.each(['replicas', 'image', 'keyspace', 'DATABASE_HOST', 'monkeys', 'publicKey'])(
+    '%s is not',
+    (k) => expect(secretNamedKey(k)).toBe(false),
   );
 });

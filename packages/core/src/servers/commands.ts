@@ -22,8 +22,8 @@ import type { Refusal } from '../lib/refusal.js';
 import { approverFault } from './approvers.js';
 import { machineStanding } from './machine-standing.js';
 import { maskedByOrderRules, maskedObject } from './masking.js';
-import { withheldObject, withheldText } from './report-shapes.js';
 import { orderParamsFault } from './order-shapes.js';
+import { withheldObject, withheldText } from './report-shapes.js';
 import {
   claimCutoff,
   commandUnknownRefusal,

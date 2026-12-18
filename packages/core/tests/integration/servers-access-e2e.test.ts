@@ -364,7 +364,8 @@ describe('a grant waits for servers.approve, is claimed once, and reports a hand
       ok: true,
       handle: 'forge_ro_0a1b2c3d',
       handoffPath: '/var/lib/forge-infra/handoff/forge_ro_0a1b2c3d.env',
-      result: 'connect with postgres://forge_ro:hunter2secret@10.0.0.5:5432/hub PGPASSWORD=hunter2secret',
+      result:
+        'connect with postgres://forge_ro:hunter2secret@10.0.0.5:5432/hub PGPASSWORD=hunter2secret',
     });
     expect(done.status, JSON.stringify(done.body)).toBe(200);
     expect(done.body.grant).toMatchObject({

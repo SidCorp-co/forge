@@ -10,8 +10,8 @@
 // language table: the rows are value shapes (order-values.ts) and the shared scrubber.
 
 import { isServerSecretReference } from '@forge/contracts/servers';
-import { envValueType, isPath } from './order-values.js';
 import { isProseWord, NOTE_MAX } from './order-shapes.js';
+import { envValueType, isPath } from './order-values.js';
 import { screenText } from './screen-text.js';
 
 /** Where a withheld value was: a placeholder names it by (kind, action) and field, never by the value. */
@@ -42,6 +42,8 @@ const SECRET_SHORT = new Set(['key', 'pw', 'pwd', 'pass', 'cred', 'creds', 'dsn'
 export function secretNamedKey(rawKey: string): boolean {
   const key = screenText(rawKey);
   if (SECRET_LONG.test(key)) return true;
+  // a public key is no secret; its value must still be a typed shape, a key line the text rule reads
+  if (/public/i.test(key)) return false;
   const words = key
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .toLowerCase()
