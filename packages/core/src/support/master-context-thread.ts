@@ -224,8 +224,6 @@ const fileOf = (projectId: string, fb: number, a: typeof feedbackAttachments.$in
   url: `/api/projects/${projectId}/feedback/${feedbackKey(fb)}/attachments/${a.id}`,
 });
 
-const NAMED_MAX = 10;
-
 /** Whether the project holds an issue of this number. */
 async function holdsKey(projectId: string, seq: number): Promise<boolean> {
   const [row] = await db
@@ -295,14 +293,15 @@ async function namedIn(
     else if (owner === null && threadProject === projectId && (await holdsKey(projectId, n)))
       mine.push(n);
   }
-  const named = mine.slice(0, NAMED_MAX);
+  // no cap: the 200-line read above already bounds what the thread can name
+  const named = mine;
   const paired = await devItemsOfBetaKeys(
     project?.slug ?? '',
     named.map((n) => `${project?.prefix ?? 'ISS'}-${n}`),
   );
   const pairedSeqs = new Set(paired.map((p) => Number(p.betaKey.replace(/\D+/g, ''))));
   return {
-    fb: seqs(/\bFB-(\d{1,6})\b/g).slice(0, NAMED_MAX),
+    fb: seqs(/\bFB-(\d{1,6})\b/g),
     iss: named.filter((n) => !pairedSeqs.has(n)),
     betaFeedback: paired.flatMap((p) => (p.feedbackId ? [p.feedbackId] : [])),
     betaIssues: paired.flatMap((p) => (p.issueId ? [p.issueId] : [])),
@@ -387,6 +386,10 @@ export async function linkedTo(
         .where(inArray(feedbackAttachments.feedbackId, fbIds))
         .orderBy(asc(feedbackAttachments.createdAt))
     : [];
+  // one row per attachment: a feedback linked twice (two link rows) must not list its files twice
+  const filesOf = (feedbackId: string) => [
+    ...new Map(files.filter((f) => f.feedbackId === feedbackId).map((f) => [f.id, f])).values(),
+  ];
   const routed = fbIds.length
     ? await db
         .select({
@@ -417,13 +420,12 @@ export async function linkedTo(
         .where(inArray(issueAttachments.issueId, issueIds))
         .orderBy(asc(issueAttachments.createdAt))
     : [];
-  const items: LinkedItem[] = links.map((l) => ({
+  const items: LinkedItem[] = [...new Map(links.map((l) => [l.id, l])).values()].map((l) => ({
     key: feedbackKey(l.seq),
     title: l.title,
     kind: 'feedback',
     status: l.phase,
-    files: files
-      .filter((f) => f.feedbackId === l.id)
+    files: filesOf(l.id)
       .slice(0, ATTACHMENTS_MAX)
       .map((f) => fileOf(projectId, l.seq, f)),
   }));
