@@ -9,7 +9,7 @@ import {
   listRepoReleases,
   type PublicRelease as Release,
 } from './public-releases.js';
-import { assertSoaked, SoakRefusal } from './soak-gate.js';
+import { assertSoaked } from './soak-gate.js';
 
 const REPO = process.env.RUNNER_RELEASE_REPO ?? 'SidCorp-co/forge';
 const TAG_PREFIX = 'runner-v';
@@ -155,7 +155,11 @@ async function run(): Promise<void> {
   }
 
   const commit = await fetchCommitAsset(release);
-  await assertSoaked(REPO, release, version, commit, dir);
+  const hold = await assertSoaked(REPO, release, version, commit, dir);
+  if (hold) {
+    console.warn(`[runner-release] not served: ${hold.code}: ${hold.detail}`);
+    return;
+  }
 
   await mkdir(dir, { recursive: true });
   const assets = release.assets.filter((a) => a.name.startsWith(ASSET_PREFIX));
@@ -204,10 +208,6 @@ export function servesRunnerReleases(): boolean {
 export async function refetchRunnerRelease(): Promise<void> {
   await refreshChannelRunnerHead();
   await run().catch((err: unknown) => {
-    if (err instanceof SoakRefusal) {
-      console.warn(`[runner-release] not served: ${err.message}`);
-      return;
-    }
     console.warn(
       `[runner-release] periodic refetch skipped: ${err instanceof Error ? err.message : String(err)}`,
     );

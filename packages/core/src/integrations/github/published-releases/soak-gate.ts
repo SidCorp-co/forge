@@ -32,18 +32,19 @@ export function soakGatedPaths(changed: string[]): string[] {
   return changed.filter((p) => SOAK_GATED_PATHS.some((g) => p.startsWith(g)));
 }
 
-export class SoakRefusal extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-  ) {
-    super(`${code}: ${message}`);
-  }
+/** A held build: the code names the rule, the detail says what met it would take. */
+export interface SoakHold {
+  code:
+    | 'RUNNER_SOAK_MISSING'
+    | 'RUNNER_SOAK_NOT_PASS'
+    | 'RUNNER_SOAK_OTHER_BUILD'
+    | 'RUNNER_SOAK_UNREADABLE';
+  detail: string;
 }
 
 /**
- * Throws a named `SoakRefusal` when `release` (commit `commit`) may not be served over the build in
- * `dir`; returns when it may. Nothing is served yet -> no box is auto-updating from here -> no gate.
+ * The hold on `release` (commit `commit`) when it may not be served over the build in `dir`, or null
+ * when it may. Nothing is served yet -> no box is auto-updating from here -> no gate.
  */
 export async function assertSoaked(
   repo: string,
@@ -51,11 +52,11 @@ export async function assertSoaked(
   version: string,
   commit: string | null,
   dir: string,
-): Promise<void> {
+): Promise<SoakHold | null> {
   const served = await readFile(join(dir, 'VERSION'), 'utf8')
     .then((s) => s.trim())
     .catch(() => '');
-  if (!served) return;
+  if (!served) return null;
   const servedCommit = await readFile(join(dir, 'COMMIT'), 'utf8')
     .then((s) => s.trim())
     .catch(() => '');
@@ -63,7 +64,7 @@ export async function assertSoaked(
   let gated: string[] | null = null;
   if (commit && servedCommit) {
     gated = soakGatedPaths(await changedPathsBetween(repo, servedCommit, commit));
-    if (gated.length === 0) return;
+    if (gated.length === 0) return null;
   }
   const why = gated
     ? `it changes ${gated.slice(0, 3).join(', ')}${gated.length > 3 ? ` and ${gated.length - 3} more` : ''}`
@@ -72,10 +73,10 @@ export async function assertSoaked(
 
   const asset = release.assets.find((a) => a.name === SOAK_ASSET);
   if (!asset) {
-    throw new SoakRefusal(
-      'RUNNER_SOAK_MISSING',
-      `${held}, and ${release.tag_name} has no ${SOAK_ASSET} asset. Record a soak through one token expiry with zero login failures: upload ${SOAK_ASSET} as {"verdict":"pass","build":"${version}","sha":"<COMMIT>","window":"...","counts":{...}}.`,
-    );
+    return {
+      code: 'RUNNER_SOAK_MISSING',
+      detail: `${held}, and ${release.tag_name} has no ${SOAK_ASSET} asset. Record a soak through one token expiry with zero login failures: upload ${SOAK_ASSET} as {"verdict":"pass","build":"${version}","sha":"<COMMIT>","window":"...","counts":{...}}.`,
+    };
   }
   const got = await downloadReleaseAsset(asset.browser_download_url);
   if (!got.ok) throw new Error(`download ${SOAK_ASSET}: ${got.status}`);
@@ -83,18 +84,19 @@ export async function assertSoaked(
   try {
     rec = JSON.parse(got.bytes.toString('utf8'));
   } catch {
-    throw new SoakRefusal('RUNNER_SOAK_UNREADABLE', `${held}; its ${SOAK_ASSET} is not JSON.`);
+    return { code: 'RUNNER_SOAK_UNREADABLE', detail: `${held}; its ${SOAK_ASSET} is not JSON.` };
   }
   if (rec.verdict !== 'pass') {
-    throw new SoakRefusal(
-      'RUNNER_SOAK_NOT_PASS',
-      `${held}; its ${SOAK_ASSET} verdict is ${JSON.stringify(rec.verdict ?? null)}, not "pass".`,
-    );
+    return {
+      code: 'RUNNER_SOAK_NOT_PASS',
+      detail: `${held}; its ${SOAK_ASSET} verdict is ${JSON.stringify(rec.verdict ?? null)}, not "pass".`,
+    };
   }
   if (rec.build !== version || (commit !== null && rec.sha !== commit)) {
-    throw new SoakRefusal(
-      'RUNNER_SOAK_OTHER_BUILD',
-      `${held}; its ${SOAK_ASSET} names build ${String(rec.build)} at ${String(rec.sha)}, not ${version} at ${commit ?? 'no commit'}.`,
-    );
+    return {
+      code: 'RUNNER_SOAK_OTHER_BUILD',
+      detail: `${held}; its ${SOAK_ASSET} names build ${String(rec.build)} at ${String(rec.sha)}, not ${version} at ${commit ?? 'no commit'}.`,
+    };
   }
+  return null;
 }
