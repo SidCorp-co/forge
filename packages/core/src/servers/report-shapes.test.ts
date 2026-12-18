@@ -6,7 +6,7 @@
 // Every value below is fake. The plants are the judge's (r12-c8-secret-plants-b1b19c5f).
 import { describe, expect, it } from 'vitest';
 import { maskedByOrderRules, maskedObject } from './masking.js';
-import { secretNamedKey, withheldMark, withheldObject, withheldText } from './report-shapes.js';
+import { isSecretNamed, withheldMark, withheldObject, withheldText } from './report-shapes.js';
 import { screenText } from './screen-text.js';
 
 const V = 'Fk12Secret987';
@@ -114,7 +114,7 @@ describe('a reported text keeps typed lines and withholds the rest', () => {
 
   it('reads a name as a screen does: invisible characters are gone before any decision', () => {
     expect(screenText(`DB_PASS${cgj}WORD`)).toBe('DB_PASSWORD');
-    expect(secretNamedKey(`DB_PASS${cgj}WORD`)).toBe(true);
+    expect(isSecretNamed(`DB_PASS${cgj}WORD`)).toBe(true);
   });
 
   it('is idempotent and the placeholder is made of typed tokens', () => {
@@ -147,10 +147,10 @@ describe('secret-named keys', () => {
     'AWS_CRED',
     'DATABASE_DSN',
     'passwd',
-  ])('%s is secret-named', (k) => expect(secretNamedKey(k)).toBe(true));
+  ])('%s is secret-named', (k) => expect(isSecretNamed(k)).toBe(true));
   it.each(['replicas', 'image', 'keyspace', 'DATABASE_HOST', 'monkeys', 'publicKey'])(
     '%s is not',
-    (k) => expect(secretNamedKey(k)).toBe(false),
+    (k) => expect(isSecretNamed(k)).toBe(false),
   );
 });
 
@@ -190,5 +190,23 @@ describe('a grant link, a handle and an approver note read whole in the server h
     expect(
       withheldText('approved on sight: ISS-1960/BC-28 only', { ...at, field: 'result' }),
     ).toContain('withheld');
+  });
+});
+
+describe('the history and the order door read a secret name by one rule (ISS-1960)', () => {
+  const at = { kind: 'k8s', action: 'set_env', field: 'after' };
+  it('withholds the credential names and shows the settings whole', () => {
+    for (const k of ['SECRET_KEY_BASE', 'SESSION_SECRET_VALUE', 'DB_PASSWORD', 'API_TOKEN'])
+      expect(JSON.stringify(maskedObject({ [k]: '98127312' }, at)), k).toContain(
+        'secret-named field',
+      );
+    const legal = {
+      PASSWORD_MIN_LENGTH: '12',
+      PASSWORD_FILE: '/run/secrets/pw',
+      TOKEN_TTL_SECONDS: '3600',
+      PWD: '/srv/app',
+      DB_URL_NOPW: 'postgres://db.internal:5432/hub',
+    };
+    expect(maskedObject(legal, at)).toEqual(legal);
   });
 });

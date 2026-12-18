@@ -201,20 +201,51 @@ export const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
 
 // a name that says it holds a credential: long words anywhere, short ones as a whole word or a suffix
 const SECRET_LONG = /password|passwd|passphrase|token|secret|credential|private|bearer/i;
-const SECRET_SHORT = new Set(['key', 'pw', 'pwd', 'pass', 'cred', 'creds', 'dsn', 'auth', 'sig']);
+const SECRET_SHORT = new Set(['key', 'pw', 'pass', 'cred', 'creds', 'dsn', 'auth', 'sig']);
+// a word saying the name is absent ("NOPW": a URL without its password)
+const NEGATED = /^(?:no|non|without)(?:pw|pass|password|key|token|secret|auth)$/;
+// words after the credential word that still name the credential's own value (SECRET_KEY_BASE, SESSION_SECRET_VALUE)
+const VALUE_WORDS = new Set([
+  'value',
+  'base',
+  'data',
+  'string',
+  'content',
+  'text',
+  'hash',
+  'raw',
+  'plain',
+]);
+const credentialWord = (w: string): boolean =>
+  !NEGATED.test(w) && (SECRET_LONG.test(w) || SECRET_SHORT.has(w));
 
-/** Whether a name (an object key, an env name) says its value is a credential. The name is read as a screen reads it. */
-export function secretNamedKey(rawKey: string): boolean {
+/**
+ * Whether a name (an object key, an env name) says its value is a credential, read as a screen reads
+ * it. The ONE rule: the order door refuses a typed value under such a name and the history withholds
+ * one, so the two never disagree (ISS-1959, ISS-1960). The LAST credential word decides, with what
+ * follows it: nothing, or only value words (SECRET_KEY_BASE, SESSION_SECRET_VALUE), is a credential;
+ * any other word after it makes the name a locator or a setting about the credential
+ * (PASSWORD_FILE, PASSWORD_MIN_LENGTH, TOKEN_TTL_SECONDS, PASSWORD_REQUIRE_SYMBOL). PWD (a working directory) and a
+ * negated word (DB_URL_NOPW) are no credential names.
+ */
+export function isSecretNamed(rawKey: string): boolean {
   const key = screenText(rawKey);
-  if (SECRET_LONG.test(key)) return true;
   // a public key is no secret; its value must still be a typed shape, a key line the text rule reads
-  if (/public/i.test(key)) return false;
+  if (/public/i.test(key) && !SECRET_LONG.test(key)) return false;
   const words = key
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter(Boolean);
-  if (words.some((w) => SECRET_SHORT.has(w))) return true;
+  let last = -1;
+  words.forEach((w, i) => {
+    if (credentialWord(w)) last = i;
+  });
+  if (last >= 0) {
+    const after = words.slice(last + 1);
+    return after.every((w) => VALUE_WORDS.has(w));
+  }
+  // a run-together name (APIKEY, DBPW, userpass) ends in the credential word
   const flat = key.toLowerCase().replace(/[^a-z0-9]/g, '');
-  return /(?:key|pw|pwd|dsn|pass)$/.test(flat);
+  return words.length === 1 && !NEGATED.test(flat) && /(?:key|pw|dsn|pass)$/.test(flat);
 }

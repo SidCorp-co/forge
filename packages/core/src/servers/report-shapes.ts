@@ -11,9 +11,9 @@
 
 import { isServerSecretReference } from '@forge/contracts/servers';
 import { isProseWord, NOTE_MAX } from './order-shapes.js';
-import { envValueType, isPath, secretNamedKey } from './order-values.js';
+import { envValueType, isPath, isSecretNamed } from './order-values.js';
 
-export { secretNamedKey };
+export { isSecretNamed };
 
 import { screenText } from './screen-text.js';
 
@@ -88,7 +88,7 @@ export function isTypedToken(raw: string, depth = 0): boolean {
     const name = w.slice(0, eq);
     return (
       (FLAG.test(name) || PLAIN_KEY.test(name)) &&
-      !secretNamedKey(name) &&
+      !isSecretNamed(name) &&
       isTypedToken(w.slice(eq + 1), depth + 1)
     );
   }
@@ -171,7 +171,7 @@ export function withheldObject<T>(value: T, ctx: ReportContext, depth = 0): T {
     const shown = plainKey(key) ? key : `<key #${n}>`;
     const asRef = typeof inner === 'string' && isServerSecretReference(inner);
     out[shown] =
-      secretNamedKey(key) && !asRef && inner !== null && inner !== undefined
+      isSecretNamed(key) && !asRef && inner !== null && inner !== undefined
         ? withheldMark(ctx, 'secret-named field')
         : withheldObject(inner, ctx, depth + 1);
   }

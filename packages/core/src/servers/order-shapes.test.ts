@@ -396,7 +396,13 @@ describe('a secret-named variable takes a secret reference only (ISS-1959)', () 
   const setEnv = (env: Record<string, string>) => k8s('set_env', { target: W, env });
 
   it('refuses a typed value under a secret-named key, naming kind, action, field and the legal shape', () => {
-    for (const key of ['DB_PASSWORD', 'API_TOKEN', 'STRIPE_KEY']) {
+    for (const key of [
+      'DB_PASSWORD',
+      'API_TOKEN',
+      'STRIPE_KEY',
+      'SECRET_KEY_BASE',
+      'SESSION_SECRET_VALUE',
+    ]) {
       for (const value of ['98127312', 'hunter2', 'true']) {
         const refusal = setEnv({ [key]: value });
         expect(refusal?.code, `${key}=${value}`).toBe('SERVER_COMMAND_PARAM_SHAPE');
@@ -414,5 +420,16 @@ describe('a secret-named variable takes a secret reference only (ISS-1959)', () 
     expect(
       orderParamsFault('docker', 'set_env', { target: 'web', env: { PORT: '8080' } }),
     ).toBeNull();
+  });
+
+  it('passes the settings and locators of a credential, whole name read (ISS-1960)', () => {
+    for (const [key, value] of [
+      ['PASSWORD_MIN_LENGTH', '12'],
+      ['TOKEN_TTL_SECONDS', '3600'],
+      ['PWD', '/srv/app'],
+      ['DB_URL_NOPW', 'postgres://db.internal:5432/hub'],
+      ['PASSWORD_FILE', '/run/secrets/pw'],
+    ])
+      expect(setEnv({ [key]: value }), key).toBeNull();
   });
 });
