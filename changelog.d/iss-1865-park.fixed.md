@@ -1,0 +1,1 @@
+**A park question whose `needs` names the BA or another non-owner party is now addressed to that party** and no longer listed as an owner question; a park naming the owner still reaches the owner (ISS-1865).

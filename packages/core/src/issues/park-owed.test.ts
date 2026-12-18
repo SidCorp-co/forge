@@ -73,6 +73,47 @@ describe('who owes the question a park mints (ISS-1127)', () => {
     ).toBe('master_or_peer');
   });
 
+  it('a park naming the BA or another non-owner party is asked of that party, never the owner (ISS-1865)', () => {
+    for (const waitingKind of ['needs_answer', 'needs_decision', 'needs_resource'] as const) {
+      for (const needs of [
+        'the BA confirms the leave policy',
+        'the business analyst signs off the wording',
+        'the project manager picks a date',
+      ]) {
+        const owed = parkOwedBy({ ...base, waitingKind, needs });
+        expect(owed.blockerKind).toBe('master_or_peer');
+        expect(owed.because).toContain('not the owner');
+      }
+    }
+  });
+
+  it('a park naming the owner still reaches the owner, also beside the BA (ISS-1865)', () => {
+    for (const needs of [
+      'the owner decides the payroll rule',
+      'the BA drafts it and the owner decides',
+    ]) {
+      expect(parkOwedBy({ ...base, waitingKind: 'needs_decision', needs }).blockerKind).toBe(
+        'human',
+      );
+    }
+  });
+
+  it('lookalike words name no party (ISS-1865)', () => {
+    for (const needs of ['ready by 5 pm', 'the bar is raised', 'a tba date']) {
+      expect(parkOwedBy({ ...base, waitingKind: 'needs_answer', needs }).blockerKind).toBe('human');
+    }
+  });
+
+  it('the orchestrator named beside the BA is still a person’s question (ISS-1865)', () => {
+    expect(
+      parkOwedBy({
+        ...base,
+        waitingKind: 'needs_resource',
+        needs: 'the BA asks the orchestrator for a role',
+      }).blockerKind,
+    ).toBe('human');
+  });
+
   it('its own merge mark answers it', () => {
     expect(
       parkOwedBy({ ...base, awaitsMerge: true, waitingKind: 'needs_answer' }).blockerKind,

@@ -96,7 +96,9 @@ export function otherPartyNamedBy(text: string | null | undefined): string | nul
  * person holds, so such a hold stands as that person's wait and not as the master's act to resume.
  */
 export const namesAPersonWhoSupplies = (text: string | null | undefined): boolean =>
-  namesTheOrchestrator(text) || NAMES_THE_OWNER.test(text ?? '') || otherPartyNamedBy(text) !== null;
+  namesTheOrchestrator(text) ||
+  NAMES_THE_OWNER.test(text ?? '') ||
+  otherPartyNamedBy(text) !== null;
 
 /** Who owes the question a park mints, and why. */
 export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
@@ -115,6 +117,14 @@ export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
     return {
       blockerKind: 'human',
       because: 'the orchestrator supplies it, so it stands in Needs you',
+    };
+  }
+  const party = otherPartyNamedBy(f.needs);
+  if (party) {
+    // a question naming the BA (or another non-owner party) is that party's, never the owner's (ISS-1865)
+    return {
+      blockerKind: 'master_or_peer',
+      because: `it waits on ${party}, not the owner, so it is asked of that party and the master follows`,
     };
   }
   if (f.waitingKind === 'needs_resource') {
