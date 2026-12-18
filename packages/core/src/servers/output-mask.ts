@@ -1,11 +1,14 @@
 // What core does with text a HOST produced (an agent's reported result, before and after, a session's
 // printed output), as opposed to an ORDER, which `order-shapes.ts` decides by allowlist (ISS-1889).
 // No allowlist can exist for what a machine prints, so this is the one place that reads text for a
-// credential, and it reads STRUCTURE only: a URL with userinfo, a private-key block, a provider's
-// token prefix, a base64 key, one long random-looking token. It holds no word, language, client or
-// variable-name table: a credential that has no such structure is the infra agent's to redact at
-// the source, and the order door never lets one in.
+// credential. It reads STRUCTURE (a URL with userinfo, a private-key block, a provider's token
+// prefix, a base64 key, one long random-looking token) and then hands the text to the project's
+// shared secret scrubber (`@forge/observability`), which knows a plain-text `password: x`, an
+// `Authorization: Bearer` header, a `PGPASSWORD=` assignment and a secret-named key (ISS-1847 BC-8,
+// ISS-1889). It holds no word, language, client or variable-name table of its own, and a public key
+// is no secret, so the scrubber leaves it readable.
 
+import { containsSecret, FILTERED, scrubLogText, scrubSecretsDeep } from '@forge/observability';
 import { screened, screenText } from './screen-text.js';
 
 const STRUCTURE: readonly { rule: string; test: (v: string) => boolean }[] = [
@@ -37,10 +40,25 @@ const STRUCTURE: readonly { rule: string; test: (v: string) => boolean }[] = [
   },
 ];
 
-/** The structural rule a text breaks, or null. The text is read as a screen reads it (invisible characters gone). */
-export function outputRuleOf(raw: string): string | null {
+/** The structural rule a text breaks, or null; the scrubber is not asked. */
+export function structuralRuleOf(raw: string): string | null {
   const text = screenText(raw);
   return STRUCTURE.find((r) => r.test(text))?.rule ?? null;
+}
+
+/** The rule a text breaks, or null: a structural one, else the shared scrubber's. The text is read as a screen reads it (invisible characters gone). */
+export function outputRuleOf(raw: string): string | null {
+  const structural = structuralRuleOf(raw);
+  if (structural) return structural;
+  const text = screenText(raw);
+  return scrubLogText(text) !== text || containsSecret(text) ? 'credential' : null;
+}
+
+/** Whether the scrubber redacts the value stored under this key by the key's name alone. */
+export function keyHoldsSecret(key: string, inner: unknown): boolean {
+  if (inner === FILTERED) return false;
+  const probe = scrubSecretsDeep({ [key]: inner }) as Record<string, unknown>;
+  return probe[key] === FILTERED;
 }
 
 export interface OutputHit {
@@ -67,6 +85,9 @@ export function outputCredentialIn(raw: unknown, path = ''): OutputHit | null {
     for (const [n, [k, inner]] of Object.entries(v).entries()) {
       const keyRule = outputRuleOf(k);
       if (keyRule) return { where: `${at}/<key #${n}>`, rule: keyRule };
+      if (keyHoldsSecret(k, inner)) {
+        return { where: `${at}/${/^[A-Za-z_][A-Za-z0-9_]{0,31}$/.test(k) ? k : `<key #${n}>`}`, rule: 'credential' };
+      }
       const hit = walk(
         inner,
         `${at}/${/^[A-Za-z_][A-Za-z0-9_]{0,31}$/.test(k) ? k : `<key #${n}>`}`,
