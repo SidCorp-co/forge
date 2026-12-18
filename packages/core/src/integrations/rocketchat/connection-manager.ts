@@ -312,7 +312,7 @@ class RocketChatConnectionManager {
     // a support group and an operations room are each answered by their own session (REQ-75), and
     // a channel agent's rooms by the agent's one session (REQ-77); every active binding naming the
     // room is handed the message, and their prompts say who answers (ISS-933)
-    const answered = (r: Route) => Boolean(r.support || r.operations || r.agent);
+    const answered = (r: Route) => Boolean(r.support || r.operations || r.agent || r.voiced);
     if (answered(route)) {
       if (ac.seenMessage(versionedKey(m))) return;
       for (const each of [route, ...route.shared.filter(answered)]) {

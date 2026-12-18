@@ -24,6 +24,8 @@ export interface Route {
   operations: OperationsRoomConfig | null;
   /** Set where the binding's rooms are answered by the project's channel agent (REQ-77). */
   agent: SupportRoomConfig | null;
+  /** Set where the binding's rooms are voiced by their project's master, which needs no block beside it (ISS-1885). */
+  voiced: boolean;
   /**
    * The other active bindings of this connection naming the same room, oldest first (ISS-933): each
    * is placed and handed the room's messages too, and their prompts, not the routing, say who answers.
@@ -59,6 +61,7 @@ export async function buildRoutes(connectionId: string): Promise<Map<string, Rou
         support: (b.config as RocketChatBindingConfig | null)?.support ?? null,
         operations: (b.config as RocketChatBindingConfig | null)?.operations ?? null,
         agent: (b.config as RocketChatBindingConfig | null)?.agent ?? null,
+        voiced: Boolean((b.config as RocketChatBindingConfig | null)?.masterVoice),
         shared: [],
       };
       const first = routes.get(rid);

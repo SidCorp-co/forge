@@ -16,7 +16,7 @@ export async function roomForProject(projectId: string): Promise<RoomBinding | n
   const bindings = await activeRocketChatBinding(projectId).then((p) => (p ? [p] : []));
   for (const { binding } of bindings) {
     const config = binding.config as RocketChatBindingConfig | null;
-    if (config?.support || config?.operations || config?.agent) continue;
+    if (config?.support || config?.operations || config?.agent || config?.masterVoice) continue;
     const rid = (config?.rids ?? [])[0];
     if (rid) return { connectionId: binding.connectionId, rid };
   }
