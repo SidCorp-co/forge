@@ -48,6 +48,8 @@ function coolify({ app = {}, images = '', running = `${MINE}-20261215T095954\t`,
       fetch: async (url, init) => {
         calls.fetch.push([init.method, url.replace('https://coolify.test/api/v1', ''), init.body]);
         if (apiFail) return new Response('no', { status: 500 });
+        // Coolify answers GET /deploy 405 since 2026-12-04: the deploy endpoint takes POST only
+        if (url.includes('/deploy?') && init.method !== 'POST') return new Response('Method Not Allowed', { status: 405 });
         return new Response(JSON.stringify(init.method === 'GET' && url.includes('/applications/') ? { status: 'running', name: 'sso', git_commit_sha: 'old', ...app } : { message: 'ok' }), { status: 200 });
       },
       run: async (file, args) => {
@@ -62,6 +64,15 @@ function coolify({ app = {}, images = '', running = `${MINE}-20261215T095954\t`,
   };
 }
 
+describe('Coolify deploy is a POST', () => {
+  it('queues the deployment with POST /deploy, the only verb Coolify accepts', async () => {
+    const { ctx, calls } = coolify({ params: { target: MINE } });
+    const r = await coolifyActions.deploy(ctx);
+    expect(r.ok).toBe(true);
+    expect(calls.fetch.at(-1).slice(0, 2)).toEqual(['POST', `/deploy?uuid=${MINE}&force=false`]);
+  });
+});
+
 describe('Coolify rollback runs the image Coolify kept', () => {
   const IMAGES = ['abc123\tsha256:aaa', 'latest\tsha256:aaa', 'def456\tsha256:bbb', 'def456-build\tsha256:ccc'].join('\n');
 
@@ -73,7 +84,7 @@ describe('Coolify rollback runs the image Coolify kept', () => {
     expect(r.after.commit).toBe('def456');
     const patch = calls.fetch.find(([m]) => m === 'PATCH');
     expect(JSON.parse(patch[2])).toEqual({ git_commit_sha: 'def456' });
-    expect(calls.fetch.at(-1)[1]).toBe(`/deploy?uuid=${MINE}&force=false`);
+    expect(calls.fetch.at(-1).slice(0, 2)).toEqual(['POST', `/deploy?uuid=${MINE}&force=false`]);
     expect(calls.run.find((a) => a[1] === 'images').slice(0, 3)).toEqual(['docker', 'images', MINE]);
   });
 

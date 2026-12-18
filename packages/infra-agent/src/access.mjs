@@ -134,7 +134,7 @@ async function mintAppToken(ctx) {
     handle: issued.handle,
     handoffPath: path,
     secrets: [issued.token, issued.token.split('.')[1]],
-    result: `broker token ${issued.handle} for ${issued.apps.join(', ')} (${issued.operations.join(', ')}), ends ${grant.expiresAt}; the grantee reads it at ${path} on this host`,
+    result: `deploy broker access for ${issued.apps.join(', ')} (${issued.operations.join(', ')}), ends ${grant.expiresAt}; the grantee reads the handoff file at ${path} on this host`,
   };
 }
 

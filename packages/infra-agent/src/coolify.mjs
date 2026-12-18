@@ -146,7 +146,7 @@ export const coolifyActions = {
   async deploy(ctx) {
     const p = paramsOf('deploy', ctx.params, A);
     targetAllowed(ctx.server, p.target);
-    const out = await api(ctx, 'GET', `/deploy?uuid=${encodeURIComponent(p.target)}&force=false`);
+    const out = await api(ctx, 'POST', `/deploy?uuid=${encodeURIComponent(p.target)}&force=false`);
     return { ok: true, result: `deployment of ${p.target} queued: ${JSON.stringify(out).slice(0, 300)}` };
   },
   async exec(ctx) {
@@ -215,7 +215,7 @@ export const coolifyActions = {
     const [back] = kept;
     before.commit = app.git_commit_sha ?? null;
     await api(ctx, 'PATCH', `/applications/${p.target}`, image ? { docker_registry_image_tag: back.tag } : { git_commit_sha: back.tag });
-    const out = await api(ctx, 'GET', `/deploy?uuid=${encodeURIComponent(p.target)}&force=false`);
+    const out = await api(ctx, 'POST', `/deploy?uuid=${encodeURIComponent(p.target)}&force=false`);
     return {
       ok: true,
       before,

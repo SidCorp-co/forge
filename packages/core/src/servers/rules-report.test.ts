@@ -98,3 +98,20 @@ describe('a session text stored before the masking is masked again when read (BC
     expect(maskedByOrderRules('kubectl get pods -n hub')).toBe('kubectl get pods -n hub');
   });
 });
+
+// ISS-1847: the infra agent's app_token result named the broker handle after the word token, and core refused it.
+describe('an app_token result names the grant and its apps, never a token-looking handle', () => {
+  const handle = 'forge_at_0123456789abcdef';
+  it('refuses the old prose and takes the reworded one', () => {
+    expect(
+      reportTextFault(`broker token ${handle} for app-a (deploy, logs), ends 2026-12-19`, '/result')
+        ?.code,
+    ).toBe('SERVER_COMMAND_PARAM_SECRET');
+    expect(
+      reportTextFault(
+        `deploy broker access for app-a (deploy, logs), ends 2026-12-19; the grantee reads the handoff file at /var/lib/forge/${handle}.env on this host`,
+        '/result',
+      ),
+    ).toBeNull();
+  });
+});

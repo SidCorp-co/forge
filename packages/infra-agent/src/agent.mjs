@@ -149,7 +149,28 @@ export function createAgent(config, deps = {}) {
       : { signature, ok: true, handle: minted.handle, ...(minted.handoffPath ? { handoffPath: minted.handoffPath } : {}), ...(minted.certificate ? { certificate: minted.certificate } : {}), result: tailChars(scrub(minted.result, [...held(), ...secrets]), RESULT_MAX) };
     const sent = await accessCore(project, 'POST', `/${grant.id}/report`, report);
     if (!sent.ok) log(`access report ${grant.id} refused: ${sent.status} ${sent.text.slice(0, 200)}`);
+    if (!sent.ok && report.ok && minted.handle && claimed.kind !== 'ssh_cert') {
+      // core refused the report, so the grant still stands `issuing` while the credential is live on the host:
+      // end both here, drop the credential and report the grant failed, naming core's refusal
+      return endRefused(project, grant, claimed, signature, minted.handle, sent);
+    }
     return { id: grant.id, kind: grant.kind, ok: report.ok, reported: sent.ok };
+  }
+
+  async function endRefused(project, grant, claimed, signature, handle, refused) {
+    const server = project.servers[grant.server];
+    const code = refused.data?.code ?? `HTTP_${refused.status}`;
+    let dropped = true;
+    try {
+      await dropAccess({ server, grant: { ...claimed, handle }, env, run, now });
+    } catch (e) {
+      dropped = false;
+      log(`access ${grant.id}: could not drop the credential after core refused its report: ${failure(e)}`);
+    }
+    const result = `core refused the report (${code}); the credential was ${dropped ? 'dropped' : 'not dropped, and stays on the host until the grant ends'}, so the grant is not issued`;
+    const sent = await accessCore(project, 'POST', `/${grant.id}/report`, { signature, ok: false, result: tailChars(result, RESULT_MAX) });
+    if (!sent.ok) log(`access failure report ${grant.id} refused: ${sent.status} ${sent.text.slice(0, 200)}`);
+    return { id: grant.id, kind: grant.kind, ok: false, reported: sent.ok, refused: code };
   }
 
   /** Drop the credential of one ended grant on the host, then say so. */

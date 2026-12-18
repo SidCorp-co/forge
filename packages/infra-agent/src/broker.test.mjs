@@ -53,11 +53,13 @@ function setup(withBroker = true) {
   const coolifyCalls = [];
   const bodies = [];
   let current = grant();
+  let refuseOkReport = false;
   const env = { T: 'tok', COOLIFY_TOKEN: TEAM_TOKEN };
   const fetch = async (url, init = {}) => {
     const u = new URL(url);
     if (u.hostname === 'coolify.test') {
       coolifyCalls.push(`${init.method ?? 'GET'} ${u.pathname}${u.search}`);
+      if (u.pathname.endsWith('/deploy') && init.method !== 'POST') return new Response('Method Not Allowed', { status: 405 });
       expect(init.headers.authorization).toBe(`Bearer ${TEAM_TOKEN}`);
       return new Response(JSON.stringify(u.pathname.endsWith('/logs') ? { logs: 'line one' } : { deployments: [{ ok: true }] }), { status: 200 });
     }
@@ -68,6 +70,9 @@ function setup(withBroker = true) {
     }
     if (init.body) bodies.push(JSON.parse(init.body));
     if (path.endsWith('/claim')) return new Response(JSON.stringify({ ok: true, grant: current, signature: 'cd'.repeat(32) }), { status: 200 });
+    if (path.endsWith('/report') && refuseOkReport && init.body && JSON.parse(init.body).ok) {
+      return new Response(JSON.stringify({ code: 'SERVER_COMMAND_PARAM_SECRET', path: '/result' }), { status: 422 });
+    }
     return new Response(JSON.stringify({ ok: true }), { status: 200 });
   };
   const agent = createAgent(config, { env, fetch, now: () => new Date('2026-12-18T00:00:00Z') });
@@ -78,6 +83,9 @@ function setup(withBroker = true) {
     broker,
     bodies,
     coolifyCalls,
+    refuseOkReport: () => {
+      refuseOkReport = true;
+    },
     setGrant: (g) => {
       current = g;
     },
@@ -107,7 +115,38 @@ describe('an app_token on a Coolify machine is a broker credential (BC-28)', () 
       expect(deployed.status).toBe(200);
       const logs = await t.broker('GET', '/v1/apps/app-a/logs?tail=5', token);
       expect(logs).toMatchObject({ status: 200, body: { result: 'line one' } });
-      expect(t.coolifyCalls).toEqual([`GET /api/v1/deploy?uuid=${UUID_A}&force=false`, `GET /api/v1/applications/${UUID_A}/logs?lines=5`]);
+      expect(t.coolifyCalls).toEqual([`POST /api/v1/deploy?uuid=${UUID_A}&force=false`, `GET /api/v1/applications/${UUID_A}/logs?lines=5`]);
+    } finally {
+      t.cleanup();
+    }
+  });
+
+  it('reports prose a credential scanner reads as clean: no token-looking handle, no token pair', async () => {
+    const t = setup();
+    try {
+      const { report } = await t.mint();
+      expect(report.result.replace(report.handoffPath, '')).not.toMatch(/forge_at_/);
+      expect(report.result).not.toMatch(/token\s+\S/i);
+      expect(report.result).toContain('app-a');
+      expect(report.handle).toMatch(/^forge_at_[a-f0-9]{16}$/);
+    } finally {
+      t.cleanup();
+    }
+  });
+
+  it('drops the token and its file and ends the grant failed when core refuses the report', async () => {
+    const t = setup();
+    try {
+      t.refuseOkReport();
+      await t.agent.tick();
+      const [refused, failed] = t.bodies.filter((b) => 'signature' in b);
+      expect(refused.ok).toBe(true);
+      expect(existsSync(refused.handoffPath)).toBe(false);
+      expect(failed.ok).toBe(false);
+      expect(failed.handle).toBeUndefined();
+      expect(failed.result).toContain('SERVER_COMMAND_PARAM_SECRET');
+      expect(failed.result).toContain('dropped');
+      expect(existsSync(join(t.dir, 'broker', `${refused.handle}.json`))).toBe(false);
     } finally {
       t.cleanup();
     }
