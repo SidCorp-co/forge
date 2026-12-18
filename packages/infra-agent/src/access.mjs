@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { childEnv } from './exec.mjs';
 import { AgentRefusal } from './params.mjs';
 import { mintSshCert } from './ssh.mjs';
+import { dropBrokerToken, issueBrokerToken } from './broker.mjs';
 import { tailChars } from './scrub.mjs';
 
 const DATABASE = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,62}$/;
@@ -96,23 +97,64 @@ async function mintDbReadonly(ctx) {
   };
 }
 
+/**
+ * An app_token on a Coolify machine is a broker credential, never the team token: it names the apps
+ * and operations the broker will serve, and the grantee reads it from the handoff file.
+ */
+async function mintAppToken(ctx) {
+  const { grant, server } = ctx;
+  if (!ctx.broker) {
+    throw new AgentRefusal(
+      'AGENT_ACCESS_UNSUPPORTED',
+      `this agent runs no deploy broker, so it mints no app_token on ${server.name}; add "broker": { "listen": "host:port", "url": "<where the grantee reaches it>" } to the agent config`,
+    );
+  }
+  const issued = issueBrokerToken({ server, grant, projectId: ctx.projectId });
+  const dir = handoffDirOf(server);
+  const path = join(dir, `${issued.handle}.env`);
+  try {
+    mkdirSync(dir, { recursive: true, mode: 0o750 });
+    writeFileSync(
+      path,
+      [
+        `# Forge deploy broker token for ${issued.apps.join(', ')} on ${server.name} (${issued.operations.join(', ')}); ends ${grant.expiresAt}`,
+        `FORGE_BROKER_URL=${ctx.broker.url}`,
+        `FORGE_BROKER_TOKEN=${issued.token}`,
+        '',
+      ].join('\n'),
+      { mode: 0o600 },
+    );
+    chmodSync(path, 0o600);
+    if (Number.isInteger(server.handoffUid)) chownSync(path, server.handoffUid, server.handoffGid ?? -1);
+  } catch (e) {
+    dropBrokerToken(server, issued.handle);
+    throw new AgentRefusal('AGENT_ACCESS_HANDOFF_FAILED', `the credential could not be written to ${path}: ${e.message}`);
+  }
+  return {
+    handle: issued.handle,
+    handoffPath: path,
+    secrets: [issued.token, issued.token.split('.')[1]],
+    result: `broker token ${issued.handle} for ${issued.apps.join(', ')} (${issued.operations.join(', ')}), ends ${grant.expiresAt}; the grantee reads it at ${path} on this host`,
+  };
+}
+
 /** Mints the credential a grant is for, or refuses by name. A value never leaves the returned `secrets`. */
 export async function mintAccess(ctx) {
   const { grant } = ctx;
   if (grant.kind === 'db_readonly' && ctx.server.kind === 'docker') return mintDbReadonly(ctx);
   if (grant.kind === 'ssh_cert') return mintSshCert(ctx);
-  if (grant.kind === 'app_token') {
-    throw new AgentRefusal(
-      'AGENT_ACCESS_UNSUPPORTED',
-      `Coolify API tokens cannot be limited to named apps, so this agent will not mint an app_token on ${ctx.server.name}; it needs a scoped deploy broker, which does not exist yet`,
-    );
-  }
+  if (grant.kind === 'app_token' && ctx.server.kind === 'coolify') return mintAppToken(ctx);
   throw new AgentRefusal('AGENT_ACCESS_UNSUPPORTED', `the agent mints no ${grant.kind} on a ${ctx.server.kind} machine`);
 }
 
 /** Drops the credential of an ended grant on the host: the role, what it owns, and its connection file. */
 export async function dropAccess(ctx) {
   const { grant } = ctx;
+  if (grant.kind === 'app_token' && ctx.server.kind === 'coolify') {
+    dropBrokerToken(ctx.server, grant.handle);
+    rmSync(join(handoffDirOf(ctx.server), `${grant.handle}.env`), { force: true });
+    return { result: `dropped broker token ${grant.handle} and its handoff file; the broker refuses it from now on` };
+  }
   if (grant.kind !== 'db_readonly') {
     throw new AgentRefusal('AGENT_ACCESS_UNSUPPORTED', `the agent minted no ${grant.kind}, so it drops none`);
   }

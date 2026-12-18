@@ -615,7 +615,7 @@ describe('scoped access grants on the host (BC-27, BC-28)', () => {
     }
   });
 
-  it('will not mint an app_token and says why, instead of minting a team-wide Coolify token', async () => {
+  it('mints no app_token on a machine that is not a Coolify one', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'handoff-'));
     try {
       const claimed = grantOf({ kind: 'app_token', scope: { apps: ['a'], operations: ['deploy'] } });

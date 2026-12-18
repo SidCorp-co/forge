@@ -29,6 +29,8 @@
 //       }
 //     }]
 //   }
+//   // optional top level: "broker": { "listen": "127.0.0.1:8787", "url": "https://broker.example" } serves app_token grants of
+//   // Coolify machines (deploy and logs of the named apps only); a Coolify service lists its uuids under "services"
 //
 // A k8s machine reaches its cluster with the kubeconfig file named here (direct key), mode 0600 and
 // owned by the agent's user; kubectl alone reads it. A machine without one is refused at start.
@@ -175,6 +177,14 @@ export function parseConfig(raw) {
     }
     dockerHost = raw.dockerHost;
   }
+  let broker;
+  if (raw.broker !== undefined) {
+    const b = raw.broker;
+    if (!isObject(b) || typeof b.listen !== 'string' || !/^[A-Za-z0-9.:[\]-]+:[0-9]{2,5}$/.test(b.listen) || typeof b.url !== 'string' || !/^https?:\/\//.test(b.url)) {
+      fail('.broker', 'the deploy broker is { "listen": "host:port", "url": "http(s)://where the grantee reaches it" }');
+    }
+    broker = { listen: b.listen, url: b.url.replace(/\/$/, '') };
+  }
   const projects = raw.projects.map((p, i) => {
     const where = `.projects[${i}]`;
     if (!isObject(p) || !/^[0-9a-f-]{36}$/i.test(p.id ?? '')) fail(`${where}.id`, 'must be the project uuid');
@@ -185,7 +195,7 @@ export function parseConfig(raw) {
     );
     return { id: p.id, tokenEnv: p.tokenEnv, servers };
   });
-  return { coreUrl: raw.coreUrl.replace(/\/$/, ''), pollSeconds, projects, ...(dockerHost ? { dockerHost } : {}) };
+  return { coreUrl: raw.coreUrl.replace(/\/$/, ''), pollSeconds, projects, ...(broker ? { broker } : {}), ...(dockerHost ? { dockerHost } : {}) };
 }
 
 /** The config's one docker endpoint is the default of a docker machine and of a Coolify shell that names none. */

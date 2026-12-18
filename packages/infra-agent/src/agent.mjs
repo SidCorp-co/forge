@@ -139,7 +139,7 @@ export function createAgent(config, deps = {}) {
     let minted;
     let secrets = [];
     try {
-      minted = await mintAccess({ server, grant: claimed, env, run, now });
+      minted = await mintAccess({ server, grant: claimed, env, run, now, broker: config.broker, projectId: project.id });
       secrets = minted.secrets ?? [];
     } catch (e) {
       minted = { failed: failure(e) };

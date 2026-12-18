@@ -1,0 +1,1 @@
+**A Coolify app_token now works.** The agent issues a broker credential that deploys and reads logs of its named apps only, refuses other apps and verbs by name, and stops at revoke; the team token stays on the host.
