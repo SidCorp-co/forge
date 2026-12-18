@@ -44,6 +44,8 @@ describe('the socket proxy allows what the agent sends, on the project\'s own co
     expect(allows('POST', '/v1.45/containers/catalog-api/exec')).toBe(true);
     expect(allows('POST', `/v1.45/exec/${ID}/start`)).toBe(true);
     expect(allows('GET', `/exec/${ID}/json`)).toBe(true);
+    expect(allows('GET', '/v1.45/containers/catalog-api/logs')).toBe(true);
+    expect(allows('GET', `/containers/${APP}-20261217T010203/logs`)).toBe(true);
   });
 
   it('matches a Coolify application by its uuid and stamp, and a name with a dot exactly', () => {
@@ -75,6 +77,8 @@ describe('the socket proxy refuses everything else (REQ-132 BC-2)', () => {
     expect(allows('POST', '/images/create')).toBe(false);
     expect(allows('GET', '/containers/coolify-proxy/json')).toBe(false);
     expect(allows('GET', '/containers/catalog-api/archive')).toBe(false);
+    expect(allows('GET', '/containers/coolify-proxy/logs')).toBe(false);
+    expect(allows('POST', '/containers/catalog-api/logs')).toBe(false);
     expect(allows('PUT', '/containers/catalog-api/exec')).toBe(false);
   });
 

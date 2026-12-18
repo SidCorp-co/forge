@@ -2,7 +2,7 @@
 // socket (ISS-1875, REQ-132 BC-1, BC-2). The proxy is bought (wollomatic/socket-proxy), not built: it
 // takes one path regex per HTTP method, so this file turns one project's config into those regexes and
 // holds the same matcher the tests run against them. What it allows is exactly what docker.mjs and
-// coolify.mjs send: container list and inspect, image list, exec create and start, on the containers
+// coolify.mjs send: container list, inspect and logs, image list, exec create and start, on the containers
 // of the project's own targets. A path outside the list (create, volumes, build, another project's or
 // any coolify-* container) matches none and the proxy answers 403.
 //
@@ -45,7 +45,7 @@ export function proxyRulesOf(project) {
   const own = `(?:${[...new Set(names)].join('|')})`;
   const join = (rs) => `^${API}(?:${rs.join('|')})$`;
   return {
-    GET: join(['/_ping', '/version', '/containers/json', `/containers/${own}/json`, '/images/json', `/exec/${EXEC_ID}/json`]),
+    GET: join(['/_ping', '/version', '/containers/json', `/containers/${own}/json`, `/containers/${own}/logs`, '/images/json', `/exec/${EXEC_ID}/json`]),
     HEAD: join(['/_ping']),
     POST: join([`/containers/${own}/exec`, `/exec/${EXEC_ID}/start`, `/exec/${EXEC_ID}/resize`]),
   };
