@@ -367,21 +367,6 @@ export const accessSignatureRefusal = (id: string) =>
 export const accessNotDroppableRefusal = (id: string, why: string) =>
   at('SERVER_ACCESS_NOT_DROPPABLE', '/grant', `access grant ${id} ${why}`);
 
-/** A report that carries a connection string or a password or token pair is refused: core never holds the value. */
-const CREDENTIAL_SHAPES: readonly RegExp[] = [
-  /[a-z][a-z0-9+.-]*:\/\/[^\s/@:]*:[^\s/@]+@/i,
-  /(?:password|passwd|pwd|secret|token)\s*[=:]\s*\S{6,}/i,
-];
-
-export function reportSecretRefusal(where: string, text: string): Refusal | null {
-  if (!CREDENTIAL_SHAPES.some((p) => p.test(text))) return null;
-  return at(
-    'SERVER_ACCESS_REPORT_SECRET',
-    where,
-    `${where} looks like it carries a credential (a connection string or a password or token pair); a grant reports its handle and the host path only, and the value stays on the host`,
-  );
-}
-
 const CERTIFICATE_LINE =
   /^(?:ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521))-cert-v01@openssh\.com [A-Za-z0-9+/]+={0,3}(?: [^\r\n]*)?$/;
 

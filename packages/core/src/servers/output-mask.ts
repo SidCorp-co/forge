@@ -8,8 +8,8 @@
 // ISS-1889). It holds no word, language, client or variable-name table of its own, and a public key
 // is no secret, so the scrubber leaves it readable.
 
-import { containsSecret, FILTERED, scrubLogText, scrubSecretsDeep } from '@forge/observability';
-import { screened, screenText } from './screen-text.js';
+import { containsSecret, scrubLogText } from '@forge/observability';
+import { screenText } from './screen-text.js';
 
 const STRUCTURE: readonly { rule: string; test: (v: string) => boolean }[] = [
   {
@@ -52,52 +52,4 @@ export function outputRuleOf(raw: string): string | null {
   if (structural) return structural;
   const text = screenText(raw);
   return scrubLogText(text) !== text || containsSecret(text) ? 'credential' : null;
-}
-
-/** Whether the scrubber redacts the value stored under this key by the key's name alone. */
-export function keyHoldsSecret(key: string, inner: unknown): boolean {
-  if (inner === FILTERED) return false;
-  const probe = scrubSecretsDeep({ [key]: inner }) as Record<string, unknown>;
-  return probe[key] === FILTERED;
-}
-
-export interface OutputHit {
-  where: string;
-  rule: string;
-}
-
-/** The first string, or object key, at any depth that breaks a structural rule: its path (a placeholder for a flagged key) and the rule. */
-export function outputCredentialIn(raw: unknown, path = ''): OutputHit | null {
-  const value = screened(raw);
-  const walk = (v: unknown, at: string): OutputHit | null => {
-    if (typeof v === 'string') {
-      const rule = outputRuleOf(v);
-      return rule ? { where: at || '/', rule } : null;
-    }
-    if (Array.isArray(v)) {
-      for (const [i, item] of v.entries()) {
-        const hit = walk(item, `${at}/${i}`);
-        if (hit) return hit;
-      }
-      return null;
-    }
-    if (v === null || typeof v !== 'object') return null;
-    for (const [n, [k, inner]] of Object.entries(v).entries()) {
-      const keyRule = outputRuleOf(k);
-      if (keyRule) return { where: `${at}/<key #${n}>`, rule: keyRule };
-      if (keyHoldsSecret(k, inner)) {
-        return {
-          where: `${at}/${/^[A-Za-z_][A-Za-z0-9_]{0,31}$/.test(k) ? k : `<key #${n}>`}`,
-          rule: 'credential',
-        };
-      }
-      const hit = walk(
-        inner,
-        `${at}/${/^[A-Za-z_][A-Za-z0-9_]{0,31}$/.test(k) ? k : `<key #${n}>`}`,
-      );
-      if (hit) return hit;
-    }
-    return null;
-  };
-  return walk(value, path);
 }

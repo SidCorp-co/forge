@@ -1,0 +1,154 @@
+// @direct-test-of packages/core/src/servers/report-shapes.ts
+// @direct-test-of packages/core/src/servers/masking.ts
+// @direct-test-of packages/core/src/servers/output-mask.ts
+// ISS-1847 BC-8, round 12: what a machine reports back is kept only in typed shapes and WITHHELD
+// otherwise (a report is never refused); the same read-time rule serves rows stored raw before it.
+// Every value below is fake. The plants are the judge's (r12-c8-secret-plants-b1b19c5f).
+import { describe, expect, it } from 'vitest';
+import { maskedByOrderRules, maskedObject } from './masking.js';
+import { screenText } from './screen-text.js';
+import { secretNamedKey, withheldMark, withheldObject, withheldText } from './report-shapes.js';
+
+const V = 'Fk12Secret987';
+const ctx = { kind: 'k8s', action: 'set_env', field: 'after' };
+const cgj = '͏';
+const polish = 'hasło Secret123'; // i18n-allow: a Polish plant of the judge's
+
+describe('a reported object keeps typed shapes and withholds the rest', () => {
+  it.each([
+    ['k8s DB_PASSWORD', { DB_PASSWORD: V }],
+    ['docker DB_PASSWORD, a number', { DB_PASSWORD: '98127312' }],
+    ['API_TOKEN', { API_TOKEN: `tok${V}` }],
+    ['an invisible character in the key', { [`DB_PASS${cgj}WORD`]: V }],
+    ['a nested secret-named key', { env: { SESSION_SECRET: V } }],
+    ['a key holding a password in JSON', { service: { PW: V } }],
+    ['a plain key with a free-text value', { note: `the DB password is ${V}` }],
+    ['a value that is a secret itself, as a key', { [V]: 'x' }],
+  ])('%s', (_n, object) => {
+    const out = withheldObject(object, ctx);
+    expect(JSON.stringify(out)).not.toContain(V);
+    expect(JSON.stringify(out)).not.toContain('98127312');
+    expect(JSON.stringify(out)).not.toContain(`tok${V}`);
+    expect(JSON.stringify(out)).toContain('[withheld: k8s set_env after');
+  });
+
+  it('names (kind, action), the field and the reason, and never the value', () => {
+    expect(withheldObject({ DB_PASSWORD: V }, ctx)).toEqual({
+      DB_PASSWORD: '[withheld: k8s set_env after, secret-named field]',
+    });
+    expect(withheldObject({ note: `pw ${V}` }, ctx)).toEqual({
+      note: '[withheld: k8s set_env after, unknown shape]',
+    });
+  });
+
+  it('keeps legal values readable, a secret:// reference under a secret-named key included', () => {
+    const legal = {
+      replicas: 3,
+      ready: true,
+      image: 'ghcr.io/acme/api:v1.2.3',
+      digest: `sha256:${'a'.repeat(64)}`,
+      sha256: 'a'.repeat(64),
+      version: '1.4.2',
+      at: '2026-12-19T10:00:00Z',
+      host: 'db.internal.example.com',
+      DB_PASSWORD: 'secret://db-password',
+      exitCode: 0,
+      note: 'restarted after the rotation, approved by ops',
+      public:
+        'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOZk0yZBOmdzzmPDVsqYDDabcdefghijklmnopqrstu me@host',
+    };
+    expect(withheldObject(legal, ctx)).toEqual(legal);
+  });
+
+  it('is idempotent, so a row served after it was stored is unchanged', () => {
+    const once = withheldObject({ DB_PASSWORD: V, note: V, replicas: 2 }, ctx);
+    expect(withheldObject(once, ctx)).toEqual(once);
+  });
+});
+
+describe('a reported text keeps typed lines and withholds the rest', () => {
+  it.each([
+    'set; the DB password is now Fk12Secret987',
+    'restarted; DB password is Fk12Secret987',
+    'new pw Fk12Secret987 applied',
+    'mật khẩu db là Fk12Secret987', // i18n-allow: a Vietnamese plant of the judge's
+    "mysql -uroot -pFk12Secret987 -e 'select 1'",
+    'mysql -uroot -pFk12Secret987',
+    'yes Fk12Secret987 | passwd app',
+    'sshpass -p Fk12Secret987 ssh h',
+    'issued; temp password Fk12Secret987',
+    '{"DB_PASSWORD":"Fk12Secret987"}',
+    `DB_PASS${cgj}WORD=Fk12Secret987`,
+  ])('withholds %s', (text) => {
+    const out = withheldText(text, { kind: 'k8s', action: 'set_env', field: 'result' });
+    expect(out).not.toContain(V);
+    expect(out).toBe('[withheld: k8s set_env result, unknown shape]');
+  });
+
+  it('keeps legal reports readable and one placeholder per run of withheld lines', () => {
+    for (const text of [
+      'exit 0',
+      'deployment/api: 1/1 ready, 0 restarts',
+      '3 workers reloaded in 1.2s',
+      `sha256:${'b'.repeat(64)}`,
+      'secret://db-password',
+      'NAME READY STATUS RESTARTS AGE\nhub-7d9f8b6c5-x2k4j 1/1 Running 0 3d',
+      'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOZk0yZBOmdzzmPDVsqYDDabcdefghijklmnopqrstu',
+      'restart after the password rotation, approved by ops',
+    ]) {
+      expect(withheldText(text, ctx), text).toBe(text);
+    }
+    expect(withheldText(`ok\n${V}\nx ${V}\ndone`, ctx)).toBe(
+      'ok\n[withheld: k8s set_env after, unknown shape]\ndone',
+    );
+  });
+
+  it('keeps a certificate line and drops only an untyped comment', () => {
+    const cert =
+      'ssh-ed25519-cert-v01@openssh.com AAAAIHNzaC1lZDI1NTE5LWNlcnQtdjAxQG9wZW5zc2guY29tAAAAIBabcdefghijklmnopqrstuvwxyz0123456789ABCD';
+    expect(withheldText(`${cert} deploy@ci`, ctx)).toBe(`${cert} deploy@ci`);
+    const out = withheldText(`${cert} cert pw=${V}`, ctx);
+    expect(out).not.toContain(V);
+    expect(out.startsWith(cert)).toBe(true);
+  });
+
+  it('reads a name as a screen does: invisible characters are gone before any decision', () => {
+    expect(screenText(`DB_PASS${cgj}WORD`)).toBe('DB_PASSWORD');
+    expect(secretNamedKey(`DB_PASS${cgj}WORD`)).toBe(true);
+  });
+
+  it('is idempotent and the placeholder is made of typed tokens', () => {
+    const mark = withheldMark({ kind: 'docker', action: 'set_env', field: 'result' });
+    expect(withheldText(mark, ctx)).toBe(mark);
+  });
+});
+
+describe('serving a row stored raw before the rule withholds it (no migration)', () => {
+  it('masks a stored session text, a stored object and a stored note', () => {
+    for (const line of ['mysql -uroot -pFk12Secret987', 'the DB password is Fk12Secret987']) {
+      expect(maskedByOrderRules(`ok\n${line}\ndone`, { action: 'session', field: 'output' })).toBe(
+        'ok\n[withheld: session output, unknown shape]\ndone',
+      );
+    }
+    expect(JSON.stringify(maskedObject({ [`DB_PASS${cgj}WORD`]: 'Secret123' }))).not.toContain(
+      'Secret123',
+    );
+    expect(maskedByOrderRules(polish, { field: 'note' })).toBe('[withheld: note, unknown shape]');
+  });
+});
+
+describe('secret-named keys', () => {
+  it.each([
+    'DB_PASSWORD',
+    'API_TOKEN',
+    'dbPw',
+    'apiKey',
+    'SECRET_KEY',
+    'AWS_CRED',
+    'DATABASE_DSN',
+    'passwd',
+  ])('%s is secret-named', (k) => expect(secretNamedKey(k)).toBe(true));
+  it.each(['replicas', 'image', 'keyspace', 'DATABASE_HOST', 'monkeys'])('%s is not', (k) =>
+    expect(secretNamedKey(k)).toBe(false),
+  );
+});

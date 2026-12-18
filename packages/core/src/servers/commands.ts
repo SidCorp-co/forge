@@ -22,6 +22,7 @@ import type { Refusal } from '../lib/refusal.js';
 import { approverFault } from './approvers.js';
 import { machineStanding } from './machine-standing.js';
 import { maskedByOrderRules, maskedObject } from './masking.js';
+import { withheldObject, withheldText } from './report-shapes.js';
 import { orderParamsFault } from './order-shapes.js';
 import {
   claimCutoff,
@@ -33,8 +34,6 @@ import {
   notReadyRefusal,
   notRunningRefusal,
   notWaitingRefusal,
-  reportObjectFault,
-  reportTextFault,
   routeOf,
   selfApprovalRefusal,
   signatureMismatchRefusal,
@@ -60,7 +59,23 @@ async function namesOf(ids: (string | null)[]): Promise<Map<string, string>> {
   return new Map(rows.map((r) => [r.id, r.name ?? r.email ?? r.id]));
 }
 
-function viewOf(row: Row, names: Map<string, string>): ServerCommandView {
+/** The kind of each named machine, for the placeholder a withheld value is replaced by. */
+async function kindsOf(names: string[]): Promise<Map<string, string>> {
+  const wanted = [...new Set(names)];
+  if (wanted.length === 0) return new Map();
+  const rows = await db
+    .select({ name: servers.name, kind: servers.kind })
+    .from(servers)
+    .where(inArray(servers.name, wanted));
+  return new Map(rows.map((r) => [r.name, r.kind]));
+}
+
+function viewOf(
+  row: Row,
+  names: Map<string, string>,
+  kinds: Map<string, string> = new Map(),
+): ServerCommandView {
+  const at = (field: string) => ({ kind: kinds.get(row.serverName), action: row.action, field });
   return {
     id: row.id,
     projectId: row.projectId,
@@ -68,7 +83,7 @@ function viewOf(row: Row, names: Map<string, string>): ServerCommandView {
     service: row.serviceName,
     environment: row.environment,
     action: row.action,
-    params: maskedObject(row.params),
+    params: maskedObject(row.params, at('params')),
     state: row.state,
     mode: row.mode,
     actor: {
@@ -79,11 +94,12 @@ function viewOf(row: Row, names: Map<string, string>): ServerCommandView {
     approver: row.approverId
       ? { id: row.approverId, name: names.get(row.approverId) ?? row.approverId }
       : null,
-    decisionNote: row.decisionNote === null ? null : maskedByOrderRules(row.decisionNote),
+    decisionNote:
+      row.decisionNote === null ? null : maskedByOrderRules(row.decisionNote, at('note')),
     grantId: row.grantId,
-    before: maskedObject(row.before),
-    after: maskedObject(row.after),
-    result: row.result === null ? null : maskedByOrderRules(row.result),
+    before: row.before === null ? null : withheldObject(row.before, at('before')),
+    after: row.after === null ? null : withheldObject(row.after, at('after')),
+    result: row.result === null ? null : withheldText(row.result, at('result')),
     createdAt: row.createdAt.toISOString(),
     decidedAt: row.decidedAt?.toISOString() ?? null,
     finishedAt: row.finishedAt?.toISOString() ?? null,
@@ -92,7 +108,8 @@ function viewOf(row: Row, names: Map<string, string>): ServerCommandView {
 
 async function viewsOf(rows: Row[]): Promise<ServerCommandView[]> {
   const names = await namesOf(rows.flatMap((r) => [r.actorId, r.approverId]));
-  return rows.map((r) => viewOf(r, names));
+  const kinds = await kindsOf(rows.map((r) => r.serverName));
+  return rows.map((r) => viewOf(r, names, kinds));
 }
 
 function signedOf(row: Row): SignedCommand {
@@ -399,18 +416,19 @@ export async function reportCommand(
   }
   for (const label of ['before', 'after'] as const) {
     const given = report[label];
-    const fault = given ? (reportObjectFault(given, label) ?? paramsSizeFault(given, label)) : null;
+    const fault = given ? paramsSizeFault(given, label) : null;
     if (fault) return { ok: false, refusals: [fault] };
   }
-  const leak = reportTextFault(report.result, '/result');
-  if (leak) return { ok: false, refusals: [leak] };
+  // the machine already ran the action: what it reported is kept in typed shapes only, never refused
+  const kind = (await kindsOf([row.serverName])).get(row.serverName);
+  const at = (field: string) => ({ kind, action: row.action, field });
   const [done] = await db
     .update(serverCommands)
     .set({
       state: report.ok ? 'succeeded' : 'failed',
-      before: report.before ?? null,
-      after: report.after ?? null,
-      result: report.result,
+      before: report.before ? withheldObject(report.before, at('before')) : null,
+      after: report.after ? withheldObject(report.after, at('after')) : null,
+      result: withheldText(report.result, at('result')),
       finishedAt: now,
     })
     .where(and(eq(serverCommands.id, id), eq(serverCommands.state, 'running')))

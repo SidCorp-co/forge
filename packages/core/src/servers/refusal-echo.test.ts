@@ -92,7 +92,7 @@ describe('a stored row is served masked (read time)', () => {
     expect(text).not.toContain(PLANT);
     expect(text).not.toContain('0123456789abcdef');
     expect(text).toContain('<key #1>');
-    expect(text).toContain('[Filtered:');
+    expect(text).toContain('[withheld:');
     expect((out as { ok: string }).ok).toBe('hello');
   });
 

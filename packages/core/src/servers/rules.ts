@@ -4,7 +4,6 @@
 import { SERVER_DEPLOY_VERSION_PATTERN } from '@forge/contracts/servers';
 import type { Refusal } from '../lib/refusal.js';
 import { proseFault } from './order-shapes.js';
-import { type OutputHit, outputCredentialIn } from './output-mask.js';
 
 export type ServerOwner = { name: string; projectId: string; projectSlug: string };
 
@@ -211,11 +210,6 @@ export function unsupportedActionRefusal(
   };
 }
 
-/** The first string or key, at any depth, of host output that breaks a structural credential rule: its path and the rule. */
-export function secretValueIn(raw: unknown, path = ''): OutputHit | null {
-  return outputCredentialIn(raw, path);
-}
-
 /**
  * The refusal for a note, a role or a reason written beside an order (the note of an approve or a
  * reject, the reason of a root session, a machine's role): prose up to 200 characters, never a value
@@ -227,54 +221,6 @@ export function textSecretFault(
   minWords = 2,
 ): Refusal | null {
   return proseFault(text, where, minWords);
-}
-
-// "a user", not "an user": a vowel letter that is sounded as a consonant takes `a`
-const withArticle = (rule: string) =>
-  `${/^[aeiou]/i.test(rule) && !/^(?:user|uni|use)/i.test(rule) ? 'an' : 'a'} ${rule}`;
-
-/** What the agent does after a refused report: the report is not taken, so it sends it again without the value. */
-function reportAgain(where: string, what: string, ends: string): string {
-  return `${where} ${what}; nothing was written and the report is still open: report again and say what happened (what changed, what failed, the variable's name) without the value, which stays on the host. ${ends}`;
-}
-
-const orderEnds = () =>
-  `An order not reported within ${CLAIM_LEASE_MS / 60_000} minutes closes failed`;
-
-/**
- * The structural screen for a field the infra agent reports back (a result, a certificate's
- * comment): the refusal says what the agent then does, because the order stays claimed until it
- * reports again. `ends` names what happens if it never does (the default is an order's lease; a drop
- * has none). Host output is read for structure only (`output-mask.ts`).
- */
-export function reportTextFault(
-  text: string | undefined,
-  where: string,
-  ends: string = orderEnds(),
-): Refusal | null {
-  if (text === undefined) return null;
-  const hit = secretValueIn(text, where);
-  if (!hit) return null;
-  return {
-    code: 'SERVER_COMMAND_PARAM_SECRET',
-    path: where,
-    detail: reportAgain(where, `holds ${withArticle(hit.rule)}`, ends),
-  };
-}
-
-/** The same structural screen for an object the infra agent reports back (the `before` and `after` of a command); null when clean. */
-export function reportObjectFault(
-  object: Record<string, unknown>,
-  label: string,
-  ends: string = orderEnds(),
-): Refusal | null {
-  const hit = secretValueIn(object, `/${label}`);
-  if (!hit) return null;
-  return {
-    code: 'SERVER_COMMAND_PARAM_SECRET',
-    path: hit.where,
-    detail: reportAgain(hit.where, `holds ${withArticle(hit.rule)}`, ends),
-  };
 }
 
 /** A `deploy` that names a `version` takes only the shape `v<digits>.<digits>.<digits>`; null when it names none or names a valid one. */

@@ -192,8 +192,8 @@ const MARK = ' …[cut]';
 export { maskedByOrderRules } from './masking.js';
 
 /** An entry as it is stored: secrets masked first, then the length cap, so a cut never splits a secret open. */
-export function storedText(text: string): string {
-  const clean = maskedByOrderRules(scrubLogText(text));
+export function storedText(text: string, field = 'output'): string {
+  const clean = maskedByOrderRules(scrubLogText(text), { action: 'session', field });
   return clean.length > SERVER_SESSION_LIMITS.entryChars
     ? `${clean.slice(0, SERVER_SESSION_LIMITS.entryChars)}${MARK}`
     : clean;
@@ -313,7 +313,7 @@ export async function appendEntries(
         sessionId: id,
         seq: first + i,
         kind: e.kind,
-        text: storedText(e.text),
+        text: storedText(e.text, e.kind),
         at: e.at ? new Date(e.at) : now,
       })),
     );
@@ -390,7 +390,7 @@ export async function sessionDetail(
     entries: entries.map((e) => ({
       seq: e.seq,
       kind: e.kind,
-      text: maskedByOrderRules(e.text),
+      text: maskedByOrderRules(e.text, { action: 'session', field: e.kind }),
       at: e.at.toISOString(),
     })),
   };

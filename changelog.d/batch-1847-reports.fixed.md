@@ -1,0 +1,1 @@
+**What a machine reports back is no longer stored or shown raw.** A command's result, before and after, a grant's result and certificate comment, and session entries keep typed shapes only; the rest reads withheld, on store and on read.

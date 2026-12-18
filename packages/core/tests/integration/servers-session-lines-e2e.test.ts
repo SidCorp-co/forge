@@ -222,7 +222,7 @@ describe('the agent runs the lines of a recorded session (claim, run, report)', 
     expect(ok.status, JSON.stringify(ok.body)).toBe(201);
     const lineId = (ok.body.line as { id: string }).id;
     const claim = await api(member, 'POST', `${lines()}/${lineId}/claim`, {});
-    const printed = `NAME READY\nran with redis://:Secret123@cache:6379 ok\ntoken ${'gh'}${'p_'}0123456789abcdefghijABCDEFGHIJ012345\napi-0 1/1`;
+    const printed = `NAME READY\nthe DB password is Fk12Secret987\nran with redis://:Secret123@cache:6379 ok\ntoken ${'gh'}${'p_'}0123456789abcdefghijABCDEFGHIJ012345\napi-0 1/1`;
     const done = await api(member, 'POST', `${lines()}/${lineId}/report`, {
       signature: claim.body.signature,
       ok: true,
@@ -237,7 +237,12 @@ describe('the agent runs the lines of a recorded session (claim, run, report)', 
       entries: [
         ...typed.map((text) => ({ kind: 'command', text })),
         { kind: 'output', text: 'connected: mongodb+srv://u:Secret123@cluster0.example.net/db' },
-        { kind: 'output', text: 'app:Release2024 is up' },
+        { kind: 'output', text: 'app:v1.2.3 is up' },
+        { kind: 'output', text: 'the DB password is Fk12Secret987' },
+        { kind: 'output', text: '{"DB_PASSWORD":"Fk12Secret987"}' },
+        { kind: 'command', text: 'mysql -uroot -pFk12Secret987' },
+        { kind: 'command', text: 'yes Fk12Secret987 | passwd app' },
+        { kind: 'command', text: 'sshpass -p Fk12Secret987 ssh h' },
       ],
     });
     expect(appended.status, JSON.stringify(appended.body)).toBe(200);
@@ -247,8 +252,11 @@ describe('the agent runs the lines of a recorded session (claim, run, report)', 
     const entries = detail.body.entries as { text: string }[];
     expect(entries.at(1)?.text).toContain('NAME READY');
     expect(entries.at(1)?.text).toContain('api-0 1/1');
-    expect(entries.at(-1)?.text).toBe('app:Release2024 is up');
+    expect(entries.at(-6)?.text).toBe('app:v1.2.3 is up');
+    expect(stored).not.toContain('Fk12Secret987');
+    expect(entries.at(-1)?.text).toBe('[withheld: session command, unknown shape]');
     expect(JSON.stringify(await api(member, 'GET', lines()))).not.toContain('Secret123');
+    expect(JSON.stringify(await api(member, 'GET', lines()))).not.toContain('Fk12Secret987');
   });
 
   it('is a door of servers.command: a reader cannot order, claim or list lines', async () => {

@@ -146,37 +146,28 @@ describe('a certificate lasts one hour, is signed on the host, and shows in the 
     });
     expect(JSON.stringify(priv.body)).toContain('SERVER_ACCESS_REPORT_INVALID');
 
-    const leakedResult = await api(member, 'POST', `${one}/report`, {
-      signature,
-      ok: true,
-      handle: `forge-${grant.id}`,
-      certificate: CERT,
-      result: 'signed; login redis://:Secret123@cache:6379',
-    });
-    expect(leakedResult.status).toBe(422);
-    expect(JSON.stringify(leakedResult.body)).toContain('SERVER_ACCESS_REPORT_SECRET');
-    const leakedComment = await api(member, 'POST', `${one}/report`, {
-      signature,
-      ok: true,
-      handle: `forge-${grant.id}`,
-      certificate: `${CERT} redis://:Secret123@cache:6379`,
-      result: 'signed',
-    });
-    expect(leakedComment.status).toBe(422);
-
+    // a report is never refused for what it carries (the machine already signed): the text that is
+    // no typed shape is withheld, in the certificate's comment and the result alike (round 12)
     const done = await api(member, 'POST', `${one}/report`, {
       signature,
       ok: true,
       handle: `forge-${grant.id}`,
-      certificate: CERT,
-      result: `ssh certificate forge-${grant.id} for login deploy, valid until ${grant.expiresAt}`,
+      certificate: `${CERT} cert pw=Fk12Secret987`,
+      result: 'issued; temp password Fk12Secret987',
     });
     expect(done.status, JSON.stringify(done.body)).toBe(200);
     expect(done.body.grant).toMatchObject({
       state: 'active',
-      certificate: CERT,
+      certificate: `${CERT} [withheld: ssh_cert grant certificate, unknown shape]`,
+      result: '[withheld: ssh_cert grant result, unknown shape]',
       handoffPath: null,
     });
+    const served = await api(member, 'GET', base());
+    expect(JSON.stringify(served.body)).not.toContain('Fk12Secret987');
+    const stored = await rows<{ n: string }>(
+      sql`SELECT count(*)::text AS n FROM server_access_grants WHERE id = ${grant.id} AND (result LIKE '%Fk12Secret987%' OR certificate LIKE '%Fk12Secret987%')`,
+    );
+    expect(stored[0]?.n).toBe('0');
 
     const history = await rows<{
       action: string;

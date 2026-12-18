@@ -261,7 +261,7 @@ const IDEOGRAPH = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Scrip
 const LABEL =
   /^(?:\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}Z?|[A-Z]{2,6}-\d{1,5}|\d{1,3}|[a-z]{1,4}\d{1,2}[a-z]?)$/;
 
-function isProseWord(raw: string): boolean {
+export function isProseWord(raw: string): boolean {
   const w = raw.replace(/^[("'“‘]+/, '').replace(/[.,;:!?)"'”’]+$/, '');
   if (w === '') return true;
   if (LABEL.test(w)) return true;

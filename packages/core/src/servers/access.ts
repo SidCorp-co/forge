@@ -38,7 +38,6 @@ import {
   certExpiryRefusal,
   expiryRequiredRefusal,
   reportCertificateRefusal,
-  reportSecretRefusal,
   rootExpiryRefusal,
   scopeFault,
   shellNotHeldRefusal,
@@ -48,7 +47,8 @@ import { renewStanding, revokeAccess } from './access-standing.js';
 import { approverFault } from './approvers.js';
 import type { CommandActor } from './commands.js';
 import { serverNamed } from './read.js';
-import { claimCutoff, LEASE_ACCESS_RESULT, reportTextFault, textSecretFault } from './rules.js';
+import { withheldText } from './report-shapes.js';
+import { claimCutoff, LEASE_ACCESS_RESULT, textSecretFault } from './rules.js';
 import { resolveServer, type ServerOutcome } from './service.js';
 import { signatureMatches, signCommand } from './signature.js';
 
@@ -326,18 +326,14 @@ export async function reportAccess(
   if (!signatureMatches(signCommand(env.JWT_SECRET, signedOf(row)), report.signature)) {
     return { ok: false, refusals: [accessSignatureRefusal(id)] };
   }
-  const leak =
-    reportSecretRefusal('/result', report.result) ?? reportTextFault(report.result, '/result');
-  if (leak) return { ok: false, refusals: [leak] };
   const cert = row.kind === 'ssh_cert';
   if (cert && report.certificate !== undefined) {
     const bad = reportCertificateRefusal(report.certificate);
     if (bad) return { ok: false, refusals: [bad] };
-    // the comment after the key is free text; the key itself is public
-    const comment = report.certificate.trim().split(' ').slice(2).join(' ');
-    const leakyComment = reportTextFault(comment, '/certificate');
-    if (leakyComment) return { ok: false, refusals: [leakyComment] };
   }
+  // the machine already issued (or failed to): what it reports is kept in typed shapes only, never refused
+  const at = (field: string) => ({ kind: row.kind, action: 'grant', field });
+  const result = withheldText(report.result, at('result'));
   const minted = report.ok && report.handle && (cert ? report.certificate : report.handoffPath);
   const [done] = await db
     .update(serverAccessGrants)
@@ -345,8 +341,11 @@ export async function reportAccess(
       state: minted ? 'active' : 'failed',
       handle: report.handle ?? null,
       handoffPath: report.handoffPath ?? null,
-      certificate: cert && minted ? (report.certificate?.trim() ?? null) : null,
-      result: report.result,
+      certificate:
+        cert && minted && report.certificate !== undefined
+          ? withheldText(report.certificate.trim(), at('certificate'))
+          : null,
+      result,
       issuedAt: minted ? now : null,
       // the host keeps no certificate, so there is nothing for the agent to drop when it ends
       droppedAt: cert && minted ? now : null,
@@ -366,7 +365,7 @@ export async function reportAccess(
       ? cert
         ? `issued ssh certificate ${done.handle} for login ${String((done.scope as { principal?: unknown }).principal)} until ${done.expiresAt.toISOString()}; the machine refuses it after that`
         : `issued credential ${done.handle} (${done.kind}) until ${done.expiresAt.toISOString()}; read on the host at ${done.handoffPath}`
-      : `not issued: ${report.result}`,
+      : `not issued: ${result}`,
     now,
   );
   return { ok: true, grant: await one(done, now) };
@@ -404,14 +403,6 @@ export async function droppedAccess(
       ],
     };
   }
-  const leak =
-    reportSecretRefusal('/result', report.result) ??
-    reportTextFault(
-      report.result,
-      '/result',
-      'The credential stays on the host until the drop is confirmed',
-    );
-  if (leak) return { ok: false, refusals: [leak] };
   if (!report.ok) return { ok: true, grant: await one(row, now) };
   const [done] = await db
     .update(serverAccessGrants)

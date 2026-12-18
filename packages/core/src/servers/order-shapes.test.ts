@@ -1,11 +1,8 @@
 // @direct-test-of packages/core/src/servers/order-shapes.ts
-// @direct-test-of packages/core/src/servers/output-mask.ts
-// @direct-test-of packages/core/src/servers/masking.ts
 // @direct-test-of packages/core/src/servers/screen-text.ts
 // ISS-1889: the order door decides by the shape each (kind, action) allows. Every rule below has a
 // case that goes red without it, and every seeded shape has its own test.
 import { describe, expect, it } from 'vitest';
-import { maskedByOrderRules, maskedObject } from './masking.js';
 import {
   CLIENT_ROWS,
   ENV_VALUE_TYPES,
@@ -18,7 +15,6 @@ import {
   orderParamsFault,
   proseFault,
 } from './order-shapes.js';
-import { reportObjectFault, reportTextFault } from './rules.js';
 import { screenText } from './screen-text.js';
 
 const k8s = (action: string, params: Record<string, unknown>) =>
@@ -393,86 +389,5 @@ describe('set_command and exec argv match a per-client flag allowlist (criterion
     expect(lineShapeFault({ kind: 'exec', command: ['mysql', '-pSecret123'] })?.path).toBe(
       '/line/command',
     );
-  });
-});
-
-describe('host output is read for structure only, never refused as an order is (output-mask)', () => {
-  const token = `gh${'p_'}0123456789abcdefghijABCDEFGHIJ012345`;
-  it('refuses a reported result or object that holds a credential structure, naming what the agent does next', () => {
-    for (const text of [
-      'redis://:Secret123@cache:6379',
-      `token ${token}`,
-      `AK${'IA'}0123456789ABCDEF`,
-    ]) {
-      const refusal = reportTextFault(text, '/result');
-      expect(refusal?.code, text).toBe('SERVER_COMMAND_PARAM_SECRET');
-      expect(refusal?.detail).toContain('report again');
-      expect(refusal?.detail).not.toContain('Secret123');
-    }
-    for (const object of [{ url: 'redis://:Secret123@cache:6379' }, { env: { [token]: 'x' } }]) {
-      const refusal = reportObjectFault(object, 'after');
-      expect(refusal?.code, JSON.stringify(object)).toBe('SERVER_COMMAND_PARAM_SECRET');
-      expect(JSON.stringify(refusal)).not.toContain('0123456789abcdef');
-    }
-    expect(reportObjectFault({ replicas: 2, image: 'app:v1.2.3', ready: 1 }, 'before')).toBeNull();
-    expect(reportTextFault('deployment/api: 1/1 ready, 0 restarts', '/result')).toBeNull();
-  });
-
-  it('masks a stored text and a stored object, line by line, and leaves a plain one alone', () => {
-    expect(maskedByOrderRules(`ran with ${token} ok`)).toContain('[Filtered: token prefix]');
-    expect(maskedByOrderRules('kubectl get pods -n hub')).toBe('kubectl get pods -n hub');
-    const publicKey =
-      'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOZk0yZBOmdzzmPDVsqYDDabcdefghijklmnopqrstu';
-    expect(maskedByOrderRules(publicKey)).toBe(publicKey);
-    const object = maskedObject({ url: 'postgres://app:Secret123@db/x', ready: 1 });
-    expect(JSON.stringify(object)).not.toContain('Secret123');
-    expect(object.ready).toBe(1);
-  });
-
-  // ISS-1889 / ISS-1847 BC-8: host output holds no plain-text machine secret, though it has no structure
-  const plain = [
-    ['a password line', 'password: hunter2', 'hunter2'],
-    [
-      'an Authorization header',
-      'Authorization: Bearer fakeTokenValue0123456789',
-      'fakeTokenValue0123456789',
-    ],
-    ['a PGPASSWORD assignment', 'PGPASSWORD=hunter2 psql -h db -U app', 'hunter2'],
-    ['a URL with userinfo', 'connecting to postgres://app:hunter2@db:5432/x', 'hunter2'],
-  ] as const;
-
-  it.each(plain)(
-    'session output masks %s, and a report holding it is refused',
-    (_n, line, value) => {
-      const masked = maskedByOrderRules(`ok\n${line}\ndone`);
-      expect(masked).not.toContain(value);
-      expect(masked).toContain('ok');
-      expect(masked).toContain('done');
-      expect(reportTextFault(line, '/result')?.code).toBe('SERVER_COMMAND_PARAM_SECRET');
-      expect(JSON.stringify(reportObjectFault({ note: line }, 'after'))).not.toContain(value);
-      expect(reportObjectFault({ note: line }, 'after')?.code).toBe('SERVER_COMMAND_PARAM_SECRET');
-      expect(JSON.stringify(maskedObject({ before: { log: line } }))).not.toContain(value);
-    },
-  );
-
-  it('masks a value stored under a secret-named key and refuses it in a report', () => {
-    expect(
-      JSON.stringify(maskedObject({ after: { password: 'hunter2', replicas: 2 } })),
-    ).not.toContain('hunter2');
-    expect(reportObjectFault({ password: 'hunter2' }, 'after')?.code).toBe(
-      'SERVER_COMMAND_PARAM_SECRET',
-    );
-  });
-
-  it('leaves a public key, a certificate and plain prose readable', () => {
-    const publicKey =
-      'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOZk0yZBOmdzzmPDVsqYDDabcdefghijklmnopqrstu me@host';
-    const cert =
-      'ssh-ed25519-cert-v01@openssh.com AAAAIHNzaC1lZDI1NTE5LWNlcnQtdjAxQG9wZW5zc2guY29tAAAAIBabcdefghijklmnopqrstuvwxyz0123456789ABCD';
-    for (const text of [publicKey, cert, 'password: required', 'nginx reloaded, 3 workers']) {
-      expect(maskedByOrderRules(text)).toBe(text);
-      expect(reportTextFault(text, '/result')).toBeNull();
-    }
-    expect(reportObjectFault({ publicKey }, 'after')).toBeNull();
   });
 });

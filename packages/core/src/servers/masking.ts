@@ -2,8 +2,9 @@
 // BC-8), so a row stored before a rule existed is served masked. One function for a session line
 // (text), a command and a grant (objects): `secretValueIn`, the screen an order's params get.
 
-import { FILTERED, scrubLogText } from '@forge/observability';
-import { keyHoldsSecret, outputRuleOf, structuralRuleOf } from './output-mask.js';
+import { scrubLogText } from '@forge/observability';
+import { outputRuleOf, structuralRuleOf } from './output-mask.js';
+import { type ReportContext, withheldObject, withheldText } from './report-shapes.js';
 import { screenText } from './screen-text.js';
 
 /**
@@ -13,7 +14,7 @@ import { screenText } from './screen-text.js';
  * reads structure and the shared scrubber (`output-mask.ts`): a line the scrubber redacts keeps its label, any other line it flags is replaced by a marker naming the rule,
  * and a text it flags only across lines is replaced whole.
  */
-export function maskedByOrderRules(text: string): string {
+export function maskedByOrderRules(text: string, ctx: ReportContext = { field: 'output' }): string {
   const mark = (rule: string) => `[Filtered: ${rule}]`;
   const lines = text.split('\n').map((line) => {
     if (!line.trim()) return line;
@@ -29,19 +30,10 @@ export function maskedByOrderRules(text: string): string {
   });
   const masked = lines.join('\n');
   const across = structuralRuleOf(masked);
-  return across ? mark(across) : masked;
+  return withheldText(across ? mark(across) : masked, ctx);
 }
 
-/** A stored object as it is served: every string masked as a session line is, a key the screen flags printed as `<key #n>`. */
-export function maskedObject<T>(value: T): T {
-  if (typeof value === 'string') return maskedByOrderRules(value) as T;
-  if (Array.isArray(value)) return value.map(maskedObject) as T;
-  if (value === null || typeof value !== 'object') return value;
-  const out: Record<string, unknown> = {};
-  for (const [n, [k, inner]] of Object.entries(value).entries()) {
-    out[outputRuleOf(screenText(k)) ? `<key #${n}>` : k] = keyHoldsSecret(k, inner)
-      ? FILTERED
-      : maskedObject(inner);
-  }
-  return out as T;
+/** A stored object as it is served: a key the screen flags printed as `<key #n>`, a value under a secret-named key or in no typed shape withheld (`report-shapes.ts`). */
+export function maskedObject<T>(value: T, ctx: ReportContext = { field: 'object' }): T {
+  return withheldObject(value, ctx);
 }
