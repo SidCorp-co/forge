@@ -1,14 +1,15 @@
 // @direct-test-of packages/infra-agent/src/broker.mjs
 // @direct-test-of packages/infra-agent/src/access.mjs
 // @direct-test-of packages/infra-agent/bin/forge-infra-agent.mjs
+// @direct-test-of packages/infra-agent/src/config.mjs
 
+import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createAgent } from './agent.mjs';
-import { createBroker } from './broker.mjs';
 import { parseConfig } from './config.mjs';
 
 const PROJECT = '11111111-1111-4111-8111-111111111111';
@@ -36,7 +37,7 @@ const frame = (stream, text) => {
   return Buffer.concat([head, body]);
 };
 
-function setup(withBroker = true, { shell, containers } = {}) {
+function setup(_unused = true, { shell, containers } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'broker-'));
   const socket = join(dir, 'docker.sock');
   if (shell === undefined) shell = { dockerHost: `unix://${socket}` };
@@ -44,7 +45,6 @@ function setup(withBroker = true, { shell, containers } = {}) {
   const dockerRequests = [];
   const config = parseConfig({
     coreUrl: 'https://core.test',
-    ...(withBroker ? { broker: { listen: '127.0.0.1:8787', url: 'https://broker.test' } } : {}),
     projects: [
       {
         id: PROJECT,
@@ -58,7 +58,6 @@ function setup(withBroker = true, { shell, containers } = {}) {
             targets: [UUID_A, UUID_B],
             ...(shell ? { shell } : {}),
             services: { 'app-a': { targets: [UUID_A] }, 'app-b': { targets: [UUID_B] } },
-            handoffDir: join(dir, 'handoff'),
             brokerDir: join(dir, 'broker'),
           },
         },
@@ -67,6 +66,9 @@ function setup(withBroker = true, { shell, containers } = {}) {
   });
   const coolifyCalls = [];
   const bodies = [];
+  const commandReports = [];
+  const commandFetches = [];
+  let pending = null;
   let current = grant();
   let refuseOkReport = false;
   const env = { T: 'tok', COOLIFY_TOKEN: TEAM_TOKEN };
@@ -79,6 +81,15 @@ function setup(withBroker = true, { shell, containers } = {}) {
       return new Response(JSON.stringify(u.pathname.endsWith('/logs') ? { logs: 'line one' } : { deployments: [{ ok: true }] }), { status: 200 });
     }
     const path = u.pathname.split('/servers/access-grants')[1] ?? '';
+    if (u.pathname.includes('/servers/commands')) {
+      if ((init.method ?? 'GET') === 'GET') return new Response(JSON.stringify({ commands: pending ? [pending] : [] }), { status: 200 });
+      if (u.pathname.endsWith('/claim')) return new Response(JSON.stringify({ ok: true, command: pending, signature: 'ab'.repeat(32), machine: null }), { status: 200 });
+      if (u.pathname.endsWith('/report')) {
+        commandReports.push(JSON.parse(init.body));
+        pending = null;
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }
+    }
     if (!u.pathname.includes('/servers/access-grants')) return new Response(JSON.stringify({ commands: [], lines: [] }), { status: 200 });
     if ((init.method ?? 'GET') === 'GET') {
       return new Response(JSON.stringify({ grants: u.search === '?state=approved' ? [current] : u.search === '?drop=pending' ? (current.ended ? [current] : []) : [] }), { status: 200 });
@@ -113,7 +124,21 @@ function setup(withBroker = true, { shell, containers } = {}) {
     return server;
   };
   const agent = createAgent(config, { env, fetch, run, now: () => new Date('2026-12-18T00:00:00Z') });
-  const broker = createBroker(config, { env, fetch, run, now: () => new Date('2026-12-18T00:00:00Z') });
+  /** One relayed call as core queues it: the agent lists, claims, runs and reports it; the reply is what it reported. */
+  const broker = async (method, url, handle, over = {}, cmd = {}) => {
+    const m = /^\/v1\/apps\/([^/]+)\/([^/?]+)(?:\?tail=(.*))?$/.exec(url);
+    const [, app, verb, tail] = m;
+    const params = { grantId: GRANT, handle, app, ...(tail === undefined ? {} : { tail: Number.isNaN(Number(tail)) ? tail : Number(tail) }), ...over };
+    pending = { id: randomUUID(), projectId: PROJECT, action: `broker_${verb}`, server: 'cool', service: app, environment: 'prod', mode: 'approved', params, ...cmd };
+    commandFetches.push(pending.id);
+    commandReports.length = 0;
+    await agent.tick();
+    const report = commandReports[0];
+    if (!report) return { status: 0, body: { code: 'NOT_REPORTED' } };
+    if (report.ok) return { status: 200, body: { ok: true, result: report.result } };
+    const [, code, detail] = /^([A-Z_]+): (.*)$/s.exec(report.result) ?? [];
+    return { status: 400, body: { code, detail, report } };
+  };
   return {
     dir,
     agent,
@@ -129,13 +154,14 @@ function setup(withBroker = true, { shell, containers } = {}) {
     setGrant: (g) => {
       current = g;
     },
-    /** Mints the grant and returns the token read from the handoff file, as the grantee does. */
+    /** Mints the grant: the report carries its handle, which core names in each relayed call. */
     async mint() {
       await agent.tick();
       const report = bodies.find((b) => b.ok !== undefined && 'signature' in b);
-      const file = readFileSync(report.handoffPath, 'utf8');
-      return { report, file, token: /FORGE_BROKER_TOKEN=(\S+)/.exec(file)[1] };
+      return { report, token: report.handle };
     },
+    commandReports,
+    dir2: () => dir,
     cleanup: () => {
       for (const server of servers) server.close();
       rmSync(dir, { recursive: true, force: true });
@@ -147,13 +173,14 @@ describe('an app_token on a Coolify machine is a broker credential (BC-28)', () 
   it('mints a token that deploys and reads logs of its named app, and never reveals the team token', async () => {
     const t = setup();
     try {
-      const { report, file, token } = await t.mint();
+      const { report, token } = await t.mint();
       expect(report.ok).toBe(true);
+      expect(report.handoffPath).toBeUndefined();
+      expect(readdirSync(join(t.dir, 'broker'))).toEqual([`${token}.json`]);
+      expect(existsSync(join(t.dir, 'handoff'))).toBe(false);
       expect(report.handle).toMatch(/^forge_at_[a-f0-9]{16}$/);
-      expect(JSON.stringify(report)).not.toContain(token);
       expect(JSON.stringify(report)).not.toContain(TEAM_TOKEN);
-      expect(file).not.toContain(TEAM_TOKEN);
-      expect(file).toContain('FORGE_BROKER_URL=https://broker.test');
+      expect(readFileSync(join(t.dir, 'broker', `${token}.json`), 'utf8')).not.toContain(TEAM_TOKEN);
       const deployed = await t.broker('POST', '/v1/apps/app-a/deploy', token);
       expect(deployed.status).toBe(200);
       await t.docker();
@@ -168,11 +195,11 @@ describe('an app_token on a Coolify machine is a broker credential (BC-28)', () 
     }
   });
 
-  it('reports prose a credential scanner reads as clean: no token-looking handle, no token pair', async () => {
+  it('reports prose a credential scanner reads as clean: no token-looking handle, no token pair, no path', async () => {
     const t = setup();
     try {
       const { report } = await t.mint();
-      expect(report.result.replace(report.handoffPath, '')).not.toMatch(/forge_at_/);
+      expect(report.result).not.toMatch(/forge_at_/);
       expect(report.result).not.toMatch(/token\s+\S/i);
       expect(report.result).toContain('app-a');
       expect(report.handle).toMatch(/^forge_at_[a-f0-9]{16}$/);
@@ -181,14 +208,13 @@ describe('an app_token on a Coolify machine is a broker credential (BC-28)', () 
     }
   });
 
-  it('drops the token and its file and ends the grant failed when core refuses the report', async () => {
+  it('drops the record and ends the grant failed when core refuses the report', async () => {
     const t = setup();
     try {
       t.refuseOkReport();
       await t.agent.tick();
       const [refused, failed] = t.bodies.filter((b) => 'signature' in b);
       expect(refused.ok).toBe(true);
-      expect(existsSync(refused.handoffPath)).toBe(false);
       expect(failed.ok).toBe(false);
       expect(failed.handle).toBeUndefined();
       expect(failed.result).toContain('SERVER_COMMAND_PARAM_SECRET');
@@ -204,7 +230,6 @@ describe('an app_token on a Coolify machine is a broker credential (BC-28)', () 
     try {
       const { token } = await t.mint();
       const out = await t.broker('POST', '/v1/apps/app-b/deploy', token);
-      expect(out.status).toBe(403);
       expect(out.body.code).toBe('AGENT_BROKER_APP_DENIED');
       expect(t.coolifyCalls).toEqual([]);
     } finally {
@@ -212,16 +237,14 @@ describe('an app_token on a Coolify machine is a broker credential (BC-28)', () 
     }
   });
 
-  it('refuses set_env and any other verb by name', async () => {
+  it('has no executor for any other verb: a set_env or restart relayed to it is refused by name', async () => {
     const t = setup();
     try {
       const { token } = await t.mint();
       for (const verb of ['set_env', 'restart', 'exec']) {
         const out = await t.broker('POST', `/v1/apps/app-a/${verb}`, token);
-        expect(out.body.code).toBe('AGENT_BROKER_OPERATION_DENIED');
-        expect(out.body.detail).toContain(verb);
+        expect(out.body.code).toBe('AGENT_ACTION_UNSUPPORTED');
       }
-      expect((await t.broker('GET', '/v1/applications', token)).body.code).toBe('AGENT_BROKER_CALL_UNKNOWN');
       expect(t.coolifyCalls).toEqual([]);
     } finally {
       t.cleanup();
@@ -241,37 +264,37 @@ describe('an app_token on a Coolify machine is a broker credential (BC-28)', () 
     }
   });
 
-  it('refuses after revoke, dropping the record and the handoff file, and reports no value', async () => {
+  it('refuses after revoke, dropping the record, and reports no value', async () => {
     const t = setup();
     try {
       const { report, token } = await t.mint();
       t.setGrant(grant({ ended: true, handle: report.handle }));
       t.bodies.length = 0;
       await t.agent.tick();
-      expect(existsSync(report.handoffPath)).toBe(false);
+      expect(existsSync(join(t.dir, 'broker', `${token}.json`))).toBe(false);
       const out = await t.broker('GET', '/v1/apps/app-a/logs', token);
-      expect(out.status).toBe(401);
-      expect(out.body.code).toBe('AGENT_BROKER_TOKEN_REVOKED');
+      expect(out.body.code).toBe('AGENT_BROKER_GRANT_REVOKED');
+      expect(t.coolifyCalls).toEqual([]);
       const dropped = t.bodies.find((b) => 'ok' in b && !('signature' in b));
       expect(dropped.ok).toBe(true);
-      expect(JSON.stringify(t.bodies)).not.toContain(token);
     } finally {
       t.cleanup();
     }
   });
 
-  it('refuses a forged secret and a token past its end', async () => {
+  it('refuses a handle this agent never minted and a grant past its end, whatever core queued', async () => {
     const t = setup();
     try {
-      const { token } = await t.mint();
-      const forged = `${token.split('.')[0]}.not-the-secret`;
-      expect((await t.broker('GET', '/v1/apps/app-a/logs', forged)).body.code).toBe('AGENT_BROKER_TOKEN_INVALID');
-      t.setGrant(grant({ expiresAt: '2026-12-17T00:00:00.000Z' }));
+      await t.mint();
+      expect((await t.broker('GET', '/v1/apps/app-a/logs', 'forge_at_0000000000000000')).body.code).toBe('AGENT_BROKER_GRANT_REVOKED');
+      expect((await t.broker('GET', '/v1/apps/app-a/logs', 'not-a-handle')).body.code).toBe('AGENT_BROKER_GRANT_UNKNOWN');
       const late = setup();
       try {
         late.setGrant(grant({ expiresAt: '2026-12-17T00:00:00.000Z' }));
         const l = await late.mint();
-        expect((await late.broker('GET', '/v1/apps/app-a/logs', l.token)).body.code).toBe('AGENT_BROKER_TOKEN_EXPIRED');
+        expect((await late.broker('GET', '/v1/apps/app-a/logs', l.token)).body.code).toBe('AGENT_BROKER_GRANT_EXPIRED');
+        expect((await late.broker('POST', '/v1/apps/app-a/deploy', l.token)).body.code).toBe('AGENT_BROKER_GRANT_EXPIRED');
+        expect(late.coolifyCalls).toEqual([]);
       } finally {
         late.cleanup();
       }
@@ -280,7 +303,19 @@ describe('an app_token on a Coolify machine is a broker credential (BC-28)', () 
     }
   });
 
-  it('refuses to mint for an app the host did not list, and when the agent runs no broker', async () => {
+  it('refuses a call queued for another project than the record was issued for', async () => {
+    const t = setup();
+    try {
+      const { token } = await t.mint();
+      const out = await t.broker('POST', '/v1/apps/app-a/deploy', token, {}, { projectId: '99999999-9999-4999-8999-999999999999' });
+      expect(out.body.code).toBe('AGENT_BROKER_GRANT_UNKNOWN');
+      expect(t.coolifyCalls).toEqual([]);
+    } finally {
+      t.cleanup();
+    }
+  });
+
+  it('refuses to mint for an app the host did not list', async () => {
     const t = setup();
     try {
       t.setGrant(grant({ scope: { apps: ['app-z'], operations: ['deploy'] } }));
@@ -290,16 +325,6 @@ describe('an app_token on a Coolify machine is a broker credential (BC-28)', () 
       expect(report.result).toContain('AGENT_ACCESS_SCOPE_DENIED');
     } finally {
       t.cleanup();
-    }
-    const none = setup(false);
-    try {
-      await none.agent.tick();
-      const report = none.bodies.find((b) => 'signature' in b);
-      expect(report.ok).toBe(false);
-      expect(report.result).toContain('AGENT_ACCESS_UNSUPPORTED');
-      expect(report.result).toContain('broker');
-    } finally {
-      none.cleanup();
     }
   });
 });
@@ -373,7 +398,6 @@ describe('broker logs come from the declared app containers, never the Coolify l
       const token = await mintLogs(t);
       const out = await t.broker('GET', '/v1/apps/app-a/logs', token);
       expect(out.body.code).toBe('AGENT_BROKER_APP_CONTAINERS_UNKNOWN');
-      expect(out.status).toBe(404);
       expect(t.dockerCalls.some((c) => c[1][0] === 'logs')).toBe(false);
       expect(t.coolifyCalls).toEqual([]);
     } finally {
@@ -428,5 +452,13 @@ describe('broker logs come from the declared app containers, never the Coolify l
     } finally {
       t.cleanup();
     }
+  });
+});
+
+describe('the loopback listener and handoff file are gone', () => {
+  it('refuses a config that still carries the broker key, by name', () => {
+    const base = { coreUrl: 'https://core.test', projects: [{ id: PROJECT, tokenEnv: 'T', servers: { cool: { kind: 'coolify', environment: 'prod', url: 'https://coolify.test', tokenEnv: 'C', targets: [UUID_A] } } }] };
+    expect(() => parseConfig(base)).not.toThrow();
+    expect(() => parseConfig({ ...base, broker: { listen: '127.0.0.1:8787', url: 'https://b.test' } })).toThrow(/\.broker.*removed/);
   });
 });

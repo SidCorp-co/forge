@@ -2,7 +2,8 @@
 // signed it; this mints the credential here, with the host's own admin access, writes it to a file
 // only the grantee's account can read, and reports the credential's handle and that path, never its
 // value. When the grant ends, the credential is dropped here. A credential value exists in this
-// process and in that one file, and nowhere core, a log or a master can see.
+// process and in that one file, and nowhere core, a log or a master can see. An app_token is no
+// credential: it is a record the agent checks the calls core relays against (broker.mjs).
 
 import { randomBytes } from 'node:crypto';
 import { chmodSync, chownSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -10,7 +11,7 @@ import { join } from 'node:path';
 import { childEnv } from './exec.mjs';
 import { AgentRefusal } from './params.mjs';
 import { mintSshCert } from './ssh.mjs';
-import { dropBrokerToken, issueBrokerToken } from './broker.mjs';
+import { dropBrokerRecord, issueBrokerRecord } from './broker.mjs';
 import { tailChars } from './scrub.mjs';
 
 const DATABASE = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,62}$/;
@@ -98,43 +99,17 @@ async function mintDbReadonly(ctx) {
 }
 
 /**
- * An app_token on a Coolify machine is a broker credential, never the team token: it names the apps
- * and operations the broker will serve, and the grantee reads it from the handoff file.
+ * An app_token on a Coolify machine is a broker record, never the team token and never a credential:
+ * it names the apps and operations this agent will serve for the grantee's calls relayed by core. The
+ * report carries a handle and no path; nothing is handed over on this host.
  */
 async function mintAppToken(ctx) {
   const { grant, server } = ctx;
-  if (!ctx.broker) {
-    throw new AgentRefusal(
-      'AGENT_ACCESS_UNSUPPORTED',
-      `this agent runs no deploy broker, so it mints no app_token on ${server.name}; add "broker": { "listen": "host:port", "url": "<where the grantee reaches it>" } to the agent config`,
-    );
-  }
-  const issued = issueBrokerToken({ server, grant, projectId: ctx.projectId });
-  const dir = handoffDirOf(server);
-  const path = join(dir, `${issued.handle}.env`);
-  try {
-    mkdirSync(dir, { recursive: true, mode: 0o750 });
-    writeFileSync(
-      path,
-      [
-        `# Forge deploy broker token for ${issued.apps.join(', ')} on ${server.name} (${issued.operations.join(', ')}); ends ${grant.expiresAt}`,
-        `FORGE_BROKER_URL=${ctx.broker.url}`,
-        `FORGE_BROKER_TOKEN=${issued.token}`,
-        '',
-      ].join('\n'),
-      { mode: 0o600 },
-    );
-    chmodSync(path, 0o600);
-    if (Number.isInteger(server.handoffUid)) chownSync(path, server.handoffUid, server.handoffGid ?? -1);
-  } catch (e) {
-    dropBrokerToken(server, issued.handle);
-    throw new AgentRefusal('AGENT_ACCESS_HANDOFF_FAILED', `the credential could not be written to ${path}: ${e.message}`);
-  }
+  const issued = issueBrokerRecord({ server, grant, projectId: ctx.projectId });
   return {
     handle: issued.handle,
-    handoffPath: path,
-    secrets: [issued.token, issued.token.split('.')[1]],
-    result: `deploy broker access for ${issued.apps.join(', ')} (${issued.operations.join(', ')}), ends ${grant.expiresAt}; the grantee reads the handoff file at ${path} on this host`,
+    secrets: [],
+    result: `deploy broker access for ${issued.apps.join(', ')} (${issued.operations.join(', ')}), ends ${grant.expiresAt}; the grantee calls it through core, nothing is handed over on this host`,
   };
 }
 
@@ -151,9 +126,8 @@ export async function mintAccess(ctx) {
 export async function dropAccess(ctx) {
   const { grant } = ctx;
   if (grant.kind === 'app_token' && ctx.server.kind === 'coolify') {
-    dropBrokerToken(ctx.server, grant.handle);
-    rmSync(join(handoffDirOf(ctx.server), `${grant.handle}.env`), { force: true });
-    return { result: `dropped broker token ${grant.handle} and its handoff file; the broker refuses it from now on` };
+    dropBrokerRecord(ctx.server, grant.handle);
+    return { result: `dropped broker record ${grant.handle}; the agent refuses its calls from now on` };
   }
   if (grant.kind !== 'db_readonly') {
     throw new AgentRefusal('AGENT_ACCESS_UNSUPPORTED', `the agent minted no ${grant.kind}, so it drops none`);

@@ -29,12 +29,12 @@
 //       }
 //     }]
 //   }
-//   // optional top level: "broker": { "listen": "127.0.0.1:8787", "url": "https://broker.example" } serves app_token grants of
-//   // Coolify machines (deploy and logs of the named apps only); a Coolify service lists its uuids under "services".
-//   // Deploy uses the host's deploy-only Coolify token. Logs never touch Coolify's logs API (it needs read:sensitive): they are
-//   // `docker logs --tail` of the declared app's own containers through the machine's "shell.dockerHost" (or this top-level
-//   // "dockerHost"), so a broker machine that serves logs declares a "shell"; without one, or with no container found, a logs call
-//   // is refused AGENT_BROKER_APP_CONTAINERS_UNKNOWN. Output is scrubbed and tail-limited.
+//   // app_token grants of Coolify machines (deploy and logs of the named apps only) need no config key: the grantee calls core,
+//   // which relays the call here (broker.mjs). A Coolify service lists its uuids under "services". Deploy uses the host's
+//   // deploy-only Coolify token. Logs never touch Coolify's logs API (it needs read:sensitive): they are read from the declared
+//   // app's own containers through the machine's "shell.dockerHost" (or this top-level "dockerHost"), so a machine that serves
+//   // logs declares a "shell"; without one, or with no container found, a logs call is refused AGENT_BROKER_APP_CONTAINERS_UNKNOWN.
+//   // The old top-level "broker": { listen, url } (a loopback listener and a handoff file) is refused at start: it no longer exists.
 //
 // A k8s machine reaches its cluster with the kubeconfig file named here (direct key), mode 0600 and
 // owned by the agent's user; kubectl alone reads it. A machine without one is refused at start.
@@ -181,13 +181,8 @@ export function parseConfig(raw) {
     }
     dockerHost = raw.dockerHost;
   }
-  let broker;
   if (raw.broker !== undefined) {
-    const b = raw.broker;
-    if (!isObject(b) || typeof b.listen !== 'string' || !/^[A-Za-z0-9.:[\]-]+:[0-9]{2,5}$/.test(b.listen) || typeof b.url !== 'string' || !/^https?:\/\//.test(b.url)) {
-      fail('.broker', 'the deploy broker is { "listen": "host:port", "url": "http(s)://where the grantee reaches it" }');
-    }
-    broker = { listen: b.listen, url: b.url.replace(/\/$/, '') };
+    fail('.broker', 'the deploy broker listener was removed: an app_token is relayed by core to this agent, which opens no port; delete the "broker" key');
   }
   const projects = raw.projects.map((p, i) => {
     const where = `.projects[${i}]`;
@@ -199,7 +194,7 @@ export function parseConfig(raw) {
     );
     return { id: p.id, tokenEnv: p.tokenEnv, servers };
   });
-  return { coreUrl: raw.coreUrl.replace(/\/$/, ''), pollSeconds, projects, ...(broker ? { broker } : {}), ...(dockerHost ? { dockerHost } : {}) };
+  return { coreUrl: raw.coreUrl.replace(/\/$/, ''), pollSeconds, projects, ...(dockerHost ? { dockerHost } : {}) };
 }
 
 /** The config's one docker endpoint is the default of a docker machine and of a Coolify shell that names none. */

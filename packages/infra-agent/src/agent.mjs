@@ -5,6 +5,7 @@
 // agent only refuses what it cannot run as a named command.
 
 import { dropAccess, mintAccess } from './access.mjs';
+import { brokerActions } from './broker.mjs';
 import { coolifyActions } from './coolify.mjs';
 import { dockerActions } from './docker.mjs';
 import { digestOfFile, runFile, runToFile } from './exec.mjs';
@@ -15,7 +16,7 @@ import { AgentRefusal, scopeToService, unsupported } from './params.mjs';
 import { scrub, tailChars } from './scrub.mjs';
 import { withStanding } from './standing.mjs';
 
-const EXECUTORS = { docker: dockerActions, k8s: k8sActions, coolify: coolifyActions, host: hostActions };
+const EXECUTORS = { docker: dockerActions, k8s: k8sActions, coolify: { ...coolifyActions, ...brokerActions }, host: hostActions };
 const SECRET_KEY = /secret|passw|token|credential|private[_-]?key|api[_-]?key|auth/i;
 const RESULT_MAX = 4000;
 
@@ -68,7 +69,7 @@ export function createAgent(config, deps = {}) {
     const executor = EXECUTORS[server.kind];
     const action = executor?.[command.action];
     if (!executor || typeof action !== 'function') throw unsupported(server.kind, command.action);
-    const ctx = { server: scopeToService(server, command.service), mode: command.mode, env, params: command.params ?? {}, run, toFile, digest, fetch: fetchImpl, now };
+    const ctx = { server: scopeToService(server, command.service), mode: command.mode, env, projectId: command.projectId, params: command.params ?? {}, run, toFile, digest, fetch: fetchImpl, now };
     return action(ctx);
   }
 
@@ -139,7 +140,7 @@ export function createAgent(config, deps = {}) {
     let minted;
     let secrets = [];
     try {
-      minted = await mintAccess({ server, grant: claimed, env, run, now, broker: config.broker, projectId: project.id });
+      minted = await mintAccess({ server, grant: claimed, env, run, now, projectId: project.id });
       secrets = minted.secrets ?? [];
     } catch (e) {
       minted = { failed: failure(e) };

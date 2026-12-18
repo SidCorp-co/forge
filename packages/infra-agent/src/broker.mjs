@@ -1,30 +1,31 @@
-// The scoped deploy broker of a Coolify machine (ISS-1950 under ISS-1847, REQ-126 BC-28). A Coolify
-// API token reaches every application of its team and cannot be narrowed, so the agent keeps that
-// token and never hands it out. An `app_token` grant is instead a Forge-issued credential minted
-// here: a random secret whose hash, apps and operations are kept in a record only this agent reads.
-// The grantee calls this broker with the secret; every call is checked against the record before
-// the host's own Coolify executor runs, and anything the grant does not name is refused by name.
+// The scoped deploy broker of a Coolify machine (ISS-1950, ISS-1960 under ISS-1847, REQ-126 BC-28). A
+// Coolify API token reaches every application of its team and cannot be narrowed, so the agent keeps
+// that token and never hands it out. An `app_token` grant is a record only this agent reads: its
+// handle, the apps and operations it names, and its end. There is NO credential to hand over and no
+// port to open: the grantee (a master on another host) calls CORE, which checks the grant, queues
+// the call as a `broker_deploy` or `broker_logs` command, and this agent takes it with the commands it
+// already polls for, re-checks it against its own record, runs it and reports back.
 //
-//   POST /v1/apps/<app>/deploy        deploy of a named app
-//   GET  /v1/apps/<app>/logs?tail=N   logs of a named app (1..500 lines, default 100)
+//   broker_deploy {handle, app}          deploy of a named app
+//   broker_logs   {handle, app, tail?}   logs of a named app (1..500 lines, default 100)
 //
 // Deploy goes through Coolify's API with the host's deploy-only token. Logs do not: Coolify's logs API
 // needs `read:sensitive`, which would let one host token read every app's environment on the team, so
-// the token is never widened. The broker reads the app's own containers through the machine's docker
+// the token is never widened. The agent reads the app's own containers through the machine's docker
 // endpoint (`shell.dockerHost`, the read-only socket proxy) with GET /containers/<name>/logs, finding them the
 // way `exec` does (coolify.mjs appContainers: name carries the app uuid, label coolify.type=application).
 // An app whose containers cannot be found is refused AGENT_BROKER_APP_CONTAINERS_UNKNOWN; there is no
 // fallback to another container, to the docker CLI or to the Coolify logs API. The CLI is not used for the read
 // because it resolves a name to an id and asks for /containers/<id>/logs, which the proxy allows by name only. Output is scrubbed and tail-limited.
 //
-// Any other verb on an app (set_env, restart, ...) is refused AGENT_BROKER_OPERATION_DENIED; an app
-// outside the grant, AGENT_BROKER_APP_DENIED. A secret exists in the one handoff file the grantee
-// reads and in this process while it is minted, nowhere else; the record holds only its hash.
+// An app outside the record is refused AGENT_BROKER_APP_DENIED; a verb outside its operations,
+// AGENT_BROKER_OPERATION_DENIED; a dropped record AGENT_BROKER_GRANT_REVOKED, a lapsed one
+// AGENT_BROKER_GRANT_EXPIRED. Core refuses the same before it queues; the agent never trusts that.
 
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createServer, request as httpRequest } from 'node:http';
+import { request as httpRequest } from 'node:http';
 import { appContainers, coolifyActions } from './coolify.mjs';
 import { runFile } from './exec.mjs';
 import { AgentRefusal } from './params.mjs';
@@ -36,7 +37,6 @@ const DEFAULT_BROKER_DIR = '/var/lib/forge-infra/broker';
 const APP = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
 
 export const brokerDirOf = (server) => server.brokerDir ?? DEFAULT_BROKER_DIR;
-const sha = (s) => createHash('sha256').update(s).digest();
 
 /** The Coolify application uuids a granted app name stands for on this machine, or a refusal naming it. */
 export function uuidsOfApp(server, app) {
@@ -50,8 +50,8 @@ export function uuidsOfApp(server, app) {
   return targets;
 }
 
-/** Writes the broker record of one grant: the hash of its secret, its apps and operations, its end. Returns the token. */
-export function issueBrokerToken({ server, grant, projectId }) {
+/** Writes the broker record of one grant: its apps, operations and end. Returns the handle; no secret exists. */
+export function issueBrokerRecord({ server, grant, projectId }) {
   const apps = grant.scope?.apps;
   const operations = grant.scope?.operations ?? BROKER_OPERATIONS;
   if (!Array.isArray(apps) || apps.length === 0 || !apps.every((a) => typeof a === 'string' && APP.test(a))) {
@@ -63,25 +63,20 @@ export function issueBrokerToken({ server, grant, projectId }) {
   }
   for (const app of apps) uuidsOfApp(server, app);
   const handle = `forge_at_${randomBytes(8).toString('hex')}`;
-  const secret = randomBytes(24).toString('base64url');
   const dir = brokerDirOf(server);
   const path = join(dir, `${handle}.json`);
   try {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
-    writeFileSync(
-      path,
-      JSON.stringify({ handle, hash: sha(secret).toString('hex'), server: server.name, projectId, apps, operations, expiresAt: grant.expiresAt }),
-      { mode: 0o600 },
-    );
+    writeFileSync(path, JSON.stringify({ handle, server: server.name, projectId, apps, operations, expiresAt: grant.expiresAt }), { mode: 0o600 });
     chmodSync(path, 0o600);
   } catch (e) {
     throw new AgentRefusal('AGENT_ACCESS_HANDOFF_FAILED', `the broker record could not be written to ${path}: ${e.message}`);
   }
-  return { handle, token: `${handle}.${secret}`, apps, operations };
+  return { handle, apps, operations };
 }
 
-/** Ends a grant here: its record goes, and the secret stops working at once. */
-export function dropBrokerToken(server, handle) {
+/** Ends a grant here: its record goes, and the grant stops working at once. */
+export function dropBrokerRecord(server, handle) {
   if (!HANDLE.test(handle ?? '')) {
     throw new AgentRefusal('AGENT_ACCESS_SCOPE_DENIED', 'the handle is not a broker token this agent minted; it drops only its own');
   }
@@ -160,105 +155,54 @@ async function containerLogs({ server, uuid, tail, run, env }) {
   return tailChars(scrub(parts.join('\n') || '(no log lines)', [env[server.tokenEnv]]), LOG_CHARS);
 }
 
-const deny = (status, code, detail) => ({ status, body: { code, detail: `${code}: ${detail}` } });
-
-function recordOf(server, token, now) {
-  const [handle, secret] = String(token ?? '').split('.');
-  if (!HANDLE.test(handle ?? '') || !secret) throw new AgentRefusal('AGENT_BROKER_TOKEN_INVALID', 'the bearer is not a token this broker issued');
+function recordOf(server, handle, now) {
+  if (!HANDLE.test(handle ?? '')) throw new AgentRefusal('AGENT_BROKER_GRANT_UNKNOWN', 'the call names no broker grant handle this agent minted');
   let rec;
   try {
     rec = JSON.parse(readFileSync(join(brokerDirOf(server), `${handle}.json`), 'utf8'));
   } catch {
-    throw new AgentRefusal('AGENT_BROKER_TOKEN_REVOKED', `token ${handle} is revoked or was never issued by this broker`);
-  }
-  const want = Buffer.from(rec.hash, 'hex');
-  const got = sha(secret);
-  if (want.length !== got.length || !timingSafeEqual(want, got)) {
-    throw new AgentRefusal('AGENT_BROKER_TOKEN_INVALID', 'the bearer is not a token this broker issued');
+    throw new AgentRefusal('AGENT_BROKER_GRANT_REVOKED', `grant ${handle} is revoked or was never issued by this agent`);
   }
   if (new Date(rec.expiresAt).getTime() <= now().getTime()) {
-    throw new AgentRefusal('AGENT_BROKER_TOKEN_EXPIRED', `token ${handle} ended ${rec.expiresAt}`);
+    throw new AgentRefusal('AGENT_BROKER_GRANT_EXPIRED', `grant ${handle} ended ${rec.expiresAt}`);
   }
   return rec;
 }
 
-/**
- * The broker's handler: `(method, url, bearer) -> { status, body }`. The token's own record names the
- * machine, so the machine is found from the config, never from the request.
- */
-export function createBroker(config, deps = {}) {
-  const env = deps.env ?? process.env;
-  const fetchImpl = deps.fetch ?? fetch;
-  const now = deps.now ?? (() => new Date());
-  const log = deps.log ?? (() => {});
-  const run = deps.run ?? runFile;
-  const project = config.projects[0];
-
-  return async function handle(method, rawUrl, bearer) {
-    try {
-      const url = new URL(rawUrl, 'http://broker');
-      const m = /^\/v1\/apps\/([^/]+)\/([^/]+)$/.exec(url.pathname);
-      if (!m) throw new AgentRefusal('AGENT_BROKER_CALL_UNKNOWN', `${method} ${url.pathname} is not a broker call; they are POST /v1/apps/<app>/deploy and GET /v1/apps/<app>/logs`);
-      const [app, verb] = [decodeURIComponent(m[1]), m[2]];
-      let rec;
-      for (const server of Object.values(project.servers)) {
-        if (server.kind !== 'coolify') continue;
-        try {
-          rec = recordOf(server, bearer, now);
-          if (rec.server === server.name) {
-            rec.machine = server;
-            break;
-          }
-          rec = undefined;
-        } catch (e) {
-          if (e.code !== 'AGENT_BROKER_TOKEN_REVOKED') throw e;
-        }
-      }
-      if (!rec) throw new AgentRefusal('AGENT_BROKER_TOKEN_REVOKED', 'the token is revoked or was never issued by this broker');
-      if (!rec.apps.includes(app)) {
-        throw new AgentRefusal('AGENT_BROKER_APP_DENIED', `token ${rec.handle} is for ${rec.apps.join(', ')} on ${rec.server}, not ${app}`);
-      }
-      if (!rec.operations.includes(verb)) {
-        throw new AgentRefusal('AGENT_BROKER_OPERATION_DENIED', `token ${rec.handle} may ${rec.operations.join(' and ')}; ${verb} is not one of them, and the broker does nothing else`);
-      }
-      const wantMethod = verb === 'deploy' ? 'POST' : 'GET';
-      if (method !== wantMethod) throw new AgentRefusal('AGENT_BROKER_CALL_UNKNOWN', `${verb} is a ${wantMethod} call`);
-      const rawTail = url.searchParams.get('tail');
-      const tail = rawTail === null ? 100 : Number(rawTail);
-      if (verb === 'logs' && !(Number.isInteger(tail) && tail >= 1 && tail <= 500)) {
-        throw new AgentRefusal('AGENT_BROKER_TAIL_INVALID', `tail must be a whole number from 1 to 500, got ${rawTail}`);
-      }
-      const results = [];
-      for (const uuid of uuidsOfApp(rec.machine, app)) {
-        if (verb === 'logs') {
-          results.push(await containerLogs({ server: rec.machine, uuid, tail, run, env }));
-        } else {
-          const out = await coolifyActions.deploy({ server: rec.machine, env, params: { target: uuid }, fetch: fetchImpl, now });
-          results.push(out.result);
-        }
-      }
-      log(`broker ${rec.handle} ${verb} ${app}`);
-      return { status: 200, body: { ok: true, result: results.join('\n') } };
-    } catch (e) {
-      if (e instanceof AgentRefusal) {
-        log(`broker refused: ${e.message}`);
-        const status = e.code.startsWith('AGENT_BROKER_TOKEN') ? 401 : /DENIED$/.test(e.code) ? 403 : /UNKNOWN$/.test(e.code) ? 404 : 400;
-        return deny(status, e.code, e.detail);
-      }
-      return deny(502, 'AGENT_BROKER_ERROR', String(e?.message ?? e));
+/** One relayed call, re-checked against this agent's own record before anything runs. */
+async function relayed(ctx, verb) {
+  const { server, params, env } = ctx;
+  const run = ctx.run ?? runFile;
+  const now = ctx.now ?? (() => new Date());
+  const { handle, app } = params;
+  const rec = recordOf(server, handle, now);
+  if (rec.server !== server.name || (ctx.projectId && rec.projectId !== ctx.projectId)) {
+    throw new AgentRefusal('AGENT_BROKER_GRANT_UNKNOWN', `grant ${handle} was not issued for this machine and project`);
+  }
+  if (typeof app !== 'string' || !rec.apps.includes(app)) {
+    throw new AgentRefusal('AGENT_BROKER_APP_DENIED', `grant ${rec.handle} is for ${rec.apps.join(', ')} on ${rec.server}, not ${String(app)}`);
+  }
+  if (!rec.operations.includes(verb)) {
+    throw new AgentRefusal('AGENT_BROKER_OPERATION_DENIED', `grant ${rec.handle} may ${rec.operations.join(' and ')}; ${verb} is not one of them, and the broker does nothing else`);
+  }
+  const tail = params.tail === undefined ? 100 : params.tail;
+  if (verb === 'logs' && !(Number.isInteger(tail) && tail >= 1 && tail <= 500)) {
+    throw new AgentRefusal('AGENT_BROKER_TAIL_INVALID', `tail must be a whole number from 1 to 500, got ${String(params.tail)}`);
+  }
+  const results = [];
+  for (const uuid of uuidsOfApp(server, app)) {
+    if (verb === 'logs') {
+      results.push(await containerLogs({ server, uuid, tail, run, env }));
+    } else {
+      const out = await coolifyActions.deploy({ server, env, params: { target: uuid }, fetch: ctx.fetch, now });
+      results.push(out.result);
     }
-  };
+  }
+  return { ok: true, result: results.join('\n') };
 }
 
-/** Starts the HTTP listener for the handler on `broker.listen` ("host:port"). */
-export function listenBroker(config, handler, log = () => {}) {
-  const [host, port] = config.broker.listen.split(/:(?=[0-9]+$)/);
-  const server = createServer(async (req, res) => {
-    const auth = req.headers.authorization ?? '';
-    const out = await handler(req.method, req.url ?? '/', auth.startsWith('Bearer ') ? auth.slice(7) : '');
-    res.writeHead(out.status, { 'content-type': 'application/json' });
-    res.end(JSON.stringify(out.body));
-  });
-  server.listen(Number(port), host, () => log(`broker listening on ${config.broker.listen}`));
-  return server;
-}
+/** The two commands core queues for a grant: not offered by the command door, only core's broker relay writes them. */
+export const brokerActions = {
+  broker_deploy: (ctx) => relayed(ctx, 'deploy'),
+  broker_logs: (ctx) => relayed(ctx, 'logs'),
+};
