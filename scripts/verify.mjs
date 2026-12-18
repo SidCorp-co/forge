@@ -44,6 +44,7 @@ const CI_COVERAGE = {
   'node scripts/check-hand-kept-inventories.mjs': 'verify',
   'node scripts/check-test-reachability.mjs': 'verify',
   'node scripts/check-outside-reads.mjs': 'verify',
+  'node scripts/check-explained-outcomes.mjs': 'verify',
   'pnpm exec biome check scripts': 'verify',
   'pnpm --filter @forge/core lint': 'verify',
   'pnpm --filter @forge/observability lint': 'verify',

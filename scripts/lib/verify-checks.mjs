@@ -46,6 +46,13 @@ export const CHECKS = [
   },
   {
     axis: 'behaviour',
+    label: 'explained-outcomes',
+    cmd: ['node', 'scripts/check-explained-outcomes.mjs'],
+    scanned: /^explained-outcomes: (\d+) case\(s\) read/m,
+    unit: 'cases',
+  },
+  {
+    axis: 'behaviour',
     label: 'whole-tree-gates',
     cmd: ['node', 'scripts/check-whole-tree-gates.mjs'],
     scanned: /^whole-tree-gates: (\d+) test file\(s\) read/m,

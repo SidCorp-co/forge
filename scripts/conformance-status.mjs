@@ -64,11 +64,12 @@ const PROBES = {
     ],
   },
   behaviour: {
-    gate: 'check-test-signal + check-test-reachability + check-outside-reads',
+    gate: 'check-test-signal + check-test-reachability + check-outside-reads + check-explained-outcomes',
     probe: ['node', 'scripts/check-test-signal.mjs', '--all'],
     also: [
       { from: 'none', needs: ['deps'], probe: ['node', 'scripts/check-test-reachability.mjs'] },
       { from: 'none', needs: ['deps'], probe: ['node', 'scripts/check-outside-reads.mjs'] },
+      { from: 'none', probe: ['node', 'scripts/check-explained-outcomes.mjs'] },
     ],
   },
   language: {
