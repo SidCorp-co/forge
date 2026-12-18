@@ -207,7 +207,7 @@ describe('a set_env value is typed, anything else is an unknown shape (criterion
   });
 
   it('seeded: a value approved in the field keeps working (the plain shapes of the replay fixture)', () => {
-    for (const [key, value] of [
+    const legal: [string, string][] = [
       ['PASSWORD_MIN_LENGTH', '12'],
       ['TOKEN_TTL_SECONDS', '3600'],
       ['LOG_LEVEL', 'debug'],
@@ -218,10 +218,9 @@ describe('a set_env value is typed, anything else is an unknown shape (criterion
       ['DB_URL_NOPW', 'postgres://db.internal:5432/hub?sslmode=require'],
       ['SECRETS_DIR', '/run/secrets'],
       ['PW_FILE', '/run/secrets/db'],
-    ] as const) {
+    ] as const) 
       expect(envValueType(value), `${key}=${value}`).not.toBeNull();
       expect(k8s('set_env', { target: W, env: { [key]: value } }), key).toBeNull();
-    }
   });
 });
 
@@ -423,13 +422,13 @@ describe('a secret-named variable takes a secret reference only (ISS-1959)', () 
   });
 
   it('passes the settings and locators of a credential, whole name read (ISS-1960)', () => {
-    for (const [key, value] of [
+    const legal: [string, string][] = [
       ['PASSWORD_MIN_LENGTH', '12'],
       ['TOKEN_TTL_SECONDS', '3600'],
       ['PWD', '/srv/app'],
       ['DB_URL_NOPW', 'postgres://db.internal:5432/hub'],
       ['PASSWORD_FILE', '/run/secrets/pw'],
-    ])
-      expect(setEnv({ [key]: value }), key).toBeNull();
+    ];
+    for (const [key, value] of legal) expect(setEnv({ [key]: value }), key).toBeNull();
   });
 });
