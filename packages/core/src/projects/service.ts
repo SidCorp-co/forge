@@ -258,7 +258,10 @@ export async function changeProjectMember(
     const held = await lockProjectMemberGrants(tx, projectId, userId);
     if (held === null) return null;
     const next = patch.resolveGrants ? [...new Set(patch.resolveGrants(held))] : undefined;
-    const row = await updateProjectMember(tx, projectId, userId, { role: patch.role, grants: next });
+    const row = await updateProjectMember(tx, projectId, userId, {
+      role: patch.role,
+      grants: next,
+    });
     if (!row) return null;
     if (next !== undefined) await regrantAgentCredentials(tx, userId);
     return {

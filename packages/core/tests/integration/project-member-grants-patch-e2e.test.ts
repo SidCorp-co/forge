@@ -39,7 +39,9 @@ async function heldGrants(userId: string): Promise<string[]> {
   const r = await db.execute(
     sql`SELECT grants FROM project_members WHERE user_id = ${userId} AND project_id = ${projectId}`,
   );
-  return ((r as unknown as { rows?: { grants: string[] }[] }).rows ?? (r as never))[0]?.grants;
+  return (
+    ((r as unknown as { rows?: { grants: string[] }[] }).rows ?? (r as never))[0]?.grants ?? []
+  );
 }
 
 const patch = (userId: string, body: unknown) =>

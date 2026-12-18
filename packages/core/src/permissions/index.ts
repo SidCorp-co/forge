@@ -75,10 +75,10 @@ export {
 export {
   addOrgMember,
   addProjectMembers,
+  lockProjectMemberGrants,
   removeOrgMember,
   removeProjectMember,
   updateOrgMember,
-  lockProjectMemberGrants,
   updateProjectMember,
 } from './memberships.js';
 export { providePermissionsPorts } from './ports.js';
