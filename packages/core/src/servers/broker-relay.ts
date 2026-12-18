@@ -119,7 +119,7 @@ function viewOf(row: typeof serverCommands.$inferSelect, call: BrokerCall): Serv
     result:
       row.result === null
         ? null
-        : withheldText(row.result, { kind: 'coolify', action: row.action, field: 'result' }),
+        : withheldText(row.result, { action: row.action, field: 'result' }),
     finishedAt: row.finishedAt?.toISOString() ?? null,
   };
 }
