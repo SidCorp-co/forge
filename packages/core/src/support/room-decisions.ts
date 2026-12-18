@@ -1,0 +1,156 @@
+// What a member decided in a room, kept with a stable key (ISS-1885, REQ-128, roto 2026-12-18): tungdd
+// chose 1b, and a judge planned to put the default back to him with the opposite recommendation. A
+// decision is recorded once on the feedback or issue it is about (key, value, who, the room message),
+// and the issues that feedback became read it: the plan, the build and the judge place its current
+// value beside the spec, and a spec that disagrees yields to the recorded answer. Insert-only: a
+// reconsideration names the row it supersedes and what changed, and until then the old value stands.
+// Core records and reads; it writes none of the words.
+
+import { and, asc, eq, inArray, or } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { feedbackRouteIssues } from '../db/schema-feedback.js';
+import { supportRoomDecisions } from '../db/schema-support-decisions.js';
+import { actorFor, projectResource, requireCan } from '../permissions/index.js';
+import { targetOf } from './carry-files.js';
+import { no, type Outcome } from './outcome.js';
+
+export interface RoomDecisionRequest {
+  attachTo: string;
+  key: string;
+  value: string;
+  by: string;
+  /** The room message that carries the answer, as `rid/messageId`. */
+  message?: string | undefined;
+  /** The held row this one replaces; with `changed`, the only way to give a held key another value. */
+  supersedes?: string | undefined;
+  changed?: string | undefined;
+}
+
+export interface RoomDecision {
+  id: string;
+  /** Whether the row is on the feedback the member's message was filed as, or on the issue itself. */
+  on: 'feedback' | 'issue';
+  key: string;
+  value: string;
+  by: string;
+  message: string | null;
+  at: string;
+  /** True for the value that stands now; a superseded one stays in the record. */
+  current: boolean;
+  supersedes: string | null;
+  changed: string | null;
+}
+
+type Row = typeof supportRoomDecisions.$inferSelect;
+
+const view = (r: Row, superseded: Set<string>): RoomDecision => ({
+  id: r.id,
+  on: r.issueId ? 'issue' : 'feedback',
+  key: r.key,
+  value: r.value,
+  by: r.decidedBy,
+  message: r.messageRef,
+  at: r.createdAt.toISOString(),
+  current: !superseded.has(r.id),
+  supersedes: r.supersedesId,
+  changed: r.changed,
+});
+
+const onItem = (kind: 'feedback' | 'issue', id: string) =>
+  kind === 'feedback'
+    ? eq(supportRoomDecisions.feedbackId, id)
+    : eq(supportRoomDecisions.issueId, id);
+
+/** Records a decision. Refused by name where the key already holds another value and the call names no superseded row and no change. */
+export async function recordRoomDecision(
+  actor: { userId: string; projectId: string },
+  input: RoomDecisionRequest,
+): Promise<Outcome<{ decision: RoomDecision; already?: true }>> {
+  await requireCan(actorFor(actor.userId), 'project.write', projectResource(actor.projectId));
+  const target = await targetOf(actor.projectId, input.attachTo);
+  if (!target.ok) return target;
+  const t = target.value;
+  const held = await db
+    .select()
+    .from(supportRoomDecisions)
+    .where(and(onItem(t.kind, t.id), eq(supportRoomDecisions.key, input.key)))
+    .orderBy(asc(supportRoomDecisions.createdAt));
+  const superseded = new Set(held.map((h) => h.supersedesId).filter((x): x is string => !!x));
+  const current = held.filter((h) => !superseded.has(h.id)).at(-1);
+  if (current) {
+    if (current.value === input.value && !input.supersedes) {
+      return { ok: true, value: { decision: view(current, superseded), already: true } };
+    }
+    if (input.supersedes !== current.id || !input.changed) {
+      return no(
+        'SUPPORT_DECISION_KEY_HELD',
+        '/key',
+        `${t.key} already holds "${input.key}" = "${current.value}" (decided by ${current.decidedBy}, row ${current.id}). Where the person reconsidered, name that row in \`supersedes\` and say in \`changed\` what changed; otherwise apply the recorded answer and do not ask again. Nothing was recorded.`,
+      );
+    }
+  } else if (input.supersedes) {
+    return no(
+      'SUPPORT_DECISION_KEY_HELD',
+      '/supersedes',
+      `${t.key} holds no value for "${input.key}" to supersede: record the decision without \`supersedes\`. Nothing was recorded.`,
+    );
+  }
+  const [row] = await db
+    .insert(supportRoomDecisions)
+    .values({
+      projectId: actor.projectId,
+      feedbackId: t.kind === 'feedback' ? t.id : null,
+      issueId: t.kind === 'issue' ? t.id : null,
+      key: input.key,
+      value: input.value,
+      decidedBy: input.by,
+      messageRef: input.message ?? null,
+      supersedesId: input.supersedes ?? null,
+      changed: input.changed ?? null,
+      recordedBy: actor.userId,
+    })
+    .returning();
+  if (!row) throw new Error(`the decision ${input.key} on ${t.key} was not recorded`);
+  return { ok: true, value: { decision: view(row, new Set()) } };
+}
+
+/**
+ * Every decision recorded for an item, oldest first; for an issue, those of the feedback routed to it
+ * as well, so a builder or a judge of ISS-n reads what the member said at FB-n.
+ */
+export async function roomDecisionsOf(
+  actor: { userId: string; projectId: string },
+  attachTo: string,
+): Promise<Outcome<{ item: string; decisions: RoomDecision[] }>> {
+  await requireCan(actorFor(actor.userId), 'project.read', projectResource(actor.projectId));
+  const target = await targetOf(actor.projectId, attachTo);
+  if (!target.ok) return target;
+  const t = target.value;
+  const feedbackIds =
+    t.kind === 'feedback'
+      ? [t.id]
+      : (
+          await db
+            .select({ id: feedbackRouteIssues.feedbackId })
+            .from(feedbackRouteIssues)
+            .where(eq(feedbackRouteIssues.issueId, t.id))
+        ).map((r) => r.id);
+  const rows = await db
+    .select()
+    .from(supportRoomDecisions)
+    .where(
+      or(
+        t.kind === 'issue' ? eq(supportRoomDecisions.issueId, t.id) : undefined,
+        feedbackIds.length ? inArray(supportRoomDecisions.feedbackId, feedbackIds) : undefined,
+      ),
+    )
+    .orderBy(asc(supportRoomDecisions.createdAt));
+  const superseded = new Set(rows.map((r) => r.supersedesId).filter((x): x is string => !!x));
+  return {
+    ok: true,
+    value: {
+      item: t.key,
+      decisions: rows.map((r) => view(r, superseded)),
+    },
+  };
+}

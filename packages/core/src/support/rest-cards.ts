@@ -89,6 +89,44 @@ export const SUPPORT_REST_CARDS = {
     audience: ['master'],
     scenarios: [],
   },
+  'POST /api/projects/:id/support/room-decisions': {
+    purpose:
+      'Records what a member decided in a room, with a stable key, on the feedback or issue it is about; the plan, build and judge of its issues read it.',
+    situations: [
+      {
+        when: 'a member answers a choice (“1b”, “default not required”) in a room thread',
+        do: 'record it once: `attachTo` the FB-n or ISS-n, a stable `key` (lower case, such as `default-required`), the `value` as the member chose it, `by` their name, and `message` as `rid/messageId`',
+        watch:
+          'the same value again answers 200 `already`; another value for a held key is refused SUPPORT_DECISION_KEY_HELD naming the held value, so a member is never asked what they already answered',
+      },
+      {
+        when: 'the member reconsidered a held key',
+        do: 'send the new value with `supersedes` (the held row’s id) and `changed` (what is different now)',
+        watch: 'the old value stands until a row supersedes it; nothing is edited or deleted',
+      },
+      {
+        when: 'you plan, build or judge an issue',
+        do: '`GET /api/projects/:id/support/room-decisions?attachTo=ISS-n` lists the decisions on the issue and on the feedback it came from; a spec that disagrees with a current value yields to it, and you say so',
+        watch:
+          'asking the member a key already answered, with a recommendation against it, is the failure this exists to stop',
+      },
+    ],
+    practice: [
+      'Group related decisions of one post under stable numbers, and record each answer under its own key.',
+    ],
+    example: {
+      attachTo: 'FB-62',
+      key: 'default-required',
+      value: 'not required',
+      by: 'tungdd',
+      message: 'GENERAL/q7XkP2mN9aB4cD8e',
+    },
+    // roto, 2026-12-18, SidCRM: tungdd chose 1b and ISS-124's judge planned to put the default back to him
+    redFlag: 'Asking a member again for a choice they made in the room, against their answer.',
+    family: 'rooms',
+    audience: ['master', 'run'],
+    scenarios: [],
+  },
   'POST /api/projects/:id/support/technical-needs': {
     purpose:
       'Hands the agent of its project’s technical thread a need the master holds (a grant, an approval, a finding, an ask); the agent puts it to the owner.',

@@ -75,11 +75,11 @@ async function recordedMessage(
   return row && room ? { room, input: row.input } : null;
 }
 
-type Target =
+export type Target =
   | { kind: 'feedback'; id: string; key: string }
   | { kind: 'issue'; id: string; key: string };
 
-async function targetOf(projectId: string, attachTo: string): Promise<Outcome<Target>> {
+export async function targetOf(projectId: string, attachTo: string): Promise<Outcome<Target>> {
   const key = attachTo.trim();
   const unknown = (why: string) => no<never>('SUPPORT_FILE_TARGET_UNKNOWN', '/attachTo', why);
   if (/^FB-\d+$/i.test(key)) {

@@ -2182,6 +2182,8 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_PROMISE_UNKNOWN",
 	/** A master's post closing a promise a delivered post already closed (ISS-1885). */
 	"SUPPORT_PROMISE_CLOSED",
+	/** A room decision recorded for a key the item already holds another value for, without naming what it supersedes and what changed (ISS-1885). */
+	"SUPPORT_DECISION_KEY_HELD",
 	/** A master's words naming no report, in any room: a master answers no one in a room, its facts go to the room's agent (ISS-1568). */
 	"SUPPORT_MASTER_POST_NOT_A_REPORT",
 	/** A master's post into a thread a member wrote in, a report included: the words are the room agent's, handed over with master-tells (ISS-1568). */
@@ -2618,6 +2620,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_PROMISE_NOT_VOICED: 409,
 	SUPPORT_PROMISE_UNKNOWN: 404,
 	SUPPORT_PROMISE_CLOSED: 409,
+	SUPPORT_DECISION_KEY_HELD: 409,
 	SUPPORT_MASTER_POST_NOT_A_REPORT: 409,
 	SUPPORT_MASTER_POST_MEMBER_THREAD: 409,
 	SUPPORT_MASTER_POST_ROOM_SESSION: 409,

@@ -47,6 +47,7 @@ import {
 import { mountMasterThreadRoute, threadPosts } from './master-thread-read.js';
 import { scrubUnlessVoiced } from './master-voice.js';
 import type { Outcome } from './outcome.js';
+import { mountRoomDecisionRoutes } from './room-decision-route.js';
 import { recentThreadsNamed } from './room-reads.js';
 import { ROOM_SESSION_THREAD } from './room-session-watch.js';
 import { QUESTION_THREAD_PREFIX, REPLAY_THREAD } from './rules.js';
@@ -365,6 +366,7 @@ const CHAT_ID = z
 export function mountMasterReadRoutes(routes: Hono<{ Variables: AuthVars }>): void {
   mountMasterThreadRoute(routes);
   mountCarryRoute(routes);
+  mountRoomDecisionRoutes(routes);
   routes.get(
     '/:id/support/context',
     zValidator('param', z.object({ id: z.uuid() }), invalid('invalid path: a project uuid')),

@@ -4719,6 +4719,13 @@
       "when": 1846713600000,
       "tag": "0738_a_room_agent_orders_no_work_of_the_projects_hands",
       "breakpoints": true
+    },
+    {
+      "idx": 739,
+      "version": "7",
+      "when": 1846800000000,
+      "tag": "0739_a_member_decision_in_a_room_is_kept_with_its_key",
+      "breakpoints": true
     }
   ]
 }
