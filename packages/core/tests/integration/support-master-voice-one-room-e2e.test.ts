@@ -222,12 +222,11 @@ describe('a chat room bound by two projects has one choice for a message', () =>
   it('names every issue key the thread names, however many, each item once', async () => {
     const now = new Date();
     const seqs = Array.from({ length: 14 }, (_, i) => 300 + i);
-    for (const n of seqs) await createTestIssue(A, w.ownerId, n, { status: 'open', createdAt: now });
+    for (const n of seqs)
+      await createTestIssue(A, w.ownerId, n, { status: 'open', createdAt: now });
     const text = seqs.map((n) => `ISS-${n}`).join(', ');
     await message(recA, 'T7', text, ago(10 * MIN));
-    const keys = (
-      await linkedTo(A, [(await roomById(recA)) as never], 'T7')
-    )
+    const keys = (await linkedTo(A, [(await roomById(recA)) as never], 'T7'))
       .filter((i) => i.kind === 'issue')
       .map((i) => i.key);
     expect([...keys].sort()).toEqual(seqs.map((n) => `ISS-${n}`).sort());
