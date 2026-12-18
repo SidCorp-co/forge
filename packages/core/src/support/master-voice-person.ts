@@ -224,8 +224,14 @@ export async function personsOpenQuestions(rid: string, rows: HeardRow[]): Promi
     if (i.context === true) return false; // kept as the thread's context, handed to no turn
     if (isOthers(r)) return false;
     if (mentionsOnly.get(r.roomId) && i.addressed === undefined) return false;
-    if (r.actorKey && (bots.has(r.actorKey) || team.has(r.actorKey))) return false;
-    if (r.actorKey && responders.has(`${r.thread}\u0000${r.actorKey}`)) return false;
+    if (r.actorKey && bots.has(r.actorKey)) return false;
+    // a message that names the bot is a request to it, whoever wrote it (ISS-1885, BC-6): sidpeak's
+    // release decider is a member of the project, her "@babo" got no status for 20 hours because her
+    // seat read as the team reporting. Only a message that names nobody is the team's coordination.
+    if (i.addressed !== 'you') {
+      if (r.actorKey && team.has(r.actorKey)) return false;
+      if (r.actorKey && responders.has(`${r.thread}\u0000${r.actorKey}`)) return false;
+    }
     if (
       isAcknowledgement(i.text) &&
       posted.some((p) => p.thread === r.thread && p.at < r.createdAt)

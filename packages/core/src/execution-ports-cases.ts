@@ -7,18 +7,24 @@ import { parksAnsweredByComment, staleIssuesOf } from './issues/index.js';
 import { readRuleLedgerCheck } from './knowledge/index.js';
 import type { MastersPorts } from './masters/index.js';
 import {
+  OVERDUE_AFTER_MS,
   pushedContextOf,
+  recordStatusDue,
   roomAsksOwed,
   roomMessagesOwed,
   roomPromisesOwed,
   ruleFindingsOwed,
+  STATUS_DUE_AFTER_MS,
 } from './support/index.js';
 
 /** Each message heard in a voiced room, with the thread context pushed once per thread (ISS-1885). */
 async function heardWithContext(projectId: string) {
   const pushed = new Map<string, ReturnType<typeof pushedContextOf>>();
   const out = [];
-  for (const m of await roomMessagesOwed(projectId)) {
+  const owed = await roomMessagesOwed(projectId);
+  // the wait past the status mark is a fact on the record, read by the room's latency bars
+  await recordStatusDue(owed);
+  for (const m of owed) {
     const at = `${m.rid}\u0000${m.thread}`;
     if (!pushed.has(at)) pushed.set(at, pushedContextOf(projectId, m.rid, m.thread));
     out.push({
@@ -33,6 +39,9 @@ async function heardWithContext(projectId: string) {
         edit: m.edit,
         basis: m.basis,
         pushed: await pushed.get(at),
+        ...(m.sinceMs >= STATUS_DUE_AFTER_MS ? { statusDue: true as const } : {}),
+        ...(m.sinceMs >= OVERDUE_AFTER_MS ? { overdue: true as const } : {}),
+        ...(m.core ? { core: true as const } : {}),
       },
     });
   }

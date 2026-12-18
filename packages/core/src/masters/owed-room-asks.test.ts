@@ -45,3 +45,31 @@ describe('the owed line of messages heard in a voiced room', () => {
     expect(line).not.toContain('asks you');
   });
 });
+
+describe('the status and the overdue wait in the owed line (ISS-1885, BC-6, BC-11)', () => {
+  const one = (sinceMs: number, extra: Record<string, true> = {}): RoomAskOwed[] => [
+    {
+      id: 'm1',
+      rid: 'r1',
+      thread: 't1',
+      question: 'it is on production already',
+      sinceMs,
+      heard: { author: 'tuyen', messageId: 'x', edit: false, ...extra },
+    },
+  ];
+  it('says no status line is shown yet and teaches a promise-carrying status post, once the mark passed', () => {
+    const line = roomAsksLine(one(11 * 60_000, { statusDue: true }));
+    expect(line).toContain('NO STATUS LINE YET');
+    expect(line).toContain('post one line there first');
+    expect(line).not.toContain('(OVERDUE, past');
+  });
+  it('says a wait past 2 hours is overdue, that Forge never drops it, and where a blocker goes', () => {
+    const line = roomAsksLine(one(3 * 3_600_000, { statusDue: true, overdue: true }));
+    expect(line).toContain('OVERDUE');
+    expect(line).toContain('never drops a waiting message');
+  });
+  it('adds nothing for a young wait, and names a core fact as one to tell in the master own words', () => {
+    expect(roomAsksLine(one(3 * 60_000))).not.toContain('STATUS');
+    expect(roomAsksLine(one(60_000, { core: true }))).toContain('tell them in your own words');
+  });
+});

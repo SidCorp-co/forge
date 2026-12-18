@@ -67,6 +67,7 @@ export { provideSupportLivePorts } from './live-ports.js';
 export { roomPromisesOwed } from './master-promise.js';
 export { roomMessagesOwed } from './master-voice-owed.js';
 export { pushedContextOf } from './master-voice-push.js';
+export { OVERDUE_AFTER_MS, recordStatusDue, STATUS_DUE_AFTER_MS } from './master-voice-status.js';
 export { roomWriterUserId } from './ops-asker.js';
 export { debtLine, type ProductDebt } from './product-debt.js';
 export { readProductDebt } from './product-debt-read.js';

@@ -5,7 +5,7 @@
 // "answered" with the rest of support (`thread-answer.ts`), so a report's post answers nobody here
 // either. Core composes no answer: it lists what waits.
 
-import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { personsOpenQuestions } from './master-voice-person.js';
@@ -14,6 +14,16 @@ import { answersThread } from './thread-answer.js';
 
 /** A message older than this is no one's wait any more. */
 const STALE_AFTER_MS = 3 * 24 * 60 * 60_000;
+
+/**
+ * A fact core recorded for a thread (a promised piece of work reached production, a followed item's
+ * result) is carried until a post answers it, never dropped by age (ISS-1885, BC-11): a person was
+ * promised it. Only a month stops a note nobody could still act on.
+ */
+export const CORE_NOTE_STALE_AFTER_MS = 30 * 24 * 60 * 60_000;
+
+/** The author a core-recorded fact is listed under. */
+export const CORE_NOTE_AUTHOR = 'Forge (a fact it recorded for this thread)';
 
 export interface HeardMessage {
   /** The `message_in` row. */
@@ -28,6 +38,8 @@ export interface HeardMessage {
   edit: boolean;
   createdAt: Date;
   answered: boolean;
+  /** True where this is a fact core recorded for the thread (`input.note`), not a member's message. */
+  core?: boolean;
   /** Why this master was chosen for it (`master-voice-reach.ts`); absent on a row recorded before the basis was kept. */
   basis?: VoicedBasis;
 }
@@ -46,6 +58,7 @@ export async function roomMessagesOwed(
       externalId: supportActions.externalId,
       actorKey: supportActions.actorKey,
       actorLabel: supportActions.actorLabel,
+      actorKind: supportActions.actorKind,
       input: supportActions.input,
       basis: sql<VoicedBasis | null>`${supportActions.output}->'voiced'->>'basis'`,
       createdAt: supportActions.createdAt,
@@ -55,9 +68,18 @@ export async function roomMessagesOwed(
     .where(
       and(
         eq(supportActions.kind, 'message_in'),
-        eq(supportActions.actorKind, 'member'),
         sql`${supportActions.output}->'voiced'->'projects' @> to_jsonb(${projectId}::text)`,
-        gt(supportActions.createdAt, new Date(now.getTime() - STALE_AFTER_MS)),
+        or(
+          and(
+            eq(supportActions.actorKind, 'member'),
+            gt(supportActions.createdAt, new Date(now.getTime() - STALE_AFTER_MS)),
+          ),
+          and(
+            eq(supportActions.actorKind, 'core'),
+            sql`${supportActions.input}->>'note' IS NOT NULL`,
+            gt(supportActions.createdAt, new Date(now.getTime() - CORE_NOTE_STALE_AFTER_MS)),
+          ),
+        ),
       ),
     )
     .orderBy(asc(supportActions.createdAt));
@@ -80,14 +102,16 @@ export async function roomMessagesOwed(
     );
   const unanswered = rows
     .map((r) => {
-      const input = r.input as { text?: unknown; editOf?: unknown } | null;
+      const input = r.input as { text?: unknown; note?: unknown; editOf?: unknown } | null;
+      const core = r.actorKind === 'core';
       return {
+        core,
         id: r.id,
         rid: r.rid,
         thread: r.thread,
         messageId: typeof input?.editOf === 'string' ? input.editOf : r.externalId,
-        author: r.actorLabel,
-        text: String(input?.text ?? ''),
+        author: core ? CORE_NOTE_AUTHOR : r.actorLabel,
+        text: String(core ? (input?.note ?? '') : (input?.text ?? '')),
         edit: typeof input?.editOf === 'string',
         ...(r.basis ? { basis: r.basis } : {}),
         createdAt: r.createdAt,
@@ -103,8 +127,9 @@ export async function roomMessagesOwed(
   // (`master-voice-person.ts`); read here so it holds for rows recorded live as for those a sweep carried
   const keep = new Set<string>();
   for (const rid of new Set(unanswered.map((m) => m.rid))) {
-    const ofRid = rows.filter((r) => r.rid === rid);
+    // a core fact is no person's question: it is owed until a post answers it, whoever is in the thread
+    const ofRid = rows.filter((r) => r.rid === rid && r.actorKind !== 'core');
     for (const id of await personsOpenQuestions(rid, ofRid)) keep.add(id);
   }
-  return unanswered.filter((m) => keep.has(m.id));
+  return unanswered.filter((m) => m.core || keep.has(m.id));
 }

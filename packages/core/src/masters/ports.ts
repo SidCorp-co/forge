@@ -76,6 +76,12 @@ export interface RoomAskOwed {
     basis?: 'only' | 'thread' | 'named' | 'clarifier';
     /** The context pushed with the message, so no pull stands between the master and the thread (ISS-1885). */
     pushed?: PushedRoomContext;
+    /** Set where the message waited past 10 minutes with no post in its thread: a status line is due (ISS-1885, BC-6). */
+    statusDue?: true;
+    /** Set where it waited past 2 hours: core never drops it, and says it is overdue. */
+    overdue?: true;
+    /** Set where this is a fact core recorded for the thread, not a member's message. */
+    core?: true;
   };
 }
 

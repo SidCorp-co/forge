@@ -52,6 +52,8 @@ import { keptCasesNote } from './kept-cases.js';
 import { endRoomLastResortWait, OFFLINE_GRACE_MS, tellRoomNotice } from './last-resort.js';
 import { handLimitToBot } from './limit-handed.js';
 import { raiseLoginFailure } from './login-failed.js';
+import { masterVoiceOf } from './master-voice.js';
+import { carryCoreNotesToMasters } from './master-voice-notes.js';
 import { answeredSince } from './one-voice.js';
 import { projectsInScope } from './ops-scope.js';
 import { ownViewOf } from './owner-git.js';
@@ -298,6 +300,12 @@ export async function handOnRooms(rooms: ReadonlySet<string>): Promise<void> {
 
 async function handOn(found: RoomRow): Promise<DeliverOutcome> {
   const { room, session, held } = await sessionToHand(found);
+  // a converted room has no session to hand anything to: what core recorded for it is the master's to
+  // read, carried until a post answers it and dropped by no age bound (ISS-1885, BC-11)
+  if (await masterVoiceOf(room)) {
+    await carryCoreNotesToMasters(room);
+    return 'nothing-waiting';
+  }
   // a message held past the age bound goes to no turn and is told nowhere (ISS-1105)
   await dropHeldTooLong(room);
   if (held) return holdWaiting(room, held);
