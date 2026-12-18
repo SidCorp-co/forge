@@ -178,6 +178,112 @@ describe('an app_token names only apps that are services of its own project on t
   });
 });
 
+describe('a machine shared by two projects takes every access kind for the named service (ISS-1882, ISS-1884)', () => {
+  const machine = () => name('shared-coolify');
+  const ssh =
+    'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOZk0yZBOmdzzmPDVsqYDDabcdefghijklmnopqrstu laptop';
+  const add = (svc: string, project: string) =>
+    api(owner, 'POST', `/api/projects/${projectId}/servers/${machine()}/services`, {
+      name: svc,
+      projectId: project,
+    });
+  const ownAndTheirs = { own: 'own-app', theirs: 'their-app' };
+
+  it('a db_readonly request naming the own service reaches approval and holds no credential before it', async () => {
+    await declare(projectId, machine(), 'docker', 'prod');
+    expect((await add(ownAndTheirs.own, projectId)).status).toBe(201);
+    expect((await add(ownAndTheirs.theirs, otherProjectId)).status).toBe(201);
+    const body = (over: Record<string, unknown> = {}) => dbBody({ server: machine(), ...over });
+
+    const bare = await ask(member, body());
+    expect(JSON.stringify(bare.body)).toContain('SERVER_SERVICE_REQUIRED');
+    const named = await ask(member, body({ service: ownAndTheirs.own }));
+    expect(named.status, JSON.stringify(named.body)).toBe(201);
+    const grant = named.body.grant as { id: string; state: string; handle?: unknown };
+    expect(grant.state).toBe('waiting_approval');
+    expect(grant.handle ?? null).toBeNull();
+    const stored = await rows<{ state: string; handle: string | null }>(
+      sql`SELECT state, handle FROM server_access_grants WHERE id = ${grant.id}`,
+    );
+    expect(stored[0]).toMatchObject({ state: 'waiting_approval', handle: null });
+    expect((await api(member, 'POST', `${base()}/${grant.id}/claim`, {})).status).toBe(409);
+  });
+
+  it("another project's service is refused naming the service, the machine and the owning project", async () => {
+    const res = await ask(member, dbBody({ server: machine(), service: ownAndTheirs.theirs }));
+    expect(res.status).toBe(403);
+    const text = JSON.stringify(res.body);
+    expect(text).toContain('SERVER_SERVICE_OF_OTHER_PROJECT');
+    expect(text).toContain(`service ${ownAndTheirs.theirs}`);
+    expect(text).toContain(`machine ${machine()}`);
+    const [other] = await rows<{ slug: string }>(
+      sql`SELECT slug FROM projects WHERE id = ${otherProjectId}`,
+    );
+    expect(text).toContain(other?.slug ?? 'missing');
+  });
+
+  it('owning a service alone gives no shell: an ssh_cert needs servers.shell, whoever names the service', async () => {
+    const cert = (token: string, service: string) =>
+      ask(token, {
+        server: machine(),
+        service,
+        kind: 'ssh_cert',
+        scope: { publicKey: ssh, principal: 'deploy' },
+      });
+    const asMember = await cert(member, ownAndTheirs.own);
+    expect(asMember.status).toBe(403);
+    expect(JSON.stringify(asMember.body)).toContain('SERVER_SHELL_NOT_HELD');
+    const asOwner = await cert(owner, ownAndTheirs.own);
+    expect(asOwner.status, JSON.stringify(asOwner.body)).toBe(201);
+    const theirs = await cert(owner, ownAndTheirs.theirs);
+    expect(JSON.stringify(theirs.body)).toContain('SERVER_SERVICE_OF_OTHER_PROJECT');
+  });
+});
+
+describe('an app_token on a shared Coolify machine reaches only its own service, for deploy and logs (ISS-1882, ISS-1884)', () => {
+  it('accepts the own app; another app, an unknown app and a delete operation are refused by name before approval', async () => {
+    const machine = name('shared-apps');
+    await declare(projectId, machine, 'coolify', 'prod');
+    const add = (svc: string, project: string) =>
+      api(owner, 'POST', `/api/projects/${projectId}/servers/${machine}/services`, {
+        name: svc,
+        projectId: project,
+      });
+    expect((await add('sidcorp-mail-webmail', projectId)).status).toBe(201);
+    expect((await add('sidpeak-live-backend', otherProjectId)).status).toBe(201);
+    const token = (scope: Record<string, unknown>) =>
+      ask(member, {
+        server: machine,
+        service: 'sidcorp-mail-webmail',
+        kind: 'app_token',
+        scope,
+        expiresAt: inOneDay(),
+      });
+    const before = await rows<{ n: string }>(
+      sql`SELECT count(*)::text AS n FROM server_access_grants WHERE project_id = ${projectId}`,
+    );
+
+    const del = await token({ apps: ['sidcorp-mail-webmail'], operations: ['delete'] });
+    expect(JSON.stringify(del.body)).toContain('SERVER_ACCESS_SCOPE_DENIED');
+    expect(JSON.stringify(del.body)).toContain('delete');
+    const theirs = await token({ apps: ['sidpeak-live-backend'] });
+    expect(JSON.stringify(theirs.body)).toContain('SERVER_ACCESS_APP_OF_OTHER_PROJECT');
+    const unknown = await token({ apps: ['103115e6-unknown-app'] });
+    expect(JSON.stringify(unknown.body)).toContain('SERVER_ACCESS_APP_UNKNOWN');
+    const after = await rows<{ n: string }>(
+      sql`SELECT count(*)::text AS n FROM server_access_grants WHERE project_id = ${projectId}`,
+    );
+    expect(after[0]?.n).toBe(before[0]?.n);
+
+    const own = await token({
+      apps: ['sidcorp-mail-webmail'],
+      operations: ['deploy', 'logs'],
+    });
+    expect(own.status, JSON.stringify(own.body)).toBe(201);
+    expect(own.body.grant).toMatchObject({ state: 'waiting_approval' });
+  });
+});
+
 describe('a grant claim the agent never reports is closed failed after the lease (ISS-1847 debt)', () => {
   it('closes a lapsed issuing grant failed with the reason and leaves the history line a failed issue leaves', async () => {
     const asked = await ask(member, dbBody());
