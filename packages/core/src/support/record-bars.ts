@@ -7,7 +7,7 @@
 // is `observeOnly`). Counts and record keys only: the finding never carries the quote.
 
 import { and, eq, gte, isNull, lt } from 'drizzle-orm';
-import { insertDebts, openDebtStands } from '../cleanup/store.js';
+import { recordForgeDebt } from '../cleanup/index.js';
 import { db } from '../db/client.js';
 import { knowledgeEntries } from '../db/schema-knowledge.js';
 import { memories } from '../db/schema-memory.js';
@@ -159,28 +159,21 @@ export async function handQuotesOwed(
   if (records.length === 0 || !(await readFastDelivery(projectId))) return 0;
   let handed = 0;
   for (const r of records) {
-    const key = { projectId, kind: 'debt' as const, check: QUOTE_RULE, where: r.ref };
-    if (await openDebtStands(db, key)) continue;
-    await insertDebts(db, {
+    const written = await recordForgeDebt({
       projectId,
-      issueId: null,
-      recordedBy: null,
-      items: [
-        {
-          kind: 'debt',
-          check: QUOTE_RULE,
-          where: r.ref,
-          detail: quoteOwedDetail(r),
-          impact: {
-            type: 'data',
-            rating: 'low',
-            reason:
-              'a record states what a person said, not the logic it carries; it blocks nothing',
-          },
+      item: {
+        kind: 'debt',
+        check: QUOTE_RULE,
+        where: r.ref,
+        detail: quoteOwedDetail(r),
+        impact: {
+          type: 'data',
+          rating: 'low',
+          reason: 'a record states what a person said, not the logic it carries; it blocks nothing',
         },
-      ],
+      },
     });
-    handed += 1;
+    if (written) handed += 1;
   }
   return handed;
 }
