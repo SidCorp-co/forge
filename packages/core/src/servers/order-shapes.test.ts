@@ -421,7 +421,8 @@ describe('host output is read for structure only, never refused as an order is (
   it('masks a stored text and a stored object, line by line, and leaves a plain one alone', () => {
     expect(maskedByOrderRules(`ran with ${token} ok`)).toContain('[Filtered: token prefix]');
     expect(maskedByOrderRules('kubectl get pods -n hub')).toBe('kubectl get pods -n hub');
-    const publicKey = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOZk0yZBOmdzzmPDVsqYDDabcdefghijklmnopqrstu';
+    const publicKey =
+      'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOZk0yZBOmdzzmPDVsqYDDabcdefghijklmnopqrstu';
     expect(maskedByOrderRules(publicKey)).toBe(publicKey);
     const object = maskedObject({ url: 'postgres://app:Secret123@db/x', ready: 1 });
     expect(JSON.stringify(object)).not.toContain('Secret123');
