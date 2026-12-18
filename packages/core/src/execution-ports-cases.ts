@@ -7,11 +7,37 @@ import { parksAnsweredByComment, staleIssuesOf } from './issues/index.js';
 import { readRuleLedgerCheck } from './knowledge/index.js';
 import type { MastersPorts } from './masters/index.js';
 import {
+  pushedContextOf,
   roomAsksOwed,
   roomMessagesOwed,
   roomPromisesOwed,
   ruleFindingsOwed,
 } from './support/index.js';
+
+/** Each message heard in a voiced room, with the thread context pushed once per thread (ISS-1885). */
+async function heardWithContext(projectId: string) {
+  const pushed = new Map<string, ReturnType<typeof pushedContextOf>>();
+  const out = [];
+  for (const m of await roomMessagesOwed(projectId)) {
+    const at = `${m.rid}\u0000${m.thread}`;
+    if (!pushed.has(at)) pushed.set(at, pushedContextOf(projectId, m.rid, m.thread));
+    out.push({
+      id: m.id,
+      rid: m.rid,
+      thread: m.thread,
+      question: m.text,
+      sinceMs: m.sinceMs,
+      heard: {
+        author: m.author,
+        messageId: m.messageId,
+        edit: m.edit,
+        basis: m.basis,
+        pushed: await pushed.get(at),
+      },
+    });
+  }
+  return out;
+}
 
 export const casesOwedPorts: Pick<
   MastersPorts,
@@ -30,14 +56,7 @@ export const casesOwedPorts: Pick<
       promise: true as const,
     })),
     // a message in a room this master voices, which core woke it for (ISS-1885)
-    ...(await roomMessagesOwed(projectId)).map((m) => ({
-      id: m.id,
-      rid: m.rid,
-      thread: m.thread,
-      question: m.text,
-      sinceMs: m.sinceMs,
-      heard: { author: m.author, messageId: m.messageId, edit: m.edit, basis: m.basis },
-    })),
+    ...(await heardWithContext(projectId)),
   ],
   parkAnswersOwed: (projectId) => parksAnsweredByComment(projectId),
   staleWorkOwed: async (projectId) =>

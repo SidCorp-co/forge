@@ -11,7 +11,7 @@ import { db } from '../db/client.js';
 import { feedbackRouteIssues } from '../db/schema-feedback.js';
 import { supportRoomDecisions } from '../db/schema-support-decisions.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
-import { targetOf } from './carry-files.js';
+import { type Target, targetOf } from './carry-files.js';
 import { no, type Outcome } from './outcome.js';
 
 export interface RoomDecisionRequest {
@@ -114,18 +114,8 @@ export async function recordRoomDecision(
   return { ok: true, value: { decision: view(row, new Set()) } };
 }
 
-/**
- * Every decision recorded for an item, oldest first; for an issue, those of the feedback routed to it
- * as well, so a builder or a judge of ISS-n reads what the member said at FB-n.
- */
-export async function roomDecisionsOf(
-  actor: { userId: string; projectId: string },
-  attachTo: string,
-): Promise<Outcome<{ item: string; decisions: RoomDecision[] }>> {
-  await requireCan(actorFor(actor.userId), 'project.read', projectResource(actor.projectId));
-  const target = await targetOf(actor.projectId, attachTo);
-  if (!target.ok) return target;
-  const t = target.value;
+/** The decisions recorded for a target (the read behind `roomDecisionsOf`, and the push a voiced master is woken with). */
+export async function decisionsOfTarget(t: Target): Promise<RoomDecision[]> {
   const feedbackIds =
     t.kind === 'feedback'
       ? [t.id]
@@ -146,11 +136,22 @@ export async function roomDecisionsOf(
     )
     .orderBy(asc(supportRoomDecisions.createdAt));
   const superseded = new Set(rows.map((r) => r.supersedesId).filter((x): x is string => !!x));
+  return rows.map((r) => view(r, superseded));
+}
+
+/**
+ * Every decision recorded for an item, oldest first; for an issue, those of the feedback routed to it
+ * as well, so a builder or a judge of ISS-n reads what the member said at FB-n.
+ */
+export async function roomDecisionsOf(
+  actor: { userId: string; projectId: string },
+  attachTo: string,
+): Promise<Outcome<{ item: string; decisions: RoomDecision[] }>> {
+  await requireCan(actorFor(actor.userId), 'project.read', projectResource(actor.projectId));
+  const target = await targetOf(actor.projectId, attachTo);
+  if (!target.ok) return target;
   return {
     ok: true,
-    value: {
-      item: t.key,
-      decisions: rows.map((r) => view(r, superseded)),
-    },
+    value: { item: target.value.key, decisions: await decisionsOfTarget(target.value) },
   };
 }

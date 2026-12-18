@@ -38,6 +38,19 @@ export interface CaseOwed {
   sinceMs: number;
 }
 
+/** What a voiced master is handed with a room message (`support/master-voice-push.ts`): its thread's turns, linked records with files, and recorded decisions. */
+export interface PushedRoomContext {
+  posts: { by: string; name?: string; project?: string; at: string; text: string }[];
+  linked: {
+    key: string;
+    title: string;
+    kind: 'feedback' | 'issue';
+    status: string | null;
+    files: { id: string; name: string; attachedAt: string }[];
+  }[];
+  decisions: { item: string; key: string; value: string; by: string; at: string }[];
+}
+
 /** A direct question a room session put to this master, still unanswered (ISS-1678, `masters/owed-room-asks.ts`). */
 export interface RoomAskOwed {
   id: string;
@@ -61,6 +74,8 @@ export interface RoomAskOwed {
     edit: boolean;
     /** Why core chose this master (`support/master-voice-reach.ts`); absent on a message recorded before it was kept. */
     basis?: 'only' | 'thread' | 'named' | 'clarifier';
+    /** The context pushed with the message, so no pull stands between the master and the thread (ISS-1885). */
+    pushed?: PushedRoomContext;
   };
 }
 

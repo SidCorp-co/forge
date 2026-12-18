@@ -46,6 +46,8 @@ export interface LinkedFile {
   name: string;
   mime: string;
   size: number;
+  /** When it was attached (ISO 8601), so a master sees a file that arrived after a member's message. */
+  attachedAt: string;
   /** The path that returns its bytes to a member of the project (`forge-runner api <url>`). */
   url: string;
 }
@@ -218,6 +220,7 @@ const fileOf = (projectId: string, fb: number, a: typeof feedbackAttachments.$in
   name: a.name,
   mime: a.mime,
   size: a.size,
+  attachedAt: a.createdAt.toISOString(),
   url: `/api/projects/${projectId}/feedback/${feedbackKey(fb)}/attachments/${a.id}`,
 });
 
@@ -440,6 +443,7 @@ export async function linkedTo(
           name: f.name,
           mime: f.mime,
           size: f.size,
+          attachedAt: f.createdAt.toISOString(),
           url: `/api/attachments/${f.id}/download`,
         })),
     });

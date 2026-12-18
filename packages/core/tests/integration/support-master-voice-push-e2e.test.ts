@@ -1,0 +1,130 @@
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+vi.hoisted(() => {
+  process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
+});
+
+import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
+import { roomAsksLine } from '../../src/masters/owed-room-asks.js';
+import { PUSHED_FLOOR, pushedContextOf } from '../../src/support/master-voice-push.js';
+import { createTestFeedback, rows } from '../helpers/factories.js';
+import type { StandInRocketChat } from '../helpers/support-chat-server.js';
+import { SupportWorld } from '../helpers/support-world.js';
+
+// @direct-test-of packages/core/src/support/master-voice-push.ts
+// @direct-test-of packages/core/src/masters/owed-room-asks.ts
+//
+// ISS-1885 (REQ-128, roto 2026-12-18): a voiced master is handed the thread's context with each message, never
+// left to pull it. The SidCRM case of 10:40Z (a file attached to the linked feedback after the member's
+// message) and of 10:27Z (a member's "1a 2a 3a 4a" earlier in the thread) must both be in what it is woken with.
+
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
+
+const w = new SupportWorld();
+let chat: StandInRocketChat;
+let roomId = '';
+const MIN = 60_000;
+const ago = (ms: number) => new Date(Date.now() - ms);
+
+async function seed(o: {
+  thread: string;
+  text: string;
+  at: Date;
+  kind?: 'message_in' | 'master_post';
+  key?: string;
+}): Promise<void> {
+  if ((o.kind ?? 'message_in') === 'message_in') {
+    await rows(
+      sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, input, external_id, delivered_at, created_at)
+          VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${o.thread}, 'message_in', 'member', ${o.key ?? 'u-bob'}, ${(o.key ?? 'u-bob').replace(/^u-/, '')},
+                  ${JSON.stringify({ text: o.text })}::jsonb, ${`ext-${o.text}`}, ${sqlTimestamp(o.at)}, ${sqlTimestamp(o.at)})`,
+    );
+  } else {
+    await rows(
+      sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
+          VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${o.thread}, 'routed', 'session', 'master_post', ${JSON.stringify({ text: o.text, voice: 'master' })}::jsonb, ${sqlTimestamp(o.at)})`,
+    );
+  }
+}
+
+beforeAll(async () => {
+  await w.start();
+  chat = w.chat as StandInRocketChat;
+  const [home] = await rows<{ slug: string }>(
+    sql`SELECT slug FROM projects WHERE id = ${w.projectId}::uuid`,
+  );
+  await w.bindTarget({
+    rids: [chat.rid],
+    support: { readers: 'users' },
+    masterVoice: { projects: [String(home?.slug)] },
+  });
+  const [r] = await rows<{ id: string }>(
+    sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid} AND project_id = ${w.projectId}::uuid`,
+  );
+  roomId = String(r?.id);
+}, 120_000);
+
+afterAll(() => w.stop());
+
+describe('the context handed to a voiced master with a message', () => {
+  it('lists a file attached to the linked feedback after the member message, and the answer given earlier', async () => {
+    const thread = 'tPush';
+    await seed({ thread, text: 'ANSWER 1a 2a 3a 4a', at: ago(120 * MIN) });
+    await seed({ thread, text: 'Đã gửi 3 file đính kèm', at: ago(60 * MIN) });
+    const fb = await createTestFeedback(w.projectId, w.ownerId, 65);
+    const [f] = await rows<{ id: string }>(
+      sql`SELECT id FROM feedback WHERE project_id = ${w.projectId}::uuid AND fb_seq = 65`,
+    );
+    await rows(
+      sql`INSERT INTO support_feedback_links (feedback_id, room_id, project_id, thread, last_phase)
+          VALUES (${f?.id}::uuid, ${roomId}::uuid, ${w.projectId}::uuid, ${thread}, 'new')`,
+    );
+    await rows(
+      sql`INSERT INTO feedback_attachments (project_id, feedback_id, name, mime, size, storage_path, flagged, uploaded_by, created_at)
+          VALUES (${w.projectId}::uuid, ${f?.id}::uuid, 'dinh-chinh-sau.png', 'image/png', 10, 'x/y', false, ${w.ownerId}::uuid, ${sqlTimestamp(ago(30 * MIN))})`,
+    );
+    await rows(
+      sql`INSERT INTO support_room_decisions (project_id, feedback_id, key, value, decided_by)
+          VALUES (${w.projectId}::uuid, ${f?.id}::uuid, 'scope', '1a', 'bob')`,
+    );
+
+    const pushed = await pushedContextOf(w.projectId, chat.rid, thread);
+    expect(pushed.posts.map((p) => p.text)).toContain('ANSWER 1a 2a 3a 4a');
+    const item = pushed.linked.find((l) => l.key === fb);
+    expect(item?.files.map((x) => x.name)).toEqual(['dinh-chinh-sau.png']);
+    expect(item?.files[0]?.attachedAt).toBeTruthy();
+    expect(pushed.decisions).toEqual([
+      expect.objectContaining({ item: fb, key: 'scope', value: '1a' }),
+    ]);
+
+    // and it is what the master's wake line carries
+    const line = roomAsksLine([
+      {
+        id: 'a1',
+        rid: chat.rid,
+        thread,
+        question: 'còn thiếu gì?',
+        sinceMs: MIN,
+        heard: { author: 'bob', messageId: 'm', edit: false, pushed },
+      },
+    ]);
+    expect(line).toContain('dinh-chinh-sau.png');
+    expect(line).toContain('ANSWER 1a 2a 3a 4a');
+    expect(line).toContain('scope = 1a');
+  });
+
+  it('starts after the master last post but never shows fewer than the floor', async () => {
+    const thread = 'tFloor';
+    for (let i = 0; i < 12; i++) {
+      await seed({ thread, text: `turn ${i}`, at: ago((200 - i) * MIN) });
+    }
+    await seed({ thread, text: 'master spoke', kind: 'master_post', at: ago(100 * MIN) });
+    await seed({ thread, text: 'after one', at: ago(90 * MIN) });
+    await seed({ thread, text: 'after two', at: ago(80 * MIN) });
+    const pushed = await pushedContextOf(w.projectId, chat.rid, thread);
+    expect(pushed.posts.length).toBe(PUSHED_FLOOR);
+    expect(pushed.posts.map((p) => p.text)).toContain('after two');
+    expect(pushed.posts.map((p) => p.text)).not.toContain('turn 0');
+  });
+});
