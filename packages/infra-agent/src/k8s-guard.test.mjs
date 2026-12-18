@@ -4,6 +4,8 @@
 // @direct-test-of packages/infra-agent/src/config.mjs
 // @direct-test-of packages/infra-agent/src/scrub.mjs
 
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createAgent } from './agent.mjs';
 import { parseConfig } from './config.mjs';
@@ -62,6 +64,7 @@ const k8s = (over = {}) => ({
   environment: 'stg',
   namespace: 'default',
   kubeconfig: '/etc/forge-infra/rke2.kubeconfig',
+  stateDir: join(tmpdir(), 'forge-infra-guard-state'),
   targets: ['deployment/hub-api', 'statefulset/hub-db', 'service/hub-svc', 'configmap/hub-cfg'],
   ...over,
 });

@@ -6,6 +6,7 @@ import { backupDb } from './backup.mjs';
 import { childEnv } from './exec.mjs';
 import { ownedPodNames, podAt, requireOwnerApproval } from './k8s-guard.mjs';
 import { AgentRefusal, envChangeOf, paramsOf, SECRET_NAME, targetAllowed } from './params.mjs';
+import { describeTemplate, recordedSpec, recordSpec } from './rollback-record.mjs';
 import { tailChars } from './scrub.mjs';
 
 const W = { target: ['workload', true] };
@@ -84,6 +85,7 @@ async function snapshot(ctx, target) {
       generation: w.metadata?.generation ?? null,
     },
     containers,
+    template: w.spec?.template,
   };
 }
 
@@ -100,18 +102,21 @@ const containerOf = (found, wanted, target) => {
 };
 
 
-async function rolled(ctx, target, before, ok, say) {
-  const wait = await kubectl(ctx, ['rollout', 'status', target, ROLLOUT_WAIT], { timeoutMs: 200_000 });
+/**
+ * Waits for the rollout a change started and reports it. `r` is the kubectl result of the change: a
+ * failed one says what failed first and does not wait for a rollout nothing started, and a rollout
+ * that did not finish says so before what was asked for; the success sentence is only for success.
+ */
+async function rolled(ctx, target, before, r, say, what) {
+  const changed = r.code === 0;
+  const wait = changed ? await kubectl(ctx, ['rollout', 'status', target, ROLLOUT_WAIT], { timeoutMs: 200_000 }) : null;
   const after = (await snapshot(ctx, target)).snapshot;
-  const done = ok && wait.code === 0;
-  return {
-    ok: done,
-    before,
-    after,
-    result: done
-      ? `${say}; rollout complete, restarts ${before.restarts} -> ${after.restarts}`
-      : `${say}; the rollout did not finish: ${(wait.stderr || wait.stdout).trim()}`,
-  };
+  const done = changed && wait.code === 0;
+  let result;
+  if (!changed) result = `FAILED: ${what} of ${target} exited ${r.code}: ${r.stderr.trim()} (asked: ${say})`;
+  else if (!done) result = `FAILED: the rollout of ${target} did not finish: ${(wait.stderr || wait.stdout).trim()} (${say})`;
+  else result = `${say}; rollout complete, restarts ${before.restarts} -> ${after.restarts}`;
+  return { ok: done, before, after, result };
 }
 
 export const k8sActions = {
@@ -150,7 +155,7 @@ export const k8sActions = {
     requireOwnerApproval(ctx, 'patch', p.target);
     const { snapshot: before } = await snapshot(ctx, p.target);
     const r = await kubectl(ctx, ['rollout', 'restart', p.target]);
-    return rolled(ctx, p.target, before, r.code === 0, `${p.target} restarted${r.code === 0 ? '' : `: ${r.stderr.trim()}`}`);
+    return rolled(ctx, p.target, before, r, `${p.target} restarted`, 'kubectl rollout restart');
   },
   async set_env(ctx) {
     const p = paramsOf('set_env', ctx.params, { ...W, env: ['env', false], unset: ['unset', false], container: ['name', false] });
@@ -159,6 +164,7 @@ export const k8sActions = {
     requireOwnerApproval(ctx, 'patch', p.target);
     const found = await snapshot(ctx, p.target);
     const container = containerOf(found, p.container, p.target);
+    const undoRecord = recordSpec(ctx, p.target, found.template);
     const r = await kubectl(ctx, [
       'set', 'env', p.target, '-c', container, ...Object.entries(change.set).map(([k, v]) => `${k}=${v}`), ...change.unset.map((k) => `${k}-`),
     ]);
@@ -167,7 +173,8 @@ export const k8sActions = {
       Object.keys(change.set).length ? `env set: ${shown(Object.keys(change.set))}` : '',
       change.unset.length ? `${change.unset.length} unset: ${shown(change.unset)}` : '',
     ].filter(Boolean).join('; ');
-    return rolled(ctx, p.target, found.snapshot, r.code === 0, `${container} ${said}${r.code === 0 ? '' : ` (${r.stderr.trim()})`}`);
+    if (r.code !== 0) undoRecord();
+    return rolled(ctx, p.target, found.snapshot, r, `${container} ${said}`, 'kubectl set env');
   },
   async set_command(ctx) {
     const p = paramsOf('set_command', ctx.params, { ...W, command: ['argv', true], container: ['name', false] });
@@ -179,8 +186,10 @@ export const k8sActions = {
     const patch = JSON.stringify([
       { op: 'add', path: `/spec/template/spec/containers/${index}/command`, value: p.command },
     ]);
+    const undoRecord = recordSpec(ctx, p.target, found.template);
     const r = await kubectl(ctx, ['patch', p.target, '--type=json', '-p', patch]);
-    return rolled(ctx, p.target, found.snapshot, r.code === 0, `${container} command set to ${JSON.stringify(p.command)}${r.code === 0 ? '' : ` (${r.stderr.trim()})`}`);
+    if (r.code !== 0) undoRecord();
+    return rolled(ctx, p.target, found.snapshot, r, `${container} command set to ${JSON.stringify(p.command)}`, 'kubectl patch');
   },
   async deploy(ctx) {
     const p = paramsOf('deploy', ctx.params, { ...W, image: ['image', true], container: ['name', false] });
@@ -188,16 +197,23 @@ export const k8sActions = {
     requireOwnerApproval(ctx, 'patch', p.target);
     const found = await snapshot(ctx, p.target);
     const container = containerOf(found, p.container, p.target);
+    const undoRecord = recordSpec(ctx, p.target, found.template);
     const r = await kubectl(ctx, ['set', 'image', p.target, `${container}=${p.image}`]);
-    return rolled(ctx, p.target, found.snapshot, r.code === 0, `${container} image set to ${p.image}${r.code === 0 ? '' : ` (${r.stderr.trim()})`}`);
+    if (r.code !== 0) undoRecord();
+    return rolled(ctx, p.target, found.snapshot, r, `${container} image set to ${p.image}`, 'kubectl set image');
   },
   async rollback(ctx) {
     const p = paramsOf('rollback', ctx.params, W);
     targetAllowed(ctx.server, p.target);
     requireOwnerApproval(ctx, 'patch', p.target);
-    const { snapshot: before } = await snapshot(ctx, p.target);
-    const r = await kubectl(ctx, ['rollout', 'undo', p.target]);
-    return rolled(ctx, p.target, before, r.code === 0, `${p.target} rolled back to the image kubernetes kept${r.code === 0 ? '' : `: ${r.stderr.trim()}`}`);
+    const record = recordedSpec(ctx, p.target);
+    const found = await snapshot(ctx, p.target);
+    // The replacement goes in on stdin, so an env value of the recorded template is never in an argv.
+    const patch = JSON.stringify([{ op: 'replace', path: '/spec/template', value: record.template }]);
+    const r = await kubectl(ctx, ['patch', p.target, '--type=json', '--patch-file=/dev/stdin'], { stdin: patch });
+    // The spec this replaces becomes the record, so a second rollback goes forward again.
+    if (r.code === 0 && found.template) recordSpec(ctx, p.target, found.template);
+    return rolled(ctx, p.target, found.snapshot, r, `${p.target} rolled back to the spec recorded ${record.recordedAt} (${describeTemplate(record.template)})`, 'kubectl patch');
   },
   async scale(ctx) {
     const p = paramsOf('scale', ctx.params, { ...W, replicas: ['replicas', true] });
@@ -206,7 +222,7 @@ export const k8sActions = {
     if (p.target.startsWith('daemonset/')) throw new AgentRefusal('AGENT_PARAM_INVALID', `scale takes a deployment or statefulset, not ${p.target}`);
     const { snapshot: before } = await snapshot(ctx, p.target);
     const r = await kubectl(ctx, ['scale', p.target, `--replicas=${p.replicas}`]);
-    return rolled(ctx, p.target, before, r.code === 0, `${p.target} scaled to ${p.replicas}${r.code === 0 ? '' : `: ${r.stderr.trim()}`}`);
+    return rolled(ctx, p.target, before, r, `${p.target} scaled to ${p.replicas}`, 'kubectl scale');
   },
   async delete(ctx) {
     const p = paramsOf('delete', ctx.params, { target: ['k8sObject', true] });
@@ -230,7 +246,7 @@ export const k8sActions = {
     const pod = podAt(p.target, await podsOf(ctx, p.target), p.index ?? 0);
     const { snapshot: before } = await snapshot(ctx, p.target);
     const r = await kubectl(ctx, ['delete', 'pod', pod, '--wait=false']);
-    return rolled(ctx, p.target, before, r.code === 0, `pod ${pod} of ${p.target} deleted${r.code === 0 ? '' : `: ${r.stderr.trim()}`}`);
+    return rolled(ctx, p.target, before, r, `pod ${pod} of ${p.target} deleted`, 'kubectl delete pod');
   },
   backup_db(ctx) {
     const b = base(ctx.server, ctx.env);

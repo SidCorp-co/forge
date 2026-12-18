@@ -20,7 +20,7 @@ function k8s(params) {
   return {
     log,
     ctx: {
-      server: { name: 'hub', kind: 'k8s', environment: 'dev', targets: ['deployment/api'], kubeconfig: '/k', namespace: 'n' },
+      server: { name: 'hub', kind: 'k8s', environment: 'dev', targets: ['deployment/api'], kubeconfig: '/k', namespace: 'n', stateDir: join(tmpdir(), 'forge-infra-env-unset-state') },
       mode: 'immediate',
       env: {},
       params: { target: 'deployment/api', ...params },

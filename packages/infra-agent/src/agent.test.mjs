@@ -1,3 +1,4 @@
+// @direct-test-of packages/infra-agent/src/rollback-record.mjs
 // @direct-test-of packages/infra-agent/src/access.mjs
 // @direct-test-of packages/infra-agent/src/agent.mjs
 // @direct-test-of packages/infra-agent/src/params.mjs
@@ -250,7 +251,8 @@ describe('a machine shared by services lets each command touch its own service�
 });
 
 describe('kubernetes: namespace and cluster are the config’s, never a parameter', () => {
-  const k = server({ kind: 'k8s', environment: 'stg', namespace: 'catalog', kubeconfig: '/etc/k.cfg', targets: ['deployment/worker'] });
+  const stateDir = mkdtempSync(join(tmpdir(), 'forge-infra-k8s-state-'));
+  const k = server({ kind: 'k8s', environment: 'stg', namespace: 'catalog', kubeconfig: '/etc/k.cfg', targets: ['deployment/worker'], stateDir });
   const deployment = JSON.stringify({
     metadata: { generation: 3 },
     spec: { replicas: 2, selector: { matchLabels: { app: 'worker' } }, template: { spec: { containers: [{ name: 'w', image: 'catalog/w:1', command: ['old'] }] } } },
@@ -285,8 +287,8 @@ describe('kubernetes: namespace and cluster are the config’s, never a paramete
     expect(log).toEqual([]);
   });
 
-  it('reports a failed rollout as failed, not as done', async () => {
-    const core = fakeCore(cmd({ server: 'catalog-stg', environment: 'stg', action: 'rollback', params: { target: 'deployment/worker' } }));
+  it('reports a failed rollout as failed first, not as done', async () => {
+    const core = fakeCore(cmd({ server: 'catalog-stg', environment: 'stg', action: 'set_command', params: { target: 'deployment/worker', command: ['node'] } }));
     const run = async (_f, args) => {
       if (args.includes('pods')) return { code: 0, stdout: pods(0), stderr: '' };
       if (args.includes('json')) return { code: 0, stdout: deployment, stderr: '' };
@@ -296,7 +298,105 @@ describe('kubernetes: namespace and cluster are the config’s, never a paramete
     const agent = createAgent(configOf({ 'catalog-stg': k }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run });
     await agent.tick();
     expect(core.reports[0].ok).toBe(false);
-    expect(core.reports[0].result).toContain('did not finish');
+    expect(core.reports[0].result).toMatch(/^FAILED: the rollout of deployment\/worker did not finish: timed out waiting/);
+  });
+
+  it('a refused change opens with what failed, never with the success sentence', async () => {
+    const core = fakeCore(cmd({ server: 'catalog-stg', environment: 'stg', action: 'deploy', params: { target: 'deployment/worker', image: 'catalog/w:2' } }));
+    const log = [];
+    const run = async (_f, args) => {
+      log.push(args);
+      if (args.includes('pods')) return { code: 0, stdout: pods(0), stderr: '' };
+      if (args.includes('json')) return { code: 0, stdout: deployment, stderr: '' };
+      if (args.includes('image')) return { code: 1, stdout: '', stderr: 'forbidden: cannot patch deployments' };
+      return { code: 0, stdout: 'ok', stderr: '' };
+    };
+    const agent = createAgent(configOf({ 'catalog-stg': k }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run });
+    await agent.tick();
+    const { ok, result } = core.reports[0];
+    expect(ok).toBe(false);
+    expect(result).toMatch(/^FAILED: kubectl set image of deployment\/worker exited 1: forbidden/);
+    expect(result.indexOf('FAILED')).toBeLessThan(result.indexOf('image set to'));
+    expect(log.some((a) => a.includes('status'))).toBe(false);
+  });
+
+  describe('rollback re-applies the spec the agent recorded, and reads no ReplicaSet', () => {
+    const withSecret = JSON.stringify({
+      metadata: { generation: 3 },
+      spec: {
+        replicas: 2,
+        selector: { matchLabels: { app: 'worker' } },
+        template: { spec: { containers: [{ name: 'w', image: 'catalog/w:1', command: ['old'], env: [{ name: 'MODE', value: 'blue' }, { name: 'DB_PASSWORD', value: 'hunter2-hunter2' }] }] } },
+      },
+      status: { readyReplicas: 2 },
+    });
+    /** A scoped service account: it may get and patch the workload and its pods and list no replicaset. */
+    const scoped = (log, { patchFails = false } = {}) => async (_f, args, opts = {}) => {
+      log.push({ args, stdin: opts.stdin });
+      if (args.includes('replicasets') || (args.includes('rollout') && args.includes('undo'))) {
+        return { code: 1, stdout: '', stderr: 'forbidden: User cannot list resource "replicasets"' };
+      }
+      if (args.includes('pods')) return { code: 0, stdout: pods(0), stderr: '' };
+      if (args.includes('json')) return { code: 0, stdout: withSecret, stderr: '' };
+      if (args.includes('patch') && patchFails) return { code: 1, stdout: '', stderr: 'denied' };
+      return { code: 0, stdout: 'ok', stderr: '' };
+    };
+    const order = async (action, params, run) => {
+      const core = fakeCore(cmd({ server: 'catalog-stg', environment: 'stg', action, params: { target: 'deployment/worker', ...params } }));
+      await createAgent(configOf({ 'catalog-stg': k }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run }).tick();
+      return core.reports[0];
+    };
+    const recordFile = () => join(stateDir, 'k8s-rollback', 'catalog-stg', 'deployment__worker.json');
+
+    it('records before a change, then restores that spec through a patch, never rollout undo or a replicaset', async () => {
+      const log = [];
+      const run = scoped(log);
+      const changed = await order('set_env', { env: { MODE: 'green' } }, run);
+      expect(changed.ok).toBe(true);
+      expect(statSync(recordFile()).mode & 0o777).toBe(0o600);
+      expect(readFileSync(recordFile(), 'utf8')).toContain('hunter2-hunter2');
+      log.length = 0;
+      const back = await order('rollback', {}, run);
+      expect(back.ok).toBe(true);
+      expect(log.some((c) => c.args.includes('replicasets') || c.args.includes('undo'))).toBe(false);
+      const patch = log.find((c) => c.args.includes('patch'));
+      expect(patch.args).not.toContain('hunter2-hunter2');
+      expect(JSON.parse(patch.stdin)[0]).toMatchObject({ op: 'replace', path: '/spec/template' });
+      expect(JSON.parse(patch.stdin)[0].value.spec.containers[0].image).toBe('catalog/w:1');
+      expect(back.result).toContain('rolled back to the spec recorded');
+      expect(back.result).toContain('MODE');
+      expect(JSON.stringify(back)).not.toContain('hunter2');
+      expect(JSON.stringify(back)).not.toContain('DB_PASSWORD');
+    });
+
+    it('refuses a rollback with no recorded spec by name, and does not fall back to rollout undo', async () => {
+      const other = mkdtempSync(join(tmpdir(), 'forge-infra-k8s-empty-'));
+      const log = [];
+      const core = fakeCore(cmd({ server: 'catalog-stg', environment: 'stg', action: 'rollback', params: { target: 'deployment/worker' } }));
+      await createAgent(configOf({ 'catalog-stg': { ...k, stateDir: other } }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run: scoped(log) }).tick();
+      expect(core.reports[0].ok).toBe(false);
+      expect(core.reports[0].result).toMatch(/^AGENT_ROLLBACK_NO_RECORD: no spec of deployment\/worker is recorded on catalog-stg/);
+      expect(log.some((c) => c.args.includes('undo') || c.args.includes('patch'))).toBe(false);
+      rmSync(other, { recursive: true, force: true });
+    });
+
+    it('a change whose own patch fails leaves the earlier record in place', async () => {
+      await order('set_env', { env: { MODE: 'green' } }, scoped([]));
+      const before = readFileSync(recordFile(), 'utf8');
+      const bad = await order('deploy', { image: 'catalog/w:9' }, async (f, args, o) => (args.includes('image') ? { code: 1, stdout: '', stderr: 'denied' } : scoped([])(f, args, o)));
+      expect(bad.ok).toBe(false);
+      expect(readFileSync(recordFile(), 'utf8')).toBe(before);
+    });
+
+    it('refuses a change by name when its spec cannot be recorded, before kubectl changes anything', async () => {
+      const log = [];
+      const notADir = join(stateDir, 'a-file');
+      writeFileSync(notADir, 'x');
+      const core = fakeCore(cmd({ server: 'catalog-stg', environment: 'stg', action: 'set_command', params: { target: 'deployment/worker', command: ['x'] } }));
+      await createAgent(configOf({ 'catalog-stg': { ...k, stateDir: notADir } }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run: scoped(log) }).tick();
+      expect(core.reports[0].result).toMatch(/^AGENT_ROLLBACK_RECORD_UNWRITABLE/);
+      expect(log.some((c) => c.args.includes('patch'))).toBe(false);
+    });
   });
 });
 

@@ -226,6 +226,15 @@ pinned `kubectl` and a copy of `bin` and `src`.
 4. In-cluster, `kubectl get pods -n <ns>` as that pod works and `kubectl -n <other> get pods` is forbidden.
 
 
+## Kubernetes: a change records the spec it replaces, rollback restores it
+
+Before `set_env`, `set_command` or `deploy` alters a workload's pod template, the agent saves that template in its own
+state dir (`stateDir`, default `/var/lib/forge-infra/state`; file 0600 in a 0700 directory, values never leave the host,
+history carries names only). `rollback` patches the recorded template back with the machine's own scoped access and reads
+no ReplicaSet, so a service account that cannot list them still rolls back. `AGENT_ROLLBACK_NO_RECORD` is refused when
+nothing is recorded (there is no fall back to `kubectl rollout undo`), and `AGENT_ROLLBACK_RECORD_UNWRITABLE` refuses the
+change itself when it cannot be recorded. A failed command's result opens with `FAILED:` and what failed.
+
 ## Docker: deploy keeps the image it replaces, rollback runs it
 
 On a docker machine scoped by compose project or label, `deploy` tags the image the container runs as
