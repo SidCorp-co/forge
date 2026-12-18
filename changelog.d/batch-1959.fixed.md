@@ -1,1 +1,0 @@
-**A secret-named set_env variable now takes only a secret:// reference.** A typed value there is refused at the door, and a claimed order hands the agent its stored params instead of a withheld placeholder.

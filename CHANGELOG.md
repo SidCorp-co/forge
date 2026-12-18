@@ -9,6 +9,18 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1079] - 2026-12-18
+
+Secret-named env orders refused; Coolify env door copies a project variable
+
+### Added
+
+- **The Coolify env door copies a project variable into the bound app.** The env PUT takes `fromVariable` instead of `value`: core reads the protected variable itself and answers its fingerprint only; unknown or other-environment variables are refused by name.
+
+### Fixed
+
+- **A secret-named set_env variable now takes only a secret:// reference.** A typed value there is refused at the door, and a claimed order hands the agent its stored params instead of a withheld placeholder.
+
 ## [0.4.0-dev.1077] - 2026-12-18
 
 Room replies grounded and checked, server orders by allowed shape, scoped Coolify deploys

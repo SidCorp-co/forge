@@ -1,1 +1,0 @@
-**The Coolify env door copies a project variable into the bound app.** The env PUT takes `fromVariable` instead of `value`: core reads the protected variable itself and answers its fingerprint only; unknown or other-environment variables are refused by name.
