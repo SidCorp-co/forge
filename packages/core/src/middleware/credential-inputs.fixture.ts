@@ -354,7 +354,7 @@ export const CREDENTIAL_READS: Readonly<Record<string, string>> = {
 export const PLAIN_READS: Readonly<Record<string, readonly string[]>> = {
   'a widget session’s event stream, opened once its token was checked; it reads nothing of the request': lines`
     widget/stream.ts Context handed to hono:streamSSE in widgetStream`,
-  'an outbound URL, header set or module URL core builds, never a request to core': lines`
+  'an outbound URL, header set or module URL core builds, never a request to core (and the order door reading a candidate env value, which it refuses when it holds userinfo)': lines`
     assistant/identity/link-url.ts URLSearchParams.toString in speakerLinkUrl
     contracts-generate.ts URL.href in baseOf
     integrations/autoflow/refresh.ts URLSearchParams.toString in requestRefresh
@@ -374,6 +374,10 @@ export const PLAIN_READS: Readonly<Record<string, readonly string[]>> = {
     support/look-act.ts URL handed to lib:set in environmentsWithAddress
     support/look-act.ts URL.toString in lookAct
     integrations/inbound-door.ts URL.search in sameEndpoint
+    servers/order-values.ts URL.hash in isPlainUrl
+    servers/order-values.ts URL.password in isPlainUrl
+    servers/order-values.ts URL.username in isPlainUrl
+    servers/order-values.ts URLSearchParams iterated in isPlainUrl
     integrations/llm/embeddings-client.ts URL handed to @types/node:fetchFn in timedFetch
     integrations/peer-forge/client.ts URL handed to @types/node:fetch in call
     integrations/peer-forge/comments.ts URL handed to @types/node:fetch in readPeerAttachmentBytes

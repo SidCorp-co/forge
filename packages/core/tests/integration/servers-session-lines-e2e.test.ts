@@ -222,15 +222,17 @@ describe('the agent runs the lines of a recorded session (claim, run, report)', 
     expect(ok.status, JSON.stringify(ok.body)).toBe(201);
     const lineId = (ok.body.line as { id: string }).id;
     const claim = await api(member, 'POST', `${lines()}/${lineId}/claim`, {});
-    const printed =
-      `NAME READY\nran with redis://:Secret123@cache:6379 ok\ntoken ${'gh'}${'p_'}0123456789abcdefghijABCDEFGHIJ012345\napi-0 1/1`;
+    const printed = `NAME READY\nran with redis://:Secret123@cache:6379 ok\ntoken ${'gh'}${'p_'}0123456789abcdefghijABCDEFGHIJ012345\napi-0 1/1`;
     const done = await api(member, 'POST', `${lines()}/${lineId}/report`, {
       signature: claim.body.signature,
       ok: true,
       result: printed,
     });
     expect(done.status, JSON.stringify(done.body)).toBe(200);
-    const typed = ['psql postgres://app:Secret123@db/hub', 'export URL=amqp://u:Secret123@mq:5672/'];
+    const typed = [
+      'psql postgres://app:Secret123@db/hub',
+      'export URL=amqp://u:Secret123@mq:5672/',
+    ];
     const appended = await api(member, 'POST', `${sessions()}/${id}/entries`, {
       entries: [
         ...typed.map((text) => ({ kind: 'command', text })),

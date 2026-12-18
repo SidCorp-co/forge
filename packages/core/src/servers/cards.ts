@@ -37,17 +37,17 @@ export const SERVERS_REST_CARDS = {
       },
     ],
     practice: [
-      'Each action takes only its own typed fields and no free text; anything else is refused SERVER_COMMAND_PARAM_SHAPE, naming the kind, the action, the field and what is legal, so correct it from the refusal.',
-      'A set_env value is a number, boolean, enum word, duration, semver, URL without userinfo, path, dotted hostname, image reference, digest or secret://name; set_command and exec take a listed client with its listed flags, and an unlisted one is ordered as an exec a person reads.',
+      'Each action takes only its typed fields and no free text; anything else is refused SERVER_COMMAND_PARAM_SHAPE naming the kind, action, field and legal shapes, so correct it from the refusal. A set_env value is typed (number, boolean, enum word, duration, semver, URL without userinfo, path, dotted hostname, image, digest, secret://name); set_command and exec take a listed client with its listed flags.',
       'A name the machine does not hold is refused by the agent AGENT_ENV_NOT_HELD; values are never listed back.',
-      'The history row keeps names before and after, and leaves out any name that reads as a secret.',
+      'The history row keeps names before and after.',
     ],
     example: {
       server: 'epod',
       action: 'set_env',
       params: { target: 'epod-api', unset: ['OLD_FLAG'] },
     },
-    redFlag: 'Putting a credential, or any value of an unlisted shape, in params; it is refused, and the vault holds the secret (order it as secret://name).',
+    redFlag:
+      'Putting a credential, or any value of an unlisted shape, in params; it is refused, and the vault holds the secret (order it as secret://name).',
     scenarios: ['a master put a credential in a server order’s params'],
     family: 'setup',
     audience: ['master'],

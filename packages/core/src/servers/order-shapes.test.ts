@@ -65,7 +65,9 @@ describe('structured actions take no free text (criterion 1)', () => {
   it('refuses a missing required field, a mistyped one and an action the kind does not take', () => {
     expect(k8s('scale', { target: W })?.detail).toContain('replicas is required');
     expect(k8s('scale', { target: W, replicas: 99 })?.detail).toContain('replicas');
-    expect(k8s('restart', { target: 'api' })?.detail).toContain('<deployment|statefulset|daemonset>/');
+    expect(k8s('restart', { target: 'api' })?.detail).toContain(
+      '<deployment|statefulset|daemonset>/',
+    );
     expect(orderParamsFault('host', 'set_command', { target: 'nginx' })?.detail).toContain(
       'host set_command takes no params',
     );
@@ -111,7 +113,8 @@ describe('a set_env value is typed, anything else is an unknown shape (criterion
     url: 'https://sso.sidcorp.co/oauth/token',
     path: '/run/secrets/db',
     hostname: 'db.internal',
-    image: 'registry.sidcorp.co/hub/api:1.2.3@sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08',
+    image:
+      'registry.sidcorp.co/hub/api:1.2.3@sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08',
     digest: 'sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08',
     secret: 'secret://hub-db-credentials',
   };
@@ -168,7 +171,12 @@ describe('a set_env value is typed, anything else is an unknown shape (criterion
     expect(isHostname('hunter2')).toBe(false);
     expect(isHostname('db:5432')).toBe(true);
     expect(isHostname('10.0.0.5')).toBe(true);
-    for (const v of ['admin:Secret123', 'admin/Secret123', 'user:Secret123@registry.io/app', 'app']) {
+    for (const v of [
+      'admin:Secret123',
+      'admin/Secret123',
+      'user:Secret123@registry.io/app',
+      'app',
+    ]) {
       expect(isImageRef(v), v).toBe(false);
     }
     expect(isImageRef('redis:7-alpine')).toBe(true);
@@ -186,9 +194,13 @@ describe('a set_env value is typed, anything else is an unknown shape (criterion
 
   it('refuses a bad name, an oversize or non-string value, and a name both set and unset', () => {
     expect(k8s('set_env', { target: W, env: { 'DB PASS': '1' } })?.detail).toContain('an env name');
-    expect(k8s('set_env', { target: W, env: { A: 'x'.repeat(401) } })?.code).toBe('SERVER_COMMAND_PARAM_SHAPE');
+    expect(k8s('set_env', { target: W, env: { A: 'x'.repeat(401) } })?.code).toBe(
+      'SERVER_COMMAND_PARAM_SHAPE',
+    );
     expect(k8s('set_env', { target: W, env: { A: 5 } })?.code).toBe('SERVER_COMMAND_PARAM_SHAPE');
-    expect(k8s('set_env', { target: W, env: { A: '1' }, unset: ['A'] })?.detail).toContain('not both');
+    expect(k8s('set_env', { target: W, env: { A: '1' }, unset: ['A'] })?.detail).toContain(
+      'not both',
+    );
     expect(k8s('set_env', { target: W, unset: ['OLD_FLAG'] })).toBeNull();
   });
 
@@ -316,7 +328,11 @@ describe('set_command and exec argv match a per-client flag allowlist (criterion
   };
 
   it('has a passing case for every client row and every row is covered', () => {
-    expect(Object.keys(SEEDED).sort()).toEqual(CLIENT_ROWS.map((r) => r.words.join(' ')).sort().filter((v, i, a) => a.indexOf(v) === i));
+    expect(Object.keys(SEEDED).sort()).toEqual(
+      CLIENT_ROWS.map((r) => r.words.join(' '))
+        .sort()
+        .filter((v, i, a) => a.indexOf(v) === i),
+    );
     for (const [row, argv] of Object.entries(SEEDED)) {
       expect(cmd(argv), row).toBeNull();
       expect(exec(argv), row).toBeNull();
@@ -344,7 +360,9 @@ describe('set_command and exec argv match a per-client flag allowlist (criterion
   });
 
   it('refuses an unlisted flag, an unlisted subcommand, a mistyped value and a stray argument', () => {
-    expect(cmd(['node', 'server.js', '--password=Secret123'])?.detail).toContain('is not listed for node');
+    expect(cmd(['node', 'server.js', '--password=Secret123'])?.detail).toContain(
+      'is not listed for node',
+    );
     expect(cmd(['php', 'artisan', 'tinker'])?.detail).toContain('subcommand is not listed');
     expect(cmd(['php', 'artisan', 'queue:work', '--tries=lots'])?.detail).toContain('whole number');
     expect(cmd(['node', 'server.js', 'Zq7fakePw41'])?.detail).toContain('takes no argument');
@@ -366,17 +384,26 @@ describe('set_command and exec argv match a per-client flag allowlist (criterion
     expect(lineShapeFault({ kind: 'kubectl', argv: ['get', 'pods', '-n', 'hub'] })).toBeNull();
     expect(lineShapeFault({ kind: 'kubectl', argv: ['kubectl', 'get', 'pods'] })).toBeNull();
     expect(lineShapeFault({ kind: 'exec', command: ['ls'] })).toBeNull();
-    const refused = lineShapeFault({ kind: 'kubectl', argv: ['set', 'env', 'deploy/hub', 'DB_PASSWORD=Secret123'] });
+    const refused = lineShapeFault({
+      kind: 'kubectl',
+      argv: ['set', 'env', 'deploy/hub', 'DB_PASSWORD=Secret123'],
+    });
     expect(refused?.code).toBe('SERVER_COMMAND_PARAM_SHAPE');
     expect(JSON.stringify(refused)).not.toContain('Secret123');
-    expect(lineShapeFault({ kind: 'exec', command: ['mysql', '-pSecret123'] })?.path).toBe('/line/command');
+    expect(lineShapeFault({ kind: 'exec', command: ['mysql', '-pSecret123'] })?.path).toBe(
+      '/line/command',
+    );
   });
 });
 
 describe('host output is read for structure only, never refused as an order is (output-mask)', () => {
   const token = `gh${'p_'}0123456789abcdefghijABCDEFGHIJ012345`;
   it('refuses a reported result or object that holds a credential structure, naming what the agent does next', () => {
-    for (const text of ['redis://:Secret123@cache:6379', `token ${token}`, `AK${'IA'}0123456789ABCDEF`]) {
+    for (const text of [
+      'redis://:Secret123@cache:6379',
+      `token ${token}`,
+      `AK${'IA'}0123456789ABCDEF`,
+    ]) {
       const refusal = reportTextFault(text, '/result');
       expect(refusal?.code, text).toBe('SERVER_COMMAND_PARAM_SECRET');
       expect(refusal?.detail).toContain('report again');

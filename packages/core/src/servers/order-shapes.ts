@@ -24,7 +24,7 @@ import type { ServerKind } from '@forge/contracts/servers';
 import { registerKeyScreen } from '../lib/key-screen.js';
 import type { Refusal } from '../lib/refusal.js';
 import { argvFault } from './order-argv.js';
-import { ENV_LEGAL, ENV_KEY, envValueType, isImageRef, keyShown, refuse } from './order-values.js';
+import { ENV_KEY, ENV_LEGAL, envValueType, isImageRef, keyShown, refuse } from './order-values.js';
 
 export { argvFault, CLIENT_ROWS, lineShapeFault } from './order-argv.js';
 export {
@@ -74,16 +74,21 @@ const FIELD_LEGAL: Record<FieldType, string> = {
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
 const FIELD_TEST: Record<Exclude<FieldType, 'env' | 'unset' | 'argv'>, (v: unknown) => boolean> = {
-  workload: (v) => typeof v === 'string' && /^(deployment|statefulset|daemonset)\/[a-z0-9][a-z0-9.-]{0,127}$/.test(v),
+  workload: (v) =>
+    typeof v === 'string' &&
+    /^(deployment|statefulset|daemonset)\/[a-z0-9][a-z0-9.-]{0,127}$/.test(v),
   k8sObject: (v) =>
-    typeof v === 'string' && /^(deployment|statefulset|service|configmap)\/[a-z0-9][a-z0-9.-]{0,127}$/.test(v),
-  hostTarget: (v) => typeof v === 'string' && /^(?:(?:systemd|docker):)?[A-Za-z0-9][A-Za-z0-9_.@-]{0,127}$/.test(v),
+    typeof v === 'string' &&
+    /^(deployment|statefulset|service|configmap)\/[a-z0-9][a-z0-9.-]{0,127}$/.test(v),
+  hostTarget: (v) =>
+    typeof v === 'string' && /^(?:(?:systemd|docker):)?[A-Za-z0-9][A-Za-z0-9_.@-]{0,127}$/.test(v),
   name: (v) => typeof v === 'string' && NAME.test(v),
   replicas: (v) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 50,
   index: (v) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 49,
   tail: (v) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 500,
   since: (v) => typeof v === 'string' && /^[1-9][0-9]{0,3}[smhd]$/.test(v),
-  version: (v) => typeof v === 'string' && /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(v),
+  version: (v) =>
+    typeof v === 'string' && /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(v),
   image: (v) => typeof v === 'string' && isImageRef(v),
 };
 
@@ -172,7 +177,10 @@ export function orderParamsFault(
   const legal = `${at} takes { ${describeTable(table)} }; it takes no free text`;
   for (const [n, key] of Object.keys(params).entries()) {
     if (!(key in table)) {
-      return refuse(`/${label}/${keyShown(key, n)}`, `${at}: field ${keyShown(key, n)} is not one it takes. ${legal}`);
+      return refuse(
+        `/${label}/${keyShown(key, n)}`,
+        `${at}: field ${keyShown(key, n)} is not one it takes. ${legal}`,
+      );
     }
   }
   for (const [key, [type, required]] of Object.entries(table)) {
@@ -206,16 +214,23 @@ export function orderParamsFault(
 
 function envFault(at: string, where: string, value: unknown): Refusal | null {
   const legal = `${at}: env is ${FIELD_LEGAL.env}`;
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return refuse(where, legal);
+  if (value === null || typeof value !== 'object' || Array.isArray(value))
+    return refuse(where, legal);
   const entries = Object.entries(value);
   if (entries.length === 0 || entries.length > 50) return refuse(where, legal);
   for (const [n, [k, v]] of entries.entries()) {
     const shown = keyShown(k, n);
     if (!ENV_KEY.test(k)) {
-      return refuse(`${where}/${shown}`, `${at}: an env name is a letter or underscore then letters, digits or underscores (up to 128)`);
+      return refuse(
+        `${where}/${shown}`,
+        `${at}: an env name is a letter or underscore then letters, digits or underscores (up to 128)`,
+      );
     }
     if (typeof v !== 'string' || v.length > 400) {
-      return refuse(`${where}/${shown}`, `${at}: the value of ${shown} is an unknown shape; it is one of ${ENV_LEGAL}`);
+      return refuse(
+        `${where}/${shown}`,
+        `${at}: the value of ${shown} is an unknown shape; it is one of ${ENV_LEGAL}`,
+      );
     }
     if (envValueType(v, k) === null) {
       return refuse(
@@ -257,18 +272,21 @@ function isProseWord(raw: string): boolean {
  * least and up to NOTE_MAX characters; a token mixing digits, symbols or cases, a URL, an assignment
  * or a single bare word is a value. null when it is clean or absent.
  */
-export function proseFault(
-  text: string | undefined,
-  where: string,
-  minWords = 2,
-): Refusal | null {
+export function proseFault(text: string | undefined, where: string, minWords = 2): Refusal | null {
   if (text === undefined) return null;
   const field = where.split('/').pop() || 'text';
   if (text.length > NOTE_MAX) {
-    return refuse(where, `${field} is over ${NOTE_MAX} characters; write a reason in a sentence or two, not a payload`);
+    return refuse(
+      where,
+      `${field} is over ${NOTE_MAX} characters; write a reason in a sentence or two, not a payload`,
+    );
   }
   const words = text.trim().split(/\s+/);
-  const sentence = words.length === 1 && /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]{4,}$/u.test(text.trim());
+  const sentence =
+    words.length === 1 &&
+    /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]{4,}$/u.test(
+      text.trim(),
+    );
   if ((words.length < minWords && !sentence) || !words.every(isProseWord)) {
     return refuse(
       where,

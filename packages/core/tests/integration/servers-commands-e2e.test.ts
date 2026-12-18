@@ -419,7 +419,9 @@ describe('an Auto grant (BC-23, BC-24, BC-25, BC-26)', () => {
 
 describe('a claim the agent never reports is closed failed after the lease (ISS-1847 debt)', () => {
   it('leaves a fresh claim running, and closes a lapsed one failed with the reason, so its late report is refused', async () => {
-    const ordered = await order(member, name('dev-k8s'), 'restart', { target: 'deployment/worker' });
+    const ordered = await order(member, name('dev-k8s'), 'restart', {
+      target: 'deployment/worker',
+    });
     const id = (ordered.body.command as { id: string }).id;
     const base = `/api/projects/${projectId}/servers/commands/${id}`;
     const claim = await api(member, 'POST', `${base}/claim`, {});

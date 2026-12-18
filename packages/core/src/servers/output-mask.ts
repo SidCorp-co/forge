@@ -73,7 +73,10 @@ export function outputCredentialIn(raw: unknown, path = ''): OutputHit | null {
     for (const [n, [k, inner]] of Object.entries(v).entries()) {
       const keyRule = outputRuleOf(k);
       if (keyRule) return { where: `${at}/<key #${n}>`, rule: keyRule };
-      const hit = walk(inner, `${at}/${/^[A-Za-z_][A-Za-z0-9_]{0,31}$/.test(k) ? k : `<key #${n}>`}`);
+      const hit = walk(
+        inner,
+        `${at}/${/^[A-Za-z_][A-Za-z0-9_]{0,31}$/.test(k) ? k : `<key #${n}>`}`,
+      );
       if (hit) return hit;
     }
     return null;

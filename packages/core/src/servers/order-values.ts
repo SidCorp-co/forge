@@ -6,7 +6,11 @@ import type { Refusal } from '../lib/refusal.js';
 
 const SHAPE_CODE = 'SERVER_COMMAND_PARAM_SHAPE';
 
-export const refuse = (path: string, detail: string): Refusal => ({ code: SHAPE_CODE, path, detail });
+export const refuse = (path: string, detail: string): Refusal => ({
+  code: SHAPE_CODE,
+  path,
+  detail,
+});
 
 /** A key as a refusal prints it: a plain short name, else a placeholder, so a refusal never echoes text it refused. */
 export function keyShown(key: string, index: number): string {
@@ -48,15 +52,17 @@ export function isHostname(v: string): boolean {
   return FQDN.test(v) || IPV4.test(v) || HOST_PORT.test(v);
 }
 
-const ENUM_WORDS: ReadonlySet<string> = new Set([
-  'trace,debug,info,warn,warning,error,fatal,silent,quiet,verbose',
-  'development,production,staging,test,testing,local,dev,stg,prod',
-  'live,sandbox,strong,weak,strict,relaxed,default,none,auto,manual',
-  'on,off,yes,no,enabled,disabled,required,optional,require,disable,allow,prefer',
-  'bcrypt,argon2,scrypt,pbkdf2,rs256,hs256,es256,ps256,eddsa',
-  'vault,aws,gcp,azure,env,file,k8s,kubernetes,docker,host,json,text,yaml,utc',
-  'http,https,tcp,udp,grpc,debug,mysql,postgres,redis,sqlite,s3,smtp',
-].flatMap((l) => l.split(',')));
+const ENUM_WORDS: ReadonlySet<string> = new Set(
+  [
+    'trace,debug,info,warn,warning,error,fatal,silent,quiet,verbose',
+    'development,production,staging,test,testing,local,dev,stg,prod',
+    'live,sandbox,strong,weak,strict,relaxed,default,none,auto,manual',
+    'on,off,yes,no,enabled,disabled,required,optional,require,disable,allow,prefer',
+    'bcrypt,argon2,scrypt,pbkdf2,rs256,hs256,es256,ps256,eddsa',
+    'vault,aws,gcp,azure,env,file,k8s,kubernetes,docker,host,json,text,yaml,utc',
+    'http,https,tcp,udp,grpc,debug,mysql,postgres,redis,sqlite,s3,smtp',
+  ].flatMap((l) => l.split(',')),
+);
 
 const URL_SCHEMES = new Set([
   'http:',
@@ -100,12 +106,20 @@ export function isPlainUrl(v: string): boolean {
     return false;
   }
   if (!URL_SCHEMES.has(u.protocol) || u.username !== '' || u.password !== '') return false;
-  if (v.slice(v.indexOf('//') + 2).split(/[/?#]/)[0]?.includes('@')) return false;
+  if (
+    v
+      .slice(v.indexOf('//') + 2)
+      .split(/[/?#]/)[0]
+      ?.includes('@')
+  )
+    return false;
   if (u.hash !== '') return false;
   if (u.pathname.length > 128 || u.pathname.split('/').some((s) => s.length > 32)) return false;
   for (const [k, val] of u.searchParams) {
     if (!/^[A-Za-z_][A-Za-z0-9_.-]{0,40}$/.test(k)) return false;
-    if (!(NUMBER.test(val) || /^(?:true|false)$/i.test(val) || DURATION.test(val) || isEnumWord(val)))
+    if (
+      !(NUMBER.test(val) || /^(?:true|false)$/i.test(val) || DURATION.test(val) || isEnumWord(val))
+    )
       return false;
   }
   return true;
@@ -114,15 +128,35 @@ export function isPlainUrl(v: string): boolean {
 export const ENV_VALUE_TYPES: readonly ValueType[] = [
   { name: 'number', legal: 'a number such as 3600', test: (v) => NUMBER.test(v) },
   { name: 'boolean', legal: 'true or false', test: (v) => /^(?:true|false)$/i.test(v) },
-  { name: 'enum', legal: 'one word of the closed vocabulary (debug, production, bcrypt, ...)', test: isEnumWord },
+  {
+    name: 'enum',
+    legal: 'one word of the closed vocabulary (debug, production, bcrypt, ...)',
+    test: isEnumWord,
+  },
   { name: 'duration', legal: 'a duration such as 15m or 1h', test: (v) => DURATION.test(v) },
   { name: 'semver', legal: 'a version such as 1.4.2 or v1.4.2', test: (v) => SEMVER.test(v) },
-  { name: 'url', legal: 'a URL without userinfo (no user:password@) and with a query of plain scalars', test: isPlainUrl },
-  { name: 'path', legal: 'an absolute or ./ relative path of letters, digits and . _ / @ + -', test: isPath },
+  {
+    name: 'url',
+    legal: 'a URL without userinfo (no user:password@) and with a query of plain scalars',
+    test: isPlainUrl,
+  },
+  {
+    name: 'path',
+    legal: 'an absolute or ./ relative path of letters, digits and . _ / @ + -',
+    test: isPath,
+  },
   { name: 'hostname', legal: 'a dotted hostname, an IPv4 address or host:port', test: isHostname },
-  { name: 'image', legal: 'an image reference with a version tag or a sha256 digest', test: isImageRef },
+  {
+    name: 'image',
+    legal: 'an image reference with a version tag or a sha256 digest',
+    test: isImageRef,
+  },
   { name: 'digest', legal: 'sha256:<64 hex>', test: (v) => DIGEST.test(v) },
-  { name: 'secret', legal: 'secret://<name> (a secret the machine already holds)', test: isServerSecretReference },
+  {
+    name: 'secret',
+    legal: 'secret://<name> (a secret the machine already holds)',
+    test: isServerSecretReference,
+  },
 ];
 
 export const ENV_LEGAL = ENV_VALUE_TYPES.map((t) => t.name).join(', ');

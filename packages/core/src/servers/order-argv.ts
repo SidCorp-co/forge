@@ -45,11 +45,17 @@ const ARG_TEST = (type: ArgType, v: string): boolean => {
     case 'path':
       return isPath(v);
     case 'script':
-      return /^[A-Za-z0-9_./-]{1,150}\.(?:js|mjs|cjs|py|php)$/.test(v) && !v.startsWith('-') && !v.split('/').includes('..');
+      return (
+        /^[A-Za-z0-9_./-]{1,150}\.(?:js|mjs|cjs|py|php)$/.test(v) &&
+        !v.startsWith('-') &&
+        !v.split('/').includes('..')
+      );
     case 'k8sres':
       return /^[a-z][a-z0-9.-]{0,62}(?:\/[a-z0-9][a-z0-9.-]{0,127})?$/.test(v);
     case 'selector':
-      return /^[A-Za-z0-9_.\/-]{1,63}=[A-Za-z0-9_.-]{1,63}(?:,[A-Za-z0-9_.\/-]{1,63}=[A-Za-z0-9_.-]{1,63}){0,9}$/.test(v);
+      return /^[A-Za-z0-9_./-]{1,63}=[A-Za-z0-9_.-]{1,63}(?:,[A-Za-z0-9_./-]{1,63}=[A-Za-z0-9_.-]{1,63}){0,9}$/.test(
+        v,
+      );
     case 'since':
       return /^[1-9][0-9]{0,3}[smhd]$/.test(v);
     default:
@@ -68,7 +74,8 @@ const ARG_LEGAL: Record<string, string> = {
   selector: 'key=value labels joined by commas',
   since: 'a number and one of s, m, h, d',
 };
-const argLegal = (t: ArgType) => (t.startsWith('enum:') ? `one of ${t.slice(5).split('|').join(', ')}` : ARG_LEGAL[t]);
+const argLegal = (t: ArgType) =>
+  t.startsWith('enum:') ? `one of ${t.slice(5).split('|').join(', ')}` : ARG_LEGAL[t];
 
 const QUEUE_WORK_FLAGS: Record<string, FlagSpec> = {
   '--queue': 'csv',
@@ -117,10 +124,22 @@ export const CLIENT_ROWS: readonly ClientRow[] = [
   },
   {
     words: ['psql'],
-    flags: { '-h': 'host', '-p': 'int', '-U': 'name', '-d': 'name', '-w': 'switch', '-l': 'switch', '--version': 'switch' },
+    flags: {
+      '-h': 'host',
+      '-p': 'int',
+      '-U': 'name',
+      '-d': 'name',
+      '-w': 'switch',
+      '-l': 'switch',
+      '--version': 'switch',
+    },
   },
   { words: ['tail'], flags: { '-n': 'int' }, args: ['path'] },
-  { words: ['ls'], flags: { '-l': 'switch', '-a': 'switch', '-h': 'switch', '-1': 'switch' }, rest: 'path' },
+  {
+    words: ['ls'],
+    flags: { '-l': 'switch', '-a': 'switch', '-h': 'switch', '-1': 'switch' },
+    rest: 'path',
+  },
   { words: ['mkdir'], flags: { '-p': 'switch', '-v': 'switch' }, rest: 'path' },
   // the kubectl a scoped session line may type (kubectl.mjs holds the verb guards again on the agent)
   {
@@ -135,7 +154,11 @@ export const CLIENT_ROWS: readonly ClientRow[] = [
     },
     rest: 'k8sres',
   },
-  { words: ['kubectl', 'describe'], flags: { '-n': 'name', '--namespace': 'name' }, rest: 'k8sres' },
+  {
+    words: ['kubectl', 'describe'],
+    flags: { '-n': 'name', '--namespace': 'name' },
+    rest: 'k8sres',
+  },
   {
     words: ['kubectl', 'logs'],
     flags: {
@@ -150,7 +173,11 @@ export const CLIENT_ROWS: readonly ClientRow[] = [
     rest: 'k8sres',
   },
   { words: ['kubectl', 'top'], flags: { '-n': 'name', '--namespace': 'name' }, rest: 'k8sres' },
-  { words: ['kubectl', 'rollout', 'status'], flags: { '-n': 'name', '--namespace': 'name' }, rest: 'k8sres' },
+  {
+    words: ['kubectl', 'rollout', 'status'],
+    flags: { '-n': 'name', '--namespace': 'name' },
+    rest: 'k8sres',
+  },
 ];
 
 const HUMAN_ROUTE =
@@ -171,13 +198,16 @@ function argvProblem(argv: readonly string[]): string | null {
   const row = rows
     .filter((r) => r.words.every((w, i) => argv[i] === w))
     .sort((a, b) => b.words.length - a.words.length)[0];
-  if (!row) return `that client's subcommand is not listed (listed: ${rows.map((r) => r.words.join(' ')).join(', ')})`;
+  if (!row)
+    return `that client's subcommand is not listed (listed: ${rows.map((r) => r.words.join(' ')).join(', ')})`;
   const rest = argv.slice(row.words.length);
   let positional = 0;
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i] as string;
     if (a.startsWith('-') && a.length > 1) {
-      const [flag, glued] = a.startsWith('--') ? (a.split(/=(.*)/s, 2) as [string, string?]) : [a, undefined];
+      const [flag, glued] = a.startsWith('--')
+        ? (a.split(/=(.*)/s, 2) as [string, string?])
+        : [a, undefined];
       const spec = row.flags[flag];
       if (spec !== undefined) {
         if (spec === 'switch') {
@@ -185,7 +215,8 @@ function argvProblem(argv: readonly string[]): string | null {
           continue;
         }
         const value = glued ?? rest[++i];
-        if (value === undefined || !ARG_TEST(spec, value)) return `the value of flag ${flag} is not ${argLegal(spec)}`;
+        if (value === undefined || !ARG_TEST(spec, value))
+          return `the value of flag ${flag} is not ${argLegal(spec)}`;
         continue;
       }
       // a short flag glued to an int value (`-p5432`), or several short switches (`-la`)
@@ -193,7 +224,11 @@ function argvProblem(argv: readonly string[]): string | null {
         const short = `-${a[1]}`;
         const sp = row.flags[short];
         if (sp !== undefined && sp !== 'switch' && ARG_TEST(sp, a.slice(2))) continue;
-        if (/^-[A-Za-z0-9]{2,}$/.test(a) && [...a.slice(1)].every((c) => row.flags[`-${c}`] === 'switch')) continue;
+        if (
+          /^-[A-Za-z0-9]{2,}$/.test(a) &&
+          [...a.slice(1)].every((c) => row.flags[`-${c}`] === 'switch')
+        )
+          continue;
       }
       return `flag ${flag.length > 24 ? '<flag>' : flag} is not listed for ${row.words.join(' ')} (listed: ${Object.keys(row.flags).join(', ') || 'none'})`;
     }
@@ -224,7 +259,10 @@ export function argvFault(
     route === 'set_command'
       ? `Not passed through: ${HUMAN_ROUTE}`
       : `Not passed through: a person runs what is not listed (ask for a root_session access grant), or the client or flag is added as one allowlist row`;
-  return refuse(where, `${at}: ${where.split('/').pop()} refused, ${problem}. ${offer}. Nothing of the submitted words is repeated here`);
+  return refuse(
+    where,
+    `${at}: ${where.split('/').pop()} refused, ${problem}. ${offer}. Nothing of the submitted words is repeated here`,
+  );
 }
 
 /**
@@ -243,4 +281,3 @@ export function lineShapeFault(line: {
   }
   return argvFault('session exec line', '/line/command', line.command, 'line');
 }
-
