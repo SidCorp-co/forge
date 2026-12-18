@@ -1,0 +1,1 @@
+**Server checks for service naming and embedded credentials.** Tests now fail if an access request loses its service on a shared machine, if another project's service or app is accepted, or if a database URL, libpq string, inline password or glued mysql flag is stored in an order (ISS-1882, ISS-1883, ISS-1884).
