@@ -11,10 +11,11 @@
 // Deploy goes through Coolify's API with the host's deploy-only token. Logs do not: Coolify's logs API
 // needs `read:sensitive`, which would let one host token read every app's environment on the team, so
 // the token is never widened. The broker reads the app's own containers through the machine's docker
-// endpoint (`shell.dockerHost`, the read-only socket proxy) with `docker logs --tail`, finding them the
+// endpoint (`shell.dockerHost`, the read-only socket proxy) with GET /containers/<name>/logs, finding them the
 // way `exec` does (coolify.mjs appContainers: name carries the app uuid, label coolify.type=application).
 // An app whose containers cannot be found is refused AGENT_BROKER_APP_CONTAINERS_UNKNOWN; there is no
-// fallback to another container or to the Coolify logs API. Output is scrubbed and tail-limited.
+// fallback to another container, to the docker CLI or to the Coolify logs API. The CLI is not used for the read
+// because it resolves a name to an id and asks for /containers/<id>/logs, which the proxy allows by name only. Output is scrubbed and tail-limited.
 //
 // Any other verb on an app (set_env, restart, ...) is refused AGENT_BROKER_OPERATION_DENIED; an app
 // outside the grant, AGENT_BROKER_APP_DENIED. A secret exists in the one handoff file the grantee
@@ -23,9 +24,9 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createServer } from 'node:http';
+import { createServer, request as httpRequest } from 'node:http';
 import { appContainers, coolifyActions } from './coolify.mjs';
-import { childEnv, runFile } from './exec.mjs';
+import { runFile } from './exec.mjs';
 import { AgentRefusal } from './params.mjs';
 import { scrub, tailChars } from './scrub.mjs';
 
@@ -89,6 +90,46 @@ export function dropBrokerToken(server, handle) {
 
 const LOG_CHARS = 3800;
 
+/** Where the docker endpoint of `dockerHost` is: a unix socket path, or a tcp host and port. */
+function dockerEndpoint(dockerHost) {
+  const host = dockerHost || 'unix:///var/run/docker.sock';
+  const unix = /^unix:\/\/(\/.+)$/.exec(host);
+  if (unix) return { socketPath: unix[1] };
+  const tcp = /^tcp:\/\/([^/:]+|\[[0-9a-f:]+\]):(\d{1,5})\/?$/i.exec(host);
+  if (tcp) return { hostname: tcp[1].replace(/^\[|\]$/g, ''), port: Number(tcp[2]) };
+  throw new AgentRefusal('AGENT_TARGET_UNREADABLE', `the docker endpoint ${scrub(host)} is not unix:///<path> or tcp://<host>:<port>, so the broker cannot read container logs from it`);
+}
+
+/** GET `path` on the docker endpoint; resolves `{ status, body }` with the body as a Buffer. */
+function dockerGet(dockerHost, path, timeoutMs = 30_000) {
+  const endpoint = dockerEndpoint(dockerHost);
+  return new Promise((resolve, reject) => {
+    const req = httpRequest({ ...endpoint, path, method: 'GET', timeout: timeoutMs }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, body: Buffer.concat(chunks) }));
+      res.on('error', reject);
+    });
+    req.on('timeout', () => req.destroy(new Error(`no answer within ${timeoutMs} ms`)));
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+/** Docker's logs stream: 8-byte frames (stream, 0, 0, 0, size as uint32 BE) and the payload; a TTY container sends raw text. */
+function demuxLogs(buf) {
+  const out = [];
+  let at = 0;
+  while (at < buf.length) {
+    if (buf.length - at < 8 || buf[at] > 2 || buf[at + 1] || buf[at + 2] || buf[at + 3]) return buf.toString('utf8');
+    const end = at + 8 + buf.readUInt32BE(at + 4);
+    if (end > buf.length) return buf.toString('utf8');
+    out.push(buf.subarray(at + 8, end));
+    at = end;
+  }
+  return Buffer.concat(out).toString('utf8');
+}
+
 /** Logs of the declared app's own containers, from the host's docker endpoint; refuses by name when none can be mapped. */
 async function containerLogs({ server, uuid, tail, run, env }) {
   if (!server.shell) {
@@ -101,12 +142,19 @@ async function containerLogs({ server, uuid, tail, run, env }) {
   if (containers.length === 0) {
     throw new AgentRefusal('AGENT_BROKER_APP_CONTAINERS_UNKNOWN', `application ${uuid} has no running container on ${server.name} named for its uuid with label coolify.type=application, so there are no logs to read`);
   }
-  const extra = server.shell.dockerHost ? { DOCKER_HOST: server.shell.dockerHost } : {};
   const parts = [];
   for (const c of containers) {
-    const r = await run('docker', ['logs', '--tail', String(tail), c.name], { env: childEnv(extra), timeoutMs: 30_000 });
-    if (r.code !== 0) throw new AgentRefusal('AGENT_TARGET_UNREADABLE', `docker could not read the logs of ${c.name}: ${scrub(r.stderr.trim()).slice(0, 300)}`);
-    const text = `${r.stdout}${r.stderr}`.trimEnd();
+    let r;
+    try {
+      r = await dockerGet(server.shell.dockerHost, `/containers/${encodeURIComponent(c.name)}/logs?stdout=1&stderr=1&tail=${tail}`);
+    } catch (e) {
+      if (e instanceof AgentRefusal) throw e;
+      throw new AgentRefusal('AGENT_TARGET_UNREADABLE', `the docker endpoint could not be asked for the logs of ${c.name}: ${scrub(String(e?.message ?? e)).slice(0, 300)}`);
+    }
+    if (r.status !== 200) {
+      throw new AgentRefusal('AGENT_TARGET_UNREADABLE', `docker answered ${r.status} for the logs of ${c.name}: ${scrub(r.body.toString('utf8').trim()).slice(0, 300)}`);
+    }
+    const text = demuxLogs(r.body).trimEnd();
     parts.push(containers.length > 1 ? `== ${c.name} ==\n${text}` : text);
   }
   return tailChars(scrub(parts.join('\n') || '(no log lines)', [env[server.tokenEnv]]), LOG_CHARS);

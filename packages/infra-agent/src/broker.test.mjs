@@ -2,6 +2,7 @@
 // @direct-test-of packages/infra-agent/src/access.mjs
 // @direct-test-of packages/infra-agent/bin/forge-infra-agent.mjs
 
+import { createServer } from 'node:http';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,8 +27,21 @@ const grant = (over = {}) => ({
   ...over,
 });
 
-function setup(withBroker = true, { shell = { dockerHost: 'unix:///run/forge-docker-proxy/p.sock' }, containers } = {}) {
+/** One docker log frame: stream 1 is stdout, 2 is stderr. */
+const frame = (stream, text) => {
+  const body = Buffer.from(text);
+  const head = Buffer.alloc(8);
+  head[0] = stream;
+  head.writeUInt32BE(body.length, 4);
+  return Buffer.concat([head, body]);
+};
+
+function setup(withBroker = true, { shell, containers } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'broker-'));
+  const socket = join(dir, 'docker.sock');
+  if (shell === undefined) shell = { dockerHost: `unix://${socket}` };
+  const servers = [];
+  const dockerRequests = [];
   const config = parseConfig({
     coreUrl: 'https://core.test',
     ...(withBroker ? { broker: { listen: '127.0.0.1:8787', url: 'https://broker.test' } } : {}),
@@ -84,7 +98,19 @@ function setup(withBroker = true, { shell = { dockerHost: 'unix:///run/forge-doc
       const uuid = args[2].replace('name=', '');
       return { code: 0, stdout: (names[uuid] ?? []).map((n) => `${n}\t`).join('\n'), stderr: '' };
     }
-    return { code: 0, stdout: 'line one\npassword=hunter2hunter2\n', stderr: '' };
+    return { code: 1, stdout: '', stderr: `the docker CLI must not be used for ${args[0]}` };
+  };
+  /** Starts the fake docker endpoint (a read-only proxy: container names only) on the machine's socket, or `listen` for tcp. */
+  const docker = async (answer, listen = socket) => {
+    const server = createServer((req, res) => {
+      dockerRequests.push(`${req.method} ${req.url}`);
+      const out = answer ? answer(req) : { status: 200, body: Buffer.concat([frame(1, 'line one\n'), frame(2, 'password=hunter2hunter2\n')]) };
+      res.writeHead(out.status, { 'content-type': 'application/vnd.docker.raw-stream' });
+      res.end(out.body);
+    });
+    await new Promise((ok) => server.listen(listen, ok));
+    servers.push(server);
+    return server;
   };
   const agent = createAgent(config, { env, fetch, run, now: () => new Date('2026-12-18T00:00:00Z') });
   const broker = createBroker(config, { env, fetch, run, now: () => new Date('2026-12-18T00:00:00Z') });
@@ -95,6 +121,8 @@ function setup(withBroker = true, { shell = { dockerHost: 'unix:///run/forge-doc
     bodies,
     coolifyCalls,
     dockerCalls,
+    dockerRequests,
+    docker,
     refuseOkReport: () => {
       refuseOkReport = true;
     },
@@ -108,7 +136,10 @@ function setup(withBroker = true, { shell = { dockerHost: 'unix:///run/forge-doc
       const file = readFileSync(report.handoffPath, 'utf8');
       return { report, file, token: /FORGE_BROKER_TOKEN=(\S+)/.exec(file)[1] };
     },
-    cleanup: () => rmSync(dir, { recursive: true, force: true }),
+    cleanup: () => {
+      for (const server of servers) server.close();
+      rmSync(dir, { recursive: true, force: true });
+    },
   };
 }
 
@@ -125,12 +156,13 @@ describe('an app_token on a Coolify machine is a broker credential (BC-28)', () 
       expect(file).toContain('FORGE_BROKER_URL=https://broker.test');
       const deployed = await t.broker('POST', '/v1/apps/app-a/deploy', token);
       expect(deployed.status).toBe(200);
+      await t.docker();
       const logs = await t.broker('GET', '/v1/apps/app-a/logs?tail=5', token);
       expect(logs.status).toBe(200);
       expect(logs.body.result).toContain('line one');
       expect(logs.body.result).not.toContain('hunter2');
       expect(t.coolifyCalls).toEqual([`POST /api/v1/deploy?uuid=${UUID_A}&force=false`]);
-      expect(t.dockerCalls.at(-1)).toEqual(['docker', ['logs', '--tail', '5', `${UUID_A}-20261216T161342`], 'unix:///run/forge-docker-proxy/p.sock']);
+      expect(t.dockerRequests).toEqual([`GET /containers/${UUID_A}-20261216T161342/logs?stdout=1&stderr=1&tail=5`]);
     } finally {
       t.cleanup();
     }
@@ -202,6 +234,7 @@ describe('an app_token on a Coolify machine is a broker credential (BC-28)', () 
       t.setGrant(grant({ scope: { apps: ['app-a'], operations: ['logs'] } }));
       const { token } = await t.mint();
       expect((await t.broker('POST', '/v1/apps/app-a/deploy', token)).body.code).toBe('AGENT_BROKER_OPERATION_DENIED');
+      await t.docker();
       expect((await t.broker('GET', '/v1/apps/app-a/logs', token)).status).toBe(200);
     } finally {
       t.cleanup();
@@ -278,9 +311,56 @@ describe('broker logs come from the declared app containers, never the Coolify l
     const t = setup();
     try {
       const token = await mintLogs(t);
+      await t.docker();
       const out = await t.broker('GET', '/v1/apps/app-a/logs', token);
       expect(out.status).toBe(200);
-      expect(t.dockerCalls.filter((c) => c[1][0] === 'logs')).toEqual([['docker', ['logs', '--tail', '100', `${UUID_A}-20261216T161342`], 'unix:///run/forge-docker-proxy/p.sock']]);
+      expect(t.dockerCalls.filter((c) => c[1][0] === 'logs')).toEqual([]);
+      expect(t.dockerRequests).toEqual([`GET /containers/${UUID_A}-20261216T161342/logs?stdout=1&stderr=1&tail=100`]);
+      expect(t.coolifyCalls).toEqual([]);
+    } finally {
+      t.cleanup();
+    }
+  });
+
+  it('asks the container by NAME, demultiplexes docker frames, scrubs, and reads a tcp endpoint', async () => {
+    const probe = createServer();
+    await new Promise((ok) => probe.listen(0, '127.0.0.1', ok));
+    const { port } = probe.address();
+    await new Promise((ok) => probe.close(ok));
+    const t = setup(true, { shell: { dockerHost: `tcp://127.0.0.1:${port}` } });
+    try {
+      const token = await mintLogs(t);
+      await t.docker(undefined, { host: '127.0.0.1', port });
+      const out = await t.broker('GET', '/v1/apps/app-a/logs', token);
+      expect(out.status).toBe(200);
+      expect(out.body.result).toBe('line one\npassword=[filtered]');
+      expect(t.dockerRequests[0]).toMatch(/^GET \/containers\/aaaaaaaaaaaa1111-20261216T161342\/logs\?/);
+    } finally {
+      t.cleanup();
+    }
+  });
+
+  it('serves the raw text of a TTY container, which docker sends unframed', async () => {
+    const t = setup();
+    try {
+      const token = await mintLogs(t);
+      await t.docker(() => ({ status: 200, body: Buffer.from('plain tty line\nsecond\n') }));
+      const out = await t.broker('GET', '/v1/apps/app-a/logs', token);
+      expect(out.body.result).toBe('plain tty line\nsecond');
+    } finally {
+      t.cleanup();
+    }
+  });
+
+  it('refuses a non-200 from the docker endpoint AGENT_TARGET_UNREADABLE, with no CLI fallback', async () => {
+    const t = setup();
+    try {
+      const token = await mintLogs(t);
+      await t.docker(() => ({ status: 403, body: Buffer.from('proxy: forbidden') }));
+      const out = await t.broker('GET', '/v1/apps/app-a/logs', token);
+      expect(out.body.code).toBe('AGENT_TARGET_UNREADABLE');
+      expect(out.body.detail).toContain('403');
+      expect(t.dockerCalls.some((c) => c[1][0] === 'logs')).toBe(false);
       expect(t.coolifyCalls).toEqual([]);
     } finally {
       t.cleanup();

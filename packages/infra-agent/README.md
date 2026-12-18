@@ -262,9 +262,10 @@ by the agent, never named by the caller (`index` picks among them). Without `she
 
 **Broker logs come from the host's containers, not Coolify.** An `app_token` grant's `logs` call (`src/broker.mjs`)
 would need `read:sensitive` on the Coolify token if it used Coolify's logs API, and that scope reads every team app's
-environment, so the token stays deploy-only. The broker instead runs `docker logs --tail <1..500>` on the declared app's
-containers (found the way `exec` finds them) through the machine's `shell.dockerHost`, the read-only proxy; the proxy must
-allow `GET /containers/<id>/logs`. An app whose containers cannot be found, or a machine with no `shell`, is refused
+environment, so the token stays deploy-only. The broker instead asks the machine's `shell.dockerHost`, the read-only proxy,
+for `GET /containers/<name>/logs?stdout=1&stderr=1&tail=<1..500>` of the declared app's containers (found the way `exec`
+finds them); it does not use the docker CLI, which would resolve the name to an id the proxy refuses. The endpoint is
+`unix:///<path>` or `tcp://<host>:<port>`; anything else is refused `AGENT_TARGET_UNREADABLE`. An app whose containers cannot be found, or a machine with no `shell`, is refused
 `AGENT_BROKER_APP_CONTAINERS_UNKNOWN`; there is no fallback. Output is scrubbed and cut to its tail before it leaves.
 
 ## A free-form kubectl line
