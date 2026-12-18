@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1072] - 2026-12-18
+
+Servers as Forge objects, scoped Coolify deploys and ops-room deploy reads
+
+### Fixed
+
+- **The deploy broker can read app logs through the socket proxy.** The generated proxy allowlist now lets `GET /containers/<own>/logs` through on the project's own containers only, so `docker logs` no longer gets a 403 on every host.
+
 ## [0.4.0-dev.1071] - 2026-12-18
 
 Scoped grants, ops-room deploy reads, judge sign-in origin and the Coolify deploy broker

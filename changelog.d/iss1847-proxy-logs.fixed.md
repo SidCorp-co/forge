@@ -1,1 +1,0 @@
-**The deploy broker can read app logs through the socket proxy.** The generated proxy allowlist now lets `GET /containers/<own>/logs` through on the project's own containers only, so `docker logs` no longer gets a 403 on every host.
