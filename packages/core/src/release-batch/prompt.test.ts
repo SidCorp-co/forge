@@ -197,3 +197,14 @@ describe('the release brief reads the run it holds before every push and deploy 
     expect(text).toContain('A job read `failed` alone is not that');
   });
 });
+
+// ISS-1652: roster-judgement refuses ROSTER_RELEASE_NOT_SHIPPED until finish stamps the release
+// shipped, and finish ends the session, so the brief must not tell the release run to judge.
+describe('the release prompt does not send the run to a door that refuses it (ISS-1652)', () => {
+  it('names who judges the roster and when, never the release run after deploy', () => {
+    const text = prompt([MARK]);
+    expect(text).not.toMatch(/After it is live, judge the whole roster/);
+    expect(text).toContain('ROSTER_RELEASE_NOT_SHIPPED');
+    expect(text).toMatch(/live judge judges the whole roster once[^.]*after the finish/);
+  });
+});
