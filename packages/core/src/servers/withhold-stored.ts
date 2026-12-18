@@ -136,7 +136,7 @@ export async function runWithholdStoredReportsOnce(
 
   let cursor: { sessionId: string; seq: number } | null = null;
   for (;;) {
-    const page = await conn
+    const page: (typeof serverSessionEntries.$inferSelect)[] = await conn
       .select()
       .from(serverSessionEntries)
       .where(
@@ -165,7 +165,7 @@ export async function runWithholdStoredReportsOnce(
         );
       report.changed.server_session_entries += 1;
     }
-    const last = page[page.length - 1];
+    const last: typeof serverSessionEntries.$inferSelect | undefined = page[page.length - 1];
     cursor = last ? { sessionId: last.sessionId, seq: last.seq } : cursor;
   }
 
