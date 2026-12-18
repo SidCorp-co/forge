@@ -508,6 +508,16 @@ export const masterVoiceSchema = z.strictObject({
 	readers: z.enum(SUPPORT_READERS).optional(),
 	/** Which messages wake the master; `every-message` when absent. */
 	answers: z.enum(SUPPORT_ANSWERS).optional(),
+	/** One group's own `readers` and `answers` over the binding's, by room id: a team group beside user ones. */
+	rooms: z
+		.record(
+			z.string().min(1).max(200),
+			z.strictObject({
+				readers: z.enum(SUPPORT_READERS).optional(),
+				answers: z.enum(SUPPORT_ANSWERS).optional(),
+			}),
+		)
+		.optional(),
 });
 export type MasterVoiceConfig = z.infer<typeof masterVoiceSchema>;
 

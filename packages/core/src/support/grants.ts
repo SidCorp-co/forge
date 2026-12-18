@@ -19,18 +19,19 @@ import { no, type Outcome } from './outcome.js';
 import type { RoomRow } from './store.js';
 
 /**
- * What a voiced binding says of its room (ISS-1885): the voice's own `grants`, `readers` and `answers`
+ * What a voiced binding says of its room (ISS-1885): the voice's own `grants`, `readers`, `answers` and `rooms`
  * in the shape of a room block, null where the binding names no `masterVoice`. An `agent` block beside
  * a `masterVoice` is refused on write and removed by migration 0740, so there is no second source.
  */
 function voicedRoomConfigOf(config: RocketChatBindingConfig | null): SupportRoomConfig | null {
   const voice = config?.masterVoice;
   if (!voice) return null;
-  const { grants, readers, answers } = voice;
+  const { grants, readers, answers, rooms } = voice;
   return {
     ...(grants ? { grants } : {}),
     ...(readers ? { readers } : {}),
     ...(answers ? { answers } : {}),
+    ...(rooms ? { rooms } : {}),
   };
 }
 

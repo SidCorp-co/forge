@@ -66,7 +66,7 @@ async function stored(id: string): Promise<{ config: Record<string, unknown>; re
 const grants = { abilities: [], owner: 'u-owner', confirmers: ['tung'] };
 
 describe('0740: a voiced binding holds its own grants and no room agent block', () => {
-  it('moves grants, readers and answers onto the voice and removes the agent block', async () => {
+  it('moves grants, readers, answers and rooms onto the voice and removes the agent block', async () => {
     const both = await binding('both', {
       rids: ['G1'],
       masterVoice: { projects: ['sid-growth'] },
@@ -76,6 +76,7 @@ describe('0740: a voiced binding holds its own grants and no room agent block', 
         readers: 'users',
         answers: 'mentions',
         grants,
+        rooms: { G1: { readers: 'team' } },
       },
     });
     const voiceOnly = await binding('voice-only', {
@@ -98,7 +99,13 @@ describe('0740: a voiced binding holds its own grants and no room agent block', 
     expect(moved).toEqual({
       config: {
         rids: ['G1'],
-        masterVoice: { projects: ['sid-growth'], readers: 'users', answers: 'mentions', grants },
+        masterVoice: {
+          projects: ['sid-growth'],
+          readers: 'users',
+          answers: 'mentions',
+          grants,
+          rooms: { G1: { readers: 'team' } },
+        },
       },
       revision: 2,
     });
@@ -127,7 +134,7 @@ describe('0740: a voiced binding holds its own grants and no room agent block', 
     const rooms = await binding('rooms', {
       rids: ['G5'],
       masterVoice: { projects: ['a'] },
-      agent: { grants, rooms: { G5: { readers: 'team' } } },
+      agent: { grants, ownerRoom: 'G5', checks: [] },
     });
     const conflict = await binding('conflict', {
       rids: ['G6'],
@@ -147,7 +154,7 @@ describe('0740: a voiced binding holds its own grants and no room agent block', 
 
     expect(failure).not.toBeNull();
     expect(failure).toContain(`binding ${rooms}`);
-    expect(failure).toContain('`agent` holds rooms');
+    expect(failure).toContain('`agent` holds checks, ownerRoom');
     expect(failure).toContain(`binding ${conflict}`);
     expect(failure).toContain('`agent.readers` and `masterVoice.readers` hold different values');
     expect(failure).toContain(`binding ${projects}`);
