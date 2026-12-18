@@ -170,3 +170,70 @@ describe('a park that names who owes it (ISS-1863)', () => {
     expect(parkOwedBy({ ...base, awaitsMerge: true, askedOf }).blockerKind).toBe('machine');
   });
 });
+
+describe('a park that states whom it waits on (ISS-1865)', () => {
+  const needs = 'The BA confirms the wording; the owner does not need to answer this';
+
+  it('routes by the stated party and never reads the words, the judge’s phrasings included', () => {
+    const cases: Array<[string, 'ba' | 'person' | 'peer' | 'master']> = [
+      [needs, 'ba'],
+      ['The designer supplies the icon set for the toolbar', 'person'],
+      ['The customer sends the logo files', 'person'],
+      ['Tuyen confirms the store opening hours', 'person'],
+      ['the owner is not the one to ask', 'peer'],
+    ];
+    for (const [words, party] of cases) {
+      const owed = parkOwedBy({
+        ...base,
+        waitingKind: 'needs_answer',
+        needs: words,
+        waitsOn: { party },
+      });
+      expect(owed.blockerKind, words).toBe('master_or_peer');
+      expect(owed.because).toContain('no owner is asked');
+      expect(owed.because).not.toContain('read from');
+    }
+  });
+
+  it('shows the name it was given, and the owner stated is asked as the owner', () => {
+    expect(
+      parkOwedBy({ ...base, needs: 'x', waitsOn: { party: 'person', who: 'Tuyen' } }).because,
+    ).toBe('it waits on Tuyen, so no owner is asked');
+    expect(parkOwedBy({ ...base, needs: 'the BA drafts it', waitsOn: { party: 'owner' } })).toEqual(
+      { blockerKind: 'human', because: 'it waits on the owner, who owes it' },
+    );
+  });
+
+  it('with no party stated, the words are only a fallback and the question says which word it read', () => {
+    const ba = parkOwedBy({ ...base, waitingKind: 'needs_answer', needs: 'the BA confirms it' });
+    expect(ba.blockerKind).toBe('master_or_peer');
+    expect(ba.because).toBe(
+      'read from "BA" in needs, not stated: it waits on the BA, not the owner',
+    );
+    const orch = parkOwedBy({ ...base, waitingKind: 'needs_resource', needs: 'the orchestrator' });
+    expect(orch.because).toContain('read from "orchestrator"');
+  });
+
+  it('a stated party does not outrank the park’s own merge mark or a named member', () => {
+    expect(parkOwedBy({ ...base, awaitsMerge: true, waitsOn: { party: 'ba' } }).blockerKind).toBe(
+      'machine',
+    );
+    expect(
+      parkOwedBy({
+        ...base,
+        askedOf: { userId: 'u', name: 'Tuyen' },
+        waitsOn: { party: 'owner' },
+      }).askedOfUserId,
+    ).toBe('u');
+  });
+
+  it('the boundary: a plain park whose words name no party and state none stays a person’s', () => {
+    expect(
+      parkOwedBy({
+        ...base,
+        waitingKind: 'needs_decision',
+        needs: 'The pricing page goes live at 5 pm.',
+      }).blockerKind,
+    ).toBe('human');
+  });
+});

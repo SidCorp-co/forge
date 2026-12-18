@@ -6,7 +6,7 @@ import {
   type IssueTransitionRefusalCode,
   PARK_STATUSES,
 } from '@forge/contracts/issue-machine';
-import type { QuestionAboutRequest } from '@forge/contracts/questions';
+import type { QuestionAboutRequest, WaitsOnParty } from '@forge/contracts/questions';
 import { releaseThroughChangeRequests } from '@forge/contracts/releases';
 import type { DefectEvidence, ReopenCause } from '@forge/contracts/stalls';
 import type { staleTransitionRefusal } from '@forge/contracts/state-machine';
@@ -126,6 +126,9 @@ interface ApplyStatusTransitionOptions {
   awaitsMerge?: { issueId: string } | undefined;
   /** The one project member the park's question is asked of (ISS-1863); a park naming none asks every writer. */
   askedOf?: string | undefined;
+  /** Whom the park waits on, as the agent stated it (ISS-1865), and the name it shows. */
+  waitsOn?: WaitsOnParty | undefined;
+  who?: string | undefined;
   /**
    * What the park's question is about (ISS-583): the requirement it delivers, another by key, or a
    * contract, in the shapes `POST /api/questions` takes. Stored on the question it mints, so its

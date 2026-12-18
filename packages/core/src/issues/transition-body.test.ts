@@ -187,7 +187,7 @@ const SERVED: ReadonlyArray<readonly [string, string]> = [
 const findings = SERVED.flatMap(([source, text]) => transitionNames(source, text));
 
 /** The park's fields as its card teaches them: the transition card names each one beside the route. */
-const PARK_FIELDS = ['reason', 'waitingKind', 'needs', 'awaitsMerge', 'awaitsDesign'];
+const PARK_FIELDS = ['reason', 'waitingKind', 'needs', 'awaitsMerge', 'awaitsDesign', 'waitsOn'];
 
 describe('the guides name only transition fields the route takes (ISS-566)', () => {
   it('reads the sentences it checks in every guide that teaches the move, so a reworded guide cannot pass by matching nothing', () => {
@@ -317,6 +317,19 @@ describe('refuseUnknownTransitionKeys', () => {
     const taught = /the body does not take it is refused `([A-Z_]+)`/.exec(guide)?.[1];
     expect(ISSUE_TRANSITION_REFUSAL_CODES).toContain(taught);
     expect(refusalOf({ toStatus: 'on_hold', note: 'paused' })?.refusals[0]?.code).toBe(taught);
+  });
+
+  it('takes each party waitsOn names, and refuses any other by name with the valid ones (ISS-1865)', () => {
+    for (const waitsOn of ['owner', 'ba', 'master', 'peer', 'person']) {
+      expect(
+        transitionBodySchema.safeParse({ toStatus: 'needs_info', waitsOn, who: 'Tuyen' }).success,
+      ).toBe(true);
+    }
+    const bad = transitionBodySchema.safeParse({ toStatus: 'needs_info', waitsOn: 'designer' });
+    expect(bad.success).toBe(false);
+    expect(JSON.stringify(bad.error?.issues)).toContain(
+      'waitsOn is one of owner, ba, master, peer, person',
+    );
   });
 
   it('leaves a body with no unknown key to the shared answer', () => {

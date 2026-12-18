@@ -3,7 +3,11 @@ import {
   AUTONOMOUS_QUESTION_STATUS,
   ISSUE_TERMINAL_STATUSES,
 } from '@forge/contracts/issue-machine';
-import type { QuestionAboutRequest, QuestionRefusalCode } from '@forge/contracts/questions';
+import type {
+  QuestionAboutRequest,
+  QuestionRefusalCode,
+  WaitsOnParty,
+} from '@forge/contracts/questions';
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { type IssueStatus, issues, projectMembers, users, type WaitingKind } from '../db/schema.js';
 import { LEGACY_ISSUE_PREFIX } from '../lib/issue-ref.js';
@@ -52,6 +56,9 @@ interface MintParkQuestionInput {
     waitingKind?: WaitingKind | undefined;
     /** The one member the park's question is asked of (ISS-1863): an account that is a member of the project. */
     askedOf?: string | undefined;
+    /** Whom the park waits on, as the agent stated it (ISS-1865), and the name it shows. */
+    waitsOn?: WaitsOnParty | undefined;
+    who?: string | undefined;
   };
 }
 
@@ -137,6 +144,9 @@ async function parkOwedOf(input: MintParkQuestionInput, tx: DrizzleTx, needs: st
   const askedOf = await askedOfMember(input, tx);
   return parkOwedBy({
     askedOf,
+    waitsOn: input.options.waitsOn
+      ? { party: input.options.waitsOn, ...(input.options.who ? { who: input.options.who } : {}) }
+      : undefined,
     waitingKind: input.options.waitingKind,
     needs,
     awaitsMerge: input.options.awaitsMerge !== undefined,
@@ -212,6 +222,24 @@ async function designDrawnHere(input: MintParkQuestionInput, tx: DrizzleTx) {
 
 /** Why `needs`, `about`, `awaitsDesign` or `awaitsMerge` cannot be taken on this move: each shapes the question an agent's park mints. */
 export function needsNotApplicable(input: MintParkQuestionInput): string | null {
+  const { waitsOn, who } = input.options;
+  if (who && !waitsOn) {
+    return '`who` names the party `waitsOn` states: send `waitsOn` (owner, ba, master, peer or person) with it.';
+  }
+  if (waitsOn) {
+    if (!mintsAt(input.toStatus)) {
+      return `\`waitsOn\` was sent with \`${input.toStatus}\`, which mints no question — only a park at \`${AUTONOMOUS_QUESTION_STATUS}\` asks one.`;
+    }
+    if (actorAgency(input.actor) !== 'agent') {
+      return '`waitsOn` was sent on a credential owned by a person, which mints no question — a person parking their own work owns their own resume. If an agent made this call, it wants an agent account or a paired device.';
+    }
+    if (input.options.awaitsMerge || input.options.awaitsDesign?.length) {
+      return '`waitsOn` was sent with `awaitsMerge` or `awaitsDesign`, whose own fact answers the park, so no party is asked. Send `waitsOn` without them.';
+    }
+    if (input.options.askedOf && waitsOn !== 'owner') {
+      return '`waitsOn` and `askedOf` both name who is asked: `askedOf` is a member who owes it, so send `waitsOn: owner` beside it or drop `waitsOn`.';
+    }
+  }
   if (input.options.askedOf) {
     if (!mintsAt(input.toStatus)) {
       return `\`askedOf\` was sent with \`${input.toStatus}\`, which mints no question — only a park at \`${AUTONOMOUS_QUESTION_STATUS}\` asks one, and \`askedOf\` names the member it is asked of.`;

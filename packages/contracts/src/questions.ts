@@ -134,6 +134,19 @@ export interface AnswerHold {
 }
 
 /**
+ * Who a park waits on, stated by the agent that parks or answers it (ISS-1865, ISS-1739): the asked
+ * party is never guessed from free text. Only `owner` is asked in the owner's Needs you.
+ */
+export const WAITS_ON_PARTIES = [
+	"owner",
+	"ba",
+	"master",
+	"peer",
+	"person",
+] as const;
+export type WaitsOnParty = (typeof WAITS_ON_PARTIES)[number];
+
+/**
  * The token an answer arrived on, stored on the round it answers (REQ-27 BC-2): who acted is
  * `answeredBy`, and this is the credential they acted through. `client` is the MCP client holding
  * it where it is an OAuth access token, as the client registered itself; null for any other token.

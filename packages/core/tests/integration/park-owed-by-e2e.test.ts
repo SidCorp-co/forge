@@ -282,3 +282,89 @@ describe('a park names the one member it is asked of (ISS-1863, FB-1160)', () =>
     expect(JSON.stringify(res.json)).toContain('askedOf');
   });
 });
+
+describe('a park states whom it waits on, and its words are only a reported fallback (ISS-1865)', () => {
+  const judged: Array<[string, string, string]> = [
+    ['ba', 'The BA confirms the wording; the owner does not need to answer this.', 'ba'],
+    ['person', 'The designer supplies the icon set for the toolbar.', 'person'],
+    ['person', 'The customer sends the logo files.', 'person'],
+    ['person', 'Tuyen confirms the store opening hours.', 'person'],
+  ];
+
+  it.each(judged)(
+    'waitsOn %s: "%s" is the master’s or a peer’s and never in the owner’s Needs you',
+    async (waitsOn, needs) => {
+      const issue = await plantIssue();
+      const q = await park(issue.id, {
+        reason: 'Waiting on a party that is not the owner.',
+        waitingKind: 'needs_answer',
+        needs,
+        waitsOn,
+        who: 'Tuyen',
+      });
+      expect(q.blocker_kind).toBe('master_or_peer');
+      expect(JSON.stringify(q.answer)).toContain('so no owner is asked');
+      expect(await ownersNeedsYou()).not.toContain(q.id);
+    },
+  );
+
+  it('waitsOn owner reaches the owner', async () => {
+    const issue = await plantIssue();
+    const q = await park(issue.id, {
+      reason: 'The owner picks the plan.',
+      waitingKind: 'needs_decision',
+      needs: 'Which pricing plan ships first?',
+      waitsOn: 'owner',
+    });
+    expect(q.blocker_kind).toBe('human');
+    expect(await ownersNeedsYou()).toContain(q.id);
+  });
+
+  it('no party stated: the words are read, and the question says so with the word it matched', async () => {
+    const issue = await plantIssue();
+    const q = await park(issue.id, {
+      reason: 'The BA must confirm.',
+      waitingKind: 'needs_answer',
+      needs: 'The BA confirms the wording.',
+    });
+    expect(q.blocker_kind).toBe('master_or_peer');
+    expect(JSON.stringify(q.answer)).toContain('read from \\"BA\\" in needs, not stated');
+    // the boundary: nothing names a party, nothing is stated, and a person still owes it
+    const plain = await park((await plantIssue()).id, {
+      reason: 'Needs a go-live time.',
+      waitingKind: 'needs_answer',
+      needs: 'The pricing page goes live at 5 pm.',
+    });
+    expect(plain.blocker_kind).toBe('human');
+  });
+
+  it('a party that is not one of the five is refused by name with the valid ones, writing nothing', async () => {
+    const issue = await plantIssue();
+    const res = await say('master', 'POST', `/api/issues/${issue.id}/transition`, {
+      toStatus: 'needs_info',
+      reason: 'x',
+      waitingKind: 'needs_answer',
+      needs: 'x',
+      waitsOn: 'designer',
+    });
+    expect(res.status).toBe(400);
+    expect(JSON.stringify(res.json)).toContain('waitsOn is one of owner, ba, master, peer, person');
+    const [now] = await rows<{ status: string }>(
+      sql`SELECT status FROM issues WHERE id = ${issue.id}`,
+    );
+    expect(now?.status).toBe('in_progress');
+  });
+
+  it('who without waitsOn is refused naming waitsOn', async () => {
+    const issue = await plantIssue();
+    const res = await say('master', 'POST', `/api/issues/${issue.id}/transition`, {
+      toStatus: 'needs_info',
+      reason: 'x',
+      waitingKind: 'needs_answer',
+      needs: 'x',
+      who: 'Tuyen',
+    });
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(res.json)).toContain('waitsOn');
+  });
+});

@@ -9,6 +9,7 @@
 // decision park named ISS-1259, closed long before, as a runner version, and its question was minted
 // for the master, so the person who owed the act was never asked.
 
+import type { WaitsOnParty } from '@forge/contracts/questions';
 import type { WaitingKind } from '../db/schema.js';
 
 export type ParkBlockerKind = 'human' | 'machine' | 'master_or_peer';
@@ -28,6 +29,8 @@ export interface ParkWaitFacts {
   shipped: ReadonlySet<number>;
   /** The one member the park's question is asked of (ISS-1863): a person named, never every writer. */
   askedOf?: { userId: string; name: string } | undefined;
+  /** The party the park's agent stated it waits on (ISS-1865); absent, `needs` is read as a fallback. */
+  waitsOn?: { party: WaitsOnParty; who?: string | undefined } | undefined;
 }
 
 /** Who owes a park's question, and why: the transition's answer says both (ISS-1292). */
@@ -74,6 +77,14 @@ export const namesTheOrchestrator = (text: string | null | undefined): boolean =
 
 const NAMES_THE_OWNER = /\bowner\b/i;
 
+const PARTY_LABEL: Record<WaitsOnParty, string> = {
+  owner: 'the owner',
+  ba: 'the BA',
+  master: 'the master',
+  peer: 'a peer',
+  person: 'a person',
+};
+
 /** A party other than the owner whom a park's words name as who supplies what it waits on (ISS-1865). */
 const OTHER_PARTY_WORDS = /\b(?:business analyst|product manager|project manager)\b/i;
 const OTHER_PARTY_ABBREVIATIONS = /\b(?:BA|PM)\b/;
@@ -113,18 +124,30 @@ export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
       askedOfUserId: f.askedOf.userId,
     };
   }
-  if (namesTheOrchestrator(f.needs)) {
+  if (f.waitsOn) {
+    // the agent stated whom it waits on: that is the answer, and `needs` is not read (ISS-1865)
+    const name = f.waitsOn.who?.trim() || PARTY_LABEL[f.waitsOn.party];
+    if (f.waitsOn.party === 'owner') {
+      return { blockerKind: 'human', because: `it waits on ${name}, who owes it` };
+    }
+    return {
+      blockerKind: 'master_or_peer',
+      because: `it waits on ${name}, so no owner is asked`,
+    };
+  }
+  // no party stated: `needs` is read as a fallback, and the question says so with the word it matched
+  const orchestrator = NAMES_THE_ORCHESTRATOR.exec(f.needs ?? '');
+  if (orchestrator) {
     return {
       blockerKind: 'human',
-      because: 'the orchestrator supplies it, so it stands in Needs you',
+      because: `read from "${orchestrator[0]}" in needs, not stated: the orchestrator supplies it, so it stands in Needs you`,
     };
   }
   const party = otherPartyNamedBy(f.needs);
   if (party) {
-    // a question naming the BA (or another non-owner party) is that party's, never the owner's (ISS-1865)
     return {
       blockerKind: 'master_or_peer',
-      because: `it waits on ${party}, not the owner`,
+      because: `read from "${party}" in needs, not stated: it waits on the ${party}, not the owner`,
     };
   }
   if (f.waitingKind === 'needs_resource') {

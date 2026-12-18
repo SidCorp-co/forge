@@ -6,7 +6,7 @@ import { checklistsOn } from '@forge/contracts/checklist-registry';
 import { moveAnswersInputOf } from '@forge/contracts/checklists';
 import { REASON_PARAGRAPH_MAX } from '@forge/contracts/comments';
 import { ISSUE_MACHINE, type IssueTransitionRefusalCode } from '@forge/contracts/issue-machine';
-import { questionAboutRequestSchema } from '@forge/contracts/questions';
+import { questionAboutRequestSchema, WAITS_ON_PARTIES } from '@forge/contracts/questions';
 import { defectEvidenceSchema, REOPEN_CAUSES } from '@forge/contracts/stalls';
 import { z } from 'zod';
 import { issueStatuses, waitingKinds } from '../db/schema.js';
@@ -26,6 +26,13 @@ export const transitionBodySchema = z
     awaitsMerge: z.object({ issueId: z.uuid() }).strict().optional(),
     // the one project member a park's question is asked of; a non-member is refused by name (ISS-1863)
     askedOf: z.uuid().optional(),
+    // whom the park waits on, stated and never read from `needs`; only `owner` reaches the owner (ISS-1865)
+    waitsOn: z
+      .enum(WAITS_ON_PARTIES, {
+        error: 'waitsOn is one of owner, ba, master, peer, person',
+      })
+      .optional(),
+    who: z.string().trim().min(1).max(80).optional(),
     // what the park's question is about, in the shapes and under the refusal POST /api/questions has
     about: questionAboutRequestSchema.optional(),
     voidQuestions: z.string().max(2000).optional(),
