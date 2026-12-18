@@ -175,7 +175,9 @@ describe('a park on a resource or another issue is no person’s (ISS-1127)', ()
       });
       expect(q.blocker_kind, status).toBe('human');
       expect(q.answer.parkQuestion, status).toMatchObject({ id: q.id, owedBy: 'human' });
-      expect(q.answer.parkQuestion.because, status).toContain('a decision a person owes');
+      expect(q.answer.parkQuestion.because, status).toContain(
+        'the park gave no party, so the owner is asked',
+      );
       expect(await ownersNeedsYou(), status).toContain(q.id);
     }
   });
@@ -336,6 +338,15 @@ describe('a park states whom it waits on, and its words are only a reported fall
       needs: 'The pricing page goes live at 5 pm.',
     });
     expect(plain.blocker_kind).toBe('human');
+    expect(plain.answer.parkQuestion.because).toContain('the park gave no party');
+    // the judge's FB-1162 phrasing: the owner is named, no party stated, so the default is reported
+    const owner = await park((await plantIssue()).id, {
+      reason: 'The BA must confirm.',
+      waitingKind: 'needs_answer',
+      needs: 'The BA confirms the wording; the owner does not need to answer this.',
+    });
+    expect(owner.blocker_kind).toBe('human');
+    expect(owner.answer.parkQuestion.because).toBe('the park gave no party, so the owner is asked');
   });
 
   it('a party that is not one of the five is refused by name with the valid ones, writing nothing', async () => {

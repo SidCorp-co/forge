@@ -171,7 +171,10 @@ export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
       because: `it waits on ${awaited.join(', ')} to land; the master follows`,
     };
   }
-  const person = f.waitingKind ? PERSON_OWES[f.waitingKind] : 'it waits on a person';
+  // nothing stated and nothing read: the owner is the safe default, and the question says it is a default
   const landed = named.length > 0 ? `; ${named.join(', ')} already landed, no wait` : '';
-  return { blockerKind: 'human', because: `${person}${landed}` };
+  return {
+    blockerKind: 'human',
+    because: `the park gave no party, so the owner is asked${landed}`,
+  };
 }

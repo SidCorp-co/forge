@@ -31,7 +31,7 @@ describe('who owes the question a park mints (ISS-1127)', () => {
     for (const waitingKind of ['needs_decision', 'needs_answer'] as const) {
       const owed = parkOwedBy({ ...base, waitingKind, needs, shipped });
       expect(owed.blockerKind).toBe('human');
-      expect(owed.because).toContain('a person owes');
+      expect(owed.because).toContain('the park gave no party, so the owner is asked');
       expect(owed.because).toContain('ISS-1259');
     }
     // one shipped and one not: the one not landed is still the master's to follow
@@ -129,8 +129,22 @@ describe('who owes the question a park mints (ISS-1127)', () => {
     ])
       expect(parkOwedBy({ ...base, waitingKind: 'needs_decision', needs })).toEqual({
         blockerKind: 'human',
-        because: 'it waits on a decision a person owes',
+        because: 'the park gave no party, so the owner is asked',
       });
+  });
+
+  it('no party stated and the words name none: the question says the owner is the default, the judge’s phrasings included', () => {
+    for (const needs of [
+      'The BA confirms the wording; the owner does not need to answer this',
+      'Tuyen confirms the store opening hours',
+    ]) {
+      const owed = parkOwedBy({ ...base, waitingKind: 'needs_answer', needs });
+      expect(owed).toEqual({
+        blockerKind: 'human',
+        because: 'the park gave no party, so the owner is asked',
+      });
+      expect(owed.because.split(' ').length).toBeLessThanOrEqual(12);
+    }
   });
 });
 
