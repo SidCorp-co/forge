@@ -72,6 +72,31 @@ describe('structured actions take no free text (criterion 1)', () => {
   });
 });
 
+describe('every shape approved in the field keeps working (ISS-1889 guard)', () => {
+  // the succeeded orders of the forge project's machines on forge-dev (GET servers/commands, 2026-12-19): one case per shape
+  const FIELD: [string, 'k8s' | 'docker', string, Record<string, unknown>][] = [
+    ['status', 'k8s', 'status', { target: 'deployment/catalog-lsm-worker-labeling' }],
+    ['logs', 'k8s', 'logs', { target: 'deployment/hub-lsm-frontend' }],
+    ['logs with tail', 'k8s', 'logs', { tail: 3, target: 'deployment/hub-cnw-api' }],
+    ['events', 'k8s', 'events', { target: 'deployment/hub-cnw-api' }],
+    ['backup_db', 'docker', 'backup_db', { db: 'postgres', target: 'forge-infra-proof-pg' }],
+    ['restart', 'docker', 'restart', { target: 'forge-infra-proof' }],
+  ];
+  it.each(FIELD)('%s', (_label, kind, action, params) => {
+    expect(orderParamsFault(kind, action, params)).toBeNull();
+  });
+
+  it('catalog-api c12 set_command 2521895f is still orderable (the full argv is in the seeded test below)', () => {
+    expect(
+      k8s('set_command', {
+        target: 'deployment/catalog-lsm-worker-labeling',
+        container: 'worker',
+        command: ['php', 'artisan', 'queue:work', '--queue=a,b', '--tries=3', '--name=default'],
+      }),
+    ).toBeNull();
+  });
+});
+
 describe('a set_env value is typed, anything else is an unknown shape (criterion 2)', () => {
   const env = (value: string, key = 'APP_SETTING') =>
     k8s('set_env', { target: W, env: { [key]: value } });
