@@ -15,7 +15,7 @@ import { listUnlandedWork } from '../issues/index.js';
 import { listHeldJobs } from '../jobs/index.js';
 import { isRefusal } from '../lib/refusal.js';
 import { readMasterStanding, readStandDown } from '../masters/index.js';
-import { readDeployment } from './ability-acts.js';
+import { deploymentRecord, readableDeployTargets, readDeployment } from './ability-acts.js';
 import { grantsOf, supportConfigOf } from './grants.js';
 import { supportLive } from './live-ports.js';
 import { keyOf, releasesRead } from './ops-reads.js';
@@ -146,8 +146,25 @@ async function unlandedPart(project: ScopedProject, now: Date) {
   }));
 }
 
-/** The latest deployment of each target the room's grant names; a room granting none is told so by name. */
-async function deploysPart(room: RoomRow, project: ScopedProject) {
+/**
+ * The latest deployment of each target. An operations room reads every project of its scope, read-only
+ * (ISS-1946): its binding holds no deploy grant and needs none to read, and a deploy stays refused by
+ * `proposeDeploy`'s grant. A project's own room reads the targets its grant names; another project's
+ * room is refused by name.
+ */
+export async function deploysPart(room: RoomRow, project: ScopedProject) {
+  if (room.kind === 'operations') {
+    const targets = await readableDeployTargets(project.id);
+    if (targets.length === 0) return { unread: `${project.slug} has no active deploy binding` };
+    return Promise.all(
+      targets.map(async (target) => {
+        const out = await deploymentRecord(project.id, target);
+        return out.ok
+          ? (out.value as object)
+          : { target, unread: out.refusals.map((r) => r.detail).join('; ') };
+      }),
+    );
+  }
   if (room.projectId !== project.id) {
     return {
       unread: 'deploy targets are granted to the project’s own room, and this is another project',

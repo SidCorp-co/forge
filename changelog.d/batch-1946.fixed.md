@@ -1,0 +1,1 @@
+**The ops room now reads the deploy state of every project in its scope.** Read-only: its binding holds no deploy grant, so a deploy stays refused by name; a project's own room still reads only the targets its grant names.

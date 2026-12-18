@@ -191,20 +191,32 @@ export async function readDeployment(
   const grants = await grantOf(room);
   const refused = await abilityRefusal(room, grants, 'deploy', { target: input.target });
   if (refused) return refused;
+  return deploymentRecord(room.projectId, input.target);
+}
+
+/**
+ * The latest deployment record of one active deploy binding of `projectId`: a read, holding no grant
+ * of its own. The caller decides who may ask (`readDeployment` by the room's grant, an operations
+ * room's system read by its scope, ISS-1946).
+ */
+export async function deploymentRecord(
+  projectId: string,
+  target: string,
+): Promise<OpsOutcome<unknown>> {
   const unreadable = (why: string) =>
     no(
       'SUPPORT_DEPLOYMENT_UNREADABLE',
       '/target',
-      `the deployment record of ${input.target} could not be read: ${why}`,
+      `the deployment record of ${target} could not be read: ${why}`,
     );
   try {
-    const bound = await deployAdapterForBinding(room.projectId, input.target, DEPLOYMENT_READ_MS);
+    const bound = await deployAdapterForBinding(projectId, target, DEPLOYMENT_READ_MS);
     if (!bound) return unreadable('it is no active deploy binding of this project any more');
     const record = await bound.adapter.latestDeployment(bound.target);
     return {
       ok: true,
       value: {
-        target: input.target,
+        target,
         provider: bound.adapter.provider,
         deployment: record
           ? {
@@ -220,6 +232,11 @@ export async function readDeployment(
     if (isRefusal(err)) return unreadable(err.refusals.map((r) => r.detail).join('; '));
     return unreadable(err instanceof Error ? err.message : String(err));
   }
+}
+
+/** The ids of a project's active deploy bindings an operations room may read the state of (ISS-1946). */
+export async function readableDeployTargets(projectId: string): Promise<string[]> {
+  return (await listActiveDeployBindingsForProvider(projectId, 'coolify')).map((p) => p.binding.id);
 }
 
 /** Propose pushing the room's working copy as a build (`build`). */
