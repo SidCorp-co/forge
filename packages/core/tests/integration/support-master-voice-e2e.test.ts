@@ -50,8 +50,7 @@ beforeAll(async () => {
   );
   await w.bindTarget({
     rids: [chat.rid],
-    support: { readers: 'users' },
-    masterVoice: { projects: [slug] },
+    masterVoice: { projects: [slug], readers: 'users' },
   });
 }, 120_000);
 
@@ -257,7 +256,7 @@ describe('a master opens a thread in a room its project binds (FB-1130)', () => 
 describe('a converted room reads as its binding says', () => {
   it("is healthy with no session, and its readers are the binding's", async () => {
     await rows(sql`
-      UPDATE integration_bindings SET config = jsonb_set(config, '{support,readers}', '"team"')
+      UPDATE integration_bindings SET config = jsonb_set(config, '{masterVoice,readers}', '"team"')
        WHERE connection_id = ${w.rcConnectionId}::uuid AND config ? 'masterVoice'`);
     const root = await chat.say(chat.alice, 'Một câu hỏi nội bộ.');
     await expect.poll(async () => (await recorded(root)).length, { timeout: 15_000 }).toBe(1);

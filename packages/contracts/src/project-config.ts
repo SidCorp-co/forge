@@ -124,6 +124,8 @@ const BINDING_TARGET_REFUSAL_CODES = [
 	"MASTER_VOICE_PROJECT_NOT_ADMIN",
 	/** A binding names both `masterVoice` and `roomSession`: two voices for one room (ISS-1885). */
 	"MASTER_VOICE_WITH_ROOM_SESSION",
+	/** A binding names both `masterVoice` and an `agent` block: the voice carries its own grants, readers and answers (ISS-1885). */
+	"MASTER_VOICE_WITH_AGENT",
 	/** The writer saves or changes a `roomSession.delegation` without project.admin on the project (ISS-1783). */
 	"SUPPORT_DELEGATION_NOT_ADMIN",
 	/** A `roomSession.delegation` on a binding whose rooms outsiders read (ISS-1783). */

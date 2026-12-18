@@ -487,7 +487,8 @@ export type RoomSessionConfig = z.infer<typeof roomSessionSchema>;
  * message here, beside the binding's home. The switch is the binding's, not a room's: one session
  * spans all its rooms. No room session runs for such a room and the bot-to-master relay
  * (`master_ask`, `master-tells`, work orders) is closed for it; a binding names `masterVoice` or
- * `roomSession`, never both. Who answers first is the masters' convention, not core's.
+ * `roomSession`, never both, and `masterVoice` beside an `agent` block is refused too: the room's
+ * `grants`, `readers` and `answers` are the voice's own. Who answers first is the masters' convention, not core's.
  */
 export const masterVoiceSchema = z.strictObject({
 	projects: z
@@ -497,6 +498,16 @@ export const masterVoiceSchema = z.strictObject({
 		.refine((p) => new Set(p).size === p.length, {
 			message: "a project is named once",
 		}),
+	/**
+	 * What the voiced room's own people may do and see, read where the room reads a grant (ISS-1885):
+	 * `owner` and `confirmers` name whose word counts, `abilities` what a plain agreement may run. A
+	 * voiced binding names these here and carries no `agent` block beside them.
+	 */
+	grants: supportGrantsSchema.optional(),
+	/** Who reads the room; `users` when absent. */
+	readers: z.enum(SUPPORT_READERS).optional(),
+	/** Which messages wake the master; `every-message` when absent. */
+	answers: z.enum(SUPPORT_ANSWERS).optional(),
 });
 export type MasterVoiceConfig = z.infer<typeof masterVoiceSchema>;
 

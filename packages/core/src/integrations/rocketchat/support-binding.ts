@@ -32,6 +32,8 @@ export async function settleSupportRoom(args: {
   config: Record<string, unknown>;
   held: Record<string, unknown> | null;
 }): Promise<Settled> {
+  const voiceBesideAgent = voiceBesideAgentRefusals(args.config);
+  if (voiceBesideAgent.length > 0) return { ok: false, refusals: voiceBesideAgent };
   const support = args.config.support !== undefined && args.config.support !== null;
   const operations = args.config.operations !== undefined && args.config.operations !== null;
   const answered = Array.isArray(args.config.rids) ? args.config.rids : [];
@@ -368,6 +370,23 @@ async function roomSessionProjectRefusals(
 }
 
 /**
+ * A binding that names `masterVoice` carries no `agent` block (ISS-1885): the voice holds its own
+ * `grants`, `readers` and `answers`, so the leftover block would be a second source for the room.
+ * Refused by name on write, whatever the block holds.
+ */
+function voiceBesideAgentRefusals(config: Record<string, unknown>): BindingTargetRefusal[] {
+  if (!config.masterVoice || !config.agent) return [];
+  return [
+    {
+      code: 'MASTER_VOICE_WITH_AGENT',
+      path: '/agent',
+      detail:
+        "a voiced room has no room agent: this binding names both `masterVoice` (the project master answers) and an `agent` block (a channel agent's persona, readers, answers and grants); the voice carries its own `grants`, `readers` and `answers`, so move them under `masterVoice` and drop `agent`, or drop `masterVoice`. Nothing was saved",
+    },
+  ];
+}
+
+/**
  * A binding's `masterVoice`: each slug a project of the home's organization the writer may name, and
  * never beside a `roomSession` (ISS-1885): a room has one voice, so the block that would add a second
  * is refused by name, never merged or preferred.
@@ -385,6 +404,8 @@ async function masterVoiceRefusals(args: VerifyBindingTargetArgs): Promise<Bindi
       },
     ];
   }
+  const beside = voiceBesideAgentRefusals(args.config);
+  if (beside.length > 0) return beside;
   const held =
     (args.held?.masterVoice as { projects?: string[] } | null | undefined)?.projects ?? [];
   return agentProjectsGate().refusals({
@@ -440,10 +461,10 @@ export async function verifySupportGrant(
 ): Promise<BindingTargetRefusal[]> {
   const twice = await answeredTwiceRefusals(args);
   if (twice.length > 0) return twice;
-  const following = await agentProjectRefusals(args);
-  if (following.length > 0) return following;
   const voiced = await masterVoiceRefusals(args);
   if (voiced.length > 0) return voiced;
+  const following = await agentProjectRefusals(args);
+  if (following.length > 0) return following;
   const serving = await roomSessionProjectRefusals(args);
   if (serving.length > 0) return serving;
   const delegating = (await roomDelegationGate().refusals(args)).map((r) => ({
@@ -456,7 +477,7 @@ export async function verifySupportGrant(
   const contradicting = await briefRefusals(args);
   if (contradicting.length > 0) return contradicting;
   type Granting = { grants?: { deployTargets?: string[] } } | undefined;
-  const block = args.config.agent ? 'agent' : 'support';
+  const block = args.config.agent ? 'agent' : args.config.masterVoice ? 'masterVoice' : 'support';
   const named = (args.config[block] as Granting)?.grants?.deployTargets ?? [];
   if (named.length === 0) return [];
   const bound = new Set(
