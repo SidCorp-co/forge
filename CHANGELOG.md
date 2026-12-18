@@ -9,6 +9,26 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1070] - 2026-12-18
+
+Gates keep outcome reasons readable; release brief names the live judge
+
+### Added
+
+- **A member's choice in a room is kept.** The master records it with a key on the feedback; planning, building and judging its issues read it and never ask again.
+- **A master can promise in a room thread.** Core records the promise with the post, lists it in the master's pass once due, and only a delivered post naming it closes it.
+- **A master carries a member's room files onto the record.** Core stores every file of the message on the feedback or issue filed from it, and on the issues a triage routes it to; a builder reads them there.
+- **A gate keeps three outcomes explained.** `check-explained-outcomes` refuses a constraint name, a run's lend reason or a release's held reason that no longer reaches a read surface.
+
+### Changed
+
+- **The master skill says how a master reaches production data.** It uses resources already granted to its project, creates no database role, declares no new path, and a read stays a read.
+
+### Fixed
+
+- **The release brief no longer tells its run to judge the roster after deploy.** That door refuses until finish ships the release, and finish ends the run; the brief now names the live judge, after finish, as who judges.
+- **A park that states no party, and names none the words can read, is asked of the owner and now says no party was given.**
+
 ## [0.4.0-dev.1069] - 2026-12-18
 
 Parks wait on the right party; compose env files refused by name

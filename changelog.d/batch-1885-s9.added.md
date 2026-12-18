@@ -1,1 +1,0 @@
-**A master carries a member's room files onto the record.** Core stores every file of the message on the feedback or issue filed from it, and on the issues a triage routes it to; a builder reads them there.
