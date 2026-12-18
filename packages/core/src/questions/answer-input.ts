@@ -2,6 +2,7 @@
 // MCP door's `forge_questions answer` and `forge_requirements answer`, so a wrong answer is refused
 // alike at each.
 
+import { WAITS_ON_PARTIES, type WaitsOnParty } from '@forge/contracts/questions';
 import { z } from 'zod';
 import type { GivenAnswer } from './answer.js';
 
@@ -25,10 +26,15 @@ const answerFields = z.object({
           .string({ error: 'stillWaits.blockedBy must be an issue key or id' })
           .max(200)
           .optional(),
+        waitsOn: z
+          .enum(WAITS_ON_PARTIES, {
+            error: 'stillWaits.waitsOn is one of owner, ba, master, peer, person',
+          })
+          .optional(),
       },
       {
         error:
-          'stillWaits is { reason, blockedBy? }: what the issue still waits on after this answer',
+          'stillWaits is { reason, blockedBy?, waitsOn? }: what the issue still waits on after this answer',
       },
     )
     .strict()
@@ -36,7 +42,7 @@ const answerFields = z.object({
 });
 
 export const ANSWER_SHAPE =
-  "{ round, optionId | text, note?, stillWaits? }: round is the round being answered, as an integer, and the answer is optionId (one of the question's options), text (a free answer), or both where the option chosen takes text (`takesText`)";
+  "{ round, optionId | text, note?, stillWaits? }: round is the round being answered, as an integer, and the answer is optionId (one of the question's options), text (a free answer), or both where the option chosen takes text (`takesText`). stillWaits { reason, blockedBy?, waitsOn? } keeps the park parked; waitsOn (owner, ba, person, peer, master) says whom it waits on";
 
 const filled = (v: unknown) => typeof v === 'string' && v.trim().length > 0;
 const isBody = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
@@ -57,7 +63,11 @@ export function givenAnswerOf(body: AnswerBody): {
   answer: GivenAnswer;
   round: number;
   note?: string;
-  stillWaits?: { reason: string; blockedBy?: string | undefined };
+  stillWaits?: {
+    reason: string;
+    blockedBy?: string | undefined;
+    waitsOn?: WaitsOnParty | undefined;
+  };
 } {
   return {
     // an option and its words travel together; whether the option takes words is the question's to say (answer.ts)

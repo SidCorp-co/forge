@@ -10,6 +10,7 @@ import type {
   AnswerCredential,
   QuestionAsker,
   QuestionRoundFacts,
+  WaitsOnParty,
 } from '@forge/contracts/questions';
 import { type StewardDecisionSubject, stewardOptionLabel } from '@forge/contracts/steward';
 import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
@@ -321,7 +322,11 @@ export async function answerAs(args: {
   note?: string;
   via: PersonVia;
   /** `blockedBy` as the answerer typed it: an issue key such as `ISS-12`, or its uuid. */
-  stillWaits?: { reason: string; blockedBy?: string | undefined };
+  stillWaits?: {
+    reason: string;
+    blockedBy?: string | undefined;
+    waitsOn?: WaitsOnParty | undefined;
+  };
 }) {
   const [row] = await db
     .select({ projectId: agentQuestions.projectId })
@@ -365,13 +370,18 @@ async function credentialOfAnswer(userId: string): Promise<AnswerCredential | un
  * one that names nothing there is refused by name rather than dropped.
  */
 async function resolvedWait(
-  wait: { reason: string; blockedBy?: string | undefined },
+  wait: { reason: string; blockedBy?: string | undefined; waitsOn?: WaitsOnParty | undefined },
   projectId: string,
 ): Promise<StillWaits> {
   const named = wait.blockedBy?.trim();
-  if (!named) return { reason: wait.reason };
+  const waitsOn = wait.waitsOn ? { waitsOn: wait.waitsOn } : {};
+  if (!named) return { reason: wait.reason, ...waitsOn };
   try {
-    return { reason: wait.reason, blockedBy: await resolveIssueKeyInProject(named, projectId) };
+    return {
+      reason: wait.reason,
+      blockedBy: await resolveIssueKeyInProject(named, projectId),
+      ...waitsOn,
+    };
   } catch (err) {
     if (!(err instanceof HTTPException)) throw err;
     throw refuseQuestion(

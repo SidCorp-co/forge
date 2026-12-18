@@ -76437,6 +76437,16 @@
                       "reason": {
                         "maxLength": 1000,
                         "type": "string"
+                      },
+                      "waitsOn": {
+                        "enum": [
+                          "owner",
+                          "ba",
+                          "master",
+                          "peer",
+                          "person"
+                        ],
+                        "type": "string"
                       }
                     },
                     "required": [

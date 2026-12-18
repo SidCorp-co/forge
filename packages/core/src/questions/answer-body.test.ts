@@ -93,3 +93,33 @@ describe('POST /api/questions/:id/answer names every fault of its body at once (
     });
   });
 });
+
+describe('stillWaits.waitsOn names whom the kept park waits on (ISS-1739)', () => {
+  it('reaches the answer as stated, for each party', async () => {
+    for (const waitsOn of ['owner', 'ba', 'person', 'peer', 'master']) {
+      state.answered = [];
+      const res = await answer({ round: 1, text: 'not yet', stillWaits: { reason: 'r', waitsOn } });
+      expect(res.status, waitsOn).toBe(200);
+      expect(state.answered[0]).toMatchObject({ stillWaits: { reason: 'r', waitsOn } });
+    }
+  });
+
+  it('an unknown party is refused by name with the valid ones, and nothing is answered', async () => {
+    const res = await answer({
+      round: 1,
+      text: 'x',
+      stillWaits: { reason: 'r', waitsOn: 'Tuyen' },
+    });
+    expect(res.status).toBe(400);
+    expect(JSON.stringify(res.body)).toContain(
+      'stillWaits.waitsOn is one of owner, ba, master, peer, person',
+    );
+    expect(state.answered).toEqual([]);
+  });
+
+  it('stated nowhere, it is absent from the answer: the words stay the fallback', async () => {
+    const res = await answer({ round: 1, text: 'x', stillWaits: { reason: 'r' } });
+    expect(res.status).toBe(200);
+    expect(state.answered[0]?.stillWaits).toEqual({ reason: 'r' });
+  });
+});

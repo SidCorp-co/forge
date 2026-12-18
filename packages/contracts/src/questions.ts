@@ -131,10 +131,12 @@ export interface QuestionAsker {
 export interface AnswerHold {
 	reason: string;
 	blockedBy?: { id: string; key: string };
+	/** Whom the answer says the park still waits on, as the answerer stated it (ISS-1739). */
+	waitsOn?: WaitsOnParty;
 }
 
 /**
- * Who a park waits on, stated by the agent that parks or answers it (ISS-1865, ISS-1739): the asked
+ * Who a park waits on, stated by the agent that parks or answers it (ISS-1739, ISS-1865): the asked
  * party is never guessed from free text. Only `owner` is asked in the owner's Needs you.
  */
 export const WAITS_ON_PARTIES = [

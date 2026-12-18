@@ -16,6 +16,7 @@ import { db } from '../db/client.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { blockedByUnsettledSql } from './blocked-by.js';
 import { activeIssuePrefix } from './issue-prefix-read.js';
+import { holdWaitsOnAPerson } from './park-owed.js';
 import { holdsOpenHumanQuestion } from './ports.js';
 import { reasonedDecisionsOn } from './record-events/decision-read.js';
 
@@ -95,7 +96,10 @@ export async function staleIssuesOf(
   `)) as unknown as Row[];
   if (rows.length === 0) return [];
   const decided = heldByDecision(await reasonedDecisionsOn(rows.map((r) => r.id)), now);
-  const live = rows.filter((r) => !decided.has(r.id));
+  const withAPerson = await parksKeptWithAPerson(
+    rows.filter((r) => r.status === 'needs_info').map((r) => r.id),
+  );
+  const live = rows.filter((r) => !decided.has(r.id) && !withAPerson.has(r.id));
   if (live.length === 0) return [];
   const prefixes = new Map<string, string | null>();
   for (const id of new Set(live.map((r) => r.project_id))) {
@@ -118,6 +122,34 @@ export async function staleIssuesOf(
       stage: hours >= STALE_OWNER_HOURS ? 'owner' : 'master',
     };
   });
+}
+
+/**
+ * The parks an answer kept parked on a person (ISS-1739): the newest answered round carries a hold,
+ * answered after the park was entered, whose stated party is not the master (`waitsOn`) or, where it
+ * stated none, whose words name a person (`park-owed.ts:holdWaitsOnAPerson`). Like an open human
+ * question, such a park names who it waits on already, so silence on it is not a lapse. A hold that
+ * waits on the master stays here: resuming it is the master's act.
+ */
+async function parksKeptWithAPerson(ids: readonly string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const rows = (await db.execute(sql`
+    SELECT DISTINCT ON (i.id) i.id::text AS id, q.steps -> -1 -> 'hold' AS hold
+      FROM issues i
+      JOIN agent_questions q ON q.issue_id = i.id AND q.status = 'answered'
+     WHERE i.id IN (${sql.join(
+       ids.map((id) => sql`${id}::uuid`),
+       sql`, `,
+     )})
+       AND q.steps -> -1 -> 'hold' IS NOT NULL
+       AND q.steps -> -1 -> 'hold' -> 'blockedBy' IS NULL
+       AND (q.steps -> -1 ->> 'answeredAt')::timestamptz >
+           COALESCE((SELECT max(k.created_at) FROM kernel_transitions k
+                      WHERE k.entity = 'issue' AND k.entity_id = i.id
+                        AND k.to_status = 'needs_info'), 'epoch'::timestamptz)
+     ORDER BY i.id, (q.steps -> -1 ->> 'answeredAt')::timestamptz DESC
+  `)) as unknown as Array<{ id: string; hold: Parameters<typeof holdWaitsOnAPerson>[0] }>;
+  return new Set(rows.filter((r) => holdWaitsOnAPerson(r.hold)).map((r) => r.id));
 }
 
 /**

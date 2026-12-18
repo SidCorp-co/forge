@@ -47,3 +47,41 @@ describe('an answered hold routes by who supplies what it waits on (ISS-1778)', 
     });
   });
 });
+
+describe('an answered hold routes by the party its answer stated (ISS-1739)', () => {
+  const stated = (reason: string, waitsOn: string) =>
+    ({ hold: { reason, waitsOn }, resume: null }) as never;
+
+  it('a stated party that is not the master waits on a person, whatever the words name', () => {
+    for (const reason of [
+      'Waits on Tuyen to confirm the opening hours',
+      'Waits on a person with database access',
+      'The designer has not sent the icon set',
+    ]) {
+      for (const waitsOn of ['owner', 'ba', 'person', 'peer']) {
+        expect(answeredWait(stated(reason, waitsOn)), `${reason}/${waitsOn}`).toMatchObject({
+          on: 'person',
+          resumes: false,
+        });
+      }
+    }
+  });
+
+  it('a stated master stays the master’s, even where the words name the owner', () => {
+    expect(
+      answeredWait(stated('the owner already ruled; the release is not cut', 'master')),
+    ).toMatchObject({
+      on: 'master',
+      resumes: true,
+    });
+  });
+
+  it('with none stated the closed list still reads the words, and the 5 pm boundary stays the master’s', () => {
+    expect(answeredWait(hold('Waits on Tuyen to confirm'))).toMatchObject({ on: 'master' });
+    expect(answeredWait(hold('The pricing page goes live at 5 pm.'))).toMatchObject({
+      on: 'master',
+      resumes: true,
+    });
+    expect(answeredWait(hold('the owner decides'))).toMatchObject({ on: 'person' });
+  });
+});

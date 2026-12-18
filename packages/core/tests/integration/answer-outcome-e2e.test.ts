@@ -210,7 +210,15 @@ describe('a keep-parked answer stays parked and off the stall (ISS-1862, FB-1159
   it('names the park on no owed act of the master while its hold stands, and a settling answer still resumes', async () => {
     const { masterStandingsOwed } = await import('../../src/standing/index.js');
     const keep = await parked();
-    ok(await answer(keep.questionId, { stillWaits: { reason: 'the owner has not replied yet' } }));
+    // a hold on the master: stated, so a reason naming the owner is not read (ISS-1739)
+    ok(
+      await answer(keep.questionId, {
+        stillWaits: {
+          reason: 'the owner already ruled; the release is not cut',
+          waitsOn: 'master',
+        },
+      }),
+    );
     await settleOutbox();
     expect(await statusOf(keep.id)).toBe('needs_info');
     // the standing page still names the wait; the master's owed line and the stall count none of it

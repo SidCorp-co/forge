@@ -102,6 +102,13 @@ export function otherPartyNamedBy(text: string | null | undefined): string | nul
 }
 
 /**
+ * True where an answered hold waits on someone but the master (ISS-1739). The party the answer
+ * stated decides; only where it stated none are its words read, against the closed list above.
+ */
+export const holdWaitsOnAPerson = (hold: { reason: string; waitsOn?: WaitsOnParty | undefined }) =>
+  hold.waitsOn ? hold.waitsOn !== 'master' : namesAPersonWhoSupplies(hold.reason);
+
+/**
  * True where an answered hold's words name a person as who supplies what it waits on: the
  * orchestrator or operator, the owner, or another party (ISS-1739). The master cannot supply what a
  * person holds, so such a hold stands as that person's wait and not as the master's act to resume.

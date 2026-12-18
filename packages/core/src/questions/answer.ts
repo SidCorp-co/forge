@@ -3,7 +3,7 @@
 import type { PersonVia } from '@forge/contracts/ecosystem';
 import type { ActorAgency } from '@forge/contracts/permissions';
 import { QUESTION_MACHINE } from '@forge/contracts/question-machine';
-import type { AnswerCredential, AnswerHold } from '@forge/contracts/questions';
+import type { AnswerCredential, AnswerHold, WaitsOnParty } from '@forge/contracts/questions';
 import { isStewardDecisionQuestion, stewardDecisionOf } from '@forge/contracts/steward';
 import { and, eq } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
@@ -35,7 +35,7 @@ export type GivenAnswer =
   | { kind: 'text'; text: string };
 
 /** What the answerer says the issue still waits on; `blockedBy` is an issue uuid of the question's project. */
-export type StillWaits = { reason: string; blockedBy?: string };
+export type StillWaits = { reason: string; blockedBy?: string; waitsOn?: WaitsOnParty };
 
 export type AnswerInput = {
   questionId: string;
@@ -154,7 +154,8 @@ async function holdOf(
       `\`stillWaits\` keeps a park parked, and the issue this question stops is ${parked?.status ?? 'gone'}, not \`needs_info\` — answer it without \`stillWaits\``,
     );
   }
-  if (!wait.blockedBy) return { reason };
+  const waitsOn = wait.waitsOn ? { waitsOn: wait.waitsOn } : {};
+  if (!wait.blockedBy) return { reason, ...waitsOn };
   const [blocker] = await tx
     .select({ id: issues.id, status: issues.status })
     .from(issues)
@@ -180,7 +181,7 @@ async function holdOf(
     tx,
   );
   const key = (await issueDisplayIds([blocker.id], tx)).get(blocker.id) ?? blocker.id;
-  return { reason, blockedBy: { id: blocker.id, key } };
+  return { reason, blockedBy: { id: blocker.id, key }, ...waitsOn };
 }
 
 /**

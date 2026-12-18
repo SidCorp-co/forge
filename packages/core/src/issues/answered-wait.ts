@@ -8,7 +8,7 @@
 
 import type { ParkAnsweredView } from '@forge/contracts/park';
 import { type Said, say, verbatim } from '@forge/contracts/said';
-import { namesAPersonWhoSupplies } from './park-owed.js';
+import { holdWaitsOnAPerson } from './park-owed.js';
 
 export interface AnsweredWait {
   /** Whom it waits on, in the standing's vocabulary: the master resumes (REQ-68), so a person only
@@ -42,7 +42,7 @@ export function answeredWait(answered: Pick<ParkAnsweredView, 'hold' | 'resume'>
       who: say('issues.blocker.whoSettles', { key }),
     };
   }
-  if (hold && namesAPersonWhoSupplies(hold.reason)) {
+  if (hold && holdWaitsOnAPerson(hold)) {
     return {
       on: 'person',
       resumes: false,

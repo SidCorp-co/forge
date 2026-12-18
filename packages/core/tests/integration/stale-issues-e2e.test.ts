@@ -204,4 +204,36 @@ describe('a decision that waits on a person until its revisit date (ISS-1863, FB
     const dated = (await parksAnsweredByComment(projectId)).filter((p) => p.key === 'ISS-21');
     expect(dated).toEqual([]);
   });
+
+  // ISS-1739: ISS-1470 sat on the master's stale line 537 h although its park waited on a person
+  it('leaves a park kept by an answer on a person, however it says so, and lists one kept on the master', async () => {
+    const kept = async (seq: number, hold: Doc) => {
+      const issue = await createTestIssue(projectId, ownerId, seq, {
+        status: 'needs_info',
+        createdAt: hoursAgo(600),
+        waitingKind: 'needs_answer',
+      });
+      await db.execute(sql`
+        INSERT INTO agent_questions (id, project_id, issue_id, status, blocker_kind, steps)
+        VALUES (${randomUUID()}, ${projectId}, ${issue.id}, 'answered', 'human',
+                ${JSON.stringify([{ answeredAt: hoursAgo(540).toISOString(), hold }])}::jsonb)`);
+      await db.execute(sql`
+        INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, actor_type, actor_agency, source, created_at)
+        VALUES ('issue', ${issue.id}, 'in_progress', 'needs_info', 'user', 'agent', 'test', ${hoursAgo(560).toISOString()})`);
+      return issue.key;
+    };
+    const stated = await kept(31, { reason: 'Waits on Tuyen to confirm', waitsOn: 'person' });
+    const owner = await kept(32, { reason: 'the owner has not decided' });
+    const statedMaster = await kept(33, {
+      reason: 'the owner ruled; release not cut',
+      waitsOn: 'master',
+    });
+    const words = await kept(34, { reason: 'Waits on a person with database access' });
+    const listed = (await stale()).map((i) => i.key);
+    expect(listed).not.toContain(stated);
+    expect(listed).not.toContain(owner);
+    expect(listed).toContain(statedMaster);
+    // no party stated and no word of the closed list: still read as the master's, as before
+    expect(listed).toContain(words);
+  });
 });

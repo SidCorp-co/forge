@@ -121,7 +121,7 @@ const CARDS = {
       },
       {
         when: 'the person rules the issue must keep waiting after the answer, behind other work',
-        do: 'answer with stillWaits { reason, blockedBy? }, so the answer does not send it back to work',
+        do: 'answer with stillWaits { reason, blockedBy?, waitsOn? } (waitsOn: owner, ba, person, peer or master), so the answer does not send it back to work',
       },
     ],
     practice: [
