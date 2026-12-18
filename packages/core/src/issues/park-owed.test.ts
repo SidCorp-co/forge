@@ -207,9 +207,7 @@ describe('a park that states whom it waits on (ISS-1865)', () => {
   it('with no party stated, the words are only a fallback and the question says which word it read', () => {
     const ba = parkOwedBy({ ...base, waitingKind: 'needs_answer', needs: 'the BA confirms it' });
     expect(ba.blockerKind).toBe('master_or_peer');
-    expect(ba.because).toBe(
-      'guessed from "BA" in needs: it waits on the BA',
-    );
+    expect(ba.because).toBe('guessed from "BA" in needs: it waits on the BA');
     const orch = parkOwedBy({ ...base, waitingKind: 'needs_resource', needs: 'the orchestrator' });
     expect(orch.because).toContain('guessed from "orchestrator"');
   });

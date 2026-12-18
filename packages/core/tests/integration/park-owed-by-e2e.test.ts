@@ -328,7 +328,7 @@ describe('a park states whom it waits on, and its words are only a reported fall
       needs: 'The BA confirms the wording.',
     });
     expect(q.blocker_kind).toBe('master_or_peer');
-    expect(JSON.stringify(q.answer)).toContain('read from \\"BA\\" in needs, not stated');
+    expect(JSON.stringify(q.answer)).toContain('guessed from \\"BA\\" in needs');
     // the boundary: nothing names a party, nothing is stated, and a person still owes it
     const plain = await park((await plantIssue()).id, {
       reason: 'Needs a go-live time.',
