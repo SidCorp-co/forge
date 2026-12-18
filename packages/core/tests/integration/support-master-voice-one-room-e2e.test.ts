@@ -219,6 +219,21 @@ describe('a chat room bound by two projects has one choice for a message', () =>
     expect(await keysOf(recB)).toEqual(['ISS-47']);
   });
 
+  it('names every issue key the thread names, however many, each item once', async () => {
+    const now = new Date();
+    const seqs = Array.from({ length: 14 }, (_, i) => 300 + i);
+    for (const n of seqs) await createTestIssue(A, w.ownerId, n, { status: 'open', createdAt: now });
+    const text = seqs.map((n) => `ISS-${n}`).join(', ');
+    await message(recA, 'T7', text, ago(10 * MIN));
+    const keys = (
+      await linkedTo(A, [(await roomById(recA)) as never], 'T7')
+    )
+      .filter((i) => i.kind === 'issue')
+      .map((i) => i.key);
+    expect([...keys].sort()).toEqual(seqs.map((n) => `ISS-${n}`).sort());
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
   it("reads a key two projects hold as the thread project's, and as no one's where the thread has no project", async () => {
     await post(recB, 'T5', ago(60 * MIN)); // sid-desk posted in T5
     const text = 'ISS-45 sao rồi?';
