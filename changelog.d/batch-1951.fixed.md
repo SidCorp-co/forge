@@ -1,0 +1,1 @@
+**An operations room can name its owner.** `operations.owner` on its binding is read by every owner check, so his word in the room is shown to be his. It adds no ability; a room naming none is refused by name.

@@ -20,13 +20,24 @@ import type { RoomRow } from './store.js';
 
 /**
  * A room's `support` block as its binding holds it now, or a channel agent room's `agent` block (the
- * same shape, REQ-77); null for an operations room or a gone binding.
+ * same shape, REQ-77); for an operations room only the owner its block names (ISS-1951); null where
+ * there is none or the binding is gone.
  */
 export async function supportConfigOf(room: RoomRow): Promise<SupportRoomConfig | null> {
-  if (room.kind === 'operations') return null;
   const pair = await findBindingWithConnectionById(room.bindingId);
   const config = (pair?.binding.config ?? null) as RocketChatBindingConfig | null;
+  if (room.kind === 'operations') return operationsOwnerConfig(config?.operations?.owner);
   return (room.kind === 'agent' ? config?.agent : config?.support) ?? null;
+}
+
+/**
+ * The grant an operations room holds when its block names an owner (ISS-1951): the default
+ * abilities, unchanged, plus the owner, so every owner check reads him the way it reads a
+ * `grants.owner`. Null where the block names none: the room then has no owner, and a check that
+ * needs one refuses by name; it is never widened to the owner group.
+ */
+export function operationsOwnerConfig(owner: string | null | undefined): SupportRoomConfig | null {
+  return owner ? { grants: { ...DEFAULT_GRANT, owner } } : null;
 }
 
 /**

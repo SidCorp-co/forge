@@ -9,7 +9,11 @@
 import { z } from "zod";
 import { ISSUE_STATUSES } from "./issue-machine.js";
 import { REASON_PARAGRAPH_MAX } from "./reason-text.js";
-import { SUPPORT_RECORD_KINDS, supportThreadIdSchema } from "./support.js";
+import {
+	chatUserIdSchema,
+	SUPPORT_RECORD_KINDS,
+	supportThreadIdSchema,
+} from "./support.js";
 
 /**
  * What a role may be granted. `read` the projects, issues, runners, masters and releases of the
@@ -65,6 +69,13 @@ export type OperationsScope = (typeof OPERATIONS_SCOPES)[number];
  */
 export const operationsRoomConfigSchema = z.strictObject({
 	scope: z.enum(OPERATIONS_SCOPES),
+	/**
+	 * The room's owner (ISS-1951), in the shape `grants.owner` takes on a support or agent block: the
+	 * chat server's user id for his account, never a name. Every owner check reads it, so his word in
+	 * the room is shown to be his; it adds no ability to the room. A binding that names none is refused
+	 * by name where an owner check needs one.
+	 */
+	owner: chatUserIdSchema.optional(),
 	/**
 	 * Each project's own thread in a room the binding names (ISS-934), by rid and then by project
 	 * slug: a room the projects of its scope share holds one thread per project, and a master's post

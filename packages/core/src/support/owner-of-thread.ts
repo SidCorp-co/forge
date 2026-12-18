@@ -1,5 +1,6 @@
 // Who the owner is where a message was written (ISS-1685). A room's binding names its owner
-// (`grants.owner`); an operations room's binding names none, because it is shared: the owner of a
+// (`grants.owner`); an operations room's binding names one in `operations.owner` (ISS-1951), read after
+// the project's own channel agent's, because the room is shared: the owner of a
 // message written in a project's own technical thread is the one its channel agent binding names.
 // Reading the operations room's own binding left him null there, so his gathered or dropped message
 // counted only where it also named the bot, and 29 of 35 of his technical-thread messages did not.
@@ -21,7 +22,8 @@ export async function ownerForProject(room: RoomRow, projectId: string): Promise
     const owner = grantsOf(await supportConfigOf(agent)).owner;
     if (owner) return owner;
   }
-  return null;
+  // no project channel agent names one: the owner the operations binding itself names (ISS-1951)
+  return grantsOf(await supportConfigOf(room)).owner ?? null;
 }
 
 /** The owner of a message written in `thread` of `room`: a project's technical thread reads that project's owner. */

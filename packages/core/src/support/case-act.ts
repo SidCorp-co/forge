@@ -225,7 +225,7 @@ async function ownersWordIn(
   if (cited.value.byWait) {
     return {
       ok: false,
-      gap: `the binding names no owner, so ${id} cannot be shown to be his; name his chat account as grants.owner first`,
+      gap: `the binding names no owner, so ${id} cannot be shown to be his; name his chat account as ${room.kind === 'operations' ? "operations.owner on the room's binding" : 'grants.owner'} first`,
     };
   }
   const threads = await threadsOfCase(caseId);
