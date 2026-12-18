@@ -146,6 +146,28 @@ describe('a release is current from the release record, and a notice with an ans
   });
 });
 
+describe('a release said current with no release read this turn is named by the audit (ISS-1795, FB-1093)', () => {
+  // the FB-1093 shapes: "released" told from a record or an earlier read, the download endpoint unread
+  const CURRENT = [
+    'Đã phát hành bản 0.30.0 rồi ạ, anh cài lại là được.', // i18n-allow: a reply of FB-1093
+    'The release 0.31.0 is live now, so the script you downloaded is current.',
+  ];
+  const named = (text: string, turn: Partial<typeof reads>, served: boolean) =>
+    codeFindings({
+      text,
+      roomKind: 'support',
+      apiHosts: [],
+      reads: { ...reads, thisTurn: false, looked: false, ...turn, servedRead: served },
+    } as AuditedReply).map((f) => f.line);
+
+  it.each(CURRENT)('names %s where the turn read no release', (text) => {
+    expect(named(text, {}, false)).toContain('accurate');
+  });
+  it.each(CURRENT)('names nothing of %s after a release read of the turn', (text) => {
+    expect(named(text, { thisTurn: true }, true)).not.toContain('accurate');
+  });
+});
+
 describe('a screen is verified before clicks are given, and a credential reset names its follow-on (ISS-1811)', () => {
   it('teaches the gap, the guide that follows, and the private hand-over', () => {
     expect(prose).toContain(
