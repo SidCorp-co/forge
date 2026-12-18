@@ -1,1 +1,1 @@
-**A thread that names many items links all of them.** The context door kept only the ten newest issue keys and feedback numbers a thread named, so older ones dropped out behind newer ones; it now links every one the thread names, and a feedback linked twice lists each attachment once (ISS-1885).
+**A thread that names many items links all of them.** The context door kept only the ten newest keys a thread named; it now links every one, and lists a feedback's attachments once (ISS-1885).
