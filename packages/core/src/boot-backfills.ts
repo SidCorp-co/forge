@@ -11,6 +11,7 @@ import {
 import { logger } from './lib/logger.js';
 import { replayChangedCards } from './mcp/index.js';
 import { drainStaleCriteriaFacts } from './requirements/index.js';
+import { runWithholdStoredReportsOnce } from './servers/index.js';
 import { retireStaleDraftQuestionsOnce, runStewardReaskOnce } from './steward/index.js';
 
 /**
@@ -65,6 +66,14 @@ export async function runOnceBackfills(): Promise<void> {
     logger.info(
       { rehomed: rehome.rehomed, left: rehome.left, refused: rehome.refusals.length },
       'boot: rescue-cap parks re-homed to the master',
+    );
+  }
+  // ISS-1847 BC-8: what a machine reported before the typed-shape rule, withheld at rest, once
+  const withheld = await runWithholdStoredReportsOnce();
+  if (withheld) {
+    logger.info(
+      { changed: withheld.changed, read: withheld.read },
+      'boot: stored machine reports withheld where they were no typed shape',
     );
   }
   const reask = await runStewardReaskOnce();
