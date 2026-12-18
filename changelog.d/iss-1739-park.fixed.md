@@ -1,0 +1,1 @@
+**An answer that keeps a park parked (`stillWaits`) now stands as a person's wait when its reason names the owner or the BA**, not only the orchestrator, so no stall nudge or master owed line repeats it (ISS-1739).

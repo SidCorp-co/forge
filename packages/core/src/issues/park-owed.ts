@@ -72,6 +72,32 @@ const NAMES_THE_ORCHESTRATOR = /\b(?:orchestrator|operator)\b/i;
 export const namesTheOrchestrator = (text: string | null | undefined): boolean =>
   NAMES_THE_ORCHESTRATOR.test(text ?? '');
 
+const NAMES_THE_OWNER = /\bowner\b/i;
+
+/** A party other than the owner whom a park's words name as who supplies what it waits on (ISS-1865). */
+const OTHER_PARTY_WORDS = /\b(?:business analyst|product manager|project manager)\b/i;
+const OTHER_PARTY_ABBREVIATIONS = /\b(?:BA|PM)\b/;
+
+/**
+ * The non-owner party a park's words name (the BA, a project or product manager), or null. Where the
+ * words also name the owner the owner is asked as before: the question is one a person owes. The
+ * abbreviations match case-sensitively, so "5 pm" and "ba" in a word never name a party.
+ */
+export function otherPartyNamedBy(text: string | null | undefined): string | null {
+  const words = text ?? '';
+  if (NAMES_THE_OWNER.test(words)) return null;
+  const spelled = OTHER_PARTY_WORDS.exec(words) ?? OTHER_PARTY_ABBREVIATIONS.exec(words);
+  return spelled ? spelled[0] : null;
+}
+
+/**
+ * True where an answered hold's words name a person as who supplies what it waits on: the
+ * orchestrator or operator, the owner, or another party (ISS-1739). The master cannot supply what a
+ * person holds, so such a hold stands as that person's wait and not as the master's act to resume.
+ */
+export const namesAPersonWhoSupplies = (text: string | null | undefined): boolean =>
+  namesTheOrchestrator(text) || NAMES_THE_OWNER.test(text ?? '') || otherPartyNamedBy(text) !== null;
+
 /** Who owes the question a park mints, and why. */
 export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
   if (f.awaitsMerge) return { blockerKind: 'machine', because: 'its own merge mark answers it' };

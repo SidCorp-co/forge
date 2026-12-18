@@ -1,12 +1,14 @@
 // What a `needs_info` park still waits on once its question was answered (ISS-258): read from what
 // the answer said (its hold, ISS-257) and what the answer resume recorded it did. The blocker and
 // the standing both word it from here, so the banner and the list cannot disagree. What is left is
-// the master's to resume (REQ-68), except a hold whose words name the orchestrator or the operator as
-// who supplies what it waits on (ISS-1778): the master cannot grant that, so it waits on a person.
+// the master's to resume (REQ-68), except a hold whose words name a person (the orchestrator, the
+// operator, the owner, the BA) as who supplies what it waits on (ISS-1778, ISS-1739): the master
+// cannot grant that, so it waits on a person. The answer's `stillWaits` is how an answer says the
+// park is unmet; no wording of a plain answer is read for it.
 
 import type { ParkAnsweredView } from '@forge/contracts/park';
 import { type Said, say, verbatim } from '@forge/contracts/said';
-import { namesTheOrchestrator } from './park-owed.js';
+import { namesAPersonWhoSupplies } from './park-owed.js';
 
 export interface AnsweredWait {
   /** Whom it waits on, in the standing's vocabulary: the master resumes (REQ-68), so a person only
@@ -40,7 +42,7 @@ export function answeredWait(answered: Pick<ParkAnsweredView, 'hold' | 'resume'>
       who: say('issues.blocker.whoSettles', { key }),
     };
   }
-  if (hold && namesTheOrchestrator(hold.reason)) {
+  if (hold && namesAPersonWhoSupplies(hold.reason)) {
     return {
       on: 'person',
       resumes: false,
