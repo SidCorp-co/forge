@@ -9,9 +9,9 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
-## [0.4.0-dev.1068] - 2026-12-17
+## [0.4.0-dev.1069] - 2026-12-18
 
-Masters see critical and past-cap admissible issues; steward runs close done after a retry
+Parks wait on the right party; compose env files refused by name
 
 ### Added
 
@@ -22,6 +22,7 @@ Masters see critical and past-cap admissible issues; steward runs close done aft
 - **A binding can hand its rooms to its project's master.** The master answers as the room's account, opens threads, and reads the thread, quotes, attached files and other groups through a context door; edits are kept per version.
 - **A converted-room reply.** The forge-master guide now teaches accounting for the whole thread, answering in the person's terms, and keeping a room post to four lines (ISS-1885).
 - **Moved and unrecorded notices read as state.** The Questions, Memory and Decisions moved notices name only where they went, and an unrecorded run input reads Not recorded.
+- **A master reaches production data through resources already granted to its project** (Coolify exec, kubeconfig, testing accounts, secrets, server access), creating no database role and declaring no new read path; writes still go through the release route.
 
 ### Fixed
 
@@ -52,6 +53,19 @@ Masters see critical and past-cap admissible issues; steward runs close done aft
 - **A master no longer reads idle while unheld issues wait.** The owed line now removes decision-held issues before its 20-issue cut, so the first 20 admissible issues are read. A held issue is named by its hold, never as unlisted.
 - **A decision-held issue is never reported as unlisted.** The owed read now takes every held issue from the hold set, uncapped, lists the first 50 by name and counts the rest in `heldMore`.
 - **A steward run whose refused write was corrected and resent no longer closes failed.** The job's closing step now says to list in refused or broken only a write that never landed, matching the done door's card.
+- **An answer that keeps a park parked (`stillWaits`) now stands as a person's wait when its reason names the owner or the BA**, not only the orchestrator, so no stall nudge or master owed line repeats it (ISS-1739).
+- **An answer that keeps a park parked says whom it waits on with `stillWaits.waitsOn`.** A park kept on a person leaves the master's stale line (ISS-1739).
+- **Infra agent compose set_env, deploy and rollback now pass the project's own `--env-file`**, read from its container label, so a project started with one no longer fails on a missing variable. A listed file missing on the host is refused.
+- **A credential in a key is refused like one in a value.** Keys are screened as text, a flagged key shows as a placeholder in the refusal, and a password fed to passwd or set by IDENTIFIED BY is refused.
+- **A refusal never echoes a credential key, and stored rows are masked.** Flagged keys show a placeholder, an order piped into passwd is refused, invisible characters are stripped before screening, and stored commands and grants are masked on read.
+- **A zero-width character inside a secret-named key no longer hides its value when a stored order is read back.**
+- **A park question whose `needs` names the BA or another non-owner party is now addressed to that party** and no longer listed as an owner question; a park naming the owner still reaches the owner (ISS-1865).
+- **A park states whom it waits on with `waitsOn`, so a BA, designer or named person is never read from its words and asked of the owner.** Words are a reported fallback (ISS-1865).
+- **A mention-only room owes only what mentioned the bot.** Context rows, bot posts, team reports, acknowledgements and replies among others are no wait; a held key resolves to the thread's project; handoff posts own no thread.
+- **A colleague from another project and a bot-shaped report open no member question.** A linked member of another org project, or a post opening with a bold dated report title, is no wait owed to the room master.
+- **A message the old room session settled is no master wait.** A `silent`, `diagnose` or feedback-filed row it wrote on the thread now counts as handled, so a settled message is not answered late.
+- **A thread belongs to the project its master posts name.** The owner comes from the projects and issue keys a post names, not a phrase list, so a free-text hand-over to SidDesk keeps the thread there.
+- **The boot backlog hands masters nothing older than a day.** A 2.5-day-old message had reached a master and been answered late under the wrong name; the window is 24 hours and the retraction sweep takes back older backlog blocks.
 
 ### Removed
 

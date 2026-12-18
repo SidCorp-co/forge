@@ -1,1 +1,0 @@
-**A thread belongs to the project its master posts name.** The owner comes from the projects and issue keys a post names, not a phrase list, so a free-text hand-over to SidDesk keeps the thread there.
