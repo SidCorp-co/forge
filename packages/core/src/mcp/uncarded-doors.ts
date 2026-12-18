@@ -200,7 +200,6 @@ export const UNCARDED_DOORS: Readonly<Record<keyof typeof UNCARDED_WHY, readonly
     'POST /api/projects/:projectId/integrations/source/change-requests/:number/reviews',
     'POST /api/projects/:projectId/members',
     'DELETE /api/projects/:projectId/members/:userId',
-    'PATCH /api/projects/:projectId/members/:userId',
     'DELETE /api/projects/:projectId/members/invitations',
     'POST /api/projects/:projectId/members/invite',
     'POST /api/projects/:projectId/speaker-links',

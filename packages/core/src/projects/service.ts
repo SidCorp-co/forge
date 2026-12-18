@@ -25,6 +25,7 @@ import { isUniqueViolation, uniqueViolationConstraint } from '../lib/db-errors.j
 import { type InvitationKey, invitationDigest } from '../lib/invitation.js';
 import {
   addProjectMembers,
+  lockProjectMemberGrants,
   regrantAgentCredentials,
   removeProjectMember,
   updateProjectMember,
@@ -247,12 +248,24 @@ export async function addProjectMemberIfAbsent(
 export async function changeProjectMember(
   projectId: string,
   userId: string,
-  patch: { role?: ProjectMemberRole | undefined; grants?: ProjectPermission[] | undefined },
+  patch: {
+    role?: ProjectMemberRole | undefined;
+    /** The grant list the member ends with, from the grants held now; it may refuse by name. */
+    resolveGrants?: ((held: string[]) => ProjectPermission[]) | undefined;
+  },
 ) {
   return db.transaction(async (tx) => {
-    const row = await updateProjectMember(tx, projectId, userId, patch);
-    if (row && patch.grants !== undefined) await regrantAgentCredentials(tx, userId);
-    return row;
+    const held = await lockProjectMemberGrants(tx, projectId, userId);
+    if (held === null) return null;
+    const next = patch.resolveGrants ? [...new Set(patch.resolveGrants(held))] : undefined;
+    const row = await updateProjectMember(tx, projectId, userId, { role: patch.role, grants: next });
+    if (!row) return null;
+    if (next !== undefined) await regrantAgentCredentials(tx, userId);
+    return {
+      row,
+      added: next ? next.filter((g) => !held.includes(g)) : [],
+      removed: next ? held.filter((g) => !next.includes(g as ProjectPermission)) : [],
+    };
   });
 }
 

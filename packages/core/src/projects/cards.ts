@@ -28,4 +28,27 @@ export const PROJECT_REST_CARDS = {
     audience: ['person'],
     scenarios: ['an archived project brought back on its owner’s word'],
   },
+  'PATCH /api/projects/:projectId/members/:userId': {
+    purpose: 'Changes a project member’s role or the grants it holds beyond the role.',
+    situations: [
+      {
+        when: 'a member needs one more permission, or one fewer',
+        do: 'send `addGrants` or `removeGrants` with the names; the rest of its grants stay',
+      },
+      {
+        when: 'you mean to set the whole grant list',
+        do: 'send `grants`; a list that would drop a held grant is refused naming it, so add `replace: true` only when dropping is the point',
+      },
+    ],
+    practice: [
+      'The answer names `added` and `removed`; read it against what you meant to change.',
+      '`grants` with `addGrants` or `removeGrants` is refused; an unknown grant is refused naming its path.',
+    ],
+    example: { addGrants: ['project.admin'] },
+    redFlag:
+      'Sending a `grants` list of only the new grant: it replaces the held list, which once removed a master’s deploys.run and cancelled two releases.',
+    family: 'setup',
+    audience: ['master'],
+    scenarios: ['a master adds one grant without restating the member’s list'],
+  },
 } satisfies Record<string, CapabilityCardBody>;

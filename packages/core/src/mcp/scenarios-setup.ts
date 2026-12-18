@@ -13,6 +13,16 @@ const WATCH = 'buy-before-build ruling, ISS-1225 (projects built their own watch
 
 export const SETUP_SCENARIOS: readonly CardScenario[] = [
   {
+    name: 'a master adds one grant without restating the member’s list',
+    card: 'PATCH /api/projects/:projectId/members/:userId',
+    source:
+      'sid-growth master, 2026-12: PATCH members grants [project.admin] replaced the master’s grant list, removing deploys.run, and two releases were cancelled (ISS-1953)',
+    situation: 'A master is asked to give a member project.admin and keep what it holds',
+    bad: 'it sent grants: [project.admin], which replaced the whole list and dropped deploys.run',
+    good: 'send addGrants with the one name; read added and removed in the answer',
+    teaches: [/send `addGrants` or `removeGrants` with the names/i, /would drop a held grant/i],
+  },
+  {
     name: 'a master asks the owner for a browser and a test account Forge already held',
     card: 'POST /api/projects/:id/capabilities/check',
     source:

@@ -52,6 +52,20 @@ export async function addProjectMembers(
 }
 
 /** Change a project membership's role or replace its grant whole; null when there is none. */
+/** The grants the membership holds now, read under a row lock so a delta computed from them is not lost to a concurrent one; null when not a member. */
+export async function lockProjectMemberGrants(
+  tx: Tx,
+  projectId: string,
+  userId: string,
+): Promise<string[] | null> {
+  const [row] = await tx
+    .select({ grants: projectMembers.grants })
+    .from(projectMembers)
+    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)))
+    .for('update');
+  return row ? row.grants : null;
+}
+
 export async function updateProjectMember(
   tx: Tx,
   projectId: string,

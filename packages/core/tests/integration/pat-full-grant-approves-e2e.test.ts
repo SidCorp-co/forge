@@ -171,7 +171,7 @@ describe('a credential core mints for an agent', () => {
     const { changeProjectMember } = await import('../../src/projects/service.js');
     const agent = (await createTestUser({ kind: 'agent' })).id;
     await addProjectMember(projectId, agent, 'member');
-    await changeProjectMember(projectId, agent, { grants: ['suggestions.approve'] });
+    await changeProjectMember(projectId, agent, { resolveGrants: () => ['suggestions.approve'] });
     expect(await agentCredentialGrant(agent)).toEqual(['*']);
     const minted = await mintPat({
       permissions: await agentCredentialGrant(agent),
@@ -180,7 +180,7 @@ describe('a credential core mints for an agent', () => {
       projectIds: [projectId],
     });
     await changeProjectMember(projectId, agent, {
-      grants: ['suggestions.approve', 'workflow-observations.write'],
+      resolveGrants: () => ['suggestions.approve', 'workflow-observations.write'],
     });
     expect(await agentCredentialGrant(agent)).toEqual(['*', 'workflow-observations.write']);
     const [row] = await db

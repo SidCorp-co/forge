@@ -124,6 +124,11 @@
     "on": "2026-11-17",
     "by": "ISS-1251"
   },
+  "PATCH /api/projects/:projectId/members/:userId": {
+    "hash": "125b37f88360f16c",
+    "on": "2026-12-18",
+    "by": "ISS-1953"
+  },
   "POST /api/body/preview": {
     "hash": "b2b3827592a2bdd9",
     "on": "2026-11-17",
