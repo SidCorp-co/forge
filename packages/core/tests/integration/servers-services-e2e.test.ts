@@ -253,6 +253,54 @@ describe('a project responsible for a machine but owning no service on it is sti
   });
 });
 
+describe('responsibility for one machine is not ownership of another (ISS-1884, BC-2, BC-3)', () => {
+  it("a responsible project with no service is refused another project's machine naming machine and owner, a project with nothing declared names the rule, and the service owner succeeds", async () => {
+    const lone = await createTestUser({ verified: true });
+    const loneProject = (await createTestProject(lone.id)).id;
+    const loneToken = await userToken(lone.id);
+    const declared = await api(loneToken, 'POST', `/api/projects/${loneProject}/servers`, {
+      name: name('resp-k8s'),
+      role: 'cluster',
+      kind: 'k8s',
+      mode: 'direct_key',
+      environment: 'dev',
+    });
+    expect(declared.status, JSON.stringify(declared.body)).toBe(201);
+    await api(
+      loneToken,
+      'DELETE',
+      `/api/projects/${loneProject}/servers/${name('resp-k8s')}/services/${name('resp-k8s')}`,
+    );
+
+    const foreign = await order(loneToken, loneProject, { server: shared(), action: 'status' });
+    expect(foreign.status).toBe(403);
+    const text = JSON.stringify(foreign.body);
+    expect(text).toContain('SERVER_OF_OTHER_PROJECT');
+    expect(text).toContain(shared());
+    const [owner] = await rows<{ slug: string }>(
+      sql`SELECT slug FROM projects WHERE id = ${apiProject}`,
+    );
+    expect(text).toContain(owner?.slug ?? 'missing');
+    expect(text).not.toContain('declared no server');
+
+    const nothing = await createTestUser({ verified: true });
+    const nothingProject = (await createTestProject(nothing.id)).id;
+    const none = await order(await userToken(nothing.id), nothingProject, {
+      server: shared(),
+      action: 'status',
+    });
+    expect(JSON.stringify(none.body)).toContain('SERVER_PROJECT_UNDECLARED');
+    expect(JSON.stringify(none.body)).toContain('declared no server');
+
+    const own = await order(webMember, webProject, {
+      server: shared(),
+      service: 'web',
+      action: 'status',
+    });
+    expect(own.status, JSON.stringify(own.body)).toBe(201);
+  });
+});
+
 describe('a k8s machine declares how its agent reaches the cluster (mode is data on the machine)', () => {
   const declare = (body: Record<string, unknown>) =>
     api(apiOwner, 'POST', `/api/projects/${apiProject}/servers`, {
