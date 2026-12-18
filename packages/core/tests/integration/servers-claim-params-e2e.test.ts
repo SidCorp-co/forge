@@ -29,7 +29,7 @@ beforeAll(async () => {
   member = await userToken(memberUser.id);
   for (const [n, kind, environment] of [
     ['dev-k8s', 'k8s', 'dev'],
-    ['prod-host', 'host', 'prod'],
+    ['dev-host', 'host', 'dev'],
   ] as const) {
     const res = await api(owner, 'POST', `/api/projects/${projectId}/servers`, {
       name: name(n),
@@ -77,7 +77,7 @@ describe('a claimed order carries its stored params, never a withheld placeholde
   });
 
   it('hands the agent a host restart target as ordered', async () => {
-    const ordered = await order(owner, name('prod-host'), 'restart', { target: 'systemd:nginx' });
+    const ordered = await order(owner, name('dev-host'), 'restart', { target: 'systemd:nginx' });
     expect(ordered.status, JSON.stringify(ordered.body)).toBe(201);
     const id = (ordered.body.command as { id: string }).id;
     const claim = await claimOf(owner, id);
