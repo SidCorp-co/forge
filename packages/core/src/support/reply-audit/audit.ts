@@ -12,7 +12,7 @@ import type {
   SupportAuditRequest,
   SupportAuditView,
 } from '@forge/contracts/support-reply-audit';
-import { and, asc, desc, eq, gt, inArray, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { conversations } from '../../db/schema-conversations.js';
 import { supportActions } from '../../db/schema-support.js';
@@ -23,16 +23,20 @@ import { doorCatalog } from '../../lib/door-catalog.js';
 import { handedOn, isStateRead, stateRead } from '../dated-reads.js';
 import { RELEASE_READS, releaseReadInTurn } from '../live-claims.js';
 import { knownThread, no, type Outcome, threadUnknown } from '../outcome.js';
-import {
-  deploymentJudgeModel,
-  type JudgeModel,
-  judgeFollowUpNews,
-  judgeInferenceAsFact,
-} from '../semantic-judge.js';
+import { deploymentJudgeModel, type JudgeModel } from '../semantic-judge.js';
 import { sessionTurnSpan } from '../session-turns.js';
 import type { RoomRow } from '../store.js';
 import { apiHosts } from './code-lines.js';
 import { type Judgement, judgeReply, type TurnReads } from './judge.js';
+import {
+  readingsOfWords,
+  THREAD_ROWS_CAP,
+  type ThreadBefore,
+  threadWindow,
+  turnReadsOf,
+} from './thread-window.js';
+
+export { type ThreadBefore, threadWindow, turnReadsOf } from './thread-window.js';
 
 const REASON_CHARS = 900;
 
@@ -192,26 +196,10 @@ async function readsAround(
     servedRead,
     masterAnswered,
     answeredBefore,
-    followUp: answeredBefore
-      ? await judgeFollowUpNews(posted.text, before.replies, model, before.asked)
-      : undefined,
-    inference: await judgeInferenceAsFact(posted.text, model),
+    ...(await readingsOfWords(posted.text, before, model)),
     earlierAt: earlier?.at ?? null,
   });
 }
-
-/** What the thread held before a reply: the agent's own earlier replies, and what people wrote after the first of them. */
-export interface ThreadBefore {
-  replies: string[];
-  asked: string[];
-}
-
-const THREAD_BEFORE_CAP = 8;
-
-const textOf = (input: unknown): string => {
-  const text = (input as { text?: unknown } | null)?.text;
-  return typeof text === 'string' ? text : '';
-};
 
 /**
  * What the room's agent already replied in the reply's thread, and the messages people wrote after
@@ -222,69 +210,28 @@ const textOf = (input: unknown): string => {
  * audit, never refused.
  */
 async function threadBefore(roomId: string, posted: Posted): Promise<ThreadBefore> {
-  const inThread = and(
-    eq(supportActions.roomId, roomId),
-    eq(supportActions.thread, posted.thread),
-    lt(supportActions.createdAt, posted.at),
-  );
-  const replyRows = await db
-    .select({ input: supportActions.input, at: supportActions.createdAt })
-    .from(supportActions)
-    .where(and(inThread, eq(supportActions.kind, 'reply')))
-    .orderBy(desc(supportActions.createdAt))
-    .limit(THREAD_BEFORE_CAP);
-  const replies = replyRows.reverse();
-  const first = replies[0];
-  if (!first) return { replies: [], asked: [] };
-  const askedRows = await db
-    .select({ input: supportActions.input })
+  const rows = await db
+    .select({
+      kind: supportActions.kind,
+      actor: supportActions.actorKind,
+      input: supportActions.input,
+      at: supportActions.createdAt,
+    })
     .from(supportActions)
     .where(
       and(
-        inThread,
-        eq(supportActions.kind, 'message_in'),
-        eq(supportActions.actorKind, 'member'),
-        gt(supportActions.createdAt, first.at),
+        eq(supportActions.roomId, roomId),
+        eq(supportActions.thread, posted.thread),
+        lt(supportActions.createdAt, posted.at),
+        or(
+          eq(supportActions.kind, 'reply'),
+          and(eq(supportActions.kind, 'message_in'), eq(supportActions.actorKind, 'member')),
+        ),
       ),
     )
-    .orderBy(asc(supportActions.createdAt))
-    .limit(THREAD_BEFORE_CAP);
-  return {
-    replies: replies.map((r) => textOf(r.input)),
-    asked: askedRows.map((r) => textOf(r.input)).filter((t) => t !== ''),
-  };
-}
-
-/**
- * The reads around a reply from what its turn did (ISS-1440): a master's answer handed in the turn is
- * kept whether or not the turn also read something, because that check covers a claim the turn's own
- * read did not reach ("the release says shipped" read, "it works"); the reply says it as a dated
- * check of its own, never as the master's.
- */
-export function turnReadsOf(input: {
-  reads: readonly { kind: string; tool: string | null }[];
-  acted: boolean;
-  servedRead: boolean;
-  masterAnswered: boolean;
-  answeredBefore?: boolean;
-  followUp?: TurnReads['followUp'] | undefined;
-  inference?: TurnReads['inference'] | undefined;
-  earlierAt: Date | null;
-}): TurnReads {
-  const { reads, acted, servedRead, masterAnswered } = input;
-  const read = reads.length > 0;
-  return {
-    thisTurn: read,
-    earlierAt: read ? null : input.earlierAt,
-    looked: reads.some((r) => r.tool === 'look'),
-    handedOn: acted,
-    masterAnswered,
-    answeredBefore: input.answeredBefore ?? false,
-    ...(input.followUp ? { followUp: input.followUp } : {}),
-    ...(input.inference ? { inference: input.inference } : {}),
-    servedRead,
-    behaviourRead: reads.some((r) => r.kind === 'diagnose' || r.tool === 'look'),
-  };
+    .orderBy(desc(supportActions.createdAt))
+    .limit(THREAD_ROWS_CAP);
+  return threadWindow(rows.reverse());
 }
 
 async function verdictOf(roomId: string, message: string): Promise<SupportAuditView | null> {
