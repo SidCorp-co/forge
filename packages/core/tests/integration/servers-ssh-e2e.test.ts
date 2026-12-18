@@ -154,7 +154,7 @@ describe('a certificate lasts one hour, is signed on the host, and shows in the 
       result: 'signed; login redis://:Secret123@cache:6379',
     });
     expect(leakedResult.status).toBe(422);
-    expect(JSON.stringify(leakedResult.body)).toContain('report again');
+    expect(JSON.stringify(leakedResult.body)).toContain('SERVER_ACCESS_REPORT_SECRET');
     const leakedComment = await api(member, 'POST', `${one}/report`, {
       signature,
       ok: true,
