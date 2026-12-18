@@ -22,6 +22,7 @@ import type { Refusal } from '../lib/refusal.js';
 import { approverFault } from './approvers.js';
 import { machineStanding } from './machine-standing.js';
 import { maskedByOrderRules, maskedObject } from './masking.js';
+import { orderParamsFault } from './order-shapes.js';
 import {
   claimCutoff,
   commandUnknownRefusal,
@@ -35,7 +36,6 @@ import {
   reportObjectFault,
   reportTextFault,
   routeOf,
-  secretFault,
   selfApprovalRefusal,
   signatureMismatchRefusal,
   textSecretFault,
@@ -181,16 +181,11 @@ async function rowOf(projectId: string, id: string): Promise<Row | null> {
   return row ?? null;
 }
 
-function paramsFault(
-  params: Record<string, unknown>,
-  label: string,
-  screenValues = false,
-): Refusal | null {
-  const secret = secretFault(params, label, screenValues);
-  if (secret) return secret;
+/** An order's params by the allowlist of its (kind, action); a reported before or after is host output and reads structure only. */
+function paramsSizeFault(params: Record<string, unknown>, label: string): Refusal | null {
   if (JSON.stringify(params).length > SERVER_COMMAND_LIMITS.paramsBytes) {
     return {
-      code: 'SERVER_COMMAND_PARAM_SECRET',
+      code: 'SERVER_COMMAND_PARAM_SHAPE',
       path: `/${label}`,
       detail: `${label} is over ${SERVER_COMMAND_LIMITS.paramsBytes} characters; a command carries the names and values to change, not a payload`,
     };
@@ -247,10 +242,11 @@ export async function orderCommand(
     };
   }
   const params = request.params ?? {};
-  const fault = paramsFault(params, 'params', true);
-  if (fault) return { ok: false, refusals: [fault] };
   const versionFault = deployVersionRefusal(server.kind, request.action, params);
   if (versionFault) return { ok: false, refusals: [versionFault] };
+  const fault =
+    paramsSizeFault(params, 'params') ?? orderParamsFault(server.kind, request.action, params);
+  if (fault) return { ok: false, refusals: [fault] };
   // an approval act (exec, delete_pod, scale, delete) is never Auto: no grant is looked for
   const grant =
     entry.needsApproval && !(SERVER_APPROVAL_ACTIONS as readonly string[]).includes(request.action)
@@ -403,7 +399,7 @@ export async function reportCommand(
   }
   for (const label of ['before', 'after'] as const) {
     const given = report[label];
-    const fault = given ? (reportObjectFault(given, label) ?? paramsFault(given, label)) : null;
+    const fault = given ? (reportObjectFault(given, label) ?? paramsSizeFault(given, label)) : null;
     if (fault) return { ok: false, refusals: [fault] };
   }
   const leak = reportTextFault(report.result, '/result');

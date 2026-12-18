@@ -1,15 +1,10 @@
 // Pure guards of a project's server catalogue (ISS-1847, REQ-126): which machine a command may
 // address. Each returns a refusal naming the rule, or null. No database, no throwing.
 
-import {
-  isServerSecretReference,
-  SERVER_DEPLOY_VERSION_PATTERN,
-  secretRuleOfValue,
-} from '@forge/contracts/servers';
+import { SERVER_DEPLOY_VERSION_PATTERN } from '@forge/contracts/servers';
 import type { Refusal } from '../lib/refusal.js';
-import { credentialIn, credentialKeyIn, keyStep } from './credential-rules.js';
-import { screened } from './screen-text.js';
-import { isSecretParamName } from './secret-names.js';
+import { proseFault } from './order-shapes.js';
+import { type OutputHit, outputCredentialIn } from './output-mask.js';
 
 export type ServerOwner = { name: string; projectId: string; projectSlug: string };
 
@@ -216,89 +211,27 @@ export function unsupportedActionRefusal(
   };
 }
 
-/** The first key, at any depth, of `value` that is named like a secret; null when there is none (BC-8). */
-export function secretKeyIn(raw: unknown, path = ''): string | null {
-  return secretKeyWalk(screened(raw), path);
+/** The first string or key, at any depth, of host output that breaks a structural credential rule: its path and the rule. */
+export function secretValueIn(raw: unknown, path = ''): OutputHit | null {
+  return outputCredentialIn(raw, path);
 }
 
-function secretKeyWalk(value: unknown, path: string): string | null {
-  if (Array.isArray(value)) {
-    for (const [i, item] of value.entries()) {
-      const hit = secretKeyWalk(item, `${path}/${i}`);
-      if (hit) return hit;
-    }
-    return null;
-  }
-  if (value === null || typeof value !== 'object') return null;
-  for (const [n, [key, inner]] of Object.entries(value).entries()) {
-    const step = keyStep(key, n);
-    // a secret-named key holding where the secret is names no secret: `$REF`, `secret://name`, or the Docker secrets convention (`*_FILE` / `*_PATH` holding a path)
-    const byReference =
-      typeof inner === 'string' &&
-      (isServerSecretReference(inner) || (/_(?:file|path)$/i.test(key) && /^\.?\//.test(inner)));
-    if (isSecretParamName(key) && !byReference) return `${path}/${step}`;
-    const hit = secretKeyWalk(inner, `${path}/${step}`);
-    if (hit) return hit;
-  }
-  return null;
-}
-
-/** The first string value, at any depth, that is itself a credential: its path and the rule it broke (BC-8). */
-export function secretValueIn(raw: unknown, path = ''): { where: string; rule: string } | null {
-  const value = screened(raw);
-  const own = secretValueOwnIn(value, path);
-  if (own) return own;
-  return credentialIn(value, path);
-}
-
-function secretValueOwnIn(value: unknown, path: string): { where: string; rule: string } | null {
-  if (typeof value === 'string') {
-    const rule = secretRuleOfValue(value);
-    return rule ? { where: path || '/', rule } : null;
-  }
-  if (Array.isArray(value)) {
-    for (const [i, item] of value.entries()) {
-      const hit = secretValueOwnIn(item, `${path}/${i}`);
-      if (hit) return hit;
-    }
-    return null;
-  }
-  if (value === null || typeof value !== 'object') return null;
-  for (const [n, [key, inner]] of Object.entries(value).entries()) {
-    const hit = secretValueOwnIn(inner, `${path}/${keyStep(key, n)}`);
-    if (hit) return hit;
-  }
-  return null;
+/**
+ * The refusal for a note, a role or a reason written beside an order (the note of an approve or a
+ * reject, the reason of a root session, a machine's role): prose up to 200 characters, never a value
+ * (ISS-1889). Null when clean or absent.
+ */
+export function textSecretFault(
+  text: string | undefined,
+  where: string,
+  minWords = 2,
+): Refusal | null {
+  return proseFault(text, where, minWords);
 }
 
 // "a user", not "an user": a vowel letter that is sounded as a consonant takes `a`
 const withArticle = (rule: string) =>
   `${/^[aeiou]/i.test(rule) && !/^(?:user|uni|use)/i.test(rule) ? 'an' : 'a'} ${rule}`;
-
-/** The refusal for a credential in a command's `label` object, by name or by value; null when there is none (BC-8). */
-export function secretFault(
-  params: Record<string, unknown>,
-  label: string,
-  screenValues: boolean,
-): Refusal | null {
-  const keyText = credentialKeyIn(params, `/${label}`);
-  if (keyText) return secretValueRefusal(keyText.where, keyText.rule);
-  const keyed = secretKeyIn(params, `/${label}`);
-  if (keyed) return secretParamRefusal(keyed);
-  const valued = screenValues ? secretValueIn(params, `/${label}`) : null;
-  return valued ? secretValueRefusal(valued.where, valued.rule) : null;
-}
-
-/**
- * The refusal for a credential in a free-text field a person or agent writes beside an order (the
- * note of an approve or a reject, the reason of a root session): the same function as the order's
- * own params, so a text refused in one place is refused in all of them (BC-8). Null when clean.
- */
-export function textSecretFault(text: string | undefined, where: string): Refusal | null {
-  if (text === undefined) return null;
-  const hit = secretValueIn(text, where);
-  return hit ? secretValueRefusal(hit.where, hit.rule) : null;
-}
 
 /** What the agent does after a refused report: the report is not taken, so it sends it again without the value. */
 function reportAgain(where: string, what: string, ends: string): string {
@@ -309,65 +242,38 @@ const orderEnds = () =>
   `An order not reported within ${CLAIM_LEASE_MS / 60_000} minutes closes failed`;
 
 /**
- * The same screen for a field the infra agent reports back (a result, a certificate's comment): the
- * refusal says what the agent then does, because the order stays claimed until it reports again.
- * `ends` names what happens if it never does (the default is an order's lease; a drop has none).
+ * The structural screen for a field the infra agent reports back (a result, a certificate's
+ * comment): the refusal says what the agent then does, because the order stays claimed until it
+ * reports again. `ends` names what happens if it never does (the default is an order's lease; a drop
+ * has none). Host output is read for structure only (`output-mask.ts`).
  */
 export function reportTextFault(
   text: string | undefined,
   where: string,
   ends: string = orderEnds(),
 ): Refusal | null {
-  const leak = textSecretFault(text, where);
-  if (!leak) return null;
-  const rule = secretValueIn(text as string, where)?.rule ?? 'credential';
+  if (text === undefined) return null;
+  const hit = secretValueIn(text, where);
+  if (!hit) return null;
   return {
-    code: leak.code,
+    code: 'SERVER_COMMAND_PARAM_SECRET',
     path: where,
-    detail: reportAgain(where, `holds ${withArticle(rule)}`, ends),
+    detail: reportAgain(where, `holds ${withArticle(hit.rule)}`, ends),
   };
 }
 
-/**
- * The same screen for an object the infra agent reports back (the `before` and `after` of a
- * command): keys by name and every string value by the rules an order's params get, so a Redis URL
- * or an argv with `-pX` is refused here as it is in an order. Null when clean.
- */
+/** The same structural screen for an object the infra agent reports back (the `before` and `after` of a command); null when clean. */
 export function reportObjectFault(
   object: Record<string, unknown>,
   label: string,
   ends: string = orderEnds(),
 ): Refusal | null {
-  const fault = secretFault(object, label, true);
-  if (!fault) return null;
-  const named = credentialKeyIn(object, `/${label}`) ? null : secretKeyIn(object, `/${label}`);
-  const rule =
-    credentialKeyIn(object, `/${label}`)?.rule ??
-    (named ? null : secretValueIn(object, `/${label}`)?.rule);
-  return {
-    code: fault.code,
-    path: fault.path,
-    detail: reportAgain(
-      fault.path,
-      named ? 'is named like a secret' : `holds ${withArticle(rule ?? 'credential')}`,
-      ends,
-    ),
-  };
-}
-
-export function secretValueRefusal(where: string, rule: string): Refusal {
+  const hit = secretValueIn(object, `/${label}`);
+  if (!hit) return null;
   return {
     code: 'SERVER_COMMAND_PARAM_SECRET',
-    path: where,
-    detail: `${where} holds ${withArticle(rule)}; a command carries names and plain values to change, never a credential. Keep the secret on the machine and order the variable by its reference, such as a secret name the machine already holds`,
-  };
-}
-
-export function secretParamRefusal(where: string): Refusal {
-  return {
-    code: 'SERVER_COMMAND_PARAM_SECRET',
-    path: where,
-    detail: `${where} is named like a secret; a command carries the names and values to change, never a credential, and no machine's secret is stored in Forge`,
+    path: hit.where,
+    detail: reportAgain(hit.where, `holds ${withArticle(hit.rule)}`, ends),
   };
 }
 

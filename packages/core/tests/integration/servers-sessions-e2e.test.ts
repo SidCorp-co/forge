@@ -204,7 +204,7 @@ describe('a session is recorded scrubbed, and a revoke cuts it at once', () => {
     const secret = 'hunter2hunter2hunter2';
     const sent = await api(owner, 'POST', `${sessions()}/${id}/entries`, {
       entries: [
-        { kind: 'command', text: `export DB_PASSWORD=${secret}; psql` },
+        { kind: 'command', text: `psql postgres://app:${secret}@db/hub` },
         { kind: 'output', text: 'Authorization: Bearer abcdefghijklmnopqrstuvwxyz0123456789 ok' },
         { kind: 'output', text: 'uptime 12 days' },
       ],
@@ -356,7 +356,7 @@ describe('exec, scale and delete are approval acts, never Auto', () => {
     const ordered = await api(member, 'POST', `/api/projects/${projectId}/servers/commands`, {
       server: name('cluster'),
       action: 'scale',
-      params: { replicas: 0 },
+      params: { target: 'deployment/api', replicas: 0 },
     });
     // the project has no service of its own on the machine yet: declare one, then order again
     expect(ordered.status === 201 || ordered.status >= 400).toBe(true);

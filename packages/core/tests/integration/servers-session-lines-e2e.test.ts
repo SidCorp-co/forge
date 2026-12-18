@@ -212,7 +212,8 @@ describe('the agent runs the lines of a recorded session (claim, run, report)', 
       line: kubectl(['set', 'env', 'deploy/hub', 'DB_PASSWORD=Secret123']),
     });
     expect(refused.status).toBe(422);
-    expect(JSON.stringify(refused.body)).toContain('SERVER_COMMAND_PARAM_SECRET');
+    expect(JSON.stringify(refused.body)).toContain('SERVER_COMMAND_PARAM_SHAPE');
+    expect(JSON.stringify(refused.body)).toContain('session kubectl line');
     expect(JSON.stringify(refused.body)).not.toContain('Secret123');
     const ok = await api(member, 'POST', lines(), {
       sessionId: id,
@@ -222,23 +223,18 @@ describe('the agent runs the lines of a recorded session (claim, run, report)', 
     const lineId = (ok.body.line as { id: string }).id;
     const claim = await api(member, 'POST', `${lines()}/${lineId}/claim`, {});
     const printed =
-      'NAME READY\ncreds admin/Secret123\nran mysql -uroot -pSecret123 ok\nlogin: admin / Secret123\napi-0 1/1';
+      `NAME READY\nran with redis://:Secret123@cache:6379 ok\ntoken ${'gh'}${'p_'}0123456789abcdefghijABCDEFGHIJ012345\napi-0 1/1`;
     const done = await api(member, 'POST', `${lines()}/${lineId}/report`, {
       signature: claim.body.signature,
       ok: true,
       result: printed,
     });
     expect(done.status, JSON.stringify(done.body)).toBe(200);
-    const typed = [
-      'mysql -uroot -pSecret123 hub',
-      'sshpass -p Secret123 ssh root@hub',
-      'redis-cli -h cache -a Secret123 ping',
-    ];
+    const typed = ['psql postgres://app:Secret123@db/hub', 'export URL=amqp://u:Secret123@mq:5672/'];
     const appended = await api(member, 'POST', `${sessions()}/${id}/entries`, {
       entries: [
         ...typed.map((text) => ({ kind: 'command', text })),
-        { kind: 'output', text: 'tài khoản admin / Secret123' },
-        { kind: 'output', text: 'admin:Secret123' },
+        { kind: 'output', text: 'connected: mongodb+srv://u:Secret123@cluster0.example.net/db' },
         { kind: 'output', text: 'app:Release2024 is up' },
       ],
     });

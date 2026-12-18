@@ -33,7 +33,10 @@ let apiMemberId: string;
 
 const shared = () => name('shared-k8s');
 const order = (token: string, project: string, body: Record<string, unknown>) =>
-  api(token, 'POST', `/api/projects/${project}/servers/commands`, body);
+  api(token, 'POST', `/api/projects/${project}/servers/commands`, {
+    params: { target: 'deployment/api' },
+    ...body,
+  });
 const services = (token: string, project: string, server: string) =>
   api(token, 'GET', `/api/projects/${project}/servers`).then((r) =>
     (

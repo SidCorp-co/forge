@@ -1,0 +1,165 @@
+// The typed values an order may carry, and the one refusal shape the allowlist uses (ISS-1889).
+// See order-shapes.ts for the design; this file is the closed registry of value types.
+
+import { isServerSecretReference } from '@forge/contracts/servers';
+import type { Refusal } from '../lib/refusal.js';
+
+const SHAPE_CODE = 'SERVER_COMMAND_PARAM_SHAPE';
+
+export const refuse = (path: string, detail: string): Refusal => ({ code: SHAPE_CODE, path, detail });
+
+/** A key as a refusal prints it: a plain short name, else a placeholder, so a refusal never echoes text it refused. */
+export function keyShown(key: string, index: number): string {
+  const words = key.split('_');
+  const plain =
+    /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(key) &&
+    words.length <= 6 &&
+    words.every((w) => w.length <= 12 && (w.match(/\d/g) ?? []).length <= 2);
+  return plain ? key : `<key #${index}>`;
+}
+
+// ---- Typed values ----------------------------------------------------------------------------
+
+type ValueType = { name: string; legal: string; test: (v: string) => boolean };
+
+const IMAGE_TAG =
+  /^(?:v?[0-9][0-9A-Za-z._-]{0,63}|latest|stable|main|master|dev|stg|prod|production|staging)$/;
+const IMAGE_REF =
+  /^(?:[a-z0-9][a-z0-9.-]{0,253}(?::[0-9]{1,5})?\/)?[a-z0-9][a-z0-9._-]{0,127}(?:\/[a-z0-9][a-z0-9._-]{0,127}){0,5}(?::([A-Za-z0-9_][A-Za-z0-9_.-]{0,127}))?(?:@sha256:[a-f0-9]{64})?$/;
+
+/** An image reference with a tag or a digest: a bare `name` or `name:word` is no image (`admin:Secret123` reads as one). */
+export function isImageRef(v: string): boolean {
+  const m = IMAGE_REF.exec(v);
+  if (!m) return false;
+  const tag = m[1];
+  const digest = v.includes('@sha256:');
+  if (tag !== undefined) return IMAGE_TAG.test(tag);
+  return digest;
+}
+
+// lower-case only, and a dotted name ends in letters: a JWT or a SendGrid key is dotted, mixed-case text
+const HOST_LABEL = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?';
+const FQDN = new RegExp(`^(?=.{1,253}$)${HOST_LABEL}(?:\\.${HOST_LABEL})*\\.[a-z]{2,24}$`);
+const HOST_PORT = new RegExp(`^${HOST_LABEL}(?:\\.${HOST_LABEL})*:[0-9]{1,5}$`);
+const IPV4 = /^(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
+
+/** A hostname that has a dot (or an IPv4, or a `host:port`): a lone lower-case word is no hostname, it may be anything. */
+export function isHostname(v: string): boolean {
+  return FQDN.test(v) || IPV4.test(v) || HOST_PORT.test(v);
+}
+
+const ENUM_WORDS: ReadonlySet<string> = new Set([
+  'trace,debug,info,warn,warning,error,fatal,silent,quiet,verbose',
+  'development,production,staging,test,testing,local,dev,stg,prod',
+  'live,sandbox,strong,weak,strict,relaxed,default,none,auto,manual',
+  'on,off,yes,no,enabled,disabled,required,optional,require,disable,allow,prefer',
+  'bcrypt,argon2,scrypt,pbkdf2,rs256,hs256,es256,ps256,eddsa',
+  'vault,aws,gcp,azure,env,file,k8s,kubernetes,docker,host,json,text,yaml,utc',
+  'http,https,tcp,udp,grpc,debug,mysql,postgres,redis,sqlite,s3,smtp',
+].flatMap((l) => l.split(',')));
+
+const URL_SCHEMES = new Set([
+  'http:',
+  'https:',
+  'postgres:',
+  'postgresql:',
+  'redis:',
+  'rediss:',
+  'mysql:',
+  'mongodb:',
+  'mongodb+srv:',
+  'amqp:',
+  'amqps:',
+  'ws:',
+  'wss:',
+  'grpc:',
+  'tcp:',
+  'nats:',
+  'kafka:',
+  's3:',
+  'ftp:',
+  'sftp:',
+]);
+
+const NUMBER = /^-?[0-9]{1,15}(?:\.[0-9]{1,6})?$/;
+const DURATION = /^[0-9]{1,5}(?:ms|s|m|h|d)$/;
+const SEMVER = /^v?[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+const PATH = /^\.{0,2}\/[A-Za-z0-9._/@+-]{1,200}$/;
+const DIGEST = /^sha256:[a-f0-9]{64}$/;
+
+const isEnumWord = (v: string) => ENUM_WORDS.has(v.toLowerCase());
+export const isPath = (v: string) => PATH.test(v) && !v.split('/').includes('..');
+
+/** A URL with no userinfo, a known scheme, a short path and a query of typed scalars only. */
+export function isPlainUrl(v: string): boolean {
+  if (v.length > 400 || !/^[a-z][a-z0-9+.-]*:\/\//.test(v)) return false;
+  let u: URL;
+  try {
+    u = new URL(v);
+  } catch {
+    return false;
+  }
+  if (!URL_SCHEMES.has(u.protocol) || u.username !== '' || u.password !== '') return false;
+  if (v.slice(v.indexOf('//') + 2).split(/[/?#]/)[0]?.includes('@')) return false;
+  if (u.hash !== '') return false;
+  if (u.pathname.length > 128 || u.pathname.split('/').some((s) => s.length > 32)) return false;
+  for (const [k, val] of u.searchParams) {
+    if (!/^[A-Za-z_][A-Za-z0-9_.-]{0,40}$/.test(k)) return false;
+    if (!(NUMBER.test(val) || /^(?:true|false)$/i.test(val) || DURATION.test(val) || isEnumWord(val)))
+      return false;
+  }
+  return true;
+}
+
+export const ENV_VALUE_TYPES: readonly ValueType[] = [
+  { name: 'number', legal: 'a number such as 3600', test: (v) => NUMBER.test(v) },
+  { name: 'boolean', legal: 'true or false', test: (v) => /^(?:true|false)$/i.test(v) },
+  { name: 'enum', legal: 'one word of the closed vocabulary (debug, production, bcrypt, ...)', test: isEnumWord },
+  { name: 'duration', legal: 'a duration such as 15m or 1h', test: (v) => DURATION.test(v) },
+  { name: 'semver', legal: 'a version such as 1.4.2 or v1.4.2', test: (v) => SEMVER.test(v) },
+  { name: 'url', legal: 'a URL without userinfo (no user:password@) and with a query of plain scalars', test: isPlainUrl },
+  { name: 'path', legal: 'an absolute or ./ relative path of letters, digits and . _ / @ + -', test: isPath },
+  { name: 'hostname', legal: 'a dotted hostname, an IPv4 address or host:port', test: isHostname },
+  { name: 'image', legal: 'an image reference with a version tag or a sha256 digest', test: isImageRef },
+  { name: 'digest', legal: 'sha256:<64 hex>', test: (v) => DIGEST.test(v) },
+  { name: 'secret', legal: 'secret://<name> (a secret the machine already holds)', test: isServerSecretReference },
+];
+
+export const ENV_LEGAL = ENV_VALUE_TYPES.map((t) => t.name).join(', ');
+
+// a path value is legal only under a name that says it holds a path (`*_FILE`, `*_DIR`, `PWD`, ...):
+// a path under `PASSWORD` is not where a secret is kept, it is a value the name does not explain
+const PATH_NAME_LAST_WORDS: ReadonlySet<string> = new Set([
+  'FILE',
+  'FILES',
+  'PATH',
+  'PATHS',
+  'DIR',
+  'DIRS',
+  'DIRECTORY',
+  'HOME',
+  'ROOT',
+  'CONFIG',
+  'SOCKET',
+  'WORKDIR',
+  'PWD',
+  'OLDPWD',
+  'CWD',
+]);
+const isPathName = (name: string) =>
+  PATH_NAME_LAST_WORDS.has(
+    name
+      .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+      .toUpperCase()
+      .split('_')
+      .pop() as string,
+  );
+
+/** The type a `set_env` value is under `name`, or null: the value is an unknown shape. */
+export function envValueType(v: string, name?: string): string | null {
+  const type = ENV_VALUE_TYPES.find((t) => t.test(v))?.name ?? null;
+  if (type === 'path' && name !== undefined && !isPathName(name)) return null;
+  return type;
+}
+
+export const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;

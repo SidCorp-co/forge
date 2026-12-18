@@ -23,7 +23,8 @@ import { env } from '../lib/env.js';
 import type { Refusal } from '../lib/refusal.js';
 import type { CommandActor } from './commands.js';
 import { machineStanding } from './machine-standing.js';
-import { claimCutoff, secretFault } from './rules.js';
+import { lineShapeFault } from './order-shapes.js';
+import { claimCutoff } from './rules.js';
 import type { ServerOutcome } from './service.js';
 import { appendEntries, maskedByOrderRules, sessionStanding, storedText } from './sessions.js';
 import { signatureMatches, signCommand } from './signature.js';
@@ -142,8 +143,8 @@ export async function orderLine(
       ],
     };
   }
-  // the order screen an order's params get, run on the typed line: a refusal here is the person's to answer at once
-  const leak = secretFault(order.line as Record<string, unknown>, 'line', true);
+  // the allowlist an order's argv gets, run on the typed line: a refusal here is the person's to answer at once
+  const leak = lineShapeFault(order.line as { kind: string; argv?: unknown; command?: unknown });
   if (leak) return { ok: false, refusals: [leak] };
   // the session must still stand: appending the line's own entry cuts a session whose grant ended
   const recorded = await appendEntries(

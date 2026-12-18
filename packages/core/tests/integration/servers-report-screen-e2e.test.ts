@@ -1,5 +1,5 @@
 /**
- * A machine role and an infra agent's reported result pass the order's own secret screen
+ * A machine role is prose and an infra agent's reported result is read for credential structure (ISS-1889)
  * (ISS-1847, REQ-126 BC-8, round 6), through the app against real Postgres.
  *
  * @direct-test-of packages/core/src/servers/service.ts
@@ -58,7 +58,9 @@ describe('a machine role and an agent report are screened like the order (ISS-18
         environment: 'dev',
       });
       expect(res.status, role).toBe(422);
-      expect(JSON.stringify(res.body)).toContain('SERVER_COMMAND_PARAM_SECRET');
+      expect(JSON.stringify(res.body)).toContain('SERVER_COMMAND_PARAM_SHAPE');
+      expect(JSON.stringify(res.body)).toContain('write a reason, not a value');
+      expect(JSON.stringify(res.body)).not.toContain('Secret123');
     }
     const upd = await api(owner, 'PATCH', `/api/projects/${projectId}/servers/${name('dev-k8s')}`, {
       role: 'root password: Secret123',
@@ -71,7 +73,7 @@ describe('a machine role and an agent report are screened like the order (ISS-18
   });
 
   it('refuses a credential in a reported result, names the next step, and takes the clean report after', async () => {
-    const ordered = await order(member, name('dev-k8s'), 'status', { workload: 'worker' });
+    const ordered = await order(member, name('dev-k8s'), 'status', { target: 'deployment/worker' });
     const id = (ordered.body.command as { id: string }).id;
     const base = `/api/projects/${projectId}/servers/commands/${id}`;
     const claim = await api(member, 'POST', `${base}/claim`, {});
@@ -79,7 +81,7 @@ describe('a machine role and an agent report are screened like the order (ISS-18
     const leaked = await api(member, 'POST', `${base}/report`, {
       signature,
       ok: true,
-      result: 'db root pw: Secret123',
+      result: 'connected with redis://:Secret123@cache:6379 ok',
     });
     expect(leaked.status).toBe(422);
     expect(JSON.stringify(leaked.body)).toContain('report again');
@@ -93,7 +95,7 @@ describe('a machine role and an agent report are screened like the order (ISS-18
   });
 
   it('screens the values of a reported before and after like the order params, and takes the clean report after (round 7)', async () => {
-    const ordered = await order(member, name('dev-k8s'), 'status', { workload: 'worker' });
+    const ordered = await order(member, name('dev-k8s'), 'status', { target: 'deployment/worker' });
     const id = (ordered.body.command as { id: string }).id;
     const base = `/api/projects/${projectId}/servers/commands/${id}`;
     const claim = await api(member, 'POST', `${base}/claim`, {});
@@ -101,8 +103,7 @@ describe('a machine role and an agent report are screened like the order (ISS-18
     const planted: [string, Record<string, unknown>][] = [
       ['before', { url: 'redis://:Secret123@cache:6379' }],
       ['after', { env: { DATABASE_URL: 'postgres://app:Secret123@db:5432/hub' } }],
-      ['after', { note: 'creds admin/Secret123' }],
-      ['after', { command: ['mysql', '-uroot', '-pSecret123'] }],
+      ['after', { 'creds admin/Secret123': 'x', url: 'amqp://app:Secret123@mq:5672/' }],
       ['before', { log_tail: `token gh${'p_'}0123456789abcdefghijABCDEFGHIJ012345` }],
       ['before', { aws: `AK${'IA'}0123456789ABCDEF` }],
     ];

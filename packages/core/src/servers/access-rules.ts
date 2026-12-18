@@ -10,7 +10,7 @@ import {
   type ServerKind,
 } from '@forge/contracts/servers';
 import type { Refusal } from '../lib/refusal.js';
-import { keyStep } from './credential-rules.js';
+import { keyShown as keyStep } from './order-shapes.js';
 import { textSecretFault } from './rules.js';
 
 const DATABASE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_-]*$/;

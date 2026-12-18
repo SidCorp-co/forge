@@ -1,13 +1,13 @@
 // The one normalisation every screen reads text through (BC-8).
 
 /**
- * The text as a screen reads it: format characters (zero-width, soft hyphen, bidi marks) removed,
+ * The text as a screen reads it: format characters and every Default_Ignorable_Code_Point (zero-width, soft hyphen, bidi marks, variation selectors, Hangul fillers) removed,
  * every Unicode space a plain space, full-width and compatibility forms folded (NFKC). The ONE
  * normalisation: `DB_PASS<ZWSP>WORD` and `postgres:<ZWSP>//` read as what they spell.
  */
 export function screenText(text: string): string {
   return text
-    .replace(/\p{Cf}/gu, '')
+    .replace(/\p{Cf}|\p{Default_Ignorable_Code_Point}/gu, '')
     .normalize('NFKC')
     .replace(/\p{Zs}/gu, ' ');
 }

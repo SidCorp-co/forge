@@ -1,0 +1,1 @@
+**Server orders decided by allowed shapes.** Each action takes only its typed fields, env values are typed, commands name listed clients and flags, and notes are prose. Anything unclassified is refused by name. The secret word and client tables are deleted (ISS-1889).

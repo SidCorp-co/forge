@@ -1,10 +1,10 @@
 /**
  * An order never stores or serves an embedded credential (ISS-1883, REQ-126 BC-8), through the app
- * against real Postgres: each planted shape is refused by name before storage, and the legitimate
- * look-alikes (a digest, an image reference, a password-file path) are ordered.
+ * against real Postgres: each planted shape is refused by name before storage (ISS-1889: by the allowlist of its action),
+ * and the legitimate look-alikes (a digest, an image reference, a password-file path) are ordered.
  *
  * @direct-test-of packages/core/src/servers/rules.ts
- * @direct-test-of packages/core/src/servers/credential-rules.ts
+ * @direct-test-of packages/core/src/servers/order-shapes.ts
  * @direct-test-of packages/core/src/servers/commands.ts
  */
 
@@ -85,8 +85,20 @@ describe('an order never stores or serves an embedded credential (ISS-1883, BC-8
       { target: 'deployment/api', env: { IMAGE: 'registry.example/app/hub-api:v1.4.2' } },
     ],
     passwordFile: [
+      'set_env',
+      { target: 'deployment/api', env: { DB_PASSWORD_FILE: '/run/secrets/pw' } },
+    ],
+    secretReference: [
+      'set_env',
+      { target: 'deployment/api', env: { DB_SETTING: 'secret://hub-db-credentials' } },
+    ],
+    seededC12: [
       'set_command',
-      { target: 'deployment/api', command: ['mysql', '--password-file=/run/secrets/pw', 'db'] },
+      {
+        target: 'deployment/api',
+        container: 'worker',
+        command: ['php', 'artisan', 'queue:work', '--queue=emails', '--tries=3', '--name=default'],
+      },
     ],
   };
 
@@ -96,7 +108,7 @@ describe('an order never stores or serves an embedded credential (ISS-1883, BC-8
       const res = await order(member, server, action, params);
       expect(res.status, label).toBeGreaterThanOrEqual(400);
       const text = JSON.stringify(res.body);
-      expect(text, label).toContain('SERVER_COMMAND_PARAM_SECRET');
+      expect(text, label).toContain('SERVER_COMMAND_PARAM_SHAPE');
       expect(text, label).not.toContain(PW);
     }
     const stored = await rows<{ n: string }>(
@@ -111,7 +123,7 @@ describe('an order never stores or serves an embedded credential (ISS-1883, BC-8
     expect(JSON.stringify(history.body)).not.toContain(PW);
   });
 
-  it('still orders a digest, an image reference and a password-file path', async () => {
+  it('still orders a digest, an image reference, a password-file path, a secret reference and the seeded c12 command', async () => {
     const server = name('dev-k8s');
     for (const [label, [action, params]] of Object.entries(passes)) {
       const res = await order(member, server, action, params);

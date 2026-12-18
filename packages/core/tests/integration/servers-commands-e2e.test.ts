@@ -43,11 +43,14 @@ async function declare(project: string, server: string, kind: string, environmen
   expect(res.status, JSON.stringify(res.body)).toBe(201);
 }
 
+// an order with no params names the one target its machine kind takes (ISS-1889: every action takes typed fields)
+const targetOf = (server: string) =>
+  server.includes('host') ? 'nginx' : server.includes('docker') ? 'web' : 'deployment/api';
 const order = (token: string, server: string, action: string, params?: unknown) =>
   api(token, 'POST', `/api/projects/${projectId}/servers/commands`, {
     server,
     action,
-    ...(params === undefined ? {} : { params }),
+    params: params === undefined ? { target: targetOf(server) } : params,
   });
 
 const inOneDay = () => new Date(Date.now() + 86_400_000).toISOString();
@@ -84,8 +87,8 @@ describe('reads and dev or stg writes run at once, each with a ledger row (BC-4,
   it('a dev write is approved at once; the agent claims, runs and reports it, one row', async () => {
     const dev = name('dev-k8s');
     const ordered = await order(member, dev, 'set_command', {
-      workload: 'worker',
-      command: 'node w.js',
+      target: 'deployment/worker',
+      command: ['node', 'w.js'],
     });
     expect(ordered.status).toBe(201);
     const command = ordered.body.command as { id: string; state: string; actor: { id: string } };
@@ -146,8 +149,8 @@ describe('reads and dev or stg writes run at once, each with a ledger row (BC-4,
 describe('a prod write waits for the holder of servers.approve (BC-6)', () => {
   it('waits, cannot be claimed, and runs only after a holder approves', async () => {
     const res = await order(member, name('prod-k8s'), 'set_command', {
-      workload: 'worker',
-      command: 'x',
+      target: 'deployment/worker',
+      command: ['node', 'x.js'],
     });
     const id = (res.body.command as { id: string }).id;
     expect(res.body.command).toMatchObject({ state: 'waiting_approval' });
@@ -185,8 +188,10 @@ describe('a prod write waits for the holder of servers.approve (BC-6)', () => {
         note: 'mật khẩu db là Secret123', // i18n-allow: a Vietnamese password note is the plant
       });
       expect(leaky.status).toBeGreaterThanOrEqual(400);
-      expect(JSON.stringify(leaky.body)).toContain('SERVER_COMMAND_PARAM_SECRET');
+      expect(JSON.stringify(leaky.body)).toContain('SERVER_COMMAND_PARAM_SHAPE');
+      expect(JSON.stringify(leaky.body)).toContain('write a reason, not a value');
       expect(JSON.stringify(leaky.body)).toContain('/note');
+      expect(JSON.stringify(leaky.body)).not.toContain('Secret123');
     }
     const no = await api(owner, 'POST', `${base}/reject`, { note: 'not now' });
     expect(no.body.command).toMatchObject({ state: 'rejected' });
@@ -224,7 +229,7 @@ describe('a command is refused by name', () => {
     expect(JSON.stringify(host.body)).toContain('SERVER_ACTION_UNSUPPORTED');
     const secret = await order(member, name('dev-k8s'), 'set_env', { DB_PASSWORD: 'hunter2' });
     expect(secret.status).toBeGreaterThanOrEqual(400);
-    expect(JSON.stringify(secret.body)).toContain('SERVER_COMMAND_PARAM_SECRET');
+    expect(JSON.stringify(secret.body)).toContain('SERVER_COMMAND_PARAM_SHAPE');
     const stored = await rows<{ n: string }>(
       sql`SELECT count(*)::text AS n FROM server_commands WHERE params::text LIKE '%hunter2%'`,
     );
@@ -234,8 +239,9 @@ describe('a command is refused by name', () => {
       env: { DATABASE_URL: 'postgres://app:pw-from-prod@db:5432/app' },
     });
     expect(valued.status).toBeGreaterThanOrEqual(400);
-    expect(JSON.stringify(valued.body)).toContain('SERVER_COMMAND_PARAM_SECRET');
+    expect(JSON.stringify(valued.body)).toContain('SERVER_COMMAND_PARAM_SHAPE');
     expect(JSON.stringify(valued.body)).toContain('/params/env/DATABASE_URL');
+    expect(JSON.stringify(valued.body)).toContain('k8s set_env');
     const keptPw = await rows<{ n: string }>(
       sql`SELECT count(*)::text AS n FROM server_commands WHERE params::text LIKE '%pw-from-prod%'`,
     );
@@ -413,7 +419,7 @@ describe('an Auto grant (BC-23, BC-24, BC-25, BC-26)', () => {
 
 describe('a claim the agent never reports is closed failed after the lease (ISS-1847 debt)', () => {
   it('leaves a fresh claim running, and closes a lapsed one failed with the reason, so its late report is refused', async () => {
-    const ordered = await order(member, name('dev-k8s'), 'restart', { workload: 'worker' });
+    const ordered = await order(member, name('dev-k8s'), 'restart', { target: 'deployment/worker' });
     const id = (ordered.body.command as { id: string }).id;
     const base = `/api/projects/${projectId}/servers/commands/${id}`;
     const claim = await api(member, 'POST', `${base}/claim`, {});
@@ -466,7 +472,7 @@ describe('who may command, read and approve', () => {
 
 describe('an approved order no agent claims is closed failed, not left approved (ISS-1847 c4)', () => {
   it('stays approved while fresh and reads failed with the reason after ten minutes', async () => {
-    const ordered = await order(member, name('dev-k8s'), 'status', { workload: 'worker' });
+    const ordered = await order(member, name('dev-k8s'), 'status', { target: 'deployment/worker' });
     const id = (ordered.body.command as { id: string }).id;
     const stateOf = async () => {
       const all = await api(member, 'GET', `/api/projects/${projectId}/servers/commands?limit=200`);

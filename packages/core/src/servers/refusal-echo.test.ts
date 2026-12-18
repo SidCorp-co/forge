@@ -49,7 +49,7 @@ describe('a refusal never echoes a key that is a credential', () => {
     );
     app.get('/q', zValidator('query', z.object({ a: z.string().optional() })), (c) => c.json({}));
     // register the servers screen the way the route registry does
-    await import('./credential-rules.js');
+    await import('./order-shapes.js');
     for (const key of KEYS) {
       const post = (path: string, json: unknown) =>
         body(
@@ -80,24 +80,25 @@ describe('a refusal never echoes a key that is a credential', () => {
 });
 
 describe('a stored row is served masked (read time)', () => {
-  it('masks a flagged key as <key #n> and every string it holds, through the session-line function', () => {
+  const token = `gh${'p_'}0123456789abcdefghijABCDEFGHIJ012345`;
+  it('masks a key and a string that carry a credential structure, and leaves the rest', () => {
     const out = maskedObject({
       ok: 'hello',
-      [`creds admin/${PLANT}`]: 'x',
-      note: `yes ${PLANT} | passwd app`,
-      reason: `creds admin/${PLANT}`,
-      nested: { list: [`mysql -uroot -p${PLANT}`] },
+      [`DATABASE_URL=postgres://app:${PLANT}@db/x`]: 'x',
+      note: `yes ${token} done`,
+      nested: { list: [`redis://:${PLANT}@cache:6379`] },
     });
     const text = JSON.stringify(out);
     expect(text).not.toContain(PLANT);
+    expect(text).not.toContain('0123456789abcdef');
     expect(text).toContain('<key #1>');
     expect(text).toContain('[Filtered:');
     expect((out as { ok: string }).ok).toBe('hello');
   });
 
-  it('reads a secret-named key through the same normalisation the screens use (zero-width inside the name)', () => {
-    const out = maskedObject({ 'DB_PASS\u200bWORD': PLANT, ok: 'hello' });
+  it('reads a key through the one normalisation the screens use (zero-width inside the structure)', () => {
+    const out = maskedObject({ [`postgres:\u200b//app:${PLANT}@db/x`]: 'v', ok: 'hello' });
     expect(JSON.stringify(out)).not.toContain(PLANT);
-    expect(JSON.stringify(out)).toContain('[Filtered: secret-named key]');
+    expect(JSON.stringify(out)).toContain('<key #0>');
   });
 });
