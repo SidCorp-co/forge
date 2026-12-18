@@ -158,7 +158,7 @@ describe('a certificate lasts one hour, is signed on the host, and shows in the 
     expect(done.status, JSON.stringify(done.body)).toBe(200);
     expect(done.body.grant).toMatchObject({
       state: 'active',
-      certificate: `${CERT} [withheld: ssh_cert grant certificate, unknown shape]`,
+      certificate: `${CERT.replace(' forge-grant', '')} [withheld: ssh_cert grant certificate, unknown shape]`,
       result: '[withheld: ssh_cert grant result, unknown shape]',
       handoffPath: null,
     });
