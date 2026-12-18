@@ -30,7 +30,11 @@
 //     }]
 //   }
 //   // optional top level: "broker": { "listen": "127.0.0.1:8787", "url": "https://broker.example" } serves app_token grants of
-//   // Coolify machines (deploy and logs of the named apps only); a Coolify service lists its uuids under "services"
+//   // Coolify machines (deploy and logs of the named apps only); a Coolify service lists its uuids under "services".
+//   // Deploy uses the host's deploy-only Coolify token. Logs never touch Coolify's logs API (it needs read:sensitive): they are
+//   // `docker logs --tail` of the declared app's own containers through the machine's "shell.dockerHost" (or this top-level
+//   // "dockerHost"), so a broker machine that serves logs declares a "shell"; without one, or with no container found, a logs call
+//   // is refused AGENT_BROKER_APP_CONTAINERS_UNKNOWN. Output is scrubbed and tail-limited.
 //
 // A k8s machine reaches its cluster with the kubeconfig file named here (direct key), mode 0600 and
 // owned by the agent's user; kubectl alone reads it. A machine without one is refused at start.

@@ -26,7 +26,7 @@ const grant = (over = {}) => ({
   ...over,
 });
 
-function setup(withBroker = true) {
+function setup(withBroker = true, { shell = { dockerHost: 'unix:///run/forge-docker-proxy/p.sock' }, containers } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'broker-'));
   const config = parseConfig({
     coreUrl: 'https://core.test',
@@ -42,6 +42,7 @@ function setup(withBroker = true) {
             url: 'https://coolify.test',
             tokenEnv: 'COOLIFY_TOKEN',
             targets: [UUID_A, UUID_B],
+            ...(shell ? { shell } : {}),
             services: { 'app-a': { targets: [UUID_A] }, 'app-b': { targets: [UUID_B] } },
             handoffDir: join(dir, 'handoff'),
             brokerDir: join(dir, 'broker'),
@@ -75,14 +76,25 @@ function setup(withBroker = true) {
     }
     return new Response(JSON.stringify({ ok: true }), { status: 200 });
   };
-  const agent = createAgent(config, { env, fetch, now: () => new Date('2026-12-18T00:00:00Z') });
-  const broker = createBroker(config, { env, fetch, now: () => new Date('2026-12-18T00:00:00Z') });
+  const dockerCalls = [];
+  const names = containers ?? { [UUID_A]: [`${UUID_A}-20261216T161342`], [UUID_B]: [`${UUID_B}-20261216T161343`] };
+  const run = async (file, args, opts) => {
+    dockerCalls.push([file, args, opts?.env?.DOCKER_HOST]);
+    if (args[0] === 'ps') {
+      const uuid = args[2].replace('name=', '');
+      return { code: 0, stdout: (names[uuid] ?? []).map((n) => `${n}\t`).join('\n'), stderr: '' };
+    }
+    return { code: 0, stdout: 'line one\npassword=hunter2hunter2\n', stderr: '' };
+  };
+  const agent = createAgent(config, { env, fetch, run, now: () => new Date('2026-12-18T00:00:00Z') });
+  const broker = createBroker(config, { env, fetch, run, now: () => new Date('2026-12-18T00:00:00Z') });
   return {
     dir,
     agent,
     broker,
     bodies,
     coolifyCalls,
+    dockerCalls,
     refuseOkReport: () => {
       refuseOkReport = true;
     },
@@ -114,8 +126,11 @@ describe('an app_token on a Coolify machine is a broker credential (BC-28)', () 
       const deployed = await t.broker('POST', '/v1/apps/app-a/deploy', token);
       expect(deployed.status).toBe(200);
       const logs = await t.broker('GET', '/v1/apps/app-a/logs?tail=5', token);
-      expect(logs).toMatchObject({ status: 200, body: { result: 'line one' } });
-      expect(t.coolifyCalls).toEqual([`POST /api/v1/deploy?uuid=${UUID_A}&force=false`, `GET /api/v1/applications/${UUID_A}/logs?lines=5`]);
+      expect(logs.status).toBe(200);
+      expect(logs.body.result).toContain('line one');
+      expect(logs.body.result).not.toContain('hunter2');
+      expect(t.coolifyCalls).toEqual([`POST /api/v1/deploy?uuid=${UUID_A}&force=false`]);
+      expect(t.dockerCalls.at(-1)).toEqual(['docker', ['logs', '--tail', '5', `${UUID_A}-20261216T161342`], 'unix:///run/forge-docker-proxy/p.sock']);
     } finally {
       t.cleanup();
     }
@@ -252,6 +267,86 @@ describe('an app_token on a Coolify machine is a broker credential (BC-28)', () 
       expect(report.result).toContain('broker');
     } finally {
       none.cleanup();
+    }
+  });
+});
+
+describe('broker logs come from the declared app containers, never the Coolify logs API', () => {
+  const mintLogs = async (t) => (await t.mint()).token;
+
+  it('reads only the grant app containers, with the default tail', async () => {
+    const t = setup();
+    try {
+      const token = await mintLogs(t);
+      const out = await t.broker('GET', '/v1/apps/app-a/logs', token);
+      expect(out.status).toBe(200);
+      expect(t.dockerCalls.filter((c) => c[1][0] === 'logs')).toEqual([['docker', ['logs', '--tail', '100', `${UUID_A}-20261216T161342`], 'unix:///run/forge-docker-proxy/p.sock']]);
+      expect(t.coolifyCalls).toEqual([]);
+    } finally {
+      t.cleanup();
+    }
+  });
+
+  it('refuses an app with no containers by name, with no fallback', async () => {
+    const t = setup(true, { containers: { [UUID_A]: [], [UUID_B]: [] } });
+    try {
+      const token = await mintLogs(t);
+      const out = await t.broker('GET', '/v1/apps/app-a/logs', token);
+      expect(out.body.code).toBe('AGENT_BROKER_APP_CONTAINERS_UNKNOWN');
+      expect(out.status).toBe(404);
+      expect(t.dockerCalls.some((c) => c[1][0] === 'logs')).toBe(false);
+      expect(t.coolifyCalls).toEqual([]);
+    } finally {
+      t.cleanup();
+    }
+  });
+
+  it('does not read a container whose name only contains the uuid', async () => {
+    const t = setup(true, { containers: { [UUID_A]: [`sidecar-${UUID_A}`, `x${UUID_A}`], [UUID_B]: [] } });
+    try {
+      const token = await mintLogs(t);
+      expect((await t.broker('GET', '/v1/apps/app-a/logs', token)).body.code).toBe('AGENT_BROKER_APP_CONTAINERS_UNKNOWN');
+      expect(t.dockerCalls.some((c) => c[1][0] === 'logs')).toBe(false);
+    } finally {
+      t.cleanup();
+    }
+  });
+
+  it('refuses by name on a machine that declares no shell, and never calls Coolify logs', async () => {
+    const t = setup(true, { shell: null });
+    try {
+      const token = await mintLogs(t);
+      const out = await t.broker('GET', '/v1/apps/app-a/logs', token);
+      expect(out.body.code).toBe('AGENT_BROKER_APP_CONTAINERS_UNKNOWN');
+      expect(out.body.detail).toContain('shell');
+      expect(t.coolifyCalls).toEqual([]);
+    } finally {
+      t.cleanup();
+    }
+  });
+
+  it('keeps APP_DENIED for an app outside the grant, reading no container of it', async () => {
+    const t = setup();
+    try {
+      const token = await mintLogs(t);
+      expect((await t.broker('GET', '/v1/apps/app-b/logs', token)).body.code).toBe('AGENT_BROKER_APP_DENIED');
+      expect(t.dockerCalls.some((c) => c[1][0] === 'logs')).toBe(false);
+    } finally {
+      t.cleanup();
+    }
+  });
+
+  it('refuses a tail outside 1..500 by name', async () => {
+    const t = setup();
+    try {
+      const token = await mintLogs(t);
+      for (const bad of ['0', '501', 'x', '1.5']) {
+        const out = await t.broker('GET', `/v1/apps/app-a/logs?tail=${bad}`, token);
+        expect(out.body.code).toBe('AGENT_BROKER_TAIL_INVALID');
+      }
+      expect(t.dockerCalls.some((c) => c[1][0] === 'logs')).toBe(false);
+    } finally {
+      t.cleanup();
     }
   });
 });

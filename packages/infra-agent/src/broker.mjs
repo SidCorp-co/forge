@@ -6,7 +6,15 @@
 // the host's own Coolify executor runs, and anything the grant does not name is refused by name.
 //
 //   POST /v1/apps/<app>/deploy        deploy of a named app
-//   GET  /v1/apps/<app>/logs?tail=N   logs of a named app
+//   GET  /v1/apps/<app>/logs?tail=N   logs of a named app (1..500 lines, default 100)
+//
+// Deploy goes through Coolify's API with the host's deploy-only token. Logs do not: Coolify's logs API
+// needs `read:sensitive`, which would let one host token read every app's environment on the team, so
+// the token is never widened. The broker reads the app's own containers through the machine's docker
+// endpoint (`shell.dockerHost`, the read-only socket proxy) with `docker logs --tail`, finding them the
+// way `exec` does (coolify.mjs appContainers: name carries the app uuid, label coolify.type=application).
+// An app whose containers cannot be found is refused AGENT_BROKER_APP_CONTAINERS_UNKNOWN; there is no
+// fallback to another container or to the Coolify logs API. Output is scrubbed and tail-limited.
 //
 // Any other verb on an app (set_env, restart, ...) is refused AGENT_BROKER_OPERATION_DENIED; an app
 // outside the grant, AGENT_BROKER_APP_DENIED. A secret exists in the one handoff file the grantee
@@ -16,8 +24,10 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
-import { coolifyActions } from './coolify.mjs';
+import { appContainers, coolifyActions } from './coolify.mjs';
+import { childEnv, runFile } from './exec.mjs';
 import { AgentRefusal } from './params.mjs';
+import { scrub, tailChars } from './scrub.mjs';
 
 export const BROKER_OPERATIONS = ['deploy', 'logs'];
 export const HANDLE = /^forge_at_[a-f0-9]{16}$/;
@@ -77,6 +87,31 @@ export function dropBrokerToken(server, handle) {
   rmSync(join(brokerDirOf(server), `${handle}.json`), { force: true });
 }
 
+const LOG_CHARS = 3800;
+
+/** Logs of the declared app's own containers, from the host's docker endpoint; refuses by name when none can be mapped. */
+async function containerLogs({ server, uuid, tail, run, env }) {
+  if (!server.shell) {
+    throw new AgentRefusal(
+      'AGENT_BROKER_APP_CONTAINERS_UNKNOWN',
+      `${server.name} declares no "shell" (the docker endpoint of its host), so the containers of application ${uuid} cannot be found and its logs are not served; the Coolify logs API is not used for it`,
+    );
+  }
+  const containers = await appContainers({ server, run }, uuid);
+  if (containers.length === 0) {
+    throw new AgentRefusal('AGENT_BROKER_APP_CONTAINERS_UNKNOWN', `application ${uuid} has no running container on ${server.name} named for its uuid with label coolify.type=application, so there are no logs to read`);
+  }
+  const extra = server.shell.dockerHost ? { DOCKER_HOST: server.shell.dockerHost } : {};
+  const parts = [];
+  for (const c of containers) {
+    const r = await run('docker', ['logs', '--tail', String(tail), c.name], { env: childEnv(extra), timeoutMs: 30_000 });
+    if (r.code !== 0) throw new AgentRefusal('AGENT_TARGET_UNREADABLE', `docker could not read the logs of ${c.name}: ${scrub(r.stderr.trim()).slice(0, 300)}`);
+    const text = `${r.stdout}${r.stderr}`.trimEnd();
+    parts.push(containers.length > 1 ? `== ${c.name} ==\n${text}` : text);
+  }
+  return tailChars(scrub(parts.join('\n') || '(no log lines)', [env[server.tokenEnv]]), LOG_CHARS);
+}
+
 const deny = (status, code, detail) => ({ status, body: { code, detail: `${code}: ${detail}` } });
 
 function recordOf(server, token, now) {
@@ -108,6 +143,7 @@ export function createBroker(config, deps = {}) {
   const fetchImpl = deps.fetch ?? fetch;
   const now = deps.now ?? (() => new Date());
   const log = deps.log ?? (() => {});
+  const run = deps.run ?? runFile;
   const project = config.projects[0];
 
   return async function handle(method, rawUrl, bearer) {
@@ -139,12 +175,19 @@ export function createBroker(config, deps = {}) {
       }
       const wantMethod = verb === 'deploy' ? 'POST' : 'GET';
       if (method !== wantMethod) throw new AgentRefusal('AGENT_BROKER_CALL_UNKNOWN', `${verb} is a ${wantMethod} call`);
-      const tail = url.searchParams.get('tail');
+      const rawTail = url.searchParams.get('tail');
+      const tail = rawTail === null ? 100 : Number(rawTail);
+      if (verb === 'logs' && !(Number.isInteger(tail) && tail >= 1 && tail <= 500)) {
+        throw new AgentRefusal('AGENT_BROKER_TAIL_INVALID', `tail must be a whole number from 1 to 500, got ${rawTail}`);
+      }
       const results = [];
       for (const uuid of uuidsOfApp(rec.machine, app)) {
-        const params = { target: uuid, ...(verb === 'logs' && tail !== null ? { tail: Number(tail) } : {}) };
-        const out = await coolifyActions[verb]({ server: rec.machine, env, params, fetch: fetchImpl, now });
-        results.push(out.result);
+        if (verb === 'logs') {
+          results.push(await containerLogs({ server: rec.machine, uuid, tail, run, env }));
+        } else {
+          const out = await coolifyActions.deploy({ server: rec.machine, env, params: { target: uuid }, fetch: fetchImpl, now });
+          results.push(out.result);
+        }
       }
       log(`broker ${rec.handle} ${verb} ${app}`);
       return { status: 200, body: { ok: true, result: results.join('\n') } };

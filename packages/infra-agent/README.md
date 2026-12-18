@@ -260,6 +260,13 @@ both before the token is read. Adding `"shell": {}` (or `{ "dockerHost": "unix:/
 gives the machine `exec`: `docker exec` into the containers named `<application uuid>[-<digits>]`, found
 by the agent, never named by the caller (`index` picks among them). Without `shell` there is no `exec`.
 
+**Broker logs come from the host's containers, not Coolify.** An `app_token` grant's `logs` call (`src/broker.mjs`)
+would need `read:sensitive` on the Coolify token if it used Coolify's logs API, and that scope reads every team app's
+environment, so the token stays deploy-only. The broker instead runs `docker logs --tail <1..500>` on the declared app's
+containers (found the way `exec` finds them) through the machine's `shell.dockerHost`, the read-only proxy; the proxy must
+allow `GET /containers/<id>/logs`. An app whose containers cannot be found, or a machine with no `shell`, is refused
+`AGENT_BROKER_APP_CONTAINERS_UNKNOWN`; there is no fallback. Output is scrubbed and cut to its tail before it leaves.
+
 ## A free-form kubectl line
 
 `src/kubectl-argv.mjs:classifyKubectl` / `runKubectl` take one kubectl argv for a scoped session and
