@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { Hono } from 'hono';
+import { noQuery } from '../middleware/zod-validator.js';
 import { requiresPublic } from '../permissions/index.js';
 
 /** The renderer builds a render loads, by the file name the route serves them under. */
@@ -43,6 +44,7 @@ renderLibRoutes.get(
   requiresPublic(
     "the published mermaid and Chart.js builds a render's box page loads, the same for everyone; no row or secret",
   ),
+  noQuery,
   async (c) => {
     const name = c.req.param('name');
     if (!Object.hasOwn(RENDER_LIBS, name)) {

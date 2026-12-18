@@ -9,6 +9,7 @@ import {
   SUPPORT_RENDER_CHART_TYPES,
   type SupportRenderRequest,
 } from '@forge/contracts/support-render';
+import { RefusalError } from '../lib/refusal.js';
 import { RENDER_LIBS_PATH, type RenderLibName } from './render-libs.js';
 
 /** The renderer a form loads: core's own copy of the npm package, never an address outside core. */
@@ -30,8 +31,15 @@ export function rendererUrl(form: keyof typeof RENDERERS, base: string): string 
     origin = new URL('about:invalid');
   }
   if (origin.protocol !== 'http:' && origin.protocol !== 'https:') {
-    throw new Error(
-      `RENDER_BASE_INVALID: the renderer is served from core's own address, and ${JSON.stringify(base)} is no http(s) origin; set PUBLIC_API_BASE_URL to the address a box reaches core on`,
+    throw new RefusalError(
+      [
+        {
+          code: 'RENDER_BASE_INVALID',
+          path: 'PUBLIC_API_BASE_URL',
+          detail: `the renderer is served from core's own address, and ${JSON.stringify(base)} is no http(s) origin; set PUBLIC_API_BASE_URL to the address a box reaches core on`,
+        },
+      ],
+      'RENDER_BASE_INVALID',
     );
   }
   return `${origin.origin}${RENDER_LIBS_PATH}/${RENDERERS[form]}`;
