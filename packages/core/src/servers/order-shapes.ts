@@ -24,7 +24,15 @@ import type { ServerKind } from '@forge/contracts/servers';
 import { registerKeyScreen } from '../lib/key-screen.js';
 import type { Refusal } from '../lib/refusal.js';
 import { argvFault } from './order-argv.js';
-import { ENV_KEY, ENV_LEGAL, envValueType, isImageRef, keyShown, refuse } from './order-values.js';
+import {
+  ENV_KEY,
+  ENV_LEGAL,
+  envValueType,
+  isImageRef,
+  keyShown,
+  refuse,
+  secretNamedKey,
+} from './order-values.js';
 
 export { argvFault, CLIENT_ROWS, lineShapeFault } from './order-argv.js';
 export {
@@ -214,6 +222,14 @@ export function orderParamsFault(
   return null;
 }
 
+const BARE_SCALARS: ReadonlySet<string> = new Set([
+  'number',
+  'boolean',
+  'enum',
+  'duration',
+  'semver',
+]);
+
 function envFault(at: string, where: string, value: unknown): Refusal | null {
   const legal = `${at}: env is ${FIELD_LEGAL.env}`;
   if (value === null || typeof value !== 'object' || Array.isArray(value))
@@ -232,6 +248,15 @@ function envFault(at: string, where: string, value: unknown): Refusal | null {
       return refuse(
         `${where}/${shown}`,
         `${at}: the value of ${shown} is an unknown shape; it is one of ${ENV_LEGAL}`,
+      );
+    }
+    // a bare scalar (number, boolean, enum word, duration, version) under a name whose last word says
+    // it IS a credential (`DB_PASSWORD`; `PASSWORD_FILE` and `PASSWORD_MIN_LENGTH` are locators and
+    // settings) is a typed secret; a locator value (URL, path, host, image) carries none
+    if (secretNamedKey(k.split('_').pop() as string) && BARE_SCALARS.has(envValueType(v) ?? '')) {
+      return refuse(
+        `${where}/${shown}`,
+        `${at}: ${shown} is a secret-named variable, so its value is only a secret reference: secret://<name> (a secret the machine already holds). A secret is never typed in an order; keep it on the machine and order it as secret://<name>`,
       );
     }
     if (envValueType(v, k) === null) {

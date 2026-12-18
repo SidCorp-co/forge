@@ -391,3 +391,28 @@ describe('set_command and exec argv match a per-client flag allowlist (criterion
     );
   });
 });
+
+describe('a secret-named variable takes a secret reference only (ISS-1959)', () => {
+  const setEnv = (env: Record<string, string>) => k8s('set_env', { target: W, env });
+
+  it('refuses a typed value under a secret-named key, naming kind, action, field and the legal shape', () => {
+    for (const key of ['DB_PASSWORD', 'API_TOKEN', 'STRIPE_KEY']) {
+      for (const value of ['98127312', 'hunter2', 'true']) {
+        const refusal = setEnv({ [key]: value });
+        expect(refusal?.code, `${key}=${value}`).toBe('SERVER_COMMAND_PARAM_SHAPE');
+        expect(refusal?.path).toBe(`/params/env/${key}`);
+        expect(refusal?.detail).toContain('k8s set_env');
+        expect(refusal?.detail).toContain('secret://<name>');
+        expect(JSON.stringify(refusal)).not.toContain(value);
+      }
+    }
+  });
+
+  it('still takes secret:// under a secret-named key and typed values under ordinary keys', () => {
+    expect(setEnv({ DB_PASSWORD: 'secret://hub-db-pw', API_TOKEN: 'secret://api' })).toBeNull();
+    expect(setEnv({ WORKERS: '4', LOG_LEVEL: 'debug', PUBLIC_KEY_ID: '12' })).toBeNull();
+    expect(
+      orderParamsFault('docker', 'set_env', { target: 'web', env: { PORT: '8080' } }),
+    ).toBeNull();
+  });
+});

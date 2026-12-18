@@ -391,8 +391,12 @@ export async function claimCommand(
     const again = await rowOf(projectId, id);
     return { ok: false, refusals: [notReadyRefusal(id, again?.state ?? 'gone')] };
   }
-  const [command] = await viewsOf([claimed]);
-  if (!command) throw new Error('a claimed command has no view');
+  const [view] = await viewsOf([claimed]);
+  if (!view) throw new Error('a claimed command has no view');
+  // the order's params were typed by the door when it was ordered (`order-shapes.ts`), so the agent
+  // receives them as stored (the value it signs); the withholder is for what is READ back, never for
+  // what the agent must run
+  const command = { ...view, params: claimed.params };
   return {
     ok: true,
     command,

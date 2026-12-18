@@ -11,7 +11,10 @@
 
 import { isServerSecretReference } from '@forge/contracts/servers';
 import { isProseWord, NOTE_MAX } from './order-shapes.js';
-import { envValueType, isPath } from './order-values.js';
+import { envValueType, isPath, secretNamedKey } from './order-values.js';
+
+export { secretNamedKey };
+
 import { screenText } from './screen-text.js';
 
 /** Where a withheld value was: a placeholder names it by (kind, action) and field, never by the value. */
@@ -32,26 +35,6 @@ export function withheldMark(ctx: ReportContext, reason: WithheldReason = 'unkno
     .filter((w): w is string => Boolean(w) && /^[a-z][a-z0-9_]{0,23}$/.test(w as string))
     .join(' ');
   return `[withheld: ${who ? `${who} ` : ''}${ctx.field}, ${reason}]`;
-}
-
-// a name that says it holds a credential: long words anywhere, short ones as a whole word or a suffix
-const SECRET_LONG = /password|passwd|passphrase|token|secret|credential|private|bearer/i;
-const SECRET_SHORT = new Set(['key', 'pw', 'pwd', 'pass', 'cred', 'creds', 'dsn', 'auth', 'sig']);
-
-/** Whether a name (an object key, an env name) says its value is a credential. The name is read as a screen reads it. */
-export function secretNamedKey(rawKey: string): boolean {
-  const key = screenText(rawKey);
-  if (SECRET_LONG.test(key)) return true;
-  // a public key is no secret; its value must still be a typed shape, a key line the text rule reads
-  if (/public/i.test(key)) return false;
-  const words = key
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean);
-  if (words.some((w) => SECRET_SHORT.has(w))) return true;
-  const flat = key.toLowerCase().replace(/[^a-z0-9]/g, '');
-  return /(?:key|pw|pwd|dsn|pass)$/.test(flat);
 }
 
 const PLAIN_KEY = /^[A-Za-z_][A-Za-z0-9_.\-/]{0,63}$/;
