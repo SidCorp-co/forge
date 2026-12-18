@@ -1,1 +1,0 @@
-**A runner build that changes login or the room sandbox now waits for its soak.** Auto-update serves it only once a passing `SOAK` record sits on its release; otherwise it is refused by name and the current build stays.

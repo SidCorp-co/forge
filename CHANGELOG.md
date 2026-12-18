@@ -9,6 +9,26 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1077] - 2026-12-18
+
+Room replies grounded and checked, server orders by allowed shape, scoped Coolify deploys
+
+### Changed
+
+- **A runner build that changes login or the room sandbox now waits for its soak.** Auto-update serves it only once a passing `SOAK` record sits on its release; otherwise it is refused by name and the current build stays.
+- **Server orders decided by allowed shapes.** Each action takes only its typed fields, env values are typed, commands name listed clients and flags, and notes are prose. Unclassified input is refused by name; the secret word tables are deleted (ISS-1889).
+
+### Fixed
+
+- **A long quote in a record now owes its rewrite where the Audit reads.** The daily run records one open debt per quoted record, naming it and never the quote, and a failed hand-on no longer aborts the day's count.
+- **What a machine reports back is no longer stored or shown raw.** A command's result, before and after, a grant's result and certificate comment, and session entries keep typed shapes only; the rest reads withheld, on store and on read.
+- **Server access and order checks.** Tests now fail if an access request loses its service, another project's service or app is accepted, or an order stores an embedded password (ISS-1882, ISS-1883, ISS-1884).
+- **A thread that names many items links all of them.** The context door kept only the ten newest keys a thread named; it now links every one, and lists a feedback's attachments once (ISS-1885).
+- **Host output is masked by the shared secret scrubber.** A plain-text password, an Authorization header, a PGPASSWORD assignment or a secret-named key in session output or a reported result is masked or refused; a public key stays readable (ISS-1889, ISS-1847).
+- **The room reply audit now holds back owner-only steps in an outside system worded as Vietnamese clicks or settings links, keeps the earlier answer when a later message arrives, and flags an approximate count told as confirmed.**
+- **A permission refusal no longer advises relaxing an unrelated gate.** A code several gates list names none of them, and a gates path in an owner config change is refused naming the gates door.
+- **Broker logs now read the container by name.** An app_token logs call asks the docker proxy for /containers/<name>/logs over HTTP instead of the docker CLI, which resolved the name to an id the proxy refuses (ISS-1847).
+
 ## [0.4.0-dev.1072] - 2026-12-18
 
 Servers as Forge objects, scoped Coolify deploys and ops-room deploy reads

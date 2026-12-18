@@ -1,1 +1,0 @@
-**Server access and order checks.** Tests now fail if an access request loses its service, another project's service or app is accepted, or an order stores an embedded password (ISS-1882, ISS-1883, ISS-1884).

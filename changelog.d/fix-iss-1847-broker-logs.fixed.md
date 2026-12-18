@@ -1,1 +1,0 @@
-**Broker logs now read the container by name.** An app_token logs call asks the docker proxy for /containers/<name>/logs over HTTP instead of the docker CLI, which resolved the name to an id the proxy refuses (ISS-1847).

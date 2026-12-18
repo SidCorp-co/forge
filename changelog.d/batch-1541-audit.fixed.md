@@ -1,1 +1,0 @@
-**A long quote in a record now owes its rewrite where the Audit reads.** The daily run records one open debt per quoted record, naming it and never the quote, and a failed hand-on no longer aborts the day's count.

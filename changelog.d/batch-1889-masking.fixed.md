@@ -1,1 +1,0 @@
-**Host output is masked by the shared secret scrubber.** A plain-text password, an Authorization header, a PGPASSWORD assignment or a secret-named key in session output or a reported result is masked or refused; a public key stays readable (ISS-1889, ISS-1847).
