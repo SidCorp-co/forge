@@ -124,7 +124,7 @@ export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
     // a question naming the BA (or another non-owner party) is that party's, never the owner's (ISS-1865)
     return {
       blockerKind: 'master_or_peer',
-      because: `it waits on ${party}, not the owner, so it is asked of that party and the master follows`,
+      because: `it waits on ${party}, not the owner`,
     };
   }
   if (f.waitingKind === 'needs_resource') {
