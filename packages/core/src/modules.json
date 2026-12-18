@@ -1402,6 +1402,7 @@
         "supportProposals",
         "supportFeedbackLinks",
         "supportPromises",
+        "supportRoomDecisions",
         "chatTemporaryAccounts",
         "supportSecretAsks",
         "supportReplyVerdicts",
