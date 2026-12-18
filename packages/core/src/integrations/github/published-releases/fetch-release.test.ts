@@ -29,12 +29,15 @@ function release(tag: string, prerelease: boolean, commit: string): PublicReleas
     tag_name: tag,
     draft: false,
     prerelease,
-    assets: [
-      at('forge-runner-x86_64-unknown-linux-gnu'),
-      at('COMMIT'),
-      at('VERSION'),
-      ...(soakBody === null ? [] : [at('SOAK')]),
-    ],
+    // read at fetch time, so a test plants its SOAK record after the releases are listed
+    get assets() {
+      return [
+        at('forge-runner-x86_64-unknown-linux-gnu'),
+        at('COMMIT'),
+        at('VERSION'),
+        ...(soakBody === null ? [] : [at('SOAK')]),
+      ];
+    },
     commit,
   } as PublicRelease & { commit: string };
 }
@@ -247,7 +250,10 @@ describe('ISS-1542 (REQ-117 BC-7): a build touching login or the room sandbox wa
       cwd: join(__dirname, '../../../../../..'),
     }).split('\n');
     for (const prefix of SOAK_GATED_PATHS) {
-      expect(tracked.some((f) => f.startsWith(prefix)), prefix).toBe(true);
+      expect(
+        tracked.some((f) => f.startsWith(prefix)),
+        prefix,
+      ).toBe(true);
     }
   });
 });

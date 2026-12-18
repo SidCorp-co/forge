@@ -1,1 +1,1 @@
-A runner build that changes login or the room sandbox is not served to auto-update until a passing `SOAK` record sits on its release; without one the fetch refuses it by name (`RUNNER_SOAK_MISSING`) and keeps serving the current build (ISS-1542).
+**A runner build that changes login or the room sandbox now waits for its soak.** Auto-update serves it only once a passing `SOAK` record sits on its release; otherwise it is refused by name and the current build stays.

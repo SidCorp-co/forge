@@ -6,7 +6,11 @@
  */
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { changedPathsBetween, downloadReleaseAsset, type PublicRelease } from './public-releases.js';
+import {
+  changedPathsBetween,
+  downloadReleaseAsset,
+  type PublicRelease,
+} from './public-releases.js';
 
 export const SOAK_ASSET = 'SOAK';
 

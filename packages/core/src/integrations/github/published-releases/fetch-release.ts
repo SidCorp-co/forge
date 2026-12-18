@@ -4,12 +4,12 @@ import { argv } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { channelOfVersion, type RunnerReleaseChannel, servedRunnerChannel } from './channel.js';
 import { refreshChannelRunnerHead } from './channel-runner-head.js';
-import { assertSoaked, SoakRefusal } from './soak-gate.js';
 import {
   downloadReleaseAsset,
   listRepoReleases,
   type PublicRelease as Release,
 } from './public-releases.js';
+import { assertSoaked, SoakRefusal } from './soak-gate.js';
 
 const REPO = process.env.RUNNER_RELEASE_REPO ?? 'SidCorp-co/forge';
 const TAG_PREFIX = 'runner-v';
