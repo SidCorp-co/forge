@@ -151,7 +151,7 @@ describe('a certificate lasts one hour, is signed on the host, and shows in the 
       ok: true,
       handle: `forge-${grant.id}`,
       certificate: CERT,
-      result: 'signed; login creds admin/Secret123',
+      result: 'signed; login redis://:Secret123@cache:6379',
     });
     expect(leakedResult.status).toBe(422);
     expect(JSON.stringify(leakedResult.body)).toContain('report again');
@@ -159,7 +159,7 @@ describe('a certificate lasts one hour, is signed on the host, and shows in the 
       signature,
       ok: true,
       handle: `forge-${grant.id}`,
-      certificate: `${CERT} password: Secret123`,
+      certificate: `${CERT} redis://:Secret123@cache:6379`,
       result: 'signed',
     });
     expect(leakedComment.status).toBe(422);
