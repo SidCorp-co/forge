@@ -51,6 +51,11 @@ describe('the master skill is a map, its method served by core (ISS-1251)', () =
     }
     // the 33 KB the runner shipped before, read on every pass
     expect(SKILL.length).toBeLessThan(10_000);
+    // the owner's ruling of 2026-12-17 on production reads, in the one line the map carries (ISS-1885)
+    expect(SKILL, 'rule: production data through resources already granted').toContain(
+      'Production data comes through resources already granted to this project',
+    );
+    expect(SKILL).not.toContain('ask the owner to declare or grant one');
   });
 
   it('serves the master its map, rendered from the cards', async () => {

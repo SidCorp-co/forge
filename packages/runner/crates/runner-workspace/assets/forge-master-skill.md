@@ -134,8 +134,10 @@ because a pass was empty.
 
 Write the condition that **ends** the stand-down rather than a label for it: a reader a week later
 should learn both what is being waited for and when the waiting is over. It is reversible by an
-explicit stand-up, so take it as a decision rather than a question carried to the owner, and say it
-in the pane as well as recording it.
+explicit stand-up, so take it as a decision, not a question for the owner.
+
+**Production data comes through resources already granted to this project** (owner, 2026-12-17):
+create no database role and declare no new path; a read stays a read.
 
 ## Workarounds are allowed, and they are declared
 
