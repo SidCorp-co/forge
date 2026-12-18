@@ -108,15 +108,16 @@ function composeOf(ctx, labels, target, doing) {
     throw new AgentRefusal('AGENT_TARGET_NOT_COMPOSE', `${target} carries no compose labels, so there is no compose service to ${doing}`);
   }
   // The env file(s) the project was started with (`docker compose --env-file`); without them the variables the
-  // compose file interpolates are missing. Only paths present on this host are passed; never their contents.
+  // compose file interpolates are missing. A listed file that is gone is refused by name (half the variables would be a
+  // silent substitution); file contents are never read.
   const listed = (labels['com.docker.compose.project.environment_file'] ?? '').split(',').filter(Boolean);
-  const envFiles = listed.filter((f) => existsSync(f));
-  if (listed.length > 0 && envFiles.length === 0) {
-    throw new AgentRefusal('AGENT_COMPOSE_ENV_FILE_MISSING', `${target}'s compose project was started with --env-file ${listed.join(', ')}, and none of it exists on this host, so there is no way to ${doing} ${service} with its variables`);
+  const absent = listed.filter((f) => !existsSync(f));
+  if (absent.length > 0) {
+    throw new AgentRefusal('AGENT_COMPOSE_ENV_FILE_MISSING', `${target}'s compose project was started with --env-file ${listed.join(', ')}, and ${absent.join(', ')} ${absent.length === 1 ? 'does' : 'do'} not exist on this host, so there is no way to ${doing} ${service} with all its variables`);
   }
   const path = overridePathOf(ctx, project, service);
   const extra = path && existsSync(path) ? [path] : [];
-  return { project, service, path, base: ['compose', '-p', project, '--project-directory', dir, ...envFiles.flatMap((f) => ['--env-file', f]), ...[...files, ...extra].flatMap((f) => ['-f', f])] };
+  return { project, service, path, base: ['compose', '-p', project, '--project-directory', dir, ...listed.flatMap((f) => ['--env-file', f]), ...[...files, ...extra].flatMap((f) => ['-f', f])] };
 }
 
 /** The image reference with its tag swapped for the version. */

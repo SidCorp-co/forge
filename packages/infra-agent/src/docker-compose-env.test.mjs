@@ -191,12 +191,12 @@ describe('compose actions pass the project’s own env file (the label com.docke
     expect(JSON.stringify(log)).not.toContain('--env-file');
   });
 
-  it('a listed path that is absent is left out while another exists', async () => {
+  it('a listed path that is absent is refused by name even while another exists, and runs no compose', async () => {
     const here = touch('here.env');
     const gone = join(dir, 'gone.env');
     const { ctx, log } = ctxOf('deploy', {}, withEnv(`${gone},${here}`));
-    await dockerActions.deploy(ctx);
-    expect(log).toContainEqual([...HEAD, '--env-file', here, '-f', '/srv/epod/compose.yml', 'pull', 'api']);
+    await expect(dockerActions.deploy(ctx)).rejects.toThrow(new RegExp(`AGENT_COMPOSE_ENV_FILE_MISSING.*${gone} does not exist`));
+    expect(log.filter((a) => a[1] === 'compose')).toEqual([]);
   });
 
   it('when none of the listed paths exist it is refused by name, naming the path, and runs no compose', async () => {
