@@ -60,6 +60,26 @@ export async function latestCommitUnder(
   return sha;
 }
 
+/** Every path changed between two commits of `repo`; throws naming what it could not read. */
+export async function changedPathsBetween(
+  repo: string,
+  base: string,
+  head: string,
+): Promise<string[]> {
+  const paths: string[] = [];
+  for (let page = 1; ; page++) {
+    const res = await fetch(
+      `https://api.github.com/repos/${repo}/compare/${base}...${head}?per_page=100&page=${page}`,
+      { headers: publicApiHeaders() },
+    );
+    if (!res.ok) throw new Error(`GitHub compare API ${res.status} for ${base}...${head}`);
+    const body = (await res.json()) as { files?: Array<{ filename: string }> };
+    const files = body.files ?? [];
+    paths.push(...files.map((f) => f.filename));
+    if (files.length < 100) return paths;
+  }
+}
+
 export function releaseDownloadUrl(repo: string, tag: string, name: string): string {
   return `https://github.com/${repo}/releases/download/${tag}/${name}`;
 }

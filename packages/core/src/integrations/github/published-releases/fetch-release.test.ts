@@ -1,12 +1,14 @@
 // @direct-test-of packages/core/src/integrations/github/published-releases/channel.ts
 // @direct-test-of packages/core/src/integrations/github/published-releases/channel-runner-head.ts
 // @direct-test-of packages/core/src/devices/install-routes.ts
+// @direct-test-of packages/core/src/integrations/github/published-releases/soak-gate.ts
 //
 // ISS-1358: a core whose RUNNER_RELEASE_CHANNEL is `dev` serves the newest dev-channel prerelease
 // (`runner-vX.Y.Z-dev.N`) and `latest.json` names its version and commit; unset, it serves main's
 // line alone, as before. Both lines' releases are planted, the network is GitHub's API answered
 // here, and what is read back is what a box reads: `/install/latest.json`.
 
+import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,7 +29,12 @@ function release(tag: string, prerelease: boolean, commit: string): PublicReleas
     tag_name: tag,
     draft: false,
     prerelease,
-    assets: [at('forge-runner-x86_64-unknown-linux-gnu'), at('COMMIT'), at('VERSION')],
+    assets: [
+      at('forge-runner-x86_64-unknown-linux-gnu'),
+      at('COMMIT'),
+      at('VERSION'),
+      ...(soakBody === null ? [] : [at('SOAK')]),
+    ],
     commit,
   } as PublicRelease & { commit: string };
 }
@@ -42,6 +49,8 @@ const PLANTED = [
 
 let dir: string;
 let branchesRead: string[];
+let comparedFiles: string[] = [];
+let soakBody: string | null = null;
 
 function github(releases: PublicRelease[]) {
   branchesRead = [];
@@ -51,6 +60,9 @@ function github(releases: PublicRelease[]) {
       const page = Number(new URL(url).searchParams.get('page') ?? '1');
       return Response.json(page === 1 ? releases : []);
     }
+    if (url.includes('/compare/')) {
+      return Response.json({ files: comparedFiles.map((filename) => ({ filename })) });
+    }
     if (url.includes('/commits?')) {
       const branch = new URL(url).searchParams.get('sha') ?? '';
       branchesRead.push(branch);
@@ -59,6 +71,7 @@ function github(releases: PublicRelease[]) {
     const hit = releases.find((r) => url.startsWith(`https://github.test/${r.tag_name}/`));
     if (!hit) return new Response('missing', { status: 404 });
     const name = url.slice(url.lastIndexOf('/') + 1);
+    if (name === 'SOAK') return new Response(soakBody ?? '');
     const body =
       name === 'COMMIT'
         ? `${(hit as PublicRelease & { commit: string }).commit}\n`
@@ -75,6 +88,8 @@ async function latestJson(): Promise<Record<string, unknown>> {
 }
 
 beforeEach(async () => {
+  comparedFiles = [];
+  soakBody = null;
   dir = await mkdtemp(join(tmpdir(), 'runner-release-'));
   vi.resetModules();
   vi.stubEnv('RUNNER_RELEASE_DIR', dir);
@@ -110,6 +125,7 @@ describe('ISS-1358 c2: the channel a core serves its runner build from', () => {
 
   it('a core switched to dev replaces the main build it served, and never moves backwards within its line', async () => {
     await writeFile(join(dir, 'VERSION'), '0.17.143\n');
+    await writeFile(join(dir, 'COMMIT'), `${MAIN_SHA}\n`);
     vi.stubEnv('RUNNER_RELEASE_CHANNEL', 'dev');
     vi.stubGlobal('fetch', github(PLANTED));
     const first = await import('./fetch-release.js');
@@ -162,5 +178,76 @@ describe('cmpVersion orders the dev line against main', () => {
   ])('%s against %s is %i', async (a, b, sign) => {
     const { cmpVersion } = await import('./fetch-release.js');
     expect(Math.sign(cmpVersion(a, b))).toBe(sign);
+  });
+});
+
+describe('ISS-1542 (REQ-117 BC-7): a build touching login or the room sandbox waits for its soak', () => {
+  const LOGIN_FILE = 'packages/runner/crates/forge-runner/src/cmd/login.rs';
+
+  /** A box already serving the previous dev build, then the newest one fetched over it. */
+  async function serveOver(releases: () => PublicRelease[]) {
+    await writeFile(join(dir, 'VERSION'), '0.18.0-dev.9\n');
+    await writeFile(join(dir, 'COMMIT'), `${OLD_DEV_SHA}\n`);
+    vi.stubEnv('RUNNER_RELEASE_CHANNEL', 'dev');
+    vi.stubGlobal('fetch', github(releases()));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { refetchRunnerRelease } = await import('./fetch-release.js');
+    await refetchRunnerRelease();
+    const said = warn.mock.calls.map((c) => String(c[0])).join('\n');
+    warn.mockRestore();
+    return { said, version: (await readFile(join(dir, 'VERSION'), 'utf8')).trim() };
+  }
+
+  it('c2: a planted build that touches login with no soak is refused by name and not served', async () => {
+    comparedFiles = [LOGIN_FILE, 'README.md'];
+    const { said, version } = await serveOver(() => PLANTED);
+    expect(said).toContain('RUNNER_SOAK_MISSING');
+    expect(said).toContain(LOGIN_FILE);
+    expect(version).toBe('0.18.0-dev.9');
+  });
+
+  it('a soak that is not a pass, or names another build, is refused by name', async () => {
+    comparedFiles = [LOGIN_FILE];
+    soakBody = JSON.stringify({ verdict: 'fail', build: '0.18.0-dev.10', sha: DEV_SHA });
+    expect((await serveOver(() => PLANTED)).said).toContain('RUNNER_SOAK_NOT_PASS');
+    soakBody = JSON.stringify({ verdict: 'pass', build: '0.18.0-dev.9', sha: OLD_DEV_SHA });
+    expect((await serveOver(() => PLANTED)).said).toContain('RUNNER_SOAK_OTHER_BUILD');
+    soakBody = 'not json';
+    expect((await serveOver(() => PLANTED)).said).toContain('RUNNER_SOAK_UNREADABLE');
+  });
+
+  it('c1: the same build is served once its soak is recorded as a pass', async () => {
+    comparedFiles = [LOGIN_FILE];
+    soakBody = JSON.stringify({ verdict: 'pass', build: '0.18.0-dev.10', sha: DEV_SHA });
+    const { said, version } = await serveOver(() => PLANTED);
+    expect(said).toBe('');
+    expect(version).toBe('0.18.0-dev.10');
+  });
+
+  it('a build touching neither is served with no soak', async () => {
+    comparedFiles = ['packages/runner/crates/runner-agent/src/other.rs'];
+    expect((await serveOver(() => PLANTED)).version).toBe('0.18.0-dev.10');
+  });
+
+  it('a served build with no COMMIT cannot be diffed, so the next build is held', async () => {
+    await writeFile(join(dir, 'VERSION'), '0.18.0-dev.9\n');
+    vi.stubEnv('RUNNER_RELEASE_CHANNEL', 'dev');
+    vi.stubGlobal('fetch', github(PLANTED));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { refetchRunnerRelease } = await import('./fetch-release.js');
+    await refetchRunnerRelease();
+    expect(String(warn.mock.calls.map((c) => c[0]))).toContain('RUNNER_SOAK_MISSING');
+    warn.mockRestore();
+  });
+
+  it('every declared gated path prefix still matches a tracked runner file', async () => {
+    const { SOAK_GATED_PATHS } = await import('./soak-gate.js');
+    const tracked = execFileSync('git', ['ls-files', 'packages/runner'], {
+      encoding: 'utf8',
+      cwd: join(__dirname, '../../../../../..'),
+    }).split('\n');
+    for (const prefix of SOAK_GATED_PATHS) {
+      expect(tracked.some((f) => f.startsWith(prefix)), prefix).toBe(true);
+    }
   });
 });

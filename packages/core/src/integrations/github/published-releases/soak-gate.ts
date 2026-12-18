@@ -1,0 +1,96 @@
+/**
+ * REQ-117 BC-7 (ISS-1542): a runner build that touches login or the room sandbox is not served to
+ * auto-update until a soak through one token expiry is recorded as a pass. The record is a `SOAK`
+ * asset on the build's own GitHub release (JSON), written by whoever ran the soak on a live box.
+ * A build that cannot be shown to leave those paths alone counts as touching them.
+ */
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { changedPathsBetween, downloadReleaseAsset, type PublicRelease } from './public-releases.js';
+
+export const SOAK_ASSET = 'SOAK';
+
+/** Path prefixes whose change puts a runner build behind the soak; the one place they are declared. */
+export const SOAK_GATED_PATHS = [
+  'packages/runner/crates/forge-runner/src/cmd/login',
+  'packages/runner/crates/forge-runner/src/cmd/git_credential',
+  'packages/runner/crates/forge-runner/src/cmd/judge_login',
+  'packages/runner/crates/runner-agent/src/claude_code/room',
+  'packages/runner/crates/runner-agent/src/claude_code/confine',
+  'packages/runner/crates/runner-agent/src/room_launch',
+  'packages/runner/crates/runner-daemon/src/session_tokens',
+  'packages/runner/crates/runner-transport/src/git_credential',
+  'packages/runner/crates/runner-workspace/src/bg_session/room',
+] as const;
+
+/** The paths of `changed` the soak gate covers. */
+export function soakGatedPaths(changed: string[]): string[] {
+  return changed.filter((p) => SOAK_GATED_PATHS.some((g) => p.startsWith(g)));
+}
+
+export class SoakRefusal extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(`${code}: ${message}`);
+  }
+}
+
+/**
+ * Throws a named `SoakRefusal` when `release` (commit `commit`) may not be served over the build in
+ * `dir`; returns when it may. Nothing is served yet -> no box is auto-updating from here -> no gate.
+ */
+export async function assertSoaked(
+  repo: string,
+  release: PublicRelease,
+  version: string,
+  commit: string | null,
+  dir: string,
+): Promise<void> {
+  const served = await readFile(join(dir, 'VERSION'), 'utf8')
+    .then((s) => s.trim())
+    .catch(() => '');
+  if (!served) return;
+  const servedCommit = await readFile(join(dir, 'COMMIT'), 'utf8')
+    .then((s) => s.trim())
+    .catch(() => '');
+
+  let gated: string[] | null = null;
+  if (commit && servedCommit) {
+    gated = soakGatedPaths(await changedPathsBetween(repo, servedCommit, commit));
+    if (gated.length === 0) return;
+  }
+  const why = gated
+    ? `it changes ${gated.slice(0, 3).join(', ')}${gated.length > 3 ? ` and ${gated.length - 3} more` : ''}`
+    : 'the served build or this one has no COMMIT, so what it changes cannot be told';
+  const held = `runner ${version} is held from auto-update: ${why}`;
+
+  const asset = release.assets.find((a) => a.name === SOAK_ASSET);
+  if (!asset) {
+    throw new SoakRefusal(
+      'RUNNER_SOAK_MISSING',
+      `${held}, and ${release.tag_name} has no ${SOAK_ASSET} asset. Record a soak through one token expiry with zero login failures: upload ${SOAK_ASSET} as {"verdict":"pass","build":"${version}","sha":"<COMMIT>","window":"...","counts":{...}}.`,
+    );
+  }
+  const got = await downloadReleaseAsset(asset.browser_download_url);
+  if (!got.ok) throw new Error(`download ${SOAK_ASSET}: ${got.status}`);
+  let rec: { verdict?: unknown; build?: unknown; sha?: unknown };
+  try {
+    rec = JSON.parse(got.bytes.toString('utf8'));
+  } catch {
+    throw new SoakRefusal('RUNNER_SOAK_UNREADABLE', `${held}; its ${SOAK_ASSET} is not JSON.`);
+  }
+  if (rec.verdict !== 'pass') {
+    throw new SoakRefusal(
+      'RUNNER_SOAK_NOT_PASS',
+      `${held}; its ${SOAK_ASSET} verdict is ${JSON.stringify(rec.verdict ?? null)}, not "pass".`,
+    );
+  }
+  if (rec.build !== version || (commit !== null && rec.sha !== commit)) {
+    throw new SoakRefusal(
+      'RUNNER_SOAK_OTHER_BUILD',
+      `${held}; its ${SOAK_ASSET} names build ${String(rec.build)} at ${String(rec.sha)}, not ${version} at ${commit ?? 'no commit'}.`,
+    );
+  }
+}

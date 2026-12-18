@@ -4,6 +4,7 @@ import { argv } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { channelOfVersion, type RunnerReleaseChannel, servedRunnerChannel } from './channel.js';
 import { refreshChannelRunnerHead } from './channel-runner-head.js';
+import { assertSoaked, SoakRefusal } from './soak-gate.js';
 import {
   downloadReleaseAsset,
   listRepoReleases,
@@ -153,6 +154,9 @@ async function run(): Promise<void> {
     return;
   }
 
+  const commit = await fetchCommitAsset(release);
+  await assertSoaked(REPO, release, version, commit, dir);
+
   await mkdir(dir, { recursive: true });
   const assets = release.assets.filter((a) => a.name.startsWith(ASSET_PREFIX));
   if (assets.length === 0) {
@@ -174,7 +178,6 @@ async function run(): Promise<void> {
 
   // A stale COMMIT beside a fresh VERSION is an identity belonging to neither, and
   // every box would be compared against a commit nothing shipped.
-  const commit = await fetchCommitAsset(release);
   if (commit) {
     await writeFile(join(dir, COMMIT_ASSET), `${commit}\n`, 'utf8');
   } else {
@@ -201,6 +204,10 @@ export function servesRunnerReleases(): boolean {
 export async function refetchRunnerRelease(): Promise<void> {
   await refreshChannelRunnerHead();
   await run().catch((err: unknown) => {
+    if (err instanceof SoakRefusal) {
+      console.warn(`[runner-release] not served: ${err.message}`);
+      return;
+    }
     console.warn(
       `[runner-release] periodic refetch skipped: ${err instanceof Error ? err.message : String(err)}`,
     );
