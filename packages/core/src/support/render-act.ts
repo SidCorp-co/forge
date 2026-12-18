@@ -12,6 +12,7 @@ import {
   type SupportRenderView,
 } from '@forge/contracts/support-render';
 import { agentAct, closeBox, openBox } from '../boxes/index.js';
+import { env } from '../lib/env.js';
 import { boxStep, sessionDevice, untilReady } from './look-act.js';
 import { frameOf, keepShotAfter } from './look-session.js';
 import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
@@ -24,6 +25,9 @@ import {
   specRefusal,
 } from './render-script.js';
 import { insertAction, type RoomRow } from './store.js';
+
+/** The address a box reaches core on, where it loads the renderers from. */
+const renderBase = () => env.PUBLIC_API_BASE_URL ?? env.APP_BASE_URL;
 
 export type RenderActInput = { action: 'render' } & SupportRenderRequest;
 
@@ -41,6 +45,12 @@ export async function renderAct(
   const refused = specRefusal(input);
   if (refused) {
     return no('SUPPORT_RENDER_SPEC_BAD', '/spec', `${refused}. Nothing was drawn.`);
+  }
+  let script: string;
+  try {
+    script = renderScript(input, renderBase());
+  } catch (e) {
+    return no('SUPPORT_RENDER_NOT_DRAWN', '/form', `${(e as Error).message}. Nothing was drawn.`);
   }
   const actor = { userId: room.principalUserId, agency: 'agent' as const };
   const device = await sessionDevice(room);
@@ -78,7 +88,7 @@ export async function renderAct(
     };
     // the blank page's frame: the kept picture must differ from it, or the drawing is not in it
     const blank = await frameOf(boxId);
-    if ((await run(['eval', renderScript(input)])) === null) {
+    if ((await run(['eval', script])) === null) {
       return no(
         'SUPPORT_RENDER_NOT_DRAWN',
         '/form',

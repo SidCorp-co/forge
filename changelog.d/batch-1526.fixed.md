@@ -1,0 +1,1 @@
+**A room agent's diagram and chart now draw with no network.** The render act loads mermaid and Chart.js from core's own `/api/render-libs/` instead of a CDN, so a box whose browser loads no outside script no longer shows them blank.

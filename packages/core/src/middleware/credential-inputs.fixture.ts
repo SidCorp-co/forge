@@ -147,6 +147,8 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:entries field:json:grantId field:param:session`,
   'who asked, who carries it and what it waits on, as an agent writes them on an owner ask: stored text read back in the owner’s summary, never a secret (ISS-1855)': words`
     field:json:askedBy field:json:carriedBy field:json:waitsOn`,
+  'the file name of a renderer core serves a room render’s box page (ISS-1526), matched against a fixed list of two; no credential rides in it': words`
+    param:name`,
   [ROW_KEYS]: words`
     param:bindingId param:fb param:file param:id param:projectId param:provider param:questionId param:slug param:target
     param:templateId param:version query:projectId

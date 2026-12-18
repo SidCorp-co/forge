@@ -1,5 +1,5 @@
 // What a render runs in a Forge Box's browser (ISS-1526): the standard renderers, loaded from a
-// pinned CDN build and run on the agent's spec, never a drawing engine of ours. A diagram is
+// build core serves itself and run on the agent's spec, never a drawing engine of ours. A diagram is
 // drawn by mermaid in its strict security level, a chart by Chart.js on a canvas without animation,
 // and a drawing's SVG is shown as an image, which a browser never lets run script or reach an address.
 // The agent's spec rides inside the script as JSON string data, never as code; the script starts the
@@ -9,12 +9,33 @@ import {
   SUPPORT_RENDER_CHART_TYPES,
   type SupportRenderRequest,
 } from '@forge/contracts/support-render';
+import { RENDER_LIBS_PATH, type RenderLibName } from './render-libs.js';
 
-/** The pinned renderer builds (the version the web app resolves for mermaid), and what each costs to fetch. */
+/** The renderer a form loads: core's own copy of the npm package, never an address outside core. */
 export const RENDERERS = {
-  diagram: 'https://cdn.jsdelivr.net/npm/mermaid@11.17.0/dist/mermaid.min.js',
-  chart: 'https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js',
-} as const;
+  diagram: 'mermaid.min.js',
+  chart: 'chart.umd.js',
+} as const satisfies Record<string, RenderLibName>;
+
+/**
+ * The address core serves a renderer at, below `base`, the origin the box reaches core on. A base
+ * that is no http(s) origin is refused by name: nothing falls back to a CDN, whose script the box's
+ * browser does not load.
+ */
+export function rendererUrl(form: keyof typeof RENDERERS, base: string): string {
+  let origin: URL;
+  try {
+    origin = new URL(base);
+  } catch {
+    origin = new URL('about:invalid');
+  }
+  if (origin.protocol !== 'http:' && origin.protocol !== 'https:') {
+    throw new Error(
+      `RENDER_BASE_INVALID: the renderer is served from core's own address, and ${JSON.stringify(base)} is no http(s) origin; set PUBLIC_API_BASE_URL to the address a box reaches core on`,
+    );
+  }
+  return `${origin.origin}${RENDER_LIBS_PATH}/${RENDERERS[form]}`;
+}
 
 /** The page a render opens, and the size of the picture each form is drawn at. */
 export const RENDER_PAGE = 'about:blank';
@@ -26,13 +47,16 @@ const STATE = '__forge_render__';
 const PAGE_CSS = 'margin:0;padding:24px;background:#fff;font-family:sans-serif;color:#111';
 
 /** The script that starts drawing `request` and answers `started` at once. */
-export function renderScript(request: Pick<SupportRenderRequest, 'form' | 'spec'>): string {
+export function renderScript(
+  request: Pick<SupportRenderRequest, 'form' | 'spec'>,
+  base: string,
+): string {
   const data = JSON.stringify({
     form: request.form,
     spec: request.spec,
     state: STATE,
     css: PAGE_CSS,
-    lib: request.form === 'drawing' ? null : RENDERERS[request.form],
+    lib: request.form === 'drawing' ? null : rendererUrl(request.form, base),
   });
   return `(() => {
   const m = ${data};
@@ -69,7 +93,7 @@ export function renderScript(request: Pick<SupportRenderRequest, 'form' | 'spec'
   if (!m.lib) { run(); return 'started'; }
   const s = document.createElement('script');
   s.src = m.lib;
-  s.onerror = () => fail('the renderer could not be fetched from ' + m.lib);
+  s.onerror = () => fail('the renderer could not be loaded from core at ' + m.lib + ' (the box must reach core on that address)');
   s.onload = run;
   document.head.appendChild(s);
   return 'started';
