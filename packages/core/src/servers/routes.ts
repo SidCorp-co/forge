@@ -51,6 +51,7 @@ import {
   requestAccess,
   revokeAccess,
 } from './access.js';
+import { mayRevokeAccess } from './access-standing.js';
 import { registerBrokerRoutes } from './broker-routes.js';
 import {
   approveCommand,
@@ -60,7 +61,6 @@ import {
   rejectCommand,
   reportCommand,
 } from './commands.js';
-import { mayRevokeAccess } from './access-standing.js';
 import { grantAuto, grantsOfProject, revokeAuto } from './grants.js';
 import { metricsOfServer } from './metrics.js';
 import { parityOf } from './parity.js';

@@ -23,7 +23,12 @@ export async function mayRevokeAccess(
 ): Promise<void> {
   const row = by.id ? await rowOf(projectId, id) : null;
   if (row && by.id && row.granteeId === by.id) return;
-  await requireDeclaredOn(projectId, by.id, 'servers.approve', 'revoke an access grant held by another account');
+  await requireDeclaredOn(
+    projectId,
+    by.id,
+    'servers.approve',
+    'revoke an access grant held by another account',
+  );
 }
 
 /**

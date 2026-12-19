@@ -323,7 +323,9 @@ describe('a refused relayed call leaves one history row and nothing else (ISS-19
 
     const seen = async (id: string) => (await denials(id)).map((r) => r.params.code);
     expect(
-      (await denials(grantId)).every((r) => /^AGENT_BROKER_[A-Z_]+: refused before/.test(r.result ?? '')),
+      (await denials(grantId)).every((r) =>
+        /^AGENT_BROKER_[A-Z_]+: refused before/.test(r.result ?? ''),
+      ),
     ).toBe(true);
     expect(await seen(grantId)).toEqual([
       'AGENT_BROKER_OPERATION_DENIED',

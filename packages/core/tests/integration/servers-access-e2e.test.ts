@@ -393,7 +393,7 @@ describe('a grant waits for servers.approve, is claimed once, and reports a hand
       (before.body.grants as unknown[]).filter((g) => (g as { id: string }).id === grant.id),
     ).toHaveLength(0);
 
-    expect((await api(member, 'DELETE', one)).status).toBe(403);
+    // the grantee may give its own grant back (ISS-1961, servers-broker-relay-e2e); here the owner revokes it
     const revoked = await api(owner, 'DELETE', one);
     expect(revoked.body.grant).toMatchObject({ state: 'revoked' });
     const ledger = await rows<{ action: string }>(
