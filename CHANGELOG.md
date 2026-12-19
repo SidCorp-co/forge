@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1080] - 2026-12-19
+
+A converted room's waiting request wakes its master; server orders accept only allowed shapes
+
+### Fixed
+
+- **A converted room's waiting work is no longer lost.** A team member's @babo request is owed to the project master, core's facts for a thread are carried to it, not dropped after two hours.
+
 ## [0.4.0-dev.1079] - 2026-12-18
 
 Secret-named env orders refused; Coolify env door copies a project variable
