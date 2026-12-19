@@ -1,4 +1,8 @@
-import type { ServerParityTarget, ServerView } from '@forge/contracts/servers';
+import {
+  type ServerParityTarget,
+  type ServerView,
+  serverParityRequestSchema,
+} from '@forge/contracts/servers';
 import { describe, expect, it } from 'vitest';
 import { parityOf } from './parity.js';
 
@@ -81,5 +85,39 @@ describe('parity with the tool Forge replaces', () => {
   it('does not take a service whose name only starts with the target', () => {
     const [row] = parityOf([target()], [machine('rke2', 'k8s', ['hub-cnw-api', 'hub-cnw2'])]);
     expect(row?.covered).toEqual([]);
+  });
+});
+
+describe('a script deploy and named reads are expressible and never read as carried (ISS-1960)', () => {
+  const epod = (commands: ServerParityTarget['commands']) =>
+    target({ name: 'epodsystem', kind: 'docker', commands });
+  const machines = [machine('epod', 'docker', ['epodsystem'])];
+
+  it('names a host-script deploy as a gap instead of reading it as the compose deploy', () => {
+    for (const deploy of ['script', 'script_versioned'] as const) {
+      const [row] = parityOf([epod({ deploy })], machines);
+      expect(row?.gaps.join(' ')).toContain('deploys through a host script');
+    }
+  });
+
+  it('names each named read as a gap, and carries a target that offers none', () => {
+    const [row] = parityOf([epod({ named: ['migrate-status', 'app-env'] })], machines);
+    expect(row?.gaps).toHaveLength(2);
+    expect(row?.gaps.join(' ')).toContain('named read migrate-status');
+    const [none] = parityOf([epod({ deploy: 'versioned', named: [] })], machines);
+    expect(none?.gaps).toEqual([]);
+  });
+
+  it('takes the new fields at the door and refuses a stray one', () => {
+    const ok = serverParityRequestSchema.safeParse({
+      targets: [
+        { name: 'epodsystem', kind: 'docker', commands: { deploy: 'script', named: ['x'] } },
+      ],
+    });
+    expect(ok.success).toBe(true);
+    const bad = serverParityRequestSchema.safeParse({
+      targets: [{ name: 'epodsystem', kind: 'docker', commands: { deploy: 'sh', named: ['X Y'] } }],
+    });
+    expect(bad.success).toBe(false);
   });
 });

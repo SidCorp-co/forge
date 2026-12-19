@@ -53002,12 +53002,24 @@
                               "enum": [
                                 "no",
                                 "yes",
-                                "versioned"
+                                "versioned",
+                                "script",
+                                "script_versioned"
                               ],
                               "type": "string"
                             },
                             "env": {
                               "type": "boolean"
+                            },
+                            "named": {
+                              "items": {
+                                "maxLength": 60,
+                                "minLength": 1,
+                                "pattern": "^[a-z0-9][a-z0-9-]*$",
+                                "type": "string"
+                              },
+                              "maxItems": 50,
+                              "type": "array"
                             },
                             "restart": {
                               "type": "boolean"

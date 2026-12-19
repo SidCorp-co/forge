@@ -991,8 +991,15 @@ export const serverParityTargetSchema = z.strictObject({
 		shell: z.boolean().optional(),
 		restart: z.boolean().optional(),
 		env: z.boolean().optional(),
-		/** `versioned` is a deploy that takes an image tag (registry grammar, not `latest`). */
-		deploy: z.enum(["no", "yes", "versioned"]).optional(),
+		/**
+		 * `versioned` is a deploy that takes an image tag (registry grammar, not `latest`). `script` is a deploy
+		 * a host script runs (its steps are no compose pull and up), `script_versioned` one that takes a version.
+		 */
+		deploy: z
+			.enum(["no", "yes", "versioned", "script", "script_versioned"])
+			.optional(),
+		/** The names of the target's named read commands (`migrate-status`, `app-env`): names only, never the argv. */
+		named: z.array(nameField).max(50).optional(),
 	}),
 });
 export type ServerParityTarget = z.infer<typeof serverParityTargetSchema>;
@@ -1002,7 +1009,7 @@ export const serverParityRequestSchema = z.strictObject({
 	targets: z.array(serverParityTargetSchema).min(1).max(100),
 });
 export type ServerParityRequest = z.infer<typeof serverParityRequestSchema>;
-export const SERVER_PARITY_SHAPE = `{ targets: 1 to 100 of { name: the target's name, kind: k8s | docker, commands: { shell?, restart?, env?: boolean, deploy?: no | yes | versioned } } }`;
+export const SERVER_PARITY_SHAPE = `{ targets: 1 to 100 of { name: the target's name, kind: k8s | docker, commands: { shell?, restart?, env?: boolean, deploy?: no | yes | versioned | script | script_versioned, named?: up to 50 names of its named read commands } } }`;
 
 export type ServerParityCover = {
 	machine: string;

@@ -55,8 +55,21 @@ export function parityOf(
             );
           }
         }
-        if (t.commands.deploy && t.commands.deploy !== 'no' && !offered.has('deploy')) {
+        const deploy = t.commands.deploy;
+        if (deploy === 'script' || deploy === 'script_versioned') {
+          // Forge's deploy pulls and brings up the service; no action runs a host script, and claiming
+          // the target carried because the machine offers `deploy` would switch the old tool off early
+          gaps.push(
+            `target ${t.name} deploys through a host script, which Forge's deploy on a ${m.kind} machine does not run: it pulls and brings the service up, and no action runs a script`,
+          );
+        } else if (deploy && deploy !== 'no' && !offered.has('deploy')) {
           gaps.push(`target ${t.name} deploys, which a ${m.kind} machine takes no deploy for`);
+        }
+        for (const name of t.commands.named ?? []) {
+          // the only way to run a named command is exec, which waits for approval on every environment
+          gaps.push(
+            `target ${t.name} offers the named read ${name}, which Forge has no action for: exec waits for approval on every environment, so the read does not run at once`,
+          );
         }
       }
     }

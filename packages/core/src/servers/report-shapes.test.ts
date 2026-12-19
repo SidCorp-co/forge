@@ -331,3 +331,37 @@ describe('a failed order shows why it failed (ISS-1960 c1, c2)', () => {
     expect(withheldFailure(`boom ${V} happened`, at)).not.toContain(V);
   });
 });
+
+describe('an image reference with a tag and a timestamped backup name read whole (ISS-1960)', () => {
+  const status = { kind: 'docker', action: 'status', field: 'result' };
+  const logs = { kind: 'docker', action: 'logs', field: 'result' };
+  const whole = [
+    'ghcr.io/sidcorp/crm:V1.2.3',
+    'registry.example.com:5000/crm/chrome:Rel2024A',
+    'image: sidcorp/crm:Release_7',
+    'db-2026-12-18T23:00:00Z.sql.gz',
+    '/var/backups/db/dump-20261218T230000Z.tar.zst',
+    'size 12345 file backup-2026-12-18T23:00:00Z.sql.gz',
+  ];
+  it.each(whole)('shows %s whole as a status and as a log', (line) => {
+    expect(withheldText(line, status)).toBe(line);
+    expect(withheldText(line, logs)).toBe(line);
+  });
+  it('shows a bare stamped name whole in a log, where it read as a generated value', () => {
+    expect(withheldText('backup-20261218T230000Z', logs)).toBe('backup-20261218T230000Z');
+  });
+  it('still withholds a credential shaped like those', () => {
+    const plants = [
+      'password=Abcd1234Efgh',
+      'sidcorp/crm:Xk9fQ2mZp7Lw4RtYb8Nc3VhJ6',
+      'pg-Ab3dEf9hIj2026-12-18T23:00:00Z',
+      'admin:Secret123',
+      'ghcr.io/sidcorp/crm:Token2024X',
+      'db-2026-12-18T23:00:00Z.Xk9fQ2mZp7Lw.gz',
+    ];
+    for (const line of plants) {
+      expect(withheldText(line, status), line).toContain('[withheld');
+    }
+    expect(withheldText('password=Abcd1234Efgh', logs)).toContain('[withheld');
+  });
+});

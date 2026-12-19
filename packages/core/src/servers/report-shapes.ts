@@ -73,6 +73,43 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const BROKER_CODE = /^AGENT_BROKER_[A-Z]{2,12}(?:_[A-Z]{2,12}){0,3}$/;
 const HANDLE = /^forge_(?:at|ro)_[0-9a-f]{8,16}$/;
 
+// A backup or dump file named by its own time (`db-2026-12-18T23:00:00Z.sql.gz`, `dump-20261218T230000Z`):
+// lower-case words around ONE stamp, whose `T` and `Z` are capitals. The words are lower-case only, so a
+// generated value with a stamp in it is no such name (ISS-1960).
+const STAMPED_BASE =
+  /^(?:[a-z][a-z0-9_-]{0,40}[-_.])?\d{4}-?\d{2}-?\d{2}(?:[T_-]\d{2}:?\d{2}(?::?\d{2})?(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?(?:[-_.][a-z0-9][a-z0-9_.-]{0,40})?$/;
+const STAMPED_DIR = /^\/?(?:[a-z0-9._-]+\/)*[a-z0-9._-]+$/;
+function isStampedName(w: string): boolean {
+  const i = w.lastIndexOf('/');
+  const dir = i > 0 ? w.slice(0, i) : '';
+  return (dir === '' || STAMPED_DIR.test(dir)) && STAMPED_BASE.test(w.slice(i + 1));
+}
+
+// An image reference whose tag is the registry's own tag grammar (`ghcr.io/org/app:V1.2.3`, `app:Release_7`):
+// a namespaced or dotted repository, a tag that is no one long generated run, and nothing the scrubber redacts.
+const IMAGE_TAG_REF =
+  /^((?:[a-z0-9][a-z0-9.-]{0,253}(?::[0-9]{1,5})?\/)?[a-z0-9][a-z0-9._-]{0,127}(?:\/[a-z0-9][a-z0-9._-]{0,127}){0,5}):([A-Za-z0-9_][A-Za-z0-9_.-]{0,127})(?:@sha256:[a-f0-9]{64})?$/;
+function isImageTagRef(w: string): boolean {
+  const m = IMAGE_TAG_REF.exec(w);
+  const repo = m?.[1];
+  const tag = m?.[2];
+  if (repo === undefined || tag === undefined) return false;
+  const generated =
+    tag.length >= 12 &&
+    /^[A-Za-z0-9]+$/.test(tag) &&
+    /[a-z]/.test(tag) &&
+    /[A-Z]/.test(tag) &&
+    /\d/.test(tag);
+  return (
+    /[/.]/.test(repo) &&
+    isServerDeployTag(tag) &&
+    !generated &&
+    !CREDENTIAL_TAG.test(tag) &&
+    scrubLogText(w) === w
+  );
+}
+const CREDENTIAL_TAG = /password|passwd|passphrase|secret|token|credential/i;
+
 /** A name as a key: plain characters, short words, hardly any digits, so a value used as a key is not echoed. */
 function plainKey(key: string): boolean {
   return (
@@ -95,7 +132,9 @@ export function isTypedToken(raw: string, depth = 0): boolean {
     QUANTITY.test(w) ||
     UUID.test(w) ||
     HANDLE.test(w) ||
-    BROKER_CODE.test(w)
+    BROKER_CODE.test(w) ||
+    isStampedName(w) ||
+    isImageTagRef(w)
   )
     return true;
   if (LOWER_NAME.test(w) || KIND_NAME.test(w) || FLAG.test(w) || USER_AT_HOST.test(w)) return true;
