@@ -86,14 +86,13 @@ type MasterRead = {
   added: number | null;
   /** How long ago core first composed this digest, so a nudge that started no turn is retried a bounded while (ISS-1632). */
   heldSeconds: number;
-  /** The ids the read listed, held ones included, so the withheld read never calls a listed issue unlisted. */
   listed: ReadonlySet<string>;
 };
 
 export type Admissible = Awaited<ReturnType<typeof readAdmissibleIssues>>['items'][number] & {
   /** The last pass ended with this critical or high issue admissible, dispatched nothing and recorded no decision on it (ISS-1706). */
   passedOver?: true;
-  /** A decision of the master holds it, and it stays on the line with the hold as data to read each pass (ISS-1893). */
+  /** A decision of the master holds it: it stays on the line with the hold as data (ISS-1893). */
   hold?: IssueHold;
 };
 
@@ -330,11 +329,9 @@ export function masterWork(
 ): MasterWork {
   const owedCount = count(owed);
   const line = owedLine(owed);
-  // a held row is read, not built: the slot wait and the one-issue pass are about the rows to take
-  const toTake = admissible.filter((a) => !a.hold);
   const only = admissible.length === 1 && owedCount === 0 ? admissible[0] : undefined;
   const direct = mode === 'direct';
-  const slotWait = direct && toTake.length > 0 && slotsFull(slots);
+  const slotWait = direct && admissible.some((a) => !a.hold) && slotsFull(slots);
   return {
     admissible: admissible.length,
     owed: owedCount,
@@ -503,11 +500,9 @@ export async function readMasterWork(
     endedRunHolds,
     contentLanguage,
   });
-  // a row a decision of the master holds is on the line with the hold as data, never off it (ISS-1893)
   const built = masterWork(admissibleNow, owedNow, mode, slots, before);
   const work = await withHandover(built, projectId, before);
-  const slotWait =
-    mode === 'direct' && admissibleNow.some((a) => !a.hold) && slotsFull(slots);
+  const slotWait = mode === 'direct' && admissibleNow.some((a) => !a.hold) && slotsFull(slots);
   const lines = workLines(admissibleNow, owedNow, slotWait);
   const heldSeconds = await rememberWorkLines(projectId, work.digest, lines);
   const added = before === null ? null : addedSince(before, lines).size;

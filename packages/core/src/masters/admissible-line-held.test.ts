@@ -75,7 +75,14 @@ describe('a held row on the master line', () => {
     const line = admissibleLine([row('1', 'high'), row('2', 'medium', true)], FREE);
     expect(line).toContain('1 admissible issue is open for you to build');
     expect(line).toContain('1 open issue is held by your own decision and stays on your line');
-    for (const word of ['ISS-2', '(medium)', 'Wait for ISS-9.', 'a deploy freeze', 'until 2026-12-30', 'by agent:m1']) {
+    for (const word of [
+      'ISS-2',
+      '(medium)',
+      'Wait for ISS-9.',
+      'a deploy freeze',
+      'until 2026-12-30',
+      'by agent:m1',
+    ]) {
       expect(line).toContain(word);
     }
     expect(line).toContain('supersede it');

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { holdOffOf, withHolds } from './owed-held.js';
+import type { IssueHold } from './ports.js';
 
 // ISS-1893: a hold never removes an open issue from the master's line. The rows a decision holds join
 // the line with the hold as data; a lapsed or lifted hold is no hold, so the row is plain admissible.
@@ -21,7 +22,13 @@ const row = (issueId: string, priority: string | null) => ({
   pullRequests: [],
 });
 
-const hold = { decision: 'Wait.', why: 'freeze', until: '2026-12-18', condition: null, by: 'agent:m1' };
+const hold: IssueHold = {
+  decision: 'Wait.',
+  why: 'freeze',
+  until: '2026-12-18',
+  condition: null,
+  by: 'agent:m1',
+};
 
 describe('withHolds: a hold keeps the issue on the line, with the hold as data (ISS-1893)', () => {
   it('lists a held non-critical row, high or medium, dated or conditional, each carrying its hold', () => {

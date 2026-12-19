@@ -17,11 +17,11 @@
  * @direct-test-of packages/core/src/masters/verdict.ts
  * @direct-test-of packages/core/src/masters/admissible-line.ts
  *
- * ISS-1297 (FB-720): an admissible row the master passed over with such a decision is off its line
- * until the date passes, and while every run slot of the project is in use the line asks no build.
+ * ISS-1297 (FB-720), ISS-1893: an admissible row the master passed over with such a decision stays on
+ * its line as a held row, with the hold as data, until the date passes, and while every run slot of the project is in use the line asks no build.
  *
- * ISS-1706: read through `readMasterWork` (the sweep), a critical or high issue a condition-only
- * decision holds is still listed, a medium one under it and a high one under a dated hold are not, and
+ * ISS-1706, ISS-1893: read through `readMasterWork` (the sweep), an issue a decision holds, of any
+ * priority, dated or conditional, is still listed with its hold, and
  * a critical or high issue a pass ended over, no run declared and no decision since, is named passed over.
  * @direct-test-of packages/core/src/masters/owed-held.ts
  * @direct-test-of packages/core/src/masters/passed-over.ts
@@ -327,7 +327,7 @@ describe('the admissible line asks only what the master can take now (ISS-1297)'
     });
   });
 
-  it('a row passed over until a date to come is not listed, and is listed again once it passes', async () => {
+  it('a row passed over until a date to come is listed as held, and as plain admissible once it passes', async () => {
     const { id, key } = await createTestIssue(world.projectId, world.ownerId, 1, {
       status: 'open',
       createdAt: hourAgo(),
@@ -340,8 +340,8 @@ describe('the admissible line asks only what the master can take now (ISS-1297)'
       201,
     );
     const held = await sweep('alive');
-    expect(held.work.admissible, held.verdict.because).toBe(0);
-    expect(held.work.nudge ?? '').not.toContain(key);
+    expect(held.work.admissible, held.verdict.because).toBe(1);
+    expect(held.work.nudge).toContain('held by your own decision');
 
     const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
     await db.execute(sql`
@@ -350,6 +350,7 @@ describe('the admissible line asks only what the master can take now (ISS-1297)'
     const back = await sweep('alive');
     expect(back.work.admissible).toBe(1);
     expect(back.work.nudge).toContain(`${key} ${id}`);
+    expect(back.work.nudge).toContain('open for you to build');
   });
 
   it('while every run slot is in use the line asks no build, and names the row again once one frees', async () => {
@@ -373,7 +374,7 @@ describe('the admissible line asks only what the master can take now (ISS-1297)'
   });
 });
 
-describe('a condition-only hold never withholds an urgent issue, and a silent pass is named (ISS-1706)', () => {
+describe('a hold never withholds an issue, and a silent pass is named (ISS-1706, ISS-1893)', () => {
   beforeEach(async () => {
     await seedProjectDocument(world.projectId, world.ownerId, {
       environments: {
@@ -398,25 +399,24 @@ describe('a condition-only hold never withholds an urgent issue, and a silent pa
       201,
     );
 
-  it('lists a high issue a condition-only decision holds, and holds a medium one under the same decision', async () => {
+  it('lists every issue a condition-only decision holds, medium included, each as held', async () => {
     const high = await issueOf(1, 'high');
     const crit = await issueOf(2, 'critical');
     const medium = await issueOf(3, 'medium');
     for (const i of [high, crit, medium]) await decide(i.id, 'the batch in flight lands');
     const answer = await sweep('alive');
-    expect(answer.work.admissible, answer.verdict.because).toBe(2);
-    expect(answer.work.nudge).toContain(`${high.key} ${high.id}`);
-    expect(answer.work.nudge).toContain(`${crit.key} ${crit.id}`);
-    expect(answer.work.nudge ?? '').not.toContain(medium.key);
+    expect(answer.work.admissible, answer.verdict.because).toBe(3);
+    for (const i of [high, crit, medium]) expect(answer.work.nudge).toContain(`${i.key} ${i.id}`);
+    expect(answer.work.nudge).toContain('3 open issues are held by your own decision');
   });
 
-  it('holds a high issue under a dated hold until its date', async () => {
+  it('lists a high issue under a dated hold, with its date', async () => {
     const high = await issueOf(1, 'high');
     const nextWeek = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
     await decide(high.id, nextWeek);
     const held = await sweep('alive');
-    expect(held.work.admissible, held.verdict.because).toBe(0);
-    expect(held.work.nudge ?? '').not.toContain(high.key);
+    expect(held.work.admissible, held.verdict.because).toBe(1);
+    expect(held.work.nudge).toContain(`${high.key} ${high.id}`);
   });
 
   /** A master session whose last pass ended `turn_ended` with `dispatched` runs declared, an hour ago. */

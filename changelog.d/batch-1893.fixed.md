@@ -1,1 +1,1 @@
-**A master's hold no longer hides an open issue from its line.** A held issue stays listed with its decision, reason, end and author; a master with only held issues is not retired as idle. The withheld-by-decision reading and critical-only exemption are gone.
+**A master's hold no longer hides an open issue from its line.** A held issue stays listed with its decision, reason, end and author; a master holding only issues is not retired as idle. The withheld-by-decision reading is gone.

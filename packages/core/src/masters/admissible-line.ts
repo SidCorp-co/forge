@@ -63,7 +63,7 @@ const holdWords = (a: AdmissibleNamed): string => {
     holdEnds(h),
     h.by ? `by ${h.by}` : null,
   ].filter(Boolean);
-  return `${a.issueKey ?? a.issueId}${a.priority ? ` (${a.priority})` : ''}: ${said.join(', ')}`;
+  return `${a.issueKey ?? a.issueId} ${a.issueId}${a.priority ? ` (${a.priority})` : ''}: ${said.join(', ')}`;
 };
 
 /** How many held rows a line spells out; the rest are counted, each still on the line. */
@@ -73,7 +73,8 @@ const HELD_NAMED = 20;
 function heldLine(held: readonly AdmissibleNamed[]): string {
   if (held.length === 0) return '';
   const named = held.slice(0, HELD_NAMED).map(holdWords);
-  const more = held.length > HELD_NAMED ? `, and ${held.length - HELD_NAMED} more held the same way` : '';
+  const more =
+    held.length > HELD_NAMED ? `, and ${held.length - HELD_NAMED} more held the same way` : '';
   return ` ${held.length} open issue${agrees(held.length, ' is', 's are')} held by your own decision and stay${agrees(held.length, 's', '')} on your line (${named.join('; ')}${more}). Read each hold now: carry on if its reason stands, supersede it with a new decision if the reason has gone, park the issue with the person it waits on, or drop it, and record which on the issue (\`forge-runner api issues/<id>/events -X POST\`). A hold that has passed its date reads as an ordinary row above.`;
 }
 
