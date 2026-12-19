@@ -96,11 +96,19 @@ describe("the words of a history row (ISS-1960 c6)", () => {
     for (const st of SERVER_COMMAND_STATES) expect(en[`servers.state.${st}`], st).toBeTruthy();
   });
 
-  it("never reads an order with no approver on record as 'By approval'", () => {
-    const [none] = historyOf("hub", [command({ mode: "approved", approver: null })], []);
-    expect(none?.mode).toBe("auto");
+  it("reads each order by what its row says, never claiming an Auto grant it cannot show", () => {
+    const how = (over: Partial<ServerCommandView>) => historyOf("hub", [command(over)], [])[0]?.mode;
+    expect(how({ state: "waiting_approval", mode: "approved", approver: null })).toBe("waiting");
+    expect(how({ state: "approved", mode: "approved", approver: { id: "a", name: "Lan" } })).toBe("approved");
+    expect(how({ state: "succeeded", mode: "approved", approver: null })).toBeNull();
+    expect(how({ state: "succeeded", mode: "auto", approver: null, grantId: "g1" })).toBe("auto");
+    expect(how({ state: "succeeded", mode: "immediate" })).toBe("immediate");
     const [named] = historyOf("hub", [command({ mode: "approved", approver: { id: "a", name: "Lan" } })], []);
-    expect(named?.mode).toBe("approved");
     expect(named?.approver).toBe("Lan");
+  });
+
+  it("has a label for every how a row can read", () => {
+    const en = copy.en as Record<string, string>;
+    for (const m of ["immediate", "approved", "auto", "waiting"]) expect(en[`servers.mode.${m}`], m).toBeTruthy();
   });
 });

@@ -19,8 +19,8 @@ export interface HistoryRow {
   result: string | null;
   /** Who decided it: approved it or rejected it, as `state` says; null for a read, a certificate or an Auto run. */
   approver: string | null;
-  /** How a command came to run; null for a credential. */
-  mode: ServerCommandView["mode"] | null;
+  /** How a command came to run, only as far as the row says; null for a credential or an order whose way is not recorded. */
+  mode: ServerCommandView["mode"] | "waiting" | null;
   note: string | null;
   /** What changed, key by key; empty when nothing was recorded. */
   before: Record<string, unknown> | null;
@@ -50,6 +50,13 @@ const GRANT_TONES: Record<ServerAccessGrantView["state"], LegendTone> = {
   revoked: "neutral",
 };
 
+/** "Auto" only where the order's own mode says an auto grant ran it; "By approval" only with an approver on record. */
+function commandHow(c: ServerCommandView): HistoryRow["mode"] {
+  if (c.state === "waiting_approval") return "waiting";
+  if (c.mode === "approved") return c.approver ? "approved" : null;
+  return c.mode;
+}
+
 function commandRow(c: ServerCommandView): HistoryRow {
   return {
     key: `command:${c.id}`,
@@ -63,8 +70,7 @@ function commandRow(c: ServerCommandView): HistoryRow {
     tone: COMMAND_TONES[c.state],
     result: c.result,
     approver: c.approver?.name ?? null,
-    // an order that ran with no approver on record ran under a default approval: it is never "By approval"
-    mode: c.mode === "approved" && !c.approver ? "auto" : c.mode,
+    mode: commandHow(c),
     note: c.decisionNote,
     before: c.before,
     after: c.after,

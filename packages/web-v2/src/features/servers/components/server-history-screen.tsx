@@ -38,7 +38,7 @@ function Detail({ row }: { row: HistoryRow }) {
         </Property>
       ) : null}
       {row.result ? (
-        <Property label={t("servers.detail.result")}><span className="min-w-0 break-all">{row.result}</span></Property>
+        <Property label={t("servers.detail.result")}><span className="min-w-0 whitespace-pre-wrap break-words">{row.result}</span></Property>
       ) : row.state === "rejected" ? (
         <Property label={t("servers.detail.result")}>{t("servers.detail.notRun")}</Property>
       ) : null}

@@ -36,6 +36,7 @@
     "servers.mode.immediate": "At once",
     "servers.mode.approved": "By approval",
     "servers.mode.auto": "Auto grant",
+    "servers.mode.waiting": "Awaiting approval",
     "servers.detail.note": "Note",
     "servers.detail.before": "Before",
     "servers.detail.after": "After",
