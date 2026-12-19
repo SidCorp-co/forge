@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1097] - 2026-12-19
+
+Masters read production before asking; decision events with a commit sha are pinned by test
+
+### Changed
+
+- **Four texts now ask a person for the same cases as the org rule.** The agent-setup, product-role and dispatch guides and the run instructions share one list, kept in one constant and guarded by a test.
+
 ## [0.4.0-dev.1096] - 2026-12-19
 
 Screen reports: shoot at the problem's width, crop, mask personal data
