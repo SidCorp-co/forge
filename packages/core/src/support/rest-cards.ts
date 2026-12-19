@@ -108,7 +108,7 @@ export const SUPPORT_REST_CARDS = {
     redFlag: 'Asking a member again who holds a role you were told or recorded earlier.',
     family: 'rooms',
     audience: ['master'],
-    scenarios: ['a master was told who owns Customer Request and asked again the next day'],
+    scenarios: [],
   },
   'POST /api/projects/:id/support/master-notes': {
     purpose:

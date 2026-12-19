@@ -665,7 +665,7 @@
     "by": "ISS-1953"
   },
   "POST /api/projects/:id/support/master-members": {
-    "hash": "569fa7d5e158a500",
+    "hash": "2400eb2c635a6183",
     "on": "2026-12-19",
     "by": "ISS-1885"
   },
