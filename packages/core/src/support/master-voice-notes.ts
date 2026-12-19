@@ -12,7 +12,7 @@ import { db } from '../db/client.js';
 import { cases } from '../db/schema-cases.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { masterVoiceOf, wakeMasters } from './master-voice.js';
-import { asksNothing, CARRIED_NOTE_BOUND_MS } from './master-voice-owed.js';
+import { asksNothing, CARRIED_NOTE_BOUND_MS, ofSettledQuestion } from './master-voice-owed.js';
 import { chosenReachOf, type VoicedReach } from './master-voice-reach.js';
 import type { RoomRow } from './store.js';
 import { closesCarriedNote } from './thread-answer.js';
@@ -98,6 +98,7 @@ export async function carryCoreNotesToMasters(
       droppedAt: sql<string | null>`${supportActions.output}->'dropped'->>'at'`,
       caseId: sql<string | null>`${supportActions.input}->>'case'`,
       asksNothing: sql<boolean>`${asksNothing}`,
+      settledQuestion: sql<boolean>`${ofSettledQuestion}`,
     })
     .from(supportActions)
     .where(
@@ -115,7 +116,8 @@ export async function carryCoreNotesToMasters(
   for (const n of waiting) {
     if (!n.note) continue;
     // a fact that asks nothing, or one of a case already resolved, owes no master a word (ISS-1965)
-    if (n.asksNothing || (n.caseId && (await caseResolved(n.caseId)))) continue;
+    if (n.asksNothing || n.settledQuestion || (n.caseId && (await caseResolved(n.caseId))))
+      continue;
     // past the bound a note is the owner's, put to him by `master-voice-stale.ts`, never owed to a master
     if (n.createdAt < stale) continue;
     // answered by anything that closes a carried note, dropped or not (ISS-1965)

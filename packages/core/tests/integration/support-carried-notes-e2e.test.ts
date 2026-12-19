@@ -173,6 +173,46 @@ describe('criterion 1: any recorded answer closes a carried note', () => {
   });
 });
 
+describe('ISS-1980: a question hand-off note is owed only while its question is open', () => {
+  /** A parked question with `rounds` rounds and this status, and its hand-off note on the home record. */
+  async function handed(status: string, rounds: number, round: number): Promise<string> {
+    const steps = Array.from({ length: rounds }, (_, i) => ({
+      round: i + 1,
+      prompt: 'which way?',
+      askedAt: new Date().toISOString(),
+      answerShape: 'free_text',
+      needed: 'x',
+    }));
+    const [q] = await rows<{ id: string }>(
+      sql`INSERT INTO agent_questions (id, project_id, status, blocker_kind, steps, about)
+          VALUES (gen_random_uuid(), ${A}::uuid, ${status}, 'human', ${JSON.stringify(steps)}::jsonb, '{}'::jsonb)
+          RETURNING id`,
+    );
+    const thread = `question-${q?.id}-${round}`;
+    const id = await note(recA, thread, `hand-off ${status}/${rounds}/${round}`, ago(60 * MIN));
+    await db.execute(
+      sql`UPDATE support_actions SET input = ${JSON.stringify({ note: `hand-off ${status}/${rounds}/${round}`, forgeQuestion: q?.id, round })}::jsonb WHERE id = ${id}::uuid`,
+    );
+    return id;
+  }
+
+  it('lists the note of a question still open, and not that of one answered on the record', async () => {
+    await clear();
+    await handed('open', 1, 1);
+    await handed('answered', 1, 1);
+    await handed('void', 1, 1);
+    await carry();
+    expect(await owedTexts(A)).toEqual(['hand-off open/1/1']);
+  });
+
+  it('does not list the note of an earlier round once a later round was asked', async () => {
+    await clear();
+    await handed('open', 2, 1);
+    await carry();
+    expect(await owedTexts(A)).toEqual([]);
+  });
+});
+
 describe('criterion 2: a note past the bound is put to the owner, never silently dropped', () => {
   it('is not carried to a master, and stays owed where its project has no technical thread to be put in', async () => {
     await clear();

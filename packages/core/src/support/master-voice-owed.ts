@@ -43,6 +43,19 @@ export const asksNothing: SQL = sql`(${supportActions.input}->'report' IS NOT NU
 /** SQL: the note's case is resolved, so its answer is told and nobody waits on it. */
 export const ofResolvedCase: SQL = sql`EXISTS (SELECT 1 FROM cases c WHERE c.id::text = ${supportActions.input}->>'case' AND c.state = 'resolved')`;
 
+/**
+ * SQL: the note hands a parked Forge question's round (`question-task.ts:handQuestionToChannelAgent`,
+ * `input.forgeQuestion` and `input.round`) and the record has settled that round: the question is
+ * answered, void or expired, or a later round was asked. Answered on the record is answered here
+ * (ISS-1980): the room agent's `answer_question` may be refused to a master-voiced room, so no act of
+ * the room's thread ever closes the note, and the question's own status is the one answer there is.
+ */
+export const ofSettledQuestion: SQL = sql`EXISTS (
+  SELECT 1 FROM agent_questions q
+   WHERE q.id::text = ${supportActions.input}->>'forgeQuestion'
+     AND (q.status IN ('answered', 'void', 'expired')
+          OR jsonb_array_length(q.steps) > COALESCE((${supportActions.input}->>'round')::int, jsonb_array_length(q.steps))))`;
+
 export interface HeardMessage {
   /** The `message_in` row. */
   id: string;
@@ -98,6 +111,8 @@ export async function roomMessagesOwed(
             // a fact that asks nothing, or of a resolved case, is no one's wait (ISS-1965)
             sql`NOT ${asksNothing}`,
             sql`NOT ${ofResolvedCase}`,
+            // nor one handing a question round the record has settled (ISS-1980)
+            sql`NOT ${ofSettledQuestion}`,
             // past the bound it is the owner's, once it was put to him (`escalateStaleNotes`)
             or(
               sql`${supportActions.output}->'escalated' IS NULL`,
