@@ -9,6 +9,19 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1083] - 2026-12-19
+
+Release records refuse criteria-less issues; docker deploys take any image tag
+
+### Added
+
+- **A master deploys and reads logs of its granted app through core.** An app_token grant is relayed to the infra agent, so no token, file or port exists on the host; grant ids and approver notes read whole in history.
+
+### Fixed
+
+- **A release record over issues with no criteria is refused by name.** With no production declared, it closed nothing yet cut a version each time. It now names each issue and the criteria add that ends it.
+- **A docker deploy takes any valid image tag.** A date, build number or sha now deploys, and a deploy's rollback works the same; `latest` and an invalid tag are still refused by name with the registry grammar. (ISS-1943)
+
 ## [0.4.0-dev.1080] - 2026-12-19
 
 A converted room's waiting request wakes its master; server orders accept only allowed shapes

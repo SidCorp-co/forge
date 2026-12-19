@@ -1,1 +1,0 @@
-**A master deploys and reads logs of its granted app through core.** An app_token grant is relayed to the infra agent, so no token, file or port exists on the host; grant ids and approver notes read whole in history.
