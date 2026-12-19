@@ -1,1 +1,0 @@
-**A machine runs its operator's deploy script and named reads through Forge.** `deploy` takes a listed `script` and `read` a listed `name` on a docker or host machine; a prod deploy still waits for approval, a read runs at once.

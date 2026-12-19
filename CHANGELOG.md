@@ -9,6 +9,26 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1094] - 2026-12-19
+
+Server order door, stale master resume refused, room replies bounded, marked screenshots
+
+### Added
+
+- **A machine runs its operator's deploy script and named reads through Forge.** `deploy` takes a listed `script` and `read` a listed `name` on a docker or host machine; a prod deploy still waits for approval, a read runs at once.
+- **A screen matter is shown, not described.** Guides and the room brief now teach marked screenshots and image sequences with three short lines, and `forge-runner box mark` draws a circle, box or arrow before a screenshot.
+
+### Changed
+
+- **A served room-agent text that promises an intermediate message now fails a test by its meaning.** The sweep reads every sentence under support/ and names the one that tells a person a state before the result.
+
+### Fixed
+
+- **A fresh master stand-up no longer lets a later sweep resume an older conversation.** `stand-up --fresh` stamps the cold start, and a placement naming a conversation older than it is refused by name and cleared.
+- **A decision with a commit sha in a field is now pinned as written.** A test covers every decision field and the refusal detail a record door answers.
+- **The operations room agent now answers in at most 3 lines, outcome first.** It acts on a recommended reversible choice instead of offering a menu, mentions a person once, and the reply audit names each break.
+- **Machine reports show image tags and timestamped backup names whole, and the parity door takes script deploys and named reads.** A script deploy or a named read is now a named gap, never read as carried; credential-shaped lines stay masked.
+
 ## [0.4.0-dev.1093] - 2026-12-19
 
 Masters read before asking, criteria-less records refused, waiting room requests wake masters
