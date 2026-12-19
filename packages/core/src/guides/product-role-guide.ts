@@ -2,6 +2,7 @@
 // or the web (ISS-1183, REQ-78 BC-8 and BC-9): what the Product side works in, the reads that say how
 // a project stands, and why an issue is Delivery's, read for progress and never the place to start.
 
+import { OWNER_ASK_LIST } from './owner-ask.js';
 import type { CoreGuide } from './types.js';
 
 export const PRODUCT_ROLE_GUIDE: CoreGuide = {
@@ -65,8 +66,7 @@ file nothing for it and park nothing yourself. Say it to the project's master, o
 the parks are in the pipeline-and-issue-lifecycle guide (\`guide:pipeline-and-issue-lifecycle\`).
 
 ### Deciding
-Agents decide and record; a person is asked only for what is irreversible, real money, credentials or
-a new expectation no requirement holds yet (never a screen or wording choice). Record each decision on the item it shapes — the requirement, the design,
+Agents decide and record; a person is asked only for ${OWNER_ASK_LIST}. Record each decision on the item it shapes — the requirement, the design,
 the feedback item — with the choice, the options and why. How much a person must approve is the
 project's gate profile (\`GET /api/projects/:id/gates\`): under \`standard\` agreeing, accepting and
 triaging are the master's; under \`strict\` they are a person's, on the item's page.`,
