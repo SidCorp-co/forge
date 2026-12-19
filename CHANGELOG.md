@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1095] - 2026-12-19
+
+Screen reports to people follow the revised marked-screenshot rule
+
+### Changed
+
+- **Screen reports now take one to three masked, labelled shots.** Agents are taught Before then After in one crop, PNG at most 1200 px wide, three lines of text; `forge-runner box mark --mask` blurs personal data before a shot.
+
 ## [0.4.0-dev.1094] - 2026-12-19
 
 Server order door, stale master resume refused, room replies bounded, marked screenshots
