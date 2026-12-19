@@ -5,7 +5,7 @@ import {
 } from '@forge/contracts/release-notes';
 import type { IssueStatus, JobType } from '../../db/schema.js';
 import { guideRef } from '../../guides/index.js';
-import { OWNER_ASK_LIST } from '../../guides/owner-ask.js';
+import { OWNER_ASK_LIST } from '../../guides/index.js';
 import { affordanceRows } from './affordance-cards.js';
 import { STEP_TOOL_REFERENCE_TEXT } from './drive-rules.js';
 import { issueDoorsText } from './issue-doors.js';
