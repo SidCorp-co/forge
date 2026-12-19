@@ -40,7 +40,7 @@ import { z } from 'zod';
 import { refused } from '../lib/refusal.js';
 import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../middleware/auth.js';
 import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
-import { requiresOnParam } from '../permissions/index.js';
+import { requiresByRule, requiresOnParam } from '../permissions/index.js';
 import {
   accessOfProject,
   approveAccess,
@@ -60,6 +60,7 @@ import {
   rejectCommand,
   reportCommand,
 } from './commands.js';
+import { mayRevokeAccess } from './access-standing.js';
 import { grantAuto, grantsOfProject, revokeAuto } from './grants.js';
 import { metricsOfServer } from './metrics.js';
 import { parityOf } from './parity.js';
@@ -434,10 +435,15 @@ projectServerRoutes.post(
 projectServerRoutes.delete(
   '/:id/servers/access-grants/:grant',
   accessParam,
-  requiresOnParam('servers.approve', 'id'),
+  requiresByRule(
+    'servers/access-standing.ts:mayRevokeAccess',
+    "the grant's own grantee gives it back with no approval (ISS-1961); another account's grant needs servers.approve",
+    { permission: 'servers.read', param: 'id' },
+  ),
   noQuery,
   async (c) => {
     const { id, grant } = c.req.valid('param');
+    await mayRevokeAccess(id, grant, restActor(c));
     const out = await revokeAccess(id, grant, restActor(c));
     return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
   },

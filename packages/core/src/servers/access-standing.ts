@@ -5,10 +5,26 @@ import { SERVER_ACCESS_LIMITS, type ServerAccessState } from '@forge/contracts/s
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { serverAccessGrants } from '../db/schema-servers.js';
-import { actorFor, can, projectResource } from '../permissions/index.js';
+import { actorFor, can, projectResource, requireDeclaredOn } from '../permissions/index.js';
 import { ledger, type Outcome, one, type Row, rowOf } from './access-rows.js';
 import { accessUnknownRefusal } from './access-rules.js';
 import { cutSessionsOfGrants } from './sessions.js';
+
+/**
+ * Who may revoke a grant (ISS-1961): its own grantee, whose give-back only narrows authority and needs
+ * no approval; anyone else needs `servers.approve`, refused by name as before. A grant the project
+ * does not hold is answered by the revoke itself, after the same check, so an unknown id leaks
+ * nothing to a caller who could not revoke it.
+ */
+export async function mayRevokeAccess(
+  projectId: string,
+  id: string,
+  by: { id: string | null },
+): Promise<void> {
+  const row = by.id ? await rowOf(projectId, id) : null;
+  if (row && by.id && row.granteeId === by.id) return;
+  await requireDeclaredOn(projectId, by.id, 'servers.approve', 'revoke an access grant held by another account');
+}
 
 /**
  * Revoke: from this moment the grant is ended and every open session under it is cut. A signed
@@ -48,6 +64,7 @@ export async function revokeAccess(
     now,
   );
   const done = kept ?? row;
+  const gave = by.id !== null && by.id === done.granteeId ? 'given back by the grantee: ' : '';
   if (kept) {
     await ledger(
       done,
@@ -55,10 +72,10 @@ export async function revokeAccess(
       by,
       true,
       done.kind === 'ssh_cert'
-        ? `revoked ssh certificate access${done.standingId ? ' and its renewals' : ''}; ${cut} open session${cut === 1 ? '' : 's'} cut; a certificate already signed cannot be recalled and ends by ${chain.reduce((m, c) => (c.expiresAt > m ? c.expiresAt : m), done.expiresAt).toISOString()}`
+        ? `${gave}revoked ssh certificate access${done.standingId ? ' and its renewals' : ''}; ${cut} open session${cut === 1 ? '' : 's'} cut; a certificate already signed cannot be recalled and ends by ${chain.reduce((m, c) => (c.expiresAt > m ? c.expiresAt : m), done.expiresAt).toISOString()}`
         : done.handle
-          ? `revoked ${done.kind} credential ${done.handle}; the agent drops it on the host; ${cut} open session${cut === 1 ? '' : 's'} cut`
-          : `revoked ${done.kind} grant before any credential was issued; ${cut} open session${cut === 1 ? '' : 's'} cut`,
+          ? `${gave}revoked ${done.kind} credential ${done.handle}; the agent drops it on the host; ${cut} open session${cut === 1 ? '' : 's'} cut`
+          : `${gave}revoked ${done.kind} grant before any credential was issued; ${cut} open session${cut === 1 ? '' : 's'} cut`,
       now,
     );
   }

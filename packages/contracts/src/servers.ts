@@ -64,7 +64,7 @@ export type ServerAction =
 
 /**
  * The history rows a scoped access grant leaves (BC-27, BC-28): one when a credential is issued,
- * one when it is revoked, one when a shell session under it ends (BC-15), and one when a machine's approver set changes (BC-6), and one per call a grantee makes through core's broker relay (`broker_deploy`, `broker_logs`, ISS-1960). They are not orderable commands: the command door refuses them.
+ * one when it is revoked, one when a shell session under it ends (BC-15), and one when a machine's approver set changes (BC-6), and one per call a grantee makes through core's broker relay (`broker_deploy`, `broker_logs`, ISS-1960), and one per kind of call core refused before queueing it (`broker_denied`, ISS-1964: a record, never claimed). They are not orderable commands: the command door refuses them.
  */
 export const SERVER_ACCESS_ACTIONS = [
 	"grant_access",
@@ -74,6 +74,7 @@ export const SERVER_ACCESS_ACTIONS = [
 	"set_standing",
 	"broker_deploy",
 	"broker_logs",
+	"broker_denied",
 ] as const;
 export type ServerAccessAction = (typeof SERVER_ACCESS_ACTIONS)[number];
 

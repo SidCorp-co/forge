@@ -13,7 +13,7 @@ import {
   type ServerAppOperation,
   type ServerBrokerCallView,
 } from '@forge/contracts/servers';
-import { eq } from 'drizzle-orm';
+import { and, eq, gt, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { type serverAccessGrants, serverCommands } from '../db/schema-servers.js';
 import type { Refusal } from '../lib/refusal.js';
@@ -124,6 +124,73 @@ function viewOf(row: typeof serverCommands.$inferSelect, call: BrokerCall): Serv
   };
 }
 
+/** A refused call is recorded once per (grant, app, operation, code) in this window (ISS-1964). */
+export const BROKER_DENIED_WINDOW_MS = 60_000;
+/** And at most this many refusals per account and project in that window, however many names it tries. */
+export const BROKER_DENIED_CAP = 30;
+
+/**
+ * One history row for a call refused before anything was queued (ISS-1964): who asked, the grant it
+ * named, the app and operation, the refusal code. A record, never a command: its action is
+ * `broker_denied` and its state `rejected`, so the claim (which takes `approved` alone) can never
+ * hand it to the agent, and it holds no handle, token or param value. A flood is bounded: one row
+ * per distinct (grant, app, operation, code) per minute, and a cap per account per minute.
+ */
+export async function recordBrokerDenial(
+  call: BrokerCall,
+  refusal: Refusal,
+  row: typeof serverAccessGrants.$inferSelect | null,
+  now: Date,
+): Promise<void> {
+  if (!refusal.code.startsWith('AGENT_BROKER_')) return;
+  const since = new Date(now.getTime() - BROKER_DENIED_WINDOW_MS);
+  const mine = and(
+    eq(serverCommands.projectId, call.projectId),
+    eq(serverCommands.action, 'broker_denied'),
+    gt(serverCommands.createdAt, since),
+  );
+  const [same] = await db
+    .select({ id: serverCommands.id })
+    .from(serverCommands)
+    .where(
+      and(
+        mine,
+        sql`${serverCommands.params}->>'grantId' = ${call.grantId}`,
+        sql`${serverCommands.params}->>'app' = ${call.app}`,
+        sql`${serverCommands.params}->>'operation' = ${call.operation}`,
+        sql`${serverCommands.params}->>'code' = ${refusal.code}`,
+      ),
+    )
+    .limit(1);
+  if (same) return;
+  const [{ n } = { n: 0 }] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(serverCommands)
+    .where(and(mine, eq(serverCommands.actorId, call.actor.id)));
+  if (n >= BROKER_DENIED_CAP) return;
+  await db.insert(serverCommands).values({
+    projectId: call.projectId,
+    serverId: row?.serverId ?? null,
+    // a grant core does not hold names no machine: the row says so instead of borrowing one
+    serverName: row?.serverName ?? '(unknown grant)',
+    environment: row?.environment ?? 'dev',
+    action: 'broker_denied',
+    params: {
+      grantId: call.grantId,
+      app: call.app,
+      operation: call.operation,
+      code: refusal.code,
+    },
+    state: 'rejected',
+    mode: 'immediate',
+    actorId: call.actor.id,
+    actorAgency: call.actor.agency,
+    result: `${refusal.code}: ${refusal.detail}`,
+    decidedAt: now,
+    finishedAt: now,
+  });
+}
+
 /** Queue one relayed call and wait for the agent's reply; still waiting after `waitMs`, it answers `waiting` and the call stays on the history. */
 export async function relayBrokerCall(
   call: BrokerCall,
@@ -132,20 +199,23 @@ export async function relayBrokerCall(
 ): Promise<ServerOutcome<{ call: ServerBrokerCallView }>> {
   const row = await grantRowOf(call.projectId, call.grantId);
   const refusal = brokerGrantRefusal(row, { ...call, actorId: call.actor.id }, now);
-  if (refusal || !row) return { ok: false, refusals: [refusal as Refusal] };
+  if (refusal || !row) {
+    await recordBrokerDenial(call, refusal as Refusal, row, now);
+    return { ok: false, refusals: [refusal as Refusal] };
+  }
   const found = await resolveServer(call.projectId, row.serverName, call.app);
-  if (!found.ok) return found;
+  if (!found.ok) {
+    for (const r of found.refusals) await recordBrokerDenial(call, r, row, now);
+    return found;
+  }
   if (!row.handle) {
-    return {
-      ok: false,
-      refusals: [
-        at(
-          'AGENT_BROKER_GRANT_NOT_ACTIVE',
-          '/grantId',
-          `access grant ${call.grantId} holds no handle yet: the infra agent has not issued it`,
-        ),
-      ],
-    };
+    const noHandle = at(
+      'AGENT_BROKER_GRANT_NOT_ACTIVE',
+      '/grantId',
+      `access grant ${call.grantId} holds no handle yet: the infra agent has not issued it`,
+    );
+    await recordBrokerDenial(call, noHandle, row, now);
+    return { ok: false, refusals: [noHandle] };
   }
   const tail = call.operation === 'logs' ? (call.tail ?? SERVER_BROKER_TAIL.default) : undefined;
   const [queued] = await db
