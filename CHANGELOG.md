@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1090] - 2026-12-19
+
+Machine history reads whole and coolify set_env fixes for REQ-126
+
+### Fixed
+
+- **The machine history no longer calls an order an Auto grant unless one ran it.** A waiting order reads as awaiting approval, and an approved order with no approver names no way. Result text keeps its line breaks.
+
 ## [0.4.0-dev.1089] - 2026-12-19
 
 Masters read production before asking; machine history reads whole and pages back
