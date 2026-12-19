@@ -249,3 +249,59 @@ describe('the history and the order door read a secret name by one rule (ISS-196
     expect(maskedObject(legal, at)).toEqual(legal);
   });
 });
+
+describe('a log read is shown whole unless a line looks like a credential (ISS-1960 c1)', () => {
+  const logs = { kind: 'k8s', action: 'logs', field: 'result' };
+  const plain = [
+    '2026-12-19T10:00:01Z INFO server listening on 0.0.0.0:8080',
+    'GET /health 200 3ms "Mozilla/5.0 (X11; Linux)"',
+    'Connected to database "main", pool size=10 (Fk12 is the build tag)',
+  ];
+
+  it('keeps ordinary lines whole', () => {
+    expect(withheldText(plain.join('\n'), logs)).toBe(plain.join('\n'));
+  });
+
+  it.each([
+    ['a token prefix', `retry with ghp_${'a1B2c3D4'.repeat(4)} failed`],
+    ['URL userinfo', 'connecting postgres://app:Fk12Secret987@db.internal:5432/main'],
+    ['a secret-named assignment', 'env DB_PASSWORD=Fk12Secret987 loaded'],
+    ['a password label', 'password: Fk12Secret987!'],
+    ['a client password flag', 'exec mysql -uroot -pFk12Secret987 db'],
+    ['a long password flag', 'start --password Fk12Secret987 now'],
+    ['an assignment inside an assignment', 'OPTS=pass=Fk12Secret987'],
+  ])('masks %s as a whole line with a typed marker', (_n, line) => {
+    const out = withheldText(`before ok\n${line}\nafter ok`, logs);
+    expect(out).not.toContain('Fk12Secret987');
+    expect(out).not.toContain('ghp_');
+    expect(out).toBe('before ok\n[withheld: k8s logs result, secret-shaped]\nafter ok');
+    expect(withheldText(out, logs)).toBe(out);
+  });
+
+  it('keeps every other action typed-only, so a write result is not read as a log', () => {
+    const out = withheldText('the DB password is Fk12Secret987', { ...logs, action: 'set_env' });
+    expect(out).toBe('[withheld: k8s set_env result, unknown shape]');
+  });
+});
+
+describe('names and argument vectors an approver needs read whole (ISS-1960 c1, c2)', () => {
+  const ctxSet = { kind: 'k8s', action: 'set_env', field: 'result' };
+  it('shows an env variable name and an image digest, never its value', () => {
+    const digest = `sha256:${'ab12'.repeat(16)}`;
+    expect(withheldText(`set DB_HOST API_URL image ${digest}`, ctxSet)).toBe(
+      `set DB_HOST API_URL image ${digest}`,
+    );
+    expect(withheldObject({ env: { DB_HOST: 'x', DB_PASSWORD: V } }, ctxSet)).toEqual({
+      env: { DB_HOST: 'x', DB_PASSWORD: '[withheld: k8s set_env result, secret-named field]' },
+    });
+    expect(withheldText(`DB_HOST=${V}`, ctxSet)).not.toContain(V);
+  });
+
+  it('shows an allowlisted argv whole and withholds one the client rows do not list', () => {
+    const ok = ['kubectl', 'get', 'pods'];
+    const ctxCmd = { kind: 'k8s', action: 'set_command', field: 'after' };
+    expect(withheldObject({ command: ok }, ctxCmd)).toEqual({ command: ok });
+    const bad = withheldObject({ command: ['sh', '-c', `echo ${V}`] }, ctxCmd);
+    expect(JSON.stringify(bad)).not.toContain(V);
+  });
+});

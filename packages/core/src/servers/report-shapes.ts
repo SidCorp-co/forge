@@ -11,8 +11,9 @@
 
 import { isServerDeployTag, isServerSecretReference } from '@forge/contracts/servers';
 import { scrubLogText } from '@forge/observability';
-import { isProseWord, NOTE_MAX } from './order-shapes.js';
+import { argvFault, isProseWord, NOTE_MAX } from './order-shapes.js';
 import { envValueType, isPath, isSecretNamed } from './order-values.js';
+import { outputRuleOf } from './output-mask.js';
 
 export { isSecretNamed };
 
@@ -28,7 +29,11 @@ export interface ReportContext {
 const LINE_MAX = 2 * NOTE_MAX;
 const DEPTH_MAX = 8;
 
-export type WithheldReason = 'unknown shape' | 'secret-named field' | 'too long';
+export type WithheldReason =
+  | 'unknown shape'
+  | 'secret-named field'
+  | 'too long'
+  | 'secret-shaped';
 
 /** The placeholder; it is itself made of typed tokens, so storing and serving it twice changes nothing. */
 export function withheldMark(ctx: ReportContext, reason: WithheldReason = 'unknown shape'): string {
@@ -60,6 +65,9 @@ const QUANTITY = /^[+-]?\d{1,12}(?:[.,]\d{1,9})?(?:[A-Za-z%]{1,3}|\/\d{1,12})?$/
 const LOWER_NAME = /^[a-z][a-z0-9._-]{0,62}$/;
 const KIND_NAME = /^[a-z0-9][a-z0-9._-]{0,62}(?:\/[a-z0-9][a-z0-9._-]{0,62}){1,4}$/;
 const USER_AT_HOST = /^[a-z][a-z0-9._-]{0,31}@[a-z0-9][a-z0-9.-]{0,62}$/;
+// an environment variable's NAME and an image digest name a thing and hold no value (ISS-1960)
+const ENV_NAME = /^[A-Z][A-Z0-9_]{1,63}$/;
+const DIGEST = /^(?:sha256|sha512):[0-9a-f]{32,128}$/;
 const FLAG = /^(?:-[A-Za-z]|--[a-z][a-z0-9-]{1,30})$/;
 // a grant's id and a credential's opaque handle name a record, never hold a value (ISS-1960)
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -81,6 +89,7 @@ export function isTypedToken(raw: string, depth = 0): boolean {
   const w = raw.replace(/^[("'“‘[{<]+/, '').replace(/[.,;:!?)"'”’\]}>]+$/, '');
   if (w === '') return true;
   if (PUNCT.test(w)) return true;
+  if (DIGEST.test(w) || (ENV_NAME.test(w) && plainKey(w))) return true;
   if (isProseWord(w) || K8S_STATES.has(w)) return true;
   if (
     HEX.test(w) ||
@@ -119,6 +128,38 @@ const PEM_BODY = /^[A-Za-z0-9+/]{1,100}={0,3}$/;
 function isNoteToken(raw: string): boolean {
   const w = raw.replace(/^[`("'“‘]+/, '').replace(/[`.,;:!?)"'”’]+$/, '');
   return w.split(/[/+&|]/).every((part) => part === '' || isProseWord(part) || isTypedToken(part));
+}
+
+/** The reads whose result is a machine's own log, event or status text: read as a log is, line by line. */
+const LOG_ACTIONS: ReadonlySet<string> = new Set(['logs', 'events', 'status', 'metrics', 'broker_logs']);
+const LOG_LINE_MAX = 4000;
+
+/** Whether a field is a log read's text: ordinary lines there are shown whole, and only a line that looks like it holds a credential is masked. */
+export const isLogText = (ctx?: ReportContext): boolean =>
+  ctx?.field === 'result' && ctx.action !== undefined && LOG_ACTIONS.has(ctx.action);
+
+/** A flag that carries a credential in a command line: `-pValue` (mysql), `--password value`, `--token=value`. */
+const CREDENTIAL_FLAG =
+  /(?:^|[\s=])(?:MYSQL_PWD=\S+|-p[^\s=]{4,}|--(?:password|passwd|pass|pwd|token|secret|api-?key|auth)(?:=|\s+)\S+)/i;
+
+/** A credential-named assignment (`DB_PASSWORD=value`, `token: value`, `pass=value`) whose value is no secret:// reference, found at any depth of a value. */
+function secretAssignment(line: string): boolean {
+  if (CREDENTIAL_FLAG.test(line)) return true;
+  const re = /([A-Za-z_][A-Za-z0-9_.-]{0,63})\s*[=:]\s*("[^"]*"|'[^']*'|\S+)/g;
+  for (let m = re.exec(line); m; m = re.exec(line)) {
+    const value = (m[2] ?? '').replace(/^["']|["']$/g, '');
+    if (
+      isSecretNamed(m[1] ?? '') &&
+      value !== '' &&
+      !isServerSecretReference(value) &&
+      !/^[A-Za-z]{1,23}$/.test(value)
+    ) {
+      return true;
+    }
+    // the value may itself be an assignment (`PW2=pass=value`): read from just after the name
+    re.lastIndex = m.index + (m[1]?.length ?? 1);
+  }
+  return false;
 }
 
 const lineIsTyped = (line: string, ctx?: ReportContext): boolean =>
@@ -162,7 +203,11 @@ export function withheldText(raw: string, ctx: ReportContext): string {
       );
       continue;
     }
-    if (line.length > LINE_MAX) withhold('too long');
+    if (isLogText(ctx)) {
+      if (line.length > LOG_LINE_MAX) withhold('too long');
+      else if (outputRuleOf(line) !== null || secretAssignment(line)) withhold('secret-shaped');
+      else keep(line);
+    } else if (line.length > LINE_MAX) withhold('too long');
     else if (lineIsTyped(line, ctx)) keep(line);
     else withhold('unknown shape');
   }
@@ -178,6 +223,9 @@ function isDeployTagValue(key: string, value: unknown): value is string {
   return key === 'version' && isServerDeployTag(value) && scrubLogText(value) === value;
 }
 
+/** The keys an argument vector rides in; one the order door's client rows pass is a typed shape, shown whole. */
+const ARGV_KEYS: ReadonlySet<string> = new Set(['argv', 'command', 'args']);
+
 /** An object a machine reported (before, after): every key read as a screen reads it, every leaf kept only in a typed shape. */
 export function withheldObject<T>(value: T, ctx: ReportContext, depth = 0): T {
   if (typeof value === 'string') return withheldText(value, ctx) as T;
@@ -188,6 +236,10 @@ export function withheldObject<T>(value: T, ctx: ReportContext, depth = 0): T {
   for (const [n, [rawKey, inner]] of Object.entries(value).entries()) {
     const key = screenText(rawKey);
     const shown = plainKey(key) ? key : `<key #${n}>`;
+    if (ARGV_KEYS.has(key) && Array.isArray(inner) && argvFault('report', `/${key}`, inner, 'set_command') === null) {
+      out[shown] = inner;
+      continue;
+    }
     const asRef = typeof inner === 'string' && isServerSecretReference(inner);
     out[shown] =
       isSecretNamed(key) && !asRef && inner !== null && inner !== undefined
