@@ -44,6 +44,7 @@ import {
   roomRecording,
   roomRefusal,
 } from './master-post.js';
+import { mountMasterRecordRoutes } from './master-record-route.js';
 import { mountMasterThreadRoute, threadPosts } from './master-thread-read.js';
 import { scrubUnlessVoiced } from './master-voice.js';
 import type { Outcome } from './outcome.js';
@@ -113,7 +114,7 @@ export interface GroupRecord {
   commonIssues: { question: string; answer: string }[];
 }
 
-/** A summary kept with `master-keeps` (or a room agent's `keep`): a fact of the project with where it applies. */
+/** A summary a room agent kept with `keep` (no door writes one now; a master's note is `records.notes`): a fact of the project with where it applies. */
 export interface KeptSummary {
   slug: string;
   title: string;
@@ -366,6 +367,7 @@ const CHAT_ID = z
 export function mountMasterReadRoutes(routes: Hono<{ Variables: AuthVars }>): void {
   mountMasterThreadRoute(routes);
   mountCarryRoute(routes);
+  mountMasterRecordRoutes(routes);
   mountRoomDecisionRoutes(routes);
   routes.get(
     '/:id/support/context',

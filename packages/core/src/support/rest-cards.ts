@@ -91,6 +91,46 @@ export const SUPPORT_REST_CARDS = {
       'a master told a member they need not resend files it had not carried (SidCRM, FB-62)',
     ],
   },
+  'POST /api/projects/:id/support/master-members': {
+    purpose:
+      'Records a member’s roles and what to ask them on a group of your project, so the next turn, in this room or another, reads it and does not ask again.',
+    situations: [
+      {
+        when: 'a person tells you, or a message shows, what a member is for (“Thuan owns Customer Request”)',
+        do: 'record it once: `rid` of the group, `member` their chat username, `roles` (user, product, technical, maintenance or bot), and `askFor` in a few words where there is something to ask them for',
+        watch:
+          'the record is shared by every turn and every room of the project: read it first at the context door (`records`), and write a role only of someone you checked; it is written as confirmed by you and replaces what was inferred',
+      },
+    ],
+    practice: ['Name the member by chat username, never by display name or id.'],
+    example: { rid: 'GENERAL', member: 'thuan', roles: ['product'], askFor: 'Customer Request' },
+    // BC-10, judge round 2: a master had no door to write a role or note, and support.member refused it
+    redFlag: 'Asking a member again who holds a role you were told or recorded earlier.',
+    family: 'rooms',
+    audience: ['master'],
+    scenarios: ['a master was told who owns Customer Request and asked again the next day'],
+  },
+  'POST /api/projects/:id/support/master-notes': {
+    purpose:
+      'Keeps a standing note on a group of your project (a fact or an instruction of that room), read back at the context door by every later turn.',
+    situations: [
+      {
+        when: 'something about a room will matter in a later turn (who decides there, what they do not want asked, a name they use)',
+        do: 'write it as one short note: `rid` of the group and `text`; the answer’s `mark` is how a later call corrects it',
+        watch:
+          'a note that changed is replaced, not added beside the old one: send the old note’s mark as `replaces` (read it at the context door, `records.notes`); nothing private goes in it',
+      },
+    ],
+    practice: ['One idea per note; the record is read whole by every turn.'],
+    example: {
+      rid: 'GENERAL',
+      text: 'Orders are confirmed by Thuan before 5pm; do not ask the shop.',
+    },
+    redFlag: 'Keeping what a room told you in a private memory the next session never reads.',
+    family: 'rooms',
+    audience: ['master'],
+    scenarios: [],
+  },
   'POST /api/projects/:id/support/room-decisions': {
     purpose:
       'Records what a member decided in a room, with a stable key, on the feedback or issue it is about; the plan, build and judge of its issues read it.',

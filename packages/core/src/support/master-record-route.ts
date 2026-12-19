@@ -1,0 +1,78 @@
+// The routes of the master's record doors (`master-record.ts`): a member's role and a note, written by the
+// project's master into a group's channel record (ISS-1885, REQ-128 BC-10).
+
+import { chatUsernameSchema } from '@forge/contracts/support';
+import {
+  channelAddressSchema,
+  channelAskForSchema,
+  channelRolesSchema,
+  channelRuleTextSchema,
+} from '@forge/contracts/support-channel';
+import type { Hono } from 'hono';
+import { z } from 'zod';
+import { refused } from '../lib/refusal.js';
+import type { AuthVars } from '../middleware/auth.js';
+import { invalid, strictBody, zValidator } from '../middleware/zod-validator.js';
+import { requiresOnParam } from '../permissions/index.js';
+import { noteAsMaster, recordMemberAsMaster } from './master-record.js';
+
+const RID = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[A-Za-z0-9_-]+$/, 'a Rocket.Chat room id');
+const param = zValidator(
+  'param',
+  z.object({ id: z.uuid() }),
+  invalid('invalid path: a project uuid'),
+);
+
+export function mountMasterRecordRoutes(routes: Hono<{ Variables: AuthVars }>): void {
+  routes.post(
+    '/:id/support/master-members',
+    param,
+    requiresOnParam('project.write', 'id'),
+    strictBody(
+      z.strictObject({
+        rid: RID,
+        member: chatUsernameSchema,
+        roles: channelRolesSchema,
+        askFor: channelAskForSchema.nullable().optional(),
+        address: channelAddressSchema.nullable().optional(),
+      }),
+      '{ rid: the group, member: their chat username, roles: (user | product | technical | maintenance | bot)[], askFor?: what to ask them, address?: how they are called }',
+    ),
+    async (c) => {
+      const out = await recordMemberAsMaster(
+        { userId: c.get('userId'), projectId: c.req.valid('param').id },
+        c.req.valid('json'),
+      );
+      if (!out.ok) return refused(c, out.refusals, 'SUPPORT_REFUSED');
+      return c.json(out.value);
+    },
+  );
+  routes.post(
+    '/:id/support/master-notes',
+    param,
+    requiresOnParam('project.write', 'id'),
+    strictBody(
+      z.strictObject({
+        rid: RID,
+        text: channelRuleTextSchema,
+        replaces: z
+          .string()
+          .regex(/^[0-9a-f]{8}$/, 'the 8-character mark an entry of the record is shown with')
+          .optional(),
+      }),
+      '{ rid: the group, text: the note, replaces?: the mark of the note this one corrects }',
+    ),
+    async (c) => {
+      const out = await noteAsMaster(
+        { userId: c.get('userId'), projectId: c.req.valid('param').id },
+        c.req.valid('json'),
+      );
+      if (!out.ok) return refused(c, out.refusals, 'SUPPORT_REFUSED');
+      return c.json(out.value, 201);
+    },
+  );
+}

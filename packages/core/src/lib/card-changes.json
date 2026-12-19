@@ -664,6 +664,16 @@
     "on": "2026-12-18",
     "by": "ISS-1953"
   },
+  "POST /api/projects/:id/support/master-members": {
+    "hash": "569fa7d5e158a500",
+    "on": "2026-12-19",
+    "by": "ISS-1885"
+  },
+  "POST /api/projects/:id/support/master-notes": {
+    "hash": "35dcc12f7d97dfbf",
+    "on": "2026-12-19",
+    "by": "ISS-1885"
+  },
   "POST /api/projects/:id/support/master-posts": {
     "hash": "b94334e2d45a4d14",
     "on": "2026-12-18",
