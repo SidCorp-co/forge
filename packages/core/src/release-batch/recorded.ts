@@ -31,6 +31,7 @@ import { RELEASE_GATE_STATUS } from './gate.js';
 import { carryNaming } from './naming.js';
 import { RECORDED_VERIFICATIONS } from './plan.js';
 import { askProviderLiveGate, type GateOffRecord } from './provider-live.js';
+import { refuseRecordNoCriteria } from './record-no-criteria.js';
 import { reasonOf, refusalCodeOf, type UnclosedIssue } from './refuse.js';
 import { admitSiteRecord, type SiteRecord } from './release-sites.js';
 import { oweReleaseTag } from './release-tag.js';
@@ -203,6 +204,7 @@ export async function recordPerformedRelease(
       'Deploy each one and watch it go live, then record the release naming every site; nothing was written.',
   });
   const { issueIds } = await admitRoster(projectId, args.issueIds, 'record');
+  await refuseRecordNoCriteria(issueIds, 'release');
   const roster = await admissibleIssues(projectId, issueIds);
   const providerLiveGateOff = await askProviderLiveGate(issueIds);
   const readings = [`recorded by its agent as ${args.version}${commit ? ` at ${commit}` : ''}`];

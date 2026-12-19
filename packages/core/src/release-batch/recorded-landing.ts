@@ -29,6 +29,7 @@ import { LANDED_VERIFICATION, landedBuildsOf } from './landed-build.js';
 import { refuseCommitNotHolding } from './landing-containment.js';
 import { type CriterionCoverage, landingCoverage, shippedFailingOf } from './landing-coverage.js';
 import { carryNaming } from './naming.js';
+import { refuseRecordNoCriteria } from './record-no-criteria.js';
 import {
   admissibleIssues,
   closeRecorded,
@@ -114,6 +115,7 @@ export async function recordLanding(
   }
 
   const { issueIds } = await admitRoster(projectId, args.issueIds, 'record');
+  await refuseRecordNoCriteria(issueIds, 'landing');
   // every issue admitted carries a mark (`RELEASE_WORK_UNMERGED` otherwise): the mark is the agent's
   // word that it landed (ISS-1017), so one naming no commit is recorded, its build said unread
   const [landed, shown] = await Promise.all([landedBuildsOf(issueIds), issueDisplayIds(issueIds)]);

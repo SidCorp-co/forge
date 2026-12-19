@@ -1274,6 +1274,8 @@ export const RELEASE_REFUSAL_CODES = [
 	"RELEASE_SUPERSEDE_NOT_SHIPPED",
 	/** A live declaration on a project that declares no production environment. */
 	"RELEASE_LIVE_NO_PRODUCTION",
+	/** A record whose every issue is open and holds no criteria: it would close none and cut a version for nothing. */
+	"RELEASE_RECORD_NO_CRITERIA",
 	/** A hold on a release that waits on nobody: shipped, failed, aborted or settled. */
 	"RELEASE_HOLD_NOTHING_OWED",
 	/** A lift of a hold the release does not carry. */
@@ -1315,6 +1317,7 @@ export const RELEASE_REFUSAL_STATUSES = {
 	RELEASE_SUPERSEDE_NOT_OLDER: 409,
 	RELEASE_SUPERSEDE_NOT_SHIPPED: 409,
 	RELEASE_LIVE_NO_PRODUCTION: 409,
+	RELEASE_RECORD_NO_CRITERIA: 409,
 	RELEASE_HOLD_NOTHING_OWED: 409,
 	RELEASE_HOLD_NONE: 409,
 	RELEASE_APPROVAL_WITHDRAW_NOT_REQUESTER: 403,
