@@ -19,12 +19,18 @@ function txReading(row: { projectId: string; issSeq: number; status: string } | 
 describe('overIssueStampSkip', () => {
   const linked = { issueId: 'b', callIssueId: 'a', namedBy: 'branch-tail' } as const;
 
-  it.each(['closed', 'dropped'])('leaves a linked %s issue unstamped, naming what read it', async (status) => {
-    const skip = await overIssueStampSkip(txReading({ projectId: 'p', issSeq: 2, status }), linked);
-    expect(skip?.status).toBe(status);
-    expect(skip?.detail).toContain('ISS-2');
-    expect(skip?.detail).toContain("numbers the request's branch ends with");
-  });
+  it.each(['closed', 'dropped'])(
+    'leaves a linked %s issue unstamped, naming what read it',
+    async (status) => {
+      const skip = await overIssueStampSkip(
+        txReading({ projectId: 'p', issSeq: 2, status }),
+        linked,
+      );
+      expect(skip?.status).toBe(status);
+      expect(skip?.detail).toContain('ISS-2');
+      expect(skip?.detail).toContain("numbers the request's branch ends with");
+    },
+  );
 
   it('stamps a linked issue still open', async () => {
     const skip = await overIssueStampSkip(
@@ -35,10 +41,13 @@ describe('overIssueStampSkip', () => {
   });
 
   it('keeps the route rules for the issue the call names, closed or not', async () => {
-    const skip = await overIssueStampSkip(txReading({ projectId: 'p', issSeq: 50, status: 'closed' }), {
-      ...linked,
-      issueId: 'a',
-    });
+    const skip = await overIssueStampSkip(
+      txReading({ projectId: 'p', issSeq: 50, status: 'closed' }),
+      {
+        ...linked,
+        issueId: 'a',
+      },
+    );
     expect(skip).toBeNull();
   });
 });

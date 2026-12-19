@@ -21,9 +21,7 @@ const served = (slug: GuideSlug) => {
   return flat(servedGuideBody(guide));
 };
 const SKILL_FILE = 'packages/runner/crates/runner-workspace/assets/forge-master-skill.md';
-const SKILL = flat(
-  readFileSync(new URL(`../../../../${SKILL_FILE}`, import.meta.url), 'utf8'),
-);
+const SKILL = flat(readFileSync(new URL(`../../../../${SKILL_FILE}`, import.meta.url), 'utf8'));
 
 /** A sentence that tells an agent to put a screen's layout into words or numbers. */
 const DESCRIBES_LAYOUT =
@@ -59,6 +57,8 @@ describe('one rule for showing a screen matter, in the same words (REQ-135)', ()
       for (const sentence of body.split(/(?<=[.;])\s/))
         expect(DESCRIBES_LAYOUT.test(sentence), `guide ${slug}: "${sentence}"`).toBe(false);
     }
-    expect(DESCRIBES_LAYOUT.test('Describe the layout in words and give the column widths in px.')).toBe(true);
+    expect(
+      DESCRIBES_LAYOUT.test('Describe the layout in words and give the column widths in px.'),
+    ).toBe(true);
   });
 });
