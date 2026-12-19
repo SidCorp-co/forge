@@ -310,12 +310,57 @@ describe('one way of writing the master decides what can be undone (REQ-133)', (
     for (const [name, text] of Object.entries(TEXTS))
       expect(text, name).not.toContain('changes what a user sees or should expect');
     expect(ISSUE_GUIDE).toContain('a new expectation no requirement holds');
-    expect(MASTER).toContain('a new expectation no requirement holds, never a screen choice');
+    expect(MASTER).toContain(
+      'a new expectation no requirement holds yet (never a screen or wording choice)',
+    );
   });
 
   it('tells no master to put a reversible choice to a person', () => {
     for (const [name, text] of Object.entries(TEXTS))
       expect(asksAReversibleChoice(text), name).toEqual([]);
+  });
+
+  // BC-9: every guide and prompt text says the same rule; none sends a choice to a product person
+  // or names "a new direction" without the narrow meaning.
+  const GUIDE_SLUGS: GuideSlug[] = [
+    'forge-master',
+    'feedback-triage',
+    'room-agent',
+    'product-role',
+    'agent-setup',
+    'what-is-an-issue',
+    'pipeline-and-issue-lifecycle',
+  ];
+  const contradictions = (text: string) =>
+    text
+      .split(/(?<=[.;])\s/)
+      .filter(
+        (sentence) =>
+          /\bproduct (choice|person)\b/i.test(sentence) ||
+          (/\b(product|new) direction\b/i.test(sentence) &&
+            !/never a screen or wording choice/i.test(sentence)),
+      );
+  const PROMPTS = {
+    releaseBatch: flat(
+      readFileSync(new URL('../prompt/state-prompts/release-batch.ts', import.meta.url), 'utf8'),
+    ),
+  };
+
+  it('no guide or prompt sends a choice to a product person or says "direction" unqualified', () => {
+    const all: Record<string, string> = { ...TEXTS, ...PROMPTS };
+    for (const slug of GUIDE_SLUGS) all[slug] = served(slug);
+    for (const [name, text] of Object.entries(all)) expect(contradictions(text), name).toEqual([]);
+  });
+
+  it('goes red on a guide that sends a reversible choice to a person or says a new direction', () => {
+    expect(contradictions("A product choice goes to the project's product person.")).toHaveLength(
+      1,
+    );
+    expect(contradictions('Ask only for a credential or a new direction.')).toHaveLength(1);
+    expect(contradictions('Ask only for product direction.')).toHaveLength(1);
+    expect(
+      contradictions('a new direction (never a screen or wording choice) goes to the owner.'),
+    ).toEqual([]);
   });
 
   it('goes red on a line that asks a person a, b or c over a column layout', () => {

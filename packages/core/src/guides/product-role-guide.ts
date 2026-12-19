@@ -66,7 +66,7 @@ the parks are in the pipeline-and-issue-lifecycle guide (\`guide:pipeline-and-is
 
 ### Deciding
 Agents decide and record; a person is asked only for what is irreversible, real money, credentials or
-a new product direction. Record each decision on the item it shapes — the requirement, the design,
+a new expectation no requirement holds yet (never a screen or wording choice). Record each decision on the item it shapes — the requirement, the design,
 the feedback item — with the choice, the options and why. How much a person must approve is the
 project's gate profile (\`GET /api/projects/:id/gates\`): under \`standard\` agreeing, accepting and
 triaging are the master's; under \`strict\` they are a person's, on the item's page.`,

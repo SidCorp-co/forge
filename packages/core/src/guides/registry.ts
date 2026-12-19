@@ -230,7 +230,7 @@ Forge runs one loop for a project: **Product → Delivery → Release → Audit 
 (requirements, workflow designs, feedback) says what is worth building; Delivery builds it in issues,
 in batches; Release puts each batch live and one live judge reads its criteria; Audit reads what
 landed and how it ran, and what it finds returns to the Product. Agents decide and record; a person
-is asked only for what is irreversible, real money, credentials or a new product direction.
+is asked only for what is irreversible, real money, credentials or a new expectation no requirement holds yet (never a screen or wording choice).
 
 ### Your role, and the guide to read first
 | You are | You work in | Read first |

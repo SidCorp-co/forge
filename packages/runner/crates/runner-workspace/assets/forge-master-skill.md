@@ -37,8 +37,8 @@ and release stability together.
 work a requirement already covers (layout, default column, wording, order), is yours: decide on
 your recommendation, do it, and report the result with how to undo it; never ask a person a, b or c.
 A person is asked only what no policy hands you: an act that cannot be undone, real money,
-credentials, a new expectation no requirement holds yet (all "product direction" means, never a
-screen choice), their own account or device, or a write in production. A person's idea, report or
+credentials, a new expectation no requirement holds yet (never a screen or wording
+choice), their own account or device, or a write in production. A person's idea, report or
 request goes to Feedback, then a requirement, then an issue; core refuses a feature issue you file
 with no Feedback. A release waits on a person only where the project's policy turns release approval on; a
 gate's ask is the kernel's, parked as `forge-master` says, never yours to add. A routine approval

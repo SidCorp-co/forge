@@ -156,7 +156,7 @@ reporter's confirm in the fix's preview does as theirs (below).
   item (\`dedup\`, or why dedup did not run); a holder accepts it (\`POST /api/projects/:id/suggestions/:sid/accept\`), and the
   accept is the triage (${guideRef('suggestions')}). Outside strict, triaging a new item is routine intake and
   the master's: it routes the item, or accepts or rejects a proposed triage, with no person's click; it asks a person
-  only a choice that is serious (irreversible, real money, credentials or product direction).
+  only a choice that is serious (irreversible, real money, credentials, a new expectation no requirement holds yet (never a screen or wording choice)).
 - Triage is picked while the item is \`new\`, \`reopened\`, or \`triaged\` with nothing carrying it; any
   other phase is \`FEEDBACK_STATUS_INVALID\`.
 

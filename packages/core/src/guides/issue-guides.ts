@@ -37,7 +37,7 @@ Gate 4 is the one that gets skipped. \`draft\` means *not yet time to work on th
 | A session log or summary of what you did | a record | a handoff doc, or project memory |
 | A note, learning, or convention | knowledge | \`POST /api/memory\` (durable business logic → repo \`docs/\`) |
 | A decision inside the work — a tradeoff, a scope call, a choice between two designs | yours | make it, and record the choice, the options and why on the item it shapes; a reversible choice inside work a requirement already covers (layout, default column, wording, order) is decided on your recommendation and reported with the undo, never asked as a, b or c |
-| A decision only a person owns — irreversible, real money, credentials, product direction, standing policy | a question | a comment on the issue that raised it + \`needs_info\` (\`waitingKind: needs_decision\`) if it blocks that issue, asked once, with your recommendation |
+| A decision only a person owns — irreversible, real money, credentials, a new expectation no requirement holds yet (never a screen or wording choice), standing policy | a question | a comment on the issue that raised it + \`needs_info\` (\`waitingKind: needs_decision\`) if it blocks that issue, asked once, with your recommendation |
 | An audit or scan finding that names no work yet | an observation | memory; once it names work, it goes in its lane (below) |
 | A fix you already made by hand | a record | move the status, capture the learning in memory |
 
@@ -77,7 +77,7 @@ So decide where each one goes:
 1. **Your fix needs it**, to bound its impact or to prove itself → fix it, declared under \`Extra fixes:\` in your comment. A declared extra fix is authorized work, judged on merit. Cleanup the fix does not need is not this.
 2. **It stands alone** → debt for the Audit, on the ledger with its evidence (above).
 3. **It must not ship without other work** → a \`blocks\` edge onto the issue that would otherwise ship without it.
-4. **It needs a decision only a person owns** (irreversible, real money, credentials, product direction, standing policy) → \`needs_info\` + \`waitingKind: needs_decision\` + \`reason\` when it blocks this issue, with your recommendation. Any other decision is yours: make it and record it.
+4. **It needs a decision only a person owns** (irreversible, real money, credentials, a new expectation no requirement holds yet (never a screen or wording choice), standing policy) → \`needs_info\` + \`waitingKind: needs_decision\` + \`reason\` when it blocks this issue, with your recommendation. Any other decision is yours: make it and record it.
 5. **It is separate work** → its place, above: product-shaped → Feedback; technical and needing priority, a handoff or its own tracking → an issue of its own in its module's technical backlog, filed as above so someone can pick it up. Never a bare \`draft\` with no module, kind or evidence.
 
 ### When you find one that is not work — act on it, don't leave it
@@ -299,7 +299,7 @@ An issue nothing blocks and no person owes an answer on, with no status move and
 | Kind | What it means | What unblocks it |
 |---|---|---|
 | \`needs_answer\` | a question about the requirements | the answer |
-| \`needs_decision\` | a person must decide what only a person owns: an irreversible act, real money, product direction, standing policy, or an approval the project's policy keeps for a person | the decision |
+| \`needs_decision\` | a person must decide what only a person owns: an irreversible act, real money, a new expectation no requirement holds yet (never a screen or wording choice), standing policy, or an approval the project's policy keeps for a person | the decision |
 | \`needs_resource\` | something the agent cannot create (a test account, credentials, third-party data): its question asks the project's master, who gets it, never a person's Needs you; so does a park whose \`needs\` names another issue not yet landed (one landed, closed or dropped is a reference, and the wait stays its kind's) | the resource |
 
 A resource only the orchestrator or the operator account can grant (a database role, a production credential, access outside the project) is not the master's to get: name the orchestrator in \`needs\`, and the question stands in Needs you, where the orchestrator reads it, instead of in the master's own list, which cannot grant it.
