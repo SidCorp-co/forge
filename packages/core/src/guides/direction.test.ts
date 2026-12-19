@@ -39,7 +39,7 @@ describe('a decision inside the work is the agent’s, never parked on a person'
     const guide = await served('what-is-an-issue');
     for (const said of [
       'A decision inside the work — a tradeoff, a scope call, a choice between two designs | yours | make it, and record the choice',
-      'A decision only a person owns — irreversible, real money, credentials, product direction, standing policy',
+      'A decision only a person owns — irreversible, real money, credentials, a new expectation no requirement holds yet (never a screen or wording choice), standing policy',
       'Any other decision is yours: make it and record it.',
     ])
       expect(guide).toContain(said);
@@ -50,7 +50,7 @@ describe('a decision inside the work is the agent’s, never parked on a person'
   it('the lifecycle guide keeps needs_decision for what only a person owns', async () => {
     const guide = await served('pipeline-and-issue-lifecycle');
     expect(guide).toContain(
-      'a person must decide what only a person owns: an irreversible act, real money, product direction, standing policy',
+      'a person must decide what only a person owns: an irreversible act, real money, a new expectation no requirement holds yet (never a screen or wording choice), standing policy',
     );
     expect(guide).toContain(
       'A tradeoff or a scope call inside agreed work is not: the agent decides it',
@@ -63,7 +63,7 @@ describe('a decision inside the work is the agent’s, never parked on a person'
     const rules = flat(renderFact('pipeline-rules'));
     expect(rules).toContain('A tradeoff or a scope call inside the work is yours');
     expect(rules).toContain(
-      'a decision only a person owns — irreversible, real money, product direction, standing policy',
+      'a decision only a person owns — irreversible, real money, a new expectation no requirement holds yet (never a screen or wording choice), standing policy',
     );
     expect(rules).not.toContain('a decision between tradeoffs');
   });
@@ -148,7 +148,7 @@ describe('a release run hands a person only what a person owns', () => {
   it('names a credential, an access grant or a decision only a person owns as the blocker it owes a human', () => {
     const prompt = flat(releaseBatchStatePrompt);
     expect(prompt).toContain(
-      'a decision only a person owns (irreversible, real money, product direction)',
+      'a decision only a person owns (irreversible, real money, a new expectation no requirement holds yet (never a screen or wording choice))',
     );
     expect(prompt).not.toMatch(/an access grant, a decision — say so/);
   });
