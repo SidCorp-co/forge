@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1091] - 2026-12-19
+
+Masters read production before asking, and room requests wake their master
+
+### Fixed
+
+- **A reversible choice is the master's.** Guides now match the master skill: decide what can be undone and report its undo; ask a person only for the irreversible, money, credentials or a new expectation, never a screen choice.
+
 ## [0.4.0-dev.1090] - 2026-12-19
 
 Machine history reads whole and coolify set_env fixes for REQ-126

@@ -1,1 +1,0 @@
-**A reversible choice is the master's.** Guides now match the master skill: decide what can be undone and report its undo; ask a person only for the irreversible, money, credentials or a new expectation, never a screen choice.
