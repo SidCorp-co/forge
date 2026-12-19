@@ -327,7 +327,17 @@ const act =
  * gate's own (F72).
  */
 const OWED: Record<ReleaseReasonCode, Owed> = {
-  NO_RELEASE_GATE: { by: 'admin', act: act('standing.act.recordLanding') },
+  NO_RELEASE_GATE: {
+    by: 'admin',
+    // a draft whose landing an earlier release records owes criteria, not a record the door refuses (ISS-1880)
+    act: (d) => {
+      if (d?.criteriaOwed !== true) return say('standing.act.recordLanding');
+      const s = subjectOf(d);
+      return say('standing.act.addCriteria', {
+        on: s.n === 0 ? null : say('standing.gate.on', { subject: s.said }),
+      });
+    },
+  },
   RELEASE_TARGET_UNDECLARED: { by: 'admin', act: act('standing.act.declareTarget') },
   CLAIM_CONFLICT: { by: 'admin', act: act('standing.act.cutWaiting') },
   RELEASE_ROSTER_EMPTY: { by: 'master', act: act('standing.act.bringIssueToGate') },

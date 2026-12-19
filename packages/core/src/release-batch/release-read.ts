@@ -7,6 +7,7 @@ import type {
 import { releaseThroughChangeRequests } from '@forge/contracts/releases';
 import type { ReleaseAttemptRow } from '../db/schema-release-ledger.js';
 import { feedbackAnsweredBy } from '../feedback/index.js';
+import { issueDisplayIds } from '../issues/index.js';
 import { notFound } from '../middleware/route-errors.js';
 import { holderNames } from '../permissions/index.js';
 import { type ReleaseRunRow, releaseRunsByIds } from '../pipeline/index.js';
@@ -18,6 +19,8 @@ import {
   readReleasePath,
 } from '../project-config/index.js';
 import { type ApprovalView, approvalsOfRuns, approvalViews } from './approvals.js';
+import { type ReleaseBlocker } from './blocker-sentences.js';
+import { blocker } from './blocker-kit.js';
 import { collectReleaseBlockers } from './blockers.js';
 import {
   changeRequestStates,
@@ -44,6 +47,7 @@ import { draftNaming, readReleaseNaming } from './naming.js';
 import { RECORDED_VERIFICATIONS } from './plan.js';
 import { draftPromotionViewOf, promotionViewOf } from './promotion-release.js';
 import { waitingIssueIds } from './queries.js';
+import { criteriaOwedSentence, draftOwesCriteria } from './record-no-criteria.js';
 import { refuseRelease } from './refuse.js';
 import { continuationOf, fillCuts, type ReleaseLines, releaseLinesOf } from './release-cuts.js';
 import { releaseDecidersOf } from './release-deciders.js';
@@ -118,6 +122,28 @@ export async function placeDraft(projectId: string): Promise<DraftPart | null> {
   };
 }
 
+/**
+ * Where the draft's landing is already recorded and only criteria keep its issues open (ISS-1880), the
+ * no-production gate says so: its act is adding the criteria, not a record the door now refuses.
+ */
+async function criteriaOwedOver(
+  projectId: string,
+  ids: string[],
+  blockers: readonly ReleaseBlocker[],
+): Promise<ReleaseBlocker[]> {
+  if (!blockers.some((b) => b.code === 'NO_RELEASE_GATE')) return [...blockers];
+  const owed = await draftOwesCriteria(projectId, ids);
+  if (!owed) return [...blockers];
+  const shown = await issueDisplayIds(owed);
+  const details = {
+    criteriaOwed: true,
+    issueIds: owed,
+    displayIds: owed.map((id) => shown.get(id) ?? id),
+    owedSentence: await criteriaOwedSentence(owed),
+  };
+  return blockers.map((b) => (b.code === 'NO_RELEASE_GATE' ? blocker(b.code, details) : b));
+}
+
 /** A placed draft's gates, naming and approval, read onto its part. */
 export async function weighDraft(projectId: string, part: Part): Promise<void> {
   const ids = part.issueIds;
@@ -129,7 +155,8 @@ export async function weighDraft(projectId: string, part: Part): Promise<void> {
     standingDraftApproval(projectId, part.version, ids),
     draftDecisionRefusal(projectId, part.version),
   ]);
-  part.gates = gateViews(report.blockers, report.warnings, admins, owes);
+  const blockers = await criteriaOwedOver(projectId, ids, report.blockers);
+  part.gates = gateViews(blockers, report.warnings, admins, owes);
   part.naming = naming;
   part.draftApproval = draftApproval;
   part.draftDecidable = refused === null;

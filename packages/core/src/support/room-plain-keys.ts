@@ -147,6 +147,7 @@ export const ROOM_PLAIN: ReadonlySet<string> = new Set([
   'standing.act.acceptRevisionNum',
   'standing.act.acceptRevisionOf',
   'standing.act.acceptShipped',
+  'standing.act.addCriteria',
   'standing.act.addSkippedRoute',
   'standing.act.agreeR',
   'standing.act.andMore',

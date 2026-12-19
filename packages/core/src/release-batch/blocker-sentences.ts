@@ -313,6 +313,9 @@ export function releaseBlockerSentence(
 }
 
 function sentenceFor(code: ReleaseBlockerCode, details?: Record<string, unknown>): string {
+  if (code === 'NO_RELEASE_GATE' && typeof details?.owedSentence === 'string') {
+    return details.owedSentence;
+  }
   const remedy = fillNamed(REMEDY[code], details);
   if (code.startsWith('RELEASE_GATE_CHECK_')) return `${gateCheckLead(code, details)} ${remedy}`;
   if (code === 'NO_RUNNER_ONLINE') {

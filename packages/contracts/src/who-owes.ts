@@ -368,6 +368,8 @@ const RELEASE_SAID: Readonly<Record<string, OwedActKind>> = {
 	"standing.act.approveDraftOrReturn": "release.decideDraft",
 	"issues.standing.act.approveOnReleases": "release.decide",
 	"standing.act.recordLanding": "release.record",
+	// adding the criteria a recorded landing could not close over is the same master's act as the record (ISS-1880)
+	"standing.act.addCriteria": "release.record",
 	"standing.act.recordRelease": "release.record",
 	"standing.act.releaseByHand": "release.record",
 	"standing.act.releaseItByHand": "release.record",

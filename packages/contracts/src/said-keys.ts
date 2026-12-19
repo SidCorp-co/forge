@@ -1070,6 +1070,7 @@ export const SAID = {
 		},
 	},
 	"standing.act.labelRunner": { en: "label a runner for releases" },
+	"standing.act.addCriteria": { en: "add criteria{on}", vars: { on: "said?" } },
 	"standing.act.markMerge": { en: "mark the merge{on}", vars: { on: "said?" } },
 	"standing.act.noHolder": {
 		en: "{act}: nobody holds {perm}; grant it in Settings",

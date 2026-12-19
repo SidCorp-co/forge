@@ -5,10 +5,10 @@
 // before anything is cut, naming each issue and the one door that ends it: the one criteria add after
 // landing (`issues/criteria/late-add.ts:lockReading`, ISS-1080).
 
-import { inArray } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { issues } from '../db/schema.js';
-import { issueDisplayIds, listCriteriaOf } from '../issues/index.js';
+import { issueDisplayIds, listCriteriaOf, releasedSql } from '../issues/index.js';
 import { refuseRelease } from './refuse.js';
 
 /** The issues of `issueIds` that are not closed and hold no live criterion: what a release cannot close. */
@@ -22,6 +22,73 @@ export async function issuesWithoutCriteria(issueIds: readonly string[]): Promis
   const open = rows.filter((r) => r.status !== 'closed').map((r) => r.id);
   const held = await listCriteriaOf(db, open);
   return open.filter((id) => (held.get(id) ?? []).length === 0);
+}
+
+/** True where a non-empty roster is held entirely by shipped releases already. */
+export async function allRecordedEarlier(projectId: string, issueIds: string[]): Promise<boolean> {
+  if (issueIds.length === 0) return false;
+  const rows = (await db.execute(sql`
+    SELECT count(*)::int AS open FROM issues i
+     WHERE i.project_id = ${projectId} AND i.id IN (${sql.join(
+       issueIds.map((id) => sql`${id}`),
+       sql`, `,
+     )})
+       AND NOT ${releasedSql(sql`i.id`, sql`${projectId}`)}`)) as unknown as Array<{
+    open: number;
+  }>;
+  return rows[0]?.open === 0;
+}
+
+/**
+ * The issues of `issueIds` that a shipped release recorded the landing of and left unclosed (its
+ * roster lists them under `rosterUnclosed`), and that still hold no criteria: what a record cannot
+ * close, so recording the landing again is refused (ISS-1880).
+ */
+export async function recordedButBare(
+  projectId: string,
+  issueIds: readonly string[],
+): Promise<string[]> {
+  const bare = await issuesWithoutCriteria(issueIds);
+  if (bare.length === 0) return [];
+  const rows = (await db.execute(sql`
+    SELECT i.id::text AS id FROM issues i
+     WHERE i.project_id = ${projectId} AND i.id IN (${sql.join(
+       bare.map((id) => sql`${id}`),
+       sql`, `,
+     )})
+       AND EXISTS (
+         SELECT 1 FROM pipeline_runs r
+          WHERE r.project_id = ${projectId}
+            AND r.release_version IS NOT NULL
+            AND r.release_released_at IS NOT NULL
+            AND (r.release_roster -> 'issueIds') @> to_jsonb(i.id::text)
+            AND (r.release_roster -> 'rosterUnclosed') @> to_jsonb(i.id::text))`)) as unknown as Array<{
+    id: string;
+  }>;
+  return rows.map((r) => r.id);
+}
+
+/**
+ * The issues a draft owes criteria for (ISS-1880): where every issue it holds is recorded under an
+ * earlier release (closed there, or left unclosed there) and at least one cannot close for want of
+ * criteria. Null where the draft holds something no release records, or nothing waits on criteria.
+ */
+export async function draftOwesCriteria(
+  projectId: string,
+  issueIds: string[],
+): Promise<string[] | null> {
+  const owed = await recordedButBare(projectId, issueIds);
+  if (owed.length === 0) return null;
+  const rest = issueIds.filter((id) => !owed.includes(id));
+  if (rest.length > 0 && !(await allRecordedEarlier(projectId, rest))) return null;
+  return owed;
+}
+
+/** What is true of a draft that owes criteria: an earlier release records it, and the door that closes it. */
+export async function criteriaOwedSentence(owed: readonly string[]): Promise<string> {
+  const shown = await issueDisplayIds([...owed]);
+  const each = owed.map((id) => `${shown.get(id) ?? id} (\`PUT /api/issues/${id}/criteria\`)`);
+  return `An earlier release already records the landing of every issue this draft holds; ${each.join(', ')} ${owed.length === 1 ? 'is' : 'are'} left unclosed because ${owed.length === 1 ? 'it holds' : 'they hold'} no criteria, and a release closes an issue only over a live criterion. Add the criteria through the criteria add after landing (\`PUT /api/issues/:id/criteria\` { "criteria": [{ "statement": "<what a person can check>" }] }, taken once per issue by the run holding it), judge each on the running build, and the next record closes it. Recording the landing again is refused.`;
 }
 
 /** The sentence that names these issues and the door that gives them criteria. */

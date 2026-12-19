@@ -119,4 +119,62 @@ describe('a landing record over an issue with no criteria, no production declare
     expect(refusal?.detail).toContain(`PUT /api/issues/${issue}/criteria`);
     expect(await draftsOf(), 'still the one draft').toHaveLength(1);
   });
+  it('a mixed roster leaves a draft that names the criteria door on every line, never "record the landing" (ISS-1880 c2)', async () => {
+    const good = await landedIssue(5, F4);
+    await judgedAll(good, F4);
+    const bare = await landedIssue(7, F4, []);
+
+    // the judged one closes under the first release; the bare one is recorded by it but cannot close
+    const res = await record([good, bare], F4);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(await statusOf(good)).toBe('closed');
+    expect(await statusOf(bare)).toBe('awaiting_release');
+
+    const drafts = await draftsOf();
+    expect(drafts, 'the unclosed issue opens the next draft').toHaveLength(1);
+    const draft = drafts[0] as { version: string; waitingOn: { rule: string; says: { act: { key: string } } } };
+    const listed = await api(world.token, 'GET', `/api/projects/${world.projectId}/releases`);
+    const shown = JSON.stringify(
+      (listed.body.releases as Array<{ version: string }>).find((r) => r.version === draft.version),
+    );
+    expect(shown, 'the wait names the criteria add, not a record that is now refused').not.toContain(
+      'record the landing',
+    );
+    expect(shown).toContain('add criteria');
+    expect(shown).toContain('ISS-7');
+
+    const standing = `/api/projects/${world.projectId}/releases/${draft.version}/standing`;
+    const live = await api(world.token, 'POST', standing, {
+      decision: 'live',
+      why: 'its work is served',
+      evidence: 'curl /version answered it',
+    });
+    expect(live.status, JSON.stringify(live.body)).toBe(409);
+    const [liveRefusal] = refusalsOf(live.body);
+    expect(liveRefusal?.code).toBe('RELEASE_LIVE_NO_PRODUCTION');
+    expect(liveRefusal?.detail, 'says what is true: an earlier release records it').not.toContain(
+      'still holds work no release records',
+    );
+    expect(liveRefusal?.detail).toContain('already records');
+    expect(liveRefusal?.detail).toContain(`PUT /api/issues/${bare}/criteria`);
+    expect(liveRefusal?.detail).toContain('Way through:');
+    expect(liveRefusal?.detail).toContain('PUT /api/issues/:id/criteria');
+
+    const hold = await api(world.token, 'POST', standing, {
+      decision: 'hold',
+      why: 'waiting',
+      condition: 'criteria are added',
+    });
+    expect(hold.status, JSON.stringify(hold.body)).toBe(409);
+    const [holdRefusal] = refusalsOf(hold.body);
+    expect(holdRefusal?.code).toBe('RELEASE_STANDING_DRAFT');
+    expect(holdRefusal?.detail).toContain(`PUT /api/issues/${bare}/criteria`);
+
+    // the record door's own way through is the criteria door its sentence names
+    const again = await record([bare], F4);
+    const [norec] = refusalsOf(again.body);
+    expect(norec?.code).toBe('RELEASE_RECORD_NO_CRITERIA');
+    expect(norec?.detail).toContain('Way through: give each issue');
+    expect(norec?.detail).not.toContain('release-batches');
+  });
 });

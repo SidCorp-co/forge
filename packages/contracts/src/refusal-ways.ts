@@ -129,6 +129,19 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		way: "cut the release with fewer issues (name the issues to carry) and release the rest in the next one",
 		opens: "the project's release master",
 	},
+	// the criteria add the sentence names, not the release door: no record or cut meets these (ISS-1880)
+	RELEASE_RECORD_NO_CRITERIA: {
+		way: "give each issue the sentence names its criteria (PUT /api/issues/:id/criteria with { criteria: [{ statement }] }), judge them on the running build, then repeat the record",
+		opens: `${HOLDER} adds its criteria`,
+	},
+	RELEASE_LIVE_NO_PRODUCTION: {
+		way: "where the sentence names an issue holding no criteria, add them (PUT /api/issues/:id/criteria with { criteria: [{ statement }] }), judge them, then record again; where it names none, declare a production environment in the project document (PUT /api/projects/:id/config)",
+		opens: `${HOLDER} adds criteria; ${ADMIN} declares production`,
+	},
+	RELEASE_STANDING_DRAFT: {
+		way: "where the sentence names an issue holding no criteria, add them (PUT /api/issues/:id/criteria with { criteria: [{ statement }] }) and record again; otherwise declare the draft live (POST /api/projects/:id/releases/:version/standing with { decision: live }) where its work is already served, or cut it",
+		opens: `${HOLDER} adds criteria; the project's release master declares or cuts`,
+	},
 	NO_RELEASE_GATE: {
 		way: "record the landing the release stands on (a merge mark or a release record) so the release has a gate to read",
 		opens: "the master that landed the work",

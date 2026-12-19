@@ -22,10 +22,15 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/client.js';
 import { pipelineRuns } from '../db/schema.js';
-import { releasedSql } from '../issues/index.js';
 import { innermostAct, waitNamesMaster } from '../lib/master-wait.js';
 import { releaseRunsByVersion, writeRunMetadata } from '../pipeline/index.js';
-import { issuesWithoutCriteria, noCriteriaWay } from './record-no-criteria.js';
+import {
+  allRecordedEarlier,
+  criteriaOwedSentence,
+  draftOwesCriteria,
+  issuesWithoutCriteria,
+  noCriteriaWay,
+} from './record-no-criteria.js';
 import { recordPerformedRelease } from './recorded.js';
 import { refuseRelease } from './refuse.js';
 import { listReleases } from './release-list-read.js';
@@ -196,21 +201,6 @@ export interface ReleaseStandingResult {
   recorded?: { runId: string; closed: string[]; failed: { id: string; reason: string }[] };
 }
 
-/** True where a non-empty roster is held entirely by shipped releases already. */
-async function allRecordedEarlier(projectId: string, issueIds: string[]): Promise<boolean> {
-  if (issueIds.length === 0) return false;
-  const rows = (await db.execute(sql`
-    SELECT count(*)::int AS open FROM issues i
-     WHERE i.project_id = ${projectId} AND i.id IN (${sql.join(
-       issueIds.map((id) => sql`${id}`),
-       sql`, `,
-     )})
-       AND NOT ${releasedSql(sql`i.id`, sql`${projectId}`)}`)) as unknown as Array<{
-    open: number;
-  }>;
-  return rows[0]?.open === 0;
-}
-
 /**
  * A draft release has no cut and no run to carry a standing (ISS-1864). Declared live, it is recorded
  * as the release production already serves, on the agent's word and under the version the draft
@@ -226,7 +216,17 @@ async function declareDraftLive(args: {
   production: boolean;
 }): Promise<ReleaseStandingResult> {
   const { projectId, version, userId, body } = args;
+  // no production, and an earlier release already records every issue: what holds the draft open is
+  // criteria no record can wait for, so each refusal here says that (ISS-1880)
+  const owed = args.production ? null : await draftOwesCriteria(projectId, args.issueIds);
   if (body.decision !== 'live') {
+    if (owed) {
+      throw refuseRelease(
+        'RELEASE_STANDING_DRAFT',
+        `Release ${version} is a draft with no cut and no run, so a \`${body.decision}\` decision has nothing to be written on. ${await criteriaOwedSentence(owed)}`,
+        '/decision',
+      );
+    }
     throw refuseRelease(
       'RELEASE_STANDING_DRAFT',
       `Release ${version} is a draft with no cut and no run, so a \`${body.decision}\` decision has nothing to be written on: a draft whose work production already serves is declared \`live\` (${STANDING_BODY_HINT}), and one with work still to ship is cut.`,
@@ -235,6 +235,9 @@ async function declareDraftLive(args: {
   }
   // no production environment: a draft is settled only where every issue it holds is already recorded
   // under an earlier release (ISS-1872): nothing is left to ship, and the record carries them again
+  if (owed) {
+    throw refuseRelease('RELEASE_LIVE_NO_PRODUCTION', await criteriaOwedSentence(owed));
+  }
   if (!args.production && !(await allRecordedEarlier(projectId, args.issueIds))) {
     const bare = await issuesWithoutCriteria(args.issueIds);
     // an issue with no criteria is what holds such a draft open: its record closed nothing (ISS-1880)
