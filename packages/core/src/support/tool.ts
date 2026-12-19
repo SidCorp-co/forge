@@ -112,6 +112,7 @@ import {
   sourceOf,
   zodToMcpSchema,
 } from '../lib/tool.js';
+import { MASTER_DOORS } from './access.js';
 import { SUPPORT_ACT_CARDS } from './act-cards.js';
 import { type SupportActInput, supportAct } from './acts.js';
 import type { ImageRead } from './images.js';
@@ -435,7 +436,7 @@ export const forgeSupportTool: ContextScopedMcpToolFactory = (ctx) => ({
           refusalOf(
             'SUPPORT_NOT_THE_ROOM_SESSION',
             '',
-            "only a support group's own session acts here, and this credential is fenced to no single project",
+            `only a support group's own session acts here, and this credential is fenced to no single project. ${MASTER_DOORS}`,
           ),
         ],
         'SUPPORT_REFUSED',

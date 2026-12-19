@@ -24,7 +24,6 @@ import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { findBindingWithConnectionById } from '../integrations/index.js';
-import { fetchMessage } from '../integrations/rocketchat/index.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
 import { orgSiblingProjects } from '../projects/index.js';
 import { teamOnlyRoom } from './grants.js';
@@ -32,11 +31,13 @@ import {
   memberThreadRefusal,
   noFileRefusal,
   notAReportRefusal,
+  questionThreadRefusal,
   ridsOf,
   usersRoomRefusal,
   usersThreadRefusal,
 } from './master-post-refusals.js';
 import { withoutRoomSessionRooms } from './master-post-room-session.js';
+import { rootOf } from './master-post-root.js';
 import { promiseNotVoicedRefusal } from './master-promise.js';
 import { reportRefusal } from './master-report.js';
 import { masterVoiceOf } from './master-voice.js';
@@ -44,15 +45,16 @@ import { isVoiced, openVoicedThread, postInVoicedThread } from './master-voice-p
 import { placedAs, postInOneVoice } from './one-voice.js';
 import { agentProjectSlugs } from './ops-scope.js';
 import { no, type Outcome } from './outcome.js';
+import { roomHandedQuestion } from './question-task.js';
 import { reportThreadFor } from './report-thread.js';
 import { boundButUndeclared, declareSupportRooms, heldElsewhere, roomIsBound } from './rooms.js';
+import { isQuestionThread } from './rules.js';
 import { type SessionDoor, screenForThread } from './screen.js';
 import { sharedThreadRefusal, standingIn } from './shared-thread.js';
 import { insertAction, type RoomRow, roomsOfProject } from './store.js';
 import {
   postInThread,
   projectThreadOfRoom,
-  roomAuth,
   scrubbedForRoom,
   TOP_LEVEL,
   topLevelThreadOf,
@@ -233,24 +235,6 @@ export interface Placed {
   conversationId: string | null;
 }
 
-/** The chat server's word on a thread: the room its first message is in, a reply's own thread, or nothing. */
-type Root = { kind: 'root'; rid: string } | { kind: 'reply'; tmid: string } | { kind: 'unknown' };
-
-/** Ask the chat server, through each named room's bot, which room the thread's first message is in. */
-async function rootOf(rooms: readonly Postable[], thread: string): Promise<Root> {
-  const asked = new Set<string>();
-  for (const { room } of rooms) {
-    if (asked.has(room.connectionId)) continue;
-    asked.add(room.connectionId);
-    const { auth } = await roomAuth(room);
-    const message = await fetchMessage(auth, thread);
-    if (!message?.rid) continue;
-    if (message.tmid) return { kind: 'reply', tmid: message.tmid };
-    return { kind: 'root', rid: message.rid };
-  }
-  return { kind: 'unknown' };
-}
-
 /**
  * The room of the named ones a thread is in, by the project's record and then by the chat server.
  * `nothing` ends each refusal: what the caller did not do (a post, or a route's save).
@@ -266,6 +250,9 @@ export async function roomOfThread(
     const conversationId = await threadConversation(at.room.id, thread);
     if (conversationId) return { ok: true, value: { at, conversationId } };
   }
+  // a parked question's thread is core's note in the room's record, no chat thread (ISS-1977)
+  const handed = await roomHandedQuestion(named, thread);
+  if (handed) return { ok: true, value: { at: handed, conversationId: null } };
   const where = rid ?? (ridsOf(named) || 'any room of this project');
   const root = await rootOf(named, thread);
   if (root.kind === 'reply') {
@@ -311,6 +298,7 @@ async function postInNamedThread(
   if (!found.ok) return found;
   const { at, conversationId } = found.value;
   const room = at.room;
+  if (isQuestionThread(input.thread)) return questionThreadRefusal(input.thread);
   // a room its project's master voices: the master answers in the thread, trusted with what it posts (ISS-1885)
   if (await isVoiced(room)) return postInVoicedThread(actor, room, input);
   const unvoiced = promiseNotVoicedRefusal(input);

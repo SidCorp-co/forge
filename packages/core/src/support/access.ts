@@ -24,6 +24,10 @@ export interface RoomHint {
   anyRoom?: boolean;
 }
 
+/** What a project's master, which holds no room session, uses in place of a room act (ISS-1977). */
+export const MASTER_DOORS =
+  "A project's master answers a parked question with POST /api/questions/<id>/answer, hands a room's agent the facts to say with POST /api/projects/:id/support/master-tells { thread, facts }, and puts a need to the owner with POST /api/projects/:id/support/technical-needs.";
+
 export async function sessionCaller(
   caller: {
     userId: string;
@@ -42,7 +46,7 @@ export async function sessionCaller(
   if (rooms.length === 0 || rooms[0]?.projectId !== caller.projectId || !sameSession || !fenced) {
     throw refuse(
       'SUPPORT_NOT_THE_ROOM_SESSION',
-      "only a support group's own session, under the token its current turn was handed, acts here",
+      `only a support group's own session, under the token its current turn was handed, acts here. ${MASTER_DOORS}`,
     );
   }
   return roomOf(rooms, hint);

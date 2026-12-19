@@ -35,6 +35,12 @@ export interface Allowed {
 
 export const ALLOWED: readonly Allowed[] = [
   {
+    file: 'support/access.ts',
+    phrase: "A project's master answers a parked question",
+    reason:
+      "a refusal read by a master that called a room act without a room session (ISS-1977): it names the master's own doors, and no sentence a room reader reads",
+  },
+  {
     file: 'support/master-promise.ts',
     phrase: 'its project master voices',
     reason:

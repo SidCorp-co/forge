@@ -68,3 +68,12 @@ export function memberThreadRefusal(rid: string, thread: string): Outcome<never>
     `a member wrote in thread ${thread} of ${rid}, so a master answers there in no words of its own, whatever \`report\` it names: hand the room's bot the facts with master-tells (\`thread\`, \`facts\`), and the bot tells the person in one post, in its own voice. master-posts takes only a team-only thread, one no member wrote in (a report's own thread). Nothing was posted.`,
   );
 }
+
+/** A post into a parked question's thread: it is no chat thread, so the refusal names the doors that answer it. */
+export function questionThreadRefusal(thread: string): Outcome<never> {
+  return no(
+    'SUPPORT_REFUSED',
+    '/thread',
+    `${thread} is the note Forge opened to hand a parked question to the room's agent, not a chat thread, so nothing is posted in it. Answer the question itself with POST /api/questions/<id>/answer (the id is the one in the thread's name), or hand the room's agent the facts to say with POST /api/projects/:id/support/master-tells { thread: "${thread}", facts }; a need of the owner goes by POST /api/projects/:id/support/technical-needs. Nothing was posted.`,
+  );
+}

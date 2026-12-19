@@ -1,0 +1,1 @@
+**A master's parked-question thread resolves.** master-tells finds a parked question's thread instead of refusing it unknown, master-posts refuses it by name with the doors that answer it, and the room-session refusal names a master's own doors. (ISS-1977)

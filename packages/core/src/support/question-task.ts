@@ -28,7 +28,7 @@ import { ownerForProject } from './owner-of-thread.js';
 import { ownerOwedQuestion } from './owner-owed.js';
 import type { Refusal } from './refusals.js';
 import { heldRoomsOfProject } from './rooms.js';
-import { questionThreadOf } from './rules.js';
+import { isQuestionThread, questionThreadOf } from './rules.js';
 import { namingStep } from './setup-step.js';
 import { insertAction, type RoomRow } from './store.js';
 import { citableRoomOf } from './technical-thread-room.js';
@@ -110,6 +110,16 @@ export async function handedQuestion(
   return typeof input?.forgeQuestion === 'string' && typeof input.round === 'number'
     ? { questionId: input.forgeQuestion, round: input.round }
     : null;
+}
+
+/** The room of these a `question-` thread was handed in, or null (ISS-1977). */
+export async function roomHandedQuestion<R extends { room: RoomRow }>(
+  rooms: readonly R[],
+  thread: string,
+): Promise<R | null> {
+  if (!isQuestionThread(thread)) return null;
+  for (const at of rooms) if (await handedQuestion(at.room, thread)) return at;
+  return null;
 }
 
 export const questionUnknown = <T>(thread: string): Outcome<T> =>
