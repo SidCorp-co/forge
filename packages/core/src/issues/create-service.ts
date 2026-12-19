@@ -51,7 +51,7 @@ import {
   writeIssueRelations,
 } from './relations-service.js';
 import { refuseBadReleaseNote, releaseNoteWarnings } from './release-note-door.js';
-import { linkRoundToSpecFeedback } from './round-feedback-link.js';
+import { linkIssueToFeedback, linkRoundToSpecFeedback } from './round-feedback-link.js';
 import { leaseWriteTakes } from './session-claim.js';
 import { splitSessionContext, writeSplitSessionContext } from './work-state.js';
 
@@ -82,6 +82,8 @@ export type CreateIssueInput = {
   attachments?: readonly Base64AttachmentInput[] | undefined;
   detectorKey?: string | null | undefined;
   relations?: readonly IssueRelationInput[] | undefined;
+  /** The Feedback (`FB-n`) the issue serves; an agent's `feature` issue names one (REQ-133 BC-8). */
+  feedback?: string | undefined;
   plan?: string | null | undefined;
   acceptanceCriteria?: string | null | undefined;
   sessionContext?: unknown;
@@ -362,6 +364,7 @@ async function writeBirth(tx: Tx, birth: Birth) {
     input.relations,
     tx,
   );
+  await linkNamedFeedback(tx, input, inserted.id);
   // a round filed from a spec carries the request the spec's feedback made (ISS-1818)
   await linkRoundToSpecFeedback(
     tx,
@@ -377,11 +380,48 @@ async function writeBirth(tx: Tx, birth: Birth) {
   return { created: inserted, pendingRelations, criteriaWarning };
 }
 
+const FEATURE_PATH =
+  'a feature starts as what a person asked for: record it as Feedback (`POST /api/projects/:id/feedback`, kind idea or change_request), triage it to an issue, and file the issue naming it as `feedback: "FB-n"`, or let the triage file it; a requirement breakdown files its own (`POST /api/projects/:id/requirements/REQ-n/issues`). A defect or technical item is category `bug` or `chore`.';
+
+/** Whether this create is an agent's `feature` issue, which must name the Feedback it serves (REQ-133 BC-8). */
+function isAgentFeature(input: CreateIssueInput, writer: IssueCreateWriter): boolean {
+  return (
+    writer.actor.agency === 'agent' && input.category?.trim().toLowerCase() === 'feature'
+  );
+}
+
+/**
+ * REQ-133 BC-8: an agent's `feature` issue with no Feedback behind it is refused by name. A person's
+ * own filing, an issue born of a feedback triage or a requirement breakdown (they write through
+ * `insertIssueRow`), and an agent's feature naming a live Feedback item routed to issues stay allowed.
+ */
+function refuseAgentFeatureWithoutFeedback(input: CreateIssueInput, writer: IssueCreateWriter) {
+  if (!isAgentFeature(input, writer) || input.feedback) return;
+  throw refuse(
+    'FEATURE_ISSUE_NEEDS_REQUIREMENT',
+    `an agent files no \`feature\` issue with no requirement and no Feedback behind it: ${FEATURE_PATH}`,
+    '/feedback',
+  );
+}
+
+/** The named Feedback is linked in the birth's transaction; one that is not live and routed to issues refuses the birth. */
+async function linkNamedFeedback(tx: Tx, input: CreateIssueInput, issueId: string) {
+  if (!input.feedback) return;
+  const seq = Number(input.feedback.slice(3));
+  if (await linkIssueToFeedback(tx, input.projectId, issueId, seq)) return;
+  throw refuse(
+    'FEATURE_ISSUE_NEEDS_REQUIREMENT',
+    `${input.feedback} is not a Feedback item of this project that was triaged to issues, so the issue is not linked to it: ${FEATURE_PATH}`,
+    '/feedback',
+  );
+}
+
 export async function createIssue(
   input: CreateIssueInput,
   writer: IssueCreateWriter,
 ): Promise<CreateIssueResult> {
   await refuseChatDoorFiling(input.projectId);
+  refuseAgentFeatureWithoutFeedback(input, writer);
   refuseBirthStatus(input.status);
   refuseBadReleaseNote(input.releaseNotes);
   const admit = await asksAdmission(

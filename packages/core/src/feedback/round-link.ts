@@ -45,3 +45,30 @@ export async function joinRoundToSpecFeedback(
     .onConflictDoNothing();
   return carriedBySpec.map((f) => f.feedbackId);
 }
+
+/** REQ-133 BC-8: an agent's feature issue names the Feedback it serves; it is linked where the item is live and routed to issues. */
+export async function linkIssueToFeedback(
+  tx: Tx,
+  projectId: string,
+  issueId: string,
+  fbSeq: number,
+): Promise<string | null> {
+  const [item] = await tx
+    .select({ id: feedback.id })
+    .from(feedback)
+    .where(
+      and(
+        eq(feedback.projectId, projectId),
+        eq(feedback.fbSeq, fbSeq),
+        eq(feedback.route, 'issue'),
+        eq(feedback.status, 'triaged'),
+      ),
+    )
+    .limit(1);
+  if (!item) return null;
+  await tx
+    .insert(feedbackRouteIssues)
+    .values({ feedbackId: item.id, issueId })
+    .onConflictDoNothing();
+  return item.id;
+}

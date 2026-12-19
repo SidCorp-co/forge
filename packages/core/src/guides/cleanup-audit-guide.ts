@@ -68,7 +68,7 @@ project's channels hold that your brief or its knowledge points you to.
 Land each fix the way the project lands work, with the project's checks run at the head you leave.
 
 ### 5. Record what stays, and return the rest
-- **To Product**: what you found that changes what a user sees or should expect, from the range or
+- **To Product**: what you found that adds an expectation no requirement holds, from the range or
   from real use, is Feedback (\`POST /api/projects/:id/feedback\`), for the next Product round to
   triage. Audit files no feature as an issue.
 - **Lessons**: what a different run on a different issue should know next time, so the same mistake

@@ -180,7 +180,7 @@ describe('the texts an agent reads give each finding its place', () => {
 
   it('the orientation table routes a product finding to Feedback, a standalone defect to the debt ledger, and a needed one into the fix', () => {
     for (const row of [
-      '| A product finding: it changes what a user sees or should expect (a feature you noticed)',
+      '| A product finding: it adds an expectation no requirement holds (a feature you noticed)',
       'Feedback, `projects/<id>/feedback -X POST`',
       'a feature never starts as an issue an agent filed',
       '| A technical defect of your own that stands alone:',
@@ -209,7 +209,7 @@ describe('the texts an agent reads give each finding its place', () => {
       'An issue is **one verifiable outcome**',
       'A separate issue is filed only for one of three reasons: **priority**',
       '### Where what you find goes',
-      'does it change what a user sees or should expect?',
+      'does it add an expectation no requirement holds yet?',
       '| **Product** |',
       'a filter the export screen lacks, which you would add: Feedback of kind `idea`, never an issue you file',
       '| **Inside your fix** | a defect your fix needs, to bound its own impact or to prove itself |',
@@ -218,7 +218,7 @@ describe('the texts an agent reads give each finding its place', () => {
       'Never done inside the fix',
       '| **An issue of its own** |',
       'declared under `Extra fixes:`',
-      '**A feature never starts as an issue an agent filed.** Core does not refuse one',
+      '**A feature never starts as an issue an agent filed.** Core refuses',
     ]) {
       expect(issue).toContain(place);
     }
@@ -266,7 +266,7 @@ describe('the texts an agent reads give each finding its place', () => {
     );
     expect(flat(getGuide('issue-flow')?.body ?? '')).toContain('Separate work goes to its place');
     expect(flat(DRIVE_RULES_TEXT)).toContain(
-      'a product finding (it changes what a user sees or should expect) to Feedback',
+      'a product finding (it adds an expectation no requirement holds) to Feedback',
     );
   });
 });

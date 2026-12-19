@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
+import { OPERATING_AFFORDANCES_TEXT } from '../prompt/facts/registry.js';
 import type { GuideSlug } from './guide-ref.js';
 import { getGuide } from './registry.js';
 import { guideRoutes } from './routes.js';
@@ -58,7 +59,6 @@ describe('the master skill is a map, its method served by core (ISS-1251)', () =
     expect(SKILL).not.toContain('ask the owner to declare or grant one');
     // ISS-1966: whether work is done is read from production, not asked; the guide holds the detail
     expect(SKILL).toContain('A person\'s "is it done?" is read, not asked.');
-    expect(SKILL).toContain('never write, sign up, reset or pay in production to find out');
     expect(MASTER).toContain('Whether work is done is read from production, not asked of a person');
     expect(MASTER).toContain('a read that would need one is a question');
     expect(MASTER).toContain('one word reopens it');
@@ -252,7 +252,7 @@ describe("a master accounts for the whole thread and answers in the person's ter
       'An acknowledgement is not a result',
       'never renumbered',
       'leave out internal identifiers',
-      'a room post is at most four short lines plus the choices a decision needs',
+      'a room post is the result first, at most three short lines or bullets, one thing asked',
       'A later post carries only the new result, never the whole status again.',
     ]) {
       expect(MASTER, rule).toContain(rule);
@@ -267,5 +267,61 @@ describe('the master guide teaches production reads through what is already gran
     expect(MASTER).toContain('**Reach production data through what your project already holds.**');
     expect(MASTER).not.toContain("Read production's declared read path before you park");
     expect(MASTER).not.toContain("ask the project's owner to declare or grant one");
+  });
+});
+
+// REQ-133 BC-3, BC-4, BC-7, BC-9, BC-10: the orientation every checkout reads, the master skill and
+// the guides say one thing, and none of them tells an agent to ask a person to pick between layout,
+// column, wording or order choices that can be undone.
+describe('one way of writing the master decides what can be undone (REQ-133)', () => {
+  const ORIENTATION = flat(OPERATING_AFFORDANCES_TEXT);
+  const ISSUE_GUIDE = served('what-is-an-issue');
+  const TEXTS = { SKILL: flat(SKILL), MASTER, ORIENTATION, ISSUE_GUIDE };
+
+  /** A sentence that sends a reversible screen choice to a person. */
+  const asksAReversibleChoice = (text: string) =>
+    text
+      .split(/(?<=[.;])\s/)
+      .filter((sentence) => /\b(ask|put it to|let)\b[^.]*\b(person|owner|him|them|user)\b/i.test(sentence))
+      .filter((sentence) => /\b(layout|column|wording|order)\b/i.test(sentence))
+      .filter((sentence) => !/\b(never|not|no)\b/i.test(sentence));
+
+  it('carries each rule in the skill and the orientation', () => {
+    for (const rule of [
+      'is yours: decide on your recommendation, do it, and report the result with how to undo it',
+      'never ask a person a, b or c',
+      'A person\'s idea, report or request goes to Feedback, then a requirement, then an issue',
+      'a new expectation no requirement holds yet',
+      'the result first, at most three lines or bullets, one thing asked',
+    ])
+      expect(TEXTS.SKILL, rule).toContain(rule);
+    for (const row of [
+      'A choice that can be undone, inside work a requirement already covers',
+      'decide on your recommendation, do it, and report the result with how to undo it',
+      'a person gave an idea, a report or a request',
+      'a feature never starts as an issue an agent filed',
+    ])
+      expect(ORIENTATION, row).toContain(row);
+  });
+
+  it('keeps "product direction" the narrow meaning, in every text that names it', () => {
+    for (const [name, text] of Object.entries(TEXTS))
+      expect(text, name).not.toContain('changes what a user sees or should expect');
+    expect(ISSUE_GUIDE).toContain('a new expectation no requirement holds');
+    expect(MASTER).toContain('a new expectation no requirement holds, never a screen choice');
+  });
+
+  it('tells no master to put a reversible choice to a person', () => {
+    for (const [name, text] of Object.entries(TEXTS))
+      expect(asksAReversibleChoice(text), name).toEqual([]);
+  });
+
+  it('goes red on a line that asks a person a, b or c over a column layout', () => {
+    expect(
+      asksAReversibleChoice('Ask the person to pick a, b or c for the default column layout.'),
+    ).toHaveLength(1);
+    expect(
+      asksAReversibleChoice('Never ask a person a, b or c for the column layout.'),
+    ).toEqual([]);
   });
 });

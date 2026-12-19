@@ -36,23 +36,23 @@ Gate 4 is the one that gets skipped. \`draft\` means *not yet time to work on th
 |---|---|---|
 | A session log or summary of what you did | a record | a handoff doc, or project memory |
 | A note, learning, or convention | knowledge | \`POST /api/memory\` (durable business logic → repo \`docs/\`) |
-| A decision inside the work — a tradeoff, a scope call, a choice between two designs | yours | make it, and record the choice, the options and why on the item it shapes |
+| A decision inside the work — a tradeoff, a scope call, a choice between two designs | yours | make it, and record the choice, the options and why on the item it shapes; a reversible choice inside work a requirement already covers (layout, default column, wording, order) is decided on your recommendation and reported with the undo, never asked as a, b or c |
 | A decision only a person owns — irreversible, real money, credentials, product direction, standing policy | a question | a comment on the issue that raised it + \`needs_info\` (\`waitingKind: needs_decision\`) if it blocks that issue, asked once, with your recommendation |
 | An audit or scan finding that names no work yet | an observation | memory; once it names work, it goes in its lane (below) |
 | A fix you already made by hand | a record | move the status, capture the learning in memory |
 
 ### Where what you find goes
 
-What you find while working is sorted by two questions. First: **does it change what a user sees or should expect?** Yes is product. Otherwise it is technical, and the second question is **does the fix you are making need it?**
+What you find while working is sorted by two questions. First: **does it add an expectation no requirement holds yet?** Yes is product; a choice inside work a requirement already covers is yours. Otherwise it is technical, and the second question is **does the fix you are making need it?**
 
 | Place | What goes in it | Where it goes | Example |
 |---|---|---|---|
-| **Product** | anything that changes what a user sees or should expect, and every report from a user or the owner | Feedback (\`POST /api/projects/:id/feedback\`), then triage, a requirement, and only then an issue | a filter the export screen lacks, which you would add: Feedback of kind \`idea\`, never an issue you file |
+| **Product** | a new expectation no requirement holds, and every idea, report or request from a user or the owner | Feedback (\`POST /api/projects/:id/feedback\`), then triage, a requirement, and only then an issue | a filter the export screen lacks, which you would add: Feedback of kind \`idea\`, never an issue you file |
 | **Inside your fix** | a defect your fix needs, to bound its own impact or to prove itself | fixed there, declared under \`Extra fixes:\` | the unchecked input your new route would pass straight to the query |
 | **Debt for Audit** | a technical defect that stands alone: a defect against an expectation that already exists, debt, code to simplify, a red check, contract typing, cleanup | the debt ledger, with its evidence (below). Never done inside the fix | a list query with no index on its filter column; a wrong label on a screen you are not changing |
 | **An issue of its own** | a technical defect that must not wait for the cleanup window, or another owner must take | the technical backlog of its module (below), only for priority, handoff or independent tracking | a security hole, or a defect another project owns |
 
-**A feature never starts as an issue an agent filed.** Core does not refuse one, so this lane is yours to keep: an issue with no requirement and no Feedback behind it is a technical item, or it is in the wrong lane. A defect is technical only while the expectation it breaks is already agreed (a requirement, or the screen as it works today); a defect that asks to change what users expect is product.
+**A feature never starts as an issue an agent filed.** Core refuses an agent's \`feature\` issue that names no Feedback (\`FEATURE_ISSUE_NEEDS_REQUIREMENT\`) and names the path: Feedback first (the issue then names it as \`feedback: "FB-n"\` once it is triaged to issues), the requirement follows; any other issue with neither is a technical item, or it is in the wrong lane. A defect is technical only while the expectation it breaks is already agreed (a requirement, or the screen as it works today); a defect that asks to change what users expect is product.
 
 #### Recording a standalone defect as debt
 
@@ -120,7 +120,7 @@ Do not inflate the first shape into the second. A diagram of *"tab to the toggle
 
 Do not compress the third shape into the second either. In an epic the locked decisions ARE the deliverable, and an agent that re-derives a rejected option has done the work twice. Summarise the problem in the four blocks, then keep every decision, its rejected alternatives and its sequencing under **Decisions**. The four blocks are for the reader deciding whether to care; **Decisions** is for whoever builds it.
 
-**A technical backlog item is the first shape** — filed only for priority, handoff or independent tracking; a standalone defect otherwise goes on the debt ledger, not here — after one line saying where it was found: \`Found in: <the issue or run you were working> — <evidence>\`, with its kind as \`category\` and its module as its primary label (guide \`what-is-an-issue\`, *Two lanes*). Something that changes what a user sees or should expect is not written here at all: it is Feedback first.
+**A technical backlog item is the first shape** — filed only for priority, handoff or independent tracking; a standalone defect otherwise goes on the debt ledger, not here — after one line saying where it was found: \`Found in: <the issue or run you were working> — <evidence>\`, with its kind as \`category\` and its module as its primary label (guide \`what-is-an-issue\`, *Two lanes*). Something that adds an expectation no requirement holds is not written here at all: it is Feedback first.
 
 The six blocks, in this order. The last two appear only when they earn it.
 

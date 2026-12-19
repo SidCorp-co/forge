@@ -238,6 +238,7 @@ export const ISSUE_CREATE_REFUSAL_CODES = [
 	"INVALID_DETECTOR_KEY",
 	"RELEASE_NOTE_REFUSED",
 	"CHAT_FILES_FEEDBACK_NOT_ISSUES",
+	"FEATURE_ISSUE_NEEDS_REQUIREMENT",
 ] as const;
 export type IssueCreateRefusalCode =
 	(typeof ISSUE_CREATE_REFUSAL_CODES)[number];
@@ -245,10 +246,12 @@ export type IssueCreateRefusalCode =
 /**
  * A chat door's credential is refused an issue whoever holds it where the project's gate
  * `chat_files_issue` is enforced: it files Feedback or a Requirement, and issues are born from those.
+ * An agent's `feature` issue is refused where it names no issue serving a requirement (REQ-133 BC-8).
  */
 export const ISSUE_CREATE_REFUSAL_STATUSES = {
 	RELEASE_NOTE_REFUSED: 400,
 	CHAT_FILES_FEEDBACK_NOT_ISSUES: 403,
+	FEATURE_ISSUE_NEEDS_REQUIREMENT: 422,
 } as const satisfies RefusalStatuses<IssueCreateRefusalCode>;
 
 export const ISSUE_TAKE_REFUSAL_CODES = [

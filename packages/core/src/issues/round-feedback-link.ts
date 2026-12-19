@@ -21,9 +21,17 @@ const slot = portSlot<{
     issueId: string,
     specIds: readonly string[],
   ) => Promise<string[]>;
+  /** Links the new issue to the item `fbSeq` names where it is a live item of the project routed to issues; null where it is not. */
+  linkIssueToFeedback: (
+    tx: Tx,
+    projectId: string,
+    issueId: string,
+    fbSeq: number,
+  ) => Promise<string | null>;
 }>('issues round-feedback', 'provideRoundFeedbackPort');
 export const provideRoundFeedbackPort = slot.provide;
 const joinRoundToSpecFeedback = slot.port('joinRoundToSpecFeedback');
+export const linkIssueToFeedback = slot.port('linkIssueToFeedback');
 
 /** The feedback ids the new round `issueId` joined, one per item that its spec carries. */
 export async function linkRoundToSpecFeedback(

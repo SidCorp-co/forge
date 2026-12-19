@@ -357,9 +357,15 @@ export const AFFORDANCE_CARDS: readonly CapabilityCard[] = [
       'Files what a user sees or should expect as Feedback, which triage turns into a requirement.',
     situations: [
       {
-        when: 'A product finding: it changes what a user sees or should expect (a feature you noticed), or a user or owner reported it',
+        when: 'A product finding: it adds an expectation no requirement holds (a feature you noticed), or a person gave an idea, a report or a request',
         do: 'Feedback, `projects/<id>/feedback -X POST`; its triage leads to a requirement, then an issue',
         watch: 'a feature never starts as an issue an agent filed',
+        for: ['master', 'run', 'bot'],
+      },
+      {
+        when: 'A choice that can be undone, inside work a requirement already covers (layout, default column, wording, order)',
+        do: 'decide on your recommendation, do it, and report the result with how to undo it',
+        watch: 'asking a person a, b or c; a person is asked only what only a person owns',
         for: ['master', 'run', 'bot'],
       },
       // ISS-1248: epod L-25, L-30 — agents reported or worked around a store capability before confirming the need
