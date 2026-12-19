@@ -8,6 +8,8 @@ vi.hoisted(() => {
 import { db } from '../../src/db/client.js';
 import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
 import { deliverWaiting } from '../../src/support/dispatch.js';
+import { dropWaitingBefore } from '../../src/support/delivery.js';
+import { carryDroppedNotesToMasters } from '../../src/support/master-voice-notes.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { recordStatusDue } from '../../src/support/master-voice-status.js';
 import { roomById } from '../../src/support/store.js';
@@ -153,6 +155,44 @@ describe('BC-11: what core recorded for a converted room is carried to the maste
           VALUES (${roomId}::uuid, ${w.projectId}::uuid, 'N2', 'routed', 'session', 'master_post', '{"text":"told her"}'::jsonb, now())`,
     );
     expect(await roomMessagesOwed(w.projectId)).toHaveLength(0);
+  });
+});
+
+// a note the 2-hour bound dropped before core carried facts: the very write the old rule made
+const dropByOldRule = (at: Date) =>
+  dropWaitingBefore(roomId, at, at, 'it waited more than 2 hours with no turn answering it');
+const wakes = async (id: string) =>
+  (
+    await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM pipeline_outbox WHERE type = 'roomAsk.asked' AND payload->>'askId' = ${id}`,
+    )
+  )[0]?.n;
+
+describe('BC-11: a fact an earlier drop closed is owed to the master after the fix', () => {
+  it('owes a dropped note no post answered, wakes the master once, and owes it once however often it runs', async () => {
+    await clear();
+    const id = await seedNote('D1', 'ISS-1 of the project reached production', ago(5 * 60 * MIN));
+    await dropByOldRule(ago(3 * 60 * MIN));
+    expect(await roomMessagesOwed(w.projectId)).toHaveLength(0);
+    expect(await carryDroppedNotesToMasters()).toEqual([id]);
+    expect(await carryDroppedNotesToMasters()).toEqual([]);
+    expect((await roomMessagesOwed(w.projectId)).map((m) => [m.thread, m.core])).toEqual([
+      ['D1', true],
+    ]);
+    expect(await wakes(id)).toBe(1);
+  });
+
+  it('does not re-owe a dropped note a master post in its thread already answered', async () => {
+    await clear();
+    const id = await seedNote('D2', 'result of a followed item', ago(5 * 60 * MIN));
+    await dropByOldRule(ago(3 * 60 * MIN));
+    await db.execute(
+      sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
+          VALUES (${roomId}::uuid, ${w.projectId}::uuid, 'D2', 'routed', 'session', 'master_post', '{"text":"told her"}'::jsonb, ${sqlTimestamp(ago(2 * 60 * MIN))})`,
+    );
+    expect(await carryDroppedNotesToMasters()).toEqual([]);
+    expect(await roomMessagesOwed(w.projectId)).toHaveLength(0);
+    expect(await wakes(id)).toBe(0);
   });
 });
 

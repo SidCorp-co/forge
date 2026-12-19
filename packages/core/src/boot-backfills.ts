@@ -12,6 +12,7 @@ import { logger } from './lib/logger.js';
 import { replayChangedCards } from './mcp/index.js';
 import { drainStaleCriteriaFacts } from './requirements/index.js';
 import { runWithholdStoredReportsOnce } from './servers/index.js';
+import { carryDroppedNotesToMasters } from './support/master-voice-notes.js';
 import { retireStaleDraftQuestionsOnce, runStewardReaskOnce } from './steward/index.js';
 
 /**
@@ -76,6 +77,14 @@ export async function runOnceBackfills(): Promise<void> {
       'boot: stored machine reports withheld where they were no typed shape',
     );
   }
+  // ISS-1885 BC-11: the facts the 2-hour age bound dropped from a voiced room before core carried them,
+  // owed to its master now (a migration imports no domain; no marker, the carry is idempotent)
+  const carriedNotes = await carryDroppedNotesToMasters();
+  if (carriedNotes.length > 0)
+    logger.info(
+      { notes: carriedNotes.length },
+      'boot: facts an earlier drop closed carried to the masters of their voiced rooms',
+    );
   const reask = await runStewardReaskOnce();
   if (reask) {
     for (const r of reask.refusals)
