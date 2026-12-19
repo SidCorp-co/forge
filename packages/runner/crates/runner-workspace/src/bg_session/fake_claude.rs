@@ -48,10 +48,35 @@ impl FakeClaude {
         std::fs::write(&staged, body).unwrap();
         std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(0o755)).unwrap();
         std::fs::rename(&staged, &script).unwrap();
+        Self::until_exec_free(&script);
         let fake = Self { dir };
         fake.write("roster.json", roster);
         super::FAKE_CLAUDE.with(|f| *f.borrow_mut() = Some(script));
         fake
+    }
+
+    /// Wait until `script` can be exec'd. A parallel test's `fork` between our write's open and
+    /// close leaves a child holding a write fd to this inode until its own `exec`, and exec of a
+    /// file held open for writing is ETXTBSY; closing and renaming do not release that copy.
+    /// Our fd is closed, so no new copy appears: the spawn succeeds as soon as the children exec.
+    fn until_exec_free(script: &Path) {
+        for _ in 0..500 {
+            match std::process::Command::new(script)
+                .arg("--probe")
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+            {
+                Err(e) if e.raw_os_error() == Some(26) => {
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
+                _ => return,
+            }
+        }
+        panic!(
+            "fake claude {} stayed busy for writing for 5s",
+            script.display()
+        );
     }
 
     /// What `claude --bg` prints, and the roster it leaves (`None`: unchanged).
