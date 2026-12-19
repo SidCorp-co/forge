@@ -51,8 +51,8 @@ describe('the master skill is a map, its method served by core (ISS-1251)', () =
       expect(SKILL, `the skill holds ${method} again`).not.toContain(method);
     }
     // the 33 KB the runner shipped before, read on every pass
-    // 10,500 for ISS-1968's one rule on showing a screen (about 290 characters, REQ-135)
-    expect(SKILL.length).toBeLessThan(10_500);
+    // the runner's own cap (master_skill.rs): the skill stays under 10,000 bytes with the screen rule in it
+    expect(SKILL.length).toBeLessThan(10_000);
     // the owner's ruling of 2026-12-17 on production reads, in the one line the map carries (ISS-1885)
     expect(SKILL, 'rule: production data through resources already granted').toContain(
       'Production data comes through resources already granted to this project',

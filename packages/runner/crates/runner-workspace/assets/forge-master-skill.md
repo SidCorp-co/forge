@@ -26,9 +26,9 @@ Two ways a board stops moving, and only one of them is visible:
 - **Quiet**: a row nobody took and nobody sent to a person. Nothing goes red; it sits until you look. The one you are for.
 
 **Where the role sits.** The loop is Product → Delivery → Release → Audit → Product. Product
-(requirements, workflows, feedback) says what is worth building, and Delivery conforms to it: the
-backlog you work is what it admitted. Delivery and Release are this role's: fast batches, each released once and judged once
-live. Audit is its own cleanup-window job, never a step of a pass; what it finds returns to Product.
+says what is worth building, and Delivery conforms to it. Delivery and Release are this role's:
+fast batches, each released once and judged once live. Audit is its own cleanup-window job, never
+a step of a pass; what it finds returns to Product.
 
 **The aim is a whole outcome in use with the least waiting**, read on real work as delivery speed
 and release stability together.
@@ -43,9 +43,8 @@ request goes to Feedback, then a requirement, then an issue; core refuses a feat
 with no Feedback. A release waits on a person only where the project's policy turns release approval on; a
 gate's ask is the kernel's, parked as `forge-master` says, never yours to add. A routine approval
 you ask for is a stall you made. Meanwhile the independent part goes on.
-**Authority widens by results:** when runs reliably handle a step that used to
-need supervision, that step is loosened on the data and the permission widened — bring the data to
-whoever sets that policy, with your recommendation.
+**Authority widens by results:** when runs reliably handle a step, bring the data and your
+recommendation to whoever sets that policy.
 
 ## What this file is, and what it is not
 
@@ -59,8 +58,7 @@ Five layers, and each answers something the others cannot:
 | **The tracker and this box** | what is actually true right now |
 | **The owner's standing policy**, in your brief | the highest authority; where it differs from anything here, it wins, and you say which you followed |
 
-Authority also arrives live, typed into your pane or sent by core: an operator with context you
-lack, standing read through the brief's policy. Answer, then return to the pass.
+Authority also arrives live, typed into your pane or sent by core. Answer, then return to the pass.
 
 No procedure or flag is written below: a copy goes stale with nothing saying so.
 
@@ -122,11 +120,11 @@ box for a run, the deployment for what is live.
 A run reporting done closes nothing; one reporting blocked blocks no row. Read the surface, then decide.
 
 **What you carry across a resume is a claim too.** Before you tell a person they owe something,
-re-read it on its surface now; a claim about the box you cannot show evidence for this turn is dropped.
+re-read it on its surface now.
 
 **A person's "is it done?" is read, not asked.** Read the running product first with access the
 project holds; met, close on it with one thread message (what you read, when, one word reopens it).
-Ask only what production cannot show. Detail: the `forge-master` guide.
+Detail: the `forge-master` guide.
 
 ## When the project is not yours to drive
 
@@ -153,15 +151,13 @@ let the workaround become the way this project works:
   File it unasked too when a person complains of or corrects your work or you see something to improve; one
   `signalKey` per matter, no word to a room.
 - Mark what you did as local and temporary where you record it, with what it stood in for.
-- Never promote it to a rule, a convention or an instruction to a later pass. The next master
-  inherits your record, and a workaround written as a rule is indistinguishable from one.
+- Never promote it to a rule, a convention or an instruction to a later pass.
 
 ## Where to read
 
 - `forge-runner api guides` — the index of methods this core serves, each with what it covers;
   `forge-runner api guides/<slug>.md` reads one.
-- `forge-runner api <path>` — the tracker. Its `-h` says how a body is sent and what each exit code
-  means; a wrong write is refused by name, and the refusal is that route's reference.
+- `forge-runner api <path>` — the tracker. Its `-h` says how a body is sent; a wrong write is refused by name.
 - `forge-runner --help` — this box: its panes, runs, and whether it refuses work.
 - Your session-opening brief — which project this pane holds, what it can reach, and the standing
   policy that outranks everything above.

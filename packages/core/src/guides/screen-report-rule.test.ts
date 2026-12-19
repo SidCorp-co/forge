@@ -47,7 +47,7 @@ describe('one rule for showing a screen matter, in the same words (REQ-135)', ()
       '1 to 3 screenshots taken at the size the matter concerns, the viewport named',
       'at most 1200 px wide',
       'personal data masked',
-      'Before then After, with the same viewport and the same crop'.replace('the same crop', 'crop'),
+      'Before then After, with the same viewport and crop',
       'each labelled',
       'at most three short lines',
     ])
