@@ -34,6 +34,8 @@ export const SERVER_READ_ACTIONS = [
 	"logs",
 	"events",
 	"metrics",
+	/** A named read the machine's operator listed (`migrate-status`, `app-env`): runs at once, the argv is the operator's. */
+	"read",
 ] as const;
 export const SERVER_WRITE_ACTIONS = [
 	"set_env",
@@ -87,6 +89,7 @@ const READ_ACTION_KINDS: Record<ServerReadAction, readonly ServerKind[]> = {
 	logs: ["docker", "k8s", "coolify", "host"],
 	events: ["docker", "k8s"],
 	metrics: ["docker", "k8s"],
+	read: ["docker", "host"],
 };
 
 /**
@@ -106,7 +109,7 @@ const WRITE_ACTION_KINDS: Record<
 	set_env: ["docker", "k8s", "coolify"],
 	set_command: ["k8s"],
 	restart: ["docker", "k8s", "coolify", "host"],
-	deploy: ["docker", "k8s", "coolify"],
+	deploy: ["docker", "k8s", "coolify", "host"],
 	backup_db: ["docker", "k8s", "coolify"],
 	rollback: ["docker", "k8s", "coolify"],
 };

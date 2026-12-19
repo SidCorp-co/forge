@@ -88,24 +88,27 @@ describe('parity with the tool Forge replaces', () => {
   });
 });
 
-describe('a script deploy and named reads are expressible and never read as carried (ISS-1960)', () => {
+describe('a script deploy and named reads are carried only where Forge runs them (ISS-1960)', () => {
   const epod = (commands: ServerParityTarget['commands']) =>
     target({ name: 'epodsystem', kind: 'docker', commands });
-  const machines = [machine('epod', 'docker', ['epodsystem'])];
 
-  it('names a host-script deploy as a gap instead of reading it as the compose deploy', () => {
+  it('carries a script deploy and named reads on a docker machine, with no gap', () => {
     for (const deploy of ['script', 'script_versioned'] as const) {
-      const [row] = parityOf([epod({ deploy })], machines);
-      expect(row?.gaps.join(' ')).toContain('deploys through a host script');
+      const [row] = parityOf(
+        [epod({ deploy, named: ['migrate-status', 'app-env'] })],
+        [machine('epod', 'docker', ['epodsystem'])],
+      );
+      expect(row?.gaps).toEqual([]);
     }
   });
 
-  it('names each named read as a gap, and carries a target that offers none', () => {
-    const [row] = parityOf([epod({ named: ['migrate-status', 'app-env'] })], machines);
-    expect(row?.gaps).toHaveLength(2);
-    expect(row?.gaps.join(' ')).toContain('named read migrate-status');
-    const [none] = parityOf([epod({ deploy: 'versioned', named: [] })], machines);
-    expect(none?.gaps).toEqual([]);
+  it('names a script deploy and named reads on a machine that runs neither', () => {
+    const [row] = parityOf(
+      [epod({ deploy: 'script', named: ['migrate-status'] })],
+      [machine('c', 'coolify', ['epodsystem'])],
+    );
+    expect(row?.gaps.join(' ')).toContain('deploys through a host script, which a coolify machine');
+    expect(row?.gaps.join(' ')).toContain('named reads (migrate-status), which a coolify machine');
   });
 
   it('takes the new fields at the door and refuses a stray one', () => {

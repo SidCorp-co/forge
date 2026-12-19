@@ -152,7 +152,12 @@ function tableOf(kind: ServerKind, action: string): Record<string, Field> | null
     case 'set_env':
       return { ...T, env: opt('env'), unset: opt('unset') };
     case 'deploy':
-      return kind === 'docker' ? { ...T, version: opt('version') } : T;
+      // a docker or host machine may deploy by the operator's script, named, instead of a target
+      if (kind === 'docker')
+        return { target: opt('name'), version: opt('version'), script: opt('name') };
+      return kind === 'host' ? { version: opt('version'), script: opt('name') } : T;
+    case 'read':
+      return kind === 'docker' || kind === 'host' ? { name: req('name') } : null;
     case 'exec':
       // exec reaches here for docker and the managed platform (k8s is above); only the platform names a compose service
       return kind === 'docker'
@@ -211,6 +216,21 @@ export function orderParamsFault(
               ? null
               : refuse(where, `${at}: ${key} is not a legal value. ${key}: ${FIELD_LEGAL[type]}`);
     if (fault) return fault;
+  }
+  if (action === 'deploy' && (kind === 'docker' || kind === 'host')) {
+    const script = params.script !== undefined;
+    if (script && params.target !== undefined) {
+      return refuse(
+        `/${label}/target`,
+        `${at}: a script deploy names the script, not a target; send "script" or "target", not both`,
+      );
+    }
+    if (!script && params.target === undefined) {
+      return refuse(
+        `/${label}/script`,
+        `${at}: name what to deploy: "script" (the operator's deploy script)${kind === 'docker' ? ' or "target" (a container)' : ', a host deploys by script only'}`,
+      );
+    }
   }
   const both = Array.isArray(params.unset) && params.env && typeof params.env === 'object';
   if (both) {

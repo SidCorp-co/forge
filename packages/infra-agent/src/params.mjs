@@ -153,7 +153,14 @@ export function scopeToService(server, service) {
       `${service} is not a service this agent was configured to serve on ${server.name} (${Object.keys(server.services).join(', ')})`,
     );
   }
-  return { ...server, targets: held.targets, service };
+  return {
+    ...server,
+    targets: held.targets,
+    service,
+    // a service's own scripts and reads replace the machine's, never add to them
+    ...(held.scripts ? { scripts: held.scripts } : {}),
+    ...(held.reads ? { reads: held.reads } : {}),
+  };
 }
 
 export const unsupported = (kind, action) =>

@@ -442,3 +442,24 @@ describe('a secret-named variable takes a secret reference only (ISS-1959)', () 
     for (const [key, value] of legal) expect(setEnv({ [key]: value }), key).toBeNull();
   });
 });
+
+describe('a deploy by script and a named read (ISS-1960)', () => {
+  it('passes a script deploy and a named read, and refuses the shapes that are neither', () => {
+    expect(
+      orderParamsFault('docker', 'deploy', { script: 'epod-deploy', version: 'v1.4.2' }),
+    ).toBeNull();
+    expect(orderParamsFault('host', 'deploy', { script: 'epod-deploy' })).toBeNull();
+    expect(orderParamsFault('docker', 'read', { name: 'migrate-status' })).toBeNull();
+    expect(orderParamsFault('host', 'read', { name: 'app-env' })).toBeNull();
+    // both a target and a script, neither, a host with a target, a free-text field, a read on a k8s machine
+    expect(orderParamsFault('docker', 'deploy', { script: 'a', target: 'b' })?.detail).toContain(
+      'not both',
+    );
+    expect(orderParamsFault('docker', 'deploy', {})?.detail).toContain('name what to deploy');
+    expect(orderParamsFault('host', 'deploy', { target: 'nginx' })).not.toBeNull();
+    expect(orderParamsFault('docker', 'read', { name: 'x', command: ['sh'] })).not.toBeNull();
+    expect(orderParamsFault('docker', 'read', { name: 'a b' })).not.toBeNull();
+    expect(orderParamsFault('docker', 'read', {})).not.toBeNull();
+    expect(orderParamsFault('k8s', 'read', { name: 'x' })?.detail).toContain('takes no params');
+  });
+});

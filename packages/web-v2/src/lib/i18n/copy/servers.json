@@ -78,6 +78,7 @@
     "servers.what.logs": "Logs",
     "servers.what.events": "Events",
     "servers.what.metrics": "Metrics",
+    "servers.what.read": "Named read",
     "servers.what.set_env": "Set env",
     "servers.what.set_command": "Set command",
     "servers.what.restart": "Restart",

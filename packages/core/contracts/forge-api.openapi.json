@@ -52597,6 +52597,7 @@
                       "logs",
                       "events",
                       "metrics",
+                      "read",
                       "set_env",
                       "set_command",
                       "restart",

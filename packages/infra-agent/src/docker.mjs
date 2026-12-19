@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { backupDb } from './backup.mjs';
 import { childEnv } from './exec.mjs';
 import { AgentRefusal, envChangeOf, paramsOf, SECRET_NAME, targetAllowed, unsupported } from './params.mjs';
+import { namedRead, scriptDeploy } from './scripts.mjs';
 import { tailChars } from './scrub.mjs';
 
 const T = { target: ['name', true] };
@@ -321,7 +322,7 @@ async function scopedLabels(ctx, target) {
   return labels;
 }
 
-export const dockerActions = Object.fromEntries(
+const dockerGuarded = Object.fromEntries(
   Object.entries(dockerActionsRaw).map(([name, fn]) => [
     name,
     async (ctx) => {
@@ -334,6 +335,13 @@ export const dockerActions = Object.fromEntries(
     },
   ]),
 );
+
+// the operator's deploy script and named reads name no container, so they run ahead of the target guard
+export const dockerActions = {
+  ...dockerGuarded,
+  deploy: (ctx) => (ctx.params.script !== undefined ? scriptDeploy(ctx, ctx.run) : dockerGuarded.deploy(ctx)),
+  read: (ctx) => namedRead(ctx, ctx.run),
+};
 
 function targetOf(ctx) {
   return paramsOf('backup_db', ctx.params, { target: ['name', true], db: ['name', true], user: ['name', false] })

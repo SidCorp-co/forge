@@ -56,19 +56,20 @@ export function parityOf(
           }
         }
         const deploy = t.commands.deploy;
-        if (deploy === 'script' || deploy === 'script_versioned') {
-          // Forge's deploy pulls and brings up the service; no action runs a host script, and claiming
-          // the target carried because the machine offers `deploy` would switch the old tool off early
-          gaps.push(
-            `target ${t.name} deploys through a host script, which Forge's deploy on a ${m.kind} machine does not run: it pulls and brings the service up, and no action runs a script`,
-          );
+        const scripted = deploy === 'script' || deploy === 'script_versioned';
+        if (scripted) {
+          // a deploy by the operator's script is a `deploy` with a `script` named, on a docker or host machine only
+          if (m.kind !== 'docker' && m.kind !== 'host') {
+            gaps.push(
+              `target ${t.name} deploys through a host script, which a ${m.kind} machine does not run: only a docker or host machine takes a deploy by script`,
+            );
+          }
         } else if (deploy && deploy !== 'no' && !offered.has('deploy')) {
           gaps.push(`target ${t.name} deploys, which a ${m.kind} machine takes no deploy for`);
         }
-        for (const name of t.commands.named ?? []) {
-          // the only way to run a named command is exec, which waits for approval on every environment
+        if ((t.commands.named ?? []).length > 0 && !offered.has('read')) {
           gaps.push(
-            `target ${t.name} offers the named read ${name}, which Forge has no action for: exec waits for approval on every environment, so the read does not run at once`,
+            `target ${t.name} offers named reads (${(t.commands.named ?? []).join(', ')}), which a ${m.kind} machine takes no read for: only a docker or host machine runs the operator's named reads`,
           );
         }
       }

@@ -48,11 +48,20 @@
 //             "keyFile": "/etc/forge-infra/sidcorpserver04.key", "port": 22, "sudo": true }
 // the key stays in that file; the host must already be in this machine's known_hosts.
 //
+// A docker or host machine (or one of its services) may list the operator's own commands, which an order
+// names and never writes (ISS-1960, the deploy script and named reads of the tool Forge replaces):
+//   "scripts": { "epod-deploy": { "argv": ["/opt/deploy/deploy.sh", "{version}"], "versioned": true } }
+//   "reads":   { "migrate-status": { "argv": ["/srv/webauto/crm-migrate", "status"] } }
+// `deploy { script, version? }` runs a script; `read { name }` runs a read at once. The first word is an
+// absolute file, `{version}` is the one whole word an order may fill, and a docker machine's commands
+// run on this agent's own host. A service's own table replaces the machine's for that service.
+//
 // A host or docker machine that takes SSH certificates adds
 //   "ssh": { "caKeyFile": "/etc/forge-infra/ssh-ca", "principals": ["deploy"] }
 // whose sshd trusts the CA's public half (TrustedUserCAKeys); the key stays in that file.
 
 import { readFileSync } from 'node:fs';
+import { commandTableFault } from './scripts.mjs';
 import { SERVER_ENVIRONMENTS, SERVER_KINDS } from './vocabulary.mjs';
 
 const fail = (where, what) => {
@@ -101,7 +110,7 @@ function serverOf(where, name, raw) {
   }
   if (raw.exec !== undefined) {
     const e = raw.exec;
-    if (raw.kind !== 'host') fail(`${where}.exec`, 'only a host machine runs commands through exec; docker, k8s and coolify machines name their own endpoint');
+    if (raw.kind !== 'host') fail(`${where}.exec`, 'only a host machine runs commands through exec; docker, k8s and coolify machines name their own endpoint (a docker machine\'s scripts and reads run on this agent\'s own host)');
     if (!isObject(e) || !['local', 'ssh'].includes(e.mode)) fail(`${where}.exec.mode`, 'must be "local" or "ssh"');
     if (e.mode === 'ssh') {
       if (typeof e.address !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$/.test(e.address)) fail(`${where}.exec.address`, 'must be the host name or address to ssh to');
@@ -111,6 +120,13 @@ function serverOf(where, name, raw) {
       if (e.port !== undefined && !(Number.isInteger(e.port) && e.port >= 1 && e.port <= 65535)) fail(`${where}.exec.port`, 'must be a port number');
     }
     if (!Array.isArray(raw.targets) || raw.targets.length === 0) fail(`${where}.targets`, 'a host that runs commands lists the units and containers it may touch (at least one)');
+  }
+  for (const key of ['scripts', 'reads']) {
+    if (raw[key] !== undefined && raw.kind !== 'docker' && raw.kind !== 'host') {
+      fail(`${where}.${key}`, `only a docker or host machine runs the operator's ${key}`);
+    }
+    const fault = commandTableFault(raw[key], `${where}.${key}`, key === 'scripts');
+    if (fault) fail(fault[0], fault[1]);
   }
   if (raw.kind === 'coolify') {
     if (typeof raw.url !== 'string') fail(`${where}.url`, 'a coolify machine needs its url');
@@ -133,6 +149,11 @@ function serverOf(where, name, raw) {
       if (!SERVICE_NAME.test(service)) fail(at, 'a service is named by its lower-case name in Forge: letters, digits and dashes');
       if (!isObject(s) || !Array.isArray(s.targets) || s.targets.length === 0 || !s.targets.every((t) => typeof t === 'string' && t)) {
         fail(`${at}.targets`, 'must list the targets this service may touch (at least one)');
+      }
+      for (const key of ['scripts', 'reads']) {
+        if (s[key] !== undefined && raw.kind !== 'docker' && raw.kind !== 'host') fail(`${at}.${key}`, `only a docker or host machine runs the operator's ${key}`);
+        const fault = commandTableFault(s[key], `${at}.${key}`, key === 'scripts');
+        if (fault) fail(fault[0], fault[1]);
       }
       for (const t of s.targets) {
         if (!(raw.targets ?? []).includes(t)) fail(`${at}.targets`, `${t} is not one of the machine's targets (${(raw.targets ?? []).join(', ')})`);

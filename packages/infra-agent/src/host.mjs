@@ -10,6 +10,7 @@
 import { dockerActions } from './docker.mjs';
 import { childEnv } from './exec.mjs';
 import { AgentRefusal, paramsOf, targetAllowed, unsupported } from './params.mjs';
+import { namedRead, scriptDeploy } from './scripts.mjs';
 import { tailChars } from './scrub.mjs';
 
 const SERVICE_PROPERTIES = 'ActiveState,SubState,NRestarts,ActiveEnterTimestamp,MainPID,Result';
@@ -158,8 +159,16 @@ export const hostActions = {
   status: hostAction('status'),
   logs: hostAction('logs'),
   restart: hostAction('restart'),
+  // a host deploys only by the operator's script, and reads only by the operator's named reads
+  async deploy(ctx) {
+    if (ctx.params.script === undefined) {
+      throw new AgentRefusal('AGENT_PARAM_INVALID', `deploy on a host machine needs "script": the name of a deploy script this agent lists for ${ctx.server.service ?? ctx.server.name}`);
+    }
+    return scriptDeploy(ctx, hostRunner(ctx));
+  },
+  read: (ctx) => namedRead(ctx, hostRunner(ctx)),
   ...Object.fromEntries(
-    ['events', 'metrics', 'set_env', 'set_command', 'deploy', 'backup_db', 'rollback'].map((a) => [
+    ['events', 'metrics', 'set_env', 'set_command', 'backup_db', 'rollback'].map((a) => [
       a,
       async () => {
         throw unsupported('host', a);
