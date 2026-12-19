@@ -136,12 +136,16 @@ export async function commandsOfProject(
     server?: string | undefined;
     state?: ServerCommandState | undefined;
     limit?: number | undefined;
+    before?: string | undefined;
   } = {},
   now: Date = new Date(),
-): Promise<ServerCommandView[]> {
+): Promise<{ commands: ServerCommandView[]; nextCursor: string | null }> {
   await reapStaleCommands(projectId, now);
-  const rows = await db
-    .select()
+  const limit = filter.limit ?? 50;
+  const at = filter.before === undefined ? null : cursorOf(filter.before);
+  if (filter.before !== undefined && !at) throw new CommandCursorError();
+  const found = await db
+    .select({ row: serverCommands, stamp: sql<string>`${STAMP_US}` })
     .from(serverCommands)
     .where(
       and(
@@ -151,11 +155,43 @@ export async function commandsOfProject(
         ),
         filter.server ? eq(serverCommands.serverName, filter.server) : undefined,
         filter.state ? eq(serverCommands.state, filter.state) : undefined,
+        at
+          ? sql`(${serverCommands.createdAt}, ${serverCommands.id}) < (${at.stamp}::timestamptz, ${at.id}::uuid)`
+          : undefined,
       ),
     )
     .orderBy(desc(serverCommands.createdAt), desc(serverCommands.id))
-    .limit(filter.limit ?? 50);
-  return viewsOf(rows);
+    .limit(limit + 1);
+  const page = found.slice(0, limit);
+  const last = page[page.length - 1];
+  return {
+    commands: await viewsOf(page.map((f) => f.row)),
+    nextCursor: found.length > limit && last ? cursorFor(last.stamp, last.row.id) : null,
+  };
+}
+
+/** A row's time to the microsecond as the database holds it: a JS Date keeps milliseconds, and a cursor cut there would skip the rows sharing one. */
+const STAMP_US = sql`to_char(${serverCommands.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+const STAMP_SHAPE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
+const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** The `before` of a page: the (time, id) of its oldest row, so rows sharing an instant are neither repeated nor skipped. */
+function cursorFor(stamp: string, id: string): string {
+  return Buffer.from(`${stamp}|${id}`).toString('base64url');
+}
+
+function cursorOf(raw: string): { stamp: string; id: string } | null {
+  const [stamp, id, extra] = Buffer.from(raw, 'base64url').toString().split('|');
+  return extra === undefined && stamp && id && STAMP_SHAPE.test(stamp) && UUID_SHAPE.test(id)
+    ? { stamp, id }
+    : null;
+}
+
+/** A `before` that is no cursor this door gave out. */
+export class CommandCursorError extends Error {
+  constructor() {
+    super('before is not a cursor: pass the nextCursor of the previous page unchanged');
+  }
 }
 
 /**

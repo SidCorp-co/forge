@@ -130,8 +130,8 @@ function isNoteToken(raw: string): boolean {
   return w.split(/[/+&|]/).every((part) => part === '' || isProseWord(part) || isTypedToken(part));
 }
 
-/** The reads whose result is a machine's own log, event or status text: read as a log is, line by line. */
-const LOG_ACTIONS: ReadonlySet<string> = new Set(['logs', 'events', 'status', 'metrics', 'broker_logs']);
+/** The reads whose result is a machine's own log or event stream: read as a log is, line by line. A status or metrics result stays typed-only (its words are few and fixed). */
+const LOG_ACTIONS: ReadonlySet<string> = new Set(['logs', 'events', 'broker_logs']);
 const LOG_LINE_MAX = 4000;
 
 /** Whether a field is a log read's text: ordinary lines there are shown whole, and only a line that looks like it holds a credential is masked. */
@@ -141,6 +141,34 @@ export const isLogText = (ctx?: ReportContext): boolean =>
 /** A flag that carries a credential in a command line: `-pValue` (mysql), `--password value`, `--token=value`. */
 const CREDENTIAL_FLAG =
   /(?:^|[\s=])(?:MYSQL_PWD=\S+|-p[^\s=]{4,}|--(?:password|passwd|pass|pwd|token|secret|api-?key|auth)(?:=|\s+)\S+)/i;
+
+const CREDENTIAL_WORD = /password|passwd|passphrase|secret|token|credential|\bpw\b|\bpass\b/i;
+
+/** A word that reads as a generated value: letters of both cases and a digit, eight characters or more, in no typed shape. */
+function randomLooking(raw: string): boolean {
+  const w = raw.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '');
+  return (
+    w.length >= 8 &&
+    /[a-z]/.test(w) &&
+    /[A-Z]/.test(w) &&
+    /\d/.test(w) &&
+    /^[A-Za-z0-9_+=-]+$/.test(w) &&
+    !isTypedToken(w)
+  );
+}
+
+/** A line that names a credential beside a value-shaped word, or holds a generated-looking value, is read as holding one. */
+function proseCredential(line: string): boolean {
+  const words = line.split(/\s+/);
+  if (words.some(randomLooking)) return true;
+  return (
+    CREDENTIAL_WORD.test(line) &&
+    words.some((t) => {
+      const w = t.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '');
+      return w.length >= 6 && /[A-Za-z]/.test(w) && /\d/.test(w) && !isTypedToken(w);
+    })
+  );
+}
 
 /** A credential-named assignment (`DB_PASSWORD=value`, `token: value`, `pass=value`) whose value is no secret:// reference, found at any depth of a value. */
 function secretAssignment(line: string): boolean {
@@ -205,7 +233,7 @@ export function withheldText(raw: string, ctx: ReportContext): string {
     }
     if (isLogText(ctx)) {
       if (line.length > LOG_LINE_MAX) withhold('too long');
-      else if (outputRuleOf(line) !== null || secretAssignment(line)) withhold('secret-shaped');
+      else if (outputRuleOf(line) !== null || secretAssignment(line) || proseCredential(line)) withhold('secret-shaped');
       else keep(line);
     } else if (line.length > LINE_MAX) withhold('too long');
     else if (lineIsTyped(line, ctx)) keep(line);

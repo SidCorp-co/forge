@@ -514,7 +514,11 @@ export type ServerCommandView = {
 	decidedAt: string | null;
 	finishedAt: string | null;
 };
-export type ServerCommandListResponse = { commands: ServerCommandView[] };
+/** `nextCursor` is the opaque `before` that reads the page after this one; null when this page reaches the oldest row. */
+export type ServerCommandListResponse = {
+	commands: ServerCommandView[];
+	nextCursor: string | null;
+};
 export type ServerCommandResponse = { command: ServerCommandView };
 /** What a claim tells the agent of the machine it runs on: its declared standing full rights and how many projects it carries. */
 export type ServerMachineStanding = {
@@ -537,8 +541,13 @@ export const serverCommandListQuerySchema = z.strictObject({
 		.min(1)
 		.max(SERVER_COMMAND_LIMITS.list)
 		.optional(),
+	/** The `nextCursor` of the page before: reads the rows older than it. */
+	before: z
+		.string()
+		.regex(/^[A-Za-z0-9_-]{20,120}$/)
+		.optional(),
 });
-export const SERVER_COMMAND_LIST_SHAPE = `?server=<name>&state=${SERVER_COMMAND_STATES.join("|")}&limit=1..${SERVER_COMMAND_LIMITS.list}`;
+export const SERVER_COMMAND_LIST_SHAPE = `?server=<name>&state=${SERVER_COMMAND_STATES.join("|")}&limit=1..${SERVER_COMMAND_LIMITS.list}&before=<the nextCursor of the previous page>`;
 
 // ---- Auto grants: a prod write that skips the per-command approval, for one agent and a while ----
 

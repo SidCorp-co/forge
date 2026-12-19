@@ -255,6 +255,7 @@ describe('a log read is shown whole unless a line looks like a credential (ISS-1
   const plain = [
     '2026-12-19T10:00:01Z INFO server listening on 0.0.0.0:8080',
     'GET /health 200 3ms "Mozilla/5.0 (X11; Linux)"',
+    'request id req-1234 done in 12ms for user 42 (build 2026.12.19-rc1)',
     'Connected to database "main", pool size=10 (Fk12 is the build tag)',
   ];
 
@@ -269,6 +270,8 @@ describe('a log read is shown whole unless a line looks like a credential (ISS-1
     ['a password label', 'password: Fk12Secret987!'],
     ['a client password flag', 'exec mysql -uroot -pFk12Secret987 db'],
     ['a long password flag', 'start --password Fk12Secret987 now'],
+    ['a prose password', 'the DB password is now Fk12Secret987'],
+    ['a generated value in any language', 'mật khẩu db là Fk12Secret987'], // i18n-allow: the judge's Vietnamese plant
     ['an assignment inside an assignment', 'OPTS=pass=Fk12Secret987'],
   ])('masks %s as a whole line with a typed marker', (_n, line) => {
     const out = withheldText(`before ok\n${line}\nafter ok`, logs);

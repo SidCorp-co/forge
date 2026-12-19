@@ -56,6 +56,7 @@ import { registerBrokerRoutes } from './broker-routes.js';
 import {
   approveCommand,
   claimCommand,
+  CommandCursorError,
   commandsOfProject,
   orderCommand,
   rejectCommand,
@@ -228,8 +229,18 @@ projectServerRoutes.get(
   projectParam,
   requiresOnParam('servers.read', 'id'),
   zValidator('query', serverCommandListQuerySchema, invalid(SERVER_COMMAND_LIST_SHAPE)),
-  async (c) =>
-    c.json({ commands: await commandsOfProject(c.req.valid('param').id, c.req.valid('query')) }),
+  async (c) => {
+    try {
+      return c.json(await commandsOfProject(c.req.valid('param').id, c.req.valid('query')));
+    } catch (e) {
+      if (!(e instanceof CommandCursorError)) throw e;
+      return refused(
+        c,
+        [{ code: 'SERVER_COMMAND_CURSOR', path: '/before', detail: e.message }],
+        'SERVER_REFUSED',
+      );
+    }
+  },
 );
 
 projectServerRoutes.post(
