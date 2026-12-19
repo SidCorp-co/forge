@@ -35,6 +35,18 @@ export interface Allowed {
 
 export const ALLOWED: readonly Allowed[] = [
   {
+    file: 'support/master-promise.ts',
+    phrase: 'its project master voices',
+    reason:
+      'a refusal read by the master at the master-posts door (ISS-1885): it names the binding that makes a room voiced, no sentence a room reader reads',
+  },
+  {
+    file: 'support/master-voice-stale.ts',
+    phrase: "on this project's master",
+    reason:
+      'the digest handed to the project technical-thread agent (ISS-1965): it tells that agent which owed notes the master never answered, read by the team, never a line a room user reads',
+  },
+  {
     file: 'support/master-voice.ts',
     reason:
       'the refusals of the master voice, read by the admin who saves a binding or the master at its door (ISS-1885): they name the voice a room is given, and no sentence here reaches a room reader',
