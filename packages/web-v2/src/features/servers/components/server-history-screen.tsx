@@ -2,12 +2,14 @@
 // line each (what, who, when, how it ended); who approved it, the result, what changed and the rest open
 // in a drawer. Commands and scoped credentials are one list, newest first, nothing inlined.
 
+import type { ServerCommandView } from "@forge/contracts/servers";
 import { useState } from "react";
 import { Button, EmptyState, ExpandRow, ExpandRows, PageTitle, Property, PropertyList, SectionTitle, StatCell, StatRow, ToneBadge } from "@/design";
 import { QueryBoundary } from "@/lib/api/query-boundary";
 import { useCopy } from "@/lib/i18n/interface-language";
 import type { Copy, ProductCopyKey } from "@/lib/i18n/product-copy";
 import { Link } from "@/lib/navigation/router";
+import { serversApi } from "../api";
 import { useServerCommands, useServerGrants, useServerMetrics } from "../hooks";
 import { ServerSessions } from "./server-sessions";
 import { figuresOf, type HistoryRow, historyOf, RECENT_ROWS } from "../history";
@@ -79,6 +81,9 @@ function Line({ row }: { row: HistoryRow }) {
 export function ServerHistoryScreen({ projectId, slug, server }: { projectId: string; slug: string; server: string }) {
   const t = useCopy();
   const [all, setAll] = useState(false);
+  // older pages, read on demand after the first: `older` follows `cursor`, the newest page is the query's
+  const [older, setOlder] = useState<{ rows: ServerCommandView[]; cursor: string | null } | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const commands = useServerCommands(projectId, server);
   const grants = useServerGrants(projectId);
   const read = useServerMetrics(projectId, server).data;
@@ -89,7 +94,7 @@ export function ServerHistoryScreen({ projectId, slug, server }: { projectId: st
     ? t(readings.unreadable.kind === "permission_lost" ? "servers.metric.lost" : "servers.metric.down")
     : null;
   const readTone = unread ? "err" : undefined;
-  const query = { isLoading: commands.isLoading || grants.isLoading, isError: commands.isError || grants.isError, error: commands.error ?? grants.error, data: commands.data && grants.data ? { commands: commands.data.commands, grants: grants.data.grants } : undefined, refetch: () => Promise.all([commands.refetch(), grants.refetch()]) };
+  const query = { isLoading: commands.isLoading || grants.isLoading, isError: commands.isError || grants.isError, error: commands.error ?? grants.error, data: commands.data && grants.data ? { commands: [...commands.data.commands, ...(older?.rows.filter((o) => !commands.data?.commands.some((c) => c.id === o.id)) ?? [])], grants: grants.data.grants } : undefined, refetch: () => Promise.all([commands.refetch(), grants.refetch()]) };
   return (
     <div className="grid min-h-full content-start bg-app" data-testid="server-history">
       <PageTitle>{server}</PageTitle>
@@ -106,6 +111,16 @@ export function ServerHistoryScreen({ projectId, slug, server }: { projectId: st
           const rows = historyOf(server, d.commands, d.grants);
           const f = figuresOf(rows);
           const shown = all ? rows : rows.slice(0, RECENT_ROWS);
+          const cursor = older ? older.cursor : (commands.data?.nextCursor ?? null);
+          const loadOlder = () => {
+            if (!cursor) return;
+            setLoadingOlder(true);
+            serversApi
+              .commands(projectId, server, cursor)
+              .then((page) => setOlder((o) => ({ rows: [...(o?.rows ?? []), ...page.commands], cursor: page.nextCursor })))
+              .catch(() => undefined)
+              .finally(() => setLoadingOlder(false));
+          };
           return (
             <>
               {why ? (
@@ -146,6 +161,13 @@ export function ServerHistoryScreen({ projectId, slug, server }: { projectId: st
                     <div className="px-5 py-3">
                       <Button variant="ghost" onClick={() => setAll(true)}>
                         {t("servers.history.more", { n: rows.length })}
+                      </Button>
+                    </div>
+                  ) : null}
+                  {all && cursor ? (
+                    <div className="px-5 py-3">
+                      <Button variant="ghost" disabled={loadingOlder} onClick={loadOlder} data-testid="server-history-older">
+                        {t("servers.history.older")}
                       </Button>
                     </div>
                   ) : null}

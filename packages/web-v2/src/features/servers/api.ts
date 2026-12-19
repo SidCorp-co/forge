@@ -10,8 +10,8 @@ export type ServerMember = { userId: string; displayName: string | null; email: 
 export const serversApi = {
   members: (projectId: string) => apiClient<ServerMember[]>(`/projects/${encodeURIComponent(projectId)}/members`),
   list: (projectId: string) => apiClient<ServerListResponse>(base(projectId)),
-  /** `GET .../servers/commands?server=`: the newest commands ordered on one machine. */
-  commands: (projectId: string, server: string) => apiClient<ServerCommandListResponse>(`${base(projectId)}/commands?server=${encodeURIComponent(server)}&limit=100`),
+  /** `GET .../servers/commands?server=`: a page of the newest commands ordered on one machine; `before` is the previous page's `nextCursor`. */
+  commands: (projectId: string, server: string, before?: string) => apiClient<ServerCommandListResponse>(`${base(projectId)}/commands?server=${encodeURIComponent(server)}&limit=100${before ? `&before=${encodeURIComponent(before)}` : ""}`),
   /** `GET .../servers/:server/metrics`: a machine's few figures; `metrics` is null where no monitoring is bound. */
   metrics: (projectId: string, server: string) => apiClient<ServerMetricsResponse>(`${base(projectId)}/${encodeURIComponent(server)}/metrics`),
   /** `GET .../servers/access-grants`: every scoped credential of the project; a machine's are picked by name. */

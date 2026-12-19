@@ -63,7 +63,8 @@ function commandRow(c: ServerCommandView): HistoryRow {
     tone: COMMAND_TONES[c.state],
     result: c.result,
     approver: c.approver?.name ?? null,
-    mode: c.mode,
+    // an order that ran with no approver on record ran under a default approval: it is never "By approval"
+    mode: c.mode === "approved" && !c.approver ? "auto" : c.mode,
     note: c.decisionNote,
     before: c.before,
     after: c.after,

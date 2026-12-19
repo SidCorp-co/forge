@@ -201,4 +201,24 @@ describe("the server history page (BC-15)", () => {
     renderWithQuery(<ServerHistoryScreen projectId={P} slug="forge" server="hub" />);
     expect(await screen.findByTestId("server-sessions-empty")).toBeTruthy();
   });
+
+  it("loads older rows past the first hundred by cursor until the oldest", async () => {
+    const stamp = (n: number) => new Date(Date.UTC(2026, 11, 1, 10, 0, 0) - n * 60_000).toISOString();
+    const first = Array.from({ length: 100 }, (_, i) => command(`a${i}`, { createdAt: stamp(i) }));
+    const rest = Array.from({ length: 50 }, (_, i) => command(`b${i}`, { createdAt: stamp(100 + i) }));
+    const calls = fakeCore((c) => {
+      if (c.path.startsWith(`/projects/${P}/servers/commands`)) return { body: c.path.includes("before=CURSOR1") ? { commands: rest, nextCursor: null } : { commands: first, nextCursor: "CURSOR1" } };
+      if (c.path.startsWith(`/projects/${P}/servers/sessions`)) return { body: { sessions: [] } };
+      if (c.path === `/projects/${P}/servers/access-grants`) return { body: { grants: [] } };
+      if (c.path === `/projects/${P}/servers/hub/metrics`) return { body: { metrics: null } };
+      return undefined;
+    });
+    renderWithQuery(<ServerHistoryScreen projectId={P} slug="forge" server="hub" />);
+    fireEvent.click(await screen.findByRole("button", { name: /Show all 100/ }));
+    expect(await screen.findAllByTestId("server-event")).toHaveLength(100);
+    fireEvent.click(await screen.findByTestId("server-history-older"));
+    await vi.waitFor(() => expect(screen.getAllByTestId("server-event")).toHaveLength(150));
+    expect(calls.some((c) => c.path.includes("before=CURSOR1"))).toBe(true);
+    expect(screen.queryByTestId("server-history-older")).toBeNull();
+  });
 });
