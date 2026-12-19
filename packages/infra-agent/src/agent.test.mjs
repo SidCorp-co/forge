@@ -11,9 +11,9 @@
 // @direct-test-of packages/infra-agent/src/exec.mjs
 // @direct-test-of packages/infra-agent/bin/forge-infra-agent.mjs
 
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { SERVER_APPROVAL_ACTIONS, SERVER_ENVIRONMENTS, SERVER_KINDS, SERVER_READ_ACTIONS, SERVER_WRITE_ACTIONS } from '@forge/contracts/servers';
 import { describe, expect, it } from 'vitest';
 import { createAgent, reportable } from './agent.mjs';
@@ -332,7 +332,18 @@ describe('kubernetes: namespace and cluster are the config’s, never a paramete
     });
     /** A scoped service account: it may get and patch the workload and its pods and list no replicaset. */
     const scoped = (log, { patchFails = false } = {}) => async (_f, args, opts = {}) => {
-      log.push({ args, stdin: opts.stdin });
+      const entry = { args, stdin: opts.stdin };
+      log.push(entry);
+      const pf = args.find((a) => a.startsWith('--patch-file='));
+      if (pf) {
+        // kubectl cannot open a socket as a file (ENXIO): a child spawned with a piped stdin hands it one as /dev/stdin
+        const path = pf.slice('--patch-file='.length);
+        if (path === '/dev/stdin' || opts.stdin !== undefined) return { code: 1, stdout: '', stderr: `error: open ${path}: no such device or address (ENXIO)` };
+        entry.patchPath = path;
+        entry.patchMode = statSync(path).mode & 0o777;
+        entry.patchDirMode = statSync(dirname(path)).mode & 0o777;
+        entry.patchBody = readFileSync(path, 'utf8');
+      }
       if (args.includes('replicasets') || (args.includes('rollout') && args.includes('undo'))) {
         return { code: 1, stdout: '', stderr: 'forbidden: User cannot list resource "replicasets"' };
       }
@@ -361,8 +372,14 @@ describe('kubernetes: namespace and cluster are the config’s, never a paramete
       expect(log.some((c) => c.args.includes('replicasets') || c.args.includes('undo'))).toBe(false);
       const patch = log.find((c) => c.args.includes('patch'));
       expect(patch.args).not.toContain('hunter2-hunter2');
-      expect(JSON.parse(patch.stdin)[0]).toMatchObject({ op: 'replace', path: '/spec/template' });
-      expect(JSON.parse(patch.stdin)[0].value.spec.containers[0].image).toBe('catalog/w:1');
+      expect(JSON.parse(patch.patchBody)[0]).toMatchObject({ op: 'replace', path: '/spec/template' });
+      expect(JSON.parse(patch.patchBody)[0].value.spec.containers[0].image).toBe('catalog/w:1');
+      // a file of its own, owner-only, in a directory of its own, gone afterwards; never stdin
+      expect(patch.stdin).toBeUndefined();
+      expect(patch.patchMode).toBe(0o600);
+      expect(patch.patchDirMode).toBe(0o700);
+      expect(existsSync(patch.patchPath)).toBe(false);
+      expect(existsSync(dirname(patch.patchPath))).toBe(false);
       expect(back.result).toContain('rolled back to the spec recorded');
       expect(back.result).toContain('MODE');
       expect(JSON.stringify(back)).not.toContain('hunter2');
@@ -378,6 +395,24 @@ describe('kubernetes: namespace and cluster are the config’s, never a paramete
       expect(core.reports[0].result).toMatch(/^AGENT_ROLLBACK_NO_RECORD: no spec of deployment\/worker is recorded on catalog-stg/);
       expect(log.some((c) => c.args.includes('undo') || c.args.includes('patch'))).toBe(false);
       rmSync(other, { recursive: true, force: true });
+    });
+
+    it('removes the patch file and its directory when kubectl fails, and prints no env value', async () => {
+      await order('set_env', { env: { MODE: 'green' } }, scoped([]));
+      let path;
+      const back = await order('rollback', {}, async (f, args, o) => {
+        const pf = args.find((a) => a.startsWith('--patch-file='));
+        if (pf) {
+          path = pf.slice('--patch-file='.length);
+          return { code: 1, stdout: '', stderr: 'denied' };
+        }
+        return scoped([])(f, args, o);
+      });
+      expect(back.ok).toBe(false);
+      expect(path).toBeTruthy();
+      expect(existsSync(path)).toBe(false);
+      expect(existsSync(dirname(path))).toBe(false);
+      expect(JSON.stringify(back)).not.toContain('hunter2');
     });
 
     it('a change whose own patch fails leaves the earlier record in place', async () => {

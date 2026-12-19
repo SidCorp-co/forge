@@ -2,6 +2,9 @@
 // workloads the machine's operator listed, in the namespace and cluster its config names. Each is
 // one `kubectl` argv; a parameter can never name another namespace or cluster.
 
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { backupDb } from './backup.mjs';
 import { childEnv } from './exec.mjs';
 import { ownedPodNames, podAt, requireOwnerApproval } from './k8s-guard.mjs';
@@ -208,9 +211,20 @@ export const k8sActions = {
     requireOwnerApproval(ctx, 'patch', p.target);
     const record = recordedSpec(ctx, p.target);
     const found = await snapshot(ctx, p.target);
-    // The replacement goes in on stdin, so an env value of the recorded template is never in an argv.
+    // The replacement goes in through a file of its own, so an env value of the recorded template is
+    // never in an argv. Not /dev/stdin: a child spawned with a piped stdin hands kubectl a socket, which
+    // it cannot open (ENXIO). The directory is unique and 0700, the file 0600, both gone on any exit,
+    // and nothing here prints the body.
     const patch = JSON.stringify([{ op: 'replace', path: '/spec/template', value: record.template }]);
-    const r = await kubectl(ctx, ['patch', p.target, '--type=json', '--patch-file=/dev/stdin'], { stdin: patch });
+    const dir = mkdtempSync(join(tmpdir(), 'forge-infra-patch-'));
+    let r;
+    try {
+      const file = join(dir, 'patch.json');
+      writeFileSync(file, patch, { mode: 0o600 });
+      r = await kubectl(ctx, ['patch', p.target, '--type=json', `--patch-file=${file}`]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
     // The spec this replaces becomes the record, so a second rollback goes forward again.
     if (r.code === 0 && found.template) recordSpec(ctx, p.target, found.template);
     return rolled(ctx, p.target, found.snapshot, r, `${p.target} rolled back to the spec recorded ${record.recordedAt} (${describeTemplate(record.template)})`, 'kubectl patch');
