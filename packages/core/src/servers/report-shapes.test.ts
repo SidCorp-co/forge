@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { maskedByOrderRules, maskedObject } from './masking.js';
 import { isSecretNamed, withheldMark, withheldObject, withheldText } from './report-shapes.js';
+import { orderParamsFault } from './order-shapes.js';
 import { screenText } from './screen-text.js';
 
 const V = 'Fk12Secret987';
@@ -63,6 +64,44 @@ describe('a reported object keeps typed shapes and withholds the rest', () => {
   it('is idempotent, so a row served after it was stored is unchanged', () => {
     const once = withheldObject({ DB_PASSWORD: V, note: V, replicas: 2 }, ctx);
     expect(withheldObject(once, ctx)).toEqual(once);
+  });
+});
+
+describe('a deployed image tag reads whole (ISS-1943)', () => {
+  const params = { kind: 'docker', action: 'deploy', field: 'params' };
+  it.each(['148.0.7778.97', '2024-12-01.3', 'release_7', '1.2', 'v1.2.3', 'Build_A.7-rc1'])(
+    'tag %s is shown to the approver and the history',
+    (version) => {
+      expect(maskedObject({ target: 'app', version }, params)).toEqual({ target: 'app', version });
+      expect(withheldObject({ version }, { ...params, field: 'after' })).toEqual({ version });
+    },
+  );
+
+  it.each([
+    ['a 129-character tag', 'a'.repeat(129)],
+    ['a spaced one', 'v1 2'],
+    ['latest', 'latest'],
+    ['a leading dot', '.hidden'],
+  ])('%s is refused at the door, so no new rule shows it', (_n, version) => {
+    expect(orderParamsFault('docker', 'deploy', { target: 'app', version })).not.toBeNull();
+  });
+
+  it.each([
+    ['a 129-character tag', 'A1'.repeat(65)],
+    ['a credential', 'ghp_aB3dE5gH7jK9mN1pQ3sT5vX7zA9cE1gI3kM5'],
+  ])('%s is withheld on read', (_n, version) => {
+    expect(maskedObject({ version }, params)).toEqual({
+      version: expect.stringContaining('[withheld:'),
+    });
+  });
+
+  it('a tag under another key, or a secret-named one, is still typed-only', () => {
+    expect(maskedObject({ note: 'Zq9.Xy_77' }, params)).toEqual({
+      note: expect.stringContaining('[withheld:'),
+    });
+    expect(maskedObject({ DB_PASSWORD_VERSION: 'Zq9.Xy_77' }, params)).toEqual({
+      DB_PASSWORD_VERSION: expect.stringContaining('[withheld:'),
+    });
   });
 });
 

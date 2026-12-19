@@ -9,7 +9,8 @@
 // SERVED, so a row stored before this rule reads withheld with no migration. No word, client or
 // language table: the rows are value shapes (order-values.ts) and the shared scrubber.
 
-import { isServerSecretReference } from '@forge/contracts/servers';
+import { isServerDeployTag, isServerSecretReference } from '@forge/contracts/servers';
+import { scrubLogText } from '@forge/observability';
 import { isProseWord, NOTE_MAX } from './order-shapes.js';
 import { envValueType, isPath, isSecretNamed } from './order-values.js';
 
@@ -159,6 +160,15 @@ export function withheldText(raw: string, ctx: ReportContext): string {
   return out.join('\n');
 }
 
+/**
+ * The image tag an order deploys (`version`): the registry's tag grammar is a typed shape of its own
+ * (148.0.7778.97, 2024-12-01.3, release_7), so the approver and the history read it whole. The door
+ * already refused `latest`, a long or spaced tag; a value the shared scrubber would redact stays withheld.
+ */
+function isDeployTagValue(key: string, value: unknown): value is string {
+  return key === 'version' && isServerDeployTag(value) && scrubLogText(value) === value;
+}
+
 /** An object a machine reported (before, after): every key read as a screen reads it, every leaf kept only in a typed shape. */
 export function withheldObject<T>(value: T, ctx: ReportContext, depth = 0): T {
   if (typeof value === 'string') return withheldText(value, ctx) as T;
@@ -173,7 +183,9 @@ export function withheldObject<T>(value: T, ctx: ReportContext, depth = 0): T {
     out[shown] =
       isSecretNamed(key) && !asRef && inner !== null && inner !== undefined
         ? withheldMark(ctx, 'secret-named field')
-        : withheldObject(inner, ctx, depth + 1);
+        : isDeployTagValue(key, inner)
+          ? inner
+          : withheldObject(inner, ctx, depth + 1);
   }
   return out as T;
 }
