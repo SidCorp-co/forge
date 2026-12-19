@@ -1,0 +1,1 @@
+**The machine history no longer calls an order an Auto grant unless one ran it.** A waiting order reads as awaiting approval, and an approved order with no approver names no way. Result text keeps its line breaks.
