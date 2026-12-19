@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1098] - 2026-12-19
+
+Report-only intake keys let a client app's server file user feedback
+
+### Added
+
+- **A client app's server can file its users' feedback with an intake key.** A project admin mints a report-only key; it files POST /feedback/report on its own project and is refused by name everywhere else.
+
 ## [0.4.0-dev.1097] - 2026-12-19
 
 Masters read production before asking; decision events with a commit sha are pinned by test

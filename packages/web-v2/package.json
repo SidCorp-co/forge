@@ -1,6 +1,6 @@
 {
   "name": "web-v2",
-  "version": "0.4.0-dev.1097",
+  "version": "0.4.0-dev.1098",
   "private": true,
   "type": "module",
   "sideEffects": [
