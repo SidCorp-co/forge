@@ -130,7 +130,7 @@ const RAW_READS: { file: string; at: string; why: string }[] = [
   {
     file: 'master-voice-reach.ts',
     at: 'name: projects.name,',
-    why: "the project name the master reach reads to decide whose master a note is owed to (ISS-1885, ISS-1965): matching data, never a line a room reads",
+    why: 'the project name the master reach reads to decide whose master a note is owed to (ISS-1885, ISS-1965): matching data, never a line a room reads',
   },
   {
     file: 'master-context-thread.ts',
