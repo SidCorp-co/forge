@@ -1,1 +1,1 @@
-**A master reads production before asking whether work is done.** The master skill, the `forge-master` guide, the morning reminder and the owner-wait hand-over now say: read the served version, record or page first, close on what it shows with one thread message, and ask only what production cannot show.
+**A master reads production before asking.** Done work is read from the running product and closed once; reversible choices are decided and reported with the undo; core refuses an agent's feature issue naming no Feedback; room messages stay short.

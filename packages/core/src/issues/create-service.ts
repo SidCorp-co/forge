@@ -385,9 +385,7 @@ const FEATURE_PATH =
 
 /** Whether this create is an agent's `feature` issue, which must name the Feedback it serves (REQ-133 BC-8). */
 function isAgentFeature(input: CreateIssueInput, writer: IssueCreateWriter): boolean {
-  return (
-    writer.actor.agency === 'agent' && input.category?.trim().toLowerCase() === 'feature'
-  );
+  return writer.actor.agency === 'agent' && input.category?.trim().toLowerCase() === 'feature';
 }
 
 /**

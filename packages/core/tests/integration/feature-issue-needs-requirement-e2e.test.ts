@@ -23,7 +23,12 @@ import {
 } from '../helpers/factories.js';
 import { TRIAGE_ANSWERS } from '../helpers/triage-answers.js';
 
-let say: (who: 'person' | 'checkout', method: string, path: string, body?: unknown) => Promise<Reply>;
+let say: (
+  who: 'person' | 'checkout',
+  method: string,
+  path: string,
+  body?: unknown,
+) => Promise<Reply>;
 let projectId = '';
 const at = (path: string) => `/api/projects/${projectId}${path}`;
 
@@ -74,7 +79,7 @@ describe('an agent files no feature issue', () => {
   it('refuses a feature by name, with the path, and files nothing', async () => {
     const before = await issueCount();
     const r = await say('checkout', 'POST', at('/issues'), body('feature'));
-    expect(r.status, JSON.stringify(r.json)).toBe(422);
+    expect(r.status, JSON.stringify(r.json)).toBe(403);
     const [first] = r.json?.error?.refusals ?? [];
     expect(first.code).toBe('FEATURE_ISSUE_NEEDS_REQUIREMENT');
     expect(first.detail).toContain('/feedback');
@@ -84,19 +89,27 @@ describe('an agent files no feature issue', () => {
 
   it('refuses a feature naming a Feedback item that is not triaged to issues, filing nothing', async () => {
     const fb = ok(
-      await say('person', 'POST', at('/feedback'), { kind: 'idea', title: 'Reorder button' }),
+      await say('person', 'POST', at('/feedback'), {
+        kind: 'idea',
+        title: 'Reorder button',
+        screen: '/projects/forge/issues',
+      }),
       201,
     ).feedback.key as string;
     const before = await issueCount();
     const r = await say('checkout', 'POST', at('/issues'), { ...body('feature'), feedback: fb });
-    expect(r.status, JSON.stringify(r.json)).toBe(422);
+    expect(r.status, JSON.stringify(r.json)).toBe(403);
     expect(r.json?.error?.refusals?.[0]?.detail).toContain('not a Feedback item of this project');
     expect(await issueCount()).toBe(before);
   });
 
   it('files a feature that names a Feedback item triaged to issues, and links it', async () => {
     const fb = ok(
-      await say('person', 'POST', at('/feedback'), { kind: 'idea', title: 'Reorder button 2' }),
+      await say('person', 'POST', at('/feedback'), {
+        kind: 'idea',
+        title: 'Reorder button 2',
+        screen: '/projects/forge/issues',
+      }),
       201,
     ).feedback.key as string;
     ok(

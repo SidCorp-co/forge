@@ -251,7 +251,7 @@ export type IssueCreateRefusalCode =
 export const ISSUE_CREATE_REFUSAL_STATUSES = {
 	RELEASE_NOTE_REFUSED: 400,
 	CHAT_FILES_FEEDBACK_NOT_ISSUES: 403,
-	FEATURE_ISSUE_NEEDS_REQUIREMENT: 422,
+	FEATURE_ISSUE_NEEDS_REQUIREMENT: 403,
 } as const satisfies RefusalStatuses<IssueCreateRefusalCode>;
 
 export const ISSUE_TAKE_REFUSAL_CODES = [

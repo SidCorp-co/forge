@@ -117,7 +117,11 @@ export const issueCreateSchema = z
     detectorKey: z.string().trim().min(1).max(120).optional(),
     relations: z.array(issueRelationInputSchema).max(20).optional(),
     // the Feedback an agent's feature issue serves, `FB-n`: the item must be triaged to issues (REQ-133 BC-8)
-    feedback: z.string().trim().regex(/^FB-[1-9]\d*$/, 'a feedback key looks like FB-12').optional(),
+    feedback: z
+      .string()
+      .trim()
+      .regex(/^FB-[1-9]\d*$/, 'a feedback key looks like FB-12')
+      .optional(),
     status: z.enum(ISSUE_INITIAL_STATUSES).optional(),
     writtenLang: writtenLangSchema.optional(),
     // the criteria filed on the record with it, numbered `1. …`: a list only in the description is

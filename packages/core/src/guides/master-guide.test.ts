@@ -282,7 +282,9 @@ describe('one way of writing the master decides what can be undone (REQ-133)', (
   const asksAReversibleChoice = (text: string) =>
     text
       .split(/(?<=[.;])\s/)
-      .filter((sentence) => /\b(ask|put it to|let)\b[^.]*\b(person|owner|him|them|user)\b/i.test(sentence))
+      .filter((sentence) =>
+        /\b(ask|put it to|let)\b[^.]*\b(person|owner|him|them|user)\b/i.test(sentence),
+      )
       .filter((sentence) => /\b(layout|column|wording|order)\b/i.test(sentence))
       .filter((sentence) => !/\b(never|not|no)\b/i.test(sentence));
 
@@ -290,7 +292,7 @@ describe('one way of writing the master decides what can be undone (REQ-133)', (
     for (const rule of [
       'is yours: decide on your recommendation, do it, and report the result with how to undo it',
       'never ask a person a, b or c',
-      'A person\'s idea, report or request goes to Feedback, then a requirement, then an issue',
+      "A person's idea, report or request goes to Feedback, then a requirement, then an issue",
       'a new expectation no requirement holds yet',
       'the result first, at most three lines or bullets, one thing asked',
     ])
@@ -320,8 +322,8 @@ describe('one way of writing the master decides what can be undone (REQ-133)', (
     expect(
       asksAReversibleChoice('Ask the person to pick a, b or c for the default column layout.'),
     ).toHaveLength(1);
-    expect(
-      asksAReversibleChoice('Never ask a person a, b or c for the column layout.'),
-    ).toEqual([]);
+    expect(asksAReversibleChoice('Never ask a person a, b or c for the column layout.')).toEqual(
+      [],
+    );
   });
 });
