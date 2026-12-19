@@ -482,7 +482,6 @@ export const MASTER_WITHHELD_CODES = [
 	"PATTERN_REVIEW_PENDING",
 	"ISSUE_SCOPE_HELD",
 	"ISSUE_WORK_IN_FLIGHT",
-	"ISSUE_HELD_BY_DECISION",
 	"ISSUE_NOT_LISTED",
 ] as const;
 export type MasterWithheldCode = (typeof MASTER_WITHHELD_CODES)[number];
@@ -512,10 +511,8 @@ export interface MasterOwedRead {
 	work: MasterWork;
 	/** Each act a release or an item waits on the master for, named by what it stands on. */
 	waits: { on: string; act: string }[];
-	/** Every open issue the line leaves out, each with the gate that withholds it: an empty `work.admissible` is never unexplained (ISS-1888). */
+	/** Every open issue the line leaves out, each with the gate that withholds it: an empty `work.admissible` is never unexplained (ISS-1888). A decision of the master is no gate: an issue it holds is on the line with its hold (ISS-1893). */
 	withheld: MasterWithheldIssue[];
-	/** Issues a decision of the master holds beyond the ones `withheld` lists: counted, each still held and never named unlisted (ISS-1890). */
-	heldMore: number;
 	/** What the project admits nothing for on this box, named; empty where it admits its takeable statuses. */
 	refused: MasterAdmissionRefusal[];
 }

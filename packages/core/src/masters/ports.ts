@@ -13,6 +13,8 @@ export interface IssueHold {
   why: string;
   until: string | null;
   condition: string | null;
+  /** Who recorded it, as `<actor type>:<actor id>`; null where the read did not carry it. */
+  by: string | null;
 }
 
 /**
@@ -324,7 +326,6 @@ export interface MastersPorts {
   masterStandingsOwed(projectId: string): Promise<{
     acts: StandingActOwed[];
     heldIssues: ReadonlySet<string>;
-    conditionHeldIssues: ReadonlySet<string>;
     holds: ReadonlyMap<string, IssueHold>;
   }>;
   /** Running releases the project requires approval for that have asked none (ISS-591). */

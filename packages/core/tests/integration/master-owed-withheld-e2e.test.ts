@@ -193,24 +193,24 @@ describe('the owed read names why an open issue is on no line (ISS-1888)', () =>
   }
   const nextWeek = () => new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
 
-  it('a dated hold on a HIGH issue withholds it, and the read names the decision text and its date', async () => {
+  it('ISS-1893: a dated hold on a HIGH issue keeps it on the line, with the hold as data, never withheld', async () => {
     const w = await world(undefined, 'high');
     const until = nextWeek();
     await holdBoth(w, until);
-    // every gate passes, the SQL list holds both, and the line is empty: the silence ISS-1888 read
-    expect(await listed(w.deviceId, w.projectId)).toHaveLength(2);
     const read = await readMasterOwedNow(w.projectId);
-    expect(read.work.admissible).toBe(0);
-    expect(reasons(read)).toEqual({
-      'ISS-1': 'ISSUE_HELD_BY_DECISION',
-      'ISS-2': 'ISSUE_HELD_BY_DECISION',
-    });
-    expect(read.withheld[0]?.detail).toContain('Sequence after ISS-124.');
-    expect(read.withheld[0]?.detail).toContain(`until ${until}`);
+    // planted red: with the hold taking the row off the line this read 0 admissible and ISSUE_HELD_BY_DECISION
+    expect(read.work.admissible).toBe(2);
+    expect(read.withheld).toEqual([]);
+    expect(read.work.owedLine).toContain('2 open issues are held by your own decision');
+    expect(read.work.owedLine).toContain('Sequence after ISS-124.');
+    expect(read.work.owedLine).toContain('A deploy freeze runs until then.');
+    expect(read.work.owedLine).toContain(`until ${until}`);
+    expect(read.work.owedLine).toMatch(/by user:/);
+    expect(read.work.owedLine).not.toContain('open for you to build');
   });
 
-  it('an idle master retired over decision-held issues says which hold, never a bare retire', async () => {
-    const w = await world(undefined, 'high');
+  it('ISS-1893: a master with only held issues is not idle and is not retired as idle', async () => {
+    const w = await world(undefined, 'medium');
     await holdBoth(w, nextWeek());
     const { verdict } = await judgeMaster({
       deviceId: w.deviceId,
@@ -218,18 +218,35 @@ describe('the owed read names why an open issue is on no line (ISS-1888)', () =>
       projectId: w.projectId,
       facts: idleFacts(),
     });
-    expect(verdict.act).toBe('retire');
-    expect(verdict.because).toContain('a decision of the master holds ISS-1');
-    expect(verdict.because).toContain('ISS-2');
+    // planted red: with the hold taking both rows off the line the verdict was retire, nothing_owed
+    expect(verdict.act).not.toBe('retire');
   });
 
-  it('a dated hold on a CRITICAL issue does not withhold it: both stay listed, each with the hold as a note', async () => {
+  it('ISS-1893: a lapsed hold reads as a plain admissible row, no hold on it', async () => {
+    const w = await world(undefined, 'medium');
+    await holdBoth(w, nextWeek());
+    // the decisions' dates pass: the hold ends by itself
+    await db.execute(sql`
+      UPDATE activity_log
+         SET payload = jsonb_set(payload, '{fields}', (
+           SELECT jsonb_agg(CASE WHEN f->>'key' = 'until'
+                                 THEN jsonb_build_object('key', 'until', 'value', '2020-01-01')
+                                 ELSE f END)
+             FROM jsonb_array_elements(payload->'fields') f))
+       WHERE issue_id IN (${w.issues[0].id}, ${w.issues[1].id}) AND action LIKE '%decision%'`);
+    const read = await readMasterOwedNow(w.projectId);
+    expect(read.work.admissible).toBe(2);
+    expect(read.work.owedLine).toContain('2 admissible issues are open for you to build');
+    expect(read.work.owedLine).not.toContain('held by your own decision');
+  });
+
+  it('a dated hold on a CRITICAL issue is the same: listed with its hold', async () => {
     const w = await world();
     await holdBoth(w, nextWeek());
     const read = await readMasterOwedNow(w.projectId);
     expect(read.work.admissible).toBe(2);
     expect(read.withheld).toEqual([]);
-    expect(read.work.owedLine).toContain('Note on ISS-1');
+    expect(read.work.owedLine).toContain('held by your own decision');
     expect(read.work.owedLine).toContain('Sequence after ISS-124.');
   });
 
@@ -269,34 +286,30 @@ describe('the owed read names why an open issue is on no line (ISS-1888)', () =>
     return w;
   }
 
-  it('ISS-1890: 25 open issues, the first 20 decision-held: the line is the 5 unheld, not idle', async () => {
+  it('ISS-1890 (ISS-1893): 25 open issues, the first 20 held: the 5 unheld lead the line and every held one stays listed', async () => {
     const w = await crowded(25, 20);
     const read = await readMasterOwedNow(w.projectId);
-    // planted red: with the hold applied after the limit this read 0 admissible and 5 ISSUE_NOT_LISTED
-    expect(read.work.admissible).toBe(5);
+    expect(read.work.admissible).toBe(25);
     expect(read.work.owedLine).toContain('ISS-21');
     expect(read.work.owedLine).toContain('ISS-25');
+    expect(read.work.owedLine).toContain('20 open issues are held by your own decision');
+    expect(read.withheld.filter((x) => x.code === 'ISSUE_NOT_LISTED')).toEqual([]);
   });
 
-  it('ISS-1890: a held issue is named by its hold, and only a row truly past the limit is unlisted', async () => {
+  it('ISS-1893: a held issue is listed whatever the limit; only a row truly past it is unlisted', async () => {
     const w = await crowded(25, 3);
     const read = await readMasterOwedNow(w.projectId);
-    expect(read.work.admissible).toBe(20);
-    const held = read.withheld.filter((x) => x.code === 'ISSUE_HELD_BY_DECISION');
-    expect(held.map((x) => x.issueKey).sort()).toEqual(['ISS-1', 'ISS-2', 'ISS-3']);
-    expect(
-      read.withheld.filter((x) => x.code === 'ISSUE_NOT_LISTED').map((x) => x.issueKey),
-    ).toEqual(['ISS-24', 'ISS-25']);
+    expect(read.work.admissible).toBe(23);
+    expect(read.withheld.map((x) => x.issueKey)).toEqual(['ISS-24', 'ISS-25']);
+    expect(read.withheld.every((x) => x.code === 'ISSUE_NOT_LISTED')).toBe(true);
   });
 
-  it('ISS-1890: 60 decision-held issues and 3 unheld: none of the held reads ISSUE_NOT_LISTED, the rest are counted', async () => {
+  it('ISS-1893: 60 held issues and 3 unheld: all 63 stay on the line, none withheld', async () => {
     const w = await crowded(63, 60);
     const read = await readMasterOwedNow(w.projectId);
-    // planted red: with the held read capped at 50, ISS-51..60 read ISSUE_NOT_LISTED ("no gate withholds it")
-    expect(read.work.admissible).toBe(3);
-    expect(read.withheld.filter((x) => x.code === 'ISSUE_NOT_LISTED')).toEqual([]);
-    expect(read.withheld.filter((x) => x.code === 'ISSUE_HELD_BY_DECISION')).toHaveLength(50);
-    expect(read.heldMore).toBe(10);
+    expect(read.work.admissible).toBe(63);
+    expect(read.withheld).toEqual([]);
+    expect(read.work.owedLine).toContain('60 open issues are held by your own decision');
   }, 120_000);
 
   it('a project whose runner row is on another box reads no issue there: PROJECT_NOT_BOUND_TO_DEVICE, not silence', async () => {

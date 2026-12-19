@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { admissibleNotHeld, holdNotes, holdOffOf } from './owed-held.js';
+import { holdOffOf, withHolds } from './owed-held.js';
 
-// ISS-1706: a project's two high issues sat with no master for hours. Activity listed them as next,
-// but the master's own read dropped them because a decision of a prior master held each by a
-// condition, which only a master settles, so the box said nothing_owed and placed none.
+// ISS-1893: a hold never removes an open issue from the master's line. The rows a decision holds join
+// the line with the hold as data; a lapsed or lifted hold is no hold, so the row is plain admissible.
 // @direct-test-of packages/core/src/standing/master-owed.ts
 
 const row = (issueId: string, priority: string | null) => ({
@@ -22,47 +21,38 @@ const row = (issueId: string, priority: string | null) => ({
   pullRequests: [],
 });
 
-describe('admissibleNotHeld: what a hold by decision withholds (ISS-1706, ISS-1888)', () => {
-  const items = [row('88', 'high'), row('89', 'critical'), row('90', 'medium'), row('91', 'high')];
+const hold = { decision: 'Wait.', why: 'freeze', until: '2026-12-18', condition: null, by: 'agent:m1' };
 
-  it('keeps a high or critical issue a condition holds, and withholds a medium one', () => {
+describe('withHolds: a hold keeps the issue on the line, with the hold as data (ISS-1893)', () => {
+  it('lists a held non-critical row, high or medium, dated or conditional, each carrying its hold', () => {
+    const line = [row('91', 'high')];
+    const held = [row('88', 'high'), row('90', 'medium'), row('89', 'critical')];
     const standings = {
       heldIssues: new Set(['88', '89', '90']),
-      conditionHeldIssues: new Set(['88', '89', '90']),
+      holds: new Map([
+        ['88', hold],
+        ['89', hold],
+        ['90', { ...hold, until: null, condition: 'ISS-5 ships' }],
+      ]),
     };
-    expect(admissibleNotHeld(items, standings).map((a) => a.issueId)).toEqual(['88', '89', '91']);
+    const out = withHolds(line, held, standings);
+    expect(out.map((a) => a.issueId)).toEqual(['91', '88', '90', '89']);
+    expect(out.find((a) => a.issueId === '91')?.hold).toBeUndefined();
+    expect(out.find((a) => a.issueId === '88')?.hold).toEqual(hold);
+    expect(out.find((a) => a.issueId === '90')?.hold?.condition).toBe('ISS-5 ships');
   });
 
-  it('still withholds a high issue a dated decision holds, until its date', () => {
-    const standings = { heldIssues: new Set(['88']), conditionHeldIssues: new Set<string>() };
-    expect(admissibleNotHeld(items, standings).map((a) => a.issueId)).toEqual(['89', '90', '91']);
-  });
-
-  it('never withholds a critical issue a dated decision holds, and notes the hold on it', () => {
-    const holds = new Map([
-      ['89', { decision: 'Wait.', why: 'freeze', until: '2026-12-18', condition: null }],
-    ]);
-    const standings = {
-      heldIssues: new Set(['89']),
-      conditionHeldIssues: new Set<string>(),
-      holds,
-    };
-    const kept = holdNotes(admissibleNotHeld(items, standings), standings);
-    expect(kept.map((a) => a.issueId)).toEqual(['88', '89', '90', '91']);
-    expect(kept.find((a) => a.issueId === '89')?.holdNote).toContain('until 2026-12-18');
-    expect(kept.find((a) => a.issueId === '88')?.holdNote).toBeUndefined();
+  it('a lapsed or lifted hold is no hold: its row stays a plain admissible one', () => {
+    const standings = { heldIssues: new Set<string>() };
+    const out = withHolds([row('88', 'medium')], [], standings);
+    expect(out).toHaveLength(1);
+    expect(out[0]?.hold).toBeUndefined();
   });
 });
 
-describe('holdOffOf: the same rule, handed to the read to apply before its limit (ISS-1890)', () => {
-  it('names dated holds kept where critical and condition holds kept where critical or high', () => {
-    const standings = {
-      heldIssues: new Set(['a', 'b']),
-      conditionHeldIssues: new Set(['b']),
-    };
-    expect(holdOffOf(standings)).toEqual([
-      { ids: ['a'], keeps: ['critical'] },
-      { ids: ['b'], keeps: ['critical', 'high'] },
-    ]);
+describe('holdOffOf: the ids the read lists apart, whatever their priority (ISS-1893)', () => {
+  it('names every held issue, no priority exempt', () => {
+    const standings = { heldIssues: new Set(['a', 'b']) };
+    expect(holdOffOf(standings)).toEqual(['a', 'b']);
   });
 });

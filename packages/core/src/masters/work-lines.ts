@@ -1,5 +1,6 @@
 import type { ReleaseEndedRunHold } from '@forge/contracts/releases';
 import type { Admissible, Owed } from './owed.js';
+import { holdEnds } from './owed-held.js';
 import { endedRunHoldsWork } from './owed-release-gate.js';
 import { standingActsWork } from './owed-standings.js';
 
@@ -52,12 +53,13 @@ const OWED_KEYS: OwedKeys = {
   standingActs: (a) => standingActsWork([a])[0] ?? '',
 };
 
+/** A hold moves the issue's line when it appears, ends, lapses or is superseded by a decision that ends otherwise, so the master reads the change. */
 export const issueLine = (a: Admissible): string => {
   const gates = a.relations
     .filter((r) => r.kind === GATING_KIND)
     .map((r) => `${r.dependsOnKey ?? ''}|${r.blockerStatus ?? ''}`)
     .sort();
-  return `issue:${a.issueId}|${a.status}|${gates.join(';')}${ciOf(a)}${a.passedOver ? '|passed-over' : ''}`;
+  return `issue:${a.issueId}|${a.status}|${gates.join(';')}${ciOf(a)}${a.passedOver ? '|passed-over' : ''}${a.hold ? `|held:${holdEnds(a.hold)}` : ''}`;
 };
 
 /** A pull request's check rollup, as the source host projects it. */

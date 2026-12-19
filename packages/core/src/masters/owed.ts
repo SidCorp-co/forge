@@ -25,7 +25,7 @@ import {
   requestsLine,
   unhandledRoomLine,
 } from './owed-drafts.js';
-import { holdOffOf, lineOf, passedOf } from './owed-held.js';
+import { holdOffOf, lineOf } from './owed-held.js';
 import { liveChecksLine, readLiveChecks } from './owed-live-checks.js';
 import { parkAnswersLine } from './owed-parks.js';
 import {
@@ -49,6 +49,7 @@ import {
   type DesignApprovalOwed,
   type FilingOwed,
   type FilingRecordOwed,
+  type IssueHold,
   type LiveCheckOwed,
   type LiveCheckWaiting,
   type MarkOwed,
@@ -85,14 +86,15 @@ type MasterRead = {
   added: number | null;
   /** How long ago core first composed this digest, so a nudge that started no turn is retried a bounded while (ISS-1632). */
   heldSeconds: number;
-  passed: ReturnType<typeof passedOf>;
+  /** The ids the read listed, held ones included, so the withheld read never calls a listed issue unlisted. */
+  listed: ReadonlySet<string>;
 };
 
 export type Admissible = Awaited<ReturnType<typeof readAdmissibleIssues>>['items'][number] & {
   /** The last pass ended with this critical or high issue admissible, dispatched nothing and recorded no decision on it (ISS-1706). */
   passedOver?: true;
-  /** A decision holds it, yet it stays on the line (critical): the note names that decision (ISS-1888). */
-  holdNote?: string;
+  /** A decision of the master holds it, and it stays on the line with the hold as data to read each pass (ISS-1893). */
+  hold?: IssueHold;
 };
 
 /** Everything a project's master is owed besides its admissible issues, as one read. */
@@ -328,9 +330,11 @@ export function masterWork(
 ): MasterWork {
   const owedCount = count(owed);
   const line = owedLine(owed);
+  // a held row is read, not built: the slot wait and the one-issue pass are about the rows to take
+  const toTake = admissible.filter((a) => !a.hold);
   const only = admissible.length === 1 && owedCount === 0 ? admissible[0] : undefined;
   const direct = mode === 'direct';
-  const slotWait = direct && admissible.length > 0 && slotsFull(slots);
+  const slotWait = direct && toTake.length > 0 && slotsFull(slots);
   return {
     admissible: admissible.length,
     owed: owedCount,
@@ -458,7 +462,7 @@ export async function readMasterWork(
     ...{ landedWork, wedgedWork, releaseHolds, reviews },
   });
   const before = lastDigest === null || whole ? null : await workLinesAt(projectId, lastDigest);
-  const { admissibleNow } = await lineOf(projectId, admissible.items, standings);
+  const { admissibleNow } = await lineOf(projectId, admissible.items, admissible.held, standings);
   const owedNow: Owed = actionableOwed({
     designs,
     designApprovals,
@@ -499,10 +503,11 @@ export async function readMasterWork(
     endedRunHolds,
     contentLanguage,
   });
-  // a row the master passed over with a decision that still holds is off the line (ISS-1297)
+  // a row a decision of the master holds is on the line with the hold as data, never off it (ISS-1893)
   const built = masterWork(admissibleNow, owedNow, mode, slots, before);
   const work = await withHandover(built, projectId, before);
-  const slotWait = mode === 'direct' && admissibleNow.length > 0 && slotsFull(slots);
+  const slotWait =
+    mode === 'direct' && admissibleNow.some((a) => !a.hold) && slotsFull(slots);
   const lines = workLines(admissibleNow, owedNow, slotWait);
   const heldSeconds = await rememberWorkLines(projectId, work.digest, lines);
   const added = before === null ? null : addedSince(before, lines).size;
@@ -515,6 +520,6 @@ export async function readMasterWork(
     waits,
     added,
     heldSeconds,
-    passed: passedOf(admissible.items, admissible.heldOff, standings.holds),
+    listed: new Set(admissibleNow.map((a) => a.issueId)),
   };
 }

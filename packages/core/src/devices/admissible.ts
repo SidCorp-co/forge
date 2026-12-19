@@ -64,32 +64,21 @@ export type AdmissibleIssue = {
 };
 
 /**
- * Issues a decision of the master holds off its line, as groups: an issue in a group's `ids` is held
- * off unless its priority is in the group's `keeps`. The caller owns the rule (`masters/owed-held.ts`);
- * this read applies it BEFORE the limit, so the first `limit` rows are admissible and unheld, never
- * the first `limit` of which a hold then removed (ISS-1890).
+ * Issues a decision of the master holds, as ids. The read lists them apart from its limit: the line is the
+ * first `limit` unheld rows, and every held row comes beside it, uncapped, so a hold never takes an open
+ * issue off the master's line and never crowds an unheld one out of it (ISS-1893, ISS-1890). The caller
+ * attaches the hold to each (`masters/owed-held.ts`).
  */
-export type HoldOff = ReadonlyArray<{ ids: readonly string[]; keeps: readonly string[] }>;
+export type HoldOff = readonly string[];
 
-/** The SQL that is true of an issue `holdOff` takes off the line. */
+/** The SQL that is true of an issue `holdOff` names. */
 function heldOffSql(holdOff: HoldOff): SQL {
-  const groups = holdOff
-    .filter((g) => g.ids.length > 0)
-    .map((g) => {
-      const ids = sql.join(
-        g.ids.map((id) => sql`${id}`),
-        sql`, `,
-      );
-      const keeps =
-        g.keeps.length === 0
-          ? sql`true`
-          : sql`(i.priority IS NULL OR i.priority NOT IN (${sql.join(
-              g.keeps.map((k) => sql`${k}`),
-              sql`, `,
-            )}))`;
-      return sql`(i.id::text IN (${ids}) AND ${keeps})`;
-    });
-  return groups.length === 0 ? sql`false` : sql`(${sql.join(groups, sql` OR `)})`;
+  if (holdOff.length === 0) return sql`false`;
+  const ids = sql.join(
+    holdOff.map((id) => sql`${id}`),
+    sql`, `,
+  );
+  return sql`i.id::text IN (${ids})`;
 }
 
 export type Admission = {
@@ -208,13 +197,13 @@ const enforced = (a: Admission, gate: GateId, filter: SQL): SQL =>
 export async function readAdmissibleIssues(args: {
   deviceId: string;
   projectId?: string | undefined;
-  /** Decisions that hold issues off the line: applied before the limit, and every held-off row returned apart, uncapped: the hold set is what names an issue held, so it is never cut (ISS-1890). */
+  /** The issues a decision of the master holds: read apart from the limit, every one returned in `held`, uncapped, so none is cut or crowds an unheld row out (ISS-1893, ISS-1890). */
   holdOff?: HoldOff | undefined;
-}): Promise<{ items: AdmissibleIssue[]; heldOff: AdmissibleIssue[]; refused: AdmissionRefusal[] }> {
+}): Promise<{ items: AdmissibleIssue[]; held: AdmissibleIssue[]; refused: AdmissionRefusal[] }> {
   const { admissions, refused } = await readAdmissions(args);
   const { items } = await admissibleIn(admissions, args.holdOff);
-  const heldOff = args.holdOff ? (await admissibleIn(admissions, args.holdOff, 'held')).items : [];
-  return { items, heldOff, refused };
+  const held = args.holdOff ? (await admissibleIn(admissions, args.holdOff, 'held')).items : [];
+  return { items, held, refused };
 }
 
 /**
@@ -277,7 +266,7 @@ async function admissibleRows(
   holdOff: HoldOff | undefined,
   side: 'line' | 'held',
 ): Promise<Array<Record<string, unknown>>> {
-  // `held`: the admissible rows a decision takes off the line, named apart so the owed read says why
+  // `held`: the admissible rows a decision of the master holds, read beside the limited line (ISS-1893)
   const holdFilter = holdOff
     ? side === 'held'
       ? sql`AND ${heldOffSql(holdOff)}`
