@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1084] - 2026-12-19
+
+A waiting room request wakes its master and stays owed until answered
+
+### Fixed
+
+- **A voiced room's master is now owed facts an earlier drop closed.** Notices the 2-hour bound dropped before facts were carried, such as work reaching production, are carried once at boot unless a post answered them.
+
 ## [0.4.0-dev.1083] - 2026-12-19
 
 Release records refuse criteria-less issues; docker deploys take any image tag
