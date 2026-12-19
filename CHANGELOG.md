@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1086] - 2026-12-19
+
+Docker deploys take any image tag; refused broker calls logged; grantees return grants
+
+### Fixed
+
+- **A deployed image tag now shows whole on the approval screen and in history.** Tags such as 148.0.7778.97, 2024-12-01.3 or release_7 were withheld as an unknown shape; secrets stay withheld.
+- **Broker grants.** A grantee can now give back its own access grant without servers.approve, and every refused relayed broker call leaves one history row (`broker_denied`, no token or value, never a command), once per distinct call per minute.
+
 ## [0.4.0-dev.1085] - 2026-12-19
 
 Held issues stay listed on a master's line with their hold as data
