@@ -185,7 +185,7 @@ export async function recordBrokerDenial(
     mode: 'immediate',
     actorId: call.actor.id,
     actorAgency: call.actor.agency,
-    result: `${refusal.code}: ${refusal.detail}`,
+    result: `${refusal.code}: refused before anything was queued`,
     decidedAt: now,
     finishedAt: now,
   });
