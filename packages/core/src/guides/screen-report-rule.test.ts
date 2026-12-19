@@ -44,9 +44,13 @@ describe('one rule for showing a screen matter, in the same words (REQ-135)', ()
 
   it('carries each revision-2 clause: count, masking, Before then After, size, three lines', () => {
     for (const clause of [
-      '1 to 3 screenshots taken at the size the matter concerns, the viewport named',
-      'at most 1200 px wide',
-      'personal data masked',
+      '1 to 3 screenshots taken at the width the problem appears at',
+      'cropped to at most 1200 px wide around the spot',
+      'unless it is seeded sample data',
+      "never post a shot with a production person's data unmasked",
+      'the page and the viewport by device class (phone, tablet or desktop)',
+      'what is wrong or what changed and the one decision asked',
+      'mask personal data (names, phones, emails, amounts tied to a person)',
       'Before then After, with the same viewport and crop',
       'each labelled',
       'at most three short lines',
@@ -56,7 +60,9 @@ describe('one rule for showing a screen matter, in the same words (REQ-135)', ()
 
   it('teaches the box mask and the width cap where it teaches the mark', () => {
     expect(MARK_A_BOX_SHOT).toContain('--mask');
-    expect(MARK_A_BOX_SHOT).toContain('1200');
+    expect(MARK_A_BOX_SHOT).toContain('1440 900');
+    expect(MARK_A_BOX_SHOT).toContain('crop the PNG to at most 1200 px wide');
+    expect(MARK_A_BOX_SHOT).not.toContain('never a wider one');
     expect(served('boxes')).toContain(MARK_A_BOX_SHOT);
     expect(flat(roomConductLines('https://x').join('\n'))).toContain('in its blur list');
   });
