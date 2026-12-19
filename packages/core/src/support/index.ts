@@ -121,19 +121,22 @@ export async function recoverLostWork(): Promise<void> {
   await sweepStrandedAnswers();
   // a room session down, or a message left unanswered past its minutes, is restarted (ISS-1678)
   await superviseRoomSessions();
-  await repointVoicedRoomCasesOnce();
+  await repointVoicedRoomCasesEachSweep();
 }
 
-let repointedAtBoot = false;
+let backlogCarriedAtBoot = false;
 
 /**
- * A case a room's agent held, carried to the master of a room converted before the conversion did it
- * (ISS-1885, REQ-128 BC-14): once per process, at its first sweep, never on each tick.
+ * The cases a room's agent held, carried to the master of every voiced room on each sweep, so a room
+ * switched after boot is drained at the next tick and not at the next message (ISS-1885, REQ-128 BC-14).
+ * The move is idempotent: it takes only a wait on the room agent in a case this voiced room's agent
+ * spoke in last (`case-repoint.ts`), never one a master set (`cases/repoint.ts`). The members' messages
+ * the old bot never answered are carried once per process.
  */
-async function repointVoicedRoomCasesOnce(): Promise<void> {
-  if (repointedAtBoot) return;
-  repointedAtBoot = true;
+async function repointVoicedRoomCasesEachSweep(): Promise<void> {
   await repointVoicedRoomCases();
+  if (backlogCarriedAtBoot) return;
+  backlogCarriedAtBoot = true;
   // and a member message its old bot never answered becomes owed to the master as a new one is (BC-14)
   await carryVoicedRoomBacklogs();
 }

@@ -19,7 +19,7 @@ import { deliverWaiting } from './dispatch.js';
 import { masterVoiceOf } from './master-voice.js';
 import { RESULT_HAND_IN_PREFIXES } from './reply-investigation.js';
 import { titleWords } from './room-read-words.js';
-import { roomById } from './store.js';
+import { insertAction, roomById } from './store.js';
 
 /** The tool the answer is recorded under. */
 export const CASE_ANSWER_TOOL = 'case_answered';
@@ -66,8 +66,23 @@ export async function tellCaseAnswer(p: { caseId: string; seq: number }): Promis
   if (!msg) return false;
   const room = await roomById(asked.roomId);
   if (!room) return false;
-  // a voiced room has no agent to hand the answer to: its master answers the thread itself (ISS-1885, REQ-128 BC-5)
-  if (await masterVoiceOf(room)) return false;
+  // a voiced room has no agent to hand the answer to: its master answers the thread itself (ISS-1885, REQ-128 BC-5).
+  // The answer is entered as taken by the master, so a binding switched back to its agent (BC-14 rollback)
+  // never has the sweep hand it to that agent as if it were unheard
+  if (await masterVoiceOf(room)) {
+    await insertAction({
+      roomId: room.id,
+      projectId: room.projectId,
+      conversationId: asked.conversationId,
+      thread: asked.thread,
+      kind: 'operation',
+      actorKind: 'core',
+      tool: CASE_ANSWER_TOOL,
+      input: { case: p.caseId, seq: p.seq, takenBy: 'master' },
+      externalId: `${RESULT_HAND_IN_PREFIXES.caseAnswer}${p.caseId}:${p.seq}`,
+    });
+    return false;
+  }
   const recorded = await recordCaseEvent({
     roomId: room.id,
     projectId: room.projectId,

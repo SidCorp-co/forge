@@ -339,6 +339,111 @@ describe('a converted room reads as its binding says', () => {
     );
     expect(after).toMatchObject({ waiting_on_role: 'room_agent', last_seq: 2 });
   });
+  it("leaves a case another room's agent spoke in last where it is, however often the sweep runs (ISS-1885 BC-14)", async () => {
+    const [room] = await rows<{ id: string }>(
+      sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid}`,
+    );
+    // the room whose agent still lives: its own binding, which names no masterVoice
+    const [agentBinding] = await rows<{ id: string }>(sql`
+      INSERT INTO integration_bindings (connection_id, project_id, provider, role, config, label)
+      SELECT b.connection_id, b.project_id, b.provider, b.role, '{}'::jsonb, 'agent-elsewhere'
+        FROM integration_bindings b JOIN support_rooms r ON r.binding_id = b.id
+       WHERE r.id = ${room?.id}::uuid
+      RETURNING id`);
+    await rows(sql`
+      INSERT INTO support_rooms (project_id, binding_id, connection_id, rid, kind, principal_user_id)
+      SELECT project_id, ${agentBinding?.id}::uuid, connection_id, 'OPSELSEWHERE', 'agent', principal_user_id
+        FROM support_rooms WHERE id = ${room?.id}::uuid`);
+    const [other] = await rows<{ id: string }>(
+      sql`SELECT id FROM support_rooms WHERE rid = 'OPSELSEWHERE'`,
+    );
+    const [c] = await rows<{ id: string }>(sql`
+      INSERT INTO cases (project_id, title, state, opened_by_role, waiting_on_role, waiting_on_project_id)
+      VALUES (${w.projectId}::uuid, 'the ops agent holds it', 'waiting', 'room_agent', 'room_agent', ${w.projectId}::uuid)
+      RETURNING id`);
+    const said = (roomId: string | undefined, at: string) =>
+      rows(sql`
+        INSERT INTO support_actions (room_id, project_id, kind, tool, thread, output, actor_kind, created_at)
+        VALUES (${roomId}::uuid, ${w.projectId}::uuid, 'operation', 'case_say', 't9',
+                ${JSON.stringify({ case: c?.id })}::jsonb, 'session', ${at}::timestamptz)`);
+    await said(room?.id, '2026-12-17T14:00:00Z');
+    await said(other?.id, '2026-12-17T14:01:20Z');
+    const { repointVoicedRoomCases } = await import('../../src/support/case-repoint.js');
+    await repointVoicedRoomCases();
+    await repointVoicedRoomCases();
+    const [after] = await rows<{ waiting_on_role: string; last_seq: number }>(
+      sql`SELECT waiting_on_role, last_seq FROM cases WHERE id = ${c?.id}::uuid`,
+    );
+    expect(after).toMatchObject({ waiting_on_role: 'room_agent', last_seq: 0 });
+    // the same case, said in by the voiced room last, is its master's
+    await said(room?.id, '2026-12-17T14:02:00Z');
+    await repointVoicedRoomCases();
+    const [moved] = await rows<{ waiting_on_role: string }>(
+      sql`SELECT waiting_on_role FROM cases WHERE id = ${c?.id}::uuid`,
+    );
+    expect(moved?.waiting_on_role).toBe('master');
+    await rows(sql`DELETE FROM support_actions WHERE room_id = ${other?.id}::uuid`);
+    await rows(sql`DELETE FROM support_rooms WHERE id = ${other?.id}::uuid`);
+    await rows(sql`DELETE FROM integration_bindings WHERE id = ${agentBinding?.id}::uuid`);
+  });
+  it('drains the cases of a room switched after boot at the next sweep, not at its next message (ISS-1885 BC-14)', async () => {
+    const [room] = await rows<{ id: string }>(
+      sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid}`,
+    );
+    const { recoverLostWork } = await import('../../src/support/index.js');
+    await recoverLostWork(); // the boot sweep, which an old once-per-boot flag spends here
+    const [c] = await rows<{ id: string }>(sql`
+      INSERT INTO cases (project_id, title, state, opened_by_role, waiting_on_role, waiting_on_project_id)
+      VALUES (${w.projectId}::uuid, 'asked just before the switch', 'waiting', 'room_agent', 'room_agent', ${w.projectId}::uuid)
+      RETURNING id`);
+    await rows(sql`
+      INSERT INTO support_actions (room_id, project_id, kind, tool, thread, output, actor_kind)
+      VALUES (${room?.id}::uuid, ${w.projectId}::uuid, 'operation', 'case_say', 't10',
+              ${JSON.stringify({ case: c?.id })}::jsonb, 'session')`);
+    await recoverLostWork();
+    const [after] = await rows<{ waiting_on_role: string }>(
+      sql`SELECT waiting_on_role FROM cases WHERE id = ${c?.id}::uuid`,
+    );
+    expect(after?.waiting_on_role).toBe('master');
+  });
+  it("does not hand a master's answer to the room agent when the binding is switched back (ISS-1885 BC-14 rollback)", async () => {
+    const [room] = await rows<{ id: string; binding_id: string }>(
+      sql`SELECT id, binding_id FROM support_rooms WHERE rid = ${chat.rid}`,
+    );
+    const [c] = await rows<{ id: string }>(sql`
+      INSERT INTO cases (project_id, title, state, opened_by_role, last_seq)
+      VALUES (${w.projectId}::uuid, 'answered while voiced', 'open', 'room_agent', 1) RETURNING id`);
+    await rows(sql`
+      INSERT INTO case_messages (case_id, seq, author_role, author_project_id, move, body)
+      VALUES (${c?.id}::uuid, 1, 'master', ${w.projectId}::uuid, 'say', 'the answer')`);
+    const [conv] = await rows<{ id: string }>(sql`
+      INSERT INTO conversations (adapter, external_id, shape) VALUES ('web', ${`rollback-${c?.id}`}, 'direct') RETURNING id`);
+    await rows(sql`
+      INSERT INTO support_actions (room_id, project_id, kind, tool, thread, conversation_id, output, actor_kind, created_at)
+      VALUES (${room?.id}::uuid, ${w.projectId}::uuid, 'operation', 'case_say', 't11', ${conv?.id}::uuid,
+              ${JSON.stringify({ case: c?.id })}::jsonb, 'session', now() - interval '1 hour')`);
+    const { sweepStrandedAnswers } = await import('../../src/support/case-answer-sweep.js');
+    await sweepStrandedAnswers();
+    const [held] = await rows<{ config: Record<string, unknown> }>(
+      sql`SELECT config FROM integration_bindings WHERE id = ${room?.binding_id}::uuid`,
+    );
+    const voice = held?.config.masterVoice;
+    await rows(
+      sql`UPDATE integration_bindings SET config = config - 'masterVoice' WHERE id = ${room?.binding_id}::uuid`,
+    );
+    try {
+      const handedNow = await sweepStrandedAnswers();
+      expect(handedNow).toBe(0);
+      const handed = await rows(
+        sql`SELECT 1 FROM support_actions WHERE tool = 'case_answered' AND kind = 'message_in' AND room_id = ${room?.id}::uuid`,
+      );
+      expect(handed).toHaveLength(0);
+    } finally {
+      await rows(
+        sql`UPDATE integration_bindings SET config = config || jsonb_build_object('masterVoice', ${JSON.stringify(voice)}::jsonb) WHERE id = ${room?.binding_id}::uuid`,
+      );
+    }
+  });
   it('hands no case answer to a voiced room: the master answers the thread itself (ISS-1885 round 3)', async () => {
     const [room] = await rows<{ id: string }>(
       sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid}`,
@@ -357,9 +462,10 @@ describe('a converted room reads as its binding says', () => {
               ${JSON.stringify({ case: c?.id })}::jsonb, 'session')`);
     const { tellCaseAnswer } = await import('../../src/support/case-answer.js');
     expect(await tellCaseAnswer({ caseId: String(c?.id), seq: 1 })).toBe(false);
-    const noted = await rows(
-      sql`SELECT 1 FROM support_actions WHERE tool = 'case_answered' AND room_id = ${room?.id}::uuid`,
+    const noted = await rows<{ kind: string }>(
+      sql`SELECT kind FROM support_actions WHERE tool = 'case_answered' AND room_id = ${room?.id}::uuid AND input->>'case' = ${String(c?.id)}`,
     );
-    expect(noted).toHaveLength(0);
+    // no note reaches the room: the answer is only entered as taken by its master, so a rollback hands none
+    expect(noted.map((n) => n.kind)).toEqual(['operation']);
   });
 });

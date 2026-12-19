@@ -3,7 +3,7 @@
 // finds each such case and hands its answer on by the one hand-over a live answer takes
 // (`case-answer.ts:tellCaseAnswer`: the recorded `message_in` plus `deliverWaiting`). It is once per
 // case by that hand-over's own id (`case-answer:<case>:<seq>`), so a second sweep, a redelivered event
-// or another core hands it nowhere, and a case the live path already handed is not handed again. A case
+// or another core hands it nowhere (a voiced room's master having taken it is entered the same way, so a rollback to the room agent hands none of those), and a case the live path already handed is not handed again. A case
 // whose agent said in that case after the answer is left alone (an act about another case in the thread is not),
 // and so is one whose last master move waits on another seat, which the agent has nothing to act on. Core posts nothing;
 // the agent speaks in its own words. Nothing of a case or its words is logged.
@@ -56,7 +56,7 @@ export async function sweepStrandedAnswers(): Promise<number> {
         // move that waits on another seat is not the agent's to act on
         or(ne(cases.state, 'waiting'), eq(cases.waitingOnRole, 'room_agent')),
         inArray(caseMessages.authorRole, ['master', 'peer_master']),
-        sql`NOT EXISTS (SELECT 1 FROM support_actions a WHERE a.external_id = 'case-answer:' || ${cases.id}::text || ':' || ${caseMessages.seq}::text AND a.kind = 'message_in')`,
+        sql`NOT EXISTS (SELECT 1 FROM support_actions a WHERE a.external_id = 'case-answer:' || ${cases.id}::text || ':' || ${caseMessages.seq}::text AND a.kind IN ('message_in', 'operation'))`,
       ),
     )
     .orderBy(asc(caseMessages.createdAt))
