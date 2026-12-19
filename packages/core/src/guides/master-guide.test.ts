@@ -331,7 +331,8 @@ describe('one way of writing the master decides what can be undone (REQ-133)', (
           (/\b(product (choice|decision|direction)|new direction)\b/i.test(sentence) &&
             !/never a screen or wording choice/i.test(sentence)),
       );
-  const source = (path: string) => flat(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
+  const source = (path: string) =>
+    flat(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
   // prompts, rule texts and field or refusal descriptions core serves to agents outside the guides
   const PROMPTS = Object.fromEntries(
     [
@@ -364,7 +365,9 @@ describe('one way of writing the master decides what can be undone (REQ-133)', (
     expect(contradictions('Ask only for a credential or a new direction.')).toHaveLength(1);
     expect(contradictions('Ask only for product direction.')).toHaveLength(1);
     expect(
-      contradictions('He is asked only for money, a product decision a named decider owns, or a grant.'),
+      contradictions(
+        'He is asked only for money, a product decision a named decider owns, or a grant.',
+      ),
     ).toHaveLength(1);
     expect(
       contradictions('a new direction (never a screen or wording choice) goes to the owner.'),
