@@ -450,9 +450,9 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/feedback/server-keys": {
-    "hash": "20cb22b4559d0ec7",
-    "on": "2026-11-17",
-    "by": "ISS-1251"
+    "hash": "b61c2a1b2058e6c9",
+    "on": "2026-12-19",
+    "by": "ISS-1975"
   },
   "POST /api/projects/:id/feedback/similar": {
     "hash": "3dd9269ed9db4578",

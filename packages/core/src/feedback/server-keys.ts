@@ -10,6 +10,7 @@ import { randomBytes } from 'node:crypto';
 import { feedbackKey } from '@forge/contracts/feedback';
 import type {
   FeedbackServerKeyRefusalCode,
+  FeedbackServerKeyScope,
   FeedbackServerKeyView,
 } from '@forge/contracts/feedback-server-keys';
 import { and, desc, eq, inArray } from 'drizzle-orm';
@@ -32,6 +33,7 @@ function viewOf(row: KeyRow, names: Map<string, string>): FeedbackServerKeyView 
   return {
     id: row.id,
     product: row.product,
+    scope: row.scope as FeedbackServerKeyScope,
     prefix: row.prefix,
     createdBy: row.createdBy ? { id: row.createdBy, name: names.get(row.createdBy) ?? null } : null,
     createdAt: row.createdAt.toISOString(),
@@ -48,11 +50,14 @@ async function viewsOf(rows: readonly KeyRow[]): Promise<FeedbackServerKeyView[]
 
 /**
  * Mint a key for `product` on the project. The product's account is the one an earlier key of the
- * same product holds, so revoking and re-minting keeps one reporter; the first key mints it.
+ * same product and scope holds, so revoking and re-minting keeps one reporter; the first key mints
+ * it. A `report` key never shares an account with a `filing` key of the same name: the filing key
+ * reads the items its account filed, and must not read an intake key's.
  */
 export async function mintServerKey(input: {
   projectId: string;
   product: string;
+  scope?: FeedbackServerKeyScope;
   expiresAt: Date | null;
   mintedBy: string;
   now?: Date;
@@ -60,6 +65,7 @@ export async function mintServerKey(input: {
   { ok: true; key: FeedbackServerKeyView; secret: string } | { ok: false; refusals: Refusal[] }
 > {
   const product = input.product.trim();
+  const scope = input.scope ?? 'filing';
   const late = expiryRefusal(input.expiresAt, input.now ?? new Date());
   if (late) return { ok: false, refusals: [late] };
   const minted = mintServerKeySecret();
@@ -72,6 +78,7 @@ export async function mintServerKey(input: {
         and(
           eq(feedbackServerKeys.projectId, input.projectId),
           eq(feedbackServerKeys.product, product),
+          eq(feedbackServerKeys.scope, scope),
         ),
       )
       .limit(1);
@@ -83,6 +90,7 @@ export async function mintServerKey(input: {
       .values({
         projectId: input.projectId,
         product,
+        scope,
         accountId,
         tokenHash: minted.hash,
         prefix: minted.prefix,

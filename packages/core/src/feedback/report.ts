@@ -15,6 +15,7 @@ import {
   FEEDBACK_SEVERITIES,
   type FeedbackReportRequest,
   type FeedbackReportResponse,
+  type FeedbackStatus,
   feedbackKey,
 } from '@forge/contracts/feedback';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
@@ -36,7 +37,7 @@ import {
 import { embedFeedbackLater } from './embeddings.js';
 import { linkedOf, phaseIn } from './list-read.js';
 import { addOccurrenceIn } from './occurrences.js';
-import { type FeedbackActor, type Row, rowIn } from './read.js';
+import { type FeedbackActor, filedReadOf, type Row, rowIn } from './read.js';
 import { answer, insertFeedbackIn, inTx, lockFeedback, preparedFeedback } from './service.js';
 
 /** The phases an item is closed at: a repeat of it is a new item, not an occurrence. */
@@ -272,20 +273,29 @@ async function joinIn(
   return { joined: true, screenshot };
 }
 
-export async function fileFeedbackReport(input: {
+type Filed = {
+  ok: true;
+  id: string;
+  created: boolean;
+  filledBy: 'agent' | 'reporter';
+  screenshot: FeedbackReportResponse['screenshot'];
+};
+
+/** Files or joins the report as `actor`, whose right to do so the caller has settled. */
+async function fileReportRows(input: {
   projectId: string;
   actor: FeedbackActor;
   request: FeedbackReportRequest;
-}): Promise<ReportOutcome> {
+  /** An intake key's page is a screen of the client app, never a requirement or issue of this project. */
+  screenOnly: boolean;
+}): Promise<Filed | { ok: false; refusals: Refusal[] }> {
   const { projectId, actor, request } = input;
-  // anyone who can read the page reports on it, as themselves (REQ-66 BC-1)
-  await requireDeclaredOn(projectId, actor.userId, 'project.read');
   const checked = request.screenshot ? checkedAttachment(request.screenshot, '/screenshot') : null;
   if (checked && !checked.ok) return { ok: false, refusals: [checked.refusal] };
   const place = await placeOf(projectId, request);
   if (!place.ok) return { ok: false, refusals: [place.refusal] };
   const level = await dataPolicyOf(projectId);
-  const target = targetOfPage(request.whereSeen);
+  const target = input.screenOnly ? { screen: request.whereSeen } : targetOfPage(request.whereSeen);
   let prepared = await preparedFeedback(projectId, actor, {
     kind: place.kind,
     severity: place.severity,
@@ -358,7 +368,58 @@ export async function fileFeedbackReport(input: {
   }
   if (shot && screenshot.state !== 'kept') await dropStored(shot.path);
   if (created) embedFeedbackLater(id);
-  const view = await answer(projectId, id, actor, { created });
+  return { ok: true, id, created, filledBy: place.by, screenshot };
+}
+
+export async function fileFeedbackReport(input: {
+  projectId: string;
+  actor: FeedbackActor;
+  request: FeedbackReportRequest;
+}): Promise<ReportOutcome> {
+  const { projectId, actor } = input;
+  // anyone who can read the page reports on it, as themselves (REQ-66 BC-1)
+  await requireDeclaredOn(projectId, actor.userId, 'project.read');
+  const filed = await fileReportRows({ ...input, screenOnly: false });
+  if (!filed.ok) return filed;
+  const view = await answer(projectId, filed.id, actor, { created: filed.created });
   if (!view.ok) return view;
-  return { ok: true, feedback: view.feedback, created, filledBy: place.by, screenshot };
+  return {
+    ok: true,
+    feedback: view.feedback,
+    created: filed.created,
+    filledBy: filed.filledBy,
+    screenshot: filed.screenshot,
+  };
+}
+
+/**
+ * A client app's intake key reports as its own account, a member of nothing (REQ-134): the key's
+ * scope and project were settled at the door, so no project permission is asked, and what comes back
+ * is the item's key and status alone, never the item as a member reads it.
+ */
+export async function fileFeedbackReportByKey(input: {
+  projectId: string;
+  actor: FeedbackActor;
+  request: FeedbackReportRequest;
+}): Promise<
+  | {
+      ok: true;
+      key: string;
+      status: FeedbackStatus;
+      created: boolean;
+      screenshot: { state: 'kept' | 'none' | 'not_kept' };
+    }
+  | { ok: false; refusals: Refusal[] }
+> {
+  const filed = await fileReportRows({ ...input, screenOnly: true });
+  if (!filed.ok) return filed;
+  const row = await rowIn(db, input.projectId, filed.id);
+  const { summary } = await filedReadOf(input.actor, row);
+  return {
+    ok: true,
+    key: summary.key,
+    status: summary.status,
+    created: filed.created,
+    screenshot: filed.screenshot,
+  };
 }

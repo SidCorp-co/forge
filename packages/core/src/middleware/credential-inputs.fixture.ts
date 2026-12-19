@@ -441,7 +441,8 @@ export const PLAIN_READS: Readonly<Record<string, readonly string[]>> = {
     release-batch/version-routes.ts HonoRequest.valid(json) in module code
     requirements/route-kit.ts HonoRequest.valid(json) in draftPictureFits
     workflows/routes.ts HonoRequest.valid(json) in module code
-    feedback/server-key-door.ts HonoRequest.valid(json) in checkedBody`,
+    feedback/server-key-door.ts HonoRequest.valid(json) in checkedBody
+    feedback/server-key-door.ts HonoRequest.valid(json) in reportWithIntakeKey`,
   'the request handed to core’s own router, gates and body checks, which read it here': lines`
     index.ts Request handed to hono:fetch in module code
     web-host/mount.ts Request handed to hono:fetch in hostTheWeb
@@ -454,7 +455,8 @@ export const PLAIN_READS: Readonly<Record<string, readonly string[]>> = {
     lib/upload-body-limit.ts Context handed to hono:limiter in uploadBodyLimit
     middleware/chat-write-hold.ts Context handed to hono:matchedRoutes in chatWriteRouteOf
     middleware/pat-rest-surface.ts Context handed to hono:matchedRoutes in routeIsServed
-    feedback/server-key-door.ts Context handed to hono:bodyCheck in checkedBody`,
+    feedback/server-key-door.ts Context handed to hono:bodyCheck in checkedBody
+    feedback/server-key-door.ts Context handed to hono:reportBodyCheck in reportWithIntakeKey`,
   'a file of the web build core serves, found by its path and gzipped by Accept-Encoding': lines`
     web-host/host.ts Context handed to hono:serve in webHost
     web-host/host.ts Context handed to hono:squeeze in webHost`,

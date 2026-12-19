@@ -46,10 +46,11 @@ feedbackServerKeyRoutes.post(
   ADMIN,
   strictBody(mintFeedbackServerKeyRequestSchema, MINT_FEEDBACK_SERVER_KEY_SHAPE),
   async (c) => {
-    const { product, expiresAt } = c.req.valid('json');
+    const { product, scope, expiresAt } = c.req.valid('json');
     const out = await mintServerKey({
       projectId: c.req.valid('param').id,
       product,
+      ...(scope ? { scope } : {}),
       expiresAt: expiresAt ? new Date(expiresAt) : null,
       mintedBy: restActor(c).id,
     });

@@ -23,6 +23,8 @@ export const feedbackServerKeys = pgTable(
     accountId: uuid('account_id')
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
+    /** `filing` files and reads its own items; `report` files one report and reads nothing back (ISS-1975). */
+    scope: text('scope').notNull().default('filing'),
     tokenHash: text('token_hash').notNull(),
     /** The secret's first characters, shown in the listing so a holder can tell keys apart. */
     prefix: text('prefix').notNull(),
@@ -41,6 +43,7 @@ export const feedbackServerKeys = pgTable(
       'feedback_server_keys_product_chk',
       sql`${t.product} ~ '[^[:space:]]' AND char_length(${t.product}) <= 64`,
     ),
+    scopeChk: check('feedback_server_keys_scope_chk', sql`${t.scope} IN ('filing', 'report')`),
     tokenHashChk: check(
       'feedback_server_keys_token_hash_chk',
       sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`,

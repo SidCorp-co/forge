@@ -18,7 +18,7 @@ export function bearerOfHeader(header: string | null | undefined): BearerHeader 
   return token ? { kind: 'token', token } : { kind: 'malformed' };
 }
 
-/** A server key presented where it admits nothing: its two routes on its one project are the only door (ISS-922, ISS-1287). */
+/** A server key presented where it admits nothing: its routes on its one project are the only door (ISS-922, ISS-1287, ISS-1975). */
 export function serverKeyScopeRefusal(detail: string): HTTPException {
   return new HTTPException(403, { message: detail, cause: { code: 'FEEDBACK_SERVER_KEY_SCOPE' } });
 }
@@ -33,7 +33,7 @@ export function parseBearerHeader(c: Context): BearerHeader {
   const parsed = rawBearerHeader(c);
   if (parsed.kind === 'token' && isFeedbackServerKeyLike(parsed.token)) {
     throw serverKeyScopeRefusal(
-      `a server key admits only POST /api/projects/<its project>/feedback and GET …/feedback/<an item it filed>; ${c.req.method} ${c.req.path} is neither`,
+      `a server key admits only POST /api/projects/<its project>/feedback and GET …/feedback/<an item it filed>, and an intake key only POST …/feedback/report; ${c.req.method} ${c.req.path} is none of them`,
     );
   }
   return parsed;

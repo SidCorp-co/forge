@@ -310,6 +310,7 @@ export const FEEDBACK_REST_CARDS = {
     ],
     practice: [
       'One key per product, named for the product whose server files with it: every filing names it as reporter.',
+      'A client app whose users report from its own screens gets an intake key (scope report): it files POST …/feedback/report on this project and reads nothing back, its name the channel the item shows.',
     ],
     example: { product: 'epod' },
     redFlag:
