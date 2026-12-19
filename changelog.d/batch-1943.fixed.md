@@ -1,0 +1,1 @@
+**A docker deploy takes any valid image tag.** A date, build number or sha now deploys, and a deploy's rollback works the same; `latest` and an invalid tag are still refused by name with the registry grammar. (ISS-1943)

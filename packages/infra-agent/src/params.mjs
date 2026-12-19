@@ -17,7 +17,7 @@ const K8S_OBJECT = /^(deployment|statefulset|service|configmap)\/[a-z0-9][a-z0-9
 const IMAGE = /^[A-Za-z0-9][A-Za-z0-9._\/:@-]{0,255}$/;
 const SINCE = /^[1-9][0-9]{0,3}[smhd]$/;
 const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
-const VERSION = /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
+const VERSION = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/;
 const COMMAND_PART_MAX = 500;
 
 /** Names that read as a secret: their values are written but their names are not listed back. */
@@ -31,7 +31,7 @@ const kinds = {
   replicas: (v) => Number.isInteger(v) && v >= 0 && v <= 50,
   index: (v) => Number.isInteger(v) && v >= 0 && v <= 49,
   image: (v) => typeof v === 'string' && IMAGE.test(v) && !v.startsWith('-'),
-  version: (v) => typeof v === 'string' && VERSION.test(v),
+  version: (v) => typeof v === 'string' && VERSION.test(v) && v !== 'latest',
   since: (v) => typeof v === 'string' && SINCE.test(v),
   tail: (v) => Number.isInteger(v) && v >= 1 && v <= 500,
   env: (v) =>
@@ -64,7 +64,7 @@ const SHAPES = {
   replicas: 'a whole number from 0 to 50',
   index: 'a whole number from 0 to 49',
   image: 'an image reference such as registry/app:tag',
-  version: 'a version tag of the shape vX.Y.Z, such as v1.4.2',
+  version: 'an image tag of 1 to 128 letters, digits, _ . -, not starting with . or -, and not latest (a deploy and its rollback name one image), such as v1.4.2 or 2024-12-01.3',
   since: 'a number and one of s, m, h, d, such as 30m',
   tail: 'a whole number from 1 to 500',
   env: 'an object of 1 to 50 NAME: "value" pairs',

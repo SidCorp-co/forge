@@ -1,7 +1,7 @@
 // Pure guards of a project's server catalogue (ISS-1847, REQ-126): which machine a command may
 // address. Each returns a refusal naming the rule, or null. No database, no throwing.
 
-import { SERVER_DEPLOY_VERSION_PATTERN } from '@forge/contracts/servers';
+import { isServerDeployTag } from '@forge/contracts/servers';
 import type { Refusal } from '../lib/refusal.js';
 import { proseFault } from './order-shapes.js';
 
@@ -223,7 +223,7 @@ export function textSecretFault(
   return proseFault(text, where, minWords);
 }
 
-/** A `deploy` that names a `version` takes only the shape `v<digits>.<digits>.<digits>`; null when it names none or names a valid one. */
+/** A `deploy` that names a `version` takes a docker image tag (registry grammar, never `latest`); null when it names none or a valid one. */
 export function deployVersionRefusal(
   kind: string,
   action: string,
@@ -231,11 +231,11 @@ export function deployVersionRefusal(
 ): Refusal | null {
   if (action !== 'deploy' || kind !== 'docker' || params.version === undefined) return null;
   const version = params.version;
-  if (typeof version === 'string' && SERVER_DEPLOY_VERSION_PATTERN.test(version)) return null;
+  if (isServerDeployTag(version)) return null;
   return {
     code: 'SERVER_COMMAND_VERSION_INVALID',
     path: '/params/version',
-    detail: 'version must look like v1.4.2: v, then three whole numbers joined by dots',
+    detail: 'version is an image tag: 1-128 letters, digits, _ . - (not first . or -), never latest',
   };
 }
 

@@ -430,9 +430,16 @@ export const SERVER_COMMAND_LIMITS = {
 	list: 200,
 } as const;
 
-/** The tag a versioned deploy takes: `v<digits>.<digits>.<digits>`, no leading zero (the agent's own rule). */
-export const SERVER_DEPLOY_VERSION_PATTERN =
-	/^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
+/** The tag a versioned deploy takes: the docker registry's tag grammar (ISS-1943), `latest` excepted by `isServerDeployTag`. */
+export const SERVER_DEPLOY_TAG_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/;
+/** A deploy and its rollback name one image, so the mutable tag `latest` is no deploy tag. */
+export function isServerDeployTag(value: unknown): value is string {
+	return (
+		typeof value === "string" &&
+		value !== "latest" &&
+		SERVER_DEPLOY_TAG_PATTERN.test(value)
+	);
+}
 
 /** A value that names where a secret is, not the secret: `secret://<name>` (the vault holds the name, the machine reads it). */
 export const SERVER_SECRET_REFERENCE_PATTERN =
@@ -974,7 +981,7 @@ export const serverParityTargetSchema = z.strictObject({
 		shell: z.boolean().optional(),
 		restart: z.boolean().optional(),
 		env: z.boolean().optional(),
-		/** `versioned` is a deploy that needs a vX.Y.Z tag. */
+		/** `versioned` is a deploy that takes an image tag (registry grammar, not `latest`). */
 		deploy: z.enum(["no", "yes", "versioned"]).optional(),
 	}),
 });

@@ -20,7 +20,7 @@
 //
 // A refusal names the (kind, action), the field and the legal shapes, and never echoes the value.
 
-import type { ServerKind } from '@forge/contracts/servers';
+import { isServerDeployTag, type ServerKind } from '@forge/contracts/servers';
 import { registerKeyScreen } from '../lib/key-screen.js';
 import type { Refusal } from '../lib/refusal.js';
 import { argvFault } from './order-argv.js';
@@ -73,7 +73,7 @@ const FIELD_LEGAL: Record<FieldType, string> = {
   index: 'a whole number from 0 to 49',
   tail: 'a whole number from 1 to 500',
   since: 'a number and one of s, m, h, d, such as 30m',
-  version: 'v<major>.<minor>.<patch>, such as v1.4.2',
+  version: 'an image tag of 1 to 128 letters, digits, _ . -, not starting . or -, and not latest, such as v1.4.2 or 2024-12-01.3',
   image: 'an image reference with a version tag or a sha256 digest',
   env: `an object of up to 50 NAME: value pairs; each value one of ${ENV_LEGAL}`,
   unset: 'a list of up to 50 different variable names',
@@ -95,8 +95,7 @@ const FIELD_TEST: Record<Exclude<FieldType, 'env' | 'unset' | 'argv'>, (v: unkno
   index: (v) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 49,
   tail: (v) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 500,
   since: (v) => typeof v === 'string' && /^[1-9][0-9]{0,3}[smhd]$/.test(v),
-  version: (v) =>
-    typeof v === 'string' && /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(v),
+  version: (v) => isServerDeployTag(v),
   image: (v) => typeof v === 'string' && isImageRef(v),
 };
 

@@ -28,6 +28,10 @@ describe('structured actions take no free text (criterion 1)', () => {
     expect(k8s('deploy', { target: W, image: 'registry.sidcorp.co/hub/api:1.2.3' })).toBeNull();
     expect(k8s('rollback', { target: W })).toBeNull();
     expect(orderParamsFault('docker', 'deploy', { target: 'app', version: 'v1.4.2' })).toBeNull();
+    expect(orderParamsFault('docker', 'deploy', { target: 'app', version: '2024-12-01.3' })).toBeNull();
+    for (const bad of ['latest', 'a b', '.x', 'a'.repeat(129), 'pw=hunter2']) {
+      expect(orderParamsFault('docker', 'deploy', { target: 'app', version: bad }), bad).not.toBeNull();
+    }
     expect(orderParamsFault('host', 'restart', { target: 'systemd:nginx' })).toBeNull();
   });
 

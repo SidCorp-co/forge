@@ -103,9 +103,18 @@ describe('docker deploy at a version, and rollback to the image it kept', () => 
     expect(composeArgs(log, 'pull')).toContain(OVERRIDE());
   });
 
-  it.each(['1.4.2', 'v1.4', 'v1.4.2-rc.1', 'latest', 'v1.4.2 ', 'v01.4.2', 'V1.4.2'])('refuses %j naming the shape vX.Y.Z, and runs nothing', async (version) => {
+  it.each(['2024-12-01.3', 'release_7', '1.2', 'v1.4.2-rc.1', 'V1.4.2', 'a'.repeat(128), '3f2a9c1'])('takes the valid image tag %j, pins it and rolls back to what it replaced', async (version) => {
+    const { ctx } = ctxOf('deploy', { version });
+    const out = await dockerActions.deploy(ctx);
+    expect(out.ok).toBe(true);
+    expect(JSON.parse(readFileSync(OVERRIDE(), 'utf8')).services.api.image).toBe(`registry.test/epod/api:${version}`);
+    const back = ctxOf('rollback', {});
+    expect((await dockerActions.rollback(back.ctx)).ok).toBe(true);
+  });
+
+  it.each(['latest', 'v1.4.2 ', ' v1', '.hidden', '-x', 'a b', 'a'.repeat(129), 'a:b', 'a/b', 'Bearer abc', 'pw=hunter2', '', 4, null])('refuses %j naming the tag grammar, and runs nothing', async (version) => {
     const { ctx, log } = ctxOf('deploy', { version });
-    await expect(dockerActions.deploy(ctx)).rejects.toThrow(/AGENT_PARAM_INVALID.*vX\.Y\.Z/);
+    await expect(dockerActions.deploy(ctx)).rejects.toThrow(/AGENT_PARAM_INVALID.*image tag.*letters, digits, _ \. -.*not latest/);
     expect(log.filter((a) => a[1] === 'compose' || a[1] === 'tag')).toEqual([]);
   });
 

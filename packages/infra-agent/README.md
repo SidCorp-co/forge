@@ -329,10 +329,10 @@ bring the service up with it.
   service, not set through the agent: the project's own compose files set it) is refused `AGENT_ENV_NOT_HELD` before any
   change. The result and history list names only, and never a secret-named one. Core refuses nothing here: the same
   approval and Auto rules as a set apply.
-- Core refuses a `deploy` whose `version` is not `vX.Y.Z` at order time (`SERVER_COMMAND_VERSION_INVALID`), before the
+- Core refuses a `deploy` whose `version` is not a docker image tag (or is `latest`) at order time (`SERVER_COMMAND_VERSION_INVALID`), before the
   command exists; the agent keeps the same check at run time.
-- `deploy { target, version }` takes an optional `version` of the shape `vX.Y.Z` (`v1.4.2`; anything else is refused
-  `AGENT_PARAM_INVALID` naming that shape). It pins the service's image to `<repository>:<version>` in the file,
+- `deploy { target, version }` takes an optional `version` that is any registry tag (`v1.4.2`, `2024-12-01.3`: 1 to 128 of letters, digits, `_` `.` `-`, not starting `.` or `-`;
+  `latest` and anything else is refused `AGENT_PARAM_INVALID` naming that grammar). It pins the service's image to `<repository>:<version>` in the file,
   keeps the image it replaces as the rollback image, then pulls and brings up. A `deploy` without `version` drops the
   pin, so the compose file's own tag rules again.
 - `rollback` is unchanged: it runs the kept image, and the pin and variables stay in the file.

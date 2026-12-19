@@ -29,7 +29,7 @@ export const SERVERS_REST_CARDS = {
     situations: [
       {
         when: 'a deploy of a docker service names a tag',
-        do: 'send params.version as v1.4.2; any other shape is refused SERVER_COMMAND_VERSION_INVALID and nothing is written',
+        do: 'send params.version as an image tag (v1.4.2, 2024-12-01.3; never latest); an invalid tag is refused SERVER_COMMAND_VERSION_INVALID and nothing is written',
       },
       {
         when: 'a variable has to go, not change',
