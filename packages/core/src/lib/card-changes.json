@@ -615,9 +615,9 @@
     "by": "ISS-1284"
   },
   "POST /api/projects/:id/servers/broker/:app/deploy": {
-    "hash": "83f405a6f4a58340",
+    "hash": "477e92941b89790d",
     "on": "2026-12-19",
-    "by": "ISS-1964"
+    "by": "ISS-1960"
   },
   "POST /api/projects/:id/servers/commands": {
     "hash": "f93200b03f28983b",

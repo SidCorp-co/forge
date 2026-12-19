@@ -24,16 +24,14 @@ export interface ReportContext {
   kind?: string | undefined;
   action?: string | undefined;
   field: string;
+  /** Read the text as a log is read (ordinary lines whole, a credential-shaped line masked). */
+  as?: 'log' | undefined;
 }
 
 const LINE_MAX = 2 * NOTE_MAX;
 const DEPTH_MAX = 8;
 
-export type WithheldReason =
-  | 'unknown shape'
-  | 'secret-named field'
-  | 'too long'
-  | 'secret-shaped';
+export type WithheldReason = 'unknown shape' | 'secret-named field' | 'too long' | 'secret-shaped';
 
 /** The placeholder; it is itself made of typed tokens, so storing and serving it twice changes nothing. */
 export function withheldMark(ctx: ReportContext, reason: WithheldReason = 'unknown shape'): string {
@@ -136,7 +134,8 @@ const LOG_LINE_MAX = 4000;
 
 /** Whether a field is a log read's text: ordinary lines there are shown whole, and only a line that looks like it holds a credential is masked. */
 export const isLogText = (ctx?: ReportContext): boolean =>
-  ctx?.field === 'result' && ctx.action !== undefined && LOG_ACTIONS.has(ctx.action);
+  ctx?.as === 'log' ||
+  (ctx?.field === 'result' && ctx.action !== undefined && LOG_ACTIONS.has(ctx.action));
 
 /** A flag that carries a credential in a command line: `-pValue` (mysql), `--password value`, `--token=value`. */
 const CREDENTIAL_FLAG =
@@ -233,7 +232,8 @@ export function withheldText(raw: string, ctx: ReportContext): string {
     }
     if (isLogText(ctx)) {
       if (line.length > LOG_LINE_MAX) withhold('too long');
-      else if (outputRuleOf(line) !== null || secretAssignment(line) || proseCredential(line)) withhold('secret-shaped');
+      else if (outputRuleOf(line) !== null || secretAssignment(line) || proseCredential(line))
+        withhold('secret-shaped');
       else keep(line);
     } else if (line.length > LINE_MAX) withhold('too long');
     else if (lineIsTyped(line, ctx)) keep(line);
@@ -264,7 +264,11 @@ export function withheldObject<T>(value: T, ctx: ReportContext, depth = 0): T {
   for (const [n, [rawKey, inner]] of Object.entries(value).entries()) {
     const key = screenText(rawKey);
     const shown = plainKey(key) ? key : `<key #${n}>`;
-    if (ARGV_KEYS.has(key) && Array.isArray(inner) && argvFault('report', `/${key}`, inner, 'set_command') === null) {
+    if (
+      ARGV_KEYS.has(key) &&
+      Array.isArray(inner) &&
+      argvFault('report', `/${key}`, inner, 'set_command') === null
+    ) {
       out[shown] = inner;
       continue;
     }
@@ -277,4 +281,27 @@ export function withheldObject<T>(value: T, ctx: ReportContext, depth = 0): T {
           : withheldObject(inner, ctx, depth + 1);
   }
   return out as T;
+}
+
+const FAILURE_CODE =
+  /^((?:AGENT|SERVER)_[A-Z0-9]{2,24}(?:_[A-Z0-9]{2,24}){0,6})\b[:\s-]*([\s\S]*)$/;
+const FAILURE_DETAIL_MAX = 1000;
+
+/**
+ * What a FAILED order reports (ISS-1960): the agent's reason is a known `AGENT_*` / `SERVER_*` code
+ * and a bounded detail, so it reads `<CODE>: <detail>`. The detail is read as a log line is: whole
+ * unless it looks like it holds a credential, then masked as a whole with the code left visible. Any
+ * other failure text stays under the typed-shape rule.
+ */
+export function withheldFailure(raw: string, ctx: ReportContext): string {
+  const m = FAILURE_CODE.exec(screenText(raw).trim());
+  if (!m) return withheldText(raw, ctx);
+  const code = m[1] as string;
+  const detail = (m[2] ?? '').trim();
+  if (detail === '') return code;
+  const shown =
+    detail.length > FAILURE_DETAIL_MAX
+      ? withheldMark(ctx, 'too long')
+      : withheldText(detail, { ...ctx, as: 'log' });
+  return `${code}: ${shown}`;
 }

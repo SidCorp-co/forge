@@ -62,7 +62,7 @@ export const SERVERS_REST_CARDS = {
       },
       {
         when: 'you need the app’s recent logs under the same grant',
-        do: 'GET projects/<id>/servers/broker/<app>/logs?grantId=<grant>&tail=<1..500>; the answer is call.result, scrubbed and cut to its tail, a line in no typed shape reading as a withheld mark',
+        do: 'GET projects/<id>/servers/broker/<app>/logs?grantId=<grant>&tail=<1..500>; the answer is call.result, scrubbed and cut to its tail: an ordinary line reads whole, a line that looks like it holds a credential reads as one withheld mark',
       },
       {
         when: 'you hold no grant yet',
@@ -72,7 +72,7 @@ export const SERVERS_REST_CARDS = {
     practice: [
       'A refusal names why before anything runs: AGENT_BROKER_APP_DENIED (an app outside the grant, another project’s or undeclared), AGENT_BROKER_OPERATION_DENIED (deploy not in its operations), AGENT_BROKER_GRANT_REVOKED, AGENT_BROKER_GRANT_EXPIRED or AGENT_BROKER_GRANT_NOT_YOURS.',
       'A refusal also leaves one `broker_denied` history row (no value), never a command. Done with a grant? DELETE projects/<id>/servers/access-grants/<grant> gives back your own, no approval needed.',
-      'call.state `approved` or `running` after the wait means the agent has not answered yet: read the machine’s history (GET projects/<id>/servers/commands?server=<machine>) for the row, never call again.',
+      'call.state `approved` or `running` after the wait means the agent has not answered yet: read the machine’s history (GET projects/<id>/servers/commands?server=<machine>, `before` takes a page’s `nextCursor` for older rows) for the row, never call again.',
     ],
     example: { grantId: '00000000-0000-4000-8000-000000000000' },
     redFlag:

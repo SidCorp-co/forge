@@ -25,7 +25,7 @@ import { brokerGrantRefusal } from './broker-relay.js';
 import { machineStanding } from './machine-standing.js';
 import { maskedByOrderRules, maskedObject } from './masking.js';
 import { orderParamsFault } from './order-shapes.js';
-import { withheldObject, withheldText } from './report-shapes.js';
+import { withheldFailure, withheldObject, withheldText } from './report-shapes.js';
 import {
   claimCutoff,
   commandUnknownRefusal,
@@ -101,7 +101,10 @@ function viewOf(
     grantId: row.grantId,
     before: row.before === null ? null : withheldObject(row.before, at('before')),
     after: row.after === null ? null : withheldObject(row.after, at('after')),
-    result: row.result === null ? null : withheldText(row.result, at('result')),
+    result:
+      row.result === null
+        ? null
+        : (row.state === 'failed' ? withheldFailure : withheldText)(row.result, at('result')),
     createdAt: row.createdAt.toISOString(),
     decidedAt: row.decidedAt?.toISOString() ?? null,
     finishedAt: row.finishedAt?.toISOString() ?? null,
@@ -492,7 +495,7 @@ export async function reportCommand(
       state: report.ok ? 'succeeded' : 'failed',
       before: report.before ? withheldObject(report.before, at('before')) : null,
       after: report.after ? withheldObject(report.after, at('after')) : null,
-      result: withheldText(report.result, at('result')),
+      result: (report.ok ? withheldText : withheldFailure)(report.result, at('result')),
       finishedAt: now,
     })
     .where(and(eq(serverCommands.id, id), eq(serverCommands.state, 'running')))

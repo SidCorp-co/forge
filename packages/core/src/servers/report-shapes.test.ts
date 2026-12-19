@@ -7,7 +7,13 @@
 import { describe, expect, it } from 'vitest';
 import { maskedByOrderRules, maskedObject } from './masking.js';
 import { orderParamsFault } from './order-shapes.js';
-import { isSecretNamed, withheldMark, withheldObject, withheldText } from './report-shapes.js';
+import {
+  isSecretNamed,
+  withheldFailure,
+  withheldMark,
+  withheldObject,
+  withheldText,
+} from './report-shapes.js';
 import { screenText } from './screen-text.js';
 
 const V = 'Fk12Secret987';
@@ -306,5 +312,22 @@ describe('names and argument vectors an approver needs read whole (ISS-1960 c1, 
     expect(withheldObject({ command: ok }, ctxCmd)).toEqual({ command: ok });
     const bad = withheldObject({ command: ['sh', '-c', `echo ${V}`] }, ctxCmd);
     expect(JSON.stringify(bad)).not.toContain(V);
+  });
+});
+
+describe('a failed order shows why it failed (ISS-1960 c1, c2)', () => {
+  const at = { kind: 'coolify', action: 'deploy', field: 'result' };
+  it('reads <CODE>: <detail> for a known code', () => {
+    const raw = 'AGENT_COOLIFY_REFUSED: application sidpeak-staging answered 422 on deploy';
+    expect(withheldFailure(raw, at)).toBe(raw);
+    expect(withheldFailure('AGENT_ACTION_UNSUPPORTED', at)).toBe('AGENT_ACTION_UNSUPPORTED');
+  });
+  it('masks a detail holding a credential-shaped token and keeps the code', () => {
+    const out = withheldFailure('AGENT_COOLIFY_REFUSED: token Fk12Secret987 rejected', at);
+    expect(out).toBe('AGENT_COOLIFY_REFUSED: [withheld: coolify deploy result, secret-shaped]');
+    expect(withheldFailure(out, at)).toBe(out);
+  });
+  it('keeps a failure with no known code under the typed-shape rule', () => {
+    expect(withheldFailure(`boom ${V} happened`, at)).not.toContain(V);
   });
 });

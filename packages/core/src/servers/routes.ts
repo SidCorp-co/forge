@@ -55,8 +55,8 @@ import { mayRevokeAccess } from './access-standing.js';
 import { registerBrokerRoutes } from './broker-routes.js';
 import {
   approveCommand,
-  claimCommand,
   CommandCursorError,
+  claimCommand,
   commandsOfProject,
   orderCommand,
   rejectCommand,

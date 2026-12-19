@@ -63,7 +63,11 @@ describe('the history pages to the end', () => {
 
   it('a log result reads whole and a line with a credential is masked as a whole', async () => {
     const res = await page('limit=200');
-    const text = (res.body.commands as { result: string }[]).map((c) => c.result).find((r) => r.includes('health'));
-    expect(text).toBe('GET /health 200 3ms\n[withheld: logs result, secret-shaped]\nlistening on 0.0.0.0:8080');
+    const text = (res.body.commands as { result: string }[])
+      .map((c) => c.result)
+      .find((r) => r.includes('health'));
+    expect(text).toBe(
+      'GET /health 200 3ms\n[withheld: logs result, secret-shaped]\nlistening on 0.0.0.0:8080',
+    );
   });
 });
