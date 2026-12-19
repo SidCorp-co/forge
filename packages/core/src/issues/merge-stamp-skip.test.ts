@@ -6,6 +6,7 @@ vi.mock('./issue-prefix-read.js', () => ({
 }));
 vi.mock('./ports.js', () => ({ readLandingBranches: async () => ({ promotes: [] }) }));
 
+import { ISSUE_TERMINAL_STATUSES } from '@forge/contracts/issue-machine';
 import type { Tx } from '../db/client.js';
 import { overIssueStampSkip } from './merge-stamp-skip.js';
 
@@ -19,7 +20,7 @@ function txReading(row: { projectId: string; issSeq: number; status: string } | 
 describe('overIssueStampSkip', () => {
   const linked = { issueId: 'b', callIssueId: 'a', namedBy: 'branch-tail' } as const;
 
-  it.each(['closed', 'dropped'])(
+  it.each(ISSUE_TERMINAL_STATUSES)(
     'leaves a linked %s issue unstamped, naming what read it',
     async (status) => {
       const skip = await overIssueStampSkip(

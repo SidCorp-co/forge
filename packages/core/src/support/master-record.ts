@@ -23,7 +23,7 @@ async function channelOfMaster(actor: Actor, rid: string) {
     return no<never>(
       'SUPPORT_CHANNEL_UNKNOWN',
       '/rid',
-      `no binding of this project attaches the group ${rid}: a master records only in the groups of its own project; nothing was stored`,
+      `no binding of this project attaches the group ${rid}: a record is written only in the groups of its own project; nothing was stored`,
     );
   }
   return { ok: true as const, value: await ensureChannel(actor.projectId, rid) };
@@ -74,7 +74,7 @@ export async function recordMemberAsMaster(
     confirmedBy: actor.userId,
     sourceMessage: null,
   });
-  if (!row) throw new Error(`support: the master's member ${input.member} wrote no row`);
+  if (!row) throw new Error(`support: the member ${input.member} wrote no row`);
   await audit(
     actor,
     input.rid,

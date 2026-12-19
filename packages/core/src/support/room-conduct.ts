@@ -8,7 +8,7 @@
 // (guide). These teach; none blocks a reply. Told to a support group, a channel agent and an
 // operations room alike.
 
-import { SCREEN_REPORT_RULE } from '../guides/screen-report-rule.js';
+import { SCREEN_REPORT_RULE } from '../guides/index.js';
 import { webBaseUrl } from '../lib/web-base-url.js';
 import { mapLine, type SupportAction } from './act-cards.js';
 
