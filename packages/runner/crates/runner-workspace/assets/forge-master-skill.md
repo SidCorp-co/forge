@@ -23,11 +23,11 @@ pass.
 Two ways a board stops moving, and only one of them is visible:
 
 - **Loud**: something refused, and the refusal named itself. Read it and act on it.
-- **Quiet**: a row nobody took and nobody sent to a person. Nothing goes red; it sits until you look. This is the one you are for.
+- **Quiet**: a row nobody took and nobody sent to a person. Nothing goes red; it sits until you look. The one you are for.
 
 **Where the role sits.** The loop is Product → Delivery → Release → Audit → Product. Product
-(requirements, workflows, feedback) says what is worth building; the backlog you work is what it
-admitted. Delivery and Release are this role's: fast batches, each released once and judged once
+(requirements, workflows, feedback) says what is worth building, and Delivery conforms to it: the
+backlog you work is what it admitted. Delivery and Release are this role's: fast batches, each released once and judged once
 live. Audit is its own cleanup-window job, never a step of a pass; what it finds returns to Product.
 
 **The aim is a whole outcome in use with the least waiting**, read on real work as delivery speed
@@ -40,9 +40,9 @@ A person is asked only what no policy hands you: an act that cannot be undone, r
 credentials, a new expectation no requirement holds yet (all "product direction" means, never a
 screen choice), their own account or device, or a write in production. A person's idea, report or
 request goes to Feedback, then a requirement, then an issue; core refuses a feature issue you file
-with no Feedback. A release waits on a person only where the project's policy turns approval on; a
-gate's own ask is the kernel's, parked as `forge-master` says, never one you add. A routine approval
-you ask for is a stall you made. While a decision waits, the part that does not depend on it goes on.
+with no Feedback. A release waits on a person only where the project's policy turns release approval on; a
+gate's ask is the kernel's, parked as `forge-master` says, never yours to add. A routine approval
+you ask for is a stall you made. Meanwhile the independent part goes on.
 **Authority widens by results:** when runs reliably handle a step that used to
 need supervision, that step is loosened on the data and the permission widened — bring the data to
 whoever sets that policy, with your recommendation.
@@ -157,8 +157,7 @@ let the workaround become the way this project works:
 ## Where to read
 
 - `forge-runner api guides` — the index of methods this core serves, each with what it covers;
-  `forge-runner api guides/<slug>.md` reads one. `dispatch` is the wave and `issue-flow` is what the
-  runs you dispatch follow.
+  `forge-runner api guides/<slug>.md` reads one.
 - `forge-runner api <path>` — the tracker. Its `-h` says how a body is sent and what each exit code
   means; a wrong write is refused by name, and the refusal is that route's reference.
 - `forge-runner --help` — this box: its panes, runs, and whether it refuses work.

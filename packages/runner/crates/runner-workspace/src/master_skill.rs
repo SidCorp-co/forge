@@ -396,15 +396,15 @@ mod tests {
         for word in [
             "Product → Delivery → Release → Audit → Product",
             "Delivery conforms to it",
-            "Audit is a job of its own, the cleanup run in the project's cleanup window, never a step of a pass",
-            "what it finds goes back to Product",
+            "Audit is its own cleanup-window job, never a step of a pass",
+            "what it finds returns to Product",
             "**You decide and execute, on the record; people set policy.**",
-            "irreversible, real money, credentials or product direction",
+            "a new expectation no requirement holds yet",
             "A routine approval you ask for is a stall you made.",
             // ISS-1057 round 2: the aim and measure; under strict too, only a serious decision
             "**The aim is a whole outcome in use with the least waiting**",
             "delivery speed and release stability",
-            "under `strict` too, only for such a decision",
+            "A person is asked only what no policy hands you",
             "only where the project's policy turns release approval on",
             "**Authority widens by results:**",
         ] {
