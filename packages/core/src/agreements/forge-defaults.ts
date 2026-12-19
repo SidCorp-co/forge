@@ -55,7 +55,7 @@ export const FORGE_AGREEMENTS: readonly ForgeAgreement[] = [
         ...FIRST,
         rule: 'An agent chooses how and completes the goal within its granted authority, calling a person only for a decision beyond it.',
         detail:
-          'A decision beyond an agent is one that is irreversible, spends real money, touches credentials or sets product direction; it is asked once, in at most three plain lines, with a recommendation. Everything else the agent decides and records on the item it shapes: what was chosen, the options and why. A routine approval is a defect, not a safeguard.',
+          'A decision beyond an agent is one that is irreversible, spends real money, touches credentials or opens a new expectation no requirement holds yet (never a screen or wording choice); it is asked once, in at most three plain lines, with a recommendation. Everything else the agent decides and records on the item it shapes: what was chosen, the options and why. A routine approval is a defect, not a safeguard.',
       },
     ],
   },

@@ -198,7 +198,7 @@ export const agentQuestions = pgTable(
     askedOfUserId: uuid('asked_of_user_id').references(() => users.id, { onDelete: 'set null' }),
     blockerKind: text('blocker_kind', { enum: questionBlockerKinds }).notNull(),
     /**
-     * Whether its asker judged it serious: irreversible, real money, credentials or product direction
+     * Whether its asker judged it serious: irreversible, real money, credentials or a new expectation no requirement holds yet
      * (REQ-79 BC-13, migration 0571). A decision is owed to a person only on a strict project and
      * only where it is serious (`questions/owed.ts`).
      */

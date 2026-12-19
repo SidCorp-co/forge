@@ -88,7 +88,7 @@ const askSchema = z
       .boolean()
       .optional()
       .describe(
-        'the asker judged it serious: irreversible, real money, credentials or product direction (REQ-79 BC-13); an agent asks a person only for such a decision, on a strict project',
+        'the asker judged it serious: irreversible, real money, credentials or a new expectation no requirement holds yet (never a screen or wording choice) (REQ-79 BC-13); an agent asks a person only for such a decision, on a strict project',
       ),
     rule: z
       .string()

@@ -320,25 +320,32 @@ describe('one way of writing the master decides what can be undone (REQ-133)', (
       expect(asksAReversibleChoice(text), name).toEqual([]);
   });
 
-  // BC-9: every guide and prompt text says the same rule; none sends a choice to a product person
-  // or names "a new direction" without the narrow meaning.
+  // BC-9: every text an agent reads says the same rule; none sends a choice to a product person or
+  // names "product decision", "product direction" or "a new direction" without the narrow meaning.
   const contradictions = (text: string) =>
     text
       .split(/(?<=[.;])\s/)
       .filter(
         (sentence) =>
-          /\bproduct (choice|person)\b/i.test(sentence) ||
-          (/\b(product|new) direction\b/i.test(sentence) &&
+          /\bproduct person\b/i.test(sentence) ||
+          (/\b(product (choice|decision|direction)|new direction)\b/i.test(sentence) &&
             !/never a screen or wording choice/i.test(sentence)),
       );
-  const PROMPTS = {
-    releaseBatch: flat(
-      readFileSync(new URL('../prompt/state-prompts/release-batch.ts', import.meta.url), 'utf8'),
-    ),
-  };
+  const source = (path: string) => flat(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
+  // prompts, rule texts and field or refusal descriptions core serves to agents outside the guides
+  const PROMPTS = Object.fromEntries(
+    [
+      'prompt/state-prompts/release-batch.ts',
+      'release-batch/prompt.ts',
+      'development/needs-you-rule-recommended.ts',
+      'steward/door-decide.ts',
+      'questions/routes.ts',
+      'agreements/forge-defaults.ts',
+    ].map((path) => [path, source(path)]),
+  );
 
   it('no guide or prompt sends a choice to a product person or says "direction" unqualified', () => {
-    const all: Record<string, string> = { ...TEXTS, ...PROMPTS };
+    const all: Record<string, string> = { ...TEXTS, DISPATCH, ...PROMPTS };
     for (const { slug } of listGuides()) {
       try {
         all[slug] = served(slug as GuideSlug);
@@ -356,6 +363,9 @@ describe('one way of writing the master decides what can be undone (REQ-133)', (
     );
     expect(contradictions('Ask only for a credential or a new direction.')).toHaveLength(1);
     expect(contradictions('Ask only for product direction.')).toHaveLength(1);
+    expect(
+      contradictions('He is asked only for money, a product decision a named decider owns, or a grant.'),
+    ).toHaveLength(1);
     expect(
       contradictions('a new direction (never a screen or wording choice) goes to the owner.'),
     ).toEqual([]);

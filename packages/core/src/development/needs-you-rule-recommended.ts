@@ -7,7 +7,7 @@ import type { QuestionStep } from '../db/schema-questions.js';
 
 /** What "Let the run decide" sends the run that asked: its go, under `decision-authority`. */
 export const RUN_DECIDES_TEXT =
-  'Decide it yourself, and record your choice and why on the item. Ask again only for something irreversible, real money, credentials or a new product direction.';
+  'Decide it yourself, and record your choice and why on the item. Ask again only for something irreversible, real money, credentials or a new expectation no requirement holds yet (never a screen or wording choice).';
 
 /**
  * The run decides, as `decision-authority` lets it, in one click, beside the typed answer. A

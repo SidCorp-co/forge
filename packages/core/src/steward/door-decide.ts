@@ -100,7 +100,7 @@ const decideParams = z.strictObject({
     .boolean()
     .optional()
     .describe(
-      'true only where the decision is irreversible, real money, credentials or product direction: on a strict project it is then asked of a person; every other decision is the master’s',
+      'true only where the decision is irreversible, real money, credentials or a new expectation no requirement holds yet (never a screen or wording choice): on a strict project it is then asked of a person; every other decision is the master’s',
     ),
 });
 type DecideArgs = z.infer<typeof decideParams>;
