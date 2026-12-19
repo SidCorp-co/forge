@@ -7,8 +7,8 @@ vi.hoisted(() => {
 
 import { db } from '../../src/db/client.js';
 import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
-import { deliverWaiting } from '../../src/support/dispatch.js';
 import { dropWaitingBefore } from '../../src/support/delivery.js';
+import { deliverWaiting } from '../../src/support/dispatch.js';
 import { carryDroppedNotesToMasters } from '../../src/support/master-voice-notes.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { recordStatusDue } from '../../src/support/master-voice-status.js';

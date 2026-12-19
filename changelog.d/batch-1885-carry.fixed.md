@@ -1,1 +1,1 @@
-**A room's master is now owed the facts an earlier drop closed.** Core notices the 2-hour bound dropped from a voiced room before facts were carried (a promised piece of work reaching production) are carried once at boot, unless a post already answered them.
+**A voiced room's master is now owed facts an earlier drop closed.** Notices the 2-hour bound dropped before facts were carried, such as work reaching production, are carried once at boot unless a post answered them.
