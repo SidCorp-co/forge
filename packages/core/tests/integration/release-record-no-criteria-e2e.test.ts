@@ -132,14 +132,15 @@ describe('a landing record over an issue with no criteria, no production declare
 
     const drafts = await draftsOf();
     expect(drafts, 'the unclosed issue opens the next draft').toHaveLength(1);
-    const draft = drafts[0] as { version: string; waitingOn: { rule: string; says: { act: { key: string } } } };
+    const draft = drafts[0] as { version: string };
     const listed = await api(world.token, 'GET', `/api/projects/${world.projectId}/releases`);
     const shown = JSON.stringify(
       (listed.body.releases as Array<{ version: string }>).find((r) => r.version === draft.version),
     );
-    expect(shown, 'the wait names the criteria add, not a record that is now refused').not.toContain(
-      'record the landing',
-    );
+    expect(
+      shown,
+      'the wait names the criteria add, not a record that is now refused',
+    ).not.toContain('record the landing');
     expect(shown).toContain('add criteria');
     expect(shown).toContain('ISS-7');
 

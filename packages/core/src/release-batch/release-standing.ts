@@ -20,7 +20,6 @@ import { say, sayEn } from '@forge/contracts/said';
 import type { WaitingOn } from '@forge/contracts/standing';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { db } from '../db/client.js';
 import { pipelineRuns } from '../db/schema.js';
 import { innermostAct, waitNamesMaster } from '../lib/master-wait.js';
 import { releaseRunsByVersion, writeRunMetadata } from '../pipeline/index.js';
