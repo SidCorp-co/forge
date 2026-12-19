@@ -4,7 +4,7 @@
 
 import { childEnv } from './exec.mjs';
 import { backupDb, backupParamsOf as backupParamsOfKind } from './backup.mjs';
-import { AgentRefusal, envChangeOf, paramsOf, SECRET_NAME, targetAllowed, unsupported } from './params.mjs';
+import { AgentRefusal, envChangeOf, paramsOf, targetAllowed, unsupported } from './params.mjs';
 import { tailChars } from './scrub.mjs';
 
 const A = { target: ['name', true] };
@@ -115,25 +115,28 @@ export const coolifyActions = {
     const had = await api(ctx, 'GET', `/applications/${p.target}/envs`);
     const held = Array.isArray(had) ? had : [];
     const names = held.map((e) => e.key);
-    // Coolify removes a variable by its own uuid: a name it does not hold is refused before anything is written
-    const missing = change.unset.filter((k) => !names.includes(k));
-    if (missing.length) {
-      throw new AgentRefusal('AGENT_ENV_NOT_HELD', `${missing.filter((n) => !SECRET_NAME.test(n)).join(', ') || `${missing.length} variable(s)`} not set on ${p.target} in coolify, so there is nothing to unset`);
-    }
+    // Coolify PATCHes only a variable the application already holds (a new name answers 404) and
+    // removes one by its own uuid, so the held list decides: POST creates, PATCH updates, DELETE
+    // unsets, and an unset of a name not held is a reported no-op. A value is never reported.
+    const changes = {};
     for (const [key, value] of Object.entries(change.set)) {
-      await api(ctx, 'PATCH', `/applications/${p.target}/envs`, { key, value });
+      const isHeld = names.includes(key);
+      await api(ctx, isHeld ? 'PATCH' : 'POST', `/applications/${p.target}/envs`, { key, value });
+      changes[key] = isHeld ? 'updated' : 'created';
     }
     for (const key of change.unset) {
-      for (const e of held.filter((x) => x.key === key && x.uuid)) {
-        await api(ctx, 'DELETE', `/applications/${p.target}/envs/${encodeURIComponent(e.uuid)}`);
-      }
+      const rows = held.filter((x) => x.key === key && x.uuid);
+      for (const e of rows) await api(ctx, 'DELETE', `/applications/${p.target}/envs/${encodeURIComponent(e.uuid)}`);
+      changes[key] = names.includes(key) ? 'unset' : 'absent';
     }
     const after = [...new Set([...names, ...Object.keys(change.set)])].filter((n) => !change.unset.includes(n));
+    const count = (v) => Object.values(changes).filter((c) => c === v).length;
     return {
       ok: true,
       before: { names },
       after: { names: after },
-      result: `set ${Object.keys(change.set).length} and unset ${change.unset.length} variables on ${p.target}; they apply from the next restart`,
+      changes,
+      result: `${count('created')} created, ${count('updated')} updated, ${count('unset')} unset, ${count('absent')} already absent on ${p.target}; they apply from the next restart`,
     };
   },
   async restart(ctx) {
