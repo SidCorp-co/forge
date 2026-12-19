@@ -1,1 +1,0 @@
-**A carried note leaves a master's owed line when anything answers it.** Answer_question, check_result or a case say clears it; resolved-case and ask-nothing facts are never owed; week-old ones go to the owner; each fact is owed once.

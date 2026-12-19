@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1087] - 2026-12-19
+
+Carried room notes stop waking masters once answered or stale
+
+### Fixed
+
+- **A carried note leaves a master's owed line when anything answers it.** Answer_question, check_result or a case say clears it; resolved-case and ask-nothing facts are never owed; week-old ones go to the owner; each fact is owed once.
+
 ## [0.4.0-dev.1086] - 2026-12-19
 
 Docker deploys take any image tag; refused broker calls logged; grantees return grants
