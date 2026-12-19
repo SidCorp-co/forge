@@ -20,6 +20,7 @@ import {
   questionBlockerKinds,
   questionStatuses,
 } from '../db/schema-questions.js';
+import { OWNER_ASK_LIST } from '../guides/index.js';
 import { isUuid, resolveIssueRouteRef } from '../issues/index.js';
 import type { EgressReader } from '../lib/data-egress.js';
 import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../middleware/auth.js';
@@ -88,7 +89,7 @@ const askSchema = z
       .boolean()
       .optional()
       .describe(
-        'the asker judged it serious: irreversible, real money, credentials or a new expectation no requirement holds yet (never a screen or wording choice) (REQ-79 BC-13); an agent asks a person only for such a decision, on a strict project',
+        `the asker judged it serious: ${OWNER_ASK_LIST} (REQ-79 BC-13); an agent asks a person only for such a decision, on a strict project`,
       ),
     rule: z
       .string()

@@ -1,4 +1,5 @@
 import { guideRef } from './guide-ref.js';
+import { OWNER_ASK_LIST } from './owner-ask.js';
 import type { CoreGuide } from './types.js';
 
 export const FEEDBACK_TRIAGE_GUIDE: CoreGuide = {
@@ -156,7 +157,7 @@ reporter's confirm in the fix's preview does as theirs (below).
   item (\`dedup\`, or why dedup did not run); a holder accepts it (\`POST /api/projects/:id/suggestions/:sid/accept\`), and the
   accept is the triage (${guideRef('suggestions')}). Outside strict, triaging a new item is routine intake and
   the master's: it routes the item, or accepts or rejects a proposed triage, with no person's click; it asks a person
-  only a choice that is serious (irreversible, real money, credentials, a new expectation no requirement holds yet (never a screen or wording choice)).
+  only a choice that is serious (${OWNER_ASK_LIST}).
 - Triage is picked while the item is \`new\`, \`reopened\`, or \`triaged\` with nothing carrying it; any
   other phase is \`FEEDBACK_STATUS_INVALID\`.
 

@@ -33,6 +33,7 @@ import {
   stewardSharedTerms,
 } from '@forge/contracts/steward';
 import { z } from 'zod';
+import { OWNER_ASK_LIST } from '../guides/index.js';
 import { answeredAlready } from './decide-answered.js';
 import { doorName } from './door-call.js';
 import { cite, type DoorContext, type DoorSpec, key, send } from './door-kit.js';
@@ -100,7 +101,7 @@ const decideParams = z.strictObject({
     .boolean()
     .optional()
     .describe(
-      'true only where the decision is irreversible, real money, credentials or a new expectation no requirement holds yet (never a screen or wording choice): on a strict project it is then asked of a person; every other decision is the master’s',
+      `true only where the decision is ${OWNER_ASK_LIST}: on a strict project it is then asked of a person; every other decision is the master’s`,
     ),
 });
 type DecideArgs = z.infer<typeof decideParams>;

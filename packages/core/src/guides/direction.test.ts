@@ -18,6 +18,7 @@ import { RELEASE_REST_CARDS } from '../release-batch/cards.js';
 import { WORK_ACT_CARDS } from '../support/work-cards.js';
 import { provideAssistantMethod } from './assistant-method-guide.js';
 import type { GuideSlug } from './guide-ref.js';
+import { OWNER_ASK_LIST } from './owner-ask.js';
 import { listGuides } from './registry.js';
 import { guideRoutes } from './routes.js';
 
@@ -39,7 +40,7 @@ describe('a decision inside the work is the agent’s, never parked on a person'
     const guide = await served('what-is-an-issue');
     for (const said of [
       'A decision inside the work — a tradeoff, a scope call, a choice between two designs | yours | make it, and record the choice',
-      'A decision only a person owns — irreversible, real money, credentials, a new expectation no requirement holds yet (never a screen or wording choice), standing policy',
+      `A decision only a person owns — ${OWNER_ASK_LIST}`,
       'Any other decision is yours: make it and record it.',
     ])
       expect(guide).toContain(said);
@@ -49,9 +50,7 @@ describe('a decision inside the work is the agent’s, never parked on a person'
 
   it('the lifecycle guide keeps needs_decision for what only a person owns', async () => {
     const guide = await served('pipeline-and-issue-lifecycle');
-    expect(guide).toContain(
-      'a person must decide what only a person owns: an irreversible act, real money, a new expectation no requirement holds yet (never a screen or wording choice), standing policy',
-    );
+    expect(guide).toContain(`a person must decide what only a person owns (${OWNER_ASK_LIST})`);
     expect(guide).toContain(
       'A tradeoff or a scope call inside agreed work is not: the agent decides it',
     );
@@ -147,9 +146,7 @@ describe('an issue is admitted to the backlog a master works, and stays whole', 
 describe('a release run hands a person only what a person owns', () => {
   it('names a credential, an access grant or a decision only a person owns as the blocker it owes a human', () => {
     const prompt = flat(releaseBatchStatePrompt);
-    expect(prompt).toContain(
-      'a decision only a person owns (irreversible, real money, a new expectation no requirement holds yet (never a screen or wording choice))',
-    );
+    expect(prompt).toContain(`a decision only a person owns (${OWNER_ASK_LIST})`);
     expect(prompt).not.toMatch(/an access grant, a decision — say so/);
   });
 

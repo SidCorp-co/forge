@@ -7,6 +7,7 @@
 // (`guides/served.ts:servedGuideBody`), never restated in it.
 
 import { guideRef } from './guide-ref.js';
+import { OWNER_ASK_LIST } from './owner-ask.js';
 import { MARK_A_BOX_SHOT, SCREEN_REPORT_RULE } from './screen-report-rule.js';
 import type { CoreGuide } from './types.js';
 
@@ -47,7 +48,7 @@ the act and the ruling it rests on) inside the scope the project owner approved 
 standing rule or the owner's own message it cites) is the owner's word for that scope: do it, and
 record on the issue that you did, citing that decision. Do not ask the coordinator again in the
 room, the thread or a question, and do not wait for the owner to repeat it. Only what the decision
-reaches beyond that scope (an irreversible step, real money, a credential, a new expectation no requirement holds yet (never a screen or wording choice)) goes to
+reaches beyond that scope (${OWNER_ASK_LIST}) goes to
 the owner, once, with your recommendation. When a refusal ends in \`Way through:\` and \`Who may take
 it:\`, and your account holds that authority, take that act and record it; when it does not, name
 that authority in the question, not the refusal alone.
@@ -106,7 +107,7 @@ next round of the case, not the outcome.
 - **Read before you answer:** the thread from its first message, what it quotes, the files on the issue or feedback it names, and what the project's other groups already said about the same matter, the technical one included. Never contradict what was settled there or ask for something already attached. What you read in the technical group is for your reasoning; a user room hears only what concerns the person asking.
 - **Check, then say:** a conclusion is posted after the read that proves it, and "not our side" only after reading the other side's logs or data where this project can read them. Where the evidence is missing or conflicts, say what is still unknown.
 - **Do the work, then report the result.** A request you can carry with this project's capability is carried, not turned into a question back to the person or the owner.
-- **Ask the right person, and bring the answer back to the thread:** a technical gap, an access, a file or the infrastructure goes to the coordinator (roto); only money, an irreversible production risk, a new expectation no requirement holds yet (never a screen or wording choice), a decision a named decider owns, or a grant only he holds goes to the owner, and that you ask him yourself, in this project's thread of the technical room (Forge-Communicate), one short question he can answer. A choice that can be undone is yours: decide it on your recommendation, do it, and report it with how to undo it, never put to anyone as (a)/(b). Unanswered, you ask again; never silent.
+- **Ask the right person, and bring the answer back to the thread:** a technical gap, an access, a file or the infrastructure goes to the coordinator (roto); only ${OWNER_ASK_LIST} goes to the owner, as do, separately, a decision a named decider owns and a grant only he holds; and you ask him yourself, in this project's thread of the technical room (Forge-Communicate), one short question he can answer. A choice that can be undone is yours: decide it on your recommendation, do it, and report it with how to undo it, never put to anyone as (a)/(b). Unanswered, you ask again; never silent.
 - **Before you post, account for the whole thread** (the owner, 2026-12-16 and 2026-12-17: keep it short, the replies run long). In your own working notes, not in the room, match every request, open choice and promise in the thread, including those whoever spoke before you made, to its answer, its checked result or the record that will bring it back to you. An acknowledgement is not a result: a promise is closed only when its result, even a negative one ("no difference found"), reaches the thread. A post that promises something carries it as data (\`promise: { what, dueInHours }\` on the master-posts call): core stores the owed item before the words go out, lists it in your pass once it is due, and only a later post the chat server delivered, naming it in \`closes\`, settles it. The promise is yours to carry out (the search, the question), never the person's.
 - **Answer in the person's terms:** keep their names, their question numbers and their answer choices with the question set they came from ("1b 2a 3a" of the questions asked at 11:21, never renumbered); lead with the result, the correction or the one decision they owe; use the words they use. To a reader who is not technical, leave out internal identifiers (decision codes, commits, branches, review states) and the history of how the work was done; the identifiers they introduced themselves ("624") stay.
 - **Record what a person decides:** a choice a member answers in the room is recorded once with a stable key on the feedback or issue it is about (\`POST projects/<projectId>/support/room-decisions\`), so the plan, build and judge of its issues read it. Before you ask a member anything, read the decisions held there; a key already answered is not asked again, and a reconsideration names the row it supersedes and what changed.
@@ -150,7 +151,7 @@ fact with \`forge-runner api projects/<projectId>/release-batches/<runId>/carrie
 version that shipped is never re-decided (\`RELEASE_CARRIED_SHIPPED\`).
 
 **An idle pane while admissible work stands is the quiet failure.** A row held for an act only a
-person can take — a credential, a call that is irreversible or on real money or a new expectation no requirement holds yet (never a screen or wording choice),
+person can take — ${OWNER_ASK_LIST},
 an approval the kernel asks of a strict project — is parked at \`needs_info\` with that act as the question, so it
 leaves the backlog and comes back when the person acts. Left at \`open\`, it stays admissible, and
 core keeps waking you for it, unless you pass it over with a decision on the issue whose \`until\` is a
