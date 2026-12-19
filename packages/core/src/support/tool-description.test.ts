@@ -58,7 +58,9 @@ describe("forge_support's description is rendered from the room acts' cards (ISS
     // project's hands; it ends with a trim
     // ISS-1847 and ISS-1855 trade 150 more (to 15_250) for the owner-ask and technical-alert cards the room reads;
     // the cost is a map 1% longer on every turn, for the acts that keep an owner's ask from being lost; it ends with a trim
-    expect(tool.description.length).toBeLessThan(15_250);
+    // ISS-1977 trades 300 more (to 15_550) for the map that stood at 15_500 on dev before it, with ISS-1885's
+    // master doors; the cost is a map 2% longer on every turn than 15_250; it ends with a trim of the cards' purposes
+    expect(tool.description.length).toBeLessThan(15_550);
   });
 });
 
