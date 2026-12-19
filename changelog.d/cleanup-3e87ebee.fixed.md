@@ -1,0 +1,1 @@
+**A screen report may name a pixel width the person must choose, and the stale-notes digest reads cleanly.** The one screen-report rule and the master skill allow that exception again; the digest's first line no longer garbles its author.

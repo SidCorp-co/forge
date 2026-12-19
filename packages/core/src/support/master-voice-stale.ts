@@ -15,7 +15,7 @@ import { supportActions, supportRooms } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
 import { recordCaseEvent } from './case-events.js';
 import { deliverWaiting } from './dispatch.js';
-import { CARRIED_NOTE_BOUND_MS, CORE_NOTE_AUTHOR } from './master-voice-owed.js';
+import { CARRIED_NOTE_BOUND_MS } from './master-voice-owed.js';
 import { sharedThreadOf } from './technical-channel.js';
 import { roomAuth, threadConversationOf } from './thread.js';
 import { closesCarriedNote } from './thread-answer.js';
@@ -47,7 +47,7 @@ export function staleNotesNote(notes: readonly StaleNote[], now: Date): string {
     );
   const more = notes.length > SHOWN ? [`- and ${notes.length - SHOWN} more of the same kind`] : [];
   return [
-    `${notes.length} fact(s) ${CORE_NOTE_AUTHOR.replace(/^Forge \(|\)$/g, '')} waited more than ${Math.round(CARRIED_NOTE_BOUND_MS / DAY)} days on this project's master with no answer in their thread, and are no longer on its owed list.`,
+    `${notes.length} fact(s) Forge recorded for this thread waited more than ${Math.round(CARRIED_NOTE_BOUND_MS / DAY)} days on this project's master with no answer in their thread, and are no longer on its owed list.`,
     ...lines,
     ...more,
     'Tell the owner in this thread yourself, once, in your own words and the language he writes: what was left unanswered and for whom, and ask whether anyone still needs it. Where a message of his in this thread already settles one, settle it with the act that fits instead of asking.',

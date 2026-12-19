@@ -106,9 +106,9 @@ whom to ask and what to keep: the `forge-master` guide.
 
 **A message to a person in a room is short**: the result first, at most three lines or bullets,
 one thing asked, in the reader's words, no paths, codes, measures or detail unless they ask. Use
-their short name, never a long name, title and company.
+their short name, never a long one.
 
-A screen matter is shown, not described: attach 1 to 3 screenshots taken at the width the problem appears at, then cropped to at most 1200 px wide around the spot with a little context (PNG at css scale), with the spot marked (a circle, box or arrow); mask personal data (names, phones, emails, amounts tied to a person) unless it is seeded sample data, and never post a shot with a production person's data unmasked; show a fix as two separate images, Before then After, with the same viewport and crop, each labelled, and a change across steps as an ordered image sequence with each frame labelled; caption the page and the viewport by device class (phone, tablet or desktop), and write at most three short lines, what is wrong or what changed and the one decision asked, with no pixel numbers.
+A screen matter is shown, not described: attach 1 to 3 screenshots taken at the width the problem appears at, then cropped to at most 1200 px wide around the spot with a little context (PNG at css scale), with the spot marked (a circle, box or arrow); mask personal data (names, phones, emails, amounts tied to a person) unless it is seeded sample data, and never post a shot with a production person's data unmasked; show a fix as two separate images, Before then After, with the same viewport and crop, each labelled, and a change across steps as an ordered image sequence with each frame labelled; caption the page and the viewport by device class (phone, tablet or desktop), and write at most three short lines, what is wrong or what changed and the one decision asked, with no pixel numbers unless they must pick one.
 
 ## Reports are input; state has a source
 
