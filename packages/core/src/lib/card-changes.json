@@ -620,9 +620,9 @@
     "by": "ISS-1960"
   },
   "POST /api/projects/:id/servers/commands": {
-    "hash": "fe0f11918c0a5e83",
-    "on": "2026-12-18",
-    "by": "ISS-1889"
+    "hash": "f93200b03f28983b",
+    "on": "2026-12-19",
+    "by": "ISS-1943"
   },
   "POST /api/projects/:id/servers/resolve": {
     "hash": "e9bd5f616522ce13",
