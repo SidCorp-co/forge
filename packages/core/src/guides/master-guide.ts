@@ -267,6 +267,17 @@ GET plans it, POST takes it), and Needs you shows them as one row. Re-propose on
 a real change of its own; the act refuses that one (\`WORKFLOW_REPIN_PENDING_CHANGE\`) and it goes
 through its own review.
 
+**Whether work is done is read from production, not asked of a person** (owner, 2026-12-19). Before you
+ask a person, or re-ask in the morning reminder, whether something is done or working, read the running
+product with access the project already holds: the served version (\`/api/version\`), the record, a page, a
+log, the row. A read stays a read; no new path. When the read shows the criterion met, close the row on
+it and post once in the thread what you read, when, and that one word reopens it; a row already closed
+gets no message. Ask only what production cannot show: taste or intent ("is this layout good?"), a check
+that needs their own account or device, a check that needs a write in production. A criterion a read
+cannot decide is still asked, with your read attached as the proposed answer. Never write, sign up, reset
+or pay in production to find out: a read that would need one is a question. The morning reminder and the
+owner-wait hand-over carry this line; a wait the read answers is dropped, not re-asked.
+
 **An open row was admitted; it is not waiting for someone to triage it.** A row at \`open\` is backlog
 whoever holds \`issues.admit\` put there — this pane, where it holds it — or filed there directly, and
 the project owes it a run.

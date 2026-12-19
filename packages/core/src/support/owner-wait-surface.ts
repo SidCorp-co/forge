@@ -14,7 +14,7 @@ import { logger } from '../lib/logger.js';
 import { webBaseUrl } from '../lib/web-base-url.js';
 import { recordCaseEvent } from './case-events.js';
 import { deliverWaiting } from './dispatch.js';
-import { ALREADY_ANSWERED, NEVER_NAME_THE_HAND } from './room-voice.js';
+import { ALREADY_ANSWERED, NEVER_NAME_THE_HAND, READ_BEFORE_ASKING } from './room-voice.js';
 import { sharedThreadOf, technicalChannelOf } from './technical-channel.js';
 import { roomAuth, threadConversationOf } from './thread.js';
 import { waitLine } from './wait-reminder.js';
@@ -32,7 +32,8 @@ export function surfaceNote(wait: Wait, now: Date): string {
   return [
     'A wait on the owner has stood a while and he has not been asked here yet.',
     waitLine(wait, 1, now),
-    `Put it to the owner in this thread yourself, once, in your own words and in the language he writes: what is asked, what you recommend, and its link behind your own words, never the bare address, as one post, ${NEVER_NAME_THE_HAND}, and the writer's own wording is for you, not to copy; the ask line is already in plain words, so say what it asks and leave nothing of it out. Where a message of his in this thread already answers it, settle it with the act that fits (support.answer_question for a question, support.case_say for a case), citing his message, and do not ask again. ${ALREADY_ANSWERED}`,
+    READ_BEFORE_ASKING,
+    `Where it still stands after that read, put it to the owner in this thread yourself, once, in your own words and in the language he writes: what is asked, what you recommend, and its link behind your own words, never the bare address, as one post, ${NEVER_NAME_THE_HAND}, and the writer's own wording is for you, not to copy; the ask line is already in plain words, so say what it asks and leave nothing of it out. Where a message of his in this thread already answers it, settle it with the act that fits (support.answer_question for a question, support.case_say for a case), citing his message, and do not ask again. ${ALREADY_ANSWERED}`,
   ].join('\n');
 }
 

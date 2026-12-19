@@ -56,6 +56,12 @@ describe('the master skill is a map, its method served by core (ISS-1251)', () =
       'Production data comes through resources already granted to this project',
     );
     expect(SKILL).not.toContain('ask the owner to declare or grant one');
+    // ISS-1966: whether work is done is read from production, not asked; the guide holds the detail
+    expect(SKILL).toContain('A person\'s "is it done?" is read, not asked.');
+    expect(SKILL).toContain('never write, sign up, reset or pay in production to find out');
+    expect(MASTER).toContain('Whether work is done is read from production, not asked of a person');
+    expect(MASTER).toContain('a read that would need one is a question');
+    expect(MASTER).toContain('one word reopens it');
   });
 
   it('serves the master its map, rendered from the cards', async () => {

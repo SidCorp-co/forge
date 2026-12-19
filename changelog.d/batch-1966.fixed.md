@@ -1,0 +1,1 @@
+**A master reads production before asking whether work is done.** The master skill, the `forge-master` guide, the morning reminder and the owner-wait hand-over now say: read the served version, record or page first, close on what it shows with one thread message, and ask only what production cannot show.

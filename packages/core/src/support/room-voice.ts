@@ -43,6 +43,14 @@ export const NEVER_NAME_THE_HAND =
 export const ALREADY_ANSWERED =
   'A message you already answered in this thread stays answered: this is facts for you, never a second answer; say in one short follow-up only what it changes, never your earlier reply again or a contradiction of it, and where it changes nothing, stay silent with support.silent.';
 
+/**
+ * Whether work is done is read from the running product before a person is asked (ISS-1966, owner
+ * 2026-12-19). One text for the master's reminder and the owner-wait hand-over; the skill and the
+ * `forge-master` guide say the same.
+ */
+export const READ_BEFORE_ASKING =
+  'Before you ask or re-ask a person whether work is done or working, read the running product with access the project already holds (the served version, the record, a page, a log, the row): a read stays a read. Where the read shows the criterion met, close the row with the act that fits and say once in the thread what you read, when, and that one word reopens it; the wait then drops out of what you ask. Ask a person only what production cannot show (taste or intent, a check that needs their own account or device, a check that needs a write in production), and put an unclear criterion with your read attached as the proposed answer. Never write, sign up, reset or pay in production to find out: a read that would need one is a question.';
+
 /** Nothing handed to a person is a place on a box (ISS-1523): the evidence was a master's local file path given to the owner. */
 export const OPENABLE_IN_CHAT =
   'Show a person only what they can open in the chat (a picture you post), never a file path or a link to a file on a box.';
