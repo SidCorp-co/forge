@@ -9,7 +9,7 @@ import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { roomConductLines } from '../support/room-conduct.js';
 import type { GuideSlug } from './guide-ref.js';
 import { getGuide, listGuides } from './registry.js';
-import { SCREEN_REPORT_RULE } from './screen-report-rule.js';
+import { MARK_A_BOX_SHOT, SCREEN_REPORT_RULE } from './screen-report-rule.js';
 import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
@@ -40,6 +40,25 @@ describe('one rule for showing a screen matter, in the same words (REQ-135)', ()
     };
     for (const [name, text] of Object.entries(texts))
       expect(text, `${name} does not say the rule`).toContain(SCREEN_REPORT_RULE);
+  });
+
+  it('carries each revision-2 clause: count, masking, Before then After, size, three lines', () => {
+    for (const clause of [
+      '1 to 3 screenshots taken at the size the matter concerns, the viewport named',
+      'at most 1200 px wide',
+      'personal data masked',
+      'Before then After, with the same viewport and the same crop'.replace('the same crop', 'crop'),
+      'each labelled',
+      'at most three short lines',
+    ])
+      expect(SCREEN_REPORT_RULE, `rule lost "${clause}"`).toContain(clause);
+  });
+
+  it('teaches the box mask and the width cap where it teaches the mark', () => {
+    expect(MARK_A_BOX_SHOT).toContain('--mask');
+    expect(MARK_A_BOX_SHOT).toContain('1200');
+    expect(served('boxes')).toContain(MARK_A_BOX_SHOT);
+    expect(flat(roomConductLines('https://x').join('\n'))).toContain('in its blur list');
   });
 
   it('no served guide tells an agent to describe a layout in prose or pixels', () => {

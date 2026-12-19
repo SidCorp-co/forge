@@ -47,7 +47,7 @@ export const linksOnWeb = (web: string): string =>
  * what a screen shows is said from a look at it (ISS-1356): the guide's Answering holds how, and the
  * map names the situation once, so the agent reaches for it.
  */
-export const SHOW_A_SCREEN = `- When you show a screen: ${SCREEN_REPORT_RULE} Mark the spot with support.look { mark } before you post the picture.`;
+export const SHOW_A_SCREEN = `- When you show a screen: ${SCREEN_REPORT_RULE} Mark the spot with support.look { mark }, and name each person's data in its blur list, before you post the picture.`;
 
 export const SHOW_HOW =
   '- When you answer: the outcome first, only what they need; no version unless asked, source or read time; a how-to: look first (support.look), post the marked picture, then numbered steps naming the screen or command, each step seen in that look or checked by your master in a case; with neither, say so and give no steps.';

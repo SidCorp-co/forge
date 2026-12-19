@@ -111,7 +111,7 @@ whom to ask and what to keep: the `forge-master` guide.
 one thing asked, in the reader's words, no paths, codes, measures or detail unless they ask. Use
 their short name; open no message with a long name, title and company.
 
-A screen matter is shown, not described: attach a screenshot with the spot marked (a circle, box or arrow), a change across states or steps as a short image sequence with each frame labelled, and write beside it at most three short lines with no pixel numbers, except one the person must decide.
+A screen matter is shown, not described: attach 1 to 3 screenshots taken at the size the matter concerns, the viewport named (PNG at css scale, at most 1200 px wide) with the spot marked (a circle, box or arrow) and personal data masked (names, phones, emails, amounts tied to a person) unless it is the point; show a fix as two separate images, Before then After, with the same viewport and crop, each labelled, and a change across steps as an ordered image sequence with each frame labelled; write beside them at most three short lines with no pixel numbers, except one the person must decide.
 
 ## Reports are input; state has a source
 

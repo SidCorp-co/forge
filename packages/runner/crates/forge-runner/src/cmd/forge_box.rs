@@ -63,7 +63,11 @@ pub enum Command {
         /// A short label drawn beside the mark (a frame's title in a sequence).
         #[arg(long)]
         label: Option<String>,
-        /// Remove every mark instead of drawing one.
+        /// A CSS selector whose elements are blurred in the shot (a person's name, phone, email,
+        /// amount); repeat it for each. `--clear` takes the blur away with the marks.
+        #[arg(long)]
+        mask: Vec<String>,
+        /// Remove every mark and mask instead of drawing one.
         #[arg(long)]
         clear: bool,
     },
@@ -109,6 +113,7 @@ pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
             selector,
             at,
             label,
+            mask,
             clear,
         } => {
             let script = mark_script(
@@ -116,6 +121,7 @@ pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
                 selector.as_deref(),
                 at.as_deref(),
                 label.as_deref(),
+                &mask,
                 clear,
             )?;
             act(&ctx, &box_id, run, vec!["eval".into(), script]).await
@@ -215,9 +221,10 @@ fn mark_script(
     selector: Option<&str>,
     at: Option<&str>,
     label: Option<&str>,
+    mask: &[String],
     clear: bool,
 ) -> anyhow::Result<String> {
-    const CLEAR: &str = "document.getElementById('forge-mark')?.remove();";
+    const CLEAR: &str = "document.getElementById('forge-mark')?.remove();document.querySelectorAll('[data-forge-masked]').forEach(e=>{e.style.removeProperty('filter');e.removeAttribute('data-forge-masked')});";
     if clear {
         return Ok(format!("(()=>{{{CLEAR}return 'cleared'}})()"));
     }
@@ -242,9 +249,9 @@ fn mark_script(
             "MARK_TARGET: name the region with exactly one of --selector or --at x,y,w,h"
         ),
     };
-    let spec = json!({ "shape": shape, "target": target, "label": label });
+    let spec = json!({ "shape": shape, "target": target, "label": label, "mask": mask });
     Ok(format!(
-        r#"(()=>{{const s={spec};let r;if(s.target.rect){{const[x,y,w,h]=s.target.rect;r={{left:x,top:y,width:w,height:h}}}}else{{const e=document.querySelector(s.target.selector);if(!e)return 'MARK_NO_MATCH: '+s.target.selector;e.scrollIntoView({{block:'center',inline:'center'}});r=e.getBoundingClientRect()}}const N='http://www.w3.org/2000/svg';let g=document.getElementById('forge-mark');if(!g){{g=document.createElementNS(N,'svg');g.id='forge-mark';g.setAttribute('style','position:fixed;inset:0;width:100vw;height:100vh;z-index:2147483647;pointer-events:none');document.body.appendChild(g)}}const c='#e11d48';const add=(t,a)=>{{const n=document.createElementNS(N,t);for(const k in a)n.setAttribute(k,a[k]);g.appendChild(n);return n}};const cx=r.left+r.width/2,cy=r.top+r.height/2;if(s.shape==='circle')add('ellipse',{{cx,cy,rx:r.width/2*1.2+8,ry:r.height/2*1.2+8,fill:'none',stroke:c,'stroke-width':4}});else if(s.shape==='box')add('rect',{{x:r.left-4,y:r.top-4,width:r.width+8,height:r.height+8,fill:'none',stroke:c,'stroke-width':4}});else{{const x1=Math.max(16,r.left-90),y1=Math.max(16,r.top-90),x2=r.left-2,y2=r.top-2,a=Math.atan2(y2-y1,x2-x1);add('line',{{x1,y1,x2,y2,stroke:c,'stroke-width':4}});add('polygon',{{points:x2+','+y2+' '+(x2-16*Math.cos(a-0.45))+','+(y2-16*Math.sin(a-0.45))+' '+(x2-16*Math.cos(a+0.45))+','+(y2-16*Math.sin(a+0.45)),fill:c}})}}if(s.label){{const t=add('text',{{x:Math.max(8,r.left),y:Math.max(24,r.top-14),fill:c,'font-size':20,'font-weight':700,'font-family':'sans-serif','paint-order':'stroke',stroke:'#fff','stroke-width':4}});t.textContent=s.label}}return 'marked'}})()"#
+        r#"(()=>{{const s={spec};let nm=0;for(const q of s.mask){{let l;try{{l=document.querySelectorAll(q)}}catch(x){{return 'MARK_MASK: `'+q+'` is not a CSS selector'}}if(!l.length)return 'MARK_MASK: no element matches '+q;l.forEach(e=>{{e.style.setProperty('filter','blur(9px)','important');e.setAttribute('data-forge-masked','1');nm++}})}}let r;if(s.target.rect){{const[x,y,w,h]=s.target.rect;r={{left:x,top:y,width:w,height:h}}}}else{{const e=document.querySelector(s.target.selector);if(!e)return 'MARK_NO_MATCH: '+s.target.selector;e.scrollIntoView({{block:'center',inline:'center'}});r=e.getBoundingClientRect()}}const N='http://www.w3.org/2000/svg';let g=document.getElementById('forge-mark');if(!g){{g=document.createElementNS(N,'svg');g.id='forge-mark';g.setAttribute('style','position:fixed;inset:0;width:100vw;height:100vh;z-index:2147483647;pointer-events:none');document.body.appendChild(g)}}const c='#e11d48';const add=(t,a)=>{{const n=document.createElementNS(N,t);for(const k in a)n.setAttribute(k,a[k]);g.appendChild(n);return n}};const cx=r.left+r.width/2,cy=r.top+r.height/2;if(s.shape==='circle')add('ellipse',{{cx,cy,rx:r.width/2*1.2+8,ry:r.height/2*1.2+8,fill:'none',stroke:c,'stroke-width':4}});else if(s.shape==='box')add('rect',{{x:r.left-4,y:r.top-4,width:r.width+8,height:r.height+8,fill:'none',stroke:c,'stroke-width':4}});else{{const x1=Math.max(16,r.left-90),y1=Math.max(16,r.top-90),x2=r.left-2,y2=r.top-2,a=Math.atan2(y2-y1,x2-x1);add('line',{{x1,y1,x2,y2,stroke:c,'stroke-width':4}});add('polygon',{{points:x2+','+y2+' '+(x2-16*Math.cos(a-0.45))+','+(y2-16*Math.sin(a-0.45))+' '+(x2-16*Math.cos(a+0.45))+','+(y2-16*Math.sin(a+0.45)),fill:c}})}}if(s.label){{const t=add('text',{{x:Math.max(8,r.left),y:Math.max(24,r.top-14),fill:c,'font-size':20,'font-weight':700,'font-family':'sans-serif','paint-order':'stroke',stroke:'#fff','stroke-width':4}});t.textContent=s.label}}return 'marked, masked '+nm}})()"#
     ))
 }
 
@@ -440,29 +447,41 @@ mod tests {
 
     #[test]
     fn a_mark_draws_one_layer_and_refuses_what_it_cannot_draw_by_name() {
-        let s = mark_script("circle", Some(".col"), None, Some("cut off"), false).unwrap();
+        let s = mark_script("circle", Some(".col"), None, Some("cut off"), &[], false).unwrap();
         assert!(
             s.contains("forge-mark") && s.contains("\"selector\":\".col\""),
             "{s}"
         );
-        assert!(mark_script("box", None, Some("10,20,30,40"), None, false).is_ok());
-        assert!(mark_script("x", Some("a"), None, None, false)
+        assert!(mark_script("box", None, Some("10,20,30,40"), None, &[], false).is_ok());
+        assert!(mark_script("x", Some("a"), None, None, &[], false)
             .unwrap_err()
             .to_string()
             .contains("MARK_SHAPE"));
         for bad in [Some("1,2,3"), Some("1,2,0,4"), Some("a,b,c,d")] {
-            let e = mark_script("box", None, bad, None, false)
+            let e = mark_script("box", None, bad, None, &[], false)
                 .unwrap_err()
                 .to_string();
             assert!(e.contains("MARK_TARGET"), "{e}");
         }
-        assert!(mark_script("box", None, None, None, false)
+        assert!(mark_script("box", None, None, None, &[], false)
             .unwrap_err()
             .to_string()
             .contains("MARK_TARGET"));
-        assert!(mark_script("box", None, None, None, true)
-            .unwrap()
-            .contains("remove()"));
+        let masked = mark_script(
+            "box",
+            Some(".c"),
+            None,
+            None,
+            &[".name".to_string(), "td.phone".to_string()],
+            false,
+        )
+        .unwrap();
+        assert!(
+            masked.contains("\"mask\":[\".name\",\"td.phone\"]") && masked.contains("blur(9px)"),
+            "{masked}"
+        );
+        let clear = mark_script("box", None, None, None, &[], true).unwrap();
+        assert!(clear.contains("remove()") && clear.contains("data-forge-masked"));
     }
 
     #[test]
