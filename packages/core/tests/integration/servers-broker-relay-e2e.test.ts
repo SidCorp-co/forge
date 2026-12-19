@@ -9,6 +9,7 @@
  * @direct-test-of packages/core/src/servers/broker-relay.ts
  * @direct-test-of packages/core/src/servers/broker-routes.ts
  * @direct-test-of packages/core/src/servers/commands.ts
+ * @direct-test-of packages/core/src/servers/access-standing.ts
  */
 
 import { randomUUID } from 'node:crypto';
@@ -273,5 +274,172 @@ describe('a call the grant does not name is refused by name before anything is q
       params: {},
     });
     expect(out.status).toBeGreaterThanOrEqual(400);
+  });
+});
+
+type Row = {
+  id: string;
+  action: string;
+  state: string;
+  actor_id: string | null;
+  params: Record<string, unknown>;
+  result: string | null;
+};
+const denials = (grantId: string) =>
+  rows<Row>(
+    sql`SELECT id, action, state, actor_id, params, result FROM server_commands WHERE project_id = ${projectId} AND action = 'broker_denied' AND params->>'grantId' = ${grantId} ORDER BY created_at`,
+  );
+const commandRows = async () =>
+  (
+    await rows<{ n: string }>(
+      sql`SELECT count(*)::text AS n FROM server_commands WHERE project_id = ${projectId} AND action IN ('broker_deploy', 'broker_logs')`,
+    )
+  )[0]?.n;
+
+describe('a refused relayed call leaves one history row and nothing else (ISS-1964)', () => {
+  it('every AGENT_BROKER_* refusal is one row: who asked, the grant, the app, the operation, the code', async () => {
+    const grantId = await issued([APP], ['logs']);
+    const handle = (
+      await rows<{ handle: string }>(
+        sql`SELECT handle FROM server_access_grants WHERE id = ${grantId}`,
+      )
+    )[0]?.handle as string;
+    expect(handle).toMatch(/^forge_at_/);
+    const before = await commandRows();
+
+    expect((await deploy(master, APP, grantId)).status).toBe(403); // OPERATION_DENIED (logs only)
+    expect((await logs(master, SIBLING, grantId)).status).toBe(403); // APP_DENIED
+    expect((await deploy(stranger, APP, grantId)).status).toBe(403); // NOT_YOURS
+    const ghost = randomUUID();
+    expect((await deploy(master, APP, ghost)).status).toBeGreaterThanOrEqual(400); // UNKNOWN (no machine to name)
+    const gone = await issued([APP]);
+    expect((await api(master, 'DELETE', `${grants()}/${gone}`)).status).toBe(200);
+    expect((await deploy(master, APP, gone)).status).toBe(409); // REVOKED
+    const lapsed = await issued([APP]);
+    await rows(
+      sql`UPDATE server_access_grants SET expires_at = now() - interval '1 minute' WHERE id = ${lapsed}`,
+    );
+    expect((await deploy(master, APP, lapsed)).status).toBe(409); // EXPIRED
+
+    const seen = async (id: string) => (await denials(id)).map((r) => r.params.code);
+    expect(await seen(grantId)).toEqual([
+      'AGENT_BROKER_OPERATION_DENIED',
+      'AGENT_BROKER_APP_DENIED',
+      'AGENT_BROKER_GRANT_NOT_YOURS',
+    ]);
+    expect(await seen(ghost)).toEqual(['AGENT_BROKER_GRANT_UNKNOWN']);
+    expect(await seen(gone)).toEqual(['AGENT_BROKER_GRANT_REVOKED']);
+    expect(await seen(lapsed)).toEqual(['AGENT_BROKER_GRANT_EXPIRED']);
+
+    const [op, appDenied, notYours] = await denials(grantId);
+    expect(op).toMatchObject({ actor_id: masterId, state: 'rejected' });
+    expect(op?.params).toEqual({
+      grantId,
+      app: APP,
+      operation: 'deploy',
+      code: 'AGENT_BROKER_OPERATION_DENIED',
+    });
+    expect(appDenied?.params).toMatchObject({ app: SIBLING, operation: 'logs' });
+    expect(notYours?.actor_id).not.toBe(masterId);
+    // the master reads it back in the project server history
+    const history = await api(master, 'GET', `${commands()}?server=${machine}&limit=200`);
+    const read = (history.body.commands as { action: string; params: { code?: string } }[]).filter(
+      (c) => c.action === 'broker_denied',
+    );
+    expect(read.map((c) => c.params.code)).toContain('AGENT_BROKER_APP_DENIED');
+    // no command row was created, and no token or handle is in any denial row
+    expect(await commandRows()).toBe(before);
+    const all = [
+      ...(await denials(grantId)),
+      ...(await denials(ghost)),
+      ...(await denials(gone)),
+      ...(await denials(lapsed)),
+    ];
+    expect(JSON.stringify(all)).not.toContain(handle);
+    expect(JSON.stringify(history.body)).not.toContain(handle);
+    expect(JSON.stringify(all)).not.toMatch(/forge_at_|bearer|"handle"/i);
+  });
+
+  it('a denied row is never claimable, never listed as work, and the agent claim path ignores it', async () => {
+    const grantId = await issued([APP]);
+    await logs(master, SIBLING, grantId);
+    const [row] = await denials(grantId);
+    expect(row?.state).toBe('rejected');
+    const work = await api(agent, 'GET', `${commands()}?state=approved&limit=200`);
+    expect((work.body.commands as { id: string }[]).map((c) => c.id)).not.toContain(row?.id);
+    const claim = await api(agent, 'POST', `${commands()}/${row?.id}/claim`, {});
+    expect(claim.status).toBe(409);
+    const [after] = await rows<{ state: string; claimed_at: string | null }>(
+      sql`SELECT state, claimed_at FROM server_commands WHERE id = ${row?.id}`,
+    );
+    expect(after).toMatchObject({ state: 'rejected', claimed_at: null });
+  });
+
+  it('a flood of the same refused call is one row a minute; a distinct key is its own row; a cap bounds names', async () => {
+    const grantId = await issued([APP]);
+    for (let i = 0; i < 6; i++) await deploy(master, SIBLING, grantId);
+    expect((await denials(grantId)).length).toBe(1);
+    await logs(master, SIBLING, grantId);
+    expect((await denials(grantId)).length).toBe(2);
+    // the window: a row older than a minute does not hide the next refusal
+    await rows(
+      sql`UPDATE server_commands SET created_at = now() - interval '2 minutes' WHERE project_id = ${projectId} AND action = 'broker_denied' AND params->>'grantId' = ${grantId}`,
+    );
+    await deploy(master, SIBLING, grantId);
+    expect((await denials(grantId)).length).toBe(3);
+    const flooder = await issued([APP]);
+    for (let i = 0; i < 40; i++) await deploy(master, `flood-${i}-${tag}`, flooder);
+    const [{ n } = { n: '0' }] = await rows<{ n: string }>(
+      sql`SELECT count(*)::text AS n FROM server_commands WHERE project_id = ${projectId} AND action = 'broker_denied' AND actor_id = ${masterId} AND created_at > now() - interval '1 minute'`,
+    );
+    expect(Number(n)).toBeGreaterThan(0);
+    expect(Number(n)).toBeLessThanOrEqual(30);
+  });
+});
+
+describe('a grantee gives back its own access grant (ISS-1961)', () => {
+  it('the grantee revokes its own grant; history says given back by the grantee; the relay refuses and the agent drops its record', async () => {
+    const grantId = await issued([APP]);
+    const out = await api(master, 'DELETE', `${grants()}/${grantId}`);
+    expect(out.status, JSON.stringify(out.body)).toBe(200);
+    expect(out.body.grant).toMatchObject({ id: grantId, state: 'revoked' });
+    const history = await api(master, 'GET', `${commands()}?server=${machine}&limit=200`);
+    const row = (
+      history.body.commands as {
+        action: string;
+        params: { grantId?: string };
+        result: string;
+        actor: { id: string };
+      }[]
+    ).find((c) => c.action === 'revoke_access' && c.params.grantId === grantId);
+    expect(row?.result).toContain('given back by the grantee');
+    expect(row?.actor.id).toBe(masterId);
+    const refused = await deploy(master, APP, grantId);
+    expect(refused.status).toBe(409);
+    expect(JSON.stringify(refused.body)).toContain('AGENT_BROKER_GRANT_REVOKED');
+    const pending = await api(agent, 'GET', `${grants()}?drop=pending`);
+    expect((pending.body.grants as { id: string }[]).map((g) => g.id)).toContain(grantId);
+  });
+
+  it('an approver revoke is not called a give-back', async () => {
+    const grantId = await issued([APP]);
+    expect((await api(owner, 'DELETE', `${grants()}/${grantId}`)).status).toBe(200);
+    const [r] = await rows<{ result: string }>(
+      sql`SELECT result FROM server_commands WHERE action = 'revoke_access' AND params->>'grantId' = ${grantId}`,
+    );
+    expect(r?.result).not.toContain('given back');
+  });
+
+  it('another grantee’s grant stays servers.approve, refused by name, and stays live', async () => {
+    const grantId = await issued([APP]);
+    const out = await api(stranger, 'DELETE', `${grants()}/${grantId}`);
+    expect(out.status).toBe(403);
+    expect(JSON.stringify(out.body)).toContain('servers.approve');
+    const unknown = await api(stranger, 'DELETE', `${grants()}/${randomUUID()}`);
+    expect(unknown.status).toBe(403);
+    const [still] = await rows<{ revoked_at: string | null }>(
+      sql`SELECT revoked_at FROM server_access_grants WHERE id = ${grantId}`,
+    );
+    expect(still?.revoked_at).toBeNull();
   });
 });
