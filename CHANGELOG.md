@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1085] - 2026-12-19
+
+Held issues stay listed on a master's line with their hold as data
+
+### Fixed
+
+- **A master's hold no longer hides an open issue from its line.** A held issue stays listed with its decision, reason, end and author; a master holding only issues is not retired as idle. The withheld-by-decision reading is gone.
+
 ## [0.4.0-dev.1084] - 2026-12-19
 
 A waiting room request wakes its master and stays owed until answered
