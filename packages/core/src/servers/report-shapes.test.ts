@@ -6,8 +6,8 @@
 // Every value below is fake. The plants are the judge's (r12-c8-secret-plants-b1b19c5f).
 import { describe, expect, it } from 'vitest';
 import { maskedByOrderRules, maskedObject } from './masking.js';
-import { isSecretNamed, withheldMark, withheldObject, withheldText } from './report-shapes.js';
 import { orderParamsFault } from './order-shapes.js';
+import { isSecretNamed, withheldMark, withheldObject, withheldText } from './report-shapes.js';
 import { screenText } from './screen-text.js';
 
 const V = 'Fk12Secret987';

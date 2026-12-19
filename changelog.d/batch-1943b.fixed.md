@@ -1,1 +1,1 @@
-**A deployed image tag now shows whole on the approval screen and in history.** A tag such as 148.0.7778.97, 2024-12-01.3 or release_7 was withheld as an unknown shape; the version field now reads in the registry tag grammar, and secrets stay withheld.
+**A deployed image tag now shows whole on the approval screen and in history.** Tags such as 148.0.7778.97, 2024-12-01.3 or release_7 were withheld as an unknown shape; secrets stay withheld.
