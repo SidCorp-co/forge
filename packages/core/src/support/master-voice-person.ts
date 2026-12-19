@@ -16,7 +16,7 @@ import { orgSiblingProjects } from '../projects/index.js';
 import { answersOfConfig, supportConfigOf } from './grants.js';
 import { type RoomRow, roomsOnRid } from './store.js';
 import { roomAuth } from './thread.js';
-import { MASTER_POST, settlesThread } from './thread-answer.js';
+import { answersThread, settlesThread } from './thread-answer.js';
 
 export interface HeardRow {
   id: string;
@@ -212,10 +212,8 @@ export async function personsOpenQuestions(rid: string, rows: HeardRow[]): Promi
       and(
         inArray(supportActions.roomId, roomIds),
         inArray(supportActions.thread, [...new Set(rows.map((r) => r.thread))]),
-        or(
-          eq(supportActions.kind, 'reply'),
-          and(eq(supportActions.kind, 'routed'), eq(supportActions.tool, MASTER_POST)),
-        ),
+        // an answer as every reader reads one: a report is none (ISS-1647, `thread-answer.ts`)
+        answersThread,
       ),
     );
   const persons = rows.filter((r) => {
@@ -265,8 +263,6 @@ export async function personsOpenQuestions(rid: string, rows: HeardRow[]): Promi
             eq(supportActions.kind, 'message_in'),
             sql`${supportActions.input}->>'editOf' IS NULL`,
           ),
-          eq(supportActions.kind, 'reply'),
-          and(eq(supportActions.kind, 'routed'), eq(supportActions.tool, MASTER_POST)),
           // what the old room session decided on the thread (a reply, `silent`, a routed-elsewhere note)
           // and the rows it wrote when it took the message in hand: the message is settled, not owed
           settlesThread,
