@@ -441,8 +441,9 @@ describe('the room brief is a map of situations', () => {
     // ISS-1508's "not done"; 5,600 for ISS-1534's outcome-first answer line (about 30 characters);
     // 5,900 for ISS-1580/ISS-1600: the how-to's walk-or-check and the act not held, said where it is read every turn;
     // 6,100 for ISS-1741's name-as-written line (about 180 characters);
-    // 6,400 for ISS-1790's interrupted-call line (about 250 characters)
-    expect(brief.length).toBeLessThan(6_400);
+    // 6,400 for ISS-1790's interrupted-call line (about 250 characters);
+    // 6,800 for ISS-1968's one rule on showing a screen (about 330 characters, REQ-135)
+    expect(brief.length).toBeLessThan(6_800);
     expect(ROOM_AGENT_GUIDE.body).toContain('### Reading a message');
   });
 

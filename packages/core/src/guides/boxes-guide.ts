@@ -1,5 +1,6 @@
 import { BOX_LIMITS, BOX_READ_VERBS } from '@forge/contracts/boxes';
 import { RELEASE_CLIP_MAX_SECONDS } from '@forge/contracts/release-page';
+import { MARK_A_BOX_SHOT, SCREEN_REPORT_RULE } from './screen-report-rule.js';
 import type { CoreGuide } from './types.js';
 
 const reads = (verbs: readonly string[]) => verbs.map((v) => `\`${v}\``).join(', ');
@@ -78,6 +79,7 @@ agent-desktop for desktop. Every act goes through Forge, which keeps the box's o
   \`screenshot\` and look at it. Judge the layout, the copy, the empty, error and loading states, and
   phone width (\`set viewport 390 844\`, then back to \`1440 900\`). What you see there is the proof; a
   private Playwright or headless-Chrome script is not.
+- **Show a screen, never describe it.** ${SCREEN_REPORT_RULE} ${MARK_A_BOX_SHOT}
 
 ### 3. Bring a tool you already use: attach
 The act door comes first: agent-browser's snapshot and refs are compact for an agent, and every act

@@ -1,0 +1,64 @@
+// @direct-test-of packages/core/src/guides/screen-report-rule.ts
+// REQ-135 BC-4: the master skill, the room agent's brief and the guides that teach reporting say one
+// rule in the same words, and no served guide tells an agent to describe a layout in prose.
+
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { provideDoorCatalog } from '../lib/door-catalog.js';
+import { servedDoorCatalog } from '../mcp/door-catalog.js';
+import { roomConductLines } from '../support/room-conduct.js';
+import type { GuideSlug } from './guide-ref.js';
+import { getGuide, listGuides } from './registry.js';
+import { SCREEN_REPORT_RULE } from './screen-report-rule.js';
+import { servedGuideBody } from './served.js';
+
+provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
+
+const flat = (text: string) => text.split(/\s+/).join(' ');
+const served = (slug: GuideSlug) => {
+  const guide = getGuide(slug);
+  if (!guide) throw new Error(`no guide ${slug}`);
+  return flat(servedGuideBody(guide));
+};
+const SKILL_FILE = 'packages/runner/crates/runner-workspace/assets/forge-master-skill.md';
+const SKILL = flat(
+  readFileSync(new URL(`../../../../${SKILL_FILE}`, import.meta.url), 'utf8'),
+);
+
+/** A sentence that tells an agent to put a screen's layout into words or numbers. */
+const DESCRIBES_LAYOUT =
+  /\b(describe|explain|spell out|write out|list)\b[^.]*\b(the )?(layout|column widths?|breakpoints?)\b[^.]*\b(in (words|prose|text)|in px|with px|in pixels)\b/i;
+
+describe('one rule for showing a screen matter, in the same words (REQ-135)', () => {
+  it('is in the master skill, the room brief and each guide that teaches reporting', () => {
+    const texts: Record<string, string> = {
+      [SKILL_FILE]: SKILL,
+      'room conduct lines (the room agent prompt)': flat(roomConductLines('https://x').join('\n')),
+      'guide forge-master': served('forge-master'),
+      'guide room-agent': served('room-agent'),
+      'guide boxes': served('boxes'),
+      'guide qa': served('qa'),
+      'guide issue-flow': served('issue-flow'),
+    };
+    for (const [name, text] of Object.entries(texts))
+      expect(text, `${name} does not say the rule`).toContain(SCREEN_REPORT_RULE);
+  });
+
+  it('no served guide tells an agent to describe a layout in prose or pixels', () => {
+    for (const { slug } of listGuides()) {
+      const guide = getGuide(slug);
+      if (!guide) throw new Error(`no guide ${slug}`);
+      let body: string;
+      try {
+        body = flat(servedGuideBody(guide));
+      } catch (error) {
+        // only the guide whose body the process entry provides is unservable here
+        if (!String(error).includes('was not provided')) throw error;
+        continue;
+      }
+      for (const sentence of body.split(/(?<=[.;])\s/))
+        expect(DESCRIBES_LAYOUT.test(sentence), `guide ${slug}: "${sentence}"`).toBe(false);
+    }
+    expect(DESCRIBES_LAYOUT.test('Describe the layout in words and give the column widths in px.')).toBe(true);
+  });
+});

@@ -6,6 +6,7 @@
 // the `issue-flow` guide's (section 5); this page points at it rather than restating it.
 
 import { guideRef } from './guide-ref.js';
+import { MARK_A_BOX_SHOT, SCREEN_REPORT_RULE } from './screen-report-rule.js';
 import type { CoreGuide } from './types.js';
 
 export const QA_GUIDE: CoreGuide = {
@@ -152,7 +153,7 @@ A screen is judged at the widths people use it at, not only the one its criterio
 width and the desktop widths 1280x800 and 1440x900, with each side panel the screen has both open
 and folded. A layout that breaks at any of them (a column squeezed to nothing, a control cut off or
 past the window's edge, a toolbar wrapping over what it serves) fails the verdict with a capture at
-that width, whatever width the criterion was written for.
+that width, whatever width the criterion was written for. ${SCREEN_REPORT_RULE} ${MARK_A_BOX_SHOT}
 
 A criterion drawn from a design a person gave is judged element by element against the deployed
 build (a mockup page, a kit, a list of fields): each element is named in the verdict's reason, and one

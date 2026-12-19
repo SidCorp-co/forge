@@ -40,6 +40,33 @@ pub enum Command {
         #[arg(last = true, required = true)]
         command: Vec<String>,
     },
+    /// Mark a region on a browser box's page before you `screenshot` it (circle, box or arrow, REQ-135
+    /// BC-5): `forge-runner box mark <box> --shape circle --selector '.col-3' --label 'cut off'`, or
+    /// `--at x,y,w,h` in viewport pixels. `--clear` removes every mark. A drawn overlay on the page,
+    /// so the next `box act <box> -- screenshot <file>` carries it; clear it before the next frame.
+    Mark {
+        /// The box's id.
+        #[arg(name = "BOX")]
+        box_id: String,
+        /// The run acting; defaults to $FORGE_RUN.
+        #[arg(long)]
+        run: Option<String>,
+        /// circle, box or arrow.
+        #[arg(long, default_value = "circle")]
+        shape: String,
+        /// A CSS selector of the element to mark (its first match).
+        #[arg(long)]
+        selector: Option<String>,
+        /// A region in viewport pixels: x,y,w,h.
+        #[arg(long)]
+        at: Option<String>,
+        /// A short label drawn beside the mark (a frame's title in a sequence).
+        #[arg(long)]
+        label: Option<String>,
+        /// Remove every mark instead of drawing one.
+        #[arg(long)]
+        clear: bool,
+    },
     /// For an agent on the box's device: print a browser box's CDP URL for Playwright
     /// (`connectOverCDP`) or chrome-devtools-mcp (`--browserUrl`). Elsewhere it is refused
     /// BOX_ATTACH_REMOTE; an android or desktop box BOX_ATTACH_UNAVAILABLE.
@@ -75,6 +102,24 @@ pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
             run,
             command,
         } => act(&ctx, &box_id, run, command).await,
+        Command::Mark {
+            box_id,
+            run,
+            shape,
+            selector,
+            at,
+            label,
+            clear,
+        } => {
+            let script = mark_script(
+                &shape,
+                selector.as_deref(),
+                at.as_deref(),
+                label.as_deref(),
+                clear,
+            )?;
+            act(&ctx, &box_id, run, vec!["eval".into(), script]).await
+        }
         Command::Attach { box_id, run } => attach(&ctx, &box_id, run).await,
         Command::Doctor => {
             let cfg = Config::load()?;
@@ -160,6 +205,47 @@ fn attach_lines(answer: &Value) -> anyhow::Result<(String, String)> {
         "Playwright: chromium.connectOverCDP(\"{url}\"); chrome-devtools-mcp: --browserUrl {url}. While a person holds the box, input and navigation answer BOX_HELD_BY_PERSON; reads still answer."
     );
     Ok((url.to_string(), how))
+}
+
+/// The page script `box mark` runs through the box's `eval`: one fixed SVG layer (`#forge-mark`)
+/// over the viewport, so the next screenshot carries the mark. Refuses by name a shape or a target
+/// it cannot draw.
+fn mark_script(
+    shape: &str,
+    selector: Option<&str>,
+    at: Option<&str>,
+    label: Option<&str>,
+    clear: bool,
+) -> anyhow::Result<String> {
+    const CLEAR: &str = "document.getElementById('forge-mark')?.remove();";
+    if clear {
+        return Ok(format!("(()=>{{{CLEAR}return 'cleared'}})()"));
+    }
+    anyhow::ensure!(
+        matches!(shape, "circle" | "box" | "arrow"),
+        "MARK_SHAPE: `{shape}` is not a shape; use circle, box or arrow"
+    );
+    let target = match (selector, at) {
+        (Some(sel), None) => json!({ "selector": sel }),
+        (None, Some(at)) => {
+            let n: Vec<f64> = at
+                .split(',')
+                .filter_map(|v| v.trim().parse().ok())
+                .collect();
+            anyhow::ensure!(
+                n.len() == 4 && at.split(',').count() == 4 && n[2] > 0.0 && n[3] > 0.0,
+                "MARK_TARGET: --at is x,y,w,h in viewport pixels, w and h above zero (got `{at}`)"
+            );
+            json!({ "rect": n })
+        }
+        _ => anyhow::bail!(
+            "MARK_TARGET: name the region with exactly one of --selector or --at x,y,w,h"
+        ),
+    };
+    let spec = json!({ "shape": shape, "target": target, "label": label });
+    Ok(format!(
+        r#"(()=>{{const s={spec};let r;if(s.target.rect){{const[x,y,w,h]=s.target.rect;r={{left:x,top:y,width:w,height:h}}}}else{{const e=document.querySelector(s.target.selector);if(!e)return 'MARK_NO_MATCH: '+s.target.selector;e.scrollIntoView({{block:'center',inline:'center'}});r=e.getBoundingClientRect()}}const N='http://www.w3.org/2000/svg';let g=document.getElementById('forge-mark');if(!g){{g=document.createElementNS(N,'svg');g.id='forge-mark';g.setAttribute('style','position:fixed;inset:0;width:100vw;height:100vh;z-index:2147483647;pointer-events:none');document.body.appendChild(g)}}const c='#e11d48';const add=(t,a)=>{{const n=document.createElementNS(N,t);for(const k in a)n.setAttribute(k,a[k]);g.appendChild(n);return n}};const cx=r.left+r.width/2,cy=r.top+r.height/2;if(s.shape==='circle')add('ellipse',{{cx,cy,rx:r.width/2*1.2+8,ry:r.height/2*1.2+8,fill:'none',stroke:c,'stroke-width':4}});else if(s.shape==='box')add('rect',{{x:r.left-4,y:r.top-4,width:r.width+8,height:r.height+8,fill:'none',stroke:c,'stroke-width':4}});else{{const x1=Math.max(16,r.left-90),y1=Math.max(16,r.top-90),x2=r.left-2,y2=r.top-2,a=Math.atan2(y2-y1,x2-x1);add('line',{{x1,y1,x2,y2,stroke:c,'stroke-width':4}});add('polygon',{{points:x2+','+y2+' '+(x2-16*Math.cos(a-0.45))+','+(y2-16*Math.sin(a-0.45))+' '+(x2-16*Math.cos(a+0.45))+','+(y2-16*Math.sin(a+0.45)),fill:c}})}}if(s.label){{const t=add('text',{{x:Math.max(8,r.left),y:Math.max(24,r.top-14),fill:c,'font-size':20,'font-weight':700,'font-family':'sans-serif','paint-order':'stroke',stroke:'#fff','stroke-width':4}});t.textContent=s.label}}return 'marked'}})()"#
+    ))
 }
 
 /// The run named, else `$FORGE_RUN`.
@@ -350,6 +436,33 @@ mod tests {
         );
         assert!(how.contains("--browserUrl http://127.0.0.1:41733"), "{how}");
         assert!(attach_lines(&json!({ "box": {} })).is_err());
+    }
+
+    #[test]
+    fn a_mark_draws_one_layer_and_refuses_what_it_cannot_draw_by_name() {
+        let s = mark_script("circle", Some(".col"), None, Some("cut off"), false).unwrap();
+        assert!(
+            s.contains("forge-mark") && s.contains("\"selector\":\".col\""),
+            "{s}"
+        );
+        assert!(mark_script("box", None, Some("10,20,30,40"), None, false).is_ok());
+        assert!(mark_script("x", Some("a"), None, None, false)
+            .unwrap_err()
+            .to_string()
+            .contains("MARK_SHAPE"));
+        for bad in [Some("1,2,3"), Some("1,2,0,4"), Some("a,b,c,d")] {
+            let e = mark_script("box", None, bad, None, false)
+                .unwrap_err()
+                .to_string();
+            assert!(e.contains("MARK_TARGET"), "{e}");
+        }
+        assert!(mark_script("box", None, None, None, false)
+            .unwrap_err()
+            .to_string()
+            .contains("MARK_TARGET"));
+        assert!(mark_script("box", None, None, None, true)
+            .unwrap()
+            .contains("remove()"));
     }
 
     #[test]

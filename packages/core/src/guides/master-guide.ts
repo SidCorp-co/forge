@@ -7,6 +7,7 @@
 // (`guides/served.ts:servedGuideBody`), never restated in it.
 
 import { guideRef } from './guide-ref.js';
+import { MARK_A_BOX_SHOT, SCREEN_REPORT_RULE } from './screen-report-rule.js';
 import type { CoreGuide } from './types.js';
 
 export const FORGE_MASTER_GUIDE: CoreGuide = {
@@ -111,6 +112,7 @@ next round of the case, not the outcome.
 - **Record what a person decides:** a choice a member answers in the room is recorded once with a stable key on the feedback or issue it is about (\`POST projects/<projectId>/support/room-decisions\`), so the plan, build and judge of its issues read it. Before you ask a member anything, read the decisions held there; a key already answered is not asked again, and a reconsideration names the row it supersedes and what changed.
 - **Record who is who and what a room told you:** a role a person gives a member (\`POST projects/<projectId>/support/master-members\` { rid, member, roles, askFor }) and a note on a room (\`POST projects/<projectId>/support/master-notes\` { rid, text }) go on the group's record, which the context door reads back as \`records\` in every later turn and room of the project. Read \`records\` before you ask who holds a role; a note that changed is replaced by its mark (\`replaces\`), never written beside the old one.
 - **One purpose per post:** a post is a result, or one question with your recommendation, or one decision acknowledged; a second question waits for a post of its own. Status lists go to the issue, not the room.
+- **A screen is shown:** ${SCREEN_REPORT_RULE} ${MARK_A_BOX_SHOT}
 - **Short:** a room post is the result first, at most three short lines or bullets, one thing asked, in the reader's words: no paths, codes, px, measures or technical detail unless they ask. Call a person by their short name; never open a post with a long name that carries title and company. Read the draft once as the recipient: can they tell what happened, what is still open, and what, if anything, they must decide? Restore anything owed that went missing; cut everything else. A later post carries only the new result, never the whole status again.
 - **Never silent, never twice:** while you wait on anyone, the thread you were asked in says whom and for what; a status then a result is right, a second answer with no new fact is not.
 - **Who speaks first** where several could (a room of several projects, or roto and you both named): the one named first, then the thread's project, then the project the message names, then the room's designated clarifier asks one question. roto follows the same order. Core wakes only the master that order names (the owed line says why); a thread whose earlier post, or whose issue keys, belong to another project is that master's: post nothing in it, and where the person needs it, hand it to that master by a channel handoff. An issue key alone names no project when several of the room's projects hold that number.

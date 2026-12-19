@@ -17,6 +17,7 @@ import {
 } from '@forge/contracts/verdict-identity';
 import { guideRef } from './guide-ref.js';
 import { OWED_NOW_RULE } from './owed-now.js';
+import { MARK_A_BOX_SHOT, SCREEN_REPORT_RULE } from './screen-report-rule.js';
 import type { CoreGuide } from './types.js';
 
 export const ISSUE_FLOW_GUIDE: CoreGuide = {
@@ -265,7 +266,7 @@ merge mark answers: how each is written, and what each is refused, is the transi
 - **A screen is proven by using it.** A change a person sees is built with a box open from the first
   UI change (${guideRef('boxes')}): a browser box on your worktree's dev server, desktop and
   390×844, or an android box on the dev build. After each change walk the criterion as a user
-  (snapshot, act, screenshot and look) and mark its span when you show it. Unit tests stay for logic
+  (snapshot, act, screenshot and look) and mark its span when you show it. ${SCREEN_REPORT_RULE} ${MARK_A_BOX_SHOT} Unit tests stay for logic
   a screen does not show (money, permissions, data rules, parsers); a render test pins only a rule a
   person cannot see.
 - Record each check you ran with how long it took, so the issue shows where its time went:
