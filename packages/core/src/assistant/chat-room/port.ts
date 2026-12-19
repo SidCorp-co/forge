@@ -41,6 +41,7 @@ import {
   sendFixedReply,
 } from '../../integrations/rocketchat/index.js';
 import { logger } from '../../lib/logger.js';
+import { addressedText } from '../../messaging/mention-text.js';
 import { reframed } from '../../messaging/proven.js';
 import {
   resolveSpeaker as resolveForgeSpeaker,
@@ -273,7 +274,7 @@ export const rocketChatConversationPorts: ConversationAdapterPorts<RocketChatFra
         `rocketchat: no active connection on ${parts.namespace} holds a binding for room ${parts.rid} under project ${venue.projectId}, so ${venue.externalId} cannot be posted to — the room may have been rebound since this conversation was opened`,
       );
     }
-    const text = opts?.addressee ? `@${opts.addressee} ${message.text}` : message.text;
+    const text = opts?.addressee ? addressedText(message.text, opts.addressee) : message.text;
     const proof: ReplySendProof | null =
       message.proof === null ? FIXED_REPLY_CONSTANT : reframed(message.proof, text);
     if (!proof) {

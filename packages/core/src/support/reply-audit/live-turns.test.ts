@@ -56,7 +56,8 @@ if (!first?.refusal || !second) throw new Error('live-turns-1711.json holds the 
 describe('the 17/11 Forge-Communicate turns, replayed from their real input (c11)', () => {
   it('fails each real reply on the lines code tells', () => {
     expect(judged(first.reply).failed.sort()).toEqual(['no_grant_talk', 'no_ui_directions']);
-    expect(judged(second.reply).failed).toEqual(['no_ui_directions']);
+    // ISS-1955: the real reply also runs past the operations room's 3-line shape
+    expect(judged(second.reply).failed.sort()).toEqual(['no_ui_directions', 'short']);
   });
 
   it('passes the reply the turn owed: one line that it is in hand', () => {

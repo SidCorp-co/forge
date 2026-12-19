@@ -31,7 +31,11 @@ export const REPLY_RUBRIC = {
 	one_voice:
 		"It speaks as the one voice the person knows: no master, team, hand-off or restart is named, and nothing a master wrote stands as written.",
 	short:
-		"It says what this person needs and asked for, and no more: detail a technical asker asked for (a route, a field, a contract) is needed, never surplus.",
+		"It says what this person needs and asked for, and no more: detail a technical asker asked for (a route, a field, a contract) is needed, never surplus. In an operations room the outcome or ask is the first line and the reply runs at most 3 lines unless the person asked for detail.",
+	decides_reversible:
+		"A reversible choice with a recommended option is taken and reported, never put to the owner as a menu; an option list goes to him only for an irreversible act or one with no recommendation.",
+	one_mention:
+		"It mentions each person once, whoever adds the mention.",
 	web_links:
 		"Every link for a person points at the web host, never the API host.",
 	language:

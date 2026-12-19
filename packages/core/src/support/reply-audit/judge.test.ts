@@ -36,8 +36,6 @@ const GOOD: Record<string, string> = {
     'ePOD v1.4.2 đã lên production: lỗi khi tải ảnh POD đã sửa, và các thông báo lỗi mới của CLI và theme bằng tiếng Việt.', // i18n-allow: a quoted epod turn or reference post
   '16/11 02:36': 'ePOD v1.4.3 đã lên production: nút in nhãn hiện lại trên trang đơn hàng.', // i18n-allow: a quoted epod turn or reference post
   '16/11 02:53': 'ePOD v1.4.4 đã lên production: báo cáo ngày xuất được file CSV.', // i18n-allow: a quoted epod turn or reference post
-  '16/11 03:14':
-    'Anh ơi, varnish cho forge-ops: 1) thêm vào job deploy, 2) để ngoài. Em đề xuất 1 vì cache đang trống sau mỗi lần deploy. Anh trả lời ngay trong luồng này nhé.', // i18n-allow: a quoted epod turn or reference post
 };
 
 /** What code alone names for each turn, whatever the agent's reading says. */
@@ -97,7 +95,7 @@ describe('support.audit keeps the verdict on a reply the agent posted (ISS-1250)
     );
   });
 
-  it('passes the four reference posts, the 03:14 owner ask included', () => {
+  it('passes the three reference posts (the 03:14 varnish menu fails since ISS-1955: see hard-shape.test.ts)', () => {
     for (const [at, text] of Object.entries(GOOD)) {
       const j = judgeReply(reply(text), []);
       expect({ at, verdict: j.verdict, failed: j.failed }).toEqual({

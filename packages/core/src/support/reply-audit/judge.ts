@@ -12,6 +12,7 @@ import type {
   ReplyVerdict,
   SupportAuditRequest,
 } from '@forge/contracts/support-reply-audit';
+import { doubledMentionIn } from '../../messaging/mention-text.js';
 import { LIVE_CLAIM_RE } from '../live-claims.js';
 import {
   actClaimIn,
@@ -24,6 +25,7 @@ import {
   uiDirectionIn,
   workaroundIn,
 } from './code-lines.js';
+import { longReplyIn, reversibleMenuIn } from './hard-shape.js';
 
 /**
  * The reads of live state around a reply (ISS-1354): whether its own turn made one, and when the
@@ -117,6 +119,26 @@ export function codeFindings(reply: AuditedReply): ReplyFinding[] {
       why: 'it states an inference as confirmed fact (an approximate count, a cause read from timing, or a sample taken for the whole set): word what it verified as verified and the rest as inferred, with what would confirm it',
       by: 'code',
     });
+  }
+  const doubled = doubledMentionIn(reply.text);
+  if (doubled) {
+    found.push({
+      line: 'one_mention',
+      why: `it mentions @${doubled} more than once: one mention per person per post, whichever side adds it`,
+      by: 'code',
+    });
+  }
+  if (reply.roomKind === 'operations') {
+    const long = longReplyIn(reply.text);
+    if (long) found.push({ line: 'short', why: long, by: 'code' });
+    const menu = reversibleMenuIn(reply.text);
+    if (menu) {
+      found.push({
+        line: 'decides_reversible',
+        why: `it puts ${menu} to the owner: take the recommended choice, which can be undone, and report it with how to undo it; an option list is for an irreversible act or one with no recommendation`,
+        by: 'code',
+      });
+    }
   }
   const workaround = workaroundIn(reply.text);
   if (workaround) {
