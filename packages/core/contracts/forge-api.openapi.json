@@ -52534,6 +52534,15 @@
               "minimum": 1,
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{20,120}$",
+              "type": "string"
+            }
           }
         ],
         "responses": {
