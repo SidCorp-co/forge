@@ -5,7 +5,7 @@
 // "answered" with the rest of support (`thread-answer.ts`), so a report's post answers nobody here
 // either. Core composes no answer: it lists what waits.
 
-import { and, asc, eq, gt, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, or, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { personsOpenQuestions } from './master-voice-person.js';
@@ -32,6 +32,16 @@ export const CARRIED_NOTE_BOUND_MS = 7 * 24 * 60 * 60_000;
 
 /** The author a core-recorded fact is listed under. */
 export const CORE_NOTE_AUTHOR = 'Forge (a fact it recorded for this thread)';
+
+/**
+ * A core fact that asks nothing: a report (a daily review, a release check, handed to be relayed) and the
+ * fact core states of itself (`tell: 'core'`, a limit reached). Informational: no question is owed, no
+ * person waits. Rendered over the unaliased `support_actions` table, as `thread-answer.ts` is.
+ */
+export const asksNothing: SQL = sql`(${supportActions.input}->'report' IS NOT NULL OR COALESCE(${supportActions.input}->>'tell', '') = 'core')`;
+
+/** SQL: the note's case is resolved, so its answer is told and nobody waits on it. */
+export const ofResolvedCase: SQL = sql`EXISTS (SELECT 1 FROM cases c WHERE c.id::text = ${supportActions.input}->>'case' AND c.state = 'resolved')`;
 
 export interface HeardMessage {
   /** The `message_in` row. */
@@ -85,6 +95,9 @@ export async function roomMessagesOwed(
           and(
             eq(supportActions.actorKind, 'core'),
             sql`${supportActions.input}->>'note' IS NOT NULL`,
+            // a fact that asks nothing, or of a resolved case, is no one's wait (ISS-1965)
+            sql`NOT ${asksNothing}`,
+            sql`NOT ${ofResolvedCase}`,
             // past the bound it is the owner's, once it was put to him (`escalateStaleNotes`)
             or(
               sql`${supportActions.output}->'escalated' IS NULL`,
@@ -146,5 +159,15 @@ export async function roomMessagesOwed(
     const ofRid = rows.filter((r) => r.rid === rid && r.actorKind !== 'core');
     for (const id of await personsOpenQuestions(rid, ofRid)) keep.add(id);
   }
-  return unanswered.filter((m) => m.core || keep.has(m.id));
+  // one fact owed once: copies of it on several records of the room, or recorded twice, are one wait (ISS-1965)
+  const seen = new Set<string>();
+  return unanswered
+    .filter((m) => m.core || keep.has(m.id))
+    .filter((m) => {
+      if (!m.core) return true;
+      const key = `${m.rid}\u0000${m.thread}\u0000${m.text}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
 }

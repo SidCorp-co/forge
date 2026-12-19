@@ -262,3 +262,78 @@ describe('criterion 4: running the carry twice owes each note once', () => {
     expect(wakes?.n).toBe(1);
   });
 });
+
+/** A note with extra input fields, as the hand-overs record them (`case`, `report`, `tell`). */
+async function noteWith(room: string, thread: string, text: string, extra: object, at: Date) {
+  const [r] = await rows<{ id: string }>(
+    sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, external_id, created_at)
+        VALUES (${room}::uuid, (SELECT project_id FROM support_rooms WHERE id = ${room}::uuid), ${thread}, 'message_in', 'core',
+                ${JSON.stringify({ note: text, ...extra })}::jsonb, ${`note:${room}:${text}:${Math.random()}`}, ${sqlTimestamp(at)})
+        RETURNING id`,
+  );
+  return String(r?.id);
+}
+const caseIn = async (state: 'open' | 'resolved') => {
+  const [c] = await rows<{ id: string }>(
+    sql`INSERT INTO cases (project_id, title, state, opened_by_role, outcome, resolved_at)
+        VALUES (${A}::uuid, 'a case', ${state}, 'master', ${state === 'resolved' ? 'done' : null}, ${state === 'resolved' ? sql`now()` : null})
+        RETURNING id`,
+  );
+  return String(c?.id);
+};
+
+describe('criterion 5: a fact of a resolved case, or one that asks nothing, is never carried or owed', () => {
+  it('does not carry the answer of a resolved case, and carries that of an open one', async () => {
+    await clear();
+    const done = await caseIn('resolved');
+    const open = await caseIn('open');
+    await noteWith(recA, 'C1', 'Case closed: thanks, all done', { case: done }, ago(60 * MIN));
+    const live = await noteWith(
+      recA,
+      'C2',
+      'Case still open has its answer',
+      { case: open },
+      ago(60 * MIN),
+    );
+    expect(await carry()).toEqual([live]);
+    expect(await owedTexts(A)).toEqual(['Case still open has its answer']);
+  });
+
+  it('does not owe an already carried note whose case was resolved afterwards', async () => {
+    await clear();
+    const c = await caseIn('open');
+    await noteWith(recA, 'C3', 'answer of a case', { case: c }, ago(60 * MIN));
+    await carry();
+    expect(await owedTexts(A)).toEqual(['answer of a case']);
+    await db.execute(
+      sql`UPDATE cases SET state = 'resolved', outcome = 'ok', resolved_at = now() WHERE id = ${c}::uuid`,
+    );
+    expect(await owedTexts(A)).toEqual([]);
+  });
+
+  it('does not carry or owe a fact that asks nothing (a report, a fact core states of itself)', async () => {
+    await clear();
+    await noteWith(recA, 'Q1', 'daily review for relay', { report: 'daily-review' }, ago(60 * MIN));
+    await noteWith(recA, 'Q2', 'the limit was reached', { tell: 'core' }, ago(60 * MIN));
+    expect(await carry()).toEqual([]);
+    expect(await owedTexts(A)).toEqual([]);
+  });
+});
+
+describe('criterion 6: one fact is owed once for a thread', () => {
+  it('owes two notes of the same words in one thread once, carried or already carried', async () => {
+    await clear();
+    const same = 'result of the followed item';
+    const [x, y] = [
+      await noteWith(recA, 'D1', same, {}, ago(60 * MIN)),
+      await noteWith(recA, 'D1', same, {}, ago(59 * MIN)),
+    ];
+    expect((await carry()).length).toBe(2);
+    expect(await owedTexts(A)).toEqual([same]);
+    // rows an earlier carry already wrote twice, each with its own block, are still one wait
+    await db.execute(
+      sql`UPDATE support_actions SET output = ${JSON.stringify({ voiced: { projects: [A], basis: 'only' } })}::jsonb WHERE id IN (${x}::uuid, ${y}::uuid)`,
+    );
+    expect(await owedTexts(A)).toEqual([same]);
+  });
+});
