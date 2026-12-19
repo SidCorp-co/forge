@@ -13,7 +13,7 @@ import { replayChangedCards } from './mcp/index.js';
 import { drainStaleCriteriaFacts } from './requirements/index.js';
 import { runWithholdStoredReportsOnce } from './servers/index.js';
 import { retireStaleDraftQuestionsOnce, runStewardReaskOnce } from './steward/index.js';
-import { carryDroppedNotesToMasters } from './support/master-voice-notes.js';
+import { carryDroppedNotesToMasters } from './support/index.js';
 
 /**
  * The one-time data backfills, each gated by its `backfill_markers` row. They read domain code, so
