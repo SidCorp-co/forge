@@ -11,7 +11,7 @@ import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { OPERATING_AFFORDANCES_TEXT } from '../prompt/facts/registry.js';
 import type { GuideSlug } from './guide-ref.js';
-import { getGuide } from './registry.js';
+import { getGuide, listGuides } from './registry.js';
 import { guideRoutes } from './routes.js';
 import { servedGuideBody } from './served.js';
 
@@ -322,15 +322,6 @@ describe('one way of writing the master decides what can be undone (REQ-133)', (
 
   // BC-9: every guide and prompt text says the same rule; none sends a choice to a product person
   // or names "a new direction" without the narrow meaning.
-  const GUIDE_SLUGS: GuideSlug[] = [
-    'forge-master',
-    'feedback-triage',
-    'room-agent',
-    'product-role',
-    'agent-setup',
-    'what-is-an-issue',
-    'pipeline-and-issue-lifecycle',
-  ];
   const contradictions = (text: string) =>
     text
       .split(/(?<=[.;])\s/)
@@ -348,7 +339,14 @@ describe('one way of writing the master decides what can be undone (REQ-133)', (
 
   it('no guide or prompt sends a choice to a product person or says "direction" unqualified', () => {
     const all: Record<string, string> = { ...TEXTS, ...PROMPTS };
-    for (const slug of GUIDE_SLUGS) all[slug] = served(slug);
+    for (const { slug } of listGuides()) {
+      try {
+        all[slug] = served(slug as GuideSlug);
+      } catch (error) {
+        // only the guide whose body the process entry provides is unservable here
+        if (!String(error).includes('was not provided')) throw error;
+      }
+    }
     for (const [name, text] of Object.entries(all)) expect(contradictions(text), name).toEqual([]);
   });
 
