@@ -195,7 +195,7 @@ describe('criterion 2: a note past the bound is put to the owner, never silently
     await db.execute(
       sql`UPDATE support_actions SET output = ${JSON.stringify({ voiced: { projects: [A], basis: 'only' } })}::jsonb WHERE id = ${id}::uuid`,
     );
-    await w.bindSharedRoom();
+    await w.bindSharedRoom({ settle: false });
     expect(await escalateStaleNotes()).toEqual([id]);
     const marked = await row(id);
     expect(marked?.output?.escalated).toMatchObject({ to: 'owner' });
