@@ -9,6 +9,17 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1093] - 2026-12-19
+
+Masters read before asking, criteria-less records refused, waiting room requests wake masters
+
+### Fixed
+
+- **A draft whose landing an earlier release records now says what is true.** Where only missing criteria keep its issues open, its wait names adding criteria, and the live and hold refusals name that door.
+- **A master records who is who in its rooms.** Two doors write a member's role and a note on its own groups, and the case sweep spares a live agent's wait; a rollback never re-sends a master's answer.
+- **Kubernetes rollback now works through the infra agent.** The recorded spec is handed to kubectl as a private temporary patch file, removed afterwards, instead of /dev/stdin, which kubectl could not open from the agent and failed with ENXIO.
+- **One wording for what reaches the owner:** the dispatch guide, release prompt, run-decides text and decide and question field descriptions say an undoable choice is the master's; the owner gets only a new expectation, never a screen choice.
+
 ## [0.4.0-dev.1091] - 2026-12-19
 
 Masters read production before asking, and room requests wake their master

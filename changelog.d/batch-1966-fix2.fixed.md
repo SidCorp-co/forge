@@ -1,1 +1,0 @@
-**One wording for what reaches the owner:** the dispatch guide, release prompt, run-decides text and decide and question field descriptions say an undoable choice is the master's; the owner gets only a new expectation, never a screen choice.

@@ -1,1 +1,0 @@
-**Kubernetes rollback now works through the infra agent.** The recorded spec is handed to kubectl as a private temporary patch file, removed afterwards, instead of /dev/stdin, which kubectl could not open from the agent and failed with ENXIO.
