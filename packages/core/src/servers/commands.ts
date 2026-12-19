@@ -22,6 +22,7 @@ import type { Refusal } from '../lib/refusal.js';
 import { rowOf as accessRowOf } from './access-rows.js';
 import { approverFault } from './approvers.js';
 import { brokerGrantRefusal } from './broker-relay.js';
+import { cursorFor, cursorOf } from './command-cursor.js';
 import { machineStanding } from './machine-standing.js';
 import { maskedByOrderRules, maskedObject } from './masking.js';
 import { orderParamsFault } from './order-shapes.js';
@@ -146,7 +147,8 @@ export async function commandsOfProject(
   await reapStaleCommands(projectId, now);
   const limit = filter.limit ?? 50;
   const at = filter.before === undefined ? null : cursorOf(filter.before);
-  if (filter.before !== undefined && !at) throw new CommandCursorError();
+  if (filter.before !== undefined && !at)
+    throw new Error('commandsOfProject: before was not checked by commandCursorRefusal');
   const found = await db
     .select({ row: serverCommands, stamp: sql<string>`${STAMP_US}` })
     .from(serverCommands)
@@ -175,28 +177,6 @@ export async function commandsOfProject(
 
 /** A row's time to the microsecond as the database holds it: a JS Date keeps milliseconds, and a cursor cut there would skip the rows sharing one. */
 const STAMP_US = sql`to_char(${serverCommands.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
-const STAMP_SHAPE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
-const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-/** The `before` of a page: the (time, id) of its oldest row, so rows sharing an instant are neither repeated nor skipped. */
-function cursorFor(stamp: string, id: string): string {
-  return Buffer.from(`${stamp}|${id}`).toString('base64url');
-}
-
-function cursorOf(raw: string): { stamp: string; id: string } | null {
-  const [stamp, id, extra] = Buffer.from(raw, 'base64url').toString().split('|');
-  return extra === undefined && stamp && id && STAMP_SHAPE.test(stamp) && UUID_SHAPE.test(id)
-    ? { stamp, id }
-    : null;
-}
-
-/** A `before` that is no cursor this door gave out. */
-export class CommandCursorError extends Error {
-  constructor() {
-    super('before is not a cursor: pass the nextCursor of the previous page unchanged');
-  }
-}
-
 /**
  * A command the agent claimed and never reported stands `running` for good unless someone closes it
  * (a lease, ISS-1847's open debt). Reading a project's commands closes the lapsed ones failed,

@@ -53,9 +53,9 @@ import {
 } from './access.js';
 import { mayRevokeAccess } from './access-standing.js';
 import { registerBrokerRoutes } from './broker-routes.js';
+import { commandCursorRefusal } from './command-cursor.js';
 import {
   approveCommand,
-  CommandCursorError,
   claimCommand,
   commandsOfProject,
   orderCommand,
@@ -230,16 +230,10 @@ projectServerRoutes.get(
   requiresOnParam('servers.read', 'id'),
   zValidator('query', serverCommandListQuerySchema, invalid(SERVER_COMMAND_LIST_SHAPE)),
   async (c) => {
-    try {
-      return c.json(await commandsOfProject(c.req.valid('param').id, c.req.valid('query')));
-    } catch (e) {
-      if (!(e instanceof CommandCursorError)) throw e;
-      return refused(
-        c,
-        [{ code: 'SERVER_COMMAND_CURSOR', path: '/before', detail: e.message }],
-        'SERVER_REFUSED',
-      );
-    }
+    const query = c.req.valid('query');
+    const bad = commandCursorRefusal(query.before);
+    if (bad) return refused(c, [bad], 'SERVER_REFUSED');
+    return c.json(await commandsOfProject(c.req.valid('param').id, query));
   },
 );
 
