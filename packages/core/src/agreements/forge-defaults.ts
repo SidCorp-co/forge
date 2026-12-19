@@ -8,6 +8,7 @@
 // Two are locked core guarantees (`locked: true`): access and state honesty. No project changes them.
 
 import type { AgreementLink } from '@forge/contracts/agreements';
+import { OWNER_ASK_LIST } from '../guides/index.js';
 
 export interface ForgeAgreementRevision {
   revision: number;
@@ -56,6 +57,14 @@ export const FORGE_AGREEMENTS: readonly ForgeAgreement[] = [
         rule: 'An agent chooses how and completes the goal within its granted authority, calling a person only for a decision beyond it.',
         detail:
           'A decision beyond an agent is one that is irreversible, spends real money, touches credentials or opens a new expectation no requirement holds yet (never a screen or wording choice); it is asked once, in at most three plain lines, with a recommendation. Everything else the agent decides and records on the item it shapes: what was chosen, the options and why. A routine approval is a defect, not a safeguard.',
+      },
+      {
+        revision: 2,
+        at: '2026-12-19',
+        reason:
+          "ISS-1966 (REQ-133 BC-9): the org rule decision-authority was reworded to add a check on a person's own account or device and a production write; every text that lists what a person is asked now states that one list.",
+        rule: 'An agent chooses how and completes the goal within its granted authority, calling a person only for a decision beyond it.',
+        detail: `A decision beyond an agent is one that is ${OWNER_ASK_LIST}; it is asked once, in at most three plain lines, with a recommendation. Everything else the agent decides and records on the item it shapes: what was chosen, the options and why. A routine approval is a defect, not a safeguard.`,
       },
     ],
   },
