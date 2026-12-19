@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1096] - 2026-12-19
+
+Screen reports: shoot at the problem's width, crop, mask personal data
+
+### Changed
+
+- **Screen reports are shot at the width the problem appears, then cropped.** The one rule says crop to 1200 px, name the viewport by device class, and never post a production person's data unmasked.
+
 ## [0.4.0-dev.1095] - 2026-12-19
 
 Screen reports to people follow the revised marked-screenshot rule
