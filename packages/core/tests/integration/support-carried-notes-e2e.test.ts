@@ -1,0 +1,264 @@
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+vi.hoisted(() => {
+  process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
+});
+
+import { db } from '../../src/db/client.js';
+import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
+import {
+  carryCoreNotesToMasters,
+  carryDroppedNotesToMasters,
+} from '../../src/support/master-voice-notes.js';
+import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
+import { escalateStaleNotes } from '../../src/support/master-voice-stale.js';
+import { roomById } from '../../src/support/store.js';
+import { api } from '../helpers/api.js';
+import { settleOutbox } from '../helpers/ecosystem-world.js';
+import { addProjectMember, createTestProject, rows } from '../helpers/factories.js';
+import type { StandInRocketChat } from '../helpers/support-chat-server.js';
+import { SupportWorld } from '../helpers/support-world.js';
+
+// @direct-test-of packages/core/src/support/master-voice-notes.ts
+// @direct-test-of packages/core/src/support/master-voice-owed.ts
+// @direct-test-of packages/core/src/support/master-voice-stale.ts
+// @direct-test-of packages/core/src/support/master-voice-reach.ts
+// @direct-test-of packages/core/src/support/thread-answer.ts
+//
+// ISS-1965 (the ISS-1885 carry fix, 0de5c27b95): a carried note counted only a room post as its answer,
+// had no age limit, and was owed to the master of every room record that held a copy. Seen on forge-dev:
+// questions answered with support.answer_question stayed overdue, a morning check answered with
+// support.check_result was owed to three masters, and notes 21 to 26 days old stayed owed.
+
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
+
+const w = new SupportWorld();
+let chat: StandInRocketChat;
+let A = ''; // the home project of the first record
+let B = ''; // a second project binding the same chat room
+let recA = '';
+let recB = '';
+const MIN = 60_000;
+const DAY = 24 * 60 * MIN;
+const ago = (ms: number) => new Date(Date.now() - ms);
+
+/** A fact core recorded on one room record for a thread, waiting for a turn a converted room never starts. */
+async function note(room: string, thread: string, text: string, at: Date): Promise<string> {
+  const [r] = await rows<{ id: string }>(
+    sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, external_id, created_at)
+        VALUES (${room}::uuid, (SELECT project_id FROM support_rooms WHERE id = ${room}::uuid), ${thread}, 'message_in', 'core',
+                ${JSON.stringify({ note: text })}::jsonb, ${`note:${room}:${text}`}, ${sqlTimestamp(at)})
+        RETURNING id`,
+  );
+  return String(r?.id);
+}
+
+/** What answers a thread without posting in the room, recorded the way the agent's own acts record it. */
+async function answered(
+  room: string,
+  thread: string,
+  how: 'answer_question' | 'check_result' | 'case_say' | 'master_post',
+  at: Date = new Date(),
+) {
+  const shape = {
+    answer_question: sql`'routed', 'session', 'answer_question'`,
+    check_result: sql`'check_result', 'session', NULL`,
+    case_say: sql`'operation', 'session', 'case_say'`,
+    master_post: sql`'routed', 'session', 'master_post'`,
+  }[how];
+  await db.execute(
+    sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
+        VALUES (${room}::uuid, (SELECT project_id FROM support_rooms WHERE id = ${room}::uuid), ${thread}, ${shape}, '{"text":"x"}'::jsonb, ${sqlTimestamp(at)})`,
+  );
+}
+
+const carry = async () => {
+  const ids = [];
+  for (const id of [recA, recB])
+    ids.push(...(await carryCoreNotesToMasters((await roomById(id)) as never)));
+  return ids;
+};
+const owedTexts = async (p: string) => (await roomMessagesOwed(p)).map((m) => m.text).sort();
+const clear = () =>
+  db.execute(sql`DELETE FROM support_actions WHERE room_id IN (${recA}::uuid, ${recB}::uuid)`);
+const row = async (id: string) =>
+  (
+    await rows<{ delivered_at: Date | null; output: Record<string, unknown> | null }>(
+      sql`SELECT delivered_at, output FROM support_actions WHERE id = ${id}::uuid`,
+    )
+  )[0];
+
+beforeAll(async () => {
+  await w.start();
+  chat = w.chat as StandInRocketChat;
+  A = w.projectId;
+  const [home] = await rows<{ org_id: string; slug: string }>(
+    sql`SELECT org_id, slug FROM projects WHERE id = ${A}::uuid`,
+  );
+  B = (await createTestProject(w.ownerId, { orgId: String(home?.org_id), name: 'Sid Desk' })).id;
+  await db.execute(sql`UPDATE projects SET slug = 'sid-desk' WHERE id = ${B}::uuid`);
+  await addProjectMember(B, w.ownerId, 'owner');
+  await w.bindTarget({
+    rids: [chat.rid],
+    support: { readers: 'users' },
+    masterVoice: { projects: [String(home?.slug)] },
+  });
+  const second = await api(w.owner, 'POST', '/api/integration-connections', {
+    provider: 'rocketchat',
+    displayName: 'Support bot of sid-desk',
+    config: { serverUrl: chat.serverUrl },
+    secrets: { authToken: chat.bot.authToken, userId: chat.bot.userId },
+    bindings: [
+      {
+        projectId: B,
+        role: 'service',
+        target: {
+          provider: 'rocketchat',
+          rids: [chat.rid],
+          support: { readers: 'users', answers: 'mentions' },
+          masterVoice: { projects: ['sid-desk'] },
+        },
+      },
+    ],
+  });
+  expect(second.status, JSON.stringify(second.body)).toBe(201);
+  await settleOutbox();
+  const idOf = async (p: string) => {
+    for (let i = 0; i < 60; i++) {
+      const [r] = await rows<{ id: string }>(
+        sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid} AND project_id = ${p}::uuid`,
+      );
+      if (r) return r.id;
+      await new Promise((ok) => setTimeout(ok, 500));
+    }
+    throw new Error(`no room record of ${p}`);
+  };
+  recA = await idOf(A);
+  recB = await idOf(B);
+}, 150_000);
+
+afterAll(() => w.stop());
+
+describe('criterion 1: any recorded answer closes a carried note', () => {
+  for (const how of ['answer_question', 'check_result', 'case_say', 'master_post'] as const) {
+    it(`a note answered by ${how} (nothing posted in the room) is not carried and not owed`, async () => {
+      await clear();
+      const id = await note(recA, `ANS-${how}`, `result for ${how}`, ago(5 * 60 * MIN));
+      await answered(recA, `ANS-${how}`, how);
+      expect(await carry()).toEqual([]);
+      expect((await row(id))?.output?.voiced).toBeUndefined();
+      expect(await owedTexts(A)).toEqual([]);
+    });
+  }
+
+  it('a carried note is no longer owed once such an answer is recorded', async () => {
+    await clear();
+    const id = await note(recA, 'LATE-ANS', 'a result carried first', ago(5 * 60 * MIN));
+    expect(await carry()).toEqual([id]);
+    expect(await owedTexts(A)).toEqual(['a result carried first']);
+    await answered(recA, 'LATE-ANS', 'check_result');
+    expect(await owedTexts(A)).toEqual([]);
+  });
+
+  it('a note dropped by the 2 hour bound and answered by answer_question is not carried back', async () => {
+    await clear();
+    const id = await note(recA, 'DROP-ANS', 'a dropped result', ago(5 * 60 * MIN));
+    await db.execute(
+      sql`UPDATE support_actions SET delivered_at = now(), output = ${JSON.stringify({ dropped: { why: 'it waited more than 2 hours with no turn answering it', at: new Date().toISOString() } })}::jsonb WHERE id = ${id}::uuid`,
+    );
+    await answered(recA, 'DROP-ANS', 'answer_question');
+    expect(await carryDroppedNotesToMasters()).toEqual([]);
+    expect(await owedTexts(A)).toEqual([]);
+  });
+});
+
+describe('criterion 2: a note past the bound is put to the owner, never silently dropped', () => {
+  it('is not carried to a master, and stays owed where its project has no technical thread to be put in', async () => {
+    await clear();
+    const id = await note(recA, 'OLD-1', 'a result 25 days old', ago(25 * DAY));
+    expect(await carry()).toEqual([]);
+    expect((await row(id))?.output?.voiced).toBeUndefined();
+    // carried before the bound existed: the 21 to 26 day old notes of the field
+    await db.execute(
+      sql`UPDATE support_actions SET output = ${JSON.stringify({ voiced: { projects: [A], basis: 'only' } })}::jsonb WHERE id = ${id}::uuid`,
+    );
+    expect(await owedTexts(A)).toEqual(['a result 25 days old']);
+    // no operations room is bound in this world: nothing was put to anyone, so it is not let go
+    expect(await escalateStaleNotes()).toEqual([]);
+    expect(await owedTexts(A)).toEqual(['a result 25 days old']);
+  });
+
+  it('leaves the owed list with a record of the escalation, once, where the technical thread takes it', async () => {
+    await clear();
+    const id = await note(recA, 'OLD-2', 'another result 25 days old', ago(25 * DAY));
+    await db.execute(
+      sql`UPDATE support_actions SET output = ${JSON.stringify({ voiced: { projects: [A], basis: 'only' } })}::jsonb WHERE id = ${id}::uuid`,
+    );
+    await w.bindSharedRoom();
+    expect(await escalateStaleNotes()).toEqual([id]);
+    const marked = await row(id);
+    expect(marked?.output?.escalated).toMatchObject({ to: 'owner' });
+    expect(await owedTexts(A)).toEqual([]);
+    const digests = await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM support_actions WHERE tool = 'stale_notes_escalation' AND input->'notes' @> to_jsonb(${id}::text)`,
+    );
+    expect(digests[0]?.n).toBe(1);
+    // once: a second pass finds it marked
+    expect(await escalateStaleNotes()).toEqual([]);
+  });
+
+  it('keeps a six day old note owed and a note past a week off the list only once escalated', async () => {
+    await clear();
+    await note(recA, 'YOUNG', 'six days old', ago(6 * DAY));
+    expect(await carry()).toHaveLength(1);
+    expect(await owedTexts(A)).toEqual(['six days old']);
+    expect(await escalateStaleNotes()).toEqual([]);
+  });
+});
+
+describe('criterion 3: a note is owed to the master of the project whose thread it is', () => {
+  it('owes a note two room records hold to sid-desk alone, where sid-desk posted last in its thread', async () => {
+    await clear();
+    await answered(recB, 'P1', 'master_post', ago(3 * 60 * MIN)); // sid-desk's master posted in the thread
+    const text = 'morning check of the thread P1';
+    await note(recA, 'P1', text, ago(60 * MIN));
+    await note(recB, 'P1', text, ago(60 * MIN));
+    expect((await carry()).length).toBe(2);
+    expect(await owedTexts(B)).toEqual([text]);
+    expect(await owedTexts(A)).toEqual([]);
+  });
+
+  it('owes a note only the other record holds to the thread project too, not to the record it sits on', async () => {
+    await clear();
+    await answered(recB, 'P2', 'master_post', ago(3 * 60 * MIN));
+    await note(recA, 'P2', 'held on the home record only', ago(60 * MIN));
+    await carry();
+    expect(await owedTexts(B)).toEqual(['held on the home record only']);
+    expect(await owedTexts(A)).toEqual([]);
+  });
+});
+
+describe('criterion 4: running the carry twice owes each note once', () => {
+  it('carries and wakes once however often it runs', async () => {
+    await clear();
+    const text = 'result of a followed item';
+    const ids = [
+      await note(recA, 'R1', text, ago(60 * MIN)),
+      await note(recB, 'R1', text, ago(60 * MIN)),
+    ];
+    const first = await carry();
+    expect(first.sort()).toEqual([...ids].sort());
+    expect(await carry()).toEqual([]);
+    expect(await carryDroppedNotesToMasters()).toEqual([]);
+    const owed = [...(await owedTexts(A)), ...(await owedTexts(B))];
+    expect(owed).toEqual([text]);
+    const [wakes] = await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM pipeline_outbox WHERE type = 'roomAsk.asked' AND payload->>'askId' IN (${sql.join(
+        ids.map((i) => sql`${i}`),
+        sql`, `,
+      )})`,
+    );
+    expect(wakes?.n).toBe(1);
+  });
+});

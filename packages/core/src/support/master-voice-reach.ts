@@ -269,3 +269,17 @@ export async function voicedBlockOf(
   if (mine.length === 0) return { projects: [], basis: reach.basis, notYours: true };
   return { projects: mine, basis: reach.basis };
 }
+
+/**
+ * The projects a message of `thread` is owed to, chosen for the whole chat room and not for `room`'s
+ * record alone (`voicedBlockOf` narrows it to the record that carries it): where `room`'s record is not the
+ * one that carries the choice, `voicedBlockOf` names no project, and a caller that fell back to `room`'s own
+ * project owed one note to every record's master (ISS-1965). Null where `room` is not voiced.
+ */
+export async function chosenReachOf(
+  room: RoomRow,
+  message: { thread: string; text: string; before: Date },
+): Promise<VoicedReach | null> {
+  const group = await voicedGroupOf(room);
+  return group ? chooseReach(group, message) : null;
+}

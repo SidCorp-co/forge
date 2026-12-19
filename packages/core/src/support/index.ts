@@ -36,6 +36,7 @@ import { INJECT_INTENT, onInjectRefused, settleInjects } from './inject.js';
 import { recoverLostTurns } from './lost-turns.js';
 import { carryVoicedRoomBacklogs } from './master-voice-backlog.js';
 import { ownerRoundPort } from './owner-round.js';
+import { sweepStaleNotes } from './master-voice-stale.js';
 import { sweepOwnerWaits } from './owner-wait-surface.js';
 import { tellAllPromises } from './promise-watch.js';
 import { handQuestionToChannelAgent } from './question-task.js';
@@ -66,6 +67,7 @@ export { forgetMemberships } from './health.js';
 export { provideSupportLivePorts } from './live-ports.js';
 export { roomPromisesOwed } from './master-promise.js';
 export { carryDroppedNotesToMasters } from './master-voice-notes.js';
+export { escalateStaleNotes } from './master-voice-stale.js';
 export { roomMessagesOwed } from './master-voice-owed.js';
 export { pushedContextOf } from './master-voice-push.js';
 export { OVERDUE_AFTER_MS, recordStatusDue, STATUS_DUE_AFTER_MS } from './master-voice-status.js';
@@ -106,6 +108,8 @@ export async function fireScheduledChecks(): Promise<void> {
   await fireWaitReminders();
   // a wait on the owner reaches his technical thread soon after it begins, not only in the morning (ISS-1609)
   await sweepOwnerWaits();
+  // a carried note a master never answered is put to the owner once it outlives the bound (ISS-1965)
+  await sweepStaleNotes();
 }
 
 /**

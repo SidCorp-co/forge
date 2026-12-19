@@ -33,6 +33,26 @@ export const answersThread: SQL =
   ) ?? sql`false`;
 
 /**
+ * What closes a fact core recorded for a thread (a result, a check's firing) once it is carried to a
+ * master (ISS-1965): every answer `answersThread` knows, and the three that post nothing in the room: the
+ * agent's `support.answer_question` (recorded as a routed act of the thread it answered), a check's one
+ * `support.check_result` (its own record, in the check's thread) and a case said or resolved from the
+ * thread (`case_say`, a resolve being a say that names it). Kept apart from `answersThread` because the
+ * one-result rule must not count a check's own result or a case's say as the reply a request is owed.
+ */
+export const closesCarriedNote: SQL =
+  or(
+    answersThread,
+    and(eq(supportActions.kind, 'routed'), eq(supportActions.tool, 'answer_question')),
+    and(eq(supportActions.kind, 'check_result'), eq(supportActions.actorKind, 'session')),
+    and(
+      eq(supportActions.kind, 'operation'),
+      eq(supportActions.actorKind, 'session'),
+      eq(supportActions.tool, 'case_say'),
+    ),
+  ) ?? sql`false`;
+
+/**
  * What settles a member's message for the room-session keeper (ISS-1678): an answer, or the
  * session's stated silence (`silent`, which `routing.ts:decideRouting` also records for a silent
  * decision, so a reacted-to message the session chose to leave is settled). The keeper must not

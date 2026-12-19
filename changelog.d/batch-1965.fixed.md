@@ -1,0 +1,1 @@
+**A carried note leaves a master's owed line when anything answers it.** An answer_question, check_result or case say clears it, a week-old one is put to the owner once, and it is owed only to its thread's master, once.

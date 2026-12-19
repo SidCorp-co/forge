@@ -11,9 +11,10 @@ import { and, eq, gt, isNull, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { masterVoiceOf, wakeMasters } from './master-voice.js';
-import { type VoicedReach, voicedBlockOf } from './master-voice-reach.js';
+import { CARRIED_NOTE_BOUND_MS } from './master-voice-owed.js';
+import { chosenReachOf, type VoicedReach } from './master-voice-reach.js';
 import type { RoomRow } from './store.js';
-import { answersThread } from './thread-answer.js';
+import { closesCarriedNote } from './thread-answer.js';
 
 /**
  * What the age bound wrote on a message it dropped (`delivery.ts:dropWaitingBefore`, text from
@@ -22,7 +23,7 @@ import { answersThread } from './thread-answer.js';
  */
 const droppedByAgeBound = sql`${supportActions.output}->'dropped'->>'why' LIKE 'it waited more than % with no turn answering it'`;
 
-/** Whether a post answered `thread` of the chat room after `since`, on any record of the room. */
+/** Whether anything closing a carried note (`closesCarriedNote`) came in `thread` of the chat room after `since`, on any record of the room. */
 async function answeredSince(roomId: string, thread: string, since: Date): Promise<boolean> {
   const [rid] = await db
     .select({ rid: supportRooms.rid })
@@ -38,7 +39,7 @@ async function answeredSince(roomId: string, thread: string, since: Date): Promi
         eq(supportRooms.rid, rid.rid),
         eq(supportActions.thread, thread),
         gt(supportActions.createdAt, since),
-        answersThread,
+        closesCarriedNote,
       ),
     )
     .limit(1);
@@ -101,14 +102,20 @@ export async function carryCoreNotesToMasters(
       ),
     );
   const carried: string[] = [];
+  const stale = new Date(now.getTime() - CARRIED_NOTE_BOUND_MS);
   for (const n of waiting) {
     if (!n.note) continue;
-    if (n.droppedAt && (await answeredSince(room.id, n.thread, n.createdAt))) continue;
-    const block = await voicedBlockOf(room, { thread: n.thread, text: n.note, before: now });
-    // another record of the room carrying the wait still leaves this note with this record's project:
-    // it was recorded here, so it is never owed to nobody
-    const reach: VoicedReach =
-      block && block.projects.length > 0 ? block : { projects: [room.projectId], basis: 'only' };
+    // past the bound a note is the owner's, put to him by `master-voice-stale.ts`, never owed to a master
+    if (n.createdAt < stale) continue;
+    // answered by anything that closes a carried note, dropped or not (ISS-1965)
+    if (await answeredSince(room.id, n.thread, n.createdAt)) continue;
+    // chosen for the whole chat room: one master is owed it, not the master of every record holding a copy
+    const chosen = await chosenReachOf(room, { thread: n.thread, text: n.note, before: now });
+    const reach: VoicedReach = (await siblingCarried(room, n))
+      ? { projects: [], basis: chosen?.basis ?? 'only', notYours: true }
+      : chosen && chosen.projects.length > 0
+        ? chosen
+        : { projects: [room.projectId], basis: 'only' };
     await db.transaction(async (tx) => {
       const [done] = await tx
         .update(supportActions)
@@ -130,4 +137,32 @@ export async function carryCoreNotesToMasters(
     });
   }
   return carried;
+}
+
+/**
+ * Whether another record of this chat room already carries a copy of the note (same thread, same words) to a
+ * master: each room record holds its own copy of what core recorded for a check or a followed item, and
+ * every copy owed to its own record's project was the same note owed to three masters (ISS-1965).
+ */
+async function siblingCarried(
+  room: RoomRow,
+  n: { id: string; thread: string; note: string | null },
+) {
+  const [hit] = await db
+    .select({ id: supportActions.id })
+    .from(supportActions)
+    .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
+    .where(
+      and(
+        eq(supportRooms.rid, room.rid),
+        eq(supportActions.kind, 'message_in'),
+        eq(supportActions.actorKind, 'core'),
+        eq(supportActions.thread, n.thread),
+        sql`${supportActions.input}->>'note' = ${n.note}`,
+        sql`${supportActions.id} <> ${n.id}`,
+        sql`jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0`,
+      ),
+    )
+    .limit(1);
+  return Boolean(hit);
 }

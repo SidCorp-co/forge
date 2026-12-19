@@ -13,7 +13,7 @@ import { replayChangedCards } from './mcp/index.js';
 import { drainStaleCriteriaFacts } from './requirements/index.js';
 import { runWithholdStoredReportsOnce } from './servers/index.js';
 import { retireStaleDraftQuestionsOnce, runStewardReaskOnce } from './steward/index.js';
-import { carryDroppedNotesToMasters } from './support/index.js';
+import { carryDroppedNotesToMasters, escalateStaleNotes } from './support/index.js';
 
 /**
  * The one-time data backfills, each gated by its `backfill_markers` row. They read domain code, so
@@ -84,6 +84,13 @@ export async function runOnceBackfills(): Promise<void> {
     logger.info(
       { notes: carriedNotes.length },
       'boot: facts an earlier drop closed carried to the masters of their voiced rooms',
+    );
+  // ISS-1965: a carried note nobody answered within a week is put to the owner, then leaves the masters' owed list
+  const staleNotes = await escalateStaleNotes();
+  if (staleNotes.length > 0)
+    logger.info(
+      { notes: staleNotes.length },
+      'boot: carried notes past the owed bound were put to the owner in their projects technical threads',
     );
   const reask = await runStewardReaskOnce();
   if (reask) {

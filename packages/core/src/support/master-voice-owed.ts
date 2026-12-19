@@ -10,7 +10,7 @@ import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { personsOpenQuestions } from './master-voice-person.js';
 import type { VoicedBasis } from './master-voice-reach.js';
-import { answersThread } from './thread-answer.js';
+import { answersThread, closesCarriedNote } from './thread-answer.js';
 
 /** A message older than this is no one's wait any more. */
 const STALE_AFTER_MS = 3 * 24 * 60 * 60_000;
@@ -21,6 +21,14 @@ const STALE_AFTER_MS = 3 * 24 * 60 * 60_000;
  * promised it. Only a month stops a note nobody could still act on.
  */
 export const CORE_NOTE_STALE_AFTER_MS = 30 * 24 * 60 * 60_000;
+
+/**
+ * The age at which a carried note nobody answered stops being a master's wait and is put to the owner
+ * instead (`master-voice-notes.ts:escalateStaleNotes`, ISS-1965): a week. A note leaves the owed list
+ * past it only with that escalation recorded on it (`output.escalated`); one that could not be
+ * escalated stays listed.
+ */
+export const CARRIED_NOTE_BOUND_MS = 7 * 24 * 60 * 60_000;
 
 /** The author a core-recorded fact is listed under. */
 export const CORE_NOTE_AUTHOR = 'Forge (a fact it recorded for this thread)';
@@ -77,6 +85,11 @@ export async function roomMessagesOwed(
           and(
             eq(supportActions.actorKind, 'core'),
             sql`${supportActions.input}->>'note' IS NOT NULL`,
+            // past the bound it is the owner's, once it was put to him (`escalateStaleNotes`)
+            or(
+              sql`${supportActions.output}->'escalated' IS NULL`,
+              gt(supportActions.createdAt, new Date(now.getTime() - CARRIED_NOTE_BOUND_MS)),
+            ),
             gt(supportActions.createdAt, new Date(now.getTime() - CORE_NOTE_STALE_AFTER_MS)),
           ),
         ),
@@ -89,6 +102,8 @@ export async function roomMessagesOwed(
       rid: supportRooms.rid,
       thread: supportActions.thread,
       at: supportActions.createdAt,
+      // a core note is closed by more than a post (`closesCarriedNote`); a member's message only by one
+      post: sql<boolean>`${answersThread}`,
     })
     .from(supportActions)
     .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
@@ -97,7 +112,7 @@ export async function roomMessagesOwed(
         // an answer stored on any record of the chat room answers it: a room several projects bind has one each
         inArray(supportRooms.rid, [...new Set(rows.map((r) => r.rid))]),
         gt(supportActions.createdAt, rows[0]?.createdAt as Date),
-        answersThread,
+        closesCarriedNote,
       ),
     );
   const unanswered = rows
@@ -116,7 +131,7 @@ export async function roomMessagesOwed(
         ...(r.basis ? { basis: r.basis } : {}),
         createdAt: r.createdAt,
         answered: answers.some(
-          (a) => a.rid === r.rid && a.thread === r.thread && a.at > r.createdAt,
+          (a) => a.rid === r.rid && a.thread === r.thread && a.at > r.createdAt && (core || a.post),
         ),
         sinceMs: Math.max(0, now.getTime() - r.createdAt.getTime()),
       };
