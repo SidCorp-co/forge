@@ -73,7 +73,8 @@ const FIELD_LEGAL: Record<FieldType, string> = {
   index: 'a whole number from 0 to 49',
   tail: 'a whole number from 1 to 500',
   since: 'a number and one of s, m, h, d, such as 30m',
-  version: 'an image tag of 1 to 128 letters, digits, _ . -, not starting . or -, and not latest, such as v1.4.2 or 2024-12-01.3',
+  version:
+    'an image tag of 1 to 128 letters, digits, _ . -, not starting . or -, and not latest, such as v1.4.2 or 2024-12-01.3',
   image: 'an image reference with a version tag or a sha256 digest',
   env: `an object of up to 50 NAME: value pairs; each value one of ${ENV_LEGAL}`,
   unset: 'a list of up to 50 different variable names',

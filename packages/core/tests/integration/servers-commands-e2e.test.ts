@@ -256,15 +256,20 @@ describe('a deploy version is checked when the order is placed (ISS-1847)', () =
     const before = await rows<{ n: string }>(
       sql`SELECT count(*)::text AS n FROM server_commands WHERE server_name = ${server}`,
     );
-    const bad = await order(member, server, 'deploy', { target: 'web', version: '1.4' });
-    expect(bad.status).toBe(422);
-    expect(JSON.stringify(bad.body)).toContain('SERVER_COMMAND_VERSION_INVALID');
+    for (const version of ['latest', 'a b', '.x', 'a'.repeat(129)]) {
+      const bad = await order(member, server, 'deploy', { target: 'web', version });
+      expect(bad.status, version).toBe(422);
+      expect(JSON.stringify(bad.body)).toContain('SERVER_COMMAND_VERSION_INVALID');
+    }
     const after = await rows<{ n: string }>(
       sql`SELECT count(*)::text AS n FROM server_commands WHERE server_name = ${server}`,
     );
     expect(after[0]?.n).toBe(before[0]?.n);
     expect(
       (await order(member, server, 'deploy', { target: 'web', version: 'v1.4.2' })).status,
+    ).toBe(201);
+    expect(
+      (await order(member, server, 'deploy', { target: 'web', version: '2024-12-01.3' })).status,
     ).toBe(201);
     expect((await order(member, server, 'deploy', { target: 'web' })).status).toBe(201);
   });

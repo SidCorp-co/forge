@@ -235,7 +235,8 @@ export function deployVersionRefusal(
   return {
     code: 'SERVER_COMMAND_VERSION_INVALID',
     path: '/params/version',
-    detail: 'version is an image tag: 1-128 letters, digits, _ . - (not first . or -), never latest',
+    detail:
+      'version is an image tag: 1-128 letters, digits, _ . - (not first . or -), never latest',
   };
 }
 

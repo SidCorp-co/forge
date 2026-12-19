@@ -50,7 +50,18 @@ describe('a deploy that names a version takes a docker image tag, never latest',
     for (const ok of ['2024-12-01.3', 'release_7', '1.2', 'v01.4.2', 'a'.repeat(128)]) {
       expect(deployVersionRefusal('docker', 'deploy', { version: ok }), ok).toBeNull();
     }
-    for (const bad of ['latest', '.x', '-x', 'a b', 'a'.repeat(129), 'sk:live', 'Bearer abc', '', 4, null]) {
+    for (const bad of [
+      'latest',
+      '.x',
+      '-x',
+      'a b',
+      'a'.repeat(129),
+      'sk:live',
+      'Bearer abc',
+      '',
+      4,
+      null,
+    ]) {
       const refusal = deployVersionRefusal('docker', 'deploy', { version: bad });
       expect(refusal?.code, String(bad)).toBe('SERVER_COMMAND_VERSION_INVALID');
       expect(refusal?.detail.split(/\s+/).length).toBeLessThanOrEqual(20);
