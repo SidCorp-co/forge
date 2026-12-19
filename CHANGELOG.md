@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1099] - 2026-12-19
+
+One owner-ask rule list across guides, prompts and agreements
+
+### Changed
+
+- **Every text that lists what a person is asked now carries the one rule list.** The issue, lifecycle, master and feedback guides, the release prompts and two door descriptions drop "standing policy" and gain the account-or-device and production-write cases.
+
 ## [0.4.0-dev.1098] - 2026-12-19
 
 Report-only intake keys let a client app's server file user feedback
