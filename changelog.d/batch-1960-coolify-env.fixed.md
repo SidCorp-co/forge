@@ -1,1 +1,0 @@
-**Setting a new variable on a Coolify application now works.** The infra agent creates a name the application does not hold yet, updates one it holds, and reports an unset of an absent name as already absent instead of failing.

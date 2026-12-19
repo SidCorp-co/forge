@@ -1,1 +1,0 @@
-**A master reads production before asking.** Done work is read from the running product and closed once; reversible choices are decided and reported with the undo; core refuses an agent's feature issue naming no Feedback; room messages stay short.

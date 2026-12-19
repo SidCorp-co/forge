@@ -1,1 +1,0 @@
-**Server reads show what they read.** Log lines, env names, digests and listed command arguments read whole, only credential-shaped lines are masked; the machine history pages to its oldest row and labels broker and approver rows.

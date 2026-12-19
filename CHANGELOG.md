@@ -9,6 +9,16 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1089] - 2026-12-19
+
+Masters read production before asking; machine history reads whole and pages back
+
+### Fixed
+
+- **Setting a new variable on a Coolify application now works.** The infra agent creates a name the application does not hold yet, updates one it holds, and reports an unset of an absent name as already absent instead of failing.
+- **Server reads show what they read.** Log lines, env names, digests and listed command arguments read whole, only credential-shaped lines are masked; the machine history pages to its oldest row and labels broker and approver rows.
+- **A master reads production before asking.** Done work is read from the running product and closed once; reversible choices are decided and reported with the undo; core refuses an agent's feature issue naming no Feedback; room messages stay short.
+
 ## [0.4.0-dev.1087] - 2026-12-19
 
 Carried room notes stop waking masters once answered or stale
