@@ -109,6 +109,19 @@ describe('the config that lists them', () => {
   ])('refuses %s by name', (_n, machine, want) => {
     expect(() => parseConfig(cfg(machine))).toThrow(want);
   });
+  it.each([
+    ['docker --format', ['/usr/bin/docker', 'inspect', '--format', '{{.State.Health.Status}}', 'epod-api']],
+    ['varnishncsa -F', ['/usr/bin/varnishncsa', '-F', '%{Varnish:hitmiss}x']],
+  ])('takes a brace in a read argv as literal text: %s', (_n, argv) => {
+    const c = parseConfig(cfg({ reads: { probe: { argv } } }));
+    expect(c.projects[0].servers.epod.reads.probe.argv).toEqual(argv);
+  });
+  it('refuses {version} in a read, which never fills it', () => {
+    expect(() => parseConfig(cfg({ reads: { x: { argv: ['/a', '{version}'] } } }))).toThrow('a read takes no {version}');
+  });
+  it('still holds a script to the placeholder rule', () => {
+    expect(() => parseConfig(cfg({ scripts: { x: { argv: ['/a', '{{.State}}'], versioned: true } } }))).toThrow('placeholder');
+  });
   it('refuses scripts on a k8s machine', () => {
     const raw = cfg({});
     raw.projects[0].servers.epod = { kind: 'k8s', environment: 'dev', namespace: 'a', kubeconfig: '/k', targets: ['deployment/a'], scripts: SCRIPTS };

@@ -28,6 +28,13 @@ export function commandTableFault(table, label, allowVersioned) {
       return [`${at}.argv`, 'must be a list of 1 to 40 non-empty words, the first the absolute path of the file to run'];
     }
     if (!argv[0].startsWith('/')) return [`${at}.argv`, 'must start with the absolute path of the file to run (nothing is looked up on a PATH)'];
+    // A read takes no order value, so a brace in its argv is literal text (a docker --format
+    // '{{.State.Health.Status}}', a varnishncsa -F '%{Varnish:hitmiss}x'); only a script has a placeholder.
+    // `{version}` itself stays refused there: a read never fills it, so it would run as written.
+    if (!allowVersioned) {
+      if (argv.some((w) => w.includes(VERSION_WORD))) return [`${at}.argv`, `a read takes no ${VERSION_WORD}; only a deploy script is versioned`];
+      continue;
+    }
     const slots = argv.filter((w) => w.includes('{') || w.includes('}'));
     if (slots.some((w) => w !== VERSION_WORD)) return [`${at}.argv`, `takes no placeholder but the whole word ${VERSION_WORD}`];
     if (slots.length > 0 && !(allowVersioned && c.versioned === true)) {
