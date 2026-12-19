@@ -1,1 +1,1 @@
-**A release record over issues with no criteria is refused by name.** On a project with no production, such a record closed nothing yet cut a version each time. It now names each issue and the one criteria add after landing, and the draft's live refusal does too.
+**A release record over issues with no criteria is refused by name.** With no production declared, it closed nothing yet cut a version each time. It now names each issue and the criteria add that ends it.
