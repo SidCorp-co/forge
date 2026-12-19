@@ -1999,7 +1999,7 @@
       }
     },
     {
-      "description": "How one project stands, what waits on you and what was decided, read as the dashboard, Needs you and the Forge bot read them.\n- status { projectId, days? }: how the project stands now: what is stuck, the decisions waiting on you, what shipped, work in flight, what members owe, requirements proven, the next release, what is late and the roadmap. Read it first for status, progress or what to do next.\n- needs_you { projectId, limit? }: only the decisions waiting on you, each with its question, the recommended answer and why; `notDecisions` counts what else your Needs you list holds.\n- decisions { projectId, days?, limit? }: the decisions recorded in the project, newest first, each on its issue, requirement, design or feedback item with the reason, who decided and when.",
+      "description": "How one project stands, what waits on you and what was decided, read as the dashboard, Needs you and the Forge bot read them.\n- status { projectId, days? }: how the project stands now: what is stuck, the decisions waiting on you, what shipped, work in flight, what members owe, requirements proven, the next release, what is late and the roadmap. Read it first for status, progress or what to do next.\n- needs_you { projectId, limit? }: only the decisions waiting on you, each with its question, the recommended answer and why; `notDecisions` counts what else your Needs you list holds.\n- decisions { projectId, days?, limit? }: the decisions recorded in the project, newest first, each on its issue, requirement, design or feedback item with the reason, who decided and when.\n- sheet { projectId, link | spreadsheetId, tab?, range?, rows? }: the rows of a Google Sheet a person linked, read-only through core's service account, a tab and bounded range at a time. GOOGLE_SHEET_NOT_SHARED names the address to share it with; never ask a person to paste the rows. The REST twin is POST /api/projects/:id/integrations/google/sheet-reads.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -2007,7 +2007,8 @@
             "enum": [
               "status",
               "needs_you",
-              "decisions"
+              "decisions",
+              "sheet"
             ],
             "type": "string"
           },
@@ -2023,9 +2024,39 @@
             "minimum": 1,
             "type": "integer"
           },
+          "link": {
+            "description": "sheet: the Sheet address as it was posted",
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
           "projectId": {
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "range": {
+            "description": "sheet: an A1 range, Sheet1!A1:D50",
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "rows": {
+            "description": "sheet: at most n rows",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "spreadsheetId": {
+            "description": "sheet: the id between /d/ and /edit",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "tab": {
+            "description": "sheet: the tab",
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -2044,6 +2075,12 @@
           "permission": "project.read"
         },
         "needs_you": {
+          "on": {
+            "arg": "projectId"
+          },
+          "permission": "project.read"
+        },
+        "sheet": {
           "on": {
             "arg": "projectId"
           },
@@ -5337,5 +5374,5 @@
       }
     }
   ],
-  "version": "14.0.3"
+  "version": "14.1.0"
 }

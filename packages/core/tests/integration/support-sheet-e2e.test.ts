@@ -10,6 +10,7 @@
  * @direct-test-of packages/core/src/support/sheet-act.ts
  * @direct-test-of packages/core/src/support/sheet-routes.ts
  * @direct-test-of packages/core/src/integration-door/google-routes.ts
+ * @direct-test-of packages/core/src/product-door/project-tool.ts
  * @direct-test-of packages/core/src/integrations/google/read.ts
  * @direct-test-of packages/core/src/integrations/google/index.ts
  * @direct-test-of packages/core/src/integrations/google/schemas.ts
@@ -24,6 +25,7 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
+import { mintPat } from '../../src/credentials/pat.js';
 import { api } from '../helpers/api.js';
 import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 
@@ -229,6 +231,56 @@ describe('a room agent reads a linked Google Sheet (ISS-1575)', () => {
       },
     );
     expect(extra.status).toBe(400);
+  });
+});
+
+describe('ISS-1589: a master reads the same sheet through the project.sheet MCP action', () => {
+  let minted: string | undefined;
+  const call = async (name: string, args: Record<string, unknown>) => {
+    minted ??= (
+      await mintPat({
+        permissions: ['*'],
+        userId: w.ownerId,
+        name: 'iss-1589-mcp',
+        projectIds: null,
+      })
+    ).plaintext;
+    const plaintext = minted;
+    const res = await api(
+      plaintext,
+      'POST',
+      '/mcp',
+      { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } },
+      { accept: 'application/json, text/event-stream' },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const result = (res.body as { result: { content: { text: string }[] } }).result;
+    return result.content[0]?.text ?? '';
+  };
+
+  it('returns the rows the REST door returns, and refuses an unshared sheet and an over-long read by name', async () => {
+    const ok = await call('forge_project', {
+      action: 'sheet',
+      projectId: w.projectId,
+      link: SHARED,
+      rows: 50,
+    });
+    expect(ok).toContain('Feedback CRM');
+    expect(ok).toContain(EMAIL);
+    const unshared = await call('forge_project', {
+      action: 'sheet',
+      projectId: w.projectId,
+      link: UNSHARED,
+    });
+    expect(unshared).toContain('GOOGLE_SHEET_NOT_SHARED');
+    expect(unshared).toContain(EMAIL);
+    const tooMany = await call('forge_project', {
+      action: 'sheet',
+      projectId: w.projectId,
+      link: SHARED,
+      rows: 1_000_000,
+    });
+    expect(tooMany).toContain('BAD_REQUEST');
   });
 });
 

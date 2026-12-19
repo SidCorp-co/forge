@@ -5,10 +5,12 @@
 // cannot disagree. Reached as the `project.*` actions through forge_call.
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
+import { GOOGLE_SHEET_ROWS } from '@forge/contracts/integrations';
 import { PROJECT_TOOL_READS } from '@forge/contracts/mcp-product';
 import { z } from 'zod';
 import { forgeDecisionsTool } from '../comments/index.js';
 import { forgeNeedsYouTool } from '../development/index.js';
+import { readProjectSheet } from '../integrations/google/index.js';
 import { RefusalError, requestRefusals } from '../lib/refusal.js';
 import { type ContextScopedMcpToolFactory, sourceOf, zodToMcpSchema } from '../lib/tool.js';
 import { onArg } from '../permissions/index.js';
@@ -25,14 +27,36 @@ const input = z.strictObject({
     .max(100)
     .optional()
     .describe('needs_you, decisions: at most n rows'),
+  link: z
+    .string()
+    .min(1)
+    .max(2000)
+    .optional()
+    .describe('sheet: the Sheet address as it was posted'),
+  spreadsheetId: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe('sheet: the id between /d/ and /edit'),
+  tab: z.string().min(1).max(200).optional().describe('sheet: the tab'),
+  range: z.string().min(1).max(500).optional().describe('sheet: an A1 range, Sheet1!A1:D50'),
+  rows: z
+    .number()
+    .int()
+    .min(1)
+    .max(GOOGLE_SHEET_ROWS.max)
+    .optional()
+    .describe('sheet: at most n rows'),
 });
 
-const SHAPE = '{ action, projectId, days?, limit? }';
+const SHAPE = '{ action, projectId, days?, limit?, link?, spreadsheetId?, tab?, range?, rows? }';
 
 const DESCRIPTION = `How one project stands, what waits on you and what was decided, read as the dashboard, Needs you and the Forge bot read them.
 - status { projectId, days? }: how the project stands now: what is stuck, the decisions waiting on you, what shipped, work in flight, what members owe, requirements proven, the next release, what is late and the roadmap. Read it first for status, progress or what to do next.
 - needs_you { projectId, limit? }: only the decisions waiting on you, each with its question, the recommended answer and why; \`notDecisions\` counts what else your Needs you list holds.
-- decisions { projectId, days?, limit? }: the decisions recorded in the project, newest first, each on its issue, requirement, design or feedback item with the reason, who decided and when.`;
+- decisions { projectId, days?, limit? }: the decisions recorded in the project, newest first, each on its issue, requirement, design or feedback item with the reason, who decided and when.
+- sheet { projectId, link | spreadsheetId, tab?, range?, rows? }: the rows of a Google Sheet a person linked, read-only through core's service account, a tab and bounded range at a time. GOOGLE_SHEET_NOT_SHARED names the address to share it with; never ask a person to paste the rows. The REST twin is POST /api/projects/:id/integrations/google/sheet-reads.`;
 
 /** When a product role reaches for the project reads (ISS-1251), from how product roles used them. */
 const CARDS = {
@@ -99,6 +123,35 @@ const CARDS = {
     audience: ['person'],
     scenarios: ['a person asking why something was decided answered from the record'],
   },
+  sheet: {
+    purpose:
+      'Reads the rows of a Google Sheet a person linked, read-only, a tab and range at a time.',
+    situations: [
+      {
+        when: 'a person links a Google Sheet and the work needs what it holds',
+        do: 'read it with link as posted, then tab or range and rows for more, and work from the rows returned',
+      },
+      {
+        when: 'the read answers GOOGLE_SHEET_NOT_SHARED',
+        do: 'tell the person in one line to share the sheet with the address the refusal names, at Viewer, and read it once shared',
+      },
+    ],
+    practice: [
+      'There is no write: this action and its account cannot change a sheet.',
+      '`truncated` is { returned, limit }, never a count of rows left; ask a narrower range for the rest.',
+    ],
+    example: {
+      projectId: '<project uuid>',
+      link: 'https://docs.google.com/spreadsheets/d/<id>/edit#gid=0',
+      rows: 50,
+    },
+    // ISS-1589: the guide sent a master to a raw REST call, which the judge failed
+    redFlag:
+      'Asking a person to paste the rows of a sheet this action reads or names the share-with address for.',
+    family: 'product.status',
+    audience: ['person'],
+    scenarios: ['a master reading a linked Sheet through a raw REST call: ISS-1589'],
+  },
 } satisfies Record<(typeof PROJECT_TOOL_READS)[number], CapabilityCardBody>;
 
 export const forgeProjectTool: ContextScopedMcpToolFactory = (ctx) => {
@@ -121,6 +174,7 @@ export const forgeProjectTool: ContextScopedMcpToolFactory = (ctx) => {
         status: onArg('project.read'),
         needs_you: onArg('project.read'),
         decisions: onArg('project.read'),
+        sheet: onArg('project.read'),
       },
     },
     handler: async (args) => {
@@ -132,7 +186,13 @@ export const forgeProjectTool: ContextScopedMcpToolFactory = (ctx) => {
           SHAPE,
         );
       }
-      const { action, projectId, days, limit } = parsed.data;
+      const { action, projectId, days, limit, link, spreadsheetId, tab, range, rows } = parsed.data;
+      if (action === 'sheet') {
+        return {
+          ok: true,
+          ...(await readProjectSheet({ projectId, link, spreadsheetId, tab, range, rows })),
+        };
+      }
       if (action === 'status') return reads.status.handler({ projectId, days });
       if (action === 'needs_you') return reads.needs_you.handler({ projectId, limit });
       return reads.decisions.handler({ projectId, days, limit });

@@ -221,6 +221,16 @@ export const RELEASE_SCENARIOS: readonly CardScenario[] = [
     teaches: [/read status first and answer from it/i],
   },
   {
+    name: 'a master reading a linked Sheet through a raw REST call: ISS-1589',
+    card: 'project.sheet',
+    source:
+      'ISS-1589; ISS-1575 judge verdict at dev.924: the guide sent a master to a raw REST call',
+    situation: 'A master needs the rows of a Google Sheet a person linked',
+    bad: 'it posted the raw REST read, or asked the person to paste the rows',
+    good: 'read it with project.sheet and the link as posted; on GOOGLE_SHEET_NOT_SHARED say in one line to share it with the address named',
+    teaches: [/read it with link as posted/i, /GOOGLE_SHEET_NOT_SHARED/],
+  },
+  {
     name: 'a person asking who works on a project and which branch it builds on',
     card: 'projects.get',
     source: `${USE}: 2 gets, 1 by an MCP client, 1 refused`,
