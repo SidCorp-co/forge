@@ -409,12 +409,15 @@ impl Ledger {
     }
 
     /// Clear the conversation this project's next pane would resume, so it
-    /// cold-starts instead.
+    /// cold-starts instead, and stamp `cold_started_at` with now: the moment
+    /// every conversation older than it stops being this master's. A verdict
+    /// that still names one that has not spoken since (ISS-1550) is refused by
+    /// [`MasterRow::predates_cold_start`], so no later sweep resumes it.
     pub fn forget_master_conversation(&self, project_id: &str) -> Result<()> {
         self.conn
             .execute(
-                "UPDATE masters SET conversation_id = NULL WHERE project_id = ?1",
-                params![project_id],
+                "UPDATE masters SET conversation_id = NULL, cold_started_at = ?2 WHERE project_id = ?1",
+                params![project_id, now()],
             )
             .map_err(sql_err)?;
         Ok(())
@@ -434,5 +437,48 @@ impl Ledger {
             )
             .map_err(sql_err)?;
         Ok(n == 1)
+    }
+}
+
+impl MasterRow {
+    /// Whether a conversation that last spoke at `last_spoke` (unix seconds) is older than this
+    /// master's cold start, so resuming it would bring back what `--fresh` forgot. A conversation
+    /// whose last word is unknown is not judged stale: nothing proves it is.
+    pub fn predates_cold_start(&self, last_spoke: Option<i64>) -> bool {
+        last_spoke.is_some_and(|at| at < self.cold_started_at)
+    }
+}
+
+#[cfg(test)]
+mod fresh_tests {
+    use super::*;
+
+    fn ledger() -> Ledger {
+        Ledger::from_conn(rusqlite::Connection::open_in_memory().unwrap()).unwrap()
+    }
+
+    /// ISS-1550: a master row made weeks ago holds an old conversation; `--fresh` forgets it, and
+    /// the row must then say it was cold-started now, so that conversation (which last spoke
+    /// before) is recognisably older than this master.
+    #[test]
+    fn a_fresh_stand_up_moves_the_cold_start_past_every_older_conversation() {
+        let led = ledger();
+        led.note_master("p", "forge-master-p", Some("old-conv"), Some("s1"), "boot")
+            .unwrap();
+        led.conn
+            .execute("UPDATE masters SET cold_started_at = 1000", [])
+            .unwrap();
+        led.forget_master_conversation("p").unwrap();
+        let row = led.master_for_project("p").unwrap().unwrap();
+        assert_eq!(row.conversation_id, None);
+        assert!(
+            row.cold_started_at > 2000,
+            "the row still says it cold-started at {}, so a conversation that last spoke at 2000, \
+             older than the fresh stand-up, is not told apart from this master's own",
+            row.cold_started_at
+        );
+        assert!(row.predates_cold_start(Some(2000)));
+        assert!(!row.predates_cold_start(Some(row.cold_started_at + 1)));
+        assert!(!row.predates_cold_start(None));
     }
 }

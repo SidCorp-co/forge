@@ -416,6 +416,9 @@ async fn place(
 ) {
     let (project_id, slug) = (t.project_id(), t.slug());
     let inherited = inherited_for(ledger.as_ref(), project_id, slug);
+    if refuses_stale_resume(t, ledger.as_ref(), placing.resume.as_deref()) {
+        return;
+    }
     if stays(t, placing.resume.as_deref(), &inherited).await {
         return;
     }
@@ -493,6 +496,41 @@ async fn place(
 
 /// The runs a pane placed now inherits, read by project and boot so a pane
 /// placed under a new session still answers for its predecessor's (ISS-1312).
+/// Whether the conversation the placement would resume last spoke before this master's cold
+/// start, which `stand-up --fresh` stamps (ISS-1550): then it is forgotten, said by name, and
+/// nothing is placed this sweep, so the next one cold-starts and none resumes an older one.
+fn refuses_stale_resume(t: &Turn<'_>, ledger: Option<&Ledger>, resume: Option<&str>) -> bool {
+    let (Some(led), Some(conversation)) = (ledger, resume) else {
+        return false;
+    };
+    let Some(row) = led.master_for_project(t.project_id()).ok().flatten() else {
+        return false;
+    };
+    let spoke = conversation_transcript(&t.resolved.repo_path, conversation)
+        .and_then(|p| std::fs::metadata(p).ok())
+        .and_then(|m| m.modified().ok())
+        .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs() as i64);
+    if !row.predates_cold_start(spoke) {
+        return false;
+    }
+    if let Err(e) = led.forget_master_conversation(t.project_id()) {
+        tracing::warn!(
+            "[master] {}: cannot clear the stale conversation: {e}",
+            t.slug()
+        );
+    }
+    say_unplaced(
+        t.masters(),
+        t.project_id(),
+        t.slug(),
+        Unplaced::StaleResume {
+            conversation: conversation.to_string(),
+        },
+    );
+    true
+}
+
 fn inherited_for(ledger: Option<&Ledger>, project_id: &str, slug: &str) -> Vec<InheritedRun> {
     ledger
         .and_then(|led| {

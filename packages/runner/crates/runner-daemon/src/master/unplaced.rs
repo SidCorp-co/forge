@@ -75,6 +75,10 @@ pub(crate) enum Unplaced {
         detail: String,
         pane: Option<String>,
     },
+    /// The placement names a conversation that last spoke before this master's cold start, which
+    /// is what `stand-up --fresh` forgets (ISS-1550). Nothing is resumed; the stored id is cleared
+    /// so the next sweep cold-starts.
+    StaleResume { conversation: String },
     /// Core withheld a pane, or left a running one undriven, said as core said
     /// it (ADR 0009, What core takes over: Placement). `pane` is the one left
     /// running, where core left one.
@@ -126,6 +130,10 @@ impl std::fmt::Display for Unplaced {
             Self::PaneUnstarted { detail } => write!(
                 f,
                 "everything it needs was in place and the pane itself did not start ({detail})"
+            ),
+            Self::StaleResume { conversation } => write!(
+                f,
+                "[MASTER_RESUME_PREDATES_FRESH] the placement continues conversation {conversation}, which last spoke before this master's cold start (a `stand-up --fresh` forgot it), so nothing was resumed; its stored id is cleared and the next sweep cold-starts"
             ),
             Self::CutoverWaits { detail, pane } => {
                 write!(
