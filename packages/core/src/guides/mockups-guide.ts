@@ -77,12 +77,32 @@ unpkg.com, load; nothing else does. State kept in the page lives only while it i
 
 ### Delivering one to the person who asked
 The mockup lives on its item; what you send the person is a view of it, made the way they asked.
-- **Sharp.** Render at 2x device scale, or the source size, and capture the whole frame: never a
-  cropped or downscaled shot.
+- **Sharp, at true size.** Render at 2x device scale, or the source size, and capture the whole frame:
+  never a cropped or downscaled shot.
 - **In the format they named: a PDF, an image or the MK-n link.** Never another image where they
   asked for a PDF.
 - **By the shortest route:** one message with the file or the link. Add no step, review or document
   they did not ask for.
+
+### A design file that offers options
+A design file a client chooses from is read at a glance, not studied.
+- **Side by side.** Lay the distinct options out side by side on one comparison sheet, never one per
+  page or in a stack the client scrolls through.
+- **One label each.** Label each option once, with its letter or name, in the same place on every one.
+- **Only the words a choice needs.** Keep what tells the options apart and cut every explaining
+  sentence; the person asks when they want the reasoning.
+- **True size, sharp export.** Export the comparison sheet at the size it is drawn, at 2x or the
+  source resolution, never scaled down or cropped.
+- **Answer the request.** When the person corrects the file, change it and send the new one; never
+  repeat the earlier reply.
+- **Read the thread first.** Before you reply, review the design the message refers to and the current
+  thread, keep the homepage the client already approved, and answer the design request that was made.
+- **A PDF is white and plain.** Give the PDF a white background, draw a phone as a realistic phone frame,
+  and make the send button ("Gửi khách") small, never the loudest thing on the page.${'' /* i18n-allow: the button's own label */}
+- **Three variants: say which file shape.** When three variants are asked for, say whether you send one
+  three-column PDF or separately named files in a ZIP, as the person requested.
+- **Judge it as the client sees it.** Judge readability on the rendered workflow, mockup or short PDF,
+  not on the guide's checks alone.
 
 ### Pinned into a baseline
 An **accepted** mockup of a requirement is pinned by its next agree or re-pin, beside the linked

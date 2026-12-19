@@ -33,3 +33,21 @@ describe('a behaviour a mockup draws and no criterion states is not yet agreed (
     );
   });
 });
+
+describe('a client-facing design file is a comparison sheet read at a glance (ISS-1574, FB-917 L-246)', () => {
+  // each sentence pinned: removing it turns its test red
+  const lines = [
+    'Lay the distinct options out side by side on one comparison sheet, never one per page or in a stack the client scrolls through.',
+    'Label each option once, with its letter or name, in the same place on every one.',
+    'Keep what tells the options apart and cut every explaining sentence',
+    'Export the comparison sheet at the size it is drawn, at 2x or the source resolution, never scaled down or cropped.',
+    'When the person corrects the file, change it and send the new one; never repeat the earlier reply.',
+    'review the design the message refers to and the current thread, keep the homepage the client already approved, and answer the design request that was made.',
+    'Give the PDF a white background, draw a phone as a realistic phone frame, and make the send button ("Gửi khách") small, never the loudest thing on the page.', // i18n-allow: the button's own label
+    'say whether you send one three-column PDF or separately named files in a ZIP, as the person requested.',
+    "Judge readability on the rendered workflow, mockup or short PDF, not on the guide's checks alone.",
+  ];
+  it.each(lines)('the mockups guide teaches: %s', (line) => {
+    expect(prose('mockups')).toContain(line);
+  });
+});

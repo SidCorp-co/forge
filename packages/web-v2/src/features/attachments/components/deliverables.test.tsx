@@ -50,6 +50,30 @@ describe("what an item delivers, on the page", () => {
     expect(screen.queryByText("Option A · Desktop", { selector: "[data-testid=files-group-mobile] *" })).toBeNull();
   });
 
+  it("labels every option picture A to E with the option and group its file name gives, whatever its shape (ISS-1598, L-268)", () => {
+    const letters = ["A", "B", "C", "D", "E"];
+    const names = letters.flatMap((l) => [`mobile-option-${l}.png`, `desktop-option-${l}.png`]);
+    renderWithQuery(<Deliverables rows={names.map((n) => row(n, NEW))} />);
+    // the gallery orders by group, so each tile is found by its file name
+    const imgs = names.map((n) => within(screen.getByTitle(n)).getByRole("img"));
+    // the real ISS-351 sheets: a phone sheet is wide, a desktop sheet is tall
+    imgs.forEach((img, i) => {
+      const phone = names[i]?.startsWith("mobile") ?? false;
+      Object.defineProperty(img, "naturalWidth", { value: phone ? 2168 : 1408 });
+      Object.defineProperty(img, "naturalHeight", { value: phone ? 958 : 3913 });
+      fireEvent.load(img);
+    });
+    names.forEach((n, i) => {
+      const letter = /option-([A-E])/.exec(n)?.[1];
+      const side = n.startsWith("mobile") ? "Mobile" : "Desktop";
+      expect(imgs[i]).toHaveAttribute("alt", `Option ${letter} \u00b7 ${side}`);
+    });
+    letters.forEach((l) => {
+      expect(within(screen.getByTestId("files-group-mobile")).getAllByText(`Option ${l} \u00b7 Mobile`).length).toBeGreaterThan(0);
+      expect(within(screen.getByTestId("files-group-desktop")).getAllByText(`Option ${l} \u00b7 Desktop`).length).toBeGreaterThan(0);
+    });
+  });
+
   it("draws nothing for no files, and says so once for a read that failed", () => {
     const empty = renderWithQuery(<Deliverables rows={[]} />);
     expect(empty.container).toBeEmptyDOMElement();
