@@ -9,6 +9,16 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1100] - 2026-12-19
+
+Design-file guide teaches side-by-side options; masters answer parked room questions
+
+### Fixed
+
+- **The design-file guide teaches comparing options at a glance.** Options sit side by side on one sheet, each labelled once, in choice-only words, exported true size and sharp; a web test pins gallery option labels to file names.
+- **A master's parked-question thread resolves.** master-tells finds a parked question's thread instead of refusing it unknown, master-posts refuses it by name with the doors that answer it, and the room-session refusal names a master's own doors. (ISS-1977)
+- **A screen report may name a pixel width the person must choose, and the stale-notes digest reads cleanly.** The one screen-report rule and the master skill allow that exception again; the digest's first line no longer garbles its author.
+
 ## [0.4.0-dev.1099] - 2026-12-19
 
 One owner-ask rule list across guides, prompts and agreements
