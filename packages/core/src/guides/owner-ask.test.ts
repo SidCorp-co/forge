@@ -1,3 +1,4 @@
+// @direct-test-of packages/runner/crates/runner-workspace/assets/forge-master-skill.md
 // @direct-test-of packages/core/src/guides/owner-ask.ts
 // @direct-test-of packages/core/src/guides/registry.ts
 // @direct-test-of packages/core/src/guides/product-role-guide.ts
