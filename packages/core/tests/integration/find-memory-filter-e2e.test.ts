@@ -48,9 +48,15 @@ beforeAll(async () => {
     createdAt: new Date(),
   });
   w.issueId = issue.id;
-  await db.execute(sql`UPDATE issues SET title = 'A merge commit lands twice' WHERE id = ${issue.id}`);
+  await db.execute(
+    sql`UPDATE issues SET title = 'A merge commit lands twice' WHERE id = ${issue.id}`,
+  );
   // a legacy copy kept under a key, not an issue id: it names no issue and must not fail the search
-  await note('ISS-12', 'We never git commit to main: merge commit, merge request, no commit.', 'issue');
+  await note(
+    'ISS-12',
+    'We never git commit to main: merge commit, merge request, no commit.',
+    'issue',
+  );
   await note('n1', 'A merge commit is never rebased; the merge request is refused when behind.');
   await note('n2', 'There is no commit to mark until the merge lands.');
   await note(issue.id, 'A merge commit lands twice', 'issue');

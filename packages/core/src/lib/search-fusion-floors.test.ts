@@ -1,5 +1,6 @@
 // @direct-test-of packages/core/src/db/schema-types.ts
 
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { MEMORY_EMBEDDING_DIM } from '../db/schema-types.js';
 import {
@@ -9,34 +10,66 @@ import {
   semanticFloorsFor,
 } from './search-fusion.js';
 
-// measured on intfloat/multilingual-e5-small, 2026-12-20 (lib/search-fusion.ts:semanticFloorsFor)
-const NONSENSE_TOP = 0.855;
-const NONSENSE_TOP_EXCEPT_LOREM = 0.824;
-/** The thinnest of the six known paraphrase pairs in tests/fixtures/duplicate-pairs.json. */
-const PARAPHRASE_LOW = 0.839;
+const corpus = JSON.parse(
+  readFileSync(
+    new URL('../../tests/fixtures/forge-dev-search-corpus.json', import.meta.url),
+    'utf8',
+  ),
+) as {
+  measured: {
+    duplicateFullCosine: number[];
+    duplicateTitleToRootCosine: number[];
+    memoryParaphraseCosine: number[];
+    nonsenseTopCosine: Record<'memory' | 'knowledge' | 'issue' | 'feedback', number[]>;
+    meanRowsPassedPerNonsenseQuery: Record<string, Record<string, number>>;
+  };
+};
+const m = corpus.measured;
+const share = (values: number[], floor: number) =>
+  values.filter((v) => v >= floor).length / values.length;
+const E5 = 'intfloat/multilingual-e5-small';
 
 describe('semanticFloorsFor (ISS-1988)', () => {
   it('reads the e5 dimension the vector columns hold after the re-embed', () => {
     expect(MEMORY_EMBEDDING_DIM).toBe(384);
   });
 
-  it('puts every e5 floor under the thinnest known paraphrase, so a paraphrase with no shared word is found', () => {
-    const f = semanticFloorsFor('intfloat/multilingual-e5-small');
-    for (const floor of [f.knowledge, f.issue, f.item]) {
-      expect(floor).toBeLessThan(PARAPHRASE_LOW);
-      expect(floor).toBeGreaterThan(NONSENSE_TOP_EXCEPT_LOREM);
-    }
+  it('finds at least eight in nine judged paraphrases of a curated memory row, with no shared word', () => {
+    expect(share(m.memoryParaphraseCosine, semanticFloorsFor(E5).memory)).toBeGreaterThanOrEqual(
+      8 / 9,
+    );
+  });
+
+  it('keeps nonsense out of the stores where it floods: issue copies and feedback items pass under one row a query on average', () => {
+    const f = semanticFloorsFor(E5);
+    // the mean rows a nonsense query passes, as measured at the floor in force (fixture `measured`)
+    expect(m.meanRowsPassedPerNonsenseQuery.issue?.[String(f.issue)]).toBeLessThan(1);
+    expect(m.meanRowsPassedPerNonsenseQuery.feedback?.[String(f.item)]).toBeLessThan(5);
+    expect(share(m.nonsenseTopCosine.issue, f.issue)).toBeLessThanOrEqual(1 / 16);
+  });
+
+  it('finds every routed duplicate by its full text and nineteen in twenty by its title alone', () => {
+    const f = semanticFloorsFor(E5);
+    expect(share(m.duplicateFullCosine, f.item)).toBe(1);
+    expect(share(m.duplicateTitleToRootCosine, f.item)).toBeGreaterThanOrEqual(0.95);
+  });
+
+  it('read red where the floors sit over the corpus: the first calibration (0.87 to 0.89) cut half of the title-only duplicates and most paraphrases', () => {
+    expect(share(m.duplicateTitleToRootCosine, 0.89)).toBeLessThan(0.6);
+    expect(share(m.memoryParaphraseCosine, 0.87)).toBeLessThan(0.4);
   });
 
   it('would have passed e5 nonsense at the hosted floors, which is the defect', () => {
-    expect(NONSENSE_TOP).toBeGreaterThan(SEMANTIC_FLOOR);
-    expect(NONSENSE_TOP).toBeGreaterThan(ISSUE_SEMANTIC_FLOOR);
-    expect(NONSENSE_TOP).toBeGreaterThan(ITEM_SEMANTIC_FLOOR);
+    for (const top of Object.values(m.nonsenseTopCosine).map((v) => Math.min(...v))) {
+      expect(top).toBeGreaterThan(SEMANTIC_FLOOR);
+    }
+    expect(ISSUE_SEMANTIC_FLOOR).toBeLessThan(ITEM_SEMANTIC_FLOOR);
   });
 
   it('keeps the hosted floors for the hosted models', () => {
     expect(semanticFloorsFor('text-embedding-3-small')).toEqual({
       knowledge: SEMANTIC_FLOOR,
+      memory: ISSUE_SEMANTIC_FLOOR,
       issue: ISSUE_SEMANTIC_FLOOR,
       item: ITEM_SEMANTIC_FLOOR,
     });

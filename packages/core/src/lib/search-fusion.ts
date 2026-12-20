@@ -53,6 +53,9 @@ export const ITEM_SEMANTIC_FLOOR = 0.6;
 /** The three dense-arm floors of the find door, for one embedding model. */
 export interface SemanticFloors {
   knowledge: number;
+  /** Curated memory: notes, policies, decisions and knowledge copies, a store of tens of rows. */
+  memory: number;
+  /** Core's copies of the issues, a store of thousands of rows. */
   issue: number;
   item: number;
 }
@@ -61,25 +64,30 @@ export interface SemanticFloors {
  * The floors above were measured on the 1536-dim hosted model and are that model's alone: a cosine
  * is only comparable inside one model. The `intfloat/multilingual-e5` family (ISS-1988, served by
  * text-embeddings-inference with `--default-prompt "query: "`, so core adds no prefix itself and
- * every text, stored or asked, carries the same one) packs every text into a narrow upper band.
- * Measured on `multilingual-e5-small` (2026-12-20, `tests/fixtures/duplicate-pairs.json`, 18 texts,
- * "query: " on both sides): eight nonsense or off-topic queries ("zebra saxophone volcano" 0.762,
- * "asdf qwer zxcv" 0.805, "zzqx flarn vobble" 0.785, "lorem ipsum dolor" 0.855, a Vietnamese sentence
- * about a cat 0.824) topped out at 0.855 (only "lorem ipsum dolor", 0.855, sits above 0.83), while
- * queries naming what the corpus holds led at 0.924 to 0.958 and the six known paraphrase pairs
- * sat at 0.839 to 0.952. The band is so narrow that nonsense and the thinnest paraphrase overlap, so
- * a floor cannot split them: the first calibration (0.87 / 0.88 / 0.89, set between nonsense and
- * real queries) sat above the lowest paraphrase and cut it, live on forge-dev 0.4.0-dev.1113 a
- * no-shared-word paraphrase of a held memory answered nothing. 0.83 is under the lowest measured
- * paraphrase and over seven of the eight nonsense texts; the one it passes is ranked by fusion
- * beside the keyword arm. The corpus is small, so a measurement on forge-dev's own knowledge is
- * the next calibration, and a model not named here is refused by name rather than read at a
- * floor that was set for another.
+ * every text, stored or asked, carries the same one) packs every text into a narrow upper band, and
+ * nonsense and the thinnest paraphrase overlap: no floor splits them everywhere, so each store's floor
+ * is set where its own population allows (`tests/fixtures/forge-dev-search-corpus.json`, measured on
+ * `multilingual-e5-small` 2026-12-20 from forge-dev's own records, "query: " on both sides):
+ *
+ * - memory: 9 curated rows. Eight paraphrases the judge wrote of them (no shared word) sit at 0.779 to
+ *   0.863 (eight of nine at 0.805 or more); sixteen nonsense queries top out at 0.734 to 0.845 (fifteen
+ *   at 0.799 or less). 0.80 finds eight of nine and passes one nonsense query ("lorem ipsum").
+ * - knowledge: 328 rows. Nonsense tops 0.761 to 0.873 (15 of 16 at 0.804 or less); 0.83 passes the one
+ *   ("lorem ipsum", 0.873) and 3.8 rows a nonsense query on average, 0.82 passes 8.6.
+ * - issue copies: 2006 rows. Nonsense tops 0.774 to 0.86 and passes 14.8 rows a query at 0.83, 4.1 at
+ *   0.84 and 0.7 at 0.85, which still passes a paraphrase of what the project works on (8 of 9).
+ * - items: 500 feedback items with 41 routed duplicates. A duplicate and its root sit at 0.894 to
+ *   0.978; a duplicate's title alone against its root's text at 0.817 to 0.941 (0.951 of them at 0.85
+ *   or more). 0.85 passes 3.6 items a nonsense query where 0.83 passed 22.6.
+ *
+ * The first calibration (0.87 / 0.88 / 0.89) sat above the lowest paraphrase and cut it. A model not
+ * named here is refused by name rather than read at a floor that was set for another.
  */
-const E5_FLOORS: SemanticFloors = { knowledge: 0.83, issue: 0.83, item: 0.83 };
+const E5_FLOORS: SemanticFloors = { knowledge: 0.83, memory: 0.8, issue: 0.85, item: 0.85 };
 
 const HOSTED_FLOORS: SemanticFloors = {
   knowledge: SEMANTIC_FLOOR,
+  memory: ISSUE_SEMANTIC_FLOOR,
   issue: ISSUE_SEMANTIC_FLOOR,
   item: ITEM_SEMANTIC_FLOOR,
 };

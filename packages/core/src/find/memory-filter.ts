@@ -4,7 +4,7 @@
 // cites as memory's read made them; its `score` is the door's fused score: read the order, never the
 // value. No strategy is taken, and core's issue copies are the door's issue type, never a memory hit.
 
-import type { MemoryAuthoredSource } from '@forge/contracts/memory';
+import { MEMORY_AUTHORED_SOURCES, type MemoryAuthoredSource } from '@forge/contracts/memory';
 import type { ProjectReader } from '../lib/authz.js';
 import { embeddingsUnavailableText } from '../lib/embeddings-status.js';
 import { env } from '../lib/env.js';
@@ -48,7 +48,8 @@ export async function memoryThroughFind(input: MemoryFilterInput): Promise<Memor
     askedBy: 'agent',
     filterOnly: true,
     skipArms: MEMORY_FILTER_SKIPS,
-    ...(input.sourceFilter?.length ? { memorySources: input.sourceFilter } : {}),
+    // the filter answers curated memory: core's issue copies are the door's issue type
+    memorySources: input.sourceFilter?.length ? input.sourceFilter : MEMORY_AUTHORED_SOURCES,
   });
   const reads = memory ? [memory.keyword.result, memory.semantic?.result] : [];
   const most = (of: (r: NonNullable<(typeof reads)[number]>) => number | undefined) =>

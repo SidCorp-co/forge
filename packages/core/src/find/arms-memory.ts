@@ -7,7 +7,7 @@
 import { MEMORY_AUTHORED_SOURCES, type MemoryAuthoredSource } from '@forge/contracts/memory';
 import { and, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { issues } from '../db/schema.js';
+import { issues, type MemorySource } from '../db/schema.js';
 import { feedback } from '../db/schema-feedback.js';
 import { requirements } from '../db/schema-requirements.js';
 import { type NearestItem, nearestItems } from '../knowledge/index.js';
@@ -38,7 +38,8 @@ export interface MemoryArm {
 /**
  * One project's memory read by both arms of memory's own search, so each arm ranks on its own score:
  * curated notes, policies and knowledge copies are memory, a recorded decision a decision, and core's
- * copy of an issue that issue. A dense hit under `ISSUE_SEMANTIC_FLOOR` is left out.
+ * copy of an issue that issue. A dense hit under its store's floor (`semanticFloorsFor`: memory's own,
+ * or the issue copies') is left out.
  */
 export async function memoryArm(input: {
   projectId: string;
@@ -50,19 +51,38 @@ export async function memoryArm(input: {
   /** The curated sources read, where a memory filter names some; absent, all of them and the issue copies. */
   sources?: readonly MemoryAuthoredSource[];
 }): Promise<{ keyword: MemoryArm; semantic: MemoryArm | null }> {
-  const read = (strategy: 'keyword' | 'semantic') =>
+  const read = (strategy: 'keyword' | 'semantic', sourceFilter: MemorySource[]) =>
     runMemorySearch({
       projectId: input.projectId,
       query: input.query,
       topK: input.limit,
       strategy,
       ...(strategy === 'semantic' && input.queryVec ? { queryVec: input.queryVec } : {}),
-      sourceFilter: input.sources ? [...input.sources] : [...MEMORY_AUTHORED_SOURCES, 'issue'],
+      sourceFilter,
       reader: input.reader,
     });
+  const floors = semanticFloorsFor(env.EMBEDDINGS_MODEL);
+  const floorOf = (source: string) => (source === 'issue' ? floors.issue : floors.memory);
+  // Thousands of issue copies sit within a few hundredths of cosine of a dozen curated rows, so one
+  // nearest-N read over both filled its pool with copies and cut the curated row a paraphrase names
+  // (ISS-1988): each store is read for its own nearest.
+  const semanticRead = async (): Promise<MemoryResult> => {
+    if (input.sources) return read('semantic', [...input.sources]);
+    const [curated, copies] = await Promise.all([
+      read('semantic', [...MEMORY_AUTHORED_SOURCES]),
+      read('semantic', ['issue']),
+    ]);
+    return {
+      ...curated,
+      hits: [...curated.hits, ...copies.hits].sort((x, y) => y.score - x.score),
+      ...(copies.withheldForRecheck
+        ? { withheldForRecheck: (curated.withheldForRecheck ?? 0) + copies.withheldForRecheck }
+        : {}),
+    };
+  };
   const [keyword, semantic] = await Promise.all([
-    read('keyword'),
-    input.queryVec ? read('semantic') : null,
+    read('keyword', input.sources ? [...input.sources] : [...MEMORY_AUTHORED_SOURCES, 'issue']),
+    input.queryVec ? semanticRead() : null,
   ]);
   return {
     keyword: await armOf(keyword, input.projectId, 'keyword'),
@@ -70,9 +90,7 @@ export async function memoryArm(input: {
       ? await armOf(
           {
             ...semantic,
-            hits: semantic.hits.filter(
-              (h) => h.score >= semanticFloorsFor(env.EMBEDDINGS_MODEL).issue,
-            ),
+            hits: semantic.hits.filter((h) => h.score >= floorOf(h.source)),
           },
           input.projectId,
           'semantic',
