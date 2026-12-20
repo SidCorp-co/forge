@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1109] - 2026-12-20
+
+Embeddings re-embed in background; criteria and verdict guards tightened
+
+### Fixed
+
+- **An issue with no criterion is refused at awaiting release, by name**, and a short carried criterion holds an issue's close; the forge CLI refuses a holderless lease write by name (plugin 3.36.756).
+- **A re-embed to a new model no longer takes the API down.** It runs as a resumable background job in the serving core, skips a row the model refuses by name on health, and needs no shared memory.
+
 ## [0.4.0-dev.1108] - 2026-12-20
 
 Embeddings run on a self-hosted model with no provider key
