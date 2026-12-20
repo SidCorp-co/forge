@@ -37,6 +37,7 @@ import { peopleOf } from '../lib/people.js';
 import { notFound } from '../middleware/route-errors.js';
 import type { PermissionFacts } from '../permissions/index.js';
 import { answerQuestion, type GivenAnswer, mayAnswerFreeText, type StillWaits } from './answer.js';
+import type { AnswerSourceRecord } from './answer-source.js';
 import { withSubject } from './subject.js';
 import { mayChoose, refuseQuestion } from './write.js';
 
@@ -321,6 +322,8 @@ export async function answerAs(args: {
   agency?: ActorAgency;
   note?: string;
   via: PersonVia;
+  /** The recorded decision an agent's answer carried (`answer-source.ts`), resolved by the token door. */
+  source?: AnswerSourceRecord;
   /** `blockedBy` as the answerer typed it: an issue key such as `ISS-12`, or its uuid. */
   stillWaits?: {
     reason: string;
@@ -351,6 +354,7 @@ export async function answerAs(args: {
     via: args.via,
     facts: access,
     ...(args.note === undefined ? {} : { note: args.note }),
+    ...(args.source ? { source: args.source } : {}),
   });
 }
 

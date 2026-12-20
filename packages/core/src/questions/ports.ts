@@ -36,6 +36,23 @@ export interface StewardDecisionAnswer {
   askedAt: Date;
 }
 
+/** A decision recorded in a room, as an answer cites it (`support/room-decisions.ts:citedRoomDecision`). */
+export interface CitedDecisionRow {
+  id: string;
+  key: string;
+  value: string;
+  by: string;
+  message: string | null;
+}
+
+export type CitedDecision =
+  | { ok: true; decision: CitedDecisionRow }
+  | {
+      ok: false;
+      why: 'unknown' | 'elsewhere' | 'superseded';
+      decision?: CitedDecisionRow | undefined;
+    };
+
 interface QuestionPorts {
   /**
    * Carry a steward decision out as the answerer, recording the answer (`answerIn`) in the act's own
@@ -66,6 +83,15 @@ interface QuestionPorts {
   requirementIdIn: (tx: Tx, projectId: string, ref: string) => Promise<string | null>;
   /** Why `contract` is not one the project publishes or consumes; null when it is. */
   contractAboutRefusal: (projectId: string, contract: string) => Promise<string | null>;
+  /**
+   * The recorded decision an answer cites (ISS-1985), read for the item the question stands on: found,
+   * or why it cannot be cited. A room's decision lives in the conversations context.
+   */
+  citedDecision: (
+    projectId: string,
+    decisionId: string,
+    on: { issueId: string | null; feedbackIds: readonly string[] },
+  ) => Promise<CitedDecision>;
   /** Records a model call core made itself, counted in the project's cost (a suggested answer's draft). */
   recordModelCallUsage: (args: {
     projectId: string;
@@ -92,4 +118,5 @@ export const doorOfToken = port('doorOfToken');
 export const conversationTurnOf = port('conversationTurnOf');
 export const requirementIdIn = port('requirementIdIn');
 export const contractAboutRefusal = port('contractAboutRefusal');
+export const citedDecision = port('citedDecision');
 export const recordModelCallUsage = port('recordModelCallUsage');

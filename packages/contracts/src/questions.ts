@@ -63,6 +63,14 @@ export const QUESTION_REFUSAL_CODES = [
 	"QUESTION_AGENT_REASON_REQUIRED",
 	/** A question naming a `rule` that is no live rule of its project's knowledge (ISS-869). */
 	"QUESTION_RULE_UNKNOWN",
+	/** An answer's `source` naming no decision of the project (ISS-1985). */
+	"QUESTION_SOURCE_UNKNOWN",
+	/** An answer's `source` recorded on an item the question does not stand on (ISS-1985). */
+	"QUESTION_SOURCE_ELSEWHERE",
+	/** An answer's `source` that a later decision replaced (ISS-1985). */
+	"QUESTION_SOURCE_SUPERSEDED",
+	/** An answer's `source` sent by one answering in their own words, a person (ISS-1985). */
+	"QUESTION_SOURCE_NOT_TAKEN",
 	"QUESTION_OPTIONS_STEWARDS",
 	/** An option asked to be answered in words (`takesText`), chosen without its text (ISS-826). */
 	"QUESTION_OPTION_TEXT_REQUIRED",

@@ -24,6 +24,8 @@ export async function recordAnswerOnIssue(
     by: string;
     agency: ActorAgency;
     hold?: AnswerHold | undefined;
+    /** The recorded decision the answer carried (ISS-1985): the record reads it as carried, not new. */
+    source?: { id: string; key: string; by: string } | undefined;
   },
 ): Promise<void> {
   if (!args.issueId) return;
@@ -39,6 +41,11 @@ export async function recordAnswerOnIssue(
         { key: 'question', value: args.questionId },
         { key: 'round', value: String(args.round) },
         ...field('answer', args.answer),
+        ...field(
+          'source',
+          args.source &&
+            `room decision ${args.source.key} (${args.source.id}), decided by ${args.source.by}`,
+        ),
         ...field('still-waits', args.hold?.reason),
         ...field('blocked-by', args.hold?.blockedBy?.key),
       ],

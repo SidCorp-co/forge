@@ -26,7 +26,7 @@ import type { EgressReader } from '../lib/data-egress.js';
 import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../middleware/auth.js';
 import { fieldShape, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresByRule, requiresOnResolved } from '../permissions/index.js';
-import { assertTokenMayAnswer } from './answer-door.js';
+import { assertTokenMayAnswer, refuseSourceWithoutToken } from './answer-door.js';
 import { ANSWER_SHAPE, answerBody, givenAnswerOf } from './answer-input.js';
 import { askAs } from './ask.js';
 import { writePlainAs } from './plain-door.js';
@@ -258,23 +258,28 @@ questionRoutes.post(
   ),
   strictBody(answerBody, ANSWER_SHAPE),
   async (c) => {
+    const sent = c.req.valid('json');
+    let source: Awaited<ReturnType<typeof assertTokenMayAnswer>>;
+    if (c.get('principal') !== 'pat') refuseSourceWithoutToken(sent.source);
     if (c.get('principal') === 'pat') {
       const tokenId = c.get('patTokenId');
       if (!tokenId)
         throw new Error('questions: a token request reached the answer without its token id');
-      await assertTokenMayAnswer({
+      source = await assertTokenMayAnswer({
         questionId: questionId(c),
         userId: c.get('userId'),
         agentUserId: c.get('agentUserId') ?? null,
         tokenId,
         agency: restActor(c).agency,
-        note: c.req.valid('json').note,
+        note: sent.note,
+        source: sent.source,
       });
     }
     return c.json(
       await answerAs({
         questionId: questionId(c),
-        ...givenAnswerOf(c.req.valid('json')),
+        ...(source ? { source } : {}),
+        ...givenAnswerOf(sent),
         userId: c.get('userId'),
         agency: restActor(c).agency,
         via: await doorOfRequest(c),

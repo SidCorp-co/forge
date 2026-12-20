@@ -16,6 +16,12 @@ const answerFields = z.object({
     .string({ error: 'note must be a string' })
     .max(1000, { error: 'note is at most 1000 characters' })
     .optional(),
+  source: z
+    .strictObject(
+      { decision: z.uuid({ error: 'source.decision must be the id of a recorded room decision' }) },
+      { error: 'source is { decision }: the id of the recorded room decision the answer carries' },
+    )
+    .optional(),
   stillWaits: z
     .object(
       {
@@ -42,7 +48,7 @@ const answerFields = z.object({
 });
 
 export const ANSWER_SHAPE =
-  "{ round, optionId | text, note?, stillWaits? }: round is the round being answered, as an integer, and the answer is optionId (one of the question's options), text (a free answer), or both where the option chosen takes text (`takesText`). stillWaits { reason, blockedBy?, waitsOn? } keeps the park parked; waitsOn (owner, ba, person, peer, master) says whom it waits on";
+  "{ round, optionId | text, note?, source?, stillWaits? }: round is the round being answered, as an integer, and the answer is optionId (one of the question's options), text (a free answer), or both where the option chosen takes text (`takesText`). source { decision } cites the recorded room decision of the person who owns a question that is a person's (`GET /api/projects/:id/support/room-decisions?attachTo=ISS-n` lists them); stillWaits { reason, blockedBy?, waitsOn? } keeps the park parked; waitsOn (owner, ba, person, peer, master) says whom it waits on";
 
 const filled = (v: unknown) => typeof v === 'string' && v.trim().length > 0;
 const isBody = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;

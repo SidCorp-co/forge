@@ -84,6 +84,8 @@ type StepCommon = {
   /** The token the answer arrived on, and the MCP client holding it (REQ-27 BC-2); absent for a session's or a room's. */
   answeredWith?: AnswerCredential;
   note?: string;
+  /** The room decision an agent's answer carried to a question that is a person's (ISS-1985): which one, and who decided it. */
+  source?: { id: string; key: string; value: string; by: string; message: string | null };
   sensitive?: boolean;
   /** What the answer said the issue still waits on (ISS-257). */
   hold?: AnswerHold;

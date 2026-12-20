@@ -1,0 +1,1 @@
+**A master can now settle a person's parked question the person already decided on the record.** Answer with `source: { decision }`; the answer records who decided, and a wrong source is refused by name.

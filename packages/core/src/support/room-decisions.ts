@@ -155,3 +155,54 @@ export async function roomDecisionsOf(
     value: { item: target.value.key, decisions: await decisionsOfTarget(target.value) },
   };
 }
+
+/** A recorded decision as a question's answer cites it, or why it cannot be cited here. */
+export type CitedDecision =
+  | { ok: true; decision: RoomDecision }
+  | { ok: false; why: 'unknown' | 'elsewhere' | 'superseded'; decision?: RoomDecision };
+
+/**
+ * The decision `decisionId` read for a question's answer (ISS-1985): one of this project, recorded on the
+ * item the question stands on (its issue, or its feedback, or the feedback routed to its issue), and the
+ * value that still stands. Where it is none of those it names which, so the refusal can say so.
+ */
+export async function citedRoomDecision(
+  projectId: string,
+  decisionId: string,
+  on: { issueId: string | null; feedbackIds: readonly string[] },
+): Promise<CitedDecision> {
+  const [row] = await db
+    .select()
+    .from(supportRoomDecisions)
+    .where(
+      and(eq(supportRoomDecisions.id, decisionId), eq(supportRoomDecisions.projectId, projectId)),
+    )
+    .limit(1);
+  if (!row) return { ok: false, why: 'unknown' };
+  const [replaced] = await db
+    .select({ id: supportRoomDecisions.id })
+    .from(supportRoomDecisions)
+    .where(eq(supportRoomDecisions.supersedesId, row.id))
+    .limit(1);
+  const shown = view(row, new Set(replaced ? [row.id] : []));
+  const routed =
+    row.feedbackId && on.issueId
+      ? await db
+          .select({ id: feedbackRouteIssues.feedbackId })
+          .from(feedbackRouteIssues)
+          .where(
+            and(
+              eq(feedbackRouteIssues.issueId, on.issueId),
+              eq(feedbackRouteIssues.feedbackId, row.feedbackId),
+            ),
+          )
+          .limit(1)
+      : [];
+  const here =
+    (row.issueId !== null && row.issueId === on.issueId) ||
+    (row.feedbackId !== null && on.feedbackIds.includes(row.feedbackId)) ||
+    routed.length > 0;
+  if (!here) return { ok: false, why: 'elsewhere', decision: shown };
+  if (replaced) return { ok: false, why: 'superseded', decision: shown };
+  return { ok: true, decision: shown };
+}

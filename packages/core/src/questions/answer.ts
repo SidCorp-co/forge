@@ -26,6 +26,7 @@ import {
 } from '../permissions/index.js';
 import { recordOnRequirement } from './answer-decision.js';
 import { recordAnswerOnIssue } from './answer-record.js';
+import type { AnswerSourceRecord } from './answer-source.js';
 import { carryStewardDecision, decideChannelGate, type StewardDecisionAnswer } from './ports.js';
 import { answeredBody, optionPermission, refuseQuestion, view } from './write.js';
 
@@ -51,6 +52,8 @@ export type AnswerInput = {
   via: PersonVia;
   /** The token the answer arrived on, recorded on the round; absent for a session or a room. */
   answeredWith?: AnswerCredential;
+  /** The recorded decision an agent's answer carried to a question that is a person's (ISS-1985). */
+  source?: AnswerSourceRecord;
   /** The answer does not release the issue: it still waits on this (ISS-257). */
   stillWaits?: StillWaits;
 };
@@ -252,6 +255,7 @@ async function answerRound(
       answeredBy: args.by,
       ...(args.answeredWith ? { answeredWith: args.answeredWith } : {}),
       ...(note ? { note } : {}),
+      ...(args.source ? { source: args.source } : {}),
     };
   }
   if (!isChoiceStep(current) && args.answer.kind === 'text') {
@@ -270,6 +274,7 @@ async function answerRound(
       answeredBy: args.by,
       ...(args.answeredWith ? { answeredWith: args.answeredWith } : {}),
       ...(note ? { note } : {}),
+      ...(args.source ? { source: args.source } : {}),
     };
   }
   throw refuseQuestion(
@@ -366,6 +371,7 @@ export async function answerQuestionIn(tx: Tx, args: AnswerInput) {
       by: args.by,
       agency: args.agency,
       hold,
+      source: answered.source,
     });
     await recordOnRequirement(tx, row, answered, args);
     await emitEvent(tx, 'question.answered', {

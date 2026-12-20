@@ -16,7 +16,8 @@ import type { ActorAgency } from '@forge/contracts/permissions';
 import { tokenIdentityOf } from '../credentials/token-identity.js';
 import { notFound } from '../middleware/route-errors.js';
 import { type AnswerBody, givenAnswerOf } from './answer-input.js';
-import { agentDecidesWhy, type Owing, personsBecause } from './owed.js';
+import { type AnswerSourceRecord, resolveAnswerSource } from './answer-source.js';
+import { agentDecidesWhy, isPermissionPrompt, type Owing, personsBecause } from './owed.js';
 import { doorOfToken } from './ports.js';
 import { answerAs, readQuestionFor } from './read.js';
 import { refuseQuestion } from './write.js';
@@ -31,7 +32,22 @@ const owedByPerson = (owing: Owing) =>
     'QUESTION_OWED_BY_PERSON',
     `${personsBecause(owing)}, so it is a person’s, and ` +
       'this request carries an agent’s token. The person who owes it answers it — with ' +
-      `${OWN_TOKEN}, signed in, or in the room it was delivered to.`,
+      `${OWN_TOKEN}, signed in, or in the room it was delivered to.` +
+      (isPermissionPrompt(owing)
+        ? ''
+        : ' Where the person already decided it in the room and the decision is on the record, ' +
+          'carry it: send `source: { decision: <the recorded decision’s id> }` beside the answer ' +
+          '(`GET /api/projects/:id/support/room-decisions?attachTo=ISS-n` lists them), and the ' +
+          'answer records the decision and who decided it.'),
+  );
+
+/** A source sent by one whose answer is its own words: a person's, who needs none. */
+const sourceNotTaken = () =>
+  refuseQuestion(
+    'QUESTION_SOURCE_NOT_TAKEN',
+    '`source` is how an agent’s answer carries a decision a person recorded in a room; a person ' +
+      'answering answers in their own words, so send the answer without `source`.',
+    '/source',
   );
 
 /** An agent's answer to a question a person was asked, with no reason: its decision is recorded with why. */
@@ -79,23 +95,41 @@ export async function assertTokenMayAnswer(token: {
   agency: ActorAgency;
   /** The answer's note, which an agent's answer to a person's question owes as its reason. */
   note?: string | undefined;
-}): Promise<void> {
+  /** The recorded decision the answer carries (ISS-1985): what lets an agent settle a person's question. */
+  source?: { decision: string } | undefined;
+}): Promise<AnswerSourceRecord | undefined> {
   const seen = await readQuestionFor(token.questionId, token.agentUserId ?? token.userId);
   if (!seen) throw notFound('question not found');
   if (token.agentUserId || token.agency === 'agent') {
-    if (seen.blockerKind === 'master_or_peer') return;
+    const carried = () =>
+      token.source ? resolveAnswerSource(seen as never, token.source.decision) : undefined;
+    if (seen.blockerKind === 'master_or_peer') return carried();
     const owing = { serious: seen.serious, rule: seen.rule, origin: seen.origin };
     const why = await agentDecidesWhy(seen.projectId as string, owing);
-    if (why === null) throw owedByPerson(owing);
-    if (!token.note?.trim()) throw reasonRequired(why);
-    return;
+    // a person's question settles only by the decision that person recorded; a permission prompt, never
+    if (why === null) {
+      if (!token.source || isPermissionPrompt(owing)) throw owedByPerson(owing);
+      return carried();
+    }
+    if (!token.note?.trim() && !token.source) throw reasonRequired(why);
+    return carried();
   }
+  if (token.source) throw sourceNotTaken();
   if (seen.blockerKind === 'master_or_peer') throw blockedOnAgent();
   const { holdersOwn } = await tokenIdentityOf(token.tokenId);
   if (!holdersOwn) throw notOwn();
+  return undefined;
 }
 
-type AnsweringToken = Omit<Parameters<typeof assertTokenMayAnswer>[0], 'agency' | 'note'>;
+/** A body that is not an agent's token's (a session's) carries no `source`. */
+export function refuseSourceWithoutToken(source: { decision: string } | undefined): void {
+  if (source) throw sourceNotTaken();
+}
+
+type AnsweringToken = Omit<
+  Parameters<typeof assertTokenMayAnswer>[0],
+  'agency' | 'note' | 'source'
+>;
 
 /** An answer a tool door takes on a token: refused here as REST's route refuses it, then `answerAs`. */
 export async function answerWithToken(args: {
@@ -104,8 +138,14 @@ export async function answerWithToken(args: {
   agency: ActorAgency;
 }) {
   const { token } = args;
-  await assertTokenMayAnswer({ ...token, agency: args.agency, note: args.body.note });
+  const source = await assertTokenMayAnswer({
+    ...token,
+    agency: args.agency,
+    note: args.body.note,
+    source: args.body.source,
+  });
   return answerAs({
+    ...(source ? { source } : {}),
     questionId: token.questionId,
     ...givenAnswerOf(args.body),
     userId: token.userId,
