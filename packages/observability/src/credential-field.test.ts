@@ -189,7 +189,9 @@ describe('a prose label followed by a plain word is prose', () => {
   });
 
   it('keeps the ASCII-only word test on a structured key', () => {
-    expect(scrubLogText('password: lỗi')).toBe(`password: ${FILTERED}`); // i18n-allow: a non-ASCII word under a body key
+    expect(scrubLogText('{"password": "lỗi"}')).toBe(`{"password": "${FILTERED}"}`); // i18n-allow: a non-ASCII word under a quoted body key
+    // ISS-1740: written bare in prose, the same word is what a person said about the password
+    expect(scrubLogText('password: lỗi')).toBe('password: lỗi'); // i18n-allow: a non-ASCII word after a bare password label
   });
 });
 
@@ -210,7 +212,7 @@ describe('prose about a token is prose', () => {
     ['hex after a bold label', '**Token:** 3f9a8c1d2e4b5a69', `**Token:** ${FILTERED}`],
     ['a digit inside backticks', 'token: `abc123`', `token: ${FILTERED}`],
     ['camelCase after a token label', 'token: chưaCấp', `token: ${FILTERED}`], // i18n-allow: label under test
-    ['a password keeps the ASCII test', 'password: lỗi', `password: ${FILTERED}`], // i18n-allow: a non-ASCII word under a body key
+    ['a quoted password key keeps the ASCII test', '"password": "lỗi"', `"password": "${FILTERED}"`], // i18n-allow: a non-ASCII word under a quoted body key
   ])('still refuses %s', (_shape, text, scrubbed) => {
     expect(scrubLogText(text)).toBe(scrubbed);
     expect(containsSecret(text)).toBe(true);

@@ -213,7 +213,7 @@ export const PROSE_LABEL_FIELD = new RegExp(
  * `no token: chưa cấp`), the same reading a prose label takes (ISS-1851). `password` and the other
  * body keys keep the ASCII-only word test: a password may be a plain word in any script.
  */
-const TOKEN_LABEL_FIELD = /(?:token|jwt)\\?"?\s*[:=]\s*\\?"?$/i;
+const TOKEN_LABEL_FIELD = /(?:(?:token|jwt)\\?"?|(?:password|passwd))\s*[:=]\s*\\?"?$/i;
 
 /** Whether the field text ending in a label (`... token:`, `... mật khẩu =`) takes a plain word of any script's letters. */
 export const takesAnyLetters = (field: string): boolean =>

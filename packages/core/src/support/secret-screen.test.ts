@@ -172,3 +172,25 @@ describe('ISS-1851: prose about a token is not a secret', () => {
     expect(screenAlone(`Coolify token: ${value}`).values).toEqual([value]);
   });
 });
+
+// ISS-1740: a message that only names a password, token or key in prose carries no value, so the room
+// records it as written and keeps nothing; the value of one under the same words is still kept.
+describe('ISS-1740: a word after password or token is prose, not a value', () => {
+  it.each([
+    'Anh ơi password: đã đổi, token: đã cấp, key: chưa có', // i18n-allow: Vietnamese prose naming a password and a token
+    'password: đã đổi rồi anh', // i18n-allow: Vietnamese prose after the English word
+    'Password: chưa cấp', // i18n-allow: Vietnamese prose after the English word
+    'token: n/a',
+    'mật khẩu: không đổi, token: hết hạn', // i18n-allow: Vietnamese prose naming a password and a token
+  ])('records %s as written and keeps nothing', (text) => {
+    expect(screenAlone(text)).toEqual({ text, secret: false, values: [] });
+  });
+
+  it('still keeps a password and a token value written beside the same prose', () => {
+    const text = `password: đã đổi, mật khẩu: ${PASS}, token: ${TOKEN}`; // i18n-allow: prose beside real values
+    const kept = screenAlone(text);
+    expect(kept.secret).toBe(true);
+    expect(kept.values).toEqual([PASS, TOKEN]);
+    expect(kept.text).toBe(`password: đã đổi, mật khẩu: ${FILTERED}, token: ${FILTERED}`); // i18n-allow: prose beside real values
+  });
+});

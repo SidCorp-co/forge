@@ -170,7 +170,7 @@ export function isOrdinaryWord(value: string, anyLetters = false): boolean {
 	// wrapped one is read as what it wraps
 	const body = closed.replace(/^[*`]+/, "").replace(/[*`]+$/, "");
 	if (body === "") return closed !== "";
-	if (/^\d{1,3}$/.test(body)) return true;
+	if (/^\d{1,3}$/.test(body) || /^n\/a$/i.test(body)) return true;
 	if (/[!?]/.test(marks)) return false;
 	// a prose label (ISS-1458) takes a word of any script's letters and marks, `lỗi`, `chưa`
 	const word = anyLetters ? /^[\p{L}\p{M}]+(?:-[\p{L}\p{M}]+)*$/u : /^[A-Za-z]+(?:-[A-Za-z]+)*$/;
