@@ -65,13 +65,18 @@ export interface SemanticFloors {
  * Measured on `multilingual-e5-small` (2026-12-20, `tests/fixtures/duplicate-pairs.json`, 18 texts,
  * "query: " on both sides): eight nonsense or off-topic queries ("zebra saxophone volcano" 0.762,
  * "asdf qwer zxcv" 0.805, "zzqx flarn vobble" 0.785, "lorem ipsum dolor" 0.855, a Vietnamese sentence
- * about a cat 0.824) topped out at 0.855, while queries naming what the corpus holds led at 0.924
- * to 0.958 and known paraphrase pairs sat at 0.839 to 0.952. Under 0.87 / 0.88 / 0.89 the first set
- * is out and the second in; the corpus is small, so a measurement on forge-dev's own knowledge is
+ * about a cat 0.824) topped out at 0.855 (only "lorem ipsum dolor", 0.855, sits above 0.83), while
+ * queries naming what the corpus holds led at 0.924 to 0.958 and the six known paraphrase pairs
+ * sat at 0.839 to 0.952. The band is so narrow that nonsense and the thinnest paraphrase overlap, so
+ * a floor cannot split them: the first calibration (0.87 / 0.88 / 0.89, set between nonsense and
+ * real queries) sat above the lowest paraphrase and cut it, live on forge-dev 0.4.0-dev.1113 a
+ * no-shared-word paraphrase of a held memory answered nothing. 0.83 is under the lowest measured
+ * paraphrase and over seven of the eight nonsense texts; the one it passes is ranked by fusion
+ * beside the keyword arm. The corpus is small, so a measurement on forge-dev's own knowledge is
  * the next calibration, and a model not named here is refused by name rather than read at a
  * floor that was set for another.
  */
-const E5_FLOORS: SemanticFloors = { knowledge: 0.87, issue: 0.88, item: 0.89 };
+const E5_FLOORS: SemanticFloors = { knowledge: 0.83, issue: 0.83, item: 0.83 };
 
 const HOSTED_FLOORS: SemanticFloors = {
   knowledge: SEMANTIC_FLOOR,

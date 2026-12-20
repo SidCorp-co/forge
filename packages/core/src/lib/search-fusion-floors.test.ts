@@ -11,18 +11,20 @@ import {
 
 // measured on intfloat/multilingual-e5-small, 2026-12-20 (lib/search-fusion.ts:semanticFloorsFor)
 const NONSENSE_TOP = 0.855;
-const REAL_QUERY_LOW = 0.924;
+const NONSENSE_TOP_EXCEPT_LOREM = 0.824;
+/** The thinnest of the six known paraphrase pairs in tests/fixtures/duplicate-pairs.json. */
+const PARAPHRASE_LOW = 0.839;
 
 describe('semanticFloorsFor (ISS-1988)', () => {
   it('reads the e5 dimension the vector columns hold after the re-embed', () => {
     expect(MEMORY_EMBEDDING_DIM).toBe(384);
   });
 
-  it('puts every e5 floor above the nonsense a measured corpus led at and under the real queries', () => {
+  it('puts every e5 floor under the thinnest known paraphrase, so a paraphrase with no shared word is found', () => {
     const f = semanticFloorsFor('intfloat/multilingual-e5-small');
     for (const floor of [f.knowledge, f.issue, f.item]) {
-      expect(floor).toBeGreaterThan(NONSENSE_TOP);
-      expect(floor).toBeLessThan(REAL_QUERY_LOW);
+      expect(floor).toBeLessThan(PARAPHRASE_LOW);
+      expect(floor).toBeGreaterThan(NONSENSE_TOP_EXCEPT_LOREM);
     }
   });
 
