@@ -1,0 +1,1 @@
+**The re-embed swap no longer fails on a container with a small shared-memory disk.** It rebuilds the vector index without parallel workers, and a failure that repeats five ticks running stops the job and reads REEMBED_STOPPED on health.

@@ -8,7 +8,12 @@
 import { randomBytes } from 'node:crypto';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { reembedTick, resetReembedJob, setReembedSessionOpener } from '../../src/db/reembed-job.js';
+import {
+  REEMBED_STOP_AFTER,
+  reembedTick,
+  resetReembedJob,
+  setReembedSessionOpener,
+} from '../../src/db/reembed-job.js';
 import { columnDim, reembedSession } from '../../src/db/reembed-vectors.js';
 import { readEmbeddingsHealth } from '../../src/health/service.js';
 import { EmbeddingUnavailableError, embedQuery } from '../../src/integrations/llm/index.js';
@@ -119,6 +124,32 @@ describe('ISS-1988: the job skips a refused row by name while the app keeps serv
     const health = readEmbeddingsHealth();
     expect(health.reembed?.state).toBe('failed');
     expect(health.reembed?.error).toContain('REEMBED_MODEL_REFUSED');
+    await resetReembedJob();
+  });
+
+  it('stops retrying the same failure after REEMBED_STOP_AFTER ticks and says so by name on health', async () => {
+    openReembedWindow({ model: 'cx/other', dim: 4 });
+    let calls = 0;
+    const failing = {
+      databaseUrl: urlOf(),
+      environment: { EMBEDDINGS_REEMBED_MODEL: 'cx/other', EMBEDDINGS_REEMBED_DIM: '4' },
+      // a different segment number each time, as Postgres names them: still the same failure
+      embedder: () => async () => {
+        calls += 1;
+        throw new Error(`400 no_credentials /PostgreSQL.${calls * 7919}`);
+      },
+    };
+    for (let i = 1; i < REEMBED_STOP_AFTER; i++) {
+      await reembedTick(failing);
+      expect(readEmbeddingsHealth().reembed?.state).toBe('failed');
+    }
+    await reembedTick(failing);
+    const health = readEmbeddingsHealth();
+    expect(health.reembed?.state).toBe('stopped');
+    expect(health.reembed?.error).toContain('REEMBED_STOPPED');
+    const seen = calls;
+    await reembedTick(failing);
+    expect(calls).toBe(seen);
     await resetReembedJob();
   });
 });

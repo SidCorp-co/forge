@@ -26,8 +26,8 @@ export interface ReembedTableStatus {
 }
 
 export interface ReembedWindowStatus {
-  /** `running`: batches are being staged; `blocked`: every row is staged but skips stand unresolved; `failed`: the last slice stopped by name, the next tick retries. */
-  state: 'running' | 'blocked' | 'failed';
+  /** `running`: batches are being staged; `blocked`: every row is staged but skips stand unresolved; `failed`: the last slice stopped by name, the next tick retries; `stopped`: the same failure came `REEMBED_STOP_AFTER` times running, so the job no longer retries it until the core restarts and `error` says what to fix. */
+  state: 'running' | 'blocked' | 'failed' | 'stopped';
   model: string;
   dim: number;
   tables: ReembedTableStatus[];

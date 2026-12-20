@@ -142,6 +142,17 @@ export function reembedSession(databaseUrl: string): postgres.Sql {
 
 const SWAP_LOCK_TIMEOUT_MS = 10_000;
 
+/**
+ * Inside the transaction of a column-type ALTER, which rebuilds the vector index: no parallel
+ * index build (its DSM segment is what a container's 64 MB `/dev/shm` refuses, ISS-1988) and a
+ * private `maintenance_work_mem`. `max_parallel_workers_per_gather` on the session does not cover
+ * maintenance work, so each ALTER transaction sets it itself, `LOCAL`, and it ends with it.
+ */
+async function fitIndexRebuild(tx: postgres.TransactionSql): Promise<void> {
+  await tx.unsafe('SET LOCAL max_parallel_maintenance_workers = 0');
+  await tx.unsafe("SET LOCAL maintenance_work_mem = '64MB'");
+}
+
 export interface ReembedSliceOptions {
   /** Batches of up to 50 rows one slice may stage before it returns, so a slice stays short. */
   maxBatches?: number;
@@ -341,6 +352,7 @@ async function stageAndSwap(
 async function swap(sql: postgres.Sql, t: VectorTable, target: ReembedTarget): Promise<boolean> {
   try {
     return await sql.begin(async (tx) => {
+      await fitIndexRebuild(tx);
       await tx.unsafe(`LOCK TABLE "${t.table}" IN ACCESS EXCLUSIVE MODE`);
       const [left] = await tx.unsafe<{ n: number }[]>(
         `SELECT count(*)::int AS n FROM "${t.table}" WHERE ${NEEDS_STAGING(t.where)}`,
@@ -403,6 +415,7 @@ async function markItemsForRewrite(sql: postgres.Sql, target: ReembedTarget): Pr
   const dim = await columnDim(sql, 'item_embeddings');
   if (dim === null || dim === target.dim) return;
   await sql.begin(async (tx) => {
+    await fitIndexRebuild(tx);
     await tx.unsafe(
       `UPDATE item_embeddings SET embedding = NULL, model = NULL, status = 'failed',
          error = 'embedding model changed to ${target.model.replace(/'/g, "''")}: awaiting re-embed'

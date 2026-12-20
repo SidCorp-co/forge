@@ -4,6 +4,7 @@ import {
   closeReembedWindow,
   openReembedWindow,
   reembedWindowOpen,
+  reembedWindowStatus,
   updateReembedWindow,
 } from '../lib/reembed-status.js';
 import { RefusalError } from '../lib/refusal.js';
@@ -24,6 +25,14 @@ import {
  * the window is open (`openReembedWindowAtBoot`), and a process timer runs one bounded slice per
  * tick (`reembedTick`). Nothing here fails the boot on the model.
  */
+
+/**
+ * The same failure this many ticks running ends the retrying: a swap that fails identically every
+ * tick holds ACCESS EXCLUSIVE on the table each time and will never get better by itself. The
+ * window then reads `stopped` with the error named, until the core restarts.
+ */
+export const REEMBED_STOP_AFTER = 5;
+let lastFailure: { message: string; count: number } | null = null;
 
 /** One core at a time stages and swaps: the session that holds this advisory lock is the job. */
 const JOB_LOCK = 'forge.embeddings.reembed';
@@ -94,6 +103,7 @@ async function endSession(): Promise<void> {
  */
 export async function reembedTick(deps: ReembedJobDeps): Promise<void> {
   if (!reembedWindowOpen()) return;
+  if (reembedWindowStatus()?.state === 'stopped') return;
   try {
     if (!deps.databaseUrl) throw new Error('DATABASE_URL is not set');
     const target = reembedTargetOf(deps.environment);
@@ -112,6 +122,7 @@ export async function reembedTick(deps: ReembedJobDeps): Promise<void> {
         accepted: acceptedSkipsOf(deps.environment),
         log: (line) => logger.info(line),
       });
+      lastFailure = null;
       if (result.done) {
         await finish(target);
         return;
@@ -134,6 +145,24 @@ export async function reembedTick(deps: ReembedJobDeps): Promise<void> {
     }
   } catch (err) {
     const message = (err as Error).message;
+    // the same failure by its words with the numbers taken out: a Postgres segment name and a byte count differ every time
+    const same = message.replace(/\d+/g, '#');
+    lastFailure =
+      lastFailure?.message === same
+        ? { message: same, count: lastFailure.count + 1 }
+        : { message: same, count: 1 };
+    if (lastFailure.count >= REEMBED_STOP_AFTER) {
+      updateReembedWindow({
+        state: 'stopped',
+        error: `REEMBED_STOPPED: the same failure ${lastFailure.count} times running, so the job no longer retries it (restart the core after fixing it): ${message}`,
+      });
+      logger.error(
+        { err: message, failures: lastFailure.count },
+        'embeddings.reembed: REEMBED_STOPPED, the same failure every tick; no further retry',
+      );
+      await endSession();
+      return;
+    }
     updateReembedWindow({ state: 'failed', error: message });
     logger.error({ err: message }, 'embeddings.reembed: slice stopped, the next tick retries');
   }
@@ -150,6 +179,7 @@ async function finish(target: ReembedTarget): Promise<void> {
 
 /** Test-only. */
 export async function resetReembedJob(): Promise<void> {
+  lastFailure = null;
   await endSession();
   closeReembedWindow();
 }
