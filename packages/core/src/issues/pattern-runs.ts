@@ -324,7 +324,7 @@ export async function runOfCall(
   if (box === null) {
     if (run === undefined) return { ok: true, value: { box: null, session: null } };
     return unknownRun(
-      `this call carries a person's credential, not a box's, so it is made by no run and \`run\` (${run}) names nothing it could be. Leave \`run\` out to act as yourself`,
+      `this call carries a person's credential, not a box's, so it is made by no run and \`run\` (${run}) names nothing it could be. Leave \`run\` out to act as yourself: with the forge CLI, clear FORGE_SESSION_ID for the call so none is sent, or write it with the box credential of the run that holds the issue`,
     );
   }
   if (run !== undefined) {
