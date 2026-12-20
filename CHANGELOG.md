@@ -9,6 +9,24 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1113] - 2026-12-20
+
+Self-hosted embeddings, product decider, room threads and one path per act
+
+### Added
+
+- **A project names its product decider, and product questions reach them.** A master's product question is asked of that member alone, put to them in a room or direct message, and shows them as owing the answer.
+
+### Changed
+
+- **Trying a criteria list changes nothing.** `PUT /api/issues/:id/criteria` with `dryRun: true` runs every check the write runs, refuses a breach by the same name, and answers what it would keep and void.
+
+### Fixed
+
+- **A room agent's case no longer lands in another project's thread of a shared operations room.** case_say refuses a thread the room records for another project, naming both, and support.project returns the project's own thread.
+- **A short criterion now counts as failing in a release.** The feed reads it as not verified, like the close guard, and the sweep holds an awaiting_release issue with no criterion once, naming the criteria route.
+- **Search no longer answers meaning matches for nonsense on the new embedding model.** Meaning cut-offs are read per model with measured values for e5, an uncalibrated model is refused by name, and the schema types read 384.
+
 ## [0.4.0-dev.1112] - 2026-12-20
 
 Room drafts checked, master settles recorded answers, dated holds read paused, embedding swap fixed
