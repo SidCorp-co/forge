@@ -13,6 +13,7 @@ import {
   heldAlerts,
   loadedRuleGroups,
   noAlertmanager,
+  queryThrough,
   readinessFaults,
   readReadiness,
   recordReadiness,
@@ -27,6 +28,7 @@ import { requiresOnParam } from '../permissions/index.js';
 import { listProjectHeads } from '../projects/index.js';
 import { agentTokenOf, mintAgentToken } from './agent-tokens.js';
 import { bindingOfProject } from './connections.js';
+import { answerFault, readAsk } from './query.js';
 
 export const projectMonitoringRoutes = new Hono<{ Variables: AuthVars }>();
 
@@ -121,4 +123,73 @@ projectMonitoringRoutes.get(
     };
     return c.json(body);
   },
+);
+
+/**
+ * The read-only metrics door (ISS-1712): the project's own series, read back through its Prometheus
+ * connection, instant or range, the answer the connection's own. Any method but GET is refused.
+ */
+projectMonitoringRoutes.get(
+  '/:id/monitoring/query',
+  projectParam,
+  requiresOnParam('project.read', 'id'),
+  async (c) => {
+    const projectId = c.req.valid('param').id;
+    const [bound, [head]] = await Promise.all([
+      bindingOfProject(projectId),
+      listProjectHeads([projectId]),
+    ]);
+    if (!bound || !head) {
+      return refused(
+        c,
+        [
+          {
+            code: 'MONITORING_NOT_CONNECTED',
+            path: '',
+            detail:
+              'this project binds no monitoring connection to read from; bind one with role `monitoring` first',
+          },
+        ],
+        'MONITORING_NOT_CONNECTED',
+      );
+    }
+    const ask = readAsk(c.req.query(), head.slug);
+    if (!ask.ok) return refused(c, [{ ...ask.fault, path: 'query' }], ask.fault.code);
+    const answer = await queryThrough(bound.conn, ask);
+    if (answer.status === null || answer.status >= 500) {
+      return refused(
+        c,
+        [
+          {
+            code: 'MONITORING_QUERY_UPSTREAM',
+            path: '',
+            detail: `Prometheus ${answer.status === null ? answer.text : `answered ${answer.status}`}`,
+          },
+        ],
+        'MONITORING_QUERY_UPSTREAM',
+      );
+    }
+    if (answer.status >= 200 && answer.status < 300) {
+      const bad = answerFault(answer.text, head.slug);
+      if (bad) return refused(c, [{ ...bad, path: '' }], bad.code);
+    }
+    return new Response(answer.text, {
+      status: answer.status,
+      headers: { 'content-type': 'application/json' },
+    });
+  },
+);
+
+projectMonitoringRoutes.all('/:id/monitoring/query', (c) =>
+  refused(
+    c,
+    [
+      {
+        code: 'MONITORING_QUERY_NOT_READ',
+        path: '',
+        detail: `${c.req.method} is not a read: this door answers GET only, with query (and start, end, step) as the query string`,
+      },
+    ],
+    'MONITORING_QUERY_NOT_READ',
+  ),
 );

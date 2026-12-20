@@ -153,6 +153,27 @@ export async function instantRead(
   return { ok: true, value: Number.isFinite(n) ? n : null };
 }
 
+/**
+ * One read-only query passed through to the connection's own HTTP API, instant (`/api/v1/query`) or
+ * range (`/api/v1/query_range`), answered as the server did: its status and body, parsed nowhere
+ * here. The path is chosen by this function alone, so no caller can reach a write or admin door.
+ */
+export async function queryThrough(
+  conn: MonitoringConnection,
+  q: { promql: string; range?: { start: number; end: number; step: number } },
+): Promise<{ status: number | null; text: string }> {
+  const url = new URL(
+    `${base(conn.config.prometheusUrl)}/api/v1/${q.range ? 'query_range' : 'query'}`,
+  );
+  url.searchParams.set('query', q.promql);
+  if (q.range) {
+    url.searchParams.set('start', String(q.range.start));
+    url.searchParams.set('end', String(q.range.end));
+    url.searchParams.set('step', String(q.range.step));
+  }
+  return call(url.toString(), { headers: headersOf(conn) });
+}
+
 /** One number of an instant query, or null where it could not be read or answered no series. */
 export async function instantValue(
   conn: MonitoringConnection,

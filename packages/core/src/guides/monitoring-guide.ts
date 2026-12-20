@@ -147,6 +147,16 @@ feedback. What is registered, the rules as rendered, whether they loaded, what i
 the server cannot do for the project (with no Alertmanager attached, \`MONITORING_NO_ALERTMANAGER\`:
 alerts cannot reach Forge): \`GET /api/projects/:id/monitoring\`.
 
+**To read why, query it here.** A master handed a host-load or host-disk issue reads the series
+behind the alert before asking for a shell:
+\`GET /api/projects/:id/monitoring/query?query=node_load1{forge_project="<slug>"}\` (instant), or add
+\`start\`, \`end\` (unix seconds) and \`step\` (seconds) for a range. It is a read through the
+connection's own Prometheus: the answer is Prometheus', passed through, and Forge stores nothing.
+Every selector must carry \`forge_project="<slug>"\` and every series answered must too (keep it with
+\`by (forge_project)\` in an aggregation), else \`MONITORING_QUERY_NOT_SCOPED\` or
+\`MONITORING_QUERY_FOREIGN_SERIES\`; at most 24 hours, 1000 points a series, 200 series and 512 KB;
+a method other than GET is \`MONITORING_QUERY_NOT_READ\`.
+
 ### Check it
 Plant a breach: set a rule's threshold below the live value, wait past its \`for\`, and see exactly
 one feedback item. Put the threshold back.`,

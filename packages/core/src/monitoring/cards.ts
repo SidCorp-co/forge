@@ -23,4 +23,23 @@ export const MONITORING_REST_CARDS = {
     audience: ['master'],
     scenarios: ['a project host’s agent token kept in a file only the agent reads'],
   },
+  'GET /api/projects/:id/monitoring/query': {
+    purpose:
+      'Reads back a series of the project’s own from its Prometheus connection, instant or range, so an alert’s cause is read before a shell is asked for.',
+    situations: [
+      {
+        when: 'a host-load or host-disk issue is handed to you and the pane has no host shell',
+        do: 'query the metric with forge_project="<slug>" in the selector, then a range over the hour before the alert',
+      },
+    ],
+    practice: [
+      'The answer is Prometheus’ own; a series of another project is refused, and so is any call that is not a GET.',
+    ],
+    example: { query: 'node_load1{forge_project="forge"}' },
+    redFlag:
+      'Asking for a host shell, or a raw Prometheus, before reading the project’s own series here.',
+    family: 'setup',
+    audience: ['master'],
+    scenarios: ['a host-load alert read from its own series before any shell is asked for'],
+  },
 } satisfies Record<string, CapabilityCardBody>;

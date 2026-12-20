@@ -12,6 +12,7 @@ export {
   loadedRuleGroups,
   type MonitoringConnection,
   type PromAlert,
+  queryThrough,
   readReadiness,
 } from './client.js';
 export { noAlertmanager, readinessFaults } from './readiness.js';

@@ -345,6 +345,20 @@ export const MONITORING_REFUSAL_CODES = [
 	"MONITORING_TOKEN_INVALID",
 	/** Prometheus refused a forwarded write (its own 4xx) or could not take it (502). */
 	"MONITORING_FORWARD_FAILED",
+	/** A metrics read with an unknown, missing or malformed parameter. */
+	"MONITORING_QUERY_PARAM",
+	/** A metrics read whose query does not name `forge_project` as the project's slug. */
+	"MONITORING_QUERY_NOT_SCOPED",
+	/** A metrics read whose answer holds another project's series, or none labelled. */
+	"MONITORING_QUERY_FOREIGN_SERIES",
+	/** A range wider than a day, finer than its step floor, or over its point count. */
+	"MONITORING_QUERY_WINDOW",
+	/** An answer over the series or byte cap. */
+	"MONITORING_QUERY_TOO_LARGE",
+	/** A call to the metrics door that is not a GET. */
+	"MONITORING_QUERY_NOT_READ",
+	/** The connection's Prometheus did not answer a metrics read. */
+	"MONITORING_QUERY_UPSTREAM",
 ] as const;
 export type MonitoringRefusalCode = (typeof MONITORING_REFUSAL_CODES)[number];
 
@@ -354,6 +368,13 @@ export const MONITORING_REFUSAL_STATUSES = {
 	MONITORING_SERIES_FOREIGN_PROJECT: 403,
 	MONITORING_WRITE_UNDECODABLE: 400,
 	MONITORING_JOB_UNKNOWN: 400,
+	MONITORING_QUERY_PARAM: 400,
+	MONITORING_QUERY_NOT_SCOPED: 400,
+	MONITORING_QUERY_FOREIGN_SERIES: 403,
+	MONITORING_QUERY_WINDOW: 400,
+	MONITORING_QUERY_TOO_LARGE: 400,
+	MONITORING_QUERY_NOT_READ: 400,
+	MONITORING_QUERY_UPSTREAM: 503,
 } as const satisfies RefusalStatuses<
 	MonitoringRefusalCode | MonitoringConfigRefusalCode
 >;

@@ -255,7 +255,7 @@ const ADMITS_NOTHING: Readonly<Record<string, string>> = {
   'feedback/server-key-routes.ts':
     'mints, lists and revokes feedback server keys behind requireAuth and project.admin; it checks none',
   'monitoring/project-routes.ts':
-    'mints a project’s monitoring agent token behind requireAuth and project.admin; it checks none',
+    'mints a project’s monitoring agent token behind requireAuth and project.admin, and reads its metrics behind project.read; it checks no credential',
   'monitoring/connection-admin.ts':
     'mints a monitoring connection’s sd or alerts token for a connection its door loaded; it checks none',
   'integration-door/connection-routes.ts':
