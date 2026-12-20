@@ -101,6 +101,38 @@ export async function replaceCriteria(
   });
 }
 
+/** Thrown inside a dry run's transaction, once every check passed, so that nothing it wrote is kept. */
+class DryRunRollback extends Error {
+  constructor(readonly answered: Awaited<ReturnType<typeof verdictsAcrossPut>> | null) {
+    super('dry run: rolled back');
+  }
+}
+
+/**
+ * `replaceCriteria` that keeps nothing (REQ-137 BC-3): the same checks run in the same transaction
+ * (the lock, the traces, the renumbering, every refusal by name), then it is rolled back. It answers
+ * what the write would have kept and voided; a breach throws the refusal the write would.
+ */
+export async function replaceCriteriaDryRun(
+  issueId: string,
+  criteria: readonly CriterionInput[],
+  writer: CriteriaWriter | null = null,
+) {
+  try {
+    await db.transaction(async (tx) => {
+      if (!(await lockIssue(tx, issueId))) throw new DryRunRollback(null);
+      const before = await liveRows(tx, issueId);
+      if (!(await putCriteria(tx, issueId, criteria, writer))) throw new DryRunRollback(null);
+      const after = new Set((await liveRows(tx, issueId)).map((r) => r.id));
+      throw new DryRunRollback(await verdictsAcrossPut(tx, before, after));
+    });
+  } catch (err) {
+    if (err instanceof DryRunRollback) return err.answered;
+    throw err;
+  }
+  return null;
+}
+
 /** Corrects one criterion's wording in one transaction, keeping its id and its verdicts. */
 export async function correctCriterion(args: Parameters<typeof rewordCriterion>[1]) {
   return db.transaction((tx) => rewordCriterion(tx, args));

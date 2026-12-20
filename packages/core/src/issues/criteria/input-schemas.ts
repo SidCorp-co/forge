@@ -38,9 +38,16 @@ function numberCriteria(items: ReadonlyArray<z.infer<typeof criterionItem>>): Cr
 }
 
 export const criteriaPutSchema = z
-  .object({ criteria: z.array(criterionItem).max(ISSUE_CRITERIA_MAX) })
+  .object({
+    criteria: z.array(criterionItem).max(ISSUE_CRITERIA_MAX),
+    /** Run every check the write runs and keep nothing: the answer says what it would have kept (REQ-137 BC-3). */
+    dryRun: z.boolean().optional(),
+  })
   .strict()
-  .transform(({ criteria }) => ({ criteria: numberCriteria(criteria) }));
+  .transform(({ criteria, dryRun }) => ({
+    criteria: numberCriteria(criteria),
+    dryRun: dryRun === true,
+  }));
 
 /** One criterion of an issue, named by its number on the issue or by its id. */
 export const criterionParamSchema = z.object({

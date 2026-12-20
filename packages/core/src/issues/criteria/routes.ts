@@ -4,7 +4,7 @@
  *
  *   GET  /api/issues/:id/criteria   live criteria in order, each with its latest verdict and its `weighing`
  *                                   (`criteria-weighing.ts`), and the retired ones with all their verdicts
- *   PUT  /api/issues/:id/criteria   the plan step's write: replace the criteria (renders the text),
+ *   PUT  /api/issues/:id/criteria   the plan step's write: replace the criteria (renders the text; `dryRun: true` runs every check, keeps nothing),
  *                                   answering `verdicts`: which recorded verdicts it kept and voided;
  *                                   past the lock, the holder's one add to an issue with none (ISS-1080)
  *   GET  /api/issues/:id/criteria/:ref   one live criterion (`ref` its number or id) with its wording history
@@ -53,6 +53,7 @@ import {
   readCriteriaAndRetired,
   readCriterion,
   replaceCriteria,
+  replaceCriteriaDryRun,
   supersedeCriterion,
   traceCriteria,
 } from './service.js';
@@ -99,13 +100,19 @@ issueCriteriaRoutes.put(
   zValidator('json', criteriaPutSchema),
   async (c) => {
     const { id } = c.req.valid('param');
-    const { criteria } = c.req.valid('json');
+    const { criteria, dryRun } = c.req.valid('json');
     const issue = await heldIssue(id, c.get('userId'), 'project.write');
     const actor = restActor(c);
-    const verdicts = await replaceCriteria(id, criteria, {
-      actor: { type: 'user', id: actor.id, agency: actor.agency },
+    const writer = {
+      actor: { type: 'user' as const, id: actor.id, agency: actor.agency },
       box: await callerBoxOf(actor.id, c.get('patDeviceId') ?? null),
-    });
+    };
+    if (dryRun) {
+      const would = await replaceCriteriaDryRun(id, criteria, writer);
+      if (!would) throw notFound('issue not found');
+      return c.json({ dryRun: true as const, written: false as const, verdicts: would });
+    }
+    const verdicts = await replaceCriteria(id, criteria, writer);
     if (!verdicts) throw notFound('issue not found');
     return c.json({ ...(await criteriaShown(c.get('agency'), issue)), verdicts });
   },
