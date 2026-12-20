@@ -56,7 +56,10 @@ export function embedFeedbackLater(feedbackId: string): void {
     async () => {
       const status = await embedFeedback(feedbackId);
       if (status && status !== 'embedded') {
-        logger.warn({ feedbackId, status }, 'item_embeddings: the feedback item was not embedded');
+        logger.warn(
+          { code: 'FEEDBACK_NOT_EMBEDDED', feedbackId, status },
+          'item_embeddings: the feedback item was not embedded; it stays stored',
+        );
       }
     },
     (err: unknown) =>

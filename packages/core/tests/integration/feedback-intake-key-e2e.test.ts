@@ -15,9 +15,38 @@
  */
 
 import { sql } from 'drizzle-orm';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { api, type Body, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
+
+/** A stand-in embedder and reader that take `delay` ms while `hold` is set, and count what finished. */
+const gate = vi.hoisted(() => ({ hold: false, miss: false, reads: 0, embeds: 0, delay: 3000 }));
+
+vi.mock('../../src/integrations/llm/embeddings.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  embeddingsConfigured: () => !gate.miss,
+  embedWithModel: async () => {
+    if (gate.hold) await new Promise((r) => setTimeout(r, gate.delay));
+    gate.embeds += 1;
+    return { vector: new Array<number>(1536).fill(0.01), model: 'stand-in' };
+  },
+}));
+
+vi.mock('../../src/integrations/llm/index.js', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../src/integrations/llm/index.js')>();
+  return {
+    ...real,
+    callFastModelObject: async (scope: { surface: string }, ...rest: unknown[]) => {
+      if (scope.surface !== 'feedback') {
+        return (real.callFastModelObject as (...a: unknown[]) => unknown)(scope, ...rest);
+      }
+      if (gate.miss) return { ok: false, miss: 'unconfigured' };
+      if (gate.hold) await new Promise((r) => setTimeout(r, gate.delay));
+      gate.reads += 1;
+      return { ok: true, value: { kind: 'question', severity: 'low', sameAs: null }, modelId: 't' };
+    },
+  };
+});
 
 const codeOf = (b: Body): string | undefined => {
   const error = b.error as Body | undefined;
@@ -190,5 +219,64 @@ describe('an intake key, a client app server reporting its users feedback (ISS-1
     expect(out.status).toBe(401);
     expect(codeOf(out.body)).toBe('FEEDBACK_SERVER_KEY_REVOKED');
     expect(await filedOn(projectId)).toBe(before);
+  });
+});
+
+// ISS-1984: the embedding and the model's reading run after the answer, onto the stored item
+describe('an intake key report answers before its embedding and reading run (ISS-1984)', () => {
+  it('answers with the FB key while a slow embedder and a slow reader are still working, then writes onto the item', async () => {
+    const { secret } = await (async () => {
+      const out = await mint(adminJwt, { product: 'slow-app', scope: 'report' });
+      return { secret: out.body.secret as string };
+    })();
+    const { backgroundSettled } = await import('../../src/lib/background.js');
+    await backgroundSettled();
+    gate.reads = 0;
+    gate.embeds = 0;
+    gate.hold = true;
+    const started = Date.now();
+    const filed = await api(secret, 'POST', `/api/projects/${projectId}/feedback/report`, {
+      said: 'Hỏi AI never answers on the slow day',
+      whereSeen: 'https://anhome.example/ask',
+    });
+    const took = Date.now() - started;
+    try {
+      expect(filed.status, JSON.stringify(filed.body)).toBe(201);
+      expect((filed.body.feedback as Body).key).toMatch(/^FB-\d+$/);
+      expect(took, 'the answer did not wait for the embedder or the reader').toBeLessThan(1500);
+      expect(gate.reads + gate.embeds, 'nothing had finished at the answer').toBe(0);
+    } finally {
+      gate.hold = false;
+    }
+    const fbKey = (filed.body.feedback as Body).key as string;
+    await backgroundSettled();
+    const [row] = await rows<{ kind: string; severity: string }>(
+      sql`SELECT kind, severity FROM feedback WHERE project_id = ${projectId} AND fb_seq = ${Number(fbKey.slice(3))}`,
+    );
+    expect(row).toMatchObject({ kind: 'question', severity: 'low' });
+    expect(gate.embeds).toBeGreaterThan(0);
+  });
+
+  it('stores the item and never fails the submit where no model reads or embeds', async () => {
+    const { secret } = await (async () => {
+      const out = await mint(adminJwt, { product: 'no-model-app', scope: 'report' });
+      return { secret: out.body.secret as string };
+    })();
+    gate.miss = true;
+    try {
+      const filed = await api(secret, 'POST', `/api/projects/${projectId}/feedback/report`, {
+        said: 'Nothing reads this one',
+        whereSeen: 'https://anhome.example/ask',
+      });
+      expect(filed.status, JSON.stringify(filed.body)).toBe(201);
+      const { backgroundSettled } = await import('../../src/lib/background.js');
+      await backgroundSettled();
+      const [row] = await rows<{ n: number }>(
+        sql`SELECT count(*)::int AS n FROM feedback WHERE project_id = ${projectId} AND title = 'Nothing reads this one'`,
+      );
+      expect(Number(row?.n)).toBe(1);
+    } finally {
+      gate.miss = false;
+    }
   });
 });

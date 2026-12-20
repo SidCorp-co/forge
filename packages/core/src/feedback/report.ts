@@ -24,7 +24,9 @@ import { db, type Tx } from '../db/client.js';
 import { feedback } from '../db/schema-feedback.js';
 import { callFastModelObject } from '../integrations/llm/index.js';
 import { embedText, nearestItems } from '../knowledge/index.js';
+import { background } from '../lib/background.js';
 import { dataPolicyOf, storedText } from '../lib/data-egress.js';
+import { logger } from '../lib/logger.js';
 import type { Refusal } from '../lib/refusal.js';
 import { requireDeclaredOn } from '../permissions/index.js';
 import {
@@ -48,6 +50,9 @@ const CANDIDATES = 3;
 export type ReportOutcome =
   | ({ ok: true } & FeedbackReportResponse)
   | { ok: false; refusals: Refusal[] };
+
+/** The kind a deferred report is stored under until its reading lands; one the reporter named is kept. */
+const PROVISIONAL_KIND: Reading['kind'] = 'idea';
 
 /** What the agent answers of one report. */
 const readingSchema = z.object({
@@ -189,6 +194,8 @@ async function readingOf(
 async function placeOf(
   projectId: string,
   request: FeedbackReportRequest,
+  /** An intake key's report is stored first and read after its answer (ISS-1984): no model runs here. */
+  deferReading: boolean,
 ): Promise<
   | {
       ok: true;
@@ -207,6 +214,15 @@ async function placeOf(
       join: exact,
       kind: kept,
       severity: exact.severity,
+      by: request.kind ? 'reporter' : 'agent',
+    };
+  }
+  if (deferReading) {
+    return {
+      ok: true,
+      join: null,
+      kind: request.kind ?? PROVISIONAL_KIND,
+      severity: 'medium',
       by: request.kind ? 'reporter' : 'agent',
     };
   }
@@ -273,6 +289,40 @@ async function joinIn(
   return { joined: true, screenshot };
 }
 
+const readings = background();
+
+/**
+ * After the answer: the agent reads the stored item's sentence and writes its severity, and its kind
+ * where the reporter named none. Where no model reads it (`withheld`, `unconfigured`, a failure) the
+ * item stays stored as filed and the miss is logged by name; the submit was answered already (ISS-1984).
+ * A model-named repeat is not joined here: the item has its FB key out, and its stored vector
+ * puts it beside the item it repeats for a triage to merge.
+ */
+function readReportLater(projectId: string, id: string, request: FeedbackReportRequest): void {
+  readings.start(
+    async () => {
+      const read = await readingOf(projectId, request.said, request.whereSeen, []);
+      if (!read.ok) {
+        logger.warn(
+          { code: 'FEEDBACK_READING_UNAVAILABLE', feedbackId: id, why: read.why },
+          'feedback report: the stored item was not read for its kind and severity',
+        );
+        return;
+      }
+      await db
+        .update(feedback)
+        .set({
+          severity: read.reading.severity,
+          ...(request.kind ? {} : { kind: read.reading.kind }),
+          updatedAt: new Date(),
+        })
+        .where(and(eq(feedback.id, id), eq(feedback.status, 'new')));
+    },
+    (err: unknown) =>
+      logger.error({ err, feedbackId: id }, 'feedback report: the reading was not written'),
+  );
+}
+
 type Filed = {
   ok: true;
   id: string;
@@ -292,7 +342,7 @@ async function fileReportRows(input: {
   const { projectId, actor, request } = input;
   const checked = request.screenshot ? checkedAttachment(request.screenshot, '/screenshot') : null;
   if (checked && !checked.ok) return { ok: false, refusals: [checked.refusal] };
-  const place = await placeOf(projectId, request);
+  const place = await placeOf(projectId, request, input.screenOnly);
   if (!place.ok) return { ok: false, refusals: [place.refusal] };
   const level = await dataPolicyOf(projectId);
   const target = input.screenOnly ? { screen: request.whereSeen } : targetOfPage(request.whereSeen);
@@ -367,7 +417,10 @@ async function fileReportRows(input: {
     return { ok: false, refusals };
   }
   if (shot && screenshot.state !== 'kept') await dropStored(shot.path);
-  if (created) embedFeedbackLater(id);
+  if (created) {
+    embedFeedbackLater(id);
+    if (input.screenOnly) readReportLater(projectId, id, request);
+  }
   return { ok: true, id, created, filledBy: place.by, screenshot };
 }
 
