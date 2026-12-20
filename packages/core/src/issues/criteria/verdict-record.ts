@@ -455,7 +455,7 @@ export async function recordVerdict(
       code: 'VERDICT_BY_BUILDER',
       criterion: draft.criterion,
       path: '/run',
-      detail: `criterion ${draft.criterion}'s ${draft.verdict} is recorded by the run that built this issue, and where its gate profile enforces gate \`builder_verdict\` (gates.overrides.builder_verdict relaxes it) the builder does not judge its own work: another run, declared \`--role reviewer\` or \`--role qa\`, records it, and a \`fail\` is still taken from anyone. A judge on the building run's box names itself in \`run\`. Nothing was written.`,
+      detail: `criterion ${draft.criterion}'s ${draft.verdict} is recorded by the run that built this issue, and where its gate profile enforces gate \`builder_verdict\` (gates.overrides.builder_verdict relaxes it) the builder does not judge its own work: another run, declared \`--role reviewer\` or \`--role qa\`, records it, and a \`fail\` is still taken from anyone. A judge on the building run's box names itself in \`run\`. Why this run reads as the builder: ${notCounted.detail}. Nothing was written.`,
     });
   }
   await keepFailAsCorrection(tx, {

@@ -38,9 +38,9 @@ import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../m
 import { idParamSchema } from '../middleware/route-errors.js';
 import { strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnResolved } from '../permissions/index.js';
+import { GATE_LOG_SHAPE, gateLogBodySchema, recordGateLog } from './gate-log.js';
 import { heldIssue, ISSUE_PROJECT, projectScopeQuery } from './issue-route-ref.js';
 import { landingOfMark, refuseLandingOnUnmark } from './landed-at.js';
-import { GATE_LOG_SHAPE, gateLogBodySchema, recordGateLog } from './gate-log.js';
 import { mergedLandingSchema } from './landing-evidence.js';
 import { recordMergeCheck } from './merge-check.js';
 import { warningsOf } from './merge-check-rules.js';

@@ -45,7 +45,7 @@ makes it with the pane's credential, so a judge needs no other tool to follow th
 Read these before judging anything, while whoever sent you can still equip you.
 - A verdict the run that built the change wrote is that builder's evidence and counts as no
   judgement, whatever \`qa\` (\`GET /api/projects/:id/policy\`) says: yours is the one that counts.
-  A verdict answering \`notCounted\` (\`VERDICT_BY_BUILDER\`) was read as the builder's: where the
+  A verdict refused \`VERDICT_BY_BUILDER\` (nothing written) was read as the builder's: where the
   building run is still live on your box, send \`run\` with your box's run id. A run declared over an
   issue before its merge was recorded, at a status short of \`awaiting_release\`, is read as its
   builder, and the answer names that status: record the merge, move the issue on, and declare a new

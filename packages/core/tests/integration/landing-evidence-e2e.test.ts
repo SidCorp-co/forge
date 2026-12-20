@@ -128,3 +128,30 @@ describe('the merge mark asks for the gate log at the landed commit', () => {
     expect((await markWithoutLog(id)).body.action).toBe('merged');
   });
 });
+
+describe('the gate asks only where the project declares the merge check', () => {
+  it('marks a merge on a project that does not declare it with no gate log and no verdict, as every landing did before', async () => {
+    const { id } = await builtIssue(projects.undeclared);
+    expect(await logCount(id)).toBe(0);
+    const marked = await markWithoutLog(id);
+    expect([marked.status, marked.body.action], JSON.stringify(marked.body)).toEqual([
+      200,
+      'merged',
+    ]);
+  });
+});
+
+describe('a stored gate log carries no secret', () => {
+  it('scrubs a bearer token out of the kept tail while the exit line still reads', async () => {
+    const id = await reviewed();
+    const res = await gateLog(id, {
+      log: 'curl -H "Authorization: Bearer abcdef0123456789abcdef0123456789"\nGATE_EXIT=0\n',
+    });
+    expect(res.status).toBe(201);
+    const [row] = (await db.execute(
+      sql`SELECT log_tail FROM issue_gate_logs WHERE issue_id = ${id}`,
+    )) as unknown as Array<{ log_tail: string }>;
+    expect(row?.log_tail).not.toContain('abcdef0123456789abcdef0123456789');
+    expect(row?.log_tail).toContain('GATE_EXIT=0');
+  });
+});

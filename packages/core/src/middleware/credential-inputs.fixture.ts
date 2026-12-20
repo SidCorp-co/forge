@@ -230,6 +230,7 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
   'a command a support room runs on a host its grant names, and what the box answers it ran; core checks the grant before the box is asked, and the output is scrubbed before anyone reads it': words`
     field:json:command field:json:stdout field:json:stderr`,
   'a structured part of a record core validates and stores; it admits nobody': words`
+    field:json:log
     field:json:releaseVisual field:json:other field:json:output field:json:answers field:json:artifact field:json:attachments
     field:json:duties field:json:outsideBot field:json:ruling field:json:ruleCard field:json:ruleCardWhy
     field:json:resolve field:json:seat field:json:seats field:json:waitOn

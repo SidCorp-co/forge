@@ -334,9 +334,9 @@ merge mark answers: how each is written, and what each is refused, is the transi
 Whatever \`qa\` says, the run that builds a change does not judge it. Another run judges once the work
 lands, on the release that carries it: under \`self\` one of this project's runs declared over the
 issue at \`awaiting_release\`, under \`independent\` the project's judge. This run lands and leaves the
-criteria standing as that run's brief. Its own \`pass\` or \`short\` is still written, with the probe
-it ran: it is kept as this run's evidence, the merge check runs that probe, and it never counts. Its
-answer says so, \`notCounted: { code: 'VERDICT_BY_BUILDER' }\`. A \`fail\` counts whoever writes it,
+criteria standing as that run's brief. Its own \`pass\` or \`short\` is refused by name,
+\`VERDICT_BY_BUILDER\`, and nothing is written where the gate profile enforces gate \`builder_verdict\`.
+A \`fail\` counts whoever writes it,
 and on an issue past its build it sends the issue back to \`reopen\`: the correction is made there,
 never in a new issue. A defect you find in landed work without a verdict, live on the served build or
 in a screenshot, reopens it by hand: \`POST /api/issues/:id/transition\`

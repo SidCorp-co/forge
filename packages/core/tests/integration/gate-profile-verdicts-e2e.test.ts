@@ -1,7 +1,7 @@
 /**
  * REQ-76 BC-7: under yolo the builder's own verdict counts, and a release needs no person's
  * approval. The same project under standard keeps today's rule: with `qa: independent` the building
- * run's pass is kept but never counts (VERDICT_BY_BUILDER, independent-qa-verdict-e2e), and with
+ * run's pass is refused by name (VERDICT_BY_BUILDER, independent-qa-verdict-e2e), and with
  * `release.approval.required` a release run with no approval makes no production act
  * (RELEASE_APPROVAL_REQUIRED), its refusal naming the gate that holds it (BC-11). The profile is
  * set through the gates door (BC-12). Through the app's own routes, against real Postgres.
@@ -206,17 +206,30 @@ describe("REQ-76 BC-7: the builder's own verdict", () => {
     expect(await bc2(req)).toEqual({ verdict: 'passing', notCounted: null });
   });
 
-  it('standard with builder_verdict enforced keeps it uncounted, named VERDICT_BY_BUILDER', async () => {
+  it('standard with builder_verdict enforced refuses it by name, VERDICT_BY_BUILDER, and writes nothing', async () => {
     await profile('standard', { builder_verdict: 'enforce' });
     const req = await agreedRequirement();
     const issue = await issueTracing(req);
     await buildingRun(issue.key);
-    const res = await builderPass(issue.id);
-    expect(res.notCounted).toMatchObject({ code: 'VERDICT_BY_BUILDER' });
-    expect(await bc2(req)).toEqual({
-      verdict: 'not_judged',
-      notCounted: 'passed by its own builder, which never counts as verified',
+    const res = await api(boxToken, 'POST', `/api/issues/${issue.id}/verdicts`, {
+      criterion: 2,
+      verdict: 'pass',
+      reason: 'pass on the running build',
+      identity: { kind: 'commit', sha: NEW },
+      evidence: ['diff.txt'],
+      judge: 'review',
     });
+    expect(res.status, JSON.stringify(res.body)).toBe(422);
+    expect(
+      ((res.body as { error?: { refusals?: { code: string }[] } }).error?.refusals ?? []).map(
+        (r) => r.code,
+      ),
+    ).toEqual(['VERDICT_BY_BUILDER']);
+    const [n] = await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM criterion_verdicts WHERE issue_id = ${issue.id}`,
+    );
+    expect(n?.n).toBe(0);
+    expect(await bc2(req)).toEqual({ verdict: 'not_judged', notCounted: null });
   });
 
   it('yolo counts it: the write names nothing uncounted and the BC reads passing', async () => {

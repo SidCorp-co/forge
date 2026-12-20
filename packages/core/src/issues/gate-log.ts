@@ -11,6 +11,7 @@
  */
 
 import { gateSays } from '@forge/contracts/gate-profiles';
+import { scrubLogText } from '@forge/observability';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/client.js';
@@ -38,7 +39,8 @@ export const gateLogBodySchema = z.strictObject({
   /** The run making the call, where the box sending it holds no lease on the issue. */
   run: z.string().trim().min(1).max(200).optional(),
 });
-export const GATE_LOG_SHAPE = '{ head: <40-hex sha the gate ran at>, log: <the gate\'s whole log, last line GATE_EXIT=<code>>, run?: <run id> }';
+export const GATE_LOG_SHAPE =
+  "{ head: <40-hex sha the gate ran at>, log: <the gate's whole log, last line GATE_EXIT=<code>>, run?: <run id> }";
 
 const refuseLog = refuser<'GATE_LOG_NO_EXIT_LINE' | 'GATE_LOG_RUN_UNKNOWN' | 'GATE_LOG_REFUSED'>(
   'GATE_LOG_REFUSED',
@@ -72,7 +74,7 @@ export async function recordGateLog(args: {
   if (exitCode === null) {
     throw refuseLog(
       'GATE_LOG_NO_EXIT_LINE',
-      'the log\'s last non-empty line is not `GATE_EXIT=<code>`, so how the gate ended is not in it. Run the gate as `<gate command> > <log> 2>&1; echo GATE_EXIT=$? >> <log>` and send the whole log; a pass read off a tail is not recorded. Nothing was written.',
+      "the log's last non-empty line is not `GATE_EXIT=<code>`, so how the gate ended is not in it. Run the gate as `<gate command> > <log> 2>&1; echo GATE_EXIT=$? >> <log>` and send the whole log; a pass read off a tail is not recorded. Nothing was written.",
       '/log',
     );
   }
@@ -94,7 +96,7 @@ export async function recordGateLog(args: {
       issueId: args.issue.id,
       headSha: body.head.toLowerCase(),
       exitCode,
-      logTail: body.log.slice(-GATE_LOG_TAIL_MAX),
+      logTail: scrubLogText(body.log.slice(-GATE_LOG_TAIL_MAX)),
       runSessionId: session.session,
       recordedBy: args.actor.id,
       recordedAgency: args.actor.agency,
@@ -141,9 +143,9 @@ export async function landingEvidenceRefusal(args: {
   const gate = await issueGateOf(args.projectId, 'landing_evidence');
   if (gate.mode !== 'enforce') return null;
   const says = gateSays(gate);
-  const refuseMark = refuser<'MERGE_GATE_LOG_MISSING' | 'MERGE_VERDICT_MISSING' | 'MERGE_MARK_REFUSED'>(
-    'MERGE_MARK_REFUSED',
-  );
+  const refuseMark = refuser<
+    'MERGE_GATE_LOG_MISSING' | 'MERGE_VERDICT_MISSING' | 'MERGE_MARK_REFUSED'
+  >('MERGE_MARK_REFUSED');
   const ref = (await issueDisplayIds([args.issueId])).get(args.issueId) ?? args.issueId;
   if (!args.commit) {
     return refuseMark(

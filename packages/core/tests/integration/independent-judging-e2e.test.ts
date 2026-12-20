@@ -235,7 +235,7 @@ async function statusOf(issueId: string): Promise<string> {
 }
 
 describe('BC-2: a pass by the run that built the work never counts, whatever qa says', () => {
-  it('does not count the building run’s own pass recorded after the cutover under qa: self, and says why', async () => {
+  it('does not count a building run’s own pass already recorded after the cutover under qa: self (a row from before the refusal), and says why', async () => {
     await world('self');
     const req = await agreedRequirement();
     const issue = await issueTracing(req, 1, ['BC-1']);
@@ -247,10 +247,7 @@ describe('BC-2: a pass by the run that built the work never counts, whatever qa 
     expect(one.issues[0]?.notCounted).toBe(BUILDER_WHY);
     const latest = await latestRead(issue);
     expect(latest?.countedUnderCutover).toBe(false);
-    // K91 c1 (dev.318): the read the Criteria tab renders said a plain pass here
-    expect(latest?.notCounted, 'the read names the builder pass that never counts').toMatchObject({
-      code: 'VERDICT_BY_BUILDER',
-    });
+    expect(latest?.notCounted).toMatchObject({ code: 'VERDICT_BY_BUILDER' });
     expect(latest?.notCounted?.detail).toContain('recorded by the run that built this issue');
     expect(await metOf(), 'the standing counts met only passes that count').toEqual({
       one: 0,
@@ -300,7 +297,7 @@ describe('BC-2: a pass by the run that built the work never counts, whatever qa 
     expect((await latestRead(issue))?.notCounted).toBeNull();
   });
 
-  it('names on the read, as on the write, a builder’s pass recorded from no box, beside a fail that counts', async () => {
+  it('refuses a builder’s pass recorded from no box by name, while a fail beside it is taken', async () => {
     await world('independent');
     const req = await agreedRequirement();
     const issue = await issueTracing(req, 1, ['BC-1', 'BC-2'], 'in_progress');
@@ -312,22 +309,22 @@ describe('BC-2: a pass by the run that built the work never counts, whatever qa 
       identity: { kind: 'commit', sha: NEW },
       evidence: ['probe.log'],
     });
-    expect(written.status, JSON.stringify(written.body)).toBe(201);
+    expect(written.status, JSON.stringify(written.body)).toBe(422);
+    expect(JSON.stringify(written.body)).toContain('VERDICT_BY_BUILDER');
     await judge(issue, 2, 'fail', AFTER, null);
 
     const read = (await ok(api(token, 'GET', `/api/issues/${issue}/criteria`))) as {
       criteria: { n: number; latest: CriteriaLatest | null }[];
     };
     const [one, two] = read.criteria;
-    expect(one?.latest?.notCounted).toEqual(written.body.notCounted);
-    expect(one?.latest?.notCounted).toMatchObject({ code: 'VERDICT_BY_BUILDER' });
+    expect(one?.latest, 'the refused pass left no verdict').toBeNull();
     // a fail counts whoever records it
     expect(two?.latest?.verdict).toBe('fail');
     expect(two?.latest?.notCounted).toBeNull();
     expect(await metOf()).toEqual({ one: 0, listed: 0 });
   });
 
-  it('answers the builder’s pass as not counted on the verdict write itself, never a silent 201', async () => {
+  it('answers the builder’s pass on the verdict write itself with a refusal, never a silent 201', async () => {
     await world('self');
     const req = await agreedRequirement();
     const issue = await issueTracing(req, 1, ['BC-1'], 'in_progress');
@@ -342,15 +339,13 @@ describe('BC-2: a pass by the run that built the work never counts, whatever qa 
       evidence: ['probe.log'],
     });
 
-    expect(res.status, JSON.stringify(res.body)).toBe(201);
     // the write reads the pass at the moment it was recorded: before the cutover it still counts, marked
     if (Date.now() < Date.parse(BUILDER_PASS_CUTOVER)) {
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
       expect(res.body).toMatchObject({ notCounted: null, countedUnderCutover: true });
     } else {
-      expect(res.body).toMatchObject({
-        notCounted: { code: 'VERDICT_BY_BUILDER' },
-        countedUnderCutover: false,
-      });
+      expect(res.status, JSON.stringify(res.body)).toBe(422);
+      expect(JSON.stringify(res.body)).toContain('VERDICT_BY_BUILDER');
     }
   });
 });
