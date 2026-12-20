@@ -4,8 +4,9 @@
 // to refuse (`VISION: kernel-hard-policy-soft`). The mark is `issues.user_visible`, written by
 // `user-visible-routes.ts`.
 
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { issues } from '../db/schema.js';
 
 export const USER_VISIBLE_SHARE_BAR = 0.8;
 export const USER_VISIBLE_SHARE_DAYS = 30;
@@ -49,4 +50,14 @@ export async function userVisibleShareOf(
     bar: USER_VISIBLE_SHARE_BAR,
     holds: share === null ? null : share >= USER_VISIBLE_SHARE_BAR,
   };
+}
+
+/** Writes the mark and who made it; false where the issue is gone. */
+export async function markUserVisible(issueId: string, userVisible: boolean, by: string): Promise<boolean> {
+  const [row] = await db
+    .update(issues)
+    .set({ userVisible, userVisibleBy: by, userVisibleAt: new Date() })
+    .where(eq(issues.id, issueId))
+    .returning({ id: issues.id });
+  return row !== undefined;
 }

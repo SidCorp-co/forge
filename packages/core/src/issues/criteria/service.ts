@@ -102,11 +102,7 @@ export async function replaceCriteria(
 }
 
 /** Thrown inside a dry run's transaction, once every check passed, so that nothing it wrote is kept. */
-class DryRunRollback extends Error {
-  constructor(readonly answered: Awaited<ReturnType<typeof verdictsAcrossPut>> | null) {
-    super('dry run: rolled back');
-  }
-}
+const DRY_RUN_ROLLBACK = new Error('dry run: rolled back');
 
 /**
  * `replaceCriteria` that keeps nothing (REQ-137 BC-3): the same checks run in the same transaction
@@ -118,16 +114,18 @@ export async function replaceCriteriaDryRun(
   criteria: readonly CriterionInput[],
   writer: CriteriaWriter | null = null,
 ) {
+  let answered: Awaited<ReturnType<typeof verdictsAcrossPut>> | null = null;
   try {
     await db.transaction(async (tx) => {
-      if (!(await lockIssue(tx, issueId))) throw new DryRunRollback(null);
+      if (!(await lockIssue(tx, issueId))) throw DRY_RUN_ROLLBACK;
       const before = await liveRows(tx, issueId);
-      if (!(await putCriteria(tx, issueId, criteria, writer))) throw new DryRunRollback(null);
+      if (!(await putCriteria(tx, issueId, criteria, writer))) throw DRY_RUN_ROLLBACK;
       const after = new Set((await liveRows(tx, issueId)).map((r) => r.id));
-      throw new DryRunRollback(await verdictsAcrossPut(tx, before, after));
+      answered = await verdictsAcrossPut(tx, before, after);
+      throw DRY_RUN_ROLLBACK;
     });
   } catch (err) {
-    if (err instanceof DryRunRollback) return err.answered;
+    if (err === DRY_RUN_ROLLBACK) return answered;
     throw err;
   }
   return null;

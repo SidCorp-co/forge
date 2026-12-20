@@ -761,7 +761,7 @@ export function everyCopyOf(source, file, only = null, except = null, props = nu
  */
 export function keyedMapsOf(source, file) {
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-  const mapOfStrings = /Record<[^]*,\s*string\s*>|\{\s*\[\w+:\s*\w+\]:\s*string\s*\}/;
+  const mapOfStrings = /Record<[\s\S]*,\s*string\s*>|\{\s*\[\w+:\s*\w+\]:\s*string\s*\}/;
   const names = [];
   for (const statement of sf.statements) {
     if (!ts.isVariableStatement(statement)) continue;

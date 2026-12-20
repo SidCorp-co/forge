@@ -11,11 +11,9 @@
  * has never required a requirement for; the mark is what a reader of the issue sees.
  */
 
-import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { db } from '../db/client.js';
-import { issues } from '../db/schema.js';
 import { refuser } from '../lib/refusal.js';
 import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../middleware/auth.js';
 import { idParamSchema, notFound } from '../middleware/route-errors.js';
@@ -25,6 +23,7 @@ import { callerBoxOf } from './caller-box.js';
 import { declaredRunOf } from './criteria/verdict-role.js';
 import { heldIssue, ISSUE_PROJECT } from './issue-route-ref.js';
 import { runOfCall } from './pattern-runs.js';
+import { markUserVisible } from './user-visible-share.js';
 
 export const issueUserVisibleRoutes = new Hono<{ Variables: AuthVars }>();
 
@@ -86,12 +85,7 @@ issueUserVisibleRoutes.put(
         '/run',
       );
     }
-    const [row] = await db
-      .update(issues)
-      .set({ userVisible, userVisibleBy: actor.id, userVisibleAt: new Date() })
-      .where(eq(issues.id, issue.id))
-      .returning({ id: issues.id });
-    if (!row) throw notFound('issue not found');
+    if (!(await markUserVisible(issue.id, userVisible, actor.id))) throw notFound('issue not found');
     return c.json({ issueId: issue.id, userVisible, markedBy: actor.id });
   },
 );
