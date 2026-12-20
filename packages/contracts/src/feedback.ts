@@ -473,7 +473,9 @@ export type FeedbackScreenshot = z.infer<typeof feedbackScreenshotSchema>;
  * `POST /api/projects/:id/feedback/report` (REQ-66 BC-1): one sentence and a screenshot, filed as the
  * person into the project. The agent fills the kind and severity and names the open item it repeats,
  * which it then joins as an occurrence (BC-3); the target is the page it was seen on. `kind` is the
- * reporter's own where the agent could not read it (`FEEDBACK_KIND_NEEDED`).
+ * reporter's own where the agent could not read it (`FEEDBACK_KIND_NEEDED`). An intake key's report
+ * answers at once and is read after (ISS-1984): it is filed under `kind` or a provisional `idea`, joins
+ * only a word-for-word repeat, and never refuses for a missing model.
  */
 export const feedbackReportRequestSchema = z.strictObject({
 	said: titleText(FEEDBACK_LIMITS.title),
