@@ -53,7 +53,11 @@ export async function userVisibleShareOf(
 }
 
 /** Writes the mark and who made it; false where the issue is gone. */
-export async function markUserVisible(issueId: string, userVisible: boolean, by: string): Promise<boolean> {
+export async function markUserVisible(
+  issueId: string,
+  userVisible: boolean,
+  by: string,
+): Promise<boolean> {
   const [row] = await db
     .update(issues)
     .set({ userVisible, userVisibleBy: by, userVisibleAt: new Date() })

@@ -85,7 +85,8 @@ issueUserVisibleRoutes.put(
         '/run',
       );
     }
-    if (!(await markUserVisible(issue.id, userVisible, actor.id))) throw notFound('issue not found');
+    if (!(await markUserVisible(issue.id, userVisible, actor.id)))
+      throw notFound('issue not found');
     return c.json({ issueId: issue.id, userVisible, markedBy: actor.id });
   },
 );
