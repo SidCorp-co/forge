@@ -38,6 +38,7 @@ import { unresolvedEvidenceOf } from '../criteria-verdicts.js';
 import { heldIssue, ISSUE_PROJECT, projectScopeQuery } from '../issue-route-ref.js';
 import { judgedBuildOf } from '../ports.js';
 import { findIssueById } from '../read-service.js';
+import { issueUserVisibleRoutes } from '../user-visible-routes.js';
 import {
   criteriaPutSchema,
   criteriaTracePostSchema,
@@ -59,6 +60,9 @@ import {
 } from './service.js';
 
 export const issueCriteriaRoutes = new Hono<{ Variables: AuthVars }>();
+
+// beside the criteria, the issue's other lead-owned mark (REQ-137 BC-1); its own gate, its own file
+issueCriteriaRoutes.route('/', issueUserVisibleRoutes);
 
 issueCriteriaRoutes.use('/:id/criteria', requireAuth(), assertEmailVerified());
 // `/:id/criteria/:ref` also gates `/:id/criteria/traces`

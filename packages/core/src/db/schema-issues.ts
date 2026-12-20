@@ -127,6 +127,10 @@ export const issues = pgTable(
     createdByDeviceId: uuid('created_by_device_id').references(() => devices.id, {
       onDelete: 'set null',
     }),
+    /** Whether the change is one a user can see, set by the lead or a reviewer and never the builder (ISS-1992); NULL is unmarked. */
+    userVisible: boolean('user_visible'),
+    userVisibleBy: uuid('user_visible_by').references(() => users.id, { onDelete: 'set null' }),
+    userVisibleAt: timestamp('user_visible_at', { withTimezone: true }),
     mergedAt: timestamp('merged_at', { withTimezone: true }),
     mergedCommitSha: text('merged_commit_sha'),
     mergedLanding: text('merged_landing'),

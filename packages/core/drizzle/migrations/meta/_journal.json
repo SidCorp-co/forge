@@ -4740,6 +4740,13 @@
       "when": 1846972800000,
       "tag": "0741_a_feedback_server_key_may_be_a_report_only_intake_key",
       "breakpoints": true
+    },
+    {
+      "idx": 742,
+      "version": "7",
+      "when": 1847059200000,
+      "tag": "0742_an_issue_says_whether_its_change_is_user_visible",
+      "breakpoints": true
     }
   ]
 }
