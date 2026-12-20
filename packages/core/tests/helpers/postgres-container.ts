@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
 import postgres from 'postgres';
 
 export const IMAGE = 'pgvector/pgvector:pg17';
@@ -18,7 +19,8 @@ export interface StartedPostgres {
 }
 
 function docker(args: string[]): { status: number | null; stdout: string; stderr: string } {
-  const r = spawnSync('docker', args, { encoding: 'utf8' });
+  // cwd off the checkout: the whole-tree guard counts a child run in the repository root as a listing of it
+  const r = spawnSync('docker', args, { encoding: 'utf8', cwd: tmpdir() });
   if (r.error) {
     throw new Error(
       `the integration suite could not run docker (${r.error.message}). This is an ENVIRONMENT ` +
@@ -73,8 +75,11 @@ async function answers(url: string): Promise<boolean> {
 }
 
 /** Boots a Postgres the run owns outright: its own name, its own port, and gone at teardown. */
-export async function startPostgres(timeoutMs = 60_000): Promise<StartedPostgres> {
-  const name = containerName();
+export async function startPostgres(
+  timeoutMs = 60_000,
+  options: { shmSize?: string; nameSuffix?: string } = {},
+): Promise<StartedPostgres> {
+  const name = `${containerName()}${options.nameSuffix ?? ''}`;
   const port = await freePort();
   const password = randomBytes(12).toString('hex');
   const run = docker([
@@ -87,7 +92,7 @@ export async function startPostgres(timeoutMs = 60_000): Promise<StartedPostgres
     // memory outgrows it: whole-suite run 41493299208 died on "could not resize shared memory
     // segment … No space left on device", and every file after it met a database in recovery
     '--shm-size',
-    SHM_SIZE,
+    options.shmSize ?? SHM_SIZE,
     '-p',
     `127.0.0.1:${port}:5432`,
     '-e',
