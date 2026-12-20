@@ -9,6 +9,22 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1112] - 2026-12-20
+
+Room drafts checked, master settles recorded answers, dated holds read paused, embedding swap fixed
+
+### Changed
+
+- **A room agent can check a draft before it posts.** `support.draft_check { thread, draft }` returns its lines against the 3-line shape and the thread's 15-minute post budget, refusing nothing; `support.issues` now names each issue's assignee.
+- **The copy check now reads core page lines it never opened.** A keyed map of strings in core is read, classified not a page, or refused by name; a composed `voidReason` is read in any file.
+
+### Fixed
+
+- **A parked issue a dated decision holds now reads held on the standings.** It names the decision and its date, with no overdue due date, as the master's line does; the answer door says how to keep a park parked.
+- **A master can now settle a person's parked question the person already decided on the record.** Answer with `source: { decision }`; the answer records who decided, and a wrong source is refused by name.
+- **A live check with no report-intake key now names the missing grant.** The capability check names a held intake key or the grant missing, its door and a skip reason a judge records, and the QA guide teaches it.
+- **The re-embed swap no longer fails on a container with a small shared-memory disk.** It rebuilds the vector index without parallel workers, and a failure that repeats five ticks running stops the job and reads REEMBED_STOPPED on health.
+
 ## [0.4.0-dev.1110] - 2026-12-20
 
 Verdict lease fix re-released; server approvals and container log reads
