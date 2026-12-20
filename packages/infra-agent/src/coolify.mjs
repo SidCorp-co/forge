@@ -2,9 +2,11 @@
 // applications the machine's operator listed. The API token is the host's, read from the environment
 // variable its config names; it is never sent to core and never appears in what the agent reports.
 
-import { childEnv } from './exec.mjs';
+import { childEnv, runFile } from './exec.mjs';
 import { backupDb, backupParamsOf as backupParamsOfKind } from './backup.mjs';
 import { AgentRefusal, envChangeOf, paramsOf, targetAllowed, unsupported } from './params.mjs';
+import { appContainers } from './coolify-containers.mjs';
+import { containerLogs } from './container-logs.mjs';
 import { tailChars } from './scrub.mjs';
 
 const A = { target: ['name', true] };
@@ -51,36 +53,6 @@ async function api(ctx, method, path, body) {
   }
 }
 
-// Shell on a Coolify host: the agent holds the docker socket too (config `shell`), and a session is
-// `docker exec` into a container of a declared application. Coolify v4 names a container
-// `<application uuid>-<YYYYMMDDTHHMMSS>` (a compose application: `<compose service>-<uuid>-<timestamp>`,
-// and the label `com.docker.compose.service` carries the service); an older shape is `<uuid>` or
-// `<uuid>-<digits>`. Every one carries `coolify.type=application`. The uuid must be the whole token:
-// a prefix is accepted only with the timestamp after the uuid, so `sidecar-<uuid>` stays refused. The
-// container is resolved here from that name and never taken from the caller.
-const STAMP = '\\d{8}T\\d{6}';
-const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/** Containers of the application, as `{ name, service }` sorted by name; `service` is the compose service or null. */
-export async function appContainers(ctx, uuid, type = 'application') {
-  const extra = ctx.server.shell?.dockerHost ? { DOCKER_HOST: ctx.server.shell.dockerHost } : {};
-  const r = await ctx.run(
-    'docker',
-    ['ps', '--filter', `name=${uuid}`, '--filter', `label=coolify.type=${type}`, '--format', '{{.Names}}\t{{.Label "com.docker.compose.service"}}'],
-    { env: childEnv(extra) },
-  );
-  if (r.code !== 0) throw new AgentRefusal('AGENT_TARGET_UNREADABLE', `docker could not list the containers of application ${uuid}: ${r.stderr.trim()}`);
-  const id = escapeRe(uuid);
-  const plain = new RegExp(`^${id}(?:-${STAMP})?(?:-[0-9]+)?$`);
-  const composed = new RegExp(`^[a-z0-9][a-z0-9_.-]*-${id}-${STAMP}(?:-[0-9]+)?$`);
-  return r.stdout
-    .split('\n')
-    .map((l) => l.split('\t'))
-    .map(([n, svc]) => ({ name: (n ?? '').trim(), service: (svc ?? '').trim() || null }))
-    .filter((c) => plain.test(c.name) || composed.test(c.name))
-    .sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0));
-}
-
 const dockerEnv = (ctx) => childEnv(ctx.server.shell?.dockerHost ? { DOCKER_HOST: ctx.server.shell.dockerHost } : {});
 
 /** Images of `repo` on the host, newest first, as `{ tag, id }` with the full image id; a build stage image (`-build`) and `latest` are not rollback targets. */
@@ -106,17 +78,22 @@ async function deployedImage(ctx, uuid) {
   return { image: s.image, tag: s.tag, imageId: ins.code === 0 && ins.stdout.trim() ? ins.stdout.trim() : null };
 }
 
+export { appContainers };
+
 export const coolifyActions = {
   async status(ctx) {
     const p = paramsOf('status', ctx.params, A);
     const s = appOf(await api(ctx, 'GET', `/applications/${targetAllowed(ctx.server, p.target)}`));
     return { ok: true, after: s, result: `${s.name}: ${s.status}` };
   },
+  // Read from the app's own containers over the host docker endpoint, never through Coolify's logs API:
+  // that API needs a credential wide enough to read every app's settings (BC-4).
   async logs(ctx) {
     const p = paramsOf('logs', ctx.params, { ...A, tail: ['tail', false] });
     targetAllowed(ctx.server, p.target);
-    const out = await api(ctx, 'GET', `/applications/${p.target}/logs?lines=${p.tail ?? 100}`);
-    return { ok: true, result: tailChars(String(out.logs ?? out.raw ?? '(no log lines)'), 3800) };
+    const run = ctx.run ?? runFile;
+    const text = await containerLogs({ server: ctx.server, uuid: p.target, tail: p.tail ?? 100, run, env: ctx.env });
+    return { ok: true, result: text };
   },
   async set_env(ctx) {
     const p = paramsOf('set_env', ctx.params, { ...A, env: ['env', false], unset: ['unset', false] });

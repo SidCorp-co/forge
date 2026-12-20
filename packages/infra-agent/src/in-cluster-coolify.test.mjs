@@ -144,3 +144,18 @@ describe('Coolify backup_db dumps through the host docker and proves the file', 
     await expect(coolifyActions.backup_db(backup({ running: '' }).ctx)).rejects.toThrow(/AGENT_NO_OWNED_POD/);
   });
 });
+
+describe('a Coolify logs read never goes through Coolify\'s logs API (BC-4)', () => {
+  it('refuses by name on a machine with no shell, and calls Coolify for nothing', async () => {
+    const { ctx, calls } = coolify({ params: { target: MINE }, server: machine({ shell: undefined }) });
+    await expect(coolifyActions.logs(ctx)).rejects.toThrow(/AGENT_BROKER_APP_CONTAINERS_UNKNOWN/);
+    expect(calls.fetch).toEqual([]);
+  });
+
+  it('with a shell, names the app containers from docker and asks Coolify for nothing', async () => {
+    const { ctx, calls } = coolify({ params: { target: MINE }, running: '' });
+    await expect(coolifyActions.logs(ctx)).rejects.toThrow(/AGENT_BROKER_APP_CONTAINERS_UNKNOWN/);
+    expect(calls.run[0].slice(0, 2)).toEqual(['docker', 'ps']);
+    expect(calls.fetch).toEqual([]);
+  });
+});
