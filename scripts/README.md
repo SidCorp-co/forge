@@ -1438,6 +1438,18 @@ guides and docs, which REQ-43 scopes out, and the design gallery at `/dev/design
 renders the blocks for the people building pages. A skip naming a directory that no longer exists stops
 the check.
 
+Core's keyed maps and page lines are read wherever they sit, not only in the files `sources` lists (ISS-1746,
+REQ-43 BC-11). Every top-level `Record<…, string>` (or `{ [k: string]: string }`) `const` under
+`checkers.copy-budget.keyedMaps.dir` is read by a source, classified in `keyedMaps.notPage` (a `file` or
+`dir`, with `why`: an agent's text, a log, data), or refused by name, so a map nobody classified cannot
+hold a "Reviewer not recorded for this item" unread (`scripts/lib/copy-budget.mjs:keyedMapsOf`). A map of
+objects or one with no type annotation is not found: the limit of the shape. `keyedMaps.deferred` is the
+priced amnesty for a page map over the budget today: its `names`, `why` and what `ends` it; the strings
+are still counted, and an entry whose strings now hold the budget stops the check, so it is dropped when
+it ends. A `sources` entry with `props` reads only the strings that are the value of a property it names,
+in every file of its `dir` (`^(voidReason)$` over core: the line a question's Activity prints), so a
+composed page message written under that name is held to the budget in a file nobody listed.
+
 ## The web suite's language checks — Forge is English only
 
 The owner ruled on 2026-10-08 that Forge is not multilingual, and ISS-1071 removed the Vietnamese

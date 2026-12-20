@@ -8,6 +8,7 @@ import {
   fieldSentencesOf,
   inlineCopyOf,
   inlineFaults,
+  keyedMapsOf,
   keyEndsWith,
   kindOf,
   overBudget,
@@ -802,5 +803,33 @@ describe('a gloss and an empty state are read from the text wherever it lives (I
     const read = sentencesOf(source, 'a/s.ts', 'SAID');
     expect(overBudget(read, { ...LIVE, budget: 10 }).size).toBe(1);
     expect(overBudget(read, LIVE).size).toBe(0);
+  });
+});
+
+describe('a page line a core file writes under a property, and a keyed map of strings (ISS-1746)', () => {
+  const SOURCE = { ...LIVE, emptySegments: /(?!)/, explainSegments: /(?!)/, explainShapes: [] };
+  const refusedProps = (src) => [
+    ...overBudget(everyCopyOf(src, 'a/x.ts', null, null, /^voidReason$/), SOURCE).values(),
+  ];
+  it('reads the value of the named property through a template, a ternary and a concatenation', () => {
+    const src =
+      'const a = { voidReason: `Nobody has said who carries this item (${x})` };\n' +
+      'const b = { voidReason: ok ? "Reviewer not recorded for this item" : "fine" };\n' +
+      'const c = { voidReason: "Nobody " + "has said who carries this item" };';
+    expect(refusedProps(src).map((o) => o.line)).toEqual([1, 2, 3]);
+  });
+  it('reads nothing else in the file, so an agent sentence under another name stays unread', () => {
+    expect(refusedProps('const a = { detail: "Nobody has said who carries this item" };')).toEqual(
+      [],
+    );
+  });
+  it('finds a typed Record of strings, and neither an untyped map nor one of objects', () => {
+    const src =
+      "export const A: Record<'a', string> = { a: 'x' };\n" +
+      "const B: Readonly<Partial<Record<K, string>>> = { a: 'x' };\n" +
+      "const C = { a: 'x' };\n" +
+      'const D: Record<K, { a: string }> = {};\n' +
+      'const E: { [k: string]: string } = {};';
+    expect(keyedMapsOf(src, 'a/x.ts')).toEqual(['A', 'B', 'E']);
   });
 });

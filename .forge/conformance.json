@@ -247,7 +247,415 @@
           "fields": "^(title|prompt|fix|label|recommended|note)$"
         }
       ],
+      "keyedMaps": {
+        "dir": "packages/core/src",
+        "notPage": [
+          {
+            "dir": "packages/core/src/agent-sessions",
+            "why": "what an agent session replies to its runner and the price table: read by an agent or a bill, not a page"
+          },
+          {
+            "dir": "packages/core/src/api-contract",
+            "why": "the hermetic test environment: configuration, not a page"
+          },
+          {
+            "dir": "packages/core/src/assistant",
+            "why": "what the assistant's turn prompt and its tools say to an agent; the assistant speaks to a person in its own words"
+          },
+          {
+            "dir": "packages/core/src/body",
+            "why": "entity tables of a parser: data"
+          },
+          {
+            "dir": "packages/core/src/boxes",
+            "why": "media types: data"
+          },
+          {
+            "dir": "packages/core/src/credentials",
+            "why": "what a token may not be granted, read by the person's agent or CLI"
+          },
+          {
+            "dir": "packages/core/src/ecosystem",
+            "why": "the tool arguments, routes and contract diff notes an agent reads"
+          },
+          {
+            "dir": "packages/core/src/guides",
+            "why": "guide text an agent fetches through the guide door, not a page"
+          },
+          {
+            "dir": "packages/core/src/intake",
+            "why": "the prompt a model reads to draft a report"
+          },
+          {
+            "dir": "packages/core/src/lib",
+            "why": "mime, env and door tables: data an agent or a log reads"
+          },
+          {
+            "dir": "packages/core/src/lifecycle",
+            "why": "entity tables of a judge: data"
+          },
+          {
+            "dir": "packages/core/src/mcp",
+            "why": "the tool surface an agent reads"
+          },
+          {
+            "dir": "packages/core/src/messaging",
+            "why": "the rule screens an agent's message is read against"
+          },
+          {
+            "dir": "packages/core/src/middleware",
+            "why": "walk fixtures and fence tables a gate reads"
+          },
+          {
+            "dir": "packages/core/src/project-config",
+            "why": "refusals of the configuration doors, read by the agent or script that wrote the config"
+          },
+          {
+            "dir": "packages/core/src/projects",
+            "why": "refusals naming a retired key, read by the caller that sent it"
+          },
+          {
+            "dir": "packages/core/src/prompt",
+            "why": "the prompts an agent runs on"
+          },
+          {
+            "dir": "packages/core/src/servers",
+            "why": "legal shapes of a server order an agent writes"
+          },
+          {
+            "dir": "packages/core/src/steward",
+            "why": "the methods and notes a steward agent reads"
+          },
+          {
+            "dir": "packages/core/src/support",
+            "why": "what the room agent and its master read; a bot tells a person in its own words, never these (masters-speak-through-the-room-bot)"
+          },
+          {
+            "dir": "packages/core/src/workflows",
+            "why": "the root-fix text an agent designing a workflow reads"
+          },
+          {
+            "file": "packages/core/src/conversations/last-resort.ts",
+            "why": "the last-resort chat lines are Vietnamese by owner ruling (ISS-875), and only English is read"
+          },
+          {
+            "file": "packages/core/src/feedback/report.ts",
+            "why": "the reading of a missed report an agent gets"
+          },
+          {
+            "file": "packages/core/src/forge-door/door-report.ts",
+            "why": "what the door reports to an agent that asked it"
+          },
+          {
+            "file": "packages/core/src/issues/criteria/verdict-refused.ts",
+            "why": "the paths an agent is sent down after a refused verdict"
+          },
+          {
+            "file": "packages/core/src/issues/pattern-entry.ts",
+            "why": "the refusal of a merge check an agent reads"
+          },
+          {
+            "file": "packages/core/src/issues/record-events/store.ts",
+            "why": "the kernel acts' descriptions an agent reads"
+          },
+          {
+            "file": "packages/core/src/issues/record-events/withdraw.ts",
+            "why": "act keys: data"
+          },
+          {
+            "file": "packages/core/src/issues/transition.ts",
+            "why": "the detail of a move an agent was refused"
+          },
+          {
+            "file": "packages/core/src/issues/undo-routes.ts",
+            "why": "undo routes an agent is told"
+          },
+          {
+            "file": "packages/core/src/jobs/finalize-failure.ts",
+            "why": "the held-step content the pipeline-wedge notice carries"
+          },
+          {
+            "file": "packages/core/src/references/release-judge.ts",
+            "why": "what a judge agent is told it missed"
+          },
+          {
+            "file": "packages/core/src/requirements/verdict-rules.ts",
+            "why": "the shared path an agent's verdict is refused for"
+          }
+        ],
+        "deferred": [
+          {
+            "file": "packages/core/src/release-batch/blocker-sentences.ts",
+            "names": [
+              "REMEDY"
+            ],
+            "why": "the release page's remedy for each blocker is 26 strings over the budget today",
+            "ends": "ISS-1746 debt: each remedy cut to the budget"
+          },
+          {
+            "file": "packages/core/src/release-batch/release-sites.ts",
+            "names": [
+              "STATE_WORDS"
+            ],
+            "why": "the release page's line for a site's deploy is one word over",
+            "ends": "ISS-1746 debt: the line cut to 12 words"
+          },
+          {
+            "file": "packages/core/src/release-batch/hold.ts",
+            "names": [
+              "AGENT_OWED"
+            ],
+            "why": "what a held release waits on is one word over",
+            "ends": "ISS-1746 debt: the line cut to 12 words"
+          },
+          {
+            "file": "packages/core/src/devices/run-verdict.ts",
+            "names": [
+              "EXIT_BECAUSE"
+            ],
+            "why": "why a run ended is three strings of 25 to 40 words on the run page",
+            "ends": "ISS-1746 debt: each cut to the budget"
+          },
+          {
+            "file": "packages/core/src/masters/pass-end.ts",
+            "names": [
+              "BECAUSE"
+            ],
+            "why": "why a master pass was closed, five strings of up to 40 words on the master page",
+            "ends": "ISS-1746 debt: each cut to the budget"
+          },
+          {
+            "file": "packages/core/src/schedules/failover.ts",
+            "names": [
+              "FAILOVER_DISPOSITIONS"
+            ],
+            "why": "the schedule run's failover note is six strings that open on no failover and run past the budget",
+            "ends": "ISS-1746 debt: each cut to the budget"
+          },
+          {
+            "file": "packages/core/src/devices/pool-admission.ts",
+            "names": [
+              "WHAT_WAS_WRONG"
+            ],
+            "why": "what a device pairing refusal says is one string of 21 words",
+            "ends": "ISS-1746 debt: the string cut to the budget"
+          }
+        ]
+      },
       "sources": [
+        {
+          "dir": "packages/core/src",
+          "match": "\\.ts$",
+          "props": "^(voidReason)$",
+          "why": "voidReason is the line a question's Activity prints when it dies with its work, so it is a page line wherever a core file writes it, listed or not (ISS-1746); none of core's agent text is written under that name"
+        },
+        {
+          "file": "packages/core/src/issues/pipeline-health-reasons.ts",
+          "only": [
+            "SHORT"
+          ],
+          "why": "the short reason of a stalled pipeline gate, a chip on the issue page (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/issues/standing-blocker.ts",
+          "only": [
+            "PARK_OWES"
+          ],
+          "why": "what a parked issue is owed, a line on the issue page (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/issues/park-repoint.ts",
+          "only": [
+            "KIND_WAITS_ON"
+          ],
+          "why": "what a re-pointed park waits on, a line on the issue page (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/issues/merge-stamp-skip.ts",
+          "only": [
+            "READING_WORDS"
+          ],
+          "why": "the reading of a merge stamp the issue page prints (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/issues/criteria/verdict-role.ts",
+          "only": [
+            "JUDGE_LABEL",
+            "ROLE_OF"
+          ],
+          "why": "who judged a criterion, a label on its row (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/issues/transition-reason.ts",
+          "only": [
+            "NEEDS_INFO_HEADINGS"
+          ],
+          "why": "the headings of the needs-info reason a person reads (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/requirements/draft-gaps.ts",
+          "only": [
+            "LABEL"
+          ],
+          "why": "the gaps of a requirement draft, listed on its page (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/requirements/picture-rules.ts",
+          "only": [
+            "KIND_NAMED"
+          ],
+          "why": "the name of a picture kind on the requirement page (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/requirements/draft-picture.ts",
+          "only": [
+            "DRAWN_AS"
+          ],
+          "why": "how a requirement picture is drawn, a line on its page (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/requirements/standing-gates.ts",
+          "only": [
+            "GATE_HOLDER"
+          ],
+          "why": "who holds a requirement's gate, a line on its page (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/standing/master-owed.ts",
+          "only": [
+            "LEFT_OUT"
+          ],
+          "why": "what a master left out, a line the standing page prints (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/pipeline/wedge-words.ts",
+          "only": [
+            "WEDGE_SUBJECT",
+            "WEDGE_HOW"
+          ],
+          "why": "the words of a wedged pipeline's line on the pipeline page (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/previews/pages.ts",
+          "only": [
+            "CLOSED_TITLE"
+          ],
+          "why": "the title of a closed preview page (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/previews/rules.ts",
+          "only": [
+            "CLOSED_BY"
+          ],
+          "why": "who closed a preview, a line on its page (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/admin/alert-sweeper.ts",
+          "only": [
+            "ALERT_TITLES"
+          ],
+          "why": "the title of an admin alert a person reads (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/devices/run-session-queued.ts",
+          "only": [
+            "QUEUED_BEHIND"
+          ],
+          "why": "why a run session is queued, a line on the run page (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/runners/capabilities.ts",
+          "only": [
+            "PLATFORM_WORDS"
+          ],
+          "why": "the platform names a device card prints (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/schedules/service.ts",
+          "only": [
+            "RUN_NOUN"
+          ],
+          "why": "the noun of a schedule's run on the schedules page (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/lessons/block.ts",
+          "only": [
+            "KIND_LABEL"
+          ],
+          "why": "the kind label of a lesson on the knowledge page (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/comments/review-note.ts",
+          "only": [
+            "VERDICT_WORD"
+          ],
+          "why": "the verdict word of a review note, a comment a person reads (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/notifications/kinds.ts",
+          "only": [
+            "INITIAL_STATE"
+          ],
+          "why": "the first state of a notification, shown in the bell (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/reports/templates.ts",
+          "only": [
+            "SLOT_HEADINGS"
+          ],
+          "why": "the headings of a status report a person reads (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/status-reports/digest.ts",
+          "only": [
+            "COPY"
+          ],
+          "why": "the lines of a status digest a person reads (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/conversations/conversation-agent-failure.ts",
+          "only": [
+            "CRASHED",
+            "AGENT_TURN_NEXT_STEP",
+            "SAID"
+          ],
+          "why": "what a conversation says when its agent fails (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/labels/unique-conflicts.ts",
+          "only": [
+            "BY_CONSTRAINT"
+          ],
+          "why": "the refusal a label form shows when a name is taken (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/admin/alert-queries.ts",
+          "only": [
+            "SEVERITY_OF"
+          ],
+          "why": "the severity word of an admin alert a person reads (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/schedules/routes.ts",
+          "only": [
+            "SELF_NAMED"
+          ],
+          "why": "what a schedule says it does, on the schedules page (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/widget/drafts.ts",
+          "only": [
+            "PAGE_LABELS"
+          ],
+          "why": "the labels of a widget report's page facts a person reads (ISS-1746: a keyed map is read where it lives)"
+        },
+        {
+          "file": "packages/core/src/auth/refresh.ts",
+          "only": [
+            "REFUSAL_MESSAGES"
+          ],
+          "why": "the refusal a signed-out person reads (ISS-1746: a keyed map is read where it lives)"
+        },
         {
           "file": "packages/contracts/src/status-reports.ts",
           "why": "narrativeOutcomeLine and its kin are the sentences the report page prints"

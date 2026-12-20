@@ -21,6 +21,7 @@ import {
   fieldSentencesOf,
   inlineCopyOf,
   inlineFaults,
+  keyedMapsOf,
   overBudget,
   returnedCopyOf,
   sentencesOf,
@@ -205,9 +206,9 @@ if (!Array.isArray(CFG.sources) || CFG.sources.length === 0)
     'checkers.copy-budget declares no `sources`: the contracts and core sentences would go unread',
   );
 const seen = new Set([...overReturned.values()].map((o) => `${o.file}:${o.line}`));
-const readEvery = (file, only, except) => {
+const readEvery = (file, only, except, props = null) => {
   try {
-    return everyCopyOf(readFileSync(join(ROOT, file), 'utf8'), file, only, except);
+    return everyCopyOf(readFileSync(join(ROOT, file), 'utf8'), file, only, except, props);
   } catch (err) {
     die(err.message);
   }
@@ -219,7 +220,12 @@ for (const [i, src] of CFG.sources.entries()) {
     die(`${where} must say \`why\` its sentences reach a page`);
   if (typeof src.file === 'string') {
     if (!existsSync(join(ROOT, src.file))) die(`${where}.file ${src.file} does not exist`);
-    sourceFiles.push({ file: src.file, only: src.only ?? null, except: src.except ?? null });
+    sourceFiles.push({
+      file: src.file,
+      only: src.only ?? null,
+      except: src.except ?? null,
+      props: src.props ? pattern(`${where}.props`, src.props) : null,
+    });
   } else if (typeof src.dir === 'string') {
     const match = pattern(`${where}.match`, src.match);
     const files = walkFiles(src.dir, {
@@ -229,25 +235,109 @@ for (const [i, src] of CFG.sources.entries()) {
       .filter((f) => !/\.test\.tsx?$/.test(f) && !(src.skip ?? []).includes(f.split('/').pop()))
       .sort();
     if (files.length === 0) die(`${where} matches no file under ${src.dir}: it would read nothing`);
-    for (const file of files)
-      sourceFiles.push({ file, only: null, except: src.except?.[file.split('/').pop()] ?? null });
+    // `props` reads only the value of a property it names, in every file of the directory: a page
+    // line written into a column (`voidReason`) is read in a file nobody listed (ISS-1746).
+    const props = src.props ? pattern(`${where}.props`, src.props) : null;
+    // A property name spelled in the file is the cheap test of whether it can hold one: most of core
+    // writes none, and parsing every file for nothing is the check's whole cost.
+    const spelled = props && new RegExp(props.source.replace(/^\^\(?|\)?\$$/g, ''));
+    for (const file of files) {
+      if (spelled && !spelled.test(readFileSync(join(ROOT, file), 'utf8'))) continue;
+      sourceFiles.push({
+        file,
+        only: null,
+        except: src.except?.[file.split('/').pop()] ?? null,
+        props,
+      });
+    }
   } else
     die(`${where} must name a \`file\` (with its optional \`only\`) or a \`dir\` and \`match\``);
 }
+const read = new Set();
 const everyRead = [
   ...components.flatMap((file) => readEvery(file, null, null)),
-  ...sourceFiles.flatMap(({ file, only, except }) => readEvery(file, only, except)),
-].filter((e) => !seen.has(`${e.file}:${e.line}`));
+  ...sourceFiles.flatMap(({ file, only, except, props }) => readEvery(file, only, except, props)),
+].filter((e) => {
+  if (seen.has(`${e.file}:${e.line}`)) return false;
+  const again = `${e.file}:${e.line}:${e.text}`;
+  if (read.has(again)) return false;
+  read.add(again);
+  return true;
+});
 const overEvery = overBudget(everyRead, lengthOnly);
+
+// A keyed map of strings in core that no source above reads is a page line nobody holds to the budget
+// (ISS-1746: a "Reviewer not recorded for this item" in a map of a file the check never opened). Each
+// top-level `Record<…, string>` under `keyedMaps.dir` is read by a source, classified `notPage` with
+// why, or `deferred` (a page line over the budget today, priced: it names what ends it, and the entry
+// must still be refused or it is dropped).
+const keyed = CFG.keyedMaps;
+if (!keyed || typeof keyed.dir !== 'string' || !Array.isArray(keyed.notPage))
+  die(
+    'checkers.copy-budget.keyedMaps must name a `dir`, its `notPage` list and its `deferred` list',
+  );
+const deferred = keyed.deferred ?? [];
+for (const [list, entries] of [
+  ['notPage', keyed.notPage],
+  ['deferred', deferred],
+])
+  for (const [i, entry] of entries.entries()) {
+    const where = `checkers.copy-budget.keyedMaps.${list}[${i}]`;
+    const path = entry?.file ?? entry?.dir;
+    if (typeof path !== 'string' || typeof entry.why !== 'string' || entry.why === '')
+      die(`${where} must name a \`file\` or \`dir\` and \`why\``);
+    if (list === 'deferred' && (typeof entry.ends !== 'string' || !Array.isArray(entry.names)))
+      die(`${where} is an amnesty: it names the \`names\` it holds and what \`ends\` it`);
+    if (!existsSync(join(ROOT, path))) die(`${where} names ${path}, which does not exist: drop it`);
+  }
+const readWhole = new Map();
+for (const { file, only, props } of sourceFiles) if (!props) readWhole.set(file, only);
+const inDeferred = (file, name) => deferred.some((d) => d.file === file && d.names.includes(name));
+const notPage = (file) =>
+  keyed.notPage.some((e) => (e.file ? e.file === file : file.startsWith(`${e.dir}/`)));
+const unclassified = [];
+const deferredHeld = new Set();
+for (const file of walkFiles(keyed.dir, {
+  skipDirs: ['node_modules'],
+  keep: (_p, name) => name.endsWith('.ts') && !/\.test\.ts$/.test(name) && !name.endsWith('.d.ts'),
+}).sort()) {
+  const source = readFileSync(join(ROOT, file), 'utf8');
+  if (!/Record<|\[\w+:\s*\w+\]:\s*string/.test(source)) continue;
+  for (const name of keyedMapsOf(source, file)) {
+    const only = readWhole.get(file);
+    if (readWhole.has(file) && (only === null || only.includes(name))) continue;
+    if (inDeferred(file, name)) deferredHeld.add(`${file}:${name}`);
+    else if (!notPage(file))
+      unclassified.push(
+        `${file} · ${name}: a keyed map of strings no source reads and \`keyedMaps.notPage\` does not classify: read it (\`sources\`, \`only\`) or say why it is not a page`,
+      );
+  }
+}
+const overDeferred = new Map();
+for (const d of deferred) {
+  const read = readEvery(d.file, d.names, null);
+  const refused = overBudget(read, lengthOnly);
+  for (const n of d.names)
+    if (!deferredHeld.has(`${d.file}:${n}`))
+      die(
+        `checkers.copy-budget.keyedMaps.deferred names ${d.file} · ${n}, which is no unread keyed map: drop it`,
+      );
+  if (refused.size === 0)
+    die(
+      `checkers.copy-budget.keyedMaps.deferred names ${d.file}, whose strings now hold the budget: ${d.ends} — drop the entry`,
+    );
+  for (const [k, v] of refused) overDeferred.set(k, v);
+}
 
 const found = [
   ...faults(over),
   ...inlineFaults(written),
   ...faults(overReturned),
   ...faults(overEvery),
+  ...unclassified,
 ];
 console.log(
-  `copy-budget: ${entries.length} string(s) in ${files.length} file(s), ${sentences} sentence(s) in ${CFG.sentences.length} registry file(s) and ${components.length + sourceFiles.length} source file(s) read, ${over.size + overReturned.size + overEvery.size} over budget, ${written.length} written inline`,
+  `copy-budget: ${entries.length} string(s) in ${files.length} file(s), ${sentences} sentence(s) in ${CFG.sentences.length} registry file(s) and ${components.length + sourceFiles.length} source file(s) read, ${over.size + overReturned.size + overEvery.size} over budget, ${written.length} written inline, ${deferredHeld.size} keyed map(s) deferred`,
 );
 if (found.length === 0) process.exit(0);
 console.error(

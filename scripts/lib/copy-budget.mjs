@@ -568,8 +568,11 @@ const COMPARISONS = new Set([
  * Each is `{file, line, key, text, kind?}`, `key` naming the shape and the function or variable
  * around it, e.g. `RULES.array`. `only` names the top-level declarations to read, for a file most
  * of which is not page copy (an agent's tool description); a name the file does not declare throws.
+ * `props` (a RegExp) narrows the read to the strings that are the value of a property it matches
+ * (`voidReason: \`…\``, through `?:`, `||`, `??` and parentheses), whichever declaration holds it: a
+ * page line a core file writes into a column is read wherever that file is (ISS-1746).
  */
-export function everyCopyOf(source, file, only = null, except = null) {
+export function everyCopyOf(source, file, only = null, except = null, props = null) {
   const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, kind);
   const found = [];
@@ -668,7 +671,29 @@ export function everyCopyOf(source, file, only = null, except = null) {
     const call = argOf(at);
     return Boolean(call && REFUSING_CALLEE.test(calleeOf(call)));
   };
+  /** The name of the property a string is the value of, climbing out of `?:`, `||`, `??` and parentheses. */
+  const propertyOf = (node) => {
+    let at = node;
+    for (
+      let up = at.parent;
+      up &&
+      (ts.isConditionalExpression(up) ||
+        ts.isParenthesizedExpression(up) ||
+        ts.isAsExpression(up) ||
+        ts.isSatisfiesExpression(up) ||
+        (ts.isBinaryExpression(up) &&
+          [ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken].includes(
+            up.operatorToken.kind,
+          )));
+      up = at.parent
+    )
+      at = up;
+    return at.parent && ts.isPropertyAssignment(at.parent) && at.parent.initializer === at
+      ? at.parent.name.getText(sf)
+      : null;
+  };
   const take = (node) => {
+    if (props && !props.test(propertyOf(node) ?? '')) return;
     const text = spell(node)?.replace(/\s+/g, ' ').trim();
     if (text === undefined || text === null || !readable(text) || !sentenceLike(text)) return;
     if (skipped(node)) return;
@@ -725,4 +750,29 @@ export function everyCopyOf(source, file, only = null, except = null) {
       );
   } else visit(sf);
   return found;
+}
+
+/**
+ * The top-level declarations of a file that are keyed maps of strings: a `const` whose type is a
+ * `Record<K, string>` (through `Partial`, `Readonly`, `Extract`) or an index signature to `string`,
+ * with an object literal for value (ISS-1746). The check reads the maps a page line comes from
+ * through `sources`; this names the ones nobody listed so each is read or said not to be a page.
+ * A map without a type annotation, or one of objects, is not found: the limit of the shape.
+ */
+export function keyedMapsOf(source, file) {
+  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const mapOfStrings = /Record<[^]*,\s*string\s*>|\{\s*\[\w+:\s*\w+\]:\s*string\s*\}/;
+  const names = [];
+  for (const statement of sf.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    for (const d of statement.declarationList.declarations) {
+      if (!d.type || !d.initializer || !ts.isIdentifier(d.name)) continue;
+      const init = d.initializer;
+      const literal =
+        ts.isAsExpression(init) || ts.isSatisfiesExpression(init) ? init.expression : init;
+      if (ts.isObjectLiteralExpression(literal) && mapOfStrings.test(d.type.getText(sf)))
+        names.push(d.name.text);
+    }
+  }
+  return names;
 }

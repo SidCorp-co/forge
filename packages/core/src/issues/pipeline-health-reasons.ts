@@ -16,7 +16,7 @@ type GateKey = Exclude<PipelineWaitingReason, 'job_held'> | 'job_held_clears' | 
 const SHORT: Record<GateKey, string> = {
   issue_busy: 'Another job active',
   run_not_running: 'Run paused',
-  runner_stale: 'No runner online',
+  runner_stale: 'Runner offline',
   retry_cooldown: 'Retry cooldown',
   runner_too_old: 'Runner build too old',
   job_held_clears: 'Step held',
