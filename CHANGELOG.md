@@ -9,6 +9,18 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1115] - 2026-12-20
+
+Release feed agrees with issue status; one path per act with dry runs
+
+### Added
+
+- **An issue says whether its change is user-visible.** `PUT /api/issues/:id/user-visible` records the mark for a person or a reviewer's run; a run declared as the building role is refused `USER_VISIBLE_BY_BUILDER`.
+
+### Fixed
+
+- **A short verdict now sends a closed issue back, as a fail does.** The release feed counts a short as failing, so a short on a closed issue moves it to `reopen`.
+
 ## [0.4.0-dev.1114] - 2026-12-20
 
 Embedding re-index fits small shared memory and stops retrying repeated failures
