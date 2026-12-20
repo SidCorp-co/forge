@@ -10,7 +10,13 @@
  * `why` names the actor, a key or a field, never a value, an account or a length.
  */
 
-import { signInAt, tokenIn, valueAt } from '../integrations/deploy/index.js';
+import {
+  originHint,
+  type SignInAnswer,
+  signInAt,
+  tokenIn,
+  valueAt,
+} from '../integrations/deploy/index.js';
 import { type ActorSecret, parseActorSecret, signInUrl } from './actor-sign-in.js';
 import type { TestingProfile } from './policy-schema.js';
 import { readProjectDocument, readTestingProfile } from './service.js';
@@ -153,6 +159,18 @@ export function refusedWhy(at: string, says: string, code: string | null): strin
 }
 
 /**
+ * Why a sign-in that gave no session is unsigned. `secretOrigin` is the secret's own `signInOrigin`,
+ * not the one the look sent (`withLoginOrigin` fills the environment's in), so a 401 or 403 against
+ * a secret naming none carries the hint to set it (ISS-1718).
+ */
+export function unsignedWhy(a: SignInAnswer, secretOrigin: string | undefined): string {
+  if (a.answer === 'signs-in') return `the sign-in at ${a.at} gave no session`;
+  const code = a.answer === 'refused' ? a.code : null;
+  const hint = a.answer === 'refused' ? originHint(a.status, secretOrigin) : null;
+  return refusedWhy(a.at, hint ? `${a.says}; ${hint}` : a.says, code);
+}
+
+/**
  * Sign in as `asked`, or the profile's least privileged actor, on `environment` of `projectId`.
  * `none` where the environment names no testing profile or its profile declares no actor.
  */
@@ -190,12 +208,7 @@ export async function lookSignIn(
     target.url,
   );
   if (!signed.session) {
-    const a = signed.answer;
-    return unsigned(
-      a.answer === 'signs-in'
-        ? `the sign-in at ${a.at} gave no session`
-        : refusedWhy(a.at, a.says, a.answer === 'refused' ? a.code : null),
-    );
+    return unsigned(unsignedWhy(signed.answer, parsed.secret.signInOrigin));
   }
   const cookies = signed.session.setCookies
     .map((line) => cookieOf(line, target.url))

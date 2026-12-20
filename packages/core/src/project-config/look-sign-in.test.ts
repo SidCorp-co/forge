@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { signInAt } from '../integrations/deploy/index.js';
 import { parseActorSecret } from './actor-sign-in.js';
-import { refusedWhy, withLoginOrigin } from './look-sign-in.js';
+import { refusedWhy, unsignedWhy, withLoginOrigin } from './look-sign-in.js';
 
 function secret(extra: Record<string, unknown> = {}) {
   const parsed = parseActorSecret(
@@ -55,5 +55,41 @@ describe('look sign-in Origin (ISS-1849)', () => {
     expect(seen).toEqual([null]);
     if (r.answer.answer !== 'refused') throw new Error('expected refused');
     expect(refusedWhy(r.answer.at, r.answer.says, r.answer.code)).toContain('UNTRUSTED_ORIGIN');
+  });
+});
+
+// ISS-1718: a 401 or 403 against a secret naming no signInOrigin points at the key and the call.
+describe('the signInOrigin hint (ISS-1718)', () => {
+  const URL_ = new URL('https://api.example/api/login');
+  const answerWith = (status: number) => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ code: 'NOPE' }), { status }));
+    return signInAt(secret(), URL_);
+  };
+
+  it.each([401, 403])('names the key and the call on %i, and no value', async (status) => {
+    const r = await answerWith(status);
+    expect(r.answer).toMatchObject({ answer: 'refused', status });
+    const look = unsignedWhy(r.answer, undefined);
+    expect(look).toContain('`signInOrigin`');
+    expect(look).toContain('PATCH /api/projects/<id>/secrets/<scope>/<name>');
+    expect(look).not.toContain('pw');
+    // the probe path the secret door's refusal carries says it too
+    if (r.answer.answer !== 'refused') throw new Error('expected refused');
+    expect(r.answer.says).toContain('`signInOrigin`');
+  });
+
+  it('is silent where the secret names a signInOrigin', async () => {
+    vi.stubGlobal('fetch', async () => new Response('{}', { status: 403 }));
+    const r = await signInAt(secret({ signInOrigin: 'https://app.example' }), URL_);
+    expect(unsignedWhy(r.answer, 'https://app.example')).not.toContain('PATCH');
+    if (r.answer.answer !== 'refused') throw new Error('expected refused');
+    expect(r.answer.says).not.toContain('signInOrigin');
+  });
+
+  it.each([400, 404, 422, 500, 429])('is silent on %i', async (status) => {
+    const r = await answerWith(status);
+    expect(unsignedWhy(r.answer, undefined)).not.toContain('signInOrigin');
+    if (r.answer.answer === 'signs-in') throw new Error('expected no session');
+    expect(r.answer.says).not.toContain('signInOrigin');
   });
 });

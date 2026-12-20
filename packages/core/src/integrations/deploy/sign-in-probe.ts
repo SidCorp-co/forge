@@ -120,6 +120,21 @@ function storageGap(secret: SignInBody, body: unknown, bearer: boolean): string 
   return null;
 }
 
+/**
+ * What a refused 401 or 403 adds where the secret names no `signInOrigin` (ISS-1718): an app that
+ * admits only its web origin answers so, and the key ISS-1576 shipped for it is the way out. It
+ * names the key and the call that sets it, never a value.
+ */
+export const SIGN_IN_ORIGIN_HINT =
+  "if the app admits only its web origin, set the secret's `signInOrigin` to that origin with `PATCH /api/projects/<id>/secrets/<scope>/<name>` and `{set:{signInOrigin}}`";
+
+/** The hint where `status` is 401 or 403 and the secret names no `signInOrigin`, else null. */
+export function originHint(status: number, signInOrigin: string | undefined): string | null {
+  return (status === 401 || status === 403) && signInOrigin === undefined
+    ? SIGN_IN_ORIGIN_HINT
+    : null;
+}
+
 /** A key, kind or code as a line may say it: a short identifier, never a value. */
 export function shown(s: unknown): string | null {
   return typeof s === 'string' && /^[A-Za-z][A-Za-z0-9_-]{0,31}$/.test(s) ? s : null;
@@ -223,12 +238,13 @@ function answerOf(
     };
   }
   if (status >= 400) {
+    const hint = originHint(status, secret.signInOrigin);
     return {
       answer: 'refused',
       at,
       status,
       code,
-      says: `answered ${status}${code ? ` ${code}` : ''}`,
+      says: `answered ${status}${code ? ` ${code}` : ''}${hint ? `; ${hint}` : ''}`,
     };
   }
   if (graphqlErrors(body)) {

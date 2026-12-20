@@ -41,6 +41,7 @@ export {
 } from './runtime-probe.js';
 export {
   keySaid,
+  originHint,
   type SignedIn,
   type SignInAnswer,
   type SignInBody,
