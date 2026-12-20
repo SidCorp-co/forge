@@ -175,10 +175,10 @@ describe('a live criterion never holds a close (ISS-1638)', () => {
     await closesBoth(() => landed(['orders list the store'], 'unclassed'));
   });
 
-  it('a short or skipped newest verdict is no hold either: the criterion is a watch', () =>
+  it('a skipped newest verdict is no hold either: the criterion is a watch', () =>
     closesBoth(async () => {
       const id = await landed(['orders list the store', 'orders sort by store']);
-      await judged(id, 1, 'short');
+      await judged(id, 1, 'skipped');
       await judged(id, 2, 'skipped');
       return id;
     }));
@@ -195,6 +195,14 @@ describe('a close still holds on what fails or is pending (ISS-1638)', () => {
       const id = await landed(['orders list the store', 'orders sort by store']);
       await passed(id, 1);
       await judged(id, 2, 'fail');
+      return id;
+    }, ['criterion 2']));
+
+  it('a newest verdict of short holds a release and a direct close, as a fail does (ISS-1742)', () =>
+    holdsBoth(async () => {
+      const id = await landed(['orders list the store', 'orders sort by store']);
+      await passed(id, 1);
+      await judged(id, 2, 'short');
       return id;
     }, ['criterion 2']));
 
