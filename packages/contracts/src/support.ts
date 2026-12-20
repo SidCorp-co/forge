@@ -2231,6 +2231,8 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_THREAD_OF_ANOTHER_ROOM",
 	/** A master's post into an operations room shared by projects, with no thread recorded for its project (ISS-934). */
 	"SUPPORT_PROJECT_THREAD_UNRECORDED",
+	/** A case_say naming a thread the shared operations room's binding records as another project's (ISS-1981). */
+	"SUPPORT_THREAD_OF_ANOTHER_PROJECT",
 	/** A master's post naming no thread, where the room's report thread could not be opened (ISS-1224). */
 	"SUPPORT_POST_NEEDS_THREAD",
 	/** A thread that names no parked question handed to this group (ISS-873). */
@@ -2656,6 +2658,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_ROOM_SWITCHED_OFF: 409,
 	SUPPORT_THREAD_OF_ANOTHER_ROOM: 409,
 	SUPPORT_PROJECT_THREAD_UNRECORDED: 409,
+	SUPPORT_THREAD_OF_ANOTHER_PROJECT: 409,
 	SUPPORT_POST_NEEDS_THREAD: 503,
 	SUPPORT_QUESTION_UNKNOWN: 404,
 	SUPPORT_ANSWER_SOURCE: 400,

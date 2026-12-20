@@ -217,7 +217,10 @@ export const WORK_ACT_CARDS = {
         do: 'change it with support.owner_forge_act { act: config.set, item: the project’s slug, set: [{ path, value }] } citing his message: core reads the document and changes only those settings; never send him to an admin or a page',
       },
     ],
-    practice: ['Never read a box file, a key or a host for what the document holds.'],
+    practice: [
+      'Never read a box file, a key or a host for what the document holds.',
+      'In a shared operations room it returns your project’s own recorded `thread` there: name it as `thread` in support.case_say, never another project’s.',
+    ],
     example: { project: 'orbit' },
     // ISS-775: four OrbitInternal duties named a box file, key or production host instead of a door
     redFlag: 'Reading a box file or a production host for what the project document says.',

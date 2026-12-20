@@ -9,12 +9,27 @@ import { namedProject } from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
 import { no } from './outcome.js';
 import type { RoomRow } from './store.js';
+import { projectThreadOfRoom } from './thread.js';
 
 /** The project document of the home project, or of a project the agent follows that `project` names (ISS-874). */
 export async function readProjectFacts(
   room: RoomRow,
   project?: string,
 ): Promise<OpsOutcome<unknown>> {
+  // an operations room's agent reads where its project's work is talked through: the thread its binding
+  // records for the project (`thread.ts:projectThreadOfRoom`), the one a case_say names (ISS-1981). The
+  // project document stays a channel agent's: environments and bindings are the team's facts.
+  if (room.kind === 'operations') {
+    const own = await namedProject(room, project);
+    if (!own.ok) return own;
+    return {
+      ok: true,
+      value: {
+        project: own.value.slug,
+        thread: await projectThreadOfRoom(room, own.value.id),
+      },
+    };
+  }
   if (room.kind !== 'agent') {
     return no(
       'SUPPORT_NOT_A_CHANNEL_AGENT',

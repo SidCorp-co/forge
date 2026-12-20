@@ -23,6 +23,7 @@ import {
 } from '../cases/index.js';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
+import { findProjectSlugs } from '../projects/index.js';
 import { linkedThreadsOf } from './case-threads.js';
 import { namedProject, peerProjectsOf, peerReadRoomRefusal, readableProject } from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
@@ -32,7 +33,7 @@ import { owedBy, ownersCitedMessage, questionUnknown } from './question-task.js'
 import { asRoomAgent } from './reference-acts.js';
 import { isQuestionThread } from './rules.js';
 import { insertAction, type RoomRow } from './store.js';
-import { actingThread } from './thread.js';
+import { actingThread, projectsOfRecordedThreads, projectThreadOfRoom } from './thread.js';
 
 export type CaseActInput =
   | ({ action: 'case_say' } & SupportCaseSayRequest)
@@ -82,10 +83,48 @@ export async function caseAct(room: RoomRow, input: CaseActInput): Promise<OpsOu
  * `silent` take). Any other is refused by name: a question thread this group was not handed as
  * `SUPPORT_QUESTION_UNKNOWN`, the rest as `SUPPORT_THREAD_UNKNOWN`.
  */
-async function threadOfSay(room: RoomRow, thread: string): Promise<OpsOutcome<string>> {
+async function threadOfSay(
+  room: RoomRow,
+  thread: string,
+  projectId: string,
+): Promise<OpsOutcome<string>> {
   const conversationId = await actingThread(room, thread);
-  if (conversationId) return { ok: true, value: conversationId };
-  return isQuestionThread(thread) ? questionUnknown(thread) : threadUnknown(thread);
+  if (!conversationId) {
+    return isQuestionThread(thread) ? questionUnknown(thread) : threadUnknown(thread);
+  }
+  const other = await ownerOfThreadInSharedRoom(room, thread, projectId);
+  if (other) return other;
+  return { ok: true, value: conversationId };
+}
+
+/**
+ * A shared operations room (`scope: forge`) holds one thread per project, recorded on its binding
+ * (`thread.ts:projectsOfRecordedThreads`): a case of one project naming another project's thread would
+ * post its master's answer in the wrong project's thread (ISS-1981). Refused by name, with the thread
+ * the case's own project records. A thread the binding records for no project stays acceptable (a
+ * member's question thread), and any other room has no such records.
+ */
+async function ownerOfThreadInSharedRoom(
+  room: RoomRow,
+  thread: string,
+  projectId: string,
+): Promise<OpsOutcome<string> | null> {
+  if (room.kind !== 'operations' || room.scope !== 'forge') return null;
+  const recordedFor = (await projectsOfRecordedThreads(room)).get(thread);
+  if (!recordedFor) return null;
+  const slugs = await findProjectSlugs([projectId]);
+  const own = slugs.get(projectId) ?? projectId;
+  if (recordedFor === own) return null;
+  const ownThread = await projectThreadOfRoom(room, projectId);
+  return no(
+    'SUPPORT_THREAD_OF_ANOTHER_PROJECT',
+    '/thread',
+    `thread ${thread} is ${recordedFor}'s thread of this shared room, and this case is ${own}'s: ${
+      ownThread
+        ? `name ${own}'s own thread ${ownThread} as \`thread\``
+        : `${own} records no thread here, so name one its members wrote in (support.project says which)`
+    }`,
+  );
 }
 
 async function say(
@@ -115,7 +154,7 @@ async function say(
     // a thread named with an existing case LINKS it (the hand-on below): one the room does not hold is
     // refused by name, never linked in silence (ISS-1717)
     if (input.thread) {
-      const held = await threadOfSay(room, input.thread);
+      const held = await threadOfSay(room, input.thread, projectId);
       if (!held.ok) return held;
     }
     const toMaster = await masterWaitFor(actor, caseId, message);
@@ -140,7 +179,7 @@ async function say(
       'a case opened from a room carries the thread the need arose in, so the master’s answer comes back to it: case_say { title, body, thread, waitOn? }',
     );
   }
-  const held = await threadOfSay(room, input.thread);
+  const held = await threadOfSay(room, input.thread, projectId);
   if (!held.ok) return held;
   if (input.resolve) {
     return no(
@@ -327,9 +366,9 @@ async function recordHandOn(
   out: OpsOutcome<unknown>,
 ): Promise<OpsOutcome<unknown>> {
   if (!out.ok || !input.thread) return out;
-  const held = await threadOfSay(room, input.thread);
-  if (!held.ok) return out;
-  const conversationId = held.value;
+  // the say already passed `threadOfSay`; only the conversation the hand-on is recorded on is read here
+  const conversationId = await actingThread(room, input.thread);
+  if (!conversationId) return out;
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,

@@ -53,7 +53,7 @@ export const CASE_ACT_CARDS = {
     practice: [
       'Say in the body what to do, so it can be acted on at once, and name the thread id: a master that hands you facts for a thread needs it. A supplier or integration question carries every brand and supplier in scope and the stg data to read; say again for any the master’s message left out.',
       'Carry the case: the problem and the solution as you hold them now, left out while unknown; a master’s message is what you learn, weighed against what the person asked, and you speak once when both are named, never naming the hand.',
-      'The room hears only the outcome, or the one thing only the person can answer, in your own words: never a round, never “checking”. While a case waits on a seat, only that seat’s say moves it; a refusal names the rule.',
+      'The room hears only the outcome, or the one thing only the person can answer, in your own words: never a round, never “checking”. While a case waits on a seat, only that seat’s say moves it; a refusal names the rule. Shared room: name your project’s thread (support.project).',
     ],
     example: {
       title: 'CSV export drops the size column',

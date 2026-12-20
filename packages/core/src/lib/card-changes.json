@@ -1700,9 +1700,9 @@
     "by": "ISS-1786"
   },
   "support.case_say": {
-    "hash": "d809103cc3256cc0",
-    "on": "2026-12-16",
-    "by": "ISS-1853"
+    "hash": "ab7123a1fd7354ee",
+    "on": "2026-12-20",
+    "by": "ISS-1981"
   },
   "support.case_wait": {
     "hash": "4d8f99aabca45cf1",
@@ -1855,9 +1855,9 @@
     "by": "ISS-1251"
   },
   "support.project": {
-    "hash": "961b0ddae844ff9e",
-    "on": "2026-12-04",
-    "by": "ISS-1561"
+    "hash": "6a09238d90bc9633",
+    "on": "2026-12-20",
+    "by": "ISS-1981"
   },
   "support.projects": {
     "hash": "0c0eede3c4fcd4e7",
