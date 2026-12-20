@@ -1,0 +1,21 @@
+{
+  "pairs": [
+    { "a": "Đăng nhập bị lỗi khi bấm gửi", "b": "Bấm nút gửi ở trang đăng nhập thì trang bị treo" },
+    { "a": "Xuất file CSV ra rỗng", "b": "Tải CSV về nhưng file không có dòng nào" },
+    { "a": "Login page crashes on submit", "b": "Submitting the login form freezes the page" },
+    { "a": "The CSV export returns an empty file", "b": "Exported CSV has no rows" },
+    { "a": "Thông báo email gửi trùng hai lần", "b": "Email notification arrives twice" },
+    {
+      "a": "Dark mode makes the table text unreadable",
+      "b": "Chế độ tối làm chữ trong bảng khó đọc"
+    }
+  ],
+  "distractors": [
+    "Rename a project fails with a 500",
+    "Thêm thành viên vào dự án không được",
+    "Release notes are missing the section heading",
+    "Biểu đồ tải chậm trên trang tổng quan",
+    "Webhook signature check rejects valid requests",
+    "Cannot upload an attachment larger than 10 MB"
+  ]
+}

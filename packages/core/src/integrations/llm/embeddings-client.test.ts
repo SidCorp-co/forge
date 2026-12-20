@@ -55,3 +55,45 @@ describe('ISS-1548: a model the gateway refuses is named', () => {
     expect(embeddingsRefusal()).toBeNull();
   });
 });
+
+describe('ISS-1548: a self-hosted OpenAI-compatible endpoint, no key', () => {
+  beforeEach(resetEmbeddingsStatus);
+
+  const answer = (seen: { auth: string | null }[]): typeof fetch =>
+    (async (_url: unknown, init?: RequestInit) => {
+      seen.push({ auth: new Headers(init?.headers).get('authorization') });
+      return new Response(
+        JSON.stringify({
+          data: [{ embedding: [0.1, 0.2, 0.3], index: 0 }],
+          usage: { prompt_tokens: 1, total_tokens: 1 },
+          model: 'm',
+          object: 'list',
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }) as unknown as typeof fetch;
+
+  it('embeds with no key configured and sends no Authorization header', async () => {
+    const seen: { auth: string | null }[] = [];
+    const c = new EmbeddingsClient(
+      { baseUrl: 'http://tei:8080', model: 'intfloat/multilingual-e5-small', timeoutMs: 1000 },
+      answer(seen),
+    );
+    expect(await c.embed('xin chao')).toHaveLength(3);
+    expect(seen[0]?.auth).toBeNull();
+  });
+
+  it('an unreachable endpoint is EmbeddingUnavailableError naming the model and the cause, never an empty result', async () => {
+    const down = (async () => {
+      throw new TypeError('fetch failed', { cause: new Error('connect ECONNREFUSED') });
+    }) as unknown as typeof fetch;
+    const c = new EmbeddingsClient(
+      { baseUrl: 'http://tei:8080', model: 'intfloat/multilingual-e5-small', timeoutMs: 1000 },
+      down,
+    );
+    const err = await c.embed('x').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(EmbeddingUnavailableError);
+    expect((err as Error).message).toContain('unavailable');
+    expect(embeddingsRefusal()?.model).toBe('intfloat/multilingual-e5-small');
+  });
+});

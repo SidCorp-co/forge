@@ -19,12 +19,11 @@ let singleton: EmbeddingsPort | null = null;
 
 function get(): EmbeddingsPort {
   if (!singleton) {
-    if (!env.EMBEDDINGS_BASE_URL || !env.EMBEDDINGS_API_KEY) {
-      recordEmbeddingsRefusal(
-        env.EMBEDDINGS_MODEL,
-        'EMBEDDINGS_BASE_URL and EMBEDDINGS_API_KEY are not set',
-      );
-      throw new EmbeddingUnavailableError('EMBEDDINGS_BASE_URL and EMBEDDINGS_API_KEY must be set');
+    if (!env.EMBEDDINGS_BASE_URL) {
+      const why =
+        'EMBEDDINGS_BASE_URL is not set: point it at an OpenAI-compatible /v1/embeddings endpoint serving EMBEDDINGS_MODEL';
+      recordEmbeddingsRefusal(env.EMBEDDINGS_MODEL, why);
+      throw new EmbeddingUnavailableError(why);
     }
     singleton = new EmbeddingsClient({
       baseUrl: env.EMBEDDINGS_BASE_URL,
@@ -84,7 +83,7 @@ export async function embedQuery(scope: EgressScope, asked: string): Promise<num
 
 /** Whether a provider is configured at all; false means every write reports it, never skips silently. */
 export function embeddingsConfigured(): boolean {
-  return singleton !== null || Boolean(env.EMBEDDINGS_BASE_URL && env.EMBEDDINGS_API_KEY);
+  return singleton !== null || Boolean(env.EMBEDDINGS_BASE_URL);
 }
 
 /** One vector and the model that produced it — the configured one, or its fallback. */

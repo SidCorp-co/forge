@@ -1,0 +1,1 @@
+**Embeddings run on a self-hosted model with no key.** Core takes any OpenAI-compatible endpoint from `EMBEDDINGS_BASE_URL`; an unset or unreachable one is refused by name, and the re-embed step reads the same configuration.

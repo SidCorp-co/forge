@@ -12,7 +12,8 @@ import { openAiCompatBaseUrl } from '../../lib/openai-compat-url.js';
 
 interface EmbeddingsConfig {
   baseUrl: string;
-  apiKey: string;
+  /** Absent for a self-hosted endpoint that takes no key: no Authorization header is sent. */
+  apiKey?: string | undefined;
   model: string;
   fallbackModel?: string | undefined;
   timeoutMs: number;
@@ -81,7 +82,7 @@ export class EmbeddingsClient {
     this.sdk = createOpenAICompatible({
       name: 'embeddings',
       baseURL: openAiCompatBaseUrl(cfg.baseUrl),
-      apiKey: cfg.apiKey,
+      ...(cfg.apiKey ? { apiKey: cfg.apiKey } : {}),
       fetch: timedFetch(fetchFn, cfg.timeoutMs),
     });
   }

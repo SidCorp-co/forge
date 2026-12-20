@@ -39,6 +39,7 @@
     "clean": "rm -rf dist",
     "contracts:generate": "tsx src/contracts-generate.ts",
     "cards:stamp": "tsx src/mcp/card-stamp.ts",
+    "memory:measure-duplicates": "tsx --env-file-if-exists=.env src/memory/duplicate-matching-report.ts",
     "support:export-thread": "tsx --env-file-if-exists=.env src/support/thread-fixture-export.ts",
     "support:release-check": "tsx --env-file-if-exists=.env src/support/reply-release-check.ts",
     "storage:migrate-uploads": "node --env-file-if-exists=.env dist/integrations/storage/migrate-uploads.js",

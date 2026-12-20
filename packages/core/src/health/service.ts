@@ -56,7 +56,7 @@ export function readEmbeddingsHealth(): {
     };
   }
   return {
-    status: env.EMBEDDINGS_BASE_URL && env.EMBEDDINGS_API_KEY ? 'ok' : 'not_configured',
+    status: env.EMBEDDINGS_BASE_URL ? 'ok' : 'not_configured',
     model: env.EMBEDDINGS_MODEL,
   };
 }

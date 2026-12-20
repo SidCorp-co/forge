@@ -16,7 +16,7 @@ import { embeddingsConfigured, embedWithModel } from '../integrations/llm/index.
 import { dataPolicyOf, type EgressSurface, egressText } from '../lib/data-egress.js';
 
 export const EMBEDDING_PROVIDER_NOT_CONFIGURED =
-  'embedding provider not configured: EMBEDDINGS_BASE_URL and EMBEDDINGS_API_KEY are unset, so no vector was written and dedup cannot compare this item';
+  'embedding provider not configured: EMBEDDINGS_BASE_URL is unset, so no vector was written and dedup cannot compare this item';
 
 export type ItemArc = { requirementId: string } | { feedbackId: string };
 

@@ -197,6 +197,9 @@ services:
       # silent no-op — the same defect 8ff505af fixed for the PAT limit knobs below.
       EMBEDDINGS_FALLBACK_MODEL: ${EMBEDDINGS_FALLBACK_MODEL:-}
       EMBEDDINGS_TIMEOUT_MS: ${EMBEDDINGS_TIMEOUT_MS:-}
+      # The migrate step's re-embed target (ISS-1548): both or neither; empty = no re-embed.
+      EMBEDDINGS_REEMBED_MODEL: ${EMBEDDINGS_REEMBED_MODEL:-}
+      EMBEDDINGS_REEMBED_DIM: ${EMBEDDINGS_REEMBED_DIM:-}
       # Optional Sentry telemetry. Use SENTRY_DSN_CORE in `.env` (not bare
       # SENTRY_DSN) so core and web can route to separate Sentry projects
       # — they share the same compose interpolation namespace. Empty =
