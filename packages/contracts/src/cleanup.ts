@@ -54,7 +54,7 @@ const LIMITS = {
 	detail: 2000,
 	check: 200,
 	items: 50,
-	listed: 500,
+	listed: 2000,
 } as const;
 
 const text = (what: string, max: number) =>
