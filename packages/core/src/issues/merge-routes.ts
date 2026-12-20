@@ -40,6 +40,7 @@ import { strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnResolved } from '../permissions/index.js';
 import { heldIssue, ISSUE_PROJECT, projectScopeQuery } from './issue-route-ref.js';
 import { landingOfMark, refuseLandingOnUnmark } from './landed-at.js';
+import { GATE_LOG_SHAPE, gateLogBodySchema, recordGateLog } from './gate-log.js';
 import { mergedLandingSchema } from './landing-evidence.js';
 import { recordMergeCheck } from './merge-check.js';
 import { warningsOf } from './merge-check-rules.js';
@@ -227,6 +228,27 @@ issueMergeRoutes.post(
       { id: scope.id, allowed: true, head: report.head, record, warnings: warningsOf(report) },
       201,
     );
+  },
+);
+
+// The landing gate's log (REQ-137 BC-5, ISS-1993): kept with the commit it ran at and the exit code
+// its last line names, which the merge mark then asks for (`gate-log.ts:landingEvidenceRefusal`).
+issueMergeRoutes.post(
+  '/:id/gate-log',
+  zValidator('param', idParamSchema),
+  requiresOnResolved('project.write', ISSUE_PROJECT),
+  strictBody(gateLogBodySchema, GATE_LOG_SHAPE),
+  async (c) => {
+    const { id } = c.req.valid('param');
+    const scope = await heldIssue(id, c.get('userId'), 'project.write');
+    const actor = restActor(c);
+    const recorded = await recordGateLog({
+      issue: { id: scope.id, projectId: scope.projectId },
+      body: c.req.valid('json'),
+      box: c.get('patDeviceId') ?? c.get('deviceId') ?? null,
+      actor: { id: actor.id, agency: actor.agency },
+    });
+    return c.json({ id: scope.id, gateLog: recorded }, 201);
   },
 );
 

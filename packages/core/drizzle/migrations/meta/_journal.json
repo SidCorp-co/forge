@@ -4747,6 +4747,13 @@
       "when": 1847059200000,
       "tag": "0742_an_issue_says_whether_its_change_is_user_visible",
       "breakpoints": true
+    },
+    {
+      "idx": 743,
+      "version": "7",
+      "when": 1847145600000,
+      "tag": "0743_a_landing_gate_log_is_kept_with_the_commit_it_ran_at_and_its_exit_code",
+      "breakpoints": true
     }
   ]
 }

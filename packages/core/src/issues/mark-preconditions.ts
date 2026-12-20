@@ -9,6 +9,7 @@ import type { FileChange, LandingArtifact } from '@forge/contracts/landing-artif
 import { gateRefusal } from '../lib/gated.js';
 import { RefusalError, refuser } from '../lib/refusal.js';
 import { resolveCarriage } from './carriage.js';
+import { landingEvidenceRefusal } from './gate-log.js';
 import { issueGateOf } from './gates.js';
 import type { LandingShape } from './landing-evidence.js';
 import { lastUnmarkedAt } from './mark-trail.js';
@@ -88,6 +89,14 @@ export async function refuseUncheckedMerge(
     commit,
   });
   if (review) throw refuse('MERGE_REVIEW_MISSING', review, '/commit');
+  // the gate's own log ending GATE_EXIT=0 at the landed commit, and a verdict per live criterion
+  // (REQ-137 BC-5, ISS-1993): evidence Forge reads, never the mark's prose
+  const evidence = await landingEvidenceRefusal({
+    issueId: prior.id,
+    projectId: prior.projectId,
+    commit,
+  });
+  if (evidence) throw evidence;
   if (!commit) return;
   // a landing that changed a published contract's file leaves a decided version holding it (ISS-1419)
   const lag = await contractLag(prior.projectId, commit, prior.id);

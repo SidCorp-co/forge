@@ -86,6 +86,8 @@ export const VERDICT_REFUSAL_CODES = [
 	"VERDICT_SECRET",
 	"VERDICT_RUN_UNKNOWN",
 	"VERDICT_SESSION_NOT_ADMITTED",
+	/** A pass or short recorded by the run that built the issue, where gate `builder_verdict` is enforced (REQ-137 BC-4, ISS-1993). */
+	"VERDICT_BY_BUILDER",
 	/** An `acceptedOn` naming no standing decision record on this issue (REQ-36 BC-22, ISS-1223). */
 	"VERDICT_ACCEPTANCE_NOT_DECISION",
 	/** An `acceptedOn` on a verdict that is not a pass: only a pass is accepted on a decision. */
@@ -147,6 +149,10 @@ export const MERGE_REFUSAL_CODES = [
 	"NO_BINDING",
 	"MERGE_CHECK_MISSING",
 	"MERGE_REVIEW_MISSING",
+	/** A mark with no gate log ending `GATE_EXIT=0` at the landed commit (REQ-137 BC-5, ISS-1993). */
+	"MERGE_GATE_LOG_MISSING",
+	/** A mark while a live criterion of the issue holds no verdict (REQ-137 BC-5, ISS-1993). */
+	"MERGE_VERDICT_MISSING",
 	"PATTERN_ENTRY_MISSING",
 	/** A landing changed a published contract's source file and no version holds that file (ISS-1419). */
 	"CONTRACT_VERSION_UNRECORDED",

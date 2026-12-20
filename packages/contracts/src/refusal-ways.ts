@@ -207,6 +207,14 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		way: "have an independent reviewer record a review of the landing commit on the issue, then mark the merge again",
 		opens: `a reviewer who is not the builder; ${ADMIN} turns gate merge_review off where the project's profile allows it`,
 	},
+	MERGE_GATE_LOG_MISSING: {
+		way: "run the landing gate over the landed commit and post its whole log, ending GATE_EXIT=<code>, with POST /api/issues/:id/gate-log ({ head, log }); a log ending GATE_EXIT=0 at that commit (or at the head of the passing merge check covering it) lets the mark through",
+		opens: `${HOLDER} or the master of the batch; ${ADMIN} turns gate landing_evidence off where the project's profile allows it`,
+	},
+	MERGE_VERDICT_MISSING: {
+		way: "have a checker other than the builder record a verdict on each criterion named (POST /api/issues/:id/verdicts, or a reviewer's POST /api/issues/:id/review), then mark the merge again",
+		opens: `a reviewer or judge run that is not the builder; ${ADMIN} turns gate landing_evidence off where the project's profile allows it`,
+	},
 	MERGE_NOT_RECORDED: {
 		way: "mark the issue's merge first (POST /api/issues/:id/merge naming the commit), then move it to awaiting_release",
 		opens: HOLDER,

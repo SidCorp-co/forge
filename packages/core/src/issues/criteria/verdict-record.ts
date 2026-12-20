@@ -447,6 +447,17 @@ export async function recordVerdict(
     issue.projectId,
     { id: row.id, verdict: draft.verdict },
   );
+  // Where gate `builder_verdict` is enforced, the run that built the issue does not judge it
+  // (REQ-137 BC-4, ISS-1993): the pass or short is refused by name and rolled back with the rest of
+  // this write, never kept as uncounted evidence beside the checker's own.
+  if (notCounted) {
+    throw verdictRefused({
+      code: 'VERDICT_BY_BUILDER',
+      criterion: draft.criterion,
+      path: '/run',
+      detail: `criterion ${draft.criterion}'s ${draft.verdict} is recorded by the run that built this issue, and where its gate profile enforces gate \`builder_verdict\` (gates.overrides.builder_verdict relaxes it) the builder does not judge its own work: another run, declared \`--role reviewer\` or \`--role qa\`, records it, and a \`fail\` is still taken from anyone. A judge on the building run's box names itself in \`run\`. Nothing was written.`,
+    });
+  }
   await keepFailAsCorrection(tx, {
     issue,
     verdictId: row.id,
@@ -464,7 +475,6 @@ export async function recordVerdict(
       { key: 'judge', value: judge },
       ...probeField(draft.verdict, route?.class ?? null, probeId),
       ...(runSessionId ? [{ key: 'run-session', value: runSessionId }] : []),
-      ...(notCounted ? [{ key: 'not-counted', value: notCounted.code }] : []),
       ...(underCutover ? [{ key: 'counted-under-cutover', value: 'true' }] : []),
     ],
     commentId: args.commentId ?? null,

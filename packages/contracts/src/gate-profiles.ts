@@ -189,14 +189,24 @@ export const GATE_CATALOG = defineGates([
 		relaxed: "off: a merge is marked without a recorded review",
 	},
 	{
+		id: "landing_evidence",
+		title: "Landing evidence recorded",
+		refuses: "marking a merge with no gate log ending GATE_EXIT=0 at the landed commit, or with a live criterion that holds no verdict",
+		codes: ["MERGE_GATE_LOG_MISSING", "MERGE_VERDICT_MISSING"],
+		at: "issue merge mark",
+		modes: ENFORCE_OFF,
+		defaults: { strict: "enforce", standard: KEYED("validation.mergeCheck"), yolo: "off" },
+		relaxed: "off: a merge is marked without a gate log or a verdict per criterion",
+	},
+	{
 		id: "builder_verdict",
 		title: "The builder does not judge its own work",
-		refuses: "counting a pass the run that built the change recorded",
+		refuses: "recording a pass or short by the run that built the change",
 		codes: ["VERDICT_BY_BUILDER"],
 		at: "criterion verdicts, release and acceptance",
 		modes: ENFORCE_OFF,
 		defaults: { strict: "enforce", standard: "off", yolo: "off" },
-		relaxed: "off: the builder's own pass counts",
+		relaxed: "off: the builder's own pass is recorded and counts",
 	},
 	{
 		id: "independent_qa",
@@ -547,6 +557,7 @@ function switchMode(doc: GateSwitches | null | undefined, policy: PolicySwitches
 			return on(doc?.plan?.approval?.required === true);
 		case "merge_check":
 		case "merge_review":
+		case "landing_evidence":
 			return on(doc?.validation?.mergeCheck === "required");
 		case "independent_qa":
 			return on(policy?.qa === "independent");

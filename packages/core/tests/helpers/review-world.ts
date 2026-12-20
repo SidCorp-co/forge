@@ -191,7 +191,20 @@ export const review = (over: Doc = {}) => ({
 export const post = (token: string, issue: string, body: unknown) =>
   call(token, 'POST', `/api/issues/${issue}/review`, body);
 
-export const mark = (issue: string) =>
+/** The landing gate's log at `head`, as the shell wrapper writes it: the gate's output, then its exit. */
+export const gateLog = (issue: string, over: { head?: string; log?: string } = {}) =>
+  call(personToken, 'POST', `/api/issues/${issue}/gate-log`, {
+    head: over.head ?? HEAD,
+    log: over.log ?? 'verify: 0 failures\nGATE_EXIT=0\n',
+  });
+
+/** The mark as a landing makes it, after the gate's passing log at HEAD (REQ-137 BC-5, ISS-1993). */
+export const mark = async (issue: string) => {
+  expect((await gateLog(issue)).status).toBe(201);
+  return markWithoutLog(issue);
+};
+
+export const markWithoutLog = (issue: string) =>
   call(personToken, 'POST', `/api/issues/${issue}/merge`, {
     target: 'dev',
     commit: HEAD,
