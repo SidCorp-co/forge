@@ -98,6 +98,7 @@ export const CONFIG_GROUP_WORDS: Record<string, string> = {
   approvals: 'which steps wait on a person',
   feedback: 'how long a fixed report waits to be confirmed',
   preview: 'how a run\u2019s live preview starts',
+  productDecider: 'who answers the project\u2019s product questions',
   fastLane: 'which changes may take the fast lane',
   steward: 'whether Forge reviews the project\u2019s work between its steps on its own',
   contentLanguage: 'the language the project\u2019s text is written in',
