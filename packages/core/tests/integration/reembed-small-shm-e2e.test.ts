@@ -17,7 +17,11 @@ import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { columnDim, reembedSession, reembedSlice } from '../../src/db/reembed-vectors.js';
 import { journal, migrateThrough } from '../helpers/migrations.js';
-import { type StartedPostgres, startPostgres, stopPostgres } from '../helpers/postgres-container.js';
+import {
+  type StartedPostgres,
+  startPostgres,
+  stopPostgres,
+} from '../helpers/postgres-container.js';
 
 const PROJECT = '00000000-0000-0000-0000-0000000000aa';
 const ROWS = 60_000;
