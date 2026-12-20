@@ -11,6 +11,8 @@ import { issues } from '../db/schema.js';
 import type { QuestionBlockerKind } from '../db/schema-questions.js';
 import { RefusalError } from '../lib/refusal.js';
 import { requireHeld } from '../permissions/index.js';
+import { deliverToDecider } from './ports.js';
+import { requireProductDecider } from './product-decider.js';
 import { accessOn } from './read.js';
 import { refuseStewardOptions } from './steward-options.js';
 import { type AskAnswer, type AskInput, askQuestion } from './write.js';
@@ -29,6 +31,8 @@ type AskAsInput = {
   serious?: boolean | undefined;
   /** The project rule naming the person's act asked for (ISS-869): it admits an agent's ask of a person. */
   rule?: string | undefined;
+  /** A product question: a new expectation no requirement settles, asked of the project's named product decider (ISS-1978). */
+  product?: boolean | undefined;
   issueId?: string | undefined;
   projectId?: string | undefined;
   prompt: string;
@@ -85,6 +89,7 @@ export async function askAs(args: AskAsInput) {
   const access = await accessOn(projectId, args.userId);
   if (!access) return null;
   requireHeld(access, 'project.write', 'asking a question');
+  const decider = args.product ? await requireProductDecider(projectId) : null;
   const ask: AskInput = {
     id: randomUUID(),
     // an issue's own project; a projectId sent beside it that disagrees is refused QUESTION_ISSUE_ELSEWHERE
@@ -96,6 +101,7 @@ export async function askAs(args: AskAsInput) {
     ...(args.serious ? { serious: true } : {}),
     ...(args.rule === undefined ? {} : { rule: args.rule }),
     ...(args.agency === 'agent' ? { askedByAgent: true as const } : {}),
+    ...(decider ? { product: true as const, askedOfUserId: decider } : {}),
     answer: args.answer,
     ...(args.assumed ? { assumed: args.assumed } : {}),
     ...(args.maxRounds === undefined ? {} : { maxRounds: args.maxRounds }),
@@ -104,7 +110,15 @@ export async function askAs(args: AskAsInput) {
     ...(args.about ? { about: args.about } : {}),
     ...(args.plain ? { plain: args.plain } : {}),
   };
-  return askQuestion(ask);
+  const asked = await askQuestion(ask);
+  if (!decider) return asked;
+  // reached where they read it, or the cause it was not: the written question stands either way
+  const delivery = await deliverToDecider({
+    projectId: ask.projectId,
+    questionId: asked.id,
+    deciderId: decider,
+  });
+  return { ...asked, delivery };
 }
 
 async function readAskedIssue(issueId: string) {

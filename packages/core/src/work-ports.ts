@@ -191,7 +191,7 @@ import { runnerEventsRetention } from './runners/index.js';
 import { latestRunsOfIssues, listRunStanding, runWaitingOf } from './runs/index.js';
 import { lastFires, readScheduleStreaks, streakFails } from './schedules/index.js';
 import { carryStewardDecision } from './steward/index.js';
-import { citedRoomDecision } from './support/index.js';
+import { citedRoomDecision, deliverToDecider } from './support/index.js';
 import { provideUploadPorts } from './uploads/index.js';
 import {
   buildsWorkflowOf,
@@ -472,6 +472,7 @@ export function provideWorkPorts(): void {
   });
 
   provideQuestionPorts({
+    deliverToDecider,
     carryStewardDecision,
     decideChannelGate,
     doorOfRequest: (c) => doorOf(tokenIdOf(c)),

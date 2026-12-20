@@ -26,6 +26,7 @@ import { type KeptAnswer, keepOwnerAnswer, ownerRoleGap, ownerSetupStep } from '
 import { no, type Outcome } from './outcome.js';
 import { ownerForProject } from './owner-of-thread.js';
 import { ownerOwedQuestion } from './owner-owed.js';
+import { chatIdsOf } from './product-decider-delivery.js';
 import type { Refusal } from './refusals.js';
 import { heldRoomsOfProject } from './rooms.js';
 import { isQuestionThread, questionThreadOf } from './rules.js';
@@ -195,6 +196,36 @@ async function waitOwersRefusal(projectId: string, userId: string | null): Promi
 }
 
 /**
+ * The cited message, by whoever owes the question: the person it names (`askedOfUserId`, a product
+ * decider's, ISS-1978) by any chat account they answer to on this server, else the owner the binding
+ * names. A named person's question is never answered by the owner's message, nor the owner's by theirs.
+ */
+async function citedByWhoOwes(
+  room: RoomRow,
+  askedOf: string | null,
+  projectId: string,
+  message: string,
+): ReturnType<typeof ownersCitedMessage> {
+  if (!askedOf) return ownersCitedMessage(room, await owedBy(room, projectId), message);
+  const { namespace } = await roomAuth(room);
+  const ids = await chatIdsOf(askedOf, projectId, namespace);
+  if (ids.length === 0) {
+    return no(
+      'SUPPORT_ANSWER_NOT_THE_OWNER',
+      '/message',
+      'this question names a person who owes it, and none of their chat accounts is linked to their Forge account on this chat server, so no message here is known to be theirs. Nothing was recorded.',
+    );
+  }
+  let last: Awaited<ReturnType<typeof ownersCitedMessage>> | null = null;
+  for (const id of ids) {
+    const said = await ownersCitedMessage(room, id, message);
+    if (said.ok) return said;
+    last = said;
+  }
+  return last as NonNullable<typeof last>;
+}
+
+/**
  * Record the owner's cited message as their answer, as the Forge account his chat account is. Where
  * it is none yet, the answer is kept and recorded once it is (ISS-976), and the refusal names who
  * owes that step: never him.
@@ -205,13 +236,17 @@ async function answerAsOwner(
   input: SupportAnswerQuestionRequest & { message: string },
 ): Promise<Outcome<{ recorded: true }>> {
   const [q] = await db
-    .select({ steps: agentQuestions.steps, projectId: agentQuestions.projectId })
+    .select({
+      steps: agentQuestions.steps,
+      projectId: agentQuestions.projectId,
+      askedOf: agentQuestions.askedOfUserId,
+    })
     .from(agentQuestions)
     .where(eq(agentQuestions.id, handed.questionId))
     .limit(1);
   // the account is resolved where the answer is recorded: a naming holds in its own project alone
   const questionProject = q?.projectId ?? room.projectId;
-  const said = await ownersCitedMessage(room, await owedBy(room, questionProject), input.message);
+  const said = await citedByWhoOwes(room, q?.askedOf ?? null, questionProject, input.message);
   if (!said.ok) return said;
   const { owner } = said.value;
   const step = q?.steps.at(-1);

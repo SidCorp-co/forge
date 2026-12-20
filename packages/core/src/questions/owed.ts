@@ -106,6 +106,8 @@ export async function owedBlockerOf(input: {
   blockerKind: QuestionBlockerKind;
   serious?: boolean | undefined;
   rule?: string | undefined;
+  /** A product question, asked of the project's named product decider (ISS-1978): a person's on any profile. */
+  product?: true | undefined;
   decides?: true | undefined;
   askedByRun?: true | undefined;
   askedByAgent?: true | undefined;
@@ -118,6 +120,16 @@ export async function owedBlockerOf(input: {
         'QUESTION_SHAPE_INVALID',
         `a relayed permission prompt is a person's to allow or deny, and this one is asked of \`${input.blockerKind}\`: ask it with \`blockerKind: "human"\``,
         '/blockerKind',
+      );
+    }
+    return 'human';
+  }
+  if (input.product) {
+    if (input.blockerKind !== 'human') {
+      throw refuse(
+        'QUESTION_SHAPE_INVALID',
+        `a product question is the product decider's to answer, and this one is asked of \`${input.blockerKind}\`: drop \`product\`, or ask it with \`blockerKind: "human"\``,
+        '/product',
       );
     }
     return 'human';

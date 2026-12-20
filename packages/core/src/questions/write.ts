@@ -79,6 +79,8 @@ export type AskInput = {
   serious?: boolean;
   /** The slug of the project rule naming the person's act this asks for (ISS-869, `owed.ts`). */
   rule?: string;
+  /** A product question, asked of the project's named product decider (`product-decider.ts`, ISS-1978). */
+  product?: true;
   decides?: true;
   askedByAgent?: true;
   answer: AskAnswer;

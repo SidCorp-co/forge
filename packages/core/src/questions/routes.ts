@@ -38,6 +38,7 @@ import {
   readQuestionFor,
   readQuestionsForIssue,
 } from './read.js';
+import { routeToProductDeciderAs } from './route-to-decider.js';
 import { type ShownQuestion, shownQuestion as shown } from './shown.js';
 import { voidQuestionAs } from './void-door.js';
 
@@ -99,6 +100,12 @@ const askSchema = z
       .optional()
       .describe(
         "the slug of this project's own rule (a knowledge entry) that names the person's act asked for (ISS-869): it admits an agent's ask of a person on any gate profile, and the question stays that person's",
+      ),
+    product: z
+      .boolean()
+      .optional()
+      .describe(
+        "a product question: a new expectation no requirement settles. It is asked of the project's named product decider alone (`productDecider` of the project document), delivered in a room they read or a direct message, and the wait names them; refused by name where none is named (ISS-1978)",
       ),
     assumed: z.record(z.string(), z.unknown()).optional(),
     maxRounds: z.number().int().min(1).max(10).optional(),
@@ -172,6 +179,10 @@ const PLAIN = requiresByRule(
 const VOID = requiresByRule(
   'questions/void-door.ts:voidQuestionAs',
   "project.write on the question's project, then the question's own named refusals",
+);
+const ROUTE_TO_DECIDER = requiresByRule(
+  'questions/route-to-decider.ts:routeToProductDeciderAs',
+  "project.admin on the question's project; one the caller has no role on is not found",
 );
 questionRoutes.use('/', requireAuth(), assertEmailVerified());
 questionRoutes.use('*', requireAuth(), assertEmailVerified());
@@ -323,4 +334,9 @@ questionRoutes.put(
         plain: c.req.valid('json').plain,
       }),
     ),
+);
+
+// an open question a person owes, re-routed to the project's named product decider (ISS-1978)
+questionRoutes.post('/:id/product-decider', ROUTE_TO_DECIDER, noQuery, async (c) =>
+  c.json(await routeToProductDeciderAs({ questionId: questionId(c), userId: c.get('userId') })),
 );

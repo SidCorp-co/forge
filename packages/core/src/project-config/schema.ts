@@ -18,6 +18,7 @@ import { supportApiBindingConfigSchema } from '@forge/contracts/support';
 import { rocketchatBindingTargetShape } from '@forge/contracts/support-channel';
 import {
   agentDenySchema,
+  productDeciderSchema,
   technicalChannelSchema,
   waitReminderSchema,
 } from '@forge/contracts/support-technical';
@@ -367,6 +368,7 @@ const projectDocumentObject = z.strictObject({
   // Absent is the project's own thread of the operations room its organization shares (ISS-1271),
   // and none where it binds none: never the owner's direct message, nor a named one beside that room (ISS-1623).
   technicalChannel: technicalChannelSchema.optional(),
+  productDecider: productDeciderSchema.optional(),
   // the morning post in that channel listing every wait of the project open 12 hours or more, until
   // each is settled (ISS-1343, `support/wait-reminder.ts`). Absent is on at 08:00 Asia/Ho_Chi_Minh.
   waitReminder: waitReminderSchema.optional(),
@@ -476,7 +478,6 @@ function providerNamed(input: unknown): string {
   if (provider === undefined) return 'a target with no provider';
   return `provider ${JSON.stringify(provider)}`;
 }
-
 export const bindingDocumentSchema = z.strictObject({
   $schema: z.literal(`${SCHEMA_BASE}/binding-v1.json`),
   version: z.literal(1),

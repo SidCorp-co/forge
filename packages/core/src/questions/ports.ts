@@ -53,7 +53,22 @@ export type CitedDecision =
       decision?: CitedDecisionRow | undefined;
     };
 
+/**
+ * Where a product question reached the decider, or why it reached none (REQ-136 BC-9): a room they
+ * read, else a direct message; where neither does, the cause and who can restore a route, and
+ * nothing is claimed delivered.
+ */
+export type DeciderDelivery =
+  | { reached: true; via: 'room' | 'dm'; where: string }
+  | { reached: false; cause: string; restoredBy: string };
+
 interface QuestionPorts {
+  /** Put a product question to the project's named decider in a room or direct message they read. */
+  deliverToDecider: (args: {
+    projectId: string;
+    questionId: string;
+    deciderId: string;
+  }) => Promise<DeciderDelivery>;
   /**
    * Carry a steward decision out as the answerer, recording the answer (`answerIn`) in the act's own
    * transaction, so the answer and the act it names commit together or not at all.
@@ -112,6 +127,7 @@ export const carryStewardDecision = <R>(
   answer: StewardDecisionAnswer,
   answerIn: (tx: Tx) => Promise<R>,
 ): Promise<R> => slot.get().carryStewardDecision(answer, answerIn);
+export const deliverToDecider = port('deliverToDecider');
 export const decideChannelGate = port('decideChannelGate');
 export const doorOfRequest = port('doorOfRequest');
 export const doorOfToken = port('doorOfToken');

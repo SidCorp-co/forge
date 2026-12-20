@@ -72,6 +72,10 @@ export const QUESTION_REFUSAL_CODES = [
 	/** An answer's `source` sent by one answering in their own words, a person (ISS-1985). */
 	"QUESTION_SOURCE_NOT_TAKEN",
 	"QUESTION_OPTIONS_STEWARDS",
+	/** A product question asked where the project names no product decider (`productDecider` of its document, ISS-1978). */
+	"QUESTION_PRODUCT_DECIDER_UNNAMED",
+	/** The named product decider holds no `project.write` on the project, so nobody there could be asked (ISS-1978). */
+	"QUESTION_PRODUCT_DECIDER_NOT_MEMBER",
 	/** An option asked to be answered in words (`takesText`), chosen without its text (ISS-826). */
 	"QUESTION_OPTION_TEXT_REQUIRED",
 	/** Text sent with an option that takes none; the refusal names the options that do (ISS-826). */

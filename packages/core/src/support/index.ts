@@ -74,6 +74,7 @@ export { OVERDUE_AFTER_MS, recordStatusDue, STATUS_DUE_AFTER_MS } from './master
 export { roomWriterUserId } from './ops-asker.js';
 export { debtLine, type ProductDebt } from './product-debt.js';
 export { readProductDebt } from './product-debt-read.js';
+export { deliverToDecider } from './product-decider-delivery.js';
 export { judgeSelfAudit, keepSelfAudit } from './reply-audit/self-audit.js';
 export { replyMetricsLineOf } from './reply-metrics.js';
 export { provideSupportReplayPorts } from './reply-replay-ports.js';

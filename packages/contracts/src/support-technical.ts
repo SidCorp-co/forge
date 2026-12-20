@@ -26,6 +26,16 @@ export const technicalChannelSchema = z.discriminatedUnion("kind", [
 export type TechnicalChannel = z.infer<typeof technicalChannelSchema>;
 
 /**
+ * The one member who decides what the product should do where no requirement settles it (REQ-136,
+ * ISS-1978): a master's product question (`product: true` on the questions door) is asked of them
+ * alone, put to them in a room they read or a direct message, and every wait names them as owing the
+ * answer. Absent is none, and a product question is refused by name. It does not carry the owner's
+ * production release approval.
+ */
+export const productDeciderSchema = z.strictObject({ userId: z.uuid() });
+export type ProductDecider = z.infer<typeof productDeciderSchema>;
+
+/**
  * The morning reminder of what waits on a person (ISS-1343, owner 2026-11-19): each morning one
  * post in the project's technical channel lists every wait of the project open at least 12 hours,
  * until each is answered, voided or moved. `on` turns it off; `hour` (0-23) and `timeZone` (IANA)
