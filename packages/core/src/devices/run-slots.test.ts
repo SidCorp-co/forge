@@ -7,6 +7,7 @@ import {
   type ShareNow,
   type SlotDemand,
   slotsFor,
+  wantsOf,
 } from './run-slots.js';
 
 const p = (projectId: string, wants: number, urgent = false): SlotDemand => ({
@@ -164,5 +165,43 @@ describe('builderLimitRefusal', () => {
     }
     expect(builderLimitRefusal(limit, { runs: 0, issues: [] })).toContain('names no issue');
     expect(builderLimitRefusal(limit, { runs: 3, issues: critical })).toBeNull();
+  });
+});
+
+// ISS-1982: a builder-capped project is lent no slot its limit will not let it use
+describe('wantsOf with lendIdleSlots', () => {
+  const want = (over: Partial<Parameters<typeof wantsOf>[0]>) =>
+    wantsOf({
+      runs: 0,
+      readyBuilders: 0,
+      readySteward: 0,
+      builderRuns: 0,
+      builderMax: null,
+      declaring: false,
+      ...over,
+    });
+  // forge's ready work is urgent, so the urgent tier is served first
+  const box = (forge: number, agenfold: number) => [
+    { projectId: 'agenfold', slots: 1, inUse: 1, wants: agenfold, urgent: false, owed: false },
+    { projectId: 'forge', slots: 3, inUse: 3, wants: forge, urgent: true, owed: false },
+  ];
+
+  it('lends the second project a slot where the first is capped at its builder limit', () => {
+    const forge = want({ runs: 3, readyBuilders: 20, builderRuns: 3, builderMax: 3 });
+    const agenfold = want({ runs: 1, readyBuilders: 1, builderRuns: 1, builderMax: 3 });
+    expect(forge).toBe(3);
+    const lent = Object.fromEntries(lendIdleSlots(box(forge, agenfold), 14));
+    expect(lent).toEqual({ agenfold: 1, forge: 0 });
+    // before the fix forge wanted 23 and took every free slot, agenfold none
+    expect(Object.fromEntries(lendIdleSlots(box(23, 2), 14))).toEqual({ agenfold: 0, forge: 10 });
+  });
+
+  it('still counts waiting steward and judge runs past the limit', () => {
+    expect(
+      want({ runs: 3, readyBuilders: 20, readySteward: 2, builderRuns: 3, builderMax: 3 }),
+    ).toBe(5);
+    expect(want({ runs: 1, readyBuilders: 20, builderRuns: 1, builderMax: 3 })).toBe(3);
+    expect(want({ runs: 1, readyBuilders: 20 })).toBe(21);
+    expect(want({ runs: 3, builderRuns: 3, builderMax: 3, declaring: true })).toBe(4);
   });
 });

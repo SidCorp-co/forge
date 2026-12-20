@@ -45,6 +45,7 @@ import {
   type SlotDemand,
   slotsFor,
   URGENT_PRIORITIES,
+  wantsOf,
 } from './run-slots.js';
 import { SESSION_SILENCE_TIMEOUT_S } from './session-silence.js';
 
@@ -138,6 +139,8 @@ export async function readBoxSlots(
     devicesPorts().stewardSlotDemand(executor, deviceId),
   ]);
   const waiting = new Map<string, { n: number; urgent: boolean }>();
+  // a steward job's due runs per project: no builder limit holds them (ISS-1662)
+  const stewardWaiting = new Map<string, number>();
   for (const item of admissible.items) {
     const held = waiting.get(item.projectId) ?? { n: 0, urgent: false };
     waiting.set(item.projectId, {
@@ -151,15 +154,35 @@ export async function readBoxSlots(
     inUse.set(projectId, (inUse.get(projectId) ?? 0) + s.live);
     const held = waiting.get(projectId) ?? { n: 0, urgent: false };
     waiting.set(projectId, { n: held.n + s.waiting, urgent: held.urgent || s.urgent });
+    stewardWaiting.set(projectId, s.waiting);
   }
   const ids = new Set([...inUse.keys(), ...waiting.keys()]);
   if (opts.declaring) ids.add(opts.declaring);
+  const limits = new Map(
+    await Promise.all(
+      [...ids].map(async (id) => [id, await devicesPorts().readBuilderLimit(id)] as const),
+    ),
+  );
+  const builderRuns = new Map(
+    await Promise.all(
+      [...ids].map(async (id) => {
+        const max = limits.get(id)?.max ?? null;
+        return [id, max === null ? 0 : await builderRunsOf(executor, deviceId, id)] as const;
+      }),
+    ),
+  );
   const demands: SlotDemand[] = [...ids].map((projectId) => {
-    const runs = inUse.get(projectId) ?? 0;
-    const ready = waiting.get(projectId)?.n ?? 0;
+    const steward = stewardWaiting.get(projectId) ?? 0;
     return {
       projectId,
-      wants: runs + (projectId === opts.declaring ? Math.max(ready, 1) : ready),
+      wants: wantsOf({
+        runs: inUse.get(projectId) ?? 0,
+        readyBuilders: (waiting.get(projectId)?.n ?? 0) - steward,
+        readySteward: steward,
+        builderRuns: builderRuns.get(projectId) ?? 0,
+        builderMax: limits.get(projectId)?.max ?? null,
+        declaring: projectId === opts.declaring,
+      }),
       urgent: waiting.get(projectId)?.urgent ?? false,
     };
   });
@@ -180,16 +203,10 @@ export async function readBoxSlots(
       };
     }),
   );
-  const limits = new Map(
-    await Promise.all(
-      demands.map(
-        async (d) => [d.projectId, await devicesPorts().readBuilderLimit(d.projectId)] as const,
-      ),
-    ),
-  );
   const lentAll = lendIdleSlots(shares, capacity ?? 0);
-  // a builder limit caps builder runs at the door (`refuseRunWithoutSlot`, `builderLimitRefusal`), so idle
-  // slots are lent as to any project: switching them off would starve its steward and judge runs (ISS-1662)
+  // a builder limit caps builder runs at the door (`refuseRunWithoutSlot`, `builderLimitRefusal`); `wants`
+  // above counts only the builders it still admits plus waiting steward runs, so steward and judge runs
+  // are still lent slots (ISS-1662) and a capped project holds none idle (ISS-1982)
   const lentTo = (id: string) => lentAll.get(id) ?? 0;
   return {
     capacity,

@@ -144,6 +144,24 @@ export function slotsFor(
   return Object.assign(slots, { boxes });
 }
 
+/**
+ * What a project could run at once, as the lend reads it (ISS-1982): its open runs, the ready builder
+ * work its `delivery.builders.max` still admits, and every waiting steward or judge run, which no
+ * builder limit holds (ISS-1662). A declaring project wants at least one more.
+ */
+export function wantsOf(a: {
+  runs: number;
+  readyBuilders: number;
+  readySteward: number;
+  builderRuns: number;
+  builderMax: number | null;
+  declaring: boolean;
+}): number {
+  const room = a.builderMax === null ? a.readyBuilders : Math.max(0, a.builderMax - a.builderRuns);
+  const ready = Math.min(a.readyBuilders, room) + a.readySteward;
+  return a.runs + (a.declaring ? Math.max(ready, 1) : ready);
+}
+
 /** One project's standing on a box, as `lendIdleSlots` reads it. */
 export interface ShareNow {
   projectId: string;
