@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1107] - 2026-12-20
+
+Short criteria hold an issue's close; chat keeps prose naming a password
+
+### Fixed
+
+- **A criterion judged short now holds an issue's close, as a fail does.** A release leaves it at awaiting release, where its feed already reads it judged, not proven, so status and feed agree.
+- **A chat message that only names a password or token no longer reads as a secret.** The room records it as written and keeps nothing; a message carrying a key, password or token value is still kept and cut.
+
 ## [0.4.0-dev.1106] - 2026-12-20
 
 Copy-budget check proven; room agent checks reply budget and assignee first

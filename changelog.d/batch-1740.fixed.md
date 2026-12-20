@@ -1,1 +1,0 @@
-**A chat message that only names a password or token no longer reads as a secret.** The room records it as written and keeps nothing; a message carrying a key, password or token value is still kept and cut.
