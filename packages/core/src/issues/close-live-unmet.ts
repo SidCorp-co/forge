@@ -5,7 +5,7 @@
 // stored on the issue (`watches/watch-store.ts`), settled later by what Forge already logs; a
 // criterion nobody watches is still not a hold. A close is permitted unless
 //
-//   (a) a LIVE criterion's newest verdict is a `fail` recorded after the issue's latest reopen (one
+//   (a) a LIVE criterion's newest verdict is a `fail` or a `short` recorded after the issue's latest reopen (one
 //       at or before it is void, whatever its kind), and the holder's own close did not move it out in
 //       `unmet` (`movedOut`, never by a release); a criterion is live unless its design class is
 //       explicitly `code_property`; or
@@ -26,8 +26,8 @@ import { criterionRoutesOf } from './design-record.js';
 import { reopenedAtOf } from './release-evidence.js';
 import type { GuardContext, GuardFault } from './transition-guards.js';
 
-/** The one verdict that holds a live criterion's close: a criterion not judged yet is a watch, not a hold. */
-const FAILED = 'fail';
+/** The verdicts that hold a live criterion's close: a fail, or a short (judged and not met, ISS-1742); a criterion not judged yet is a watch, not a hold. */
+const HOLDING: ReadonlySet<string> = new Set(['fail', 'short']);
 
 /**
  * The refusal of a close over a live criterion with no standing pass, or over something pending on
@@ -60,8 +60,11 @@ export async function liveUnmetFault(
     // a verdict at or before the reopen judged the build the reopen rejected: it holds nothing
     if (reopenedAt !== undefined && new Date(latest.createdAt ?? 0).getTime() <= reopenedAt)
       continue;
-    if (String(latest.verdict) === FAILED) {
-      unmet.set(c.n, 'its newest verdict is `fail` on a build this issue shipped');
+    if (HOLDING.has(String(latest.verdict))) {
+      unmet.set(
+        c.n,
+        `its newest verdict is \`${String(latest.verdict)}\` on a build this issue shipped`,
+      );
     }
   }
   const pending: string[] = [];

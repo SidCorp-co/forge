@@ -70,6 +70,17 @@ describe('liveUnmetFault', () => {
     expect(fault?.detail).toContain('/watches');
   });
 
+  it('holds a close over a criterion whose newest verdict is short, as it does a fail (ISS-1742)', async () => {
+    rows.live = [
+      { id: 'c5', n: 5, latest: { verdict: 'short', createdAt: '2030-01-01T00:00:00Z' } },
+    ];
+    for (const byRelease of [true, false]) {
+      const fault = await liveUnmetFault(ctx, new Set(), byRelease);
+      expect(fault?.code).toBe('CLOSE_LIVE_CRITERION_UNMET');
+      expect(fault?.detail).toContain('criterion 5');
+    }
+  });
+
   it('lets it through once the holder moved that criterion out', async () => {
     rows.live = [
       { id: 'c4', n: 4, latest: { verdict: 'fail', createdAt: '2030-01-01T00:00:00Z' } },

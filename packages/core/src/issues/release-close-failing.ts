@@ -18,7 +18,7 @@ export async function failingThisRound(
   issueId: string,
 ): Promise<CriterionWithVerdict[]> {
   const live = await listCriteria(executor, issueId);
-  const failing = live.filter((c) => c.latest?.verdict === 'fail');
+  const failing = live.filter((c) => c.latest?.verdict === 'fail' || c.latest?.verdict === 'short');
   if (failing.length === 0) return [];
   const reopenedAt = (await reopenedAtOf(executor, [issueId])).get(issueId)?.getTime();
   return failing.filter(
@@ -49,7 +49,7 @@ export async function releaseCloseFailing(
   if (failing.length === 0) return null;
   const named = failing.map((c) => {
     const on = judgedOn(c);
-    return `criterion ${c.n}'s newest verdict is a fail${on ? ` (judged on ${on})` : ''}`;
+    return `criterion ${c.n}'s newest verdict is ${c.latest?.verdict === 'short' ? 'short' : 'a fail'}${on ? ` (judged on ${on})` : ''}`;
   });
   const each = failing.length === 1 ? 'it' : 'each';
   return {
