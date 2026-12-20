@@ -7,7 +7,7 @@ import { logger } from '../lib/logger.js';
 import { consume } from '../outbox/index.js';
 import { type IssueHead, memoryIssueReads } from './ports.js';
 import { searchMemories } from './search.js';
-import { NEAR_DUPLICATE_THRESHOLD } from './thresholds.js';
+import { duplicateThresholds } from './thresholds.js';
 
 type Executor = Pick<typeof db, 'insert'>;
 
@@ -195,7 +195,7 @@ export async function indexMemory(input: IndexInput): Promise<IndexResult> {
 
 /**
  * The live entry of the same source already holding this subject (REQ-89 BC-2): the closest row
- * above NEAR_DUPLICATE_THRESHOLD, other than the ref being written. A write on a held subject lands
+ * above the configured model's memory near-duplicate threshold, other than the ref being written. A write on a held subject lands
  * on that entry rather than beside it.
  */
 export async function heldSubject(
@@ -209,7 +209,7 @@ export async function heldSubject(
     sourceFilter: [input.source],
   });
   const best = similar.find((h) => h.sourceRef !== input.sourceRef);
-  if (!best || best.score <= NEAR_DUPLICATE_THRESHOLD) return null;
+  if (!best || best.score <= duplicateThresholds().memory) return null;
   return { id: best.id, sourceRef: best.sourceRef, score: best.score };
 }
 

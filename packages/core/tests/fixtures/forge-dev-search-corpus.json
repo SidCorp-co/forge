@@ -2319,6 +2319,283 @@
         "0.83": 22.6,
         "0.85": 3.6
       }
-    }
+    },
+    "memoryRows": [
+      {
+        "id": "a0ca47ef",
+        "source": "knowledge",
+        "chars": 379
+      },
+      {
+        "id": "1734d852",
+        "source": "knowledge",
+        "chars": 186
+      },
+      {
+        "id": "1897c3de",
+        "source": "knowledge",
+        "chars": 267
+      },
+      {
+        "id": "450e36da",
+        "source": "knowledge",
+        "chars": 229
+      },
+      {
+        "id": "05d4179d",
+        "source": "policy",
+        "chars": 1052
+      },
+      {
+        "id": "00a8469a",
+        "source": "knowledge",
+        "chars": 365
+      },
+      {
+        "id": "93ed2e1a",
+        "source": "knowledge",
+        "chars": 275
+      },
+      {
+        "id": "d055e87c",
+        "source": "knowledge",
+        "chars": 348
+      },
+      {
+        "id": "50877c1b",
+        "source": "knowledge",
+        "chars": 554
+      }
+    ],
+    "memoryPairCosine": [
+      {
+        "a": "a0ca47ef",
+        "b": "1734d852",
+        "sameSource": true,
+        "cosine": 0.8647
+      },
+      {
+        "a": "a0ca47ef",
+        "b": "1897c3de",
+        "sameSource": true,
+        "cosine": 0.8478
+      },
+      {
+        "a": "a0ca47ef",
+        "b": "450e36da",
+        "sameSource": true,
+        "cosine": 0.836
+      },
+      {
+        "a": "a0ca47ef",
+        "b": "05d4179d",
+        "sameSource": false,
+        "cosine": 0.8495
+      },
+      {
+        "a": "a0ca47ef",
+        "b": "00a8469a",
+        "sameSource": true,
+        "cosine": 0.87
+      },
+      {
+        "a": "a0ca47ef",
+        "b": "93ed2e1a",
+        "sameSource": true,
+        "cosine": 0.8468
+      },
+      {
+        "a": "a0ca47ef",
+        "b": "d055e87c",
+        "sameSource": true,
+        "cosine": 0.8307
+      },
+      {
+        "a": "a0ca47ef",
+        "b": "50877c1b",
+        "sameSource": true,
+        "cosine": 0.8499
+      },
+      {
+        "a": "1734d852",
+        "b": "1897c3de",
+        "sameSource": true,
+        "cosine": 0.8259
+      },
+      {
+        "a": "1734d852",
+        "b": "450e36da",
+        "sameSource": true,
+        "cosine": 0.8597
+      },
+      {
+        "a": "1734d852",
+        "b": "05d4179d",
+        "sameSource": false,
+        "cosine": 0.8417
+      },
+      {
+        "a": "1734d852",
+        "b": "00a8469a",
+        "sameSource": true,
+        "cosine": 0.8489
+      },
+      {
+        "a": "1734d852",
+        "b": "93ed2e1a",
+        "sameSource": true,
+        "cosine": 0.852
+      },
+      {
+        "a": "1734d852",
+        "b": "d055e87c",
+        "sameSource": true,
+        "cosine": 0.809
+      },
+      {
+        "a": "1734d852",
+        "b": "50877c1b",
+        "sameSource": true,
+        "cosine": 0.8276
+      },
+      {
+        "a": "1897c3de",
+        "b": "450e36da",
+        "sameSource": true,
+        "cosine": 0.8232
+      },
+      {
+        "a": "1897c3de",
+        "b": "05d4179d",
+        "sameSource": false,
+        "cosine": 0.8498
+      },
+      {
+        "a": "1897c3de",
+        "b": "00a8469a",
+        "sameSource": true,
+        "cosine": 0.8693
+      },
+      {
+        "a": "1897c3de",
+        "b": "93ed2e1a",
+        "sameSource": true,
+        "cosine": 0.8405
+      },
+      {
+        "a": "1897c3de",
+        "b": "d055e87c",
+        "sameSource": true,
+        "cosine": 0.8264
+      },
+      {
+        "a": "1897c3de",
+        "b": "50877c1b",
+        "sameSource": true,
+        "cosine": 0.8083
+      },
+      {
+        "a": "450e36da",
+        "b": "05d4179d",
+        "sameSource": false,
+        "cosine": 0.8184
+      },
+      {
+        "a": "450e36da",
+        "b": "00a8469a",
+        "sameSource": true,
+        "cosine": 0.8318
+      },
+      {
+        "a": "450e36da",
+        "b": "93ed2e1a",
+        "sameSource": true,
+        "cosine": 0.8437
+      },
+      {
+        "a": "450e36da",
+        "b": "d055e87c",
+        "sameSource": true,
+        "cosine": 0.8212
+      },
+      {
+        "a": "450e36da",
+        "b": "50877c1b",
+        "sameSource": true,
+        "cosine": 0.818
+      },
+      {
+        "a": "05d4179d",
+        "b": "00a8469a",
+        "sameSource": false,
+        "cosine": 0.8461
+      },
+      {
+        "a": "05d4179d",
+        "b": "93ed2e1a",
+        "sameSource": false,
+        "cosine": 0.8509
+      },
+      {
+        "a": "05d4179d",
+        "b": "d055e87c",
+        "sameSource": false,
+        "cosine": 0.8448
+      },
+      {
+        "a": "05d4179d",
+        "b": "50877c1b",
+        "sameSource": false,
+        "cosine": 0.8442
+      },
+      {
+        "a": "00a8469a",
+        "b": "93ed2e1a",
+        "sameSource": true,
+        "cosine": 0.8572
+      },
+      {
+        "a": "00a8469a",
+        "b": "d055e87c",
+        "sameSource": true,
+        "cosine": 0.8359
+      },
+      {
+        "a": "00a8469a",
+        "b": "50877c1b",
+        "sameSource": true,
+        "cosine": 0.8619
+      },
+      {
+        "a": "93ed2e1a",
+        "b": "d055e87c",
+        "sameSource": true,
+        "cosine": 0.8267
+      },
+      {
+        "a": "93ed2e1a",
+        "b": "50877c1b",
+        "sameSource": true,
+        "cosine": 0.8395
+      },
+      {
+        "a": "d055e87c",
+        "b": "50877c1b",
+        "sameSource": true,
+        "cosine": 0.8499
+      }
+    ],
+    "knowledgeNearestOtherCosine": [
+      0.9511, 0.9511, 0.9369, 0.9369, 0.9366, 0.932, 0.932, 0.9308, 0.9308, 0.9289, 0.9289, 0.9288,
+      0.9288, 0.9288, 0.9288, 0.9287, 0.9287, 0.9276, 0.9276, 0.9246, 0.9246, 0.9226, 0.9226,
+      0.9224, 0.9218, 0.9218, 0.9203, 0.9196, 0.9196, 0.917, 0.9161, 0.9158, 0.9157, 0.9157, 0.9154,
+      0.9154, 0.9148, 0.9148, 0.9144, 0.9141, 0.9133, 0.9133, 0.9122, 0.9118, 0.9118, 0.9115,
+      0.9101, 0.9101, 0.9099, 0.9099, 0.9086, 0.9083, 0.9082, 0.9074, 0.9073, 0.9071, 0.9071,
+      0.9065, 0.9059, 0.9055, 0.9055, 0.9047, 0.9046, 0.9046, 0.9039, 0.9028, 0.9026, 0.9015, 0.901,
+      0.9008, 0.9002, 0.8992, 0.8992, 0.8991, 0.899, 0.8987, 0.8984, 0.8978, 0.8969, 0.8969, 0.8969,
+      0.8967, 0.896, 0.8958, 0.8954, 0.8952, 0.8936, 0.8932, 0.8927, 0.8915, 0.8912, 0.8902, 0.8898,
+      0.8893, 0.8887, 0.887, 0.8865, 0.8816, 0.8803, 0.8798, 0.8751, 0.8732, 0.87, 0.8679, 0.8676,
+      0.8675, 0.848
+    ]
   }
 }

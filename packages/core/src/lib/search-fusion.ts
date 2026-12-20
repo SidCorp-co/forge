@@ -95,13 +95,21 @@ const HOSTED_FLOORS: SemanticFloors = {
 /** The hosted-model families the 1536-dim floors were measured on. */
 const HOSTED_MODEL = /^(text-embedding-|gemini|.*\/gemini|voyage)/i;
 
+/** The embedding families core has calibrated a cosine for: every cosine threshold is per family. */
+export type EmbeddingFamily = 'e5' | 'hosted';
+
+/** The family of `model`; a model nobody calibrated is refused, naming it and where to add it. */
+export function embeddingFamilyOf(model: string): EmbeddingFamily {
+  if (/e5/i.test(model)) return 'e5';
+  if (HOSTED_MODEL.test(model)) return 'hosted';
+  throw new Error(
+    `EMBEDDINGS_MODEL=${model} has no calibrated cosine thresholds: measure nonsense, paraphrases and distinct rows against it and add them to lib/search-fusion.ts:semanticFloorsFor and memory/thresholds.ts:duplicateThresholdsFor`,
+  );
+}
+
 /** Floors for `model`; a model nobody calibrated floors for is refused, naming it and where to add it. */
 export function semanticFloorsFor(model: string): SemanticFloors {
-  if (/e5/i.test(model)) return E5_FLOORS;
-  if (HOSTED_MODEL.test(model)) return HOSTED_FLOORS;
-  throw new Error(
-    `EMBEDDINGS_MODEL=${model} has no calibrated dense-search floors: measure nonsense and real queries against it and add them to lib/search-fusion.ts:semanticFloorsFor`,
-  );
+  return embeddingFamilyOf(model) === 'e5' ? E5_FLOORS : HOSTED_FLOORS;
 }
 
 /** One ranked list a fusion takes, and its weight. */

@@ -11,12 +11,10 @@ import { db } from '../db/client.js';
 import { cosineDistance } from '../db/pgvector.js';
 import { knowledgeEntries } from '../db/schema.js';
 import { refuser } from '../lib/refusal.js';
+import { duplicateThresholds } from '../memory/thresholds.js';
 import type { UpsertKnowledgeInput } from './entry-input.js';
 
 const refuse = refuser<KnowledgeRefusalCode>('KNOWLEDGE_REFUSED');
-
-/** The similarity at which two entries hold one subject; memory's near-duplicate threshold. */
-export const SUBJECT_HELD_SCORE = 0.85;
 
 /** The slugs among `slugs` the project already holds, archived or not. */
 async function heldSlugs(projectId: string, slugs: string[]): Promise<Set<string>> {
@@ -69,7 +67,8 @@ export async function subjectHeldRefusal(
       const vector = vectors[entries.indexOf(entry)];
       if (!vector) continue;
       const other = await closestOther(projectId, entry.slug, vector);
-      if (!other || other.score <= SUBJECT_HELD_SCORE || other.slug === entry.replaces) continue;
+      if (!other || other.score <= duplicateThresholds().knowledge || other.slug === entry.replaces)
+        continue;
       return refuse(
         'KNOWLEDGE_SUBJECT_HELD',
         `\`${entry.slug}\` would be a second entry on the subject \`${other.slug}\` already holds (similarity ${other.score.toFixed(2)}): update that entry with PUT …/knowledge/${other.slug}, or keep this slug and send \`"replaces": "${other.slug}"\` to retire it as superseded. Nothing was written.`,

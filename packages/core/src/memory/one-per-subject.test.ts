@@ -42,6 +42,15 @@ describe('one hit per subject', () => {
     expect(folded).toBe(2);
   });
 
+  it('answers at the best score any duplicate held, so a newest entry scoring under a floor does not cut one over it', () => {
+    const [newest, older] = [
+      { ...hit('newest', 8), score: 0.7 },
+      { ...hit('older', 1), score: 0.86 },
+    ];
+    const { hits: out } = foldBySubject([older, newest], [['older', 'newest']]);
+    expect(out.map((h) => [h.id, h.score])).toEqual([['newest', 0.86]]);
+  });
+
   it('leaves hits of distinct subjects as they were', () => {
     const hits = [hit('a', 1), hit('b', 2)];
     expect(foldBySubject(hits, [])).toEqual({ hits, folded: 0 });

@@ -23,7 +23,7 @@ import {
 } from './model-output.js';
 import { memoryIssueReads } from './ports.js';
 import { searchMemories } from './search.js';
-import { NEAR_DUPLICATE_THRESHOLD } from './thresholds.js';
+import { duplicateThresholds } from './thresholds.js';
 import { recordUpkeep } from './upkeep.js';
 
 /**
@@ -138,16 +138,16 @@ async function runConsolidationForProject(projectId: string): Promise<Consolidat
 }
 
 async function alreadyRecorded(projectId: string, vector: number[]): Promise<string | null> {
+  const held = duplicateThresholds();
   const [curated] = await searchKnowledge(projectId, vector, 1);
-  if (curated && curated.score > NEAR_DUPLICATE_THRESHOLD)
-    return `knowledge_entries:${curated.slug}`;
+  if (curated && curated.score > held.knowledge) return `knowledge_entries:${curated.slug}`;
   const [mem] = await searchMemories({
     projectId,
     queryVec: vector,
     topK: 1,
     sourceFilter: ['knowledge'],
   });
-  if (mem && mem.score > NEAR_DUPLICATE_THRESHOLD) return `memory:${mem.sourceRef}`;
+  if (mem && mem.score > held.memory) return `memory:${mem.sourceRef}`;
   return null;
 }
 

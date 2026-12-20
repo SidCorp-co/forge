@@ -170,10 +170,12 @@ export async function runMemorySearch(input: RunMemorySearchInput): Promise<Memo
 
   // a subject held twice takes one slot: the pool is wider than topK so the slot it frees is filled
   const retrieved = await retrieve(input, clampTopK(topK * 2));
-  const subjects = await onePerSubject(input.projectId, retrieved.hits);
-  // withheld before the cut to topK, so the slots it frees go to entries in service
-  const service = withholdOutOfService(subjects.hits);
-  let hits = service.hits.slice(0, topK);
+  // withheld before the fold and the cut to topK: a withheld entry never stands for a subject (its
+  // newest-entry survivor would take every in-service duplicate down with it), and the slots it
+  // frees go to entries in service
+  const service = withholdOutOfService(retrieved.hits);
+  const subjects = await onePerSubject(input.projectId, service.hits);
+  let hits = subjects.hits.slice(0, topK);
 
   hits = await withStaleRefs(input.projectId, hits, input.reader);
   const demotion = demoteStale(hits);

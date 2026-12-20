@@ -11,5 +11,5 @@ export { registerMemoryReconcileTrigger, registerMemoryReconcileWorker } from '.
 export { foreignScriptChars } from './script-guard.js';
 export { nearestIssueCopies } from './search.js';
 export { runMemorySearch } from './search-service.js';
-export { NEAR_DUPLICATE_THRESHOLD } from './thresholds.js';
+export { duplicateThresholds, duplicateThresholdsFor } from './thresholds.js';
 export { runMemoryWrite } from './write-service.js';

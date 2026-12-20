@@ -7,7 +7,7 @@
 
 import type { NoteFindingCode } from '@forge/contracts/assistant';
 import type { ChatMessage } from '../../integrations/llm/index.js';
-import { NEAR_DUPLICATE_THRESHOLD } from '../../memory/index.js';
+import { duplicateThresholds } from '../../memory/index.js';
 import type { PreCall, PreCallNotice } from '../run-turn-core.js';
 
 /** The note tool's name as the chat model sees it (`forge_memory.note` sanitised by the adapter). */
@@ -15,8 +15,6 @@ const NOTE_TOOL_CHAT_NAME = 'forge_memory_note';
 /** The note tool's own cap on `text`; defined here so the rules import nothing that needs a database, re-exported by the tool. */
 export const NOTE_TEXT_MAX = 8192;
 const NOTE_TEXT_MIN = 12;
-/** The similarity at which an existing note is this note: the store's own near-duplicate threshold (D3). */
-const DUPLICATE_SCORE = NEAR_DUPLICATE_THRESHOLD;
 const FINDING_TEXT_MAX = 300;
 /** How many of the person's recent messages the restatement rule reads. */
 const RECENT_TURNS = 6;
@@ -196,7 +194,7 @@ export function judgeNote(input: NoteJudgeInput): NoteFinding | null {
     };
   const twin = [...input.existingNotes].sort((a, b) => b.score - a.score)[0];
   const correcting = CORRECTION.test(newest) && !(twin && normalise(text) === normalise(twin.text));
-  if (twin && twin.score >= DUPLICATE_SCORE && !correcting)
+  if (twin && twin.score >= duplicateThresholds().memory && !correcting)
     return {
       code: 'duplicate',
       rule: `the project already holds this (${twin.score.toFixed(2)}): "${firstLine(twin.text)}".`,
