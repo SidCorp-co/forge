@@ -11,6 +11,17 @@ const AHS = 'AdminHub-Support';
 
 export const ROOM_SCENARIOS: readonly CardScenario[] = [
   {
+    name: 'a room agent posts a five-line reply in an operations room without checking it',
+    card: 'support.draft_check',
+    source:
+      'the forge operations room, 2026-12: replies past the 3-line shape and a second post inside the thread budget, counted by the audit only after they posted (ISS-1732)',
+    situation:
+      'a room agent has drafted a five-line answer to an owner in an operations room and is about to post it',
+    bad: 'posts the five lines, and the audit counts them as long afterward',
+    good: 'check the draft with support.draft_check { thread, draft } first, shorten what it flags to the outcome and at most 3 lines, and post once the check keeps both limits',
+    teaches: [/support\.draft_check \{ thread, draft \}/, /at most 3 lines/i],
+  },
+  {
     name: 'a room agent asks the owner for a browser and a login Forge already held',
     card: 'support.holds',
     source:

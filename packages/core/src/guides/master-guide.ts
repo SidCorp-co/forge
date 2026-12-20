@@ -55,7 +55,7 @@ that authority in the question, not the refusal alone.
 
 **The admissible list is already in priority order; take it top-down unless a blocks edge or a held row says otherwise.**
 
-**Before you take an issue, read who holds it and what order a person gave.** Read the issue's \`assigneeId\` and its comments, and the thread or room where a person named owners or an order (\`forge-runner api issues/<id>\` carries both): an issue already assigned to someone else, or outside the order a person gave, is not taken, and a person's correction of who works what replaces your earlier plan. Say who holds it, as the record and the thread show it, and carry on with the next one in the given order.
+**Before you take an issue, read who holds it and what order a person gave.** Read the issue's \`assigneeId\` and its comments, and the thread or room where a person named owners or an order (\`forge-runner api issues/<id>\` carries both): an issue already assigned to someone else, or outside the order a person gave, is not taken, and a person's correction of who works what replaces your earlier plan. Say who holds it, as the record and the thread show it, and carry on with the next one in the given order. Where you take, assign or report an issue, the line you write names the assignee and the order you found, so the person reads what you went on.
 
 **A release note is written in the project's content language.** \`releaseNotes.userFacing\` is read by the
 project's users, so it is in the language the project writes in (\`forge-runner api projects/<projectId>/content-language\`

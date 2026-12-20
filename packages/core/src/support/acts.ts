@@ -23,7 +23,10 @@ import type {
   SupportRuleRequest,
 } from '@forge/contracts/support-channel';
 import { OPERATIONS_ACTIONS } from '@forge/contracts/support-operations';
-import type { SupportAuditRequest } from '@forge/contracts/support-reply-audit';
+import type {
+  SupportAuditRequest,
+  SupportDraftCheckRequest,
+} from '@forge/contracts/support-reply-audit';
 import type { SupportTechnicalRequest } from '@forge/contracts/support-technical';
 import type { SupportCallArgs } from '../integrations/support-api/index.js';
 import {
@@ -42,6 +45,7 @@ import { ruleFromMessage } from './channel-notebook.js';
 import { sessionChannelView } from './channel-read.js';
 import { checkResult } from './checks.js';
 import { settleLatency } from './delivery.js';
+import { draftCheck } from './draft-check.js';
 import { type FileTextActInput, fileAct } from './file-text.js';
 import type { AttachFileActInput } from './files.js';
 import { agreeTo } from './fixes.js';
@@ -220,6 +224,7 @@ export type SupportActInput =
   | FileTextActInput
   | SheetActInput
   | HoldsActInput
+  | ({ action: 'draft_check' } & SupportDraftCheckRequest)
   | KeepMovingActInput
   | SystemActInput
   | {
@@ -462,6 +467,10 @@ async function act(
       return fileAct(room, input);
     case 'sheet':
       return sheetAct(room, input);
+    case 'draft_check': {
+      const { action: _, ...request } = input;
+      return draftCheck(room, request);
+    }
     case 'holds':
       return holdsAct(room, input);
     case 'system':

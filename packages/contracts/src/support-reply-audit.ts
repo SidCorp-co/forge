@@ -115,6 +115,40 @@ export const supportAuditRequestSchema = z.strictObject({
 });
 export type SupportAuditRequest = z.infer<typeof supportAuditRequestSchema>;
 
+/** The most characters of a draft the check reads: a reply a room posts is far shorter. */
+export const SUPPORT_DRAFT_MAX = 8000;
+
+/**
+ * support.draft_check (ISS-1732): the agent's check of a reply BEFORE it posts it, answered as facts and
+ * kept nowhere: the draft's lines against the 3-line shape and where the thread's
+ * one-post-per-15-minutes budget stands. Nothing is refused; the audit above scores a posted reply.
+ */
+export const supportDraftCheckRequestSchema = z.strictObject({
+	thread: supportThreadIdSchema.describe(
+		"the thread you are about to post this reply in, as you were handed it",
+	),
+	draft: z
+		.string()
+		.min(1)
+		.max(SUPPORT_DRAFT_MAX)
+		.describe("the reply exactly as you would post it"),
+});
+export type SupportDraftCheckRequest = z.infer<
+	typeof supportDraftCheckRequestSchema
+>;
+export const SUPPORT_DRAFT_CHECK_SHAPE = "{ thread, draft }";
+
+/** What the draft check answers: facts, never a refusal. */
+export interface SupportDraftCheck {
+	lines: number;
+	chars: number;
+	/** What the draft breaks, each naming its limit; [] where it breaks none. */
+	flags: string[];
+	/** Where the thread's posting budget stands for this draft. */
+	budget: string;
+	note: string;
+}
+
 /** A check the audit could not make, named, so a pass is never read as having made it. */
 export interface ReplyUnchecked {
 	line: ReplyRubricLine;

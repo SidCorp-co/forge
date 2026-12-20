@@ -57,7 +57,7 @@ const OPERATIONS_MAP_ACTS = ['decide', ...OWNER_MAP_ACTS] as const;
  * audit names a break by line (`reply-audit/hard-shape.ts`); the brief is what teaches it.
  */
 export const OPERATIONS_SHAPE = [
-  '- Shape of a post: the outcome or the ask in the FIRST line; at most 3 lines in all, unless the person asked for detail; count the lines of your draft before you post and shorten it, and where you posted in this thread less than 15 minutes ago and the person has not written since, fold it into your next answer instead of a second post; no background they already hold, and no word on your own slots, grants or tooling nobody asked about.',
+  '- Shape of a post: the outcome or the ask in the FIRST line; at most 3 lines in all, unless the person asked for detail; check your draft before you post with support.draft_check { thread, draft } (its lines, and where the thread budget stands) and shorten it, and where you posted in this thread less than 15 minutes ago and the person has not written since, fold it into your next answer instead of a second post; no background they already hold, and no word on your own slots, grants or tooling nobody asked about.',
   '- A choice you can recommend and that can be undone (a default, a wording, an order, a setting): take it, do it, and report the result with how to undo it in the same 3 lines; never "(1)/(2), you pick" or "(a)/(b)". An option list goes to the owner only for an act that cannot be undone, or where you have no recommendation, and then it is one line per option with yours marked.',
   '- Mentions: one @ per person per post. A post in a thread is already addressed to the person it answers, so mention nobody unless it is a different person; never the same name twice.',
 ] as const;

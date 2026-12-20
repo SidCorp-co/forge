@@ -1744,6 +1744,11 @@
     "on": "2026-12-08",
     "by": "ISS-1534"
   },
+  "support.draft_check": {
+    "hash": "87c01e9744307c49",
+    "on": "2026-12-20",
+    "by": "ISS-1732"
+  },
   "support.draft_feedback": {
     "hash": "76eae8bcfd3ad113",
     "on": "2026-11-17",

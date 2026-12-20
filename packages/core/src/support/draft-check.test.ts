@@ -1,0 +1,60 @@
+/**
+ * ISS-1732: the room agent's check of a draft before it posts: lines against the 3-line shape and the
+ * thread's one-post-per-15-minutes standing, as facts. Each planted red names its limit.
+ *
+ * @direct-test-of packages/core/src/support/draft-check.ts
+ */
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../db/client.js', () => ({ db: {} }));
+
+const { draftFacts } = await import('./draft-check.js');
+
+const NOW = new Date('2026-12-20T10:00:00Z');
+const ago = (min: number) => new Date(NOW.getTime() - min * 60_000);
+const base = { operations: true, previous: null, now: NOW };
+
+describe('the draft check before a post', () => {
+  it('planted red: a 5-line draft in an operations room names the 3-line limit', () => {
+    const out = draftFacts({ ...base, text: 'one\ntwo\nthree\nfour\nfive' });
+    expect(out.lines).toBe(5);
+    expect(out.flags).toHaveLength(1);
+    expect(out.flags[0]).toContain('over the 3-line limit');
+    expect(out.flags[0]).toContain('5 lines, the bar is 3');
+  });
+
+  it('boundary: exactly 3 lines passes, and a short draft breaks nothing', () => {
+    expect(draftFacts({ ...base, text: 'a\nb\nc' }).flags).toEqual([]);
+    expect(draftFacts({ ...base, text: 'Done.' }).note).toContain('keeps both limits');
+  });
+
+  it('a room that is not an operations room has no line bar here', () => {
+    expect(draftFacts({ ...base, operations: false, text: 'a\nb\nc\nd\ne' }).flags).toEqual([]);
+  });
+
+  it('planted red: a second post 4 min after the last, the person silent, names the budget and the edit', () => {
+    const out = draftFacts({
+      ...base,
+      text: 'ok',
+      previous: { at: ago(4), messageId: 'M1', personWroteSince: false },
+    });
+    expect(out.flags[0]).toContain('one-post-per-15-minutes');
+    expect(out.flags[0]).toContain('support.edit');
+    expect(out.budget).toContain('holds for 11 more min');
+  });
+
+  it('the budget is clear once the person wrote again or fifteen minutes passed', () => {
+    const wrote = draftFacts({
+      ...base,
+      text: 'ok',
+      previous: { at: ago(4), messageId: 'M1', personWroteSince: true },
+    });
+    const late = draftFacts({
+      ...base,
+      text: 'ok',
+      previous: { at: ago(15), messageId: 'M1', personWroteSince: false },
+    });
+    expect(wrote.flags).toEqual([]);
+    expect(late.flags).toEqual([]);
+  });
+});

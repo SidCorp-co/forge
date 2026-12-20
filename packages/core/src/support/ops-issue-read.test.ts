@@ -27,6 +27,10 @@ vi.mock('../issues/index.js', () => ({
 }));
 vi.mock('../comments/index.js', () => ({ recentIssueNotes: async () => [] }));
 vi.mock('../pipeline/index.js', () => ({ getIssueContexts: async () => [] }));
+vi.mock('./ops-assignees.js', () => ({
+  assigneesOf: async (rows: { id: string; assigneeId?: string }[]) =>
+    new Map(rows.filter((r) => r.assigneeId).map((r) => [r.id, 'Jarvis'])),
+}));
 vi.mock('./ops-waiting.js', () => ({ waitingOf: async () => new Map() }));
 vi.mock('./thread.js', () => ({
   // the room's scrub stands in: the planted secret must not reach the room
@@ -115,5 +119,28 @@ describe("a room's read of an ecosystem peer's issue is the list alone (ISS-1786
     expect(issues[0]).toMatchObject({ key: 'ISS-103', title: 'Sign-in page', status: 'open' });
     expect(issues[0]).not.toHaveProperty('description');
     expect(JSON.stringify(issues)).not.toContain('internal design');
+  });
+});
+
+describe("a room's issue read names who holds the issue (ISS-1733)", () => {
+  it('carries the assignee by name, and null for an unassigned issue', async () => {
+    world.rows = [
+      { ...row, assigneeId: 'u1' },
+      { ...row, id: 'i2', issSeq: 104 },
+    ];
+    const out = await issuesRead(room, { project: 'sid-growth' });
+    if (!out.ok) throw new Error('read refused');
+    const issues = (out.value as { issues: Record<string, unknown>[] }).issues;
+    expect(issues[0]?.assignee).toBe('Jarvis');
+    expect(issues[1]?.assignee).toBeNull();
+  });
+
+  it("a peer project's list carries no assignee, its team's internal", async () => {
+    world.peer = true;
+    world.rows = [{ ...row, assigneeId: 'u1' }];
+    const out = await issuesRead(room, { project: 'sid-growth' });
+    if (!out.ok) throw new Error('read refused');
+    const issues = (out.value as { issues: Record<string, unknown>[] }).issues;
+    expect('assignee' in (issues[0] ?? {})).toBe(false);
   });
 });

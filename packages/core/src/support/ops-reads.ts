@@ -13,6 +13,7 @@ import { getIssueContexts } from '../pipeline/index.js';
 import { holdsAnAct, listReleases } from '../release-batch/index.js';
 import { listRowsOf } from '../requirements/index.js';
 import { readersOf } from './grants.js';
+import { assigneesOf } from './ops-assignees.js';
 import { releaseHoldOf, UNSEEN, USERS_UNSEEN, withoutVersions } from './ops-release-holds.js';
 import {
   projectInScope,
@@ -128,6 +129,8 @@ export async function issuesRead(
   // a parked issue says what it waits on and from whom, so the agent can tell a person what they
   // owe instead of sending them to look it up (ISS-877)
   const waits = peer ? new Map<string, never>() : await waitingOf(project.value.id, listed.rows);
+  // who holds each issue, so an agent reads the holder before it takes, assigns or reports one (ISS-1733)
+  const holders = peer ? new Map<string, string>() : await assigneesOf(listed.rows);
   // one issue asked for by its key carries its latest notes and handoffs (ISS-999) and its attachments (ISS-1481)
   const one = !peer && input.key && listed.rows.length === 1 ? listed.rows[0] : undefined;
   const progress = one ? await progressOf(room, project.value.id, one.id) : null;
@@ -143,6 +146,7 @@ export async function issuesRead(
           title: titleWords(r.title, 'issue'),
           status: r.status,
           priority: r.priority,
+          ...(peer ? {} : { assignee: holders.get(r.id) ?? null }),
           ...(waiting ? { waiting } : {}),
           ...(progress && r.id === one?.id ? progress : {}),
         };

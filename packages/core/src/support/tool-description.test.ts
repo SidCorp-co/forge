@@ -60,7 +60,10 @@ describe("forge_support's description is rendered from the room acts' cards (ISS
     // the cost is a map 1% longer on every turn, for the acts that keep an owner's ask from being lost; it ends with a trim
     // ISS-1977 trades 300 more (to 15_550) for the map that stood at 15_500 on dev before it, with ISS-1885's
     // master doors; the cost is a map 2% longer on every turn than 15_250; it ends with a trim of the cards' purposes
-    expect(tool.description.length).toBeLessThan(15_550);
+    // ISS-1732 trades 60 more (to 15_610) for the draft_check act's entry, a signature and a one-line purpose,
+    // plus its `draft` field; the cost is a map 0.4% longer on every turn, for the check a room agent makes of
+    // a reply before it posts; it ends with the same trim of the cards' purposes
+    expect(tool.description.length).toBeLessThan(15_610);
   });
 });
 

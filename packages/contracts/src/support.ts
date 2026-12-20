@@ -1096,6 +1096,8 @@ export const SUPPORT_ACTIONS = [
 	"sheet",
 	// what Forge already holds for the project, asked before a resource is said missing or asked for (ISS-1693)
 	"holds",
+	// a reply checked against the 3-line shape and the thread's post budget before it posts (ISS-1732)
+	"draft_check",
 	// the live state of the project's work, read fresh, and the acts that keep it moving (ISS-1516)
 	"system",
 	"keep_moving",
