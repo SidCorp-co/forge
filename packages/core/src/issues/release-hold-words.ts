@@ -178,6 +178,12 @@ const WORDS: Readonly<Record<string, Words>> = {
     act: 'issues.releaseHold.act.releaseLandingNotHeld',
     actor: 'agent',
   },
+  // ISS-1989: it holds no live criterion, which no release can close, so no draft forms around it
+  RELEASE_NO_CRITERIA: {
+    cause: 'issues.releaseHold.cause.releaseNoCriteria',
+    act: 'issues.releaseHold.act.releaseNoCriteria',
+    actor: 'agent',
+  },
   RELEASE_SHIPPED_IN_OWED: {
     cause: 'issues.releaseHold.cause.releaseShippedInOwed',
     act: 'issues.releaseHold.act.releaseShippedInOwed',

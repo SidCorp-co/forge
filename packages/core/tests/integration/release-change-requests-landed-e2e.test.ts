@@ -117,6 +117,10 @@ async function iss12(status = 'reopen'): Promise<string> {
     INSERT INTO issues (id, project_id, iss_seq, title, status, created_by_id)
     VALUES (${id}, ${world.projectId}, 12, 'Document the admin REST API with Scribe', 'open', ${world.ownerId})
   `);
+  // the move into awaiting_release is refused without a live criterion (ISS-1748)
+  await db.execute(sql`
+    INSERT INTO issue_criteria (issue_id, n, statement, position) VALUES (${id}, 1, 'the API is documented', 0)
+  `);
   await seedIssueStatus(id, status);
   await db.execute(sql`
     UPDATE issues

@@ -10,6 +10,7 @@
  * @direct-test-of packages/core/src/release-batch/release-sweep.ts
  * @direct-test-of packages/core/src/issues/landing-not-held.ts
  * @direct-test-of packages/core/src/release-batch/landing-not-held-hold.ts
+ * @direct-test-of packages/core/src/release-batch/no-criteria-hold.ts
  */
 
 import { randomUUID } from 'node:crypto';
@@ -192,6 +193,28 @@ describe('release sweep (ISS-1117)', () => {
 
   // ISS-1340 (FB-750): ISS-1339's only landing was forge-plugin's c49b46a, which its repository
   // answered it does not hold, and the sweep drafted forge 0.4.0-dev.742 for it, which never shipped
+  // ISS-1989 (FB-1052): a row at awaiting_release with no live criterion is closed by no release, so no
+  // draft forms around it: it is held once, naming the route, and the tick after changes nothing
+  it('drafts no release around an issue with no criterion, holding it once on the route', async () => {
+    const bare = await fx.insertIssue('awaiting_release', undefined, true, []);
+    const good = await waitingRow(1, [verdictBlock(1, 'pass')]);
+
+    const first = await sweepAutomaticReleases();
+    expect(first.issuesCut).toBe(1);
+    expect((await stored(good)).claim).not.toBeNull();
+    const after = await stored(bare);
+    expect(after.claim).toBeNull();
+    expect(after.status).toBe('awaiting_release');
+    const held = await holdOf(bare);
+    expect(held?.code).toBe('RELEASE_NO_CRITERIA');
+    expect(held?.owes).toBe('agent');
+    expect(held?.reason).toContain(`PUT /api/issues/${bare}/criteria`);
+
+    const second = await sweepAutomaticReleases();
+    expect(second.holdsWritten, 'the same hold is not written again').toBe(0);
+    expect((await stored(bare)).claim).toBeNull();
+  });
+
   it('drafts no release for an issue whose only landing its repository does not hold, holding it on the route', async () => {
     const notHeld = await waitingRow(1, [verdictBlock(1, 'pass')]);
     const unread = await waitingRow(1, [verdictBlock(1, 'pass')]);

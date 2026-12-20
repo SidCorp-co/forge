@@ -64,7 +64,7 @@ beforeEach(async () => {
 
 /** A recording: an issue landed and moved to `awaiting_release`, delivering `requirement` if given. */
 async function recorded(requirement?: string): Promise<string> {
-  const id = await fx.insertIssue('awaiting_release');
+  const id = await fx.insertIssue('awaiting_release', undefined, true, ['it works']);
   await db.execute(sql`
     UPDATE issues SET merged_commit_sha = ${'ab12'.repeat(10)},
                       requirement_id = ${requirement ?? null}
@@ -111,7 +111,7 @@ describe('the release cutoff (ISS-1126, REQ-71 BC-13..15)', () => {
   it('carries an outcome whole: an earned issue waits on its sibling still in flight', async () => {
     const req = await createTestRequirement(projectId, 90, 'one outcome, two issues');
     const done = await recorded(req.id);
-    const building = await fx.insertIssue('in_progress', undefined, false);
+    const building = await fx.insertIssue('in_progress', undefined, false, ['it works']);
     await db.execute(sql`UPDATE issues SET requirement_id = ${req.id} WHERE id = ${building}`);
     const [buildingKey] = await fx.displayIds([building]);
 

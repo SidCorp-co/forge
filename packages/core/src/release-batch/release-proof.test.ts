@@ -79,7 +79,7 @@ const read = (i: IssueFact, judge: PolicyQaMode | null = null, build: string | n
   criteriaAt(i, build, { judge, judgedOn: null });
 
 describe("a release record counts what it proves by the requirement's rule", () => {
-  it('never counts a short proven: judged and unproven, never "not judged yet"', () => {
+  it('never counts a short proven, and counts it failing: not verified, as the close guard holds it (ISS-1989)', () => {
     const counted = read(issue([[verdict('pass', '10:00')], [verdict('short', '10:00')]]));
     expect(counted.map((c) => [c.standing, c.proven])).toEqual([
       ['pass', true],
@@ -87,8 +87,8 @@ describe("a release record counts what it proves by the requirement's rule", () 
     ]);
     expect(counted[1]?.unverified).toBe('judged short; only a pass counts as verified');
     const totals = totalsOf(counted);
-    expect(totals).toEqual({ proven: 1, failing: 0, open: 0, unproven: 1, total: 2 });
-    expect(proofOf(totals)).toBe('unproven');
+    expect(totals).toEqual({ proven: 1, failing: 1, open: 0, unproven: 0, total: 2 });
+    expect(proofOf(totals)).toBe('failing');
   });
 
   it("does not count the builder's own pass, whatever the project's qa says, and says why", () => {

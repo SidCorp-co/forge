@@ -50,6 +50,7 @@ import {
   writeReleaseHolds,
 } from './hold.js';
 import { landingNotHeldHold } from './landing-not-held-hold.js';
+import { bareIssuesOf, noCriteriaHold } from './no-criteria-hold.js';
 import { productionDeploysOnLand } from './production-trigger.js';
 import { waitingIssueIds } from './queries.js';
 import {
@@ -439,7 +440,13 @@ async function sweepProject(
     await hold({ ...base, issueIds: [id], holdFor: () => landingNotHeldHold(n) });
   // a change rated high waited for its green cleanup before it landed (REQ-79 r4 BC-5,
   // `issues/merge-check.ts`): production deploys on land here, so no row waits on one now
-  const waiting = unowed.filter((id) => !notHeld.has(id));
+  const drafted = unowed.filter((id) => !notHeld.has(id));
+  // a row with no live criterion is closed by no release (CLOSE_NO_CRITERIA, ISS-1989): held naming
+  // the route, once while it stands bare, instead of a draft forming around it each tick
+  const bare = await bareIssuesOf(drafted);
+  for (const [id, key] of bare)
+    await hold({ ...base, issueIds: [id], holdFor: () => noCriteriaHold(id, key) });
+  const waiting = drafted.filter((id) => !bare.has(id));
   if (waiting.length === 0) return;
 
   const releaseGate = await readGate(projectId);

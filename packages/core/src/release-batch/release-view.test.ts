@@ -9,6 +9,7 @@ import type { CriterionStanding } from '@forge/contracts/issue-vocabulary';
 import type { BcVerdict } from '@forge/contracts/requirements';
 import { describe, expect, it } from 'vitest';
 import {
+  afterReleaseOnlyOf,
   type CompletionFacts,
   completionOf,
   proofOf,
@@ -91,5 +92,18 @@ describe('what a release could not reach of an issue', () => {
   it('leaves out a criterion accepted on a decision: the skips beside it still name theirs, and alone it is judged, not open', () => {
     expect(unreachedOf([c('accepted'), c('skipped', 'no credential')])).toEqual(['no credential']);
     expect(proofOf(totalsOf([c('accepted'), c('pass', null, true)]))).toBe('unproven');
+  });
+
+  // ISS-1989: a short is not verified; it never reads as open or as judged-after-release beside skips
+  it('counts a short failing, never open, so it cannot hide behind a skip or an after-release judging', () => {
+    expect(totalsOf([c('short'), c('pass', null, true)])).toMatchObject({
+      failing: 1,
+      proven: 1,
+      open: 0,
+      unproven: 0,
+    });
+    expect(proofOf(totalsOf([c('short')]))).toBe('failing');
+    expect(unreachedOf([c('short'), c('skipped', 'x')])).toBeNull();
+    expect(afterReleaseOnlyOf([{ ...c('short'), afterRelease: true }])).toBe(false);
   });
 });

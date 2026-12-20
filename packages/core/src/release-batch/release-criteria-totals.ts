@@ -9,19 +9,25 @@ import type {
 /** One criterion as the release counts it (`release-facts.ts:criteriaAt`). */
 export type CountedCriterion = Pick<ReleaseCriterionView, 'standing' | 'proven'>;
 
-/** Standings judged and not proven: a short, a pass the verified rule does not count, or one an
- *  owner's decision accepts on another proof (REQ-36 BC-22), which owes no live verdict. */
+/** Standings judged and not proven: a pass the verified rule does not count, or one an owner's
+ *  decision accepts on another proof (REQ-36 BC-22), which owes no live verdict. */
 const judgedUnproven = (c: CountedCriterion) =>
-  !c.proven && (c.standing === 'pass' || c.standing === 'short' || c.standing === 'accepted');
+  !c.proven && (c.standing === 'pass' || c.standing === 'accepted');
+
+/** A fail or a short: judged and not met. A short holds an issue's close as a fail does
+ *  (`issues/close-live-unmet.ts:liveUnmetFault`, ISS-1742), so the feed counts it as failing (ISS-1989). */
+const judgedUnmet = (c: CountedCriterion) =>
+  !c.proven && (c.standing === 'fail' || c.standing === 'short');
 
 /**
  * A release's, or one issue's, criteria counted by the verified rule (contracts `verified-rule.ts:verifiedOf`):
- * proven only where `criteriaAt` read it proven; a fail failing; a pass or short it did not count, or
- * one accepted on a decision, judged and unproven; anything else (no verdict, skipped, unresolved) open.
+ * proven only where `criteriaAt` read it proven; a fail or a short failing (ISS-1989: a short is not
+ * verified, as the close guard holds it); a pass it did not count, or one accepted on a decision,
+ * judged and unproven; anything else (no verdict, skipped, unresolved) open.
  */
 export function totalsOf(criteria: readonly CountedCriterion[]): ReleaseCriteriaTotals {
   const proven = criteria.filter((c) => c.proven).length;
-  const failing = criteria.filter((c) => !c.proven && c.standing === 'fail').length;
+  const failing = criteria.filter(judgedUnmet).length;
   const unproven = criteria.filter(judgedUnproven).length;
   return {
     proven,
@@ -61,13 +67,13 @@ export function unreachedOf(
 /**
  * ISS-1837: where every criterion still open is recorded judged after the release (its issue's
  * `judged-after-release` decision, no verdict standing on it); false where any open one is not, a fail
- * stands, or none is open. Like `unreachedOf`, a criterion accepted on a decision is not open.
+ * or short stands, or none is open. Like `unreachedOf`, a criterion accepted on a decision is not open.
  */
 export function afterReleaseOnlyOf(
   criteria: readonly (CountedCriterion & Pick<ReleaseCriterionView, 'afterRelease'>)[],
 ): boolean {
   const open = criteria.filter((c) => !c.proven && !judgedUnproven(c));
-  return open.length > 0 && open.every((c) => c.afterRelease === true && c.standing !== 'fail');
+  return open.length > 0 && open.every((c) => c.afterRelease === true && !judgedUnmet(c));
 }
 
 export function proofOf(t: ReleaseCriteriaTotals): ReleaseProof {

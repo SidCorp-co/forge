@@ -154,8 +154,8 @@ export interface ReleasePerson {
 
 /**
  * What a release, or one issue it carries, proves of its criteria, by the verified rule (core
- * contracts `verified-rule.ts:verifiedOf`, REQ-35 decision 7b261fca): `unproven` is judged and not proven — a short,
- * a pass the rule does not count, or one an owner's decision accepts (REQ-36 BC-22) — never "not judged yet",
+ * contracts `verified-rule.ts:verifiedOf`, REQ-35 decision 7b261fca): `unproven` is judged and not proven — a pass
+ * the rule does not count, or one an owner's decision accepts (REQ-36 BC-22) — never "not judged yet",
  * so a shipped release owes no live verdict on it.
  */
 export const RELEASE_PROOFS = [
@@ -186,10 +186,11 @@ export const RELEASE_PROOF_TONES: Record<ReleaseProof, IssueStatusTone> = {
 export interface ReleaseCriteriaTotals {
 	/** Proven by the verified rule: a pass it counts. */
 	proven: number;
+	/** A fail or a short: a short is not verified and holds an issue's close as a fail does (ISS-1989). */
 	failing: number;
 	/** Not judged on the build: no verdict, skipped, or unresolved. */
 	open: number;
-	/** Judged and not proven: a short, a pass the verified rule does not count, or one accepted on an owner's decision (REQ-36 BC-22). */
+	/** Judged and not proven: a pass the verified rule does not count, or one accepted on an owner's decision (REQ-36 BC-22). */
 	unproven: number;
 	total: number;
 }

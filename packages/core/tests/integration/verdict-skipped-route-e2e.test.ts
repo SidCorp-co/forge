@@ -222,14 +222,14 @@ describe('a person records "could not judge"', () => {
   });
 
   // REQ-35 decision 7b261fca: a short is no verification, so neither the requirement's coverage nor
-  // the release fold counts it proven; the issue's tally reads it met, never passing
+  // the release fold counts it proven, and the fold counts it failing (ISS-1989); the issue's tally reads it met, never passing
   it("a short is met on the issue's tally and proven on neither the requirement's coverage nor the release fold, and could not judge takes it away", async () => {
     const { issueId, req } = await tracedClosedIssue();
     expect((await judge(issueId, 'short', 'Met, short of its wording')).status).toBe(201);
     expect(await counted(issueId, req)).toMatchObject({
       tally: expect.objectContaining({ met: 1, skipped: 0 }),
       bc: 'not_judged',
-      release: { proven: 0, open: 0, unproven: 1 },
+      release: { proven: 0, failing: 1, open: 0, unproven: 0 },
     });
 
     expect((await judge(issueId, 'skipped', 'It was never on a screen to judge')).status).toBe(201);

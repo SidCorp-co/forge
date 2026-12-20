@@ -566,6 +566,12 @@ export const SAID = {
 	"issues.releaseHold.act.releaseLandingNotHeld": {
 		en: "land this project's half and mark it at that commit",
 	},
+	"issues.releaseHold.cause.releaseNoCriteria": {
+		en: "It holds no acceptance criterion, so a release could not close it",
+	},
+	"issues.releaseHold.act.releaseNoCriteria": {
+		en: "write its criteria through the criteria add after landing",
+	},
 	"issues.releaseHold.cause.releaseHeadCarriesHeld": {
 		en: "What production builds already holds a held issue",
 	},
