@@ -398,7 +398,6 @@ export type SiteDeclaration = NonNullable<EnvironmentDeclaration['sites']>[numbe
 /** The roles a binding takes: the stored column's list (`db/release-axes.ts:bindingRoles`). */
 export const BINDING_ROLES = bindingRoles;
 export type BindingRole = (typeof BINDING_ROLES)[number];
-
 const releaseRunnerLabel = () => z.string().min(1).max(60).optional();
 const bindingLabel = () =>
   z

@@ -27,10 +27,12 @@ import {
   writeInterfaces,
 } from '../helpers/ecosystem-world.js';
 import { addProjectMember, createTestUser, rows } from '../helpers/factories.js';
+import { seedProjectDocument } from '../helpers/release-world.js';
 
 let w: EcosystemWorld;
 let projectId: string;
 let otherProjectId: string;
+let issueId = '';
 let decider = '';
 let colleague = '';
 let outsider = '';
@@ -51,6 +53,17 @@ beforeAll(async () => {
   const agent = (await createTestUser({ kind: 'agent' })).id;
   await addProjectMember(projectId, agent, 'member');
   const { userToken } = await import('../helpers/api.js');
+  await seedProjectDocument(projectId, agent, { environments: {} });
+  issueId = randomUUID();
+  const { db } = await import('../../src/db/client.js');
+  const { withKernelMarker } = await import('../../src/db/kernel-marker.js');
+  await withKernelMarker(db, (tx) =>
+    tx.execute(sql`
+      INSERT INTO issues (id, project_id, iss_seq, title, status, created_by_id)
+      VALUES (${issueId}, ${projectId}, 11980, 'planted', 'in_progress', ${agent})
+    `),
+  );
+  await seedProjectDocument(otherProjectId, agent, { environments: {} });
   decider = (await createTestUser({ verified: true })).id;
   colleague = (await createTestUser({ verified: true })).id;
   outsider = (await createTestUser({ verified: true })).id;
@@ -85,8 +98,8 @@ async function nameDecider(project: string, userId: string | null): Promise<Repl
 
 const askBody = (extra: Doc = {}): Doc => ({
   projectId,
-  about: { requirement: 'REQ-1' },
-  prompt: 'Should the export carry the draft rows?',
+  issueId,
+  prompt: `Should the export carry the draft rows? ${randomUUID()}`,
   options: [
     {
       id: 'yes',
@@ -106,6 +119,12 @@ const needsYouOf = async (who: 'owner' | 'decider' | 'colleague') =>
   JSON.stringify(ok(await say(who, 'GET', `/api/projects/${projectId}/needs-you/decisions`)));
 
 describe('a product question is asked of the named decider alone (REQ-136 BC-1, BC-2, BC-6)', () => {
+  it('refuses a product question by name where the project names no decider, writing nothing', async () => {
+    const res = await say('master', 'POST', '/api/questions', askBody({ product: true }));
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(res.json)).toContain('QUESTION_PRODUCT_DECIDER_UNNAMED');
+  });
+
   it('names the decider on this project alone and reads it back', async () => {
     ok(await nameDecider(projectId, decider));
     const here = ok(await say('owner', 'GET', `/api/projects/${projectId}/config`)) as {
@@ -118,16 +137,11 @@ describe('a product question is asked of the named decider alone (REQ-136 BC-1, 
     expect(there.document.productDecider).toBeUndefined();
   });
 
-  it('refuses a product question by name where the project names no decider, writing nothing', async () => {
-    const res = await say('master', 'POST', '/api/questions', askBody({ product: true }));
-    expect(res.status).toBeGreaterThanOrEqual(400);
-    expect(JSON.stringify(res.json)).toContain('QUESTION_PRODUCT_DECIDER_UNNAMED');
-  });
-
   it('asks it of the decider: their Needs you holds it, no colleague’s and no owner’s does', async () => {
     ok(await nameDecider(projectId, decider));
     const asked = ok(
       await say('master', 'POST', '/api/questions', askBody({ product: true })),
+      201,
     ) as Doc;
     await settleOutbox();
     const [row] = await rows<{ asked_of_user_id: string; blocker_kind: string }>(
@@ -170,11 +184,12 @@ describe('an open question already asked is re-routed to the decider (REQ-136 BC
   async function plantOpen(): Promise<string> {
     const asked = ok(
       await say(
-        'master',
+        'colleague',
         'POST',
         '/api/questions',
         askBody({ prompt: `Open question ${randomUUID()}?` }),
       ),
+      201,
     ) as Doc;
     return asked.id as string;
   }
