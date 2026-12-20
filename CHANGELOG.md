@@ -9,6 +9,22 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1101] - 2026-12-20
+
+Answered requests leave owed lists, infra reads take braces, runner tests stop flaking
+
+### Added
+
+- **A master reads a linked Google Sheet through the `project.sheet` MCP action, carded.** The google-sheets guide names it beside the REST route.
+- **A cut refused for a roster already shipped now has a proving check.** A test pins that the refusal names the roster-corrections route and that a correction settles each issue and names any it refuses.
+
+### Fixed
+
+- **A release-check report no longer hides an owner's wait on the master's owed line.** Every reader of whether a thread was answered now reads one definition, and a test names any support reader that keeps its own copy.
+- **An infra-agent read can carry a format-string brace in its argv.** A read takes no placeholder, so `docker inspect --format '{{.State.Health.Status}}'` or `varnishncsa -F '%{Varnish:hitmiss}x'` is literal text; a deploy script keeps the whole-word `{version}` rule.
+- **The runner's bg_session tests no longer fail at random with ETXTBSY.** The fake claude waits until its script can be run, so a parallel test's fork cannot block the spawn.
+- **A question hand-off note in a master-voiced room is no longer listed as owed once its question is answered on the record.** No new clearing door was added.
+
 ## [0.4.0-dev.1100] - 2026-12-19
 
 Design-file guide teaches side-by-side options; masters answer parked room questions
