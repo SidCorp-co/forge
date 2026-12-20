@@ -1,0 +1,103 @@
+/**
+ * ISS-1989 c1: an issue closed before a short reopened a closed issue still read `closed` beside a
+ * release feed counting its short as failing (ISS-1746, ISS-1987, ISS-1977, ISS-1598 of
+ * 0.4.0-dev.1115). Planted: the short written while the issue was being built, the issue then closed
+ * (what the live path never sees again), and the boot reconcile run twice.
+ *
+ * @direct-test-of packages/core/src/issues/short-closed-reconcile.ts
+ */
+
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { DEFAULT_POLICY } from '../../src/project-config/default-policy.js';
+import { runShortClosedReconcileOnce } from '../../src/issues/short-closed-reconcile.js';
+import { api, userToken } from '../helpers/api.js';
+import { closeWorld, settleOutbox, startQueue, testEnv } from '../helpers/ecosystem-world.js';
+import {
+  createTestIssue,
+  createTestProject,
+  createTestUser,
+  rows,
+  seedIssueStatus,
+  truncateAll,
+} from '../helpers/factories.js';
+
+const SHA = '2222222222222222222222222222222222222222';
+let projectId: string;
+let ownerId: string;
+let token: string;
+
+beforeAll(async () => {
+  testEnv();
+  await import('../../src/index.js');
+  await startQueue();
+}, 120_000);
+
+afterAll(async () => {
+  await closeWorld();
+});
+
+beforeEach(async () => {
+  await settleOutbox();
+  await truncateAll();
+  ownerId = (await createTestUser({ verified: true })).id;
+  projectId = (
+    await createTestProject(ownerId, { policy: { ...DEFAULT_POLICY, qa: 'independent' } })
+  ).id;
+  token = await userToken(ownerId);
+});
+
+async function closedWith(seq: number, verdict: 'short' | 'pass') {
+  const { id } = await createTestIssue(projectId, ownerId, seq, {
+    status: 'in_progress',
+    createdAt: new Date('2026-10-01T00:00:00Z'),
+    mergedAt: new Date('2026-10-20T00:00:00Z'),
+  });
+  const put = await api(token, 'PUT', `/api/issues/${id}/criteria`, {
+    criteria: [{ n: 1, statement: 'Health answers the version and commit' }],
+  });
+  expect(put.status, JSON.stringify(put.body)).toBeLessThan(300);
+  const res = await api(token, 'POST', `/api/issues/${id}/verdicts`, {
+    criterion: 1,
+    verdict,
+    reason: 'the commit half is partly there',
+    identity: { kind: 'commit', sha: SHA },
+    evidence: ['healthz.txt'],
+  });
+  expect(res.status, JSON.stringify(res.body)).toBe(201);
+  await settleOutbox();
+  await seedIssueStatus(id, 'closed');
+  return id;
+}
+
+const statusOf = async (id: string) =>
+  (await rows<{ status: string }>(sql`SELECT status FROM issues WHERE id = ${id}`))[0]?.status;
+
+describe('closed issues with a standing short (ISS-1989)', () => {
+  it('reopens each, names it, leaves a passed one, and is idempotent', async () => {
+    const shorted = await closedWith(1, 'short');
+    const passed = await closedWith(2, 'pass');
+    const first = await runShortClosedReconcileOnce();
+    expect(first?.reopened).toEqual([{ issueId: shorted, criteria: [1] }]);
+    expect(first?.refusals).toEqual([]);
+    expect(await statusOf(shorted)).toBe('reopen');
+    expect(await statusOf(passed)).toBe('closed');
+    const said = await rows<{ reason: string | null }>(
+      sql`SELECT reason FROM kernel_transitions WHERE entity_id = ${shorted} AND to_status = 'reopen'`,
+    );
+    expect(said[0]?.reason).toContain('criterion 1 stands judged short');
+    expect(await runShortClosedReconcileOnce()).toBeNull();
+  });
+
+  it('refuses by name and leaves the marker unset where the machine refuses a row', async () => {
+    const shorted = await closedWith(3, 'short');
+    await rows(sql`UPDATE issues SET archived_at = now() WHERE id = ${shorted}`);
+    const report = await runShortClosedReconcileOnce();
+    expect(report?.reopened).toEqual([]);
+    expect(report?.refusals).toHaveLength(1);
+    expect(report?.refusals[0]?.issueId).toBe(shorted);
+    expect(await statusOf(shorted)).toBe('closed');
+    await rows(sql`UPDATE issues SET archived_at = NULL WHERE id = ${shorted}`);
+    expect((await runShortClosedReconcileOnce())?.reopened).toHaveLength(1);
+  });
+});

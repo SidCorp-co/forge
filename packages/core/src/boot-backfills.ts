@@ -6,6 +6,7 @@ import {
   runCriteriaBackfillOnce,
   runMarkedRequestHeadBackfillOnce,
   runRescueCapRehomeOnce,
+  runShortClosedReconcileOnce,
   withdrawDisplacingCloseVerdicts,
 } from './issues/index.js';
 import { logger } from './lib/logger.js';
@@ -68,6 +69,20 @@ export async function runOnceBackfills(): Promise<void> {
       { rehomed: rehome.rehomed, left: rehome.left, refused: rehome.refusals.length },
       'boot: rescue-cap parks re-homed to the master',
     );
+  }
+  // ISS-1989 c1: issues closed with a short standing, which the release feed counts failing, once
+  const shortClosed = await runShortClosedReconcileOnce();
+  if (shortClosed) {
+    for (const r of shortClosed.refusals)
+      logger.error(
+        { issueId: r.issueId, refusal: r.reason },
+        'boot: a closed issue with a standing short was not reopened; the marker stays unset',
+      );
+    for (const r of shortClosed.reopened)
+      logger.info(
+        { issueId: r.issueId, criteria: r.criteria },
+        'boot: a closed issue with a standing short was reopened',
+      );
   }
   // ISS-1847 BC-8: what a machine reported before the typed-shape rule, withheld at rest, once
   const withheld = await runWithholdStoredReportsOnce();

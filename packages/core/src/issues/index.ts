@@ -322,6 +322,7 @@ export {
   runRescueCapRehomeOnce,
   spentOfRescueCapReason,
 } from './rescue-cap-rehome.js';
+export { runShortClosedReconcileOnce } from './short-closed-reconcile.js';
 export { owedReviews, type ReviewOwed, unprovenCriteria } from './reviews-owed.js';
 export { provideRoundFeedbackPort } from './round-feedback-link.js';
 export { RELEASED_BY_RUN_CLOSE, releaseClosedRunClaims } from './run-claim-release.js';

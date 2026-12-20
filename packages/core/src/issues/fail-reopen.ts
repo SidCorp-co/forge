@@ -80,6 +80,21 @@ export async function reopenOnFail(p: Failed): Promise<void> {
 
 type ReopenRow = Pick<typeof issues.$inferSelect, 'id' | 'projectId' | 'status' | 'reopenCount'>;
 
+/** Move a resolved issue to `reopen` for `what`; the machine's refusal is thrown, for the caller to say. */
+export async function moveToReopen(
+  row: ReopenRow,
+  actor: TransitionActor,
+  what: string,
+  rule: string,
+): Promise<void> {
+  await transitionIssueStatus(row, 'reopen', actor, {
+    transitionReason: `${what}. ${rule}: correct it here, not in a new issue.`,
+    // the reopen is a defect stall on the issue, ended by its next merge mark (REQ-67 BC-6)
+    beforeStatusWrite: (tx) =>
+      startStall(tx, { projectId: row.projectId, cause: 'defect', issueId: row.id }),
+  });
+}
+
 /** Move a resolved issue to `reopen` for `what`, or say on it by name why the machine refused. */
 async function sendBack(
   row: ReopenRow,
@@ -88,12 +103,7 @@ async function sendBack(
   rule: string,
 ): Promise<'reopened' | 'refused'> {
   try {
-    await transitionIssueStatus(row, 'reopen', actor, {
-      transitionReason: `${what}. ${rule}: correct it here, not in a new issue.`,
-      // the reopen is a defect stall on the issue, ended by its next merge mark (REQ-67 BC-6)
-      beforeStatusWrite: (tx) =>
-        startStall(tx, { projectId: row.projectId, cause: 'defect', issueId: row.id }),
-    });
+    await moveToReopen(row, actor, what, rule);
     return 'reopened';
   } catch (err) {
     if (!(err instanceof RefusalError)) throw err;
