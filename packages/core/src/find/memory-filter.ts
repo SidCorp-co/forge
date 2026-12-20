@@ -10,7 +10,7 @@ import { embeddingsUnavailableText } from '../lib/embeddings-status.js';
 import { env } from '../lib/env.js';
 import { clampTopK } from '../lib/search-fusion.js';
 import type { MemoryFound } from './arms-memory.js';
-import { MEMORY_FIND_TYPES } from './recall-filter.js';
+import { MEMORY_FILTER_SKIPS, MEMORY_FIND_TYPES } from './recall-filter.js';
 import { runFind } from './service.js';
 
 export interface MemoryFilterInput {
@@ -47,6 +47,7 @@ export async function memoryThroughFind(input: MemoryFilterInput): Promise<Memor
     reader: input.reader,
     askedBy: 'agent',
     filterOnly: true,
+    skipArms: MEMORY_FILTER_SKIPS,
     ...(input.sourceFilter?.length ? { memorySources: input.sourceFilter } : {}),
   });
   const reads = memory ? [memory.keyword.result, memory.semantic?.result] : [];

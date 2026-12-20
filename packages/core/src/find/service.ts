@@ -62,6 +62,11 @@ export interface FindInput {
   memorySources?: readonly MemoryAuthoredSource[];
   /** What the venue knows the room `query.conversation` names does not cover (a thread, not its channel). */
   venueLimitation?: string | undefined;
+  /**
+   * Arms a filter does not run though one of its types names them: the memory filters answer memory's
+   * own hits, and the `decision` arm's candidates are comments, which carry no memory row to answer.
+   */
+  skipArms?: readonly ArmName[];
 }
 
 /** What a find answered, and the fused candidates a filter of the door reads its own shape from. */
@@ -107,13 +112,14 @@ const ARM_TYPES = {
   conversation: ['conversation'],
   alias: ['term'],
 } as const satisfies Record<string, readonly FindType[]>;
-type ArmName = keyof typeof ARM_TYPES;
+export type ArmName = keyof typeof ARM_TYPES;
 
 /** Whether an arm runs: always on the whole door, on a filter only where it can find an asked type. */
 function runsOf(input: FindInput): (arm: ArmName) => boolean {
   const asked = input.query.type;
-  if (!input.filterOnly || !asked?.length) return () => true;
-  return (arm) => ARM_TYPES[arm].some((t) => asked.includes(t));
+  const skipped = input.skipArms ?? [];
+  if (!input.filterOnly || !asked?.length) return (arm) => !skipped.includes(arm);
+  return (arm) => !skipped.includes(arm) && ARM_TYPES[arm].some((t) => asked.includes(t));
 }
 
 /** The arms that read the query's vector: a find running none of them embeds nothing. */

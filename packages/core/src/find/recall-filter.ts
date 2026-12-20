@@ -74,6 +74,13 @@ function knowledgeOf(c: Fused): KnowledgeRecalled {
   };
 }
 
+/**
+ * The arm a memory filter does not run: `decision` finds comments that record a decision, which
+ * carry no memory row, so a memory answer built from one held a score and nothing else (ISS-1988).
+ * A decision memory keeps (source `decision`) is the memory arm's.
+ */
+export const MEMORY_FILTER_SKIPS = ['decision'] as const;
+
 /** One list: the door's filter over `types`, its kept hits. */
 async function filtered(input: FindRecallInput, types: readonly FindType[], limit: number) {
   return runFind({
@@ -83,6 +90,7 @@ async function filtered(input: FindRecallInput, types: readonly FindType[], limi
     reader: input.reader,
     askedBy: 'agent',
     filterOnly: true,
+    ...(types === MEMORY_FIND_TYPES ? { skipArms: MEMORY_FILTER_SKIPS } : {}),
   });
 }
 

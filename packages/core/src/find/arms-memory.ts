@@ -13,6 +13,7 @@ import { requirements } from '../db/schema-requirements.js';
 import { type NearestItem, nearestItems } from '../knowledge/index.js';
 import type { ProjectReader } from '../lib/authz.js';
 import { env } from '../lib/env.js';
+import { logger } from '../lib/logger.js';
 import { semanticFloorsFor } from '../lib/search-fusion.js';
 import { runMemorySearch } from '../memory/index.js';
 import {
@@ -80,13 +81,33 @@ export async function memoryArm(input: {
   };
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The issues core's copies in `hits` name. A copy is kept under its issue's id; one whose `sourceRef`
+ * is no id names no issue, and asking the issues table for it is a query Postgres refuses, which
+ * answered every search that reached it with a 500 (ISS-1988). It is left out and named in the log,
+ * never read as a match.
+ */
+function issueRefsOf(hits: MemoryResult['hits'], projectId: string): string[] {
+  const refs = hits.filter((h) => h.source === 'issue').map((h) => h.sourceRef);
+  const orphaned = refs.filter((r) => !UUID.test(r));
+  if (orphaned.length > 0) {
+    logger.warn(
+      { projectId, count: orphaned.length, sourceRefs: orphaned.slice(0, 5) },
+      "find: core's copy of an issue is kept under a sourceRef that is no issue id, so it names no issue and is left out",
+    );
+  }
+  return refs.filter((r) => UUID.test(r));
+}
+
 async function armOf(
   result: MemoryResult,
   projectId: string,
   arm: Candidate['arm'],
 ): Promise<MemoryArm> {
   const curated = result.hits.filter((h) => h.source !== 'issue' && !h.via);
-  const issueRefs = result.hits.filter((h) => h.source === 'issue').map((h) => h.sourceRef);
+  const issueRefs = issueRefsOf(result.hits, projectId);
   const rows =
     issueRefs.length === 0
       ? []

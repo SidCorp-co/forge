@@ -1,0 +1,1 @@
+**Memory and issue search no longer fail on some words, and memory answers carry their text.** A search whose words reached a stored issue copy with no issue id answered an error, and a memory answer built from a recorded decision held only a score.
