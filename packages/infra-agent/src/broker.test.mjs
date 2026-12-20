@@ -109,6 +109,7 @@ function setup(_unused = true, { shell, containers } = {}) {
       const uuid = args[2].replace('name=', '');
       return { code: 0, stdout: (names[uuid] ?? []).map((n) => `${n}\t`).join('\n'), stderr: '' };
     }
+    if (args[0] === 'inspect') return { code: 0, stdout: `sha256:${'b'.repeat(64)}\n`, stderr: '' };
     return { code: 1, stdout: '', stderr: `the docker CLI must not be used for ${args[0]}` };
   };
   /** Starts the fake docker endpoint (a read-only proxy: container names only) on the machine's socket, or `listen` for tcp. */
@@ -183,12 +184,16 @@ describe('an app_token on a Coolify machine is a broker credential (BC-28)', () 
       expect(readFileSync(join(t.dir, 'broker', `${token}.json`), 'utf8')).not.toContain(TEAM_TOKEN);
       const deployed = await t.broker('POST', '/v1/apps/app-a/deploy', token);
       expect(deployed.status).toBe(200);
+      // BC-7: a broker deploy keeps the image before and after, the whole id, on the history row
+      const reported = t.commandReports[0];
+      expect(reported.before).toMatchObject({ imageId: `sha256:${'b'.repeat(64)}` });
+      expect(reported.after).toMatchObject({ imageId: `sha256:${'b'.repeat(64)}` });
       await t.docker();
       const logs = await t.broker('GET', '/v1/apps/app-a/logs?tail=5', token);
       expect(logs.status).toBe(200);
       expect(logs.body.result).toContain('line one');
       expect(logs.body.result).not.toContain('hunter2');
-      expect(t.coolifyCalls).toEqual([`POST /api/v1/deploy?uuid=${UUID_A}&force=false`]);
+      expect(t.coolifyCalls).toEqual([`GET /api/v1/applications/${UUID_A}`, `POST /api/v1/deploy?uuid=${UUID_A}&force=false`, `GET /api/v1/applications/${UUID_A}`]);
       expect(t.dockerRequests).toEqual([`GET /containers/${UUID_A}-20261216T161342/logs?stdout=1&stderr=1&tail=5`]);
     } finally {
       t.cleanup();

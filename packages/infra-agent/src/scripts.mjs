@@ -20,8 +20,11 @@ export function commandTableFault(table, label, allowVersioned) {
     const at = `${label}.${name}`;
     if (!TABLE_NAME.test(name)) return [at, 'a command is named by lower-case letters, digits, dash or underscore (up to 60)'];
     const keys = c && typeof c === 'object' && !Array.isArray(c) ? Object.keys(c) : [];
-    if (keys.some((k) => k !== 'argv' && !(allowVersioned && k === 'versioned'))) {
-      return [at, `takes ${allowVersioned ? '"argv" and "versioned"' : '"argv"'} only`];
+    if (keys.some((k) => k !== 'argv' && !(allowVersioned && (k === 'versioned' || k === 'imageRead')))) {
+      return [at, `takes ${allowVersioned ? '"argv", "versioned" and "imageRead"' : '"argv"'} only`];
+    }
+    if (allowVersioned && c.imageRead !== undefined && !(typeof c.imageRead === 'string' && TABLE_NAME.test(c.imageRead))) {
+      return [`${at}.imageRead`, 'must name one of this machine\'s "reads", the command that prints the image the deploy runs'];
     }
     const argv = c?.argv;
     if (!Array.isArray(argv) || argv.length === 0 || argv.length > 40 || !argv.every((w) => typeof w === 'string' && w.length > 0 && w.length <= 500 && !w.includes('\0'))) {
@@ -64,7 +67,23 @@ const held = (ctx, kind, name) => {
   return c;
 };
 
-/** A deploy by the operator's script: `script` names it, `version` fills its `{version}` word. */
+const IMAGE_MAX = 500;
+
+/** The image a machine runs, as its named read prints it (first line, whole up to 500 characters), or a refusal naming the read. */
+async function imageNow(ctx, run, readName, when) {
+  const c = held(ctx, 'reads', readName);
+  const r = await run(c.argv[0], c.argv.slice(1), { timeoutMs: 60_000 });
+  const line = r.stdout.split('\n').map((l) => l.trim()).find((l) => l.length > 0);
+  if (r.code !== 0 || r.timedOut || !line) {
+    throw new AgentRefusal('AGENT_DEPLOY_IMAGE_UNREADABLE', `the read ${readName} gave no image ${when} the deploy (${r.timedOut ? 'timed out' : r.code !== 0 ? `exited ${r.code}` : 'printed nothing'})`);
+  }
+  if (line.length > IMAGE_MAX) {
+    throw new AgentRefusal('AGENT_DEPLOY_IMAGE_UNREADABLE', `the read ${readName} printed an image reference over ${IMAGE_MAX} characters ${when} the deploy`);
+  }
+  return line;
+}
+
+/** A deploy by the operator's script: `script` names it, `version` fills its `{version}` word; the image before and after comes from its `imageRead`. */
 export async function scriptDeploy(ctx, run) {
   const p = paramsOf('deploy', ctx.params, { script: ['name', true], version: ['version', false] });
   const c = held(ctx, 'scripts', p.script);
@@ -74,12 +93,28 @@ export async function scriptDeploy(ctx, run) {
   if (c.versioned !== true && p.version) {
     throw new AgentRefusal('AGENT_PARAM_INVALID', `deploy script ${p.script} takes no version; leave out "version"`);
   }
+  if (!c.imageRead) {
+    throw new AgentRefusal(
+      'AGENT_DEPLOY_IMAGE_READ_MISSING',
+      `deploy script ${p.script} names no "imageRead" in this agent's config, so its before and after image would not be on the history; nothing was run. Name one of this machine's reads that prints the image the script deploys`,
+    );
+  }
   const argv = c.argv.map((w) => (w === VERSION_WORD ? p.version : w));
+  const before = { image: await imageNow(ctx, run, c.imageRead, 'before') };
   const r = await run(argv[0], argv.slice(1), { timeoutMs: 900_000 });
   const out = tailChars(`${r.stdout}${r.stderr}`.trim() || '(no output)', 3500);
   const named = `${p.script}${p.version ? ` at ${p.version}` : ''}`;
+  let after;
+  try {
+    after = { image: await imageNow(ctx, run, c.imageRead, 'after') };
+  } catch (e) {
+    if (!(e instanceof AgentRefusal)) throw e;
+    return { ok: false, before, result: `${e.message}; the script ${r.code === 0 && !r.timedOut ? 'exited 0' : `exited ${r.code}`}: ${out}` };
+  }
   return {
     ok: r.code === 0 && !r.timedOut,
+    before,
+    after,
     result: r.code === 0 && !r.timedOut ? `deploy script ${named} exited 0: ${out}` : `AGENT_SCRIPT_FAILED: deploy script ${named} exited ${r.code}${r.timedOut ? ' (timed out)' : ''}: ${out}`,
   };
 }

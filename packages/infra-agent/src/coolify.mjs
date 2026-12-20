@@ -96,6 +96,16 @@ async function keptImages(ctx, repo) {
 
 const appOf = (a) => ({ status: a.status ?? null, name: a.name ?? null, image: a.docker_registry_image_name ?? null, tag: a.docker_registry_image_tag ?? null });
 
+/** What an application runs: Coolify's image name and tag, and (with a host docker) the whole id of the image its container runs. */
+async function deployedImage(ctx, uuid) {
+  const s = appOf(await api(ctx, 'GET', `/applications/${uuid}`));
+  if (!ctx.server.shell) return { image: s.image, tag: s.tag, imageId: null };
+  const [running] = await appContainers(ctx, uuid);
+  if (!running) return { image: s.image, tag: s.tag, imageId: null };
+  const ins = await ctx.run('docker', ['inspect', '--format', '{{.Image}}', running.name], { env: dockerEnv(ctx) });
+  return { image: s.image, tag: s.tag, imageId: ins.code === 0 && ins.stdout.trim() ? ins.stdout.trim() : null };
+}
+
 export const coolifyActions = {
   async status(ctx) {
     const p = paramsOf('status', ctx.params, A);
@@ -149,8 +159,10 @@ export const coolifyActions = {
   async deploy(ctx) {
     const p = paramsOf('deploy', ctx.params, A);
     targetAllowed(ctx.server, p.target);
+    const before = await deployedImage(ctx, p.target);
     const out = await api(ctx, 'POST', `/deploy?uuid=${encodeURIComponent(p.target)}&force=false`);
-    return { ok: true, result: `deployment of ${p.target} queued: ${JSON.stringify(out).slice(0, 300)}` };
+    const after = await deployedImage(ctx, p.target);
+    return { ok: true, before, after, result: `deployment of ${p.target} queued: ${JSON.stringify(out).slice(0, 300)}` };
   },
   async exec(ctx) {
     if (!ctx.server.shell) throw unsupported('coolify', 'exec');

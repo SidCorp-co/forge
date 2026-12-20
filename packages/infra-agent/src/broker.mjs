@@ -190,15 +190,20 @@ async function relayed(ctx, verb) {
     throw new AgentRefusal('AGENT_BROKER_TAIL_INVALID', `tail must be a whole number from 1 to 500, got ${String(params.tail)}`);
   }
   const results = [];
+  const seen = { before: {}, after: {} };
   for (const uuid of uuidsOfApp(server, app)) {
     if (verb === 'logs') {
       results.push(await containerLogs({ server, uuid, tail, run, env }));
     } else {
-      const out = await coolifyActions.deploy({ server, env, params: { target: uuid }, fetch: ctx.fetch, now });
+      const out = await coolifyActions.deploy({ server, env, params: { target: uuid }, fetch: ctx.fetch, run, now });
       results.push(out.result);
+      seen.before[uuid] = out.before;
+      seen.after[uuid] = out.after;
     }
   }
-  return { ok: true, result: results.join('\n') };
+  if (verb === 'logs') return { ok: true, result: results.join('\n') };
+  const only = (m) => (Object.keys(m).length === 1 ? Object.values(m)[0] : m);
+  return { ok: true, before: only(seen.before), after: only(seen.after), result: results.join('\n') };
 }
 
 /** The two commands core queues for a grant: not offered by the command door, only core's broker relay writes them. */

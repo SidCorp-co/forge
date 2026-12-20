@@ -12,10 +12,11 @@ import { hostActions } from './host.mjs';
 
 const PROJECT = '11111111-1111-4111-8111-111111111111';
 const SCRIPTS = {
-  'epod-deploy': { argv: ['/opt/deploy/deploy.sh', '{version}'], versioned: true },
-  'epod-restart-all': { argv: ['/opt/deploy/restart.sh'] },
+  'epod-deploy': { argv: ['/opt/deploy/deploy.sh', '{version}'], versioned: true, imageRead: 'running-image' },
+  'epod-restart-all': { argv: ['/opt/deploy/restart.sh'], imageRead: 'running-image' },
+  'bare-deploy': { argv: ['/opt/deploy/bare.sh'] },
 };
-const READS = { 'migrate-status': { argv: ['/srv/webauto/crm-migrate', 'status'] } };
+const READS = { 'migrate-status': { argv: ['/srv/webauto/crm-migrate', 'status'] }, 'running-image': { argv: ['/opt/deploy/image.sh'] } };
 const server = (over = {}) => ({ name: 'epod', kind: 'docker', environment: 'prod', targets: ['epod-api'], scripts: SCRIPTS, reads: READS, ...over });
 const ctxOf = (params, over, seen, out = { code: 0, stdout: 'ok\n', stderr: '' }) => ({
   server: server(over),
@@ -36,20 +37,68 @@ const refusedWith = async (fn) => {
   return null;
 };
 
+describe('a deploy by the operator script keeps its image before and after (BC-7)', () => {
+  const sequence = (images, deployCode = 0) => {
+    let n = 0;
+    return (seen) => async (file, args) => {
+      seen.push([file, ...args]);
+      if (file === '/opt/deploy/image.sh') return { code: 0, stdout: `${images[n++]}\n`, stderr: '' };
+      return { code: deployCode, stdout: 'done', stderr: '' };
+    };
+  };
+  const withRun = (make, params, seen) => ({ ...ctxOf(params, {}, seen), run: make(seen) });
+
+  it('holds the image whole before and after the script ran', async () => {
+    const seen = [];
+    const old = `reg/epod@sha256:${'1'.repeat(64)}`;
+    const next = `reg/epod@sha256:${'2'.repeat(64)}`;
+    const r = await dockerActions.deploy(withRun(sequence([old, next]), { script: 'epod-deploy', version: 'v1.4.2' }, seen));
+    expect(r.before).toEqual({ image: old });
+    expect(r.after).toEqual({ image: next });
+  });
+
+  it('keeps the before when the script fails, and says it failed', async () => {
+    const r = await dockerActions.deploy(withRun(sequence(['a', 'a'], 3), { script: 'epod-restart-all' }, []));
+    expect(r.ok).toBe(false);
+    expect(r.before).toEqual({ image: 'a' });
+    expect(r.result).toContain('AGENT_SCRIPT_FAILED');
+  });
+
+  it('refuses by name, running nothing, a script that names no image read', async () => {
+    const seen = [];
+    expect(await refusedWith(() => dockerActions.deploy(ctxOf({ script: 'bare-deploy' }, {}, seen)))).toBe('AGENT_DEPLOY_IMAGE_READ_MISSING');
+    expect(seen).toEqual([]);
+  });
+
+  it('refuses by name, running nothing, when the image before cannot be read', async () => {
+    const seen = [];
+    const ctx = { ...ctxOf({ script: 'epod-restart-all' }, {}, seen), run: async (file, args) => (seen.push([file, ...args]), { code: 1, stdout: '', stderr: 'x' }) };
+    expect(await refusedWith(() => dockerActions.deploy(ctx))).toBe('AGENT_DEPLOY_IMAGE_UNREADABLE');
+    expect(seen).toEqual([['/opt/deploy/image.sh']]);
+  });
+
+  it('refuses an image reference over 500 characters (boundary)', async () => {
+    const ctx = { ...ctxOf({ script: 'epod-restart-all' }, {}, []), run: async () => ({ code: 0, stdout: 'x'.repeat(501), stderr: '' }) };
+    expect(await refusedWith(() => dockerActions.deploy(ctx))).toBe('AGENT_DEPLOY_IMAGE_UNREADABLE');
+  });
+});
+
 describe('a deploy by the operator script', () => {
   it('runs the listed argv with the version filled, on a docker and on a host machine', async () => {
     const seen = [];
     const r = await dockerActions.deploy(ctxOf({ script: 'epod-deploy', version: 'v1.4.2' }, {}, seen));
     expect(r.ok).toBe(true);
-    expect(seen).toEqual([['/opt/deploy/deploy.sh', 'v1.4.2']]);
+    expect(seen).toEqual([['/opt/deploy/image.sh'], ['/opt/deploy/deploy.sh', 'v1.4.2'], ['/opt/deploy/image.sh']]);
     const hostSeen = [];
     const h = await hostActions.deploy({ ...ctxOf({ script: 'epod-restart-all' }, { kind: 'host', exec: { mode: 'local' } }, hostSeen) });
     expect(h.ok).toBe(true);
-    expect(hostSeen).toEqual([['/opt/deploy/restart.sh']]);
+    expect(hostSeen).toEqual([['/opt/deploy/image.sh'], ['/opt/deploy/restart.sh'], ['/opt/deploy/image.sh']]);
   });
 
   it('reports a failing script as AGENT_SCRIPT_FAILED with its exit code', async () => {
-    const r = await dockerActions.deploy(ctxOf({ script: 'epod-restart-all' }, {}, [], { code: 3, stdout: '', stderr: 'boom' }));
+    const ctx = ctxOf({ script: 'epod-restart-all' }, {}, []);
+    ctx.run = async (file) => (file === '/opt/deploy/image.sh' ? { code: 0, stdout: 'img\n', stderr: '' } : { code: 3, stdout: '', stderr: 'boom' });
+    const r = await dockerActions.deploy(ctx);
     expect(r.ok).toBe(false);
     expect(r.result).toContain('AGENT_SCRIPT_FAILED');
     expect(r.result).toContain('exited 3');
@@ -98,7 +147,7 @@ describe('the config that lists them', () => {
   });
   it('takes scripts and reads on a docker machine and per service', () => {
     const c = parseConfig(cfg({ scripts: SCRIPTS, reads: READS, services: { epodsystem: { targets: ['epod-api'], reads: READS } } }));
-    expect(Object.keys(c.projects[0].servers.epod.scripts)).toEqual(['epod-deploy', 'epod-restart-all']);
+    expect(Object.keys(c.projects[0].servers.epod.scripts)).toEqual(['epod-deploy', 'epod-restart-all', 'bare-deploy']);
   });
   it.each([
     ['a relative file', { scripts: { x: { argv: ['deploy.sh'] } } }, '.scripts.x.argv'],
@@ -106,6 +155,7 @@ describe('the config that lists them', () => {
     ['{version} on a command not declared versioned', { scripts: { x: { argv: ['/a', '{version}'] } } }, 'versioned'],
     ['a stray key', { reads: { x: { argv: ['/a'], shell: true } } }, 'takes "argv" only'],
     ['an empty table', { reads: {} }, '.reads'],
+    ['an imageRead that is no name', { scripts: { x: { argv: ['/a'], imageRead: 'Not A Name' } } }, '.imageRead'],
   ])('refuses %s by name', (_n, machine, want) => {
     expect(() => parseConfig(cfg(machine))).toThrow(want);
   });

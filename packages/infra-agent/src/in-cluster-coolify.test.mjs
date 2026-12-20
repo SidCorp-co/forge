@@ -69,7 +69,15 @@ describe('Coolify deploy is a POST', () => {
     const { ctx, calls } = coolify({ params: { target: MINE } });
     const r = await coolifyActions.deploy(ctx);
     expect(r.ok).toBe(true);
-    expect(calls.fetch.at(-1).slice(0, 2)).toEqual(['POST', `/deploy?uuid=${MINE}&force=false`]);
+    expect(calls.fetch.map((c) => c[0])).toEqual(['GET', 'POST', 'GET']);
+    expect(calls.fetch[1].slice(0, 2)).toEqual(['POST', `/deploy?uuid=${MINE}&force=false`]);
+  });
+
+  it('keeps the whole image id the container runs before and after (BC-7)', async () => {
+    const { ctx } = coolify({ params: { target: MINE }, runningImage: `sha256:${'a'.repeat(64)}`, app: { docker_registry_image_name: 'reg/sso', docker_registry_image_tag: 'v1.2.3' } });
+    const r = await coolifyActions.deploy(ctx);
+    expect(r.before).toEqual({ image: 'reg/sso', tag: 'v1.2.3', imageId: `sha256:${'a'.repeat(64)}` });
+    expect(r.after).toEqual(r.before);
   });
 });
 
