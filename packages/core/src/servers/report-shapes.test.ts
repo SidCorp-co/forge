@@ -377,7 +377,10 @@ describe('a deploy before and after keeps the whole image (ISS-1847 BC-7)', () =
     expect(withheldObject(value, at('after'))).toEqual(value);
   });
   it('still withholds an image reference that carries a credential', () => {
-    const out = withheldObject({ image: 'user:Secret123@registry.example.com/epod:v1' }, at('after')) as { image: string };
+    const out = withheldObject(
+      { image: 'user:Secret123@registry.example.com/epod:v1' },
+      at('after'),
+    ) as { image: string };
     expect(out.image).toContain('[withheld');
   });
 });

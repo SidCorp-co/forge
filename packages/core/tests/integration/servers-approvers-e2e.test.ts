@@ -107,7 +107,11 @@ describe('a prod command on a machine with a set is decided only by a member of 
     const agentUser = await createTestUser({ kind: 'agent' });
     await addProjectMember(projectId, agentUser.id, 'admin');
     const agent = await patToken(agentUser.id, [projectId]);
-    for (const [who, token] of [['roto', roto], ['owner', owner], ['agent', agent]] as const) {
+    for (const [who, token] of [
+      ['roto', roto],
+      ['owner', owner],
+      ['agent', agent],
+    ] as const) {
       for (const verb of ['approve', 'reject']) {
         const res = await api(token, 'POST', `${at}/${verb}`, {});
         const text = JSON.stringify(res.body);
