@@ -4,12 +4,19 @@
 // Forge holds none.
 
 import { describe, expect, it } from 'vitest';
-import { answerOf, keyNotHeldByName, kindsOfWords, namedThingsOf } from './check.js';
+import {
+  answerOf,
+  keyNotHeldByName,
+  kindsOfWords,
+  missingGrantsOf,
+  namedThingsOf,
+} from './check.js';
 import type { Holdings } from './holdings.js';
 
 const PROJECT = 'd1bb4907-74d9-4228-85ff-76121523af7d';
 
 const HELD: Holdings = {
+  intakeKeys: [],
   accounts: [{ profile: 'live', actor: 'tester', role: 'project-member', environments: ['live'] }],
   strayTestSecrets: ['growth-admin'],
   secrets: ['ci/registry-token'],
@@ -19,6 +26,7 @@ const HELD: Holdings = {
   boxes: [{ mode: 'browser', devices: 1, online: 1 }],
 };
 const NONE: Holdings = {
+  intakeKeys: [],
   accounts: [],
   strayTestSecrets: [],
   secrets: [],
@@ -114,5 +122,29 @@ describe('the capability check (ISS-1693)', () => {
     expect(kindsOfWords('an API key')).toEqual(['key']);
     expect(kindsOfWords('sign in as a tester in chrome')).toEqual(['account', 'browser']);
     expect(kindsOfWords('good morning')).toEqual([]);
+  });
+
+  // ISS-1987: a live-check step with no report-intake key skipped silently; the check names the grant
+  it('names the missing report-intake grant, its door and the skip reason where none is minted', () => {
+    const held = { ...HELD, secrets: ['dev/orchestrator', 'dev/qa'] };
+    for (const want of ['a report intake key', 'the report-scope key to file a report']) {
+      const a = answerOf(PROJECT, want, held, 'master');
+      expect(a.missingGrants, want).toHaveLength(1);
+      expect(a.missingGrants?.[0]?.door).toContain(`/api/projects/${PROJECT}/feedback/server-keys`);
+      expect(a.missingGrants?.[0]?.skipReason).toContain('report-scope intake key');
+      expect(a.say, want).toContain('Grant missing');
+      expect(a.say, want).not.toContain('do not tell anyone it is missing');
+    }
+    expect(answerOf(PROJECT, 'a report intake key', NONE, 'master').say).toContain('Grant missing');
+    expect(missingGrantsOf('an API key for Sentry', held, PROJECT)).toEqual([]);
+  });
+
+  it('names the intake key held and its door, and no grant missing', () => {
+    const held = { ...HELD, intakeKeys: [{ product: 'epod', prefix: 'fsk_ab12' }] };
+    const a = answerOf(PROJECT, 'a report intake key', held, 'master');
+    expect(a.missingGrants).toBeUndefined();
+    expect(a.held.map((h) => h.name)).toContain('intake-key:epod');
+    expect(a.held[0]?.door).toContain('feedback/server-keys');
+    expect(a.say).toContain('do not tell anyone it is missing');
   });
 });

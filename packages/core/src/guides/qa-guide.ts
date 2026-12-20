@@ -117,7 +117,7 @@ Read these before judging anything, while whoever sent you can still equip you.
   forge-runner api 'jobs/<runId>/testing-profiles/<profile>/secrets?actor=<actor>'\`) until the run is closed at
   \`devices/me/run-sessions/<sessionId>/close\` or reaches its end (30 minutes unless named, 120 at most).
 
-A criterion you have no route to is a \`skipped\` naming what is missing. Where every criterion you
+A criterion you have no route to is a \`skipped\` naming what is missing. A criterion that needs a report-scope intake key (a client app's \`POST …/feedback/report\`) and you hold none: ask \`POST /api/projects/<id>/capabilities/check { want: "a report intake key" }\` first; its \`missingGrants\` carries the grant, the door that grants it and a \`skipReason\` to record as the \`why\`, so the skip names the missing grant and never reads as a silent one. Where every criterion you
 were given would be one, say so and stop: a credential or a person is what was owed, not a run.
 A skip is not a pass and no close passes over it: a criterion that truly cannot be judged live leaves by the holder's \`unmet\` placement at the close (the next batch's issue, a new issue, or the requirement), never by a skip. A skip does not unearn a criterion either: where it stands on a pass at the same
 build, or on one its landing earned, the skip is refused \`VERDICT_SKIP_OVER_PASS\`, and the pass stands. At a shipped release's

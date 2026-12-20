@@ -1,0 +1,1 @@
+**A live check with no report-intake key now names the missing grant.** The capability check names a held intake key or the grant missing, its door and a skip reason a judge records, and the QA guide teaches it.

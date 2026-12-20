@@ -10,6 +10,7 @@ import type {
   CapabilityCheckAnswer,
   CapabilityHeld,
   CapabilityKind,
+  CapabilityMissingGrant,
 } from '@forge/contracts/capability-check';
 import { logger } from '../lib/logger.js';
 import { countHeldAsk } from './held-asks.js';
@@ -26,6 +27,36 @@ const WORDS: Readonly<Record<Exclude<CapabilityKind, 'other'>, RegExp>> = {
     /\b(environments?|staging|preview|production|live site|test (site|server|env)|dev server|url|host|endpoint|deployment)\b/i,
 };
 
+/** A want for a client app's report intake key (scope `report`, ISS-1975), as an agent words it. */
+const INTAKE = /\b(intake|report[- ]?(scope|key|token)|report scope)\b/i;
+
+/** Whether the want is for a report-scope intake key. */
+export function wantsIntakeKey(want: string): boolean {
+  return INTAKE.test(want);
+}
+
+/**
+ * The grant a want for an intake key lacks, or none where a live one is held (ISS-1987): a live-check
+ * step with no such key skipped its criteria silently, nothing naming the grant or the door. The
+ * mint is the owner's (`project.admin`); the skip reason is the line a judge records.
+ */
+export function missingGrantsOf(
+  want: string,
+  holdings: Holdings,
+  projectId: string,
+): CapabilityMissingGrant[] {
+  if (!wantsIntakeKey(want) || holdings.intakeKeys.length > 0) return [];
+  const door = `POST /api/projects/${projectId}/feedback/server-keys { product, scope: "report" } (project.admin: the owner's grant; the secret is shown once, so store it as a project secret the judging step reads)`;
+  return [
+    {
+      grant: 'a report-scope intake key for this project (no live one is minted)',
+      door,
+      skipReason:
+        'no report-scope intake key is granted to this live-check step, so the report intake could not be exercised; the owner grants one through POST …/feedback/server-keys with scope report',
+    },
+  ];
+}
+
 /** The kinds a sentence names, in the order of `CAPABILITY_KINDS`; empty where it names none. */
 export function kindsOfWords(want: string): Exclude<CapabilityKind, 'other'>[] {
   return (['account', 'browser', 'key', 'environment'] as const).filter((k) => WORDS[k].test(want));
@@ -39,6 +70,16 @@ export function heldOf(
 ): CapabilityHeld[] {
   const master = audience === 'master';
   const held: CapabilityHeld[] = [];
+  for (const k of holdings.intakeKeys) {
+    held.push({
+      kind: 'key',
+      name: `intake-key:${k.product}`,
+      what: `a live report-scope intake key of product ${k.product} (prefix ${k.prefix}…): files POST …/feedback/report and nothing else; its secret was shown once at mint, so a judging step holds it only from a project secret`,
+      door: master
+        ? `GET /api/projects/${projectId}/feedback/server-keys lists it (project.admin); a judge reads the secret through the project secret that stores it`
+        : 'a room never holds a value: support.ask_master for what it needs done with it',
+    });
+  }
   for (const a of holdings.accounts) {
     held.push({
       kind: 'account',
@@ -193,6 +234,8 @@ export function answerOf(
       : held.length === 0
         ? `Forge holds nothing of ${asked.join(', ') || 'any kind'} for this project: that is the one case where it is missing, and the owner's to supply; say so in one line.`
         : `Forge already holds ${held.length} thing${held.length === 1 ? '' : 's'} that answer${held.length === 1 ? 's' : ''} this: use the door named on each, and do not tell anyone it is missing or ask for it.${heldNone.length > 0 ? ` It holds none of ${heldNone.join(', ')}.` : ''}`;
+  const missingGrants = missingGrantsOf(want, holdings, projectId);
+  const missing = missingGrants[0];
   return {
     projectId,
     asked: want,
@@ -200,7 +243,12 @@ export function answerOf(
     read: named ? 'named' : 'from-words',
     held,
     heldNone,
-    say,
+    ...(missing
+      ? {
+          missingGrants,
+          say: `${say} Grant missing: ${missing.grant}; granted through ${missing.door}. A judging run that needs it and holds none records its criterion \`skipped\` with the why: "${missing.skipReason}".`,
+        }
+      : { say }),
   };
 }
 

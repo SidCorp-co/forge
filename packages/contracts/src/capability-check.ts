@@ -55,6 +55,17 @@ export interface CapabilityHeld {
 	door: string;
 }
 
+/**
+ * A grant the want needs and the project does not hold (ISS-1987): what is missing, the door that
+ * grants it, and the sentence a judging run records as the `why` of a skipped verdict so its skip names
+ * the grant rather than going silent.
+ */
+export interface CapabilityMissingGrant {
+	grant: string;
+	door: string;
+	skipReason: string;
+}
+
 export interface CapabilityCheckAnswer {
 	projectId: string;
 	asked: string;
@@ -67,6 +78,8 @@ export interface CapabilityCheckAnswer {
 	heldNone: CapabilityKind[];
 	/** Whether this ask was counted as an ask for a resource Forge already held. */
 	counted: boolean;
+	/** Grants the want names that no held item answers: each with its door and a ready skip reason. */
+	missingGrants?: CapabilityMissingGrant[];
 	say: string;
 }
 

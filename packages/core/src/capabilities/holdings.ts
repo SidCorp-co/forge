@@ -5,6 +5,7 @@
 
 import { BOX_MODES, type BoxMode } from '@forge/contracts/boxes';
 import { modeReportOf, projectBoxDevices } from '../devices/index.js';
+import { liveIntakeKeysOf } from '../feedback/index.js';
 import {
   environmentsOf,
   listSecretNames,
@@ -38,7 +39,15 @@ export interface HeldBoxMode {
   online: number;
 }
 
+/** A report-scope intake key the project minted that still admits a report: named, never its secret. */
+export interface HeldIntakeKey {
+  product: string;
+  prefix: string;
+}
+
 export interface Holdings {
+  /** Live intake keys (scope `report`, ISS-1975): the grant a live check of a client app's report intake needs. */
+  intakeKeys: HeldIntakeKey[];
   accounts: HeldAccount[];
   /** Test-scope secrets by name that no testing profile's actor or service names. */
   strayTestSecrets: string[];
@@ -49,6 +58,7 @@ export interface Holdings {
 }
 
 export const NO_HOLDINGS: Holdings = {
+  intakeKeys: [],
   accounts: [],
   strayTestSecrets: [],
   secrets: [],
@@ -57,11 +67,12 @@ export const NO_HOLDINGS: Holdings = {
 };
 
 export async function readHoldings(projectId: string): Promise<Holdings> {
-  const [document, profiles, stored, devices] = await Promise.all([
+  const [document, profiles, stored, devices, intakeKeys] = await Promise.all([
     readProjectDocument(projectId),
     listTestingProfiles(projectId),
     listSecretNames(projectId),
     projectBoxDevices(projectId),
+    liveIntakeKeysOf(projectId),
   ]);
   const environments = document ? environmentsOf(document.document) : [];
   const accounts: HeldAccount[] = profiles.flatMap((p) =>
@@ -88,6 +99,7 @@ export async function readHoldings(projectId: string): Promise<Holdings> {
     } else secrets.push(`${s.scope}/${s.name}`);
   }
   return {
+    intakeKeys,
     accounts,
     strayTestSecrets,
     secrets,

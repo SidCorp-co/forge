@@ -21,7 +21,12 @@ import { feedbackServerKeys } from '../db/schema-feedback-server-keys.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { userNames } from '../lib/people.js';
 import { type Refusal, refuser } from '../lib/refusal.js';
-import { expiryRefusal, mintServerKeySecret, serverKeyHashOf } from './server-key-rules.js';
+import {
+  expiryRefusal,
+  mintServerKeySecret,
+  serverKeyClosed,
+  serverKeyHashOf,
+} from './server-key-rules.js';
 
 type KeyRow = typeof feedbackServerKeys.$inferSelect;
 
@@ -115,6 +120,24 @@ export async function listServerKeys(projectId: string): Promise<FeedbackServerK
     .where(eq(feedbackServerKeys.projectId, projectId))
     .orderBy(desc(feedbackServerKeys.createdAt));
   return viewsOf(rows);
+}
+
+/**
+ * The intake keys (scope `report`) of the project that still admit a report at `now`, newest first:
+ * what the capability check names as held. A name and a prefix, never a secret.
+ */
+export async function liveIntakeKeysOf(
+  projectId: string,
+  now: Date = new Date(),
+): Promise<{ product: string; prefix: string }[]> {
+  const rows = await db
+    .select()
+    .from(feedbackServerKeys)
+    .where(and(eq(feedbackServerKeys.projectId, projectId), eq(feedbackServerKeys.scope, 'report')))
+    .orderBy(desc(feedbackServerKeys.createdAt));
+  return rows
+    .filter((r) => serverKeyClosed(r, now) === null)
+    .map((r) => ({ product: r.product, prefix: r.prefix }));
 }
 
 /** Revoke one key of the project: it admits nothing from now on. */

@@ -22,6 +22,7 @@ const PROJECT = 'd1bb4907-74d9-4228-85ff-76121523af7d';
 
 /** The two cases of 2026-12-08: a Forge Box as the browser, and two test-scope secrets as a live account. */
 const HELD: Holdings = {
+  intakeKeys: [],
   accounts: [{ profile: 'live', actor: 'tester', role: 'project-member', environments: ['live'] }],
   strayTestSecrets: ['growth-admin'],
   secrets: [],
@@ -131,6 +132,7 @@ describe('the capability index (ISS-1693)', () => {
   // many accounts across profiles, many stored secrets. Built from fixed small holdings the index
   // passed at 4590-4969 and threw 5007/5047 on these.
   const HEAVY: Holdings = {
+    intakeKeys: [],
     accounts: Array.from({ length: 12 }, (_, i) => ({
       profile: `profile-${i % 4}`,
       actor: `tester-account-${i}`,
@@ -179,7 +181,14 @@ describe('the capability index (ISS-1693)', () => {
 
   it('says a kind the project holds none of, so a gap is not read as unchecked', () => {
     const none = holdingsLines(
-      { accounts: [], strayTestSecrets: [], secrets: [], environments: [], boxes: [] },
+      {
+        intakeKeys: [],
+        accounts: [],
+        strayTestSecrets: [],
+        secrets: [],
+        environments: [],
+        boxes: [],
+      },
       'master',
     ).join('\n');
     expect(none).toContain('Test accounts: none');
