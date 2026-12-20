@@ -73,11 +73,17 @@ export function privateRefusal<T>(
 /** The chat-wide mentions a reply never makes. */
 const BROADCAST = new Set(['all', 'here', 'channel']);
 
-/** The usernames a text names with `@`, as Rocket.Chat reads them; an email is no mention. */
+/** Fenced blocks and inline code spans: Rocket.Chat notifies nobody from text inside them. */
+const CODE = /```[\s\S]*?(?:```|$)|`[^`\n]*`/g;
+
+/**
+ * The usernames a text names with `@`, as Rocket.Chat reads them: code is no mention, an email is
+ * no mention, and a name starts with a letter or digit, so `@-`, `@.` and `@./x` name nobody.
+ */
 export function mentionsIn(text: string): string[] {
-  return [...text.matchAll(/(?:^|[^A-Za-z0-9._%+-])@([A-Za-z0-9._-]+)/g)].map((m) =>
-    (m[1] as string).replace(/[.]+$/, ''),
-  );
+  return [
+    ...text.replace(CODE, ' ').matchAll(/(?:^|[^A-Za-z0-9._%+-])@([A-Za-z0-9][A-Za-z0-9._-]*)/g),
+  ].map((m) => (m[1] as string).replace(/[.]+$/, ''));
 }
 
 /** A room's channel, made the first time anything reads or writes it. */

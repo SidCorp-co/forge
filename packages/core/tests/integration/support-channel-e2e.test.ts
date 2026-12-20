@@ -6,6 +6,7 @@ vi.hoisted(() => {
 });
 
 import { db } from '../../src/db/client.js';
+import { mentionsIn } from '../../src/support/channel.js';
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
 import { ChannelWorld, code } from '../helpers/support-channel.js';
@@ -237,6 +238,11 @@ describe('REQ-75 r6: nothing private kept, and one person mentioned', () => {
       ['@eve can you check', 'SUPPORT_MENTION_REFUSED'],
       ['@carol can you check the mail host', null],
       ['@bob it works again', null],
+      // a fenced block names nobody; the no-developer-detail screen, not the mention rule, still holds it back from a stakeholder
+      ['Run:\n```\ncurl -F file=@./x -F body=@-\n```', 'SUPPORT_REPLY_REFUSED'],
+      ['Send it with `body=@-` and `file=@./x`', null],
+      ['a lone @- or @. names nobody', null],
+      ['```\n@carol\n```\n@alice @carol please look', 'SUPPORT_MENTION_REFUSED'],
     ];
     const answers: (string | undefined)[] = [];
     const { id } = await w.ask(w.chat.bob, 'Mail is not arriving', async (m, act) => {
@@ -246,7 +252,19 @@ describe('REQ-75 r6: nothing private kept, and one person mentioned', () => {
     });
     expect(answers).toEqual(tries.map(([, c]) => c ?? undefined));
     const posted = (await w.chat.botLines()).filter((l) => l.tmid === id).map((l) => l.text);
-    expect(posted).toEqual(['@carol can you check the mail host', '@bob it works again']);
+    expect(posted).toEqual([
+      '@carol can you check the mail host',
+      '@bob it works again',
+      'Send it with `body=@-` and `file=@./x`',
+      'a lone @- or @. names nobody',
+    ]);
+  });
+
+  it('reads no mention from code or from an @ with no name (ISS-1694)', () => {
+    expect(mentionsIn('```\ncurl -F file=@./x -F body=@-\n```')).toEqual([]);
+    expect(mentionsIn('use `body=@-` here')).toEqual([]);
+    expect(mentionsIn('@- @. @./x')).toEqual([]);
+    expect(mentionsIn('```\n@carol\n```\n@alice mail a@b.co')).toEqual(['alice']);
   });
 
   it('briefs a cold session with the channel record, and tells a warm one when it changed (BC-41)', async () => {
