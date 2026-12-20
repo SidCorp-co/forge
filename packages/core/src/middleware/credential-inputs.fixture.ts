@@ -301,7 +301,7 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:query:module field:query:party field:query:q field:query:search field:query:status
     field:query:area field:json:areas field:json:area field:json:q field:json:module field:json:status
     field:query:step field:query:steps field:query:verb field:query:view field:query:error
-    field:query:errorCode field:query:method field:query:path field:query:query field:query:release
+    field:query:errorCode field:query:method field:query:path field:query:query field:query:start field:query:end field:query:release
     field:query:window field:query:role field:query:since field:query:until field:query:door`,
   'a value core’s own middleware set once it admitted the caller, never the secret': words`
     var:agency var:agentUserId var:authUserResolution var:chatWriteAdmitted var:device
