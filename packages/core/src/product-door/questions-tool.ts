@@ -121,8 +121,8 @@ const CARDS = {
         do: 'answer with the round you showed them and their option or their words as text; a note carries their why',
       },
       {
-        when: 'the person rules the issue must keep waiting after the answer, behind other work',
-        do: 'answer with stillWaits { reason, blockedBy?, waitsOn? } (waitsOn: owner, ba, person, peer or master), so the answer does not send it back to work',
+        when: 'the answer does not settle what the park waited on (the resource is still missing, the decision not made), or the person rules the issue must keep waiting behind other work',
+        do: 'answer with stillWaits { reason, blockedBy?, waitsOn? } (waitsOn: owner, ba, person, peer or master); without it any answer returns the issue to open and into the ready queue',
       },
     ],
     practice: [

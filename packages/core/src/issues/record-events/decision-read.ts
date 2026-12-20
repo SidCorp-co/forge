@@ -88,21 +88,32 @@ export async function reasonedDecisionsOn(
   const except = new Set(exceptUserIds);
   return rows.flatMap((row) => {
     if (row.actorType === 'user' && except.has(row.actorId)) return [];
-    const fields = (row.payload as { fields?: unknown } | null)?.fields;
-    const why = fieldOf(fields, 'why');
-    if (!why) return [];
-    return [
-      {
-        id: row.id,
-        issueId: row.issueId,
-        at: row.at,
-        actorType: row.actorType,
-        actorId: row.actorId,
-        decision: fieldOf(fields, 'decision'),
-        why,
-        until: dateOf(fieldOf(fields, 'until')),
-        condition: conditionOf(fieldOf(fields, 'until')),
-      },
-    ];
+    const d = reasonedOf(row);
+    return d ? [d] : [];
   });
+}
+
+/** One `decision` record read as a reasoned decision, or null where it carries no `why`. */
+export function reasonedOf(row: {
+  id: string;
+  issueId: string;
+  at: Date;
+  actorType: string;
+  actorId: string;
+  payload: unknown;
+}): ReasonedDecision | null {
+  const fields = (row.payload as { fields?: unknown } | null)?.fields;
+  const why = fieldOf(fields, 'why');
+  if (!why) return null;
+  return {
+    id: row.id,
+    issueId: row.issueId,
+    at: row.at,
+    actorType: row.actorType,
+    actorId: row.actorId,
+    decision: fieldOf(fields, 'decision'),
+    why,
+    until: dateOf(fieldOf(fields, 'until')),
+    condition: conditionOf(fieldOf(fields, 'until')),
+  };
 }

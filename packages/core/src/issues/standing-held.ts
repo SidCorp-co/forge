@@ -16,7 +16,9 @@ import type {
 import { type Said, say } from '@forge/contracts/said';
 import { holdersWho, nobodyHoldsAct } from '@forge/contracts/standing';
 import type { VerifiedJudge } from '@forge/contracts/verified-rule';
-import type { StandingEdge, Turn } from './standing.js';
+import { heldByDecision } from '../lib/held-by-decision.js';
+import { waitNamesMaster } from '../lib/master-wait.js';
+import type { IssueStandingInput, StandingEdge, Turn } from './standing.js';
 import { wait } from './standing-wait.js';
 import { landedWait } from './strand-rules.js';
 
@@ -124,4 +126,23 @@ export function withheldTurn(withheld: IssueWithheld, admins: readonly string[])
     group: 'stuck',
     waitingOn: wait('person', who, act, rule, withheld.code),
   };
+}
+
+/**
+ * A wait on the master that a decision of the master holds by a date still to come or a condition reads
+ * paused and names the decision, never queued on the master with a due date running (ISS-1751): the
+ * master's pass lists the row held (`standing/master-owed.ts:heldIds` reads the same rule), so the
+ * standing says the same. It keeps its wait on the master, and past the date it reads as before.
+ */
+export function heldTurn(turn: Turn, input: IssueStandingInput, since: Date): Turn {
+  if (turn.group === 'done' || !waitNamesMaster(turn.waitingOn)) return turn;
+  const held = heldByDecision(input.decision ?? null, since, input.now);
+  if (!held) return turn;
+  const w = turn.waitingOn;
+  const rule = say('requirements.rule.heldByDecision', {
+    rule: w.says.rule,
+    until: held.until,
+    why: held.why,
+  });
+  return { group: 'paused', waitingOn: wait(w.kind, w.says.who, w.says.act, rule, w.ref) };
 }

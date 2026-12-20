@@ -7,6 +7,7 @@ import { ISSUE_TERMINAL_STATUSES, type IssueStatus } from '@forge/contracts/issu
 import type { IssueStandingScope } from '@forge/contracts/issue-standing';
 import type { WorkStep } from '@forge/contracts/issue-vocabulary';
 import type { AnswerHold, AnswerResume } from '@forge/contracts/questions';
+import { recordAction } from '@forge/contracts/record-events';
 import type { WrittenLang } from '@forge/contracts/written-lang';
 import { type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -24,6 +25,7 @@ import { owedMarkSql } from './owed-merges.js';
 import { parkSinceSql } from './park-since.js';
 import { patternReviewPendingSql } from './patterns.js';
 import { answeredSinceSql, holdsOpenHumanQuestion } from './ports.js';
+import { WITHDRAWAL_ACTION, WITHDRAWS_KEY } from './record-events/withdrawn.js';
 
 const DONE_SQL = sql`(${sql.join(
   ISSUE_TERMINAL_STATUSES.map((s) => sql`${s}`),
@@ -73,6 +75,14 @@ export interface IssueRowRaw {
   owes_answer: boolean;
   holds_dependents: boolean;
   park_entry: { reason: string | null; agency: string; actorType: string } | null;
+  /** The issue's newest reasoned decision, as `activity_log` carries it (ISS-1751); null for none or a closed issue. */
+  newest_decision: {
+    id: string;
+    at: string;
+    actorType: string;
+    actorId: string;
+    fields: unknown;
+  } | null;
   answered_park: { hold: AnswerHold | null; resume: AnswerResume | null } | null;
   design_returned: { flow: string; title: string; revision: number } | null;
   contract_unsettled: boolean;
@@ -82,6 +92,24 @@ export interface IssueRowRaw {
   status_since: string;
   project_id: string;
 }
+
+/**
+ * The issue's newest reasoned decision that no withdrawal names (`record-events/decision-read.ts`), read
+ * in the row's own statement so the standing's statement count does not grow (ISS-1751); null once it
+ * is closed or dropped, where nothing waits on it.
+ */
+const newestDecisionSql = (
+  issue: SQL,
+): SQL => sql`CASE WHEN ${issue}.status NOT IN ${DONE_SQL} THEN (
+  SELECT jsonb_build_object('id', a.id, 'at', a.created_at, 'actorType', a.actor_type,
+                            'actorId', a.actor_id, 'fields', a.payload -> 'fields')
+    FROM activity_log a
+   WHERE a.issue_id = ${issue}.id AND a.action = ${recordAction('decision')}
+     AND jsonb_path_exists(a.payload, '$.fields[*] ? (@.key == "why" && @.value like_regex "[^[:space:]]")')
+     AND NOT EXISTS (SELECT 1 FROM activity_log w
+                      WHERE w.issue_id = a.issue_id AND w.action = ${WITHDRAWAL_ACTION}
+                        AND w.payload ->> ${WITHDRAWS_KEY} = a.id::text)
+   ORDER BY a.created_at DESC, a.id DESC LIMIT 1) END`;
 
 function scopeSql(scope: IssueStandingScope): SQL {
   if (scope === 'open') return sql`AND i.status NOT IN ${DONE_SQL}`;
@@ -128,6 +156,7 @@ async function rowsWhere<R = IssueRowRaw>(
                sql`i.id`,
                parkSinceSql(sql`i.id`),
              )} END AS answered_park,
+             ${newestDecisionSql(sql`i`)} AS newest_decision,
              ${designReturnedUnderSql(sql`i.id`)} AS design_returned,
              ${contractWaitUnsettledSql(sql`i.id`)} AS contract_unsettled,
              ${patternReviewPendingSql(sql`i.id`)} AS pattern_pending,

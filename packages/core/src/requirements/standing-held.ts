@@ -62,20 +62,7 @@ export function heldTurn(
   };
 }
 
-/** The decision holding the wait that began at `since`, where one does now (ISS-1078); else null. */
-export function heldByDecision(
-  d: { at: Date; why: string; until: Date | null; condition: string | null } | null,
-  since: Date,
-  now: Date,
-): { why: string; until: string } | null {
-  if (!d || d.at.getTime() < since.getTime()) return null;
-  if (d.until) {
-    return d.until.getTime() > now.getTime()
-      ? { why: d.why, until: `until ${d.until.toISOString().slice(0, 10)}` }
-      : null;
-  }
-  return d.condition ? { why: d.why, until: `while ${d.condition}` } : null;
-}
+export { heldByDecision } from '../lib/held-by-decision.js';
 
 /** The wait's rule, naming the decision that holds it. */
 export function heldRule(w: RequirementWaitingOn, held: { why: string; until: string }) {

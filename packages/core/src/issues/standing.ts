@@ -33,7 +33,7 @@ import type { VerifiedJudge } from '@forge/contracts/verified-rule';
 import { withTimes } from '../lib/standing-times.js';
 import { answeredWait } from './answered-wait.js';
 import { releaseHoldWords } from './release-hold-words.js';
-import { awaitsJudge, blockerAct, blockerTurn, withheldTurn } from './standing-held.js';
+import { awaitsJudge, blockerAct, blockerTurn, heldTurn, withheldTurn } from './standing-held.js';
 import { releaseTurn } from './standing-release.js';
 import { wait } from './standing-wait.js';
 import { landedWait } from './strand-rules.js';
@@ -49,7 +49,6 @@ const OWED: Record<string, Said> = {
   needs_resource: say('issues.standing.who.supply'),
 };
 const ANSWER = say('issues.standing.who.answer');
-
 /** The attention group each issue reads, by id: what a dependent's turn reads its blocker by. */
 type EdgeGroups = ReadonlyMap<string, IssueAttentionGroup>;
 
@@ -116,6 +115,7 @@ export interface IssueStandingInput {
   owedMark?: { number: number; commit: string } | null;
   /** The automatic release's standing hold on it (`release-batch/hold.ts:releaseHoldsOf`), else null. */
   releaseHold: ReleaseHoldView | null;
+  decision?: { at: Date; why: string; until: Date | null; condition: string | null } | null;
   /** The names of the people holding project.write, whom a person's turn names (FB-104). */
   writers: readonly string[];
   /** The names of the people holding project.admin, whom an act only an admin takes names. */
@@ -199,14 +199,14 @@ const held = (lease: IssueLeaseView | null) =>
 // whose turn it is, first rule that holds wins: closed or dropped → done; on_hold → paused, the master
 // resuming it; needs_info or an open human question → the answer it waits on, naming no person and
 // no act (the question is asked in Needs you, on the item it is about); draft → its live blocker first, else
-// the master takes it on or drops it; awaiting_release → the hold the
-// automatic release recorded where one stands (ISS-577), else the master while a criterion no longer passes or no note is written, else
+// the master takes it on or drops it; awaiting_release → the hold the automatic release recorded where
+// one stands (ISS-577), else the master while a criterion no longer passes or no note is written, else
 // a person approves where the project requires it, else queued for the release; a live lease or a job in flight →
 // moving; a live unsettled blocker → stuck on the first, worded as waiting on its judge where its
-// change landed; a landed row nothing holds → queued for its judge
-// (`strand-rules.ts:landedWait`); a takeable row the admissible list withholds → stuck, its
-// refusal named; in_progress with no holder → stuck; reopen, open or approved → queued for a
-// master slot. Then `lib/standing-times.ts:withTimes` reads the stuck rule over the turn.
+// change landed; a landed row nothing holds → queued for its judge (`strand-rules.ts:landedWait`);
+// a takeable row the admissible list withholds → stuck, its refusal named; in_progress with no holder
+// → stuck; reopen, open or approved → queued for a master slot. `heldTurn` then pauses a wait on the
+// master a decision holds, and `withTimes` reads the stuck rule over the turn.
 export type Turn = { group: IssueAttentionGroup; waitingOn: IssueWaitingOn };
 
 const clip = (text: string, max: number) =>
@@ -470,7 +470,7 @@ export function deriveIssueStanding(
   edgeGroups: ReadonlyMap<string, IssueAttentionGroup> = new Map(),
   wave: number | null = null,
 ): IssueStanding {
-  const turn = turnOf(input, edgeGroups);
+  const turn = heldTurn(turnOf(input, edgeGroups), input, sinceOf(input));
   const { waitingOn } = turn;
   const { group, times } = withTimes(
     turn,

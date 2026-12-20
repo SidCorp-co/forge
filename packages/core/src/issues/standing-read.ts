@@ -37,6 +37,7 @@ import {
   readJudge,
   releaseHoldsOf,
 } from './ports.js';
+import { reasonedOf } from './record-events/decision-read.js';
 import { classifyLease } from './session-claim.js';
 import { deriveIssueStanding, type IssueStandingInput, type StandingEdge } from './standing.js';
 import { issueBlockerOf } from './standing-blocker.js';
@@ -143,6 +144,20 @@ function requirementRef(
   };
 }
 
+/** The newest reasoned decision the row read, for the hold it may put on a wait on the master (ISS-1751). */
+function decisionOf(r: IssueRowRaw): NonNullable<IssueStandingInput['decision']> | null {
+  const d = r.newest_decision;
+  if (!d) return null;
+  return reasonedOf({
+    id: d.id,
+    issueId: r.id,
+    at: new Date(d.at),
+    actorType: d.actorType,
+    actorId: d.actorId,
+    payload: { fields: d.fields },
+  });
+}
+
 function standingInputOf(r: IssueRowRaw, f: Facts): IssueStandingInput {
   const mine = f.criteria.filter((c) => c.issue_id === r.id);
   const ownerId = ownerIdOf({
@@ -209,6 +224,7 @@ function standingInputOf(r: IssueRowRaw, f: Facts): IssueStandingInput {
     writers: f.writers,
     admins: f.admins,
     withheld: f.withheld.get(r.id) ?? null,
+    decision: decisionOf(r),
     statusSince: new Date(r.status_since),
     master: f.master,
     judge: f.judge,
