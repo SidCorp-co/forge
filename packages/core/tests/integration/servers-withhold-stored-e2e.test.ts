@@ -22,6 +22,7 @@ const V = 'Fk12Secret987';
 
 let projectId: string;
 let owner: string;
+let ownerUserId: string;
 let member: string;
 let run: typeof import('../../src/servers/index.js').runWithholdStoredReportsOnce;
 const grants = () => `/api/projects/${projectId}/servers/access-grants`;
@@ -52,6 +53,7 @@ beforeAll(async () => {
   projectId = (await createTestProject(ownerUser.id)).id;
   await addProjectMember(projectId, memberUser.id, 'member');
   owner = await userToken(ownerUser.id);
+  ownerUserId = ownerUser.id;
   member = await userToken(memberUser.id);
   for (const [n, kind, env] of [
     [name('dev-k8s'), 'k8s', 'dev'],
@@ -59,6 +61,7 @@ beforeAll(async () => {
   ] as const) {
     const res = await api(owner, 'POST', `/api/projects/${projectId}/servers`, {
       name: n,
+      approverIds: [ownerUserId],
       role: 'worker',
       kind,
       ...(kind === 'k8s' ? { mode: 'direct_key' } : {}),

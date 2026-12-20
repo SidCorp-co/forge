@@ -365,3 +365,19 @@ describe('an image reference with a tag and a timestamped backup name read whole
     expect(withheldText('password=Abcd1234Efgh', logs)).toContain('[withheld');
   });
 });
+
+describe('a deploy before and after keeps the whole image (ISS-1847 BC-7)', () => {
+  const at = (field: string) => ({ kind: 'docker', action: 'deploy', field });
+  const digest = `sha256:${'ab12'.repeat(16)}`;
+  it.each([
+    { image: `registry.example.com/epod@${digest}` },
+    { image: 'ghcr.io/sidcorp/epod:v1.4.2', imageId: digest },
+    { image: 'sidcorp/sso', tag: 'v2.0.1', imageId: digest },
+  ])('reads %o whole', (value) => {
+    expect(withheldObject(value, at('after'))).toEqual(value);
+  });
+  it('still withholds an image reference that carries a credential', () => {
+    const out = withheldObject({ image: 'user:Secret123@registry.example.com/epod:v1' }, at('after')) as { image: string };
+    expect(out.image).toContain('[withheld');
+  });
+});

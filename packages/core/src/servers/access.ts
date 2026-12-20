@@ -231,11 +231,11 @@ async function decide(
   if (row.state !== 'waiting_approval' || row.revokedAt) {
     return { ok: false, refusals: [accessNotWaitingRefusal(id, stateOf(row, now))] };
   }
-  const outside = await approverFault([row.serverId], approver.id);
-  if (outside) return { ok: false, refusals: [outside] };
   if (decision === 'approved' && row.granteeId === approver.id && row.granteeAgency === 'agent') {
     return { ok: false, refusals: [accessSelfApprovalRefusal(id)] };
   }
+  const outside = await approverFault([row.serverId], approver.id);
+  if (outside) return { ok: false, refusals: [outside] };
   // a root session mints nothing: the approval is the grant, so it is active the moment it is given
   const opens = decision === 'approved' && row.kind === 'root_session';
   const [done] = await db

@@ -141,6 +141,15 @@ export function notInSetRefusal(machine: string): Refusal {
   };
 }
 
+/** An approval on a machine that names no approver: nobody decides there, an agent included, until the project's admin names one. */
+export function noApproverRefusal(machine: string): Refusal {
+  return {
+    code: 'SERVER_NO_APPROVER',
+    path: '/server',
+    detail: `${machine} names no approver, so no one may approve on it, an agent included; a project admin names them with PATCH /api/projects/<id>/servers/${machine} { approverIds: [<member user ids>] }`,
+  };
+}
+
 /** Standing full rights asked for a machine that carries services of more than one project. */
 export function standingSharedRefusal(machine: string, projectSlugs: string[]): Refusal {
   return {

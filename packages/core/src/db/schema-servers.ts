@@ -55,7 +55,7 @@ export const servers = pgTable(
     /** How a k8s machine's agent reaches its cluster (in_cluster or direct_key); null for any other kind. */
     k8sMode: text('k8s_mode', { enum: SERVER_K8S_MODES }),
     holderId: uuid('holder_id').references(() => users.id, { onDelete: 'set null' }),
-    /** The users who alone decide this machine's approvals (REQ-126 BC-6); empty keeps the project-wide servers.approve. */
+    /** The users who alone decide this machine's approvals (REQ-126 BC-6); empty means no one approves on it (SERVER_NO_APPROVER). */
     approverIds: uuid('approver_ids').array().notNull().default(sql`'{}'::uuid[]`),
     /** The one project this machine holds declares full rights for its agent (REQ-132 BC-6); never set on a machine of several projects. */
     standingFullRights: boolean('standing_full_rights').notNull().default(false),

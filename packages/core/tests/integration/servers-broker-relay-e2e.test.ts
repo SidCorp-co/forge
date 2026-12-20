@@ -28,6 +28,7 @@ const THEIRS = `theirs-${tag}`;
 let projectId: string;
 let otherProjectId: string;
 let owner: string;
+let ownerUserId: string;
 let master: string;
 let stranger: string;
 let agent: string;
@@ -126,11 +127,13 @@ beforeAll(async () => {
     await addProjectMember(projectId, u.id, 'member');
   masterId = masterUser.id;
   owner = await userToken(ownerUser.id);
+  ownerUserId = ownerUser.id;
   master = await userToken(masterUser.id);
   stranger = await userToken(strangerUser.id);
   agent = await patToken(agentUser.id, [projectId]);
   const declared = await api(owner, 'POST', `/api/projects/${projectId}/servers`, {
     name: machine,
+    approverIds: [ownerUserId],
     role: 'apps',
     kind: 'coolify',
     environment: 'prod',

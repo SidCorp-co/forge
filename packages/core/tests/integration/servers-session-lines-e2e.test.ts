@@ -24,6 +24,7 @@ const CERT =
 
 let projectId: string;
 let owner: string;
+let ownerUserId: string;
 let member: string;
 const grants = () => `/api/projects/${projectId}/servers/access-grants`;
 const sessions = () => `/api/projects/${projectId}/servers/sessions`;
@@ -31,6 +32,7 @@ const sessions = () => `/api/projects/${projectId}/servers/sessions`;
 async function declare(server: string, kind: string, environment = 'prod') {
   const res = await api(owner, 'POST', `/api/projects/${projectId}/servers`, {
     name: server,
+    approverIds: [ownerUserId],
     role: 'worker',
     kind,
     ...(kind === 'k8s' ? { mode: 'direct_key' } : {}),
@@ -67,6 +69,7 @@ beforeAll(async () => {
   projectId = (await createTestProject(ownerUser.id)).id;
   await addProjectMember(projectId, memberUser.id, 'member');
   owner = await userToken(ownerUser.id);
+  ownerUserId = ownerUser.id;
   member = await userToken(memberUser.id);
   await declare(name('bastion'), 'host');
   await declare(name('cluster'), 'k8s', 'dev');

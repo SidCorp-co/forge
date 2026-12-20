@@ -1,13 +1,14 @@
 // The per-machine approver set (ISS-1868, REQ-126 BC-6): a machine may name the users who alone decide
-// its approvals. A holder of servers.approve outside the set is refused by name; a machine with no set
-// keeps the project-wide permission, unchanged. Reads the set from the table, so a view that hides it
+// its approvals. A holder of servers.approve outside the set is refused by name; a machine with NO set
+// refuses every approval by name, an agent's included, until a project admin names an approver
+// (ISS-1847, roto's policy): no one approves a person's production write by default. Reads the set from the table, so a view that hides it
 // from another project cannot hide it from the check.
 
 import { inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { serverCommands, servers } from '../db/schema-servers.js';
 import type { Refusal } from '../lib/refusal.js';
-import { notInSetRefusal } from './rules.js';
+import { noApproverRefusal, notInSetRefusal } from './rules.js';
 
 /** The set of a machine by id: empty when it names none or is gone. */
 async function setsOf(serverIds: string[]): Promise<{ name: string; approverIds: string[] }[]> {
@@ -18,16 +19,15 @@ async function setsOf(serverIds: string[]): Promise<{ name: string; approverIds:
     .where(inArray(servers.id, serverIds));
 }
 
-/** A refusal when any of these machines names a set that leaves `userId` out; null when none does. */
+/** A refusal when any of these machines names no set, or a set that leaves `userId` out; null when none does. */
 export async function approverFault(
   serverIds: (string | null)[],
   userId: string | null,
 ): Promise<Refusal | null> {
   const ids = serverIds.filter((x): x is string => x !== null);
   for (const m of await setsOf(ids)) {
-    if (m.approverIds.length > 0 && (userId === null || !m.approverIds.includes(userId))) {
-      return notInSetRefusal(m.name);
-    }
+    if (m.approverIds.length === 0) return noApproverRefusal(m.name);
+    if (userId === null || !m.approverIds.includes(userId)) return notInSetRefusal(m.name);
   }
   return null;
 }
@@ -55,7 +55,7 @@ export async function recordSetChange(
     after: { approverIds: after },
     result:
       after.length === 0
-        ? 'approver set cleared; any holder of servers.approve decides'
+        ? 'approver set cleared; no one may approve on this machine until an approver is named'
         : `approver set is now ${after.length} user(s)`,
     decidedAt: now,
     finishedAt: now,

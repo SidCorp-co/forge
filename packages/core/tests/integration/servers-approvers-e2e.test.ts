@@ -14,7 +14,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { api, type Body, userToken } from '../helpers/api.js';
+import { api, type Body, patToken, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser } from '../helpers/factories.js';
 
 const tag = randomUUID().slice(0, 6).replace(/[0-9]/g, 'x');
@@ -91,7 +91,7 @@ describe('a prod command on a machine with a set is decided only by a member of 
     expect(ok.status, JSON.stringify(ok.body)).toBe(200);
   });
 
-  it('lets a named holder decide, and a machine with no set keeps the project-wide permission', async () => {
+  it('lets a named holder decide', async () => {
     const named = await api(
       roto,
       'POST',
@@ -99,13 +99,27 @@ describe('a prod command on a machine with a set is decided only by a member of 
       {},
     );
     expect(named.status, JSON.stringify(named.body)).toBe(200);
-    const plain = await api(
-      roto,
-      'POST',
-      `${servers()}/commands/${await waiting(name('plain'))}/approve`,
-      {},
-    );
-    expect(plain.status, JSON.stringify(plain.body)).toBe(200);
+  });
+
+  it('refuses every approval on a machine with no approver set, by name, for a person and for an agent', async () => {
+    const id = await waiting(name('plain'));
+    const at = `${servers()}/commands/${id}`;
+    const agentUser = await createTestUser({ kind: 'agent' });
+    await addProjectMember(projectId, agentUser.id, 'admin');
+    const agent = await patToken(agentUser.id, [projectId]);
+    for (const [who, token] of [['roto', roto], ['owner', owner], ['agent', agent]] as const) {
+      for (const verb of ['approve', 'reject']) {
+        const res = await api(token, 'POST', `${at}/${verb}`, {});
+        const text = JSON.stringify(res.body);
+        expect(res.status, `${who} ${verb} ${text}`).toBe(403);
+        expect(text).toContain('SERVER_NO_APPROVER');
+        expect(text).toContain(name('plain'));
+      }
+    }
+    const still = await api(owner, 'GET', `${servers()}/commands?server=${name('plain')}`);
+    expect(list(still.body, 'commands').find((c) => c.id === id)).toMatchObject({
+      state: 'waiting_approval',
+    });
   });
 
   it('refuses an Auto grant by one outside the set, for the machine and for the whole cell', async () => {

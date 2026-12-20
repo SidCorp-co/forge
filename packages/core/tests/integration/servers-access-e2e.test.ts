@@ -22,6 +22,7 @@ const name = (base: string) => `${base}-${tag}`;
 let projectId: string;
 let otherProjectId: string;
 let owner: string;
+let ownerUserId: string;
 let member: string;
 let agent: string;
 let agentId: string;
@@ -40,6 +41,7 @@ const dbBody = (over: Record<string, unknown> = {}) => ({
 async function declare(project: string, server: string, kind: string, environment: string) {
   const res = await api(owner, 'POST', `/api/projects/${project}/servers`, {
     name: server,
+    approverIds: [ownerUserId],
     role: 'db',
     kind,
     environment,
@@ -57,6 +59,7 @@ beforeAll(async () => {
   await addProjectMember(projectId, agentUser.id, 'member');
   agentId = agentUser.id;
   owner = await userToken(ownerUser.id);
+  ownerUserId = ownerUser.id;
   member = await userToken(memberUser.id);
   agent = await patToken(agentUser.id, [projectId]);
   await declare(projectId, name('prod-docker'), 'docker', 'prod');

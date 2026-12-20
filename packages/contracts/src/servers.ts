@@ -160,6 +160,7 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_HOLDER_NOT_MEMBER",
 	"SERVER_APPROVER_NOT_MEMBER",
 	"SERVER_APPROVER_NOT_IN_SET",
+	"SERVER_NO_APPROVER",
 	"SERVER_STANDING_SHARED",
 	"SERVER_UPDATE_EMPTY",
 	"SERVER_K8S_MODE_REQUIRED",
@@ -232,6 +233,7 @@ export const SERVER_REFUSAL_STATUSES = {
 	SERVER_NAME_TAKEN: 409,
 	SERVER_APPROVER_NOT_MEMBER: 409,
 	SERVER_APPROVER_NOT_IN_SET: 403,
+	SERVER_NO_APPROVER: 403,
 	SERVER_STANDING_SHARED: 409,
 	SERVER_COMMAND_UNKNOWN: 404,
 	SERVER_COMMAND_NOT_WAITING: 409,
@@ -303,7 +305,7 @@ export const serverCreateRequestSchema = z.strictObject({
 	standingFullRights: z.boolean().optional(),
 });
 export type ServerCreateRequest = z.infer<typeof serverCreateRequestSchema>;
-export const SERVER_CREATE_SHAPE = `{ name: lower-case letters, digits and dashes (1 to ${SERVER_LIMITS.name}), role: what it runs, kind: ${SERVER_KINDS.join(" | ")}, environment: ${SERVER_ENVIRONMENTS.join(" | ")}, holderId?: a project member's user uuid, approverIds?: member uuids, the only deciders of its approvals (empty: any servers.approve holder), mode: ${SERVER_K8S_MODES.join(" | ")} for a k8s machine and for no other, standingFullRights?: true only on a machine that holds one project }`;
+export const SERVER_CREATE_SHAPE = `{ name: lower-case letters, digits and dashes (1 to ${SERVER_LIMITS.name}), role: what it runs, kind: ${SERVER_KINDS.join(" | ")}, environment: ${SERVER_ENVIRONMENTS.join(" | ")}, holderId?: a project member's user uuid, approverIds?: member uuids, the only deciders of its approvals (empty: nobody may approve on it, SERVER_NO_APPROVER), mode: ${SERVER_K8S_MODES.join(" | ")} for a k8s machine and for no other, standingFullRights?: true only on a machine that holds one project }`;
 
 /** `PATCH /api/projects/:id/servers/:server`: the fields it changes, at least one. */
 export const serverUpdateRequestSchema = z.strictObject({
@@ -365,7 +367,7 @@ export type ServerView = {
 	mode: ServerK8sMode | null;
 	environment: ServerEnvironment;
 	holder: { id: string; name: string } | null;
-	/** Who may decide this machine's approvals; empty when any holder of servers.approve may; null where the reading project is not the machine's own. */
+	/** Who may decide this machine's approvals; empty when no one may decide (SERVER_NO_APPROVER); null where the reading project is not the machine's own. */
 	approvers: { id: string; name: string }[] | null;
 	/** The machine holds one project and declares its agent's standing full rights; never true on a shared machine. */
 	standingFullRights: boolean;

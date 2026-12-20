@@ -332,11 +332,11 @@ async function decide(
   if (row.state !== 'waiting_approval') {
     return { ok: false, refusals: [notWaitingRefusal(id, row.state)] };
   }
-  const outside = await approverFault([row.serverId], approver.id);
-  if (outside) return { ok: false, refusals: [outside] };
   if (decision === 'approved' && row.actorId === approver.id && row.actorAgency === 'agent') {
     return { ok: false, refusals: [selfApprovalRefusal(id)] };
   }
+  const outside = await approverFault([row.serverId], approver.id);
+  if (outside) return { ok: false, refusals: [outside] };
   const [done] = await db
     .update(serverCommands)
     .set({

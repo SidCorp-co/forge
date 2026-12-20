@@ -35,6 +35,7 @@ const grants = () => `${base()}/access-grants`;
 async function declare(server: string, kind: string, extra: Record<string, unknown> = {}) {
   const res = await api(owner, 'POST', base(), {
     name: server,
+    approverIds: [ownerId],
     role: 'worker',
     kind,
     ...(kind === 'k8s' ? { mode: 'in_cluster' } : {}),
