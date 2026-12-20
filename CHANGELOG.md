@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1104] - 2026-12-20
+
+Idle slots lent only to projects that can use them; one answered-request definition
+
+### Fixed
+
+- **Idle-slot lending no longer lends a builder-capped project slots its limit cannot use.** Ready builder work past `delivery.builders` is not demand; waiting steward and judge runs are still lent slots.
+
 ## [0.4.0-dev.1103] - 2026-12-20
 
 Metrics read door, plain mention parsing, and a named sign-in origin refusal
