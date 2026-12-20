@@ -41,3 +41,27 @@ describe('ISS-1548: health reads a keyless self-hosted endpoint as configured', 
     expect(readEmbeddingsHealth().status).toBe('not_configured');
   });
 });
+
+describe('ISS-1988: health does not read ok while the re-embed runs', () => {
+  it('reads reembedding with its progress and the rows it skipped, by table, id and reason', async () => {
+    const { openReembedWindow, closeReembedWindow, updateReembedWindow } = await import(
+      '../lib/reembed-status.js'
+    );
+    const e = env as { EMBEDDINGS_BASE_URL?: string };
+    e.EMBEDDINGS_BASE_URL = 'http://tei:8080';
+    openReembedWindow({ model: 'intfloat/multilingual-e5-small', dim: 384 });
+    updateReembedWindow({
+      state: 'blocked',
+      tables: [{ table: 'memories', state: 'blocked_by_skips', staged: 9, total: 10 }],
+      skips: [{ table: 'memories', id: 'row-1', reason: '413: input over 512 tokens' }],
+      skipCount: 1,
+    });
+    const health = readEmbeddingsHealth();
+    expect(health.status).toBe('reembedding');
+    expect(health.reembed?.skips).toEqual([
+      { table: 'memories', id: 'row-1', reason: '413: input over 512 tokens' },
+    ]);
+    closeReembedWindow();
+    expect(readEmbeddingsHealth().status).toBe('ok');
+  });
+});

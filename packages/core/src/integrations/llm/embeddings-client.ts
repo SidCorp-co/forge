@@ -34,11 +34,26 @@ export const EMBEDDING_UNAVAILABLE = 'EMBEDDING_UNAVAILABLE' as const;
 
 export class EmbeddingUnavailableError extends Error {
   code = EMBEDDING_UNAVAILABLE;
-  constructor(message: string) {
+  /** Set when the service refused this one input for its own text (413 or 422), see `inputRefusal`. */
+  readonly inputRefused: boolean;
+  readonly status: number | undefined;
+  constructor(message: string, refusedInput?: { status: number }) {
     super(message);
     this.name = 'EmbeddingUnavailableError';
+    this.inputRefused = refusedInput !== undefined;
+    this.status = refusedInput?.status;
   }
 }
+
+/**
+ * The service answered and refused this one input for its own text (413 or 422: an input over
+ * the model's token limit). The model is fine, the input is not: it is not the model's refusal, so
+ * health does not read it as one, and a caller that holds many inputs (the re-embed job) skips this
+ * one by name and goes on. It is still an `EmbeddingUnavailableError` for every other caller, who
+ * stores the row without a vector as before.
+ */
+
+const INPUT_REFUSAL_STATUSES = [413, 422];
 
 interface CircuitBreakerState {
   consecutiveFailures: number;
@@ -168,7 +183,7 @@ export class EmbeddingsClient {
       }));
     } catch (err) {
       const failure = classify(err, model);
-      if (failure instanceof EmbeddingUnavailableError) {
+      if (failure instanceof EmbeddingUnavailableError && !failure.inputRefused) {
         recordEmbeddingsRefusal(model, failure.message);
       }
       throw failure;
@@ -212,6 +227,12 @@ function classify(err: unknown, model: string): Error {
   }
   // the service answered and refused this model (`no_credentials`, an unknown id): that is the
   // model's unavailability, named, never a bare failure a caller would read as a bug of its own
+  if (call?.statusCode !== undefined && INPUT_REFUSAL_STATUSES.includes(call.statusCode)) {
+    return new EmbeddingUnavailableError(
+      `embeddings model ${model} refused this input (${call.statusCode}): ${body}`,
+      { status: call.statusCode },
+    );
+  }
   if (call?.statusCode !== undefined && call.statusCode >= 400 && call.statusCode < 500) {
     return new EmbeddingUnavailableError(
       `embeddings model ${model} refused by the service (${call.statusCode}): ${body}`,

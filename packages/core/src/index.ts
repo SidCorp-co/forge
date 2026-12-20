@@ -30,7 +30,7 @@ import { logUnprovenPatPeppers } from './credentials/pat.js';
 import { recordTokenPluginVersion } from './credentials/pat-plugin-version.js';
 import { provideCredentialsPorts } from './credentials/ports.js';
 import { closeDb, db } from './db/client.js';
-import { storedEmbeddingDim } from './db/reembed-vectors.js';
+import { openReembedWindowAtBoot } from './db/reembed-job.js';
 import { needsYouViewerOf, readNeedsYouDecisions } from './development/index.js';
 import { recordDevicePluginVersion } from './devices/index.js';
 import { provideMasterFailureWiring } from './devices-master-ports.js';
@@ -426,14 +426,11 @@ if (isMain) {
   // a core told to serve a web build (WEB_DIST_DIR) it cannot read stops here, naming the fix
   servedWebBuild();
 
-  // the column's own width, read where it lives: the re-embed step of the migrate process
-  // (`db/reembed-vectors.ts`) changes it, so a compile-time constant would refuse the result
-  const storedDim = await storedEmbeddingDim();
-  if (storedDim !== env.EMBEDDINGS_DIM) {
-    throw new Error(
-      `EMBEDDINGS_DIM=${env.EMBEDDINGS_DIM} does not match the memories.embedding column dimension (${storedDim}). Changing the embedding dimension takes EMBEDDINGS_REEMBED_MODEL and EMBEDDINGS_REEMBED_DIM on the migrate step, which re-embeds every stored vector.`,
-    );
-  }
+  // the stored vector columns' own width, read where it lives: the re-embed job of this core
+  // (`db/reembed-job.ts`) changes it, so a compile-time constant would refuse the result. With a
+  // re-embed configured a column behind `EMBEDDINGS_DIM` opens the window and the boot goes on;
+  // the model is never called here.
+  await openReembedWindowAtBoot(env.EMBEDDINGS_DIM, process.env);
 
   await startBoss();
   await declareOutboxQueues();

@@ -12,12 +12,6 @@ import {
   partitionUnrecorded,
   unrecordedSentryEvent,
 } from './migration-audit.js';
-import {
-  type ReembedEmbedder,
-  type ReembedTarget,
-  reembedStoredVectors,
-  reembedTargetOf,
-} from './reembed-vectors.js';
 
 export const SHIPPED_MIGRATIONS_FOLDER = new URL('../../drizzle/migrations', import.meta.url)
   .pathname;
@@ -37,8 +31,7 @@ export type MigrateStage =
   | 'reading-recorded'
   | 'applying'
   | 'auditing'
-  | 'checking-event-types'
-  | 'reembedding';
+  | 'checking-event-types';
 
 export interface MigrateFailure {
   stage: MigrateStage;
@@ -57,8 +50,6 @@ export interface MigrateFailure {
 interface MigrateOptions {
   migrationsFolder?: string;
   lockTimeoutMs?: number;
-  /** The model call of the re-embed step, built for its target; the entry supplies it, this module imports no integration. */
-  reembedEmbedder?: (target: ReembedTarget) => ReembedEmbedder;
 }
 
 function readJournal(folder: string): JournalEntry[] {
@@ -185,7 +176,6 @@ export async function migrateAtBoot(
   {
     migrationsFolder = SHIPPED_MIGRATIONS_FOLDER,
     lockTimeoutMs = MIGRATE_LOCK_TIMEOUT_MS,
-    reembedEmbedder,
   }: MigrateOptions = {},
 ): Promise<0 | 1> {
   let stage: MigrateStage = 'environment';
@@ -247,26 +237,6 @@ export async function migrateAtBoot(
         ],
         'OUTBOX_TYPE_UNSEEDED',
       );
-    }
-
-    stage = 'reembedding';
-    const reembed = reembedTargetOf(process.env);
-    if (reembed) {
-      if (!reembedEmbedder) {
-        throw new RefusalError(
-          [
-            {
-              code: 'EMBEDDINGS_REEMBED_CONFIG',
-              path: '',
-              detail:
-                'EMBEDDINGS_REEMBED_MODEL is set but this migrate process was given no embedder to call',
-            },
-          ],
-          'EMBEDDINGS_REEMBED_CONFIG',
-        );
-      }
-      const embedder = reembedEmbedder(reembed);
-      await reembedStoredVectors(sql, reembed, embedder, (line) => console.log(line));
     }
 
     console.log(

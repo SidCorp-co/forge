@@ -97,3 +97,27 @@ describe('ISS-1548: a self-hosted OpenAI-compatible endpoint, no key', () => {
     expect(embeddingsRefusal()?.model).toBe('intfloat/multilingual-e5-small');
   });
 });
+
+describe('ISS-1988: an input the model refuses for its own text is not the model refused', () => {
+  beforeEach(resetEmbeddingsStatus);
+
+  it('names the 413 as a refused input, flags it for a caller holding many, and leaves health alone', async () => {
+    const err = await client(
+      gateway(413, { error: 'Input validation error: `inputs` must have less than 512 tokens' }),
+    )
+      .embed('x')
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(EmbeddingUnavailableError);
+    expect(err).toMatchObject({ inputRefused: true, status: 413 });
+    expect((err as Error).message).toContain('512 tokens');
+    expect(embeddingsRefusal()).toBeNull();
+  });
+
+  it('still reads a 401 from the gateway as the model refused, never as a refused input', async () => {
+    const err = await client(gateway(401, { error: 'no_credentials' }))
+      .embed('x')
+      .catch((e: unknown) => e);
+    expect(err).toMatchObject({ inputRefused: false });
+    expect(embeddingsRefusal()).not.toBeNull();
+  });
+});

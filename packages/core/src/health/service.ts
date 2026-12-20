@@ -10,6 +10,7 @@ import { agentSessions, projects, runners } from '../db/schema.js';
 import { countInFlightByRunner } from '../jobs/index.js';
 import { embeddingsRefusal } from '../lib/embeddings-status.js';
 import { env } from '../lib/env.js';
+import { reembedWindowStatus } from '../lib/reembed-status.js';
 import { isWsListening } from '../lib/ws-listening.js';
 import { isBossStarted } from '../queue/boss.js';
 
@@ -36,16 +37,22 @@ export async function readLiveness(): Promise<LivenessSnapshot> {
 }
 
 /**
- * Whether the embeddings provider answers the configured model (ISS-1548). A refused model names
- * itself and the refusal here; it does not flip the liveness probe, which a deploy reads and a
+ * Whether the embeddings provider answers the configured model (ISS-1548) and the stored vectors
+ * are at its dimension (`reembedding`, ISS-1988, with the job's progress and the rows it skipped,
+ * each by table, id and reason). A refused model names itself and the refusal here; it does not flip the liveness probe, which a deploy reads and a
  * restart would not mend.
  */
 export function readEmbeddingsHealth(): {
-  status: 'ok' | 'unavailable' | 'not_configured';
+  status: 'ok' | 'unavailable' | 'not_configured' | 'reembedding';
   model: string;
   refusal?: string;
   since?: string;
+  reembed?: NonNullable<ReturnType<typeof reembedWindowStatus>>;
 } {
+  // while stored vectors are at the old dimension the embeddings are not ok, whatever the model
+  // answers: searches run keyword-only and writes store no vector (`lib/reembed-status.ts`)
+  const reembed = reembedWindowStatus();
+  if (reembed) return { status: 'reembedding', model: reembed.model, reembed };
   const refused = embeddingsRefusal();
   if (refused) {
     return {

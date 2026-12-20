@@ -1,22 +1,32 @@
 import { sql } from 'drizzle-orm';
-import type postgres from 'postgres';
+import postgres from 'postgres';
+import type { ReembedSkip, ReembedTableStatus } from '../lib/reembed-status.js';
 import { RefusalError } from '../lib/refusal.js';
 import { db } from './client.js';
 
 /**
- * Re-embeds the stored vectors at a new model's dimension (ISS-1548), as a step of the migrate
- * process that runs after the SQL migrations. It is not a SQL migration because a SQL migration
- * cannot call a model and cannot read the model id and dimension an owner names in configuration;
- * and it sits in `migrateAtBoot` so the deploy waits for it and a refusal stops the deploy.
+ * Re-embeds the stored vectors at a new model's dimension (ISS-1548, moved off the boot path by
+ * ISS-1988). It is a background job of the serving core (`db/reembed-job.ts` runs a slice of it on
+ * a timer), not a SQL migration, because a SQL migration cannot call a model or read the model id
+ * and dimension an owner names in configuration; and not a step of the boot migrate, because a
+ * migrate that waits on a model keeps the API answering 503 for as long as it runs and one refused
+ * row would stop the boot.
  *
- * Configured by `EMBEDDINGS_REEMBED_MODEL` and `EMBEDDINGS_REEMBED_DIM` together; with neither set
- * it does nothing. A column already at the target dimension is left alone, so the step is safe on
- * every boot after the first, and a half-done run resumes from its staging column.
+ * Configured by `EMBEDDINGS_REEMBED_MODEL` and `EMBEDDINGS_REEMBED_DIM` together, read by the
+ * running core; with neither set it does nothing. A column already at the target dimension is left
+ * alone, so a slice is safe at any time, and a restart resumes from the staging columns.
  *
- * Per table the new vectors are written to a staging column first; the live column is swapped for
- * it in one statement only when every vector the column held has a replacement. A row whose text
- * cannot be embedded stops the whole step, naming the table and the row, with the live column
- * untouched.
+ * Per table the new vectors are written to a staging column (`embedding_next`, with the time it
+ * was staged and, for a refused row, the reason) in bounded batches. The live column is swapped for
+ * it in one transaction only when every row has a vector or an accepted skip. A row edited after it
+ * was staged is staged again. A row the model refuses for its own text (HTTP 400, 413, 422: an
+ * input over the token limit) is skipped by name, never stops the job; an unavailable model stops
+ * the slice and the next one retries.
+ *
+ * The skip rule, decided: the swap is blocked while any skip stands unresolved. A skip is resolved
+ * by editing the row's text (it is staged again) or accepted by naming it in
+ * `EMBEDDINGS_REEMBED_ACCEPT_SKIPS` (`<table>:<id>,...`, or `all`); an accepted row is swapped with
+ * no vector and found by keyword until the backfill sweep embeds it. Skips are on health.
  */
 
 export interface ReembedTarget {
@@ -51,8 +61,17 @@ function reembedRefusal(code: string, detail: string): RefusalError {
   return new RefusalError([{ code, path: '', detail }], code);
 }
 
-/** Embeds texts at the target model; the migrate process hands the real client, a test its own. */
+/** Embeds texts at the target model; the job hands the real client, a test its own. */
 export type ReembedEmbedder = (texts: string[]) => Promise<number[][]>;
+
+/**
+ * What an embedder throws for one input the model will not take (an input over its token limit):
+ * the row is the problem, not the model. Anything else an embedder throws is the model being
+ * unavailable, which stops the slice and is retried.
+ */
+export function isRowRefusal(err: unknown): boolean {
+  return (err as { inputRefused?: unknown } | null)?.inputRefused === true;
+}
 
 interface VectorTable {
   table: 'memories' | 'knowledge_entries';
@@ -64,6 +83,9 @@ interface VectorTable {
 
 const MAX_EMBED_CHARS = 8192;
 const BATCH = 50;
+/** Skips named on health; the count is always whole. */
+export const SKIPS_SHOWN = 50;
+const SKIP_REASON_CHARS = 300;
 
 const TABLES: VectorTable[] = [
   {
@@ -89,37 +111,121 @@ export async function columnDim(sql: postgres.Sql, table: string): Promise<numbe
   return row ? Number(row.typmod) : null;
 }
 
-export interface ReembedReport {
-  table: string;
-  state: 'already_at_target' | 'reembedded';
-  rows: number;
+/** The tables whose stored vectors are not yet at `dim`: every one the re-embed changes. */
+export async function tablesNotAt(sql: postgres.Sql, dim: number): Promise<string[]> {
+  const behind: string[] = [];
+  for (const table of [...TABLES.map((t) => t.table), 'item_embeddings']) {
+    const have = await columnDim(sql, table);
+    if (have !== null && have !== dim) behind.push(table);
+  }
+  return behind;
 }
 
-export async function reembedStoredVectors(
+/**
+ * The job's own database session: one connection, and `max_parallel_workers_per_gather = 0` so
+ * none of its queries asks Postgres for a parallel-query shared-memory segment. The default 64 MB
+ * `/dev/shm` of a container refuses a 64 MB parallel-hash segment ("could not resize shared memory
+ * segment ... No space left on device"), which the first re-embed on dev hit. `lock_timeout` bounds
+ * the swap's wait for the lock the application's own writes hold.
+ */
+export function reembedSession(databaseUrl: string): postgres.Sql {
+  return postgres(databaseUrl, {
+    max: 1,
+    onnotice: () => undefined,
+    // a string: the driver drops a numeric 0 from the startup parameters
+    connection: {
+      max_parallel_workers_per_gather: '0',
+      lock_timeout: SWAP_LOCK_TIMEOUT_MS,
+    },
+  });
+}
+
+const SWAP_LOCK_TIMEOUT_MS = 10_000;
+
+export interface ReembedSliceOptions {
+  /** Batches of up to 50 rows one slice may stage before it returns, so a slice stays short. */
+  maxBatches?: number;
+  /** Skips an owner accepted, as `<table>:<id>` keys, or `all`. */
+  accepted?: ReadonlySet<string>;
+  log?: (line: string) => void;
+}
+
+export type ReembedTableProgress = ReembedTableStatus;
+
+export interface ReembedSliceResult {
+  /** Every column is at the target and the item vectors are reset: the job is finished. */
+  done: boolean;
+  tables: ReembedTableProgress[];
+  /** Rows the model refused, capped at SKIPS_SHOWN; `skipCount` is the whole count. */
+  skips: ReembedSkip[];
+  skipCount: number;
+}
+
+/** The accepted skips an owner named: `<table>:<id>` keys or `all`; a malformed entry is refused by name. */
+export function acceptedSkipsOf(
+  environment: Record<string, string | undefined>,
+): ReadonlySet<string> {
+  const raw = environment.EMBEDDINGS_REEMBED_ACCEPT_SKIPS?.trim();
+  if (!raw) return new Set();
+  const keys = raw
+    .split(',')
+    .map((k) => k.trim())
+    .filter(Boolean);
+  for (const key of keys) {
+    const ok =
+      key === 'all' ||
+      TABLES.some((t) => key.startsWith(`${t.table}:`) && key.length > t.table.length + 1);
+    if (!ok) {
+      throw reembedRefusal(
+        'EMBEDDINGS_REEMBED_CONFIG',
+        `EMBEDDINGS_REEMBED_ACCEPT_SKIPS entry "${key}" is not "all" or "<table>:<id>" with table memories or knowledge_entries`,
+      );
+    }
+  }
+  return new Set(keys);
+}
+
+function isAccepted(accepted: ReadonlySet<string>, table: string, id: string): boolean {
+  return accepted.has('all') || accepted.has(`${table}:${id}`);
+}
+
+/**
+ * One bounded slice of the re-embed: probes the model, then per table stages up to `maxBatches`
+ * batches, and swaps the column when nothing is left to stage and no unaccepted skip stands.
+ * Calling it again continues where the last stopped; nothing is held between calls but the
+ * staging columns.
+ */
+export async function reembedSlice(
   sql: postgres.Sql,
   target: ReembedTarget,
   embedBatch: ReembedEmbedder,
-  log: (line: string) => void = () => undefined,
-): Promise<ReembedReport[]> {
-  // the model answers one probe before anything is touched: a refused model stops the step here
+  { maxBatches = 20, accepted = new Set(), log = () => undefined }: ReembedSliceOptions = {},
+): Promise<ReembedSliceResult> {
+  // the model answers one probe before anything is touched: a refused model stops the slice here
   await probe(embedBatch, target);
 
-  const reports: ReembedReport[] = [];
+  const tables: ReembedTableProgress[] = [];
+  const skips: ReembedSkip[] = [];
+  let skipCount = 0;
+  let budget = maxBatches;
   for (const t of TABLES) {
     const have = await columnDim(sql, t.table);
     if (have === null) {
       throw reembedRefusal('REEMBED_COLUMN_MISSING', `${t.table}.embedding does not exist`);
     }
     if (have === target.dim) {
-      reports.push({ table: t.table, state: 'already_at_target', rows: 0 });
+      tables.push({ table: t.table, state: 'already_at_target', staged: 0, total: 0 });
       continue;
     }
-    const rows = await stageAndSwap(sql, t, target, embedBatch);
-    log(`[migrate] re-embedded ${rows} ${t.table} rows at ${target.model} (${target.dim})`);
-    reports.push({ table: t.table, state: 'reembedded', rows });
+    const progress = await stageAndSwap(sql, t, target, embedBatch, accepted, budget, log);
+    budget = progress.budgetLeft;
+    tables.push(progress.table);
+    skipCount += progress.skipCount;
+    skips.push(...progress.skips);
   }
-  await markItemsForRewrite(sql, target);
-  return reports;
+  const swapped = tables.every((t) => t.state === 'already_at_target' || t.state === 'swapped');
+  if (swapped) await markItemsForRewrite(sql, target);
+  return { done: swapped, tables, skips: skips.slice(0, SKIPS_SHOWN), skipCount };
 }
 
 async function probe(embedBatch: ReembedEmbedder, target: ReembedTarget): Promise<void> {
@@ -136,73 +242,152 @@ async function probe(embedBatch: ReembedEmbedder, target: ReembedTarget): Promis
   }
 }
 
+/** Rows still to stage: never staged, or edited since they were (a skipped row edited is tried again). */
+const NEEDS_STAGING = (where: string) =>
+  `${where} AND ((embedding_next IS NULL AND embedding_next_skip IS NULL) OR embedding_next_at < updated_at)`;
+
 async function stageAndSwap(
   sql: postgres.Sql,
   t: VectorTable,
   target: ReembedTarget,
   embedBatch: ReembedEmbedder,
-): Promise<number> {
+  accepted: ReadonlySet<string>,
+  budgetIn: number,
+  log: (line: string) => void,
+): Promise<{
+  table: ReembedTableProgress;
+  budgetLeft: number;
+  skips: ReembedSkip[];
+  skipCount: number;
+}> {
   const table = sql(t.table);
   await sql`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS embedding_next ${sql.unsafe(`vector(${target.dim})`)}`;
-  let done = 0;
-  for (;;) {
+  await sql`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS embedding_next_at timestamptz`;
+  await sql`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS embedding_next_skip text`;
+  let budget = budgetIn;
+  while (budget > 0) {
     const rows = await sql.unsafe<Record<string, string>[]>(
       `SELECT id::text AS id, ${t.columns} FROM "${t.table}"
-       WHERE ${t.where} AND embedding IS NOT NULL AND embedding_next IS NULL
-       ORDER BY id LIMIT ${BATCH}`,
+       WHERE ${NEEDS_STAGING(t.where)} ORDER BY id LIMIT ${BATCH}`,
     );
     if (rows.length === 0) break;
-    const vectors = await embedAll(rows, t, target, embedBatch);
+    budget -= 1;
+    const outcomes = await embedAll(rows, t, embedBatch);
     for (const [i, row] of rows.entries()) {
-      const literal = `[${(vectors[i] as number[]).join(',')}]`;
-      await sql`UPDATE ${table} SET embedding_next = ${literal}::vector WHERE id = ${row.id as string}::uuid`;
+      const outcome = outcomes[i] as number[] | { skip: string };
+      if (Array.isArray(outcome)) {
+        const literal = `[${outcome.join(',')}]`;
+        await sql`UPDATE ${table} SET embedding_next = ${literal}::vector, embedding_next_skip = NULL, embedding_next_at = now() WHERE id = ${row.id as string}::uuid`;
+      } else {
+        const reason = outcome.skip.slice(0, SKIP_REASON_CHARS);
+        log(`[reembed] skipped ${t.table} row ${row.id}: ${reason}`);
+        await sql`UPDATE ${table} SET embedding_next = NULL, embedding_next_skip = ${reason}, embedding_next_at = now() WHERE id = ${row.id as string}::uuid`;
+      }
     }
-    done += rows.length;
   }
-  // rows outside `where` (archived knowledge) keep a vector at the old dimension: they are cleared,
-  // since a vector of the wrong width cannot stay in the column
-  await sql.unsafe(
-    `UPDATE "${t.table}" SET embedding = NULL WHERE NOT (${t.where}) AND embedding IS NOT NULL`,
+
+  const [counts] = await sql.unsafe<{ staged: number; total: number; left: number }[]>(
+    `SELECT count(*) FILTER (WHERE embedding_next IS NOT NULL)::int AS staged,
+            count(*)::int AS total,
+            count(*) FILTER (WHERE ${NEEDS_STAGING('true')})::int AS left
+     FROM "${t.table}" WHERE ${t.where}`,
   );
-  const [left] = await sql.unsafe<{ n: number }[]>(
-    `SELECT count(*)::int AS n FROM "${t.table}" WHERE embedding IS NOT NULL AND embedding_next IS NULL`,
+  const skipRows = await sql.unsafe<{ id: string; reason: string }[]>(
+    `SELECT id::text AS id, embedding_next_skip AS reason FROM "${t.table}"
+     WHERE ${t.where} AND embedding_next_skip IS NOT NULL ORDER BY embedding_next_at DESC, id`,
   );
-  if (left && left.n > 0) {
-    throw reembedRefusal(
-      'REEMBED_ROWS_LEFT',
-      `${t.table} still holds ${left.n} vectors with no replacement; the live column was not swapped`,
-    );
-  }
-  await sql.begin(async (tx) => {
-    await tx.unsafe(
-      `ALTER TABLE "${t.table}" ALTER COLUMN embedding TYPE vector(${target.dim}) USING embedding_next`,
-    );
-    await tx.unsafe(`ALTER TABLE "${t.table}" DROP COLUMN embedding_next`);
+  const standing = skipRows.filter((r) => !isAccepted(accepted, t.table, r.id));
+  const skipsOut = standing
+    .slice(0, SKIPS_SHOWN)
+    .map((r) => ({ table: t.table, id: r.id, reason: r.reason }));
+  const progress = (state: ReembedTableProgress['state']): ReembedTableProgress => ({
+    table: t.table,
+    state,
+    staged: counts?.staged ?? 0,
+    total: counts?.total ?? 0,
   });
-  return done;
+  if ((counts?.left ?? 0) > 0) {
+    return {
+      table: progress('staging'),
+      budgetLeft: budget,
+      skips: skipsOut,
+      skipCount: standing.length,
+    };
+  }
+  if (standing.length > 0) {
+    return {
+      table: progress('blocked_by_skips'),
+      budgetLeft: budget,
+      skips: skipsOut,
+      skipCount: standing.length,
+    };
+  }
+  const swapped = await swap(sql, t, target);
+  if (swapped) log(`[reembed] swapped ${t.table} to ${target.model} (${target.dim})`);
+  return {
+    table: progress(swapped ? 'swapped' : 'staging'),
+    budgetLeft: budget,
+    skips: [],
+    skipCount: 0,
+  };
 }
 
-/** A batch's vectors; when the batch fails, each row alone, so the refusal names the row that cannot. */
+/**
+ * The swap, in one transaction under the table's exclusive lock: what a write staged out of sight
+ * since the last look is counted again under the lock, and a table with such a row is left for the
+ * next slice. Rows outside `where` (archived knowledge) and accepted skips have no replacement and
+ * leave the swap with no vector, since a vector of the wrong width cannot stay in the column.
+ */
+async function swap(sql: postgres.Sql, t: VectorTable, target: ReembedTarget): Promise<boolean> {
+  try {
+    return await sql.begin(async (tx) => {
+      await tx.unsafe(`LOCK TABLE "${t.table}" IN ACCESS EXCLUSIVE MODE`);
+      const [left] = await tx.unsafe<{ n: number }[]>(
+        `SELECT count(*)::int AS n FROM "${t.table}" WHERE ${NEEDS_STAGING(t.where)}`,
+      );
+      if (left && left.n > 0) return false;
+      await tx.unsafe(
+        `ALTER TABLE "${t.table}" ALTER COLUMN embedding TYPE vector(${target.dim}) USING embedding_next`,
+      );
+      await tx.unsafe(
+        `ALTER TABLE "${t.table}" DROP COLUMN embedding_next, DROP COLUMN embedding_next_at, DROP COLUMN embedding_next_skip`,
+      );
+      return true;
+    });
+  } catch (err) {
+    // the application's own writes hold the lock past `lock_timeout`: the next slice asks again
+    if ((err as { code?: string }).code === '55P03') return false;
+    throw err;
+  }
+}
+
+/**
+ * A batch's outcomes; when the batch fails, each row alone, so a refused row is named and the
+ * rest still get their vectors. A row the model refuses for its own text is a skip; any other
+ * failure is the model being unavailable and ends the slice.
+ */
 async function embedAll(
   rows: Record<string, string>[],
   t: VectorTable,
-  target: ReembedTarget,
   embedBatch: ReembedEmbedder,
-): Promise<number[][]> {
+): Promise<Array<number[] | { skip: string }>> {
   try {
     return await embedBatch(rows.map((r) => t.text(r)));
   } catch {
-    const out: number[][] = [];
+    const out: Array<number[] | { skip: string }> = [];
     for (const row of rows) {
       try {
         const [vec] = await embedBatch([t.text(row)]);
         if (!vec) throw new Error('no vector answered');
         out.push(vec);
       } catch (err) {
-        throw reembedRefusal(
-          'REEMBED_ROW_REFUSED',
-          `${t.table} row ${row.id} cannot be embedded by ${target.model}: ${(err as Error).message}. The live column was not swapped.`,
-        );
+        if (!isRowRefusal(err)) {
+          throw reembedRefusal(
+            'REEMBED_MODEL_UNAVAILABLE',
+            `${t.table} row ${row.id}: the model did not answer (${(err as Error).message}); no column was swapped, the next slice retries`,
+          );
+        }
+        out.push({ skip: (err as Error).message });
       }
     }
     return out;
@@ -235,4 +420,16 @@ export async function storedEmbeddingDim(): Promise<number | null> {
     sql`SELECT atttypmod AS typmod FROM pg_attribute WHERE attrelid = to_regclass('public.memories') AND attname = 'embedding' AND NOT attisdropped`,
   );
   return row ? Number(row.typmod) : null;
+}
+
+/** Every stored vector column's dimension, by table: the three the re-embed changes. */
+export async function storedEmbeddingDims(): Promise<Record<string, number>> {
+  const rows = await db.execute<{ table_name: string; typmod: number }>(
+    sql`SELECT c.relname AS table_name, a.atttypmod AS typmod
+        FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
+        WHERE c.relname IN ('memories', 'knowledge_entries', 'item_embeddings')
+          AND c.relnamespace = 'public'::regnamespace
+          AND a.attname = 'embedding' AND NOT a.attisdropped`,
+  );
+  return Object.fromEntries(rows.map((r) => [r.table_name, Number(r.typmod)]));
 }

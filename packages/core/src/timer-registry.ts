@@ -21,15 +21,15 @@ import {
   runDevicePrune,
   runDeviceStaleSweep,
 } from './devices/index.js';
+import { embeddingBackfillTick, reembedTimer } from './embeddings-timers.js';
 import { sweepDeclinedFeedback, sweepResolvedFeedback } from './feedback/index.js';
 import { refetchRunnerRelease, servesRunnerReleases } from './integrations/github/index.js';
 import { runIntegrationsHealthSweep } from './integrations/index.js';
 import { builderFactsTick } from './issues/index.js';
 import { releaseHeldJobs, runStaleSweep } from './jobs/index.js';
-import { runKnowledgeEmbeddingBackfill } from './knowledge/index.js';
 import { logger } from './lib/logger.js';
 import { masterHealthTimer } from './master-health-sweep.js';
-import { runConsolidationSweep, runEmbeddingBackfill, runMemoryDecay } from './memory/index.js';
+import { runConsolidationSweep, runMemoryDecay } from './memory/index.js';
 import { pruneOutbox } from './outbox/index.js';
 import { backfillPhaseJournal, runReconcilerOnce, runRetentionSweep } from './pipeline/index.js';
 import { runPipelineSweep } from './pipeline-sweep.js';
@@ -60,30 +60,6 @@ import {
   warmColdRooms,
 } from './support/index.js';
 import { drainWidgetConversationWindows } from './widget/index.js';
-
-/** The memory half of the re-embed sweep, then the knowledge half unless the provider is down. */
-async function embeddingBackfillTick(): Promise<void> {
-  const t0 = Date.now();
-  const memory = await runEmbeddingBackfill();
-  const knowledge = memory.aborted
-    ? { reembedded: 0, itemsReembedded: 0, aborted: true }
-    : await runKnowledgeEmbeddingBackfill();
-  const result = {
-    reembedded: memory.reembedded,
-    knowledgeReembedded: knowledge.reembedded,
-    itemsReembedded: knowledge.itemsReembedded,
-    aborted: memory.aborted || knowledge.aborted,
-    durationMs: Date.now() - t0,
-  };
-  if (
-    result.reembedded > 0 ||
-    result.knowledgeReembedded > 0 ||
-    result.itemsReembedded > 0 ||
-    result.aborted
-  ) {
-    logger.info(result, 'memory.backfill: sweep complete');
-  }
-}
 
 /** The nightly retention pass, the suggestions it stales and purges, declined feedback past 180 days, and report runs and executions past their 30-day keep. */
 async function retentionTick(): Promise<object> {
@@ -385,6 +361,7 @@ export function coreTimers(): Timer[] {
       },
     },
     masterHealthTimer,
+    reembedTimer,
     {
       kind: 'cluster',
       name: 'run-session-reaper',

@@ -1,6 +1,7 @@
 import { type EgressScope, egressRefused, egressScoped } from '../../lib/data-egress.js';
 import { recordEmbeddingsRefusal } from '../../lib/embeddings-status.js';
 import { env } from '../../lib/env.js';
+import { reembedWindowOpen, reembedWindowText } from '../../lib/reembed-status.js';
 import {
   type EmbedDetailed,
   EmbeddingsClient,
@@ -18,6 +19,9 @@ interface EmbeddingsPort {
 let singleton: EmbeddingsPort | null = null;
 
 function get(): EmbeddingsPort {
+  // the stored vectors are still at the old dimension (`lib/reembed-status.ts`): no vector of the
+  // new one is written or compared, and every caller takes its unavailable path, by name
+  if (reembedWindowOpen()) throw new EmbeddingUnavailableError(reembedWindowText());
   if (!singleton) {
     if (!env.EMBEDDINGS_BASE_URL) {
       const why =
@@ -106,4 +110,7 @@ export async function embedBatch(scope: EgressScope, texts: string[]): Promise<n
   return client.embedBatch(await Promise.all(texts.map((t) => sent(scope, t))));
 }
 
-export { EMBEDDING_UNAVAILABLE, EmbeddingUnavailableError } from './embeddings-client.js';
+export {
+  EMBEDDING_UNAVAILABLE,
+  EmbeddingUnavailableError,
+} from './embeddings-client.js';

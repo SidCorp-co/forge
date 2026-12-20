@@ -1,7 +1,7 @@
 import { RefusalError } from '../../lib/refusal.js';
 import { EmbeddingsClient } from './embeddings-client.js';
 
-/** The embedder the migrate process's re-embed step calls: the configured endpoint at the target model and dimension. */
+/** The embedder the re-embed job calls: the configured endpoint at the target model and dimension. */
 export function reembedEmbedder(target: { model: string; dim: number }) {
   const baseUrl = process.env.EMBEDDINGS_BASE_URL;
   const apiKey = process.env.EMBEDDINGS_API_KEY || undefined;
