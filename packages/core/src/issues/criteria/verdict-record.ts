@@ -475,9 +475,12 @@ export async function recordVerdict(
   // (REQ-74 BC-3)
   const commitSha = identity.identityKind === 'commit' ? (identity.commitSha ?? null) : null;
   const runtimeRef = identity.identityKind === 'runtime' ? (identity.runtimeRef ?? null) : null;
+  // a short is judged and not met, and holds the close as a fail does (`close-live-unmet.ts`), so it
+  // sends the issue back the same way: the feed counts it failing, and the status must agree (ISS-1989)
   const failed =
-    draft.verdict === 'fail'
+    draft.verdict === 'fail' || draft.verdict === 'short'
       ? {
+          verdict: draft.verdict as 'fail' | 'short',
           criterion: draft.criterion,
           requirement: null,
           reason: draft.reason?.trim() || null,

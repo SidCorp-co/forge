@@ -1,4 +1,4 @@
-// A failing verdict reopens the issue that owns the work, never a new one (REQ-74 BC-3, REQ-45 BC-2,
+// A failing verdict (or a short on a closed issue, ISS-1989) reopens the issue that owns the work, never a new one (REQ-74 BC-3, REQ-45 BC-2,
 // ISS-598). Every door that writes a fail carries it on `verdict.recorded` in its own transaction
 // (`criteria/verdict-record.ts:recordVerdict`, and the requirement verdict once for each issue tracing
 // the criterion, `requirements/verdicts.ts:routeFail`), and this consumer moves that issue to `reopen`
@@ -64,12 +64,17 @@ export async function reopenOnFail(p: Failed): Promise<void> {
     return;
   }
   if (!PAST_BUILD.has(row.status)) return;
+  // a short at `awaiting_release` is the release's to hold, naming it (`release-batch` criteria hold,
+  // RELEASE_CRITERIA_UNEARNED); only `closed`, which says the criteria were met, is contradicted (ISS-1989)
+  if (p.verdict === 'short' && row.status !== 'closed') return;
   const actor = await actorOf(p, row.createdById);
   await sendBack(
     row,
     actor,
     failedWhat(p),
-    'A failing verdict reopens the issue that owns the work',
+    p.verdict === 'short'
+      ? 'A short verdict reopens the issue that owns the work, as a fail does'
+      : 'A failing verdict reopens the issue that owns the work',
   );
 }
 

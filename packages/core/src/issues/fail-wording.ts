@@ -7,12 +7,13 @@
 export function failedWhat(p: {
   requirement: string | null;
   criterion: number | null;
+  verdict?: 'fail' | 'short';
   verdictId: string;
   reason: string | null;
 }): string {
   const what = p.requirement
     ? `${p.requirement}, which this issue traces, was judged fail at its requirement`
-    : `criterion ${p.criterion} was judged fail`;
+    : `criterion ${p.criterion} was judged ${p.verdict ?? 'fail'}`;
   return `${what} (verdict ${p.verdictId})${p.reason ? `: ${p.reason}` : ''}`;
 }
 

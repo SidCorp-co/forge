@@ -231,6 +231,8 @@ interface IssueSnapshot {
 
 /** A fail a `verdict.recorded` carries: what was judged, and who judged it. */
 export interface VerdictFailed {
+	/** The unmet verdict recorded: a `short` sends an issue back as a fail does (ISS-1989); absent reads `fail`. */
+	verdict?: "fail" | "short";
 	/** The issue criterion judged, or null where the fail was recorded at the requirement. */
 	criterion: number | null;
 	/** The requirement criterion judged there, as `REQ-<n> BC-<n>`; null on an issue criterion. */
