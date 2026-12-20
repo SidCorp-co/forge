@@ -413,8 +413,6 @@ export const PLAIN_READS: Readonly<Record<string, readonly string[]>> = {
   'a project host agent’s remote write, its labels read and its bytes forwarded to its monitoring connection once its agent token matched; a scrape URL a binding names, split into its target (ISS-1225)': lines`
     monitoring/routes.ts HonoRequest.arrayBuffer in module code
     integrations/prometheus/render.ts URLSearchParams iterated in scrapeGroups`,
-  'a metrics read’s query string, whose keys and PromQL are checked for the project’s own label before it is passed to its Prometheus; it carries no credential (ISS-1712)': lines`
-    monitoring/project-routes.ts HonoRequest.query() in module code`,
   'a file’s bytes, stored as an attachment or upload': lines`
     agent-sessions/attachment-routes.ts HonoRequest.parseBody in module code
     comments/attachment-routes.ts HonoRequest.parseBody in module code

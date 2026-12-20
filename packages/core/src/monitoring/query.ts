@@ -29,7 +29,7 @@ const PARAMS = ['query', 'start', 'end', 'step'];
 const fault = (code: string, detail: string): QueryAsk => ({ ok: false, fault: { code, detail } });
 
 /** The request's own query string, checked: a refusal names what was wrong and what is valid. */
-export function readAsk(raw: Record<string, string>, slug: string): QueryAsk {
+export function readAsk(raw: Partial<Record<string, string>>, slug: string): QueryAsk {
   const stray = Object.keys(raw).filter((k) => !PARAMS.includes(k));
   if (stray.length) {
     return fault(

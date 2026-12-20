@@ -133,6 +133,18 @@ projectMonitoringRoutes.get(
   '/:id/monitoring/query',
   projectParam,
   requiresOnParam('project.read', 'id'),
+  zValidator(
+    'query',
+    z.strictObject({
+      query: z.string().optional(),
+      start: z.string().optional(),
+      end: z.string().optional(),
+      step: z.string().optional(),
+    }),
+    invalid(
+      'invalid query: this door reads only query, and start, end and step together for a range',
+    ),
+  ),
   async (c) => {
     const projectId = c.req.valid('param').id;
     const [bound, [head]] = await Promise.all([
@@ -153,7 +165,7 @@ projectMonitoringRoutes.get(
         'MONITORING_NOT_CONNECTED',
       );
     }
-    const ask = readAsk(c.req.query(), head.slug);
+    const ask = readAsk(c.req.valid('query'), head.slug);
     if (!ask.ok) return refused(c, [{ ...ask.fault, path: 'query' }], ask.fault.code);
     const answer = await queryThrough(bound.conn, ask);
     if (answer.status === null || answer.status >= 500) {
