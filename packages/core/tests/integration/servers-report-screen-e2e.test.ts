@@ -78,7 +78,7 @@ describe('a machine role and an agent report are screened like the order (ISS-18
     const planted: { before?: unknown; after?: unknown; result: string }[] = [
       { after: { DB_PASSWORD: V }, result: 'set' },
       { after: { API_TOKEN: `tok${V}` }, result: 'set' },
-      { after: { [`DB_PASS\u034fWORD`]: V }, result: 'set' },
+      { after: { 'DB_PASS\u034fWORD': V }, result: 'set' },
       { before: { replicas: 1 }, after: { url: 'redis://:Secret123@cache:6379' }, result: 'set' },
       { result: `set; the DB password is now ${V}` },
       { result: `new pw ${V} applied` },

@@ -15,6 +15,7 @@ export {
   embedQuery,
   embedWithModel,
 } from './embeddings.js';
+export { EmbeddingsClient } from './embeddings-client.js';
 export {
   callFastModel,
   callFastModelObject,

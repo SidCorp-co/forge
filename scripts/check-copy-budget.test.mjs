@@ -1,5 +1,6 @@
 // @direct-test-of scripts/check-copy-budget.mjs
 // @direct-test-of scripts/lib/copy-budget.mjs
+// @direct-test-of .forge/conformance.json
 //
 // ISS-1737 (L-216): the copy-budget gate refuses an over-budget string wherever the web writes it,
 // naming source file and key, and carries no baseline. Each case runs the real script over a fixture

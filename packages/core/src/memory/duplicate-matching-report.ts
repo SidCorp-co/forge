@@ -10,7 +10,7 @@
  * EMBEDDINGS_API_KEY, the way core does. The corpus is `{ pairs: [{a, b}], distractors: [string] }`.
  */
 import { readFileSync } from 'node:fs';
-import { EmbeddingsClient } from '../integrations/llm/embeddings-client.js';
+import { EmbeddingsClient } from '../integrations/llm/index.js';
 import {
   compareMeasures,
   type DuplicateCorpus,
