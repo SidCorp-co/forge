@@ -1,0 +1,141 @@
+// @direct-test-of scripts/check-copy-budget.mjs
+// @direct-test-of scripts/lib/copy-budget.mjs
+//
+// ISS-1737 (L-216): the copy-budget gate refuses an over-budget string wherever the web writes it,
+// naming source file and key, and carries no baseline. Each case runs the real script over a fixture
+// root, so the wiring (the scan, the sources, the refusal and its exit code) is what goes red, not
+// only the pure readers. The fixture sits under the checkout so `typescript` resolves.
+
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const WEB = 'packages/web-v2/src';
+// A sentence of `n` words: capitalised and ended, so the reader takes it for copy and not for data.
+const long = (n) =>
+  `The ${Array.from({ length: n - 1 }, (_, i) => `word${'abcdefghij'[i % 10]}`).join(' ')}.`;
+
+let root;
+const BASE = { 'packages/core/src/said.ts': 'export const OK = "Fine.";\n' };
+const put = (rel, text) => {
+  mkdirSync(dirname(join(root, rel)), { recursive: true });
+  writeFileSync(join(root, rel), text);
+};
+const real = JSON.parse(readFileSync(join(REPO, '.forge/conformance.json'), 'utf8')).checkers[
+  'copy-budget'
+];
+
+const run = (extra = {}, files = {}) => {
+  const config = {
+    ...real,
+    refusalKeys: [],
+    sources: [{ file: 'packages/core/src/said.ts', why: 'fixture' }],
+    sentences: [
+      { file: 'packages/contracts/src/said-keys.ts', symbol: 'SAID' },
+      { file: 'packages/contracts/src/checklist-registry.ts', fields: '^prompt$' },
+    ],
+    inline: { ...real.inline, skip: [] },
+    ...extra,
+  };
+  put('.forge/conformance.json', JSON.stringify({ checkers: { 'copy-budget': config } }));
+  const written = [];
+  for (const [rel, text] of Object.entries(files)) {
+    put(rel, text);
+    written.push(rel);
+  }
+  const r = spawnSync('node', [join(root, 'scripts/check-copy-budget.mjs')], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  for (const rel of written)
+    if (rel in BASE) put(rel, BASE[rel]);
+    else rmSync(join(root, rel), { force: true });
+  return { status: r.status, out: `${r.stdout}${r.stderr}` };
+};
+
+beforeAll(() => {
+  root = mkdtempSync(join(REPO, '.claude', 'copy-budget-1737-'));
+  for (const f of [
+    'check-copy-budget.mjs',
+    'lib/checker-config.mjs',
+    'lib/copy-budget.mjs',
+    'lib/gate.mjs',
+  ])
+    cpSync(join(REPO, 'scripts', f), join(root, 'scripts', f));
+  put(`${WEB}/features/a/copy.json`, '{"en":{"a.title":"Runs"}}');
+  put(`${WEB}/features/a/page.tsx`, 'export const A = () => null;\n');
+  put('packages/core/src/said.ts', BASE['packages/core/src/said.ts']);
+  put('packages/contracts/src/said-keys.ts', 'export const SAID = { ok: { en: "Fine." } };\n');
+  put(
+    'packages/contracts/src/checklist-registry.ts',
+    'export const R = [{ id: "k", prompt: "Fine." }];\n',
+  );
+});
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+describe('check-copy-budget over a fixture root (ISS-1737)', () => {
+  it('passes a clean tree', () => {
+    const r = run();
+    expect(r.out).toContain('0 over budget');
+    expect(r.status).toBe(0);
+  });
+
+  it('refuses a returned 27-word sentence, naming its file, line and function', () => {
+    const r = run(
+      {},
+      {
+        [`${WEB}/lib/api/said.ts`]: `export function mergeSentence(): string {\n  return ${JSON.stringify(long(27))};\n}\n`,
+      },
+    );
+    expect(r.status).toBe(1);
+    expect(r.out).toContain(`${WEB}/lib/api/said.ts:2 · mergeSentence: 27 words, budget 12`);
+  });
+
+  it('refuses a 27-word entry of a code-keyed map, naming the file and the code', () => {
+    const r = run(
+      {},
+      {
+        [`${WEB}/lib/api/codes.ts`]: `export const BY_CODE: Record<string, string> = {\n  CLOSE_REQUIRES_SHIPPED: ${JSON.stringify(long(27))},\n};\n`,
+      },
+    );
+    expect(r.status).toBe(1);
+    expect(r.out).toContain(`${WEB}/lib/api/codes.ts:2 · BY_CODE.CLOSE_REQUIRES_SHIPPED: 27 words`);
+  });
+
+  it('refuses a sentence of a listed contracts or core source file', () => {
+    const r = run(
+      {},
+      { 'packages/core/src/said.ts': `export const WHY = ${JSON.stringify(long(30))};\n` },
+    );
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('packages/core/src/said.ts:1 · WHY.const: 30 words');
+  });
+
+  it('still refuses a 15-word title and a 25-word saveError in a copy file, by file and key', () => {
+    const r = run(
+      {},
+      {
+        [`${WEB}/features/b/copy.json`]: JSON.stringify({
+          en: { 'b.title': long(15), 'b.saveError': long(25) },
+        }),
+      },
+    );
+    expect(r.status).toBe(1);
+    expect(r.out).toContain(`${WEB}/features/b/copy.json · b.title: 15 words, budget 12`);
+    expect(r.out).toContain(`${WEB}/features/b/copy.json · b.saveError: 25 words, budget 12`);
+  });
+
+  it('refuses a baseline instead of excluding the offenders it would list', () => {
+    const r = run(
+      { baseline: { [`${WEB}/lib/api/said.ts`]: 1 } },
+      { [`${WEB}/lib/api/said.ts`]: `export const s = () => ${JSON.stringify(long(27))};\n` },
+    );
+    expect(r.status).not.toBe(0);
+    expect(r.out).toContain(
+      'declares a baseline; the copy budget holds every string and carries none',
+    );
+  });
+});
