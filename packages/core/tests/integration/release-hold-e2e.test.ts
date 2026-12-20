@@ -328,6 +328,21 @@ describe('a hold does not outlive the wait it describes', () => {
     expect(await holdOf(id)).toBeNull();
   });
 
+  // ISS-1833 (FB-1126): no staging-only mark exists; work to stay on staging is parked `on_hold`
+  it('cuts an ordinary waiting row and leaves a parked on_hold one, earned as it is, out of the cut', async () => {
+    const ordinary = await heldRow('pass');
+    const parked = await heldRow('pass');
+    await seedIssueStatus(parked, 'on_hold');
+    const before = await stored(parked);
+
+    const result = await sweep();
+
+    expect(result.issuesCut).toBe(1);
+    expect(await stored(ordinary)).toMatchObject(AT_RELEASE);
+    expect(await stored(parked)).toEqual(before);
+    expect(await holdOf(parked)).toBeNull();
+  });
+
   it('writes no hold on a project that is not automatic, and clears the one a row carried', async () => {
     const id = await heldRow();
     await sweep();
