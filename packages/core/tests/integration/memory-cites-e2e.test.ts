@@ -1,11 +1,11 @@
 import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
-import { MEMORY_EMBEDDING_DIM } from '../../src/db/schema-types.js';
 import { reconcileForReleasedIssue } from '../../src/memory/reconcile.js';
 import { api } from '../helpers/api.js';
 import { createTestProject } from '../helpers/factories.js';
 import { ago, issue, type World, world } from '../helpers/forecast-world.js';
+import { MEMORY_EMBEDDING_DIM } from '../helpers/word-vector.js';
 
 // MJ-4: a release flags a memory possibly stale only with a reason, and its upkeep record is history
 // in `memory_upkeep_records`, never a memory row (ISS-1121).

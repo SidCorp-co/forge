@@ -16,7 +16,6 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
-import { MEMORY_EMBEDDING_DIM } from '../../src/db/schema-types.js';
 import { api, patToken, userToken } from '../helpers/api.js';
 import {
   addProjectMember,
@@ -25,6 +24,7 @@ import {
   createTestRequirement,
   createTestUser,
 } from '../helpers/factories.js';
+import { MEMORY_EMBEDDING_DIM } from '../helpers/word-vector.js';
 
 type Cite = Record<string, unknown> & { ref: string };
 type Hit = { sourceRef: string; cites?: Cite[]; staleRefs?: unknown[] };

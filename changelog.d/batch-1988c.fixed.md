@@ -1,0 +1,1 @@
+**Search no longer answers meaning matches for nonsense on the new embedding model.** Meaning cut-offs are read per model with measured values for e5, an uncalibrated model is refused by name, and the schema types read 384.

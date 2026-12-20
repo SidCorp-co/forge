@@ -13,7 +13,7 @@ import { requirements } from '../db/schema-requirements.js';
 import { type NearestItem, nearestItems } from '../knowledge/index.js';
 import type { ProjectReader } from '../lib/authz.js';
 import { env } from '../lib/env.js';
-import { ISSUE_SEMANTIC_FLOOR, ITEM_SEMANTIC_FLOOR } from '../lib/search-fusion.js';
+import { semanticFloorsFor } from '../lib/search-fusion.js';
 import { runMemorySearch } from '../memory/index.js';
 import {
   FEEDBACK_COLUMNS,
@@ -67,7 +67,12 @@ export async function memoryArm(input: {
     keyword: await armOf(keyword, input.projectId, 'keyword'),
     semantic: semantic
       ? await armOf(
-          { ...semantic, hits: semantic.hits.filter((h) => h.score >= ISSUE_SEMANTIC_FLOOR) },
+          {
+            ...semantic,
+            hits: semantic.hits.filter(
+              (h) => h.score >= semanticFloorsFor(env.EMBEDDINGS_MODEL).issue,
+            ),
+          },
           input.projectId,
           'semantic',
         )
@@ -146,7 +151,7 @@ export async function itemArms(
 ): Promise<{ requirements: Candidate[]; feedback: Candidate[] }> {
   const by = { projectId, vector: queryVec, model: env.EMBEDDINGS_MODEL, limit };
   const near = (n: { similarity: number }[]) =>
-    n.filter((x) => x.similarity >= ITEM_SEMANTIC_FLOOR);
+    n.filter((x) => x.similarity >= semanticFloorsFor(env.EMBEDDINGS_MODEL).item);
   const [reqNear, fbNear] = (
     await Promise.all([
       nearestItems({ ...by, kind: 'requirement' }),

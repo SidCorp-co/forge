@@ -1,7 +1,15 @@
 import { type SQL, sql } from 'drizzle-orm';
 import { customType } from 'drizzle-orm/pg-core';
 
-export const MEMORY_EMBEDDING_DIM = 1536;
+/**
+ * The dimension of the stored embedding vectors the schema types describe: `intfloat/multilingual-e5-small`
+ * (ISS-1988, moved with the swap, as the recorded decision keeps the job and moves this with it). The
+ * migration chain still creates `vector(1536)` and the re-embed job (`db/reembed-job.ts`) swaps each
+ * column to the dim it is configured with, so a deployment's real dim is its column's, read by the boot
+ * and refused by name against `EMBEDDINGS_DIM` when they differ (`openReembedWindowAtBoot`); no migration
+ * rewrites a column here, which would drop the vectors of a deployment not yet re-embedded.
+ */
+export const MEMORY_EMBEDDING_DIM = 384;
 
 export const pgVector = (dim: number) =>
   customType<{ data: number[]; driverData: string }>({

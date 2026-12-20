@@ -50,6 +50,47 @@ export const ISSUE_SEMANTIC_FLOOR = 0.59;
  */
 export const ITEM_SEMANTIC_FLOOR = 0.6;
 
+/** The three dense-arm floors of the find door, for one embedding model. */
+export interface SemanticFloors {
+  knowledge: number;
+  issue: number;
+  item: number;
+}
+
+/**
+ * The floors above were measured on the 1536-dim hosted model and are that model's alone: a cosine
+ * is only comparable inside one model. The `intfloat/multilingual-e5` family (ISS-1988, served by
+ * text-embeddings-inference with `--default-prompt "query: "`, so core adds no prefix itself and
+ * every text, stored or asked, carries the same one) packs every text into a narrow upper band.
+ * Measured on `multilingual-e5-small` (2026-12-20, `tests/fixtures/duplicate-pairs.json`, 18 texts,
+ * "query: " on both sides): eight nonsense or off-topic queries ("zebra saxophone volcano" 0.762,
+ * "asdf qwer zxcv" 0.805, "zzqx flarn vobble" 0.785, "lorem ipsum dolor" 0.855, a Vietnamese sentence
+ * about a cat 0.824) topped out at 0.855, while queries naming what the corpus holds led at 0.924
+ * to 0.958 and known paraphrase pairs sat at 0.839 to 0.952. Under 0.87 / 0.88 / 0.89 the first set
+ * is out and the second in; the corpus is small, so a measurement on forge-dev's own knowledge is
+ * the next calibration, and a model not named here is refused by name rather than read at a
+ * floor that was set for another.
+ */
+const E5_FLOORS: SemanticFloors = { knowledge: 0.87, issue: 0.88, item: 0.89 };
+
+const HOSTED_FLOORS: SemanticFloors = {
+  knowledge: SEMANTIC_FLOOR,
+  issue: ISSUE_SEMANTIC_FLOOR,
+  item: ITEM_SEMANTIC_FLOOR,
+};
+
+/** The hosted-model families the 1536-dim floors were measured on. */
+const HOSTED_MODEL = /^(text-embedding-|gemini|.*\/gemini|voyage)/i;
+
+/** Floors for `model`; a model nobody calibrated floors for is refused, naming it and where to add it. */
+export function semanticFloorsFor(model: string): SemanticFloors {
+  if (/e5/i.test(model)) return E5_FLOORS;
+  if (HOSTED_MODEL.test(model)) return HOSTED_FLOORS;
+  throw new Error(
+    `EMBEDDINGS_MODEL=${model} has no calibrated dense-search floors: measure nonsense and real queries against it and add them to lib/search-fusion.ts:semanticFloorsFor`,
+  );
+}
+
 /** One ranked list a fusion takes, and its weight. */
 export interface RankedList<T> {
   hits: readonly T[];

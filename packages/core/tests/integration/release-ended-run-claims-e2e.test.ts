@@ -17,7 +17,6 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
-import { replaceCriteria } from '../../src/issues/criteria/service.js';
 import { releaseEndedRunClaims } from '../../src/issues/index.js';
 import { closeRunIfOneShot } from '../../src/pipeline/index.js';
 import { sweepAutomaticReleases } from '../../src/release-batch/release-sweep.js';
@@ -105,7 +104,9 @@ describe('a release that failed at deploy, with its roster still claimed, then a
     const keys = await fx.displayIds(held);
     const fresh = await fx.insertIssue();
     // a draft names an issue with no criterion by its own hold (ISS-1989), so the new work carries one
-    await replaceCriteria(fresh, [{ n: 1, statement: 'the new work is carried' }]);
+    await db.execute(
+      sql`INSERT INTO issue_criteria (issue_id, n, statement, position) VALUES (${fresh}, 1, 'the new work is carried', 0)`,
+    );
 
     // readiness: the next cut is refused naming the roster, the run and the abort that frees it
     const ready = await readiness();

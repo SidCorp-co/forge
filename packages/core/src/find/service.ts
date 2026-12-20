@@ -12,8 +12,9 @@ import { projects } from '../db/schema.js';
 import { queryVectorOf } from '../knowledge/index.js';
 import type { ProjectReader } from '../lib/authz.js';
 import { embeddingsUnavailableText } from '../lib/embeddings-status.js';
+import { env } from '../lib/env.js';
 import { logger } from '../lib/logger.js';
-import { SEMANTIC_FLOOR } from '../lib/search-fusion.js';
+import { semanticFloorsFor } from '../lib/search-fusion.js';
 import { recordFindMiss } from '../run-context/index.js';
 import { keywordKnowledge, knowledgeCandidate, semanticKnowledge } from './arms-knowledge.js';
 import { itemArms, type MemoryArm, memoryArm } from './arms-memory.js';
@@ -135,7 +136,9 @@ async function armLists(
   const runs = runsOf(input);
   const [kw, dense, iss, req, fb, dec, ref, mem, items, room] = await Promise.all([
     runs('knowledge') ? keywordKnowledge(projectIds, text, k) : [],
-    runs('knowledge') && vec ? semanticKnowledge(projectIds, vec, k, SEMANTIC_FLOOR) : [],
+    runs('knowledge') && vec
+      ? semanticKnowledge(projectIds, vec, k, semanticFloorsFor(env.EMBEDDINGS_MODEL).knowledge)
+      : [],
     runs('issue') ? issueArm(projectIds, query.q, phrases, k) : [],
     runs('requirement') ? requirementArm(projectIds, query.q, phrases, k) : [],
     runs('feedback') ? feedbackArm(projectIds, query.q, phrases, k) : [],

@@ -1,4 +1,5 @@
-import { MEMORY_EMBEDDING_DIM } from '../../src/db/schema-types.js';
+/** The dim of the vector columns a test database holds: the migration chain's, before any re-embed swaps it. */
+export const MEMORY_EMBEDDING_DIM = 1536;
 
 /**
  * A stand-in for the embeddings model in a test: each distinct word of any script, lower-cased, adds
