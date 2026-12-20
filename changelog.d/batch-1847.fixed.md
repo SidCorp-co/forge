@@ -1,1 +1,0 @@
-**A deploy by script or the Coolify broker keeps its image before and after** on the machine history, Coolify logs read from the app's containers, and a machine with no approver refuses every approval, agents included, by name.

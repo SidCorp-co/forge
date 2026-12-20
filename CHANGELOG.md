@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1110] - 2026-12-20
+
+Verdict lease fix re-released; server approvals and container log reads
+
+### Fixed
+
+- **A deploy by script or the Coolify broker keeps its image before and after** on the machine history, Coolify logs read from the app's containers, and a machine with no approver refuses every approval, agents included, by name.
+
 ## [0.4.0-dev.1109] - 2026-12-20
 
 Embeddings re-embed in background; criteria and verdict guards tightened
