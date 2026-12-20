@@ -9,8 +9,8 @@
 
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_POLICY } from '../../src/project-config/default-policy.js';
 import { runShortClosedReconcileOnce } from '../../src/issues/short-closed-reconcile.js';
+import { DEFAULT_POLICY } from '../../src/project-config/default-policy.js';
 import { api, userToken } from '../helpers/api.js';
 import { closeWorld, settleOutbox, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import {
