@@ -245,9 +245,9 @@
     "by": "ISS-1251"
   },
   "POST /api/issues/:id/merge": {
-    "hash": "65663468a8e2db18",
-    "on": "2026-11-21",
-    "by": "ISS-1399"
+    "hash": "c7d2e11978cc1524",
+    "on": "2026-12-20",
+    "by": "ISS-1992"
   },
   "POST /api/issues/:id/merge-check": {
     "hash": "b0adebc07484b37d",
@@ -903,6 +903,11 @@
     "hash": "df45f59678831f71",
     "on": "2026-11-16",
     "by": "ISS-1251"
+  },
+  "PUT /api/issues/:id/user-visible": {
+    "hash": "138c0fb9f565eeb6",
+    "on": "2026-12-20",
+    "by": "ISS-1992"
   },
   "PUT /api/orgs/:orgId/knowledge/:slug": {
     "hash": "bcb1a99130bc2bfd",

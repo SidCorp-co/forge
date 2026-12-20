@@ -6,7 +6,7 @@ import { listResponse } from '../lib/pagination.js';
 import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../middleware/auth.js';
 import { gatedRoutes } from '../middleware/gated-routes.js';
 import { badRequest, idParamSchema } from '../middleware/route-errors.js';
-import { zValidator } from '../middleware/zod-validator.js';
+import { noQuery, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
 import { hydrateAgentSessionsForIssues } from './agent-sessions-hydrator.js';
 import { carriageOfIssue } from './carriage.js';
@@ -41,6 +41,7 @@ import type { IssueRow } from './read-service.js';
 import { issueCreateSchema, issueFiltersSchema } from './request-schemas.js';
 import { withheldAmong } from './standing-withheld-read.js';
 import { refuseLegacyStatusFields } from './status-input.js';
+import { userVisibleShareOf } from './user-visible-share.js';
 
 /** The one issue the detail page reads, whichever door it was resolved through. */
 export async function issueDetailOf(issue: IssueRow) {
@@ -84,6 +85,14 @@ export async function issueDetailOf(issue: IssueRow) {
 export const issueProjectRoutes = gatedRoutes<{ Variables: AuthVars }>(
   requireAuth(),
   assertEmailVerified(),
+);
+
+issueProjectRoutes.get(
+  '/:id/user-visible-share',
+  zValidator('param', idParamSchema),
+  requiresOnParam('project.read', 'id'),
+  noQuery,
+  async (c) => c.json(await userVisibleShareOf(c.req.valid('param').id)),
 );
 
 issueProjectRoutes.post(

@@ -4,6 +4,7 @@
  * declared as a reviewer, and refuses a run declared as the building role by name, writing nothing.
  *
  * @direct-test-of packages/core/src/issues/user-visible-routes.ts
+ * @direct-test-of packages/core/src/issues/user-visible-share.ts
  */
 
 import { randomUUID } from 'node:crypto';
@@ -141,10 +142,38 @@ describe('who may say a change is user-visible (REQ-137 BC-1)', () => {
     expect(await markOf(203)).toBeNull();
   });
 
+  it('refuses a box call that names no declared run, so a builder without the lease is not a person', async () => {
+    const res = await put(box, 202, { userVisible: false });
+    expect(res.status).toBe(422);
+    const refusal = ((res.body as Doc).error?.refusals ?? [])[0] as { code: string };
+    expect(refusal.code).toBe('USER_VISIBLE_RUN_UNKNOWN');
+    expect(await markOf(202)).toBeNull();
+  });
+
   it('records the mark of a run declared as a reviewer', async () => {
     const run = await declare('ISS-202', 'forge:reviewer');
     const res = await put(box, 202, { userVisible: true, run });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(await markOf(202)).toBe(true);
+  });
+});
+
+describe('the share of user-visible issues that link a requirement (REQ-137 BC-1)', () => {
+  it('reads marked, linked and the issues with no requirement, against the 80% bar', async () => {
+    const res = await api(person, 'GET', `/api/projects/${projectId}/user-visible-share`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const share = res.body as {
+      marked: number;
+      linked: number;
+      unlinked: string[];
+      share: number | null;
+      holds: boolean | null;
+    };
+    // ISS-202 was marked visible by the reviewer run above and traces no requirement
+    expect(share.marked).toBe(1);
+    expect(share.linked).toBe(0);
+    expect(share.unlinked).toEqual(['ISS-202']);
+    expect(share.share).toBe(0);
+    expect(share.holds).toBe(false);
   });
 });

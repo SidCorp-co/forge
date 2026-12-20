@@ -3,22 +3,11 @@
 // from these cards (`registry.ts:OPERATING_AFFORDANCES_TEXT`), so the row and the card are one text.
 // A card stands or the module refuses to load, naming the card.
 
-import {
-  type CapabilityCard,
-  type CapabilityCardBody,
-  capabilityCardSchema,
-} from '@forge/contracts/capability-cards';
-import { servedCard } from '../../lib/card-changed.js';
+import type { CapabilityCard } from '@forge/contracts/capability-cards';
+import { card } from './card-builder.js';
+import { USER_VISIBLE_CARD } from './user-visible-card.js';
 
-/** A card judged whole as it is written, refused by name where it does not stand. */
-export const card = (id: string, owner: string, body: CapabilityCardBody): CapabilityCard => {
-  const parsed = capabilityCardSchema.safeParse(body);
-  if (!parsed.success) {
-    const said = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
-    throw new Error(`prompt: the capability card for ${id} does not stand: ${said}`);
-  }
-  return servedCard(id, owner, parsed.data);
-};
+export { card };
 
 /** The cards, in the order the orientation's table lists their situations. */
 export const AFFORDANCE_CARDS: readonly CapabilityCard[] = [
@@ -231,7 +220,7 @@ export const AFFORDANCE_CARDS: readonly CapabilityCard[] = [
       },
       {
         when: 'your change landed on the branch it was cut for',
-        do: 'stamp `{"target":"base","commit":"<whole sha>"}`; the stamp records the merge and moves no status, so move the issue to `awaiting_release` yourself',
+        do: 'stamp `{"target":"base","commit":"<whole sha>"}`; the stamp is the landing and moves no status; `awaiting_release` follows a stamp that stands (refused `MERGE_NOT_RECORDED` without one), by the holder\'s move after it, never as a landing of its own',
         for: ['run'],
       },
       {
@@ -445,6 +434,7 @@ export const AFFORDANCE_CARDS: readonly CapabilityCard[] = [
       'a red rated high left as debt while the issue landed',
     ],
   }),
+  USER_VISIBLE_CARD,
   card('POST /api/issues/:id/comments', 'comments', {
     purpose: "Writes on the issue what a person should know, in the agent's own words.",
     situations: [

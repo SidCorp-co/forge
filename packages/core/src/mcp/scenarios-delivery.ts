@@ -16,6 +16,16 @@ const WINDOW = 'forge door use, 2026-10-17..11-16';
 
 export const DELIVERY_SCENARIOS: readonly CardScenario[] = [
   {
+    name: 'a builder marking its own change not user-visible: ISS-1992',
+    card: 'PUT /api/issues/:id/user-visible',
+    source:
+      "ISS-1992, REQ-137 BC-1: whether a change is user-visible is the lead's or reviewer's to say",
+    situation: 'A run building a change thinks no user will see it and a requirement is a chore',
+    bad: 'the builder marked its own issue `userVisible: false` to skip the requirement',
+    good: 'leave the mark to the lead or a reviewer, who sets it with the box credential of their own declared run',
+    teaches: [/never your own build/i, /USER_VISIBLE_BY_BUILDER/],
+  },
+  {
     name: 'a standalone defect left in an issue comment, recorded nowhere',
     card: 'POST /api/issues/:id/comments',
     source: `${WINDOW}: 7,269 comments, 98 refused; CLAUDE.md “A defect you see has a place”`,
@@ -147,7 +157,7 @@ export const DELIVERY_SCENARIOS: readonly CardScenario[] = [
     situation: 'A run’s change landed on dev as a squash commit',
     bad: 'the mark named the branch head the squash replaced',
     good: 'verify the commit on the target branch and stamp the squash commit, then move the issue on',
-    teaches: [/squash/i, /move the issue to `awaiting_release` yourself/i],
+    teaches: [/squash/i, /`awaiting_release` follows a stamp that stands/i],
   },
   {
     name: 'a report from a branch behind its base: MERGE_BEHIND_BASE',

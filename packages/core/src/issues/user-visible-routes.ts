@@ -69,6 +69,16 @@ issueUserVisibleRoutes.put(
       );
     }
     const declared = await declaredRunOf(db, resolved.value.session);
+    // a box's credential is shared by every run on it, so a call that names no declared run (the
+    // issue's lease on the box is none, or its run declared no role) cannot be told from its
+    // builder's: it is refused, never passed as a person's (REQ-137 BC-1)
+    if (resolved.value.box !== null && declared === null) {
+      throw refuse(
+        'USER_VISIBLE_RUN_UNKNOWN',
+        `this call carries a box's credential, which every run on that box shares, and it names no run declared with a role (this issue holds no lease on the box, or the run declared none), so it cannot be told from the building run's. Send \`run\` naming a live run of this box declared as a reviewer, a judge or the master, or make the call with a person's credential. Nothing was written.`,
+        '/run',
+      );
+    }
     if (declared && buildsAsRole(declared.role)) {
       throw refuse(
         'USER_VISIBLE_BY_BUILDER',
