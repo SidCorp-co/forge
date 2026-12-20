@@ -69,6 +69,16 @@ export function Technical({ page, slug }: { page: ReleasePage; slug?: string | u
             : t("releases.page.technical.unread", { why: page.shipped.why })}
         </p>
         <DeployCheck page={page} />
+        {tech.replay ? (
+          <List
+            title={t("releases.page.technical.replay")}
+            items={[
+              `${tech.replay.verdict}: ${tech.replay.reason}`,
+              ...tech.replay.findings.map((f) => `${f.thread}: ${f.rule}`),
+            ]}
+            testId="page-technical-replay"
+          />
+        ) : null}
         <List title={t("releases.page.technical.migrations")} items={tech.migrations} testId="page-technical-migrations" />
         <List title={t("releases.page.technical.contracts")} items={tech.contracts} testId="page-technical-contracts" />
         <List title={t("releases.page.technical.dependencies")} items={tech.dependencies} testId="page-technical-dependencies" />

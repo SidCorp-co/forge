@@ -3,6 +3,7 @@
 // release check alone, read by the release check alone, inside core's process: no route, tool or
 // door reads a row out, so the access grant over them is core's own.
 
+import type { ReleaseReplayView } from '@forge/contracts/release-page';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { pipelineRuns } from '../db/schema.js';
@@ -237,4 +238,22 @@ export async function replayCheckOfRun(runId: string) {
     .orderBy(desc(supportReplayChecks.checkedAt))
     .limit(1);
   return row ?? null;
+}
+
+/** The conclusion kept on a release run as a release page reads it: the verdict, why, and the thread and rule of each finding. Null where none was kept. */
+export async function replayViewOfRun(runId: string): Promise<ReleaseReplayView | null> {
+  const row = await replayCheckOfRun(runId);
+  if (!row) return null;
+  const findings = Array.isArray(row.findings)
+    ? (row.findings as { thread: string; rule: string }[])
+    : [];
+  return {
+    verdict: row.verdict,
+    reason: row.reason,
+    checkedAt: row.checkedAt.toISOString(),
+    threads: row.threads,
+    replies: row.replies,
+    findings: findings.map((f) => ({ thread: f.thread, rule: f.rule })),
+    reopened: row.reopened.length,
+  };
 }

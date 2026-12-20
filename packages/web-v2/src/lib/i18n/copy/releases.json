@@ -164,6 +164,7 @@
     "releases.page.technical.migrations": "Migrations",
     "releases.page.technical.none": "None.",
     "releases.page.technical.range": "Read from the range {base}..{head} that the release run reported.",
+    "releases.page.technical.replay": "Room replies",
     "releases.page.technical.settings": "Settings",
     "releases.page.technical.unchecked": "Not checked",
     "releases.page.technical.unread": "The range was not read: {why}.",

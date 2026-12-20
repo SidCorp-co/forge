@@ -20,7 +20,7 @@ import {
 import { provideReleasePagePorts } from './release-page/index.js';
 import { heldStewardOf, provideStewardPorts, releaseNamerOf } from './steward/index.js';
 import { provideSuggestionsPorts } from './suggestions/index.js';
-import { judgeSelfAudit, keepSelfAudit } from './support/index.js';
+import { judgeSelfAudit, keepSelfAudit, replayViewOfRun } from './support/index.js';
 import { wakeMastersForSteward } from './ws/index.js';
 
 export function provideStewardDomainPorts(
@@ -57,5 +57,5 @@ export function provideStewardDomainPorts(
     },
   });
   provideSuggestionsPorts({ stewardOf: heldStewardOf });
-  provideReleasePagePorts({ releaseNamer: releaseNamerOf });
+  provideReleasePagePorts({ releaseNamer: releaseNamerOf, replayOfRun: replayViewOfRun });
 }

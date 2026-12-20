@@ -9,6 +9,7 @@
  * @direct-test-of packages/contracts/src/release-page.ts
  */
 
+import type { ReleaseTechnicalNotes } from '@forge/contracts/release-page';
 import { sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
@@ -324,9 +325,24 @@ describe('the page reads off the release record', () => {
   });
 
   it('adds technical notes in the developer view only, and refuses a view or a version it does not have by name', async () => {
-    await releaseWorldOfFour();
+    const world4 = await releaseWorldOfFour();
     expect((await page('member', 'user')).technical).toBeNull();
+    // ISS-1528: no replay row for the run reads null, never a made-up pass
+    expect(
+      ((await page('member', 'developer')).technical as ReleaseTechnicalNotes).replay,
+    ).toBeNull();
+    await db.execute(
+      sql`INSERT INTO support_replay_checks (project_id, run_id, version, verdict, reason, findings)
+          VALUES (${projectId}, ${world4.runId}, '0.1.0', 'fail', 'one reply broke a rule',
+                  ${JSON.stringify([{ thread: 'adminhub-double-reply', rule: 'look_before_screen_claim' }])}::jsonb)`,
+    );
     const dev = await page('member', 'developer');
+    expect((dev.technical as ReleaseTechnicalNotes).replay).toMatchObject({
+      verdict: 'fail',
+      reason: 'one reply broke a rule',
+      findings: [{ thread: 'adminhub-double-reply', rule: 'look_before_screen_claim' }],
+      reopened: 0,
+    });
     expect(dev.technical?.notes).toEqual([
       expect.objectContaining({ technical: 'The filter is kept in the URL.' }),
     ]);

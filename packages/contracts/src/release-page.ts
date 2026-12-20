@@ -876,6 +876,29 @@ export type ReleaseRangeBase =
 	| { base: string; why: null }
 	| { base: null; why: string };
 
+/**
+ * What core's replay of the room agent's replies concluded on this release (ISS-1528): `not_required`
+ * where the release touched no room-agent file, `error` where the replay itself failed, each with its
+ * reason; a fail names the thread and rule of each finding.
+ */
+export const RELEASE_REPLAY_VERDICTS = [
+	"pass",
+	"fail",
+	"not_run",
+	"not_required",
+	"error",
+] as const;
+export interface ReleaseReplayView {
+	verdict: (typeof RELEASE_REPLAY_VERDICTS)[number];
+	reason: string;
+	checkedAt: string;
+	threads: number;
+	replies: number;
+	findings: { thread: string; rule: string }[];
+	/** How many room-agent issues the replay sent back to not done. */
+	reopened: number;
+}
+
 /** The developer view's addition (BC-9). */
 export interface ReleaseTechnicalNotes {
 	notes: { issueKey: string; title: string; technical: string }[];
@@ -885,6 +908,8 @@ export interface ReleaseTechnicalNotes {
 	/** New environment settings, each saying whether the deployment refuses to start without it. */
 	settings: string[];
 	changes: ReleaseChanges;
+	/** The room-agent replay's conclusion on this release; null where core holds none for its run (no run, or the replay never reached it). */
+	replay?: ReleaseReplayView | null;
 }
 
 /**

@@ -35,7 +35,7 @@ import {
 import { carriedRequirements, issueFiles, type RequirementText } from './facts.js';
 import { digestOf, highlightFacts, highlightsRow, shownHighlights } from './highlights.js';
 import { namingDraftStale, namingRow, namingStanding } from './naming-store.js';
-import { releaseNamer } from './ports.js';
+import { releaseNamer, replayOfRun } from './ports.js';
 import { withProofs } from './proofs.js';
 import { actionsOf, buildOf, changesOf, headerOf, technicalOf } from './sections.js';
 import { cardOf, withVisuals } from './visuals.js';
@@ -228,7 +228,13 @@ export async function readReleasePage(args: {
     actionRequired: actionsOf(detail.changes, shipped, detail.notes, detail.state),
     shipped,
     knownIssues: userKnownIssues(knownIssuesOf(page.claims), view),
-    technical: view === 'developer' ? technicalOf(detail, range, map) : null,
+    technical:
+      view === 'developer'
+        ? {
+            ...technicalOf(detail, range, map),
+            replay: detail.runId ? await replayOfRun(detail.runId) : null,
+          }
+        : null,
     stalls: await stallsOfRoster(
       projectId,
       detail.issues.map((i) => i.id),
