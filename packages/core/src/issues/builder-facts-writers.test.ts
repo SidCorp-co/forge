@@ -60,7 +60,7 @@ const WRITERS: Record<(typeof BUILDER_INPUT_TABLES)[number]['table'], readonly s
     'issues/service.ts',
     'issues/strand-write.ts',
     'issues/update-service.ts',
-    'issues/user-visible-routes.ts',
+    'issues/user-visible-share.ts',
   ],
   kernel_transitions: ['lifecycle/transition.ts'],
   issue_criteria: [
