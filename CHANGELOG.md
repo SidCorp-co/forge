@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1114] - 2026-12-20
+
+Embedding re-index fits small shared memory and stops retrying repeated failures
+
+### Fixed
+
+- **Search finds a paraphrase that shares no word.** The meaning floors for the e5 embedding model now sit under its thinnest known paraphrase, not above it.
+
 ## [0.4.0-dev.1113] - 2026-12-20
 
 Self-hosted embeddings, product decider, room threads and one path per act
