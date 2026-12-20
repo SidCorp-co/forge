@@ -1,1 +1,1 @@
-A deploy by script or through the Coolify broker now keeps its image before and after on the machine history, a Coolify logs read uses the app's containers, and a machine with no approver set refuses every approval, agents included, by name.
+**A deploy by script or the Coolify broker keeps its image before and after** on the machine history, Coolify logs read from the app's containers, and a machine with no approver refuses every approval, agents included, by name.
