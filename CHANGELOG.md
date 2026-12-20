@@ -9,6 +9,19 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1103] - 2026-12-20
+
+Metrics read door, plain mention parsing, and a named sign-in origin refusal
+
+### Added
+
+- **A project master can read its own metrics back from its Prometheus.** GET /api/projects/:id/monitoring/query takes a read-only instant or range query, refuses another project's series and any non-read call, and passes the connection's answer through.
+
+### Fixed
+
+- **A reply holding a command line is no longer refused as mentioning people.** Text in code blocks and inline code names nobody, and an @ followed by punctuation only, such as @- or @./x, names nobody.
+- **A sign-in refused 401 or 403 now points at `signInOrigin`.** Where the secret names none, the look and the secret door say to set it to the app web origin, with the PATCH call, and show no value.
+
 ## [0.4.0-dev.1101] - 2026-12-20
 
 Answered requests leave owed lists, infra reads take braces, runner tests stop flaking
