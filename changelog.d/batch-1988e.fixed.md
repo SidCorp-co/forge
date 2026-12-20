@@ -1,1 +1,0 @@
-**Search keeps working and finds more.** Memory and issue search no longer fail on a stored issue copy with no issue id, memory answers carry their text, and the embedding floors are set per store from forge-dev's own records.

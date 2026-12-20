@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1116] - 2026-12-20
+
+Dev embedding search answers from per-model floors and memory near-duplicates again
+
+### Fixed
+
+- **Search keeps working and finds more.** Memory and issue search no longer fail on a stored issue copy with no issue id, memory answers carry their text, and the embedding floors are set per store from forge-dev's own records.
+- **A paraphrase of a curated memory is found again on the e5 model.** Near-duplicate cosines are now per model; 0.85 folded distinct memories into one subject and a withheld newest entry took its group with it.
+
 ## [0.4.0-dev.1115] - 2026-12-20
 
 Release feed agrees with issue status; one path per act with dry runs
