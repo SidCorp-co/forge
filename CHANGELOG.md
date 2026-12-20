@@ -9,6 +9,19 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1106] - 2026-12-20
+
+Copy-budget check proven; room agent checks reply budget and assignee first
+
+### Changed
+
+- **A room agent checks its draft before it posts.** The guide, the operations brief and the posting note tell it to count the lines and read the 15-minute thread budget first; nothing is refused.
+- **The copy-budget check is now proven end to end.** A planted returned sentence, a code-keyed map entry, a core source sentence and a copy-file string each turn it red by file and key, and a declared baseline stops it.
+
+### Fixed
+
+- **A master reads who holds an issue and the order a person gave before it takes one.** The master guide and the room-agent guide teach it; nothing is refused.
+
 ## [0.4.0-dev.1105] - 2026-12-20
 
 Feedback sent with a report key now answers at once with its key
