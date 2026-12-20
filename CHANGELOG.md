@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1108] - 2026-12-20
+
+Embeddings run on a self-hosted model with no provider key
+
+### Fixed
+
+- **Embeddings run on a self-hosted model with no key.** Core takes any OpenAI-compatible endpoint from `EMBEDDINGS_BASE_URL`; an unset or unreachable one is refused by name, and the re-embed step reads the same configuration.
+
 ## [0.4.0-dev.1107] - 2026-12-20
 
 Short criteria hold an issue's close; chat keeps prose naming a password
