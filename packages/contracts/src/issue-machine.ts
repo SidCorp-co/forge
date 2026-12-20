@@ -61,6 +61,8 @@ export const ISSUE_TRANSITION_REFUSAL_CODES = [
 	"PERMISSION_FORBIDDEN",
 	"MERGE_NOT_RECORDED",
 	"MERGE_DESIGN_ONLY",
+	/** The holding run's move into awaiting_release of an issue with no live criterion: a release could not close it (ISS-1748). */
+	"AWAITING_RELEASE_NO_CRITERIA",
 	"CLOSE_REQUIRES_SHIPPED",
 	/** A draft filed for an owed merge closes only on the release that shipped it (ISS-774). */
 	"CLOSE_ONLY_BY_RELEASE",

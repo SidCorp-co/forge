@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { withKernelMarker } from '../../src/db/kernel-marker.js';
 import { getGuide } from '../../src/guides/registry.js';
+import { replaceCriteria } from '../../src/issues/criteria/service.js';
 import { type ApiResponse, api, userToken } from '../helpers/api.js';
 import {
   addProjectMember,
@@ -107,9 +108,25 @@ describe('a move along an edge', () => {
 });
 
 describe('landed work moves on without verdicts (REQ-45 BC-1)', () => {
-  it('moves a merged in_progress issue with no criteria and no verdicts to awaiting_release', async () => {
+  it('refuses a merged in_progress issue with no criterion at awaiting_release, naming the route that writes them (ISS-1748)', async () => {
     await seedProjectDocument(projectId, ownerId, { environments: {} });
     const id = await issueAt('in_progress');
+    await withKernelMarker(db, (tx) =>
+      tx.execute(sql`UPDATE issues SET merged_at = now() WHERE id = ${id}`),
+    );
+
+    const res = await move(id, { toStatus: 'awaiting_release' });
+
+    expect(res.status).toBe(422);
+    expect(refusalCodes(res)).toEqual(['AWAITING_RELEASE_NO_CRITERIA']);
+    expect(JSON.stringify(res.body)).toContain(`PUT /api/issues/${id}/criteria`);
+    expect(await statusOf(id)).toBe('in_progress');
+  });
+
+  it('moves a merged in_progress issue with a criterion and no verdicts to awaiting_release', async () => {
+    await seedProjectDocument(projectId, ownerId, { environments: {} });
+    const id = await issueAt('in_progress');
+    await replaceCriteria(id, [{ n: 1, statement: 'the change holds on the running build' }]);
     await withKernelMarker(db, (tx) =>
       tx.execute(sql`UPDATE issues SET merged_at = now() WHERE id = ${id}`),
     );

@@ -19,9 +19,13 @@ vi.mock('./record-events/decision-read.js', () => ({
     { why: 'waits on a live turn', until: new Date('2099-01-01'), condition: null },
   ]),
 }));
+const adoption = vi.hoisted(() => ({ refs: null as unknown }));
+vi.mock('./adoption-delivery.js', () => ({
+  readAdoptionDelivery: vi.fn(async () => ({ refs: adoption.refs, shortfall: null })),
+}));
 vi.mock('./release-evidence.js', () => ({ reopenedAtOf: vi.fn(async () => new Map()) }));
 
-import { liveUnmetFault } from './close-live-unmet.js';
+import { awaitingReleaseNoCriteriaFault, liveUnmetFault } from './close-live-unmet.js';
 
 const ctx = {
   issue: { id: 'i1' },
@@ -86,5 +90,24 @@ describe('liveUnmetFault', () => {
       { id: 'c4', n: 4, latest: { verdict: 'fail', createdAt: '2030-01-01T00:00:00Z' } },
     ];
     expect(await liveUnmetFault(ctx, new Set([4]), false)).toBeNull();
+  });
+
+  it('refuses the move into awaiting_release of an issue with no live criterion, naming the route (ISS-1748)', async () => {
+    rows.live = [];
+    const fault = await awaitingReleaseNoCriteriaFault(ctx);
+    expect(fault?.code).toBe('AWAITING_RELEASE_NO_CRITERIA');
+    expect(fault?.detail).toContain('PUT /api/issues/i1/criteria');
+  });
+
+  it('lets the move into awaiting_release through once a live criterion stands (ISS-1748)', async () => {
+    rows.live = [{ id: 'c6', n: 1, latest: null }];
+    expect(await awaitingReleaseNoCriteriaFault(ctx)).toBeNull();
+  });
+
+  it('lets an adoption-only issue with no criterion into awaiting_release: its record is what landed (REQ-5 BC-17)', async () => {
+    rows.live = [];
+    adoption.refs = [{ contract: 'c', version: '1.0.0' }];
+    expect(await awaitingReleaseNoCriteriaFault(ctx)).toBeNull();
+    adoption.refs = null;
   });
 });

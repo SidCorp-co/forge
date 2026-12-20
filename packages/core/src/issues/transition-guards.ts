@@ -29,6 +29,7 @@
  *   merge, the close in scope and the edge itself are the kernel: no profile relaxes them (BC-10).
  *   awaiting_release   the run holding it makes the move, or a holder of          NOT_THE_HOLDER
  *                      `releases.approve` or `project.admin` does
+ *                      from in_progress, a live criterion stands (`close-live-unmet.ts`)  AWAITING_RELEASE_NO_CRITERIA
  *                      the merge is recorded (a landing moves no status)          MERGE_NOT_RECORDED
  *                      no new pattern waits on its reviewer, and no returned      PATTERN_REVIEW_PENDING,
  *                      one stands unanswered; each approved new pattern's         PATTERN_RETURNED,
@@ -110,6 +111,7 @@ import {
   readCloseScopeFacts,
   type UnmetInput,
 } from './close-in-scope.js';
+import { awaitingReleaseNoCriteriaFault } from './close-live-unmet.js';
 import { designDeliveredGuard, readDesignDelivery } from './design-delivered-guard.js';
 import { designCheckOf } from './design-record.js';
 import {
@@ -492,12 +494,15 @@ export function issueGuards(base: IssueGuardContext): Record<IssueGuard, Guard<'
             detail: missing.detail,
             details: missing.details,
           } as Refusal)
-        : await patternsUnderGate(
-            base.facts.gates.patterns,
-            async () =>
-              (await patternReleaseRefusal(input.tx, input.row.id)) ??
-              (await patternEntryGuard(input.tx, input.row.id, base.facts.patternEntry)),
-          );
+        : ((input.to === 'awaiting_release' && input.row.status === 'in_progress'
+            ? refusalOf(await awaitingReleaseNoCriteriaFault(ctxOf(input)))
+            : null) ??
+            (await patternsUnderGate(
+              base.facts.gates.patterns,
+              async () =>
+                (await patternReleaseRefusal(input.tx, input.row.id)) ??
+                (await patternEntryGuard(input.tx, input.row.id, base.facts.patternEntry)),
+            )));
     },
     in_scope: async (input) => {
       const ctx = ctxOf(input);

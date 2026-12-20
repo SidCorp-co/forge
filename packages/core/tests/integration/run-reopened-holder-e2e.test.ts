@@ -26,6 +26,7 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
+import { replaceCriteria } from '../../src/issues/criteria/service.js';
 import { api, userToken } from '../helpers/api.js';
 import { closeWorld, type Doc, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import {
@@ -217,6 +218,7 @@ describe('ISS-589 a run declared over a closed issue holds it once it reopens', 
       ['run-session', holder.sessionId, world.box],
     ]);
 
+    await replaceCriteria(issue.id, [{ n: 1, statement: 'the change holds on the running build' }]);
     const released = await move(world.boxPat, issue.id, 'awaiting_release');
     expect([released.status, codeOf(released.body)], JSON.stringify(released.body)).toEqual([
       200,

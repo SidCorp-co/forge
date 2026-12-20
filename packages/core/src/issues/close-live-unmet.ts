@@ -21,6 +21,7 @@
 // Everything else is refused by name; an unjudged criterion is no fault.
 
 import { sql } from 'drizzle-orm';
+import { readAdoptionDelivery } from './adoption-delivery.js';
 import { listCriteria } from './criteria/store.js';
 import { criterionRoutesOf } from './design-record.js';
 import { reopenedAtOf } from './release-evidence.js';
@@ -135,6 +136,32 @@ function noCriteriaFault(ctx: GuardContext, byRelease: boolean): GuardFault {
       liveCriteria: 0,
       route: `PUT /api/issues/${id}/criteria`,
       byRelease,
+    },
+  };
+}
+
+/**
+ * The holding run's move into `awaiting_release` of an issue with no live criterion (ISS-1748): a
+ * release closes only an issue whose criteria are met (`CLOSE_NO_CRITERIA`), so an issue with none
+ * would stand at the release gate and re-form every draft around it. Refused by name at the entry,
+ * naming the route that writes criteria; null where a live criterion stands.
+ */
+export async function awaitingReleaseNoCriteriaFault(
+  ctx: GuardContext,
+): Promise<GuardFault | null> {
+  const live = await listCriteria(ctx.executor, ctx.issue.id);
+  if (live.length > 0) return null;
+  // an adoption-only issue ships nothing: the record it adopted is what landed, and it closes with no criterion (REQ-5 BC-17)
+  if ((await readAdoptionDelivery(ctx.executor, ctx.issue.id)).refs) return null;
+  const id = ctx.issue.id;
+  return {
+    code: 'AWAITING_RELEASE_NO_CRITERIA',
+    detail: `a release closes an issue only when its criteria are met, and issue ${id} has no live acceptance criterion, so nothing could be met and it would wait at \`awaiting_release\` for good. The way on: give it criteria from the run holding it (\`PUT /api/issues/${id}/criteria\` { "criteria": [{ "statement": "<what a person can check>" }, …] }), then make the move again.`,
+    details: {
+      from: ctx.from,
+      to: ctx.to,
+      liveCriteria: 0,
+      route: `PUT /api/issues/${id}/criteria`,
     },
   };
 }

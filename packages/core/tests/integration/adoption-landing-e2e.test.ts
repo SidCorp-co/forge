@@ -20,6 +20,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { replaceCriteria } from '../../src/issues/criteria/service.js';
 import {
   closeWorld,
   type Doc,
@@ -257,6 +258,8 @@ describe('an adoption record never stands in for a commit (REQ-5 BC-18)', () => 
   it('closes an issue marked on a bare claim met in scope, with no release', async () => {
     const id = await issue(w.project.plugin);
     ok(await say('plugin', 'POST', `/api/issues/${id}/merge`, { target: 'dev' }));
+    // a live criterion stands before awaiting_release (ISS-1748); unjudged, it is a watch and holds no close
+    await replaceCriteria(id, [{ n: 1, statement: 'the change holds on the running build' }]);
     ok(await move(id, 'awaiting_release'));
     ok(
       await say('plugin', 'PATCH', `/api/issues/${id}`, {

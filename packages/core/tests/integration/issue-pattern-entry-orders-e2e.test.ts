@@ -420,6 +420,7 @@ describe('on a yolo project, where gate patterns is off', () => {
     const issue = await yoloWithApprovedPattern();
     const marked = await mark(issue, [CODE]);
     expect([marked.status, codes(marked)]).toEqual([200, []]);
+    await judged(issue);
     const moved = await toAwaitingRelease(issue);
     expect([moved.status, codes(moved)]).toEqual([200, []]);
     expect(await statusOf(issue)).toBe('awaiting_release');

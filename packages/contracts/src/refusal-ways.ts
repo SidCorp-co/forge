@@ -277,6 +277,10 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		way: RELEASE_NOTE_WAY,
 		opens: HOLDER,
 	},
+	AWAITING_RELEASE_NO_CRITERIA: {
+		way: "record the issue's criteria (PUT /api/issues/:id/criteria with [{ n, statement }]), then move it to awaiting_release",
+		opens: HOLDER,
+	},
 	CLOSE_NO_CRITERIA: {
 		way: "record the issue's criteria (PUT /api/issues/:id/criteria with [{ n, statement }]) and their verdicts, then close",
 		opens: HOLDER,
