@@ -1,0 +1,1 @@
+**A reconcile reopen names ISS-1989 on the move.** The reason on the closed to reopen move of a short-closed issue (its transition row, its status-change activity and its reopened comment) now names ISS-1989 beside the criterion and verdict.

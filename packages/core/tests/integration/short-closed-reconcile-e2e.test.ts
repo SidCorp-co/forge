@@ -85,7 +85,13 @@ describe('closed issues with a standing short (ISS-1989)', () => {
     const said = await rows<{ reason: string | null }>(
       sql`SELECT reason FROM kernel_transitions WHERE entity_id = ${shorted} AND to_status = 'reopen'`,
     );
-    expect(said[0]?.reason).toContain('criterion 1 stands judged short');
+    expect(said[0]?.reason).toContain('ISS-1989 reconcile: criterion 1 stands judged short');
+    // the move reads on the issue's own activity as every move does (`issue.statusChanged`, with its reason)
+    await settleOutbox();
+    const feed = await rows<{ reason: string | null }>(
+      sql`SELECT payload->>'reason' AS reason FROM activity_log WHERE issue_id = ${shorted} AND action = 'issue.statusChanged' AND payload->>'to' = 'reopen'`,
+    );
+    expect(feed[0]?.reason).toContain('ISS-1989 reconcile');
     expect(await runShortClosedReconcileOnce()).toBeNull();
   });
 

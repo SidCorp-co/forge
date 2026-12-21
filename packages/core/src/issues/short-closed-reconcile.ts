@@ -83,7 +83,7 @@ export async function runShortClosedReconcileOnce(
             reopenCount: row.reopen_count,
           },
           actor,
-          `criterion ${n.join(', ')} stands judged short (verdict ${first.id}), beside a release feed that counts it failing`,
+          `ISS-1989 reconcile: criterion ${n.join(', ')} stands judged short (verdict ${first.id}), beside a release feed that counts it failing`,
           'A short on a closed issue reopens the issue that owns the work, as a fail does',
         );
         report.reopened.push({ issueId: row.id, criteria: n });
