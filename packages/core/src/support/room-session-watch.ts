@@ -34,7 +34,7 @@ import { logger } from '../lib/logger.js';
 import { answersOfConfig, supportConfigOf } from './grants.js';
 import { tellRoomNotice } from './last-resort.js';
 import { masterVoiceOf } from './master-voice.js';
-import { ENDED } from './room-session.js';
+import { ENDED, standingOfSession } from './room-session.js';
 import { ASK_TOOL, askSession } from './room-session-ask-note.js';
 import { keptMinutesOf } from './room-session-config.js';
 import { letGoOfEndedSession, roomIsBound } from './rooms.js';
@@ -69,7 +69,12 @@ export const DOWN_RESTART_GAP_MS = 60_000;
 const STALE_AFTER_MS = 24 * 60 * 60_000;
 
 export type Fault =
-  | { kind: 'down'; detail: string }
+  | {
+      kind: 'down';
+      detail: string;
+      /** The room's session policy holds this ended session (`standingOf`): the keeper restarts nothing. */
+      held?: true;
+    }
   | {
       kind: 'ask';
       detail: string;
@@ -111,6 +116,7 @@ export interface KeepFacts {
 export function keepDecision(facts: KeepFacts, now: Date): Kept {
   if (!facts.fault) return facts.restartsStand ? 'recovered' : 'healthy';
   if (facts.fault.kind === 'ask') return 'asked';
+  if (facts.fault.kind === 'down' && facts.fault.held) return 'held';
   if (facts.failedRestarts >= ROOM_SESSION_DEFAULTS.restartsBeforeOwnerTold) {
     return facts.ownerTold ? 'held' : 'owner-told';
   }
@@ -272,8 +278,11 @@ async function faultOf(room: RoomRow, minutes: number, now: Date): Promise<Fault
   const session = room.sessionId ? await sessionRowById(room.sessionId) : null;
   if (!session) return { kind: 'down', detail: 'the room holds no session' };
   if (ENDED.has(session.status)) {
+    // whether an ended session is replaced is `room-session.ts:standingOf`'s alone
+    const { standing } = await standingOfSession(room, session);
     return {
       kind: 'down',
+      ...(standing === 'hold' ? { held: true as const } : {}),
       detail: `the session is ${session.status}${session.failureReason ? ` (${session.failureReason})` : ''}`,
     };
   }
@@ -495,9 +504,11 @@ export async function keepRoomSession(
       ...(fault.kind === 'unanswered' ? { standing: fault.standing } : {}),
       n: history.failedRestarts + 1,
     });
-    if (room.sessionId) await letGoOfEndedSession(room, room.sessionId);
+    // an ended session is let go of by the room's session policy as the room is warmed; only a hung
+    // live one is let go of here
+    if (fault.kind !== 'down' && room.sessionId) await letGoOfEndedSession(room, room.sessionId);
     logger.warn({ roomId: room.id, fault }, 'support: a room session is restarted');
-    await warmSupportRoom(room.id, 'online');
+    await warmSupportRoom(room.id, fault.kind === 'down' ? 'sweep' : 'online');
   } else if (verdict === 'owner-told' && fault) {
     const said = await tellRoomNotice(
       room,

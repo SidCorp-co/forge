@@ -249,3 +249,16 @@ describe('the keeper ask note carries the message it names (rule: ask-carries-th
     expect(askNote({ thread: 't1', message: null, minutes: 10, written: null })).toContain('t1');
   });
 });
+
+// ISS-2014 item 1: one policy decides whether a room's ended session is replaced (`room-session.ts:standingOf`).
+// A session ended on a cause its checkout meets again is held, and the keeper must not restart it.
+describe('the keeper replaces an ended session by the room-session policy alone (ISS-2014)', () => {
+  const held: Fault = { kind: 'down', detail: 'the session is failed', held: true };
+
+  it('holds a session the policy holds, restarting nothing and counting no restart', () => {
+    expect(keepDecision(facts({ fault: held }), now)).toBe('held');
+    expect(keepDecision(facts({ fault: held, failedRestarts: 3, ownerTold: false }), now)).toBe(
+      'held',
+    );
+  });
+});

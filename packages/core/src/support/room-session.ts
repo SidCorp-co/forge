@@ -97,14 +97,23 @@ export interface Placed {
   held: SessionRow | null;
 }
 
+/** What the room does with `session` now, as `standingOf` decides it over the checkout the binding names. */
+export async function standingOfSession(
+  room: RoomRow,
+  session: SessionRow,
+  lift = false,
+): Promise<{ standing: 'live' | 'replace' | 'hold'; bindingPath: string | null }> {
+  const bindingPath = session.deviceId
+    ? await resolveSessionRepoPathForDevice(room.projectId, session.deviceId)
+    : null;
+  return { standing: standingOf(session, bindingPath, lift), bindingPath };
+}
+
 /** The session a turn of `room` is handed to, an ended one let go of first (see the head). */
 export async function sessionToHand(room: RoomRow, opts: { lift?: boolean } = {}): Promise<Placed> {
   const session = await sessionOf(room);
   if (!session) return { room, session: null, held: null };
-  const bindingPath = session.deviceId
-    ? await resolveSessionRepoPathForDevice(room.projectId, session.deviceId)
-    : null;
-  const standing = standingOf(session, bindingPath, opts.lift);
+  const { standing, bindingPath } = await standingOfSession(room, session, opts.lift);
   if (standing === 'live') return { room, session, held: null };
   if (standing === 'hold') return { room, session: null, held: session };
   await letGoOfEndedSession(room, session.id);
