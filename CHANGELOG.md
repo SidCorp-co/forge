@@ -9,9 +9,9 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
-## [0.4.0-dev.1120] - 2026-12-21
+## [0.4.0-dev.1121] - 2026-12-21
 
-Dev merge-check green again: changelog fragment cites full paths; room asks keep waiting
+Dev checks pass again: a changelog reference names its files in full
 
 ### Changed
 
@@ -31,6 +31,7 @@ Dev merge-check green again: changelog fragment cites full paths; room asks keep
 - **A keeper pass reads a room's unanswered messages once.** The oldest message and the other standing ones now come from the same read, so they can no longer differ between two database states.
 - **The failure report reads a room's failure history once per room.** Twin messages in one room no longer each re-read the whole room, and the second query that only recovered the room id is gone.
 - **A room agent names the project of an issue key several followed projects share.** `move_issue` takes an optional `project`; a key only one project holds resolves without it, and one several hold is refused naming them.
+- **Checks on the development branch pass again.** A changelog entry named two source files by bare name, which made the documentation-reference check and the knowledge level fail on every push; it now names both by full path.
 
 ## [0.4.0-dev.1119] - 2026-12-21
 
