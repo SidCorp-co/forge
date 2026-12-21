@@ -53,14 +53,6 @@ export {
   lookSignIn,
 } from './look-sign-in.js';
 export { readMasterMode } from './master-mode.js';
-export {
-  readTierFacts,
-  type TierDecision,
-  tierActExceeds,
-  tierActRefusal,
-  tierDecisionFrom,
-  tierDecisionOf,
-} from './tiers.js';
 export { readOwedPolicy } from './owed-policy.js';
 export type { TestingProfile } from './policy-schema.js';
 export { provideProjectConfigPorts } from './ports.js';
@@ -127,6 +119,14 @@ export {
   withDeclaredSource,
 } from './source.js';
 export { seedProjectPolicy } from './store.js';
+export {
+  readTierFacts,
+  type TierDecision,
+  tierActExceeds,
+  tierActRefusal,
+  tierDecisionFrom,
+  tierDecisionOf,
+} from './tiers.js';
 export {
   BINDINGS_TOOL_READS,
   CONFIG_TOOL_READS,

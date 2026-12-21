@@ -10,22 +10,6 @@
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 
 export const PROJECT_CONFIG_REST_CARDS = {
-  'GET /api/projects/:id/tiers': {
-    purpose:
-      'Reads which tier each environment is, what each tier allows an agent, and core’s boundary.',
-    situations: [
-      {
-        when: 'you are about to act on an environment, server or secret and need to know how far you may go on your own',
-        do: 'read it, act freely inside what your tier allows, and stop at TIER_ACT_EXCEEDS',
-      },
-    ],
-    practice: [
-      'Allows read allow, approval or refuse per act: read, write, configure. Change them with the policy door’s tiers.allows; a resource the project does not declare reads as production.',
-    ],
-    family: 'setup',
-    audience: ['master', 'run'],
-    scenarios: [],
-  },
   'PATCH /api/projects/:id/secrets/:scope/:name': {
     purpose:
       'Adds named non-secret keys to a stored secret’s value without the value leaving core.',

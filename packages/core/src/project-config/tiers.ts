@@ -5,15 +5,15 @@
 
 import {
   effectiveTierAllows,
+  TIER_BOUNDARY,
   type TierAct,
   type TierFacts,
-  type TierRead,
   type TierReach,
+  type TierRead,
   type TierResource,
   tierActRefusalDetail,
   tierOfResource,
   tierReachOf,
-  TIER_BOUNDARY,
 } from '@forge/contracts/tiers';
 import { type Refusal, RefusalError } from '../lib/refusal.js';
 import { environmentsOf } from './release-path.js';

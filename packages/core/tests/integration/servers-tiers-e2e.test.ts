@@ -122,6 +122,8 @@ describe("a project's own tier policy moves the line", () => {
   it('reads a declared machine as the tier the project names', async () => {
     const set = await setTiers({ declared: { [`server:${name('prod')}`]: 'sandbox' } });
     expect(set.status, JSON.stringify(set.body)).toBeLessThan(300);
-    expect((await order(name('prod'), 'restart')).body.command).toMatchObject({ state: 'approved' });
+    expect((await order(name('prod'), 'restart')).body.command).toMatchObject({
+      state: 'approved',
+    });
   });
 });

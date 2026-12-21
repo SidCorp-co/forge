@@ -19,7 +19,6 @@ import {
 } from './gates.js';
 import { profileValueDoor, secretValueDoor, secretValueElsewhere } from './secret-value-door.js';
 import { signInStandings } from './secret-write.js';
-import { readTierView } from './tiers.js';
 import {
   deleteTestingProfile,
   type Held,
@@ -33,6 +32,7 @@ import {
   writeProjectConfig,
   writeTestingProfile,
 } from './service.js';
+import { readTierView } from './tiers.js';
 
 export const projectConfigRoutes = new Hono<{ Variables: AuthVars }>();
 

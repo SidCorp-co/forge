@@ -285,7 +285,7 @@ describe('an agent proposes and a person decides (BC-6)', () => {
     );
     const write = await add(world.agent, { key: 'OTHER', value: 'other-value' });
     expect(write.status).toBe(403);
-    expect(codeOf(write.body)).toBe('VARIABLE_AGENT_PROPOSES');
+    expect(codeOf(write.body)).toBe('TIER_ACT_EXCEEDS');
     const reveal = await api(world.agent, 'POST', `${base()}/${created.id}/reveal`);
     expect(reveal.status).toBe(403);
     expect(codeOf(reveal.body)).toBe('VARIABLE_VALUE_AGENT_REFUSED');

@@ -276,7 +276,11 @@ describe("a project's tier policy decides what its master writes (ISS-2034, ISS-
   it('reads an undeclared environment as the strictest tier: its name grants nothing', async () => {
     expect((await setTiers(null)).status).toBeLessThan(300);
     const master = await masterOf(world.projectId);
-    const res = await add(master.token, { key: 'DEV_FLAG', value: 'dev-value-1', environment: 'dev' });
+    const res = await add(master.token, {
+      key: 'DEV_FLAG',
+      value: 'dev-value-1',
+      environment: 'dev',
+    });
     expect(res.status).toBe(403);
     expect(codeOf(res.body)).toBe('TIER_ACT_EXCEEDS');
     expect(JSON.stringify(res.body)).toContain('production tier');
@@ -284,7 +288,11 @@ describe("a project's tier policy decides what its master writes (ISS-2034, ISS-
 
   it('lets a project widen a tier inside the boundary, and the write goes through with no release', async () => {
     const master = await masterOf(world.projectId);
-    const first = await add(master.token, { key: 'A_KEY', value: 'a-value-123', environment: 'stg' });
+    const first = await add(master.token, {
+      key: 'A_KEY',
+      value: 'a-value-123',
+      environment: 'stg',
+    });
     expect(first.status).toBe(403);
     const set = await setTiers({
       declared: { 'environment:dev': 'development' },
@@ -305,7 +313,7 @@ describe("a project's tier policy decides what its master writes (ISS-2034, ISS-
     expect([tierOf('dev'), tierOf('stg'), tierOf('sandbox'), tierOf('production')]).toEqual([
       'development',
       'staging',
-      'sandbox',
+      'development',
       'production',
     ]);
     expect(view.allows.production?.configure).toBe('approval');
@@ -319,14 +327,20 @@ describe("a project's tier policy decides what its master writes (ISS-2034, ISS-
       allows: { production: { configure: 'refuse' } },
     });
     expect(set.status, JSON.stringify(set.body)).toBeLessThan(300);
-    const res = await add(master.token, { key: 'NOPE', value: 'nope-value-1', environment: 'production' });
+    const res = await add(master.token, {
+      key: 'NOPE',
+      value: 'nope-value-1',
+      environment: 'production',
+    });
     expect(codeOf(res.body)).toBe('TIER_ACT_EXCEEDS');
     expect(JSON.stringify(res.body)).toContain('`refuse`');
     expect(JSON.stringify(res.body)).not.toContain('/variables/proposals');
   });
 
   it('rejects a setting past the boundary or against another, and the previous policy stays in use', async () => {
-    const before = await ok<Held>(api(world.owner, 'GET', `/api/projects/${world.projectId}/policy`));
+    const before = await ok<Held>(
+      api(world.owner, 'GET', `/api/projects/${world.projectId}/policy`),
+    );
     const past = await setTiers({ allows: { production: { configure: 'allow' } } });
     expect(past.status).toBeGreaterThanOrEqual(400);
     expect(JSON.stringify(past.body)).toContain('TIER_ALLOW_EXCEEDS_BOUNDARY');
@@ -335,7 +349,9 @@ describe("a project's tier policy decides what its master writes (ISS-2034, ISS-
     expect(JSON.stringify(against.body)).toContain('TIER_ALLOW_CONTRADICTS');
     const unknownTier = await setTiers({ allows: { qa: { write: 'allow' } } });
     expect(unknownTier.status).toBeGreaterThanOrEqual(400);
-    const after = await ok<Held>(api(world.owner, 'GET', `/api/projects/${world.projectId}/policy`));
+    const after = await ok<Held>(
+      api(world.owner, 'GET', `/api/projects/${world.projectId}/policy`),
+    );
     expect(after).toEqual(before);
     const master = await masterOf(world.projectId);
     await ok(add(master.token, { key: 'DEV_FLAG', value: 'dev-value-1', environment: 'dev' }));

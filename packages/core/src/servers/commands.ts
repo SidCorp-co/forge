@@ -19,12 +19,8 @@ import { db } from '../db/client.js';
 import { users } from '../db/schema-auth.js';
 import { serverAutoGrants, serverCommands, servers } from '../db/schema-servers.js';
 import { env } from '../lib/env.js';
-import {
-  readTierFacts,
-  tierActRefusal,
-  tierDecisionFrom,
-} from '../project-config/index.js';
 import type { Refusal } from '../lib/refusal.js';
+import { readTierFacts, tierActRefusal, tierDecisionFrom } from '../project-config/index.js';
 import { rowOf as accessRowOf } from './access-rows.js';
 import { approverFault } from './approvers.js';
 import { brokerGrantRefusal } from './broker-relay.js';
