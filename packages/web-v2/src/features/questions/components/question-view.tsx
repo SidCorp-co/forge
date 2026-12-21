@@ -471,6 +471,12 @@ export function QuestionView({
       </>
       )}
         {outcome && <p className="fg-body-sm text-muted">{outcome}</p>}
+        {question.status === "answered" && current?.source && (
+          <details className="fg-caption text-muted" data-testid="answer-source">
+            <summary className="cursor-pointer">{t("agents.question.source", { name: current.source.by })}</summary>
+            <p className="mt-0.5">{t("agents.question.sourceCarried", { key: current.source.key, value: current.source.value })}</p>
+          </details>
+        )}
         {hold && <p className="fg-body-sm text-fg">{hold}</p>}
         {resume && (
           <p className="fg-caption text-muted" data-testid="answer-resume">

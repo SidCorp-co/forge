@@ -250,6 +250,38 @@ export async function roomDecisionsOf(
   return { ok: true, value: { item: t.key, decisions: await decisionsOfTarget(t) } };
 }
 
+/** The decisions recorded against one question alone (a question that stands on no item has no `attachTo` to list them by). */
+export async function roomDecisionsOfQuestion(
+  actor: { userId: string; projectId: string },
+  questionId: string,
+): Promise<Outcome<{ item: string; decisions: RoomDecision[] }>> {
+  await requireCan(actorFor(actor.userId), 'project.read', projectResource(actor.projectId));
+  const [q] = await db
+    .select({ id: agentQuestions.id })
+    .from(agentQuestions)
+    .where(and(eq(agentQuestions.id, questionId), eq(agentQuestions.projectId, actor.projectId)))
+    .limit(1);
+  if (!q) {
+    return no(
+      'SUPPORT_DECISION_QUESTION_UNKNOWN',
+      '/question',
+      `\`question\` ${questionId} is no question of this project (\`GET /api/projects/:id/questions\` lists them). Nothing was listed.`,
+    );
+  }
+  const held = await db
+    .select()
+    .from(supportRoomDecisions)
+    .where(
+      and(
+        eq(supportRoomDecisions.projectId, actor.projectId),
+        eq(supportRoomDecisions.questionId, questionId),
+      ),
+    )
+    .orderBy(asc(supportRoomDecisions.createdAt));
+  const replaced = new Set(held.map((r) => r.supersedesId).filter((x): x is string => !!x));
+  return { ok: true, value: { item: `question ${questionId}`, decisions: held.map((r) => view(r, replaced)) } };
+}
+
 /** A recorded decision as a question's answer cites it, or why it cannot be cited here. */
 export type CitedDecision =
   | { ok: true; decision: RoomDecision }

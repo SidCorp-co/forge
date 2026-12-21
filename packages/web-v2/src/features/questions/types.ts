@@ -38,6 +38,8 @@ interface StepCommon {
   askedAt: string;
   answeredAt?: string;
   answeredBy?: string;
+  /** The recorded decision of a person that an agent's answer carried, not a new one (ISS-1985). */
+  source?: { key: string; value: string; by: string };
   /** What the answer said the issue still waits on. */
   hold?: AnswerHold;
   /** What the answer did to the issue it stopped, once core recorded it. */

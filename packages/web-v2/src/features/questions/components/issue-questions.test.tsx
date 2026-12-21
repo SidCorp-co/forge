@@ -134,6 +134,15 @@ describe("answering a question on an issue", () => {
     expect(screen.queryByTestId("still-waits")).toBeNull();
   });
 
+  it("shows on an answered card that an agent carried a named person's recorded decision (ISS-1985)", async () => {
+    const [step] = answered.steps as QuestionStep[];
+    const carried = { ...answered, steps: [{ ...step, source: { key: "default", value: "not required", by: "tungdd" } }] };
+    fakeCore(() => ({ body: { questions: [carried, { ...answered, id: "q2" }] } }));
+    renderWithQuery(<IssueQuestions issueId="i1" />);
+    expect(await screen.findByText("Recorded decision · tungdd")).toBeTruthy();
+    expect(screen.getAllByTestId("answer-source")).toHaveLength(1);
+  });
+
   it("names the account that asked it, and no asker where the system asked (REQ-48 BC-12)", async () => {
     fakeCore(() => ({
       body: {

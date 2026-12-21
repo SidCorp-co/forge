@@ -13,7 +13,7 @@ export type AnswerSourceRecord = CitedDecisionRow;
 
 const HOW =
   'the decision is one a master records in the room (`POST /api/projects/:id/support/room-decisions`) ' +
-  'and lists with `GET /api/projects/:id/support/room-decisions?attachTo=ISS-n`';
+  'and lists with `GET /api/projects/:id/support/room-decisions?attachTo=ISS-n` (or `?question=<id>` for a question that stands on no item)';
 
 /** The decision an answer cites, read for the item the question stands on; refused by name where it cannot be carried. */
 export async function resolveAnswerSource(
@@ -68,6 +68,14 @@ export async function resolveAnswerSource(
     throw refuseQuestion(
       'QUESTION_SOURCE_NOT_ABOUT',
       `decision ${decisionId}${who} was not recorded for this question: record the person's answer with \`question: ${question.id}\` (\`POST /api/projects/:id/support/room-decisions\`), then cite that decision; a decision about another subject, though on the same item, does not settle it. Nothing was answered.`,
+      '/source/decision',
+    );
+  }
+  if (!question.issueId && feedbackIds.length === 0 && requirementIds.length === 0) {
+    // a question that stands on no item has no "other item": the one thing that settles it is a decision recorded for it
+    throw refuseQuestion(
+      'QUESTION_SOURCE_NOT_ABOUT',
+      `decision ${decisionId}${who} is not recorded for this question, which stands on no issue, requirement or feedback: record the person's answer with \`question: ${question.id}\` and no \`attachTo\` (\`POST /api/projects/:id/support/room-decisions\`), then cite that decision; a decision recorded on an item or for another question does not settle it. Nothing was answered.`,
       '/source/decision',
     );
   }

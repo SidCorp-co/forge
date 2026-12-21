@@ -7,7 +7,8 @@ import { refused } from '../lib/refusal.js';
 import type { AuthVars } from '../middleware/auth.js';
 import { invalid, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
-import { recordRoomDecision, roomDecisionsOf } from './room-decisions.js';
+import { refusalOf } from './refusals.js';
+import { recordRoomDecision, roomDecisionsOf, roomDecisionsOfQuestion } from './room-decisions.js';
 
 const ITEM = z.string().trim().min(1).max(64);
 
@@ -52,14 +53,28 @@ export function mountRoomDecisionRoutes(routes: Hono<{ Variables: AuthVars }>): 
     requiresOnParam('project.read', 'id'),
     zValidator(
       'query',
-      z.object({ attachTo: ITEM }),
-      invalid('invalid query: attachTo is FB-n, ISS-n or REQ-n'),
+      z.object({ attachTo: ITEM.optional(), question: z.uuid().optional() }),
+      invalid('invalid query: attachTo is FB-n, ISS-n or REQ-n, or question is a question id'),
     ),
     async (c) => {
-      const out = await roomDecisionsOf(
-        { userId: c.get('userId'), projectId: c.req.valid('param').id },
-        c.req.valid('query').attachTo,
-      );
+      const { attachTo, question } = c.req.valid('query');
+      const who = { userId: c.get('userId'), projectId: c.req.valid('param').id };
+      if (!attachTo && !question) {
+        return refused(
+          c,
+          [
+            refusalOf(
+              'SUPPORT_DECISION_TARGET_MISSING',
+              '/attachTo',
+              'name what to list: `attachTo` an FB-n, ISS-n or REQ-n, or `question` the id of a question that stands on none of them',
+            ),
+          ],
+          'SUPPORT_REFUSED',
+        );
+      }
+      const out = attachTo
+        ? await roomDecisionsOf(who, attachTo)
+        : await roomDecisionsOfQuestion(who, question as string);
       if (!out.ok) return refused(c, out.refusals, 'SUPPORT_REFUSED');
       return c.json(out.value);
     },
