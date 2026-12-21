@@ -278,6 +278,18 @@ export const CHECKS = [
   },
 ];
 
+/**
+ * The checks `pnpm verify --cheap` runs before a push (ISS-2028): the same list, filtered to the
+ * ones that read this tree alone — no prerequisite to install or build, no other check's result, no
+ * cargo, not the gate audit. One list, so a check added to CHECKS is in the cheap run unless it
+ * declares why not.
+ */
+export const cheapChecks = (checks = CHECKS) =>
+  checks.filter((c) => !(c.needs?.length > 0) && !c.readsResults && !c.notCheap);
+
+/** The time `verify --cheap` states for itself on this box, in seconds; a run over it says so. */
+export const CHEAP_BUDGET_SECONDS = 120;
+
 /** The parity proof verify runs last; its scan proof is declared like any check's. */
 export const CI_PARITY = {
   label: 'ci-parity',

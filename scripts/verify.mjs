@@ -8,7 +8,7 @@ import { baseRef } from './lib/base-branch.mjs';
 import { ROOT } from './lib/gate.mjs';
 import { notRunHereLines } from './lib/not-run-here.mjs';
 import { absentPrerequisites, blockedAside, remedyLines } from './lib/prerequisite.mjs';
-import { CHECKS, CI_PARITY } from './lib/verify-checks.mjs';
+import { CHEAP_BUDGET_SECONDS, CHECKS, CI_PARITY, cheapChecks } from './lib/verify-checks.mjs';
 import { markFor, tally, tallyLine } from './lib/verify-report.mjs';
 
 const CI_PATH = join(ROOT, '.github', 'workflows', 'ci.yml');
@@ -561,9 +561,8 @@ const base = scope.base;
 // declare no prerequisite — no install, no build, no archmap resolver — read no other check's result
 // and do not run cargo. `conformance levels` is one that does, so it stays with the full run, and a red
 // the cheap run catches is the red its own check names (doc-citations, honest-costs), not a level.
-const wanted = cheap
-  ? CHECKS.filter((c) => !(c.needs?.length > 0) && !c.readsResults && !c.notCheap)
-  : CHECKS;
+const wanted = cheap ? cheapChecks() : CHECKS;
+const startedAt = Date.now();
 console.log(
   cheap
     ? `verify --cheap: ${wanted.length} of ${CHECKS.length} checks against ${base.slice(0, 8)} on ${BASE_REF} — the ones that need no install or build; \`pnpm merge-check\` and CI run all ${CHECKS.length}`
@@ -598,4 +597,13 @@ const byCheck = new Map([
 const results = wanted.map((c) => byCheck.get(c));
 
 const said = [];
-process.exit(report(results, { code: ciParity(true, said), said }));
+const exitCode = report(results, { code: ciParity(true, said), said });
+if (cheap) {
+  const took = Math.round((Date.now() - startedAt) / 1000);
+  console.log(
+    took > CHEAP_BUDGET_SECONDS
+      ? `verify --cheap: ${took} s, over the ${CHEAP_BUDGET_SECONDS} s it states for itself on this box — the box is loaded, or a check grew; the answer above still stands`
+      : `verify --cheap: ${took} s, within the ${CHEAP_BUDGET_SECONDS} s it states for itself on this box`,
+  );
+}
+process.exit(exitCode);

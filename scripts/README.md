@@ -341,12 +341,15 @@ this script with nothing but a checkout and node.
 **`pnpm verify --cheap` is the same gate before the land (ISS-2028, REQ-140 BC-4).** It runs the
 checks that read the tree alone: no `needs` in `lib/verify-checks.mjs`, no `readsResults`, no
 `notCheap` (the cargo gates, and the conformance audit, whose R7 resolves the relations graph). That
-is 16 of the 36 checks, with `ci-parity`, in about a minute on a loaded box (measured 58 to 60 s at
-load average 13 on the builder box; the whole `pnpm verify` on that box took 5 min 2 s). It is not a
-second gate: it is the one checks list filtered, it names the count it ran of the total, and a red it
-finds is the red `merge-check` and CI find under the same check's name — the ISS-2018 class, a
-fragment citing a file by a bare name, fails as `doc-citations` naming the line. The `pre-push` hook
-runs it on every push. What it cannot answer, the typecheck, the direct tests and the integration
+is 16 of the 36 checks, with `ci-parity`, in about a minute on a loaded box (measured 58 to 73 s at
+load average 11 to 13 on the builder box; the whole `pnpm verify` on that box took 5 min 2 s). The
+stated time is 120 s (`CHEAP_BUDGET_SECONDS` in `lib/verify-checks.mjs`); the run prints what it took
+and says so when it ran over. It is not a second gate: `cheapChecks()` is the one checks list
+filtered, it names the count it ran of the total, and a red it finds is the red `merge-check` and CI
+find under the same check's name — the ISS-2018 class, a changelog fragment citing a file in code
+spans that the tree does not hold, fails as `doc-citations` naming the line (planted:
+`no-such-turn-end.ts` in a staged fragment, exit 1, 73 s). A bare name that matches several files is
+only reported as unmeasured, not red. The `pre-push` hook runs it on every push. What it cannot answer, the typecheck, the direct tests and the integration
 tests, `pnpm test:changed` and `pnpm merge-check` answer. It scans tracked files, so a fragment is
 measured once it is committed or staged.
 
