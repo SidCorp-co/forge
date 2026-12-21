@@ -11,10 +11,11 @@ const restated: { id: string; args: string }[] = [];
 // the person's role: a viewer is refused a write by the permission it lacks, before anything is held
 let role = 'member';
 
-vi.mock('../../permissions/index.js', async () => {
+vi.mock('../../permissions/index.js', async (importOriginal) => {
   const { refuser } = await import('../../lib/refusal.js');
   const refuse = refuser<'PERMISSION_FORBIDDEN'>('PERMISSION_FORBIDDEN');
   return {
+    ...(await importOriginal<typeof import('../../permissions/index.js')>()),
     actorFor: (userId: string) => ({ userId }),
     projectResource: (projectId: string) => ({ projectId }),
     requireCan: async (_actor: unknown, permission: string) => {
