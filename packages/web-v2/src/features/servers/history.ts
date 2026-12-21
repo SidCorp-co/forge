@@ -81,6 +81,10 @@ const CHANGING_ACTIONS: readonly string[] = ["set_env", "set_command", "deploy",
 
 /** The argv an order carried, read from its own params (already screened where the row is served), never from what the machine reported. */
 function orderedOf(c: ServerCommandView): string | null {
+  if (c.action === "deploy") {
+    const parts = [c.params.script, c.params.version, c.params.target, c.params.image].filter((v): v is string => typeof v === "string" && v.length > 0);
+    return parts.length > 0 ? parts.join(" ") : null;
+  }
   if (!ARGV_ACTIONS.includes(c.action)) return null;
   const argv = c.params.command;
   return Array.isArray(argv) && argv.every((w) => typeof w === "string") && argv.length > 0 ? argv.join(" ") : null;

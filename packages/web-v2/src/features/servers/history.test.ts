@@ -52,6 +52,13 @@ const grant = (over: Partial<ServerAccessGrantView>): ServerAccessGrantView => (
 });
 
 describe("historyOf", () => {
+  it("shows a deploy's ordered script and version, and nothing for a deploy that names neither", () => {
+    const [named] = historyOf("hub", [command({ action: "deploy", params: { script: "deploy", version: "v0.0.1-c7" }, state: "failed" })], []);
+    expect(named?.ordered).toBe("deploy v0.0.1-c7");
+    const [bare] = historyOf("hub", [command({ action: "deploy", params: {} })], []);
+    expect(bare?.ordered).toBeNull();
+  });
+
   it("merges commands and grants of one machine, newest first, and leaves other machines out", () => {
     const rows = historyOf("hub", [command({}), command({ id: "c2", server: "mail-01" })], [grant({}), grant({ id: "g2", server: "sso" })]);
     expect(rows.map((r) => r.key)).toEqual(["grant:g1", "command:c1"]);
