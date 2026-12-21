@@ -110,7 +110,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
     },
     // forge, 2026-10-17..11-16: 4 of 5 creates refused, 3 forbidden to agent credentials
     redFlag:
-      'An agent writing a variable directly past its tier: it is refused (VARIABLE_AGENT_PROPOSES, or TIER_ACT_EXCEEDS for a master) and proposes instead.',
+      'An agent writing a variable directly past its tier: it is refused VARIABLE_AGENT_PROPOSES and proposes instead (a master past its tier: TIER_ACT_EXCEEDS).',
     family: 'setup',
     audience: ['person'],
     scenarios: ['agent credentials creating variables: VARIABLE_AGENT_PROPOSES'],
@@ -127,7 +127,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
     example: { baseVersion: 2, value: '600' },
     // forge: both writes in the window were the steward's, forbidden
     redFlag:
-      'An agent writing a variable directly past its tier: it is refused (VARIABLE_AGENT_PROPOSES, or TIER_ACT_EXCEEDS for a master) and proposes instead.',
+      'An agent writing a variable directly past its tier: it is refused VARIABLE_AGENT_PROPOSES and proposes instead (a master past its tier: TIER_ACT_EXCEEDS).',
     family: 'setup',
     audience: ['person'],
     scenarios: ['the steward writing a variable’s value, forbidden'],
@@ -141,7 +141,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
     example: {},
     // forge: 2 of 3 deletes, the steward's, forbidden
     redFlag:
-      'An agent writing a variable directly past its tier: it is refused (VARIABLE_AGENT_PROPOSES, or TIER_ACT_EXCEEDS for a master) and proposes instead.',
+      'An agent writing a variable directly past its tier: it is refused VARIABLE_AGENT_PROPOSES and proposes instead (a master past its tier: TIER_ACT_EXCEEDS).',
     family: 'setup',
     audience: ['person'],
     scenarios: ['the steward deleting a variable, forbidden: a person decides'],

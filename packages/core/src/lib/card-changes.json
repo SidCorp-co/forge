@@ -50,7 +50,7 @@
     "by": "ISS-1251"
   },
   "DELETE /api/projects/:id/variables/:variable": {
-    "hash": "ac25a99596682890",
+    "hash": "faca6771f264dd5d",
     "on": "2026-12-21",
     "by": "ISS-2034"
   },
@@ -705,7 +705,7 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/variables": {
-    "hash": "2985a4be9f9507df",
+    "hash": "91084a954b6fb4b9",
     "on": "2026-12-21",
     "by": "ISS-2034"
   },
@@ -960,7 +960,7 @@
     "by": "ISS-1251"
   },
   "PUT /api/projects/:id/variables/:variable": {
-    "hash": "7d3f219d03aaf4e5",
+    "hash": "653e0c454e464a33",
     "on": "2026-12-21",
     "by": "ISS-2034"
   },
