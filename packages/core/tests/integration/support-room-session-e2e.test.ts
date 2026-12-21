@@ -26,7 +26,6 @@ import { delegationRefusal } from '../../src/support/room-delegation.js';
 import {
   ASKS_BEFORE_HUNG,
   keepRoomSession,
-  oldestUnanswered,
   unansweredMessages,
 } from '../../src/support/room-session-watch.js';
 import { openSessionTurn } from '../../src/support/session-turns.js';
@@ -180,8 +179,8 @@ describe('Forge keeps a room session alive', () => {
     expect(asked).toBeTruthy();
     // the reply's record lands just after its line: read the wait gone before reading the room
     await expect
-      .poll(() => oldestUnanswered(roomId, 1, new Date(Date.now() + 60_000)), { timeout: 10_000 })
-      .toBeNull();
+      .poll(() => unansweredMessages(roomId, 1, new Date(Date.now() + 60_000)), { timeout: 10_000 })
+      .toEqual([]);
     expect(await keepRoomSession(roomId, new Date(Date.now() + 60_000))).toBe('healthy');
   }, 60_000);
 });

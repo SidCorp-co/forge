@@ -230,16 +230,6 @@ export async function unansweredMessages(
   return kept;
 }
 
-/** The oldest of them, or null. */
-export async function oldestUnanswered(
-  roomId: string,
-  minutes: number,
-  now: Date,
-  answers: 'every-message' | 'mentions' = 'every-message',
-): Promise<{ at: Date; thread: string; message: string | null } | null> {
-  return (await unansweredMessages(roomId, minutes, now, answers))[0] ?? null;
-}
-
 /**
  * A session that is working now is no fault: its turn opened inside the wait, or it posted or acted
  * inside it. A restart would cut that turn (ISS-1678). A turn open longer than the wait is the
@@ -287,7 +277,8 @@ async function faultOf(room: RoomRow, minutes: number, now: Date): Promise<Fault
     };
   }
   const answers = answersOfConfig(room, await supportConfigOf(room));
-  const waiting = await oldestUnanswered(room.id, minutes, now, answers);
+  const owed = await unansweredMessages(room.id, minutes, now, answers);
+  const waiting = owed[0];
   if (!waiting || (await sessionIsLive(room, session.id, minutes, now))) return null;
   const standing = waiting.at.toISOString();
   const asks = await asksOf(room.id, standing, session.id);
@@ -300,10 +291,7 @@ async function faultOf(room: RoomRow, minutes: number, now: Date): Promise<Fault
   );
   if (state === 'ask') {
     const alsoStanding: Extract<Fault, { kind: 'ask' }>['alsoStanding'] = [];
-    for (const other of (await unansweredMessages(room.id, minutes, now, answers)).slice(
-      1,
-      MAX_ASKED_PER_PASS,
-    )) {
+    for (const other of owed.slice(1, MAX_ASKED_PER_PASS)) {
       if (!(await asksOf(room.id, other.at.toISOString(), session.id)).lastAt) {
         alsoStanding.push(other);
       }
