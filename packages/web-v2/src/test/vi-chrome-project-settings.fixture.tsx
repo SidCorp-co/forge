@@ -101,9 +101,9 @@ const declared = (document: unknown, revision = 6) => ({ declared: true, revisio
 const queries = (): [QueryKey, unknown][] => [
   [["projects", "all"], LIST],
   [["project", P], DETAIL],
-  [["project", P, "config"], declared(DOC)],
-  [["project", P, "policy"], declared(POLICY, 2)],
-  [["project", P, "bindings"], { bindings: [declared(BINDING, 1)], unrepresentable: [{ id: "b9", provider: "sentry", role: "service", revision: 1, reason: "x" }], returned: 1 }],
+  [["project", P, "config", P], declared(DOC)],
+  [["project", P, "policy", P], declared(POLICY, 2)],
+  [["project", P, "bindings", P], { bindings: [declared(BINDING, 1)], unrepresentable: [{ id: "b9", provider: "sentry", role: "service", revision: 1, reason: "x" }], returned: 1 }],
   [["project", P, "release-readiness"], READINESS],
   [["project", P, "members"], [{ userId: "u1", email: "an@example.com", role: "admin", createdAt: ago(900) }, { userId: "u2", email: "binh@example.com", role: "viewer", createdAt: ago(800) }]],
   [["project", P, "invitations"], [{ email: "chi@example.com", role: "member", expiresAt: ago(-60), createdAt: ago(60), inviterEmail: "an@example.com", expired: true }]],
@@ -114,10 +114,10 @@ const queries = (): [QueryKey, unknown][] => [
     { id: "m2", name: "Gio hang", color: "#996633", kind: "module", parentId: "m1", slug: "gio-hang", knowledgeEntryId: null, description: "Mo ta" },
     { id: "l1", name: "khach-vip", color: "#aa3366", kind: "label", parentId: null, slug: null, knowledgeEntryId: null, description: null },
   ]],
-  [["project", P, "testing-profiles"], { profiles: [{ ...declared({ $schema: "https://forge.sidcorp.co/schemas/testing-profile-v1.json", version: 1, id: "hop-beta", actors: { an: { role: "project-admin", password: "secret://hop-beta/an-password" } }, services: {}, limits: [] }, 1), profileId: "hop-beta" }], returned: 1 }],
-  [["project", P, "secrets"], { secrets: [], returned: 0 }],
-  [["project", P, "environment-state"], { revision: 6, environments: [{ environment: "beta", state: "unknown", evidence: "none", reason: { cause: "external", message: "x" } }] }],
-  [["project", P, "config-effective"], { declared: true, revision: 6, device: null, undeclared: ["device-binding"], values: { "/workspace/isolation": { value: "worktree", from: "project", revision: 6 } } }],
+  [["project", P, "testing-profiles", P], { profiles: [{ ...declared({ $schema: "https://forge.sidcorp.co/schemas/testing-profile-v1.json", version: 1, id: "hop-beta", actors: { an: { role: "project-admin", password: "secret://hop-beta/an-password" } }, services: {}, limits: [] }, 1), profileId: "hop-beta" }], returned: 1 }],
+  [["project", P, "secrets", P], { secrets: [], returned: 0 }],
+  [["project", P, "environment-state", P], { revision: 6, environments: [{ environment: "beta", state: "unknown", evidence: "none", reason: { cause: "external", message: "x" } }] }],
+  [["project", P, "config-effective", P], { declared: true, revision: 6, device: null, undeclared: ["device-binding"], values: { "/workspace/isolation": { value: "worktree", from: "project", revision: 6 } } }],
 ];
 
 const seeded = (ui: ReactElement) => <Seeded data={queries()}>{ui}</Seeded>;

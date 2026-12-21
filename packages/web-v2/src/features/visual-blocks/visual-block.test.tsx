@@ -190,7 +190,7 @@ describe("each block shows its source", () => {
     show({ ...base, kind: "table", columns: ["key"] }, "forge-dev", false);
     const refused = screen.getByTestId("visual-block-refused");
     expect(refused.textContent).toContain("This answer has a table block that names no read its figures came from, so it is not drawn.");
-    expect(refused.textContent).toContain("report run run-7: its query and read time were not stored with this block");
+    expect(refused.textContent).toContain("report run run-7: query and read time not stored");
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.queryByTestId("visual-block-source")).toBeNull();
   });

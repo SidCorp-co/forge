@@ -14,6 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
+import { replaceCriteria } from '../../src/issues/criteria/service.js';
 import { api, userToken } from '../helpers/api.js';
 import {
   addProjectMember,
@@ -106,6 +107,8 @@ async function merged(issueId: string): Promise<void> {
   await db.execute(
     sql`UPDATE issues SET merged_at = now(), merged_commit_sha = ${SHA} WHERE id = ${issueId}`,
   );
+  // a live criterion stands before awaiting_release (ISS-1748); unjudged, it is a watch and holds no close
+  await replaceCriteria(issueId, [{ n: 1, statement: 'the change holds on the running build' }]);
 }
 
 async function statusOf(issueId: string): Promise<string | undefined> {

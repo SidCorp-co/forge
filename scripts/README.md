@@ -1281,8 +1281,23 @@ on no whole-suite run, so a red suite on dev stops neither a cut nor a deploy. E
 deploys forge-dev (`.github/workflows/deploy-dev.yml`, which waits until `/api/version` reports the
 pushed commit as `sourceCommit`), and the same workflow's `daily-suite` job starts the whole suite on
 dev's head when no whole-suite run (titled `CI (whole suite)` by `ci.yml`'s `run-name`) started on
-dev in the last 22 hours. A red one is named by its `suite-bisect` and fixed forward. The tag
-`dev-vX.Y.Z-dev.N` stays the dispatcher's, cut once forge-dev serves the release (docs/adr/0002).
+dev in the last 22 hours. The tag `dev-vX.Y.Z-dev.N` stays the dispatcher's, cut once forge-dev serves
+the release (docs/adr/0002).
+
+**What a red nightly on dev does, and does not (ISS-2032, REQ-140 BC-8).** It gates no merge, no deploy
+and no dev cut: `ci-passed` on dev needs the `merge-check` job alone, which reads the branch's own
+head and never the last nightly, and a branch is refused only by its own red
+(`MERGE_CHECK_RED`, `MERGE_BEHIND_BASE`); `lib/whole-suite-cli.test.mjs` plants a red run on a dev
+commit and watches the dev cut proceed and the same red on a `main` cut refuse
+`RELEASE_SUITE_NOT_GREEN`. What it does is name: `suite-bisect` names the merge, or the range, since
+the last green run, and the fix lands forward under a `@direct-test-of` line on the test that caught
+it. Two consequences follow. **A nightly red for weeks bisects nothing**: with no green run in the
+last 100 landings the range is the whole window (51 merges on 2026-12-21, after 37 red nights in a
+row since 2026-11-14), so every red is fixed the day it first appears or the bisect stops being
+evidence; the nightly's first red file after a green night is the one a person reads. **No result is
+cached today**, so a red nightly implicates no cached green; a result cache (ISS-2033) must treat a
+test the latest nightly names as not-green at that commit and every later one until a run on its
+inputs passes, and must never serve a green for a commit the nightly has not run.
 
 **A main cut ends green or red, not "come back later".** For `main`'s lines `cut-release.sh` runs the gate with
 `--dispatch --wait`: with no whole-suite run on the commit it starts one on the branch head (which

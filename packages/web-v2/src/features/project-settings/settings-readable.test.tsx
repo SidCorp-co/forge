@@ -70,11 +70,11 @@ const DETAIL = { id: P, slug: "hop", name: "Hop", orgId: "o1", baseBranch: "dev"
 const data = (): [QueryKey, unknown][] => [
   [["projects", "all"], LIST],
   [["project", P], DETAIL],
-  [["project", P, "config"], PROJECT],
-  [["project", P, "policy"], { declared: false, revision: null, document: null }],
-  [["project", P, "bindings"], { bindings: [], unrepresentable: [], returned: 0 }],
-  [["project", P, "testing-profiles"], { profiles: [PROFILE], returned: 1 }],
-  [["project", P, "secrets"], SECRETS],
+  [["project", P, "config", P], PROJECT],
+  [["project", P, "policy", P], { declared: false, revision: null, document: null }],
+  [["project", P, "bindings", P], { bindings: [], unrepresentable: [], returned: 0 }],
+  [["project", P, "testing-profiles", P], { profiles: [PROFILE], returned: 1 }],
+  [["project", P, "secrets", P], SECRETS],
   [["project", P, "content-language"], { contentLanguage: "en", keepTermsInEnglish: [], revision: 6 }],
 ];
 

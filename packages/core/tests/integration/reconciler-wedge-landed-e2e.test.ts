@@ -26,6 +26,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { transitionIssueStatus } from '../../src/issues/apply-transition.js';
+import { replaceCriteria } from '../../src/issues/criteria/service.js';
 import { runReconcilerOnce } from '../../src/pipeline/reconciler.js';
 import { landedWorkOwed } from '../../src/pipeline/wedge-landed.js';
 import { wedgedWorkOwed } from '../../src/pipeline/wedge-owed.js';
@@ -164,6 +165,8 @@ describe('the wedge reset leaves landed work for its agent', () => {
     await tick();
 
     const person = { type: 'user' as const, id: ownerId, agency: 'human' as const };
+    // a live criterion stands before awaiting_release (ISS-1748); unjudged, it is a watch and holds no close
+    await replaceCriteria(id, [{ n: 1, statement: 'the change holds on the running build' }]);
     await transitionIssueStatus(
       { id, projectId, status: 'in_progress', reopenCount: 0 },
       'awaiting_release',
@@ -304,6 +307,8 @@ describe('left landed work is told once per mark, and wakes its master', () => {
     expect(await landedWorkOwed(projectId)).toHaveLength(1);
 
     const agent = { type: 'user' as const, id: ownerId, agency: 'human' as const };
+    // a live criterion stands before awaiting_release (ISS-1748); unjudged, it is a watch and holds no close
+    await replaceCriteria(id, [{ n: 1, statement: 'the change holds on the running build' }]);
     await transitionIssueStatus(
       { id, projectId, status: 'in_progress', reopenCount: 0 },
       'awaiting_release',

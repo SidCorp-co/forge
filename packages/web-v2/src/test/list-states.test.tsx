@@ -167,7 +167,7 @@ describe("the Requirements list in one vocabulary", () => {
     renderWithQuery(<RequirementsScreen projectId={P} slug="hop" />);
     const r = await row("ChatGPT and other MCP clients");
     await new Promise((done) => setTimeout(done, 50));
-    expect(within(r).getByTestId("req-passing")).toHaveTextContent("7/7");
+    expect(within(r).getByTestId("req-passing")).toHaveAttribute("aria-label", "7/7");
     expect(r).not.toHaveTextContent("daily budget");
     expect(r).not.toHaveTextContent("Your check");
     expect(screen.getByText("Waiting on others")).toBeInTheDocument();

@@ -700,12 +700,12 @@
     "why": "a refusal addressed to the agent naming what a handed turn must cite; states a fact, speaks to no person"
   },
   {
-    "file": "support/dispatch.ts",
+    "file": "support/turn-end.ts",
     "text": "./limit-handed.js",
     "why": "an import path; speaks to no one"
   },
   {
-    "file": "support/dispatch.ts",
+    "file": "support/turn-end.ts",
     "text": "support: the usage limit could not be handed to the bot",
     "why": "a log label naming that the usage-limit fact was not handed to the bot; speaks to no one"
   },
@@ -748,5 +748,45 @@
     "file": "support/semantic-judge.ts",
     "text": "It CARRIES NEWS when it says a fact, state, result, block or slipped promise",
     "why": "the judge's own brief on what a reply carries; addressed to the judge model, never posted"
+  },
+  {
+    "file": "support/master-voice-asked.ts",
+    "text": "Tell the owner in this thread yourself, once, in your own words and the language he writes: quote the question",
+    "why": "a brief read by the project master after an ask to a person went unanswered on the record (ISS-1985): the result exists before it speaks, and the master says it in its own words"
+  },
+  {
+    "file": "support/master-voice-stale.ts",
+    "text": "Tell the owner in this thread yourself, once, in your own words and the language he writes: what was left unanswered",
+    "why": "a brief read by the project master after an ask to a person went unanswered on the record (ISS-1965): the result exists before it speaks, and the master says it in its own words"
+  },
+  {
+    "file": "support/reply-bars-daily.ts",
+    "text": "support: an owed quoted record was not handed on",
+    "why": "a log label naming that a quoted record was not handed to the debt door; speaks to no one"
+  },
+  {
+    "file": "support/reply-bars-daily.ts",
+    "text": "support: an owed owner idea was not handed on",
+    "why": "a log label naming that an owner idea was not handed to the room; speaks to no one"
+  },
+  {
+    "file": "support/rest-cards.ts",
+    "text": "say the person need not resend only of what the answer lists",
+    "why": "card teaching read by an agent after the file door answered: it speaks only of what the answer lists complete, so the result exists first"
+  },
+  {
+    "file": "support/rest-cards.ts",
+    "text": "tell the person that file did not arrive",
+    "why": "card teaching read by an agent after the file door answered: it names a file the answer lists as not carried, so the result exists first"
+  },
+  {
+    "file": "support/room-voice-scan.fixture.ts",
+    "text": "the digest handed to the project technical-thread agent",
+    "why": "a reason string of the room-voice allowlist stating what a digest was handed; speaks to no one"
+  },
+  {
+    "file": "mcp/scenarios-support.ts",
+    "text": "say the person need not resend only of what the answer lists complete",
+    "why": "a scenario for the file door's card: the agent speaks after the answer lists what is complete, so the result exists first"
   }
 ]

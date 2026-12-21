@@ -478,7 +478,7 @@ export const ENUM_LABELS = {
 		abandoned_restart: "Abandoned: daemon restarted",
 		abandoned_orphan: "Abandoned: orphaned",
 		session_gone: "Closed with its session",
-		unrecorded: "Closed: not recorded",
+		unrecorded: "Not recorded",
 	} satisfies Record<MasterPassCloseReason, string>,
 	runExpirySource: {
 		claim: "Claim",

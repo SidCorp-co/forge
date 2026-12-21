@@ -69,7 +69,7 @@ describe("AlertFeed", () => {
 
   it("names a level the sweep has not recorded yet, and an alert that never left ok", () => {
     renderOpen();
-    expect(within(rowOf("Automation failing")).getByText("not yet recorded")).toBeTruthy();
-    expect(within(rowOf("Orphan jobs")).getByText("no change recorded")).toBeTruthy();
+    expect(within(rowOf("Automation failing")).getByText("Unrecorded")).toBeTruthy();
+    expect(within(rowOf("Orphan jobs")).getByText("Unchanged")).toBeTruthy();
   });
 });

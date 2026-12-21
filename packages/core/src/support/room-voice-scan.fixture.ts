@@ -53,6 +53,18 @@ export const ALLOWED: readonly Allowed[] = [
       'the digest handed to the project technical-thread agent (ISS-1965): it tells that agent which owed notes the master never answered, read by the team, never a line a room user reads',
   },
   {
+    file: 'support/master-voice-asked.ts',
+    phrase: "this project's master",
+    reason:
+      "a refusal and a digest read by the project master and the technical-thread agent (ISS-1985): they name the master's own ask that went unanswered, no sentence a room user reads",
+  },
+  {
+    file: 'support/master-voice-asked.ts',
+    phrase: 'and the master will not ask again',
+    reason:
+      'the head of the digest handed to the project technical-thread agent (ISS-1985): it says the master will not re-ask a question that went unanswered, read by the team, never a line a room user reads',
+  },
+  {
     file: 'support/master-voice.ts',
     reason:
       'the refusals of the master voice, read by the admin who saves a binding or the master at its door (ISS-1885): they name the voice a room is given, and no sentence here reaches a room reader',

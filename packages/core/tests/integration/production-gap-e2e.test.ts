@@ -45,14 +45,14 @@ describe('a deploy binding with no production environment is named', () => {
     const warnings = (res.body as { warnings?: Warning[] }).warnings ?? [];
     expect(warnings.map((w) => w.code)).toEqual(['PRODUCTION_ENVIRONMENT_NOT_DECLARED']);
     expect(warnings[0]?.path).toBe('/environments');
-    expect(warnings[0]?.detail).toContain('declare one');
+    expect(warnings[0]?.detail).toContain('no environment has the production tier');
     expect((await held()).document.environments).toEqual({});
   });
 
   it('names the same gap in the status read', async () => {
     const gap = (await status()).deployGap;
     expect(gap?.code).toBe('PRODUCTION_ENVIRONMENT_NOT_DECLARED');
-    expect(gap?.detail).toContain('declare one');
+    expect(gap?.detail).toContain('no environment has the production tier');
     expect(gap?.says.detail.key).toBe('standing.config.noProductionEnvironment');
   });
 

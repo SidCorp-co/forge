@@ -408,7 +408,7 @@ describe('BC-5: the release page and Approvals show each issue with its change r
     );
     expect(decisions.status, JSON.stringify(decisions.body)).toBe(200);
     const text = JSON.stringify(decisions.body);
-    expect(text).toContain('so the master merges !10, !11 in that order');
+    expect(text).toContain('merged in !10, !11 order');
     expect(text).toContain(
       JSON.stringify({
         label: '!10',

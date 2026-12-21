@@ -1,5 +1,6 @@
-// @direct-test-of packages/core/src/support/promise.ts
-// @direct-test-of packages/core/src/support/kept-answers.ts
+// @direct-test-of packages/core/src/support/
+// @direct-test-of packages/core/src/mcp/scenarios-room.ts
+// @direct-test-of packages/core/src/mcp/scenarios-support.ts
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';

@@ -212,7 +212,9 @@ describe('admitting an issue (Issue lifecycle ready-check)', () => {
 
   it('a birth asked at open with a gap stays at draft, its admission naming the gap', async () => {
     // no description: what it delivers is said nowhere, so the minimum holds it outside strict too
-    const r = await create(agent);
+    // a person files the feature: an agent files none without a requirement or Feedback behind it
+    // (FEATURE_ISSUE_NEEDS_REQUIREMENT), and the minimum under test is the same for a person's birth
+    const r = await create(owner);
     expect(r.status, JSON.stringify(r.body)).toBe(201);
     const admission = r.body.admission as {
       status: string;
@@ -238,7 +240,8 @@ describe('admitting an issue (Issue lifecycle ready-check)', () => {
     r.body.admission as { status: string; refusals: { code: string; path: string }[] };
 
   it('outside strict, opens on its title, description and kind, with no requirement and no criteria', async () => {
-    const r = await described(agent);
+    // a person files the feature: an agent files none without a requirement or Feedback behind it
+    const r = await described(owner);
     expect(r.status, JSON.stringify(r.body)).toBe(201);
     expect(admissionOf(r)).toEqual({ status: 'open', refusals: [] });
   });

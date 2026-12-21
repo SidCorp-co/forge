@@ -237,8 +237,10 @@ describe("the builder's own pass is not verified", () => {
   it('a pass from no box by the account that recorded checks from no box does not count', async () => {
     const req = await agreedRequirement();
     const issue = await closedIssueTracing(req, 1, ['BC-1']);
-    await checked(issue, null);
+    // the pass is recorded first: once the account has recorded checks, the door refuses its pass
+    // (VERDICT_BY_BUILDER, ISS-1993), so a pass already on the record is what the count must not take
     await judge(issue, 1, 'pass', '2026-10-05T10:00:00Z');
+    await checked(issue, null);
 
     expect(await bc(req, 'BC-1')).toMatchObject({ verdict: 'not_judged', counts: null });
   });

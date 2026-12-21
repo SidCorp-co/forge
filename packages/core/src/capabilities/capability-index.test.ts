@@ -102,8 +102,10 @@ describe('the capability index (ISS-1693)', () => {
       expect(index?.when.length, `${g.slug} when`).toBeGreaterThan(0);
       expect(index?.when.length, `${g.slug} when`).toBeLessThanOrEqual(INDEX_WHEN_MAX);
     }
+    // the count is the guide's own other doors: a door the boxes guide gains moves it, never this line
+    const boxDoors = getGuide('boxes')?.doors ?? [];
     expect(text).toContain(
-      '- boxes: a watchable browser, android or desktop; when you build or judge a screen → POST projects/:id/boxes (+5)',
+      `- boxes: a watchable browser, android or desktop; when you build or judge a screen → POST projects/:id/boxes (+${boxDoors.length - 1})`,
     );
     expect(text).toContain(
       '- qa: judging an issue someone else built; when you judge criteria on a running build',

@@ -60,7 +60,8 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function devtoolsOf(profile, chrome) {
   const file = resolve(profile, "DevToolsActivePort");
-  for (let i = 0; i < 100; i++) {
+  // 30 s, as the mockup isolation test waits: a hosted runner starting Chrome under load took past 10 s on nightly whole-tree runs (ISS-2032)
+  for (let i = 0; i < 300; i++) {
     if (chrome.exitCode !== null) cannot(`${chrome.spawnfile} exited ${chrome.exitCode} before it listened`);
     if (existsSync(file)) {
       const [port, path] = readFileSync(file, "utf8").trim().split("\n");
@@ -68,7 +69,7 @@ async function devtoolsOf(profile, chrome) {
     }
     await pause(100);
   }
-  cannot(`${chrome.spawnfile} wrote no DevToolsActivePort in 10s`);
+  cannot(`${chrome.spawnfile} wrote no DevToolsActivePort in 30s`);
 }
 
 /** One CDP connection: `send` answers a command's result, `next` the next event of a method, `on` every one until it is let go. */

@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
+import { replaceCriteria } from '../../src/issues/criteria/service.js';
 import { isRefusal } from '../../src/lib/refusal.js';
 import { createReleaseBatch } from '../../src/release-batch/create.js';
 import { type ApiResponse, api, userToken } from '../helpers/api.js';
@@ -187,6 +188,8 @@ describe('a design stamp alone does not enter awaiting_release', () => {
   it('lets the same issue on once a commit is marked over the stamp', async () => {
     const id = await issueAt('in_progress', 'design');
     await db.execute(sql`UPDATE issues SET merged_commit_sha = ${'b'.repeat(40)} WHERE id = ${id}`);
+    // a live criterion stands before awaiting_release (ISS-1748); unjudged, it is a watch and holds no close
+    await replaceCriteria(id, [{ n: 1, statement: 'the change holds on the running build' }]);
 
     const res = await api(token, 'POST', `/api/issues/${id}/transition`, {
       toStatus: 'awaiting_release',

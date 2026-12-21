@@ -15,6 +15,7 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
+import { replaceCriteria } from '../../src/issues/criteria/service.js';
 import { THIS_REPOSITORY } from '../../src/lib/this-repository.js';
 import { userToken } from '../helpers/api.js';
 import { closeWorld, type Doc, startQueue, testEnv } from '../helpers/ecosystem-world.js';
@@ -293,6 +294,8 @@ describe('the work it holds and the merge it asks of', () => {
   it('refuses the move to awaiting_release while a review waits, through the route', async () => {
     const issue = await issueAt(forge, 'in_progress');
     await landedAt(issue);
+    // a live criterion stands before awaiting_release (ISS-1748), so the pattern review is the refusal
+    await replaceCriteria(issue, [{ n: 1, statement: 'the change holds on the running build' }]);
     ok(
       await call('author', 'POST', patterns(issue), {
         pattern: 'queue-door',

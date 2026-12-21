@@ -36,7 +36,7 @@ const controls = () => [...screen.queryAllByRole("switch"), ...screen.queryAllBy
 describe("project settings after the rulings of 2026-11-06 and 2026-10-08", () => {
   it("offer no person-approval switch and no language on General or Delivery", () => {
     render(
-      <Seeded data={[[["project", P, "config"], { declared: true, revision: 3, document: STORED }]]}>
+      <Seeded data={[[["project", P, "config", P], { declared: true, revision: 3, document: STORED }]]}>
         <GeneralSettings project={DETAIL} canEdit />
         <DeliverySettings project={DETAIL} canEdit />
       </Seeded>,

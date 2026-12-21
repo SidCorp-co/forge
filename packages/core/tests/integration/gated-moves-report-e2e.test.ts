@@ -19,6 +19,7 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
+import { replaceCriteria } from '../../src/issues/criteria/service.js';
 import { THIS_REPOSITORY } from '../../src/lib/this-repository.js';
 import { api, userToken } from '../helpers/api.js';
 import { closeWorld, type Doc, startQueue, testEnv } from '../helpers/ecosystem-world.js';
@@ -202,6 +203,8 @@ describe('the move checks, counted by the gate that refused', () => {
     await db.execute(
       sql`UPDATE issues SET merged_at = now(), merged_commit_sha = ${'c'.repeat(40)} WHERE id = ${pending}`,
     );
+    // a live criterion stands before awaiting_release (ISS-1748), so the pattern gate is the refusal
+    await replaceCriteria(pending, [{ n: 1, statement: 'the change holds on the running build' }]);
     const named = await call('POST', `/api/issues/${pending}/patterns`, {
       pattern: 'queue-door',
       summary: 'a queue consumer as a door',

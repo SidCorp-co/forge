@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readAgreements } from '../../src/agreements/index.js';
+import { capabilityIndexFor } from '../../src/capabilities/index.js';
 import { mintPat } from '../../src/credentials/pat.js';
 import { DISK_CRITICAL_FREE_PERCENT, DISK_WIRE_ROOTS } from '../../src/devices/disk-report.js';
 import { type ErrorTracker, provideErrorTracker } from '../../src/lib/error-tracking.js';
@@ -180,6 +181,8 @@ describe('a box reporting its facts', () => {
         guides: { project: ['build-commands'], org: [], sources: { 'build-commands': null } },
         // the agreements in force ride on every orientation since ISS-1112
         agreements: await readAgreements(project.id, null),
+        // what Forge gives the checkout's agents rides on every orientation since ISS-1693
+        capabilities: await capabilityIndexFor(project.id, 'master'),
       }),
     );
     // its heading may name the working agreement it details (ISS-1112); the rule's text follows it
@@ -216,6 +219,7 @@ describe('a box reporting its facts', () => {
           entries: [],
           guides: { project: [], org: [], sources: {} },
           agreements: await readAgreements(healthy.id, null),
+          capabilities: await capabilityIndexFor(healthy.id, 'master'),
         }),
       );
       // the broken project keeps its entry, its orientation the named absence of its rules

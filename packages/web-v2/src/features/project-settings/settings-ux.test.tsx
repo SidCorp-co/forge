@@ -179,9 +179,9 @@ const DETAIL = { id: P, slug: "hop", name: "Hop", orgId: "o1", baseBranch: "dev"
 const screenData = (): [QueryKey, unknown][] => [
   [["projects", "all"], LIST],
   [["project", P], DETAIL],
-  [["project", P, "config"], READ],
-  [["project", P, "policy"], { declared: false, revision: null, document: null }],
-  [["project", P, "bindings"], { bindings: [], unrepresentable: [], returned: 0 }],
+  [["project", P, "config", P], READ],
+  [["project", P, "policy", P], { declared: false, revision: null, document: null }],
+  [["project", P, "bindings", P], { bindings: [], unrepresentable: [], returned: 0 }],
   [["project", P, "release-readiness"], readiness()],
   [["project", P, "content-language"], { contentLanguage: "en", keepTermsInEnglish: [], revision: 6 }],
 ];
