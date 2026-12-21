@@ -41,7 +41,7 @@
     },
     "knowledge": {
       "level": 3,
-      "gate": "check-honest-costs + check-pat-surface + check-status-tuples + check-doc-citations + check-api-contracts + check-pattern-catalog",
+      "gate": "check-honest-costs + check-pat-surface + check-status-tuples + check-doc-citations + check-api-contracts + check-pattern-catalog + check-teaching-literals",
       "owns": "whether a document asking to be adopted prices what adopting it costs; whether the PAT permission menu covers every route it claims; whether one question in the source has more than one answer; whether a document's citations of this repo's own files are still true; whether the committed API and MCP contracts are what the code serves, route by route and tool by tool; whether every pattern catalog entry names a reference, a test shape and a review checklist that exist, and whether the catalog core reads is what the entries say"
     },
     "relations": {
@@ -1174,6 +1174,16 @@
           "endsWhen": "The requirement's list lives in one declaration the consumer table is checked against, and the test reads it."
         }
       ]
+    },
+    "teaching-literals": {
+      "$comment": "REQ-140 BC-1, BC-2 (ISS-2026). What teaches an agent (guides, prompt layers, persona and conduct text) is knowledge or config, changed with no core release; core source keeps mechanism and safety bars only (docs/modules/guides/where-a-page-lives.md, 'What core holds'). A teaching literal is a string or template literal of at least `minChars` characters that sits under a `teachingPaths` file or is the value of a declaration whose name matches `teachingNames`. `.forge/teaching-literals.json` is the amnesty for what is still in core when the check landed: each file at its measured literal count and bytes, a file not named is refused TEACHING_LITERAL_IN_CORE, a file past its entry TEACHING_LITERAL_GREW, and an entry above what is held TEACHING_BASELINE_STALE, so the baseline only falls (`--lower` cuts it, nothing raises it). `fileBudgetBytes` is the stated per-session budget for one file's taught text: a drive session reads the issue-flow guide whole, and ISS-2026 measured it at 62 KB (about 15k tokens) on 2026-12-21; files over it are listed on every run. The amnesty ends when the baseline is empty.",
+      "scan": ["packages/core/src"],
+      "skip": "(\\.(test|fixture)\\.ts$)|(^packages/core/src/[^/]+/tests?/)|(/__fixtures__/)",
+      "minChars": 250,
+      "teachingPaths": "(^|/)guides/[^/]+\\.ts$|(^|/)prompt/|(^|/)state-prompts/|(^|/)prompts?\\.ts$|-prompts?\\.ts$|-guide\\.ts$",
+      "teachingNames": "GUIDE|PROMPT|PERSONA|CONDUCT|RULES?_TEXT|TEACH|PLAYBOOK|METHOD|BRIEF",
+      "fileBudgetBytes": 16384,
+      "baseline": ".forge/teaching-literals.json"
     }
   }
 }

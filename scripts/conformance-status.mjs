@@ -29,7 +29,7 @@ const PROBES = {
     ],
   },
   knowledge: {
-    gate: 'check-honest-costs + check-pat-surface + check-status-tuples + check-doc-citations + check-api-contracts + check-pattern-catalog',
+    gate: 'check-honest-costs + check-pat-surface + check-status-tuples + check-doc-citations + check-api-contracts + check-pattern-catalog + check-teaching-literals',
     probe: ['node', 'scripts/check-honest-costs.mjs'],
     from: 'none',
     also: [
@@ -41,6 +41,7 @@ const PROBES = {
       },
       { from: 'none', probe: ['node', 'scripts/check-status-tuples.mjs', '--all'] },
       { from: 'none', probe: ['node', 'scripts/check-doc-citations.mjs', '--all'] },
+      { from: 'none', needs: ['deps'], probe: ['node', 'scripts/check-teaching-literals.mjs'] },
       {
         from: 'none',
         needs: ['deps', 'observability-build', 'contracts-build'],

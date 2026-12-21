@@ -19,11 +19,12 @@ without a release. How the code works is not shipped at all.
 
 - **A screen changes with the frontend**, so its page is bundled into the web build and changes in
   the same pull request. The backend never reads that folder.
-- **How a feature is used changes with the code that serves it.** A registry guide ships
-  atomically with that code and is reviewed with it; it needs no per-environment seeder that can
-  silently diverge; it has no project, so there is nothing to gate and no membership bypass to bolt
-  onto project knowledge. Runtime-editable, per-project guidance already exists one tier down, as
-  project knowledge entries (`/api/projects/:id/knowledge`), and the registry does not duplicate it.
+- **How a feature is used is taught, and what teaches an agent changes without a core release**
+  (REQ-140). A registry guide still ships with core today, and that is the amnesty
+  `.forge/teaching-literals.json` prices, not the rule: a guide moves to org or project knowledge,
+  and the registry keeps the index and the doors' cards it renders from the catalog. Runtime-editable,
+  per-project guidance already exists one tier down, as project knowledge entries
+  (`/api/projects/:id/knowledge`).
 - **An external service changes on someone else's schedule.** A guide about it is a row per
   organisation, so it can change without a Forge release. It shares the registry's slug space as
   `integration-<provider>`, and a row shadows the code default of the same slug when a project
@@ -57,3 +58,17 @@ place.
 
 A page that cannot pass its own audience's rule is in the wrong home or is written for the wrong
 reader.
+
+## What core holds, and what it does not
+
+REQ-140 BC-2 writes the boundary down. `scripts/check-teaching-literals.mjs` enforces the first half.
+
+| Core source holds | Knowledge or config holds, changed with no core release |
+|---|---|
+| The mechanism that reads a taught text, and the catalog that renders each door's card | Guides, prompt layers, persona, conduct, wording and budgets of the room and bot agents |
+| Kernel input refusal by name: job, session, run, state, transition, evidence, retry, escalation | How an agent should use a door, and what to do after a refusal |
+| Secrets, credentials and what leaks to a user: the safety bars | Which reply is better, which route is worse, how a weak answer is worded again |
+| Protocol and validation errors, and safe defaults | Anything a conversation or a daily review learns |
+
+A text that teaches is a knowledge write that takes effect on the next read. Until each one has
+moved, `.forge/teaching-literals.json` names it and only falls.

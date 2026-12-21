@@ -330,6 +330,11 @@ jobs:
       # allowances live in .forge/conformance.json. exit 1 = a hand-kept list or a stale allowance
       # · exit 2 = it could not run.
       - run: node scripts/check-hand-kept-inventories.mjs
+      # What teaches an agent lives in knowledge or config, not in core source (REQ-140 BC-1, BC-2):
+      # a teaching literal in a file the baseline does not name, or past its entry, is refused, and
+      # the baseline only falls. exit 1 = a new or grown literal or a stale entry · exit 2 = it could
+      # not run.
+      - run: node scripts/check-teaching-literals.mjs
 
   changes:
     runs-on: ubuntu-latest

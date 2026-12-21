@@ -113,6 +113,14 @@ export const CHECKS = [
   },
   {
     axis: 'knowledge',
+    label: 'teaching-literals',
+    cmd: ['node', 'scripts/check-teaching-literals.mjs'],
+    scanned: /^teaching-literals: (\d+) file\(s\) read/m,
+    needs: ['deps'],
+    unit: 'files',
+  },
+  {
+    axis: 'knowledge',
     label: 'honest-costs',
     cmd: ['node', 'scripts/check-honest-costs.mjs'],
     scanned: /^honest-costs: (\d+) document/m,

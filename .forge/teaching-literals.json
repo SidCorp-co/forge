@@ -1,0 +1,236 @@
+{
+  "files": {
+    "packages/core/src/agent-sessions/auto-title.ts": {
+      "literals": 1,
+      "bytes": 298
+    },
+    "packages/core/src/assistant/chat-room/question-voice.ts": {
+      "literals": 2,
+      "bytes": 857
+    },
+    "packages/core/src/assistant/prompt/base.ts": {
+      "literals": 1,
+      "bytes": 6027
+    },
+    "packages/core/src/assistant/prompt/door-ba-first.ts": {
+      "literals": 1,
+      "bytes": 1592
+    },
+    "packages/core/src/assistant/prompt/door-ba.ts": {
+      "literals": 1,
+      "bytes": 4824
+    },
+    "packages/core/src/assistant/prompt/door-rocketchat.ts": {
+      "literals": 1,
+      "bytes": 505
+    },
+    "packages/core/src/assistant/prompt/door-web-agent.ts": {
+      "literals": 1,
+      "bytes": 3375
+    },
+    "packages/core/src/assistant/prompt/door-web.ts": {
+      "literals": 1,
+      "bytes": 3077
+    },
+    "packages/core/src/assistant/prompt/door-widget.ts": {
+      "literals": 1,
+      "bytes": 1384
+    },
+    "packages/core/src/assistant/prompt/issue-work-line.ts": {
+      "literals": 1,
+      "bytes": 388
+    },
+    "packages/core/src/assistant/prompt/linking.ts": {
+      "literals": 1,
+      "bytes": 554
+    },
+    "packages/core/src/assistant/prompt/tools.ts": {
+      "literals": 1,
+      "bytes": 6562
+    },
+    "packages/core/src/assistant/system-prompt.ts": {
+      "literals": 1,
+      "bytes": 292
+    },
+    "packages/core/src/guides/boxes-guide.ts": {
+      "literals": 2,
+      "bytes": 9716
+    },
+    "packages/core/src/guides/cleanup-audit-guide.ts": {
+      "literals": 2,
+      "bytes": 5450
+    },
+    "packages/core/src/guides/conformance-guide.ts": {
+      "literals": 1,
+      "bytes": 3926
+    },
+    "packages/core/src/guides/dispatch-guide.ts": {
+      "literals": 2,
+      "bytes": 28187
+    },
+    "packages/core/src/guides/ecosystem-inbox-guide.ts": {
+      "literals": 2,
+      "bytes": 19142
+    },
+    "packages/core/src/guides/fast-delivery-guide.ts": {
+      "literals": 2,
+      "bytes": 6352
+    },
+    "packages/core/src/guides/feedback-guide.ts": {
+      "literals": 2,
+      "bytes": 24189
+    },
+    "packages/core/src/guides/issue-flow-guide.ts": {
+      "literals": 2,
+      "bytes": 46263
+    },
+    "packages/core/src/guides/issue-guides.ts": {
+      "literals": 6,
+      "bytes": 58419
+    },
+    "packages/core/src/guides/link-chat-guide.ts": {
+      "literals": 1,
+      "bytes": 5575
+    },
+    "packages/core/src/guides/master-guide.ts": {
+      "literals": 2,
+      "bytes": 38603
+    },
+    "packages/core/src/guides/mockups-guide.ts": {
+      "literals": 2,
+      "bytes": 7492
+    },
+    "packages/core/src/guides/monitoring-guide.ts": {
+      "literals": 2,
+      "bytes": 8824
+    },
+    "packages/core/src/guides/product-role-guide.ts": {
+      "literals": 1,
+      "bytes": 4051
+    },
+    "packages/core/src/guides/qa-guide.ts": {
+      "literals": 1,
+      "bytes": 16182
+    },
+    "packages/core/src/guides/records-guide.ts": {
+      "literals": 1,
+      "bytes": 14510
+    },
+    "packages/core/src/guides/registry.ts": {
+      "literals": 9,
+      "bytes": 26199
+    },
+    "packages/core/src/guides/release-tags-guide.ts": {
+      "literals": 2,
+      "bytes": 6360
+    },
+    "packages/core/src/guides/requirements-guide.ts": {
+      "literals": 2,
+      "bytes": 29335
+    },
+    "packages/core/src/guides/room-agent-guide.ts": {
+      "literals": 1,
+      "bytes": 53475
+    },
+    "packages/core/src/guides/runs-guide.ts": {
+      "literals": 1,
+      "bytes": 3724
+    },
+    "packages/core/src/guides/screen-report-rule.ts": {
+      "literals": 2,
+      "bytes": 1250
+    },
+    "packages/core/src/guides/script-schedules-guide.ts": {
+      "literals": 2,
+      "bytes": 5202
+    },
+    "packages/core/src/guides/suggestions-guide.ts": {
+      "literals": 2,
+      "bytes": 10944
+    },
+    "packages/core/src/guides/workflow-design-guide.ts": {
+      "literals": 2,
+      "bytes": 17878
+    },
+    "packages/core/src/guides/workflow-templates-guide.ts": {
+      "literals": 4,
+      "bytes": 6570
+    },
+    "packages/core/src/intake/prompt.ts": {
+      "literals": 4,
+      "bytes": 2922
+    },
+    "packages/core/src/memory/consolidation.ts": {
+      "literals": 1,
+      "bytes": 1689
+    },
+    "packages/core/src/memory/extraction.ts": {
+      "literals": 1,
+      "bytes": 1293
+    },
+    "packages/core/src/memory/reconcile.ts": {
+      "literals": 1,
+      "bytes": 1396
+    },
+    "packages/core/src/onboarding/prompt.ts": {
+      "literals": 8,
+      "bytes": 9787
+    },
+    "packages/core/src/prompt/checkout-orientation.ts": {
+      "literals": 2,
+      "bytes": 1604
+    },
+    "packages/core/src/prompt/facts/affordance-cards.ts": {
+      "literals": 7,
+      "bytes": 2308
+    },
+    "packages/core/src/prompt/facts/drive-rules.ts": {
+      "literals": 5,
+      "bytes": 11005
+    },
+    "packages/core/src/prompt/facts/environment-keys.ts": {
+      "literals": 2,
+      "bytes": 1983
+    },
+    "packages/core/src/prompt/facts/integration-facts.ts": {
+      "literals": 1,
+      "bytes": 293
+    },
+    "packages/core/src/prompt/facts/registry.ts": {
+      "literals": 6,
+      "bytes": 14798
+    },
+    "packages/core/src/prompt/facts/resolve.ts": {
+      "literals": 2,
+      "bytes": 602
+    },
+    "packages/core/src/prompt/state-prompts/release-batch.ts": {
+      "literals": 1,
+      "bytes": 9079
+    },
+    "packages/core/src/prompt/system.ts": {
+      "literals": 6,
+      "bytes": 2854
+    },
+    "packages/core/src/release-batch/prompt.ts": {
+      "literals": 8,
+      "bytes": 9312
+    },
+    "packages/core/src/steward/prompts.ts": {
+      "literals": 21,
+      "bytes": 8823
+    },
+    "packages/core/src/support/case-reuse.ts": {
+      "literals": 1,
+      "bytes": 548
+    },
+    "packages/core/src/support/ops-prompt.ts": {
+      "literals": 5,
+      "bytes": 2737
+    },
+    "packages/core/src/support/prompt.ts": {
+      "literals": 16,
+      "bytes": 9014
+    }
+  }
+}
