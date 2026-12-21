@@ -1,0 +1,1 @@
+**Master guide.** A master reads the open case on a question and the newest decision on its issue before raising an owner-need, and does not re-raise one already recorded as not the owner's until the question changes.

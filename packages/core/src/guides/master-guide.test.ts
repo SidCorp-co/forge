@@ -384,3 +384,15 @@ describe('one way of writing the master decides what can be undone (REQ-133)', (
     );
   });
 });
+
+// ISS-2007 (FB-1215): teaching, never a refusal; each sentence pinned by name.
+describe('the master reads the case and newest decision before raising an owner-need (ISS-2007)', () => {
+  it('teaches reading first and not re-raising a need recorded as not the owner', () => {
+    for (const rule of [
+      'Before you raise it, read the open case on that question and the newest decision on its issue.',
+      "A need already recorded as not the owner's (by a room agent or by your own case promise) is not raised again until the question changes.",
+    ]) {
+      expect(MASTER, rule).toContain(rule);
+    }
+  });
+});

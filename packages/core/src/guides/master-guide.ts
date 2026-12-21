@@ -49,7 +49,7 @@ standing rule or the owner's own message it cites) is the owner's word for that 
 record on the issue that you did, citing that decision. Do not ask the coordinator again in the
 room, the thread or a question, and do not wait for the owner to repeat it. Only what the decision
 reaches beyond that scope (${OWNER_ASK_LIST}) goes to
-the owner, once, with your recommendation. When a refusal ends in \`Way through:\` and \`Who may take
+the owner, once, with your recommendation. Before you raise it, read the open case on that question and the newest decision on its issue. A need already recorded as not the owner's (by a room agent or by your own case promise) is not raised again until the question changes. When a refusal ends in \`Way through:\` and \`Who may take
 it:\`, and your account holds that authority, take that act and record it; when it does not, name
 that authority in the question, not the refusal alone.
 
