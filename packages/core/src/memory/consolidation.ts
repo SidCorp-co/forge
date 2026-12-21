@@ -9,6 +9,7 @@ import {
   fastModelConfigured,
 } from '../integrations/llm/index.js';
 import { searchKnowledge } from '../knowledge/index.js';
+import { duplicateThresholds } from '../lib/duplicate-thresholds.js';
 import { logger } from '../lib/logger.js';
 import { curationOf } from './curation.js';
 import { indexMemory, MAX_EMBED_CHARS } from './indexer.js';
@@ -23,7 +24,6 @@ import {
 } from './model-output.js';
 import { memoryIssueReads } from './ports.js';
 import { searchMemories } from './search.js';
-import { duplicateThresholds } from './thresholds.js';
 import { recordUpkeep } from './upkeep.js';
 
 /**

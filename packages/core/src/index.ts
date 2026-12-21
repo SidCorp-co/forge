@@ -24,6 +24,7 @@ import {
 } from './assistant/index.js';
 import { demoMemberId } from './auth/index.js';
 import { runOnceBackfills, startDeferredBackfills } from './boot-backfills.js';
+import { provideCapabilityHoldings } from './capability-ports.js';
 import { CHAT_PROVIDED_TOOLS } from './chat-tools.js';
 import { insertComment } from './comments/index.js';
 import { logUnprovenPatPeppers } from './credentials/pat.js';
@@ -220,6 +221,7 @@ provideCredentialsPorts({
 providePermissionPorts();
 provideWorkPorts();
 provideExecutionPorts();
+provideCapabilityHoldings();
 // the fast lane reads an issue's approved preview from the previews module (REQ-39 BC-7)
 provideFastLanePorts({ approvedPreviewOf });
 provideStatusReportsPorts({

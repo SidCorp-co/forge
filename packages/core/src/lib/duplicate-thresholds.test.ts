@@ -1,9 +1,9 @@
 // ISS-1988: the near-duplicate cosines are per embedding model, calibrated on forge-dev's own rows.
-// @direct-test-of packages/core/src/memory/thresholds.ts
+// @direct-test-of packages/core/src/lib/duplicate-thresholds.ts
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { duplicateThresholdsFor } from './thresholds.js';
+import { duplicateThresholdsFor } from './duplicate-thresholds.js';
 
 const corpus = JSON.parse(
   readFileSync(

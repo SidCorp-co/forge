@@ -103,7 +103,7 @@ export function embeddingFamilyOf(model: string): EmbeddingFamily {
   if (/e5/i.test(model)) return 'e5';
   if (HOSTED_MODEL.test(model)) return 'hosted';
   throw new Error(
-    `EMBEDDINGS_MODEL=${model} has no calibrated cosine thresholds: measure nonsense, paraphrases and distinct rows against it and add them to lib/search-fusion.ts:semanticFloorsFor and memory/thresholds.ts:duplicateThresholdsFor`,
+    `EMBEDDINGS_MODEL=${model} has no calibrated cosine thresholds: measure nonsense, paraphrases and distinct rows against it and add them to lib/search-fusion.ts:semanticFloorsFor and lib/duplicate-thresholds.ts:duplicateThresholdsFor`,
   );
 }
 

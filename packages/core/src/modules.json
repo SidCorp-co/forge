@@ -671,6 +671,7 @@
         "issueReadModelStale",
         "issueDesignCriteria",
         "issueDesigns",
+        "issueGateLogs",
         "issuePatterns",
         "issueCriteria",
         "issueDependencies",

@@ -5,13 +5,13 @@
 
 import { BOX_MODES, type BoxMode } from '@forge/contracts/boxes';
 import { modeReportOf, projectBoxDevices } from '../devices/index.js';
-import { liveIntakeKeysOf } from '../feedback/index.js';
 import {
   environmentsOf,
   listSecretNames,
   listTestingProfiles,
   readProjectDocument,
 } from '../project-config/index.js';
+import { capabilityPorts } from './ports.js';
 
 /** The secret scope a person stores a testing account's credential under. */
 export const TEST_SECRET_SCOPE = 'test';
@@ -72,7 +72,7 @@ export async function readHoldings(projectId: string): Promise<Holdings> {
     listTestingProfiles(projectId),
     listSecretNames(projectId),
     projectBoxDevices(projectId),
-    liveIntakeKeysOf(projectId),
+    capabilityPorts().liveIntakeKeysOf(projectId),
   ]);
   const environments = document ? environmentsOf(document.document) : [];
   const accounts: HeldAccount[] = profiles.flatMap((p) =>

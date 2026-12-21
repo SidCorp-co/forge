@@ -2,15 +2,15 @@
 // entry holding it (write-service.ts landingOfCuratedWrite), but entries written before that rule, or
 // under refs nothing joined, can still hold one subject twice. Two curated hits are one subject when
 // they share a source and their text is near-identical: the write's own test (the memory near-duplicate
-// threshold of the configured model, memory/thresholds.ts, on their vectors), or the same words where either has no vector. The subject is answered once, by
+// threshold of the configured model, lib/duplicate-thresholds.ts, on their vectors), or the same words where either has no vector. The subject is answered once, by
 // its newest entry, at the best rank any of them held, naming the others in `duplicates`; the slot
 // the others took goes to the next subject.
 
 import { MEMORY_AUTHORED_SOURCES } from '@forge/contracts/memory';
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { duplicateThresholds } from '../lib/duplicate-thresholds.js';
 import type { MemoryHit } from './search.js';
-import { duplicateThresholds } from './thresholds.js';
 
 /** A hit standing for its subject, with the ids of the entries holding the same subject. */
 export type SubjectHit<H extends MemoryHit = MemoryHit> = H & { duplicates?: string[] };

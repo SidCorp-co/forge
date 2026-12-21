@@ -1,5 +1,5 @@
-import { env } from '../lib/env.js';
-import { embeddingFamilyOf } from '../lib/search-fusion.js';
+import { env } from './env.js';
+import { embeddingFamilyOf } from './search-fusion.js';
 
 /**
  * The cosines that decide, inside the memory path, that two texts are one subject. A cosine is only comparable inside one embedding model, so each is

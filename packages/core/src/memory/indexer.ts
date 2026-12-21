@@ -3,11 +3,11 @@ import { bodyText } from '../body/prepare.js';
 import { db } from '../db/client.js';
 import { type MemorySource, memories } from '../db/schema.js';
 import { EmbeddingUnavailableError, embed } from '../integrations/llm/index.js';
+import { duplicateThresholds } from '../lib/duplicate-thresholds.js';
 import { logger } from '../lib/logger.js';
 import { consume } from '../outbox/index.js';
 import { type IssueHead, memoryIssueReads } from './ports.js';
 import { searchMemories } from './search.js';
-import { duplicateThresholds } from './thresholds.js';
 
 type Executor = Pick<typeof db, 'insert'>;
 

@@ -12,7 +12,7 @@
  *
  * @direct-test-of packages/core/src/memory/one-per-subject.ts
  * @direct-test-of packages/core/src/memory/search-service.ts
- * @direct-test-of packages/core/src/memory/thresholds.ts
+ * @direct-test-of packages/core/src/lib/duplicate-thresholds.ts
  */
 
 import { sql } from 'drizzle-orm';

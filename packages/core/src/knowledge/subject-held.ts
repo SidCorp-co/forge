@@ -10,8 +10,8 @@ import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { cosineDistance } from '../db/pgvector.js';
 import { knowledgeEntries } from '../db/schema.js';
+import { duplicateThresholds } from '../lib/duplicate-thresholds.js';
 import { refuser } from '../lib/refusal.js';
-import { duplicateThresholds } from '../memory/thresholds.js';
 import type { UpsertKnowledgeInput } from './entry-input.js';
 
 const refuse = refuser<KnowledgeRefusalCode>('KNOWLEDGE_REFUSED');

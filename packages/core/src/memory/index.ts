@@ -1,3 +1,4 @@
+export { duplicateThresholds, duplicateThresholdsFor } from '../lib/duplicate-thresholds.js';
 export { MEMORY_REST_CARDS } from './cards.js';
 export { runConsolidationSweep } from './consolidation.js';
 export { runMemoryDecay } from './decay.js';
@@ -11,5 +12,4 @@ export { registerMemoryReconcileTrigger, registerMemoryReconcileWorker } from '.
 export { foreignScriptChars } from './script-guard.js';
 export { nearestIssueCopies } from './search.js';
 export { runMemorySearch } from './search-service.js';
-export { duplicateThresholds, duplicateThresholdsFor } from './thresholds.js';
 export { runMemoryWrite } from './write-service.js';
