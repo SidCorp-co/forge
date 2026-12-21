@@ -1,1 +1,0 @@
-**A reply never tells a person nothing waits on them while an ask to them is open.** The master's owed line lists the open ask as still waiting on that person and teaches that a summary names it once.

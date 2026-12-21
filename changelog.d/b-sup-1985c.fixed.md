@@ -1,1 +1,0 @@
-**A master's acknowledgement is no longer filed as a question waiting on a person, and a raised unanswered ask names its question and who was asked.** A decision under an owner's email settles a person's question.

@@ -9,6 +9,29 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1120] - 2026-12-21
+
+Dev merge-check green again: changelog fragment cites full paths; room asks keep waiting
+
+### Changed
+
+- **A master is not sent back to a person it already asked.** An ask stays asked, is put once to the owner and never re-posted; an exact re-send of an open ask is refused by name.
+- **A master that asked a person in another thread no longer re-asks every pass.** A master post naming the waiting message in `asks` lists it as asked and waiting, not overdue, until the person writes or about four hours pass.
+- **A reply never tells a person nothing waits on them while an ask to them is open.** The master's owed line lists the open ask as still waiting on that person and teaches that a summary names it once.
+- **Embeddings move to BAAI/bge-m3.** Memory and knowledge search now read a self-hosted bge-m3 (1024 dimensions, no query prefix) with cut-offs measured on it; the stored vectors are re-embedded by the background job once the model is served.
+- **Turn-end recovery has its own module.** A retry or turn-end fix now opens `packages/core/src/support/turn-end.ts` instead of `packages/core/src/support/dispatch.ts`, which keeps handing turns on; behaviour is unchanged and the old exports are gone.
+
+### Fixed
+
+- **A master's acknowledgement is no longer filed as a question waiting on a person, and a raised unanswered ask names its question and who was asked.** A decision under an owner's email settles a person's question.
+- **Reading the master's owed line no longer changes its retry state.** The read endpoint composes the line and writes nothing; only the verdict records the digest it composed.
+- **A master settles a person's question only with that person's recorded decision.** The decision must be a human owner's or declared decider's, recorded for that question on its issue, feedback or requirement; otherwise it is refused by name.
+- **A question that stands on no item is settled by the person's recorded decision.** A rule's ask of a person takes the decision recorded with its id alone, and settles; without it the refusal says what to record.
+- **A room session held for a checkout failure stays held.** The keeper no longer restarts a session the room-session policy holds; one policy now decides whether an ended session is replaced.
+- **A keeper pass reads a room's unanswered messages once.** The oldest message and the other standing ones now come from the same read, so they can no longer differ between two database states.
+- **The failure report reads a room's failure history once per room.** Twin messages in one room no longer each re-read the whole room, and the second query that only recovered the room id is gone.
+- **A room agent names the project of an issue key several followed projects share.** `move_issue` takes an optional `project`; a key only one project holds resolves without it, and one several hold is refused naming them.
+
 ## [0.4.0-dev.1119] - 2026-12-21
 
 Masters read the open case and latest decision before raising an owner-need

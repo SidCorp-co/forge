@@ -1,1 +1,0 @@
-**A master settles a person's question only with that person's recorded decision.** The decision must be a human owner's or declared decider's, recorded for that question on its issue, feedback or requirement; otherwise it is refused by name.

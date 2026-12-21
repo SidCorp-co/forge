@@ -1,1 +1,0 @@
-**A master that asked a person in another thread no longer re-asks every pass.** A master post naming the waiting message in `asks` lists it as asked and waiting, not overdue, until the person writes or about four hours pass.

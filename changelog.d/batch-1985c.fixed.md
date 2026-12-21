@@ -1,1 +1,0 @@
-**A question that stands on no item is settled by the person's recorded decision.** A rule's ask of a person takes the decision recorded with its id alone, and settles; without it the refusal says what to record.

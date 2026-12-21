@@ -1,1 +1,0 @@
-**Embeddings move to BAAI/bge-m3.** Memory and knowledge search now read a self-hosted bge-m3 (1024 dimensions, no query prefix) with cut-offs measured on it; the stored vectors are re-embedded by the background job once the model is served.

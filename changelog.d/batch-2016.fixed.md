@@ -1,1 +1,0 @@
-**A room agent names the project of an issue key several followed projects share.** `move_issue` takes an optional `project`; a key only one project holds resolves without it, and one several hold is refused naming them.
