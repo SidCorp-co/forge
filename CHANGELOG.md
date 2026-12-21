@@ -9,6 +9,16 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1122] - 2026-12-21
+
+Room keeper ask notes name the waiting message, plus guide and question-source fixes
+
+### Fixed
+
+- **A master's browser is taught as a Forge Box, whatever tools its pane declares.** The master guide says so in its own paragraph; the boxes guide says a box has no sign-in door yet.
+- **An answer shows the recorded decision it carried.** A question on no item is told what to record, never "another item", and its decision is listed by `?question=`.
+- **The committed API contract matches the room-decisions route again.** Its new `question` query parameter and the now-optional `attachTo` are in forge-api 44.8.4.
+
 ## [0.4.0-dev.1121] - 2026-12-21
 
 Dev checks pass again: a changelog reference names its files in full
