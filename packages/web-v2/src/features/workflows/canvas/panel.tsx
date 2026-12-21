@@ -2,6 +2,7 @@
 import { Link } from "@/lib/navigation/router";
 import type { ReactNode } from "react";
 import { Button, IconButton, Kicker, SectionTitle, useRecordView } from "@/design";
+import { usePersonText } from "@/lib/use-person-text";
 import type { WorkflowStep } from "../types";
 import { type Canvas, type CanvasEdge, edgeText, plainPurposeOf, purposeOf, titleOf } from "./model";
 import { HealthMark } from "../components/health-parts";
@@ -71,7 +72,11 @@ function Sec({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function Facts({ rows }: { rows: [string, ReactNode][] }) {
-  const shown = rows.filter(([, v]) => v !== undefined && v !== null && v !== "");
+  const person = usePersonText();
+  // text an agent wrote reads as plain words in a person's view; a code or path in it is the Developer view's (REQ-43 BC-7)
+  const shown = rows
+    .map(([k, v]): [string, ReactNode] => [k, typeof v === "string" ? person(v) : v])
+    .filter(([, v]) => v !== undefined && v !== null && v !== "");
   if (shown.length === 0) return null;
   return (
     <dl className="grid gap-y-1.5 text-13">
@@ -86,10 +91,12 @@ function Facts({ rows }: { rows: [string, ReactNode][] }) {
 }
 
 function List({ items, mono = false }: { items?: string[]; mono?: boolean }) {
-  if (!items?.length) return null;
+  const person = usePersonText();
+  const shown = (items ?? []).flatMap((x) => (mono ? [x] : person(x) ? [person(x) as string] : []));
+  if (!shown.length) return null;
   return (
     <ul className={`m-0 grid gap-0.5 pl-4.5 text-13 ${mono ? "font-mono text-12" : ""}`}>
-      {items.map((x) => (
+      {shown.map((x) => (
         <li key={x}>{x}</li>
       ))}
     </ul>
@@ -102,7 +109,12 @@ function Close({ onClose }: { onClose: () => void }) {
 }
 
 function Rules({ step }: { step: WorkflowStep }) {
-  const rows = step.node?.conditions;
+  const person = usePersonText();
+  const rows = step.node?.conditions?.flatMap((r) => {
+    const when = person(r.when);
+    const result = person(r.result);
+    return when && result ? [{ when, result }] : [];
+  });
   if (!rows?.length) return null;
   return (
     <ul className="m-0 grid gap-0.5 pl-4.5 text-13">

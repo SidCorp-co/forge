@@ -69,6 +69,8 @@ export function ContractBanner({ row, slug, className }: { row: ContractStanding
   const t = useCopy();
   const language = useInterfaceLanguage();
   const w = saidView(row.waitingOn, language);
+  // Waiting on nobody is a banner of two empties ("Nobody" over "No consumer"); the adoption strip says it once (REQ-43 BC-6).
+  if (row.attentionGroup === "waiting" && w.kind === "none") return null;
   const link = row.direction === "provided" && w.ref?.startsWith("REQ-") ? refLink(slug, w.ref) : row.direction === "consumed" ? refLink(slug, w.ref) : null;
   return (
     <WaitBanner

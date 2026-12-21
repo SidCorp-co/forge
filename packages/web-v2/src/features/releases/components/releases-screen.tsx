@@ -19,7 +19,7 @@ import { Link } from "@/lib/navigation/router";
 import { releaseHref } from "@/lib/routes/releases";
 import { cn } from "@/lib/utils/cn";
 import { useReleases } from "../hooks";
-import { releaseProofOf, unprovenOf } from "../proof";
+import { releaseProofOf } from "../proof";
 import { type ReleaseLine, releaseListOf, versionsOf } from "../release-list";
 import type { ReleaseSummary } from "../types";
 import { ReleaseVersion } from "./release-bits";
@@ -28,9 +28,7 @@ import { ReleasesBand } from "./releases-band";
 
 /** What needs the decider's attention on a row, in two words each. */
 export function listTagsOf(r: ReleaseSummary, t: Copy): ReleaseTag[] {
-  const unproven = unprovenOf(releaseProofOf(r.verified));
   return [
-    ...(unproven > 0 ? [{ key: "unproven", text: t("releases.tag.unproven", { n: unproven }), tone: "warn" as const }] : []),
     ...(r.shippedFailing ? [{ key: "failing", text: t("releases.tag.failing", { n: r.shippedFailing.count }), tone: "warn" as const }] : []),
     ...(r.attentionGroup === "stuck" ? [{ key: "stuck", text: t("releases.tag.stuck"), tone: "warn" as const }] : []),
   ];

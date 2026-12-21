@@ -8,11 +8,10 @@ import { useCopy } from "@/lib/i18n/interface-language";
 import { cn } from "@/lib/utils/cn";
 import type { ReleaseProof } from "../proof";
 
-/** `figure` false draws the bar as a mark and leaves its count to the one line that says it (REQ-43 BC-5, BC-10): the release page's "n of m criteria not proven". */
-export function ReleaseProofBar({ proof, issues, className, figure = true }: { proof: ReleaseProof | null; issues?: number; className?: string; figure?: boolean }) {
+/** The bar is a mark; its count is the bar's tooltip and the filter pill on the release page, never row text (REQ-43 BC-5, BC-10). */
+export function ReleaseProofBar({ proof, issues, className }: { proof: ReleaseProof | null; issues?: number; className?: string }) {
   const t = useCopy();
   const parts = [
-    ...(proof && figure ? [t("releases.proof.of", { proven: proof.proven, total: proof.total })] : []),
     ...(proof?.on ? [t("releases.proof.on", { env: proof.on })] : []),
     ...(issues === undefined ? [] : [t("releases.issuesCount", { n: issues })]),
   ];

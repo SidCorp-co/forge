@@ -130,14 +130,13 @@ function McpServerItem({
           {entry.url}
         </p>
       ) : (
-        <p className="fg-body-sm flex flex-wrap items-center gap-x-2 text-subtle">
-          <span>{t("integrations.mcp.notConnected", { provider: providerLabel(entry.provider, language) })}</span>
-          {onConnect && canEdit && (
+        onConnect && canEdit && (
+          <p className="fg-body-sm flex flex-wrap items-center gap-x-2 text-subtle">
             <Button variant="ghost" size="sm" onClick={() => onConnect(entry.provider)}>
               {t("integrations.mcp.connect", { provider: providerLabel(entry.provider, language) })}
             </Button>
-          )}
-        </p>
+          </p>
+        )
       )}
 
       {why && <p className="fg-body-sm text-warn-11">{t(why)}</p>}

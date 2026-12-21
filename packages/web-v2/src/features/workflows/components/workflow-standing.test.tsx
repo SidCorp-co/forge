@@ -116,7 +116,7 @@ describe("the workflow page says who the design waits on and what is next, once 
     open(designAt("approved", waitingOn("none", { who: say("standing.who.nobody"), act: say("standing.act.none"), rule: RULE })));
     expect(screen.queryByTestId("design-banner-line")).toBeNull();
     expect(screen.getByTestId("stands-waits-on")).toHaveTextContent("Waits on");
-    expect(screen.getByTestId("stands-waits-on")).toHaveTextContent("Nobody · nothing next");
+    expect(screen.getByTestId("stands-waits-on")).toHaveTextContent("Nobody");
   });
 
   it("names the approver and the act on a proposed design", () => {

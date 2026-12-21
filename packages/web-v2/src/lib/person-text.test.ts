@@ -12,6 +12,8 @@ describe("personText (REQ-43 BC-7)", () => {
     "field name": "Updated mergedAt mergedCommitSha",
     "dotted field": "sessionContext.lease.renewedAt moved",
     lease: "Held by forge-master-sid-xeon-1",
+    "snake field": "Ended (run_session_ended) after tokens revoked_at",
+    "two-part permission": "May project.write",
     "code span": "Call `forge_needs_you()` first",
   };
   for (const [shape, text] of Object.entries(planted))

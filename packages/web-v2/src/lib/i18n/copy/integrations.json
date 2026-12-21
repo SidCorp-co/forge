@@ -1,8 +1,8 @@
 {
   "en": {
     "integrations.access.coreGranted": "Forge holds the credential",
-    "integrations.access.deniedDirect": "This integration's credential is sent to the runner, so only an organisation owner or admin can grant it to agents.",
-    "integrations.access.deniedOrgShared": "Org-shared credential — only an org owner/admin can grant it.",
+    "integrations.access.deniedDirect": "Owner or admin only.",
+    "integrations.access.deniedOrgShared": "Owner or admin only.",
     "integrations.access.deniedProject": "Admin only.",
     "integrations.access.directGranted": "Credential on the runner box",
     "integrations.access.grant": "Agents on this project may use this",
@@ -176,7 +176,6 @@
     "integrations.mcp.health": "health: {status}",
     "integrations.mcp.noCredential": "No credential",
     "integrations.mcp.notConfigured": "Not configured",
-    "integrations.mcp.notConnected": "{provider} not connected",
     "integrations.mcp.notGranted": "Not granted",
     "integrations.mcp.notResolved": "Not delivered",
     "integrations.mcp.notResolvedWhy": "Server not built",

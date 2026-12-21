@@ -39,7 +39,9 @@ describe("the Releases list's face (REQ-11 BC-19, ISS-1001)", () => {
     expect(within(draft).getAllByTestId("release-proof")).toHaveLength(1);
     expect(within(draft).getByTestId("release-proof")).toHaveAttribute("data-proven", "1");
     expect(within(draft).getByTestId("release-proof")).toHaveAttribute("data-total", "2");
-    expect(within(draft).getByTestId("release-tags")).toHaveTextContent("1 unproven");
+    // a count lives in a filter, never in row text (REQ-43 BC-10): no figure, no unproven tag
+    expect(within(draft).getByTestId("release-proof")).not.toHaveTextContent(/criteria|unproven/);
+    expect(within(draft).queryByTestId("release-tags")).toBeNull();
     expect(within(draft).getAllByTestId("release-row-act")).toHaveLength(1);
     expect(within(shipped).queryByTestId("release-row-act")).toBeNull();
   });

@@ -17,5 +17,3 @@ export function releaseProofOf(v: Pick<ReleaseVerified, "proven" | "total" | "ju
   if (v.total === 0) return null;
   return { proven: v.proven, total: v.total, on: v.judgedOn ?? null };
 }
-
-export const unprovenOf = (p: ReleaseProof | null): number => (p ? p.total - p.proven : 0);
