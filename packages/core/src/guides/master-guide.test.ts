@@ -179,20 +179,29 @@ describe('the master skill is a map, its method served by core (ISS-1251)', () =
   });
 });
 
-// ISS-1691: sid-growth's master held a high issue for ~14h on "this pane declares only the forge MCP, so
-// no master pane can drive a browser", though a Forge Box is the browser. The text it reads teaches it.
-describe('Forge Box is taught as the browser wherever a master decides to hold (ISS-1691)', () => {
-  const LINE = 'Forge Box is the browser for any screen check: read guide boxes (';
-  const DRIVE =
-    '), open one for the issue (POST /api/projects/:id/boxes) and drive it with forge-runner box act; do not hold or answer "no browser" before trying it.';
-  it('the master guide and the dispatch guide carry the line, and a hold naming a missing browser is wrong', () => {
-    for (const text of [MASTER, DISPATCH]) {
-      expect(text).toContain(LINE);
-      expect(text).toContain(DRIVE);
-    }
+// ISS-1691, ISS-2023: sid-growth's master held a high issue for ~14h on "no master pane can drive a
+// browser", then told SidCRM "this pane has no browser": its project's CLAUDE.md said to drive the browser
+// "with the Playwright MCP tools", a tool search for them found none, and nothing it read joined that
+// instruction to the Forge Box it was served. The master guide says it once, in a paragraph of its own.
+describe('a master is taught its browser is a Forge Box, whatever tools its pane declares (ISS-1691, ISS-2023)', () => {
+  it('the master guide names the box as the browser for a project text that names another tool, and a hold naming a missing browser is wrong', () => {
+    expect(MASTER).toContain('**Your browser is a Forge Box.**');
+    expect(MASTER).toContain('"with the Playwright MCP tools"');
+    expect(MASTER).toContain('a tool search that finds none, is not an absence of browsers');
     expect(MASTER).toContain(
-      'A hold whose why names a missing browser or other tool is wrong: the box is it.',
+      'open a box for the issue (read guide boxes (GET /api/guides/boxes.md); `POST /api/projects/:id/boxes`',
     );
+    expect(MASTER).toContain('A hold whose why names a missing browser or other tool is wrong');
+    expect(MASTER.split('Forge Box is the browser').length).toBe(1);
+  });
+  it('the boxes guide says honestly how a box is signed in as of now: no door, and state load is not one', () => {
+    const boxes = served('boxes');
+    expect(boxes).toContain('Signing a box in has no door yet');
+    expect(boxes).toContain('treat `state load` as not signing a box in');
+  });
+  it('the dispatch guide still teaches the box where a hold is decided', () => {
+    expect(DISPATCH).toContain('Forge Box is the browser for any screen check: read guide boxes (');
+    expect(DISPATCH).toContain('do not hold or answer "no browser" before trying it.');
   });
 });
 

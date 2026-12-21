@@ -91,6 +91,13 @@ the device's proxy. Connect to it (\`chromium.connectOverCDP(url)\`, \`chrome-de
 
 - **Never start a private headless browser for a UI a person should see**: nobody watches it, takes
   it or reads what it did.
+- **Signing a box in has no door yet (a coming change builds it).** \`forge-runner judge-login\` writes a curl
+  header file and a Playwright storage state, and a box takes neither as a sign-in: on sid-growth's
+  production \`box act <box> -- state load <path>\` answered \`State path set\` and the page still opened
+  at \`/login\`, so treat \`state load\` as not signing a box in. Never type a password into a box
+  act: an act is on the record. Until the door lands, drive what needs no sign-in in the box, read the
+  signed-in data with the header file over HTTP, and say in your report which steps a box could not
+  take and why.
 - **Only an agent on the box's device attaches**: the URL is that device's loopback, and a caller
   elsewhere is refused \`BOX_ATTACH_REMOTE\`. An android or desktop box is refused
   \`BOX_ATTACH_UNAVAILABLE\`, since its adb serial or display cannot be taken back when a person
