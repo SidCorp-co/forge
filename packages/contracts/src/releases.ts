@@ -1158,6 +1158,17 @@ export const RELEASE_REFUSAL_CODES = [
 	"RELEASE_RECORD_VERSION_TAKEN",
 	/** A promotion release's record naming a version other than the one its cut wears (ISS-851). */
 	"RELEASE_RECORD_VERSION_MISMATCH",
+	...RELEASE_TAG_CODES,
+	/** A release tag asked of a project whose production Forge deploys, or that has none: its own door tags (ISS-1986). */
+	"RELEASE_TAG_NOT_DEPLOYED_OUTSIDE",
+	/** A release tag for a version another release of the project already wears (ISS-1986). */
+	"RELEASE_TAG_VERSION_WORN",
+	/** A release tag for a version not above the highest the project has claimed (ISS-1986). */
+	"RELEASE_TAG_VERSION_BEHIND",
+	/** A release tag asked for a commit that is not a whole 40-character sha (ISS-1986). */
+	"RELEASE_TAG_COMMIT_SHAPE",
+	/** A release tag asked for a commit that is not on the branch the deploy builds from (ISS-1986). */
+	"RELEASE_TAG_COMMIT_NOT_LANDED",
 	/** A cut naming a version another release of the project already wears (ISS-1034). */
 	"RELEASE_CUT_VERSION_TAKEN",
 	/** A cut naming a version not above the highest the project has claimed: a version never goes backwards (ISS-1034). */
@@ -1297,6 +1308,9 @@ export const RELEASE_REFUSAL_STATUSES = {
 	RELEASE_RANGE_NO_BASE: 409,
 	RELEASE_RANGE_BASE_MOVED: 409,
 	RELEASE_HEAD_ALREADY_TAGGED: 409,
+	RELEASE_TAG_CONFLICT: 409,
+	RELEASE_TAG_VERSION_WORN: 409,
+	RELEASE_TAG_VERSION_BEHIND: 409,
 	RELEASE_HEAD_ALREADY_SHIPPED: 409,
 	RELEASE_RANGE_OUTSIDE_ROSTER: 409,
 	RELEASE_VERSION_UNKNOWN: 404,

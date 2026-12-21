@@ -171,8 +171,16 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		opens: "the master of the project, through its host's change request",
 	},
 	RELEASE_DEPLOYED_OUTSIDE: {
-		way: "deploy outside Forge as the project does, then write the release record of that deploy; no cut is made",
+		way: "make the release tag the deploy reads with POST /api/projects/:id/release-tags { version, commit } (never push it by hand), deploy outside Forge as the project does, then write the release record of that deploy; no cut is made",
 		opens: "the master that deployed",
+	},
+	RELEASE_TAG_NOT_DEPLOYED_OUTSIDE: {
+		way: "cut the release with POST /api/projects/:id/release-batches, which tags the commit it names itself; a project with no production environment records its landing with POST /api/projects/:id/release-records",
+		opens: "the project's release master",
+	},
+	RELEASE_TAG_COMMIT_NOT_LANDED: {
+		way: "land the change first (POST /api/issues/:id/merge-pull-request), then send the commit the merge made",
+		opens: "the project's release master",
 	},
 	RELEASE_HELD_BY_ENDED_RUN: {
 		way: "abort the ended release run saying what it carried (its abort is owed), or let the sweep release the claim, then repeat the cut",

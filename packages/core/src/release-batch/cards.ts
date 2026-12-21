@@ -85,6 +85,26 @@ export const RELEASE_REST_CARDS = {
     audience: ['master'],
     scenarios: ['issues closed on runtime-identity verdicts through a hand record: ISS-1062'],
   },
+  'POST /api/projects/:projectId/release-tags': {
+    purpose:
+      'Makes the release tag vX.Y.Z on a landed commit for a project deployed outside Forge, or verifies the one standing.',
+    situations: [
+      {
+        when: 'a cut is refused RELEASE_DEPLOYED_OUTSIDE and the project’s server door deploys by tag, before you order the deploy',
+        do: 'send the version it ships and the whole landed commit it builds; the tag is made, or answered present',
+      },
+    ],
+    practice: [
+      'Never push the tag by hand: this is the one route, and the deploy script then finds it.',
+      'It writes no release: record the release with release-records once the deploy is live.',
+    ],
+    example: { version: '1.31.1', commit: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678' },
+    // epod v1.144.0, 2026-12-20: the three other doors made no tag and it was pushed by hand
+    redFlag: 'Pushing the release tag to the host by hand because no cut door will make it.',
+    family: 'release',
+    audience: ['master'],
+    scenarios: ['a deployed-outside release tag pushed by hand: ISS-1986'],
+  },
   'POST /api/projects/:projectId/release-batches': {
     purpose:
       'Cuts a release of the issues waiting at awaiting_release, under a version or a fresh one.',

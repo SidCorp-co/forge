@@ -37,6 +37,18 @@ by name where another release wears it or it is not above the highest version th
   \`forge-runner release range\` right after pushing the release commit and before deploying it; a
   recorded release or landing names it in its record; a release that merges change requests names
   its last merge.
+- A project whose production is deployed outside Forge (\`RELEASE_DEPLOYED_OUTSIDE\`) cuts no release,
+  so no run owes the tag until the record is written, which is after the deploy, and a server door's
+  deploy script reads \`v<version>\` first. Its master makes the tag with
+  \`forge-runner api projects/<projectId>/release-tags -X POST -d '{"version":"1.144.0","commit":"<40-char sha>"}'\`:
+  Forge puts \`v1.144.0\` on that commit through the project's source host binding, or answers
+  \`present\` where it already stands there. A tag is never pushed by hand. It is refused by name for a
+  version that is no release version (\`RELEASE_VERSION_SHAPE\`), one another release wears
+  (\`RELEASE_TAG_VERSION_WORN\`) or that is not above the highest claimed (\`RELEASE_TAG_VERSION_BEHIND\`),
+  a commit that is not a whole sha (\`RELEASE_TAG_COMMIT_SHAPE\`) or has not landed on the branch the
+  deploy builds from (\`RELEASE_TAG_COMMIT_NOT_LANDED\`), a tag standing on another commit
+  (\`RELEASE_TAG_CONFLICT\`), and a project that is not deployed outside Forge
+  (\`RELEASE_TAG_NOT_DEPLOYED_OUTSIDE\`, naming the cut or record door to use).
 - Each release is tagged once: the first commit named is the one tagged, and a later one never
   re-aims it. A release that ends without shipping keeps its tag, and its next attempt takes a new
   version rather than wearing that one again.
