@@ -219,11 +219,12 @@ describe('the conversion backlog carries a person open question only', () => {
 });
 
 describe('a room that answers only mentions, a team member and an acknowledgement', () => {
+  // a voiced binding answers by the voice's own block, not by `support` (`support/grants.ts:voicedRoomConfigOf`, ISS-1885)
   const setAnswers = (mode: 'mentions' | null) =>
     db.execute(
       mode
-        ? sql`UPDATE integration_bindings SET config = config || jsonb_build_object('support', COALESCE(config->'support', '{}'::jsonb) || '{"answers":"mentions"}'::jsonb) WHERE id = ${bindingId}::uuid`
-        : sql`UPDATE integration_bindings SET config = jsonb_set(config, '{support}', (config->'support') - 'answers') WHERE id = ${bindingId}::uuid`,
+        ? sql`UPDATE integration_bindings SET config = jsonb_set(config, '{masterVoice}', (config->'masterVoice') || '{"answers":"mentions"}'::jsonb) WHERE id = ${bindingId}::uuid`
+        : sql`UPDATE integration_bindings SET config = jsonb_set(config, '{masterVoice}', (config->'masterVoice') - 'answers') WHERE id = ${bindingId}::uuid`,
     );
   const block = () => ({ voiced: { projects: [w.projectId] } });
 

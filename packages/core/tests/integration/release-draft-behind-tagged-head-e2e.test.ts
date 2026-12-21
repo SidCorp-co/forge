@@ -1,7 +1,8 @@
 // @direct-test-of packages/core/src/release-batch/release-held-facts.ts
 // ISS-1645: a draft whose cut the door refuses RELEASE_HEAD_ALREADY_TAGGED names no master cut on any
 // read, not only the project's own release page: the cross-project list and the master's owed acts
-// read the same held head, from rows already loaded and batched statements.
+// read the same held head, from Forge's own rows and batched statements, never the source host (ISS-774,
+// owner 2026-10-29). Only the cut door, a write, asks the host.
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
@@ -59,6 +60,7 @@ describe('a draft behind an already-tagged head', () => {
     expect(JSON.stringify(draft?.waitingOn)).not.toContain('standing.act.cut');
     expect(JSON.stringify(draft?.waitingOn)).toContain('shipped-in-records');
     expect(await releaseActsOwed(projectId)).toEqual([]);
+    expect(productionHead.read, 'a read asked the source host').not.toHaveBeenCalled();
     const cut = await api(token, 'POST', `/api/projects/${projectId}/release-batches`, {
       issueIds: [issueId],
     });
@@ -67,9 +69,11 @@ describe('a draft behind an already-tagged head', () => {
   });
 
   it('names the master cut again once the head moves past the tag', async () => {
-    await fx.insertIssue();
-    head = { branch: 'main', sha: MOVED };
+    const issueId = await fx.insertIssue();
+    // the head moved: a landing marked after the release was cut names a commit the tag does not hold
+    await db.execute(sql`UPDATE issues SET merged_commit_sha = ${MOVED} WHERE id = ${issueId}`);
     expect(JSON.stringify((await draftOf())?.waitingOn)).toContain('standing.act.cut');
     expect((await releaseActsOwed(projectId)).map((a) => a.key)).toContain('standing.act.cut');
+    expect(productionHead.read, 'a read asked the source host').not.toHaveBeenCalled();
   });
 });

@@ -224,6 +224,15 @@ describe('ISS-752 a give-back removes only the lease of the run giving it back',
     });
     const run = await open(issue.key);
     await endRun(run.sessionId);
+    // A run's close gives its own lease back (ISS-1706), so the lease this give-back finds is one a
+    // path that ended the session without that close left standing: planted as its row.
+    await db.execute(sql`
+      INSERT INTO issue_leases (project_id, issue_key, device_id, session_id, run_id)
+      VALUES (${world.projectId}, ${issue.key}, ${world.box}, ${run.sessionId}, ${run.runId})
+      ON CONFLICT DO NOTHING`);
+    expect(await leaseRows(issue.key), 'the planted lease stands').toEqual([
+      [run.sessionId, run.runId],
+    ]);
     const res = await api(world.boxPat, 'DELETE', leasePath(issue.key));
     expect([res.status, codeOf(res.body)], JSON.stringify(res.body)).toEqual([200, null]);
     expect(await leaseRows(issue.key)).toEqual([]);

@@ -7,8 +7,9 @@
 // is read only where that release holds a tag, and a head nobody could read refuses nothing: the
 // run's own range report reads it again, so an unread head is never taken for a tagged one.
 
-import { inArray } from 'drizzle-orm';
+import { and, desc, inArray, isNotNull } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { rowsPerProject } from '../db/read-memo.js';
 import { issues } from '../db/schema.js';
 import { readLandingBranches } from '../project-config/index.js';
 import { refuseRelease } from './refuse.js';
@@ -48,12 +49,84 @@ export interface HeldHead {
   head: { sha: string; branch: string };
 }
 
+/** The newest landing Forge recorded on a project: its commit and when the merge was marked. */
+interface NewestLanding {
+  projectId: string;
+  sha: string;
+  at: Date;
+}
+
+/** Each asked project's newest landing, in one statement however many a read weighs (ISS-1645, ISS-774). */
+async function newestLandingOf(projectId: string): Promise<NewestLanding | null> {
+  const rows = await rowsPerProject(
+    'newestLanding',
+    projectId,
+    (ids) =>
+      db
+        .selectDistinctOn([issues.projectId], {
+          projectId: issues.projectId,
+          sha: issues.mergedCommitSha,
+          at: issues.mergedAt,
+        })
+        .from(issues)
+        .where(
+          and(
+            inArray(issues.projectId, [...ids]),
+            isNotNull(issues.mergedCommitSha),
+            isNotNull(issues.mergedAt),
+          ),
+        )
+        .orderBy(issues.projectId, desc(issues.mergedAt)),
+    (r) => r.projectId,
+  );
+  const row = rows[0];
+  return row?.sha && row.at ? { projectId, sha: row.sha.toLowerCase(), at: row.at } : null;
+}
+
+/**
+ * How the head a cut would carry is read. `host` asks the source host (the cut door, a write).
+ * `records` answers from Forge's own rows and asks nobody (a read a person opens, ISS-774: owner,
+ * 2026-10-29, a read path never calls the source host): the head is the release's own commit until a
+ * landing is marked after the release was cut, and that landing's commit once one is. A head moved by
+ * a push Forge was never told of reads as still held, which the door then refuses by name.
+ */
+export type HeadReading = 'host' | 'records';
+
+/** The head a cut would carry, read the way `reading` says, or null where none can be named. */
+async function headOf(
+  projectId: string,
+  reading: HeadReading,
+  landing: boolean,
+  known: {
+    previous: { commit: string; cutAt: Date };
+    on: string | null;
+    promoted: string | null;
+    defaultBranch: string | null;
+  },
+): Promise<{ sha: string; branch: string } | null> {
+  if (reading === 'host') {
+    const head = await productionHead.read(projectId, landing ? 'landing' : 'production');
+    return 'why' in head ? null : head;
+  }
+  const branch = landing ? known.defaultBranch : (known.promoted ?? known.defaultBranch);
+  if (!branch) return null;
+  const newest = await newestLandingOf(projectId);
+  const sha =
+    newest && newest.at.getTime() > known.previous.cutAt.getTime()
+      ? newest.sha
+      : (known.on ?? known.previous.commit).toLowerCase();
+  return { sha, branch };
+}
+
 /**
  * The release that already holds the head a cut now would carry, or null: the one read the cut door
  * refuses by and a draft's standing names its wait by (ISS-1645), so a draft never names a cut the
  * door would refuse.
  */
-export async function headHeldBy(projectId: string): Promise<HeldHead | null> {
+export async function headHeldBy(
+  projectId: string,
+  reading: HeadReading = 'host',
+): Promise<HeldHead | null> {
   const shipped = await shippedReleaseRuns(projectId);
   const previous = shipped.at(-1);
   if (!previous) return null;
@@ -66,8 +139,8 @@ export async function headHeldBy(projectId: string): Promise<HeldHead | null> {
   // the landing branch's. A project with no promotion reads the production branch as before.
   const { promoted, defaultBranch } = await readLandingBranches(projectId);
   const landing = promoted !== null && defaultBranch !== null && promoted !== defaultBranch;
-  const head = await productionHead.read(projectId, landing ? 'landing' : 'production');
-  if ('why' in head) return null;
+  const head = await headOf(projectId, reading, landing, { previous, on, promoted, defaultBranch });
+  if (!head) return null;
   const headWord = landing
     ? `The head the release would promote into \`${promoted}\`, ${head.sha.slice(0, 7)} of the landing branch \`${head.branch}\``
     : `The head production builds, ${head.sha.slice(0, 7)} of \`${head.branch}\``;

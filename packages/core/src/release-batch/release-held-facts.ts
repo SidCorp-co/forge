@@ -21,7 +21,9 @@ export async function heldFactsOf(
   const promotedBy = new Map<string, number>();
   // a cut no door would take names no act, so every read that places a draft asks the head, from rows
   // the shipped read holds for every project at once; only a draft reads it (ISS-1645)
-  const held = parts.some((p) => p.state === 'draft') ? await headHeldBy(projectId) : null;
+  const held = parts.some((p) => p.state === 'draft')
+    ? await headHeldBy(projectId, 'records')
+    : null;
   if (!withHeld) return { headHeldBy: held?.version ?? null, promotedBy };
   const deploysFrom = await deploysFromOf(projectId);
   if (deploysFrom !== null) {
