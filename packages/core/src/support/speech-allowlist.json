@@ -635,26 +635,6 @@
     "why": "an operator log line, read by no person in a room; counts the answers the sweep handed on (ISS-1609)"
   },
   {
-    "file": "support/master-ask-act.ts",
-    "text": "end this turn now with nothing posted",
-    "why": "the person hears once, in the agent’s words, when the master’s answer is in; the text forbids speaking while it is asked"
-  },
-  {
-    "file": "support/master-ask-cards.ts",
-    "text": "tell the person once, in your own words, what the check showed",
-    "why": "the person hears once, after the master’s facts arrived; the card forbids speaking before"
-  },
-  {
-    "file": "support/master-ask-cards.ts",
-    "text": "Say nothing in the room while it is asked",
-    "why": "forbids a holding line; speaks to no one"
-  },
-  {
-    "file": "support/master-ask-cards.ts",
-    "text": "handed the person over to the master afterwards",
-    "why": "names the failure this card prevents (a guess then a hand-over); speaks to no one"
-  },
-  {
     "file": "support/owed-gather.ts",
     "text": "facts handed to you since",
     "why": "states what a turn was handed; the answer it asks for follows the facts, not a promise before them"
@@ -693,11 +673,6 @@
     "file": "support/system-cards.ts",
     "text": "do not narrate each act; where a person in a room waits on a stall",
     "why": "card text addressed to the agent: it tells a waiting person once what blocks the stall and the next step, then the outcome (ISS-1819); speaks to no person itself"
-  },
-  {
-    "file": "support/delegated-acts.ts",
-    "text": "that this turn was handed; a delegated act cites the member's message",
-    "why": "a refusal addressed to the agent naming what a handed turn must cite; states a fact, speaks to no person"
   },
   {
     "file": "support/turn-end.ts",

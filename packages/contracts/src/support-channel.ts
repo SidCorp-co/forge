@@ -10,7 +10,6 @@ import {
 	chatUsernameSchema,
 	ROOM_IMAGE_CAPS,
 	masterVoiceSchema,
-	roomSessionSchema,
 	SUPPORT_PROPOSAL_KINDS,
 	supportCheckThreadSchema,
 	supportProjectSlugSchema,
@@ -105,8 +104,16 @@ export const rocketchatBindingTargetShape = {
 	operations: operationsRoomConfigSchema.optional(),
 	agent: supportRoomConfigSchema.optional(),
 	outsideRids: outsideRidsSchema.optional(),
-	/** One long-running session voices every room the binding names (ISS-1678). */
-	roomSession: roomSessionSchema.optional(),
+	/**
+	 * Retired by ISS-2027: a room has one voice, the project's master. No value is valid, so a write
+	 * that still names the block is refused by name with the block that replaces it.
+	 */
+	roomSession: z
+		.never({
+			error:
+				"`roomSession` was retired: a room is voiced by its project's master, so name `masterVoice` ({ projects: [<slug>, ...] }) instead",
+		})
+		.optional(),
 	/** The project's master voices every room the binding names; no room session (ISS-1885). */
 	masterVoice: masterVoiceSchema.optional(),
 };

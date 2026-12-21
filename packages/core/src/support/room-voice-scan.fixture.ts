@@ -92,46 +92,9 @@ export const ALLOWED: readonly Allowed[] = [
     reason: 'names the room kind the asker must use, not a team acting (ISS-1786)',
   },
   {
-    file: 'support/room-delegation.ts',
-    phrase: 'team-only',
-    reason: 'team-only is the name of a room kind (readers: team), not a team acting (ISS-1783)',
-  },
-  {
-    file: 'support/room-delegation.ts',
-    phrase: 'the team alone',
-    reason: 'names who reads a group (readers: team), not a team acting (ISS-1783)',
-  },
-  {
-    file: 'support/room-delegation.ts',
-    phrase: 'readers: team',
-    reason:
-      'the name of the readers setting’s value, read by the admin who saves the block (ISS-1783)',
-  },
-  {
-    file: 'support/master-ask-act.ts',
-    reason:
-      'the door a room session asks its master a fact through: its refusals and its next-step note teach the session, which says only its own words in the room (ISS-1678)',
-  },
-  {
-    file: 'support/master-ask-cards.ts',
-    reason:
-      'the card of the master-ask door, read by the room session that calls it; it never reaches a room (ISS-1678)',
-  },
-  {
     file: 'support/master-post-refusals.ts',
     reason:
       'the refusals of the master-posts door, read by the master that posts, never relayed (ISS-1678)',
-  },
-  {
-    file: 'support/master-post-room-session.ts',
-    reason:
-      'the master-posts door’s refusal for a room a room session voices, read by the master, never relayed (ISS-1678)',
-  },
-  {
-    file: 'support/agent-projects.ts',
-    phrase: 'ask its master and read its facts',
-    reason:
-      'the refusal of a project binding, read by the admin or agent that wrote it, never relayed (ISS-1678)',
   },
   {
     file: 'support/case-act.ts',

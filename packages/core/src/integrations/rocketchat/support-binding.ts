@@ -6,12 +6,7 @@ import {
 } from '@forge/contracts/support';
 import type { BindingTargetRefusal, VerifyBindingTargetArgs } from '../index.js';
 import { listActiveBindingsNamingRid, listActiveDeployBindingsForProvider } from '../index.js';
-import {
-  agentProjectsGate,
-  agentSwitchGate,
-  briefGrantGate,
-  roomDelegationGate,
-} from './room-handlers.js';
+import { agentProjectsGate, agentSwitchGate, briefGrantGate } from './room-handlers.js';
 
 type Settled =
   | { ok: true; config: Record<string, unknown> }
@@ -351,24 +346,6 @@ async function agentProjectRefusals(
   });
 }
 
-/** A binding's `roomSession.projects`: each a project of the home's organization the writer may name (ISS-1678). */
-async function roomSessionProjectRefusals(
-  args: VerifyBindingTargetArgs,
-): Promise<BindingTargetRefusal[]> {
-  const named =
-    (args.config.roomSession as { projects?: string[] } | null | undefined)?.projects ?? [];
-  if (named.length === 0) return [];
-  const held =
-    (args.held?.roomSession as { projects?: string[] } | null | undefined)?.projects ?? [];
-  return agentProjectsGate().refusals({
-    projectId: args.projectId,
-    userId: args.userId,
-    named,
-    held,
-    block: 'roomSession',
-  });
-}
-
 /**
  * A binding that names `masterVoice` carries no `agent` block (ISS-1885): the voice holds its own
  * `grants`, `readers` and `answers`, so the leftover block would be a second source for the room.
@@ -388,22 +365,12 @@ function voiceBesideAgentRefusals(config: Record<string, unknown>): BindingTarge
 
 /**
  * A binding's `masterVoice`: each slug a project of the home's organization the writer may name, and
- * never beside a `roomSession` (ISS-1885): a room has one voice, so the block that would add a second
+ * never beside an `agent` block (ISS-1885): a room has one voice, so the block that would add a second
  * is refused by name, never merged or preferred.
  */
 async function masterVoiceRefusals(args: VerifyBindingTargetArgs): Promise<BindingTargetRefusal[]> {
   const block = args.config.masterVoice as { projects?: string[] } | null | undefined;
   if (!block) return [];
-  if (args.config.roomSession) {
-    return [
-      {
-        code: 'MASTER_VOICE_WITH_ROOM_SESSION',
-        path: '/masterVoice',
-        detail:
-          'a room has one voice: this binding names both `masterVoice` (the project master answers) and `roomSession` (a room session answers); drop `roomSession` to convert the room, or drop `masterVoice`. Nothing was saved',
-      },
-    ];
-  }
   const beside = voiceBesideAgentRefusals(args.config);
   if (beside.length > 0) return beside;
   const held =
@@ -465,13 +432,6 @@ export async function verifySupportGrant(
   if (voiced.length > 0) return voiced;
   const following = await agentProjectRefusals(args);
   if (following.length > 0) return following;
-  const serving = await roomSessionProjectRefusals(args);
-  if (serving.length > 0) return serving;
-  const delegating = (await roomDelegationGate().refusals(args)).map((r) => ({
-    ...r,
-    code: r.code as BindingTargetRefusal['code'],
-  }));
-  if (delegating.length > 0) return delegating;
   const switching = await switchRefusals(args);
   if (switching.length > 0) return switching;
   const contradicting = await briefRefusals(args);

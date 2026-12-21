@@ -51,7 +51,6 @@ import {
 } from './release-notes.js';
 import { registerSupportReplay } from './reply-replay-release.js';
 import { registerSupportResults, tellAllResults } from './result.js';
-import { delegationWriteRefusals } from './room-delegation.js';
 import { roomAccountGrant } from './room-grant.js';
 import { superviseRoomSessions } from './room-session-watch.js';
 import { SUPPORT_SESSION_MARKER } from './rooms.js';
@@ -87,10 +86,8 @@ export { provideSupportReplayPorts } from './reply-replay-ports.js';
 export { replayExport } from './reply-replay-release.js';
 export { replayViewOfRun } from './reply-replay-store.js';
 export { SUPPORT_REST_CARDS } from './rest-cards.js';
-export { type RoomAskOwed, roomAsksOwed } from './room-ask-owed.js';
 export { roomConductLines } from './room-conduct.js';
 export { citedRoomDecision } from './room-decisions.js';
-export { reviewLineOf } from './room-pilot-report.js';
 export { unhandledMessagesOf } from './room-reads.js';
 export { supportRoutes } from './routes.js';
 export { RULE_CARD_RULE, ruleCheckOf, ruleFindingsOwed } from './rule-findings.js';
@@ -186,8 +183,6 @@ export function registerSupportRooms(): void {
   // a group an outside bot answers joins the channel agent only through its switch (REQ-77 BC-16)
   provideAgentSwitchGate(agentSwitchGate);
   provideAgentProjectsGate(agentProjectsGate);
-  // a standing delegation is a project admin's, on a team-only room (ISS-1783)
-  provideRoomDelegationGate({ refusals: delegationWriteRefusals });
   // a persona and its grants never state two rules for who agrees to one act (REQ-90 BC-11)
   provideBriefGrantGate({ refusals: briefGrantRefusals });
   provideTerminalSessionBridge(SUPPORT_SESSION_MARKER, onSupportTurnEnded);

@@ -5,7 +5,6 @@
 
 import { type CaseActInput, caseAct } from './case-act.js';
 import { type KeepActInput, keepAct } from './keep-act.js';
-import { type MasterAskActInput, masterAskAct } from './master-ask-act.js';
 import type { OpsOutcome } from './ops-types.js';
 import { type EditActInput, editReply } from './reply-edit.js';
 import type { RoomRow } from './store.js';
@@ -23,8 +22,7 @@ export type OwnActInput =
   | EditActInput
   | WorkflowActInput
   | WorkflowEditActInput
-  | CaseActInput
-  | MasterAskActInput;
+  | CaseActInput;
 
 const OWN_ACTS: readonly string[] = [
   'term',
@@ -35,7 +33,6 @@ const OWN_ACTS: readonly string[] = [
   'case_say',
   'case_read',
   'case_wait',
-  'master_ask',
 ];
 
 /** Whether an act is one of these, so `acts.ts:act` routes them in one line. */
@@ -58,7 +55,5 @@ export async function ownAct(room: RoomRow, input: OwnActInput): Promise<OpsOutc
     case 'case_read':
     case 'case_wait':
       return caseAct(room, input);
-    case 'master_ask':
-      return masterAskAct(room, input);
   }
 }

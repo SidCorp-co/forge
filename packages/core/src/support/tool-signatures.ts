@@ -75,12 +75,11 @@ export const SIGNATURES = [
   'holds { thread, want } (what Forge holds: accounts, boxes, keys)',
   'sheet { thread, link?, spreadsheetId?, tab?, range?, rows? } (a Google Sheet a person linked: its rows, read-only)',
   'system { project? }',
-  'keep_moving { thread, do: nudge|decision|replace_master|redispatch|dispatch|land|release_cut|deploy, text?, message?, job?, issue?, issues?, target?, commit?, project? }',
+  'keep_moving { thread, do: nudge|decision|replace_master|redispatch, text?, message?, job?, project? }',
   'workflow { flow?, project? }',
   'workflow_edit { thread, flow, baseRevision, document, why, issue?, project? }',
   'case_say { case | title, body, thread?, waitOn?, options?, recommendation?, followUpAt?, resolve?, ownerMessage?, project? }',
   'case_read { case?, after?, project? }',
   'case_wait { case, after, project? }',
-  'master_ask { project, thread, question } (a project fact asked of its master, no case)',
   'secret_link { thread, why, project?, kind: variable, environment (null: every environment), key | kind: testing, profile, actor | service | kind: integration, provider; shape?: value | file | mailbox | signin | { fields }, example?, presign? }',
 ];

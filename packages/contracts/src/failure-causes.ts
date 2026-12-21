@@ -23,7 +23,7 @@ export const FAILURE_CAUSES = [
 	"agent_exited_without_result",
 	/** killed by a signal. 1 job/60d (`[SIGNAL_KILLED]`). */
 	"agent_killed",
-	/** a room session lost its forge server mid-session, so its turn could not act (the runner's
+	/** a session lost its forge server mid-session, so its turn could not act (the runner's
 	 *  `[MCP_DISCONNECTED]`, ISS-1665). The session is closed and the waiting messages go to a fresh one. */
 	"agent_forge_disconnected",
 	/** a job pane stopped on a question only a person can answer, and nothing on

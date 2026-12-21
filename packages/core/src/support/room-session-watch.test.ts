@@ -1,7 +1,6 @@
 // @direct-test-of packages/core/src/support/room-session-watch.ts
 import { describe, expect, it } from 'vitest';
 import { ASK_EXCERPT_CHARS, askNote } from './room-session-ask-note.js';
-import { pilotBindingGaps } from './room-session-config.js';
 import {
   ASKS_BEFORE_HUNG,
   askState,
@@ -202,41 +201,6 @@ describe('ask before restart (ISS-1678)', () => {
   });
 });
 
-// ISS-1710, ISS-1711 (ISS-1717 criterion 27): a pilot room's bindings are read as saved, so code that
-// supports room sessions cannot pass while the deployed binding has none.
-describe('a pilot room binds exactly one room session naming its projects', () => {
-  const bound = (id: string, roomSession?: unknown) => ({
-    id,
-    config: roomSession ? { roomSession } : {},
-  });
-
-  it('reports a pilot room whose binding carries no roomSession (rule: pilot-room-has-one-session)', () => {
-    const gaps = pilotBindingGaps([{ rid: 'FC', bindings: [bound('b1')] }]);
-    expect(gaps.map((g) => g.gap)).toEqual(['no_room_session']);
-  });
-
-  it('reports more than one, and one that names no project', () => {
-    expect(
-      pilotBindingGaps([
-        {
-          rid: 'A',
-          bindings: [bound('b1', { projects: ['x'] }), bound('b2', { projects: ['y'] })],
-        },
-      ]).map((g) => g.gap),
-    ).toEqual(['more_than_one_room_session']);
-    expect(
-      pilotBindingGaps([{ rid: 'B', bindings: [bound('b3', { projects: [] })] }]).map((g) => g.gap),
-    ).toEqual(['no_served_projects']);
-  });
-
-  it('reports nothing for exactly one session naming its projects', () => {
-    expect(pilotBindingGaps([{ rid: 'C', bindings: [bound('b4', { projects: ['x'] })] }])).toEqual(
-      [],
-    );
-  });
-});
-
-// ISS-1726 (criterion 1): the ask names the stale message, its writer, its time and a bounded excerpt.
 describe('the keeper ask note carries the message it names (rule: ask-carries-the-message)', () => {
   const written = { writer: 'alice', at: new Date('2026-12-09T08:00:00Z'), text: 'x'.repeat(900) };
   it('names the writer, the time and a bounded excerpt', () => {

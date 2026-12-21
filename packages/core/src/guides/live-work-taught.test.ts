@@ -79,21 +79,26 @@ describe('the room agent is taught to read the live work, act first and speak as
 });
 
 describe('the keep_moving act reaches nothing a decider holds (ISS-1516, criterion 6)', () => {
-  it('takes the four acts and the four a standing delegation opens, and no production deploy, spend or irreversible one; any other is refused by name', () => {
-    // ISS-1784: dispatch, land, release_cut and deploy are made only under the room binding's delegation,
-    // each through its own door, none reaching production (`support/delegated-acts.test.ts`)
+  it('takes the four acts, and no dispatch, land, release, production deploy, spend or irreversible one; any other is refused by name', () => {
+    // ISS-2027: the standing delegation that opened dispatch, land, release_cut and deploy went with the
+    // `roomSession` block it lived on; a master voicing a room holds those through its own permissions
     expect([...SUPPORT_KEEP_MOVING_DOS]).toEqual([
       'nudge',
       'decision',
       'replace_master',
       'redispatch',
+    ]);
+    const base = { thread: 'w2NZNL75fXT83G3WB', text: 'ship it', message: 'pX4cQe9TnB2wLs7Rk' };
+    for (const bad of [
+      'deploy_production',
+      'spend',
+      'delete',
+      'reset_password',
       'dispatch',
       'land',
       'release_cut',
       'deploy',
-    ]);
-    const base = { thread: 'w2NZNL75fXT83G3WB', text: 'ship it', message: 'pX4cQe9TnB2wLs7Rk' };
-    for (const bad of ['deploy_production', 'spend', 'delete', 'reset_password']) {
+    ]) {
       expect(supportKeepMovingRequestSchema.safeParse({ ...base, do: bad }).success, bad).toBe(
         false,
       );

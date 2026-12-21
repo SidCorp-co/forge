@@ -552,13 +552,13 @@ export interface OutboxEventPayloads
 		seq: number;
 	};
 	/**
-	 * A room session asked a project's master a fact directly (ISS-1678): the master is woken into its
-	 * pane; the durable half is `support/room-ask-owed.ts`, read on the next box sweep.
+	 * A voiced room's message asked a project's master (ISS-1885): the master is woken into its pane;
+	 * the durable half is `support/room-ask-owed.ts`, read on the next box sweep.
 	 */
 	"roomAsk.asked": {
 		/** The project whose master is asked. */
 		projectId: string;
-		/** The `master_ask` action row. */
+		/** The ask's action row. */
 		askId: string;
 	};
 	/** A person answered the last question holding an item's value check; the intake assistant drafts it again (REQ-65 BC-3). */

@@ -54,10 +54,7 @@ describe('the relay is closed for a converted room and for it alone', () => {
     expect(out && !out.ok && out.refusals[0]?.code).toBe('SUPPORT_RELAY_CLOSED');
     expect(out && !out.ok && out.refusals[0]?.detail).toContain('`master_ask`');
   });
-  it.each([
-    ['a room session room', { roomSession: { projects: ['p'] } }],
-    ['an old Babo room', {}],
-  ])('lets %s through', async (_, config) => {
+  it.each([['an old Babo room', {}]])('lets %s through', async (_, config) => {
     m.binding.mockResolvedValue({ binding: { active: true, config } });
     expect(await relayClosedRefusal(room, 'x', 'y')).toBeNull();
   });

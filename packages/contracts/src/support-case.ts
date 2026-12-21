@@ -112,30 +112,6 @@ export type SupportCaseWaitRequest = z.infer<
 export const SUPPORT_CASE_WAIT_SECONDS = 30;
 
 /**
- * `master_ask` (ISS-1678, REQ-121): a room session asks one project's master for a fact, directly.
- * No case and no issue is opened for a read: the question is recorded on the thread it arose in and
- * the master woken; the master answers with `master-tells` naming that thread, and the answer reaches
- * the session as the next turn of the thread, which it then says to the person once.
- */
-export const supportMasterAskRequestSchema = z.strictObject({
-	project: supportProjectSlugSchema.describe(
-		"the project whose master holds the fact, by slug: one this room's session serves",
-	),
-	thread: supportThreadIdSchema.describe(
-		"the room thread the person asked in: the master's answer is handed back to it",
-	),
-	question: z
-		.string()
-		.trim()
-		.min(3)
-		.max(1500)
-		.describe("the fact you need, in a line or two, as one question"),
-});
-export type SupportMasterAskRequest = z.infer<
-	typeof supportMasterAskRequestSchema
->;
-
-/**
  * The record of an owner's ask an agent took in a room or a DM (REQ-130 BC-4): who asked, what, who
  * carries it, and when it falls due, written the moment it is taken so the owner's evening summary
  * holds it and an ask nobody answered by its due shows there.

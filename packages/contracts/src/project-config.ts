@@ -116,22 +116,12 @@ const BINDING_TARGET_REFUSAL_CODES = [
 	"SUPPORT_AGENT_PROJECT_UNKNOWN",
 	/** The writer adds a project to `agent.projects` they are not an admin of (ISS-874). */
 	"SUPPORT_AGENT_PROJECT_NOT_ADMIN",
-	/** A `roomSession.projects` slug that is no project of the home's organization (ISS-1678). */
-	"ROOM_SESSION_PROJECT_UNKNOWN",
-	/** The writer names a project in `roomSession.projects` they are not an admin of (ISS-1678). */
-	"ROOM_SESSION_PROJECT_NOT_ADMIN",
 	/** A `masterVoice.projects` slug that is no project of the home's organization (ISS-1885). */
 	"MASTER_VOICE_PROJECT_UNKNOWN",
 	/** The writer names a project in `masterVoice.projects` they are not an admin of (ISS-1885). */
 	"MASTER_VOICE_PROJECT_NOT_ADMIN",
-	/** A binding names both `masterVoice` and `roomSession`: two voices for one room (ISS-1885). */
-	"MASTER_VOICE_WITH_ROOM_SESSION",
 	/** A binding names both `masterVoice` and an `agent` block: the voice carries its own grants, readers and answers (ISS-1885). */
 	"MASTER_VOICE_WITH_AGENT",
-	/** The writer saves or changes a `roomSession.delegation` without project.admin on the project (ISS-1783). */
-	"SUPPORT_DELEGATION_NOT_ADMIN",
-	/** A `roomSession.delegation` on a binding whose rooms outsiders read (ISS-1783). */
-	"SUPPORT_DELEGATION_ROOM_HAS_OUTSIDERS",
 	/** `projects` on a block other than a channel agent's (ISS-874). */
 	"SUPPORT_AGENT_PROJECTS_NOT_AGENT",
 	/** A room's persona and its grants or rulings state contradicting rules for who agrees to one act (REQ-90 BC-11). */

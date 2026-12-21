@@ -36,7 +36,6 @@ import {
   usersRoomRefusal,
   usersThreadRefusal,
 } from './master-post-refusals.js';
-import { withoutRoomSessionRooms } from './master-post-room-session.js';
 import { rootOf } from './master-post-root.js';
 import { promiseNotVoicedRefusal } from './master-promise.js';
 import { reportRefusal } from './master-report.js';
@@ -478,13 +477,7 @@ async function postAsMasterIn(actor: Actor, input: SupportMasterPostRequest): Pr
   await requireCan(actorFor(actor.userId), 'project.write', projectResource(actor.projectId));
   if (input.attachments?.length) return noFileRefusal();
   // a room whose binding names this project in agent.projects takes its master's posts too (ISS-1230)
-  const reached = await withoutRoomSessionRooms(
-    actor,
-    await masterReach(actor.projectId, input.rid),
-    input,
-  );
-  if (!reached.ok) return reached;
-  const { rooms, own, followed } = reached.value;
+  const { rooms, own, followed } = await masterReach(actor.projectId, input.rid);
   if (input.rid && !rooms.some((r) => r.room.rid === input.rid)) {
     return roomRefusal(actor.projectId, input.rid, rooms);
   }

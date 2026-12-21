@@ -418,77 +418,13 @@ export const supportProjectSlugSchema = z
 	.max(100)
 	.describe("a project you follow, by slug; your home project when omitted");
 
-/** How long a member's message may stand unanswered by a room session before Forge restarts it. */
-export const ROOM_SESSION_DEFAULTS = {
-	unansweredMinutes: 10,
-	/** Restarts that fail in a row before the owner is told (ISS-1678). */
-	restartsBeforeOwnerTold: 3,
-	/** How long a message whose session asked a master (`master_ask`) waits on the master before it reads as unanswered. */
-	masterAskMinutes: 60,
-} as const;
-
-/**
- * The acts a standing delegation may name (ISS-1783, REQ-128 BC-1): a closed list, so an act outside
- * it is no delegation but a malformed write. `deploy` is a non-production deploy: production is not
- * representable here (no `targets`, the strict object refuses the key) and keeps the release decider's go.
- */
-export const ROOM_DELEGATION_ACTS = [
-	"dispatch",
-	"land",
-	"release_cut",
-	"deploy",
-	"fix_and_land",
-] as const;
-export type RoomDelegationAct = (typeof ROOM_DELEGATION_ACTS)[number];
-
-/**
- * A room's standing delegation (ISS-1783): the acts a project admin lets the room's agent make for
- * the project with no per-act consent. Absent is the default and means none. Written only by a
- * project admin through the binding door, only on a team-only room, and ends at `until` (none: until
- * the binding is revoked). `note` quotes who approved it and why.
- */
-export const roomDelegationSchema = z.strictObject({
-	acts: z
-		.array(z.enum(ROOM_DELEGATION_ACTS))
-		.min(1, "name at least one act the room may make")
-		.max(ROOM_DELEGATION_ACTS.length)
-		.refine((a) => new Set(a).size === a.length, {
-			message: "an act is named once",
-		}),
-	until: z.string().datetime().optional(),
-	note: z.string().trim().min(3).max(REASON_SENTENCE_MAX),
-});
-export type RoomDelegation = z.infer<typeof roomDelegationSchema>;
-
-/**
- * A binding's `roomSession` (ISS-1678, REQ-121): its rooms are voiced by one long-running Claude
- * session that asks the named projects' masters for facts. `projects` are the slugs the room serves
- * (its home included when it serves it), `unansweredMinutes` the wait after which an unanswered
- * message restarts the session. A room under it keeps in the kernel only secret scrubbing, owner
- * words from the owner's own account and the per-person rate cap (`room-session-reply` door).
- */
-export const roomSessionSchema = z.strictObject({
-	projects: z
-		.array(supportProjectSlugSchema)
-		.min(1, "name the projects this room serves: at least one slug")
-		.max(20)
-		.refine((p) => new Set(p).size === p.length, {
-			message: "a project is named once",
-		}),
-	unansweredMinutes: z.number().int().min(1).max(240).optional(),
-	/** What a project admin lets the room's agent do with no per-act consent; none by default (ISS-1783). */
-	delegation: roomDelegationSchema.optional(),
-});
-export type RoomSessionConfig = z.infer<typeof roomSessionSchema>;
-
 /**
  * A binding's `masterVoice` (ISS-1885, REQ-128): every room the binding names is voiced by the masters
  * of the projects it binds, posting as the room's chat account. `projects` are the slugs woken for a
  * message here, beside the binding's home. The switch is the binding's, not a room's: one session
- * spans all its rooms. No room session runs for such a room and the bot-to-master relay
- * (`master_ask`, `master-tells`, work orders) is closed for it; a binding names `masterVoice` or
- * `roomSession`, never both, and `masterVoice` beside an `agent` block is refused too: the room's
- * `grants`, `readers` and `answers` are the voice's own. Who answers first is the masters' convention, not core's.
+ * spans all its rooms. It is the one room-voice model (ISS-2027): the retired `roomSession` block is
+ * refused by name, and `masterVoice` beside an `agent` block is refused too: the room's `grants`,
+ * `readers` and `answers` are the voice's own. Who answers first is the masters' convention, not core's.
  */
 export const masterVoiceSchema = z.strictObject({
 	projects: z
@@ -1108,8 +1044,6 @@ export const SUPPORT_ACTIONS = [
 	"case_say",
 	"case_read",
 	"case_wait",
-	// a fact a room session needs of a project, asked of that project's master directly, no case opened (ISS-1678)
-	"master_ask",
 ] as const;
 
 /** The kinds of slot the one secret door opens (ISS-1348). */
@@ -2091,14 +2025,6 @@ export const SUPPORT_REFUSAL_CODES = [
 	"OPS_ISSUE_UNKNOWN",
 	"OPS_RESEARCH_REFUSED",
 	"SUPPORT_ABILITY_NOT_GRANTED",
-	/** A room's act under a standing delegation its binding does not carry, or does not name the act in (ISS-1783). */
-	"SUPPORT_DELEGATION_NOT_GRANTED",
-	/** A room's standing delegation ended at its `until` (ISS-1783). */
-	"SUPPORT_DELEGATION_EXPIRED",
-	/** A standing delegation in a room that outsiders read (ISS-1783). */
-	"SUPPORT_DELEGATION_ROOM_HAS_OUTSIDERS",
-	/** A delegated act that would reach production, directly or through a release's deploy (ISS-1784). */
-	"SUPPORT_DELEGATION_PRODUCTION",
 	/** A peer project's case or issue read from a room that outsiders read (ISS-1786). */
 	"SUPPORT_PEER_READ_ROOM_HAS_OUTSIDERS",
 	"SUPPORT_NOT_A_CONFIRMER",
@@ -2233,10 +2159,6 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_MASTER_POST_NOT_A_REPORT",
 	/** A master's post into a thread a member wrote in, a report included: the words are the room agent's, handed over with master-tells (ISS-1568). */
 	"SUPPORT_MASTER_POST_MEMBER_THREAD",
-	/** A master's post into a room its one room session voices, a report included: the session asks the master and says it itself (ISS-1678). */
-	"SUPPORT_MASTER_POST_ROOM_SESSION",
-	/** A room that is not a session room asks a master directly, or names a project its session does not serve (ISS-1678). */
-	"SUPPORT_MASTER_ASK_NOT_SERVED",
 	/** A bot-to-master relay act in a room its project's master voices: the master answers there itself (ISS-1885). */
 	"SUPPORT_RELAY_CLOSED",
 	/** A master's post into a users' thread already told a recorded item's result, naming no follow-up of it (ISS-969, FB-498). */
@@ -2595,10 +2517,6 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	OPS_ASKER_MESSAGE_UNKNOWN: 409,
 	OPS_ISSUE_UNKNOWN: 404,
 	SUPPORT_ABILITY_NOT_GRANTED: 403,
-	SUPPORT_DELEGATION_NOT_GRANTED: 403,
-	SUPPORT_DELEGATION_EXPIRED: 403,
-	SUPPORT_DELEGATION_ROOM_HAS_OUTSIDERS: 403,
-	SUPPORT_DELEGATION_PRODUCTION: 403,
 	SUPPORT_PEER_READ_ROOM_HAS_OUTSIDERS: 403,
 	SUPPORT_NOT_A_CONFIRMER: 403,
 	SUPPORT_COMMAND_FAILED: 503,
@@ -2675,8 +2593,6 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_DECISION_TARGET_MISSING: 400,
 	SUPPORT_MASTER_POST_NOT_A_REPORT: 409,
 	SUPPORT_MASTER_POST_MEMBER_THREAD: 409,
-	SUPPORT_MASTER_POST_ROOM_SESSION: 409,
-	SUPPORT_MASTER_ASK_NOT_SERVED: 409,
 	SUPPORT_RELAY_CLOSED: 409,
 	SUPPORT_OWNER_ASK_UNKNOWN: 404,
 	SUPPORT_OWNER_ASK_SETTLED: 409,

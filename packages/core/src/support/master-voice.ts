@@ -4,7 +4,7 @@
 // the binding names. It names no owner and checks no act: who speaks first is the masters' convention
 // (the guide's order), and the master is trusted with what it posts.
 // The switch is the binding's, read from its config on every use, so a binding saved is the whole switch
-// (as `roomSession` is) and one binding's rooms convert together.
+// and one binding's rooms convert together.
 
 import type { MasterVoiceConfig } from '@forge/contracts/support';
 import { findBindingWithConnectionById } from '../integrations/index.js';

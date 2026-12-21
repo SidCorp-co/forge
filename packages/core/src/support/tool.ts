@@ -39,7 +39,6 @@ import {
   supportCaseReadRequestSchema,
   supportCaseSayRequestSchema,
   supportCaseWaitRequestSchema,
-  supportMasterAskRequestSchema,
 } from '@forge/contracts/support-case';
 import {
   CHANNEL_ROUTES,
@@ -224,7 +223,6 @@ export const SUPPORT_ACT_REQUESTS = {
   case_say: supportCaseSayRequestSchema,
   case_read: supportCaseReadRequestSchema,
   case_wait: supportCaseWaitRequestSchema,
-  master_ask: supportMasterAskRequestSchema,
 } as const satisfies Record<(typeof ACTIONS)[number], z.ZodType>;
 
 /** Each action's request as `forge_describe` answers it, its entry below naming exactly these (ISS-1033). */
@@ -338,8 +336,6 @@ const inputSchema = z.strictObject({
   // what keeps a project's work moving (ISS-1516): the act it makes and the held job it puts back
   do: supportKeepMovingRequestSchema.shape.do.optional(),
   job: supportKeepMovingRequestSchema.shape.job,
-  // the issues a room's delegated release_cut carries (ISS-1784)
-  issues: supportKeepMovingRequestSchema.shape.issues,
   // a look at a screen (ISS-1356): the fields its act takes beside the ones above
   ...supportLookRequestSchema
     .pick({ path: true, viewport: true, as: true, box: true, step: true, close: true, mark: true })

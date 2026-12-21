@@ -1,8 +1,6 @@
-// Forge keeps a room session alive (ISS-1678, REQ-121 BC-5). For each room holding a session, whether
-// or not its binding names a `roomSession` (the default minutes then apply), one pass reads two
-// faults: the session is down (none declared, or it ended, failed or was cancelled), or a member's
-// message stands unanswered past the binding's minutes (`roomSession.unansweredMinutes`, default
-// `ROOM_SESSION_DEFAULTS`). A session that has lost its MCP connection is alive on its box and
+// Forge keeps a room session alive (ISS-1678, REQ-121 BC-5). For each room holding a session, one
+// pass reads two faults: the session is down (none declared, or it ended, failed or was cancelled),
+// or a member's message stands unanswered past `KEPT_DEFAULTS.unansweredMinutes`. A session that has lost its MCP connection is alive on its box and
 // answers nothing, so it reads as the second fault: Forge has no other signal of it for a chat
 // session, and names none it cannot read.
 //
@@ -24,7 +22,6 @@
 // session answers; a room the fault left is recorded as `room_session_recovered`, which ends the count.
 // Core posts nothing in the room, and says nothing to anyone while a restart is still working.
 
-import { ROOM_SESSION_DEFAULTS } from '@forge/contracts/support';
 import { and, count, desc, eq, gt, isNull, max, sql } from 'drizzle-orm';
 import { sessionRowById } from '../agent-sessions/index.js';
 import { db } from '../db/client.js';
@@ -36,7 +33,6 @@ import { tellRoomNotice } from './last-resort.js';
 import { masterVoiceOf } from './master-voice.js';
 import { ENDED, standingOfSession } from './room-session.js';
 import { ASK_TOOL, askSession } from './room-session-ask-note.js';
-import { keptMinutesOf } from './room-session-config.js';
 import { letGoOfEndedSession, roomIsBound } from './rooms.js';
 import {
   insertAction,
@@ -48,6 +44,12 @@ import {
 import { settlesThread } from './thread-answer.js';
 import { addressedElsewhere, owesAnswer } from './turn-retry.js';
 import { warmSupportRoom } from './warm.js';
+
+/** How long a message may stand unanswered before the session that holds it is restarted, and how many restarts fail in a row before the owner is told. */
+export const KEPT_DEFAULTS = {
+  unansweredMinutes: 10,
+  restartsBeforeOwnerTold: 3,
+} as const;
 
 /** The thread core's own records of a room session's keeping are written in: no member's, never posted. */
 export const ROOM_SESSION_THREAD = 'check-room-session';
@@ -117,7 +119,7 @@ export function keepDecision(facts: KeepFacts, now: Date): Kept {
   if (!facts.fault) return facts.restartsStand ? 'recovered' : 'healthy';
   if (facts.fault.kind === 'ask') return 'asked';
   if (facts.fault.kind === 'down' && facts.fault.held) return 'held';
-  if (facts.failedRestarts >= ROOM_SESSION_DEFAULTS.restartsBeforeOwnerTold) {
+  if (facts.failedRestarts >= KEPT_DEFAULTS.restartsBeforeOwnerTold) {
     return facts.ownerTold ? 'held' : 'owner-told';
   }
   const gap = facts.fault.kind === 'down' ? DOWN_RESTART_GAP_MS : facts.unansweredMinutes * 60_000;
@@ -125,25 +127,13 @@ export function keepDecision(facts: KeepFacts, now: Date): Kept {
   return 'restarted';
 }
 
-// A message whose session asked a project's master (`master_ask`) and whose facts have not come
-// (`master_tell`) is waiting on the master, not on the session: it is no fault for
-// `ROOM_SESSION_DEFAULTS.masterAskMinutes`, after which an unanswered ask reads as one again.
-const UNANSWERED_SQL = (roomId: string, cutoff: Date, floor: Date, askFloor: Date) => sql`
+const UNANSWERED_SQL = (roomId: string, cutoff: Date, floor: Date) => sql`
   SELECT a.thread, a.input, a.created_at, a.external_id
     FROM support_actions a JOIN support_rooms r ON r.id = a.room_id
    WHERE a.room_id = ${roomId} AND a.kind = 'message_in' AND a.actor_kind = 'member'
      AND NOT (COALESCE(a.output, '{}'::jsonb) ? 'dropped')
      AND a.created_at <= ${cutoff.toISOString()}::timestamptz
      AND a.created_at > ${floor.toISOString()}::timestamptz
-     AND NOT EXISTS (
-       SELECT 1 FROM support_actions k
-        WHERE k.room_id = a.room_id AND k.thread = a.thread AND k.tool = 'master_ask'
-          AND k.created_at > a.created_at
-          AND k.created_at > ${askFloor.toISOString()}::timestamptz
-          AND NOT EXISTS (
-            SELECT 1 FROM support_actions t
-             WHERE t.room_id = k.room_id AND t.thread = k.thread AND t.tool = 'master_tell'
-               AND t.created_at > k.created_at))
      AND NOT EXISTS (
        SELECT 1 FROM support_actions JOIN support_rooms h ON h.id = support_actions.room_id
         WHERE h.rid = r.rid AND support_actions.thread = a.thread
@@ -188,8 +178,7 @@ export async function unansweredMessages(
 ): Promise<{ at: Date; thread: string; message: string | null }[]> {
   const cutoff = new Date(now.getTime() - minutes * 60_000);
   const floor = new Date(now.getTime() - STALE_AFTER_MS);
-  const askFloor = new Date(now.getTime() - ROOM_SESSION_DEFAULTS.masterAskMinutes * 60_000);
-  const rows = (await db.execute(UNANSWERED_SQL(roomId, cutoff, floor, askFloor))) as unknown as {
+  const rows = (await db.execute(UNANSWERED_SQL(roomId, cutoff, floor))) as unknown as {
     thread: string;
     input: unknown;
     created_at: Date | string;
@@ -459,7 +448,7 @@ const record = (room: RoomRow, tool: string, output: Record<string, unknown>) =>
     output,
   });
 
-/** One pass over one room: read it, decide, act, record. A binding without a `roomSession` keeps its session on the default minutes. */
+/** One pass over one room: read it, decide, act, record. */
 export async function keepRoomSession(
   roomId: string,
   now: Date = new Date(),
@@ -468,8 +457,7 @@ export async function keepRoomSession(
   if (!room || !(await roomIsBound(room))) return null;
   // a room its project's master voices runs no session to keep (ISS-1885)
   if (await masterVoiceOf(room)) return null;
-  const minutes = await keptMinutesOf(room);
-  if (minutes === null) return null;
+  const minutes = KEPT_DEFAULTS.unansweredMinutes;
   const fault = await faultOf(room, minutes, now);
   const history = await historyOf(
     room.id,
@@ -501,7 +489,7 @@ export async function keepRoomSession(
     const said = await tellRoomNotice(
       room,
       'turn_failed',
-      `its room session failed ${ROOM_SESSION_DEFAULTS.restartsBeforeOwnerTold} restarts in a row (${fault.detail}), and Forge restarts it no more until it answers`,
+      `its room session failed ${KEPT_DEFAULTS.restartsBeforeOwnerTold} restarts in a row (${fault.detail}), and Forge restarts it no more until it answers`,
     );
     await record(room, OWNER_TOLD_TOOL, {
       fault: fault.kind,
@@ -513,7 +501,7 @@ export async function keepRoomSession(
   return verdict;
 }
 
-/** The sweep (a process timer): every room holding a session is read and kept, `roomSession` named or not. */
+/** The sweep (a process timer): every room holding a session is read and kept. */
 export async function superviseRoomSessions(now: Date = new Date()): Promise<number> {
   let acted = 0;
   for (const room of await roomsHoldingSessions()) {

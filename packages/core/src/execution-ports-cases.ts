@@ -6,12 +6,12 @@ import { casesOwedMaster } from './cases/index.js';
 import { parksAnsweredByComment, staleIssuesOf } from './issues/index.js';
 import { readRuleLedgerCheck } from './knowledge/index.js';
 import type { MastersPorts } from './masters/index.js';
+import type { RoomAskOwed } from './masters/ports.js';
 import {
   askedOf,
   OVERDUE_AFTER_MS,
   pushedContextOf,
   recordStatusDue,
-  roomAsksOwed,
   roomMessagesOwed,
   roomPromisesOwed,
   ruleFindingsOwed,
@@ -21,7 +21,7 @@ import {
 /** Each message heard in a voiced room, with the thread context pushed once per thread (ISS-1885). */
 async function heardWithContext(projectId: string) {
   const pushed = new Map<string, ReturnType<typeof pushedContextOf>>();
-  const out = [];
+  const out: RoomAskOwed[] = [];
   const owed = await roomMessagesOwed(projectId);
   const askedOfOwed = await askedOf(owed);
   // the wait past the status mark is a fact on the record, read by the room's latency bars
@@ -30,6 +30,7 @@ async function heardWithContext(projectId: string) {
     const at = `${m.rid}\u0000${m.thread}`;
     if (!pushed.has(at)) pushed.set(at, pushedContextOf(projectId, m.rid, m.thread));
     const asked = askedOfOwed.get(m.id);
+    const pushedHere = await pushed.get(at);
     out.push({
       id: m.id,
       rid: m.rid,
@@ -40,8 +41,8 @@ async function heardWithContext(projectId: string) {
         author: m.author,
         messageId: m.messageId,
         edit: m.edit,
-        basis: m.basis,
-        pushed: await pushed.get(at),
+        ...(m.basis ? { basis: m.basis } : {}),
+        ...(pushedHere ? { pushed: pushedHere } : {}),
         // asked and waiting on the person is neither: nothing is owed to the thread, and the master is not sent back to the person (ISS-1985)
         ...(asked ? { asked } : {}),
         ...(!asked && m.sinceMs >= STATUS_DUE_AFTER_MS ? { statusDue: true as const } : {}),
@@ -59,7 +60,6 @@ export const casesOwedPorts: Pick<
 > = {
   casesOwed: (projectId) => casesOwedMaster(projectId),
   roomAsksOwed: async (projectId) => [
-    ...(await roomAsksOwed(projectId)),
     // a promise the master made in a room thread, past its time and not yet kept by a delivered post (ISS-1885)
     ...(await roomPromisesOwed(projectId)).map((p) => ({
       id: p.id,
