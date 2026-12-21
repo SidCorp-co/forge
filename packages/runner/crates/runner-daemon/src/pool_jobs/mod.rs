@@ -593,8 +593,9 @@ pub async fn supervise(
             PaneReading::Ended => {
                 let reason = registry.owed_failure(&live.job_id).unwrap_or_else(|| {
                     format!(
-                        "the job's pane `{}` ended without reporting an outcome",
-                        live.pane
+                        "the job's pane `{}` ended without reporting an outcome{}",
+                        live.pane,
+                        pane_end::end_cause(&live, registry.process_of(&live.job_id).as_ref(), now)
                     )
                 });
                 if let Err(e) = report.fail(&live.job_id, &reason).await {

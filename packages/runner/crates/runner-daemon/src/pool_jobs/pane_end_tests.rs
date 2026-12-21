@@ -358,3 +358,43 @@ async fn a_job_this_box_concludes_has_its_pane_closed_before_core_is_told_it_fai
         "core retries a failed job at once, so a pane still open when it hears is two sessions on one run"
     );
 }
+
+/// ISS-1470: a pane that ends seconds after its ack left only "ended without reporting an
+/// outcome"; the cause readable on the row is how long it lived and the end of its transcript.
+#[tokio::test]
+async fn a_pane_that_ends_seconds_after_its_ack_tells_core_what_is_left_to_read() {
+    let dir = std::env::temp_dir().join(format!("iss1470-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let transcript = dir.join("t.jsonl");
+    std::fs::write(
+        &transcript,
+        "{\"type\":\"user\"}\n{\"error\":\"API Error: 529 overloaded\"}\n",
+    )
+    .unwrap();
+    let log: Log = Arc::default();
+    let panes = Scripted::new(vec![true], None, None, &log);
+    let core = core(Standing::Ours, &log);
+    let registry = JobPanes::new();
+    registry.hold(
+        JOB,
+        &pane_name(JOB),
+        Watch::Unhooked,
+        None,
+        Some(transcript.to_string_lossy().into_owned()),
+        Some(now_ms() - 9_000),
+    );
+    sweep(&panes, &core, &registry).await;
+    sweep(&panes, &core, &registry).await;
+    let failed = failures(&log);
+    assert_eq!(failed.len(), 1, "{failed:?}");
+    assert!(failed[0].contains("ended without reporting an outcome"));
+    assert!(failed[0].contains("lived 9 s"), "{}", failed[0]);
+    assert!(
+        failed[0].contains("API Error: 529 overloaded"),
+        "{}",
+        failed[0]
+    );
+    assert!(failed[0].contains("no process was read"), "{}", failed[0]);
+    std::fs::remove_file(&transcript).unwrap();
+    std::fs::remove_dir(&dir).unwrap();
+}

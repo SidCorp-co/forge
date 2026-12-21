@@ -106,6 +106,46 @@ impl JobPanes {
     }
 }
 
+/// How much of the pane's transcript, from its end, an ending carries to core.
+const END_TAIL_BYTES: u64 = 400;
+
+/// What this box can still read of why a pane ended, as one sentence tail for the failure it
+/// tells core (ISS-1470): how long the pane lived, the process it ran, and the end of the
+/// conversation file its hooks named. tmux keeps no exit status for a pane it no longer holds, so
+/// these are the readings that outlive it. Core scrubs the failure text before it stores it.
+pub(crate) fn end_cause(live: &Live, process: Option<&PaneProcess>, now: i64) -> String {
+    let mut parts = Vec::new();
+    if let Some(opened) = live.opened_at {
+        parts.push(format!("lived {} s", ((now - opened).max(0)) / 1000));
+    }
+    parts.push(match process {
+        Some(p) => format!("its process (pid {}) no longer runs", p.pid),
+        None => "no process was read for it".to_string(),
+    });
+    parts.push(match &live.seen {
+        Some(_) => "its agent had reported a turn".to_string(),
+        None => "its agent had reported no turn".to_string(),
+    });
+    match live.transcript.as_deref().map(transcript_tail) {
+        Some(Some(tail)) if !tail.is_empty() => parts.push(format!("transcript ends: {tail}")),
+        Some(_) => parts.push("its transcript is empty or unreadable".to_string()),
+        None => parts.push("no transcript was named".to_string()),
+    }
+    format!(" ({})", parts.join("; "))
+}
+
+fn transcript_tail(path: &str) -> Option<String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut file = std::fs::File::open(path).ok()?;
+    let len = file.metadata().ok()?.len();
+    file.seek(SeekFrom::Start(len.saturating_sub(END_TAIL_BYTES)))
+        .ok()?;
+    let mut buf = Vec::new();
+    file.take(END_TAIL_BYTES).read_to_end(&mut buf).ok()?;
+    let text = String::from_utf8_lossy(&buf);
+    Some(text.split_whitespace().collect::<Vec<_>>().join(" "))
+}
+
 /// Read a held pane: present, ended, or read gone without the evidence an ending needs.
 pub(crate) async fn read_pane(panes: &dyn Panes, registry: &JobPanes, live: &Live) -> PaneReading {
     let job = live.job_id.as_str();
