@@ -24,10 +24,18 @@ export interface DuplicateThresholds {
  * - knowledge: long bodies sit tighter still: of 107 non-lesson entries, 106 have another within 0.85,
  *   71 within 0.90, 27 within 0.92, two (one pair, dev-release and release-procedure) within 0.94.
  *   0.945 refuses only that pair; at 0.85 a write under almost any new slug was refused as held.
+ *
+ * `BAAI/bge-m3` (ISS-1988, no prefix, measured 2026-12-21 on forge-dev's rows, `measuredBgeM3` in the
+ * fixture): a wide band, so the thresholds sit far under e5's:
+ * - memory: the 78 same-source pairs of the 14 curated rows sit 0.404 to 0.698 apart; 0.75 is above
+ *   every distinct pair and under a reworded row of one subject.
+ * - knowledge: of 166 entries, 12 have another within 0.80, six within 0.85, two (one pair) within
+ *   0.90 and none at 0.95. 0.90 refuses only that pair as held.
  */
 const THRESHOLDS: Record<ReturnType<typeof embeddingFamilyOf>, DuplicateThresholds> = {
   hosted: { memory: 0.85, knowledge: 0.85 },
   e5: { memory: 0.89, knowledge: 0.945 },
+  'bge-m3': { memory: 0.75, knowledge: 0.9 },
 };
 
 /** The thresholds for `model`; a model nobody calibrated is refused by name (`embeddingFamilyOf`). */

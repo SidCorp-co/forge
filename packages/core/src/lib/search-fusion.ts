@@ -85,6 +85,24 @@ export interface SemanticFloors {
  */
 const E5_FLOORS: SemanticFloors = { knowledge: 0.83, memory: 0.8, issue: 0.85, item: 0.85 };
 
+/**
+ * `BAAI/bge-m3` (ISS-1988, owner ruling 2026-12-21: self-hosted on text-embeddings-inference, 1024
+ * dims, no query prefix) spreads texts over a far wider band than e5: nonsense and thin paraphrase
+ * separate. Measured 2026-12-21 on the same planted set (16 nonsense queries, the judge's 9
+ * paraphrases of curated memory rows, 41 routed feedback duplicates) over forge-dev's own rows
+ * (`tests/fixtures/forge-dev-search-corpus.json`, `measuredBgeM3`):
+ *
+ * - memory: nonsense tops out at 0.22 to 0.415 over 14 rows; the nine paraphrases sit 0.503 to 0.680
+ *   (none shares a word with its row). 0.46 finds nine of nine and passes no nonsense.
+ * - knowledge: 166 entries. Nonsense tops 0.26 to 0.426; 0.46 passes none (mean rows a query: 0).
+ * - issue copies: 2017 titles. Nonsense tops 0.361 to 0.496; 0.50 passes none.
+ * - items: 500 feedback items with 41 routed duplicates. A duplicate and its root sit 0.646 to 0.906
+ *   (all 41 at 0.50 or more); a duplicate's title alone against its root's text 39 of 41 at 0.50. Nonsense
+ *   tops 0.31 to 0.64 (one query, "xyzzy", sits at 0.64, two others at 0.50 or more); 0.50 passes 0.1
+ *   items a nonsense query on average.
+ */
+const BGE_M3_FLOORS: SemanticFloors = { knowledge: 0.46, memory: 0.46, issue: 0.5, item: 0.5 };
+
 const HOSTED_FLOORS: SemanticFloors = {
   knowledge: SEMANTIC_FLOOR,
   memory: ISSUE_SEMANTIC_FLOOR,
@@ -92,14 +110,21 @@ const HOSTED_FLOORS: SemanticFloors = {
   item: ITEM_SEMANTIC_FLOOR,
 };
 
+const FLOORS: Record<EmbeddingFamily, SemanticFloors> = {
+  'bge-m3': BGE_M3_FLOORS,
+  e5: E5_FLOORS,
+  hosted: HOSTED_FLOORS,
+};
+
 /** The hosted-model families the 1536-dim floors were measured on. */
 const HOSTED_MODEL = /^(text-embedding-|gemini|.*\/gemini|voyage)/i;
 
 /** The embedding families core has calibrated a cosine for: every cosine threshold is per family. */
-export type EmbeddingFamily = 'e5' | 'hosted';
+export type EmbeddingFamily = 'bge-m3' | 'e5' | 'hosted';
 
 /** The family of `model`; a model nobody calibrated is refused, naming it and where to add it. */
 export function embeddingFamilyOf(model: string): EmbeddingFamily {
+  if (/bge-m3/i.test(model)) return 'bge-m3';
   if (/e5/i.test(model)) return 'e5';
   if (HOSTED_MODEL.test(model)) return 'hosted';
   throw new Error(
@@ -109,7 +134,7 @@ export function embeddingFamilyOf(model: string): EmbeddingFamily {
 
 /** Floors for `model`; a model nobody calibrated floors for is refused, naming it and where to add it. */
 export function semanticFloorsFor(model: string): SemanticFloors {
-  return embeddingFamilyOf(model) === 'e5' ? E5_FLOORS : HOSTED_FLOORS;
+  return FLOORS[embeddingFamilyOf(model)];
 }
 
 /** One ranked list a fusion takes, and its weight. */

@@ -16,6 +16,10 @@ const corpus = JSON.parse(
     memoryPairCosine: { a: string; b: string; sameSource: boolean; cosine: number }[];
     knowledgeNearestOtherCosine: number[];
   };
+  measuredBgeM3: {
+    memoryPairCosine: { a: string; b: string; sameSource: boolean; cosine: number }[];
+    knowledgeNearestOtherCosine: number[];
+  };
 };
 const m = corpus.measured;
 const E5 = 'intfloat/multilingual-e5-small';
@@ -59,8 +63,28 @@ describe('duplicateThresholdsFor (ISS-1988)', () => {
       memory: 0.85,
       knowledge: 0.85,
     });
-    expect(() => duplicateThresholdsFor('BAAI/bge-m3')).toThrow(
-      /EMBEDDINGS_MODEL=BAAI\/bge-m3 has no calibrated cosine thresholds/,
+    expect(() => duplicateThresholdsFor('sentence-transformers/all-MiniLM-L6-v2')).toThrow(
+      /EMBEDDINGS_MODEL=sentence-transformers\/all-MiniLM-L6-v2 has no calibrated cosine thresholds/,
     );
+  });
+});
+
+describe('duplicateThresholdsFor under BAAI/bge-m3 (ISS-1988, measured 2026-12-21)', () => {
+  const BGE = 'BAAI/bge-m3';
+  const b = corpus.measuredBgeM3;
+
+  it('keeps every distinct same-source curated row its own subject, where the e5 threshold would never join a reworded one', () => {
+    const t = duplicateThresholdsFor(BGE).memory;
+    const same = b.memoryPairCosine.filter((p) => p.sameSource);
+    expect(same.length).toBeGreaterThan(50);
+    expect(Math.max(...same.map((p) => p.cosine))).toBeLessThan(t);
+    expect(t).toBeLessThan(duplicateThresholdsFor(E5).memory);
+  });
+
+  it('refuses a knowledge write as held for at most two in a hundred entries, where 0.80 refused twelve', () => {
+    const near = b.knowledgeNearestOtherCosine;
+    const held = (t: number) => near.filter((c) => c > t).length;
+    expect(held(0.8)).toBeGreaterThan(10);
+    expect(held(duplicateThresholdsFor(BGE).knowledge)).toBeLessThanOrEqual(2);
   });
 });

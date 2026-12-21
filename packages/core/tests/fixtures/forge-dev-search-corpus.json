@@ -2597,5 +2597,653 @@
       0.8893, 0.8887, 0.887, 0.8865, 0.8816, 0.8803, 0.8798, 0.8751, 0.8732, 0.87, 0.8679, 0.8676,
       0.8675, 0.848
     ]
+  },
+  "measuredBgeM3": {
+    "model": "BAAI/bge-m3",
+    "measuredOn": "2026-12-21",
+    "prefix": "none (TEI cpu-1.8, no --default-prompt), 1024 dims",
+    "source": "same planted set as the e5 run: 16 nonsense queries, 9 judge paraphrases of curated memory rows, 41 routed feedback duplicates over the 500-item pool; pools re-read from forge-dev 2026-12-21 (14 memory rows, 166 knowledge entries, 2017 issue titles)",
+    "poolSizes": {
+      "memory": 14,
+      "knowledge": 166,
+      "issue": 2017,
+      "feedback": 500
+    },
+    "nonsenseTopCosine": {
+      "memory": [
+        0.2727, 0.3266, 0.3581, 0.4149, 0.3057, 0.3571, 0.3176, 0.2762, 0.2954, 0.2205, 0.3344,
+        0.3839, 0.3489, 0.2912, 0.377, 0.3606
+      ],
+      "knowledge": [
+        0.3056, 0.3587, 0.3631, 0.4255, 0.3259, 0.3496, 0.3981, 0.3653, 0.2879, 0.2597, 0.3518,
+        0.3791, 0.384, 0.3111, 0.3935, 0.3761
+      ],
+      "issue": [
+        0.4129, 0.4366, 0.4393, 0.4845, 0.4036, 0.4456, 0.4206, 0.4955, 0.3611, 0.3867, 0.3966,
+        0.4425, 0.4785, 0.376, 0.4554, 0.4264
+      ],
+      "feedback": [
+        0.3654, 0.498, 0.4854, 0.4524, 0.3873, 0.4139, 0.6398, 0.3918, 0.3123, 0.3176, 0.5368,
+        0.4187, 0.4096, 0.3369, 0.4531, 0.3971
+      ]
+    },
+    "memoryParaphraseCosine": [
+      0.6353, 0.6797, 0.5502, 0.5588, 0.5083, 0.6361, 0.5723, 0.5033, 0.5602
+    ],
+    "duplicateFullCosine": [
+      0.7777, 0.7358, 0.8052, 0.8185, 0.8705, 0.8818, 0.8485, 0.8665, 0.8066, 0.7985, 0.7837,
+      0.7703, 0.7865, 0.8354, 0.8963, 0.7418, 0.8098, 0.9063, 0.8691, 0.6463, 0.7714, 0.7772,
+      0.7414, 0.8361, 0.8225, 0.8967, 0.7806, 0.8007, 0.8665, 0.8532, 0.691, 0.9015, 0.8614, 0.7556,
+      0.7565, 0.8774, 0.8917, 0.667, 0.6518, 0.7597, 0.82
+    ],
+    "duplicateTitleToRootCosine": [
+      0.6129, 0.4641, 0.7561, 0.432, 0.7362, 0.744, 0.7308, 0.6768, 0.5846, 0.7013, 0.6768, 0.6628,
+      0.6304, 0.6806, 0.7073, 0.6597, 0.6625, 0.8014, 0.7546, 0.5765, 0.7107, 0.6307, 0.6995,
+      0.6695, 0.7292, 0.7357, 0.6144, 0.6683, 0.7374, 0.7173, 0.644, 0.7122, 0.7512, 0.619, 0.716,
+      0.7268, 0.7494, 0.6388, 0.6394, 0.6373, 0.6931
+    ],
+    "memoryPairCosine": [
+      {
+        "a": "56bcbaa4",
+        "b": "1d0271ac",
+        "sameSource": true,
+        "cosine": 0.646
+      },
+      {
+        "a": "56bcbaa4",
+        "b": "7652dfda",
+        "sameSource": true,
+        "cosine": 0.6156
+      },
+      {
+        "a": "56bcbaa4",
+        "b": "aefd064f",
+        "sameSource": true,
+        "cosine": 0.6572
+      },
+      {
+        "a": "56bcbaa4",
+        "b": "02a6a7f5",
+        "sameSource": true,
+        "cosine": 0.6592
+      },
+      {
+        "a": "56bcbaa4",
+        "b": "a0ca47ef",
+        "sameSource": true,
+        "cosine": 0.6713
+      },
+      {
+        "a": "56bcbaa4",
+        "b": "1734d852",
+        "sameSource": true,
+        "cosine": 0.6361
+      },
+      {
+        "a": "56bcbaa4",
+        "b": "1897c3de",
+        "sameSource": true,
+        "cosine": 0.6135
+      },
+      {
+        "a": "56bcbaa4",
+        "b": "450e36da",
+        "sameSource": true,
+        "cosine": 0.6212
+      },
+      {
+        "a": "56bcbaa4",
+        "b": "05d4179d",
+        "sameSource": false,
+        "cosine": 0.5565
+      },
+      {
+        "a": "56bcbaa4",
+        "b": "00a8469a",
+        "sameSource": true,
+        "cosine": 0.5963
+      },
+      {
+        "a": "56bcbaa4",
+        "b": "93ed2e1a",
+        "sameSource": true,
+        "cosine": 0.6528
+      },
+      {
+        "a": "56bcbaa4",
+        "b": "d055e87c",
+        "sameSource": true,
+        "cosine": 0.533
+      },
+      {
+        "a": "56bcbaa4",
+        "b": "50877c1b",
+        "sameSource": true,
+        "cosine": 0.529
+      },
+      {
+        "a": "1d0271ac",
+        "b": "7652dfda",
+        "sameSource": true,
+        "cosine": 0.537
+      },
+      {
+        "a": "1d0271ac",
+        "b": "aefd064f",
+        "sameSource": true,
+        "cosine": 0.5683
+      },
+      {
+        "a": "1d0271ac",
+        "b": "02a6a7f5",
+        "sameSource": true,
+        "cosine": 0.6742
+      },
+      {
+        "a": "1d0271ac",
+        "b": "a0ca47ef",
+        "sameSource": true,
+        "cosine": 0.6407
+      },
+      {
+        "a": "1d0271ac",
+        "b": "1734d852",
+        "sameSource": true,
+        "cosine": 0.6039
+      },
+      {
+        "a": "1d0271ac",
+        "b": "1897c3de",
+        "sameSource": true,
+        "cosine": 0.5802
+      },
+      {
+        "a": "1d0271ac",
+        "b": "450e36da",
+        "sameSource": true,
+        "cosine": 0.6411
+      },
+      {
+        "a": "1d0271ac",
+        "b": "05d4179d",
+        "sameSource": false,
+        "cosine": 0.6129
+      },
+      {
+        "a": "1d0271ac",
+        "b": "00a8469a",
+        "sameSource": true,
+        "cosine": 0.6342
+      },
+      {
+        "a": "1d0271ac",
+        "b": "93ed2e1a",
+        "sameSource": true,
+        "cosine": 0.6984
+      },
+      {
+        "a": "1d0271ac",
+        "b": "d055e87c",
+        "sameSource": true,
+        "cosine": 0.4971
+      },
+      {
+        "a": "1d0271ac",
+        "b": "50877c1b",
+        "sameSource": true,
+        "cosine": 0.5305
+      },
+      {
+        "a": "7652dfda",
+        "b": "aefd064f",
+        "sameSource": true,
+        "cosine": 0.6104
+      },
+      {
+        "a": "7652dfda",
+        "b": "02a6a7f5",
+        "sameSource": true,
+        "cosine": 0.5723
+      },
+      {
+        "a": "7652dfda",
+        "b": "a0ca47ef",
+        "sameSource": true,
+        "cosine": 0.6027
+      },
+      {
+        "a": "7652dfda",
+        "b": "1734d852",
+        "sameSource": true,
+        "cosine": 0.5116
+      },
+      {
+        "a": "7652dfda",
+        "b": "1897c3de",
+        "sameSource": true,
+        "cosine": 0.5773
+      },
+      {
+        "a": "7652dfda",
+        "b": "450e36da",
+        "sameSource": true,
+        "cosine": 0.562
+      },
+      {
+        "a": "7652dfda",
+        "b": "05d4179d",
+        "sameSource": false,
+        "cosine": 0.4988
+      },
+      {
+        "a": "7652dfda",
+        "b": "00a8469a",
+        "sameSource": true,
+        "cosine": 0.5594
+      },
+      {
+        "a": "7652dfda",
+        "b": "93ed2e1a",
+        "sameSource": true,
+        "cosine": 0.5677
+      },
+      {
+        "a": "7652dfda",
+        "b": "d055e87c",
+        "sameSource": true,
+        "cosine": 0.5654
+      },
+      {
+        "a": "7652dfda",
+        "b": "50877c1b",
+        "sameSource": true,
+        "cosine": 0.4935
+      },
+      {
+        "a": "aefd064f",
+        "b": "02a6a7f5",
+        "sameSource": true,
+        "cosine": 0.6465
+      },
+      {
+        "a": "aefd064f",
+        "b": "a0ca47ef",
+        "sameSource": true,
+        "cosine": 0.5692
+      },
+      {
+        "a": "aefd064f",
+        "b": "1734d852",
+        "sameSource": true,
+        "cosine": 0.4957
+      },
+      {
+        "a": "aefd064f",
+        "b": "1897c3de",
+        "sameSource": true,
+        "cosine": 0.5423
+      },
+      {
+        "a": "aefd064f",
+        "b": "450e36da",
+        "sameSource": true,
+        "cosine": 0.5439
+      },
+      {
+        "a": "aefd064f",
+        "b": "05d4179d",
+        "sameSource": false,
+        "cosine": 0.4954
+      },
+      {
+        "a": "aefd064f",
+        "b": "00a8469a",
+        "sameSource": true,
+        "cosine": 0.5408
+      },
+      {
+        "a": "aefd064f",
+        "b": "93ed2e1a",
+        "sameSource": true,
+        "cosine": 0.6094
+      },
+      {
+        "a": "aefd064f",
+        "b": "d055e87c",
+        "sameSource": true,
+        "cosine": 0.5053
+      },
+      {
+        "a": "aefd064f",
+        "b": "50877c1b",
+        "sameSource": true,
+        "cosine": 0.4846
+      },
+      {
+        "a": "02a6a7f5",
+        "b": "a0ca47ef",
+        "sameSource": true,
+        "cosine": 0.6662
+      },
+      {
+        "a": "02a6a7f5",
+        "b": "1734d852",
+        "sameSource": true,
+        "cosine": 0.5665
+      },
+      {
+        "a": "02a6a7f5",
+        "b": "1897c3de",
+        "sameSource": true,
+        "cosine": 0.5433
+      },
+      {
+        "a": "02a6a7f5",
+        "b": "450e36da",
+        "sameSource": true,
+        "cosine": 0.6469
+      },
+      {
+        "a": "02a6a7f5",
+        "b": "05d4179d",
+        "sameSource": false,
+        "cosine": 0.6
+      },
+      {
+        "a": "02a6a7f5",
+        "b": "00a8469a",
+        "sameSource": true,
+        "cosine": 0.5834
+      },
+      {
+        "a": "02a6a7f5",
+        "b": "93ed2e1a",
+        "sameSource": true,
+        "cosine": 0.6322
+      },
+      {
+        "a": "02a6a7f5",
+        "b": "d055e87c",
+        "sameSource": true,
+        "cosine": 0.5397
+      },
+      {
+        "a": "02a6a7f5",
+        "b": "50877c1b",
+        "sameSource": true,
+        "cosine": 0.5001
+      },
+      {
+        "a": "a0ca47ef",
+        "b": "1734d852",
+        "sameSource": true,
+        "cosine": 0.6268
+      },
+      {
+        "a": "a0ca47ef",
+        "b": "1897c3de",
+        "sameSource": true,
+        "cosine": 0.5989
+      },
+      {
+        "a": "a0ca47ef",
+        "b": "450e36da",
+        "sameSource": true,
+        "cosine": 0.6113
+      },
+      {
+        "a": "a0ca47ef",
+        "b": "05d4179d",
+        "sameSource": false,
+        "cosine": 0.622
+      },
+      {
+        "a": "a0ca47ef",
+        "b": "00a8469a",
+        "sameSource": true,
+        "cosine": 0.5804
+      },
+      {
+        "a": "a0ca47ef",
+        "b": "93ed2e1a",
+        "sameSource": true,
+        "cosine": 0.5968
+      },
+      {
+        "a": "a0ca47ef",
+        "b": "d055e87c",
+        "sameSource": true,
+        "cosine": 0.505
+      },
+      {
+        "a": "a0ca47ef",
+        "b": "50877c1b",
+        "sameSource": true,
+        "cosine": 0.5266
+      },
+      {
+        "a": "1734d852",
+        "b": "1897c3de",
+        "sameSource": true,
+        "cosine": 0.5689
+      },
+      {
+        "a": "1734d852",
+        "b": "450e36da",
+        "sameSource": true,
+        "cosine": 0.5511
+      },
+      {
+        "a": "1734d852",
+        "b": "05d4179d",
+        "sameSource": false,
+        "cosine": 0.6262
+      },
+      {
+        "a": "1734d852",
+        "b": "00a8469a",
+        "sameSource": true,
+        "cosine": 0.5922
+      },
+      {
+        "a": "1734d852",
+        "b": "93ed2e1a",
+        "sameSource": true,
+        "cosine": 0.5911
+      },
+      {
+        "a": "1734d852",
+        "b": "d055e87c",
+        "sameSource": true,
+        "cosine": 0.4634
+      },
+      {
+        "a": "1734d852",
+        "b": "50877c1b",
+        "sameSource": true,
+        "cosine": 0.4704
+      },
+      {
+        "a": "1897c3de",
+        "b": "450e36da",
+        "sameSource": true,
+        "cosine": 0.5121
+      },
+      {
+        "a": "1897c3de",
+        "b": "05d4179d",
+        "sameSource": false,
+        "cosine": 0.5844
+      },
+      {
+        "a": "1897c3de",
+        "b": "00a8469a",
+        "sameSource": true,
+        "cosine": 0.5729
+      },
+      {
+        "a": "1897c3de",
+        "b": "93ed2e1a",
+        "sameSource": true,
+        "cosine": 0.5657
+      },
+      {
+        "a": "1897c3de",
+        "b": "d055e87c",
+        "sameSource": true,
+        "cosine": 0.4979
+      },
+      {
+        "a": "1897c3de",
+        "b": "50877c1b",
+        "sameSource": true,
+        "cosine": 0.4042
+      },
+      {
+        "a": "450e36da",
+        "b": "05d4179d",
+        "sameSource": false,
+        "cosine": 0.5266
+      },
+      {
+        "a": "450e36da",
+        "b": "00a8469a",
+        "sameSource": true,
+        "cosine": 0.5734
+      },
+      {
+        "a": "450e36da",
+        "b": "93ed2e1a",
+        "sameSource": true,
+        "cosine": 0.5786
+      },
+      {
+        "a": "450e36da",
+        "b": "d055e87c",
+        "sameSource": true,
+        "cosine": 0.5185
+      },
+      {
+        "a": "450e36da",
+        "b": "50877c1b",
+        "sameSource": true,
+        "cosine": 0.5085
+      },
+      {
+        "a": "05d4179d",
+        "b": "00a8469a",
+        "sameSource": false,
+        "cosine": 0.562
+      },
+      {
+        "a": "05d4179d",
+        "b": "93ed2e1a",
+        "sameSource": false,
+        "cosine": 0.5606
+      },
+      {
+        "a": "05d4179d",
+        "b": "d055e87c",
+        "sameSource": false,
+        "cosine": 0.499
+      },
+      {
+        "a": "05d4179d",
+        "b": "50877c1b",
+        "sameSource": false,
+        "cosine": 0.522
+      },
+      {
+        "a": "00a8469a",
+        "b": "93ed2e1a",
+        "sameSource": true,
+        "cosine": 0.5915
+      },
+      {
+        "a": "00a8469a",
+        "b": "d055e87c",
+        "sameSource": true,
+        "cosine": 0.4536
+      },
+      {
+        "a": "00a8469a",
+        "b": "50877c1b",
+        "sameSource": true,
+        "cosine": 0.5024
+      },
+      {
+        "a": "93ed2e1a",
+        "b": "d055e87c",
+        "sameSource": true,
+        "cosine": 0.4947
+      },
+      {
+        "a": "93ed2e1a",
+        "b": "50877c1b",
+        "sameSource": true,
+        "cosine": 0.5137
+      },
+      {
+        "a": "d055e87c",
+        "b": "50877c1b",
+        "sameSource": true,
+        "cosine": 0.5428
+      }
+    ],
+    "knowledgeNearestOtherCosine": [
+      0.7466, 0.7597, 0.6359, 0.67, 0.6563, 0.7286, 0.6359, 0.6749, 0.6442, 0.6289, 0.6989, 0.6906,
+      0.7466, 0.6576, 0.6849, 0.7821, 0.6707, 0.7925, 0.7821, 0.7637, 0.6809, 0.7925, 0.7271,
+      0.6519, 0.7167, 0.7271, 0.7081, 0.7167, 0.5871, 0.741, 0.699, 0.689, 0.7637, 0.6202, 0.5806,
+      0.699, 0.7597, 0.6679, 0.6255, 0.6865, 0.6391, 0.6859, 0.6237, 0.6679, 0.6296, 0.668, 0.6575,
+      0.668, 0.5868, 0.6595, 0.5801, 0.6558, 0.6202, 0.6858, 0.6199, 0.8989, 0.8989, 0.693, 0.6219,
+      0.6451, 0.6833, 0.6258, 0.6715, 0.61, 0.6569, 0.6291, 0.718, 0.6014, 0.6545, 0.6207, 0.6614,
+      0.652, 0.7083, 0.7151, 0.6034, 0.7363, 0.6629, 0.6552, 0.718, 0.9454, 0.9454, 0.7363, 0.6568,
+      0.7189, 0.6866, 0.6873, 0.7451, 0.6656, 0.7709, 0.6458, 0.7351, 0.5972, 0.7393, 0.6763, 0.712,
+      0.6264, 0.6934, 0.8508, 0.8508, 0.6147, 0.6976, 0.6985, 0.8115, 0.8115, 0.7875, 0.7121, 0.703,
+      0.6873, 0.6366, 0.7642, 0.7047, 0.7217, 0.7217, 0.7055, 0.6324, 0.7055, 0.7805, 0.6538,
+      0.6792, 0.696, 0.696, 0.7805, 0.7642, 0.6944, 0.6792, 0.6253, 0.6719, 0.7837, 0.7837, 0.6909,
+      0.6319, 0.6561, 0.6798, 0.7438, 0.6086, 0.5952, 0.6006, 0.6599, 0.6706, 0.6114, 0.6712,
+      0.6429, 0.6818, 0.7317, 0.6845, 0.7497, 0.784, 0.7922, 0.6832, 0.6228, 0.6976, 0.8457, 0.7538,
+      0.8312, 0.8457, 0.7922, 0.6144, 0.6844, 0.6844, 0.7699, 0.6901, 0.6595, 0.8164, 0.7538,
+      0.7771, 0.6721
+    ],
+    "meanRowsPassedPerNonsenseQuery": {
+      "memory": {
+        "0.5": 0,
+        "0.55": 0,
+        "0.6": 0,
+        "0.65": 0,
+        "0.7": 0,
+        "0.75": 0,
+        "0.8": 0
+      },
+      "knowledge": {
+        "0.5": 0,
+        "0.55": 0,
+        "0.6": 0,
+        "0.65": 0,
+        "0.7": 0,
+        "0.75": 0,
+        "0.8": 0
+      },
+      "issue": {
+        "0.5": 0,
+        "0.55": 0,
+        "0.6": 0,
+        "0.65": 0,
+        "0.7": 0,
+        "0.75": 0,
+        "0.8": 0
+      },
+      "feedback": {
+        "0.5": 0.1,
+        "0.55": 0.1,
+        "0.6": 0.1,
+        "0.65": 0,
+        "0.7": 0,
+        "0.75": 0,
+        "0.8": 0
+      }
+    }
   }
 }
