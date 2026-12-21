@@ -9,6 +9,27 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1123] - 2026-12-21
+
+Browser boxes sign in as a test user so signed-in screens can be judged
+
+### Added
+
+- **A browser box signs in with no secret in an act.** `POST /api/boxes/:id/sign-in` takes an environment and a testing-profile actor; core places the session and attaches a signed-in screenshot. A credential the project does not hold is refused `BOX_SIGN_IN_NOT_HELD` (ISS-2024).
+
+### Changed
+
+- **A push runs the merge gate's cheap half first.** `.githooks/pre-push` runs `pnpm verify --cheap`, the 16 checks needing no build, in about a minute; a red such as an unresolved doc citation stops the push (ISS-2028).
+
+### Fixed
+
+- **A browser box signed in by `POST /api/boxes/:id/sign-in` now reads its session.** `packages/core/src/boxes/sign-in.ts` sets cookies for the page's own host and refuses `BOX_SIGN_IN_FAILED` unless the settled page is signed in (ISS-2024, ISS-2023).
+- **A pane that ends without an outcome now says what the box could still read.** The failure carries how long the pane lived, its process state and the end of its transcript.
+
+### Removed
+
+- **Five empty admin pages are gone.** `packages/web-v2/src/routes/admin/alerts`, `fleet`, `growth`, `mcp-logs` and `pipeline` only rendered a placeholder, so their routes, nav entries and copy are deleted; ADR 0014 no longer says the kernel lags its decision (ISS-2030).
+
 ## [0.4.0-dev.1122] - 2026-12-21
 
 Room keeper ask notes name the waiting message, plus guide and question-source fixes
