@@ -147,7 +147,7 @@ export const BOX_CARDS = {
     ],
     practice: [
       'Only a browser box signs in, and only to an environment of its own project that has an address: the build on your worktree has none, so sign in on the environment that runs it.',
-      'BOX_SIGN_IN_FAILED says the sign-in gave no session or the build still sent the box to its sign-in page; the box stays as it is.',
+      'BOX_SIGN_IN_FAILED says the sign-in gave no session, or the page, once settled, stands on its sign-in page or says it is not signed in; the box stays as it is.',
       'The session rests in no stored row: the feed shows each value as [session] and keeps no output.',
     ],
     example: { boxId: '<box id>', environment: 'dev', as: 'member', path: '/contacts/1' },

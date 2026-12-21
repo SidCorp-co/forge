@@ -98,13 +98,16 @@ the device's proxy. Connect to it (\`chromium.connectOverCDP(url)\`, \`chrome-de
   (forge_box \`sign_in\`; \`forge-runner api boxes/<box>/sign-in -X POST -d '{...}'\`) takes
   \`{ environment, as?, path?, runId? }\`: an environment of the project with an address, an actor of
   the testing profile it names (absent, the least privileged) and the page to open. Core reads the
-  credential from the project's vault, signs in, places the session in the box's browser and opens the
-  page; the feed shows each value as \`[session]\`. It answers the actor, the page the box landed on
-  and a screenshot attached to the box's issue. Never type a password or paste a cookie, token or
+  credential from the project's vault, signs in at the environment's api service, places the session in
+  the box's browser for the environment's own address (the host the page is opened at, where its \`/api\`
+  route reads it) and opens the page; the feed shows each value as \`[session]\`. It waits for the page
+  to settle and answers the actor, the page the box then stood on and a screenshot attached to the
+  box's issue. Never type a password or paste a cookie, token or
   storage state into an act: an act is on the record.
   \`BOX_SIGN_IN_NOT_HELD\` names what the project's environments hold (address, testing profile,
   actors): name one of those, or hand the owner the credential you lack. \`BOX_SIGN_IN_FAILED\` says the
-  sign-in gave no session or the build still sent the box to its sign-in page. The environment is the
+  sign-in gave no session, or the page, once settled, stands on its sign-in page or says it is not
+  signed in: a success is a page that took the session. The environment is the
   one that runs the build, so a worktree's localhost server has none to sign in to.
 - **Only an agent on the box's device attaches**: the URL is that device's loopback, and a caller
   elsewhere is refused \`BOX_ATTACH_REMOTE\`. An android or desktop box is refused

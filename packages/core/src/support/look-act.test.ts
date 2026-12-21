@@ -5,6 +5,7 @@
 // may name an address only on one of them; any other is refused before it runs.
 
 import { describe, expect, it } from 'vitest';
+import { cookiesForPage } from '../boxes/sign-in.js';
 import { cookieOf, leastPrivileged } from '../project-config/look-sign-in.js';
 import { stepRefusal } from './look-act.js';
 import { sessionSteps } from './look-session.js';
@@ -104,5 +105,24 @@ describe('who a look signs in as, and what its feed shows', () => {
     expect(JSON.stringify(steps.map((s) => s.run))).toContain('SECRET-TOKEN');
     expect(JSON.stringify(steps.map((s) => s.shown))).not.toMatch(/SECRET-/);
     expect(steps.at(-1)?.run).toEqual(['open', 'https://shop.test/orders']);
+  });
+
+  // ISS-2024: the sign-in is spent at the api host, the box opens the web host; a cookie set for
+  // the api host is never sent from the page, which read no session and showed "not signed in".
+  it('sets each cookie for the page the box opens, keeping a Domain only where it covers it', () => {
+    const api = new URL('https://api.shop.test/auth/local');
+    const hostOnly = cookieOf('sid=a; Path=/; HttpOnly', api) as never;
+    const wide = cookieOf('sid2=b; Domain=shop.test; Path=/', api) as never;
+    const other = cookieOf('sid3=c; Domain=elsewhere.test; Path=/', api) as never;
+    const [a, b, c] = cookiesForPage([hostOnly, wide, other], new URL('https://app.shop.test/x'));
+    expect(a).toMatchObject({ url: 'https://app.shop.test', domain: null });
+    expect(b).toMatchObject({ url: 'https://app.shop.test', domain: 'shop.test' });
+    expect(c).toMatchObject({ url: 'https://app.shop.test', domain: null });
+    const steps = sessionSteps(
+      { cookies: [hostOnly], storage: null },
+      'https://app.shop.test/orders',
+    );
+    expect(steps[0]?.run).toContain('https://app.shop.test');
+    expect(steps[0]?.run).not.toContain('https://api.shop.test');
   });
 });

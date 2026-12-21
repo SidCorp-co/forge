@@ -11,6 +11,7 @@ import { BOX_RUNNING_STATES } from '@forge/contracts/boxes';
 import { persistIssueAttachment } from '../issues/index.js';
 import { RefusalError } from '../lib/refusal.js';
 import {
+  type BrowserCookie,
   type BrowserSession,
   environmentsOf,
   type LookSignIn,
@@ -31,9 +32,26 @@ export interface SessionStep {
   shown: string[];
 }
 
+/**
+ * The cookies as the page that will read them holds them (ISS-2024). A sign-in is spent against the
+ * environment's api service, so its `Set-Cookie` lines name that host, but the page a box opens is
+ * the environment's web address, whose own `/api` route reaches the app: a cookie set for the api
+ * host is never sent from there and the page reads no session. So each cookie is set for the page's
+ * origin, and keeps its `Domain` only where that domain covers the page's host.
+ */
+export function cookiesForPage(cookies: BrowserCookie[], page: URL): BrowserCookie[] {
+  return cookies.map((c) => {
+    const covers =
+      c.domain !== null && (page.hostname === c.domain || page.hostname.endsWith(`.${c.domain}`));
+    return { ...c, url: page.origin, domain: covers ? c.domain : null };
+  });
+}
+
 /** The acts that put `session` in the box's browser, then open `url` signed in. */
 export function sessionSteps(session: BrowserSession, url: string): SessionStep[] {
-  const steps: SessionStep[] = session.cookies.map((c) => {
+  const page = urlOf(url);
+  const cookies = page ? cookiesForPage(session.cookies, page) : session.cookies;
+  const steps: SessionStep[] = cookies.map((c) => {
     const flags = [
       '--url',
       c.url,
@@ -137,11 +155,62 @@ async function heldSaid(projectId: string): Promise<string> {
 }
 
 const LOGIN_PAGE = /^\/(log-?in|sign-?in|auth)(\/|$)/i;
+/** What a build's own screen says where it took no session and stopped short of a redirect. */
+const NOT_SIGNED_IN = /\bnot signed in\b|\bwithout a session\b/i;
+
+const SETTLE_TRIES = 6;
+const SETTLE_PAUSE_MS = 700;
 
 /** The page a box stands on, read by `get url`; null where the box did not answer it. */
 async function landedAt(actor: BoxActor, boxId: string, runId?: string): Promise<string | null> {
   const done = await agentAct(actor, boxId, ['get', 'url'], runId);
   return done.act.state === 'done' ? (done.act.stdout ?? '').trim() || null : null;
+}
+
+/** The page's own words, read by `get text body`; empty where the box did not answer. */
+async function pageWords(actor: BoxActor, boxId: string, runId?: string): Promise<string> {
+  const done = await agentAct(actor, boxId, ['get', 'text', 'body'], runId);
+  return done.act.state === 'done' ? (done.act.stdout ?? '') : '';
+}
+
+/**
+ * Where the box stands once the page has settled, and whether that is a signed-in page. An app
+ * reads its session after it loads and only then redirects to its sign-in page or shows that it has
+ * none, so `open`'s own url answers too early: wait for the network to idle, then read the page
+ * until it stops moving, and judge that one (the first read of ISS-2024 said success on a page that
+ * went to /login a moment later).
+ */
+export async function settledPage(
+  actor: BoxActor,
+  boxId: string,
+  asked: URL,
+  runId?: string,
+): Promise<{ landed: string | null; signedIn: boolean; why: string | null }> {
+  await agentAct(actor, boxId, ['wait', '--load', 'networkidle'], runId);
+  let landed: string | null = null;
+  for (let i = 0; i < SETTLE_TRIES; i++) {
+    const now = await landedAt(actor, boxId, runId);
+    const steady = i > 0 && now === landed;
+    landed = now;
+    const at = urlOf(landed ?? undefined);
+    if (at && LOGIN_PAGE.test(at.pathname) && !LOGIN_PAGE.test(asked.pathname)) {
+      return {
+        landed,
+        signedIn: false,
+        why: `the build sent the box to ${at.pathname}: it does not take this session in a browser`,
+      };
+    }
+    if (steady) break;
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_PAUSE_MS));
+  }
+  if (NOT_SIGNED_IN.test(await pageWords(actor, boxId, runId))) {
+    return {
+      landed,
+      signedIn: false,
+      why: 'the page settled on its own not-signed-in screen: the build read no session from the box',
+    };
+  }
+  return { landed, signedIn: true, why: null };
 }
 
 const FRESH_TRIES = 6;
@@ -245,15 +314,15 @@ export async function signInBoxAs(
   if (why !== null) {
     throw refuse('BOX_SIGN_IN_FAILED', `actor ${signIn.actor} signed in, but ${why}`, '/box');
   }
-  const landed = await landedAt(actor, boxId, runId);
-  const at = urlOf(landed ?? undefined);
-  if (at && LOGIN_PAGE.test(at.pathname) && !LOGIN_PAGE.test(target.pathname)) {
+  const settled = await settledPage(actor, boxId, target, runId);
+  if (!settled.signedIn) {
     throw refuse(
       'BOX_SIGN_IN_FAILED',
-      `actor ${signIn.actor} signed in and the session was placed, but the build sent the box to ${at.pathname}: it does not take this session in a browser`,
+      `actor ${signIn.actor} signed in and the session was placed, but ${settled.why}`,
       '/box',
     );
   }
+  const landed = settled.landed;
   const kept = await attachShot(row, before);
   return {
     box: await boxRecord(row),
