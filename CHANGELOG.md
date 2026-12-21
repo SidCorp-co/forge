@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1119] - 2026-12-21
+
+Masters read the open case and latest decision before raising an owner-need
+
+### Changed
+
+- **Master guide.** A master reads the open case on a question and the newest decision on its issue before raising an owner-need, and does not re-raise one already recorded as not the owner's until the question changes.
+
 ## [0.4.0-dev.1118] - 2026-12-21
 
 Release tags for outside deploys, plainer server history, and the module checks green again
