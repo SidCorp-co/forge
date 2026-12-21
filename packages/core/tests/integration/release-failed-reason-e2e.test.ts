@@ -270,7 +270,7 @@ describe('a recorded release none of whose issues will close (catalog-api 0.4.0,
 
 // catalog-api 0.4.0 live on 00d46345c: a recorded landing (no production environment) that ended failed
 // was repaired by ISS-761's act, which wrote `metadata.repair` and stamped the ship but settled no
-// roster, so it reads `landed` and ISS-34 waits at awaiting_release reading shippedIn 0.4.0. The repeat
+// roster, so it read `landed` (it reads `shipped` since ISS-1835) and ISS-34 waits at awaiting_release reading shippedIn 0.4.0. The repeat
 // repair was refused RELEASE_REPAIR_NOT_FAILED: the not-failed guard ran before the repeat.
 describe('a landing repaired by the earlier act, asked again (catalog-api ISS-34)', () => {
   beforeEach(async () => {
@@ -299,7 +299,8 @@ describe('a landing repaired by the earlier act, asked again (catalog-api ISS-34
     await writeRunMetadata(runId, { merge: { repair: earlier }, touch: true });
     await stampReleaseShipped(runId);
     await db.execute(sql.raw(`DROP TRIGGER IF EXISTS ${PLANTED} ON issues`));
-    expect((await ownCut(world.token, world.projectId, '0.4.0')).state).toBe('landed');
+    // a landing no approval or production branch gates reads shipped once stamped (ISS-1835)
+    expect((await ownCut(world.token, world.projectId, '0.4.0')).state).toBe('shipped');
     const before = await api(world.token, 'GET', `/api/issues/${stuck}`);
     expect(before.body).toMatchObject({
       status: 'awaiting_release',
