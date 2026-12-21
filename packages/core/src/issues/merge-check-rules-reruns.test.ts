@@ -199,3 +199,56 @@ describe('the reruns a report may name', () => {
     expect(JSON.stringify(out.error?.issues)).toContain('once at the head');
   });
 });
+
+describe('the tests a run did not run itself (REQ-140 BC-7)', () => {
+  it('records an inherited pass and a file no run reached apart from base-red and flaky', () => {
+    const checks = REQUIRED_MERGE_CHECKS.map((n) => run(n));
+    const report = mergeCheckReportSchema.parse({
+      base: { branch: 'dev', sha: BASE },
+      head: HEAD,
+      mode: 'pre-merge',
+      touched: [{ path: 'README.md', change: 'changed' }],
+      checks,
+      testResults: {
+        freshPass: 3,
+        inheritedPass: [
+          {
+            scope: '@forge/core',
+            file: 'packages/core/src/a.test.ts',
+            key: 'c'.repeat(64),
+            from: BASE,
+          },
+        ],
+        baseRed: [],
+        flaky: [],
+        notRun: [{ scope: 'scripts', file: 'scripts/b.test.mjs', why: 'no run reached it' }],
+      },
+      patchId: '7'.repeat(40),
+    });
+    const keys = recordFields(report, [], FULL).map((f) => f.key);
+    expect(keys).toContain('inherited-pass');
+    expect(keys).toContain('not-run');
+    expect(keys).not.toContain('base-red');
+  });
+
+  it('refuses a key that is not a digest, so a pass cannot name an input it never keyed', () => {
+    const checks = REQUIRED_MERGE_CHECKS.map((n) => run(n));
+    const parse = () =>
+      mergeCheckReportSchema.parse({
+        base: { branch: 'dev', sha: BASE },
+        head: HEAD,
+        mode: 'pre-merge',
+        touched: [{ path: 'README.md', change: 'changed' }],
+        checks,
+        testResults: {
+          freshPass: 0,
+          inheritedPass: [{ scope: 's', file: 'f.test.ts', key: 'not-a-digest', from: BASE }],
+          baseRed: [],
+          flaky: [],
+          notRun: [],
+        },
+        patchId: '7'.repeat(40),
+      });
+    expect(parse).toThrow(/sha-256/);
+  });
+});

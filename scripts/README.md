@@ -1298,10 +1298,11 @@ the last green run, and the fix lands forward under a `@direct-test-of` line on 
 it. Two consequences follow. **A nightly red for weeks bisects nothing**: with no green run in the
 last 100 landings the range is the whole window (51 merges on 2026-12-21, after 37 red nights in a
 row since 2026-11-14), so every red is fixed the day it first appears or the bisect stops being
-evidence; the nightly's first red file after a green night is the one a person reads. **No result is
-cached today**, so a red nightly implicates no cached green; a result cache (ISS-2033) must treat a
-test the latest nightly names as not-green at that commit and every later one until a run on its
-inputs passes, and must never serve a green for a commit the nightly has not run.
+evidence; the nightly's first red file after a green night is the one a person reads. **A red nightly
+disables the cached pass of each test it names** (`lib/test-cache.mjs`, ISS-2033, below): a pass
+recorded before the nightly finished is not served, one recorded by a run after it is, and a nightly
+record no trusted writer signed turns the cache off by name. The whole-suite path never opens the
+cache, so no green of a nightly or a cut is inherited.
 
 **A main cut ends green or red, not "come back later".** For `main`'s lines `cut-release.sh` runs the gate with
 `--dispatch --wait`: with no whole-suite run on the commit it starts one on the branch head (which
@@ -1592,6 +1593,54 @@ helpers included. What it does not see, and the price of each:
 ```bash
 node scripts/check-outside-reads.mjs   # 0 every outside read declared and filtered · 1 a refusal · 2 could not run
 ```
+
+## test-cache.mjs — a passing unit test is not run again on inputs it already passed on
+
+REQ-140 BC-7 (ISS-2033). `pnpm merge-check` reads a pass a trusted writer recorded and skips the
+test, naming it `inherited-pass`. **It ships off**: `.forge/test-cache.json` declares no
+`trustedWriters`, so nothing is read and nothing is reused until a person runs `node
+scripts/test-cache.mjs keygen`, commits the public key under `trustedWriters` and holds the private
+key as the CI secret `FORGE_TEST_CACHE_SIGNING_KEY` (with `FORGE_TEST_CACHE_KEY_ID`) on the
+self-hosted runner. Turbo's remote cache was weighed first and does not fit: it keys a package task
+and replays a log, where the unit here is one test file chosen by the direct selection, and a
+replayed log once reported green over tests that never ran.
+
+**The unit and the key.** One unit test file of a unit collection, under its collection's config. The
+key is a sha-256 over eleven input digests, each one a column of the matrix
+`lib/test-cache.test.mjs` varies alone: `code` (the files the test imports, followed as the direct
+selection follows them, `import.meta.glob` and `@direct-test-of` files included, plus the sources of
+the workspace packages the collection loads built), `tests`, `helpers`, `fixtures` (non-code files
+beside the test, declared by it, or imported), `lockfile`, `generation` (migrations, schema, the
+modules map and the committed contracts), `config` (the root and collection manifests, tsconfig and
+vitest config), `command`, `toolchain` (node, platform, architecture, `packageManager`), `env` (the
+names `.forge/test-cache.json` lists, nothing else) and `selection`. A test declaring
+`@gate-input whole-tree` has no key and is refused by name.
+
+**What is never reused.** An integration task: `cacheabilityOf` refuses it at the cacheable-task
+boundary and `runVitest` offers the cache to `direct-tests` only, so it executes every time. A
+whole-suite run: it neither reads nor writes, and a pin test holds that only `merge-check.mjs` and
+the operator door import the cache. A fail: a red run records nothing.
+
+**Who may publish a pass.** An entry is an Ed25519 signature over its key, scope, file, commit and
+time. A reader verifies it against the public keys the manifest declares; an entry signed by another
+key, under an unknown id or edited after signing is refused and counted, and a run records only
+under `CI=true` with the declared writer's private key (any other key is refused by name). The cache
+directory is the trust boundary: write access to it is trusted CI's alone.
+
+**What the report keeps apart.** `testResults` in the merge-check report: `freshPass` (a count),
+`inheritedPass` (file, key and the commit the pass was recorded at), `baseRed` and `flaky` (the
+reruns, by file) and `notRun` (selected, never reached). It is sent only where one of the four lists
+holds something, so a report of fresh passes is the shape an older core still takes; core records
+`inherited-pass` and `not-run` as record fields beside `base-red` and `flaky`.
+
+**What the key cannot see.** A test that reads a file by a path it computes, inside its own package
+and undeclared, reaches no import and no fixture the key names; declare it (`@direct-test-of`), as
+the selection already asks. Unsigned runs by a developer never write, so a local green is never
+another person's inherited pass.
+
+`node scripts/test-cache.mjs explain <test file>` prints each digest and the key;
+`record-nightly <commit> <test file>...` is how the nightly job tells the cache which tests it named
+red (the whole-suite job does not call it yet: the cache is off until it does).
 
 ## check-comment-budget.mjs — a code file carries at most 2% comment lines
 

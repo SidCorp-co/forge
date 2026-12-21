@@ -354,30 +354,76 @@ export function runReleaseRecord(root, touched, { exec = run } = {}) {
  * naming no file is refused: vitest given no path runs the whole collection, which is the fallback
  * this selection exists to keep out (REQ-36 BC-17).
  */
-function runVitest(root, collections, name, exec) {
+function runVitest(root, collections, name, exec, cache = null) {
   return collections.map(({ collection, files }) => {
     if (files.length === 0) {
       throw new Error(
         `${name}: ${collection.name} was handed to vitest with no file, and vitest run naming no file runs the whole collection`,
       );
     }
-    const paths = files.map((f) => join(root, f.test));
+    const reused = new Map();
+    if (cache?.enabled && name === 'direct-tests') {
+      for (const f of files) {
+        const task = { collection, file: f.test };
+        const found = cache.lookup(task);
+        if (found.hit) reused.set(f.test, found);
+      }
+    }
+    const missed = files.filter((f) => !reused.has(f.test));
+    for (const f of files) {
+      const found = reused.get(f.test);
+      if (found)
+        cache.inherited.push({
+          scope: collection.name,
+          file: f.test,
+          key: found.key,
+          from: found.from,
+        });
+    }
+    const note = reused.size
+      ? `${reused.size} of ${files.length} file(s) inherited a recorded pass, ${missed.length} ran`
+      : undefined;
+    if (missed.length === 0) {
+      console.log(
+        `\n${name}: ${collection.name}, ${files.length} file(s) inherited a recorded pass, none ran`,
+      );
+      return check({
+        name,
+        kind: 'tests',
+        scope: collection.name,
+        command: `(test cache) ${files.length} file(s)`,
+        files: files.map((f) => f.test),
+        result: 'pass',
+        startedAt: Date.now(),
+        durationMs: 0,
+        note,
+      });
+    }
+    const paths = missed.map((f) => join(root, f.test));
     const argv = ['pnpm', 'exec', 'vitest', 'run', '--config', collection.config, ...paths];
     console.log(
-      `\n${name}: ${collection.name}, ${files.length} file(s):\n${files
+      `\n${name}: ${collection.name}, ${missed.length} file(s)${reused.size ? ` (${reused.size} inherited)` : ''}:\n${missed
         .map((f) => `  ${f.test}  ← ${f.because.join(', ')}`)
         .join('\n')}`,
     );
     const r = exec(argv, join(root, collection.cwd));
+    if (r.ok && cache?.enabled && name === 'direct-tests') {
+      for (const f of missed) {
+        const task = { collection, file: f.test };
+        const inputs = cache.key(task);
+        if (!inputs.refusal) cache.record(task, inputs.key);
+      }
+    }
     return check({
       name,
       kind: 'tests',
       scope: collection.name,
-      command: `(cd ${collection.cwd} && pnpm exec vitest run --config ${collection.config} <${files.length} files>)`,
+      command: `(cd ${collection.cwd} && pnpm exec vitest run --config ${collection.config} <${missed.length} files>)`,
       files: files.map((f) => f.test),
       result: r.ok ? 'pass' : 'fail',
       startedAt: r.startedAt,
       durationMs: r.durationMs,
+      note,
     });
   });
 }
@@ -528,8 +574,11 @@ export function notRun(owed, checks) {
  * Run what a selection chose: each unit collection's files, each crate's tests and, when asked, the
  * integration collections' files. The one place a selection becomes commands.
  */
-export function runSelection(root, { unit, integ, crates, integration, known, exec }) {
-  const checks = runVitest(root, unit, 'direct-tests', exec);
+export function runSelection(
+  root,
+  { unit, integ, crates, integration, known, exec, cache = null },
+) {
+  const checks = runVitest(root, unit, 'direct-tests', exec, cache);
   for (const entry of crates) checks.push(...runCrate(root, known, entry, exec));
   if (integration) checks.push(...runVitest(root, integ, 'integration-tests', exec));
   return checks;
@@ -549,7 +598,7 @@ export function runSelection(root, { unit, integ, crates, integration, known, ex
  */
 export function runDirectTests(
   root,
-  { touched, integration, narrow = false, exec = run, runSelected = runSelection },
+  { touched, integration, narrow = false, exec = run, runSelected = runSelection, cache = null },
 ) {
   const live = touched.filter((t) => t.change !== 'removed').map((t) => t.path);
   const known = knownFiles(root);
@@ -578,7 +627,7 @@ export function runDirectTests(
       refusal: builds.refusal,
     };
   }
-  const checks = runSelected(root, { unit, integ, crates, integration, known, exec });
+  const checks = runSelected(root, { unit, integ, crates, integration, known, exec, cache });
   if (!owed.some((o) => o.name === 'direct-tests')) {
     checks.push(
       nothingToRun('direct-tests', 'workspace', 'no test file is direct for any touched file'),
@@ -597,6 +646,7 @@ export function runDirectTests(
   return {
     checks,
     untested: [...untested, ...crates.flatMap((c) => c.untested)],
+    inherited: cache?.inherited ?? [],
     integrationSelected: integ.flatMap((c) => c.files.map((f) => f.test)),
     narrowed,
     built: builds.built,

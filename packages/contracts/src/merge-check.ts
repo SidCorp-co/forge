@@ -54,6 +54,7 @@ const LIMITS = {
 	probes: 200,
 	commits: 1000,
 	reruns: 200,
+	testResults: 2000,
 	issues: 50,
 } as const;
 
@@ -111,6 +112,32 @@ export type RerunResult = (typeof RERUN_RESULTS)[number];
  */
 export const RERUN_VERDICTS = ["base-red", "flaky", "branch-red"] as const;
 export type RerunVerdict = (typeof RERUN_VERDICTS)[number];
+
+const testFileSchema = z.strictObject({
+	scope: z.string().min(1).max(CHECK_RUN_LIMITS.text),
+	file: z.string().min(1).max(CHECK_RUN_LIMITS.file),
+});
+const testResultsSchema = z.strictObject({
+	freshPass: z.number().int().nonnegative(),
+	inheritedPass: z
+		.array(
+			testFileSchema.extend({
+				key: z.string().regex(/^[0-9a-f]{64}$/, "key is a sha-256 hex digest"),
+				from: wholeShaSchema("testResults.inheritedPass[].from"),
+			}),
+		)
+		.max(LIMITS.testResults),
+	baseRed: z.array(testFileSchema).max(LIMITS.testResults),
+	flaky: z.array(testFileSchema).max(LIMITS.testResults),
+	notRun: z
+		.array(
+			testFileSchema.extend({
+				why: z.string().min(1).max(CHECK_RUN_LIMITS.text),
+			}),
+		)
+		.max(LIMITS.testResults),
+});
+export type MergeTestResults = z.infer<typeof testResultsSchema>;
 
 /** The most failing test names one rerun records. */
 export const RERUN_FAILED_MAX = 500;
@@ -317,6 +344,7 @@ export const mergeCheckReportSchema = z
 		 * Absent is none rerun: every red is the change's, as a report before ISS-1120 reads.
 		 */
 		reruns: z.array(rerunSchema).max(LIMITS.reruns).optional(),
+		testResults: testResultsSchema.optional(),
 		/** The lane the change takes; absent is the full lane, as every report written before the fast one. */
 		lane: z.enum(LANES).optional(),
 		/**

@@ -1,0 +1,23 @@
+{
+  "$comment": "REQ-140 BC-7, ISS-2033: the contract of the test-result cache `pnpm merge-check` reads (scripts/lib/test-cache.mjs; scripts/README.md says what it does and does not reuse). The unit of reuse is one passing unit test task, a test file of a unit collection under its collection's config. Integration collections are never reused and a whole-suite run bypasses the cache. A pass is reused only when it is signed by a writer in `trustedWriters`: with none declared, nothing is read and nothing is reused, which is how this file ships. Enabling it is a person's act: `node scripts/test-cache.mjs keygen`, the public key here, the private key as the CI secret FORGE_TEST_CACHE_SIGNING_KEY on the self-hosted runner.",
+  "dir": "node_modules/.cache/forge-test-cache",
+  "lockfile": "pnpm-lock.yaml",
+  "env": ["NODE_ENV", "TZ", "LANG", "LC_ALL"],
+  "commonInputs": [
+    "package.json",
+    ".npmrc",
+    "pnpm-workspace.yaml",
+    "turbo.json",
+    "scripts/lib/whole-tree-guard.mjs"
+  ],
+  "collectionInputs": ["package.json", "tsconfig*.json", "vitest*.ts", "vitest*.mts"],
+  "generationInputs": [
+    "packages/core/drizzle/**",
+    "packages/core/src/db/schema*.ts",
+    "packages/core/src/modules.json",
+    "packages/core/contracts/*.json",
+    "packages/core/src/lib/card-changes.json"
+  ],
+  "fixtureExts": [".json", ".jsonl", ".sql", ".md", ".txt", ".snap", ".yaml", ".yml", ".html", ".svg", ".csv"],
+  "trustedWriters": []
+}

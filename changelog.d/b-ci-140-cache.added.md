@@ -1,0 +1,1 @@
+**An unchanged unit test is not run again once a trusted writer is declared.** The merge check reads a signed pass keyed on the test's inputs and reports it as inherited, apart from fresh, base-red, flaky and not run.

@@ -174,6 +174,7 @@ export function reportOf({
   standing = [],
   issues = null,
   reruns = [],
+  testResults = null,
   lane = 'full',
   patchId,
   commits = [],
@@ -196,6 +197,7 @@ export function reportOf({
       : { probes, ...sentStanding(standing) }),
     // sent only where a red was rerun, so a report with none is the shape an older core still takes
     ...(reruns.length ? { reruns } : {}),
+    ...(testResults ? { testResults } : {}),
     lane,
     patchId,
   };

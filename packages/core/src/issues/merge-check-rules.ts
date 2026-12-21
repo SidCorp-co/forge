@@ -170,6 +170,8 @@ function rerunFields(report: MergeCheckReport): { key: string; value: string }[]
     (report.reruns ?? []).filter((x) => x.verdict === verdict);
   const baseRed = of('base-red');
   const flaky = of('flaky');
+  const inherited = report.testResults?.inheritedPass ?? [];
+  const notRun = report.testResults?.notRun ?? [];
   return [
     ...(baseRed.length
       ? [
@@ -189,6 +191,30 @@ function rerunFields(report: MergeCheckReport): { key: string; value: string }[]
             key: 'flaky',
             value:
               `${flaky.length} green on a rerun at ${report.head.slice(0, 12)}, owed a fix of its own: ${flaky.map((x) => x.file).join('; ')}`.slice(
+                0,
+                FIELD_MAX,
+              ),
+          },
+        ]
+      : []),
+    ...(inherited.length
+      ? [
+          {
+            key: 'inherited-pass',
+            value:
+              `${inherited.length} file(s) did not run here; each inherited a pass a trusted writer recorded for the same inputs: ${inherited.map((x) => `${x.file} (at ${x.from.slice(0, 12)})`).join('; ')}`.slice(
+                0,
+                FIELD_MAX,
+              ),
+          },
+        ]
+      : []),
+    ...(notRun.length
+      ? [
+          {
+            key: 'not-run',
+            value:
+              `${notRun.length} selected file(s) no run reached: ${notRun.map((x) => x.file).join('; ')}`.slice(
                 0,
                 FIELD_MAX,
               ),

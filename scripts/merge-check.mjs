@@ -80,6 +80,7 @@ import {
   rebuildPackages,
   verifyBuildsOwed,
 } from './lib/package-builds.mjs';
+import { openTestCache, testResultsOf } from './lib/test-cache.mjs';
 
 const die = dieAs('merge-check');
 
@@ -246,11 +247,18 @@ checks.push(...runTypecheck(ROOT, { baseRef: baseSha, touched: touched.map((t) =
 // declaration selects here as written and a whole-tree test runs on every change under it (ISS-769).
 // Each vitest run also writes its JSON report, so a red integration run names the files that went red.
 const recording = recordingExec(run, ROOT);
+const cache = openTestCache(ROOT, process.env, { head });
+console.log(
+  cache.enabled
+    ? `merge-check: test cache on, ${cache.writes ? 'this run records passes' : 'this run only reads'}`
+    : `merge-check: test cache off — ${cache.why}`,
+);
 const direct = runDirectTests(ROOT, {
   touched,
   integration: lane === 'full',
   narrow: false,
   exec: recording.exec,
+  cache,
 });
 // A package the tests load from its dist that cannot be rebuilt to its source stops the check here,
 // before any test ran against the old build (ISS-587): exit 2, it could not run.
@@ -324,6 +332,7 @@ const report = reportOf({
   standing: probeRun.standing,
   issues: probeRun.issues ?? null,
   reruns: rerun.reruns,
+  testResults: testResultsOf({ checks, inherited: direct.inherited, reruns: rerun.reruns }),
   lane,
   patchId,
   commits,
