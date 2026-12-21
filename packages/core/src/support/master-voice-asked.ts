@@ -320,6 +320,6 @@ export function owedAfterPost(
       open.length > 0
         ? `: if it was the question for one of them, name that id in \`asks\` next time`
         : ''
-    }. A question already asked is not mentioned in any other post to the person.`,
+    }. A question already asked is not posted again to the person, and it is still waiting on them: a post that says what is owed names it once, never that nothing waits on them.`,
   };
 }

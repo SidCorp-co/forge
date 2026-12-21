@@ -105,7 +105,7 @@ describe('an ask the master posted outside the waiting message thread', () => {
       expect(line).toContain(messageId);
       expect(line).not.toContain('OVERDUE');
       expect(line).not.toContain('NO STATUS LINE YET');
-      expect(line).toContain('ask it in no other post');
+      expect(line).toContain('do not post the ask again');
     }
   });
 

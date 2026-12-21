@@ -72,4 +72,34 @@ describe('the status and the overdue wait in the owed line (ISS-1885, BC-6, BC-1
     expect(roomAsksLine(one(3 * 60_000))).not.toContain('STATUS');
     expect(roomAsksLine(one(60_000, { core: true }))).toContain('tell them in your own words');
   });
+  it('an ask to a person still open is listed as waiting on them, and a summary of what is owed names it (SidCRM 2026-12-21)', () => {
+    // the only thing owed: ISS-133's "1a 2a" put to tungdd 4 h ago, nobody answered
+    const line = roomAsksLine([
+      {
+        id: 'm1',
+        rid: 'r1',
+        thread: 't1',
+        question: '1a 2a',
+        sinceMs: 5 * 3_600_000,
+        heard: {
+          author: 'tungdd',
+          messageId: 'x1',
+          edit: false,
+          asked: {
+            at: '2026-12-21T10:25:00Z',
+            sinceMs: 4 * 3_600_000,
+            noAnswer: true,
+            messageId: 'q1',
+          },
+        },
+      },
+    ]);
+    expect(line).toContain('ALREADY ASKED 4 h ago, no answer');
+    expect(line).toContain('waiting on tungdd');
+    expect(line).toMatch(/still owed/);
+    expect(line).toMatch(/never (tell|say)[^.]*nothing (is waiting|waits) on them/);
+    expect(line).toMatch(/summary of what is owed/);
+    // the teaching is one sentence, not a twin of the one that keeps the ask from being re-posted
+    expect(line.match(/ALREADY ASKED is/g) ?? []).toHaveLength(1);
+  });
 });

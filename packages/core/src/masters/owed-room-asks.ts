@@ -96,7 +96,7 @@ function heardLine(all: readonly RoomAskOwed[]): string {
     ? ' Forge never drops a waiting message: one past 2 hours stays listed until a post answers its thread. Answer it first; if you cannot, say so in the thread and put the blocker to the owner through your master-ask route.'
     : '';
   const waiting = heard.some((h) => h.heard?.asked)
-    ? ' One marked ALREADY ASKED is waiting on the person: ask it in no other post, and name it in none to them, until they answer on the record; past about 4 hours core puts it to the owner once and you do not post it to the person.'
+    ? ' One marked ALREADY ASKED is still waiting on that person, and still owed: do not post the ask again, in this or any other post, until they answer on the record; past about 4 hours core puts it to the owner once and you do not post it to the person. A reply, or a summary of what is owed, that speaks to that person names it once, briefly (what was asked and since when), and never tells them that nothing is waiting on them while it stands.'
     : '';
   const seen = new Set<string>();
   const pushed = heard.flatMap((h) => {
