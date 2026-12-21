@@ -1,0 +1,250 @@
+// The tier of a resource an agent acts on (ISS-2034, ISS-2035, REQ-141). Core knows which tier a
+// resource is and refuses an act the tier does not reach, by name; what each tier allows is the
+// project's own policy (`tiers` in its policy document), inside the boundary core holds
+// (VISION: kernel-hard-policy-soft).
+
+import { z } from "zod";
+import type { RefusalStatuses } from "./refusal.js";
+
+/** Broadest first: a sandbox is isolated, production is what people depend on. */
+export const RESOURCE_TIERS = [
+	"sandbox",
+	"development",
+	"staging",
+	"production",
+] as const;
+export type ResourceTier = (typeof RESOURCE_TIERS)[number];
+
+/** What an undeclared resource reads as. */
+export const STRICTEST_TIER: ResourceTier = "production";
+
+/** What an agent can act on; `server` and `environment` are enforced, the rest read their environment's tier. */
+export const TIER_RESOURCE_KINDS = [
+	"environment",
+	"server",
+	"preview",
+	"secret",
+	"box",
+] as const;
+export type TierResourceKind = (typeof TIER_RESOURCE_KINDS)[number];
+
+/** `read` looks, `write` operates a machine, `configure` changes what an environment is set to. */
+export const TIER_ACTS = ["read", "write", "configure"] as const;
+export type TierAct = (typeof TIER_ACTS)[number];
+
+/** Least to most: `refuse` stops the act, `approval` waits for a person, `allow` lets the agent act. */
+export const TIER_REACHES = ["refuse", "approval", "allow"] as const;
+export type TierReach = (typeof TIER_REACHES)[number];
+
+export type TierAllows = Record<ResourceTier, Record<TierAct, TierReach>>;
+
+/** The org's starting policy: what a project without `tiers.allows` of its own reads. */
+export const ORG_TIER_ALLOWS: TierAllows = {
+	sandbox: { read: "allow", write: "allow", configure: "allow" },
+	development: { read: "allow", write: "allow", configure: "allow" },
+	staging: { read: "allow", write: "allow", configure: "approval" },
+	production: { read: "allow", write: "approval", configure: "approval" },
+};
+
+/** The most a project may allow: no setting reaches past it, whatever the project writes. */
+export const TIER_BOUNDARY: TierAllows = {
+	sandbox: { read: "allow", write: "allow", configure: "allow" },
+	development: { read: "allow", write: "allow", configure: "allow" },
+	staging: { read: "allow", write: "allow", configure: "allow" },
+	production: { read: "allow", write: "approval", configure: "approval" },
+};
+
+const rank = (reach: TierReach) => TIER_REACHES.indexOf(reach);
+
+/** The tier a project document environment's own `tier` field is read as. */
+export const DOCUMENT_TIER: Record<string, ResourceTier> = {
+	preview: "sandbox",
+	dev: "development",
+	staging: "staging",
+	production: "production",
+};
+
+/** The tier a server's `environment` is read as. */
+export const SERVER_ENVIRONMENT_TIER: Record<string, ResourceTier> = {
+	dev: "development",
+	stg: "staging",
+	prod: "production",
+};
+
+/** `kind:name` as a project declares a resource's tier: `server:db-1`, `environment:dev`. */
+export const TIER_RESOURCE_KEY = new RegExp(
+	`^(${TIER_RESOURCE_KINDS.join("|")}):[a-z0-9][a-z0-9-]{0,62}$`,
+);
+
+const reachSchema = z.enum(TIER_REACHES);
+const actsSchema = z.strictObject({
+	read: reachSchema.optional(),
+	write: reachSchema.optional(),
+	configure: reachSchema.optional(),
+});
+
+export const tierAllowsSchema = z.strictObject({
+	sandbox: actsSchema.optional(),
+	development: actsSchema.optional(),
+	staging: actsSchema.optional(),
+	production: actsSchema.optional(),
+});
+
+export const policyTiersSchema = z.strictObject({
+	/** Which of the project's resources is which tier; the rest read their own environment's, or the strictest. */
+	declared: z
+		.record(z.string().regex(TIER_RESOURCE_KEY), z.enum(RESOURCE_TIERS))
+		.optional(),
+	/** What each tier allows an agent, over the org's starting policy; only the acts named. */
+	allows: tierAllowsSchema.optional(),
+});
+export type PolicyTiers = z.infer<typeof policyTiersSchema>;
+
+/** The org's allowances with a project's own laid over them. */
+export function effectiveTierAllows(
+	own: PolicyTiers["allows"] | undefined,
+): TierAllows {
+	const out = {} as TierAllows;
+	for (const tier of RESOURCE_TIERS) {
+		out[tier] = { ...ORG_TIER_ALLOWS[tier], ...(own?.[tier] ?? {}) } as Record<
+			TierAct,
+			TierReach
+		>;
+	}
+	return out;
+}
+
+export interface TierProblem {
+	code: "TIER_ALLOW_EXCEEDS_BOUNDARY" | "TIER_ALLOW_CONTRADICTS";
+	path: string;
+	detail: string;
+}
+
+/** What is wrong with a project's `tiers.allows`, each fault named at its path; empty when it holds. */
+export function tierAllowsProblems(
+	own: PolicyTiers["allows"] | undefined,
+): TierProblem[] {
+	const out: TierProblem[] = [];
+	const effective = effectiveTierAllows(own);
+	for (const tier of RESOURCE_TIERS) {
+		for (const act of TIER_ACTS) {
+			const set = own?.[tier]?.[act];
+			if (set === undefined) continue;
+			if (rank(set) > rank(TIER_BOUNDARY[tier][act])) {
+				out.push({
+					code: "TIER_ALLOW_EXCEEDS_BOUNDARY",
+					path: `/tiers/allows/${tier}/${act}`,
+					detail: `${tier} cannot allow ${act} as \`${set}\`: core's boundary for that tier is \`${TIER_BOUNDARY[tier][act]}\`; set it to \`${TIER_BOUNDARY[tier][act]}\` or below`,
+				});
+			}
+		}
+	}
+	for (const act of TIER_ACTS) {
+		for (let i = 1; i < RESOURCE_TIERS.length; i++) {
+			const broader = RESOURCE_TIERS[i - 1] as ResourceTier;
+			const tighter = RESOURCE_TIERS[i] as ResourceTier;
+			if (rank(effective[tighter][act]) > rank(effective[broader][act])) {
+				out.push({
+					code: "TIER_ALLOW_CONTRADICTS",
+					path: `/tiers/allows/${tighter}/${act}`,
+					detail: `${tighter} allows ${act} as \`${effective[tighter][act]}\` while ${broader}, the broader tier, allows it as \`${effective[broader][act]}\`; a tighter tier never allows more than a broader one`,
+				});
+			}
+		}
+	}
+	return out;
+}
+
+/** The sentence a refusal for an act past its tier carries: resource, tier, what it needed, who may grant. */
+export function tierActRefusalDetail(input: {
+	kind: TierResourceKind;
+	name: string;
+	tier: ResourceTier;
+	act: TierAct;
+	reach: TierReach;
+	grantors: string;
+	via: string;
+	/** What the agent does instead, where the act has a way that stays inside its tier. */
+	instead?: string | undefined;
+}): string {
+	const { kind, name, tier, act, reach, grantors, via, instead } = input;
+	const left =
+		reach === "approval"
+			? `${act} on it waits for a person: ${grantors} may grant it`
+			: `${act} on it is not open to an agent: ${grantors} may change that`;
+	return `${kind} \`${name}\` is ${tier} tier (${via}), and the act needs \`${act}\`, which this project's policy allows an agent there as \`${reach}\`; ${left}. What each tier allows is \`tiers.allows\` in the project's policy document, and which resource is which tier is \`tiers.declared\`.${instead ? ` ${instead}` : ""}`;
+}
+
+/** A policy document's `tiers` refused where it is written; answered with the config refusals. */
+export const TIER_POLICY_REFUSAL_CODES = [
+	"TIER_ALLOW_EXCEEDS_BOUNDARY",
+	"TIER_ALLOW_CONTRADICTS",
+] as const;
+
+export const TIER_REFUSAL_CODES = ["TIER_ACT_EXCEEDS"] as const;
+export type TierRefusalCode = (typeof TIER_REFUSAL_CODES)[number];
+
+export const TIER_REFUSAL_STATUSES = {
+	TIER_ACT_EXCEEDS: 403,
+} as const satisfies RefusalStatuses<TierRefusalCode>;
+
+/** What a project declares about its resources: the document's environments and its policy's `tiers`. */
+export interface TierFacts {
+	/** The project document's environments, name to its own `tier` field. */
+	environments: Readonly<Record<string, string>>;
+	declared: NonNullable<PolicyTiers["declared"]>;
+	allows: TierAllows;
+}
+
+export interface TierResource {
+	kind: TierResourceKind;
+	/** The resource's name; for a preview, secret or box, the environment it is on (null: every environment). */
+	name: string | null;
+	/** A server's own `environment` (dev, stg or prod), which declares its tier where the project declares none. */
+	serverEnvironment?: string;
+}
+
+export interface TierRead {
+	tier: ResourceTier;
+	via: string;
+}
+
+/**
+ * The tier a resource reads as: the project's own declaration first, then what the resource itself
+ * declares (a server's environment, the document's environment `tier`), and the strictest tier for
+ * anything left undeclared.
+ */
+export function tierOfResource(
+	resource: TierResource,
+	facts: Pick<TierFacts, "environments" | "declared">,
+): TierRead {
+	const key = `${resource.kind}:${resource.name ?? "*"}`;
+	const declared =
+		resource.name === null ? undefined : facts.declared[key as keyof typeof facts.declared];
+	if (declared) return { tier: declared, via: `declared in the policy as ${key}` };
+	if (resource.kind === "server" && resource.serverEnvironment !== undefined) {
+		const tier = SERVER_ENVIRONMENT_TIER[resource.serverEnvironment];
+		if (tier)
+			return { tier, via: `a ${resource.serverEnvironment} machine` };
+	}
+	if (resource.kind !== "server" && resource.name !== null) {
+		const own = facts.environments[resource.name];
+		const tier = own === undefined ? undefined : DOCUMENT_TIER[own];
+		if (tier)
+			return { tier, via: `the project document declares ${resource.name} as ${own}` };
+	}
+	return {
+		tier: STRICTEST_TIER,
+		via: `${key} is not declared, so it reads as the strictest tier`,
+	};
+}
+
+/** What the project's policy lets an agent do on this resource for this act. */
+export function tierReachOf(
+	resource: TierResource,
+	act: TierAct,
+	facts: TierFacts,
+): TierRead & { reach: TierReach } {
+	const read = tierOfResource(resource, facts);
+	return { ...read, reach: facts.allows[read.tier][act] };
+}

@@ -5,6 +5,14 @@
 
 import { z } from "zod";
 import type { RefusalStatuses } from "./refusal.js";
+import {
+	ORG_TIER_ALLOWS,
+	SERVER_ENVIRONMENT_TIER,
+	type ResourceTier,
+	STRICTEST_TIER,
+	type TierAct,
+	type TierReach,
+} from "./tiers.js";
 
 /** What a machine runs: a docker host, a Kubernetes cluster, a Coolify instance, or a plain host. */
 export const SERVER_KINDS = ["docker", "k8s", "coolify", "host"] as const;
@@ -126,6 +134,9 @@ export type ServerActionEntry = {
 export function serverActionsOf(
 	kind: ServerKind,
 	environment: ServerEnvironment,
+	allows: Record<TierAct, TierReach> = ORG_TIER_ALLOWS[
+		SERVER_ENVIRONMENT_TIER[environment] ?? STRICTEST_TIER
+	],
 ): ServerActionEntry[] {
 	return [
 		...SERVER_READ_ACTIONS.filter((a) =>
@@ -133,14 +144,14 @@ export function serverActionsOf(
 		).map((action) => ({
 			action,
 			writes: false,
-			needsApproval: false,
+			needsApproval: allows.read === "approval",
 		})),
 		...SERVER_WRITE_ACTIONS.filter((a) =>
 			WRITE_ACTION_KINDS[a].includes(kind),
 		).map((action) => ({
 			action,
 			writes: true,
-			needsApproval: environment === "prod",
+			needsApproval: allows.write === "approval",
 		})),
 		...SERVER_APPROVAL_ACTIONS.filter((a) =>
 			WRITE_ACTION_KINDS[a].includes(kind),
@@ -366,12 +377,14 @@ export type ServerView = {
 	/** How a k8s machine's agent reaches the cluster; null for any other kind. */
 	mode: ServerK8sMode | null;
 	environment: ServerEnvironment;
+	/** The tier core reads the machine as: the project's declaration, else its environment's (ISS-2034). */
+	tier: ResourceTier;
 	holder: { id: string; name: string } | null;
 	/** Who may decide this machine's approvals; empty when no one may decide (SERVER_NO_APPROVER); null where the reading project is not the machine's own. */
 	approvers: { id: string; name: string }[] | null;
 	/** The machine holds one project and declares its agent's standing full rights; never true on a shared machine. */
 	standingFullRights: boolean;
-	/** What a master may run on it, and which of that waits for an approval. */
+	/** What a master may run on it, and which of that waits for an approval under its project's tier policy. */
 	actions: ServerActionEntry[];
 	createdAt: string;
 	updatedAt: string;

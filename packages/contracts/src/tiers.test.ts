@@ -1,0 +1,58 @@
+// @direct-test-of packages/contracts/src/tiers.ts
+import { describe, expect, it } from "vitest";
+import {
+	effectiveTierAllows,
+	ORG_TIER_ALLOWS,
+	TIER_BOUNDARY,
+	tierAllowsProblems,
+	tierOfResource,
+	tierReachOf,
+} from "./tiers.js";
+
+const facts = (
+	environments: Record<string, string> = {},
+	declared: Record<string, "sandbox" | "development" | "staging" | "production"> = {},
+) => ({ environments, declared, allows: effectiveTierAllows(undefined) });
+
+describe("the tier a resource reads as", () => {
+	it("reads an undeclared resource as the strictest tier", () => {
+		expect(tierOfResource({ kind: "environment", name: "mystery" }, facts()).tier).toBe("production");
+		expect(tierOfResource({ kind: "box", name: null }, facts()).tier).toBe("production");
+	});
+
+	it("reads the document's environment tier, and the project's declaration over it", () => {
+		const f = facts({ dev: "production", pr: "preview" });
+		expect(tierOfResource({ kind: "environment", name: "pr" }, f).tier).toBe("sandbox");
+		expect(tierOfResource({ kind: "environment", name: "dev" }, f).tier).toBe("production");
+		const declared = facts({ dev: "production" }, { "environment:dev": "development" });
+		expect(tierOfResource({ kind: "environment", name: "dev" }, declared).tier).toBe("development");
+	});
+
+	it("reads a server's own environment, a preview, secret or box by the environment it is on", () => {
+		expect(tierOfResource({ kind: "server", name: "a", serverEnvironment: "stg" }, facts()).tier).toBe("staging");
+		const f = facts({ stg: "staging" });
+		for (const kind of ["preview", "secret", "box"] as const) {
+			expect(tierOfResource({ kind, name: "stg" }, f).tier).toBe("staging");
+		}
+	});
+});
+
+describe("what a tier allows", () => {
+	it("starts from the org policy and stays inside the boundary", () => {
+		expect(tierAllowsProblems(undefined)).toEqual([]);
+		expect(tierReachOf({ kind: "server", name: "a", serverEnvironment: "prod" }, "write", facts()).reach).toBe("approval");
+		for (const t of Object.keys(ORG_TIER_ALLOWS) as (keyof typeof ORG_TIER_ALLOWS)[]) {
+			expect(tierAllowsProblems({ [t]: ORG_TIER_ALLOWS[t] })).toEqual([]);
+		}
+		expect(TIER_BOUNDARY.production.write).toBe("approval");
+	});
+
+	it("names a setting past the boundary and one that contradicts another", () => {
+		expect(tierAllowsProblems({ production: { write: "allow" } }).map((p) => p.code)).toEqual([
+			"TIER_ALLOW_EXCEEDS_BOUNDARY",
+		]);
+		const against = tierAllowsProblems({ development: { write: "approval" } });
+		expect(against.map((p) => p.code)).toEqual(["TIER_ALLOW_CONTRADICTS"]);
+		expect(against[0]?.path).toBe("/tiers/allows/staging/write");
+	});
+});
