@@ -139,6 +139,36 @@
     "on": "2026-11-17",
     "by": "ISS-1251"
   },
+  "POST /api/conversations/:id/tree/asks": {
+    "hash": "a2cc8b5d21d96cd1",
+    "on": "2026-12-21",
+    "by": "ISS-2040"
+  },
+  "POST /api/conversations/:id/tree/asks/:askId/sent": {
+    "hash": "1e9bd040037ddd7c",
+    "on": "2026-12-21",
+    "by": "ISS-2040"
+  },
+  "POST /api/conversations/:id/tree/asks/:askId/settle": {
+    "hash": "8c41570aee2d21cc",
+    "on": "2026-12-21",
+    "by": "ISS-2040"
+  },
+  "POST /api/conversations/:id/tree/decisions": {
+    "hash": "4f9ff1d66215923b",
+    "on": "2026-12-21",
+    "by": "ISS-2040"
+  },
+  "POST /api/conversations/:id/tree/nodes/:node/archive": {
+    "hash": "962db2d9386e8236",
+    "on": "2026-12-21",
+    "by": "ISS-2040"
+  },
+  "POST /api/conversations/:id/tree/place": {
+    "hash": "e0f607db7d56ae1a",
+    "on": "2026-12-21",
+    "by": "ISS-2040"
+  },
   "POST /api/devices/me/questions": {
     "hash": "933b060effa35a0a",
     "on": "2026-11-17",
