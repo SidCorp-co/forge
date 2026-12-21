@@ -88,9 +88,4 @@ export const INVENTORY = [
   { route: "/w/$siteKey", component: "WidgetFrame", feature: "widget", drawn: "widget" },
   { route: "/w/status/$token", component: "WidgetStatusPage", feature: "widget", drawn: "widget-status" },
   { route: "/admin", component: "OperatorOverviewScreen", feature: "operator", drawn: "admin" },
-  { route: "/admin/alerts", component: "OperatorGroup (alerts)", feature: "operator", drawn: "admin-alerts" },
-  { route: "/admin/fleet", component: "OperatorGroup (fleet)", feature: "operator", drawn: "admin-fleet" },
-  { route: "/admin/growth", component: "OperatorGroup (growth)", feature: "operator", drawn: "admin-growth" },
-  { route: "/admin/mcp-logs", component: "OperatorGroup (mcp-logs)", feature: "operator", drawn: "admin-mcp-logs" },
-  { route: "/admin/pipeline", component: "OperatorGroup (pipeline)", feature: "operator", drawn: "admin-pipeline" },
 ];

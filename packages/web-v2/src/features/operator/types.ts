@@ -1,13 +1,7 @@
 
 export type { AdminAdoptionBucket, AdminAlert, AdminAlertEntity, AdminAlertId, AdminAlertStatus, AdminGlanceMetric, AdminOverview, AdminWorkspaceRow } from "@forge/contracts/admin";
 
-export type OperatorSectionKey =
-  | "overview"
-  | "alerts"
-  | "fleet"
-  | "pipeline"
-  | "growth"
-  | "mcp-logs";
+export type OperatorSectionKey = "overview";
 
 /** The three windows `GET /api/admin/overview` and `/workspaces` accept. */
 export type OperatorWindow = "24h" | "7d" | "30d";

@@ -9,15 +9,10 @@ interface OperatorNavItem {
 
 export const OPERATOR_SECTIONS: OperatorNavItem[] = [
   { key: "overview", href: "/admin", icon: "grid" },
-  { key: "alerts", href: "/admin/alerts", icon: "alert" },
-  { key: "fleet", href: "/admin/fleet", icon: "server" },
-  { key: "pipeline", href: "/admin/pipeline", icon: "pipeline" },
-  { key: "growth", href: "/admin/growth", icon: "dollar" },
-  { key: "mcp-logs", href: "/admin/mcp-logs", icon: "list" },
 ];
 
-/** Longest-prefix match so `/admin` never wins over a more specific sub-route
- *  like `/admin/alerts`. Unknown `/admin/*` sub-routes fall back to overview. */
+/** Longest-prefix match so `/admin` never wins over a more specific sub-route. Unknown
+ *  `/admin/*` sub-routes fall back to overview. */
 export function activeSectionFromPath(pathname: string): OperatorSectionKey {
   const path = pathname.replace(/\/+$/, "") || "/admin";
   let best: OperatorNavItem | null = null;

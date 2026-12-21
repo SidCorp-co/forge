@@ -8,7 +8,7 @@ import { HELP_DOCS } from "@/features/docs/help-content.generated";
 import { buildCorpus, searchPlaceholder } from "@/features/guides/corpus";
 import { GuideShell } from "@/features/guides/components/guide-shell";
 import { PublicLanding, PublicReader } from "@/features/guides/components/public-docs";
-import { OperatorClientGate, OperatorGroup, OperatorOverviewScreen } from "@/features/operator";
+import { OperatorClientGate, OperatorOverviewScreen } from "@/features/operator";
 import { Route as ActivityRoute } from "@/routes/_workspace/activity/index";
 import { Route as AttentionRoute } from "@/routes/_workspace/attention/index";
 import { Route as EcosystemSettingsRoute } from "@/routes/_workspace/ecosystems/$id/settings/index";
@@ -80,9 +80,4 @@ export const REST_PAGES: ScreenPage[] = [
   { name: "widget", path: `/w/${WIDGET_SITE}`, pattern: "/w/$siteKey", render: () => bareOf(WidgetRoute), bare: true },
   { name: "widget-status", path: `/w/status/${WIDGET_STATUS}`, pattern: "/w/status/$token", render: () => bareOf(WidgetStatusRoute), bare: true },
   { name: "admin", path: "/admin", pattern: "/admin", render: () => operator(<OperatorOverviewScreen />), bare: true },
-  { name: "admin-alerts", path: "/admin/alerts", pattern: "/admin/alerts", render: () => operator(<OperatorGroup section="alerts" />), bare: true },
-  { name: "admin-fleet", path: "/admin/fleet", pattern: "/admin/fleet", render: () => operator(<OperatorGroup section="fleet" />), bare: true },
-  { name: "admin-growth", path: "/admin/growth", pattern: "/admin/growth", render: () => operator(<OperatorGroup section="growth" />), bare: true },
-  { name: "admin-mcp-logs", path: "/admin/mcp-logs", pattern: "/admin/mcp-logs", render: () => operator(<OperatorGroup section="mcp-logs" />), bare: true },
-  { name: "admin-pipeline", path: "/admin/pipeline", pattern: "/admin/pipeline", render: () => operator(<OperatorGroup section="pipeline" />), bare: true },
 ];

@@ -44,9 +44,6 @@ The owner's direction of 2026-11-07, relayed by his own session, added these del
 
 ## Consequences
 
-- **The kernel lags the decision.** Until ISS-1062 lands, core still makes a close the release's act
-  (`CLOSE_ONLY_BY_RELEASE`, `CLOSE_REQUIRES_SHIPPED`, the trigger `trg_issues_closed_means_shipped`).
-  The operational texts say so in one clause beginning "today", which that change removes.
 - A cleanup a builder would have done in passing now waits for the cleanup window. Where the window
   is off, the debt is recorded and waits longer; where fast delivery is off, the debts door refuses
   it (`FAST_DELIVERY_OFF`) and the issue that met it keeps it.

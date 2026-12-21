@@ -31,11 +31,6 @@ import { Route as WorkspaceProjectsIndexRouteImport } from './routes/_workspace/
 import { Route as WorkspaceProjectsSlugRouteRouteImport } from './routes/_workspace/projects/$slug/route'
 import { Route as WorkspaceRunnersIndexRouteImport } from './routes/_workspace/runners/index'
 import { Route as WorkspaceSettingsIndexRouteImport } from './routes/_workspace/settings/index'
-import { Route as AdminAlertsIndexRouteImport } from './routes/admin/alerts/index'
-import { Route as AdminFleetIndexRouteImport } from './routes/admin/fleet/index'
-import { Route as AdminGrowthIndexRouteImport } from './routes/admin/growth/index'
-import { Route as AdminMcpLogsIndexRouteImport } from './routes/admin/mcp-logs/index'
-import { Route as AdminPipelineIndexRouteImport } from './routes/admin/pipeline/index'
 import { Route as GuidesSlugIndexRouteImport } from './routes/guides/$slug/index'
 import { Route as InviteAcceptIndexRouteImport } from './routes/invite/accept/index'
 import { Route as OauthAuthorizeIndexRouteImport } from './routes/oauth/authorize/index'
@@ -206,31 +201,6 @@ const WorkspaceSettingsIndexRoute = WorkspaceSettingsIndexRouteImport.update({
   id: '/settings/',
   path: '/settings/',
   getParentRoute: () => WorkspaceRouteRoute,
-} as any)
-const AdminAlertsIndexRoute = AdminAlertsIndexRouteImport.update({
-  id: '/alerts/',
-  path: '/alerts/',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminFleetIndexRoute = AdminFleetIndexRouteImport.update({
-  id: '/fleet/',
-  path: '/fleet/',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminGrowthIndexRoute = AdminGrowthIndexRouteImport.update({
-  id: '/growth/',
-  path: '/growth/',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminMcpLogsIndexRoute = AdminMcpLogsIndexRouteImport.update({
-  id: '/mcp-logs/',
-  path: '/mcp-logs/',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminPipelineIndexRoute = AdminPipelineIndexRouteImport.update({
-  id: '/pipeline/',
-  path: '/pipeline/',
-  getParentRoute: () => AdminRouteRoute,
 } as any)
 const GuidesSlugIndexRoute = GuidesSlugIndexRouteImport.update({
   id: '/guides/$slug/',
@@ -595,11 +565,6 @@ export interface FileRoutesByFullPath {
   '/projects/': typeof WorkspaceProjectsIndexRoute
   '/runners/': typeof WorkspaceRunnersIndexRoute
   '/settings/': typeof WorkspaceSettingsIndexRoute
-  '/admin/alerts/': typeof AdminAlertsIndexRoute
-  '/admin/fleet/': typeof AdminFleetIndexRoute
-  '/admin/growth/': typeof AdminGrowthIndexRoute
-  '/admin/mcp-logs/': typeof AdminMcpLogsIndexRoute
-  '/admin/pipeline/': typeof AdminPipelineIndexRoute
   '/guides/$slug/': typeof GuidesSlugIndexRoute
   '/invite/accept/': typeof InviteAcceptIndexRoute
   '/oauth/authorize/': typeof OauthAuthorizeIndexRoute
@@ -678,11 +643,6 @@ export interface FileRoutesByTo {
   '/projects': typeof WorkspaceProjectsIndexRoute
   '/runners': typeof WorkspaceRunnersIndexRoute
   '/settings': typeof WorkspaceSettingsIndexRoute
-  '/admin/alerts': typeof AdminAlertsIndexRoute
-  '/admin/fleet': typeof AdminFleetIndexRoute
-  '/admin/growth': typeof AdminGrowthIndexRoute
-  '/admin/mcp-logs': typeof AdminMcpLogsIndexRoute
-  '/admin/pipeline': typeof AdminPipelineIndexRoute
   '/guides/$slug': typeof GuidesSlugIndexRoute
   '/invite/accept': typeof InviteAcceptIndexRoute
   '/oauth/authorize': typeof OauthAuthorizeIndexRoute
@@ -766,11 +726,6 @@ export interface FileRoutesById {
   '/_workspace/projects/': typeof WorkspaceProjectsIndexRoute
   '/_workspace/runners/': typeof WorkspaceRunnersIndexRoute
   '/_workspace/settings/': typeof WorkspaceSettingsIndexRoute
-  '/admin/alerts/': typeof AdminAlertsIndexRoute
-  '/admin/fleet/': typeof AdminFleetIndexRoute
-  '/admin/growth/': typeof AdminGrowthIndexRoute
-  '/admin/mcp-logs/': typeof AdminMcpLogsIndexRoute
-  '/admin/pipeline/': typeof AdminPipelineIndexRoute
   '/guides/$slug/': typeof GuidesSlugIndexRoute
   '/invite/accept/': typeof InviteAcceptIndexRoute
   '/oauth/authorize/': typeof OauthAuthorizeIndexRoute
@@ -853,11 +808,6 @@ export interface FileRouteTypes {
     | '/projects/'
     | '/runners/'
     | '/settings/'
-    | '/admin/alerts/'
-    | '/admin/fleet/'
-    | '/admin/growth/'
-    | '/admin/mcp-logs/'
-    | '/admin/pipeline/'
     | '/guides/$slug/'
     | '/invite/accept/'
     | '/oauth/authorize/'
@@ -936,11 +886,6 @@ export interface FileRouteTypes {
     | '/projects'
     | '/runners'
     | '/settings'
-    | '/admin/alerts'
-    | '/admin/fleet'
-    | '/admin/growth'
-    | '/admin/mcp-logs'
-    | '/admin/pipeline'
     | '/guides/$slug'
     | '/invite/accept'
     | '/oauth/authorize'
@@ -1023,11 +968,6 @@ export interface FileRouteTypes {
     | '/_workspace/projects/'
     | '/_workspace/runners/'
     | '/_workspace/settings/'
-    | '/admin/alerts/'
-    | '/admin/fleet/'
-    | '/admin/growth/'
-    | '/admin/mcp-logs/'
-    | '/admin/pipeline/'
     | '/guides/$slug/'
     | '/invite/accept/'
     | '/oauth/authorize/'
@@ -1257,41 +1197,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/'
       preLoaderRoute: typeof WorkspaceSettingsIndexRouteImport
       parentRoute: typeof WorkspaceRouteRoute
-    }
-    '/admin/alerts/': {
-      id: '/admin/alerts/'
-      path: '/alerts'
-      fullPath: '/admin/alerts/'
-      preLoaderRoute: typeof AdminAlertsIndexRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/fleet/': {
-      id: '/admin/fleet/'
-      path: '/fleet'
-      fullPath: '/admin/fleet/'
-      preLoaderRoute: typeof AdminFleetIndexRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/growth/': {
-      id: '/admin/growth/'
-      path: '/growth'
-      fullPath: '/admin/growth/'
-      preLoaderRoute: typeof AdminGrowthIndexRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/mcp-logs/': {
-      id: '/admin/mcp-logs/'
-      path: '/mcp-logs'
-      fullPath: '/admin/mcp-logs/'
-      preLoaderRoute: typeof AdminMcpLogsIndexRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/admin/pipeline/': {
-      id: '/admin/pipeline/'
-      path: '/pipeline'
-      fullPath: '/admin/pipeline/'
-      preLoaderRoute: typeof AdminPipelineIndexRouteImport
-      parentRoute: typeof AdminRouteRoute
     }
     '/guides/$slug/': {
       id: '/guides/$slug/'
@@ -1917,20 +1822,10 @@ const WorkspaceRouteRouteWithChildren = WorkspaceRouteRoute._addFileChildren(
 
 interface AdminRouteRouteChildren {
   AdminIndexRoute: typeof AdminIndexRoute
-  AdminAlertsIndexRoute: typeof AdminAlertsIndexRoute
-  AdminFleetIndexRoute: typeof AdminFleetIndexRoute
-  AdminGrowthIndexRoute: typeof AdminGrowthIndexRoute
-  AdminMcpLogsIndexRoute: typeof AdminMcpLogsIndexRoute
-  AdminPipelineIndexRoute: typeof AdminPipelineIndexRoute
 }
 
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminIndexRoute: AdminIndexRoute,
-  AdminAlertsIndexRoute: AdminAlertsIndexRoute,
-  AdminFleetIndexRoute: AdminFleetIndexRoute,
-  AdminGrowthIndexRoute: AdminGrowthIndexRoute,
-  AdminMcpLogsIndexRoute: AdminMcpLogsIndexRoute,
-  AdminPipelineIndexRoute: AdminPipelineIndexRoute,
 }
 
 const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(

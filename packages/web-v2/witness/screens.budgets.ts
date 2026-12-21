@@ -101,11 +101,6 @@ export const BUDGETS: Record<string, ScreenBudget> = {
   widget: { budget: 30 },
   "widget-status": { budget: 30 },
   admin: { budget: 110 },
-  "admin-alerts": { budget: 30 },
-  "admin-fleet": { budget: 30 },
-  "admin-growth": { budget: 30 },
-  "admin-mcp-logs": { budget: 30 },
-  "admin-pipeline": { budget: 30 },
 };
 
 /** One drawn count per screen: `WORDS <screen> <theme> <n>` as the witness prints it. */
