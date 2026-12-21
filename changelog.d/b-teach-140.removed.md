@@ -1,0 +1,1 @@
+**A room has one voice: its project's master.** The `roomSession` binding block, its delegation and `master_ask` are gone; a binding naming `roomSession` is refused by name, and migration 0755 moves each onto `masterVoice` or aborts naming the row (ISS-2027).
