@@ -313,6 +313,15 @@ describe('names and argument vectors an approver needs read whole (ISS-1960 c1, 
     const bad = withheldObject({ command: ['sh', '-c', `echo ${V}`] }, ctxCmd);
     expect(JSON.stringify(bad)).not.toContain(V);
   });
+
+  it("shows a workload snapshot's commands whole per container, and withholds one the client rows do not list (ISS-1847 c7)", () => {
+    const ctxCmd = { kind: 'k8s', action: 'set_command', field: 'before' };
+    const ok = ['php', 'artisan', 'queue:work', '--tries=3'];
+    const snap = (c: unknown) => ({ replicas: 1, commands: { worker: c, sidecar: null } });
+    expect(withheldObject(snap(ok), ctxCmd)).toEqual(snap(ok));
+    const bad = withheldObject(snap(['sh', '-c', `echo ${V}`]), ctxCmd);
+    expect(JSON.stringify(bad)).not.toContain(V);
+  });
 });
 
 describe('a failed order shows why it failed (ISS-1960 c1, c2)', () => {

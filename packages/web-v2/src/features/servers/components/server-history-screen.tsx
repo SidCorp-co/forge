@@ -48,7 +48,7 @@ function Detail({ row, names }: { row: HistoryRow; names: ReadonlyMap<string, st
       <Property label={t("servers.detail.when")}>{when(row.at)}</Property>
       {row.service ? <Property label={t("servers.detail.service")}>{row.service}</Property> : null}
       <Property label={t("servers.detail.state")}>{words(t, "state", stateOf(row))}</Property>
-      {row.tokenGrant ? <Property label={t("servers.detail.tokenGrant")}><span className="min-w-0 break-words" data-testid="token-grant">{words(t, "what", row.tokenGrant.kind)} · {row.tokenGrant.who}</span></Property> : null}
+      {row.tokenGrant ? <Property label={t("servers.detail.tokenGrant")}><span className="min-w-0 break-words" data-testid="token-grant">{words(t, "what", row.tokenGrant.kind)} · {row.tokenGrant.who}{row.tokenGrant.apps.length ? ` · ${row.tokenGrant.apps.join(", ")}` : ""} · {when(row.tokenGrant.at)}</span></Property> : null}
       {row.mode ? <Property label={t("servers.detail.mode")}>{t(`servers.mode.${row.mode}` as ProductCopyKey)}</Property> : null}
       {row.approver ? <Property label={t(row.state === "rejected" ? "servers.detail.rejector" : "servers.detail.approver")}>{row.approver}</Property> : null}
       {row.expiresAt ? <Property label={t("servers.detail.expires")}>{when(row.expiresAt)}</Property> : null}
@@ -57,6 +57,7 @@ function Detail({ row, names }: { row: HistoryRow; names: ReadonlyMap<string, st
           <pre className="min-w-0 max-w-full select-all whitespace-pre-wrap break-all font-mono text-12">{row.certificate}</pre>
         </Property>
       ) : null}
+      {row.ordered ? <Property label={t("servers.detail.command")}><pre className="min-w-0 max-w-full whitespace-pre-wrap break-all font-mono text-12" data-testid="ordered-command">{row.ordered}</pre></Property> : null}
       {row.result ? (
         <Property label={t("servers.detail.result")}><span className="min-w-0 whitespace-pre-wrap break-words">{row.result}</span></Property>
       ) : row.state === "rejected" ? (
@@ -73,6 +74,7 @@ function Detail({ row, names }: { row: HistoryRow; names: ReadonlyMap<string, st
           <Changes of={row.after} names={names} />
         </Property>
       ) : null}
+      {row.unrecorded ? <Property label={t("servers.detail.changes")}><span data-testid="not-recorded">{t("servers.detail.notRecorded")}</span></Property> : null}
     </PropertyList>
   );
 }

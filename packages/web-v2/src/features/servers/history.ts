@@ -23,7 +23,11 @@ export interface HistoryRow {
   mode: ServerCommandView["mode"] | "waiting" | null;
   note: string | null;
   /** The token grant a broker call ran under, by kind and grantee; null for every other row, or a grant not in the list. */
-  tokenGrant: { kind: string; who: string } | null;
+  tokenGrant: { kind: string; who: string; apps: string[]; at: string } | null;
+  /** The command an order carried, as the words it ran (set_command, exec); null for any other row. */
+  ordered: string | null;
+  /** A write that finished with nothing recorded before or after: the page says so instead of staying silent. */
+  unrecorded: boolean;
   /** What changed, key by key; empty when nothing was recorded. */
   before: Record<string, unknown> | null;
   after: Record<string, unknown> | null;
@@ -66,7 +70,20 @@ function tokenGrantOf(c: ServerCommandView, grants: ServerAccessGrantView[]): Hi
   if (!BROKER_ACTIONS.includes(c.action)) return null;
   const id = c.params.grantId;
   const g = typeof id === "string" ? grants.find((x) => x.id === id) : undefined;
-  return g ? { kind: g.kind, who: g.grantee.name } : null;
+  if (!g) return null;
+  const apps = Array.isArray(g.scope.apps) ? g.scope.apps.filter((a): a is string => typeof a === "string") : [];
+  return { kind: g.kind, who: g.grantee.name, apps, at: g.createdAt };
+}
+
+const ARGV_ACTIONS: readonly string[] = ["set_command", "exec"];
+/** Writes whose before and after the agent records on every run. */
+const CHANGING_ACTIONS: readonly string[] = ["set_env", "set_command", "deploy", "broker_deploy", "restart", "scale"];
+
+/** The argv an order carried, read from its own params (already screened where the row is served), never from what the machine reported. */
+function orderedOf(c: ServerCommandView): string | null {
+  if (!ARGV_ACTIONS.includes(c.action)) return null;
+  const argv = c.params.command;
+  return Array.isArray(argv) && argv.every((w) => typeof w === "string") && argv.length > 0 ? argv.join(" ") : null;
 }
 
 function commandRow(c: ServerCommandView, grants: ServerAccessGrantView[]): HistoryRow {
@@ -85,6 +102,8 @@ function commandRow(c: ServerCommandView, grants: ServerAccessGrantView[]): Hist
     mode: commandHow(c),
     note: c.decisionNote,
     tokenGrant: tokenGrantOf(c, grants),
+    ordered: orderedOf(c),
+    unrecorded: CHANGING_ACTIONS.includes(c.action) && (c.state === "succeeded" || c.state === "failed") && c.before === null && c.after === null,
     before: c.before,
     after: c.after,
     expiresAt: null,
@@ -108,6 +127,8 @@ function grantRow(g: ServerAccessGrantView): HistoryRow {
     mode: null,
     note: g.decisionNote,
     tokenGrant: null,
+    ordered: null,
+    unrecorded: false,
     before: null,
     after: null,
     expiresAt: g.expiresAt,

@@ -62,6 +62,8 @@ const grant = {
   createdAt: "2026-12-01T11:00:00.000Z",
 };
 
+const TOKEN_GRANTS = [{ ...grant, kind: "app_token", scope: { apps: ["sidpeak-staging"] } }, { ...grant, id: "g2", kind: "app_token", scope: { apps: ["sidpeak-prod"] } }];
+
 const session = (id: string, over: Record<string, unknown>) => ({
   id,
   projectId: P,
@@ -143,7 +145,7 @@ describe("the server history page (BC-15)", () => {
         command("c1", { mode: "auto", approver: null, state: "approved", result: null, after: null }),
         command("c2", { action: "broker_deploy", params: { grantId: "g1" }, approver: null, createdAt: "2026-12-01T09:00:00.000Z" }),
       ],
-      [{ ...grant, kind: "app_token" }],
+      TOKEN_GRANTS,
     );
     renderWithQuery(<ServerHistoryScreen projectId={P} slug="forge" server="hub" />);
     const rows = await screen.findAllByTestId("server-event");
@@ -151,7 +153,7 @@ describe("the server history page (BC-15)", () => {
     expect(within(auto as HTMLElement).getByText("Auto")).toBeTruthy();
     expect(within(auto as HTMLElement).queryByText("Approved")).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: /Deploy by token/ }));
-    expect((await screen.findByTestId("token-grant")).textContent).toBe("App token · Bo");
+    expect((await screen.findByTestId("token-grant")).textContent).toMatch(/^App token · Bo · sidpeak-staging · (?!.*sidpeak-prod)/);
   });
 
   it("reads a rejected order as rejected, by whom, and not run; an Auto run as Auto with no approver", async () => {
@@ -255,5 +257,23 @@ describe("the server history page (BC-15)", () => {
     await vi.waitFor(() => expect(screen.getAllByTestId("server-event")).toHaveLength(150));
     expect(calls.some((c) => c.path.includes("before=CURSOR1"))).toBe(true);
     expect(screen.queryByTestId("server-history-older")).toBeNull();
+  });
+});
+
+describe("what a drawer shows of a change (ISS-1847 c7)", () => {
+  it("a set_command line shows the command ordered, and a deploy with nothing recorded says so (ISS-1847 c7)", async () => {
+    core([
+      command("c1", { action: "set_command", params: { target: "deployment/worker", command: ["php", "artisan", "queue:work", "--tries=3"] }, result: "[withheld: k8s set_command result, too long]", before: null, after: null }),
+    ], []);
+    renderWithQuery(<ServerHistoryScreen projectId={P} slug="forge" server="hub" />);
+    fireEvent.click(await screen.findByRole("button", { name: /Set command/ }));
+    expect((await screen.findByTestId("ordered-command")).textContent).toBe("php artisan queue:work --tries=3");
+  });
+
+  it("a finished deploy with no before or after says Not recorded (ISS-1847 c7)", async () => {
+    core([command("c2", { action: "deploy", before: null, after: null })], []);
+    renderWithQuery(<ServerHistoryScreen projectId={P} slug="forge" server="hub" />);
+    fireEvent.click(await screen.findByRole("button", { name: /Deploy/ }));
+    expect((await screen.findByTestId("not-recorded")).textContent).toBe("Not recorded");
   });
 });

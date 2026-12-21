@@ -311,6 +311,26 @@ export function withheldObject<T>(value: T, ctx: ReportContext, depth = 0): T {
       out[shown] = inner;
       continue;
     }
+    // a workload's commands, container by container (a before / after snapshot of set_command): each
+    // argv the client rows pass is shown whole, any other value stays under the typed-shape rule
+    if (
+      key === 'commands' &&
+      inner !== null &&
+      typeof inner === 'object' &&
+      !Array.isArray(inner)
+    ) {
+      const kept: Record<string, unknown> = {};
+      for (const [m, [rawName, argv]] of Object.entries(inner).entries()) {
+        const name = screenText(rawName);
+        kept[plainKey(name) ? name : `<key #${m}>`] =
+          Array.isArray(argv) &&
+          argvFault('report', `/${key}/${name}`, argv, 'set_command') === null
+            ? argv
+            : withheldObject(argv, ctx, depth + 2);
+      }
+      out[shown] = kept;
+      continue;
+    }
     const asRef = typeof inner === 'string' && isServerSecretReference(inner);
     out[shown] =
       isSecretNamed(key) && !asRef && inner !== null && inner !== undefined
