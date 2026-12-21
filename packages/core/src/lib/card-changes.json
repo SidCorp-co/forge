@@ -685,9 +685,9 @@
     "by": "ISS-1717"
   },
   "POST /api/projects/:id/support/owner-asks": {
-    "hash": "20a19ce6170fd97a",
-    "on": "2026-12-16",
-    "by": "ISS-1855"
+    "hash": "931174af3f0c819b",
+    "on": "2026-12-21",
+    "by": "ISS-2042"
   },
   "POST /api/projects/:id/support/room-decisions": {
     "hash": "aa45a2ff65db0e28",
