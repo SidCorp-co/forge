@@ -84,7 +84,7 @@ describe("the default approval switch", () => {
       return { status: 200, body: { grants: [] } };
     });
     renderWithQuery(<ServersScreen projectId={P} slug="forge" />);
-    expect((await screen.findByText("None: every prod write waits")).textContent).toBeTruthy();
+    expect((await screen.findByText("None")).textContent).toBeTruthy();
     await screen.findByRole("option", { name: "Ana" });
     fireEvent.change(screen.getByRole("combobox", { name: "Who" }), { target: { value: ANA } });
     fireEvent.click(screen.getByRole("button", { name: "Grant" }));

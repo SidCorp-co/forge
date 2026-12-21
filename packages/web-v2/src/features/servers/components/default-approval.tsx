@@ -77,8 +77,8 @@ export function DefaultApproval({ projectId }: { projectId: string }) {
         </Field>
         <Field label={t("servers.auto.cell")}>
           <span className="flex items-center gap-1.5" data-testid="auto-cells">
-            <ToneBadge tone={live ? "neutral" : "you"} label={t("servers.auto.waiting")} />
-            <ToneBadge tone={live ? "done" : "neutral"} label={t("servers.auto.auto")} />
+            <ToneBadge tone={live ? "neutral" : "you"} label={t("servers.auto.waiting")} title={t("servers.auto.waiting")} />
+            <ToneBadge tone={live ? "done" : "neutral"} label={t("servers.auto.auto")} title={t("servers.auto.auto")} />
           </span>
         </Field>
         <Button type="submit" disabled={!who || grant.isPending}>
