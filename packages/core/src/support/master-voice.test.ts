@@ -3,7 +3,9 @@
 // @direct-test-of packages/core/src/support/master-voice.ts
 
 import { masterVoiceSchema } from '@forge/contracts/support';
+import { rocketchatBindingTargetShape } from '@forge/contracts/support-channel';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 
 const m = vi.hoisted(() => ({ binding: vi.fn(), siblings: vi.fn() }));
 vi.mock('../integrations/index.js', () => ({ findBindingWithConnectionById: m.binding }));
@@ -19,6 +21,20 @@ describe('the binding names one voice', () => {
     expect(masterVoiceSchema.safeParse({ projects: [] }).success).toBe(false);
     expect(masterVoiceSchema.safeParse({ projects: ['a', 'a'] }).success).toBe(false);
     expect(masterVoiceSchema.safeParse({ projects: ['a'], delegation: {} }).success).toBe(false);
+  });
+
+  // ISS-2027 (REQ-140 BC-3): the room-session voice is retired, so the block is refused by name and
+  // says which block replaces it, where it once passed
+  it('refuses the retired roomSession block by name, naming masterVoice instead', () => {
+    const binding = z.strictObject(rocketchatBindingTargetShape);
+    const refused = binding.safeParse({ rids: ['G1'], roomSession: { projects: ['a'] } });
+    expect(refused.success).toBe(false);
+    const issue = !refused.success && refused.error.issues[0];
+    expect(issue && issue.path).toEqual(['roomSession']);
+    expect(issue && issue.message).toMatch(/`roomSession` was retired.*name `masterVoice`/);
+    expect(binding.safeParse({ rids: ['G1'], masterVoice: { projects: ['a'] } }).success).toBe(
+      true,
+    );
   });
 });
 
