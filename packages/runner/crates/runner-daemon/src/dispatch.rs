@@ -23,6 +23,8 @@ pub struct Resolved {
     /// `master-policy` projectFact. Only `daemon::master` reads it — a job
     /// never sees it, because it governs what runs, not how one runs.
     pub master_policy: Option<String>,
+    /// The project's own MCP connector policy as core served it, raw (REQ-142).
+    pub connector_policy: Option<Value>,
 }
 
 /// Merge server assignments with local config bindings for one project id.
@@ -64,12 +66,15 @@ pub fn resolve_repo(
         .filter(|p| !p.is_empty())
         .map(str::to_string);
 
+    let connector_policy = server_match.and_then(|r| r.connector_policy.clone());
+
     match repo_path {
         Some(repo_path) => Ok(Resolved {
             slug,
             repo_path,
             base_branch,
             master_policy,
+            connector_policy,
         }),
         None => Err(slug),
     }

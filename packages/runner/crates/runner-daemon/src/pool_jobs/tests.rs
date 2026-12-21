@@ -110,6 +110,7 @@ async fn take(pool: &OneJob, master_session: Option<&str>) -> Took {
         ServedProject {
             id: "project-1",
             slug: "p1",
+            connectors: None,
         },
         master_session,
         4,
@@ -351,6 +352,7 @@ async fn a_job_whose_pane_could_reach_nothing_is_failed_by_name_and_no_pane_open
         ServedProject {
             id: "a417a126",
             slug: "no-such-checkout-slug",
+            connectors: None,
         },
         Some("master-1"),
         4,
@@ -580,6 +582,7 @@ async fn a_job_pane_is_started_naming_its_own_job() {
         ServedProject {
             id: "project-1",
             slug: "p1",
+            connectors: None,
         },
         Some("master-1"),
         4,

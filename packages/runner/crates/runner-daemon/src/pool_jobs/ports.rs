@@ -439,6 +439,7 @@ impl Panes for TmuxPanes {
                 "tmux is not installed on this box, and a job pane needs it".into(),
             ));
         }
+        runner_workspace::connectors::place(launch.slug, &[cwd], launch.connectors);
         let argv = job_pane_argv(
             &runner_workspace::mcp::config::session_dir(),
             name,

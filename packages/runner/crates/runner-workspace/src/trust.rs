@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 const TRUST_FIELD: &str = "hasTrustDialogAccepted";
 
-fn claude_json_path() -> Option<PathBuf> {
+pub(crate) fn claude_json_path() -> Option<PathBuf> {
     if let Ok(dir) = std::env::var("CLAUDE_CONFIG_DIR") {
         if !dir.is_empty() {
             return Some(PathBuf::from(dir).join(".claude.json"));
@@ -93,7 +93,7 @@ fn trust_in(json_path: &Path, dir: &Path) -> Result<bool, String> {
     Ok(true)
 }
 
-fn keys_for(dir: &Path) -> Vec<String> {
+pub(crate) fn keys_for(dir: &Path) -> Vec<String> {
     let literal = dir.to_string_lossy().into_owned();
     let mut keys = vec![literal.clone()];
     if let Ok(real) = std::fs::canonicalize(dir) {
@@ -105,7 +105,7 @@ fn keys_for(dir: &Path) -> Vec<String> {
     keys
 }
 
-fn write_atomic(json_path: &Path, root: &serde_json::Value) -> Result<(), String> {
+pub(crate) fn write_atomic(json_path: &Path, root: &serde_json::Value) -> Result<(), String> {
     let body = serde_json::to_vec_pretty(root).map_err(|e| format!("serialize: {e}"))?;
     let tmp = json_path.with_extension("json.forge-tmp");
     if let Some(parent) = json_path.parent() {

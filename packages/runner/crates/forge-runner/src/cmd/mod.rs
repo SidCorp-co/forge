@@ -4,6 +4,7 @@ pub mod bind;
 pub mod chat;
 pub mod claude;
 pub mod config;
+pub mod connectors;
 pub mod doctor;
 mod doctor_plugins;
 mod doctor_repo_mcp;

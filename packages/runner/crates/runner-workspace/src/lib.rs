@@ -21,6 +21,7 @@
 pub mod bg_session;
 pub mod close_loop;
 pub mod composer;
+pub mod connectors;
 pub mod git_cred;
 pub mod git_exclude;
 pub mod headroom;

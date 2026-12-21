@@ -3,6 +3,10 @@ use super::*;
 /// What a job pane is started with beyond where it runs and what it is told: the project's
 /// declared servers, and the model and denied tools of the policy state core prepared it under.
 pub struct Launch<'a> {
+    /// The project's slug and its own connector policy, which the checkout is placed under before
+    /// the pane opens (REQ-142).
+    pub slug: &'a str,
+    pub connectors: Option<&'a serde_json::Value>,
     pub servers: &'a serde_json::Map<String, serde_json::Value>,
     pub model: &'a str,
     pub denied_tools: &'a [String],

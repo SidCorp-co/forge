@@ -318,6 +318,7 @@ async fn take_retry(earlier_pane_gone: bool) -> (Took, bool) {
         ServedProject {
             id: "project-1",
             slug: "p1",
+            connectors: None,
         },
         Some("master-session"),
         4,

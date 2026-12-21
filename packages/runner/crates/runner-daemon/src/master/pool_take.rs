@@ -116,6 +116,7 @@ pub(crate) async fn take_pool_job(
         pool_jobs::ServedProject {
             id: &runner.project_id,
             slug: &runner.slug,
+            connectors: runner.connector_policy.as_ref(),
         },
         master_session.as_deref(),
         bound,

@@ -93,6 +93,9 @@ pub struct JobPorts<'a> {
 pub struct ServedProject<'a> {
     pub id: &'a str,
     pub slug: &'a str,
+    /// The project's own connector policy as core served it (`None`: it declares none), applied to
+    /// the checkout when a pane is opened (REQ-142).
+    pub connectors: Option<&'a serde_json::Value>,
 }
 
 /// Ask core to prepare the job for this master session; a refusal or a failure is what `take_one` answers.
@@ -369,6 +372,8 @@ pub async fn take_one(
             &prompt,
             &env,
             &Launch {
+                slug: project.slug,
+                connectors: project.connectors,
                 servers: &declared.mcp_servers,
                 model: &prepared.model,
                 denied_tools: &prepared.denied_tools,

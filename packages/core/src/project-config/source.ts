@@ -1,4 +1,5 @@
 import { parseRepository } from '@forge/contracts/git-repository';
+import type { ConnectorPolicy } from './connector-policy.js';
 import { defaultBranchOf } from './promotion-path.js';
 import type { ProjectDocument } from './schema.js';
 import { readProjectDocument } from './service.js';
@@ -34,6 +35,8 @@ interface DeclaredSource {
   repository: string | null;
   defaultBranch: string | null;
   setup: string | null;
+  /** The project's own MCP connector policy (`execution.connectors`), or null where it declares none. */
+  connectors: ConnectorPolicy | null;
 }
 
 export async function readDeclaredSource(projectId: string): Promise<DeclaredSource> {
@@ -42,14 +45,20 @@ export async function readDeclaredSource(projectId: string): Promise<DeclaredSou
     repository: repositoryOf(held?.document),
     defaultBranch: defaultBranchOf(held?.document),
     setup: setupOf(held?.document),
+    connectors: held?.document.execution.connectors ?? null,
   };
 }
 
-/** Each row with its project's declared `repository`, `baseBranch` and `workspaceSetup`, one document read per project. */
+/** Each row with its project's declared `repository`, `baseBranch`, `workspaceSetup` and `connectorPolicy`, one document read per project. */
 export async function withDeclaredSource<T extends { projectId: string }>(
   rows: readonly T[],
 ): Promise<
-  (T & { repository: string | null; baseBranch: string | null; workspaceSetup: string | null })[]
+  (T & {
+    repository: string | null;
+    baseBranch: string | null;
+    workspaceSetup: string | null;
+    connectorPolicy: ConnectorPolicy | null;
+  })[]
 > {
   const sources = new Map<string, DeclaredSource>();
   for (const projectId of new Set(rows.map((r) => r.projectId))) {
@@ -60,5 +69,6 @@ export async function withDeclaredSource<T extends { projectId: string }>(
     repository: sources.get(r.projectId)?.repository ?? null,
     baseBranch: sources.get(r.projectId)?.defaultBranch ?? null,
     workspaceSetup: sources.get(r.projectId)?.setup ?? null,
+    connectorPolicy: sources.get(r.projectId)?.connectors ?? null,
   }));
 }

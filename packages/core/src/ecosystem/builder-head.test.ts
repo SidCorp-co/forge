@@ -27,6 +27,7 @@ function declare(repository: string) {
     repository,
     defaultBranch: 'dev',
     setup: null,
+    connectors: null,
   });
 }
 const fromRunner = {

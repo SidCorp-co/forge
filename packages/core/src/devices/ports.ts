@@ -59,7 +59,13 @@ interface DevicesPorts {
   withDeclaredSource<T extends { projectId: string }>(
     rows: readonly T[],
   ): Promise<
-    (T & { repository: string | null; baseBranch: string | null; workspaceSetup: string | null })[]
+    (T & {
+      repository: string | null;
+      baseBranch: string | null;
+      workspaceSetup: string | null;
+      /** The project's `execution.connectors` as declared, or null (REQ-142). */
+      connectorPolicy: { allow?: string[] | undefined; deny?: string[] | undefined } | null;
+    })[]
   >;
   projectsWithHostCredential(projectIds: string[]): Promise<Set<string>>;
   isHttpsGitUrl(url: string | null | undefined): boolean;

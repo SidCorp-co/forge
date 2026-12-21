@@ -45,6 +45,8 @@ enum Command {
     Logs(cmd::logs::Args),
     /// Inspect or edit local config.
     Config(cmd::config::Args),
+    /// Which MCP connectors a session on this box carries: read the policy, set the runner's.
+    Connectors(cmd::connectors::Args),
     /// Diagnose the environment (claude CLI, git, cred store, core reachability).
     Doctor(cmd::doctor::Args),
     /// git credential helper: hand git a GitHub App token for one repository.
@@ -121,6 +123,7 @@ async fn main() -> anyhow::Result<()> {
         Command::Status(a) => cmd::status::run(ctx, a).await,
         Command::Logs(a) => cmd::logs::run(ctx, a).await,
         Command::Config(a) => cmd::config::run(ctx, a).await,
+        Command::Connectors(a) => cmd::connectors::run(ctx, a).await,
         Command::Doctor(a) => cmd::doctor::run(ctx, a).await,
         Command::GitCredential(a) => cmd::git_credential::run(ctx, a).await,
         Command::Hook(a) => {

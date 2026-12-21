@@ -49,6 +49,13 @@ pub struct Config {
     #[serde(default)]
     pub plugins: PluginSettings,
 
+    /// Which MCP connectors a session on this box may carry (REQ-142): the runner's policy, which a
+    /// project's own replaces. Absent, the built-in default applies
+    /// (`connector_policy::builtin_default`). Read at every pane placement, so an edit takes
+    /// effect on the next pane without a restart.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connectors: Option<crate::connector_policy::ConnectorPolicy>,
+
     /// The Forge Boxes this device runs (ISS-1276): pinned tool versions and resource limits.
     #[serde(default, rename = "box")]
     pub boxes: crate::box_settings::BoxSettings,

@@ -48,6 +48,11 @@ pub struct MeRunner {
     /// daemon's start writes what a provision would. `None` from an older core.
     #[serde(default)]
     pub orientation: Option<String>,
+    /// The project's own connector policy (`execution.connectors` of its document), raw: a policy
+    /// that does not parse is refused by name where it is applied, never dropped here. `None`
+    /// where the project declares none, or from an older core.
+    #[serde(default)]
+    pub connector_policy: Option<serde_json::Value>,
     /// That orientation's revision, the one the heartbeat names for the project
     /// (ISS-1066). `None` from an older core.
     #[serde(default)]
@@ -148,6 +153,24 @@ mod tests {
             },
         );
         cfg
+    }
+
+    #[test]
+    fn a_projects_connector_policy_is_read_raw_so_a_malformed_one_cannot_break_the_listing() {
+        let rows: Vec<MeRunner> = serde_json::from_value(serde_json::json!([
+            {"projectId": "p1", "runnerId": "r1", "slug": "s", "status": "idle",
+             "connectorPolicy": {"deny": ["claude.ai Slack"]}},
+            {"projectId": "p2", "runnerId": "r2", "slug": "t", "status": "idle",
+             "connectorPolicy": "not an object"},
+            {"projectId": "p3", "runnerId": "r3", "slug": "u", "status": "idle"},
+        ]))
+        .unwrap();
+        assert_eq!(
+            rows[0].connector_policy.as_ref().unwrap()["deny"][0],
+            "claude.ai Slack"
+        );
+        assert!(rows[1].connector_policy.as_ref().unwrap().is_string());
+        assert!(rows[2].connector_policy.is_none());
     }
 
     #[test]

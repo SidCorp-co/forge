@@ -37,6 +37,7 @@ import {
   productionReadSchema,
 } from './acting-secrets-schema.js';
 import { routesFaults } from './environment-routes.js';
+import { executionSchema } from './execution-schema.js';
 import { releaseRuleSchema } from './release-rule-schema.js';
 import { surfacesSchema } from './surfaces-schema.js';
 
@@ -381,12 +382,7 @@ const projectDocumentObject = z.strictObject({
   // which acting secret reads production, and as which role (ISS-1780): a master reads it before
   // asking anyone for read access. The secret must be one of `actingSecrets` the master reads. Absent is none.
   productionRead: productionReadSchema.optional(),
-  execution: z.strictObject({
-    plugin: z.strictObject({
-      source: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
-      ref: z.string().regex(/^[0-9a-f]{40}$/),
-    }),
-  }),
+  execution: executionSchema,
 });
 
 export const projectDocumentSchema = projectDocumentObject.superRefine(productionReadFaults);

@@ -3,6 +3,7 @@ pub mod clock;
 pub mod config;
 pub mod config_edit;
 pub mod confine;
+pub mod connector_policy;
 pub mod cred_store;
 pub mod english;
 pub mod error;

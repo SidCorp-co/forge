@@ -301,6 +301,11 @@ fn prepare_pane(
     })?;
     install_hooks_logged(&resolved.repo_path, &resolved.slug);
     runner_workspace::trust::pre_trust_logged(&resolved.repo_path, &resolved.slug);
+    runner_workspace::connectors::place(
+        &resolved.slug,
+        &[&resolved.repo_path],
+        resolved.connector_policy.as_ref(),
+    );
     let env = terminal::pane_env(project_id, &resolved.slug);
     let standing = master_build::Inputs::of(&master_build::Handed {
         slug: &resolved.slug,
