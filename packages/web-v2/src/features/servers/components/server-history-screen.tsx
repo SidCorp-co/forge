@@ -10,25 +10,45 @@ import { useCopy } from "@/lib/i18n/interface-language";
 import type { Copy, ProductCopyKey } from "@/lib/i18n/product-copy";
 import { Link } from "@/lib/navigation/router";
 import { serversApi } from "../api";
-import { useServerCommands, useServerGrants, useServerMetrics } from "../hooks";
+import { useServerCommands, useServerGrants, useServerMembers, useServerMetrics } from "../hooks";
 import { ServerSessions } from "./server-sessions";
-import { figuresOf, type HistoryRow, historyOf, RECENT_ROWS } from "../history";
+import { changeLines, figuresOf, type HistoryRow, historyOf, RECENT_ROWS } from "../history";
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 /** The figure's short form: no year, so a cell never wraps. */
 const shortWhen = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const percent = (n: number | null) => (n === null ? "-" : `${n}%`);
 const words = (t: Copy, family: "state" | "what", value: string) => t(`servers.${family}.${value}` as ProductCopyKey);
-const json = (o: Record<string, unknown>) => JSON.stringify(o, null, 2);
+/** An Auto run is no person's approval: its badge says Auto, not Approved. */
+const stateOf = (row: HistoryRow) => (row.mode === "auto" && row.state === "approved" ? "auto" : row.state);
+const fieldWord = (t: Copy, key: string) => (FIELD_KEYS.has(key) ? t(`servers.field.${key}` as ProductCopyKey) : KEY_WORDS(key));
+const FIELD_KEYS: ReadonlySet<string> = new Set(["approverIds", "standing", "envNames", "image", "replicas", "command"]);
+const KEY_WORDS = (k: string) => k.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[._]/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
 
-function Detail({ row }: { row: HistoryRow }) {
+/** Before or after, one line a key, ids read as names; a key with no copy reads as its own words. */
+function Changes({ of, names }: { of: Record<string, unknown>; names: ReadonlyMap<string, string> }) {
+  const t = useCopy();
+  return (
+    <span className="grid min-w-0 gap-0.5">
+      {changeLines(of, names, t("servers.detail.none"), t("servers.unknown")).map((l) => (
+        <span key={l.key} className="min-w-0 break-words">
+          <span className="text-subtle">{fieldWord(t, l.key)}: </span>
+          {l.value}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function Detail({ row, names }: { row: HistoryRow; names: ReadonlyMap<string, string> }) {
   const t = useCopy();
   return (
     <PropertyList testId="server-event-detail">
       <Property label={t("servers.detail.who")}>{row.who || t("servers.unknown")}</Property>
       <Property label={t("servers.detail.when")}>{when(row.at)}</Property>
       {row.service ? <Property label={t("servers.detail.service")}>{row.service}</Property> : null}
-      <Property label={t("servers.detail.state")}>{words(t, "state", row.state)}</Property>
+      <Property label={t("servers.detail.state")}>{words(t, "state", stateOf(row))}</Property>
+      {row.tokenGrant ? <Property label={t("servers.detail.tokenGrant")}><span className="min-w-0 break-words" data-testid="token-grant">{words(t, "what", row.tokenGrant.kind)} · {row.tokenGrant.who}</span></Property> : null}
       {row.mode ? <Property label={t("servers.detail.mode")}>{t(`servers.mode.${row.mode}` as ProductCopyKey)}</Property> : null}
       {row.approver ? <Property label={t(row.state === "rejected" ? "servers.detail.rejector" : "servers.detail.approver")}>{row.approver}</Property> : null}
       {row.expiresAt ? <Property label={t("servers.detail.expires")}>{when(row.expiresAt)}</Property> : null}
@@ -45,19 +65,19 @@ function Detail({ row }: { row: HistoryRow }) {
       {row.note ? <Property label={t("servers.detail.note")}><span className="min-w-0 break-words">{row.note}</span></Property> : null}
       {row.before ? (
         <Property label={t("servers.detail.before")}>
-          <pre className="min-w-0 max-w-full whitespace-pre-wrap break-all font-mono text-12">{json(row.before)}</pre>
+          <Changes of={row.before} names={names} />
         </Property>
       ) : null}
       {row.after ? (
         <Property label={t("servers.detail.after")}>
-          <pre className="min-w-0 max-w-full whitespace-pre-wrap break-all font-mono text-12">{json(row.after)}</pre>
+          <Changes of={row.after} names={names} />
         </Property>
       ) : null}
     </PropertyList>
   );
 }
 
-function Line({ row }: { row: HistoryRow }) {
+function Line({ row, names }: { row: HistoryRow; names: ReadonlyMap<string, string> }) {
   const t = useCopy();
   const head = (
     <>
@@ -72,8 +92,8 @@ function Line({ row }: { row: HistoryRow }) {
     </>
   );
   return (
-    <ExpandRow id={row.key} head={head} trail={<ToneBadge tone={row.tone} label={words(t, "state", row.state)} title={row.state} />} testId="server-event">
-      <Detail row={row} />
+    <ExpandRow id={row.key} head={head} title={<span className="min-w-0 truncate">{words(t, "what", row.what)}</span>} trail={<ToneBadge tone={row.tone} label={words(t, "state", stateOf(row))} title={stateOf(row)} />} testId="server-event">
+      <Detail row={row} names={names} />
     </ExpandRow>
   );
 }
@@ -86,6 +106,8 @@ export function ServerHistoryScreen({ projectId, slug, server }: { projectId: st
   const [loadingOlder, setLoadingOlder] = useState(false);
   const commands = useServerCommands(projectId, server);
   const grants = useServerGrants(projectId);
+  const members = useServerMembers(projectId);
+  const names = new Map((members.data ?? []).map((m) => [m.userId, m.displayName ?? m.email]));
   const read = useServerMetrics(projectId, server).data;
   const readings = read?.metrics ?? null;
   const why = read?.reason ? t(`servers.metric.${read.reason}` as ProductCopyKey) : null;
@@ -154,7 +176,7 @@ export function ServerHistoryScreen({ projectId, slug, server }: { projectId: st
                 <>
                   <ExpandRows label={t("servers.history")} testId="server-events">
                     {shown.map((r) => (
-                      <Line key={r.key} row={r} />
+                      <Line key={r.key} row={r} names={names} />
                     ))}
                   </ExpandRows>
                   {rows.length > shown.length ? (

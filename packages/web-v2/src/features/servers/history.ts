@@ -22,6 +22,8 @@ export interface HistoryRow {
   /** How a command came to run, only as far as the row says; null for a credential or an order whose way is not recorded. */
   mode: ServerCommandView["mode"] | "waiting" | null;
   note: string | null;
+  /** The token grant a broker call ran under, by kind and grantee; null for every other row, or a grant not in the list. */
+  tokenGrant: { kind: string; who: string } | null;
   /** What changed, key by key; empty when nothing was recorded. */
   before: Record<string, unknown> | null;
   after: Record<string, unknown> | null;
@@ -57,7 +59,17 @@ function commandHow(c: ServerCommandView): HistoryRow["mode"] {
   return c.mode;
 }
 
-function commandRow(c: ServerCommandView): HistoryRow {
+const BROKER_ACTIONS: readonly string[] = ["broker_deploy", "broker_logs"];
+
+/** A broker call names the app-token grant it ran under in its params; the list of grants says whose and what. */
+function tokenGrantOf(c: ServerCommandView, grants: ServerAccessGrantView[]): HistoryRow["tokenGrant"] {
+  if (!BROKER_ACTIONS.includes(c.action)) return null;
+  const id = c.params.grantId;
+  const g = typeof id === "string" ? grants.find((x) => x.id === id) : undefined;
+  return g ? { kind: g.kind, who: g.grantee.name } : null;
+}
+
+function commandRow(c: ServerCommandView, grants: ServerAccessGrantView[]): HistoryRow {
   return {
     key: `command:${c.id}`,
     at: c.createdAt,
@@ -72,6 +84,7 @@ function commandRow(c: ServerCommandView): HistoryRow {
     approver: c.approver?.name ?? null,
     mode: commandHow(c),
     note: c.decisionNote,
+    tokenGrant: tokenGrantOf(c, grants),
     before: c.before,
     after: c.after,
     expiresAt: null,
@@ -94,6 +107,7 @@ function grantRow(g: ServerAccessGrantView): HistoryRow {
     approver: g.approver?.name ?? null,
     mode: null,
     note: g.decisionNote,
+    tokenGrant: null,
     before: null,
     after: null,
     expiresAt: g.expiresAt,
@@ -110,7 +124,7 @@ export function historyOf(server: string, commands: ServerCommandView[], grants:
   const ofServer = grants.filter((g) => g.server === server);
   const issued = new Set(ofServer.map((g) => g.id));
   const lines = commands.filter((c) => c.server === server && !(c.action === "grant_access" && issued.has(String(c.params.grantId))));
-  const rows = [...lines.map(commandRow), ...ofServer.map(grantRow)];
+  const rows = [...lines.map((c) => commandRow(c, grants)), ...ofServer.map(grantRow)];
   return rows.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
 
@@ -136,3 +150,29 @@ export function figuresOf(rows: HistoryRow[]): HistoryFigures {
 
 /** The newest events shown before the rest are asked for. */
 export const RECENT_ROWS = 12;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export interface ChangeLine {
+  /** The key as written; the screen reads it through copy, else as words. */
+  key: string;
+  /** What it held, as text a person reads: a name for a user id, "None" for an empty list. */
+  value: string;
+}
+
+/**
+ * What a row changed, as lines a person reads: a user id is a member's name (or `unknown`), a list is
+ * its items, an empty list `none`, a nested object its own keys. A raw id or a JSON line is never text.
+ */
+export function changeLines(o: Record<string, unknown>, names: ReadonlyMap<string, string>, none: string, unknown: string, prefix = ""): ChangeLine[] {
+  const word = (v: unknown): string => {
+    if (typeof v === "string") return UUID.test(v) ? (names.get(v) ?? unknown) : v;
+    return typeof v === "number" || typeof v === "boolean" ? String(v) : "";
+  };
+  return Object.entries(o).flatMap(([k, v]): ChangeLine[] => {
+    const key = prefix ? `${prefix}.${k}` : k;
+    if (Array.isArray(v)) return [{ key, value: v.length === 0 ? none : v.map(word).filter(Boolean).join(", ") || none }];
+    if (v && typeof v === "object") return changeLines(v as Record<string, unknown>, names, none, unknown, key);
+    return [{ key, value: v === null || v === undefined || v === "" ? none : word(v) }];
+  });
+}

@@ -14,6 +14,8 @@ import { ServerHistoryScreen } from "./server-history-screen";
 vi.mock("@/lib/navigation/router", async () => (await import("@/test/navigation")).navigationDouble());
 
 const P = "11111111-1111-4111-8111-111111111111";
+const LAN = "33333333-3333-4333-8333-333333333333";
+const GONE = "44444444-4444-4444-8444-444444444444";
 
 const command = (id: string, over: Record<string, unknown>) => ({
   id,
@@ -86,6 +88,7 @@ function core(commands: unknown[], grants: unknown[], metrics: unknown = null, s
     if (c.path.startsWith(`/projects/${P}/servers/sessions`)) return { body: { sessions } };
     if (c.path.startsWith(`/projects/${P}/servers/commands`)) return { body: { commands } };
     if (c.path === `/projects/${P}/servers/access-grants`) return { body: { grants } };
+    if (c.path === `/projects/${P}/members`) return { body: [{ userId: LAN, displayName: "Lan", email: "l@x.io" }] };
     if (c.path === `/projects/${P}/servers/hub/metrics`) return { body: { metrics, reason, owed } };
     return undefined;
   });
@@ -117,7 +120,38 @@ describe("the server history page (BC-15)", () => {
     const detail = await screen.findByTestId("server-event-detail");
     expect(detail.textContent).toContain("Lan");
     expect(detail.textContent).toContain("restarted api");
-    expect(detail.textContent).toContain('"replicas": 2');
+    expect(detail.textContent).toContain("Replicas: 2");
+    expect(detail.textContent).not.toContain("{");
+  });
+
+  it("reads a change of approvers by name and under its own title, never as ids or JSON", async () => {
+    core([command("c1", { action: "set_approvers", mode: "approved", approver: null, before: { approverIds: [] }, after: { approverIds: [LAN, GONE] }, result: "approver set is now 2 user(s)" })], []);
+    renderWithQuery(<ServerHistoryScreen projectId={P} slug="forge" server="hub" />);
+    fireEvent.click(await screen.findByRole("button", { name: /Approvers changed/ }));
+    const detail = await screen.findByTestId("server-event-detail");
+    expect(detail.textContent).toContain("Approvers: None");
+    expect(detail.textContent).toContain("Approvers: Lan, Unknown");
+    expect(detail.textContent).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/);
+    expect(detail.textContent).not.toContain("{");
+    // the drawer's header is the short title, so a date never runs off its edge
+    expect(screen.getAllByRole("heading").some((h) => h.textContent === "Approvers changed")).toBe(true);
+  });
+
+  it("an Auto run reads Auto, not Approved, and a broker call names the token grant it ran under", async () => {
+    core(
+      [
+        command("c1", { mode: "auto", approver: null, state: "approved", result: null, after: null }),
+        command("c2", { action: "broker_deploy", params: { grantId: "g1" }, approver: null, createdAt: "2026-12-01T09:00:00.000Z" }),
+      ],
+      [{ ...grant, kind: "app_token" }],
+    );
+    renderWithQuery(<ServerHistoryScreen projectId={P} slug="forge" server="hub" />);
+    const rows = await screen.findAllByTestId("server-event");
+    const auto = rows.find((r) => r.textContent?.includes("Restart"));
+    expect(within(auto as HTMLElement).getByText("Auto")).toBeTruthy();
+    expect(within(auto as HTMLElement).queryByText("Approved")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: /Deploy by token/ }));
+    expect((await screen.findByTestId("token-grant")).textContent).toBe("App token · Bo");
   });
 
   it("reads a rejected order as rejected, by whom, and not run; an Auto run as Auto with no approver", async () => {
@@ -210,7 +244,8 @@ describe("the server history page (BC-15)", () => {
       if (c.path.startsWith(`/projects/${P}/servers/commands`)) return { body: c.path.includes("before=CURSOR1") ? { commands: rest, nextCursor: null } : { commands: first, nextCursor: "CURSOR1" } };
       if (c.path.startsWith(`/projects/${P}/servers/sessions`)) return { body: { sessions: [] } };
       if (c.path === `/projects/${P}/servers/access-grants`) return { body: { grants: [] } };
-      if (c.path === `/projects/${P}/servers/hub/metrics`) return { body: { metrics: null } };
+      if (c.path === `/projects/${P}/members`) return { body: [{ userId: LAN, displayName: "Lan", email: "l@x.io" }] };
+    if (c.path === `/projects/${P}/servers/hub/metrics`) return { body: { metrics: null } };
       return undefined;
     });
     renderWithQuery(<ServerHistoryScreen projectId={P} slug="forge" server="hub" />);
