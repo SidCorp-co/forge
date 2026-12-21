@@ -17,6 +17,7 @@ export const OWNER_ASK_REST_CARDS = {
       },
     ],
     practice: [
+      'A dueAt on a later day than today needs waitsOn naming what blocks or waits, or an issue with an open blocks edge; a promise naming nothing is answered with a `flag` and the owner is told. Work nothing blocks is promised for today. A reply that takes the ask is marked `tookAsk` on support.reply.',
       'The owner’s evening summary lists the day’s asks with their record, status and what each waits on, and names an ask past its due with no word since.',
       'Say a word on it (`PATCH …/owner-asks/:ask`) when you move it, so it is not read as slipped; a pane that begins reads the open ones first (`GET …/owner-asks`).',
     ],
