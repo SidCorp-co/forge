@@ -17,6 +17,7 @@ import type { DrizzleTx } from './dependency-executor.js';
 import { landedSql } from './host-landing.js';
 import { activeIssuePrefix, heldIssuePrefixes } from './issue-prefix-read.js';
 import { issuesNamedBy, type ParkBlockerKind, parkOwedBy, seqOfNamed } from './park-owed.js';
+import { projectPeopleOf } from './project-people.js';
 import { askParkQuestion, pendingDesignOfPark, personOwesAnAnswer } from './ports.js';
 
 const DECISION_KIND: WaitingKind = 'needs_decision';
@@ -153,6 +154,7 @@ async function parkOwedOf(input: MintParkQuestionInput, tx: DrizzleTx, needs: st
     prefixes,
     ownSeq,
     shipped: await shippedAmong(tx, input.issue.projectId, named),
+    people: await projectPeopleOf(input.issue.projectId, tx),
   });
 }
 

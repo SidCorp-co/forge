@@ -31,6 +31,8 @@ export interface ParkWaitFacts {
   askedOf?: { userId: string; name: string } | undefined;
   /** The party the park's agent stated it waits on (ISS-1865); absent, `needs` is read as a fallback. */
   waitsOn?: { party: WaitsOnParty; who?: string | undefined } | undefined;
+  /** The project's members other than its owner, by name: a name in `needs` is that person's wait (ISS-1936). */
+  people?: readonly string[] | undefined;
 }
 
 /** Who owes a park's question, and why: the transition's answer says both (ISS-1292). */
@@ -85,38 +87,83 @@ const PARTY_LABEL: Record<WaitsOnParty, string> = {
   person: 'a person',
 };
 
-/** A party other than the owner whom a park's words name as who supplies what it waits on (ISS-1865). */
-const OTHER_PARTY_WORDS = /\b(?:business analyst|product manager|project manager)\b/i;
+/** Roles other than the owner a park's words name as who supplies what it waits on (ISS-1865, ISS-1936). */
+const OTHER_PARTY_WORDS =
+  /\b(?:business analyst|product manager|project manager|designer|customer|client)\b/i;
 const OTHER_PARTY_ABBREVIATIONS = /\b(?:BA|PM)\b/;
 
 /**
- * The non-owner party a park's words name (the BA, a project or product manager), or null. Where the
- * words also name the owner the owner is asked as before: the question is one a person owes. The
- * abbreviations match case-sensitively, so "5 pm" and "ba" in a word never name a party.
+ * Clauses where the owner is named only to say he is not asked ("the owner does not need to answer
+ * this", "no owner needed", "not the owner"): a negated reference is no owner obligation, so it
+ * neither vetoes the other party the words name nor reads as one (ISS-1936, L-364).
  */
-export function otherPartyNamedBy(text: string | null | undefined): string | null {
-  const words = text ?? '';
+const NEGATED_OWNER_CLAUSE =
+  /(?:\bowner\b[^;.\n]*\b(?:not|never|no need|need not|needn't|doesn't|does not|don't|do not|without)\b|\b(?:not|no|never|without|except)\b[^;.\n]*\bowner\b)[^;.\n]*/gi;
+
+const withoutNegatedOwner = (words: string): string => words.replace(NEGATED_OWNER_CLAUSE, ' ');
+
+const plain = (text: string): string =>
+  text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/\u0111/gi, 'd')
+    .toLowerCase();
+
+/** The first of `people` (members other than the owner) whose name the words carry as a whole word. */
+export function personNamedBy(
+  text: string | null | undefined,
+  people: readonly string[] | undefined,
+): string | null {
+  const words = plain(text ?? '');
+  for (const name of people ?? []) {
+    const n = plain(name).trim();
+    if (n.length < 3) continue;
+    const at = words.indexOf(n);
+    const bounded = (i: number) => i < 0 || i >= words.length || !/\p{L}/u.test(words[i] ?? '');
+    if (at >= 0 && bounded(at - 1) && bounded(at + n.length)) return name;
+  }
+  return null;
+}
+
+/**
+ * The non-owner party a park's words name (the BA, a project or product manager, a designer, a
+ * customer, or one of `people`), or null. A negated owner reference is set aside first, so "the BA
+ * confirms; the owner does not need to answer" is the BA's; where the words still name the owner
+ * after that, the owner is asked as before: the question is one a person owes. The abbreviations
+ * match case-sensitively, so "5 pm" and "ba" in a word never name a party.
+ */
+export function otherPartyNamedBy(
+  text: string | null | undefined,
+  people?: readonly string[],
+): string | null {
+  const words = withoutNegatedOwner(text ?? '');
   if (NAMES_THE_OWNER.test(words)) return null;
   const spelled = OTHER_PARTY_WORDS.exec(words) ?? OTHER_PARTY_ABBREVIATIONS.exec(words);
-  return spelled ? spelled[0] : null;
+  return spelled ? spelled[0] : personNamedBy(words, people);
 }
 
 /**
  * True where an answered hold waits on someone but the master (ISS-1739). The party the answer
- * stated decides; only where it stated none are its words read, against the closed list above.
+ * stated decides; only where it stated none are its words read, against the closed list above and
+ * the project's `people` where the caller has them.
  */
-export const holdWaitsOnAPerson = (hold: { reason: string; waitsOn?: WaitsOnParty | undefined }) =>
-  hold.waitsOn ? hold.waitsOn !== 'master' : namesAPersonWhoSupplies(hold.reason);
+export const holdWaitsOnAPerson = (
+  hold: { reason: string; waitsOn?: WaitsOnParty | undefined },
+  people?: readonly string[],
+) => (hold.waitsOn ? hold.waitsOn !== 'master' : namesAPersonWhoSupplies(hold.reason, people));
 
 /**
  * True where an answered hold's words name a person as who supplies what it waits on: the
  * orchestrator or operator, the owner, or another party (ISS-1739). The master cannot supply what a
  * person holds, so such a hold stands as that person's wait and not as the master's act to resume.
  */
-export const namesAPersonWhoSupplies = (text: string | null | undefined): boolean =>
+export const namesAPersonWhoSupplies = (
+  text: string | null | undefined,
+  people?: readonly string[],
+): boolean =>
   namesTheOrchestrator(text) ||
-  NAMES_THE_OWNER.test(text ?? '') ||
-  otherPartyNamedBy(text) !== null;
+  NAMES_THE_OWNER.test(withoutNegatedOwner(text ?? '')) ||
+  otherPartyNamedBy(text, people) !== null;
 
 /** Who owes the question a park mints, and why. */
 export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
@@ -150,7 +197,7 @@ export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
       because: `guessed from "${orchestrator[0]}" in needs: the orchestrator supplies it`,
     };
   }
-  const party = otherPartyNamedBy(f.needs);
+  const party = otherPartyNamedBy(f.needs, f.people);
   if (party) {
     return {
       blockerKind: 'master_or_peer',

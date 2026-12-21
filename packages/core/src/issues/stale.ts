@@ -17,6 +17,7 @@ import { formatIssueRef } from '../lib/issue-ref.js';
 import { blockedByUnsettledSql } from './blocked-by.js';
 import { activeIssuePrefix } from './issue-prefix-read.js';
 import { holdWaitsOnAPerson } from './park-owed.js';
+import { projectPeopleOf } from './project-people.js';
 import { holdsOpenHumanQuestion } from './ports.js';
 import { reasonedDecisionsOn } from './record-events/decision-read.js';
 
@@ -134,7 +135,7 @@ export async function staleIssuesOf(
 async function parksKeptWithAPerson(ids: readonly string[]): Promise<Set<string>> {
   if (ids.length === 0) return new Set();
   const rows = (await db.execute(sql`
-    SELECT DISTINCT ON (i.id) i.id::text AS id, q.steps -> -1 -> 'hold' AS hold
+    SELECT DISTINCT ON (i.id) i.id::text AS id, i.project_id::text AS project_id, q.steps -> -1 -> 'hold' AS hold
       FROM issues i
       JOIN agent_questions q ON q.issue_id = i.id AND q.status = 'answered'
      WHERE i.id IN (${sql.join(
@@ -148,8 +149,18 @@ async function parksKeptWithAPerson(ids: readonly string[]): Promise<Set<string>
                       WHERE k.entity = 'issue' AND k.entity_id = i.id
                         AND k.to_status = 'needs_info'), 'epoch'::timestamptz)
      ORDER BY i.id, (q.steps -> -1 ->> 'answeredAt')::timestamptz DESC
-  `)) as unknown as Array<{ id: string; hold: Parameters<typeof holdWaitsOnAPerson>[0] }>;
-  return new Set(rows.filter((r) => holdWaitsOnAPerson(r.hold)).map((r) => r.id));
+  `)) as unknown as Array<{
+    id: string;
+    project_id: string;
+    hold: Parameters<typeof holdWaitsOnAPerson>[0];
+  }>;
+  const people = new Map<string, string[]>();
+  for (const projectId of new Set(rows.map((r) => r.project_id))) {
+    people.set(projectId, await projectPeopleOf(projectId));
+  }
+  return new Set(
+    rows.filter((r) => holdWaitsOnAPerson(r.hold, people.get(r.project_id))).map((r) => r.id),
+  );
 }
 
 /**

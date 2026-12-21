@@ -1,6 +1,6 @@
 // @direct-test-of packages/core/src/issues/park-owed.ts
 import { describe, expect, it } from 'vitest';
-import { issuesNamedBy, parkOwedBy } from './park-owed.js';
+import { holdWaitsOnAPerson, issuesNamedBy, parkOwedBy, personNamedBy } from './park-owed.js';
 
 const base = {
   awaitsMerge: false,
@@ -133,10 +133,11 @@ describe('who owes the question a park mints (ISS-1127)', () => {
       });
   });
 
-  it('no party stated and the words name none: the question says the owner is the default, the judge’s phrasings included', () => {
+  it('no party stated and the words name none: the question says the owner is the default', () => {
     for (const needs of [
-      'The BA confirms the wording; the owner does not need to answer this',
       'Tuyen confirms the store opening hours',
+      'the owner confirms the wording',
+      'someone confirms the opening hours',
     ]) {
       const owed = parkOwedBy({ ...base, waitingKind: 'needs_answer', needs });
       expect(owed).toEqual({
@@ -247,5 +248,68 @@ describe('a park that states whom it waits on (ISS-1865)', () => {
         needs: 'The pricing page goes live at 5 pm.',
       }).blockerKind,
     ).toBe('human');
+  });
+});
+
+// ISS-1936 (L-364): the checks that fail where a park is classified by its words wrongly. A stated
+// party or a named member outranks every one of these; they are the fallback, and it says so.
+describe('the answerer rules (ISS-1936, ISS-1863, L-364)', () => {
+  const people = ['Tuyen', 'Nguy\u1ec5n V\u0103n An'];
+  const asOwner = { blockerKind: 'human' } as const;
+
+  it('1. only the explicitly selected answerer is asked, whatever the wording suggests', () => {
+    const askedOf = { userId: 'u-owner', name: 'the owner' };
+    for (const needs of ['The BA confirms the wording', 'Tuyen confirms the hours', 'the customer replies']) {
+      const owed = parkOwedBy({ ...base, waitingKind: 'needs_answer', needs, askedOf, people });
+      expect(owed).toMatchObject({ ...asOwner, askedOfUserId: 'u-owner' });
+    }
+    for (const waitsOn of [{ party: 'ba' as const }, { party: 'person' as const, who: 'Tuyen' }]) {
+      const owed = parkOwedBy({ ...base, waitingKind: 'needs_answer', needs: 'the owner decides', waitsOn, people });
+      expect(owed.blockerKind).toBe('master_or_peer');
+    }
+    const owner = parkOwedBy({ ...base, waitingKind: 'needs_answer', needs: 'the BA confirms', waitsOn: { party: 'owner' }, people });
+    expect(owner.blockerKind).toBe('human');
+  });
+
+  it('2. with none selected, Tuyen, a designer, a customer or the BA are the master’s follow-up, never the owner’s Needs you, even where the owner is said not to need to answer', () => {
+    for (const needs of [
+      'The BA to confirm the wording; the owner does not need to answer this',
+      'The designer sends the new mockup, no owner input needed',
+      'The customer confirms the address; not the owner',
+      'Tuyen confirms the store opening hours',
+      'Tuy\u1ec1n confirms the store opening hours; the owner need not answer',
+      'a person with the BA role approves',
+    ]) {
+      const owed = parkOwedBy({ ...base, waitingKind: 'needs_answer', needs, people });
+      expect(owed.blockerKind, needs).toBe('master_or_peer');
+      expect(owed.because).toMatch(/^guessed from "/);
+    }
+  });
+
+  it('2. a direct request for the owner still reaches the owner, beside any other party', () => {
+    for (const needs of [
+      'the owner decides which wording',
+      'The BA drafts and the owner approves',
+      'Tuyen needs the owner to approve the budget',
+    ]) {
+      expect(parkOwedBy({ ...base, waitingKind: 'needs_decision', needs, people }).blockerKind, needs).toBe('human');
+    }
+  });
+
+  it('a name that is no member, and a name inside a longer word, name nobody', () => {
+    expect(parkOwedBy({ ...base, waitingKind: 'needs_answer', needs: 'Tuyenx confirms', people }).blockerKind).toBe('human');
+    expect(personNamedBy('Nguyen Van An confirms', people)).toBe('Nguy\u1ec5n V\u0103n An');
+    expect(personNamedBy('an', ['an'])).toBeNull();
+  });
+});
+
+describe('a hold kept on a person leaves the stale clock (ISS-1936 criterion 3)', () => {
+  it('a hold naming the designer, a member or a negated owner waits on a person; one naming the master does not', () => {
+    expect(holdWaitsOnAPerson({ reason: 'the designer sends the mockup' })).toBe(true);
+    expect(holdWaitsOnAPerson({ reason: 'Tuyen confirms the hours' }, ['Tuyen'])).toBe(true);
+    expect(holdWaitsOnAPerson({ reason: 'the owner does not need to answer; the BA does' })).toBe(true);
+    expect(holdWaitsOnAPerson({ reason: 'the owner does not need to answer this' })).toBe(false);
+    expect(holdWaitsOnAPerson({ reason: 'retry after the deploy' })).toBe(false);
+    expect(holdWaitsOnAPerson({ reason: 'retry after the deploy', waitsOn: 'master' })).toBe(false);
   });
 });
