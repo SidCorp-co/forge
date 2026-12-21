@@ -1,3 +1,4 @@
+// @direct-test-of packages/core/src/project-config/execution-schema.ts
 import { describe, expect, it } from 'vitest';
 import { connectorPolicySchema } from './connector-policy.js';
 

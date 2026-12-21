@@ -1,1 +1,1 @@
-**A project or a runner now decides which MCP connectors a session carries.** The runner switches off the policy's connectors for each checkout at every pane and run placement, refusing an unknown name by name; the owner's off list is the default.
+**A project or a runner now decides which MCP connectors a session carries.** The runner switches off the policy's connectors per checkout when it places a pane or run, and refuses unknown names; the owner's off list is the default.
