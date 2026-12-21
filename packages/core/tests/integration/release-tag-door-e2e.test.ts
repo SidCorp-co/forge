@@ -12,7 +12,14 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../helpers/api.js';
-import { BRANCH, closableIssue, F4, refusalsOf, seedLandedWorld, world } from '../helpers/landed-world.js';
+import {
+  BRANCH,
+  closableIssue,
+  F4,
+  refusalsOf,
+  seedLandedWorld,
+  world,
+} from '../helpers/landed-world.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 
 const LANDED = 'a1'.repeat(20);

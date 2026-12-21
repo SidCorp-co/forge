@@ -32,11 +32,13 @@ import {
   releaseStandingBodySchema,
   STANDING_BODY_HINT,
 } from './release-standing.js';
+import { releaseTagRoutes } from './release-tag-routes.js';
 import type { ViewerFacts } from './release-view.js';
 import { correctRoster } from './roster-correction.js';
 import { judgeRoster } from './roster-judgement.js';
 
 export const releaseVersionRoutes = new Hono<{ Variables: AuthVars }>();
+releaseVersionRoutes.route('/', releaseTagRoutes);
 releaseVersionRoutes.use('/:projectId/releases', requireAuth(), assertEmailVerified());
 releaseVersionRoutes.use('/:projectId/releases/*', requireAuth(), assertEmailVerified());
 releaseVersionRoutes.use(

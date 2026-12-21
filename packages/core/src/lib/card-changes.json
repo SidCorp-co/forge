@@ -844,6 +844,11 @@
     "on": "2026-11-17",
     "by": "ISS-1251"
   },
+  "POST /api/projects/:projectId/release-tags": {
+    "hash": "803ce300f62f621a",
+    "on": "2026-12-21",
+    "by": "ISS-1986"
+  },
   "POST /api/projects/:projectId/releases/:version/repair": {
     "hash": "32a72e85f446dcab",
     "on": "2026-11-17",

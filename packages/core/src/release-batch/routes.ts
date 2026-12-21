@@ -31,7 +31,6 @@ import {
 } from './queries.js';
 import { loadReleaseReadiness } from './readiness.js';
 import { recordRelease } from './record-door.js';
-import { makeReleaseTag } from './release-tag-door.js';
 import { readReleaseRecord } from './recorded.js';
 import { refuseRelease } from './refuse.js';
 import { writeRunAccount } from './run-account.js';
@@ -443,32 +442,6 @@ releaseBatchRoutes.post(
     await requireReleaseAct(c, projectId, 'recording a release');
 
     return c.json(await recordRelease({ projectId, userId, ...c.req.valid('json') }), 201);
-  },
-);
-
-const releaseTagBodySchema = z
-  .object({
-    /** The release the deploy ships, `1.144.0` or `v1.144.0`; its tag is `v<version>`. */
-    version: z.string().trim().min(1).max(100),
-    /** The whole commit the deploy builds, which must stand on the branch the project deploys from. */
-    commit: z.string().trim().min(1).max(100),
-  })
-  .strict();
-
-// ISS-1986 — a project deployed outside Forge owes its server door's deploy a release tag before any
-// record exists; this puts it on a landed commit through the source host binding, or verifies it.
-releaseBatchRoutes.post(
-  '/:projectId/release-tags',
-  zValidator('param', projectParamSchema),
-  requiresOnResolved(
-    'project.admin',
-    'the project `:projectId` names; outside strict its master holds the act too (REQ-79 r6 BC-17)',
-  ),
-  zValidator('json', releaseTagBodySchema),
-  async (c) => {
-    const { projectId } = c.req.valid('param');
-    await requireReleaseAct(c, projectId, 'making a release tag');
-    return c.json(await makeReleaseTag({ projectId, ...c.req.valid('json') }), 201);
   },
 );
 

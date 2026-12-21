@@ -103,7 +103,7 @@ export const RELEASE_REST_CARDS = {
     redFlag: 'Pushing the release tag to the host by hand because no cut door will make it.',
     family: 'release',
     audience: ['master'],
-    scenarios: ['a deployed-outside release tag pushed by hand: ISS-1986'],
+    scenarios: [],
   },
   'POST /api/projects/:projectId/release-batches': {
     purpose:

@@ -9,15 +9,15 @@
 // the record that follows names the version, and finds the tag standing.
 
 import { releaseTagName } from '@forge/contracts/releases';
-import { readLandingBranches } from '../project-config/index.js';
-import { resolveSourceHost, SourceHostUnavailable } from '../integrations/source-host/index.js';
 import { db } from '../db/client.js';
+import { resolveSourceHost, SourceHostUnavailable } from '../integrations/source-host/index.js';
+import { readLandingBranches } from '../project-config/index.js';
 import { resolveReleaseDeclaration } from './gate.js';
 import { refuseRelease } from './refuse.js';
 import { wholeCommit } from './release-tag-record.js';
+import { compareReleaseVersions, formatReleaseVersion, parseReleaseVersion } from './version.js';
 import { highestClaimed } from './version-rule.js';
 import { givenVersionOrRefuse, readLineageRuns } from './version-store.js';
-import { compareReleaseVersions, formatReleaseVersion, parseReleaseVersion } from './version.js';
 
 export interface ReleaseTagMade {
   name: string;
@@ -63,7 +63,11 @@ export async function makeReleaseTag(args: {
   }
 
   const runs = await readLineageRuns(db, projectId);
-  const worn = runs.find((r) => r.version === version && (r.releasedAt !== null || !['cancelled', 'failed'].includes(r.status)));
+  const worn = runs.find(
+    (r) =>
+      r.version === version &&
+      (r.releasedAt !== null || !['cancelled', 'failed'].includes(r.status)),
+  );
   if (worn) {
     throw refuseRelease(
       'RELEASE_TAG_VERSION_WORN',
