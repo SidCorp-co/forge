@@ -113,19 +113,41 @@ const requirementRefusal = (code: ArtifactContextRefusalCode, key: string, reaso
     'ARTIFACT_CONTEXT_UNLOADABLE',
   );
 
+/** The head a job or declared run is given must be current: otherwise refused REQUIREMENT_REVISION_NOT_CURRENT. */
+export function headNotCurrent(row: {
+  key: string;
+  currentRevision: number | null;
+  headState: string | null;
+}): RefusalError | null {
+  if (row.currentRevision !== null && row.headState === 'current') return null;
+  return requirementRefusal(
+    'REQUIREMENT_REVISION_NOT_CURRENT',
+    row.key,
+    `its head is ${row.currentRevision === null ? 'not set' : `revision ${row.currentRevision} in state ${row.headState ?? 'unknown'}`}; a job is given only a current revision`,
+  );
+}
+
+/** The latest baseline must pin the current revision: otherwise refused REQUIREMENT_REVISION_NOT_CURRENT. */
+export function baselineBehindHead(
+  row: { key: string; currentRevision: number | null },
+  baselineRevision: number,
+): RefusalError | null {
+  if (baselineRevision === row.currentRevision) return null;
+  return requirementRefusal(
+    'REQUIREMENT_REVISION_NOT_CURRENT',
+    row.key,
+    `its latest baseline pins revision ${baselineRevision}, but the current revision is ${row.currentRevision}; the current revision is re-agreed before a job is given it`,
+  );
+}
+
 // A job loads only the current revision and the baseline agreed at it: a head that is not current, or a latest baseline pinning another revision, is refused REQUIREMENT_REVISION_NOT_CURRENT
 export function requirementContext(
   row: RequirementContextRow | null,
   mockupsWithheld = false,
 ): LoadedRequirement | null {
   if (!row) return null;
-  if (row.currentRevision === null || row.headState !== 'current') {
-    throw requirementRefusal(
-      'REQUIREMENT_REVISION_NOT_CURRENT',
-      row.key,
-      `its head is ${row.currentRevision === null ? 'not set' : `revision ${row.currentRevision} in state ${row.headState ?? 'unknown'}`}; a job is given only a current revision`,
-    );
-  }
+  const notCurrent = headNotCurrent(row);
+  if (notCurrent) throw notCurrent;
   if (!row.baseline) {
     throw requirementRefusal(
       'REQUIREMENT_NOT_AGREED',
@@ -133,13 +155,8 @@ export function requirementContext(
       `it is ${row.status} with no baseline; a job builds an agreed requirement`,
     );
   }
-  if (row.baseline.revision !== row.currentRevision) {
-    throw requirementRefusal(
-      'REQUIREMENT_REVISION_NOT_CURRENT',
-      row.key,
-      `its latest baseline pins revision ${row.baseline.revision}, but the current revision is ${row.currentRevision}; the current revision is re-agreed before a job is given it`,
-    );
-  }
+  const behind = baselineBehindHead(row, row.baseline.revision);
+  if (behind) throw behind;
   const changed = changedSincePlan(row);
   const lines = [
     `## The requirement this issue delivers`,

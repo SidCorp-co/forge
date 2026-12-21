@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { type RequirementContextRow, requirementContext } from './requirement-context.js';
+import {
+  baselineBehindHead,
+  headNotCurrent,
+  type RequirementContextRow,
+  requirementContext,
+} from './requirement-context.js';
 
 const ISSUE = '03b63684-76b4-4585-9a77-12b830223ce5';
 const API = {
@@ -61,5 +66,29 @@ describe('requirementContext', () => {
       `forge-runner api issues/${ISSUE}/requirement/designs/${pin.workflowId}?revision=3`,
     );
     expect(loaded?.text).not.toContain('projects/<projectId>/workflows');
+  });
+});
+
+describe('the head and baseline guards a declared run shares with a claimed job (REQ-4 BC-12)', () => {
+  const key = { key: 'REQ-14' };
+  it('refuses a head that is unset or not current, naming the requirement', () => {
+    for (const [currentRevision, headState] of [
+      [null, null],
+      [3, 'superseded'],
+      [3, 'proposed'],
+    ] as const) {
+      const refusal = headNotCurrent({ ...key, currentRevision, headState });
+      expect(refusal?.refusals[0]?.code).toBe('REQUIREMENT_REVISION_NOT_CURRENT');
+      expect(refusal?.refusals[0]?.detail).toContain('REQ-14');
+    }
+  });
+  it('lets a current head through', () => {
+    expect(headNotCurrent({ ...key, currentRevision: 3, headState: 'current' })).toBeNull();
+  });
+  it('refuses a latest baseline that pins another revision, and only that', () => {
+    const refusal = baselineBehindHead({ ...key, currentRevision: 3 }, 2);
+    expect(refusal?.refusals[0]?.code).toBe('REQUIREMENT_REVISION_NOT_CURRENT');
+    expect(refusal?.refusals[0]?.detail).toContain('revision 2');
+    expect(baselineBehindHead({ ...key, currentRevision: 3 }, 3)).toBeNull();
   });
 });

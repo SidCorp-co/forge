@@ -112,7 +112,7 @@ export {
 } from './design-landing.js';
 export { criterionRoutesOf } from './design-record.js';
 export { isValidDetectorKey } from './detector-key.js';
-export { givenAtDispatch } from './dispatch-given.js';
+export { givenAtDispatch, refuseRequirementDrift } from './dispatch-given.js';
 export {
   compareDispatchOrder,
   dispatchOrderSql,

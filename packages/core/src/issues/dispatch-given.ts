@@ -10,6 +10,7 @@ import type { RunGiven, RunGivenIssue } from '@forge/contracts/run-standing';
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
 import { canonicalIssueKey } from '../lib/issue-ref.js';
+import { baselineBehindHead, headNotCurrent } from '../workflows/requirement-context.js';
 import { pinnedAnchorsOf } from './criteria-anchors.js';
 
 type Reader = Pick<Tx, 'execute'>;
@@ -97,4 +98,44 @@ export async function givenAtDispatch(
     out[canonicalIssueKey(Number(r.iss_seq))] = given;
   }
   return out;
+}
+
+/**
+ * A box-declared run that takes an issue is refused as a claimed job is (REQ-4 BC-12): when the
+ * issue's requirement head is not current, or its latest baseline pins another revision, the run
+ * would be given criteria nobody agreed. Refused REQUIREMENT_REVISION_NOT_CURRENT, naming the
+ * requirement; an issue with no requirement, or one with no baseline yet, is not this guard's.
+ */
+export async function refuseRequirementDrift(
+  exec: Reader,
+  projectId: string,
+  seqs: readonly number[],
+): Promise<void> {
+  if (seqs.length === 0) return;
+  const rows = (await exec.execute(sql`
+    SELECT r.req_seq, r.current_revision, rv.state AS head_state,
+           (SELECT b.revision FROM requirement_baselines b WHERE b.requirement_id = r.id
+             ORDER BY b.revision DESC, b.seq DESC LIMIT 1) AS baseline_revision
+      FROM issues i
+      JOIN requirements r ON r.id = i.requirement_id
+      LEFT JOIN requirement_revisions rv
+        ON rv.requirement_id = r.id AND rv.revision = r.current_revision
+     WHERE i.project_id = ${projectId}
+       AND i.iss_seq IN (${sql.join(
+         seqs.map((n) => sql`${n}`),
+         sql`, `,
+       )})
+     ORDER BY i.iss_seq
+  `)) as unknown as Rows;
+  for (const r of rows) {
+    const row = {
+      key: `REQ-${Number(r.req_seq)}`,
+      currentRevision: r.current_revision == null ? null : Number(r.current_revision),
+      headState: r.head_state == null ? null : String(r.head_state),
+    };
+    const refusal =
+      headNotCurrent(row) ??
+      (r.baseline_revision == null ? null : baselineBehindHead(row, Number(r.baseline_revision)));
+    if (refusal) throw refusal;
+  }
 }
