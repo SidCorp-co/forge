@@ -32,8 +32,7 @@ import {
 import { db, type Tx } from '../db/client.js';
 import { agentSessions, issues, pipelineRuns, terminalAgentSessionStatuses } from '../db/schema.js';
 import {
-  givenAtDispatch,
-  refuseRequirementDrift,
+  givenForRun,
   heldIssuePrefixes,
   type IssueLeaseRelease,
   refuseHeldTakeForSeqs,
@@ -255,14 +254,7 @@ export async function openRunSession(args: {
     }
   }
   // what each issue is given as the run opens: read once here, never rewritten (REQ-1 BC-3, REQ-4 BC-12)
-  // a run that builds is given criteria nobody agreed where its requirement drifted; a judge is not stopped by it
-  try {
-    if (restartsSteps(args.role)) await refuseRequirementDrift(db, args.projectId, taken.seqs);
-  } catch (err) {
-    await queueIfRefused(err);
-    throw err;
-  }
-  const given = await givenAtDispatch(db, args.projectId, canonical.seqs);
+  const given = await givenForRun(db, args.projectId, canonical.seqs, taken.seqs, args.role);
   const metadata = {
     ...identity,
     // a run that takes nothing carries nothing, so a box lost under it hands nothing back

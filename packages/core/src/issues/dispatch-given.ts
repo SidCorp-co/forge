@@ -9,6 +9,7 @@
 import type { RunGiven, RunGivenIssue } from '@forge/contracts/run-standing';
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
+import { restartsSteps } from '../devices/run-take.js';
 import { canonicalIssueKey } from '../lib/issue-ref.js';
 import { baselineBehindHead, headNotCurrent } from '../workflows/requirement-context.js';
 import { pinnedAnchorsOf } from './criteria-anchors.js';
@@ -133,9 +134,24 @@ export async function refuseRequirementDrift(
       currentRevision: r.current_revision == null ? null : Number(r.current_revision),
       headState: r.head_state == null ? null : String(r.head_state),
     };
+    if (row.currentRevision === null || row.headState !== 'current') throw headNotCurrent(row);
     const refusal =
-      headNotCurrent(row) ??
-      (r.baseline_revision == null ? null : baselineBehindHead(row, Number(r.baseline_revision)));
+      r.baseline_revision == null ? null : baselineBehindHead(row, Number(r.baseline_revision));
     if (refusal) throw refusal;
   }
+}
+
+/**
+ * What a run is given as it opens, after refusing a run that builds (not a judge) where the
+ * requirement of an issue it takes drifted (REQ-4 BC-12).
+ */
+export async function givenForRun(
+  exec: Reader,
+  projectId: string,
+  seqs: readonly number[],
+  taken: readonly number[],
+  role: string | undefined,
+): Promise<RunGiven> {
+  if (restartsSteps(role)) await refuseRequirementDrift(exec, projectId, taken);
+  return givenAtDispatch(exec, projectId, seqs);
 }

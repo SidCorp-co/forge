@@ -37,7 +37,7 @@ beforeAll(async () => {
   projectId = await projectBuiltFrom(admin.id, null);
   await addProjectMember(projectId, admin.id, 'admin');
   person = await userToken(admin.id);
-  for (const seq of [301, 302]) {
+  for (const seq of [301, 302, 303]) {
     await createTestIssue(projectId, admin.id, seq, { status: 'open', createdAt: new Date() });
   }
   const { mintPat } = await import('../../src/credentials/pat.js');
@@ -71,8 +71,10 @@ beforeAll(async () => {
   await on(`/requirements/${req}/revisions/1/accept`, { reason: 'Accepted for this test.' });
   const agreed = await on(`/requirements/${req}/agree`, { revision: 1, reason: 'Agreed.' });
   expect(agreed.status, JSON.stringify(agreed.body)).toBeLessThan(300);
-  const linked = await on(`/requirements/${req}/issues`, { issue: 'ISS-301' });
-  expect(linked.status, JSON.stringify(linked.body)).toBeLessThan(300);
+  for (const issue of ['ISS-301', 'ISS-303']) {
+    const linked = await on(`/requirements/${req}/issues`, { issue });
+    expect(linked.status, JSON.stringify(linked.body)).toBeLessThan(300);
+  }
 }, 120_000);
 
 afterAll(async () => {
@@ -117,8 +119,8 @@ describe('a declared run on an issue whose requirement head is not current', () 
     expect(after[0]?.n).toBe(before[0]?.n);
   });
 
-  it('does not stop a judge on the same issue, nor a builder on an issue with no requirement', async () => {
-    const judge = await open('qa', 'ISS-301');
+  it('does not stop a judge on a linked issue, nor a builder on an issue with no requirement', async () => {
+    const judge = await open('qa', 'ISS-303');
     expect(judge.status, JSON.stringify(judge.body)).toBeLessThan(300);
     const free = await open('builder', 'ISS-302');
     expect(free.status, JSON.stringify(free.body)).toBeLessThan(300);

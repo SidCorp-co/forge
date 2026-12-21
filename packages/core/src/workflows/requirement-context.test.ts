@@ -71,19 +71,16 @@ describe('requirementContext', () => {
 
 describe('the head and baseline guards a declared run shares with a claimed job (REQ-4 BC-12)', () => {
   const key = { key: 'REQ-14' };
-  it('refuses a head that is unset or not current, naming the requirement', () => {
+  it('names a head that is unset or not current, naming the requirement', () => {
     for (const [currentRevision, headState] of [
       [null, null],
       [3, 'superseded'],
       [3, 'proposed'],
     ] as const) {
       const refusal = headNotCurrent({ ...key, currentRevision, headState });
-      expect(refusal?.refusals[0]?.code).toBe('REQUIREMENT_REVISION_NOT_CURRENT');
-      expect(refusal?.refusals[0]?.detail).toContain('REQ-14');
+      expect(refusal.refusals[0]?.code).toBe('REQUIREMENT_REVISION_NOT_CURRENT');
+      expect(refusal.refusals[0]?.detail).toContain('REQ-14');
     }
-  });
-  it('lets a current head through', () => {
-    expect(headNotCurrent({ ...key, currentRevision: 3, headState: 'current' })).toBeNull();
   });
   it('refuses a latest baseline that pins another revision, and only that', () => {
     const refusal = baselineBehindHead({ ...key, currentRevision: 3 }, 2);

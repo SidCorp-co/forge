@@ -113,13 +113,12 @@ const requirementRefusal = (code: ArtifactContextRefusalCode, key: string, reaso
     'ARTIFACT_CONTEXT_UNLOADABLE',
   );
 
-/** The head a job or declared run is given must be current: otherwise refused REQUIREMENT_REVISION_NOT_CURRENT. */
+/** The refusal for a head that is unset or not current (REQUIREMENT_REVISION_NOT_CURRENT). */
 export function headNotCurrent(row: {
   key: string;
   currentRevision: number | null;
   headState: string | null;
-}): RefusalError | null {
-  if (row.currentRevision !== null && row.headState === 'current') return null;
+}): RefusalError {
   return requirementRefusal(
     'REQUIREMENT_REVISION_NOT_CURRENT',
     row.key,
@@ -146,8 +145,7 @@ export function requirementContext(
   mockupsWithheld = false,
 ): LoadedRequirement | null {
   if (!row) return null;
-  const notCurrent = headNotCurrent(row);
-  if (notCurrent) throw notCurrent;
+  if (row.currentRevision === null || row.headState !== 'current') throw headNotCurrent(row);
   if (!row.baseline) {
     throw requirementRefusal(
       'REQUIREMENT_NOT_AGREED',
