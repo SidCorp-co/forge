@@ -8,7 +8,7 @@ vi.hoisted(() => {
 import { db } from '../../src/db/client.js';
 import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
 import { roomAsksLine } from '../../src/masters/owed-room-asks.js';
-import { ASKED_REMIND_AFTER_MS } from '../../src/support/master-voice-asked.js';
+import { ASKED_NO_ANSWER_AFTER_MS, askedOf } from '../../src/support/master-voice-asked.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
@@ -34,7 +34,11 @@ const recorded = (ext: string) =>
   rows<{ id: string }>(
     sql`SELECT id FROM support_actions WHERE external_id = ${ext} AND kind = 'message_in'`,
   );
-const owed = async () => roomMessagesOwed(w.projectId);
+const owed = async () => {
+  const all = await roomMessagesOwed(w.projectId);
+  const asked = await askedOf(all);
+  return all.map((m) => ({ ...m, asked: asked.get(m.id) }));
+};
 /** The waiting message, written 3 hours ago, so it is past the overdue mark the old line reads. */
 async function waiting(text: string): Promise<{ thread: string; id: string }> {
   const thread = await chat.say(chat.bob, text);
@@ -101,7 +105,7 @@ describe('an ask the master posted outside the waiting message thread', () => {
       expect(line).toContain(messageId);
       expect(line).not.toContain('OVERDUE');
       expect(line).not.toContain('NO STATUS LINE YET');
-      expect(line).toContain('post nothing about it again');
+      expect(line).toContain('ask it in no other post');
     }
   });
 
@@ -115,14 +119,69 @@ describe('an ask the master posted outside the waiting message thread', () => {
       .toBeUndefined();
   });
 
-  it('the reminder time passing lists it owed again', async () => {
+  it('past the no-answer time it reads asked with no answer and is never listed as owed again', async () => {
     const m = await waiting('Bao giờ có hàng, cho mình biết với?');
     await post({ rid: chat.rid, text: 'Anh chị cần hàng ngày nào ạ?', asks: m.id });
+    // the message itself is older than the ask, as it is where a master asks after reading it
     await db.execute(
-      sql`UPDATE support_actions SET created_at = ${sqlTimestamp(new Date(Date.now() - ASKED_REMIND_AFTER_MS - 60_000))}
+      sql`UPDATE support_actions SET created_at = ${sqlTimestamp(new Date(Date.now() - ASKED_NO_ANSWER_AFTER_MS - 3_600_000))} WHERE id = ${m.id}::uuid`,
+    );
+    await db.execute(
+      sql`UPDATE support_actions SET created_at = ${sqlTimestamp(new Date(Date.now() - ASKED_NO_ANSWER_AFTER_MS - 60_000))}
            WHERE tool = 'asked_waiting' AND input->>'of' = ${m.id}`,
     );
-    expect((await owed()).find((o) => o.id === m.id)?.asked).toBeUndefined();
+    const item = (await owed()).find((o) => o.id === m.id);
+    expect(item?.asked?.noAnswer).toBe(true);
+    const line = roomAsksLine([
+      {
+        id: m.id,
+        rid: chat.rid,
+        thread: m.thread,
+        question: 'x',
+        sinceMs: item?.sinceMs ?? 0,
+        heard: {
+          author: 'Bob',
+          messageId: m.thread,
+          edit: false,
+          ...(item?.asked ? { asked: item.asked } : {}),
+        },
+      },
+    ]);
+    expect(line).toContain('no answer');
+    expect(line).not.toContain('OVERDUE');
+  });
+
+  it('SidCRM replay: the same ask posted again while it is open is refused naming the ask; reworded or after the answer it goes', async () => {
+    const m = await waiting('Khách muốn đổi địa chỉ giao, được không ạ?');
+    const ask = 'Anh chị gửi giúp địa chỉ mới của khách nhé?';
+    const first = await post({ rid: chat.rid, text: ask, asks: m.id });
+    expect(first.status, JSON.stringify(first.body)).toBe(201);
+    const again = await post({ rid: chat.rid, text: `${ask}  ` });
+    expect(again.status).toBe(409);
+    expect(refusalCodes(again.body)).toContain('SUPPORT_POST_REPEATS_OPEN_ASK');
+    expect(JSON.stringify(again.body)).toContain('already put to the person');
+    const other = await post({ rid: chat.rid, text: 'Một câu khác hẳn: khách ở quận nào ạ?' });
+    expect(other.status, JSON.stringify(other.body)).toBe(201);
+    await chat.say(chat.bob, 'Số 5 Lê Lợi.', m.thread);
+    await expect
+      .poll(async () => (await post({ rid: chat.rid, text: ask })).status, { timeout: 15_000 })
+      .toBe(201);
+  });
+
+  it('a post naming none of the owed items answers with the room owed items and a plain note', async () => {
+    const m = await waiting('Giá sỉ bao nhiêu vậy?');
+    const said = await post({ rid: chat.rid, text: 'Một thông báo chung cho nhóm nhé.' });
+    expect(said.status, JSON.stringify(said.body)).toBe(201);
+    const body = said.body as { owed: { id: string }[]; note?: string };
+    expect(body.owed.map((o) => o.id)).toContain(m.id);
+    expect(body.note).toContain(m.id);
+    expect(body.note).toContain('asks');
+    const named = await post({
+      rid: chat.rid,
+      text: 'Anh chị cần mức giá cho bao nhiêu cái ạ?',
+      asks: m.id,
+    });
+    expect((named.body as { note?: string }).note).toBeUndefined();
   });
 
   it('an asks naming no waiting message is refused by name and posts nothing', async () => {

@@ -85,7 +85,7 @@ function heardLine(all: readonly RoomAskOwed[]): string {
   const more = all.length - heard.length;
   const named = heard.map(
     (h) =>
-      `${h.id} in thread ${h.thread} of room ${h.rid}, ${minutes(h.sinceMs)} min${h.heard?.asked ? ` (ALREADY ASKED ${minutes(h.heard.asked.sinceMs)} min ago${h.heard.asked.messageId ? `, message ${h.heard.asked.messageId}` : ''}, waiting on ${h.heard.author ?? 'the person'})` : h.heard?.overdue ? ' (OVERDUE, past 2 hours)' : h.heard?.statusDue ? ' (NO STATUS LINE YET)' : ''}, from ${h.heard?.author ?? 'a member'}${h.heard?.core ? ' (a fact for the person this thread waits on: tell them in your own words)' : ''}${h.heard?.edit ? ' (an edit of an earlier message)' : ''}${basisNote(h.heard?.basis)}: ${markUntrusted(h.question, { source: 'a room message' })}`,
+      `${h.id} in thread ${h.thread} of room ${h.rid}, ${minutes(h.sinceMs)} min${h.heard?.asked ? ` (ALREADY ASKED ${h.heard.asked.noAnswer ? `${Math.round(h.heard.asked.sinceMs / 3_600_000)} h ago, no answer` : `${minutes(h.heard.asked.sinceMs)} min ago`}${h.heard.asked.messageId ? `, message ${h.heard.asked.messageId}` : ''}, waiting on ${h.heard.author ?? 'the person'})` : h.heard?.overdue ? ' (OVERDUE, past 2 hours)' : h.heard?.statusDue ? ' (NO STATUS LINE YET)' : ''}, from ${h.heard?.author ?? 'a member'}${h.heard?.core ? ' (a fact for the person this thread waits on: tell them in your own words)' : ''}${h.heard?.edit ? ' (an edit of an earlier message)' : ''}${basisNote(h.heard?.basis)}: ${markUntrusted(h.question, { source: 'a room message' })}`,
   );
   const late = heard.some((h) => h.heard?.statusDue);
   const overdue = heard.some((h) => h.heard?.overdue);
@@ -96,7 +96,7 @@ function heardLine(all: readonly RoomAskOwed[]): string {
     ? ' Forge never drops a waiting message: one past 2 hours stays listed until a post answers its thread. Answer it first; if you cannot, say so in the thread and put the blocker to the owner through your master-ask route.'
     : '';
   const waiting = heard.some((h) => h.heard?.asked)
-    ? ' One marked ALREADY ASKED is waiting on the person: post nothing about it again until they answer on the record or about 4 hours pass; it then lists as owed again.'
+    ? ' One marked ALREADY ASKED is waiting on the person: ask it in no other post, and name it in none to them, until they answer on the record; past about 4 hours core puts it to the owner once and you do not post it to the person.'
     : '';
   const seen = new Set<string>();
   const pushed = heard.flatMap((h) => {

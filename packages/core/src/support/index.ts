@@ -66,6 +66,7 @@ export { droppedUnansweredOf } from './dropped-unanswered.js';
 export { forgetMemberships } from './health.js';
 export { provideSupportLivePorts } from './live-ports.js';
 export { roomPromisesOwed } from './master-promise.js';
+export { askedOf } from './master-voice-asked.js';
 export { carryDroppedNotesToMasters } from './master-voice-notes.js';
 export { roomMessagesOwed } from './master-voice-owed.js';
 export { pushedContextOf } from './master-voice-push.js';

@@ -41,7 +41,7 @@ import { rootOf } from './master-post-root.js';
 import { promiseNotVoicedRefusal } from './master-promise.js';
 import { reportRefusal } from './master-report.js';
 import { masterVoiceOf } from './master-voice.js';
-import { asksRefusal, recordAsked } from './master-voice-asked.js';
+import { asksRefusal, recordAsked, resendRefusal } from './master-voice-asked.js';
 import { isVoiced, openVoicedThread, postInVoicedThread } from './master-voice-post.js';
 import { placedAs, postInOneVoice } from './one-voice.js';
 import { agentProjectSlugs } from './ops-scope.js';
@@ -70,7 +70,7 @@ export interface Postable {
   team: boolean;
 }
 
-type Actor = { userId: string; projectId: string };
+export type Actor = { userId: string; projectId: string };
 type Posted = Outcome<{
   rid: string;
   messageId: string | null;
@@ -465,10 +465,12 @@ export async function postAsMaster(actor: Actor, input: SupportMasterPostRequest
     const unknown = await asksRefusal(actor.projectId, input.asks);
     if (unknown) return no('SUPPORT_ASKS_UNKNOWN', '/asks', unknown);
   }
+  const resend = await resendRefusal(actor.projectId, input.text);
+  if (resend) return no('SUPPORT_POST_REPEATS_OPEN_ASK', '/text', resend);
   const posted = await postAsMasterIn(actor, input);
   // a delivered post that asks about a waiting message is the record that it was asked (ISS-1985)
   if (posted.ok && input.asks)
-    await recordAsked(actor.projectId, input.asks, posted.value.messageId ?? null);
+    await recordAsked(actor.projectId, input.asks, posted.value.messageId ?? null, input.text);
   return posted;
 }
 

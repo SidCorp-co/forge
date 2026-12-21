@@ -15,6 +15,7 @@ import { supportActions, supportRooms } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
 import { recordCaseEvent } from './case-events.js';
 import { deliverWaiting } from './dispatch.js';
+import { escalateUnansweredAsks } from './master-voice-asked.js';
 import { CARRIED_NOTE_BOUND_MS } from './master-voice-owed.js';
 import { sharedThreadOf } from './technical-channel.js';
 import { roomAuth, threadConversationOf } from './thread.js';
@@ -169,5 +170,6 @@ export async function sweepStaleNotes(): Promise<string[]> {
   const at = Date.now();
   if (at - lastSweep < 10 * 60_000) return [];
   lastSweep = at;
-  return escalateStaleNotes(new Date(at));
+  const now = new Date(at);
+  return [...(await escalateStaleNotes(now)), ...(await escalateUnansweredAsks(now))];
 }

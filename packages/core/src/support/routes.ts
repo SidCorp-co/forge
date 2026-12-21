@@ -47,7 +47,7 @@ import { requiresNoPermission, requiresOnParam } from '../permissions/index.js';
 import { mountActionsRoute } from './actions-route.js';
 import { mountChannelRoutes } from './channel-routes.js';
 import { mountMasterReadRoutes } from './master-context.js';
-import { postAsMaster } from './master-post.js';
+import { masterPostAnswer } from './master-post-answer.js';
 import { mountMasterPostEditRoutes } from './master-post-edit.js';
 import { ownerGitCredential } from './owner-git.js';
 import { mountOwnerRoutes } from './owner-routes.js';
@@ -462,7 +462,7 @@ supportRoutes.post(
   requiresOnParam('project.write', 'id'),
   strictBody(supportMasterPostRequestSchema, '{ text, rid?, thread?, attachments? }'),
   async (c) => {
-    const out = await postAsMaster(
+    const out = await masterPostAnswer(
       { userId: c.get('userId'), projectId: c.req.valid('param').id },
       c.req.valid('json'),
     );

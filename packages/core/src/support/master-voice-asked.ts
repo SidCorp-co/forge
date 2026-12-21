@@ -3,19 +3,28 @@
 // in another thread (a room's top level takes none, `master-post.ts:postAtTop`), so every pass saw the same
 // item overdue and asked again. A post naming the owed item in `asks` records "asked at T, message M" on that
 // item's thread; the owed line then shows it as asked and waiting, not NO STATUS LINE YET or OVERDUE, and
-// lists it plainly until the person writes in the thread or `ASKED_REMIND_AFTER_MS` passes. Core refuses no
-// post for it: the record only says what the master did, and the owed line says so on the next pass.
+// lists it plainly until the person writes in the thread. Past `ASKED_NO_ANSWER_AFTER_MS` it reads "asked, no answer", is
+// put ONCE to the project's owner (`escalateUnansweredAsks`) and is never listed as owed again, so nothing
+// sends the master back to the person. Only an exact re-send of an ask held open is refused, by name.
 
-import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
+import { logger } from '../lib/logger.js';
+import { recordCaseEvent } from './case-events.js';
+import { deliverWaiting } from './dispatch.js';
 import { insertAction } from './store.js';
+import { sharedThreadOf } from './technical-channel.js';
+import { roomAuth, threadConversationOf } from './thread.js';
 
 /** The tool an ask record is written under. */
 export const ASKED_TOOL = 'asked_waiting';
 
-/** How long an asked item stays "already asked, waiting" before the owed line lists it as owed again. */
-export const ASKED_REMIND_AFTER_MS = 4 * 60 * 60_000;
+/** The tool the digest put to the owner is recorded under. */
+const UNANSWERED_ASKS_TOOL = 'unanswered_asks_escalation';
+
+/** How long an ask waits before it reads "no answer" and is put once to the owner; it is never re-posted to the person. */
+export const ASKED_NO_ANSWER_AFTER_MS = 4 * 60 * 60_000;
 
 export interface AskedOf {
   /** ISO 8601 of the ask. */
@@ -24,6 +33,8 @@ export interface AskedOf {
   messageId: string | null;
   /** Milliseconds since the ask. */
   sinceMs: number;
+  /** Set past `ASKED_NO_ANSWER_AFTER_MS`: it reads "no answer", and core puts it to the owner once. */
+  noAnswer?: true;
 }
 
 /**
@@ -47,11 +58,20 @@ export async function asksRefusal(projectId: string, asks: string): Promise<stri
     : `${asks} is no waiting message of this project's master: name the id its owed line listed as \`asks\`. Nothing was posted.`;
 }
 
+/** An ask's words as compared for a re-send: case, spacing and a trailing stop do not make it another question. */
+const normalized = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/[.!?\s]+$/u, '')
+    .trim();
+
 /** Records, on the owed item's own thread, that the master asked the person at `messageId`. */
 export async function recordAsked(
   projectId: string,
   asks: string,
   messageId: string | null,
+  text: string,
 ): Promise<void> {
   const [row] = await db
     .select({
@@ -71,7 +91,7 @@ export async function recordAsked(
     kind: 'routed',
     actorKind: 'core',
     tool: ASKED_TOOL,
-    input: { of: asks },
+    input: { of: asks, text: normalized(text) },
     output: { messageId },
   });
 }
@@ -101,33 +121,205 @@ export async function askedOf(
           sql`${supportActions.input}->>'of'`,
           owed.map((o) => o.id),
         ),
-        gt(supportActions.createdAt, new Date(now.getTime() - ASKED_REMIND_AFTER_MS)),
       ),
     )
     .orderBy(desc(supportActions.createdAt));
   for (const o of owed) {
     const mark = marks.find((m) => m.of === o.id);
     if (!mark) continue;
-    const [replied] = await db
-      .select({ id: supportActions.id })
-      .from(supportActions)
-      .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
-      .where(
-        and(
-          eq(supportRooms.rid, o.rid),
-          eq(supportActions.thread, o.thread),
-          eq(supportActions.kind, 'message_in'),
-          eq(supportActions.actorKind, 'member'),
-          gt(supportActions.createdAt, mark.at),
-        ),
-      )
-      .limit(1);
-    if (replied) continue;
+    if (await repliedSince(o.rid, o.thread, mark.at)) continue;
+    const sinceMs = Math.max(0, now.getTime() - mark.at.getTime());
     out.set(o.id, {
       at: mark.at.toISOString(),
       messageId: mark.messageId,
-      sinceMs: Math.max(0, now.getTime() - mark.at.getTime()),
+      sinceMs,
+      ...(sinceMs >= ASKED_NO_ANSWER_AFTER_MS ? { noAnswer: true as const } : {}),
     });
   }
   return out;
+}
+
+/** Whether a member wrote in the thread, on any record of its chat room, after `at`: the person's answer on the record. */
+async function repliedSince(rid: string, thread: string, at: Date): Promise<boolean> {
+  const [replied] = await db
+    .select({ id: supportActions.id })
+    .from(supportActions)
+    .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
+    .where(
+      and(
+        eq(supportRooms.rid, rid),
+        eq(supportActions.thread, thread),
+        eq(supportActions.kind, 'message_in'),
+        eq(supportActions.actorKind, 'member'),
+        gt(supportActions.createdAt, at),
+      ),
+    )
+    .limit(1);
+  return Boolean(replied);
+}
+
+/**
+ * The refusal for a post whose words are exactly an ask this project holds open and unanswered: the same
+ * question to the same person, posted again. State, not the master's way of working: it names the ask, when
+ * it was asked and what is allowed. Null where no open ask holds these words.
+ */
+export async function resendRefusal(
+  projectId: string,
+  text: string,
+  now: Date = new Date(),
+): Promise<string | null> {
+  const marks = await db
+    .select({
+      id: supportActions.id,
+      of: sql<string>`${supportActions.input}->>'of'`,
+      rid: supportRooms.rid,
+      thread: supportActions.thread,
+      at: supportActions.createdAt,
+    })
+    .from(supportActions)
+    .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
+    .where(
+      and(
+        eq(supportActions.tool, ASKED_TOOL),
+        eq(supportActions.projectId, projectId),
+        sql`${supportActions.input}->>'text' = ${normalized(text)}`,
+      ),
+    )
+    .orderBy(desc(supportActions.createdAt))
+    .limit(20);
+  for (const m of marks) {
+    if (await repliedSince(m.rid, m.thread, m.at)) continue;
+    const hours = Math.max(1, Math.round((now.getTime() - m.at.getTime()) / 3_600_000));
+    return `these words are the ask ${m.of} already put to the person ${hours} h ago (${m.at.toISOString()}), still unanswered: the same question is not posted again. Wait for the answer on the record, or answer or mark the waiting message ${m.of} yourself; where it has waited too long core puts it to the owner once. Nothing was posted.`;
+  }
+  return null;
+}
+
+/** The facts the owner's agent is handed for the asks of one project nobody answered. */
+function unansweredAsksNote(
+  asks: readonly { rid: string; thread: string; text: string; at: Date }[],
+  now: Date,
+): string {
+  const lines = asks.slice(0, 12).map((a) => {
+    const hours = Math.round((now.getTime() - a.at.getTime()) / 3_600_000);
+    return `- ${hours} h ago, room ${a.rid}, thread ${a.thread}: "${a.text.slice(0, 200)}"`;
+  });
+  return [
+    `${asks.length} question(s) this project's master put to a person in a room got no answer on the record, and the master will not ask again.`,
+    ...lines,
+    'Tell the owner in this thread yourself, once, in your own words and the language he writes: which question is unanswered and by whom, and ask whether anyone should chase it. Do not post to the person it was asked of.',
+  ].join('\n');
+}
+
+/**
+ * Puts each project's unanswered asks, past `ASKED_NO_ANSWER_AFTER_MS`, to the agent of its technical thread
+ * ONCE, and marks each ask record `raised`. Idempotent: a marked ask is not selected again. Answers the
+ * ask record ids raised.
+ */
+export async function escalateUnansweredAsks(now: Date = new Date()): Promise<string[]> {
+  const rows = await db
+    .select({
+      id: supportActions.id,
+      projectId: supportActions.projectId,
+      rid: supportRooms.rid,
+      thread: supportActions.thread,
+      text: sql<string>`${supportActions.input}->>'text'`,
+      at: supportActions.createdAt,
+    })
+    .from(supportActions)
+    .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
+    .where(
+      and(
+        eq(supportActions.tool, ASKED_TOOL),
+        isNull(sql`${supportActions.output}->'raised'`),
+        lt(supportActions.createdAt, new Date(now.getTime() - ASKED_NO_ANSWER_AFTER_MS)),
+      ),
+    );
+  const byProject = new Map<string, typeof rows>();
+  for (const r of rows) {
+    if (await repliedSince(r.rid, r.thread, r.at)) continue;
+    byProject.set(r.projectId, [...(byProject.get(r.projectId) ?? []), r]);
+  }
+  const raised: string[] = [];
+  for (const [projectId, asks] of byProject) {
+    try {
+      const to = await sharedThreadOf(projectId, '/unansweredAsks');
+      if (!to.ok || to.value.kind !== 'thread') continue; // stays unraised: the next sweep looks again
+      const { room, thread } = to.value;
+      const conversation = await threadConversationOf(
+        room,
+        (await roomAuth(room)).namespace,
+        thread,
+      );
+      const ids = asks.map((a) => a.id).sort();
+      const row = await recordCaseEvent({
+        roomId: room.id,
+        projectId: room.projectId,
+        conversationId: conversation.id,
+        thread,
+        kind: 'message_in',
+        actorKind: 'core',
+        tool: UNANSWERED_ASKS_TOOL,
+        input: {
+          note: unansweredAsksNote(asks, now),
+          asks: ids,
+          ...(room.projectId === projectId ? {} : { for: projectId }),
+        },
+        externalId: `unanswered-asks:${projectId}:${ids.join(',')}`,
+      });
+      await db
+        .update(supportActions)
+        .set({
+          output: sql`COALESCE(${supportActions.output}, '{}'::jsonb) || ${JSON.stringify({ raised: { at: now.toISOString(), to: 'owner' } })}::jsonb`,
+        })
+        .where(inArray(supportActions.id, ids));
+      raised.push(...ids);
+      if (row) await deliverWaiting(room.id);
+    } catch (err) {
+      logger.error({ err, projectId }, 'support: unanswered asks were not put to the owner');
+    }
+  }
+  return raised;
+}
+
+/** One owed item of the room a post went to, as the post's answer lists it. */
+export interface OwedInRoom {
+  id: string;
+  thread: string;
+  asked: boolean;
+  text: string;
+}
+
+/**
+ * What a master's post answers back about the room's owed items (ISS-1985): each waiting item of the room it
+ * posted in, and, where the post named none (`asks`) and went in none of their threads, a plain note saying
+ * which it could be answering. Core refuses nothing here: the master reads it and acts as it judges.
+ */
+export function owedAfterPost(
+  everyOwed: readonly { id: string; rid: string; thread: string; text: string; asked?: unknown }[],
+  posted: { rid: string; thread?: string },
+  asks: string | undefined,
+): { owed: OwedInRoom[]; note?: string } {
+  const owed = everyOwed
+    .filter((m) => m.rid === posted.rid)
+    .map((m) => ({
+      id: m.id,
+      thread: m.thread,
+      asked: Boolean(m.asked),
+      text: m.text.slice(0, 120),
+    }));
+  if (owed.length === 0) return { owed };
+  if (asks || owed.some((o) => o.thread === posted.thread)) return { owed };
+  const open = owed.filter((o) => !o.asked);
+  const named = owed
+    .map((o) => `${o.id} (thread ${o.thread}${o.asked ? ', already asked' : ''})`)
+    .join('; ');
+  return {
+    owed,
+    note: `This room holds ${owed.length} owed item(s): ${named}. This post answered none (it went in thread ${posted.thread}) and named none in \`asks\`${
+      open.length > 0
+        ? `: if it was the question for one of them, name that id in \`asks\` next time`
+        : ''
+    }. A question already asked is not mentioned in any other post to the person.`,
+  };
 }

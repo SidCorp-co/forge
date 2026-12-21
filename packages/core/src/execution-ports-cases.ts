@@ -7,6 +7,7 @@ import { parksAnsweredByComment, staleIssuesOf } from './issues/index.js';
 import { readRuleLedgerCheck } from './knowledge/index.js';
 import type { MastersPorts } from './masters/index.js';
 import {
+  askedOf,
   OVERDUE_AFTER_MS,
   pushedContextOf,
   recordStatusDue,
@@ -22,11 +23,13 @@ async function heardWithContext(projectId: string) {
   const pushed = new Map<string, ReturnType<typeof pushedContextOf>>();
   const out = [];
   const owed = await roomMessagesOwed(projectId);
+  const askedOfOwed = await askedOf(owed);
   // the wait past the status mark is a fact on the record, read by the room's latency bars
-  await recordStatusDue(owed.filter((m) => !m.asked));
+  await recordStatusDue(owed.filter((m) => !askedOfOwed.has(m.id)));
   for (const m of owed) {
     const at = `${m.rid}\u0000${m.thread}`;
     if (!pushed.has(at)) pushed.set(at, pushedContextOf(projectId, m.rid, m.thread));
+    const asked = askedOfOwed.get(m.id);
     out.push({
       id: m.id,
       rid: m.rid,
@@ -39,10 +42,10 @@ async function heardWithContext(projectId: string) {
         edit: m.edit,
         basis: m.basis,
         pushed: await pushed.get(at),
-        // asked and waiting on the person is neither: nothing is owed to the thread until a reminder time (ISS-1985)
-        ...(m.asked ? { asked: m.asked } : {}),
-        ...(!m.asked && m.sinceMs >= STATUS_DUE_AFTER_MS ? { statusDue: true as const } : {}),
-        ...(!m.asked && m.sinceMs >= OVERDUE_AFTER_MS ? { overdue: true as const } : {}),
+        // asked and waiting on the person is neither: nothing is owed to the thread, and the master is not sent back to the person (ISS-1985)
+        ...(asked ? { asked } : {}),
+        ...(!asked && m.sinceMs >= STATUS_DUE_AFTER_MS ? { statusDue: true as const } : {}),
+        ...(!asked && m.sinceMs >= OVERDUE_AFTER_MS ? { overdue: true as const } : {}),
         ...(m.core ? { core: true as const } : {}),
       },
     });
