@@ -9,6 +9,26 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1117] - 2026-12-21
+
+Release feed agrees with status, one path per act, uploads move only live files
+
+### Added
+
+- **A landing needs a gate log, and a builder cannot pass its own work.** Where the gate profile asks, a merge mark without a GATE_EXIT=0 log or a criterion verdict is refused, and a builder pass is refused.
+
+### Changed
+
+- **One landing verb, and the user-visible mark is read.** The lifecycle guide names the merge mark as the one landing; a box call naming no declared run cannot set user-visible; a new read gives the share linked to a requirement.
+
+### Fixed
+
+- **The developer view of a release page shows the room-agent replay's outcome:** pass, fail, not run, not required or error, with its reason and the thread and rule of each finding.
+- **A parked issue stays out of the automatic release cut.** The release sweep is now tested to carry an ordinary waiting issue and leave an `on_hold` one, the door for work that stays on staging.
+- **A closed issue no longer stands beside a failing release feed.** Issues closed before a short reopened them, whose short the feed counts as failing, are sent back to reopen once at boot, each named in the log.
+- **The merge check is green on dev again.** Two module-shape violations (a dry-run rollback class, a route calling the database) and two biome errors in the copy-budget script were fixed without changing behaviour.
+- **A cleanup report can name every open debt.** The door took at most 500 cleared and 500 remaining items, so a ledger past that could never be reported; each list now takes 2000.
+
 ## [0.4.0-dev.1116] - 2026-12-20
 
 Dev embedding search answers from per-model floors and memory near-duplicates again

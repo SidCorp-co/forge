@@ -1,1 +1,0 @@
-**The merge check is green on dev again.** Two module-shape violations (a dry-run rollback class, a route calling the database) and two biome errors in the copy-budget script were fixed without changing behaviour.
