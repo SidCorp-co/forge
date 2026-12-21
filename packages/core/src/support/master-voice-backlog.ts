@@ -164,6 +164,7 @@ export async function retractBacklogBlocks(now: Date = new Date()): Promise<numb
         input: supportActions.input,
         createdAt: supportActions.createdAt,
         backlog: sql<boolean>`COALESCE((${supportActions.output}->'voiced'->>'backlog')::boolean, false)`,
+        basis: sql<string | null>`${supportActions.output}->'voiced'->>'basis'`,
       })
       .from(supportActions)
       .where(
@@ -177,7 +178,10 @@ export async function retractBacklogBlocks(now: Date = new Date()): Promise<numb
       );
     if (swept.length === 0) continue;
     const backlogIds = new Set(swept.filter((m) => m.backlog).map((m) => m.id));
-    const open = await personsOpenQuestions(rid, swept);
+    const open = await personsOpenQuestions(
+      rid,
+      swept.map((m) => ({ ...m, ownThread: m.basis === 'thread' && !m.backlog })),
+    );
     // a backlog block on a row older than the window is taken back too, whatever the person test says
     const cutoff = now.getTime() - BACKLOG_LOOKBACK_MS;
     const failing = swept

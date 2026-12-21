@@ -92,6 +92,7 @@ export async function roomMessagesOwed(
       actorKind: supportActions.actorKind,
       input: supportActions.input,
       basis: sql<VoicedBasis | null>`${supportActions.output}->'voiced'->>'basis'`,
+      backlog: sql<boolean>`COALESCE((${supportActions.output}->'voiced'->>'backlog')::boolean, false)`,
       createdAt: supportActions.createdAt,
     })
     .from(supportActions)
@@ -171,7 +172,9 @@ export async function roomMessagesOwed(
   const keep = new Set<string>();
   for (const rid of new Set(unanswered.map((m) => m.rid))) {
     // a core fact is no person's question: it is owed until a post answers it, whoever is in the thread
-    const ofRid = rows.filter((r) => r.rid === rid && r.actorKind !== 'core');
+    const ofRid = rows
+      .filter((r) => r.rid === rid && r.actorKind !== 'core')
+      .map((r) => ({ ...r, ownThread: r.basis === 'thread' && !r.backlog }));
     for (const id of await personsOpenQuestions(rid, ofRid)) keep.add(id);
   }
   // one fact owed once: copies of it on several records of the room, or recorded twice, are one wait (ISS-1965)

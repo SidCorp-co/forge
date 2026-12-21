@@ -26,6 +26,12 @@ export interface HeardRow {
   externalId: string | null;
   input: unknown;
   createdAt: Date;
+  /**
+   * True where this message was recorded live in a thread its master owns (`output.voiced.basis` is `thread`
+   * and the block is no backlog's): the voice chose it for the master on the thread's own record, so it is
+   * a person's wait whoever the person is, and only an answer or a stated silence settles it (ISS-2043).
+   */
+  ownThread?: boolean;
 }
 
 type Stamp = 'you' | 'others' | 'nobody';
@@ -226,7 +232,9 @@ export async function personsOpenQuestions(rid: string, rows: HeardRow[]): Promi
     // a message that names the bot is a request to it, whoever wrote it (ISS-1885, BC-6): sidpeak's
     // release decider is a member of the project, her "@babo" got no status for 20 hours because her
     // seat read as the team reporting. Only a message that names nobody is the team's coordination.
-    if (i.addressed !== 'you') {
+    // in a thread its master owns the project's own people write to that master: the owner is a member of the
+    // project, and a bot answering beside it answers others, so neither reads as the team talking among itself (ISS-2043)
+    if (i.addressed !== 'you' && !r.ownThread) {
       if (r.actorKey && team.has(r.actorKey)) return false;
       if (r.actorKey && responders.has(`${r.thread}\u0000${r.actorKey}`)) return false;
     }
@@ -282,6 +290,9 @@ export async function personsOpenQuestions(rid: string, rows: HeardRow[]): Promi
             (l) =>
               l.thread === p.thread &&
               l.at > p.createdAt &&
+              // in a thread its master owns another message, by a person or another bot, answers nothing:
+              // only the master's own answer or a stated silence settles a wait there (ISS-2043)
+              !(p.ownThread && l.kind === 'message_in') &&
               // the same message on a sibling record of the room is not a later post
               !(l.kind === 'message_in' && baseId(l.externalId) === baseId(p.externalId)),
           ),
