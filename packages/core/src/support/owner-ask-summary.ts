@@ -3,8 +3,9 @@
 // slipped is one line. Composed from the records alone, in plain words, and told by the sweep
 // (`owner-summary-sweep.ts`). It asks nothing of an agent and moves no ask.
 
-import { and, eq, gte, or } from 'drizzle-orm';
+import { and, eq, gte, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { supportActions } from '../db/schema-support.js';
 import { supportOwnerAsks } from '../db/schema-support-owner-asks.js';
 import { type OwnerAskRow, slippedAsk } from './owner-ask-store.js';
 
@@ -33,7 +34,17 @@ export async function projectsWithOwnerAsks(now: Date): Promise<string[]> {
         gte(supportOwnerAsks.settledAt, since),
       ),
     );
-  return rows.map((r) => r.projectId);
+  const taken = await db
+    .selectDistinct({ projectId: supportActions.projectId })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.kind, 'reply'),
+        gte(supportActions.createdAt, since),
+        sql`${supportActions.input} ->> 'tookAsk' = 'true'`,
+      ),
+    );
+  return [...new Set([...rows.map((r) => r.projectId), ...taken.map((r) => r.projectId)])];
 }
 
 const STATUS_WORDS = { open: 'open', done: 'done', dropped: 'dropped' } as const;
@@ -49,6 +60,34 @@ function lineOf(a: OwnerAskRow, now: Date): string {
     a.note ? `last word: ${a.note}` : null,
   ];
   return parts.filter(Boolean).join('; ');
+}
+
+/** Minutes within which a record beside a reply that took an ask counts as that ask's record. */
+const RECORD_WINDOW_MINUTES = 10;
+
+/**
+ * Replies of the day that said they took an ask (`tookAsk`, a fact the agent states on the reply,
+ * never read from its words) with no owner ask recorded within ten minutes of them (ISS-1871).
+ */
+async function unrecordedTakes(projectId: string, now: Date): Promise<Date[]> {
+  const since = new Date(now.getTime() - DAY_MS);
+  const rows = await db
+    .select({ at: supportActions.createdAt })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.projectId, projectId),
+        eq(supportActions.kind, 'reply'),
+        gte(supportActions.createdAt, since),
+        sql`${supportActions.input} ->> 'tookAsk' = 'true'`,
+        sql`NOT EXISTS (SELECT 1 FROM support_owner_asks a
+              WHERE a.project_id = ${projectId}::uuid
+                AND a.created_at BETWEEN ${supportActions.createdAt} - make_interval(mins => ${RECORD_WINDOW_MINUTES})
+                                     AND ${supportActions.createdAt} + make_interval(mins => ${RECORD_WINDOW_MINUTES}))`,
+      ),
+    )
+    .orderBy(supportActions.createdAt);
+  return rows.map((r) => r.at);
 }
 
 export async function ownerAskSummaryOf(
@@ -70,10 +109,11 @@ export async function ownerAskSummaryOf(
       ),
     )
     .orderBy(supportOwnerAsks.createdAt);
-  if (asks.length === 0) return null;
+  const unrecorded = await unrecordedTakes(projectId, now);
+  if (asks.length === 0 && unrecorded.length === 0) return null;
   const slipped = asks.filter((a) => slippedAsk(a, now));
   const noun = asks.length === 1 ? 'ask' : 'asks';
-  if (slipped.length === 0) {
+  if (slipped.length === 0 && unrecorded.length === 0) {
     return {
       projectId,
       title: `Today: ${asks.length} ${noun}, none slipped`,
@@ -84,9 +124,15 @@ export async function ownerAskSummaryOf(
   }
   return {
     projectId,
-    title: `Today: ${asks.length} ${noun}, ${slipped.length} slipped`,
-    body: asks.map((a) => `- ${lineOf(a, now)}`).join('\n'),
-    asks: asks.length,
-    slipped: slipped.length,
+    title: `Today: ${asks.length} ${noun}, ${slipped.length + unrecorded.length} slipped`,
+    body: [
+      ...asks.map((a) => `- ${lineOf(a, now)}`),
+      ...unrecorded.map(
+        (at) =>
+          `- an ask taken at ${at.toISOString().slice(11, 16)} UTC has no record: no owner, no due time`,
+      ),
+    ].join('\n'),
+    asks: asks.length + unrecorded.length,
+    slipped: slipped.length + unrecorded.length,
   };
 }

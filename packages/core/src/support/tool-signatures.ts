@@ -14,7 +14,7 @@ export const SIGNATURES = [
   "search { query, project?, in?: 'rooms' | 'cases' }",
   'thread { thread, room?, lines? }',
   'tools {}',
-  'reply { thread, text, why?, request?: { thread, message }, shots?: [<a picture>], card?, choices? }',
+  'reply { thread, text, why?, request?: { thread, message }, shots?: [<id>], card?, choices?, tookAsk? }',
   'silent { thread, message?, reason }',
   `decide { thread, message?, decision: ${SUPPORT_ROUTING_DECISIONS.join(' | ')}, project?, signals: (${SUPPORT_ROUTING_SIGNALS.join(' | ')})[], confidence: ${SUPPORT_ROUTING_CONFIDENCES.join(' | ')}, why }`,
   'run { thread, tool, args? }',

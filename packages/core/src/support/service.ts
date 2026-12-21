@@ -187,6 +187,7 @@ export async function reply(
     shots?: string[] | undefined;
     card?: ReplyCard | undefined;
     choices?: string[] | undefined;
+    tookAsk?: true | undefined;
   },
 ): Promise<Outcome<{ messageId: string | null; posting?: string[] }>> {
   const conversationId = await knownThread(room, input.thread);
@@ -299,6 +300,7 @@ export async function reply(
       ...(input.shots?.length ? { shots: input.shots } : {}),
       ...(card ? { card: card.value } : {}),
       ...(input.choices ? { choices: input.choices } : {}),
+      ...(input.tookAsk ? { tookAsk: true } : {}),
     },
     // what it claims a screen shows and the looks its turn took, and a correction (ISS-1356)
     output: marks,
@@ -313,6 +315,11 @@ export async function reply(
     decisions: decisionsIn(text),
     correction: Boolean(marks?.correction),
   });
+  if (input.tookAsk) {
+    facts.push(
+      'You marked this reply as taking an ask of the owner. Record it now if you have not: POST /api/projects/<projectId>/support/owner-asks { askedBy, what, carriedBy, dueAt }; an ask taken with no record within ten minutes is listed in his evening message.',
+    );
+  }
   // buttons a client may not draw: the options stand in the text too, said back as a fact (ISS-1562)
   const unlisted = input.choices ? choicesMissingInText(text, input.choices) : [];
   if (unlisted.length > 0) {

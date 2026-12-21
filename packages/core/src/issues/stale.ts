@@ -17,8 +17,8 @@ import { formatIssueRef } from '../lib/issue-ref.js';
 import { blockedByUnsettledSql } from './blocked-by.js';
 import { activeIssuePrefix } from './issue-prefix-read.js';
 import { holdWaitsOnAPerson } from './park-owed.js';
-import { projectPeopleOf } from './project-people.js';
 import { holdsOpenHumanQuestion } from './ports.js';
+import { projectPeopleOf } from './project-people.js';
 import { reasonedDecisionsOn } from './record-events/decision-read.js';
 
 /** Hours of silence after which the project's master is nudged (REQ-130 BC-2). */

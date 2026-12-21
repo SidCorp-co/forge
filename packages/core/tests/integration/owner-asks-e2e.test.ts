@@ -7,8 +7,11 @@
  * @direct-test-of packages/core/src/support/owner-ask-routes.ts
  * @direct-test-of packages/core/src/support/owner-ask-summary.ts
  * @direct-test-of packages/core/src/owner-summary-sweep.ts
+ * @direct-test-of packages/core/src/support/promise-flag.ts
+ * @direct-test-of packages/core/src/support/owner-notice.ts
  */
 
+import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
@@ -114,5 +117,74 @@ describe('the owner-ask record', () => {
       { note: 'x' },
     );
     expect(JSON.stringify(unknown.body)).toContain('SUPPORT_OWNER_ASK_UNKNOWN');
+  });
+});
+
+describe('a promise is derived from the queue (REQ-130 BC-7, ISS-2042)', () => {
+  const inDays = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString();
+  const bell = async (like: string) =>
+    (
+      (await db.execute(sql`
+      SELECT count(*)::int AS n FROM notifications
+       WHERE project_id = ${projectId} AND dedupe_key LIKE ${like}`)) as unknown as { n: number }[]
+    )[0]?.n;
+
+  it('flags a later day that names nothing that blocks or waits, to the owner, and hands the flag back', async () => {
+    const late = await api(token, 'POST', base(), {
+      ...filed,
+      what: 'em lam 22/12 cho ban',
+      dueAt: inDays(3),
+    });
+    expect(late.status, JSON.stringify(late.body)).toBe(201);
+    expect(late.body.flag).toMatchObject({ teaching: expect.stringContaining('promised') });
+    expect(await bell('late-promise:%')).toBe(1);
+  });
+
+  it('does not flag a promise that names what waits, nor one for today', async () => {
+    const waits = await api(token, 'POST', base(), {
+      ...filed,
+      what: 'waits on the release',
+      dueAt: inDays(3),
+      waitsOn: 'the v0.5 release',
+    });
+    expect(waits.body.flag).toBeUndefined();
+    const today = await api(token, 'POST', base(), {
+      ...filed,
+      what: 'today is today',
+      dueAt: inHours(2),
+    });
+    expect(today.body.flag).toBeUndefined();
+    expect(await bell('late-promise:%')).toBe(1);
+  });
+
+  it('lists a reply that took an ask with no record beside it in the evening message, and not one with a record', async () => {
+    const { ownerAskSummaryOf } = await import('../../src/support/index.js');
+    const rows = async <T>(q: ReturnType<typeof sql>) => [
+      ...((await db.execute(q)) as unknown as T[]),
+    ];
+    const connectionId = randomUUID();
+    await rows(sql`INSERT INTO integration_connections (id, owner_type, owner_id, provider, config)
+      VALUES (${connectionId}, 'user', ${ownerId}, 'rocketchat', '{}'::jsonb)`);
+    const [binding] = await rows<{ id: string }>(sql`
+      INSERT INTO integration_bindings (project_id, connection_id, provider, role, config, label)
+      VALUES (${projectId}, ${connectionId}, 'rocketchat', 'service', '{"rids":["GROUP9"]}'::jsonb, 'support')
+      RETURNING id`);
+    const [room] = await rows<{ id: string }>(sql`
+      INSERT INTO support_rooms (project_id, binding_id, connection_id, rid, principal_user_id)
+      VALUES (${projectId}, ${String(binding?.id)}, ${connectionId}, 'GROUP9', ${ownerId})
+      RETURNING id`);
+    const before = await ownerAskSummaryOf(projectId, new Date());
+    const asksBefore = before?.asks ?? 0;
+    await rows(sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, created_at)
+      VALUES (${String(room?.id)}, ${projectId}, 't-took', 'reply', 'session',
+              ${JSON.stringify({ text: 'yes', tookAsk: true })}::jsonb, now() - interval '3 hours')`);
+    const unrecorded = await ownerAskSummaryOf(projectId, new Date());
+    expect(unrecorded?.asks).toBe(asksBefore + 1);
+    expect(unrecorded?.body).toContain('has no record');
+    // a record within ten minutes of the reply is that ask's record
+    await rows(sql`INSERT INTO support_owner_asks (project_id, asked_by, what, carried_by, due_at, created_at)
+      VALUES (${projectId}, 'roto', 'the thing', 'agent', now() + interval '5 hours', now() - interval '3 hours' + interval '2 minutes')`);
+    const recorded = await ownerAskSummaryOf(projectId, new Date());
+    expect(recorded?.body ?? '').not.toContain('has no record');
   });
 });

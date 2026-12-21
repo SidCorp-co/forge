@@ -3,6 +3,7 @@
 // finished day, and tell the owner each issue that sat a day (REQ-130). Each part is isolated, so one that throws never starves the others.
 
 import { tellStandingMasterFailures } from './devices/index.js';
+import { sweepIdleMasters } from './idle-master-sweep.js';
 import { logger } from './lib/logger.js';
 import { tellTokenDays } from './master-token-days.js';
 import { ownerSummaryDue, tellOwnerSummaries } from './owner-summary-sweep.js';
@@ -16,6 +17,8 @@ export async function runMasterHealthSweep(now: Date = new Date()): Promise<{
   daysTold: number;
   staleTold: number;
   summariesTold: number;
+  idleNudged: number;
+  idleOwnersTold: number;
 }> {
   const part = async <T>(name: string, run: () => Promise<T>, none: T): Promise<T> => {
     try {
@@ -25,7 +28,13 @@ export async function runMasterHealthSweep(now: Date = new Date()): Promise<{
       return none;
     }
   };
+  const idle = await part('idle-masters', () => sweepIdleMasters(now), {
+    nudged: 0,
+    ownersTold: 0,
+  });
   return {
+    idleNudged: idle.nudged,
+    idleOwnersTold: idle.ownersTold,
     failuresTold: await part('tell-failures', () => tellStandingMasterFailures(now), 0),
     runsReaped: await part(
       'reap-stood-down',
@@ -49,7 +58,16 @@ export const masterHealthTimer: Timer = {
   cron: '* * * * *',
   run: async () => {
     const out = await runMasterHealthSweep();
-    if (out.failuresTold + out.runsReaped + out.daysTold + out.staleTold + out.summariesTold > 0)
+    if (
+      out.failuresTold +
+        out.runsReaped +
+        out.daysTold +
+        out.staleTold +
+        out.summariesTold +
+        out.idleNudged +
+        out.idleOwnersTold >
+      0
+    )
       logger.info(out, 'master-health: sweep');
   },
 };

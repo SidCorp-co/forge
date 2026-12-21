@@ -1412,6 +1412,12 @@ export const supportReplyRequestSchema = z.strictObject({
 			"one line: why this message asked for a reply, kept on the reply's row",
 		),
 	request: supportReplyRequestNamedSchema.optional(),
+	tookAsk: z
+		.literal(true)
+		.optional()
+		.describe(
+			"true where this reply takes an ask the owner made of you (you will do something for him): record it too, with POST /api/projects/:id/support/owner-asks, who carries it and when it falls due; an ask taken with no record within minutes is listed in his evening message (REQ-130 BC-4)",
+		),
 	shots: z
 		.array(z.uuid())
 		.min(1)

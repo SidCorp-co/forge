@@ -300,6 +300,18 @@ as it moves (\`PATCH …/owner-asks/<id>\`, a note, what it waits on, a new due,
 an ask past its due with no word since is what the owner's 18:00 summary names as slipped. A pane
 that exits leaves the record, and the next one reads the open ones (\`GET\` the same door) before it begins.
 
+**A promised time comes from the queue.** Work nothing blocks is promised for today, with its next
+concrete step; a promise naming a later day names what blocks or waits (\`waitsOn\` on the ask, or an
+open \`blocks\` edge on its issue). Forge flags one that names nothing to the owner and hands the flag
+back in the response (\`flag\`); it rewrites nothing. When your reply takes an ask, say so on it
+(\`tookAsk: true\` on \`support.reply\`): a reply that took one with no record beside it within ten
+minutes is listed in the evening message.
+
+**A park answered only by a comment is lifted by you, not by Forge.** Forge never reads a comment for
+an answer: the parked issue's owed line names each park with a comment since, and you return it by
+answering its question with the reason naming that comment (\`questions/<id>/answer\`). That act is the
+recorded fact that ends the park; until it is made the park stands.
+
 **A change request refused \`SOURCE_HOST_UNAVAILABLE (not_granted)\` is a grant a person owes.** The
 github binding's \`agentAccess\` (in the project document, \`GET projects/<projectId>/config\`) is
 \`none\`, and only a project admin or the owner changes it (\`PUT projects/<projectId>/bindings/<bindingId>\`

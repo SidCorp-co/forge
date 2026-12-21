@@ -8,10 +8,13 @@ import {
 } from '@forge/contracts/support-case';
 import type { Hono } from 'hono';
 import { z } from 'zod';
+import { logger } from '../lib/logger.js';
 import { refused } from '../lib/refusal.js';
 import type { AuthVars } from '../middleware/auth.js';
 import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
+import { emitNotification } from '../notifications/index.js';
 import { requiresOnParam } from '../permissions/index.js';
+import { projectCreatorOf } from '../projects/index.js';
 import {
   fileOwnerAsk,
   type OwnerAskRow,
@@ -19,6 +22,8 @@ import {
   slippedAsk,
   updateOwnerAsk,
 } from './owner-ask-store.js';
+import { handOwnerNotice } from './owner-notice.js';
+import { type PromiseFlag, promiseFlagOf } from './promise-flag.js';
 
 const projectParam = zValidator(
   'param',
@@ -46,6 +51,50 @@ const viewOf = (a: OwnerAskRow, now: Date) => ({
   slipped: slippedAsk(a, now),
   createdAt: a.createdAt.toISOString(),
 });
+
+/**
+ * A promise naming a later day with nothing that blocks or waits is flagged to the binding owner
+ * (BC-7): the bell, and the chat he reads. The ask stays as written; the agent is told what it did.
+ */
+export async function flagLatePromise(
+  projectId: string,
+  ask: OwnerAskRow,
+  now: Date,
+): Promise<PromiseFlag | null> {
+  if (ask.status !== 'open') return null;
+  const flag = await promiseFlagOf({
+    dueAt: ask.dueAt,
+    now,
+    waitsOn: ask.waitsOn,
+    issueId: ask.issueId,
+  });
+  if (!flag) return null;
+  const line = `${ask.carriedBy} promised ${flag.day} for "${ask.what.slice(0, 160)}" and named nothing that blocks or waits`;
+  try {
+    const owner = await projectCreatorOf(projectId);
+    if (owner) {
+      await emitNotification({
+        userId: owner,
+        projectId,
+        ...(ask.issueId ? { issueId: ask.issueId } : {}),
+        type: 'ops_alert',
+        severity: 'warning',
+        title: `A promise for ${flag.day} names nothing that blocks`,
+        body: line,
+        dedupeKey: `late-promise:${ask.id}:${ask.dueAt.toISOString()}`,
+      });
+    }
+    await handOwnerNotice({
+      projectId,
+      kind: 'late-promise',
+      lines: [line],
+      ask: 'An agent promised the owner a later day on work nothing blocks. Tell him in one line, in his language and your own words, what was promised and that a later day needs a stated blocker, which the agent has been asked to name or drop.',
+    });
+  } catch (err) {
+    logger.error({ err, projectId, ask: ask.id }, 'owner-asks: the late-promise flag failed');
+  }
+  return flag;
+}
 
 export function mountOwnerAskRoutes(app: Hono<{ Variables: AuthVars }>): void {
   app.get(
@@ -86,7 +135,8 @@ export function mountOwnerAskRoutes(app: Hono<{ Variables: AuthVars }>): void {
         now,
       );
       if (!out.ok) return refused(c, out.refusals, 'SUPPORT_REFUSED');
-      return c.json(viewOf(out.value, now), 201);
+      const flag = await flagLatePromise(c.req.valid('param').id, out.value, now);
+      return c.json({ ...viewOf(out.value, now), ...(flag ? { flag } : {}) }, 201);
     },
   );
 
@@ -112,7 +162,8 @@ export function mountOwnerAskRoutes(app: Hono<{ Variables: AuthVars }>): void {
         now,
       );
       if (!out.ok) return refused(c, out.refusals, 'SUPPORT_REFUSED');
-      return c.json(viewOf(out.value, now));
+      const flag = await flagLatePromise(id, out.value, now);
+      return c.json({ ...viewOf(out.value, now), ...(flag ? { flag } : {}) });
     },
   );
 }

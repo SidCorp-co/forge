@@ -16,6 +16,8 @@ export async function projectPeopleOf(
     .from(projectMembers)
     .innerJoin(users, eq(users.id, projectMembers.userId))
     .innerJoin(projects, eq(projects.id, projectMembers.projectId))
-    .where(and(eq(projectMembers.projectId, projectId), ne(projectMembers.userId, projects.createdBy)));
+    .where(
+      and(eq(projectMembers.projectId, projectId), ne(projectMembers.userId, projects.createdBy)),
+    );
   return rows.map((r) => r.name?.trim() ?? '').filter((n) => n.length >= 3);
 }

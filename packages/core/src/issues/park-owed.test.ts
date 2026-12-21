@@ -259,15 +259,31 @@ describe('the answerer rules (ISS-1936, ISS-1863, L-364)', () => {
 
   it('1. only the explicitly selected answerer is asked, whatever the wording suggests', () => {
     const askedOf = { userId: 'u-owner', name: 'the owner' };
-    for (const needs of ['The BA confirms the wording', 'Tuyen confirms the hours', 'the customer replies']) {
+    for (const needs of [
+      'The BA confirms the wording',
+      'Tuyen confirms the hours',
+      'the customer replies',
+    ]) {
       const owed = parkOwedBy({ ...base, waitingKind: 'needs_answer', needs, askedOf, people });
       expect(owed).toMatchObject({ ...asOwner, askedOfUserId: 'u-owner' });
     }
     for (const waitsOn of [{ party: 'ba' as const }, { party: 'person' as const, who: 'Tuyen' }]) {
-      const owed = parkOwedBy({ ...base, waitingKind: 'needs_answer', needs: 'the owner decides', waitsOn, people });
+      const owed = parkOwedBy({
+        ...base,
+        waitingKind: 'needs_answer',
+        needs: 'the owner decides',
+        waitsOn,
+        people,
+      });
       expect(owed.blockerKind).toBe('master_or_peer');
     }
-    const owner = parkOwedBy({ ...base, waitingKind: 'needs_answer', needs: 'the BA confirms', waitsOn: { party: 'owner' }, people });
+    const owner = parkOwedBy({
+      ...base,
+      waitingKind: 'needs_answer',
+      needs: 'the BA confirms',
+      waitsOn: { party: 'owner' },
+      people,
+    });
     expect(owner.blockerKind).toBe('human');
   });
 
@@ -292,12 +308,18 @@ describe('the answerer rules (ISS-1936, ISS-1863, L-364)', () => {
       'The BA drafts and the owner approves',
       'Tuyen needs the owner to approve the budget',
     ]) {
-      expect(parkOwedBy({ ...base, waitingKind: 'needs_decision', needs, people }).blockerKind, needs).toBe('human');
+      expect(
+        parkOwedBy({ ...base, waitingKind: 'needs_decision', needs, people }).blockerKind,
+        needs,
+      ).toBe('human');
     }
   });
 
   it('a name that is no member, and a name inside a longer word, name nobody', () => {
-    expect(parkOwedBy({ ...base, waitingKind: 'needs_answer', needs: 'Tuyenx confirms', people }).blockerKind).toBe('human');
+    expect(
+      parkOwedBy({ ...base, waitingKind: 'needs_answer', needs: 'Tuyenx confirms', people })
+        .blockerKind,
+    ).toBe('human');
     expect(personNamedBy('Nguyen Van An confirms', people)).toBe('Nguy\u1ec5n V\u0103n An');
     expect(personNamedBy('an', ['an'])).toBeNull();
   });
@@ -307,7 +329,9 @@ describe('a hold kept on a person leaves the stale clock (ISS-1936 criterion 3)'
   it('a hold naming the designer, a member or a negated owner waits on a person; one naming the master does not', () => {
     expect(holdWaitsOnAPerson({ reason: 'the designer sends the mockup' })).toBe(true);
     expect(holdWaitsOnAPerson({ reason: 'Tuyen confirms the hours' }, ['Tuyen'])).toBe(true);
-    expect(holdWaitsOnAPerson({ reason: 'the owner does not need to answer; the BA does' })).toBe(true);
+    expect(holdWaitsOnAPerson({ reason: 'the owner does not need to answer; the BA does' })).toBe(
+      true,
+    );
     expect(holdWaitsOnAPerson({ reason: 'the owner does not need to answer this' })).toBe(false);
     expect(holdWaitsOnAPerson({ reason: 'retry after the deploy' })).toBe(false);
     expect(holdWaitsOnAPerson({ reason: 'retry after the deploy', waitsOn: 'master' })).toBe(false);
