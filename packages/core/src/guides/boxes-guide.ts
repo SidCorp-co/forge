@@ -71,27 +71,6 @@ its screen answers, a warm box handed to you included; read it until it stands a
 one command of the mode's driver: agent-browser for a browser box, agent-device for android,
 agent-desktop for desktop. Every act goes through Forge, which keeps the box's one lock.
 
-- **Reads always answer:** browser ${reads(BOX_READ_VERBS.browser)}; android
-  ${reads(BOX_READ_VERBS.android)}; desktop ${reads(BOX_READ_VERBS.desktop)}. Every other verb is a
-  write.
-- **A slow act answers \`pending\`** after ${BOX_LIMITS.actWaitSeconds}s; read it in
-  \`GET /api/boxes/:id/acts\`.
-- **After each change, walk the criterion as a user:** \`snapshot\` to find, act, then
-  \`screenshot\` and look at it. Judge the layout, the copy, the empty, error and loading states, and
-  phone width (\`set viewport 390 844\`, then back to \`1440 900\`). What you see there is the proof; a
-  private Playwright or headless-Chrome script is not.
-- **Show a screen, never describe it.** ${SCREEN_REPORT_RULE} ${MARK_A_BOX_SHOT}
-
-### 3. Bring a tool you already use: attach
-The act door comes first: agent-browser's snapshot and refs are compact for an agent, and every act
-is on the record. When you already drive browsers with Playwright or chrome-devtools-mcp, attach it
-to the box rather than start a browser of your own: \`forge-runner box attach <box>\`
-(\`POST /api/boxes/:id/attach\`, forge_box \`attach\`) answers a browser box's CDP URL, served by
-the device's proxy. Connect to it (\`chromium.connectOverCDP(url)\`, \`chrome-devtools-mcp
---browserUrl url\`) and your tool drives the browser the person watches.
-
-- **Never start a private headless browser for a UI a person should see**: nobody watches it, takes
-  it or reads what it did.
 - **Sign a box in with \`sign_in\`, never with a secret in an act.** A page behind a sign-in lands the
   box on \`/login\`; \`forge-runner judge-login\`'s files are for curl and Playwright, and \`box act <box> --
   state load <path>\` answered \`State path set\` and signed nothing in. \`POST /api/boxes/:id/sign-in\`
@@ -109,6 +88,29 @@ the device's proxy. Connect to it (\`chromium.connectOverCDP(url)\`, \`chrome-de
   sign-in gave no session, or the page, once settled, stands on its sign-in page or says it is not
   signed in: a success is a page that took the session. The environment is the
   one that runs the build, so a worktree's localhost server has none to sign in to.
+- **Reads always answer:** browser ${reads(BOX_READ_VERBS.browser)}; android
+  ${reads(BOX_READ_VERBS.android)}; desktop ${reads(BOX_READ_VERBS.desktop)}. Every other verb is a
+  write.
+- **A slow act answers \`pending\`** after ${BOX_LIMITS.actWaitSeconds}s; read it in
+  \`GET /api/boxes/:id/acts\`.
+- **After each change, walk the criterion as a user:** \`snapshot\` to find, act, then
+  \`screenshot\` and look at it. Judge the layout, the copy, the empty, error and loading states, and
+  phone width (\`set viewport 390 844\`, then back to \`1440 900\`). What you see there is the proof; a
+  private Playwright or headless-Chrome script is not, except where the box cannot open or sign in:
+  guide forge-master names that route.
+- **Show a screen, never describe it.** ${SCREEN_REPORT_RULE} ${MARK_A_BOX_SHOT}
+
+### 3. Bring a tool you already use: attach
+The act door comes first: agent-browser's snapshot and refs are compact for an agent, and every act
+is on the record. When you already drive browsers with Playwright or chrome-devtools-mcp, attach it
+to the box rather than start a browser of your own: \`forge-runner box attach <box>\`
+(\`POST /api/boxes/:id/attach\`, forge_box \`attach\`) answers a browser box's CDP URL, served by
+the device's proxy. Connect to it (\`chromium.connectOverCDP(url)\`, \`chrome-devtools-mcp
+--browserUrl url\`) and your tool drives the browser the person watches.
+
+- **Never start a private headless browser for a UI a person should see** while a box can open and
+  sign in: nobody watches it, takes it or reads what it did. Where none can, guide forge-master names
+  the fallback.
 - **Only an agent on the box's device attaches**: the URL is that device's loopback, and a caller
   elsewhere is refused \`BOX_ATTACH_REMOTE\`. An android or desktop box is refused
   \`BOX_ATTACH_UNAVAILABLE\`, since its adb serial or display cannot be taken back when a person

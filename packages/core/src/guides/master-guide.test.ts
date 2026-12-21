@@ -193,6 +193,13 @@ describe('a master is taught its browser is a Forge Box, whatever tools its pane
     );
     expect(MASTER).toContain('A hold whose why names a missing browser or other tool is wrong');
     expect(MASTER.split('Forge Box is the browser').length).toBe(1);
+    expect(MASTER).toContain('**If the box cannot open or cannot sign in**');
+    expect(MASTER).toContain('`PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64`');
+    expect(MASTER).toContain(
+      'by an environment variable or a file path and never in argv or on the record',
+    );
+    expect(MASTER).toContain('never "I have no browser"');
+    expect(MASTER.split('PLAYWRIGHT_HOST_PLATFORM_OVERRIDE').length).toBe(2);
   });
   it('the boxes guide teaches the sign-in door, and says state load is not one (ISS-2024)', () => {
     const boxes = served('boxes');
