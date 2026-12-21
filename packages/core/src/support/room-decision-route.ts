@@ -31,10 +31,11 @@ export function mountRoomDecisionRoutes(routes: Hono<{ Variables: AuthVars }>): 
         value: z.string().trim().min(1).max(500),
         by: z.string().trim().min(1).max(120),
         message: z.string().trim().min(1).max(200).optional(),
+        question: z.uuid().optional(),
         supersedes: z.uuid().optional(),
         changed: z.string().trim().min(3).max(300).optional(),
       }),
-      '{ attachTo: FB-n | ISS-n, key, value, by: who decided, message?: rid/messageId, supersedes?: the held row, changed?: what changed }',
+      '{ attachTo: FB-n | ISS-n | REQ-n, key, value, by: who decided, message?: rid/messageId, question?: the question it answers, supersedes?: the held row, changed?: what changed }',
     ),
     async (c) => {
       const out = await recordRoomDecision(
@@ -52,7 +53,7 @@ export function mountRoomDecisionRoutes(routes: Hono<{ Variables: AuthVars }>): 
     zValidator(
       'query',
       z.object({ attachTo: ITEM }),
-      invalid('invalid query: attachTo is FB-n or ISS-n'),
+      invalid('invalid query: attachTo is FB-n, ISS-n or REQ-n'),
     ),
     async (c) => {
       const out = await roomDecisionsOf(

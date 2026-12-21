@@ -21,6 +21,7 @@ import {
   createTestFeedback,
   createTestIssue,
   createTestProject,
+  createTestRequirement,
   createTestUser,
   rows,
 } from '../helpers/factories.js';
@@ -46,6 +47,7 @@ beforeEach(async () => {
   ownerId = (await createTestUser({ verified: true })).id;
   projectId = (await createTestProject(ownerId)).id;
   await addProjectMember(projectId, ownerId, 'owner');
+  await rows(sql`UPDATE users SET display_name = 'tungdd' WHERE id = ${ownerId}`);
   agentId = (await createTestUser({ kind: 'agent' })).id;
   await addProjectMember(projectId, agentId, 'admin');
   const mint = async (userId: string, name: string) =>
@@ -59,14 +61,17 @@ const issueNew = () =>
   createTestIssue(projectId, ownerId, ++seq, { status: 'open', createdAt: new Date() });
 
 /** A serious question a person owes, parked on the issue. */
-async function personsQuestion(issueId: string): Promise<string> {
+async function personsQuestion(
+  issueId: string,
+  prompt = 'Is the default required?',
+): Promise<string> {
   const id = randomUUID();
   await askQuestion({
     id,
     projectId,
     issueId,
     askedBy: ownerId,
-    prompt: 'Is the default required?',
+    prompt,
     blockerKind: 'human',
     serious: true,
     answer: { shape: 'free_text', needed: 'yes or no', recommended: 'no' },
@@ -74,8 +79,13 @@ async function personsQuestion(issueId: string): Promise<string> {
   return id;
 }
 
-const decide = async (attachTo: string, key = 'default-required', extra: Json = {}) => {
-  const res = await api(tok.owner, 'POST', `/api/projects/${projectId}/support/room-decisions`, {
+const decide = async (
+  attachTo: string,
+  key = 'default-required',
+  extra: Json = {},
+  token = tok.owner,
+) => {
+  const res = await api(token, 'POST', `/api/projects/${projectId}/support/room-decisions`, {
     attachTo,
     key,
     value: 'not required',
@@ -111,7 +121,7 @@ describe('a person’s question whose answer is on the record', () => {
   it('settles with the decision recorded on its issue, recording the source and who wrote it', async () => {
     const issue = await issueNew();
     const q = await personsQuestion(issue.id);
-    const decision = await decide(issue.key);
+    const decision = await decide(issue.key, 'default-required', { question: q });
     const res = await answer(tok.agent, q, { text: 'no', source: { decision } });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     const done = await stored(q);
@@ -134,8 +144,8 @@ describe('a person’s question whose answer is on the record', () => {
   it('settles with a decision recorded on the feedback routed to its issue, at the MCP door too', async () => {
     const issue = await issueNew();
     const fb = await createTestFeedback(projectId, ownerId, ++seq, [issue.id]);
-    const decision = await decide(fb);
     const q = await personsQuestion(issue.id);
+    const decision = await decide(fb, 'default-required', { question: q });
     const res = await api(
       tok.agent,
       'POST',
@@ -173,12 +183,13 @@ describe('a person’s question whose answer is on the record', () => {
 
     const elsewhere = await answer(tok.agent, q, {
       text: 'no',
-      source: { decision: await decide(other.key) },
+      source: { decision: await decide(other.key, 'default-required', { question: q }) },
     });
     expect(elsewhere.body.code).toBe('QUESTION_SOURCE_ELSEWHERE');
 
-    const first = await decide(issue.key, 'tour-flag');
+    const first = await decide(issue.key, 'tour-flag', { question: q });
     await decide(issue.key, 'tour-flag', {
+      question: q,
       value: 'required',
       supersedes: first,
       changed: 'he reconsidered',
@@ -186,6 +197,90 @@ describe('a person’s question whose answer is on the record', () => {
     const replaced = await answer(tok.agent, q, { text: 'no', source: { decision: first } });
     expect(replaced.body.code).toBe('QUESTION_SOURCE_SUPERSEDED');
     expect((await stored(q)).status).toBe('open');
+  });
+});
+
+describe('a person’s question whose cited decision is not the person’s or not about it', () => {
+  it('refuses a decision no person made, planted as the judge did: an agent recording under an invented name', async () => {
+    const issue = await issueNew();
+    const q = await personsQuestion(issue.id);
+    const invented = await decide(
+      issue.key,
+      'size',
+      { by: 'Judge Scratch Person', question: q },
+      tok.agent,
+    );
+    const res = await answer(tok.agent, q, { text: 'large', source: { decision: invented } });
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe('QUESTION_SOURCE_NOT_PERSON');
+    expect(JSON.stringify(res.body)).toContain('human owner');
+    expect((await stored(q)).status).toBe('open');
+    // the agent's own name is no person either
+    await rows(sql`UPDATE users SET display_name = 'box-agent' WHERE id = ${agentId}`);
+    const asAgent = await decide(issue.key, 'size2', { by: 'box-agent', question: q }, tok.agent);
+    const again = await answer(tok.agent, q, { text: 'large', source: { decision: asAgent } });
+    expect(again.body.code).toBe('QUESTION_SOURCE_NOT_PERSON');
+  });
+
+  it('refuses the owner’s decision about another subject, though on the same item, naming how to record it', async () => {
+    const issue = await issueNew();
+    const q = await personsQuestion(issue.id);
+    const colour = await decide(issue.key, 'colour', { value: 'blue' });
+    const res = await answer(tok.agent, q, { text: 'large', source: { decision: colour } });
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe('QUESTION_SOURCE_NOT_ABOUT');
+    expect(JSON.stringify(res.body)).toContain(`question: ${q}`);
+    const otherQ = await personsQuestion(issue.id, 'How large is the tour?');
+    const forOther = await decide(issue.key, 'size', { question: otherQ });
+    expect(
+      (await answer(tok.agent, q, { text: 'large', source: { decision: forOther } })).body.code,
+    ).toBe('QUESTION_SOURCE_NOT_ABOUT');
+    expect((await stored(q)).status).toBe('open');
+    const unknownQ = await api(
+      tok.owner,
+      'POST',
+      `/api/projects/${projectId}/support/room-decisions`,
+      {
+        attachTo: issue.key,
+        key: 'x',
+        value: 'y',
+        by: 'tungdd',
+        question: randomUUID(),
+      },
+    );
+    expect(JSON.stringify(unknownQ.body)).toContain('SUPPORT_DECISION_QUESTION_UNKNOWN');
+  });
+
+  it('settles a question standing on a requirement with the decision recorded on REQ-n, refused without it', async () => {
+    const req = await createTestRequirement(projectId, ++seq, 'Default flag');
+    const q = randomUUID();
+    await askQuestion({
+      id: q,
+      projectId,
+      askedBy: ownerId,
+      prompt: 'Is the default required?',
+      blockerKind: 'human',
+      serious: true,
+      answer: { shape: 'free_text', needed: 'yes or no', recommended: 'no' },
+      about: { requirement: req.key },
+    });
+    const bare = await answer(tok.agent, q, { text: 'no', note: 'tungdd said so' });
+    expect(bare.body.code).toBe('QUESTION_OWED_BY_PERSON');
+    const other = await issueNew();
+    const elsewhere = await decide(other.key, 'default-required', { question: q });
+    expect(
+      (await answer(tok.agent, q, { text: 'no', source: { decision: elsewhere } })).body.code,
+    ).toBe('QUESTION_SOURCE_ELSEWHERE');
+    const decision = await decide(req.key, 'default-required', { question: q });
+    const listed = await api(
+      tok.owner,
+      'GET',
+      `/api/projects/${projectId}/support/room-decisions?attachTo=${req.key}`,
+    );
+    expect(JSON.stringify(listed.body)).toContain(decision);
+    const res = await answer(tok.agent, q, { text: 'no', source: { decision } });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect((await stored(q)).status).toBe('answered');
   });
 
   it('takes no source from a person, who answers in their own words, by name', async () => {

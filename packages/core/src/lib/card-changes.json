@@ -690,9 +690,9 @@
     "by": "ISS-1855"
   },
   "POST /api/projects/:id/support/room-decisions": {
-    "hash": "76d29835f7489d97",
-    "on": "2026-12-18",
-    "by": "ISS-1953"
+    "hash": "aa45a2ff65db0e28",
+    "on": "2026-12-21",
+    "by": "ISS-1985"
   },
   "POST /api/projects/:id/support/technical-needs": {
     "hash": "db29481c29e5e859",

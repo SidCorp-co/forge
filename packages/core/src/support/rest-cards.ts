@@ -137,7 +137,7 @@ export const SUPPORT_REST_CARDS = {
     situations: [
       {
         when: 'a member answers a choice (“1b”, “default not required”) in a room thread',
-        do: 'record it once: `attachTo` the FB-n or ISS-n, a stable `key` (lower case, such as `default-required`), the `value` as the member chose it, `by` their name, and `message` as `rid/messageId`',
+        do: 'record it once: `attachTo` the FB-n or ISS-n, a stable `key` (lower case, such as `default-required`), the `value` as the member chose it, `by` their name, and `message` as `rid/messageId`; where it settles a question a person owes, `question` as that question’s id, which is what lets an answer cite it (`by` must be the owner’s name)',
         watch:
           'the same value again answers 200 `already`; another value for a held key is refused SUPPORT_DECISION_KEY_HELD naming the held value, so a member is never asked what they already answered',
       },

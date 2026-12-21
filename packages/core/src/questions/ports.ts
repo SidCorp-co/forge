@@ -49,7 +49,7 @@ export type CitedDecision =
   | { ok: true; decision: CitedDecisionRow }
   | {
       ok: false;
-      why: 'unknown' | 'elsewhere' | 'superseded';
+      why: 'unknown' | 'elsewhere' | 'superseded' | 'not_person' | 'not_about';
       decision?: CitedDecisionRow | undefined;
     };
 
@@ -105,7 +105,12 @@ interface QuestionPorts {
   citedDecision: (
     projectId: string,
     decisionId: string,
-    on: { issueId: string | null; feedbackIds: readonly string[] },
+    on: {
+      questionId: string;
+      issueId: string | null;
+      feedbackIds: readonly string[];
+      requirementIds?: readonly string[];
+    },
   ) => Promise<CitedDecision>;
   /** Records a model call core made itself, counted in the project's cost (a suggested answer's draft). */
   recordModelCallUsage: (args: {

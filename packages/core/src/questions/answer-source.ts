@@ -18,9 +18,11 @@ const HOW =
 /** The decision an answer cites, read for the item the question stands on; refused by name where it cannot be carried. */
 export async function resolveAnswerSource(
   question: {
+    id: string;
     projectId: string;
     issueId: string | null;
     feedbackId?: string | null | undefined;
+    requirementId?: string | null | undefined;
     about?: QuestionAbout | null | undefined;
   },
   decisionId: string,
@@ -29,9 +31,15 @@ export async function resolveAnswerSource(
     question.feedbackId ?? null,
     question.about?.kind === 'feedback' ? question.about.feedbackId : null,
   ].filter((id): id is string => id !== null);
+  const requirementIds = [
+    question.requirementId ?? null,
+    question.about?.kind === 'requirement' ? question.about.requirementId : null,
+  ].filter((id): id is string => id !== null);
   const cited = await citedDecision(question.projectId, decisionId, {
+    questionId: question.id,
     issueId: question.issueId,
     feedbackIds,
+    requirementIds,
   });
   if (cited.ok) return cited.decision;
   const who = cited.decision ? ` (decided by ${cited.decision.by})` : '';
@@ -46,6 +54,20 @@ export async function resolveAnswerSource(
     throw refuseQuestion(
       'QUESTION_SOURCE_SUPERSEDED',
       `decision ${decisionId}${who} was replaced by a later one; cite the decision that stands now. Nothing was answered.`,
+      '/source/decision',
+    );
+  }
+  if (cited.why === 'not_person') {
+    throw refuseQuestion(
+      'QUESTION_SOURCE_NOT_PERSON',
+      `decision ${decisionId}${who} was not made by a person who owns this question: \`by\` must be the display name of a human owner of the project, or a decider its rulings declare; an agent, a token or a name no one of the project bears does not settle a person's question. Nothing was answered.`,
+      '/source/decision',
+    );
+  }
+  if (cited.why === 'not_about') {
+    throw refuseQuestion(
+      'QUESTION_SOURCE_NOT_ABOUT',
+      `decision ${decisionId}${who} was not recorded for this question: record the person's answer with \`question: ${question.id}\` (\`POST /api/projects/:id/support/room-decisions\`), then cite that decision; a decision about another subject, though on the same item, does not settle it. Nothing was answered.`,
       '/source/decision',
     );
   }

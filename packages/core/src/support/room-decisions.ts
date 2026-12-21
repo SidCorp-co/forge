@@ -6,12 +6,18 @@
 // reconsideration names the row it supersedes and what changed, and until then the old value stands.
 // Core records and reads; it writes none of the words.
 
-import { and, asc, eq, inArray, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { users } from '../db/schema-auth.js';
 import { feedbackRouteIssues } from '../db/schema-feedback.js';
+import { organizationMembers, projectMembers } from '../db/schema-permissions.js';
+import { projects } from '../db/schema-projects.js';
+import { agentQuestions } from '../db/schema-questions.js';
 import { supportRoomDecisions } from '../db/schema-support-decisions.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
+import { requirementIdIn } from '../requirements/index.js';
 import { type Target, targetOf } from './carry-files.js';
+import { isDeclaredDecider } from './deciders.js';
 import { no, type Outcome } from './outcome.js';
 
 export interface RoomDecisionRequest {
@@ -21,6 +27,8 @@ export interface RoomDecisionRequest {
   by: string;
   /** The room message that carries the answer, as `rid/messageId`. */
   message?: string | undefined;
+  /** The question this decision answers: what lets an answer cite it for that question (ISS-1985). */
+  question?: string | undefined;
   /** The held row this one replaces; with `changed`, the only way to give a held key another value. */
   supersedes?: string | undefined;
   changed?: string | undefined;
@@ -34,6 +42,7 @@ export interface RoomDecision {
   value: string;
   by: string;
   message: string | null;
+  question: string | null;
   at: string;
   /** True for the value that stands now; a superseded one stays in the record. */
   current: boolean;
@@ -50,16 +59,35 @@ const view = (r: Row, superseded: Set<string>): RoomDecision => ({
   value: r.value,
   by: r.decidedBy,
   message: r.messageRef,
+  question: r.questionId,
   at: r.createdAt.toISOString(),
   current: !superseded.has(r.id),
   supersedes: r.supersedesId,
   changed: r.changed,
 });
 
-const onItem = (kind: 'feedback' | 'issue', id: string) =>
-  kind === 'feedback'
-    ? eq(supportRoomDecisions.feedbackId, id)
-    : eq(supportRoomDecisions.issueId, id);
+type Held = Target | { kind: 'requirement'; id: string; key: string };
+
+/** The item attachTo names: an FB-n, an ISS-n, or a REQ-n a question stands on (FB-1210). */
+async function heldTargetOf(projectId: string, attachTo: string): Promise<Outcome<Held>> {
+  const key = attachTo.trim();
+  if (!/^REQ-\d+$/i.test(key)) return targetOf(projectId, attachTo);
+  const id = await requirementIdIn(db, projectId, key.toUpperCase());
+  return id
+    ? { ok: true, value: { kind: 'requirement', id, key: key.toUpperCase() } }
+    : no(
+        'SUPPORT_FILE_TARGET_UNKNOWN',
+        '/attachTo',
+        `this project holds no requirement ${key}; name a feedback (FB-n), an issue (ISS-n) or a requirement (REQ-n) of this project`,
+      );
+}
+
+const onItem = (t: Held) =>
+  t.kind === 'feedback'
+    ? eq(supportRoomDecisions.feedbackId, t.id)
+    : t.kind === 'issue'
+      ? eq(supportRoomDecisions.issueId, t.id)
+      : eq(supportRoomDecisions.requirementId, t.id);
 
 /** Records a decision. Refused by name where the key already holds another value and the call names no superseded row and no change. */
 export async function recordRoomDecision(
@@ -67,13 +95,29 @@ export async function recordRoomDecision(
   input: RoomDecisionRequest,
 ): Promise<Outcome<{ decision: RoomDecision; already?: true }>> {
   await requireCan(actorFor(actor.userId), 'project.write', projectResource(actor.projectId));
-  const target = await targetOf(actor.projectId, input.attachTo);
+  const target = await heldTargetOf(actor.projectId, input.attachTo);
   if (!target.ok) return target;
   const t = target.value;
+  if (input.question) {
+    const [q] = await db
+      .select({ id: agentQuestions.id })
+      .from(agentQuestions)
+      .where(
+        and(eq(agentQuestions.id, input.question), eq(agentQuestions.projectId, actor.projectId)),
+      )
+      .limit(1);
+    if (!q) {
+      return no(
+        'SUPPORT_DECISION_QUESTION_UNKNOWN',
+        '/question',
+        `\`question\` ${input.question} is no question of this project: send the id of the question the member's answer settles (\`GET /api/projects/:id/questions\` lists them), or leave it out for a decision no question cites. Nothing was recorded.`,
+      );
+    }
+  }
   const held = await db
     .select()
     .from(supportRoomDecisions)
-    .where(and(onItem(t.kind, t.id), eq(supportRoomDecisions.key, input.key)))
+    .where(and(onItem(t), eq(supportRoomDecisions.key, input.key)))
     .orderBy(asc(supportRoomDecisions.createdAt));
   const superseded = new Set(held.map((h) => h.supersedesId).filter((x): x is string => !!x));
   const current = held.filter((h) => !superseded.has(h.id)).at(-1);
@@ -101,10 +145,12 @@ export async function recordRoomDecision(
       projectId: actor.projectId,
       feedbackId: t.kind === 'feedback' ? t.id : null,
       issueId: t.kind === 'issue' ? t.id : null,
+      requirementId: t.kind === 'requirement' ? t.id : null,
       key: input.key,
       value: input.value,
       decidedBy: input.by,
       messageRef: input.message ?? null,
+      questionId: input.question ?? null,
       supersedesId: input.supersedes ?? null,
       changed: input.changed ?? null,
       recordedBy: actor.userId,
@@ -148,18 +194,29 @@ export async function roomDecisionsOf(
   attachTo: string,
 ): Promise<Outcome<{ item: string; decisions: RoomDecision[] }>> {
   await requireCan(actorFor(actor.userId), 'project.read', projectResource(actor.projectId));
-  const target = await targetOf(actor.projectId, attachTo);
+  const target = await heldTargetOf(actor.projectId, attachTo);
   if (!target.ok) return target;
-  return {
-    ok: true,
-    value: { item: target.value.key, decisions: await decisionsOfTarget(target.value) },
-  };
+  const t = target.value;
+  if (t.kind === 'requirement') {
+    const held = await db
+      .select()
+      .from(supportRoomDecisions)
+      .where(eq(supportRoomDecisions.requirementId, t.id))
+      .orderBy(asc(supportRoomDecisions.createdAt));
+    const replaced = new Set(held.map((r) => r.supersedesId).filter((x): x is string => !!x));
+    return { ok: true, value: { item: t.key, decisions: held.map((r) => view(r, replaced)) } };
+  }
+  return { ok: true, value: { item: t.key, decisions: await decisionsOfTarget(t) } };
 }
 
 /** A recorded decision as a question's answer cites it, or why it cannot be cited here. */
 export type CitedDecision =
   | { ok: true; decision: RoomDecision }
-  | { ok: false; why: 'unknown' | 'elsewhere' | 'superseded'; decision?: RoomDecision };
+  | {
+      ok: false;
+      why: 'unknown' | 'elsewhere' | 'superseded' | 'not_person' | 'not_about';
+      decision?: RoomDecision;
+    };
 
 /**
  * The decision `decisionId` read for a question's answer (ISS-1985): one of this project, recorded on the
@@ -169,7 +226,12 @@ export type CitedDecision =
 export async function citedRoomDecision(
   projectId: string,
   decisionId: string,
-  on: { issueId: string | null; feedbackIds: readonly string[] },
+  on: {
+    questionId: string;
+    issueId: string | null;
+    feedbackIds: readonly string[];
+    requirementIds?: readonly string[];
+  },
 ): Promise<CitedDecision> {
   const [row] = await db
     .select()
@@ -201,8 +263,57 @@ export async function citedRoomDecision(
   const here =
     (row.issueId !== null && row.issueId === on.issueId) ||
     (row.feedbackId !== null && on.feedbackIds.includes(row.feedbackId)) ||
+    (row.requirementId !== null && (on.requirementIds ?? []).includes(row.requirementId)) ||
     routed.length > 0;
   if (!here) return { ok: false, why: 'elsewhere', decision: shown };
   if (replaced) return { ok: false, why: 'superseded', decision: shown };
+  if (!(await decidedByPerson(projectId, row.decidedBy))) {
+    return { ok: false, why: 'not_person', decision: shown };
+  }
+  if (row.questionId !== on.questionId) return { ok: false, why: 'not_about', decision: shown };
   return { ok: true, decision: shown };
+}
+
+/**
+ * Whether `name` is a person who owns questions of the project (ISS-1985): a human holding an owner or
+ * admin role of the project's organisation or an admin role of the project under that display name, or a decider a ruling of the project declares by that name. An agent
+ * or token identity, and a name no one of the project bears, is no one.
+ */
+async function decidedByPerson(projectId: string, name: string): Promise<boolean> {
+  const named = sql`lower(${users.displayName}) = lower(${name})`;
+  const [project] = await db
+    .select({ orgId: projects.orgId })
+    .from(projects)
+    .where(eq(projects.id, projectId))
+    .limit(1);
+  const [orgOwner] = project
+    ? await db
+        .select({ id: users.id })
+        .from(organizationMembers)
+        .innerJoin(users, eq(users.id, organizationMembers.userId))
+        .where(
+          and(
+            eq(organizationMembers.orgId, project.orgId),
+            inArray(organizationMembers.role, ['owner', 'admin']),
+            eq(users.kind, 'human'),
+            named,
+          ),
+        )
+        .limit(1)
+    : [];
+  if (orgOwner) return true;
+  const [projectAdmin] = await db
+    .select({ id: users.id })
+    .from(projectMembers)
+    .innerJoin(users, eq(users.id, projectMembers.userId))
+    .where(
+      and(
+        eq(projectMembers.projectId, projectId),
+        eq(projectMembers.role, 'admin'),
+        eq(users.kind, 'human'),
+        named,
+      ),
+    )
+    .limit(1);
+  return !!projectAdmin || (await isDeclaredDecider(projectId, { label: name }));
 }

@@ -69,6 +69,10 @@ export const QUESTION_REFUSAL_CODES = [
 	"QUESTION_SOURCE_ELSEWHERE",
 	/** An answer's `source` that a later decision replaced (ISS-1985). */
 	"QUESTION_SOURCE_SUPERSEDED",
+	/** An answer's `source` decided by no person who owns the question (ISS-1985). */
+	"QUESTION_SOURCE_NOT_PERSON",
+	/** An answer's `source` recorded for another question than this one (ISS-1985). */
+	"QUESTION_SOURCE_NOT_ABOUT",
 	/** An answer's `source` sent by one answering in their own words, a person (ISS-1985). */
 	"QUESTION_SOURCE_NOT_TAKEN",
 	"QUESTION_OPTIONS_STEWARDS",

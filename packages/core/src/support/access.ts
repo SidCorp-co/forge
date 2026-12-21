@@ -26,7 +26,7 @@ export interface RoomHint {
 
 /** What a project's master, which holds no room session, uses in place of a room act (ISS-1977). */
 export const MASTER_DOORS =
-  "A project's master answers a parked question with POST /api/questions/<id>/answer, hands a room's agent the facts to say with POST /api/projects/:id/support/master-tells { thread, facts }, and puts a need to the owner with POST /api/projects/:id/support/technical-needs.";
+  "A project's master answers a parked question with POST /api/questions/<id>/answer (a person's question takes the person's recorded decision as `source: { decision }`), hands a room's agent the facts to say with POST /api/projects/:id/support/master-tells { thread, facts }, and puts a need to the owner with POST /api/projects/:id/support/technical-needs.";
 
 export async function sessionCaller(
   caller: {

@@ -7,6 +7,8 @@ import { users } from './schema-auth.js';
 import { feedback } from './schema-feedback.js';
 import { issues } from './schema-issues.js';
 import { projects } from './schema-projects.js';
+import { agentQuestions } from './schema-questions.js';
+import { requirements } from './schema-requirements.js';
 
 /**
  * What a member decided in a room, kept with a stable key on the feedback or issue it is about (ISS-1885,
@@ -23,12 +25,18 @@ export const supportRoomDecisions = pgTable(
       .references(() => projects.id, { onDelete: 'cascade' }),
     feedbackId: uuid('feedback_id').references(() => feedback.id, { onDelete: 'cascade' }),
     issueId: uuid('issue_id').references(() => issues.id, { onDelete: 'cascade' }),
+    /** A requirement a question stands on (ISS-1985): the decision is recorded there when no issue or feedback holds it. */
+    requirementId: uuid('requirement_id').references(() => requirements.id, {
+      onDelete: 'cascade',
+    }),
     key: text('key').notNull(),
     value: text('value').notNull(),
     /** Who decided: the member's name as the room shows it. */
     decidedBy: text('decided_by').notNull(),
     /** The room message that carries the answer: `rid/messageId`. */
     messageRef: text('message_ref'),
+    /** The question this decision answers (ISS-1985): an answer cites a decision only for the question it names. */
+    questionId: uuid('question_id').references(() => agentQuestions.id, { onDelete: 'set null' }),
     supersedesId: uuid('supersedes_id'),
     /** What changed, where this row supersedes one. */
     changed: text('changed'),
@@ -39,7 +47,7 @@ export const supportRoomDecisions = pgTable(
     itemIdx: index('support_room_decisions_item_idx').on(t.feedbackId, t.issueId, t.key),
     oneItemChk: check(
       'support_room_decisions_one_item_chk',
-      sql`(${t.feedbackId} IS NULL) <> (${t.issueId} IS NULL)`,
+      sql`num_nonnulls(${t.feedbackId}, ${t.issueId}, ${t.requirementId}) = 1`,
     ),
   }),
 );
