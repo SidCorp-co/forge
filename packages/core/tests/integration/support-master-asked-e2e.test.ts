@@ -8,7 +8,11 @@ vi.hoisted(() => {
 import { db } from '../../src/db/client.js';
 import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
 import { roomAsksLine } from '../../src/masters/owed-room-asks.js';
-import { ASKED_NO_ANSWER_AFTER_MS, askedOf } from '../../src/support/master-voice-asked.js';
+import {
+  ASKED_NO_ANSWER_AFTER_MS,
+  askedOf,
+  escalateUnansweredAsks,
+} from '../../src/support/master-voice-asked.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
@@ -184,6 +188,27 @@ describe('an ask the master posted outside the waiting message thread', () => {
     expect((named.body as { note?: string }).note).toBeUndefined();
   });
 
+  it('epod replay: an acknowledgement of a bot notice, posted in its own thread, is no ask waiting on anyone', async () => {
+    const m = await waiting(
+      'Schedule 2 (monitor) had its first good run at 18:15 21/12 after the earlier failures.',
+    );
+    const ack = await post({
+      rid: chat.rid,
+      thread: m.thread,
+      text: 'Đã đọc: lịch 2 chạy tốt lại lúc 18:15 21/12. Đây là thông báo giám sát server, không có việc nào cho EPOD nên mình không làm gì thêm.',
+      asks: m.id,
+    });
+    expect(ack.status, JSON.stringify(ack.body)).toBe(201);
+    const marks = await rows<{ id: string }>(
+      sql`SELECT id FROM support_actions WHERE tool = 'asked_waiting' AND input->>'of' = ${m.id}`,
+    );
+    expect(marks, 'asked_waiting rule: a post in the message own thread answers it').toHaveLength(
+      0,
+    );
+    expect((ack.body as { note?: string }).note).toContain('recorded nothing');
+    expect((await owed()).find((o) => o.id === m.id)?.asked).toBeUndefined();
+  });
+
   it('an asks naming no waiting message is refused by name and posts nothing', async () => {
     const before = chat.linesIn(chat.rid).length;
     const bad = await post({
@@ -193,5 +218,62 @@ describe('an ask the master posted outside the waiting message thread', () => {
     });
     expect(refusalCodes(bad.body)).toContain('SUPPORT_ASKS_UNKNOWN');
     expect(chat.linesIn(chat.rid).length).toBe(before);
+  });
+});
+
+// ISS-1985 criterion 8: the raise of an unanswered ask to the owner carries what the record holds: the ask's
+// words and who it was put to. Where the record cannot give them, nothing goes to the owner.
+describe('an unanswered ask raised to the owner', () => {
+  /** The ask is past the no-answer time and the message it answers is older still, as a master reads it first. */
+  const aged = async (id: string, message: string) => {
+    await db.execute(
+      sql`UPDATE support_actions SET created_at = ${sqlTimestamp(new Date(Date.now() - ASKED_NO_ANSWER_AFTER_MS - 3_600_000))} WHERE id = ${message}::uuid`,
+    );
+    await db.execute(
+      sql`UPDATE support_actions SET created_at = ${sqlTimestamp(new Date(Date.now() - ASKED_NO_ANSWER_AFTER_MS - 60_000))} WHERE id = ${id}::uuid`,
+    );
+  };
+  const digestsOf = (id: string) =>
+    rows<{ note: string }>(
+      sql`SELECT input->>'note' AS note FROM support_actions WHERE tool = 'unanswered_asks_escalation' AND input->'asks' @> to_jsonb(${id}::text)`,
+    );
+
+  it('quotes the ask and names who was asked, read from the record', async () => {
+    await w.bindSharedRoom({ settle: false });
+    const m = await waiting('Khách hỏi bao giờ có hàng ạ?');
+    const ask = 'Anh chị cho em biết khách cần hàng vào ngày nào ạ?';
+    expect((await post({ rid: chat.rid, text: ask, asks: m.id })).status).toBe(201);
+    const [mark] = await rows<{ id: string }>(
+      sql`SELECT id FROM support_actions WHERE tool = 'asked_waiting' AND input->>'of' = ${m.id}`,
+    );
+    const [who] = await rows<{ actor_label: string }>(
+      sql`SELECT actor_label FROM support_actions WHERE id = ${m.id}::uuid`,
+    );
+    await aged(String(mark?.id), m.id);
+    expect(await escalateUnansweredAsks()).toContain(String(mark?.id));
+    const [digest] = await digestsOf(String(mark?.id));
+    expect(digest?.note).toContain(ask.toLowerCase().replace(/[.!?\s]+$/u, ''));
+    expect(who?.actor_label, 'the waiting message names its author').toBeTruthy();
+    expect(digest?.note).toContain(`asked of ${who?.actor_label}`);
+  });
+
+  it('posts nothing to the owner where the record names no asked person, and says so on the ask', async () => {
+    const m = await waiting('Một câu hỏi khác ạ?');
+    await post({ rid: chat.rid, text: 'Anh chị trả lời giúp em câu này nhé?', asks: m.id });
+    const [mark] = await rows<{ id: string }>(
+      sql`SELECT id FROM support_actions WHERE tool = 'asked_waiting' AND input->>'of' = ${m.id}`,
+    );
+    const id = String(mark?.id);
+    // the waiting message the ask names is gone from the record: nobody can be named
+    await db.execute(
+      sql`UPDATE support_actions SET input = jsonb_set(input, '{of}', to_jsonb(${'00000000-0000-4000-8000-000000000001'}::text)) WHERE id = ${id}::uuid`,
+    );
+    await aged(id, m.id);
+    expect(await escalateUnansweredAsks()).not.toContain(id);
+    expect(await digestsOf(id)).toHaveLength(0);
+    const [after] = await rows<{ raised: { to?: string } | null }>(
+      sql`SELECT output->'raised' AS raised FROM support_actions WHERE id = ${id}::uuid`,
+    );
+    expect(after?.raised?.to).toBe('none');
   });
 });

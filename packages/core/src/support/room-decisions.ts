@@ -321,11 +321,15 @@ export async function citedRoomDecision(
 
 /**
  * Whether `name` is a person who owns questions of the project (ISS-1985): a human holding an owner or
- * admin role of the project's organisation or an admin role of the project under that display name, or a decider a ruling of the project declares by that name. An agent
+ * admin role of the project's organisation or an admin role of the project under that display name, email
+ * or the email's local part, or a decider a ruling of the project declares by that name. An agent
  * or token identity, and a name no one of the project bears, is no one.
  */
 async function decidedByPerson(projectId: string, name: string): Promise<boolean> {
-  const named = sql`lower(${users.displayName}) = lower(${name})`;
+  // a person's display name is null until they type one (ISS-1003): the name a room decision is recorded
+  // under is as often the account's own email, or the part of it before the `@`, as a typed label
+  const who = name.trim().toLowerCase();
+  const named = sql`(lower(${users.displayName}) = ${who} OR lower(${users.email}) = ${who} OR lower(split_part(${users.email}, '@', 1)) = ${who})`;
   const [project] = await db
     .select({ orgId: projects.orgId })
     .from(projects)

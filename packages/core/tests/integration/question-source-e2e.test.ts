@@ -222,6 +222,29 @@ describe('a person’s question whose cited decision is not the person’s or no
     expect(again.body.code).toBe('QUESTION_SOURCE_NOT_PERSON');
   });
 
+  it('settles with a decision recorded under the owner’s email or its local part where the account has no display name', async () => {
+    await rows(sql`UPDATE users SET display_name = NULL WHERE id = ${ownerId}`);
+    const [owner] = await rows<{ email: string }>(
+      sql`SELECT email FROM users WHERE id = ${ownerId}`,
+    );
+    const email = String(owner?.email);
+    for (const by of [email.split('@')[0] as string, email.toUpperCase()]) {
+      const issue = await issueNew();
+      const q = await personsQuestion(issue.id);
+      const d = await decide(issue.key, 'size', { by, question: q });
+      const res = await answer(tok.agent, q, { text: 'large', source: { decision: d } });
+      expect(res.status, `${by}: ${JSON.stringify(res.body)}`).toBe(200);
+      expect((await stored(q)).status).not.toBe('open');
+    }
+    // an agent account bearing the same local part is still no person
+    const issue = await issueNew();
+    const q = await personsQuestion(issue.id);
+    await rows(sql`UPDATE users SET email = 'owner-twin@agents.test' WHERE id = ${agentId}`);
+    const asAgent = await decide(issue.key, 'size', { by: 'owner-twin', question: q }, tok.agent);
+    const refused = await answer(tok.agent, q, { text: 'large', source: { decision: asAgent } });
+    expect(refused.body.code).toBe('QUESTION_SOURCE_NOT_PERSON');
+  });
+
   it('refuses the owner’s decision about another subject, though on the same item, naming how to record it', async () => {
     const issue = await issueNew();
     const q = await personsQuestion(issue.id);

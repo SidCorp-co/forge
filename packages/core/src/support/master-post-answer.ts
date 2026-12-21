@@ -17,5 +17,6 @@ export async function masterPostAnswer(
   const out = await postAsMaster(actor, input);
   if (!out.ok) return out;
   const beside = owedAfterPost(await roomMessagesOwed(actor.projectId), out.value, input.asks);
-  return { ok: true, value: { ...out.value, ...beside } };
+  const note = [out.value.note, beside.note].filter(Boolean).join(' ');
+  return { ok: true, value: { ...out.value, ...beside, ...(note ? { note } : {}) } };
 }

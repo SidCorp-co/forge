@@ -8,6 +8,7 @@
 // sends the master back to the person. Only an exact re-send of an ask held open is refused, by name.
 
 import { and, desc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
@@ -66,13 +67,19 @@ const normalized = (text: string) =>
     .replace(/[.!?\s]+$/u, '')
     .trim();
 
-/** Records, on the owed item's own thread, that the master asked the person at `messageId`. */
+/**
+ * Records, on the owed item's own thread, that the master asked the person at `messageId`. A post that went in
+ * the waiting message's OWN thread is the answer to it, not an ask put elsewhere (ISS-1985 criterion 7): it
+ * records nothing, and answers `own-thread` so the post's answer says why. The `asks` the master names is the
+ * explicit act; core reads no words to decide what is a question.
+ */
 export async function recordAsked(
   projectId: string,
   asks: string,
   messageId: string | null,
   text: string,
-): Promise<void> {
+  postedThread?: string,
+): Promise<'recorded' | 'own-thread' | 'unknown'> {
   const [row] = await db
     .select({
       roomId: supportActions.roomId,
@@ -82,7 +89,8 @@ export async function recordAsked(
     .from(supportActions)
     .where(eq(supportActions.id, asks))
     .limit(1);
-  if (!row) return;
+  if (!row) return 'unknown';
+  if (postedThread && postedThread === row.thread) return 'own-thread';
   await insertAction({
     roomId: row.roomId,
     projectId,
@@ -94,7 +102,32 @@ export async function recordAsked(
     input: { of: asks, text: normalized(text) },
     output: { messageId },
   });
+  return 'recorded';
 }
+
+/**
+ * A delivered post that names a waiting message in `asks` is the record that it was asked (ISS-1985); answers the
+ * note its answer carries where that recorded nothing, else undefined.
+ */
+export async function askedNote(
+  projectId: string,
+  input: { asks?: string | undefined; text: string },
+  posted: { ok: boolean; value?: { messageId: string | null; thread?: string } },
+): Promise<string | undefined> {
+  if (!posted.ok || !posted.value || !input.asks) return undefined;
+  const kept = await recordAsked(
+    projectId,
+    input.asks,
+    posted.value.messageId,
+    input.text,
+    posted.value.thread,
+  );
+  return kept === 'own-thread' ? ASKS_OWN_THREAD_NOTE : undefined;
+}
+
+/** The plain note a post's answer carries where its `asks` recorded nothing because the post answered the thread itself. */
+export const ASKS_OWN_THREAD_NOTE =
+  "`asks` recorded nothing: this post went in the waiting message's own thread, which answers it, so it is no ask put elsewhere. Name `asks` only on a question you put to the person in another thread.";
 
 /**
  * Which of the owed rows (`id`, its `rid`, `thread` and time) the master has asked the person about and the
@@ -195,19 +228,30 @@ export async function resendRefusal(
   return null;
 }
 
-/** The facts the owner's agent is handed for the asks of one project nobody answered. */
-function unansweredAsksNote(
-  asks: readonly { rid: string; thread: string; text: string; at: Date }[],
-  now: Date,
-): string {
+/** One unanswered ask as the record holds it: the words put to the person and the person's name. */
+interface UnansweredAsk {
+  rid: string;
+  thread: string;
+  text: string;
+  /** Who the question was put to: the author of the waiting message the ask answers. */
+  of: string;
+  at: Date;
+}
+
+/**
+ * The facts the owner's agent is handed for the asks of one project nobody answered. Each line quotes the
+ * ask and names who it was put to, both read from the record (ISS-1985 criterion 8): the agent that raises
+ * it cannot read the room, so a line without them would hand the owner a question about a question.
+ */
+function unansweredAsksNote(asks: readonly UnansweredAsk[], now: Date): string {
   const lines = asks.slice(0, 12).map((a) => {
     const hours = Math.round((now.getTime() - a.at.getTime()) / 3_600_000);
-    return `- ${hours} h ago, room ${a.rid}, thread ${a.thread}: "${a.text.slice(0, 200)}"`;
+    return `- ${hours} h ago, asked of ${a.of} in room ${a.rid}, thread ${a.thread}: "${a.text.slice(0, 200)}"`;
   });
   return [
     `${asks.length} question(s) this project's master put to a person in a room got no answer on the record, and the master will not ask again.`,
     ...lines,
-    'Tell the owner in this thread yourself, once, in your own words and the language he writes: which question is unanswered and by whom, and ask whether anyone should chase it. Do not post to the person it was asked of.',
+    'Tell the owner in this thread yourself, once, in your own words and the language he writes: quote the question and say who it was asked of (both are above; you cannot read the room, so never say you do not know), and ask whether anyone should chase it. Do not post to the person it was asked of.',
   ].join('\n');
 }
 
@@ -217,17 +261,21 @@ function unansweredAsksNote(
  * ask record ids raised.
  */
 export async function escalateUnansweredAsks(now: Date = new Date()): Promise<string[]> {
-  const rows = await db
+  const waiting = alias(supportActions, 'waiting_message');
+  const found = await db
     .select({
       id: supportActions.id,
       projectId: supportActions.projectId,
       rid: supportRooms.rid,
       thread: supportActions.thread,
-      text: sql<string>`${supportActions.input}->>'text'`,
+      text: sql<string | null>`${supportActions.input}->>'text'`,
       at: supportActions.createdAt,
+      ofKind: waiting.actorKind,
+      ofLabel: waiting.actorLabel,
     })
     .from(supportActions)
     .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
+    .leftJoin(waiting, sql`${waiting.id}::text = ${supportActions.input}->>'of'`)
     .where(
       and(
         eq(supportActions.tool, ASKED_TOOL),
@@ -235,10 +283,34 @@ export async function escalateUnansweredAsks(now: Date = new Date()): Promise<st
         lt(supportActions.createdAt, new Date(now.getTime() - ASKED_NO_ANSWER_AFTER_MS)),
       ),
     );
-  const byProject = new Map<string, typeof rows>();
-  for (const r of rows) {
+  const byProject = new Map<string, (UnansweredAsk & { id: string })[]>();
+  const unreadable: string[] = [];
+  for (const r of found) {
     if (await repliedSince(r.rid, r.thread, r.at)) continue;
-    byProject.set(r.projectId, [...(byProject.get(r.projectId) ?? []), r]);
+    // where the record holds no words or no named person, nothing goes to the owner: he would be handed a
+    // question about a question. The ask is marked so it is not picked again, and the gap is logged.
+    const of = r.ofKind === 'member' ? r.ofLabel?.trim() : null;
+    const text = r.text?.trim();
+    if (!of || !text) {
+      unreadable.push(r.id);
+      continue;
+    }
+    byProject.set(r.projectId, [
+      ...(byProject.get(r.projectId) ?? []),
+      { id: r.id, rid: r.rid, thread: r.thread, text, of, at: r.at },
+    ]);
+  }
+  if (unreadable.length > 0) {
+    logger.warn(
+      { asks: unreadable },
+      'support: unanswered asks hold no words or no named person on the record, so nothing was put to the owner',
+    );
+    await db
+      .update(supportActions)
+      .set({
+        output: sql`COALESCE(${supportActions.output}, '{}'::jsonb) || ${JSON.stringify({ raised: { at: now.toISOString(), to: 'none', why: 'the record names no asked person or no words' } })}::jsonb`,
+      })
+      .where(inArray(supportActions.id, unreadable));
   }
   const raised: string[] = [];
   for (const [projectId, asks] of byProject) {

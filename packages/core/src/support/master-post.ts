@@ -41,7 +41,7 @@ import { rootOf } from './master-post-root.js';
 import { promiseNotVoicedRefusal } from './master-promise.js';
 import { reportRefusal } from './master-report.js';
 import { masterVoiceOf } from './master-voice.js';
-import { asksRefusal, recordAsked, resendRefusal } from './master-voice-asked.js';
+import { askedNote, asksRefusal, resendRefusal } from './master-voice-asked.js';
 import { isVoiced, openVoicedThread, postInVoicedThread } from './master-voice-post.js';
 import { placedAs, postInOneVoice } from './one-voice.js';
 import { agentProjectSlugs } from './ops-scope.js';
@@ -79,6 +79,8 @@ type Posted = Outcome<{
   replaced?: 'agent' | 'master';
   /** The id of the promise this post recorded (ISS-1885): what a later post names in `closes`. */
   promise?: string;
+  /** What the post's answer says beside it where core took less than the post asked (ISS-1985). */
+  note?: string;
   updated?: true; // a report updated its own earlier post in place (ISS-1417)
   landedIn?: 'project-thread' | 'report-thread'; // where a post bound for a top level went (ISS-1433)
 }>;
@@ -468,10 +470,8 @@ export async function postAsMaster(actor: Actor, input: SupportMasterPostRequest
   const resend = await resendRefusal(actor.projectId, input.text);
   if (resend) return no('SUPPORT_POST_REPEATS_OPEN_ASK', '/text', resend);
   const posted = await postAsMasterIn(actor, input);
-  // a delivered post that asks about a waiting message is the record that it was asked (ISS-1985)
-  if (posted.ok && input.asks)
-    await recordAsked(actor.projectId, input.asks, posted.value.messageId ?? null, input.text);
-  return posted;
+  const note = await askedNote(actor.projectId, input, posted);
+  return note && posted.ok ? { ok: true, value: { ...posted.value, note } } : posted;
 }
 
 async function postAsMasterIn(actor: Actor, input: SupportMasterPostRequest): Promise<Posted> {
