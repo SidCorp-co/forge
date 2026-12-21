@@ -180,6 +180,7 @@ export const treePlaceActSchema = z.discriminatedUnion("act", [
 	z.strictObject({
 		act: z.literal("close"),
 		node: z.uuid(),
+		// status-tuple: differs — these are the two states a tree point can end in, not issue statuses
 		state: z.enum(["closed", "dropped"]),
 	}),
 	z.strictObject({
