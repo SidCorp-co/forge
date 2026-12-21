@@ -8,6 +8,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { rememberWorkLines as remember } from '../../src/masters/work-lines-seen.js';
 import {
   createTestIssue,
   createTestProject,
@@ -39,6 +40,8 @@ describe('the work a master last saw survives a restart (ISS-1632)', () => {
     );
     expect(first.work.nudge.length).toBeGreaterThan(1000);
     expect(first.added).toBeNull();
+    // a read records nothing: the verdict does, so the test records as the verdict does
+    await remember(projectId, first.work.digest, first.lines);
 
     const owner = (await createTestUser({ verified: true })).id;
     await createTestIssue(projectId, owner, 2, {
@@ -53,7 +56,7 @@ describe('the work a master last saw survives a restart (ISS-1632)', () => {
     expect(next.added).toBe(1);
     expect(next.work.nudge).toContain('the method you hold stands');
     expect(next.work.nudge.length).toBeLessThan(first.work.nudge.length / 2);
-    expect(next.heldSeconds).toBeGreaterThanOrEqual(0);
+    expect(await remember(projectId, next.work.digest, next.lines)).toBeGreaterThanOrEqual(0);
 
     const again = await fresh.readMasterWork(deviceId, projectId, next.work.digest);
     expect(again.work.nudge).toBe('');

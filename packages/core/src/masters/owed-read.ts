@@ -4,7 +4,7 @@
  * state on the master as it answers, so a judge (which may write nothing to prove a criterion) could
  * not see what a master owes: an owner's message a room left without a turn (ISS-1417) among it. This
  * read is the same composer (`owed.ts:readMasterWork`), for the box the verdict would be asked by, and
- * writes nothing.
+ * writes nothing: it records no digest either (`service.ts:judgeMaster` does).
  */
 
 import type { DeviceRefusalCode } from '@forge/contracts/devices';

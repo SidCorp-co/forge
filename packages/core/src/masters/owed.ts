@@ -76,7 +76,7 @@ import {
   SLOT_WAIT_LINE,
   workLines,
 } from './work-lines.js';
-import { rememberWorkLines, workLinesAt } from './work-lines-seen.js';
+import { workLinesAt } from './work-lines-seen.js';
 
 /** The work, beside every act of it a release or an item waits on the master for (ISS-1278). */
 type MasterRead = {
@@ -84,8 +84,8 @@ type MasterRead = {
   waits: OwedWait[];
   /** How many lines of work are new since the nudge the box echoed; null where that nudge's work is not known (ISS-1632). */
   added: number | null;
-  /** How long ago core first composed this digest, so a nudge that started no turn is retried a bounded while (ISS-1632). */
-  heldSeconds: number;
+  /** The lines the digest was composed over: what `work-lines-seen.ts:rememberWorkLines` keeps, which only a verdict records. */
+  lines: readonly string[];
   listed: ReadonlySet<string>;
 };
 
@@ -375,6 +375,7 @@ function deltaNudge(
  * designs, release notes, the release holds whose act is its own, the reviews an independent
  * judge owes that owe it a turn, and the live verdicts its latest shipped release owes.
  * A read that fails fails the verdict, which the box says and acts on nothing: none is skipped.
+ * It composes and writes nothing; the verdict records the digest it composed (`service.ts:judgeMaster`).
  */
 export async function readMasterWork(
   deviceId: string,
@@ -504,7 +505,6 @@ export async function readMasterWork(
   const work = await withHandover(built, projectId, before);
   const slotWait = mode === 'direct' && admissibleNow.some((a) => !a.hold) && slotsFull(slots);
   const lines = workLines(admissibleNow, owedNow, slotWait);
-  const heldSeconds = await rememberWorkLines(projectId, work.digest, lines);
   const added = before === null ? null : addedSince(before, lines).size;
   const waits = [
     ...releaseActs.map((r) => ({ on: r.version, act: r.act })),
@@ -514,7 +514,7 @@ export async function readMasterWork(
     work,
     waits,
     added,
-    heldSeconds,
+    lines,
     listed: new Set(admissibleNow.map((a) => a.issueId)),
   };
 }

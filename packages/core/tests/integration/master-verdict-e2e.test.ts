@@ -126,6 +126,11 @@ describe('POST /api/devices/me/master-session/verdict', () => {
     expect(answer.work.owed).toBe(1);
     expect(answer.work.nudge).toContain('1 feedback item owes a triage');
     expect(answer.work.digest).toMatch(/^[0-9a-f]{32}$/);
+    // the verdict owns the record of what it composed, for the next nudge's delta (ISS-1632)
+    const seen = (await db.execute(
+      sql`SELECT digest FROM master_work_seen WHERE project_id = ${projectId}::uuid`,
+    )) as unknown as { digest: string }[];
+    expect(seen.map((r) => r.digest)).toContain(answer.work.digest);
   });
 
   it("withholds on the runner row's own status, which only core holds", async () => {

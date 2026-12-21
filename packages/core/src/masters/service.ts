@@ -57,6 +57,7 @@ import { recordStandDown } from './stand-down.js';
 import { paneFromFacts, storedPane } from './state.js';
 import { recordPassCost } from './token-meter.js';
 import { judged, limitHeld, masterVerdict, type OutdatedHold, outdatedHold } from './verdict.js';
+import { rememberWorkLines } from './work-lines-seen.js';
 
 type Refused = { ok: false; refusals: MasterRefusal[] };
 
@@ -376,7 +377,7 @@ export async function judgeMaster(args: {
   const passOpen = master ? (await readOpenPass(db, master.id)) !== null : false;
   // one reading of the project for the whole verdict: the releases the acts and the live checks are
   // read from, and every other fact two owed reads share, are each one statement under the memo
-  const { work, waits, added, heldSeconds } = await withReadMemo(() =>
+  const { work, waits, added, lines } = await withReadMemo(() =>
     readMasterWork(
       args.deviceId,
       args.projectId,
@@ -384,6 +385,8 @@ export async function judgeMaster(args: {
       args.facts.nudge.since === 'no_turn' || limitHeld(args.facts.limit),
     ),
   );
+  // only a verdict records what it composed, and how long ago the digest was first composed is its retry age (ISS-1632)
+  const heldSeconds = await rememberWorkLines(args.projectId, work.digest, lines);
   // a nudge queued behind a capped pane is read when the cap lifts: it names where to read what is owed, not the work as of now (ISS-1688)
   const toType = limitHeld(args.facts.limit)
     ? { ...work, nudge: limitNudge(args.projectId) }
