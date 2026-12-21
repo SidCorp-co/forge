@@ -95,7 +95,7 @@ export async function handOwnerNotice(
   });
   if (!row) return false;
   await deliverWaiting(room.id).catch((err) =>
-    logger.error({ err, roomId: room.id, thread }, 'support: an owner notice was not handed on'),
+    logger.error({ err, roomId: room.id, thread }, 'owner notice: handing it on failed'),
   );
   return true;
 }

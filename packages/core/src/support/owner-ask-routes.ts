@@ -88,7 +88,7 @@ export async function flagLatePromise(
       projectId,
       kind: 'late-promise',
       lines: [line],
-      ask: 'An agent promised the owner a later day on work nothing blocks. Tell him in one line, in his language and your own words, what was promised and that a later day needs a stated blocker, which the agent has been asked to name or drop.',
+      ask: 'An agent promised the owner a later day on work nothing blocks. Put it to him in one line, in his language and your own words: what was promised and that a later day needs a stated blocker, which the agent has been asked to name or drop.',
     });
   } catch (err) {
     logger.error({ err, projectId, ask: ask.id }, 'owner-asks: the late-promise flag failed');

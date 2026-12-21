@@ -339,14 +339,15 @@ describe('a park states whom it waits on, and its words are only a reported fall
     });
     expect(plain.blocker_kind).toBe('human');
     expect(plain.answer.parkQuestion.because).toContain('the park gave no party');
-    // the judge's FB-1162 phrasing: the owner is named, no party stated, so the default is reported
+    // the judge's FB-1162 phrasing: the owner is named only to say he is not asked (ISS-1936, L-364),
+    // so the BA it names is read as the party and no owner is asked
     const owner = await park((await plantIssue()).id, {
       reason: 'The BA must confirm.',
       waitingKind: 'needs_answer',
       needs: 'The BA confirms the wording; the owner does not need to answer this.',
     });
-    expect(owner.blocker_kind).toBe('human');
-    expect(owner.answer.parkQuestion.because).toBe('the park gave no party, so the owner is asked');
+    expect(owner.blocker_kind).toBe('master_or_peer');
+    expect(JSON.stringify(owner.answer)).toContain('guessed from \\"BA\\" in needs');
   });
 
   it('a party that is not one of the five is refused by name with the valid ones, writing nothing', async () => {

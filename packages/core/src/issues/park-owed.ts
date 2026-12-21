@@ -98,7 +98,7 @@ const OTHER_PARTY_ABBREVIATIONS = /\b(?:BA|PM)\b/;
  * neither vetoes the other party the words name nor reads as one (ISS-1936, L-364).
  */
 const NEGATED_OWNER_CLAUSE =
-  /(?:\bowner\b[^;.\n]*\b(?:not|never|no need|need not|needn't|doesn't|does not|don't|do not|without)\b|\b(?:not|no|never|without|except)\b[^;.\n]*\bowner\b)[^;.\n]*/gi;
+  /(?:\bowner\b[^;.\n]*\b(?:need not|needn't|does not need|doesn't need|do not need|don't need|no need|not required|not needed|not asked|never asked)\b|\b(?:not|no|never|without|except)\s+(?:the\s+)?owner\b)[^;.\n]*/gi;
 
 const withoutNegatedOwner = (words: string): string => words.replace(NEGATED_OWNER_CLAUSE, ' ');
 
