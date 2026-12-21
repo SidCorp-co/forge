@@ -11,7 +11,7 @@ import { absentPrerequisites, couldNotStart, remedyLines } from './lib/prerequis
 
 const PROBES = {
   form: {
-    gate: 'biome (core, observability) + eslint (web-v2) + check-provider-literals + check-integration-declarations + check-outbox-consumers',
+    gate: 'biome (core, observability) + eslint (web-v2) + check-provider-literals + check-integration-declarations + check-outbox-consumers + check-comment-budget',
     probe: ['pnpm', '--filter', '@forge/core', 'lint'],
     from: 'none',
     needs: ['deps'],
@@ -25,6 +25,7 @@ const PROBES = {
       { from: 'none', probe: ['node', 'scripts/check-provider-literals.mjs'] },
       { from: 'none', probe: ['node', 'scripts/check-integration-declarations.mjs'] },
       { from: 'none', needs: ['deps'], probe: ['node', 'scripts/check-outbox-consumers.mjs'] },
+      { from: 'alsoBaseline', probe: ['node', 'scripts/check-comment-budget.mjs'] },
     ],
   },
   knowledge: {

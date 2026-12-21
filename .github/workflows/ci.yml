@@ -121,6 +121,11 @@ jobs:
       # Test-signal guard: fails a test file that is mostly declaration-restating or
       # mock-only assertions. No baseline: nothing was frozen when it was removed.
       - run: node scripts/check-test-signal.mjs --all
+      # Comment budget (REQ-140 BC-5): a hand-written code file carries at most 2% comment lines,
+      # directives and generated files excepted; the files over it are frozen in
+      # .forge/comment-budget-baseline.json and that baseline only falls. exit 1 = a file over, a
+      # file past its frozen number or an entry that covers nothing · exit 2 = it could not run.
+      - run: node scripts/check-comment-budget.mjs
       # Honest costs: docs/VISION.md and every proposal must say what adopting
       # them takes from whoever adopts it. The convention existed nowhere and
       # was kept nowhere — CLAUDE.md published "a trade-off is priced or it is

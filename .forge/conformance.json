@@ -23,13 +23,19 @@
   "axes": {
     "form": {
       "level": 2,
-      "gate": "biome (core, observability) + eslint (web-v2) + check-provider-literals + check-integration-declarations + check-outbox-consumers",
-      "owns": "file & function length; whitespace, import order, recommended rules; web-v2's code standard (React and the compiler's rules, TanStack Query, Next, a11y, type-aware TypeScript, feature and design-layer boundaries, and the UI stack bans in packages/web-v2/CODE-STANDARD.md); where an integration provider's name may be written, whether every provider's declaration carries the fields the generic paths read; and whether every outbox event type names a consumer",
+      "gate": "biome (core, observability) + eslint (web-v2) + check-provider-literals + check-integration-declarations + check-outbox-consumers + check-comment-budget",
+      "owns": "file & function length; whitespace, import order, recommended rules; web-v2's code standard (React and the compiler's rules, TanStack Query, Next, a11y, type-aware TypeScript, feature and design-layer boundaries, and the UI stack bans in packages/web-v2/CODE-STANDARD.md); where an integration provider's name may be written, whether every provider's declaration carries the fields the generic paths read; and whether every outbox event type names a consumer; and how much of a hand-written code file is comment (check-comment-budget: at most 2% of its non-blank lines, directives and generated files excepted, ratcheted down from a frozen baseline)",
       "$length": "packages/core holds biome's two length rules (a file over 500 lines, a function over 150) at `error` with nothing frozen; packages/observability holds the file rule alone, at the same 500 and `error`; packages/web-v2 holds the same two as ESLint's max-lines and max-lines-per-function at `error`, under the same suppressions as every other web-v2 rule.",
       "baseline": {
         "$why": "web-v2 moved its lint from biome to ESLint on 2026-10-10 (FB-36) with its code standard, and the violations the standard found in the existing tree are frozen as ESLint bulk suppressions. ESLint refuses a file that gains a violation of a rule; `down` refuses a re-freeze (`eslint --suppress-all`) that raises a count. The UI sweep drains it; at zero the file is deleted and form returns to 3.",
         "path": "packages/web-v2/eslint-suppressions.json",
         "keyBy": "file|rule",
+        "improves": "down"
+      },
+      "alsoBaseline": {
+        "$why": "REQ-140 BC-5 (ISS-2029): the owner's target is at most 1-2% comment lines in a hand-written code file, and the tree was at 12% when the gate landed. The files over 2% are frozen at the number of comment lines each carried, named one by one; the target is 2%, the path to it is the ratchet. `down` refuses a re-freeze that raises a count or adds a file, and the checker itself refuses a file past its frozen number and an entry that covers nothing, so a file leaves the baseline the day it is within 2%. The sweep that drains it is codemod work and never writes this file at a higher number.",
+        "path": ".forge/comment-budget-baseline.json",
+        "keyBy": "file",
         "improves": "down"
       }
     },
@@ -1086,6 +1092,13 @@
         "fa\u00e7ade",
         "jalape\u00f1o"
       ]
+    },
+    "comment-budget": {
+      "$comment": "REQ-140 BC-5, ISS-2029. A hand-written code file carries at most `percent` comment lines per hundred non-blank lines. The numerator is a non-blank line carrying prose comment text (a whole-line comment, a line inside a block comment, a trailing comment); the denominator is every non-blank line. Directives are not comments: lint and type suppressions (eslint-*, @ts-*, biome-ignore, istanbul/c8/v8 ignore), test-selection declarations (@direct-test-of, @direct-test-when, @gate-input), a triple-slash reference, a shebang, and a licence header at the head of a file; scripts/lib/comment-budget.mjs states them. A file whose first lines say a generator wrote it follows its generator's rule and is counted out by name. A file under `minLines` non-blank lines is not measured: one comment line there is already past the percent. Tests are measured like any other file; whether a class of file is excepted is the owner's, and none is. Files in other languages (Rust, SQL) are not read: the scanner is JavaScript and TypeScript's.",
+      "percent": 2,
+      "minLines": 50,
+      "exts": [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"],
+      "baseline": ".forge/comment-budget-baseline.json"
     },
     "test-signal": {
       "scanRoots": [

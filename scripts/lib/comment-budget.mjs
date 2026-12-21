@@ -1,0 +1,311 @@
+// Scanner for the comment budget (REQ-140 BC-5): reads JavaScript or TypeScript once and says per line whether it is
+// blank, code, a comment or a directive. Numerator: non-blank lines with prose comment text. Denominator: non-blank lines.
+// Directives (suppressions, test-selection declarations, shebang, licence header) are not comments. See scripts/README.md.
+
+const REGEX_KEYWORDS = new Set([
+  'return',
+  'typeof',
+  'case',
+  'in',
+  'of',
+  'instanceof',
+  'delete',
+  'void',
+  'throw',
+  'new',
+  'else',
+  'do',
+  'yield',
+  'await',
+]);
+
+const DIRECTIVE =
+  /^(?:eslint(?:-disable(?:-next-line|-line)?|-enable|-env)?\b|@ts-(?:expect-error|ignore|nocheck|check)\b|biome-ignore\b|prettier-ignore\b|istanbul ignore\b|c8 ignore\b|v8 ignore\b|@vitest-environment\b|@jsxImportSource\b|@jsx\b|@direct-test-of\b|@direct-test-when\b|@gate-input\b|@vite-ignore\b|webpackChunkName\b|[@#]__PURE__\b|<reference\s|#region\b|#endregion\b)/;
+
+const LICENCE = /\b(?:copyright|spdx-license-identifier|@license|@preserve|licensed under)\b/i;
+
+const GENERATED_HEAD =
+  /^\s*(?:\/\/|\/\*+|\*)\s*(?:@generated\b|auto-?generated\b|code generated\b|do not edit\b)/i;
+
+export function isGenerated(path, text) {
+  if (/\.generated\.[cm]?[jt]sx?$/.test(path)) return true;
+  return text.split('\n', 3).some((l) => GENERATED_HEAD.test(l));
+}
+
+function bodyOf(segment) {
+  return segment
+    .replace(/^\s*(?:\/\/+|\/\*+)?/, '')
+    .replace(/\*+\/\s*$/, '')
+    .replace(/^\s*\*+(?!\/)/, '')
+    .trim();
+}
+
+const isIdentChar = (c) => c !== undefined && /[A-Za-z0-9_$]/.test(c);
+
+export function classifyLines(text) {
+  const lines = text.split('\n');
+  const code = new Array(lines.length).fill(false);
+  const prose = new Array(lines.length).fill(false);
+  const directive = new Array(lines.length).fill(false);
+  const groups = [];
+
+  let i = 0;
+  let line = 0;
+  let prev = '';
+  let prevWord = '';
+  const subs = [];
+  let seenCode = false;
+  const n = text.length;
+
+  const segmentEnd = (from) => {
+    const e = text.indexOf('\n', from);
+    return e === -1 ? n : e;
+  };
+
+  if (text.startsWith('#!')) {
+    directive[0] = true;
+    i = segmentEnd(0);
+  }
+
+  const startGroup = (kind) => {
+    const g = { kind, lines: [], sawCodeBefore: seenCode };
+    groups.push(g);
+    return g;
+  };
+  const lastLineGroup = () => groups[groups.length - 1];
+
+  while (i < n) {
+    const c = text[i];
+    const next = text[i + 1];
+    if (c === '\n') {
+      line += 1;
+      i += 1;
+      continue;
+    }
+    if (c === ' ' || c === '\t' || c === '\r') {
+      i += 1;
+      continue;
+    }
+    if (c === '/' && next === '/') {
+      const end = segmentEnd(i);
+      const segment = text.slice(i, end);
+      const last = lastLineGroup();
+      const joins =
+        last?.kind === 'line' &&
+        last.lines.at(-1)?.line === line - 1 &&
+        !code[line] &&
+        !code[line - 1];
+      const g = joins ? last : startGroup('line');
+      g.lines.push({ line, body: bodyOf(segment) });
+      i = end;
+      continue;
+    }
+    if (c === '/' && next === '*') {
+      const g = startGroup('block');
+      let j = i + 2;
+      let segFrom = i;
+      for (;;) {
+        if (j >= n) {
+          g.lines.push({ line, body: bodyOf(text.slice(segFrom, n)) });
+          i = n;
+          break;
+        }
+        if (text[j] === '*' && text[j + 1] === '/') {
+          g.lines.push({ line, body: bodyOf(text.slice(segFrom, j + 2)) });
+          i = j + 2;
+          break;
+        }
+        if (text[j] === '\n') {
+          g.lines.push({ line, body: bodyOf(text.slice(segFrom, j)) });
+          line += 1;
+          segFrom = j + 1;
+        }
+        j += 1;
+      }
+      continue;
+    }
+    code[line] = true;
+    seenCode = true;
+    if (subs.length > 0 && c === '{') {
+      subs[subs.length - 1] += 1;
+      prev = c;
+      i += 1;
+      continue;
+    }
+    if (subs.length > 0 && c === '}') {
+      if (subs[subs.length - 1] === 0) {
+        subs.pop();
+        i = scanTemplate(i + 1);
+        prev = '`';
+        continue;
+      }
+      subs[subs.length - 1] -= 1;
+      prev = c;
+      i += 1;
+      continue;
+    }
+    if (c === "'" || c === '"') {
+      let j = i + 1;
+      while (j < n && text[j] !== c && text[j] !== '\n') {
+        if (text[j] === '\\') j += 1;
+        j += 1;
+      }
+      i = text[j] === c ? j + 1 : j;
+      prev = c;
+      prevWord = '';
+      continue;
+    }
+    if (c === '`') {
+      i = scanTemplate(i + 1);
+      prev = '`';
+      prevWord = '';
+      continue;
+    }
+    if (c === '/') {
+      const regexAllowed =
+        prev !== '<' &&
+        (prev === '' ||
+          (!isIdentChar(prev) && ![')', ']', '"', "'", '`'].includes(prev)) ||
+          (isIdentChar(prev) && REGEX_KEYWORDS.has(prevWord)));
+      if (regexAllowed) {
+        let j = i + 1;
+        let inClass = false;
+        while (j < n && text[j] !== '\n') {
+          const d = text[j];
+          if (d === '\\') j += 1;
+          else if (d === '[') inClass = true;
+          else if (d === ']') inClass = false;
+          else if (d === '/' && !inClass) break;
+          j += 1;
+        }
+        if (text[j] === '/') {
+          j += 1;
+          while (isIdentChar(text[j])) j += 1;
+          i = j;
+          prev = ')';
+          prevWord = '';
+          continue;
+        }
+      }
+      prev = '/';
+      prevWord = '';
+      i += 1;
+      continue;
+    }
+    if (isIdentChar(c)) {
+      let j = i;
+      while (isIdentChar(text[j])) j += 1;
+      prevWord = text.slice(i, j);
+      prev = text[j - 1];
+      i = j;
+      continue;
+    }
+    prev = c;
+    prevWord = '';
+    i += 1;
+  }
+
+  function scanTemplate(from) {
+    let j = from;
+    while (j < n) {
+      const d = text[j];
+      if (d === '\n') {
+        line += 1;
+        j += 1;
+        code[line] = true;
+      } else if (d === '\\') {
+        if (text[j + 1] === '\n') {
+          line += 1;
+          code[line] = true;
+        }
+        j += 2;
+      } else if (d === '`') {
+        return j + 1;
+      } else if (d === '$' && text[j + 1] === '{') {
+        subs.push(0);
+        return j + 2;
+      } else {
+        j += 1;
+      }
+    }
+    return j;
+  }
+
+  for (const g of groups) {
+    const licence = !g.sawCodeBefore && LICENCE.test(g.lines.map((l) => l.body).join(' '));
+    const body = g.lines.filter((l) => l.body !== '');
+    const allDirective = body.length > 0 && body.every((l) => DIRECTIVE.test(l.body));
+    for (const l of g.lines) {
+      const isDirective = licence || (l.body !== '' && DIRECTIVE.test(l.body)) || allDirective;
+      if (isDirective) directive[l.line] = true;
+      else prose[l.line] = true;
+    }
+  }
+
+  const kinds = lines.map((raw, k) => {
+    if (raw.trim() === '') return 'blank';
+    if (prose[k]) return 'comment';
+    if (directive[k] && !code[k]) return 'directive';
+    return code[k] || directive[k] ? 'code' : 'comment';
+  });
+  kinds.carriesComment = lines.map((_, k) => prose[k] || directive[k]);
+  return kinds;
+}
+
+export function measureComments(text) {
+  let total = 0;
+  let comment = 0;
+  let directive = 0;
+  for (const kind of classifyLines(text)) {
+    if (kind === 'blank') continue;
+    total += 1;
+    if (kind === 'comment') comment += 1;
+    else if (kind === 'directive') directive += 1;
+  }
+  return { total, comment, directive };
+}
+
+export function withoutProseComments(text) {
+  const kinds = classifyLines(text);
+  const lines = text.split('\n');
+  return lines
+    .map((raw, k) => (kinds[k] === 'comment' && /^\s*(?:\/\/|\/\*|\*)/.test(raw) ? '' : raw))
+    .join('\n');
+}
+
+export const allowedComments = (total, percent) => Math.floor((total * percent) / 100);
+
+export function judgeBudget({ files, baseline, percent, minLines }) {
+  const byPath = new Map(files.map((f) => [f.path, f]));
+  const over = [];
+  const grew = [];
+  const stale = [];
+  let onBaseline = 0;
+  for (const f of files) {
+    if (f.total < minLines) continue;
+    const allowed = allowedComments(f.total, percent);
+    if (f.comment <= allowed) continue;
+    const frozen = baseline[f.path];
+    if (frozen === undefined) over.push({ ...f, allowed });
+    else if (f.comment > frozen) grew.push({ ...f, allowed, frozen });
+    else onBaseline += 1;
+  }
+  for (const [path, frozen] of Object.entries(baseline)) {
+    const f = byPath.get(path);
+    if (!f)
+      stale.push({
+        path,
+        frozen,
+        why: 'no such file is measured (deleted, renamed, generated or not a code file)',
+      });
+    else if (f.total < minLines)
+      stale.push({ path, frozen, why: `it is ${f.total} lines, under the ${minLines}-line floor` });
+    else if (f.comment <= allowedComments(f.total, percent))
+      stale.push({
+        path,
+        frozen,
+        why: `it carries ${f.comment} comment line(s) of ${f.total}, within ${percent}%`,
+      });
+  }
+  return { over, grew, stale, onBaseline };
+}

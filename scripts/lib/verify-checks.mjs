@@ -29,6 +29,13 @@ export const CHECKS = [
     scanned: /^test-signal: (\d+) test file/m,
   },
   {
+    axis: 'form',
+    label: 'comment-budget',
+    cmd: ['node', 'scripts/check-comment-budget.mjs'],
+    scanned: /^comment-budget: (\d+) file\(s\) read/m,
+    unit: 'code files',
+  },
+  {
     axis: 'behaviour',
     label: 'test-reachability',
     cmd: ['node', 'scripts/check-test-reachability.mjs'],
