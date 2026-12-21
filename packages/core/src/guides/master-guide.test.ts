@@ -194,10 +194,11 @@ describe('a master is taught its browser is a Forge Box, whatever tools its pane
     expect(MASTER).toContain('A hold whose why names a missing browser or other tool is wrong');
     expect(MASTER.split('Forge Box is the browser').length).toBe(1);
   });
-  it('the boxes guide says honestly how a box is signed in as of now: no door, and state load is not one', () => {
+  it('the boxes guide teaches the sign-in door, and says state load is not one (ISS-2024)', () => {
     const boxes = served('boxes');
-    expect(boxes).toContain('Signing a box in has no door yet');
-    expect(boxes).toContain('treat `state load` as not signing a box in');
+    expect(boxes).toContain('Sign a box in with `sign_in`, never with a secret in an act.');
+    expect(boxes).toContain('signed nothing in');
+    expect(boxes).not.toContain('has no door yet');
   });
   it('the dispatch guide still teaches the box where a hold is decided', () => {
     expect(DISPATCH).toContain('Forge Box is the browser for any screen check: read guide boxes (');

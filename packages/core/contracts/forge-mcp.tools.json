@@ -341,7 +341,7 @@
       }
     },
     {
-      "description": "Forge Box: a browser, Android or desktop screen you test a UI in, which a person watches live from Forge and can take over. open {projectId, mode, issueId, criterion, runId, viewport?, url?, record?}: a box, opening until it is ready, or BOX_SLOT_UNAVAILABLE naming its place and why while it waits. act {boxId, command, runId}: one driver command; a write is refused BOX_HELD_BY_PERSON while a person holds the box, a read always answers. attach {boxId, runId}: for an agent on the box’s device, a browser box’s CDP URL for Playwright connectOverCDP or chrome-devtools-mcp --browserUrl; the hold still binds and its writes reach the feed via cdp. span {boxId, criterion, edge}: mark a criterion's demonstration; a span records its own clip, which attaches to the issue with its still. record {boxId, record}: start or stop recording; nothing records unless asked, so record a span, not exploratory work. close {boxId}; read {boxId}.",
+      "description": "Forge Box: a browser, Android or desktop screen you test a UI in, which a person watches live from Forge and can take over. open {projectId, mode, issueId, criterion, runId, viewport?, url?, record?}: a box, opening until it is ready, or BOX_SLOT_UNAVAILABLE naming its place and why while it waits. act {boxId, command, runId}: one driver command; a write is refused BOX_HELD_BY_PERSON while a person holds the box, a read always answers. attach {boxId, runId}: for an agent on the box’s device, a browser box’s CDP URL for Playwright connectOverCDP or chrome-devtools-mcp --browserUrl; the hold still binds and its writes reach the feed via cdp. sign_in {boxId, environment, as?, path?, runId}: core signs a browser box in to the project environment as a testing-profile actor, reading the credential itself; nothing secret is passed, a credential the project does not hold is refused BOX_SIGN_IN_NOT_HELD naming what its environments hold, and the screenshot is attached to the issue. span {boxId, criterion, edge}: mark a criterion's demonstration; a span records its own clip, which attaches to the issue with its still. record {boxId, record}: start or stop recording; nothing records unless asked, so record a span, not exploratory work. close {boxId}; read {boxId}.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -350,6 +350,7 @@
               "open",
               "act",
               "attach",
+              "sign_in",
               "span",
               "record",
               "close",
@@ -357,8 +358,12 @@
             ],
             "type": "string"
           },
+          "as": {
+            "description": "sign_in: the testing-profile actor; absent, the least privileged",
+            "type": "string"
+          },
           "boxId": {
-            "description": "act, attach, span, record, close, read: the box",
+            "description": "act, attach, sign_in, span, record, close, read: the box",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "type": "string"
@@ -384,6 +389,10 @@
             ],
             "type": "string"
           },
+          "environment": {
+            "description": "sign_in: the environment of the project to sign in to",
+            "type": "string"
+          },
           "issueId": {
             "description": "open: the issue the box tests",
             "format": "uuid",
@@ -392,6 +401,10 @@
           },
           "mode": {
             "description": "open: browser, android or desktop",
+            "type": "string"
+          },
+          "path": {
+            "description": "sign_in: the page to open once signed in, e.g. /contacts/1",
             "type": "string"
           },
           "projectId": {
@@ -405,7 +418,7 @@
             "type": "boolean"
           },
           "runId": {
-            "description": "open, act, attach: your run (FORGE_RUN)",
+            "description": "open, act, attach, sign_in: your run (FORGE_RUN)",
             "type": "string"
           },
           "url": {
@@ -472,6 +485,12 @@
           "permission": "project.read"
         },
         "record": {
+          "on": {
+            "resolved": "the box's project, found from the box"
+          },
+          "permission": "project.write"
+        },
+        "sign_in": {
           "on": {
             "resolved": "the box's project, found from the box"
           },
@@ -5385,5 +5404,5 @@
       }
     }
   ],
-  "version": "14.2.1"
+  "version": "14.3.0"
 }

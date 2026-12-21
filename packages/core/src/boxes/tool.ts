@@ -13,18 +13,19 @@ import { agentAct } from './acts.js';
 import { attachBox } from './attach.js';
 import { setBoxRecording } from './recording.js';
 import { closeBox, openBox, readBox } from './service.js';
+import { signInBoxAs } from './sign-in.js';
 import { markSpan } from './spans.js';
 
-const ACTIONS = ['open', 'act', 'attach', 'span', 'record', 'close', 'read'] as const;
+const ACTIONS = ['open', 'act', 'attach', 'sign_in', 'span', 'record', 'close', 'read'] as const;
 
 const inputSchema = z.strictObject({
   action: z.enum(ACTIONS),
   projectId: z.uuid().optional().describe('open: the project'),
-  boxId: z.uuid().optional().describe('act, attach, span, record, close, read: the box'),
+  boxId: z.uuid().optional().describe('act, attach, sign_in, span, record, close, read: the box'),
   mode: z.string().optional().describe('open: browser, android or desktop'),
   issueId: z.uuid().optional().describe('open: the issue the box tests'),
   criterion: z.number().int().min(1).optional().describe('open, span: the criterion number'),
-  runId: z.string().optional().describe('open, act, attach: your run (FORGE_RUN)'),
+  runId: z.string().optional().describe('open, act, attach, sign_in: your run (FORGE_RUN)'),
   viewport: z
     .strictObject({ width: z.number().int(), height: z.number().int() })
     .optional()
@@ -34,6 +35,18 @@ const inputSchema = z.strictObject({
     .boolean()
     .optional()
     .describe('open: record the whole session (off by default); record: true starts, false stops'),
+  environment: z
+    .string()
+    .optional()
+    .describe('sign_in: the environment of the project to sign in to'),
+  as: z
+    .string()
+    .optional()
+    .describe('sign_in: the testing-profile actor; absent, the least privileged'),
+  path: z
+    .string()
+    .optional()
+    .describe('sign_in: the page to open once signed in, e.g. /contacts/1'),
   command: z.array(z.string()).optional().describe('act: the driver argv, e.g. ["click", "@e22"]'),
   edge: z.enum(['start', 'end']).optional().describe('span: start or end'),
 });
@@ -116,6 +129,33 @@ export const BOX_CARDS = {
     family: 'issue-work',
     audience: ['master', 'run'],
     scenarios: ['a Playwright flow that launched its own headless Chrome nobody could watch'],
+  },
+  sign_in: {
+    purpose:
+      'Signs a browser box in to a project environment as a testing-profile actor; core places the session, so no secret is in an act.',
+    situations: [
+      {
+        when: 'a page you must show sits behind a sign-in (the box lands on /login), on an environment the project runs',
+        do: 'open a browser box, then sign_in with the environment, optionally `as` (an actor of its testing profile; absent, the least privileged) and the `path` to open; the answer names the actor, the page it landed on and the screenshot attached to the issue',
+        watch:
+          'never type a password or paste a cookie, token or storage state into an act: an act is on the record, and `state load` does not sign a box in',
+      },
+      {
+        when: 'it is refused BOX_SIGN_IN_NOT_HELD',
+        do: 'read what it says the environments hold (address, testing profile, actors) and name one of those; a credential the project does not hold is a handoff to its owner, never a secret you supply',
+      },
+    ],
+    practice: [
+      'Only a browser box signs in, and only to an environment of its own project that has an address: the build on your worktree has none, so sign in on the environment that runs it.',
+      'BOX_SIGN_IN_FAILED says the sign-in gave no session or the build still sent the box to its sign-in page; the box stays as it is.',
+      'The session rests in no stored row: the feed shows each value as [session] and keeps no output.',
+    ],
+    example: { boxId: '<box id>', environment: 'dev', as: 'member', path: '/contacts/1' },
+    redFlag:
+      'A password, cookie or storage state typed into a box act, or a box left on /login while the report says the page was seen.',
+    family: 'issue-work',
+    audience: ['master', 'run'],
+    scenarios: ['a master that held a judge-login session and still landed on /login'],
   },
   span: {
     purpose:
@@ -202,6 +242,7 @@ const DESCRIPTION = [
   'open {projectId, mode, issueId, criterion, runId, viewport?, url?, record?}: a box, opening until it is ready, or BOX_SLOT_UNAVAILABLE naming its place and why while it waits.',
   'act {boxId, command, runId}: one driver command; a write is refused BOX_HELD_BY_PERSON while a person holds the box, a read always answers.',
   'attach {boxId, runId}: for an agent on the box’s device, a browser box’s CDP URL for Playwright connectOverCDP or chrome-devtools-mcp --browserUrl; the hold still binds and its writes reach the feed via cdp.',
+  'sign_in {boxId, environment, as?, path?, runId}: core signs a browser box in to the project environment as a testing-profile actor, reading the credential itself; nothing secret is passed, a credential the project does not hold is refused BOX_SIGN_IN_NOT_HELD naming what its environments hold, and the screenshot is attached to the issue.',
   "span {boxId, criterion, edge}: mark a criterion's demonstration; a span records its own clip, which attaches to the issue with its still.",
   'record {boxId, record}: start or stop recording; nothing records unless asked, so record a span, not exploratory work.',
   'close {boxId}; read {boxId}.',
@@ -221,6 +262,7 @@ export const forgeBoxTool: ContextScopedMcpToolFactory = (ctx) => ({
       open: onArg('project.write'),
       act: onResolved('project.write', "the box's project, found from the box"),
       attach: onResolved('project.write', "the box's project, found from the box"),
+      sign_in: onResolved('project.write', "the box's project, found from the box"),
       span: onResolved('project.write', "the box's project, found from the box"),
       record: onResolved('project.write', "the box's project, found from the box"),
       close: onResolved('project.write', "the box's project, found from the box"),
@@ -261,6 +303,18 @@ export const forgeBoxTool: ContextScopedMcpToolFactory = (ctx) => ({
         );
       case 'attach':
         return attachBox(actor, ctx.principal.deviceId ?? null, boxId(), input.runId);
+      case 'sign_in':
+        return signInBoxAs(
+          actor,
+          boxId(),
+          {
+            environment: need({ environment: input.environment }, 'sign_in', 'environment')
+              .environment,
+            ...(input.as ? { as: input.as } : {}),
+            ...(input.path ? { path: input.path } : {}),
+          },
+          input.runId,
+        );
       case 'span':
         return {
           span: await markSpan(

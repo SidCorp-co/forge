@@ -10,6 +10,7 @@ import {
   boxAttachRequestSchema,
   boxCloseRequestSchema,
   boxRecordingRequestSchema,
+  boxSignInRequestSchema,
   boxSpanRequestSchema,
   boxTicketRequestSchema,
   openBoxRequestSchema,
@@ -29,6 +30,7 @@ import { setBoxRecording } from './recording.js';
 import { reportBox } from './report.js';
 import { closeBox, openBox, readBox, releaseBox, takeBox } from './service.js';
 import { attachSession } from './session.js';
+import { signInBoxAs } from './sign-in.js';
 import { attachSpanClip, markSpan } from './spans.js';
 import { mintBoxTicket } from './viewer.js';
 
@@ -152,6 +154,7 @@ for (const at of [
   '/:id/recording',
   '/:id/acts',
   '/:id/attach',
+  '/:id/sign-in',
   '/:id/spans',
   '/:id/ticket',
 ]) {
@@ -219,6 +222,24 @@ boxRoutes.post(
     return c.json(
       await attachBox(actorOf(c), c.get('patDeviceId') ?? null, c.req.valid('param').id, runId),
     );
+  },
+);
+
+// core signs a browser box in as a testing-profile actor: the credential is read from the project's
+// vault by core and never passed, so no secret is in the act or its record (ISS-2024)
+boxRoutes.post(
+  '/:id/sign-in',
+  zValidator('param', boxParam, PATH),
+  requiresOnResolved('project.write', ON_BOX),
+  zValidator(
+    'json',
+    boxSignInRequestSchema,
+    invalid('invalid body: { environment, as?, path?, runId? }'),
+  ),
+  async (c) => {
+    c.header('Cache-Control', 'no-store');
+    const body = c.req.valid('json');
+    return c.json(await signInBoxAs(actorOf(c), c.req.valid('param').id, body, body.runId));
   },
 );
 

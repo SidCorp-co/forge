@@ -8,71 +8,14 @@
 
 import type { SupportLookView } from '@forge/contracts/support-look';
 import { persistSessionAttachment } from '../agent-sessions/index.js';
-import { agentAct, boxShot, SESSION_SHOWN } from '../boxes/index.js';
+import { type agentAct, boxShot, placeSession, sessionSteps } from '../boxes/index.js';
 import { RefusalError } from '../lib/refusal.js';
-import type { BrowserSession, LookSignIn } from '../project-config/index.js';
+import type { LookSignIn } from '../project-config/index.js';
 import type { RoomRow } from './store.js';
 
 type BoxActor = Parameters<typeof agentAct>[0];
 
-/** One act of the session's placement: what the device runs, and what the feed shows of it. */
-interface SessionStep {
-  run: string[];
-  shown: string[];
-}
-
-/** The acts that put `session` in the box's browser, then open `url` signed in. */
-export function sessionSteps(session: BrowserSession, url: string): SessionStep[] {
-  const steps: SessionStep[] = session.cookies.map((c) => {
-    const flags = [
-      '--url',
-      c.url,
-      ...(c.domain ? ['--domain', c.domain] : []),
-      '--path',
-      c.path,
-      ...(c.httpOnly ? ['--http-only'] : []),
-      ...(c.secure ? ['--secure'] : []),
-      ...(c.sameSite ? ['--same-site', c.sameSite] : []),
-    ];
-    return {
-      run: ['cookies', 'set', c.name, c.value, ...flags],
-      shown: ['cookies', 'set', c.name, SESSION_SHOWN, ...flags],
-    };
-  });
-  if (session.storage) {
-    steps.push({ run: ['open', session.storage.origin], shown: ['open', session.storage.origin] });
-    for (const [key, value] of session.storage.items) {
-      steps.push({
-        run: ['storage', 'local', 'set', key, value],
-        shown: ['storage', 'local', 'set', key, SESSION_SHOWN],
-      });
-    }
-  }
-  steps.push({ run: ['open', url], shown: ['open', url] });
-  return steps;
-}
-
-/** Place the session in the box; null once it is placed, else why not, naming the act, never a value. */
-async function placeSession(
-  actor: BoxActor,
-  boxId: string,
-  session: BrowserSession,
-  url: string,
-): Promise<string | null> {
-  for (const step of sessionSteps(session, url)) {
-    const said = step.shown.slice(0, 2).join(' ');
-    try {
-      const done = await agentAct(actor, boxId, step.run, undefined, step.shown);
-      if (done.act.state !== 'done') {
-        return `the box's \`${said}\` act ${done.act.state === 'pending' ? 'did not answer in time' : `ended ${done.act.state} (exit ${done.act.exitCode})`}`;
-      }
-    } catch (err) {
-      if (!(err instanceof RefusalError)) throw err;
-      return `the box refused its \`${said}\` act (${err.refusals.map((r) => r.code).join(', ')})`;
-    }
-  }
-  return null;
-}
+export { sessionSteps };
 
 /**
  * Sign the box's browser in as `signIn` names, and say who it is signed in as. Null where the

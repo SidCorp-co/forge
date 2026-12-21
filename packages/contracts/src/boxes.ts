@@ -458,6 +458,41 @@ export const boxAttachRequestSchema = z.strictObject({
 	runId: z.string().trim().min(1).max(120).optional(),
 });
 
+/**
+ * Sign a browser box in to a project's environment as one actor of the testing profile it names
+ * (ISS-2024). Nothing secret is named: `environment` and `as` are names, `path` is where the page
+ * opens. Core reads the actor's credential from the project's vault and places the session in the
+ * box's browser itself, so no password, cookie or token is in an act or its record.
+ */
+export const boxSignInRequestSchema = z.strictObject({
+	environment: z.string().trim().min(1).max(120),
+	/** The actor of the environment's testing profile; absent, the least privileged one. */
+	as: z.string().trim().min(1).max(120).optional(),
+	/** The page to open once signed in, on the environment's own origin; absent, `/`. */
+	path: z
+		.string()
+		.trim()
+		.max(BOX_LIMITS.url)
+		.regex(/^\/(?!\/)/, "a path starts with one '/' and names a page of the environment")
+		.optional(),
+	runId: z.string().trim().min(1).max(120).optional(),
+});
+export type BoxSignInRequest = z.infer<typeof boxSignInRequestSchema>;
+
+/** What a sign-in answers: who the box is signed in as, where it landed and the picture kept. */
+export interface BoxSignInAnswer {
+	box: BoxRecord;
+	signIn: {
+		environment: string;
+		actor: string;
+		/** The page the box stands on once signed in. */
+		landedAt: string;
+		/** The screenshot attached to the box's issue; null where the box has no issue or sent no frame. */
+		shot: { attachmentId: string; name: string } | null;
+		shotWhy: string | null;
+	};
+}
+
 /** Mark where a criterion's demonstration starts or ends on the box's recording. */
 export const boxSpanRequestSchema = z.strictObject({
 	criterion: z.number().int().min(1),
@@ -510,6 +545,13 @@ export const BOX_REFUSAL_CODES = [
 	 * not ended (ISS-1338). Nothing is attached.
 	 */
 	"BOX_SESSION_NOT_OWED",
+	/**
+	 * A sign-in for an environment or actor the project's environments do not hold: names the
+	 * environments with an address, the testing profile each names and the actors it declares (ISS-2024).
+	 */
+	"BOX_SIGN_IN_NOT_HELD",
+	/** A held credential whose sign-in gave no session, or whose session the build did not accept. */
+	"BOX_SIGN_IN_FAILED",
 ] as const;
 export type BoxRefusalCode = (typeof BOX_REFUSAL_CODES)[number];
 
@@ -529,6 +571,8 @@ export const BOX_REFUSAL_STATUSES = {
 	BOX_ATTACH_REMOTE: 409,
 	BOX_ATTACH_UNAVAILABLE: 409,
 	BOX_SESSION_NOT_OWED: 409,
+	BOX_SIGN_IN_NOT_HELD: 409,
+	BOX_SIGN_IN_FAILED: 409,
 } as const satisfies RefusalStatuses<BoxRefusalCode>;
 
 /** The REST and WebSocket doors. `:id` is a box (a project under `/api/projects`). */
@@ -550,6 +594,11 @@ export const BOX_ROUTES = {
 	 * box's CDP URL, served by the device's proxy where the person's hold binds. `BoxAttachAnswer`.
 	 */
 	attach: "/api/boxes/:id/attach",
+	/**
+	 * POST `{ environment, as?, path? }`: sign a browser box in to the project's environment as a
+	 * testing-profile actor, the credential read by core and never passed (ISS-2024). `BoxSignInAnswer`.
+	 */
+	signIn: "/api/boxes/:id/sign-in",
 	/** POST `{ on }`: start or stop the box's recording (ISS-1321). */
 	recording: "/api/boxes/:id/recording",
 	/** POST: a one-minute ticket for the view or input socket. */

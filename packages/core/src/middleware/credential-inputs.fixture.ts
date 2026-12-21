@@ -377,7 +377,8 @@ export const PLAIN_READS: Readonly<Record<string, readonly string[]>> = {
     integrations/identity/oidc.ts URL.href in start
     integrations/support-api/owner-oauth.ts URL.href in ownerAuthorizationUrl
     credentials/mcp-oauth-shape.ts URL.toString in redirectWith
-    support/look-act.ts URL handed to lib:set in environmentsWithAddress
+    boxes/sign-in.ts URL handed to lib:set in environmentsWithAddress
+    boxes/sign-in.ts URL.toString in signInBoxAs
     support/look-act.ts URL.toString in lookAct
     integrations/inbound-door.ts URL.search in sameEndpoint
     servers/order-values.ts URL.hash in isPlainUrl

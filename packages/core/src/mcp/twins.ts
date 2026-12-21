@@ -113,6 +113,7 @@ export const REST_TWINS: Readonly<Record<string, readonly string[]>> = {
   'box.open': ['POST /api/projects/:id/boxes'],
   'box.act': ['POST /api/boxes/:id/acts'],
   'box.attach': ['POST /api/boxes/:id/attach'],
+  'box.sign_in': ['POST /api/boxes/:id/sign-in'],
   'box.span': ['POST /api/boxes/:id/spans'],
   'box.record': ['POST /api/boxes/:id/recording'],
   'box.close': ['POST /api/boxes/:id/close'],

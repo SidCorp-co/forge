@@ -17,16 +17,17 @@ import {
   type SupportLookView,
 } from '@forge/contracts/support-look';
 import { sessionRowById } from '../agent-sessions/index.js';
-import { agentAct, boxById, closeBox, openBox } from '../boxes/index.js';
+import {
+  agentAct,
+  boxById,
+  closeBox,
+  environmentsWithAddress,
+  openBox,
+  urlOf,
+} from '../boxes/index.js';
 import { RefusalError } from '../lib/refusal.js';
 import { webBaseUrl } from '../lib/web-base-url.js';
-import {
-  environmentsOf,
-  type LookSignIn,
-  lookSignIn,
-  readProjectDocument,
-  sitesOf,
-} from '../project-config/index.js';
+import { type LookSignIn, lookSignIn } from '../project-config/index.js';
 import { markNamesSpot, markResultOf, markScript, unmarkScript } from './look-mark.js';
 import { frameOf, keepShot, keepShotAfter, signInBox } from './look-session.js';
 import { namedProject } from './ops-scope.js';
@@ -40,33 +41,6 @@ const SNAPSHOT_SHOWN = 12_000;
 
 /** How long a marked look waits for the browser to paint its overlay before the picture is taken. */
 const MARK_SETTLE_MS = 1_200;
-
-/** Each environment of the project with an address, by name, and every origin its sites serve. */
-async function environmentsWithAddress(
-  projectId: string,
-): Promise<{ named: Map<string, URL>; origins: Set<string> }> {
-  const held = await readProjectDocument(projectId);
-  const named = new Map<string, URL>();
-  const origins = new Set<string>();
-  for (const env of held ? environmentsOf(held.document) : []) {
-    for (const site of sitesOf(env)) {
-      const url = urlOf(site.url);
-      if (!url) continue;
-      origins.add(url.origin);
-      if (site.name === env.name) named.set(env.name, url);
-    }
-  }
-  return { named, origins };
-}
-
-function urlOf(text: string | undefined): URL | null {
-  if (!text) return null;
-  try {
-    return new URL(text);
-  } catch {
-    return null;
-  }
-}
 
 /** The driver verbs that move the page to an address, and those that run script in it. */
 const NAVIGATES = new Set(['open', 'goto', 'navigate', 'tab', 'window']);

@@ -30,6 +30,16 @@ export const BOX_SCENARIOS: readonly CardScenario[] = [
     teaches: [/wait and read/i, /\?by=person/, /never retry the write in a loop/i],
   },
   {
+    name: 'a master that held a judge-login session and still landed on /login',
+    card: 'box.sign_in',
+    source:
+      'ISS-2024, 2026-12-22 (the sid-growth master opened box 9d106a4a, reached /contacts/{id} and was sent to /login: `state load` set a path and applied nothing, and a pasted cookie would put a production session in the act record)',
+    situation: 'A master must show a page of the running build that sits behind a sign-in',
+    bad: 'it loaded a storage state with `state load`, or would have pasted a cookie into an act, and the box stayed on /login',
+    good: 'sign the box in with sign_in naming the environment and the actor, so core places the session and the answer names the page it landed on',
+    teaches: [/sign_in with the environment/i, /never type a password/i, /BOX_SIGN_IN_NOT_HELD/],
+  },
+  {
     name: 'a Playwright flow that launched its own headless Chrome nobody could watch',
     card: 'box.attach',
     source:

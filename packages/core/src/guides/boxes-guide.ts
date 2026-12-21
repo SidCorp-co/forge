@@ -13,11 +13,12 @@ export const BOXES_GUIDE: CoreGuide = {
   index: { gives: 'a watchable browser, android or desktop', when: 'you build or judge a screen' },
   summary:
     "A screen is proven by being used: its builder opens a box (browser, android or desktop) on its worktree's dev server from the first UI change, and its judge on the running build. Drive it with `forge-runner box act` or forge_box; an agent on the box's device with a Playwright or MCP flow attaches it to the box's browser instead of a private headless one. Screenshot and look after each change, mark each criterion's span so it records its own clip and attaches it to the issue, and close it. Nothing records unless asked. A person may take control: your writes are refused BOX_HELD_BY_PERSON, your reads still answer; wait, read what they did, go on.",
-  version: 6,
+  version: 7,
   doors: [
     'POST /api/projects/:id/boxes',
     'POST /api/boxes/:id/acts',
     'POST /api/boxes/:id/attach',
+    'POST /api/boxes/:id/sign-in',
     'POST /api/boxes/:id/spans',
     'POST /api/boxes/:id/recording',
     'POST /api/boxes/:id/close',
@@ -91,13 +92,20 @@ the device's proxy. Connect to it (\`chromium.connectOverCDP(url)\`, \`chrome-de
 
 - **Never start a private headless browser for a UI a person should see**: nobody watches it, takes
   it or reads what it did.
-- **Signing a box in has no door yet (a coming change builds it).** \`forge-runner judge-login\` writes a curl
-  header file and a Playwright storage state, and a box takes neither as a sign-in: on sid-growth's
-  production \`box act <box> -- state load <path>\` answered \`State path set\` and the page still opened
-  at \`/login\`, so treat \`state load\` as not signing a box in. Never type a password into a box
-  act: an act is on the record. Until the door lands, drive what needs no sign-in in the box, read the
-  signed-in data with the header file over HTTP, and say in your report which steps a box could not
-  take and why.
+- **Sign a box in with \`sign_in\`, never with a secret in an act.** A page behind a sign-in lands the
+  box on \`/login\`; \`forge-runner judge-login\`'s files are for curl and Playwright, and \`box act <box> --
+  state load <path>\` answered \`State path set\` and signed nothing in. \`POST /api/boxes/:id/sign-in\`
+  (forge_box \`sign_in\`; \`forge-runner api boxes/<box>/sign-in -X POST -d '{...}'\`) takes
+  \`{ environment, as?, path?, runId? }\`: an environment of the project with an address, an actor of
+  the testing profile it names (absent, the least privileged) and the page to open. Core reads the
+  credential from the project's vault, signs in, places the session in the box's browser and opens the
+  page; the feed shows each value as \`[session]\`. It answers the actor, the page the box landed on
+  and a screenshot attached to the box's issue. Never type a password or paste a cookie, token or
+  storage state into an act: an act is on the record.
+  \`BOX_SIGN_IN_NOT_HELD\` names what the project's environments hold (address, testing profile,
+  actors): name one of those, or hand the owner the credential you lack. \`BOX_SIGN_IN_FAILED\` says the
+  sign-in gave no session or the build still sent the box to its sign-in page. The environment is the
+  one that runs the build, so a worktree's localhost server has none to sign in to.
 - **Only an agent on the box's device attaches**: the URL is that device's loopback, and a caller
   elsewhere is refused \`BOX_ATTACH_REMOTE\`. An android or desktop box is refused
   \`BOX_ATTACH_UNAVAILABLE\`, since its adb serial or display cannot be taken back when a person
