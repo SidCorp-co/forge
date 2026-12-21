@@ -84,6 +84,8 @@ export interface RoomAskOwed {
     overdue?: true;
     /** Set where this is a fact core recorded for the thread, not a member's message. */
     core?: true;
+    /** Set where the master already asked the person about it and neither an answer nor the reminder time has come (ISS-1985). */
+    asked?: { at: string; messageId: string | null; sinceMs: number };
   };
 }
 

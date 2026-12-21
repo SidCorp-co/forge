@@ -8,6 +8,7 @@
 import { and, asc, eq, gt, inArray, or, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
+import { type AskedOf, askedOf } from './master-voice-asked.js';
 import { personsOpenQuestions } from './master-voice-person.js';
 import type { VoicedBasis } from './master-voice-reach.js';
 import { answersThread, closesCarriedNote } from './thread-answer.js';
@@ -73,6 +74,8 @@ export interface HeardMessage {
   core?: boolean;
   /** Why this master was chosen for it (`master-voice-reach.ts`); absent on a row recorded before the basis was kept. */
   basis?: VoicedBasis;
+  /** Set where the master already asked the person about it and no answer or reminder time has come (`master-voice-asked.ts`). */
+  asked?: AskedOf;
 }
 
 /** Messages the master of `projectId` was woken for whose thread nothing has answered since, oldest first. */
@@ -176,7 +179,7 @@ export async function roomMessagesOwed(
   }
   // one fact owed once: copies of it on several records of the room, or recorded twice, are one wait (ISS-1965)
   const seen = new Set<string>();
-  return unanswered
+  const owed = unanswered
     .filter((m) => m.core || keep.has(m.id))
     .filter((m) => {
       if (!m.core) return true;
@@ -185,4 +188,9 @@ export async function roomMessagesOwed(
       seen.add(key);
       return true;
     });
+  const asked = await askedOf(owed, now);
+  return owed.map((m) => {
+    const a = asked.get(m.id);
+    return a ? { ...m, asked: a } : m;
+  });
 }

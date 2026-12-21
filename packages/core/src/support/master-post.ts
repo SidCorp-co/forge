@@ -41,6 +41,7 @@ import { rootOf } from './master-post-root.js';
 import { promiseNotVoicedRefusal } from './master-promise.js';
 import { reportRefusal } from './master-report.js';
 import { masterVoiceOf } from './master-voice.js';
+import { asksRefusal, recordAsked } from './master-voice-asked.js';
 import { isVoiced, openVoicedThread, postInVoicedThread } from './master-voice-post.js';
 import { placedAs, postInOneVoice } from './one-voice.js';
 import { agentProjectSlugs } from './ops-scope.js';
@@ -460,6 +461,18 @@ export async function masterReach(
  * room it names or the project's one team room, never at a top level; recorded as the master's.
  */
 export async function postAsMaster(actor: Actor, input: SupportMasterPostRequest): Promise<Posted> {
+  if (input.asks) {
+    const unknown = await asksRefusal(actor.projectId, input.asks);
+    if (unknown) return no('SUPPORT_ASKS_UNKNOWN', '/asks', unknown);
+  }
+  const posted = await postAsMasterIn(actor, input);
+  // a delivered post that asks about a waiting message is the record that it was asked (ISS-1985)
+  if (posted.ok && input.asks)
+    await recordAsked(actor.projectId, input.asks, posted.value.messageId ?? null);
+  return posted;
+}
+
+async function postAsMasterIn(actor: Actor, input: SupportMasterPostRequest): Promise<Posted> {
   await requireCan(actorFor(actor.userId), 'project.write', projectResource(actor.projectId));
   if (input.attachments?.length) return noFileRefusal();
   // a room whose binding names this project in agent.projects takes its master's posts too (ISS-1230)

@@ -23,7 +23,7 @@ async function heardWithContext(projectId: string) {
   const out = [];
   const owed = await roomMessagesOwed(projectId);
   // the wait past the status mark is a fact on the record, read by the room's latency bars
-  await recordStatusDue(owed);
+  await recordStatusDue(owed.filter((m) => !m.asked));
   for (const m of owed) {
     const at = `${m.rid}\u0000${m.thread}`;
     if (!pushed.has(at)) pushed.set(at, pushedContextOf(projectId, m.rid, m.thread));
@@ -39,8 +39,10 @@ async function heardWithContext(projectId: string) {
         edit: m.edit,
         basis: m.basis,
         pushed: await pushed.get(at),
-        ...(m.sinceMs >= STATUS_DUE_AFTER_MS ? { statusDue: true as const } : {}),
-        ...(m.sinceMs >= OVERDUE_AFTER_MS ? { overdue: true as const } : {}),
+        // asked and waiting on the person is neither: nothing is owed to the thread until a reminder time (ISS-1985)
+        ...(m.asked ? { asked: m.asked } : {}),
+        ...(!m.asked && m.sinceMs >= STATUS_DUE_AFTER_MS ? { statusDue: true as const } : {}),
+        ...(!m.asked && m.sinceMs >= OVERDUE_AFTER_MS ? { overdue: true as const } : {}),
         ...(m.core ? { core: true as const } : {}),
       },
     });
