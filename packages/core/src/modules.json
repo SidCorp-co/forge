@@ -247,12 +247,16 @@
       "kind": "domain",
       "context": "conversations",
       "owns": [
+        "conversationAsks",
         "conversationAttachments",
+        "conversationDecisions",
         "conversationIndexState",
         "conversationLastResorts",
         "conversationMessages",
+        "conversationNodes",
         "conversationParticipants",
         "conversationPassages",
+        "conversationPlacements",
         "conversationWindows",
         "conversations"
       ],

@@ -17,6 +17,7 @@ import { z } from 'zod';
 import {
   type ConversationRow,
   conversationAgentUnavailableReason,
+  conversationTreeRoutes,
   deleteConversation,
   derivedScope,
   listableRooms,
@@ -115,6 +116,7 @@ conversationRoutes.route('/', conversationMemberRoutes);
 conversationRoutes.route('/', conversationAttachmentRoutes);
 conversationRoutes.route('/', conversationPinRoutes);
 conversationRoutes.route('/', conversationMessageRoutes);
+conversationRoutes.route('/', conversationTreeRoutes);
 conversationRoutes.route('/', conversationProposalRoutes);
 conversationRoutes.route('/', decisionOutcomeRoutes);
 

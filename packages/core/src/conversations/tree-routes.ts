@@ -1,0 +1,187 @@
+// The channel receiver's tree doors (`@forge/contracts/conversation-tree:CONVERSATION_TREE_ROUTES`,
+// ISS-2039, REQ-143): place a message, read the room's points and the branch of one message, reserve
+// and settle an ask, record a decision. Each route validates, calls one function and answers; who may
+// reach a room is `access.ts`, which every handler asks before it reads or writes anything.
+
+import {
+  PLACE_SHAPE,
+  placeRequestSchema,
+  RECORD_DECISION_SHAPE,
+  RESERVE_ASK_SHAPE,
+  recordDecisionRequestSchema,
+  reserveAskRequestSchema,
+  SENT_ASK_SHAPE,
+  SETTLE_ASK_SHAPE,
+  sentAskRequestSchema,
+  settleAskRequestSchema,
+  TREE_BRANCH_SHAPE,
+  TREE_NODES_SHAPE,
+  TREE_REFUSAL_CODES,
+  type TreeRefusal,
+  treeBranchQuerySchema,
+  treeNodesQuerySchema,
+} from '@forge/contracts/conversation-tree';
+import { type Context, Hono } from 'hono';
+import { z } from 'zod';
+import { db } from '../db/client.js';
+import { refused } from '../lib/refusal.js';
+import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/auth.js';
+import { invalid, strictBody, zValidator } from '../middleware/zod-validator.js';
+import { requiresByRule } from '../permissions/index.js';
+import { readableConversation, writableConversation } from './access.js';
+import { markAskSent, recordDecision, reserveAsk, settleAsk } from './tree-ledgers.js';
+import {
+  readBranch,
+  readEffectiveDecisions,
+  readNodes,
+  readOpenAsks,
+  readUnplaced,
+} from './tree-read.js';
+import { placeMessage } from './tree-service.js';
+import { channelOf, type TreeOutcome } from './tree-shared.js';
+
+const FALLBACK = TREE_REFUSAL_CODES[0];
+const READ = requiresByRule(
+  'conversations/access.ts:readableConversation',
+  'a reader of the room: a role reaching its derived scope, and a one-to-one room only its people',
+);
+const WRITE = requiresByRule(
+  'conversations/access.ts:writableConversation',
+  'a writer in the room: a writing role on its derived scope, and a one-to-one room only its people',
+);
+
+const roomParam = zValidator(
+  'param',
+  z.strictObject({ id: z.uuid() }),
+  invalid('invalid path: /api/conversations/<id>/tree/...'),
+);
+const askParam = zValidator(
+  'param',
+  z.strictObject({ id: z.uuid(), askId: z.uuid() }),
+  invalid('invalid path: /api/conversations/<id>/tree/asks/<ask id>/...'),
+);
+
+function answer<T>(c: Context, outcome: TreeOutcome<T>, created = false) {
+  if (!outcome.ok) return refused(c, outcome.refusals satisfies TreeRefusal[], FALLBACK);
+  return c.json(outcome.value, created ? 201 : 200);
+}
+
+/** The room as its reader sees it: scope and shape, for the visibility every read starts from. */
+async function viewerOf(id: string) {
+  const channel = await channelOf(db, id);
+  if (!channel) throw new Error('conversations: a room checked readable vanished');
+  return channel;
+}
+
+/** Mounted at `/api/conversations`: each path declares its own gate, never `use('*')`. */
+export const conversationTreeRoutes = new Hono<{ Variables: AuthVars }>();
+conversationTreeRoutes.use('/:id/tree/*', requireAuth(), assertEmailVerified());
+
+conversationTreeRoutes.post(
+  '/:id/tree/place',
+  roomParam,
+  WRITE,
+  strictBody(placeRequestSchema, PLACE_SHAPE),
+  async (c) => {
+    const { id } = c.req.valid('param');
+    const userId = c.get('userId');
+    await writableConversation(id, userId);
+    const outcome = await placeMessage(userId, id, c.req.valid('json'));
+    return answer(c, outcome, outcome.ok && !outcome.value.already);
+  },
+);
+
+conversationTreeRoutes.get(
+  '/:id/tree/nodes',
+  roomParam,
+  READ,
+  zValidator('query', treeNodesQuerySchema, invalid(`invalid query: ${TREE_NODES_SHAPE}`)),
+  async (c) => {
+    const { id } = c.req.valid('param');
+    await readableConversation(id, c.get('userId'));
+    const { state, scope } = c.req.valid('query');
+    const states = state === undefined ? undefined : Array.isArray(state) ? state : [state];
+    return c.json({ nodes: await readNodes(await viewerOf(id), { states, scope }) });
+  },
+);
+
+conversationTreeRoutes.get(
+  '/:id/tree/branch',
+  roomParam,
+  READ,
+  zValidator('query', treeBranchQuerySchema, invalid(`invalid query: ${TREE_BRANCH_SHAPE}`)),
+  async (c) => {
+    const { id } = c.req.valid('param');
+    await readableConversation(id, c.get('userId'));
+    return answer(c, await readBranch(await viewerOf(id), c.req.valid('query').message));
+  },
+);
+
+conversationTreeRoutes.get('/:id/tree/unplaced', roomParam, READ, async (c) => {
+  const { id } = c.req.valid('param');
+  await readableConversation(id, c.get('userId'));
+  return c.json(await readUnplaced(await viewerOf(id)));
+});
+
+conversationTreeRoutes.get('/:id/tree/asks', roomParam, READ, async (c) => {
+  const { id } = c.req.valid('param');
+  await readableConversation(id, c.get('userId'));
+  return c.json({ asks: await readOpenAsks(await viewerOf(id)) });
+});
+
+conversationTreeRoutes.post(
+  '/:id/tree/asks',
+  roomParam,
+  WRITE,
+  strictBody(reserveAskRequestSchema, RESERVE_ASK_SHAPE),
+  async (c) => {
+    const { id } = c.req.valid('param');
+    const userId = c.get('userId');
+    await writableConversation(id, userId);
+    return answer(c, await reserveAsk(userId, id, c.req.valid('json')), true);
+  },
+);
+
+conversationTreeRoutes.post(
+  '/:id/tree/asks/:askId/sent',
+  askParam,
+  WRITE,
+  strictBody(sentAskRequestSchema, SENT_ASK_SHAPE),
+  async (c) => {
+    const { id, askId } = c.req.valid('param');
+    await writableConversation(id, c.get('userId'));
+    return answer(c, await markAskSent(id, askId, c.req.valid('json')));
+  },
+);
+
+conversationTreeRoutes.post(
+  '/:id/tree/asks/:askId/settle',
+  askParam,
+  WRITE,
+  strictBody(settleAskRequestSchema, SETTLE_ASK_SHAPE),
+  async (c) => {
+    const { id, askId } = c.req.valid('param');
+    await writableConversation(id, c.get('userId'));
+    return answer(c, await settleAsk(id, askId, c.req.valid('json')));
+  },
+);
+
+conversationTreeRoutes.get('/:id/tree/decisions', roomParam, READ, async (c) => {
+  const { id } = c.req.valid('param');
+  await readableConversation(id, c.get('userId'));
+  return c.json({ decisions: await readEffectiveDecisions(await viewerOf(id)) });
+});
+
+conversationTreeRoutes.post(
+  '/:id/tree/decisions',
+  roomParam,
+  WRITE,
+  strictBody(recordDecisionRequestSchema, RECORD_DECISION_SHAPE),
+  async (c) => {
+    const { id } = c.req.valid('param');
+    const userId = c.get('userId');
+    await writableConversation(id, userId);
+    const outcome = await recordDecision(userId, id, c.req.valid('json'));
+    return answer(c, outcome, outcome.ok && !outcome.value.already);
+  },
+);

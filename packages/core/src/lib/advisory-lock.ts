@@ -57,6 +57,7 @@ const LOCK_NAMESPACES = {
   boxes: 61,
   servers: 62,
   cases: 70,
+  conversationTree: 71,
   releaseVersion: 1120,
 } as const;
 

@@ -4768,6 +4768,13 @@
       "when": 1847318400000,
       "tag": "0745_a_room_decision_may_stand_on_a_question_alone",
       "breakpoints": true
+    },
+    {
+      "idx": 746,
+      "version": "7",
+      "when": 1847404800000,
+      "tag": "0746_a_channels_tree_keeps_placements_asks_and_decisions_in_ledgers",
+      "breakpoints": true
     }
   ]
 }

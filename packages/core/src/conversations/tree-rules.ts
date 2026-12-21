@@ -1,0 +1,118 @@
+// The guards of the channel receiver's tree (ISS-2039, REQ-143), pure and database-free: what makes a
+// statement a copy of the message, a field a pasted message, a person's key, a subject's key, who may
+// replace a decision, and whom a row is visible to. Where a message belongs in the tree is the
+// agent's analysis and none of these chooses it (`VISION: kernel-hard-policy-soft`): they refuse
+// only the input that would lose or leak something. The refusals are `@forge/contracts/conversation-tree`.
+
+import { createHash } from 'node:crypto';
+import {
+  TREE_LIMITS,
+  type TreeFields,
+  type TreeRefusal,
+  type TreeVisibility,
+} from '@forge/contracts/conversation-tree';
+
+const fold = (text: string) =>
+  text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\s\p{P}]+/gu, ' ')
+    .trim();
+
+/**
+ * The statement is the message's own words: equal to it, or holding all of it, once case, spacing
+ * and punctuation are folded away. A message shorter than `copyMinChars` may be repeated by a
+ * statement that says more than it, so "ok" never blocks a statement that contains the word.
+ */
+export function statementCopies(statement: string, message: string): boolean {
+  const s = fold(statement);
+  const m = fold(message);
+  if (m.length === 0) return false;
+  if (s === m) return true;
+  return m.length >= TREE_LIMITS.copyMinChars && s.includes(m);
+}
+
+export function statementCopiesRefusal(
+  statement: string,
+  message: string,
+  path: string,
+): TreeRefusal | null {
+  if (!statementCopies(statement, message)) return null;
+  return {
+    code: 'TREE_STATEMENT_COPIES_MESSAGE',
+    path,
+    detail:
+      'the statement is the message itself, folded for case and spacing: a node is your own understanding of what the message means in the project’s context, so say what it means and keep the exact words in the transcript, which the node names by id; identifiers, amounts and names go in `fields`',
+  };
+}
+
+/** A structured value is an identifier, an amount or a name: one that is the whole message is a pasted message. */
+export function fieldsRefusal(
+  fields: TreeFields | undefined,
+  message: string,
+  path: string,
+): TreeRefusal | null {
+  if (!fields) return null;
+  const m = fold(message);
+  for (const [key, value] of Object.entries(fields)) {
+    if (typeof value !== 'string') continue;
+    if (m.length > 0 && fold(value) === m && m.length >= 3) {
+      return {
+        code: 'TREE_FIELD_IS_TEXT',
+        path: `${path}/${key}`,
+        detail: `field ${key} holds the whole message: fields keep exact identifiers, amounts and names, never the message; the transcript already keeps its text under its id`,
+      };
+    }
+  }
+  return null;
+}
+
+/** A subject or scope folded to one key, so "Refund  policy" and "refund policy." are one subject. */
+export const keyOf = (text: string): string => fold(text);
+
+/** The key a person is known by across channels: their account where Forge knows it, else the transport's id. */
+export function personKeyOf(person: {
+  userId: string | null;
+  externalKey: string | null;
+  adapter: string;
+}): string | null {
+  if (person.userId) return `user:${person.userId}`;
+  if (person.externalKey) return `ext:${person.adapter}:${person.externalKey}`;
+  return null;
+}
+
+/** A one-to-one room's rows are private to it; a group room's are shared with the project's other group rooms. */
+export const visibilityOfShape = (shape: string): TreeVisibility =>
+  shape === 'direct' ? 'private' : 'group';
+
+/**
+ * Whether a viewer in a room of `viewerShape` (id `viewerConversation`) may read a row born in
+ * `rowConversation` with `visibility`: its own room's rows always, a group room's rows to other
+ * group rooms, and a private row to nobody else. The same predicate is built into every retrieval
+ * query (`tree-read.ts:visibleTo`), so a private row is never fetched to be dropped afterwards.
+ */
+export function visibleTo(
+  viewer: { id: string; shape: string },
+  row: { conversationId: string; visibility: TreeVisibility },
+): boolean {
+  if (row.conversationId === viewer.id) return true;
+  return row.visibility === 'group' && viewer.shape !== 'direct';
+}
+
+/** A hash of a whole request, so a repeat with another body is told from a repeat of the same one. */
+export function fingerprintOf(value: unknown): string {
+  return createHash('sha256').update(JSON.stringify(value)).digest('hex');
+}
+
+/**
+ * Who may replace an effective decision: the person who made it, or an administrator of the
+ * project. The kernel names the right person from the record and the grants, never from what a later
+ * message says: a message that contradicts a decision does not replace it.
+ */
+export function mayReplaceDecision(args: {
+  standingDecidedByKey: string;
+  newDecidedByKey: string;
+  newDeciderIsProjectAdmin: boolean;
+}): boolean {
+  return args.standingDecidedByKey === args.newDecidedByKey || args.newDeciderIsProjectAdmin;
+}

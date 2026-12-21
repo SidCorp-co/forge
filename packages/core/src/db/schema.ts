@@ -28,6 +28,7 @@ export * from './schema-cases.js';
 export * from './schema-cleanup.js';
 export * from './schema-comments.js';
 export * from './schema-config-changes.js';
+export * from './schema-conversation-tree.js';
 export * from './schema-credentials.js';
 export * from './schema-criteria-facts.js';
 export * from './schema-devices.js';

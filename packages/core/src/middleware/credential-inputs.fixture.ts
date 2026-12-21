@@ -132,6 +132,8 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:alerts field:query:job`,
   'a Google Sheet a person linked and the range read of it, read through core’s service account, never a credential (ISS-1575)': words`
     field:json:link field:json:range field:json:spreadsheetId field:json:tab`,
+  'the people, ids and wording of a channel receiver\u2019s tree: a person of the room named by participant id, user id or external key, the id of a transcript message or an ask, and the receiver\u2019s own words for a decision\u2019s conditions; never a credential (ISS-2039)': words`
+    field:json:person field:json:decidedBy field:json:conditions field:param:askId field:query:message`,
   'the reply a room agent drafts and has checked against the line and post limits before it posts, kept nowhere and never a credential (ISS-1732)': words`
     field:json:draft`,
   'the id of an owner ask a master tells a result for, or an owner settles by his message, and the id of the owner’s message a room agent cites to hand a case on: an id of a record, never a credential (ISS-1717, ISS-1853)': words`

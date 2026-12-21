@@ -1,0 +1,266 @@
+// What the tree's writes and reads share (ISS-2039): the room a call is about, an inbound message of
+// it, a person of it, the project a row is for, and the views the rows answer as.
+
+import type {
+  TreeAskView,
+  TreeDecisionView,
+  TreeNodeView,
+  TreeRefusal,
+  TreeVisibility,
+} from '@forge/contracts/conversation-tree';
+import { and, eq, isNull } from 'drizzle-orm';
+import type {
+  conversationAsks,
+  conversationDecisions,
+  conversationNodes,
+} from '../db/schema-conversation-tree.js';
+import {
+  conversationMessages,
+  conversationParticipants,
+  conversations,
+} from '../db/schema-conversations.js';
+import type { Executor } from './db-executor.js';
+import { derivedScope } from './scope.js';
+import { personKeyOf, visibilityOfShape } from './tree-rules.js';
+
+export type TreeOutcome<T> = { ok: true; value: T } | { ok: false; refusals: TreeRefusal[] };
+
+export const refuse = (
+  code: TreeRefusal['code'],
+  path: string,
+  detail: string,
+): TreeOutcome<never> => ({
+  ok: false,
+  refusals: [{ code, path, detail }],
+});
+
+/** A refusal raised inside a transaction, to roll its writes back; the caller turns it into the outcome. */
+export class TreeAbort extends Error {
+  constructor(readonly refusals: TreeRefusal[]) {
+    super(refusals.map((r) => r.code).join(','));
+  }
+}
+
+export const abort = (code: TreeRefusal['code'], path: string, detail: string): never => {
+  throw new TreeAbort([{ code, path, detail }]);
+};
+
+export interface Channel {
+  id: string;
+  shape: string;
+  adapter: string;
+  visibility: TreeVisibility;
+  /** The projects the room is about, sorted. */
+  scope: string[];
+}
+
+export async function channelOf(tx: Executor, conversationId: string): Promise<Channel | null> {
+  const [row] = await tx
+    .select({
+      id: conversations.id,
+      shape: conversations.shape,
+      adapter: conversations.adapter,
+    })
+    .from(conversations)
+    .where(eq(conversations.id, conversationId))
+    .limit(1);
+  if (!row) return null;
+  return {
+    ...row,
+    visibility: visibilityOfShape(row.shape),
+    scope: await derivedScope(conversationId, tx),
+  };
+}
+
+export interface InboundMessage {
+  id: string;
+  seq: number;
+  role: string;
+  content: string;
+  authorUserId: string | null;
+  authorKey: string | null;
+  createdAt: Date;
+}
+
+/** A message of this room by its transcript id, whatever its role. */
+export async function messageOf(
+  tx: Executor,
+  conversationId: string,
+  messageId: string,
+): Promise<InboundMessage | null> {
+  const [row] = await tx
+    .select({
+      id: conversationMessages.id,
+      seq: conversationMessages.seq,
+      role: conversationMessages.role,
+      content: conversationMessages.content,
+      authorUserId: conversationMessages.authorUserId,
+      authorKey: conversationMessages.authorKey,
+      createdAt: conversationMessages.createdAt,
+    })
+    .from(conversationMessages)
+    .where(
+      and(
+        eq(conversationMessages.id, messageId),
+        eq(conversationMessages.conversationId, conversationId),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
+export interface RoomPerson {
+  participantId: string;
+  userId: string | null;
+  externalKey: string | null;
+  label: string | null;
+  key: string;
+}
+
+/** The live people of a room, each with the key the ledgers know them by. */
+export async function peopleOf(
+  tx: Executor,
+  channel: Pick<Channel, 'id' | 'adapter'>,
+): Promise<RoomPerson[]> {
+  const rows = await tx
+    .select({
+      id: conversationParticipants.id,
+      userId: conversationParticipants.userId,
+      externalKey: conversationParticipants.externalKey,
+      label: conversationParticipants.label,
+    })
+    .from(conversationParticipants)
+    .where(
+      and(
+        eq(conversationParticipants.conversationId, channel.id),
+        eq(conversationParticipants.kind, 'person'),
+        isNull(conversationParticipants.removedAt),
+      ),
+    );
+  return rows.flatMap((r) => {
+    const key = personKeyOf({
+      userId: r.userId,
+      externalKey: r.externalKey,
+      adapter: channel.adapter,
+    });
+    return key
+      ? [
+          {
+            participantId: r.id,
+            userId: r.userId,
+            externalKey: r.externalKey,
+            label: r.label,
+            key,
+          },
+        ]
+      : [];
+  });
+}
+
+/** The person a request names, by participant id, user id or external key; the refusal lists who the room holds. */
+export async function resolvePerson(
+  tx: Executor,
+  channel: Pick<Channel, 'id' | 'adapter'>,
+  named: string,
+  path: string,
+): Promise<{ person: RoomPerson } | { refusal: TreeRefusal }> {
+  const people = await peopleOf(tx, channel);
+  const found = people.find(
+    (p) => p.participantId === named || p.userId === named || p.externalKey === named,
+  );
+  if (found) return { person: found };
+  const held = people
+    .map((p) => `${p.label ?? 'unnamed'} (${p.userId ?? p.externalKey ?? p.participantId})`)
+    .join(', ');
+  return {
+    refusal: {
+      code: 'TREE_PERSON_UNKNOWN',
+      path,
+      detail: `${named} is no live person of this room: name one by participant id, user id or external key; the room holds ${held || 'no people it records'}`,
+    },
+  };
+}
+
+/** The project a row is for: the one named inside the room's scope, or the room's only one. */
+export function projectOf(
+  channel: Pick<Channel, 'scope'>,
+  named: string | undefined,
+  path: string,
+): { project: string } | { refusal: TreeRefusal } {
+  if (named) {
+    if (channel.scope.includes(named)) return { project: named };
+    return {
+      refusal: {
+        code: 'TREE_PROJECT_INVALID',
+        path,
+        detail: `project ${named} is not one this room is about; its scope is ${channel.scope.join(', ') || 'empty'}`,
+      },
+    };
+  }
+  const [only] = channel.scope;
+  if (channel.scope.length === 1 && only) return { project: only };
+  return {
+    refusal: {
+      code: 'TREE_PROJECT_INVALID',
+      path,
+      detail: `this room is about ${channel.scope.length === 0 ? 'no project' : `${channel.scope.length} projects (${channel.scope.join(', ')})`}: name the project the row is for`,
+    },
+  };
+}
+
+export const iso = (d: Date): string => d.toISOString();
+
+export function nodeView(row: typeof conversationNodes.$inferSelect): TreeNodeView {
+  return {
+    id: row.id,
+    conversation: row.conversationId,
+    project: row.projectId,
+    kind: row.kind,
+    state: row.state,
+    statement: row.statement,
+    fields: row.fields,
+    parent: row.parentId,
+    visibility: row.visibility,
+    bornMessage: row.bornMessageId,
+    lastTouchedAt: iso(row.lastTouchedAt),
+    createdAt: iso(row.createdAt),
+  };
+}
+
+export function askView(row: typeof conversationAsks.$inferSelect): TreeAskView {
+  return {
+    id: row.id,
+    conversation: row.conversationId,
+    project: row.projectId,
+    person: row.personKey,
+    personLabel: row.personLabel,
+    subject: row.subject,
+    statement: row.statement,
+    node: row.nodeId,
+    state: row.state,
+    visibility: row.visibility,
+    reservedAt: iso(row.reservedAt),
+    sentAt: row.sentAt ? iso(row.sentAt) : null,
+    settledAt: row.settledAt ? iso(row.settledAt) : null,
+  };
+}
+
+export function decisionView(row: typeof conversationDecisions.$inferSelect): TreeDecisionView {
+  return {
+    id: row.id,
+    conversation: row.conversationId,
+    project: row.projectId,
+    scope: row.scope,
+    subject: row.subject,
+    statement: row.statement,
+    conditions: row.conditions,
+    decidedBy: row.decidedByKey,
+    decidedByLabel: row.decidedByLabel,
+    evidence: row.evidence,
+    node: row.nodeId,
+    state: row.state,
+    visibility: row.visibility,
+    supersededBy: row.supersededBy,
+    decidedAt: iso(row.createdAt),
+  };
+}
