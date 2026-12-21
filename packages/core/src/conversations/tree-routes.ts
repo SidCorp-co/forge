@@ -26,7 +26,7 @@ import { z } from 'zod';
 import { db } from '../db/client.js';
 import { refused } from '../lib/refusal.js';
 import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/auth.js';
-import { invalid, strictBody, zValidator } from '../middleware/zod-validator.js';
+import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresByRule } from '../permissions/index.js';
 import { readableConversation, writableConversation } from './access.js';
 import { markAskSent, recordDecision, reserveAsk, settleAsk } from './tree-ledgers.js';
@@ -117,13 +117,13 @@ conversationTreeRoutes.get(
   },
 );
 
-conversationTreeRoutes.get('/:id/tree/unplaced', roomParam, READ, async (c) => {
+conversationTreeRoutes.get('/:id/tree/unplaced', roomParam, READ, noQuery, async (c) => {
   const { id } = c.req.valid('param');
   await readableConversation(id, c.get('userId'));
   return c.json(await readUnplaced(await viewerOf(id)));
 });
 
-conversationTreeRoutes.get('/:id/tree/asks', roomParam, READ, async (c) => {
+conversationTreeRoutes.get('/:id/tree/asks', roomParam, READ, noQuery, async (c) => {
   const { id } = c.req.valid('param');
   await readableConversation(id, c.get('userId'));
   return c.json({ asks: await readOpenAsks(await viewerOf(id)) });
@@ -166,7 +166,7 @@ conversationTreeRoutes.post(
   },
 );
 
-conversationTreeRoutes.get('/:id/tree/decisions', roomParam, READ, async (c) => {
+conversationTreeRoutes.get('/:id/tree/decisions', roomParam, READ, noQuery, async (c) => {
   const { id } = c.req.valid('param');
   await readableConversation(id, c.get('userId'));
   return c.json({ decisions: await readEffectiveDecisions(await viewerOf(id)) });
