@@ -39,6 +39,8 @@ export async function operationsThreadLines(
         eq(supportActions.thread, thread),
         inArray(supportActions.kind, ['message_in', 'reply']),
         sql`NOT (COALESCE(${supportActions.output}, '{}'::jsonb) ? 'dropped')`,
+        // a note core wrote for the session (the keeper's ask) carries no `text`: it is no line of the thread
+        sql`NOT (${supportActions.actorKind} = 'core' AND COALESCE(${supportActions.input}->>'text', '') = '')`,
       ),
     )
     .orderBy(desc(supportActions.createdAt))
