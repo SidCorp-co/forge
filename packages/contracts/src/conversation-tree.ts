@@ -1,0 +1,367 @@
+// The channel receiver's argument tree and its three ledgers (ISS-2039, REQ-143): the placement
+// ledger (every inbound message is placed as the agent's own wording, never its text), the
+// outstanding-asks ledger (a slot is reserved before a question is sent, and a repeat is refused),
+// and the effective-decisions ledger (a decision holds until a new decision of the right person).
+// This file is the vocabularies, the refusals, the doors and the request and view shapes both doors
+// share; the guards are `packages/core/src/conversations/tree-rules.ts`, the writes
+// `tree-service.ts`, the reads `tree-read.ts`. Where a message belongs in the tree is the agent's
+// analysis and is never decided here: the kernel keeps only what must not be lost or leaked.
+
+import { z } from "zod";
+import type { RefusalStatuses } from "./refusal.js";
+
+/** What a point is. Few on purpose: more kinds are the structure the agent would have to guess. */
+export const TREE_NODE_KINDS = [
+	"question",
+	"proposal",
+	"decision",
+	"wait",
+	"fact",
+] as const;
+export type TreeNodeKind = (typeof TREE_NODE_KINDS)[number];
+
+/** A point's state. `waiting` and `decided` are written by the asks and decisions doors, never by a place. */
+export const TREE_NODE_STATES = [
+	"open",
+	"waiting",
+	"decided",
+	"closed",
+	"dropped",
+] as const;
+export type TreeNodeState = (typeof TREE_NODE_STATES)[number];
+
+/** How a message is placed: it opens a point, attaches as a detail, or moves a point it names. */
+export const TREE_PLACE_ACTS = [
+	"open",
+	"attach",
+	"update",
+	"close",
+	"reparent",
+] as const;
+export type TreePlaceAct = (typeof TREE_PLACE_ACTS)[number];
+
+/** `private`: born in a one-to-one room, read only there. `group`: born in a group room. Derived from the room, never sent. */
+export const TREE_VISIBILITIES = ["private", "group"] as const;
+export type TreeVisibility = (typeof TREE_VISIBILITIES)[number];
+
+/** An ask holds its person's slot on a subject while it is `reserved` or `sent`. */
+export const TREE_ASK_STATES = [
+	"reserved",
+	"sent",
+	"answered",
+	"withdrawn",
+	"expired",
+] as const;
+export type TreeAskState = (typeof TREE_ASK_STATES)[number];
+export const TREE_ASK_OUTSTANDING = ["reserved", "sent"] as const;
+export const TREE_ASK_SETTLED_AS = ["answered", "withdrawn", "expired"] as const;
+
+export const TREE_DECISION_STATES = ["effective", "superseded"] as const;
+export type TreeDecisionState = (typeof TREE_DECISION_STATES)[number];
+
+export const TREE_LIMITS = {
+	statementMin: 6,
+	statementMax: 600,
+	subjectMin: 3,
+	subjectMax: 160,
+	fieldsMax: 20,
+	fieldKeyMax: 40,
+	/** A structured value is an identifier, an amount or a name: a value this long is a copied message. */
+	fieldValueMax: 200,
+	actsMax: 5,
+	evidenceMax: 10,
+	/** A message shorter than this may be repeated by a short statement without being a copy of it. */
+	copyMinChars: 12,
+	listMax: 100,
+} as const;
+
+export const TREE_REFUSAL_CODES = [
+	/** The message is no inbound message of this conversation. */
+	"TREE_MESSAGE_UNKNOWN",
+	/** The same (conversation, message, revision) is placed already, as something else. */
+	"TREE_PLACEMENT_REVISION_TAKEN",
+	/** The statement is the message's own words: a node is the agent's understanding, never a copy. */
+	"TREE_STATEMENT_COPIES_MESSAGE",
+	/** A structured field holds a value long enough to be message text, or the message itself. */
+	"TREE_FIELD_IS_TEXT",
+	/** The node named is not in this conversation's tree. */
+	"TREE_NODE_UNKNOWN",
+	/** The point is closed or dropped: it takes no detail and no move; open a new point. */
+	"TREE_NODE_CLOSED",
+	/** An effective decision stands on this point or subject: only a new decision of the right person moves it. */
+	"TREE_DECISION_HOLDS",
+	/** A reparent that would make a point its own ancestor. */
+	"TREE_PARENT_CYCLE",
+	/** The conversation's scope holds several projects and none was named, or the one named is not in it. */
+	"TREE_PROJECT_INVALID",
+	/** The person is no live person of this conversation. */
+	"TREE_PERSON_UNKNOWN",
+	/** The person already holds an outstanding ask on this subject: the earlier one and its time are named. */
+	"TREE_ASK_OUTSTANDING",
+	/** The ask named does not exist in this conversation. */
+	"TREE_ASK_UNKNOWN",
+	/** The ask is settled already and takes no further move. */
+	"TREE_ASK_SETTLED",
+	/** The evidence is not an inbound message of this conversation written by the person who decided. */
+	"TREE_DECISION_EVIDENCE_INVALID",
+	/** The standing decision was made by another person, and the new one is neither theirs nor an admin's. */
+	"TREE_DECISION_NOT_YOURS",
+] as const;
+export type TreeRefusalCode = (typeof TREE_REFUSAL_CODES)[number];
+
+/** The rest answer 422. */
+export const TREE_REFUSAL_STATUSES = {
+	TREE_MESSAGE_UNKNOWN: 404,
+	TREE_NODE_UNKNOWN: 404,
+	TREE_ASK_UNKNOWN: 404,
+	TREE_PLACEMENT_REVISION_TAKEN: 409,
+	TREE_NODE_CLOSED: 409,
+	TREE_DECISION_HOLDS: 409,
+	TREE_ASK_OUTSTANDING: 409,
+	TREE_ASK_SETTLED: 409,
+	TREE_DECISION_NOT_YOURS: 403,
+} as const satisfies RefusalStatuses<TreeRefusalCode>;
+
+export interface TreeRefusal {
+	code: TreeRefusalCode;
+	path: string;
+	detail: string;
+}
+
+const statementSchema = z
+	.string()
+	.trim()
+	.min(TREE_LIMITS.statementMin)
+	.max(TREE_LIMITS.statementMax);
+
+/** Exact identifiers, amounts and names: kept as given, never paraphrased into the statement. */
+export const treeFieldsSchema = z
+	.record(
+		z.string().trim().min(1).max(TREE_LIMITS.fieldKeyMax),
+		z.union([z.string().max(TREE_LIMITS.fieldValueMax), z.number(), z.boolean()]),
+	)
+	.refine((f) => Object.keys(f).length <= TREE_LIMITS.fieldsMax, {
+		message: `at most ${TREE_LIMITS.fieldsMax} fields`,
+	});
+export type TreeFields = z.infer<typeof treeFieldsSchema>;
+
+const kindSchema = z.enum(TREE_NODE_KINDS);
+
+export const treePlaceActSchema = z.discriminatedUnion("act", [
+	z.strictObject({
+		act: z.literal("open"),
+		kind: kindSchema,
+		statement: statementSchema,
+		project: z.uuid().optional(),
+		fields: treeFieldsSchema.optional(),
+	}),
+	z.strictObject({
+		act: z.literal("attach"),
+		node: z.uuid(),
+		kind: kindSchema,
+		statement: statementSchema,
+		fields: treeFieldsSchema.optional(),
+	}),
+	z
+		.strictObject({
+			act: z.literal("update"),
+			node: z.uuid(),
+			kind: kindSchema.optional(),
+			statement: statementSchema.optional(),
+			fields: treeFieldsSchema.optional(),
+		})
+		.refine(
+			(a) =>
+				a.kind !== undefined ||
+				a.statement !== undefined ||
+				a.fields !== undefined,
+			{ message: "an update names what it changes: kind, statement or fields" },
+		),
+	z.strictObject({
+		act: z.literal("close"),
+		node: z.uuid(),
+		state: z.enum(["closed", "dropped"]),
+	}),
+	z.strictObject({
+		act: z.literal("reparent"),
+		node: z.uuid(),
+		/** The new primary parent, or null to make the point a root. */
+		parent: z.uuid().nullable(),
+	}),
+]);
+export type TreePlaceActRequest = z.infer<typeof treePlaceActSchema>;
+
+export const PLACE_SHAPE =
+	"{ message: <transcript message id>, revision?: 1.., acts: [{ act: open, kind, statement, project?, fields? } | { act: attach, node, kind, statement, fields? } | { act: update, node, kind?, statement?, fields? } | { act: close, node, state: closed | dropped } | { act: reparent, node, parent: <node id> | null }] }";
+export const placeRequestSchema = z.strictObject({
+	/** The transcript's own id for the inbound message (`conversation_messages.id`), never its text. */
+	message: z.uuid(),
+	/** The placement's revision of this message: placing the same revision twice yields the same nodes. */
+	revision: z.number().int().min(1).max(1000).default(1),
+	acts: z.array(treePlaceActSchema).min(1).max(TREE_LIMITS.actsMax),
+});
+export type PlaceRequest = z.infer<typeof placeRequestSchema>;
+
+export const RESERVE_ASK_SHAPE =
+	"{ person: <participant id, user id or external key>, subject, statement, project?, node? }";
+export const reserveAskRequestSchema = z.strictObject({
+	person: z.string().trim().min(1).max(200),
+	/** What the ask is about, in a few words: one outstanding ask per person, project and subject. */
+	subject: z
+		.string()
+		.trim()
+		.min(TREE_LIMITS.subjectMin)
+		.max(TREE_LIMITS.subjectMax),
+	/** What is asked, in the agent's own words. */
+	statement: statementSchema,
+	project: z.uuid().optional(),
+	node: z.uuid().optional(),
+});
+export type ReserveAskRequest = z.infer<typeof reserveAskRequestSchema>;
+
+export const SENT_ASK_SHAPE = "{ message?: <the transcript message that carried it> }";
+export const sentAskRequestSchema = z.strictObject({
+	message: z.uuid().optional(),
+});
+export type SentAskRequest = z.infer<typeof sentAskRequestSchema>;
+
+export const SETTLE_ASK_SHAPE =
+	"{ state: answered | withdrawn | expired, message?: <the answering transcript message> }";
+export const settleAskRequestSchema = z.strictObject({
+	state: z.enum(TREE_ASK_SETTLED_AS),
+	message: z.uuid().optional(),
+});
+export type SettleAskRequest = z.infer<typeof settleAskRequestSchema>;
+
+export const RECORD_DECISION_SHAPE =
+	"{ decidedBy: <participant id, user id or external key>, subject, statement, evidence: [<transcript message ids written by decidedBy>], scope?, project?, node?, conditions? }";
+export const recordDecisionRequestSchema = z.strictObject({
+	decidedBy: z.string().trim().min(1).max(200),
+	subject: z
+		.string()
+		.trim()
+		.min(TREE_LIMITS.subjectMin)
+		.max(TREE_LIMITS.subjectMax),
+	/** What was decided, in the agent's own words. */
+	statement: statementSchema,
+	/** The messages the person decided in: at least one, each written by them. */
+	evidence: z.array(z.uuid()).min(1).max(TREE_LIMITS.evidenceMax),
+	/** Where it holds ("project" by default): a site, an order, a release. */
+	scope: z.string().trim().min(1).max(TREE_LIMITS.subjectMax).optional(),
+	project: z.uuid().optional(),
+	node: z.uuid().optional(),
+	conditions: statementSchema.optional(),
+});
+export type RecordDecisionRequest = z.infer<typeof recordDecisionRequestSchema>;
+
+export const TREE_NODES_SHAPE =
+	"?state=open|waiting|decided|closed|dropped (repeatable), ?scope=channel|project";
+export const treeNodesQuerySchema = z.strictObject({
+	state: z
+		.union([z.enum(TREE_NODE_STATES), z.array(z.enum(TREE_NODE_STATES))])
+		.optional(),
+	scope: z.enum(["channel", "project"]).optional(),
+});
+
+export const TREE_BRANCH_SHAPE = "?message=<transcript message id>";
+export const treeBranchQuerySchema = z.strictObject({
+	message: z.uuid(),
+});
+
+export interface TreeNodeView {
+	id: string;
+	conversation: string;
+	project: string | null;
+	kind: TreeNodeKind;
+	state: TreeNodeState;
+	statement: string;
+	fields: TreeFields;
+	parent: string | null;
+	visibility: TreeVisibility;
+	/** The transcript message that opened the point. */
+	bornMessage: string;
+	lastTouchedAt: string;
+	createdAt: string;
+}
+
+export interface TreePlacedView {
+	act: TreePlaceAct;
+	node: TreeNodeView;
+}
+
+export interface PlaceView {
+	message: string;
+	revision: number;
+	/** True where this (message, revision) was placed already: nothing new was written. */
+	already: boolean;
+	placed: TreePlacedView[];
+}
+
+export interface TreeAskView {
+	id: string;
+	conversation: string;
+	project: string;
+	person: string;
+	personLabel: string | null;
+	subject: string;
+	statement: string;
+	node: string | null;
+	state: TreeAskState;
+	visibility: TreeVisibility;
+	reservedAt: string;
+	sentAt: string | null;
+	settledAt: string | null;
+}
+
+export interface TreeDecisionView {
+	id: string;
+	conversation: string;
+	project: string;
+	scope: string;
+	subject: string;
+	statement: string;
+	conditions: string | null;
+	decidedBy: string;
+	decidedByLabel: string | null;
+	evidence: string[];
+	node: string | null;
+	state: TreeDecisionState;
+	visibility: TreeVisibility;
+	supersededBy: string | null;
+	decidedAt: string;
+}
+
+export interface TreeBranchView {
+	message: { id: string; seq: number; placed: boolean };
+	/** The root-to-point path of the point the message was placed on, or empty where it is unplaced. */
+	path: TreeNodeView[];
+	/** The path's last point's own details. */
+	details: TreeNodeView[];
+	openAsks: TreeAskView[];
+	decisions: TreeDecisionView[];
+}
+
+export interface UnplacedView {
+	conversation: string;
+	/** Inbound messages no placement has completed, oldest first. */
+	messages: { id: string; seq: number; at: string }[];
+}
+
+export const CONVERSATION_TREE_ROUTES = {
+	/** POST: place an inbound message (`placeRequestSchema`). */
+	place: "/api/conversations/:id/tree/place",
+	/** GET: the room's points (`treeNodesQuerySchema`). */
+	nodes: "/api/conversations/:id/tree/nodes",
+	/** GET: one message's main branch, its path, open asks and effective decisions (`treeBranchQuerySchema`). */
+	branch: "/api/conversations/:id/tree/branch",
+	/** GET: the inbound messages not yet placed. */
+	unplaced: "/api/conversations/:id/tree/unplaced",
+	/** GET: the visible open asks. POST: reserve a slot before asking (`reserveAskRequestSchema`). */
+	asks: "/api/conversations/:id/tree/asks",
+	/** POST: the ask was sent (`sentAskRequestSchema`). */
+	askSent: "/api/conversations/:id/tree/asks/:askId/sent",
+	/** POST: the ask is settled (`settleAskRequestSchema`). */
+	askSettle: "/api/conversations/:id/tree/asks/:askId/settle",
+	/** GET: the visible effective decisions. POST: record one (`recordDecisionRequestSchema`). */
+	decisions: "/api/conversations/:id/tree/decisions",
+} as const;

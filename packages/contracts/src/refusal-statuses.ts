@@ -10,6 +10,7 @@ import { CASE_REFUSAL_STATUSES } from "./cases.js";
 import { CHAT_PROPOSAL_REFUSAL_STATUSES } from "./chat-proposals.js";
 import { CHECK_RUN_REFUSAL_STATUSES } from "./check-runs.js";
 import { CHECKLIST_REFUSAL_STATUSES } from "./checklists.js";
+import { TREE_REFUSAL_STATUSES } from "./conversation-tree.js";
 import { CONVERSATION_REFUSAL_STATUSES } from "./conversations.js";
 import { DEVICE_REFUSAL_STATUSES } from "./devices.js";
 import { DOOR_REPORT_REFUSAL_STATUSES } from "./door-use.js";
@@ -84,6 +85,7 @@ const DECLARED: ReadonlyArray<
 	CHECK_RUN_REFUSAL_STATUSES,
 	CHECKLIST_REFUSAL_STATUSES,
 	CONVERSATION_REFUSAL_STATUSES,
+	TREE_REFUSAL_STATUSES,
 	DEVICE_REFUSAL_STATUSES,
 	DOOR_REPORT_REFUSAL_STATUSES,
 	ECOSYSTEM_REFUSAL_STATUSES,
