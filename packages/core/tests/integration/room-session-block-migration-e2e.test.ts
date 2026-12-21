@@ -1,4 +1,7 @@
 // @direct-test-of packages/core/drizzle/migrations/0755_a_room_has_one_voice_and_the_room_session_block_is_gone.sql
+// @direct-test-of packages/core/src/integrations/binding-target-types.ts
+// @direct-test-of packages/core/src/integrations/rocketchat/schemas.ts
+// @direct-test-of packages/core/src/integrations/rocketchat/types.ts
 /**
  * Migration 0755, run by drizzle's own migrator over the bindings a deploy can find (ISS-2027,
  * REQ-140 BC-3). A binding still carrying the retired `roomSession` block becomes the voiced binding

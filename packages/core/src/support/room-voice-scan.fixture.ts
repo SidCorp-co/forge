@@ -112,11 +112,6 @@ export const ALLOWED: readonly Allowed[] = [
     reason: 'the keep-alive notice the owner reads after failed restarts, never a room (ISS-1678)',
   },
   {
-    file: 'support/tool-signatures.ts',
-    phrase: '(a project fact asked of its master, no case)',
-    reason: 'the tool signature the agent reads; a signature is no sentence said to a room',
-  },
-  {
     file: 'support/room-conduct.ts',
     phrase: 'checked by your master in a case',
     reason:
