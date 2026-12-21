@@ -1,0 +1,1 @@
+**Checks on the development branch pass again.** A changelog entry named two source files by bare name, which made the documentation-reference check and the knowledge level fail on every push; it now names both by full path.
