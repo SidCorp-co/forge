@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1124] - 2026-12-21
+
+Masters check screens in a signed-in Forge Box before saying they have no browser
+
+### Changed
+
+- **A master with no working Forge Box is taught the box's Playwright Chromium, never "no browser".** The route is in `packages/core/src/guides/master-guide.ts`; the sign-in door moves ahead of the first act in `packages/core/src/guides/boxes-guide.ts` (ISS-2023).
+
 ## [0.4.0-dev.1123] - 2026-12-21
 
 Browser boxes sign in as a test user so signed-in screens can be judged
