@@ -2,11 +2,13 @@
 // secret by construction: the table holds none.
 
 import { type ServerServiceView, type ServerView, serverActionsOf } from '@forge/contracts/servers';
+import { type TierFacts, tierOfResource } from '@forge/contracts/tiers';
 import { asc, eq, inArray, or, sql } from 'drizzle-orm';
 import { type Db, db } from '../db/client.js';
 import { users } from '../db/schema-auth.js';
 import { projects } from '../db/schema-projects.js';
 import { serverServices, servers } from '../db/schema-servers.js';
+import { readTierFacts } from '../project-config/index.js';
 
 const selection = {
   id: servers.id,
@@ -48,7 +50,12 @@ export function serverView(
   row: Row,
   services: ServerServiceView[] = [],
   approvers: ServerView['approvers'] = [],
+  facts?: TierFacts,
 ): ServerView {
+  const read = tierOfResource(
+    { kind: 'server', name: row.name, serverEnvironment: row.environment },
+    facts ?? { environments: {}, declared: {} },
+  );
   return {
     id: row.id,
     projectId: row.projectId,
@@ -59,12 +66,13 @@ export function serverView(
     kind: row.kind,
     mode: row.mode,
     environment: row.environment,
+    tier: read.tier,
     holder: row.holderId
       ? { id: row.holderId, name: row.holderName ?? row.holderEmail ?? row.holderId }
       : null,
     approvers,
     standingFullRights: row.standingFullRights,
-    actions: serverActionsOf(row.kind, row.environment),
+    actions: serverActionsOf(row.kind, row.environment, facts?.allows[read.tier]),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -144,6 +152,13 @@ export async function serversOfProject(projectId: string): Promise<ServerView[]>
     null,
   );
   const approvers = await approversOf(rows);
+  const facts = new Map(
+    await Promise.all(
+      [...new Set(rows.map((r) => r.projectId))].map(
+        async (id) => [id, await readTierFacts(id)] as const,
+      ),
+    ),
+  );
   return rows.map((r) =>
     serverView(
       r,
@@ -152,6 +167,7 @@ export async function serversOfProject(projectId: string): Promise<ServerView[]>
       ),
       // another project's service on the machine does not read who may decide it
       r.projectId === projectId ? (approvers.get(r.id) ?? []) : null,
+      facts.get(r.projectId),
     ),
   );
 }
@@ -165,7 +181,12 @@ export async function serverNamed(
   if (!row) return null;
   const services = await servicesOf([row.id], null, exec);
   const approvers = await approversOf([row], exec);
-  return serverView(row, services.get(row.id) ?? [], approvers.get(row.id) ?? []);
+  return serverView(
+    row,
+    services.get(row.id) ?? [],
+    approvers.get(row.id) ?? [],
+    await readTierFacts(row.projectId),
+  );
 }
 
 /** The project responsible for the machine of that name: where an alert naming only the machine is filed. */

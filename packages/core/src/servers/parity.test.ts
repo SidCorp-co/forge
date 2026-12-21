@@ -27,6 +27,7 @@ const machine = (
   kind,
   mode: kind === 'k8s' ? 'direct_key' : null,
   environment,
+  tier: environment === 'prod' ? 'production' : environment === 'stg' ? 'staging' : 'development',
   holder: null,
   standingFullRights: false,
   actions: [],

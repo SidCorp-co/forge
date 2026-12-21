@@ -6,6 +6,7 @@ import { MCP_LISTED_TOOLS, MCP_TOOL_NAMES } from '@forge/contracts/mcp-tools';
 import { previewEnvironmentProblem } from '@forge/contracts/preview';
 import type { ConfigRefusalCode } from '@forge/contracts/project-config';
 import { STEWARD_BUDGET_RETIRED_DETAIL } from '@forge/contracts/steward-runtime';
+import { tierAllowsProblems } from '@forge/contracts/tiers';
 import { resolveProjectTemplates } from '@forge/contracts/workflow-templates';
 import { checkChangeRequestRelease } from './change-request-rule.js';
 import {
@@ -357,6 +358,7 @@ export function checkPolicy(doc: PolicyDocument): ConfigRefusal[] {
       });
     }
   }
+  out.push(...tierAllowsProblems(doc.tiers?.allows));
   return out;
 }
 

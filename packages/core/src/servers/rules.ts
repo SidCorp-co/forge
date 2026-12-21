@@ -284,11 +284,11 @@ export function selfApprovalRefusal(id: string): Refusal {
   };
 }
 
-export function autoNotWaitingRefusal(environment: string): Refusal {
+export function autoNotWaitingRefusal(environment: string, tier: string): Refusal {
   return {
     code: 'SERVER_AUTO_NOT_WAITING',
     path: '/environment',
-    detail: `a write on ${environment} runs at once and waits for no approval, so there is nothing to switch to Auto; only a prod write waits`,
+    detail: `a write on ${environment} (${tier} tier) does not wait for an approval under this project's policy, so there is nothing to switch to Auto; only a write on a tier whose policy says approval waits`,
   };
 }
 

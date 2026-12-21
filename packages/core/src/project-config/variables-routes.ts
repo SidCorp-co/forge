@@ -61,10 +61,10 @@ const proposalParam = zValidator(
 const READ = requiresOnParam('project.read', 'id');
 const WRITE = requiresOnParam('project.write', 'id');
 const MANAGE = requiresOnParam(ENV_MANAGE, 'id');
-/** A direct write: a holder of env.manage, or the project's master on a dev-tier or `dev`-named environment (`requireWriter`). */
+/** A direct write: a holder of env.manage, or the project's master on an environment whose tier its policy lets an agent configure (`requireWriter`). */
 const WRITER = requiresByRule(
   'project-config/variables-service.ts:requireWriter',
-  `env.manage, or the project's own master on an environment of the dev tier or named dev (REQ-129 BC-1); the service refuses every other write by name`,
+  `env.manage, or the project's own master on an environment whose tier the project's policy lets an agent configure (REQ-129 BC-1, ISS-2034); the service refuses every other write by name`,
   { permission: 'project.write', param: 'id' },
 );
 

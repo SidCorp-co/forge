@@ -10,6 +10,22 @@
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 
 export const PROJECT_CONFIG_REST_CARDS = {
+  'GET /api/projects/:id/tiers': {
+    purpose:
+      'Reads which tier each environment is, what each tier allows an agent, and core’s boundary.',
+    situations: [
+      {
+        when: 'you are about to act on an environment, server or secret and need to know how far you may go on your own',
+        do: 'read it, act freely inside what your tier allows, and stop at TIER_ACT_EXCEEDS',
+      },
+    ],
+    practice: [
+      'Allows read allow, approval or refuse per act: read, write, configure. Change them with the policy door’s tiers.allows; a resource the project does not declare reads as production.',
+    ],
+    family: 'setup',
+    audience: ['master', 'run'],
+    scenarios: [],
+  },
   'PATCH /api/projects/:id/secrets/:scope/:name': {
     purpose:
       'Adds named non-secret keys to a stored secret’s value without the value leaving core.',
@@ -69,7 +85,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
       },
     ],
     practice: [
-      'An agent proposes; only the project master writes directly, on its own dev environment (tier dev or named dev), and every other environment, the every-environment scope and any other project stay proposals.',
+      'An agent proposes; the project master writes directly where its policy lets an agent configure the environment’s tier (org start: sandbox, development); every other environment, the every-environment scope and any other project stay proposals (TIER_ACT_EXCEEDS names the tier and who grants).',
       'A credential you need and hold no value for is requested, not guessed: act `request` with the key, environment and why, and no value; a person holding env.manage grants it by giving the value, and your run reads it after (VARIABLE_KEY_UNKNOWN names this).',
       'A set left without `protected` keeps the variable’s own; no proposal turns protection off (VARIABLE_PROPOSAL_UNPROTECTS).',
     ],
@@ -99,7 +115,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
       },
     ],
     practice: [
-      'An agent proposes instead (…/variables/proposals), except the project master on its own dev environment (tier dev or named dev).',
+      'An agent proposes instead (…/variables/proposals), except the project master on an environment whose tier its policy lets an agent configure.',
     ],
     example: {
       environment: 'staging',
@@ -110,7 +126,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
     },
     // forge, 2026-10-17..11-16: 4 of 5 creates refused, 3 forbidden to agent credentials
     redFlag:
-      'An agent writing a variable directly outside the project master’s own dev environment: it is refused VARIABLE_AGENT_PROPOSES and proposes instead.',
+      'An agent writing a variable directly past its tier: it is refused (VARIABLE_AGENT_PROPOSES, or TIER_ACT_EXCEEDS for a master) and proposes instead.',
     family: 'setup',
     audience: ['person'],
     scenarios: ['agent credentials creating variables: VARIABLE_AGENT_PROPOSES'],
@@ -127,7 +143,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
     example: { baseVersion: 2, value: '600' },
     // forge: both writes in the window were the steward's, forbidden
     redFlag:
-      'An agent writing a variable directly outside the project master’s own dev environment: it is refused VARIABLE_AGENT_PROPOSES and proposes instead.',
+      'An agent writing a variable directly past its tier: it is refused (VARIABLE_AGENT_PROPOSES, or TIER_ACT_EXCEEDS for a master) and proposes instead.',
     family: 'setup',
     audience: ['person'],
     scenarios: ['the steward writing a variable’s value, forbidden'],
@@ -141,7 +157,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
     example: {},
     // forge: 2 of 3 deletes, the steward's, forbidden
     redFlag:
-      'An agent writing a variable directly outside the project master’s own dev environment: it is refused VARIABLE_AGENT_PROPOSES and proposes instead.',
+      'An agent writing a variable directly past its tier: it is refused (VARIABLE_AGENT_PROPOSES, or TIER_ACT_EXCEEDS for a master) and proposes instead.',
     family: 'setup',
     audience: ['person'],
     scenarios: ['the steward deleting a variable, forbidden: a person decides'],

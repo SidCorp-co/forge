@@ -13,11 +13,17 @@ import {
   type ServerCommandView,
   serverActionsOf,
 } from '@forge/contracts/servers';
+import { tierOfResource } from '@forge/contracts/tiers';
 import { and, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { users } from '../db/schema-auth.js';
 import { serverAutoGrants, serverCommands, servers } from '../db/schema-servers.js';
 import { env } from '../lib/env.js';
+import {
+  readTierFacts,
+  tierActRefusal,
+  tierDecisionFrom,
+} from '../project-config/index.js';
 import type { Refusal } from '../lib/refusal.js';
 import { rowOf as accessRowOf } from './access-rows.js';
 import { approverFault } from './approvers.js';
@@ -264,7 +270,12 @@ export async function orderCommand(
   const found = await resolveServer(projectId, request.server, request.service);
   if (!found.ok) return found;
   const { server, service } = found;
-  const offered = serverActionsOf(server.kind, server.environment);
+  const facts = await readTierFacts(projectId);
+  const tier = tierOfResource(
+    { kind: 'server', name: server.name, serverEnvironment: server.environment },
+    facts,
+  ).tier;
+  const offered = serverActionsOf(server.kind, server.environment, facts.allows[tier]);
   const entry = offered.find((a) => a.action === request.action);
   if (!entry) {
     return {
@@ -279,6 +290,15 @@ export async function orderCommand(
       ],
     };
   }
+  const decision = tierDecisionFrom(
+    facts,
+    { kind: 'server', name: server.name, serverEnvironment: server.environment },
+    entry.writes ? 'write' : 'read',
+  );
+  if (decision.reach === 'refuse') {
+    return { ok: false, refusals: [tierActRefusal(decision, 'a holder of servers.approve')] };
+  }
+  const isApprovalAct = (SERVER_APPROVAL_ACTIONS as readonly string[]).includes(request.action);
   const params = request.params ?? {};
   const versionFault = deployVersionRefusal(server.kind, request.action, params);
   if (versionFault) return { ok: false, refusals: [versionFault] };
@@ -287,7 +307,7 @@ export async function orderCommand(
   if (fault) return { ok: false, refusals: [fault] };
   // an approval act (exec, delete_pod, scale, delete) is never Auto: no grant is looked for
   const grant =
-    entry.needsApproval && !(SERVER_APPROVAL_ACTIONS as readonly string[]).includes(request.action)
+    entry.needsApproval && !isApprovalAct
       ? await activeGrantFor(projectId, server.environment, request.action, actor.id, now)
       : null;
   // an Auto grant minted before the machine named its set counts only if its grantor is in that set

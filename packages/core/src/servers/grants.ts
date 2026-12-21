@@ -16,6 +16,7 @@ import { users } from '../db/schema-auth.js';
 import { serverAutoGrants, servers } from '../db/schema-servers.js';
 import { effectiveProjectRole } from '../lib/authz.js';
 import type { Refusal } from '../lib/refusal.js';
+import { tierDecisionOf } from '../project-config/index.js';
 import { listProjectHeads } from '../projects/index.js';
 import { approverFault } from './approvers.js';
 import { serversOfProject } from './read.js';
@@ -162,8 +163,14 @@ export async function grantAuto(
     grantor.id,
   );
   if (outside) return { ok: false, refusals: [outside] };
-  if (request.environment !== 'prod') {
-    return { ok: false, refusals: [autoNotWaitingRefusal(request.environment)] };
+  // a write waits for a person only where the project's policy says `approval` for the machine's tier
+  const decision = await tierDecisionOf(
+    projectId,
+    { kind: 'server', name: request.server ?? null, serverEnvironment: request.environment },
+    'write',
+  );
+  if (decision.reach !== 'approval') {
+    return { ok: false, refusals: [autoNotWaitingRefusal(request.environment, decision.tier)] };
   }
   const access = await effectiveProjectRole(request.granteeId, projectId);
   if (!access?.role && !access?.grants.includes('servers.command')) {

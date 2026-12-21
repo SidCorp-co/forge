@@ -19,6 +19,7 @@ import {
 } from './gates.js';
 import { profileValueDoor, secretValueDoor, secretValueElsewhere } from './secret-value-door.js';
 import { signInStandings } from './secret-write.js';
+import { readTierView } from './tiers.js';
 import {
   deleteTestingProfile,
   type Held,
@@ -45,6 +46,7 @@ for (const path of [
   '/:id/bindings/*',
   '/:id/gates',
   '/:id/gates/*',
+  '/:id/tiers',
 ]) {
   projectConfigRoutes.use(path, requireAuth(), assertEmailVerified());
 }
@@ -130,6 +132,10 @@ projectConfigRoutes.put(
     return c.json(await readGatesWithChanges(id));
   },
 );
+
+projectConfigRoutes.get('/:id/tiers', paramOf(idParam), READ, noQuery, async (c) => {
+  return c.json(await readTierView(c.req.valid('param').id));
+});
 
 projectConfigRoutes.get('/:id/gates/changes', paramOf(idParam), READ, noQuery, async (c) => {
   const { id } = c.req.valid('param');

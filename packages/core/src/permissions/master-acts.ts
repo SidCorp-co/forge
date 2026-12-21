@@ -35,21 +35,6 @@ export const MASTER_GRANTS: readonly ProjectPermission[] = [
   'contracts.approve',
 ];
 
-/**
- * The one write the master holds beyond `MASTER_GRANTS` (owner ruling 2026-12-15, ISS-1831, REQ-129
- * BC-1): env.manage, on an environment of its own project whose tier is `dev` or that is named `dev` (a
- * project whose dev target is declared tier production, as forge-dev's is) and nowhere else. It is
- * not in `MASTER_GRANTS` because that grant is read project-wide; this one is read per environment by
- * `project-config/variables-service.ts:requireWriter`, which refuses a production, staging or preview
- * tier, the every-environment scope and another project by name. Declared here so the reach is read
- * in one place.
- */
-export const MASTER_DIRECT_ENV_WRITE = {
-  permission: 'env.manage',
-  tier: 'dev',
-  name: 'dev',
-} as const;
-
 /** Who is asking, and on a project of what profile (`project-config:readGateProfile`). */
 export interface MasterAsk {
   agency: ActorAgency;

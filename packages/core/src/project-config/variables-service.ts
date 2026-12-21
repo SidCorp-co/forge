@@ -29,12 +29,12 @@ import {
   actsAsMaster,
   holds,
   isMasterCredential,
-  MASTER_DIRECT_ENV_WRITE,
   requireDeclaredOn,
 } from '../permissions/index.js';
 import { readGateProfile } from './gates.js';
 import { environmentsOf } from './release-path.js';
 import { readProjectConfig } from './service.js';
+import { tierActExceeds, tierDecisionOf } from './tiers.js';
 import { issueOf, noteOnIssue } from './variables-issue.js';
 import { type DeclaredEnvironment, writeRefusals } from './variables-rules.js';
 import {
@@ -87,7 +87,8 @@ export type WriteTarget = { environment: string | null } | { absent: true };
 
 /**
  * A person holding env.manage may write directly; an agent credential proposes instead (BC-6), except
- * the project's own master on an environment of the `dev` tier or named `dev` (`MASTER_DIRECT_ENV_WRITE`, REQ-129
+ * the project's own master on an environment whose tier the project's policy lets an agent configure
+ * (`tiers.allows`, ISS-2034; the org's starting policy lets it on sandbox and development, REQ-129
  * BC-1). The master is read off the credential (`isMasterCredential`) and holds nothing under a strict
  * project; its write is audited as an agent's by the same door.
  */
@@ -101,28 +102,26 @@ export async function requireWriter(
     const profile = await readGateProfile(projectId);
     if (actsAsMaster(caller.access, { agency: 'agent', profile })) {
       if ('absent' in target) return;
-      const tier =
-        target.environment === null
-          ? null
-          : (await declaredEnvironments(projectId)).find((e) => e.name === target.environment)
-              ?.tier;
-      if (
-        target.environment !== null &&
-        tier !== undefined &&
-        (tier === MASTER_DIRECT_ENV_WRITE.tier ||
-          target.environment === MASTER_DIRECT_ENV_WRITE.name)
-      )
-        return;
-      if (target.environment !== null && tier === undefined) {
+      const named = (await declaredEnvironments(projectId)).map((e) => e.name);
+      if (target.environment !== null && !named.includes(target.environment)) {
         throw refuse(
           'VARIABLE_ENVIRONMENT_UNKNOWN',
-          `${act} names environment \`${target.environment}\`, which this project does not declare (it declares ${(await declaredEnvironments(projectId)).map((e) => `\`${e.name}\``).join(', ') || 'none'}): there is no such environment to write or propose on; name one it declares.`,
+          `${act} names environment \`${target.environment}\`, which this project does not declare (it declares ${named.map((n) => `\`${n}\``).join(', ') || 'none'}): there is no such environment to write or propose on; name one it declares.`,
           '/environment',
         );
       }
-      throw refuse(
-        'VARIABLE_AGENT_PROPOSES',
-        `${act} on ${target.environment === null ? 'the every-environment scope' : `environment \`${target.environment}\` (${tier ? `tier ${tier}` : 'not declared'})`} is not the project master's to write directly: a master writes a variable itself only scoped to one environment of this project whose tier is ${MASTER_DIRECT_ENV_WRITE.tier} or that is named \`${MASTER_DIRECT_ENV_WRITE.name}\`. Propose it on the issue that needs it with POST /api/projects/${projectId}/variables/proposals; it takes effect when a holder of ${ENV_MANAGE} approves it.`,
+      const decision = await tierDecisionOf(
+        projectId,
+        { kind: 'environment', name: target.environment },
+        'configure',
+      );
+      if (decision.reach === 'allow') return;
+      throw tierActExceeds(
+        decision,
+        `a holder of ${ENV_MANAGE}`,
+        decision.reach === 'approval'
+          ? `Propose it on the issue that needs it with POST /api/projects/${projectId}/variables/proposals; it takes effect when a holder of ${ENV_MANAGE} approves it.`
+          : undefined,
       );
     }
   }
@@ -130,7 +129,7 @@ export async function requireWriter(
   if (caller.agency === 'agent') {
     throw refuse(
       'VARIABLE_AGENT_PROPOSES',
-      `${act} is a person's act: an agent credential writes no variable directly, whatever it holds, but the project's master on an environment of its own project whose tier is ${MASTER_DIRECT_ENV_WRITE.tier} or that is named \`${MASTER_DIRECT_ENV_WRITE.name}\`. Propose the change on the issue that needs it with POST /api/projects/${projectId}/variables/proposals; it takes effect when a holder of ${ENV_MANAGE} approves it.`,
+      `${act} is a person's act: an agent credential writes no variable directly, whatever it holds, except the project's master on an environment of its own project whose tier the project's policy lets an agent configure. Propose the change on the issue that needs it with POST /api/projects/${projectId}/variables/proposals; it takes effect when a holder of ${ENV_MANAGE} approves it.`,
     );
   }
 }
@@ -235,7 +234,7 @@ export async function readVariables(projectId: string, userId: string) {
     environments: await declaredEnvironments(projectId),
     canManage: holds(caller.access, ENV_MANAGE) && caller.agency === 'human',
     proposalsWaiting: proposals.filter((p) => p.status === 'proposed').length,
-    says: `a secret or file value is never listed: a person holding ${ENV_MANAGE} reveals one with POST /api/projects/${projectId}/variables/<variable>/reveal, and a run reads the variables of the environment it targets at ${RUN_DOOR}. The project's own master writes the variables of its dev environment (tier dev, or named dev) directly with POST /api/projects/${projectId}/variables { key, value, environment, type, protected, issue: <the issue that needs it> } (PUT and DELETE take issue too), and the write is noted on that issue by core; any other agent, or a master on another environment, proposes a change at POST /api/projects/${projectId}/variables/proposals. An environment on a forge-ops compose target gets its variables in that target's env file, server-side, from POST /api/projects/${projectId}/environments/<environment>/variables/sync or a deploy through POST /api/projects/${projectId}/environments/<environment>/forge-ops/deploy: never copy a value by hand.`,
+    says: `a secret or file value is never listed: a person holding ${ENV_MANAGE} reveals one with POST /api/projects/${projectId}/variables/<variable>/reveal, and a run reads the variables of the environment it targets at ${RUN_DOOR}. The project's own master writes the variables of an environment whose tier its policy lets an agent configure (the org's starting policy: sandbox and development) directly with POST /api/projects/${projectId}/variables { key, value, environment, type, protected, issue: <the issue that needs it> } (PUT and DELETE take issue too), and the write is noted on that issue by core; any other agent, or a master on another environment, proposes a change at POST /api/projects/${projectId}/variables/proposals. An environment on a forge-ops compose target gets its variables in that target's env file, server-side, from POST /api/projects/${projectId}/environments/<environment>/variables/sync or a deploy through POST /api/projects/${projectId}/environments/<environment>/forge-ops/deploy: never copy a value by hand.`,
   };
 }
 

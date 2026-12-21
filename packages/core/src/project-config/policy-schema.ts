@@ -7,6 +7,7 @@ import {
 } from '@forge/contracts/issue-machine';
 import { MEMORY_NOTE_WINDOW_DAYS_MAX } from '@forge/contracts/memory';
 import { SCHEMA_BASE } from '@forge/contracts/project-config';
+import { policyTiersSchema } from '@forge/contracts/tiers';
 import { VARIABLE_REF } from '@forge/contracts/variables';
 import { z } from 'zod';
 import type { IssueStatus } from '../db/schema.js';
@@ -66,6 +67,9 @@ export const policyDocumentSchema = z.strictObject({
   memory: z
     .strictObject({ noteWindowDays: z.number().int().min(1).max(MEMORY_NOTE_WINDOW_DAYS_MAX) })
     .optional(),
+  // Which resource is which tier and what each tier allows an agent (ISS-2034, ISS-2035, REQ-141);
+  // absent, the org's starting policy and every resource reads its own environment's tier.
+  tiers: policyTiersSchema.optional(),
 });
 
 export type PolicyDocument = z.infer<typeof policyDocumentSchema>;
