@@ -1,0 +1,1 @@
+**GOVERNANCE.md states the release-number rule in force.** A version names one roster kept across its attempts and is worn again until something outside Forge carries it; the superseded ADR 0010 is no longer cited (ISS-2030).

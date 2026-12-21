@@ -78,9 +78,10 @@ and its amendments.
 
 **A release's version number is allocated, not chosen.** One writer, under a lock — see
 [`docs/adr/0001-a-release-version-is-a-counter.md`](docs/adr/0001-a-release-version-is-a-counter.md).
-A number is spent once it leaves Forge (a tag, a promotion, a served build); a batch that aborts
-before that hands it back — see
-[`docs/adr/0010-a-release-number-is-spent-when-it-leaves-forge.md`](docs/adr/0010-a-release-number-is-spent-when-it-leaves-forge.md).
+A version names one roster of issues, kept across its attempts: a re-cut of the same roster wears the
+same version until something outside Forge carries it (a pushed tag, a release commit, a published
+artifact, a notice sent to people), and a different roster never takes a version another one wears — see
+[`docs/adr/0011-a-release-keeps-its-version-across-attempts.md`](docs/adr/0011-a-release-keeps-its-version-across-attempts.md).
 
 **Where a release goes is declared by the project document**: the production environment, the
 branch it deploys from, and the promotions that reach it — see
