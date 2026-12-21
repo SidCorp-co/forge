@@ -36,6 +36,7 @@ import {
   conversationPlacements,
 } from '../db/schema-conversation-tree.js';
 import { conversationMessages } from '../db/schema-conversations.js';
+import { type PrecedentMatch, precedentMatchOf, precedentRank } from './tree-rules.js';
 import {
   askView,
   type Channel,
@@ -46,7 +47,6 @@ import {
   resolvePerson,
   type TreeOutcome,
 } from './tree-shared.js';
-import { type PrecedentMatch, precedentMatchOf, precedentRank } from './tree-rules.js';
 
 /**
  * The rows a reader in `viewer` may be handed: its own room's, and a group room's to another group
@@ -224,7 +224,9 @@ export async function readBranch(
     const [row] = await db
       .select({ id: conversationNodes.id })
       .from(conversationNodes)
-      .where(and(eq(conversationNodes.id, by.node), eq(conversationNodes.conversationId, viewer.id)))
+      .where(
+        and(eq(conversationNodes.id, by.node), eq(conversationNodes.conversationId, viewer.id)),
+      )
       .limit(1);
     if (!row) {
       return refuse(
@@ -299,7 +301,12 @@ export async function readBranch(
  */
 export async function readPrecedents(
   viewer: Channel,
-  q: { kind?: string | undefined; subject?: string | undefined; person?: string | undefined; project?: string | undefined },
+  q: {
+    kind?: string | undefined;
+    subject?: string | undefined;
+    person?: string | undefined;
+    project?: string | undefined;
+  },
 ): Promise<TreeOutcome<TreePrecedentsView>> {
   let personKey: string | undefined;
   if (q.person !== undefined) {

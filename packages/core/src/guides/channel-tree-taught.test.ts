@@ -36,7 +36,7 @@ describe('the receiving agent is taught the tree', () => {
   it('says to look up a precedent before any question, act on a covering one citing it, and ask only for the four things', () => {
     for (const said of [
       'Before any question to a person: look up the precedent',
-      'tree/precedents?kind=<the kind of choice>&subject=<the case\'s words>&person=<who would be asked>',
+      "tree/precedents?kind=<the kind of choice>&subject=<the case's words>&person=<who would be asked>",
       'precedent-*',
       'do what it decided, and tell the person the result citing it',
       'do it on your reading of the person, say the assumption in the reply',

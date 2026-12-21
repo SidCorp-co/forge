@@ -140,7 +140,10 @@ export function isArchived(
   );
 }
 
-const tokensOf = (text: string): string[] => fold(text).split(' ').filter((t) => t.length >= 3);
+const tokensOf = (text: string): string[] =>
+  fold(text)
+    .split(' ')
+    .filter((t) => t.length >= 3);
 
 /**
  * Whether a case's words cover a decision's subject: at least half of the case's words (three letters
@@ -166,13 +169,22 @@ export type PrecedentMatch = 'kind' | 'subject' | 'person';
  */
 export function precedentMatchOf(
   decision: { kind: string | null; kindKey: string | null; subject: string; decidedByKey: string },
-  query: { kind?: string | undefined; subject?: string | undefined; personKey?: string | undefined },
+  query: {
+    kind?: string | undefined;
+    subject?: string | undefined;
+    personKey?: string | undefined;
+  },
 ): PrecedentMatch[] {
   const matched: PrecedentMatch[] = [];
-  if (query.kind !== undefined && decision.kindKey !== null && decision.kindKey === keyOf(query.kind)) {
+  if (
+    query.kind !== undefined &&
+    decision.kindKey !== null &&
+    decision.kindKey === keyOf(query.kind)
+  ) {
     matched.push('kind');
   }
-  if (query.subject !== undefined && subjectCovers(decision, query.subject)) matched.push('subject');
+  if (query.subject !== undefined && subjectCovers(decision, query.subject))
+    matched.push('subject');
   const named = query.kind !== undefined || query.subject !== undefined;
   const byPerson = query.personKey !== undefined && decision.decidedByKey === query.personKey;
   if (named && matched.length === 0) return [];

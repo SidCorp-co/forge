@@ -8,11 +8,9 @@
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 
-const ROOM = '2f1c7a40-9d3e-4b58-8a61-0c5d7e9b1a22';
 const MESSAGE = '5b8e3d10-4c72-4f9a-b1e6-7a2d9c0f3e44';
 const NODE = '9a4c6e20-1b3d-4d57-8e0f-2c6b8a1d3f55';
 const PROJECT = '6f1c2a0e-5b7d-4c1e-9a3f-2d8e4b6c7a10';
-const ASK = '3c7e9a10-5d2b-4a68-9f14-8b0d2c4e6a66';
 const EVIDENCE = '7d1f3b50-2e4a-4c86-a0d9-4e6f8b0a2c77';
 const PERSON = '4e2a6c80-3f5b-4d19-b7c3-6a8d0f2b4e88';
 
@@ -58,7 +56,9 @@ export const CONVERSATION_TREE_REST_CARDS = {
       'Answering a message without reading its branch first, or placing it with the message’s own words as the statement.',
     family: 'room.tree',
     audience: ['bot'],
-    scenarios: ['a message answered without its branch read, and a question already open asked again'],
+    scenarios: [
+      'a message answered without its branch read, and a question already open asked again',
+    ],
   },
   'POST /api/conversations/:id/tree/asks': {
     purpose:

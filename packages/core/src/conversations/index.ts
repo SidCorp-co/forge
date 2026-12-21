@@ -14,6 +14,7 @@ export {
   loadConversationAttachment,
   persistConversationAttachment,
 } from './attachment-service.js';
+export { CONVERSATION_TREE_REST_CARDS } from './cards.js';
 export { collectInboundMessage } from './collect-inbound.js';
 export {
   mintTurnCredential,
@@ -141,7 +142,6 @@ export { askerOfReply, toolContentFor } from './tool-content.js';
 export { recordDeliveredReply, recordDeliveredReplyToVenue, recordSilence } from './transcript.js';
 export { conversationsNeedingIndex, indexConversationOnce } from './transcript-index.js';
 export { RETRIEVAL_MAX_RESULTS, searchConversationTranscript } from './transcript-search.js';
-export { CONVERSATION_TREE_REST_CARDS } from './cards.js';
 export { conversationTreeRoutes } from './tree-routes.js';
 export {
   closeWindow,

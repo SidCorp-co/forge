@@ -54,7 +54,11 @@ export const TREE_ASK_STATES = [
 ] as const;
 export type TreeAskState = (typeof TREE_ASK_STATES)[number];
 export const TREE_ASK_OUTSTANDING = ["reserved", "sent"] as const;
-export const TREE_ASK_SETTLED_AS = ["answered", "withdrawn", "expired"] as const;
+export const TREE_ASK_SETTLED_AS = [
+	"answered",
+	"withdrawn",
+	"expired",
+] as const;
 
 export const TREE_DECISION_STATES = ["effective", "superseded"] as const;
 export type TreeDecisionState = (typeof TREE_DECISION_STATES)[number];
@@ -152,7 +156,11 @@ const statementSchema = z
 export const treeFieldsSchema = z
 	.record(
 		z.string().trim().min(1).max(TREE_LIMITS.fieldKeyMax),
-		z.union([z.string().max(TREE_LIMITS.fieldValueMax), z.number(), z.boolean()]),
+		z.union([
+			z.string().max(TREE_LIMITS.fieldValueMax),
+			z.number(),
+			z.boolean(),
+		]),
 	)
 	.refine((f) => Object.keys(f).length <= TREE_LIMITS.fieldsMax, {
 		message: `at most ${TREE_LIMITS.fieldsMax} fields`,
@@ -234,7 +242,8 @@ export const reserveAskRequestSchema = z.strictObject({
 });
 export type ReserveAskRequest = z.infer<typeof reserveAskRequestSchema>;
 
-export const SENT_ASK_SHAPE = "{ message?: <the transcript message that carried it> }";
+export const SENT_ASK_SHAPE =
+	"{ message?: <the transcript message that carried it> }";
 export const sentAskRequestSchema = z.strictObject({
 	message: z.uuid().optional(),
 });
@@ -317,13 +326,24 @@ export const TREE_PRECEDENTS_SHAPE =
 	"?kind=<kind of choice>, ?subject=<words of the case>, ?person=<participant id, user id or external key>, ?project=<project id> (name at least one of kind, subject, person)";
 export const treePrecedentsQuerySchema = z
 	.strictObject({
-		kind: z.string().trim().min(TREE_LIMITS.subjectMin).max(TREE_LIMITS.subjectMax).optional(),
-		subject: z.string().trim().min(TREE_LIMITS.subjectMin).max(TREE_LIMITS.subjectMax).optional(),
+		kind: z
+			.string()
+			.trim()
+			.min(TREE_LIMITS.subjectMin)
+			.max(TREE_LIMITS.subjectMax)
+			.optional(),
+		subject: z
+			.string()
+			.trim()
+			.min(TREE_LIMITS.subjectMin)
+			.max(TREE_LIMITS.subjectMax)
+			.optional(),
 		person: z.string().trim().min(1).max(200).optional(),
 		project: z.uuid().optional(),
 	})
 	.refine(
-		(q) => q.kind !== undefined || q.subject !== undefined || q.person !== undefined,
+		(q) =>
+			q.kind !== undefined || q.subject !== undefined || q.person !== undefined,
 		{ message: "name at least one of kind, subject and person" },
 	);
 

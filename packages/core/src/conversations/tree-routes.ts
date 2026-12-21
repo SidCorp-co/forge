@@ -125,7 +125,8 @@ conversationTreeRoutes.get(
     await readableConversation(id, c.get('userId'));
     const { message, node, archived } = c.req.valid('query');
     const by = message !== undefined ? { message } : node !== undefined ? { node } : null;
-    if (!by) throw new Error('conversations: a branch read passed its query without message or node');
+    if (!by)
+      throw new Error('conversations: a branch read passed its query without message or node');
     return answer(c, await readBranch(await viewerOf(id), by, { archived }));
   },
 );
@@ -134,7 +135,11 @@ conversationTreeRoutes.get(
   '/:id/tree/precedents',
   roomParam,
   READ,
-  zValidator('query', treePrecedentsQuerySchema, invalid(`invalid query: ${TREE_PRECEDENTS_SHAPE}`)),
+  zValidator(
+    'query',
+    treePrecedentsQuerySchema,
+    invalid(`invalid query: ${TREE_PRECEDENTS_SHAPE}`),
+  ),
   async (c) => {
     const { id } = c.req.valid('param');
     await readableConversation(id, c.get('userId'));

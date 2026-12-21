@@ -124,8 +124,7 @@ describe('archive v1: closed, marked and idle one interval (BC-8)', () => {
       acts: [{ act: 'close', node: a.point, state: 'closed' }],
     });
     expect(closed.status, detail(closed)).toBe(201);
-    const closedNodes = () =>
-      call(w.ownerTok, 'GET', `${room(w.groupA, '/nodes')}?state=closed`);
+    const closedNodes = () => call(w.ownerTok, 'GET', `${room(w.groupA, '/nodes')}?state=closed`);
     const marked = await call(w.ownerTok, 'POST', room(w.groupA, `/nodes/${a.point}/archive`), {
       marked: true,
     });
@@ -177,7 +176,11 @@ describe('archive v1: closed, marked and idle one interval (BC-8)', () => {
     const a = await pointWithDetail(w.groupA, 'a point whose detail was archived');
     await db
       .update(conversationNodes)
-      .set({ state: 'closed', archiveMarkedAt: new Date(), lastTouchedAt: new Date(Date.now() - 9 * DAY) })
+      .set({
+        state: 'closed',
+        archiveMarkedAt: new Date(),
+        lastTouchedAt: new Date(Date.now() - 9 * DAY),
+      })
       .where(eq(conversationNodes.id, a.detailId));
     const url = `${room(w.groupA, '/branch')}?message=${a.first}`;
     const left = await call(w.ownerTok, 'GET', url);

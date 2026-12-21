@@ -8,7 +8,11 @@ const now = new Date('2026-12-22T00:00:00Z');
 const ago = (ms: number) => new Date(now.getTime() - ms);
 
 describe('isArchived: ended, marked and idle one interval, every part', () => {
-  const base = { state: 'closed', archiveMarkedAt: ago(1000), lastTouchedAt: ago(TREE_ARCHIVE_IDLE_MS) };
+  const base = {
+    state: 'closed',
+    archiveMarkedAt: ago(1000),
+    lastTouchedAt: ago(TREE_ARCHIVE_IDLE_MS),
+  };
   it('holds exactly at the interval, and not a moment before', () => {
     expect(isArchived(base, now)).toBe(true);
     expect(isArchived({ ...base, lastTouchedAt: ago(TREE_ARCHIVE_IDLE_MS - 1) }, now)).toBe(false);
@@ -18,7 +22,9 @@ describe('isArchived: ended, marked and idle one interval, every part', () => {
   });
   it('is never true of a point still in play, whatever its marker and idle time', () => {
     for (const state of ['open', 'waiting', 'decided']) {
-      expect(isArchived({ ...base, state, lastTouchedAt: ago(TREE_ARCHIVE_IDLE_MS * 10) }, now)).toBe(false);
+      expect(
+        isArchived({ ...base, state, lastTouchedAt: ago(TREE_ARCHIVE_IDLE_MS * 10) }, now),
+      ).toBe(false);
     }
     expect(isArchived({ ...base, state: 'dropped' }, now)).toBe(true);
   });

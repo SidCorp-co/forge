@@ -443,7 +443,11 @@ export async function markArchive(
           );
         }
         const [waiting] = await tx
-          .select({ id: conversationAsks.id, state: conversationAsks.state, at: conversationAsks.reservedAt })
+          .select({
+            id: conversationAsks.id,
+            state: conversationAsks.state,
+            at: conversationAsks.reservedAt,
+          })
           .from(conversationAsks)
           .where(
             and(
