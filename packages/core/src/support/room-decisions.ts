@@ -279,7 +279,10 @@ export async function roomDecisionsOfQuestion(
     )
     .orderBy(asc(supportRoomDecisions.createdAt));
   const replaced = new Set(held.map((r) => r.supersedesId).filter((x): x is string => !!x));
-  return { ok: true, value: { item: `question ${questionId}`, decisions: held.map((r) => view(r, replaced)) } };
+  return {
+    ok: true,
+    value: { item: `question ${questionId}`, decisions: held.map((r) => view(r, replaced)) },
+  };
 }
 
 /** A recorded decision as a question's answer cites it, or why it cannot be cited here. */

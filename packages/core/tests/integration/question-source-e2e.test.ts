@@ -357,25 +357,9 @@ describe('a person’s question whose cited decision is not the person’s or no
       serious: true,
       answer: { shape: 'free_text', needed: 'a page', recommended: 'x' },
     });
-    const other = await answer(tok.agent, q2, { text: 'a', source: { decision } });
-    expect(other.body.code).toBe('QUESTION_SOURCE_NOT_ABOUT');
-    // a question that stands on no item is never told "another item": it is told what to record (ISS-1985 c5)
-    const onItem = await decide(issue.id, 'item-key');
-    const cited = await answer(tok.agent, q2, { text: 'a', source: { decision: onItem } });
-    expect(cited.body.code).toBe('QUESTION_SOURCE_NOT_ABOUT');
-    expect(JSON.stringify(cited.body)).not.toContain('another item');
-    expect(JSON.stringify(cited.body)).toContain(`question: ${q2}`);
-    expect((await stored(q2)).status).not.toBe('answered');
-    // and the room-decisions list shows a decision recorded only against a question (ISS-2020 c3)
-    const listedByQuestion = await api(
-      tok.owner,
-      'GET',
-      `/api/projects/${projectId}/support/room-decisions?question=${q}`,
+    expect((await answer(tok.agent, q2, { text: 'a', source: { decision } })).body.code).toBe(
+      'QUESTION_SOURCE_NOT_ABOUT',
     );
-    expect(listedByQuestion.status, JSON.stringify(listedByQuestion.body)).toBe(200);
-    expect(JSON.stringify(listedByQuestion.body)).toContain(decision);
-    const neither = await api(tok.owner, 'GET', `/api/projects/${projectId}/support/room-decisions`);
-    expect(neither.status).toBe(400);
     const res = await answer(tok.agent, q, { text: 'a', source: { decision } });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect((await stored(q)).status).toBe('answered');
@@ -389,5 +373,62 @@ describe('a person’s question whose cited decision is not the person’s or no
     expect(res.status).toBe(422);
     expect(res.body.code).toBe('QUESTION_SOURCE_NOT_TAKEN');
     expect((await answer(tok.owner, q, { text: 'no' })).status).toBe(200);
+  });
+});
+
+describe('the room-decisions list (ISS-2020 c3)', () => {
+  it('shows a decision recorded only against a question, and refuses a list that names nothing', async () => {
+    const q = randomUUID();
+    await askQuestion({
+      id: q,
+      projectId,
+      askedBy: ownerId,
+      prompt: 'Which site first?',
+      blockerKind: 'human',
+      serious: true,
+      answer: { shape: 'free_text', needed: 'a site', recommended: 'a' },
+    });
+    const rec = await api(tok.owner, 'POST', `/api/projects/${projectId}/support/room-decisions`, {
+      key: 'which-site',
+      value: 'a',
+      by: 'tungdd',
+      question: q,
+    });
+    const decision = (rec.body as { decision: { id: string } }).decision.id;
+    const listed = await api(
+      tok.owner,
+      'GET',
+      `/api/projects/${projectId}/support/room-decisions?question=${q}`,
+    );
+    expect(listed.status, JSON.stringify(listed.body)).toBe(200);
+    expect(JSON.stringify(listed.body)).toContain(decision);
+    const neither = await api(
+      tok.owner,
+      'GET',
+      `/api/projects/${projectId}/support/room-decisions`,
+    );
+    expect(neither.status).toBe(400);
+  });
+});
+
+describe('a question that stands on no item (ISS-1985 c5)', () => {
+  it('is told what to record, never "another item", where it cites a decision recorded on an item', async () => {
+    const q2 = randomUUID();
+    await askQuestion({
+      id: q2,
+      projectId,
+      askedBy: ownerId,
+      prompt: 'Which page?',
+      blockerKind: 'human',
+      serious: true,
+      answer: { shape: 'free_text', needed: 'a page', recommended: 'x' },
+    });
+    const issue = await issueNew();
+    const onItem = await decide(issue.key, 'item-key');
+    const cited = await answer(tok.agent, q2, { text: 'a', source: { decision: onItem } });
+    expect(cited.body.code).toBe('QUESTION_SOURCE_NOT_ABOUT');
+    expect(JSON.stringify(cited.body)).not.toContain('another item');
+    expect(JSON.stringify(cited.body)).toContain(`question: ${q2}`);
+    expect((await stored(q2)).status).not.toBe('answered');
   });
 });
