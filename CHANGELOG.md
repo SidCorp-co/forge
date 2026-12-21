@@ -9,6 +9,23 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1118] - 2026-12-21
+
+Release tags for outside deploys, plainer server history, and the module checks green again
+
+### Added
+
+- **A project deployed outside Forge now gets its release tag from Forge.** `POST /api/projects/:id/release-tags` makes `vX.Y.Z` on a landed commit or verifies the one standing, so no tag is pushed by hand.
+
+### Fixed
+
+- **A machine's history and the default-approval switch read in plain words.** Approver changes name people, an Auto run reads Auto, a broker call names its token grant, and the Auto switch shows its scope and Waiting or Auto.
+- **A deploy in the server history shows what was ordered.** A deploy's script and version now read in its drawer, so a failed or refused deploy still says which version was asked for.
+- **The server history drawer shows what was ordered.** A set-command line shows its command, a token grant names its app, and a write with nothing recorded says so instead of staying blank.
+- **Merge check.** Capability holdings read intake keys through a boot-provided port, the duplicate thresholds live in lib, and the issue gate-log table has an owning module, so the module checks pass.
+- **A reconcile reopen names ISS-1989 on the move.** The reason on the closed to reopen move of a short-closed issue (its transition row, its status-change activity and its reopened comment) now names ISS-1989 beside the criterion and verdict.
+- **An operations room's thread read no longer lists the keeper's own ask as an empty line.** `support.thread` serves the member message and its replies only (ISS-1726).
+
 ## [0.4.0-dev.1117] - 2026-12-21
 
 Release feed agrees with status, one path per act, uploads move only live files
