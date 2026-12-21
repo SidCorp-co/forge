@@ -4,7 +4,8 @@
 
 import { SERVER_WRITE_ACTIONS } from "@forge/contracts/servers";
 import { useState } from "react";
-import { Banner, Button, Field, NativeSelect, RowItem, RowList } from "@/design";
+import { Banner, Button, Field, NativeSelect, RowItem, RowList, ToneBadge } from "@/design";
+import { ApiError } from "@/lib/api/client";
 import { formatApiError } from "@/lib/api/error";
 import { useCopy } from "@/lib/i18n/interface-language";
 import { useAutoGrants, useGrantAuto, useRevokeAuto, useServerMembers } from "../hooks";
@@ -23,6 +24,10 @@ export function DefaultApproval({ projectId }: { projectId: string }) {
   const [days, setDays] = useState<string>("7");
   const people = new Map((members.data ?? []).map((m) => [m.userId, m.displayName ?? m.email]));
   const error = grant.error ?? revoke.error;
+  // core refuses a write to anyone but an approver; the form then gives way to one short line, the
+  // refusal's own words kept for a hover
+  const denied = error instanceof ApiError && error.status === 403 && error.code === "PERMISSION_FORBIDDEN";
+  const live = (grants.data?.grants ?? []).some((g) => g.grantee.id === who && g.action === action);
   return (
     <section className="grid gap-3 px-5 pb-6 max-md:px-3" data-testid="auto-grants" aria-label={t("servers.auto.title")}>
       <h2 className="text-14 font-medium">{t("servers.auto.title")}</h2>
@@ -34,17 +39,20 @@ export function DefaultApproval({ projectId }: { projectId: string }) {
             <RowItem
               key={g.id}
               title={g.grantee.name}
-              facts={[g.action, t("servers.auto.until", { date: day(g.expiresAt) })]}
+              facts={[g.action, t("servers.auto.scope", { env: g.environment }), t("servers.auto.runs"), t("servers.auto.until", { date: day(g.expiresAt) })]}
               trailing={
-                <Button type="button" variant="ghost" disabled={revoke.isPending} onClick={() => revoke.mutate(g.id)}>
-                  {t("servers.auto.revoke")}
-                </Button>
+                denied ? null : (
+                  <Button type="button" variant="ghost" disabled={revoke.isPending} onClick={() => revoke.mutate(g.id)}>
+                    {t("servers.auto.revoke")}
+                  </Button>
+                )
               }
               testId="auto-grant-row"
             />
           ))}
         </RowList>
       )}
+      {denied ? null : (
       <form
         className="flex flex-wrap items-end gap-3"
         onSubmit={(e) => {
@@ -67,11 +75,24 @@ export function DefaultApproval({ projectId }: { projectId: string }) {
         <Field label={t("servers.auto.days")}>
           <NativeSelect value={days} onChange={(e) => setDays(e.target.value)} aria-label={t("servers.auto.days")} options={DAYS.map((d) => ({ value: String(d), label: String(d) }))} />
         </Field>
+        <Field label={t("servers.auto.cell")}>
+          <span className="flex items-center gap-1.5" data-testid="auto-cells">
+            <ToneBadge tone={live ? "neutral" : "you"} label={t("servers.auto.waiting")} title={t("servers.auto.waitingHint")} />
+            <ToneBadge tone={live ? "done" : "neutral"} label={t("servers.auto.auto")} title={t("servers.auto.autoHint")} />
+          </span>
+        </Field>
         <Button type="submit" disabled={!who || grant.isPending}>
           {t("servers.auto.grant")}
         </Button>
       </form>
-      {error ? <Banner tone="danger">{formatApiError(error)}</Banner> : null}
+      )}
+      {denied ? (
+        <p className="text-13 text-subtle" data-testid="auto-denied" title={formatApiError(error)}>
+          {t("servers.auto.denied")}
+        </p>
+      ) : error ? (
+        <Banner tone="danger">{formatApiError(error)}</Banner>
+      ) : null}
     </section>
   );
 }

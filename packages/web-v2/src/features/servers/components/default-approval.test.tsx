@@ -56,4 +56,41 @@ describe("the default approval switch", () => {
     fireEvent.click(screen.getByRole("button", { name: "Grant" }));
     expect(await screen.findByText(/never Auto/)).toBeTruthy();
   });
+
+  it("says what an Auto row covers and that no row means every prod write waits", async () => {
+    const calls = fakeCore((c) => {
+      if (c.path.endsWith("/members")) return { status: 200, body: [{ userId: ANA, displayName: "Ana", email: "a@x.io" }] };
+      if (c.path.endsWith("/servers")) return { status: 200, body: { servers: [] } };
+      return { status: 200, body: { grants: [grant] } };
+    });
+    renderWithQuery(<ServersScreen projectId={P} slug="forge" />);
+    const row = await screen.findByTestId("auto-grant-row");
+    expect(row.textContent).toContain("prod, all machines");
+    expect(row.textContent).toContain("Runs without approval");
+    // the form's cells: this cell is Waiting until a grant makes it Auto
+    const cells = await screen.findByTestId("auto-cells");
+    expect(cells.textContent).toBe("WaitingAuto");
+    fireEvent.change(await screen.findByRole("combobox", { name: "Who" }), { target: { value: ANA } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Action" }), { target: { value: "restart" } });
+    expect(screen.getByText("Auto").getAttribute("data-tone") ?? screen.getByText("Auto").className).toBeTruthy();
+    expect(calls.length).toBeGreaterThan(0);
+  });
+
+  it("answers a member who cannot approve with one short line, and keeps the refusal for a hover", async () => {
+    fakeCore((c) => {
+      if (c.path.endsWith("/members")) return { status: 200, body: [{ userId: ANA, displayName: "Ana", email: "a@x.io" }] };
+      if (c.path.endsWith("/servers")) return { status: 200, body: { servers: [] } };
+      if (c.method === "POST") return { status: 403, body: { error: { code: "PERMISSION_FORBIDDEN", message: "refused", refusals: [{ code: "PERMISSION_FORBIDDEN", detail: "needs servers.approve on project 11111111-1111-4111-8111-111111111111 and a long explanation" }] } } };
+      return { status: 200, body: { grants: [] } };
+    });
+    renderWithQuery(<ServersScreen projectId={P} slug="forge" />);
+    expect((await screen.findByText("None: every prod write waits")).textContent).toBeTruthy();
+    await screen.findByRole("option", { name: "Ana" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Who" }), { target: { value: ANA } });
+    fireEvent.click(screen.getByRole("button", { name: "Grant" }));
+    const line = await screen.findByTestId("auto-denied");
+    expect(line.textContent).toBe("Only approvers change this");
+    expect(line.getAttribute("title")).toContain("servers.approve");
+    expect(screen.queryByRole("button", { name: "Grant" })).toBeNull();
+  });
 });

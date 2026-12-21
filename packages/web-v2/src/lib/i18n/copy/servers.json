@@ -116,7 +116,15 @@
     "servers.auto.days": "Days",
     "servers.auto.grant": "Grant",
     "servers.auto.revoke": "Revoke",
-    "servers.auto.empty": "None",
+    "servers.auto.empty": "None: every prod write waits",
+    "servers.auto.scope": "{env}, all machines",
+    "servers.auto.runs": "Runs without approval",
+    "servers.auto.cell": "Cell",
+    "servers.auto.waiting": "Waiting",
+    "servers.auto.auto": "Auto",
+    "servers.auto.waitingHint": "The write waits for an approver",
+    "servers.auto.autoHint": "The write runs without approval until the date",
+    "servers.auto.denied": "Only approvers change this",
     "servers.auto.until": "Until {date}"
   }
 }
