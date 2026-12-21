@@ -2218,6 +2218,10 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_DECISION_KEY_HELD",
 	/** A room decision naming a question that is no question of its project (ISS-1985). */
 	"SUPPORT_DECISION_QUESTION_UNKNOWN",
+	/** A room decision for a question that stands on an issue, feedback or requirement, sent without the `attachTo` naming it (FB-1224). */
+	"SUPPORT_DECISION_QUESTION_HAS_ITEM",
+	/** A room decision naming neither an item nor a question (FB-1224). */
+	"SUPPORT_DECISION_TARGET_MISSING",
 	/** A master's words naming no report, in any room: a master answers no one in a room, its facts go to the room's agent (ISS-1568). */
 	"SUPPORT_MASTER_POST_NOT_A_REPORT",
 	/** A master's post into a thread a member wrote in, a report included: the words are the room agent's, handed over with master-tells (ISS-1568). */
@@ -2659,7 +2663,9 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_PROMISE_UNKNOWN: 404,
 	SUPPORT_PROMISE_CLOSED: 409,
 	SUPPORT_DECISION_KEY_HELD: 409,
+	SUPPORT_DECISION_QUESTION_HAS_ITEM: 400,
 	SUPPORT_DECISION_QUESTION_UNKNOWN: 404,
+	SUPPORT_DECISION_TARGET_MISSING: 400,
 	SUPPORT_MASTER_POST_NOT_A_REPORT: 409,
 	SUPPORT_MASTER_POST_MEMBER_THREAD: 409,
 	SUPPORT_MASTER_POST_ROOM_SESSION: 409,

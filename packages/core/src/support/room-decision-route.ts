@@ -18,7 +18,7 @@ export function mountRoomDecisionRoutes(routes: Hono<{ Variables: AuthVars }>): 
     requiresOnParam('project.write', 'id'),
     strictBody(
       z.strictObject({
-        attachTo: ITEM,
+        attachTo: ITEM.optional(),
         key: z
           .string()
           .trim()
@@ -35,7 +35,7 @@ export function mountRoomDecisionRoutes(routes: Hono<{ Variables: AuthVars }>): 
         supersedes: z.uuid().optional(),
         changed: z.string().trim().min(3).max(300).optional(),
       }),
-      '{ attachTo: FB-n | ISS-n | REQ-n, key, value, by: who decided, message?: rid/messageId, question?: the question it answers, supersedes?: the held row, changed?: what changed }',
+      '{ attachTo?: FB-n | ISS-n | REQ-n (left out only for a question that stands on none), key, value, by: who decided, message?: rid/messageId, question?: the question it answers, supersedes?: the held row, changed?: what changed }',
     ),
     async (c) => {
       const out = await recordRoomDecision(

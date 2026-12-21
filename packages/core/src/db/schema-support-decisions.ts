@@ -47,7 +47,7 @@ export const supportRoomDecisions = pgTable(
     itemIdx: index('support_room_decisions_item_idx').on(t.feedbackId, t.issueId, t.key),
     oneItemChk: check(
       'support_room_decisions_one_item_chk',
-      sql`num_nonnulls(${t.feedbackId}, ${t.issueId}, ${t.requirementId}) = 1`,
+      sql`num_nonnulls(${t.feedbackId}, ${t.issueId}, ${t.requirementId}) = 1 OR (num_nonnulls(${t.feedbackId}, ${t.issueId}, ${t.requirementId}) = 0 AND ${t.questionId} IS NOT NULL)`,
     ),
   }),
 );

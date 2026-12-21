@@ -283,6 +283,65 @@ describe('a person’s question whose cited decision is not the person’s or no
     expect((await stored(q)).status).toBe('answered');
   });
 
+  it('settles a question standing on no item (a rule\u2019s) with the decision recorded for its id alone (FB-1224)', async () => {
+    const q = randomUUID();
+    await askQuestion({
+      id: q,
+      projectId,
+      askedBy: ownerId,
+      prompt: 'Which site first?',
+      blockerKind: 'human',
+      serious: true,
+      answer: { shape: 'free_text', needed: 'a site', recommended: 'a' },
+    });
+    const bare = await answer(tok.agent, q, { text: 'a', note: 'tungdd said so' });
+    expect(bare.body.code).toBe('QUESTION_OWED_BY_PERSON');
+    expect(JSON.stringify(bare.body)).toContain('no `attachTo`');
+    // recorded for the question alone: no item to attach to
+    const rec = await api(tok.owner, 'POST', `/api/projects/${projectId}/support/room-decisions`, {
+      key: 'which-site',
+      value: 'a',
+      by: 'tungdd',
+      question: q,
+    });
+    expect(rec.status, JSON.stringify(rec.body)).toBe(201);
+    const decision = (rec.body as { decision: { id: string } }).decision.id;
+    // no question and no item is refused by name
+    const none = await api(tok.owner, 'POST', `/api/projects/${projectId}/support/room-decisions`, {
+      key: 'k',
+      value: 'v',
+      by: 'tungdd',
+    });
+    expect(none.status).toBe(400);
+    // a question that stands on an item is not recorded without it
+    const issue = await issueNew();
+    const onIssue = await personsQuestion(issue.id);
+    const bad = await api(tok.owner, 'POST', `/api/projects/${projectId}/support/room-decisions`, {
+      key: 'k2',
+      value: 'v',
+      by: 'tungdd',
+      question: onIssue,
+    });
+    expect(JSON.stringify(bad.body)).toContain('SUPPORT_DECISION_QUESTION_HAS_ITEM');
+    // another itemless question does not take it: it is recorded for a different question
+    const q2 = randomUUID();
+    await askQuestion({
+      id: q2,
+      projectId,
+      askedBy: ownerId,
+      prompt: 'Which page?',
+      blockerKind: 'human',
+      serious: true,
+      answer: { shape: 'free_text', needed: 'a page', recommended: 'x' },
+    });
+    expect((await answer(tok.agent, q2, { text: 'a', source: { decision } })).body.code).toBe(
+      'QUESTION_SOURCE_ELSEWHERE',
+    );
+    const res = await answer(tok.agent, q, { text: 'a', source: { decision } });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect((await stored(q)).status).toBe('answered');
+  });
+
   it('takes no source from a person, who answers in their own words, by name', async () => {
     const issue = await issueNew();
     const q = await personsQuestion(issue.id);

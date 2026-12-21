@@ -38,7 +38,8 @@ const owedByPerson = (owing: Owing) =>
         : ' Where the person already decided it in the room and the decision is on the record, ' +
           'carry it: record it with `question: <this question’s id>` and `by` the owner’s name, then send `source: { decision: <the recorded decision’s id> }` beside the answer ' +
           '(`GET /api/projects/:id/support/room-decisions?attachTo=ISS-n` lists them), and the ' +
-          'answer records the decision and who decided it.'),
+          'answer records the decision and who decided it. A question that stands on no issue, ' +
+          'requirement or feedback is recorded with `question` and no `attachTo`.'),
   );
 
 /** A source sent by one whose answer is its own words: a person's, who needs none. */

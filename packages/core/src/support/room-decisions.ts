@@ -6,7 +6,7 @@
 // reconsideration names the row it supersedes and what changed, and until then the old value stands.
 // Core records and reads; it writes none of the words.
 
-import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { users } from '../db/schema-auth.js';
 import { feedbackRouteIssues } from '../db/schema-feedback.js';
@@ -21,7 +21,8 @@ import { isDeclaredDecider } from './deciders.js';
 import { no, type Outcome } from './outcome.js';
 
 export interface RoomDecisionRequest {
-  attachTo: string;
+  /** The item the decision is about; left out only for a question that stands on no item (FB-1224). */
+  attachTo?: string | undefined;
   key: string;
   value: string;
   by: string;
@@ -37,7 +38,7 @@ export interface RoomDecisionRequest {
 export interface RoomDecision {
   id: string;
   /** Whether the row is on the feedback the member's message was filed as, or on the issue itself. */
-  on: 'feedback' | 'issue';
+  on: 'feedback' | 'issue' | 'question';
   key: string;
   value: string;
   by: string;
@@ -54,7 +55,7 @@ type Row = typeof supportRoomDecisions.$inferSelect;
 
 const view = (r: Row, superseded: Set<string>): RoomDecision => ({
   id: r.id,
-  on: r.issueId ? 'issue' : 'feedback',
+  on: r.issueId ? 'issue' : r.feedbackId ? 'feedback' : 'question',
   key: r.key,
   value: r.value,
   by: r.decidedBy,
@@ -95,12 +96,25 @@ export async function recordRoomDecision(
   input: RoomDecisionRequest,
 ): Promise<Outcome<{ decision: RoomDecision; already?: true }>> {
   await requireCan(actorFor(actor.userId), 'project.write', projectResource(actor.projectId));
-  const target = await heldTargetOf(actor.projectId, input.attachTo);
-  if (!target.ok) return target;
-  const t = target.value;
+  const target = input.attachTo ? await heldTargetOf(actor.projectId, input.attachTo) : null;
+  if (target && !target.ok) return target;
+  const t = target?.value ?? null;
+  if (!t && !input.question) {
+    return no(
+      'SUPPORT_DECISION_TARGET_MISSING',
+      '/attachTo',
+      'name what the decision is about: `attachTo` an FB-n, ISS-n or REQ-n, or, for a question that stands on none of them, `question` alone. Nothing was recorded.',
+    );
+  }
   if (input.question) {
     const [q] = await db
-      .select({ id: agentQuestions.id })
+      .select({
+        id: agentQuestions.id,
+        issueId: agentQuestions.issueId,
+        feedbackId: agentQuestions.feedbackId,
+        requirementId: agentQuestions.requirementId,
+        about: agentQuestions.about,
+      })
       .from(agentQuestions)
       .where(
         and(eq(agentQuestions.id, input.question), eq(agentQuestions.projectId, actor.projectId)),
@@ -113,11 +127,37 @@ export async function recordRoomDecision(
         `\`question\` ${input.question} is no question of this project: send the id of the question the member's answer settles (\`GET /api/projects/:id/questions\` lists them), or leave it out for a decision no question cites. Nothing was recorded.`,
       );
     }
+    if (
+      !t &&
+      (q.issueId ||
+        q.feedbackId ||
+        q.requirementId ||
+        q.about?.kind === 'feedback' ||
+        q.about?.kind === 'requirement')
+    ) {
+      return no(
+        'SUPPORT_DECISION_QUESTION_HAS_ITEM',
+        '/attachTo',
+        `question ${input.question} stands on an issue, feedback or requirement: record the decision with \`attachTo\` naming it (ISS-n, FB-n or REQ-n); only a question that stands on none is recorded with \`question\` alone. Nothing was recorded.`,
+      );
+    }
   }
   const held = await db
     .select()
     .from(supportRoomDecisions)
-    .where(and(onItem(t), eq(supportRoomDecisions.key, input.key)))
+    .where(
+      and(
+        t
+          ? onItem(t)
+          : and(
+              eq(supportRoomDecisions.questionId, input.question as string),
+              isNull(supportRoomDecisions.issueId),
+              isNull(supportRoomDecisions.feedbackId),
+              isNull(supportRoomDecisions.requirementId),
+            ),
+        eq(supportRoomDecisions.key, input.key),
+      ),
+    )
     .orderBy(asc(supportRoomDecisions.createdAt));
   const superseded = new Set(held.map((h) => h.supersedesId).filter((x): x is string => !!x));
   const current = held.filter((h) => !superseded.has(h.id)).at(-1);
@@ -129,23 +169,23 @@ export async function recordRoomDecision(
       return no(
         'SUPPORT_DECISION_KEY_HELD',
         '/key',
-        `${t.key} already holds "${input.key}" = "${current.value}" (decided by ${current.decidedBy}, row ${current.id}). Where the person reconsidered, name that row in \`supersedes\` and say in \`changed\` what changed; otherwise apply the recorded answer and do not ask again. Nothing was recorded.`,
+        `${t?.key ?? `question ${input.question}`} already holds "${input.key}" = "${current.value}" (decided by ${current.decidedBy}, row ${current.id}). Where the person reconsidered, name that row in \`supersedes\` and say in \`changed\` what changed; otherwise apply the recorded answer and do not ask again. Nothing was recorded.`,
       );
     }
   } else if (input.supersedes) {
     return no(
       'SUPPORT_DECISION_KEY_HELD',
       '/supersedes',
-      `${t.key} holds no value for "${input.key}" to supersede: record the decision without \`supersedes\`. Nothing was recorded.`,
+      `${t?.key ?? `question ${input.question}`} holds no value for "${input.key}" to supersede: record the decision without \`supersedes\`. Nothing was recorded.`,
     );
   }
   const [row] = await db
     .insert(supportRoomDecisions)
     .values({
       projectId: actor.projectId,
-      feedbackId: t.kind === 'feedback' ? t.id : null,
-      issueId: t.kind === 'issue' ? t.id : null,
-      requirementId: t.kind === 'requirement' ? t.id : null,
+      feedbackId: t?.kind === 'feedback' ? t.id : null,
+      issueId: t?.kind === 'issue' ? t.id : null,
+      requirementId: t?.kind === 'requirement' ? t.id : null,
       key: input.key,
       value: input.value,
       decidedBy: input.by,
@@ -156,7 +196,8 @@ export async function recordRoomDecision(
       recordedBy: actor.userId,
     })
     .returning();
-  if (!row) throw new Error(`the decision ${input.key} on ${t.key} was not recorded`);
+  if (!row)
+    throw new Error(`the decision ${input.key} on ${t?.key ?? 'a question'} was not recorded`);
   return { ok: true, value: { decision: view(row, new Set()) } };
 }
 
@@ -264,6 +305,10 @@ export async function citedRoomDecision(
     (row.issueId !== null && row.issueId === on.issueId) ||
     (row.feedbackId !== null && on.feedbackIds.includes(row.feedbackId)) ||
     (row.requirementId !== null && (on.requirementIds ?? []).includes(row.requirementId)) ||
+    (row.issueId === null &&
+      row.feedbackId === null &&
+      row.requirementId === null &&
+      row.questionId === on.questionId) ||
     routed.length > 0;
   if (!here) return { ok: false, why: 'elsewhere', decision: shown };
   if (replaced) return { ok: false, why: 'superseded', decision: shown };
