@@ -338,6 +338,18 @@ Hooks are an accelerator, never the mechanism: Claude Code hooks need a plugin, 
 `pnpm install` and an env without `SKIP_*`. Anything correctness depends on has to be reachable from
 this script with nothing but a checkout and node.
 
+**`pnpm verify --cheap` is the same gate before the land (ISS-2028, REQ-140 BC-4).** It runs the
+checks that read the tree alone: no `needs` in `lib/verify-checks.mjs`, no `readsResults`, no
+`notCheap` (the cargo gates, and the conformance audit, whose R7 resolves the relations graph). That
+is 16 of the 36 checks, with `ci-parity`, in about a minute on a loaded box (measured 58 to 60 s at
+load average 13 on the builder box; the whole `pnpm verify` on that box took 5 min 2 s). It is not a
+second gate: it is the one checks list filtered, it names the count it ran of the total, and a red it
+finds is the red `merge-check` and CI find under the same check's name — the ISS-2018 class, a
+fragment citing a file by a bare name, fails as `doc-citations` naming the line. The `pre-push` hook
+runs it on every push. What it cannot answer, the typecheck, the direct tests and the integration
+tests, `pnpm test:changed` and `pnpm merge-check` answer. It scans tracked files, so a fragment is
+measured once it is committed or staged.
+
 Four contracts:
 
 1. **CI parity** — every `- run:` and named step in `.github/workflows/ci.yml` is either run here or
@@ -1235,7 +1247,7 @@ checked at its head, not at GitHub's merge ref, so a branch behind `dev` is refu
 merged untested: branch protection's `strict` is off. `main`'s events never set `scoped`, so they
 run the jobs they always ran, with `merge-check` skipped. `verify` runs no test suite: the
 runner's `cargo test --workspace` left `check-runner-gates.mjs` with this change, and the
-pre-push hook's `PREPUSH_TEST=1` runs `pnpm test:changed` where `PREPUSH_FULL` ran whole suites.
+pre-push hook runs `pnpm verify --cheap` on every push and, under `PREPUSH_TEST=1`, `pnpm test:changed` where `PREPUSH_FULL` ran whole suites.
 The hook tells its exit 1 (a check red) from its exit 2 (it could not run, so nothing was checked),
 and `PREPUSH_BUILD=1` measures a new branch from its merge target (`lib/base-branch.mjs`), refusing by
 name where none resolves, and builds `observability` and `contracts` before any consumer, since

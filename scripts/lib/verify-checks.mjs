@@ -236,6 +236,8 @@ export const CHECKS = [
     scanned: /^runner-gates: (\d+) crate file\(s\) in scope/m,
     unit: 'crate files',
     scopeMayBeEmpty: true,
+    // cargo fmt and clippy where packages/runner changed: minutes, not seconds, so not the cheap run
+    notCheap: true,
   },
   {
     axis: 'meta',
@@ -269,6 +271,8 @@ export const CHECKS = [
     label: 'conformance audit',
     cmd: ['node', 'scripts/conformance-audit.mjs'],
     exclusive: 'archmap',
+    // R7 resolves the relations graph, which needs the builds; and it audits the gate, not the tree
+    notCheap: true,
     scanned: /^conformance-audit: (\d+) rules evaluated/m,
     unit: 'rules',
   },

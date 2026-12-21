@@ -1,10 +1,12 @@
 #!/bin/bash
-# pre-push hook — cheap guards only. CI (`ci-passed` aggregate check) is the
-# AUTHORITATIVE merge gate; this hook just catches obvious mistakes fast and
-# stays out of the way.
+# pre-push hook — the merge gate's cheap half, before the land (ISS-2028). CI (`ci-passed`, and on
+# `dev` the `merge-check` job) is the AUTHORITATIVE merge gate; this hook asks the same gate's
+# checks that need no install or build (`pnpm verify --cheap`) so a red they would catch — an
+# unresolved doc citation, a release record, a cost without its price — stops the push on this box.
 #
 # Default behavior:
 #   - branch-name check (ADR 0014)  → WARN only, never blocks
+#   - `pnpm verify --cheap`         → BLOCKS on a red or a check that could not run
 #   - package builds/tests          → SKIPPED
 #
 # Controls:
@@ -12,6 +14,8 @@
 #   PREPUSH_TEST=1  git push   — typecheck + the direct tests of what changed
 #                                (`pnpm test:changed`, REQ-36 BC-7), never a whole suite
 #   SKIP_PREPUSH=1  git push   — skip everything
+#
+# The whole gate for a tree, with the typecheck and the integration tests, is `pnpm merge-check`.
 
 set -e
 
@@ -45,6 +49,19 @@ if [ -n "$PREPUSH_FULL" ]; then
   exit 1
 fi
 
+# verify exits 1 when a check is red, 2 when one could not run (an exit that proves nothing).
+set +e
+(cd "$repo_root" && pnpm verify --cheap)
+status=$?
+set -e
+if [ "$status" = "1" ]; then
+  echo "[pre-push] FAIL: a check the merge gate runs is red (named above). Push aborted — the same check is red in CI's merge-check."
+  exit 1
+elif [ "$status" != "0" ]; then
+  echo "[pre-push] FAIL: verify --cheap could not run (exit $status, the reason is above), so nothing was checked. Push aborted."
+  exit 1
+fi
+
 if [ "$PREPUSH_TEST" = "1" ]; then
   # test:changed exits 1 when a check it ran is red, 2 when it could not run at all (a base it
   # cannot derive, a bad argument): the two are different news, and the second ran nothing.
@@ -62,7 +79,7 @@ if [ "$PREPUSH_TEST" = "1" ]; then
 fi
 
 if [ "$PREPUSH_BUILD" != "1" ]; then
-  echo "[pre-push] cheap guards passed — builds skipped (CI gates; PREPUSH_BUILD=1 to build, PREPUSH_TEST=1 for the direct tests)"
+  echo "[pre-push] verify --cheap passed — builds and tests skipped (CI gates; pnpm merge-check is the whole gate; PREPUSH_BUILD=1 to build, PREPUSH_TEST=1 for the direct tests)"
   exit 0
 fi
 

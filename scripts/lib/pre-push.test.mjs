@@ -49,7 +49,11 @@ function seedRepo(path, branch, landsOn) {
     'package.json': JSON.stringify({
       name: 'fx',
       private: true,
-      scripts: { 'test:changed': 'node -e "process.exit(Number(process.env.FX_EXIT))"' },
+      scripts: {
+        'test:changed': 'node -e "process.exit(Number(process.env.FX_EXIT))"',
+        // the cheap half of the merge gate; $FX_VERIFY_EXIT stands in for what it finds
+        verify: "sh -c 'exit $((FX_VERIFY_EXIT+0))'",
+      },
     }),
     'packages/core/package.json': JSON.stringify({
       name: 'fx-core',
@@ -113,6 +117,24 @@ beforeAll(() => {
 
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
+describe('the cheap half of the merge gate runs before every push (ISS-2028)', () => {
+  it('a red check it names stops the push, by its own words', () => {
+    const r = prePush(lone, { FX_VERIFY_EXIT: '1' });
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('a check the merge gate runs is red');
+  });
+
+  it('a gate that could not run stops the push and says nothing was checked', () => {
+    const r = prePush(lone, { FX_VERIFY_EXIT: '2' });
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('verify --cheap could not run (exit 2');
+  });
+
+  it('SKIP_PREPUSH=1 is the one way past it', () => {
+    expect(prePush(lone, { SKIP_PREPUSH: '1', FX_VERIFY_EXIT: '1' }).status).toBe(0);
+  });
+});
+
 describe('PREPUSH_TEST says what happened', () => {
   it('a test:changed that could not run says nothing ran, not that a test is red', () => {
     const r = prePush(lone, { PREPUSH_TEST: '1', FX_EXIT: '2' });
@@ -132,7 +154,7 @@ describe('PREPUSH_TEST says what happened', () => {
   it('a green run lets the push go on', () => {
     const r = prePush(lone, { PREPUSH_TEST: '1', FX_EXIT: '0' });
     expect(r.status).toBe(0);
-    expect(r.out).toContain('cheap guards passed');
+    expect(r.out).toContain('verify --cheap passed');
   });
 });
 

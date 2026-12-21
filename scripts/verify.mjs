@@ -534,9 +534,14 @@ function report(results, { code: parityCode, said }) {
 }
 
 const args = process.argv.slice(2);
-const bad = args.filter((a) => a !== '--ci-parity');
+const bad = args.filter((a) => a !== '--ci-parity' && a !== '--cheap');
 if (bad.length) {
-  console.error(`usage: verify.mjs [--ci-parity]\nunknown: ${bad.join(' ')}`);
+  console.error(`usage: verify.mjs [--ci-parity | --cheap]\nunknown: ${bad.join(' ')}`);
+  process.exit(2);
+}
+const cheap = args.includes('--cheap');
+if (cheap && args.includes('--ci-parity')) {
+  console.error('usage: verify.mjs [--ci-parity | --cheap]\n--cheap and --ci-parity are two modes');
   process.exit(2);
 }
 
@@ -552,14 +557,23 @@ if (scope.refusal) {
 }
 const base = scope.base;
 
+// `--cheap` is the same gate before the land (ISS-2028): the checks that read this tree alone, which
+// declare no prerequisite — no install, no build, no archmap resolver — read no other check's result
+// and do not run cargo. `conformance levels` is one that does, so it stays with the full run, and a red
+// the cheap run catches is the red its own check names (doc-citations, honest-costs), not a level.
+const wanted = cheap
+  ? CHECKS.filter((c) => !(c.needs?.length > 0) && !c.readsResults && !c.notCheap)
+  : CHECKS;
 console.log(
-  `verify: ${CHECKS.length} checks against ${base.slice(0, 8)} on ${BASE_REF} — every check, in the form the whole gate has always run it`,
+  cheap
+    ? `verify --cheap: ${wanted.length} of ${CHECKS.length} checks against ${base.slice(0, 8)} on ${BASE_REF} — the ones that need no install or build; \`pnpm merge-check\` and CI run all ${CHECKS.length}`
+    : `verify: ${CHECKS.length} checks against ${base.slice(0, 8)} on ${BASE_REF} — every check, in the form the whole gate has always run it`,
 );
 const WIDTH = Number(process.env.VERIFY_CONCURRENCY) || 6;
 // A check that reads the others' results (conformance-status, which measures each axis by the same
 // probes) runs once they have exited, handed each exit status by its command line.
-const first = CHECKS.filter((c) => !c.readsResults);
-const last = CHECKS.filter((c) => c.readsResults);
+const first = wanted.filter((c) => !c.readsResults);
+const last = wanted.filter((c) => c.readsResults);
 const ran = await runAll(first, base, WIDTH);
 const handOff = mkdtempSync(join(tmpdir(), 'verify-results-'));
 const resultsFile = join(handOff, 'results.json');
@@ -581,7 +595,7 @@ const byCheck = new Map([
   ...first.map((c, i) => [c, ran[i]]),
   ...last.map((c, i) => [c, after[i]]),
 ]);
-const results = CHECKS.map((c) => byCheck.get(c));
+const results = wanted.map((c) => byCheck.get(c));
 
 const said = [];
 process.exit(report(results, { code: ciParity(true, said), said }));
