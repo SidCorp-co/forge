@@ -183,7 +183,7 @@ None of these returns an empty success. If you got rows back, they came from Goo
 Deploys (\`POST /api/projects/:id/integrations/coolify/deploy\`) are hard to reverse and affect a shared, externally-visible environment — treat every call with the same care as a production push.
 
 ### Before you deploy
-- Name the target: an explicit integration/service scope is a hard filter, and a default can pick production mid-release instead of staging. `GET /api/projects/:id/tiers` says what the target's tier lets you do alone; act freely inside it.
+- Name the target: an explicit integration/service scope is a hard filter, and a default can pick production mid-release instead of staging. \`GET /api/projects/:id/tiers\` says what the target's tier lets you do alone; act freely inside it.
 - Where the project's production does not deploy on land, a deploy reaching production parks on its run until a person confirms it. That confirm is the kernel's step for such a project, not a stall to route around: a production deploy made outside it is a bypass, however blocked you are.
 
 ### A deploy is sent once

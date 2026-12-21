@@ -86,7 +86,7 @@ describe("the org's starting policy: each machine reads its environment's tier",
 });
 
 describe("a project's own tier policy moves the line", () => {
-  it('holds core's boundary: production never allows a write alone', async () => {
+  it('holds the boundary core keeps: production never allows a write alone', async () => {
     const past = await setTiers({ allows: { production: { write: 'allow' } } });
     expect(past.status).toBeGreaterThanOrEqual(400);
     expect(JSON.stringify(past.body)).toContain('TIER_ALLOW_EXCEEDS_BOUNDARY');
