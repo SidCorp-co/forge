@@ -1645,7 +1645,12 @@ export const supportMoveIssueRequestSchema = z.strictObject({
 		.string()
 		.trim()
 		.regex(/^[A-Za-z][A-Za-z0-9]{0,15}-\d{1,9}$/, "an issue key, PREFIX-n")
-		.describe("an issue of this room's project, e.g. ISS-12"),
+		.describe("an issue of a project you follow, e.g. ISS-12"),
+	project: supportProjectSlugSchema
+		.optional()
+		.describe(
+			"the issue's project, by slug: send it where the key's prefix is shared by projects you follow and more than one holds that number; a key only one project holds needs none",
+		),
 	to: z.enum(ISSUE_STATUSES).describe("the status to move it to"),
 	reason: z.string().trim().min(1).max(REASON_PARAGRAPH_MAX).optional(),
 	voidQuestions: z

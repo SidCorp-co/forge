@@ -40,6 +40,7 @@ export async function moveIssue(
     thread: string;
     message: string;
     issue: string;
+    project?: string | undefined;
     to: IssueStatus;
     reason?: string | undefined;
     voidQuestions?: string | undefined;

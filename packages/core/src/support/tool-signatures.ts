@@ -21,7 +21,7 @@ export const SIGNATURES = [
   'propose_fix { thread, tool, args?, asker }',
   `record { thread, kind: ${SUPPORT_RECORD_KINDS.join(' | ')}, title, summary, whereSeen?, asker?, project?, separate?, pictures?: [{ message, n? }] }`,
   'approve { thread, message, feedback, project? }',
-  'move_issue { thread, message, issue, to, reason?, voidQuestions? }',
+  'move_issue { thread, message, issue, project?, to, reason?, voidQuestions? }',
   'build { thread, branch, title, summary }',
   'deploy { thread, target }',
   'deployment { target }',

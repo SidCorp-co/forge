@@ -91,7 +91,7 @@ export const OPS_ACT_CARDS = {
   },
   move_issue: {
     purpose:
-      'Moves an issue of this room’s project as the member whose message asked, under their own permissions.',
+      'Moves an issue of a project you follow as the member whose message asked, under their own permissions.',
     situations: [
       {
         when: 'a member asks you to park, reopen or drop an issue, and the room grants deliver',
@@ -100,6 +100,7 @@ export const OPS_ACT_CARDS = {
     ],
     practice: [
       'It runs as the writer of the message you name; a member without the permission is refused by name.',
+      'Followed projects can share the ISS prefix: a key only one of them holds needs no project, and one several hold is refused naming them, so send `project` with the slug of the one you mean.',
     ],
     example: {
       thread: THREAD,

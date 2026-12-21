@@ -9,6 +9,7 @@
 import { visiblePeerProjects } from '../ecosystem/index.js';
 import { findBindingWithConnectionById } from '../integrations/index.js';
 import type { RocketChatBindingConfig } from '../integrations/rocketchat/index.js';
+import { listIssues } from '../issues/index.js';
 import { orgSiblingProjects } from '../projects/index.js';
 import { readersOf } from './grants.js';
 import { no, type Outcome } from './outcome.js';
@@ -106,10 +107,24 @@ export async function projectOfKey(
   const matching = reach.projects.filter((p) => (p.issuePrefix ?? 'ISS').toUpperCase() === prefix);
   if (matching.length === 1 && matching[0]) return { ok: true, value: matching[0] };
   if (matching.length > 1) {
+    // a prefix several projects share is told apart by which of them holds this number (ISS-2016)
+    const holding: ScopedProject[] = [];
+    for (const p of matching) {
+      const listed = await listIssues(
+        p.id,
+        { key },
+        { sort: 'updatedAt:desc', limit: 1, offset: 0 },
+      );
+      if (listed.ok && listed.rows.length > 0) holding.push(p);
+    }
+    if (holding.length === 1 && holding[0]) return { ok: true, value: holding[0] };
+    const candidates = (holding.length > 1 ? holding : matching).map((p) => p.slug).join(', ');
     return no(
       'OPS_OUT_OF_SCOPE',
       '/project',
-      `${key}'s prefix ${prefix} is shared by ${matching.map((p) => p.slug).join(', ')}; name the project as well`,
+      holding.length > 1
+        ? `${key} is held by ${candidates}; send \`project\` with one of those slugs`
+        : `${key}'s prefix ${prefix} is shared by ${candidates} and none of them holds ${key}; check the number, or send \`project\` with the slug you mean`,
     );
   }
   return no(

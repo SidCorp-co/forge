@@ -133,7 +133,7 @@ const SHAPES = {
   feedbackDraft:
     '{ thread, message, project, kind: defect | feature | request, title, summary, one of requirement | issue | screen }',
   research: '{ thread, url }',
-  moveIssue: '{ thread, message, issue, to, reason?, voidQuestions? }',
+  moveIssue: '{ thread, message, issue, project?, to, reason?, voidQuestions? }',
   build: '{ thread, branch: feat/<slug> | fix/<slug>, title, summary }',
   deploy: '{ thread, target }',
   deployment: '{ target }',
