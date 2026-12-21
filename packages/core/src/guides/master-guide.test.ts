@@ -278,6 +278,40 @@ describe("a master accounts for the whole thread and answers in the person's ter
   });
 });
 
+// ISS-1522 c8, ISS-1523 c3, ISS-1717 c18: what the room agent was taught about looking, showing and
+// short replies reaches the master that voices a converted room. Each sentence is a rewrite in place of
+// the text it replaces and goes red, by its own name, when it is removed.
+describe('the master voice carries the room agent teaching: look, show, short, nothing a person cannot open', () => {
+  const RULES: Record<string, string> = {
+    'read every picture first, a screenshot is evidence':
+      "every picture the thread or those records hold, opened one by one before you state anything (a person's screenshot is evidence and comes first, before anything you read in code or records",
+    'a picture you cannot open is said in one line':
+      'one you cannot open, say so in one line and never answer as if you had seen it',
+    'look at the product as the user sees it before stating the UI':
+      "open the product as that user sees it (a Forge Box signed in with the project's testing profile for that environment) before you state anything about the UI; code reading supports a look and never replaces it",
+    'say in one line what could not be looked at':
+      'Where you cannot look (no testing profile for that environment, no box), say so in one line and name what is missing, and never answer from code as if you had seen the screen.',
+    'show only what opens in the chat, never a box path':
+      'Show only what a person can open in the chat: a marked screenshot or a rendered diagram posted as a picture, never a path, a file:// or a localhost link on this box',
+    'say in one line what could not be shown':
+      'say in one line what you could not show and name the issue or release page that holds it',
+    'a short reply is one line, bullets or a flow':
+      'a confirmation is one line, an explanation is bullets, a process is numbered steps or a small A → B → C flow',
+    'the one question comes as options with a recommendation':
+      'the one question comes as options with your recommendation',
+    'our own working words are not said, titles included':
+      'the words of our own working (a master, a judge, a runner, a builder, a restart, a hand-off, and their Vietnamese, in a title or a name the context hands you as in your own sentence)',
+  };
+
+  it.each(Object.entries(RULES))('serves: %s', (_name, sentence) => {
+    expect(MASTER).toContain(sentence);
+  });
+
+  it('the dispatch guide hands no box path to a person either', () => {
+    expect(DISPATCH).toContain('as a link a person can open, never a path on this box');
+  });
+});
+
 // ISS-1885 BC-4 (owner 2026-12-17): a master reaches production data through resources already granted to
 // its project and never asks to have a read path declared, so the old teaching must be gone.
 describe('the master guide teaches production reads through what is already granted (ISS-1885)', () => {

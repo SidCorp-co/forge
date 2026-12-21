@@ -10,6 +10,15 @@ provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new 
 // ISS-1568 c2 (judge k923): the card says master-posts holds only until a member writes in
 describe('the master-posts card', () => {
   const card = JSON.stringify(SUPPORT_REST_CARDS['POST /api/projects/:id/support/master-posts']);
+  // ISS-1523 c3: nothing shown to a person is a path on the box
+  it('teaches that a person is shown only what opens in the chat, never a box path', () => {
+    expect(card).toContain(
+      'Show a person only what opens in the chat: a marked screenshot or a rendered diagram as a picture, never a path, a file:// or a localhost link on this box',
+    );
+    expect(
+      card.replace('never a path, a file:// or a localhost link on this box', ''),
+    ).not.toContain('a localhost link on this box');
+  });
   it('names the operations-room thread as refused once a member wrote in, and master-tells as the way', () => {
     expect(card).toContain('your project’s own thread of an operations room included');
     expect(card).toContain(

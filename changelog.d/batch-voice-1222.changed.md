@@ -1,0 +1,1 @@
+**A master voicing a room now looks first, reads every picture, shows only what opens in the chat and keeps replies short.** The forge-master guide and master-posts card carry what the room agent was taught.
