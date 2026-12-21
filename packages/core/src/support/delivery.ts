@@ -155,7 +155,11 @@ export async function toldFailedAnywhere(
   const external = messages.filter((m) => m.externalId && !told.has(m.id));
   if (external.length === 0) return told;
   const twins = await db
-    .select({ id: supportActions.id, externalId: supportActions.externalId })
+    .select({
+      id: supportActions.id,
+      roomId: supportActions.roomId,
+      externalId: supportActions.externalId,
+    })
     .from(supportActions)
     .where(
       and(
@@ -168,17 +172,12 @@ export async function toldFailedAnywhere(
     );
   const twinIds = twins.filter((t) => !external.some((m) => m.id === t.id));
   if (twinIds.length === 0) return told;
+  // one read of the failure history per room the twins sit in, never one per twin
+  const byRoom = new Map<string, string[]>();
+  for (const t of twinIds) byRoom.set(t.roomId, [...(byRoom.get(t.roomId) ?? []), t.id]);
   const reported = new Set<string>();
-  for (const roomOf of await db
-    .select({ id: supportActions.id, roomId: supportActions.roomId })
-    .from(supportActions)
-    .where(
-      inArray(
-        supportActions.id,
-        twinIds.map((t) => t.id),
-      ),
-    )) {
-    for (const id of await toldFailed(roomOf.roomId, [roomOf.id])) reported.add(id);
+  for (const [twinRoom, ids] of byRoom) {
+    for (const id of await toldFailed(twinRoom, ids)) reported.add(id);
   }
   for (const m of external) {
     if (twins.some((t) => t.externalId === m.externalId && reported.has(t.id))) told.add(m.id);
