@@ -11,12 +11,14 @@
 // touches it.
 
 import type {
+  ArchiveRequest,
   RecordDecisionRequest,
   ReserveAskRequest,
   SentAskRequest,
   SettleAskRequest,
   TreeAskView,
   TreeDecisionView,
+  TreeNodeView,
 } from '@forge/contracts/conversation-tree';
 import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -29,13 +31,20 @@ import { lockXact } from '../lib/advisory-lock.js';
 import { isUniqueViolation } from '../lib/db-errors.js';
 import { actorFor, can, projectResource } from '../permissions/index.js';
 import type { Executor } from './db-executor.js';
-import { fingerprintOf, keyOf, mayReplaceDecision, statementCopiesRefusal } from './tree-rules.js';
+import {
+  fingerprintOf,
+  isEnded,
+  keyOf,
+  mayReplaceDecision,
+  statementCopiesRefusal,
+} from './tree-rules.js';
 import {
   abort,
   askView,
   channelOf,
   decisionView,
   messageOf,
+  nodeView,
   projectOf,
   refuse,
   resolvePerson,
@@ -365,6 +374,8 @@ export async function recordDecision(
           scopeKey,
           subject: req.subject,
           subjectKey,
+          kind: req.kind ?? null,
+          kindKey: req.kind ? keyOf(req.kind) : null,
           statement: req.statement,
           conditions: req.conditions ?? null,
           decidedByKey: person.key,
@@ -400,6 +411,62 @@ export async function recordDecision(
         ok: true as const,
         value: { ...decisionView(row), already: false, replaced: standing?.id ?? null },
       };
+    });
+  } catch (err) {
+    if (err instanceof TreeAbort) return { ok: false, refusals: err.refusals };
+    throw err;
+  }
+}
+
+/**
+ * Put the archive marker on a closed or dropped point, or take it off (REQ-143 BC-8, archive v1).
+ * The marker is the agent's act, never the clock's: the point leaves the default read only once it
+ * also carries the marker and has been idle one interval. An open point and a point an ask still
+ * waits on are refused by name, so an ask waiting on a person is never archived. Nothing is deleted
+ * and no decision is touched: a decision stands whatever happens to the point it was made on.
+ */
+export async function markArchive(
+  conversationId: string,
+  nodeId: string,
+  req: ArchiveRequest,
+): Promise<TreeOutcome<TreeNodeView>> {
+  try {
+    return await db.transaction(async (tx) => {
+      await lockXact(tx, 'conversationTree', conversationId);
+      const node = await nodeIn(tx, conversationId, nodeId, '/node');
+      if (req.marked) {
+        if (!isEnded(node.state)) {
+          return refuse(
+            'TREE_ARCHIVE_NOT_CLOSED',
+            '/node',
+            `point ${node.id} is ${node.state}: only a closed or dropped point takes an archive marker. Close it with a place act first (its decision, if any, stands whatever becomes of the point)`,
+          );
+        }
+        const [waiting] = await tx
+          .select({ id: conversationAsks.id, state: conversationAsks.state, at: conversationAsks.reservedAt })
+          .from(conversationAsks)
+          .where(
+            and(
+              eq(conversationAsks.nodeId, node.id),
+              inArray(conversationAsks.state, ['reserved', 'sent']),
+            ),
+          )
+          .limit(1);
+        if (waiting) {
+          return refuse(
+            'TREE_ARCHIVE_ASK_WAITING',
+            '/node',
+            `ask ${waiting.id} (${waiting.state}, reserved ${when(waiting.at)}) still waits on a person at point ${node.id}: it is never archived while an ask waits. Settle the ask first if it is dead`,
+          );
+        }
+      }
+      const [row] = await tx
+        .update(conversationNodes)
+        .set({ archiveMarkedAt: req.marked ? (node.archiveMarkedAt ?? new Date()) : null })
+        .where(eq(conversationNodes.id, node.id))
+        .returning();
+      if (!row) throw new Error('conversations: marking a point for the archive returned no row');
+      return { ok: true as const, value: nodeView(row) };
     });
   } catch (err) {
     if (err instanceof TreeAbort) return { ok: false, refusals: err.refusals };

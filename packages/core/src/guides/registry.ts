@@ -18,6 +18,7 @@ import {
 } from '@forge/contracts/knowledge';
 import { ASSISTANT_METHOD_GUIDE } from './assistant-method-guide.js';
 import { BOXES_GUIDE } from './boxes-guide.js';
+import { CHANNEL_TREE_GUIDE } from './channel-tree-guide.js';
 import { CLEANUP_AUDIT_GUIDE } from './cleanup-audit-guide.js';
 import { CONFORMANCE_GUIDE } from './conformance-guide.js';
 import { DISPATCH_GUIDE } from './dispatch-guide.js';
@@ -412,6 +413,7 @@ section, which is why this migration is what turns the feature on.`,
   QA_GUIDE,
   LINK_CHAT_GUIDE,
   ROOM_AGENT_GUIDE,
+  CHANNEL_TREE_GUIDE,
   PRODUCT_ROLE_GUIDE,
   FORGE_MASTER_GUIDE,
 ] as const;

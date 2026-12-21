@@ -6,6 +6,7 @@
 
 import { createHash } from 'node:crypto';
 import {
+  TREE_ARCHIVE_IDLE_MS,
   TREE_LIMITS,
   type TreeFields,
   type TreeRefusal,
@@ -116,3 +117,71 @@ export function mayReplaceDecision(args: {
 }): boolean {
   return args.standingDecidedByKey === args.newDecidedByKey || args.newDeciderIsProjectAdmin;
 }
+
+/** The states a point can end in: only these take an archive marker. */
+const ENDED_STATES: readonly string[] = ['closed', 'dropped'];
+export const isEnded = (state: string): boolean => ENDED_STATES.includes(state);
+
+/**
+ * Archive v1 (REQ-143 BC-8): a point is archived once it has ended (closed or dropped), carries the
+ * archive marker, and has been idle one interval. A marker alone does not archive it and an idle
+ * open point never is: every part must hold, so an ask waiting on a person (its point stays
+ * `waiting`) is never archived by the clock. Archiving only leaves the default read; it deletes
+ * nothing and touches no decision.
+ */
+export function isArchived(
+  row: { state: string; archiveMarkedAt: Date | null; lastTouchedAt: Date },
+  now: Date,
+): boolean {
+  return (
+    isEnded(row.state) &&
+    row.archiveMarkedAt !== null &&
+    now.getTime() - row.lastTouchedAt.getTime() >= TREE_ARCHIVE_IDLE_MS
+  );
+}
+
+const tokensOf = (text: string): string[] => fold(text).split(' ').filter((t) => t.length >= 3);
+
+/**
+ * Whether a case's words cover a decision's subject: at least half of the case's words (three letters
+ * or more) are among the decision's subject and kind words. A looser match is the agent's reading,
+ * which it makes from the decision's statement and conditions, never a rule fixed here.
+ */
+export function subjectCovers(
+  decision: { subject: string; kind: string | null },
+  caseWords: string,
+): boolean {
+  const wanted = tokensOf(caseWords);
+  if (wanted.length === 0) return false;
+  const held = new Set([...tokensOf(decision.subject), ...tokensOf(decision.kind ?? '')]);
+  return wanted.filter((w) => held.has(w)).length * 2 >= wanted.length;
+}
+
+export type PrecedentMatch = 'kind' | 'subject' | 'person';
+
+/**
+ * How an effective decision matches a lookup. A lookup naming a kind or a subject finds the decisions
+ * of that kind or on that subject, the person only ranking them first; a lookup naming only a person
+ * finds what that person decided. Empty means the decision does not bear on the case.
+ */
+export function precedentMatchOf(
+  decision: { kind: string | null; kindKey: string | null; subject: string; decidedByKey: string },
+  query: { kind?: string | undefined; subject?: string | undefined; personKey?: string | undefined },
+): PrecedentMatch[] {
+  const matched: PrecedentMatch[] = [];
+  if (query.kind !== undefined && decision.kindKey !== null && decision.kindKey === keyOf(query.kind)) {
+    matched.push('kind');
+  }
+  if (query.subject !== undefined && subjectCovers(decision, query.subject)) matched.push('subject');
+  const named = query.kind !== undefined || query.subject !== undefined;
+  const byPerson = query.personKey !== undefined && decision.decidedByKey === query.personKey;
+  if (named && matched.length === 0) return [];
+  if (byPerson) matched.push('person');
+  return matched;
+}
+
+/** Kind first, then subject, then person: the order a lookup answers in. */
+export const precedentRank = (matched: readonly PrecedentMatch[]): number =>
+  (matched.includes('kind') ? 4 : 0) +
+  (matched.includes('subject') ? 2 : 0) +
+  (matched.includes('person') ? 1 : 0);

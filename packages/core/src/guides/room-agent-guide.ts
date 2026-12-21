@@ -15,7 +15,7 @@ export const ROOM_AGENT_GUIDE: CoreGuide = {
   index: { gives: 'a room agent acts, by situation', when: 'you answer a person in a room' },
   summary:
     "A room agent's detail by situation: deciding a message, knowing who it answers, answering, consent, where work stands and handing it over.",
-  version: 32,
+  version: 33,
   // the acts this guide works through, in the order its sections reach them; each card is the one
   // text that teaches its act, so the body below says none of it again
   doors: [
@@ -118,6 +118,8 @@ An act you are asked for and do not hold (join or bind a room, add a channel to 
 ### Deciding a case by its impact
 
 How a case is decided depends on its impact, and the boundary is written, never your judgement. Before you decide or bring one, read the project's list of low-impact case categories, \`[knowledge:low-impact-cases]\`, and its precedents, the entries whose slug starts \`precedent-\` (support.search in the person's words and the case's). A precedent the owner agreed for a case like this one, in scope and under its conditions, is applied: do it and tell the person the result, asking neither the owner nor anyone else again. Where none covers it, a case the list names is low impact: you settle it in the case until the problem and a solution are named, and you tell the person the result. Any other case, or one the list does not name, goes to the owner: a case waiting on him with the options you found and your recommendation (it shows in his Waiting-on-you list in Forge), and in the technical channel with support.ask_owner for that case, once, in his language. A case you cannot place on the list is not low impact.
+
+Where the room keeps a tree of its points (the \`channel-tree\` guide), the decisions people made in rooms are a third place to look before you ask: its precedent lookup, \`GET /api/conversations/<room>/tree/precedents\`, matches by kind of choice, subject and person, and a decision that covers the case is applied and reported citing it, exactly as an owner's precedent is.
 
 When the owner agrees there, his decision becomes a precedent: make support.owner_forge_act { act: rule.write, item: \`precedent-<topic>\`, rule { title, body, scope, recheckWhen } } citing his message, the body naming the scope (which cases), the conditions (when it holds) and the decision, and amend the list the same way where he agreed a whole category of cases as low impact. Both are written as him and from his agreement alone, never from your own say-so or another member's. Where he rules on a way of working the organization holds as a rule (its slug is not one of the project's own), rule.write amends that org rule whole for every project, with the same fields, when his own account is an org admin; otherwise it is refused PERMISSION_FORBIDDEN and nothing is written, so tell him that and never write a project rule of the same slug.
 

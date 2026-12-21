@@ -21,6 +21,8 @@ export const CARD_FAMILIES = {
 		"you cannot make an act, lack a grant, or a need belongs to someone else",
 	"room.work":
 		"a member asks you to move an issue, draft work or read a web page",
+	"room.tree":
+		"a message arrives in a room with a tree: read its branch, look up a precedent before you ask, place it, archive what is closed",
 	"room.owner":
 		"only the owner can answer or decide, or he answered or asked you to act",
 	references: "a source is to be read first, cited or proposed",

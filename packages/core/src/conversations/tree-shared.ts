@@ -21,7 +21,7 @@ import {
 } from '../db/schema-conversations.js';
 import type { Executor } from './db-executor.js';
 import { derivedScope } from './scope.js';
-import { personKeyOf, visibilityOfShape } from './tree-rules.js';
+import { isArchived, personKeyOf, visibilityOfShape } from './tree-rules.js';
 
 export type TreeOutcome<T> = { ok: true; value: T } | { ok: false; refusals: TreeRefusal[] };
 
@@ -224,6 +224,8 @@ export function nodeView(row: typeof conversationNodes.$inferSelect): TreeNodeVi
     bornMessage: row.bornMessageId,
     lastTouchedAt: iso(row.lastTouchedAt),
     createdAt: iso(row.createdAt),
+    archiveMarkedAt: row.archiveMarkedAt ? iso(row.archiveMarkedAt) : null,
+    archived: isArchived(row, new Date()),
   };
 }
 
@@ -256,6 +258,7 @@ export function decisionView(row: typeof conversationDecisions.$inferSelect): Tr
     conditions: row.conditions,
     decidedBy: row.decidedByKey,
     decidedByLabel: row.decidedByLabel,
+    kind: row.kind,
     evidence: row.evidence,
     node: row.nodeId,
     state: row.state,

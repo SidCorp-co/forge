@@ -304,11 +304,6 @@ export const UNCARDED_DOORS: Readonly<Record<keyof typeof UNCARDED_WHY, readonly
     'POST /api/projects/:id/support/session/git-credential',
   ],
   debt: [
-    'POST /api/conversations/:id/tree/place',
-    'POST /api/conversations/:id/tree/asks',
-    'POST /api/conversations/:id/tree/asks/:askId/sent',
-    'POST /api/conversations/:id/tree/asks/:askId/settle',
-    'POST /api/conversations/:id/tree/decisions',
     'POST /api/projects/:id/servers',
     'POST /api/projects/:id/servers/access-grants',
     'DELETE /api/projects/:id/servers/access-grants/:grant',

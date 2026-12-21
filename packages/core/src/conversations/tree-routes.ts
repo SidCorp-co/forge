@@ -4,6 +4,7 @@
 // reach a room is `access.ts`, which every handler asks before it reads or writes anything.
 
 import {
+  archiveRequestSchema,
   PLACE_SHAPE,
   placeRequestSchema,
   RECORD_DECISION_SHAPE,
@@ -14,12 +15,15 @@ import {
   SETTLE_ASK_SHAPE,
   sentAskRequestSchema,
   settleAskRequestSchema,
+  TREE_ARCHIVE_SHAPE,
   TREE_BRANCH_SHAPE,
   TREE_NODES_SHAPE,
+  TREE_PRECEDENTS_SHAPE,
   TREE_REFUSAL_CODES,
   type TreeRefusal,
   treeBranchQuerySchema,
   treeNodesQuerySchema,
+  treePrecedentsQuerySchema,
 } from '@forge/contracts/conversation-tree';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';
@@ -29,12 +33,13 @@ import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/a
 import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresByRule } from '../permissions/index.js';
 import { readableConversation, writableConversation } from './access.js';
-import { markAskSent, recordDecision, reserveAsk, settleAsk } from './tree-ledgers.js';
+import { markArchive, markAskSent, recordDecision, reserveAsk, settleAsk } from './tree-ledgers.js';
 import {
   readBranch,
   readEffectiveDecisions,
   readNodes,
   readOpenAsks,
+  readPrecedents,
   readUnplaced,
 } from './tree-read.js';
 import { placeMessage } from './tree-service.js';
@@ -54,6 +59,11 @@ const roomParam = zValidator(
   'param',
   z.strictObject({ id: z.uuid() }),
   invalid('invalid path: /api/conversations/<id>/tree/...'),
+);
+const nodeParam = zValidator(
+  'param',
+  z.strictObject({ id: z.uuid(), node: z.uuid() }),
+  invalid('invalid path: /api/conversations/<id>/tree/nodes/<node id>/archive'),
 );
 const askParam = zValidator(
   'param',
@@ -99,9 +109,9 @@ conversationTreeRoutes.get(
   async (c) => {
     const { id } = c.req.valid('param');
     await readableConversation(id, c.get('userId'));
-    const { state, scope } = c.req.valid('query');
+    const { state, scope, archived } = c.req.valid('query');
     const states = state === undefined ? undefined : Array.isArray(state) ? state : [state];
-    return c.json({ nodes: await readNodes(await viewerOf(id), { states, scope }) });
+    return c.json({ nodes: await readNodes(await viewerOf(id), { states, scope, archived }) });
   },
 );
 
@@ -113,7 +123,34 @@ conversationTreeRoutes.get(
   async (c) => {
     const { id } = c.req.valid('param');
     await readableConversation(id, c.get('userId'));
-    return answer(c, await readBranch(await viewerOf(id), c.req.valid('query').message));
+    const { message, node, archived } = c.req.valid('query');
+    const by = message !== undefined ? { message } : node !== undefined ? { node } : null;
+    if (!by) throw new Error('conversations: a branch read passed its query without message or node');
+    return answer(c, await readBranch(await viewerOf(id), by, { archived }));
+  },
+);
+
+conversationTreeRoutes.get(
+  '/:id/tree/precedents',
+  roomParam,
+  READ,
+  zValidator('query', treePrecedentsQuerySchema, invalid(`invalid query: ${TREE_PRECEDENTS_SHAPE}`)),
+  async (c) => {
+    const { id } = c.req.valid('param');
+    await readableConversation(id, c.get('userId'));
+    return answer(c, await readPrecedents(await viewerOf(id), c.req.valid('query')));
+  },
+);
+
+conversationTreeRoutes.post(
+  '/:id/tree/nodes/:node/archive',
+  nodeParam,
+  WRITE,
+  strictBody(archiveRequestSchema, TREE_ARCHIVE_SHAPE),
+  async (c) => {
+    const { id, node } = c.req.valid('param');
+    await writableConversation(id, c.get('userId'));
+    return answer(c, await markArchive(id, node, c.req.valid('json')));
   },
 );
 

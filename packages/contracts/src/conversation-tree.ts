@@ -73,7 +73,15 @@ export const TREE_LIMITS = {
 	/** A message shorter than this may be repeated by a short statement without being a copy of it. */
 	copyMinChars: 12,
 	listMax: 100,
+	/**
+	 * A closed point carrying an archive marker leaves the default read once it has been idle this
+	 * long (REQ-143 BC-8, archive v1): a day count, never a message's age.
+	 */
+	archiveIdleDays: 7,
+	precedentsMax: 20,
 } as const;
+/** One idle interval of archive v1, in milliseconds. */
+export const TREE_ARCHIVE_IDLE_MS = TREE_LIMITS.archiveIdleDays * 86_400_000;
 
 export const TREE_REFUSAL_CODES = [
 	/** The message is no inbound message of this conversation. */
@@ -106,6 +114,10 @@ export const TREE_REFUSAL_CODES = [
 	"TREE_DECISION_EVIDENCE_INVALID",
 	/** The standing decision was made by another person, and the new one is neither theirs nor an admin's. */
 	"TREE_DECISION_NOT_YOURS",
+	/** Only a closed or dropped point takes an archive marker: an open one is still in play. */
+	"TREE_ARCHIVE_NOT_CLOSED",
+	/** An ask still waits on a person at this point: it is never archived while one does. */
+	"TREE_ARCHIVE_ASK_WAITING",
 ] as const;
 export type TreeRefusalCode = (typeof TREE_REFUSAL_CODES)[number];
 
@@ -120,6 +132,8 @@ export const TREE_REFUSAL_STATUSES = {
 	TREE_ASK_OUTSTANDING: 409,
 	TREE_ASK_SETTLED: 409,
 	TREE_DECISION_NOT_YOURS: 403,
+	TREE_ARCHIVE_NOT_CLOSED: 409,
+	TREE_ARCHIVE_ASK_WAITING: 409,
 } as const satisfies RefusalStatuses<TreeRefusalCode>;
 
 export interface TreeRefusal {
@@ -235,7 +249,7 @@ export const settleAskRequestSchema = z.strictObject({
 export type SettleAskRequest = z.infer<typeof settleAskRequestSchema>;
 
 export const RECORD_DECISION_SHAPE =
-	"{ decidedBy: <participant id, user id or external key>, subject, statement, evidence: [<transcript message ids written by decidedBy>], scope?, project?, node?, conditions? }";
+	"{ decidedBy: <participant id, user id or external key>, subject, statement, evidence: [<transcript message ids written by decidedBy>], kind?: <the kind of choice, a few words>, scope?, project?, node?, conditions? }";
 export const recordDecisionRequestSchema = z.strictObject({
 	decidedBy: z.string().trim().min(1).max(200),
 	subject: z
@@ -243,6 +257,16 @@ export const recordDecisionRequestSchema = z.strictObject({
 		.trim()
 		.min(TREE_LIMITS.subjectMin)
 		.max(TREE_LIMITS.subjectMax),
+	/**
+	 * The kind of choice this settles ("layout approval", "refund under 50"), in a few words and
+	 * the same words each time: a precedent lookup finds a later case of the same kind by it.
+	 */
+	kind: z
+		.string()
+		.trim()
+		.min(TREE_LIMITS.subjectMin)
+		.max(TREE_LIMITS.subjectMax)
+		.optional(),
 	/** What was decided, in the agent's own words. */
 	statement: statementSchema,
 	/** The messages the person decided in: at least one, each written by them. */
@@ -255,19 +279,53 @@ export const recordDecisionRequestSchema = z.strictObject({
 });
 export type RecordDecisionRequest = z.infer<typeof recordDecisionRequestSchema>;
 
+/** `archived`: absent leaves archived points out, `include` adds them, `only` lists just them. */
+export const TREE_ARCHIVED_READS = ["include", "only"] as const;
+
 export const TREE_NODES_SHAPE =
-	"?state=open|waiting|decided|closed|dropped (repeatable), ?scope=channel|project";
+	"?state=open|waiting|decided|closed|dropped (repeatable), ?scope=channel|project, ?archived=include|only";
 export const treeNodesQuerySchema = z.strictObject({
 	state: z
 		.union([z.enum(TREE_NODE_STATES), z.array(z.enum(TREE_NODE_STATES))])
 		.optional(),
 	scope: z.enum(["channel", "project"]).optional(),
+	archived: z.enum(TREE_ARCHIVED_READS).optional(),
 });
 
-export const TREE_BRANCH_SHAPE = "?message=<transcript message id>";
-export const treeBranchQuerySchema = z.strictObject({
-	message: z.uuid(),
+export const TREE_BRANCH_SHAPE =
+	"?message=<transcript message id> | ?node=<point id>, ?archived=include";
+export const treeBranchQuerySchema = z
+	.strictObject({
+		/** The branch a message was placed on: what you read before answering it. */
+		message: z.uuid().optional(),
+		/** The branch of any point of the room, to read an earlier or a later one. */
+		node: z.uuid().optional(),
+		archived: z.enum(["include"]).optional(),
+	})
+	.refine((q) => (q.message === undefined) !== (q.node === undefined), {
+		message: "name exactly one of message and node",
+	});
+
+export const TREE_ARCHIVE_SHAPE = "{ marked: true | false }";
+export const archiveRequestSchema = z.strictObject({
+	/** True puts the archive marker on a closed point; false takes it off again. */
+	marked: z.boolean(),
 });
+export type ArchiveRequest = z.infer<typeof archiveRequestSchema>;
+
+export const TREE_PRECEDENTS_SHAPE =
+	"?kind=<kind of choice>, ?subject=<words of the case>, ?person=<participant id, user id or external key>, ?project=<project id> (name at least one of kind, subject, person)";
+export const treePrecedentsQuerySchema = z
+	.strictObject({
+		kind: z.string().trim().min(TREE_LIMITS.subjectMin).max(TREE_LIMITS.subjectMax).optional(),
+		subject: z.string().trim().min(TREE_LIMITS.subjectMin).max(TREE_LIMITS.subjectMax).optional(),
+		person: z.string().trim().min(1).max(200).optional(),
+		project: z.uuid().optional(),
+	})
+	.refine(
+		(q) => q.kind !== undefined || q.subject !== undefined || q.person !== undefined,
+		{ message: "name at least one of kind, subject and person" },
+	);
 
 export interface TreeNodeView {
 	id: string;
@@ -283,6 +341,10 @@ export interface TreeNodeView {
 	bornMessage: string;
 	lastTouchedAt: string;
 	createdAt: string;
+	/** Set once a closed point was marked for the archive; it leaves the default read after one idle interval. */
+	archiveMarkedAt: string | null;
+	/** True where the marker is set, the point is closed or dropped, and it has been idle one interval. */
+	archived: boolean;
 }
 
 export interface TreePlacedView {
@@ -324,6 +386,8 @@ export interface TreeDecisionView {
 	conditions: string | null;
 	decidedBy: string;
 	decidedByLabel: string | null;
+	/** The kind of choice it settles, as its recorder worded it; null where none was named. */
+	kind: string | null;
 	evidence: string[];
 	node: string | null;
 	state: TreeDecisionState;
@@ -332,12 +396,26 @@ export interface TreeDecisionView {
 	decidedAt: string;
 }
 
+/** A decision that stands, with how it matched the case a lookup was made for. */
+export interface TreePrecedentView extends TreeDecisionView {
+	matchedOn: ("kind" | "subject" | "person")[];
+}
+
+export interface TreePrecedentsView {
+	precedents: TreePrecedentView[];
+	/** Where the rest of the precedents live: the owner's agreed ones are rules, read apart from the ledger. */
+	alsoRead: string;
+}
+
 export interface TreeBranchView {
-	message: { id: string; seq: number; placed: boolean };
+	/** The message the branch was read for; null where it was read for a point by `node`. */
+	message: { id: string; seq: number; placed: boolean } | null;
 	/** The root-to-point path of the point the message was placed on, or empty where it is unplaced. */
 	path: TreeNodeView[];
-	/** The path's last point's own details. */
+	/** The path's last point's own details, archived ones left out unless `archived=include`. */
 	details: TreeNodeView[];
+	/** How many archived details the read left out: fetch them with `archived=include`. */
+	archivedLeftOut: number;
 	openAsks: TreeAskView[];
 	decisions: TreeDecisionView[];
 }
@@ -353,7 +431,7 @@ export const CONVERSATION_TREE_ROUTES = {
 	place: "/api/conversations/:id/tree/place",
 	/** GET: the room's points (`treeNodesQuerySchema`). */
 	nodes: "/api/conversations/:id/tree/nodes",
-	/** GET: one message's main branch, its path, open asks and effective decisions (`treeBranchQuerySchema`). */
+	/** GET: one message's (or one point's) branch, its path, open asks and effective decisions (`treeBranchQuerySchema`). */
 	branch: "/api/conversations/:id/tree/branch",
 	/** GET: the inbound messages not yet placed. */
 	unplaced: "/api/conversations/:id/tree/unplaced",
@@ -365,4 +443,8 @@ export const CONVERSATION_TREE_ROUTES = {
 	askSettle: "/api/conversations/:id/tree/asks/:askId/settle",
 	/** GET: the visible effective decisions. POST: record one (`recordDecisionRequestSchema`). */
 	decisions: "/api/conversations/:id/tree/decisions",
+	/** GET: the precedents that cover a case, by kind of choice, subject and person (`treePrecedentsQuerySchema`). */
+	precedents: "/api/conversations/:id/tree/precedents",
+	/** POST: put the archive marker on a closed point, or take it off (`archiveRequestSchema`). */
+	archive: "/api/conversations/:id/tree/nodes/:node/archive",
 } as const;

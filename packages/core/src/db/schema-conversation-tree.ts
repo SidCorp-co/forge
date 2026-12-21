@@ -56,6 +56,8 @@ export const conversationNodes = pgTable(
       .references(() => conversationMessages.id, { onDelete: 'cascade' }),
     lastTouchedAt: timestamp('last_touched_at', { withTimezone: true }).notNull().defaultNow(),
     closedAt: timestamp('closed_at', { withTimezone: true }),
+    /** Archive v1's marker: a closed point carrying it leaves the default read after one idle interval. */
+    archiveMarkedAt: timestamp('archive_marked_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({
@@ -194,6 +196,9 @@ export const conversationDecisions = pgTable(
     subjectKey: text('subject_key').notNull(),
     statement: text('statement').notNull(),
     conditions: text('conditions'),
+    /** The kind of choice it settles, as worded, and the folded key a precedent lookup matches. */
+    kind: text('kind'),
+    kindKey: text('kind_key'),
     decidedByKey: text('decided_by_key').notNull(),
     decidedByLabel: text('decided_by_label'),
     decidedByUserId: uuid('decided_by_user_id').references(() => users.id, {
@@ -215,6 +220,9 @@ export const conversationDecisions = pgTable(
       .on(t.projectId, t.scopeKey, t.subjectKey)
       .where(sql`state = 'effective'`),
     conversationIdx: index('conversation_decisions_conversation_idx').on(t.conversationId),
+    kindIdx: index('conversation_decisions_kind_idx')
+      .on(t.projectId, t.kindKey)
+      .where(sql`state = 'effective' AND kind_key IS NOT NULL`),
     nodeIdx: index('conversation_decisions_node_idx').on(t.nodeId).where(sql`node_id IS NOT NULL`),
     stateChk: check(
       'conversation_decisions_state_chk',

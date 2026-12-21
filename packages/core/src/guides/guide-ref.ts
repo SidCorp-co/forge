@@ -34,6 +34,7 @@ const GUIDE_SLUGS = [
   'monitoring',
   'product-role',
   'room-agent',
+  'channel-tree',
   'forge-master',
   'boxes',
 ] as const;

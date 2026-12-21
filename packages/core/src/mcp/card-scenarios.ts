@@ -30,6 +30,7 @@ import { ROOM_ACT_SCENARIOS } from './scenarios-room-acts.js';
 import { ROOM_WORK_SCENARIOS } from './scenarios-room-work.js';
 import { SETUP_SCENARIOS } from './scenarios-setup.js';
 import { SUPPORT_SCENARIOS } from './scenarios-support.js';
+import { TREE_SCENARIOS } from './scenarios-tree.js';
 
 export const CARD_SCENARIOS: readonly CardScenario[] = [
   ...ROOM_SCENARIOS,
@@ -52,6 +53,7 @@ export const CARD_SCENARIOS: readonly CardScenario[] = [
   ...ROOM_ACT_SCENARIOS,
   ...BOX_SCENARIOS,
   ...CASE_SCENARIOS,
+  ...TREE_SCENARIOS,
 ];
 
 /** A card's scenarios, in the order the registry holds them. */

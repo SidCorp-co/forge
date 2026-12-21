@@ -4775,6 +4775,13 @@
       "when": 1847404800000,
       "tag": "0746_a_channels_tree_keeps_placements_asks_and_decisions_in_ledgers",
       "breakpoints": true
+    },
+    {
+      "idx": 752,
+      "version": "7",
+      "when": 1847923200000,
+      "tag": "0752_a_closed_point_takes_an_archive_marker_and_a_decision_names_its_kind",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,7 @@
 import type { CapabilityCard } from '@forge/contracts/capability-cards';
 import { ASSISTANT_REST_CARDS } from '../assistant/index.js';
 import { BODY_REST_CARDS } from '../body/index.js';
+import { CONVERSATION_TREE_REST_CARDS } from '../conversations/index.js';
 import { FORGE_DOOR_REST_CARDS } from '../forge-door/index.js';
 import { INTAKE_REST_CARDS } from '../intake/index.js';
 import { ONBOARDING_REST_CARDS } from '../onboarding/index.js';
@@ -19,5 +20,6 @@ export const INCOMING_REST_CARDS: readonly CapabilityCard[] = [
   ...ownedBy('intake', INTAKE_REST_CARDS),
   ...ownedBy('assistant', ASSISTANT_REST_CARDS),
   ...ownedBy('body', BODY_REST_CARDS),
+  ...ownedBy('conversations', CONVERSATION_TREE_REST_CARDS),
   ...ownedBy('reports', REPORT_REST_CARDS),
 ];

@@ -9,10 +9,25 @@ import type {
   TreeDecisionView,
   TreeNodeState,
   TreeNodeView,
+  TreePrecedentsView,
   UnplacedView,
 } from '@forge/contracts/conversation-tree';
-import { TREE_LIMITS } from '@forge/contracts/conversation-tree';
-import { and, asc, eq, inArray, isNull, notExists, or, type SQL, sql } from 'drizzle-orm';
+import { TREE_ARCHIVE_IDLE_MS, TREE_LIMITS } from '@forge/contracts/conversation-tree';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  not,
+  notExists,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 import { db } from '../db/client.js';
 import {
   conversationAsks,
@@ -28,8 +43,10 @@ import {
   decisionView,
   nodeView,
   refuse,
+  resolvePerson,
   type TreeOutcome,
 } from './tree-shared.js';
+import { type PrecedentMatch, precedentMatchOf, precedentRank } from './tree-rules.js';
 
 /**
  * The rows a reader in `viewer` may be handed: its own room's, and a group room's to another group
@@ -48,11 +65,27 @@ function visibleIn(
 const inProjects = (col: Parameters<typeof eq>[0], scope: readonly string[]): SQL =>
   scope.length === 0 ? sql`false` : (inArray(col as never, [...scope]) as SQL);
 
+/**
+ * Archive v1 as a predicate (`tree-rules.ts:isArchived` is the same rule over a row in hand): the
+ * point has ended, carries the marker, and was last touched one interval ago or more.
+ */
+const archivedNow = (): SQL =>
+  and(
+    inArray(conversationNodes.state, ['closed', 'dropped']),
+    isNotNull(conversationNodes.archiveMarkedAt),
+    lte(conversationNodes.lastTouchedAt, new Date(Date.now() - TREE_ARCHIVE_IDLE_MS)),
+  ) as SQL;
+
+/** What a read of points leaves out by default: the archived ones, which are fetched on request. */
+const archivedFilter = (mode: 'include' | 'only' | undefined): SQL | undefined =>
+  mode === 'include' ? undefined : mode === 'only' ? archivedNow() : not(archivedNow());
+
 export async function readNodes(
   viewer: Channel,
   opts: {
     states?: readonly TreeNodeState[] | undefined;
     scope?: 'channel' | 'project' | undefined;
+    archived?: 'include' | 'only' | undefined;
   },
 ): Promise<TreeNodeView[]> {
   const states = opts.states && opts.states.length > 0 ? [...opts.states] : ['open', 'waiting'];
@@ -66,7 +99,13 @@ export async function readNodes(
   const rows = await db
     .select()
     .from(conversationNodes)
-    .where(and(where, inArray(conversationNodes.state, states as TreeNodeState[])))
+    .where(
+      and(
+        where,
+        inArray(conversationNodes.state, states as TreeNodeState[]),
+        archivedFilter(opts.archived),
+      ),
+    )
     .orderBy(asc(conversationNodes.createdAt))
     .limit(TREE_LIMITS.listMax);
   return rows.map(nodeView);
@@ -134,55 +173,81 @@ export async function readUnplaced(viewer: Channel): Promise<UnplacedView> {
 }
 
 /**
- * One message's main branch: the path from the root to the point it was placed on, that point's
- * details, and what stands beside it (asks still outstanding, decisions still effective). An
- * unplaced message answers an empty path with `placed: false`, which is the fact a caller needs.
- * Whether to read an earlier or a later branch is the agent's: `readNodes` lists the room's points.
+ * One branch of the room's tree, read by the message it was placed for (what the agent reads before
+ * answering it) or by any point of the room (an earlier or a later branch the agent chose to dig
+ * into): the path from the root to the point, that point's details, and what stands beside it (asks
+ * still outstanding, decisions still effective). An unplaced message answers an empty path with
+ * `placed: false`, which is the fact a caller needs. Archived details are left out and counted, and
+ * come back with `archived: 'include'`. Which branch to read is the agent's: `readNodes` lists the
+ * room's points, and nothing here picks one.
  */
 export async function readBranch(
   viewer: Channel,
-  messageId: string,
+  by: { message: string } | { node: string },
+  opts: { archived?: 'include' | undefined } = {},
 ): Promise<TreeOutcome<TreeBranchView>> {
-  const [message] = await db
-    .select({ id: conversationMessages.id, seq: conversationMessages.seq })
-    .from(conversationMessages)
-    .where(
-      and(
-        eq(conversationMessages.id, messageId),
-        eq(conversationMessages.conversationId, viewer.id),
-        eq(conversationMessages.role, 'user'),
-      ),
-    )
-    .limit(1);
-  if (!message) {
-    return refuse(
-      'TREE_MESSAGE_UNKNOWN',
-      '/message',
-      `${messageId} is no inbound message of this room: send the transcript id of a message a person wrote here`,
-    );
+  let message: { id: string; seq: number } | null = null;
+  let nodeId: string | null = null;
+  if ('message' in by) {
+    const [row] = await db
+      .select({ id: conversationMessages.id, seq: conversationMessages.seq })
+      .from(conversationMessages)
+      .where(
+        and(
+          eq(conversationMessages.id, by.message),
+          eq(conversationMessages.conversationId, viewer.id),
+          eq(conversationMessages.role, 'user'),
+        ),
+      )
+      .limit(1);
+    if (!row) {
+      return refuse(
+        'TREE_MESSAGE_UNKNOWN',
+        '/message',
+        `${by.message} is no inbound message of this room: send the transcript id of a message a person wrote here`,
+      );
+    }
+    message = row;
+    const [placement] = await db
+      .select({ nodeId: conversationPlacements.nodeId })
+      .from(conversationPlacements)
+      .where(
+        and(
+          eq(conversationPlacements.conversationId, viewer.id),
+          eq(conversationPlacements.messageId, row.id),
+        ),
+      )
+      .orderBy(sql`${conversationPlacements.revision} desc`, asc(conversationPlacements.ord))
+      .limit(1);
+    nodeId = placement?.nodeId ?? null;
+  } else {
+    const [row] = await db
+      .select({ id: conversationNodes.id })
+      .from(conversationNodes)
+      .where(and(eq(conversationNodes.id, by.node), eq(conversationNodes.conversationId, viewer.id)))
+      .limit(1);
+    if (!row) {
+      return refuse(
+        'TREE_NODE_UNKNOWN',
+        '/node',
+        `${by.node} is no point of this room's tree: list its points with GET /api/conversations/${viewer.id}/tree/nodes`,
+      );
+    }
+    nodeId = row.id;
   }
-  const [placement] = await db
-    .select({ nodeId: conversationPlacements.nodeId })
-    .from(conversationPlacements)
-    .where(
-      and(
-        eq(conversationPlacements.conversationId, viewer.id),
-        eq(conversationPlacements.messageId, message.id),
-      ),
-    )
-    .orderBy(sql`${conversationPlacements.revision} desc`, asc(conversationPlacements.ord))
-    .limit(1);
   const [asks, decisions] = await Promise.all([
     readOpenAsks(viewer),
     readEffectiveDecisions(viewer),
   ]);
-  if (!placement) {
+  const view = (m: typeof message) => (m ? { ...m, placed: nodeId !== null } : null);
+  if (!nodeId) {
     return {
       ok: true,
       value: {
-        message: { ...message, placed: false },
+        message: view(message),
         path: [],
         details: [],
+        archivedLeftOut: 0,
         openAsks: asks,
         decisions,
       },
@@ -190,7 +255,7 @@ export async function readBranch(
   }
   const path = await db.execute<{ id: string }>(sql`
     WITH RECURSIVE up AS (
-      SELECT id, parent_id, 0 AS depth FROM conversation_nodes WHERE id = ${placement.nodeId}
+      SELECT id, parent_id, 0 AS depth FROM conversation_nodes WHERE id = ${nodeId}
       UNION ALL
       SELECT n.id, n.parent_id, up.depth + 1 FROM conversation_nodes n JOIN up ON n.id = up.parent_id
     )
@@ -201,25 +266,84 @@ export async function readBranch(
     ? await db.select().from(conversationNodes).where(inArray(conversationNodes.id, ids))
     : [];
   const byId = new Map(pathRows.map((r) => [r.id, r]));
-  const details = await db
+  const detailRows = await db
     .select()
     .from(conversationNodes)
-    .where(
-      and(eq(conversationNodes.parentId, placement.nodeId), isNull(conversationNodes.closedAt)),
-    )
+    .where(and(eq(conversationNodes.parentId, nodeId), isNull(conversationNodes.closedAt)))
     .orderBy(asc(conversationNodes.createdAt))
     .limit(TREE_LIMITS.listMax);
+  const details = detailRows.map(nodeView);
+  const shown = opts.archived === 'include' ? details : details.filter((d) => !d.archived);
   return {
     ok: true,
     value: {
-      message: { ...message, placed: true },
+      message: view(message),
       path: ids.flatMap((id) => {
         const r = byId.get(id);
         return r ? [nodeView(r)] : [];
       }),
-      details: details.map(nodeView),
+      details: shown,
+      archivedLeftOut: details.length - shown.length,
       openAsks: asks,
       decisions,
+    },
+  };
+}
+
+/**
+ * The precedents that cover a case, before a question to a person (REQ-143 BC-7): the effective
+ * decisions of this room's projects that this room may read, matched by the kind of choice, the
+ * subject's words and the person, best first. The ledger holds what people decided in rooms; the
+ * owner's agreed precedents are rules, read apart (`alsoRead`). Whether one covers the case, in its
+ * scope and under its conditions, is the agent's reading of the statement it gets back.
+ */
+export async function readPrecedents(
+  viewer: Channel,
+  q: { kind?: string | undefined; subject?: string | undefined; person?: string | undefined; project?: string | undefined },
+): Promise<TreeOutcome<TreePrecedentsView>> {
+  let personKey: string | undefined;
+  if (q.person !== undefined) {
+    const who = await resolvePerson(db, viewer, q.person, '/person');
+    if ('refusal' in who) return { ok: false, refusals: [who.refusal] };
+    personKey = who.person.key;
+  }
+  if (q.project !== undefined && !viewer.scope.includes(q.project)) {
+    return refuse(
+      'TREE_PROJECT_INVALID',
+      '/project',
+      `project ${q.project} is not one this room is about; its scope is ${viewer.scope.join(', ') || 'empty'}`,
+    );
+  }
+  const scope = q.project ? [q.project] : viewer.scope;
+  const rows = await db
+    .select()
+    .from(conversationDecisions)
+    .where(
+      and(
+        eq(conversationDecisions.state, 'effective'),
+        inProjects(conversationDecisions.projectId, scope),
+        visibleIn(viewer, conversationDecisions),
+      ),
+    )
+    .orderBy(desc(conversationDecisions.createdAt))
+    .limit(500);
+  const hits = rows.flatMap((row) => {
+    const matchedOn: PrecedentMatch[] = precedentMatchOf(row, {
+      kind: q.kind,
+      subject: q.subject,
+      personKey,
+    });
+    return matchedOn.length > 0 ? [{ row, matchedOn }] : [];
+  });
+  hits.sort((a, b) => precedentRank(b.matchedOn) - precedentRank(a.matchedOn));
+  return {
+    ok: true,
+    value: {
+      precedents: hits
+        .slice(0, TREE_LIMITS.precedentsMax)
+        .map((h) => ({ ...decisionView(h.row), matchedOn: h.matchedOn })),
+      alsoRead:
+        "the owner's agreed precedents are the project's knowledge rules whose slug starts `precedent-`, and the cases it settles on its own are listed in `low-impact-cases`: search them with the person's words and the case's before you conclude none covers it",
     },
   };
 }
