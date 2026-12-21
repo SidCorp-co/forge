@@ -18,7 +18,7 @@ import { agentSessions, kernelTransitions } from '../db/schema.js';
 import { heartbeatBeatSql } from '../db/session-vocabulary.js';
 import { logger } from '../lib/logger.js';
 import { roomsToWarm, unansweredOfLastTurn } from './delivery.js';
-import { noteTurn } from './dispatch.js';
+import { noteTurn } from './last-turn.js';
 import { roomIsBound } from './rooms.js';
 import { type ActionRow, roomById } from './store.js';
 import { retryOrTell, tellUnanswered } from './turn-retry.js';

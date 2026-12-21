@@ -288,7 +288,7 @@ describe('REQ-75 r5: a room that cannot answer says why (BC-26)', () => {
         SELECT output FROM support_actions
          WHERE room_id = ${roomId}::uuid AND tool = 'login_failed'`);
     const { sessionRowById } = await import('../../src/agent-sessions/index.js');
-    const { onSupportTurnEnded } = await import('../../src/support/dispatch.js');
+    const { onSupportTurnEnded } = await import('../../src/support/turn-end.js');
 
     await say('Login expired · Please run /login');
     const [sick] = await w.rooms();

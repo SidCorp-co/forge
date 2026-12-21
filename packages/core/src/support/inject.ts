@@ -25,10 +25,11 @@ import {
   unclaim,
   unsettledInjects,
 } from './delivery.js';
-import { COMPLETED, type DeliverOutcome, deliverWaiting, retryFailedTurn } from './dispatch.js';
+import { type DeliverOutcome, deliverWaiting } from './dispatch.js';
 import { roomMessages } from './prompt.js';
 import type { SessionRow } from './room-session.js';
 import { type RoomRow, roomById } from './store.js';
+import { COMPLETED, retryFailedTurn } from './turn-end.js';
 
 // The lead names what taking the message did to the calls in flight (ISS-1790): Claude Code
 // interrupts them, and their result text reads as a person's stop to a session that was not told.

@@ -26,10 +26,10 @@ import {
 } from '../../src/conversations/last-resort.js';
 import { db } from '../../src/db/client.js';
 import { supportActions } from '../../src/db/schema-support.js';
-import { onSupportTurnEnded } from '../../src/support/dispatch.js';
 import { endRoomLastResortWait } from '../../src/support/last-resort.js';
 import type { SessionRow } from '../../src/support/room-session.js';
 import { roomById } from '../../src/support/store.js';
+import { onSupportTurnEnded } from '../../src/support/turn-end.js';
 import { RETRY_DELAYS_MS, tellUnanswered } from '../../src/support/turn-retry.js';
 import { rows } from '../helpers/factories.js';
 import { seedProjectDocument } from '../helpers/release-world.js';

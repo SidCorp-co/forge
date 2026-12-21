@@ -29,7 +29,7 @@ import { sweepStrandedAnswers } from './case-answer-sweep.js';
 import { repointVoicedRoomCases } from './case-repoint.js';
 import { fireDueChecks } from './checks.js';
 import { sendDirectTurn } from './direct-turn.js';
-import { deliverWaiting, drainSupportRooms, onSupportTurnEnded } from './dispatch.js';
+import { deliverWaiting, drainSupportRooms } from './dispatch.js';
 import { expireSupportFixes } from './fixes.js';
 import { handleSupportMessage } from './inbound.js';
 import { INJECT_INTENT, onInjectRefused, settleInjects } from './inject.js';
@@ -55,6 +55,7 @@ import { tellSlotFilled } from './secret-receipts.js';
 import { tellLinked } from './speaker-link.js';
 import { wakeOnStalls } from './stall-wake.js';
 import { agentSwitchGate } from './switches.js';
+import { onSupportTurnEnded } from './turn-end.js';
 import { fireWaitReminders } from './wait-reminder.js';
 import { warmColdRooms, warmProjectRooms, warmRoomsOfDevice } from './warm.js';
 
