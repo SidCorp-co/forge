@@ -119,7 +119,7 @@ export function mayReplaceDecision(args: {
 }
 
 /** The states a point can end in: only these take an archive marker. */
-// status-tuple: differs — these are the two states a conversation tree point ends in, not issue statuses
+// status-tuple: differs — these are the two states a conversation tree point ends in, not ISSUE_TERMINAL_STATUSES (issue statuses)
 export const ENDED_STATES = ['closed', 'dropped'] as const;
 export const isEnded = (state: string): boolean => (ENDED_STATES as readonly string[]).includes(state);
 
