@@ -36,7 +36,7 @@ import {
   conversationPlacements,
 } from '../db/schema-conversation-tree.js';
 import { conversationMessages } from '../db/schema-conversations.js';
-import { type PrecedentMatch, precedentMatchOf, precedentRank } from './tree-rules.js';
+import { ENDED_STATES, type PrecedentMatch, precedentMatchOf, precedentRank } from './tree-rules.js';
 import {
   askView,
   type Channel,
@@ -71,7 +71,7 @@ const inProjects = (col: Parameters<typeof eq>[0], scope: readonly string[]): SQ
  */
 const archivedNow = (): SQL =>
   and(
-    inArray(conversationNodes.state, ['closed', 'dropped']),
+    inArray(conversationNodes.state, [...ENDED_STATES]),
     isNotNull(conversationNodes.archiveMarkedAt),
     lte(conversationNodes.lastTouchedAt, new Date(Date.now() - TREE_ARCHIVE_IDLE_MS)),
   ) as SQL;

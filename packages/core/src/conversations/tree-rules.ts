@@ -119,8 +119,8 @@ export function mayReplaceDecision(args: {
 }
 
 /** The states a point can end in: only these take an archive marker. */
-const ENDED_STATES: readonly string[] = ['closed', 'dropped'];
-export const isEnded = (state: string): boolean => ENDED_STATES.includes(state);
+export const ENDED_STATES = ['closed', 'dropped'] as const;
+export const isEnded = (state: string): boolean => (ENDED_STATES as readonly string[]).includes(state);
 
 /**
  * Archive v1 (REQ-143 BC-8): a point is archived once it has ended (closed or dropped), carries the
