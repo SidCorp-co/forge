@@ -26,6 +26,7 @@ export { type AwaitedDesign, answerDesignQuestions } from './design-wait.js';
 export {
   holdsOpenHumanQuestion,
   issuesAPersonOwes,
+  namedAnswererOf,
   openAskedQuestionIdsOn,
   openParkWaitsOn,
   type ParkWait,

@@ -33,6 +33,7 @@ import type { VerifiedJudge } from '@forge/contracts/verified-rule';
 import { withTimes } from '../lib/standing-times.js';
 import { answeredWait } from './answered-wait.js';
 import { releaseHoldWords } from './release-hold-words.js';
+import { answerTurn } from './standing-answer.js';
 import { awaitsJudge, blockerAct, blockerTurn, heldTurn, withheldTurn } from './standing-held.js';
 import { releaseTurn } from './standing-release.js';
 import { wait } from './standing-wait.js';
@@ -87,6 +88,8 @@ export interface IssueStandingInput {
   runLive: boolean;
   /** An open `human` question on it (`questions/issue-coupling.ts:holdsOpenHumanQuestion`). */
   owesAnswer: boolean;
+  /** The one member every open person question on it names as who owes it (a product decider, ISS-1978), by name. */
+  askedOf?: string | null;
   /** At `needs_info`: the question answered since the park, with what it said and did (ISS-258). */
   answered?: Pick<ParkAnsweredView, 'hold' | 'resume'> | null;
   /** The move that parked it at `on_hold`: its reason, and whether a run (not a person) made it. */
@@ -135,13 +138,12 @@ export type IssueWaitingOn = WaitingOn<IssueWaitingKind>;
 
 const MASTER = say('standing.who.master');
 const NOBODY = say('standing.who.nobody');
-const NO_ACT = say('standing.act.none');
 const named = (name: string) => say('standing.who.named', { name });
 
 const minutesSince = (from: Date | null, now: Date) =>
   from ? Math.max(0, Math.round((now.getTime() - from.getTime()) / 60_000)) : null;
 
-type People = Pick<IssueStandingInput, 'writers'>;
+type People = Pick<IssueStandingInput, 'writers' | 'askedOf'>;
 
 /**
  * A person's act the release owes, by its holders' names, grouped `queued` as a wait on them, never on
@@ -167,30 +169,6 @@ function forPerson(
     };
   }
   return { group: 'queued', waitingOn: wait('person', holdersWho(holders), act, rule) };
-}
-
-/**
- * A question a person owes, as the issue reads it: it waits on the answer (or the decision, or what is
- * supplied), never on a person's act and never naming who gives it. The question is asked where it
- * lives, as a decision in Needs you on the requirement or feedback item it is about, else as the
- * project's question (REQ-68 BC-4, BC-6; ISS-687's judge at dev.485 read "orchestrator, qa · answer
- * a question" on four parked rows). Queued while someone holds project.write, the answer route's
- * floor (`questions/routes.ts`); stuck where nobody does, the rule naming where it is granted.
- */
-function answerTurn(people: People, owed: Said, rule: Said): Turn {
-  const permission = 'project.write' as const;
-  if (people.writers.length === 0) {
-    return {
-      group: 'stuck',
-      waitingOn: wait(
-        'answer',
-        owed,
-        NO_ACT,
-        say('issues.rule.noWriter', { rule, perm: permission }),
-      ),
-    };
-  }
-  return { group: 'queued', waitingOn: wait('answer', owed, NO_ACT, rule) };
 }
 
 const held = (lease: IssueLeaseView | null) =>

@@ -13,7 +13,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   closeWorld,
   type Doc,
@@ -28,6 +28,65 @@ import {
 } from '../helpers/ecosystem-world.js';
 import { addProjectMember, createTestUser, rows } from '../helpers/factories.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
+
+const chat = vi.hoisted(() => ({
+  on: false,
+  namespace: 'chat.test',
+  readers: null as Set<string> | null,
+  dm: { ok: true } as { ok: true } | { ok: false; reason: string },
+  posts: [] as { to: { kind: string; rid?: string }; text: string }[],
+  opened: [] as string[],
+}));
+const room = { id: 'room-1', rid: 'rid-shared' };
+
+vi.mock('../../src/support/rooms.js', async (orig) => ({
+  ...(await orig<typeof import('../../src/support/rooms.js')>()),
+  heldRoomsOfProject: async (projectId: string) =>
+    chat.on
+      ? [room]
+      : (await orig<typeof import('../../src/support/rooms.js')>()).heldRoomsOfProject(projectId),
+}));
+vi.mock('../../src/support/technical-channel.js', async (orig) => {
+  const real = await orig<typeof import('../../src/support/technical-channel.js')>();
+  return {
+    ...real,
+    sharedThreadOf: async (projectId: string, path: string) =>
+      chat.on
+        ? { ok: true, value: { kind: 'thread', room, thread: 'thread-1' } }
+        : real.sharedThreadOf(projectId, path),
+    postTo: async (r: unknown, to: { kind: string; rid?: string }, text: string) => {
+      if (!chat.on) return real.postTo(r as never, to as never, text);
+      chat.posts.push({ to, text });
+      return { ok: true, value: {} };
+    },
+  };
+});
+vi.mock('../../src/support/thread.js', async (orig) => {
+  const real = await orig<typeof import('../../src/support/thread.js')>();
+  return {
+    ...real,
+    roomAuth: async (r: never) =>
+      chat.on ? { auth: {}, namespace: chat.namespace } : real.roomAuth(r),
+  };
+});
+vi.mock('../../src/support/wait-reminder-reach.js', async (orig) => {
+  const real = await orig<typeof import('../../src/support/wait-reminder-reach.js')>();
+  return {
+    ...real,
+    roomReaders: async (r: never) => (chat.on ? chat.readers : real.roomReaders(r)),
+  };
+});
+vi.mock('../../src/integrations/rocketchat/index.js', async (orig) => {
+  const real = await orig<typeof import('../../src/integrations/rocketchat/index.js')>();
+  return {
+    ...real,
+    directRoomFor: async (auth: never, id: string | null) => {
+      if (!chat.on) return real.directRoomFor(auth, id);
+      chat.opened.push(id as string);
+      return chat.dm.ok ? { ok: true, rid: `dm-${id}` } : chat.dm;
+    },
+  };
+});
 
 let w: EcosystemWorld;
 let projectId: string;
@@ -218,5 +277,72 @@ describe('an open question already asked is re-routed to the decider (REQ-136 BC
     ok(await say('master', 'POST', `/api/questions/${id}/void`, { reason: 'no longer needed' }));
     const res = await say('owner', 'POST', `/api/questions/${id}/product-decider`);
     expect(JSON.stringify(res.json)).toContain('QUESTION_NOT_OPEN');
+  });
+});
+
+describe('a product question reaches the decider by room, else DM, else a reported failure (REQ-136 BC-3, BC-4, BC-9)', () => {
+  const chatId = 'chat-u-decider';
+
+  beforeAll(async () => {
+    ok(await nameDecider(projectId, decider));
+    await rows(sql`INSERT INTO assistant_speaker_links
+      (source, external_namespace, external_id, external_label, user_id, confirmed_via)
+      VALUES ('rocketchat', ${chat.namespace}, ${chatId}, 'tung', ${decider}, 'channel_email_match')`);
+  });
+  beforeEach(() => {
+    Object.assign(chat, { on: true, readers: null, dm: { ok: true }, posts: [], opened: [] });
+  });
+  afterAll(() => {
+    chat.on = false;
+  });
+
+  const ask = async (prompt: string) =>
+    (
+      ok(
+        await say('master', 'POST', '/api/questions', askBody({ product: true, prompt })),
+        201,
+      ) as Doc
+    ).delivery as Doc;
+
+  it('puts it in the project thread where the decider reads that room, opening no DM', async () => {
+    chat.readers = new Set([chatId]);
+    const delivery = await ask('Room route: may exports carry drafts?');
+    expect(delivery).toMatchObject({ reached: true, via: 'room' });
+    expect(chat.posts).toHaveLength(1);
+    expect(chat.posts[0]?.to.kind).toBe('thread');
+    expect(chat.posts[0]?.text).toContain('Room route: may exports carry drafts?');
+    expect(chat.opened).toEqual([]);
+  });
+
+  it('puts it in a DM where the room lists members and the decider is not one', async () => {
+    chat.readers = new Set(['someone-else']);
+    const delivery = await ask('DM route: may exports carry drafts?');
+    expect(delivery).toMatchObject({ reached: true, via: 'dm' });
+    expect(chat.posts).toHaveLength(1);
+    expect(chat.posts[0]?.to).toMatchObject({ kind: 'dm', rid: `dm-${chatId}` });
+  });
+
+  it('puts it in a DM where the room lists no members, never presuming they read it', async () => {
+    chat.readers = null;
+    expect(await ask('Unknown members: may exports carry drafts?')).toMatchObject({ via: 'dm' });
+  });
+
+  it('claims no delivery where no DM opens: the cause and who restores a route are named', async () => {
+    chat.readers = new Set();
+    chat.dm = { ok: false, reason: 'the chat server refused the direct room' };
+    const delivery = await ask('No route: may exports carry drafts?');
+    expect(delivery).toMatchObject({ reached: false });
+    expect(delivery.cause).toContain('the chat server refused the direct room');
+    expect(String(delivery.restoredBy)).toMatch(/project admin|\(project admin\)/);
+    expect(chat.posts).toEqual([]);
+  });
+
+  it('claims no delivery where the decider has no chat account linked, posting nothing', async () => {
+    await rows(sql`DELETE FROM assistant_speaker_links WHERE user_id = ${decider}`);
+    const delivery = await ask('No link: may exports carry drafts?');
+    expect(delivery).toMatchObject({ reached: false });
+    expect(delivery.cause).toContain('no chat account linked');
+    expect(chat.posts).toEqual([]);
+    expect(chat.opened).toEqual([]);
   });
 });

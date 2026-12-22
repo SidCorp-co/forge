@@ -164,6 +164,7 @@ interface IssuePorts {
     }>
   >;
   holdsOpenHumanQuestion: (issueId: SQLWrapper) => SQL;
+  namedAnswererOf: (issueId: SQLWrapper) => SQL;
   personOwesAnAnswer: (executor: Tx, issueId: string) => Promise<boolean>;
   askParkQuestion: (
     executor: Tx,
@@ -427,6 +428,7 @@ export const withdrawParkQuestions = port('withdrawParkQuestions');
 export const voidStewardDecisionsOnMove = port('voidStewardDecisionsOnMove');
 export const openParkWaitsOn = port('openParkWaitsOn');
 export const holdsOpenHumanQuestion = port('holdsOpenHumanQuestion');
+export const namedAnswererOf = port('namedAnswererOf');
 export const personOwesAnAnswer = port('personOwesAnAnswer');
 export const askParkQuestion = port('askParkQuestion');
 export const pendingDesignOfPark = port('pendingDesignOfPark');

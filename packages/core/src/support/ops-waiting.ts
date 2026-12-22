@@ -106,6 +106,12 @@ function owedBy(wait: WaitingOn, writers: readonly string[]): { who: string; owe
   return { who: sayEn(holdersWho(writers)), owes: sayEn(say(act)) };
 }
 
+/** The one member every open question names as who owes it (a product decider, ISS-1978), by name; null where any names none or they differ. */
+function askedOfOne(qs: readonly OpenPersonQuestion[], people: Map<string, { name: string }>) {
+  const first = qs[0]?.askedOf;
+  return first && qs.every((q) => q.askedOf === first) ? (people.get(first)?.name ?? null) : null;
+}
+
 /** The issue a wait is behind, by the key and title a person knows it by; null where it names none. */
 async function behindOf(projectId: string, wait: WaitingOn) {
   if (wait.kind !== 'issue' || !wait.ref) return null;
@@ -131,7 +137,7 @@ export async function waitingOf(
     if (!q.issueId) continue;
     asked.set(q.issueId, [...(asked.get(q.issueId) ?? []), q]);
   }
-  const people = await peopleOf(open.map((q) => q.askedBy));
+  const people = await peopleOf(open.flatMap((q) => [q.askedBy, q.askedOf]));
   const waiting = rows.filter((r) => r.status === 'needs_info' || asked.has(r.id));
   if (waiting.length === 0) return new Map();
   // no viewer: the read is the room's, so a person's wait names the people who owe it, never "You"
@@ -147,8 +153,11 @@ export async function waitingOf(
     waiting.map(async (r) => {
       const wait = standing.get(r.id)?.standing.waitingOn;
       if (!wait) return;
+      const named = askedOfOne(asked.get(r.id) ?? [], people);
       out.set(r.id, {
-        ...owedBy(wait, writers),
+        ...(named && (wait.kind === 'answer' || wait.kind === 'person')
+          ? { who: named, owes: sayEn(say('issues.standing.act.answer')) }
+          : owedBy(wait, writers)),
         questions: (asked.get(r.id) ?? []).map((q) =>
           questionOf(q, q.askedBy !== null && people.get(q.askedBy)?.kind === 'human'),
         ),

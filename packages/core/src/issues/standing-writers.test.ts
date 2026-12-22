@@ -112,6 +112,30 @@ describe('a question a person owes reads as the answer the issue waits on, namin
   });
 });
 
+// ISS-1978 (REQ-136 BC-6): a question asked of one member alone (the product decider) is owed by them,
+// and the issue says so by name; asked of no one in particular it keeps naming nobody. Planted red by
+// dropping `askedOf` from the turn, which reads "An answer" again for the decider's question.
+describe('a question asked of one member names that member as who owes the answer (ISS-1978)', () => {
+  it.each([
+    ['a run asked it', { ...input('in_progress', ['Ana', 'Bo']), owesAnswer: true }],
+    ['a park asked it', parked(['Ana', 'Bo'], 'needs_answer')],
+  ])('%s: queued on the member by name, with no act', (_, base) => {
+    const s = deriveIssueStanding({ ...base, askedOf: 'Tung' });
+    expect(s.attentionGroup).toBe('queued');
+    expect(s.waitingOn).toMatchObject({ kind: 'person', who: 'Tung', act: '' });
+    expect(JSON.stringify(s.waitingOn)).not.toMatch(/Ana|Bo\b/);
+  });
+
+  it('names no one where the question is asked of no member in particular', () => {
+    const s = deriveIssueStanding({
+      ...input('in_progress', ['Ana']),
+      owesAnswer: true,
+      askedOf: null,
+    });
+    expect(s.waitingOn).toMatchObject({ kind: 'answer', who: 'An answer' });
+  });
+});
+
 describe("a draft and a resume are the master's, never a person's (REQ-68)", () => {
   it('a draft waits on the master to take it on or drop it, whoever may admit', () => {
     const s = deriveIssueStanding(input('draft', ['Ana']));

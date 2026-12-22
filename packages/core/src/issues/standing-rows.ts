@@ -24,7 +24,7 @@ import { leaseByMasterSql } from './master-lease.js';
 import { owedMarkSql } from './owed-merges.js';
 import { parkSinceSql } from './park-since.js';
 import { patternReviewPendingSql } from './patterns.js';
-import { answeredSinceSql, holdsOpenHumanQuestion } from './ports.js';
+import { answeredSinceSql, holdsOpenHumanQuestion, namedAnswererOf } from './ports.js';
 import { WITHDRAWAL_ACTION, WITHDRAWS_KEY } from './record-events/withdrawn.js';
 
 const DONE_SQL = sql`(${sql.join(
@@ -73,6 +73,8 @@ export interface IssueRowRaw {
   run_live: boolean;
   lease_by_master: boolean;
   owes_answer: boolean;
+  /** The member the open person questions name as who owes them, where they name one alone. */
+  asked_of: string | null;
   holds_dependents: boolean;
   park_entry: { reason: string | null; agency: string; actorType: string } | null;
   /** The issue's newest reasoned decision, as `activity_log` carries it (ISS-1751); null for none or a closed issue. */
@@ -146,6 +148,7 @@ async function rowsWhere<R = IssueRowRaw>(
                         WHERE kt.entity = 'issue' AND kt.entity_id = i.id AND kt.to_status = i.status),
                       i.created_at) AS status_since,
              ${holdsOpenHumanQuestion(sql`i.id`)} AS owes_answer,
+             ${namedAnswererOf(sql`i.id`)} AS asked_of,
              ${blockerUnsettledSql(sql`i`)} AS holds_dependents,
              CASE WHEN i.status = 'on_hold' THEN (
                SELECT jsonb_build_object('reason', kt.reason, 'agency', kt.actor_agency, 'actorType', kt.actor_type)

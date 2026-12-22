@@ -29,6 +29,17 @@ export function holdsOpenHumanQuestion(issueId: SQLWrapper): SQL {
     where q.issue_id = ${issueId} and q.status = 'open' and q.blocker_kind = 'human')`;
 }
 
+/**
+ * The one member every open `human` question on the issue names as who owes it (`askedOfUserId`, a
+ * product decider's, ISS-1978), as a user id; NULL where any is asked of no one in particular or they
+ * name more than one, since the wait then belongs to every writer.
+ */
+export function namedAnswererOf(issueId: SQLWrapper): SQL {
+  return sql`(select min(q.asked_of_user_id::text) from agent_questions q
+    where q.issue_id = ${issueId} and q.status = 'open' and q.blocker_kind = 'human'
+    having count(*) = count(q.asked_of_user_id) and count(distinct q.asked_of_user_id) = 1)`;
+}
+
 /** Whether a person owes the issue an answer. A transition calls it after locking the row, so an ask in flight commits first. */
 export async function personOwesAnAnswer(executor: Executor, issueId: string): Promise<boolean> {
   const rows = await executor.execute(

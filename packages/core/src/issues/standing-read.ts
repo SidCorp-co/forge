@@ -183,6 +183,7 @@ function standingInputOf(r: IssueRowRaw, f: Facts): IssueStandingInput {
     inFlight: r.moving,
     runLive: r.run_live,
     owesAnswer: r.owes_answer,
+    askedOf: r.asked_of ? (f.people.get(r.asked_of)?.name ?? null) : null,
     answered: r.answered_park
       ? { hold: r.answered_park.hold ?? null, resume: r.answered_park.resume ?? null }
       : null,
@@ -303,7 +304,9 @@ async function standingRows(
       raws.map((r) => r.requirement_id).filter((x): x is string => !!x),
       projectId,
     ),
-    peopleOf(raws.flatMap((r) => [r.assignee_id, r.created_by_id, r.box_owner_id])),
+    peopleOf(
+      raws.flatMap((r) => [r.assignee_id, r.created_by_id, r.box_owner_id, r.asked_of ?? null]),
+    ),
     changedTracedOf(db, ids),
   ]);
   const key = (seq: number) => formatIssueRef(prefix, seq);

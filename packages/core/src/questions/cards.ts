@@ -13,8 +13,8 @@ export const QUESTION_REST_CARDS = {
     situations: [
       {
         when: 'your issue cannot go on without a business rule or a contract shape only a person decides',
-        do: 'ask it about the requirement, feedback item or contract it belongs to, then park the issue on it',
-        watch: `\`plain\` is what the person decides from: ${PLAIN_DECISION_RULE}`,
+        do: 'ask it about the requirement, feedback item or contract it belongs to, then park the issue on it; a new product expectation no requirement settles is asked with `product: true`, of the project’s named product decider alone, put to them in the project room or a direct message',
+        watch: `\`plain\` is what the person decides from: ${PLAIN_DECISION_RULE}; \`product\` with no decider named is refused QUESTION_PRODUCT_DECIDER_UNNAMED`,
       },
       {
         when: 'the owner already ruled on it in his room: an act the room recorded as his linked account’s, or his message quoted',
@@ -80,6 +80,7 @@ export const QUESTION_REST_CARDS = {
     scenarios: [
       'a routine choice asked of the owner, `about` sent as a bare key: QUESTION_ABOUT_SHAPE',
       'the Google-connect choice put to the owner: two options, a recommendation',
+      'a product choice no requirement settles, asked with `product: true` of the named decider',
     ],
   },
   'POST /api/questions/:id/product-decider': {
