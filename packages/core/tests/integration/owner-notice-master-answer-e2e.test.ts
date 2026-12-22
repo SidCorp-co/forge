@@ -1,0 +1,62 @@
+// @direct-test-of packages/core/src/support/master-check.ts
+// @direct-test-of packages/core/src/stale-owner-sweep.ts
+
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+vi.hoisted(() => {
+  process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
+});
+
+import { db } from '../../src/db/client.js';
+import { tellStaleIssues } from '../../src/stale-owner-sweep.js';
+import { api } from '../helpers/api.js';
+import { rows } from '../helpers/factories.js';
+import { AgentWorld } from '../helpers/support-agent-world.js';
+import { supportMaster } from '../helpers/support-master.js';
+import { reminderWorld } from '../helpers/wait-reminder-world.js';
+
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
+
+const w = new AgentWorld();
+const rw = reminderWorld(w);
+
+beforeAll(async () => {
+  await rw.open();
+}, 120_000);
+
+afterAll(() => w.stop());
+
+describe('a stale-issue notice in a room its master voices (ISS-1855 REQ-130 BC-2)', () => {
+  it('is answered by the master through the door the notice names, and the owner is told', async () => {
+    await db.execute(sql`UPDATE support_rooms SET session_id = NULL WHERE rid = ${rw.state.ops}`);
+    await db.execute(sql`
+      UPDATE integration_bindings SET config = config || ${JSON.stringify({ masterVoice: { projects: [] } })}::jsonb
+       WHERE id = ${rw.state.opsBinding}::uuid`);
+    await db.execute(sql`
+      UPDATE integration_bindings
+         SET config = jsonb_set(config, '{operations,threads}', jsonb_build_object(${rw.state.ops}::text, jsonb_build_object(${rw.state.slug}::text, 'thr-owner'::text)))
+       WHERE id = ${rw.state.opsBinding}::uuid`);
+    await db.execute(
+      sql`UPDATE issues SET created_at = now() - interval '30 hours' WHERE id = ${rw.state.issueId}::uuid`,
+    );
+    expect(await tellStaleIssues()).toBe(1);
+    const [notice] = await rows<{ thread: string }>(sql`
+      SELECT thread FROM support_actions WHERE input -> 'ownerNotice' ->> 'kind' = 'stale-issues'
+       AND kind = 'message_in' AND thread LIKE 'check:stale-issues-%' LIMIT 1`);
+    const master = await supportMaster(w.projectId);
+    const [issue] = await rows<{ title: string }>(
+      sql`SELECT title FROM issues WHERE id = ${rw.state.issueId}::uuid`,
+    );
+    const finding = `${issue?.title} has sat 30 hours, held by the project master.`;
+    const url = `/api/projects/${w.projectId}/support/session/check-results`;
+    const res = await api(master.token, 'POST', url, { check: notice?.thread, finding });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.posted).not.toBeNull();
+    const told = w.stand.linesIn(rw.state.ops).filter((l) => l.text.includes(String(issue?.title)));
+    expect(told).toHaveLength(1);
+    const [row] = await rows<{ n: number }>(sql`
+      SELECT count(*)::int AS n FROM support_actions WHERE kind = 'check_posted' AND thread = ${notice?.thread}`);
+    expect(row?.n).toBe(1);
+  });
+});
