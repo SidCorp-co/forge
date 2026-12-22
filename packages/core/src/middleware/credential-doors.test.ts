@@ -102,6 +102,8 @@ const DOORS: Readonly<Record<string, string>> = {
     'a job credential reads one run’s environment variables: GET only, decided by the run it names',
   'ws/server.ts': 'resolveBearer opens the socket for a person or a box, never a chat credential',
   'auth/password.ts': 'defines verifyPassword: a password hash, which no chat credential is',
+  'auth/read.ts':
+    'projectInvitationStanding digests an invitation token and matches its hash; a chat credential is a PAT, never one',
   'auth/login.ts':
     'session sign-in takes an email and a password and refuses an agent; a chat credential is neither',
   'auth/reauth.ts':
