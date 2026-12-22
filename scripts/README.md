@@ -1304,6 +1304,14 @@ recorded before the nightly finished is not served, one recorded by a run after 
 record no trusted writer signed turns the cache off by name. The whole-suite path never opens the
 cache, so no green of a nightly or a cut is inherited.
 
+**A flaky file stays in the suite, named (ISS-2038, REQ-140 BC-8).** There is no quarantine list, no
+vitest `retry` and no skip. A file red in a nightly is `flaky` only where a hosted rerun of the same
+commit (`gh workflow run CI --ref <branch> -f base=dev -f suite=whole`) reads it green and nothing it
+imports changed between the two runs; any other red is a defect with its owner. A flaky file is a
+`red` debt on the Audit carrying both runs, and its wait names what it never saw instead of answering
+`false` (`support-file-attach-e2e.test.ts` lists the acts owed), so the next hosted red names its cause.
+It ends when two hosted reruns read it green or its cause is repaired; a raised timeout is neither.
+
 **A main cut ends green or red, not "come back later".** For `main`'s lines `cut-release.sh` runs the gate with
 `--dispatch --wait`: with no whole-suite run on the commit it starts one on the branch head (which
 is the commit), and waits for it (`CUT_SUITE_WAIT_MINUTES`, 40 by default, read every
