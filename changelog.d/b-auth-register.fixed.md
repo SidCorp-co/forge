@@ -1,0 +1,1 @@
+Public `POST /api/auth/register` is closed: without an invitation token naming the address it answers `REGISTRATION_CLOSED` (403), the same for a registered and an unregistered email, so it no longer tells them apart. The web sign-up page reads "By invitation" and opens the form only from an invitation link.
