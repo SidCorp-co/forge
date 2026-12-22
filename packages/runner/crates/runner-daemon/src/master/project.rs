@@ -305,3 +305,64 @@ async fn adopt_pane(
         incarnation: resident::incarnation(name).await,
     })
 }
+
+#[cfg(test)]
+mod size_tests {
+    use super::*;
+    use crate::test_core::{fake_core, takes_everything};
+    use runner_platform::config::Config;
+
+    /// ISS-2060: the config file changes between two sweeps and the second registration carries
+    /// the new size; an unparseable field leaves the old one standing.
+    #[tokio::test]
+    async fn the_second_registration_carries_the_size_the_file_now_names() {
+        let (client, seen) = fake_core(takes_everything).await;
+        let mut held = Config::default();
+        let masters = Arc::new(Masters::new());
+        let activity = agent_activity::Activities::new();
+        let panes = Arc::new(JobPanes::new());
+        let drain = crate::drain::Drain::new(None);
+        let shared = SweepShared {
+            masters: &masters,
+            activity: &activity,
+            job_panes: &panes,
+            job_records: &crate::pool_jobs::NoRecords,
+            drain: &drain,
+        };
+        let (_tx, adopted) = tokio::sync::watch::channel(false);
+        for file in [
+            "[runner]\nmax_subagents = 20\n",
+            "[runner]\nmax_subagents = 30\n",
+            "[runner]\nmax_subagents = \"lots\"\n",
+        ] {
+            held = held.resized_from(file).0;
+            let cfg = &held;
+            let sw = Sweep {
+                client: &client,
+                cfg,
+                shared: &shared,
+                adopted: &adopted,
+                tokens: None,
+                served: &[],
+                now_unix: 0,
+            };
+            let _ = register_master(&sw, "p-1", "forge", "forge-master-forge", true).await;
+        }
+        let sent: Vec<i64> = seen
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(p, _)| p.ends_with("/master-session"))
+            .map(|(_, b)| {
+                serde_json::from_str::<serde_json::Value>(b).unwrap()["maxSubagents"]
+                    .as_i64()
+                    .unwrap()
+            })
+            .collect();
+        assert_eq!(
+            sent,
+            [20, 30, 30],
+            "an unparseable field keeps the last size held"
+        );
+    }
+}

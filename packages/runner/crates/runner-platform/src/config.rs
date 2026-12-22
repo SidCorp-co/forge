@@ -457,6 +457,87 @@ impl Config {
         Ok(cfg)
     }
 
+    /// This config with the box-size fields of `[runner]` (`max_job_panes`, `max_subagents`) read
+    /// again from `raw`, config.toml as it stands now, so a box raised or lowered while its daemon
+    /// runs declares the new size to core within one sweep, no restart (ISS-2060). Every other
+    /// field stays what the daemon started with. A field that is not a whole number `u32` holds, or
+    /// a file that does not parse, keeps the value the daemon holds and is named in the second
+    /// return, never zeroed; a field removed from the file is the default.
+    pub fn resized_from(&self, raw: &str) -> (Config, Vec<String>) {
+        let mut next = self.clone();
+        let table: toml::Table = match raw.parse() {
+            Ok(t) => t,
+            Err(e) => {
+                return (
+                    next,
+                    vec![format!(
+                        "config.toml does not parse ({e}), so every size field keeps the value the daemon holds (max_job_panes = {}, max_subagents = {})",
+                        self.runner.max_job_panes,
+                        self.runner.max_subagents()
+                    )],
+                )
+            }
+        };
+        let runner = table.get("runner").and_then(|v| v.as_table());
+        let mut problems = Vec::new();
+        let mut read = |key: &str| -> Option<Option<u32>> {
+            match runner.and_then(|r| r.get(key)) {
+                None => Some(None),
+                Some(v) => match v.as_integer().and_then(|n| u32::try_from(n).ok()) {
+                    Some(n) => Some(Some(n)),
+                    None => {
+                        problems.push(format!(
+                            "`{key} = {v}` under [runner] is not a whole number from 0 to {}, so the daemon keeps the value it holds",
+                            u32::MAX
+                        ));
+                        None
+                    }
+                },
+            }
+        };
+        if let Some(n) = read("max_job_panes") {
+            next.runner.max_job_panes = n.unwrap_or_else(default_max_job_panes);
+        }
+        if let Some(n) = read("max_subagents") {
+            next.runner.max_subagents = n;
+        }
+        (next, problems)
+    }
+
+    /// [`Config::resized_from`] over the file [`Config::path`] names, with what it could not read
+    /// logged. A file that cannot be read keeps the sizes the daemon holds.
+    pub fn resized(&self) -> Config {
+        let raw = Self::path().and_then(|p| {
+            std::fs::read_to_string(&p)
+                .map_err(|e| Error::Config(format!("read {}: {e}", p.display())))
+        });
+        let raw = match raw {
+            Ok(r) => r,
+            Err(e) => {
+                tracing::warn!(
+                    "[config] size fields not re-read ({e}); the daemon keeps the sizes it holds"
+                );
+                return self.clone();
+            }
+        };
+        let (next, problems) = self.resized_from(&raw);
+        for p in problems {
+            tracing::warn!("[config] {p}");
+        }
+        if next.runner.max_job_panes != self.runner.max_job_panes
+            || next.runner.max_subagents() != self.runner.max_subagents()
+        {
+            tracing::info!(
+                "[config] box size now max_job_panes = {}, max_subagents = {} (was {}, {})",
+                next.runner.max_job_panes,
+                next.runner.max_subagents(),
+                self.runner.max_job_panes,
+                self.runner.max_subagents()
+            );
+        }
+        next
+    }
+
     /// Write what this build changed into the file, keeping every key, section and comment it
     /// does not know ([`crate::config_edit`], ISS-1304). Atomic (`.tmp` + rename).
     pub fn save(&self) -> Result<()> {
@@ -620,5 +701,49 @@ mod tests {
         assert_eq!(cfg.core_url.as_deref(), Some("https://x"));
         let saved = toml::to_string_pretty(&cfg).unwrap();
         assert!(!saved.contains("claude_mode"), "{saved}");
+    }
+
+    #[test]
+    fn the_box_size_is_read_again_from_the_file_as_it_stands() {
+        let start: Config =
+            toml::from_str("[runner]\nmax_job_panes = 4\nmax_subagents = 20\nchat_panes = true\n")
+                .unwrap();
+        let (next, problems) =
+            start.resized_from("[runner]\nmax_job_panes = 5\nmax_subagents = 30\n");
+        assert!(problems.is_empty(), "{problems:?}");
+        assert_eq!(
+            (next.runner.max_job_panes, next.runner.max_subagents()),
+            (5, 30)
+        );
+        assert!(next.runner.chat_panes, "other fields stay the start's");
+        let (gone, _) = next.resized_from("");
+        assert_eq!(gone.runner.max_job_panes, 2);
+        assert_eq!(gone.runner.max_subagents, None);
+    }
+
+    #[test]
+    fn an_unparseable_size_field_keeps_the_old_value_and_is_named() {
+        let start: Config =
+            toml::from_str("[runner]\nmax_job_panes = 4\nmax_subagents = 20\n").unwrap();
+        for bad in ["\"many\"", "-3", "4294967296", "2.5"] {
+            let (next, problems) = start.resized_from(&format!(
+                "[runner]\nmax_job_panes = 7\nmax_subagents = {bad}\n"
+            ));
+            assert_eq!(next.runner.max_subagents(), 20, "{bad}");
+            assert_eq!(
+                next.runner.max_job_panes, 7,
+                "the field that parsed still moves"
+            );
+            assert!(
+                problems.len() == 1 && problems[0].contains("max_subagents"),
+                "{problems:?}"
+            );
+        }
+        let (next, problems) = start.resized_from("[runner\nmax_subagents = 9");
+        assert_eq!(
+            (next.runner.max_job_panes, next.runner.max_subagents()),
+            (4, 20)
+        );
+        assert!(problems[0].contains("does not parse"), "{problems:?}");
     }
 }

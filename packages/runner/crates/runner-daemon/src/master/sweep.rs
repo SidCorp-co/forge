@@ -79,7 +79,7 @@ pub(crate) struct SweepShared<'a> {
 
 pub async fn run(
     client: CoreClient,
-    cfg: Config,
+    mut cfg: Config,
     shared: Shared,
     adopted: tokio::sync::watch::Receiver<bool>,
     mut cancel: tokio::sync::watch::Receiver<bool>,
@@ -122,6 +122,7 @@ pub async fn run(
                 prompts.pass(&client).await;
             }
             _ = &mut sweep_due => {
+                cfg = resized_each_sweep(&cfg);
                 delay = sweep(&client, &cfg, &shared.borrowed(), &adopted, &mut ledger, tokens.as_ref())
                     .await;
                 last_sweep = Instant::now();
@@ -133,6 +134,7 @@ pub async fn run(
                     tokio::time::sleep(WAKE_FLOOR - since).await;
                 }
                 tracing::info!("[master] wake ({}) — sweeping now", w.describe());
+                cfg = resized_each_sweep(&cfg);
                 delay = sweep(&client, &cfg, &shared.borrowed(), &adopted, &mut ledger, tokens.as_ref())
                     .await;
                 last_sweep = Instant::now();
@@ -141,6 +143,14 @@ pub async fn run(
             _ = cancel.changed() => { if *cancel.borrow() { break; } }
         }
     }
+}
+
+/// The config a sweep runs on: the one the last sweep held, its box size read again from
+/// config.toml, so a raised `max_subagents` reaches core within one sweep and no restart, which
+/// would end every run in the service's cgroup (ISS-2060). A field that does not parse keeps the
+/// last value held.
+fn resized_each_sweep(held: &Config) -> Config {
+    held.resized()
 }
 
 /// Whether a runner row's status lets this box take work for its project, and
