@@ -73,7 +73,6 @@ export interface IssueRowRaw {
   run_live: boolean;
   lease_by_master: boolean;
   owes_answer: boolean;
-  /** The member the open person questions name as who owes them, where they name one alone. */
   asked_of: string | null;
   holds_dependents: boolean;
   park_entry: { reason: string | null; agency: string; actorType: string } | null;

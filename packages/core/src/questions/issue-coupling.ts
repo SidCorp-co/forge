@@ -29,11 +29,6 @@ export function holdsOpenHumanQuestion(issueId: SQLWrapper): SQL {
     where q.issue_id = ${issueId} and q.status = 'open' and q.blocker_kind = 'human')`;
 }
 
-/**
- * The one member every open `human` question on the issue names as who owes it (`askedOfUserId`, a
- * product decider's, ISS-1978), as a user id; NULL where any is asked of no one in particular or they
- * name more than one, since the wait then belongs to every writer.
- */
 export function namedAnswererOf(issueId: SQLWrapper): SQL {
   return sql`(select min(q.asked_of_user_id::text) from agent_questions q
     where q.issue_id = ${issueId} and q.status = 'open' and q.blocker_kind = 'human'

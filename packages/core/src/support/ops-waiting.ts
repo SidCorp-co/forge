@@ -106,7 +106,6 @@ function owedBy(wait: WaitingOn, writers: readonly string[]): { who: string; owe
   return { who: sayEn(holdersWho(writers)), owes: sayEn(say(act)) };
 }
 
-/** The one member every open question names as who owes it (a product decider, ISS-1978), by name; null where any names none or they differ. */
 function askedOfOne(qs: readonly OpenPersonQuestion[], people: Map<string, { name: string }>) {
   const first = qs[0]?.askedOf;
   return first && qs.every((q) => q.askedOf === first) ? (people.get(first)?.name ?? null) : null;

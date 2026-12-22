@@ -112,9 +112,6 @@ describe('a question a person owes reads as the answer the issue waits on, namin
   });
 });
 
-// ISS-1978 (REQ-136 BC-6): a question asked of one member alone (the product decider) is owed by them,
-// and the issue says so by name; asked of no one in particular it keeps naming nobody. Planted red by
-// dropping `askedOf` from the turn, which reads "An answer" again for the decider's question.
 describe('a question asked of one member names that member as who owes the answer (ISS-1978)', () => {
   it.each([
     ['a run asked it', { ...input('in_progress', ['Ana', 'Bo']), owesAnswer: true }],
