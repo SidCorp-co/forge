@@ -263,7 +263,7 @@ export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
   if (f.decider && f.waitingKind === 'needs_decision') {
     return {
       ...askedOfMember(f, f.decider),
-      because: `the park gave no party, and ${f.decider.name} is the project's product decider, so no other member is asked`,
+      because: `the product decider ${f.decider.name} is asked`,
     };
   }
   const landed = named.length > 0 ? `; ${named.join(', ')} already landed, no wait` : '';
