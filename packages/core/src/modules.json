@@ -372,7 +372,7 @@
     "devices": {
       "kind": "kernel",
       "context": "execution",
-      "owns": ["deviceLoginCodes", "deviceRunLedger", "devices", "masterFailures"],
+      "owns": ["deviceLoginCodes", "deviceRunLedger", "devices", "machineHolds", "masterFailures"],
       "serves": [
         "issue-delivery#box",
         "issue-delivery#admissible",

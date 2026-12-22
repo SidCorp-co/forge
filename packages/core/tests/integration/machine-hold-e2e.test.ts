@@ -1,10 +1,5 @@
-/**
- * ISS-1995 (REQ-137 BC-8): one machine hold per runner box names its holder, reason and end time;
- * another project on the same box reads it, and an expired hold frees itself on the read.
- *
- * @direct-test-of packages/core/src/devices/machine-hold.ts
- * @direct-test-of packages/core/src/devices/machine-hold-routes.ts
- */
+// @direct-test-of packages/core/src/devices/machine-hold.ts
+// @direct-test-of packages/core/src/devices/machine-hold-routes.ts
 
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -60,7 +55,11 @@ describe('machine hold', () => {
   it('names holder, reason and end time to another project on the box', async () => {
     const res = await place(w.a, { deviceId: w.device, reason: 'release build', until: at(HOUR) });
     expect(res.status).toBe(200);
-    const seen = (await read(w.b)).body.holds as Array<Record<string, any>>;
+    const seen = (await read(w.b)).body.holds as Array<{
+      reason: string;
+      until: string;
+      holder: { projectId: string };
+    }>;
     expect(seen).toHaveLength(1);
     expect(seen[0]?.reason).toBe('release build');
     expect(seen[0]?.holder.projectId).toBe(w.a);
@@ -74,7 +73,6 @@ describe('machine hold', () => {
     );
     expect((await read(w.b)).body.holds).toEqual([]);
     expect(await rows(sql`SELECT 1 FROM machine_holds`)).toHaveLength(0);
-    // and the box can be held by the other project at once
     expect((await place(w.b, { deviceId: w.device, reason: 'mine', until: at(HOUR) })).status).toBe(
       200,
     );
@@ -85,7 +83,11 @@ describe('machine hold', () => {
     const placed = await place(w.b, { deviceId: w.device, reason: 'mine', until: at(HOUR) });
     expect(placed.status).toBe(409);
     expect(JSON.stringify(placed.body)).toContain('MACHINE_HOLD_HELD');
-    const released = await api(w.tokenA, 'DELETE', `/api/projects/${w.b}/machine-holds/${w.device}`);
+    const released = await api(
+      w.tokenA,
+      'DELETE',
+      `/api/projects/${w.b}/machine-holds/${w.device}`,
+    );
     expect(released.status).toBe(409);
     const own = await api(w.tokenA, 'DELETE', `/api/projects/${w.a}/machine-holds/${w.device}`);
     expect(own.body.released).toBe(true);

@@ -1,11 +1,10 @@
-// The machine hold (REQ-137 BC-8, ISS-1995): one row per runner box naming the project that holds it,
-// why, and until when. It is read, never enforced: another project's run reads it before it uses the
-// box (policy, `VISION: kernel-hard-policy-soft`), and a hold whose end time has passed reads as free.
-
+// A hold is read, never enforced: a run reads it before using a box (`VISION: kernel-hard-policy-soft`).
 import { and, eq, lte } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { runners } from '../db/schema.js';
 import { machineHolds } from '../db/schema-machine-holds.js';
 import { projects } from '../db/schema-projects.js';
+import { refuseDevice } from './refusals.js';
 
 export type MachineHold = {
   deviceId: string;
@@ -15,15 +14,13 @@ export type MachineHold = {
   placedAt: string;
 };
 
-export class MachineHoldHeld extends Error {
-  constructor(readonly hold: MachineHold) {
-    super(
-      `machine held by project ${hold.holder.slug} until ${hold.until}: ${hold.reason}; only that project releases it, or it frees itself at its end time`,
-    );
-  }
+function heldBy(hold: MachineHold) {
+  return refuseDevice(
+    'MACHINE_HOLD_HELD',
+    `machine held by project ${hold.holder.slug} until ${hold.until}: ${hold.reason}; only that project releases it, or it frees itself at its end time`,
+  ).withDetails(hold);
 }
 
-/** True while the hold's end time is still ahead of `now`; a hold whose end time is `now` is already free. */
 export function holdIsLive(until: Date, now: Date): boolean {
   return until.getTime() > now.getTime();
 }
@@ -45,8 +42,11 @@ async function holdRow(deviceId: string) {
   return row;
 }
 
-/** The live hold on a box, or null. An expired row is freed here, the read that finds it. */
-export async function readMachineHold(deviceId: string, now = new Date()): Promise<MachineHold | null> {
+/** The live hold on a box, or null; an expired row is deleted by the read that finds it. */
+export async function readMachineHold(
+  deviceId: string,
+  now = new Date(),
+): Promise<MachineHold | null> {
   const row = await holdRow(deviceId);
   if (!row) return null;
   if (!holdIsLive(row.until, now)) {
@@ -64,13 +64,12 @@ export async function readMachineHold(deviceId: string, now = new Date()): Promi
   };
 }
 
-/** Place (or renew, for the holder itself) a hold; another project's live hold refuses by name. */
 export async function placeMachineHold(
   input: { deviceId: string; projectId: string; reason: string; until: Date },
   now = new Date(),
 ): Promise<MachineHold> {
   const held = await readMachineHold(input.deviceId, now);
-  if (held && held.holder.projectId !== input.projectId) throw new MachineHoldHeld(held);
+  if (held && held.holder.projectId !== input.projectId) throw heldBy(held);
   await db
     .insert(machineHolds)
     .values({
@@ -82,14 +81,18 @@ export async function placeMachineHold(
     })
     .onConflictDoUpdate({
       target: machineHolds.deviceId,
-      set: { holderProjectId: input.projectId, reason: input.reason, until: input.until, placedAt: now },
+      set: {
+        holderProjectId: input.projectId,
+        reason: input.reason,
+        until: input.until,
+        placedAt: now,
+      },
     });
   const placed = await readMachineHold(input.deviceId, now);
   if (!placed) throw new Error('machine hold placed with an end time that has already passed');
   return placed;
 }
 
-/** Release a hold the project itself holds; another project's live hold refuses by name. */
 export async function releaseMachineHold(
   deviceId: string,
   projectId: string,
@@ -97,16 +100,20 @@ export async function releaseMachineHold(
 ): Promise<boolean> {
   const held = await readMachineHold(deviceId, now);
   if (!held) return false;
-  if (held.holder.projectId !== projectId) throw new MachineHoldHeld(held);
+  if (held.holder.projectId !== projectId) throw heldBy(held);
   await db.delete(machineHolds).where(eq(machineHolds.deviceId, deviceId));
   return true;
 }
 
-/** The live holds on every box a project runs on: what a run reads before it uses the machine. */
 export async function readProjectMachineHolds(
-  deviceIds: string[],
+  projectId: string,
   now = new Date(),
 ): Promise<MachineHold[]> {
-  const holds = await Promise.all(deviceIds.map((id) => readMachineHold(id, now)));
+  const boxes = await db
+    .selectDistinct({ deviceId: runners.deviceId })
+    .from(runners)
+    .where(and(eq(runners.projectId, projectId), eq(runners.type, 'claude-code')));
+  const ids = boxes.flatMap((b) => (b.deviceId ? [b.deviceId] : []));
+  const holds = await Promise.all(ids.map((id) => readMachineHold(id, now)));
   return holds.filter((h): h is MachineHold => h !== null);
 }
