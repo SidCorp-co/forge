@@ -80,7 +80,6 @@ export const QUESTION_REST_CARDS = {
     scenarios: [
       'a routine choice asked of the owner, `about` sent as a bare key: QUESTION_ABOUT_SHAPE',
       'the Google-connect choice put to the owner: two options, a recommendation',
-      'a product choice no requirement settles, asked with `product: true` of the named decider',
     ],
   },
   'POST /api/questions/:id/product-decider': {
