@@ -13,6 +13,7 @@
 // ISS-1519: the one-team rule is worded once (NEVER_NAME_THE_HAND), with no tail beside it.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { earlierReadLine } from '../support/dated-reads.js';
@@ -20,7 +21,6 @@ import { ROOM_ACT_CARDS } from '../support/room-cards.js';
 import { NEVER_NAME_THE_HAND } from '../support/room-voice.js';
 import { SYSTEM_ACT_CARDS } from '../support/system-cards.js';
 import { DISPATCH_GUIDE } from './dispatch-guide.js';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });

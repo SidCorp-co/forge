@@ -3,6 +3,7 @@
 // @direct-test-of packages/core/src/assistant/door-persona.ts
 // @direct-test-of packages/core/src/guides/guide-ref.ts
 import { describe, expect, it } from 'vitest';
+import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { webConversationPersona } from '../assistant/door-persona.js';
 import { composeLayers } from '../assistant/prompt/layer.js';
 import { METHOD_LAYERS } from '../assistant/prompt/layers.js';
@@ -10,7 +11,6 @@ import { masterWork, owedLine } from '../masters/owed.js';
 import { provideAssistantMethod } from './assistant-method-guide.js';
 import { type GuideSlug, guideCall } from './guide-ref.js';
 import { listGuides } from './registry.js';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 
 /** A project with a run slot free: the admissible line asks for a build (ISS-1297). */
 const FREE = { held: 1, inUse: 0 };

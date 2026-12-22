@@ -7,8 +7,8 @@ vi.hoisted(() => {
 });
 
 import { servedGuideBody } from '../../src/guides/index.js';
-import { ROOM_AGENT_GUIDE } from '../helpers/room-agent-guide.fixture.js';
 import { rows } from '../helpers/factories.js';
+import { ROOM_AGENT_GUIDE } from '../helpers/room-agent-guide.fixture.js';
 import { AgentWorld } from '../helpers/support-agent-world.js';
 import { code } from '../helpers/support-channel.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';

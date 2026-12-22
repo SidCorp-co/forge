@@ -3,8 +3,8 @@
 // ISS-1870 (FB-1169, epod L-113): a watch proposed an issue for a failure fixed on 2026-12-10 because
 // the rule it read (confirm twice) never said to read the fix history first.
 import { describe, expect, it } from 'vitest';
-import { SCHEDULE_REST_CARDS } from '../schedules/cards.js';
 import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
+import { SCHEDULE_REST_CARDS } from '../schedules/cards.js';
 import { servedGuideBody } from './served.js';
 
 const flat = (s: string) => s.split(/\s+/).join(' ');

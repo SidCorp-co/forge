@@ -13,11 +13,11 @@ import { readFileSync } from 'node:fs';
 import { ISSUE_TRANSITION_REFUSAL_CODES } from '@forge/contracts/issue-machine';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { composeLayers } from '../assistant/prompt/layer.js';
 import { METHOD_LAYERS } from '../assistant/prompt/layers.js';
 import { provideAssistantMethod } from '../guides/assistant-method-guide.js';
 import { listGuides } from '../guides/registry.js';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { cardText } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import {

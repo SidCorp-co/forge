@@ -13,12 +13,12 @@ import {
   supportSystemRequestSchema,
 } from '@forge/contracts/support-system';
 import { describe, expect, it } from 'vitest';
+import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { NOT_A_GO } from '../support/keep-moving.js';
 import { STALL_FIRST, STALL_KINDS } from '../support/stall.js';
 import { SYSTEM_ACT_CARDS } from '../support/system-cards.js';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
