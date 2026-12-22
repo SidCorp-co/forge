@@ -142,13 +142,14 @@ function RaisedBanner({ raised, to }: { raised: NonNullable<ProjectGates["raised
 	return (
 		<div className="mb-6" data-testid="gates-raised">
 			<Banner tone="attention">
-				{t("settings.project.gates.raised", {
-					from: t(`settings.project.gates.profile.${raised.from}`),
-					to: t(`settings.project.gates.profile.${to}`),
-					cause: t(`settings.project.gates.cause.${raised.cause}`),
-					ref: raised.ref,
-					at: time.dateTime(raised.at),
-				})}{" "}
+				<span title={raised.ref}>
+					{t("settings.project.gates.raised", {
+						from: t(`settings.project.gates.profile.${raised.from}`),
+						to: t(`settings.project.gates.profile.${to}`),
+						cause: t(`settings.project.gates.cause.${raised.cause}`),
+						at: time.dateTime(raised.at),
+					})}
+				</span>{" "}
 				{t("settings.project.gates.raisedLower")}
 			</Banner>
 		</div>
@@ -178,7 +179,7 @@ function ChangesList({ changes, titles }: { changes: GateChange[]; titles: Map<s
 						wrap
 						title={`${c.profileFrom ? t(`settings.project.gates.profile.${c.profileFrom}`) : "—"} → ${t(`settings.project.gates.profile.${c.profileTo}`)}`}
 						facts={[time.dateTime(c.at), ...(who ? [who] : []), ...(raised ? [raised] : [])]}
-						note={[c.reason, ...moved].join(" · ")}
+						note={[c.cause === "deploy_failed" ? c.reason.replaceAll("`", "") : c.reason, ...moved].join(" · ")}
 					/>
 				);
 			})}

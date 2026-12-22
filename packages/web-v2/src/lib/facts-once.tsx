@@ -12,10 +12,11 @@ interface Claim {
   rank: number;
 }
 
+type Owners = ReadonlyMap<string, readonly Claim[]>;
+
 class Registry {
-  private owners = new Map<string, Claim[]>();
+  private owners: Owners = new Map();
   private listeners = new Set<() => void>();
-  version = 0;
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -23,34 +24,32 @@ class Registry {
       this.listeners.delete(listener);
     };
   };
-  getVersion = () => this.version;
+  snapshot = (): Owners => this.owners;
 
-  private changed() {
-    this.version += 1;
+  private set(key: string, list: readonly Claim[]) {
+    const next = new Map(this.owners);
+    if (list.length === 0) next.delete(key);
+    else next.set(key, list);
+    this.owners = next;
     for (const l of this.listeners) l();
   }
 
   claim(key: string, id: string, rank: number) {
     const list = this.owners.get(key) ?? [];
-    if (!list.some((c) => c.id === id)) list.push({ id, rank });
-    this.owners.set(key, list);
-    this.changed();
+    if (!list.some((c) => c.id === id)) this.set(key, [...list, { id, rank }]);
   }
 
   release(key: string, id: string) {
-    const list = (this.owners.get(key) ?? []).filter((c) => c.id !== id);
-    if (list.length === 0) this.owners.delete(key);
-    else this.owners.set(key, list);
-    this.changed();
+    this.set(key, (this.owners.get(key) ?? []).filter((c) => c.id !== id));
   }
+}
 
-  /** Whether `id` owns `key`: the lowest rank, the earliest claim among equals; true while nobody has claimed it. */
-  owns(key: string, id: string): boolean {
-    const list = this.owners.get(key);
-    if (!list || list.length === 0) return true;
-    const best = list.reduce((a, b) => (b.rank < a.rank ? b : a));
-    return best.id === id;
-  }
+/** Whether `id` owns `key`: the lowest rank, the earliest claim among equals; true while nobody has claimed it. */
+function owns(owners: Owners, key: string, id: string): boolean {
+  const list = owners.get(key);
+  if (!list || list.length === 0) return true;
+  const best = list.reduce((a, b) => (b.rank < a.rank ? b : a));
+  return best.id === id;
 }
 
 const FactsContext = createContext<Registry | null>(null);
@@ -58,7 +57,8 @@ const FactsContext = createContext<Registry | null>(null);
 /** The fact a line carries: what follows its last ": " when that is a clause of its own, else the whole line, lowercased. */
 export function factKey(text: string): string {
   const flat = text.replace(/\s+/g, " ").trim().toLowerCase();
-  const tail = flat.slice(flat.lastIndexOf(": ") + 2);
+  const cut = flat.lastIndexOf(": ");
+  const tail = cut < 0 ? flat : flat.slice(cut + 2);
   return tail.split(" ").length >= 4 ? tail : flat;
 }
 
@@ -67,7 +67,8 @@ export function FactsOnce({ children }: { children: ReactNode }) {
   return <FactsContext value={registry}>{children}</FactsContext>;
 }
 
-const NEVER = () => 0;
+const NO_OWNERS: Owners = new Map();
+const NONE = () => NO_OWNERS;
 const NO_SUBSCRIBE = () => () => undefined;
 
 /** Whether this component may draw `text`. Always true outside a `<FactsOnce>` and for a null text; false for a repeat of a fact another component of lower rank (or the same rank, earlier) owns. */
@@ -75,12 +76,12 @@ export function useFactOnce(text: string | null | undefined, rank = 2): boolean 
   const registry = use(FactsContext);
   const id = useId();
   const key = text ? factKey(text) : null;
-  useSyncExternalStore(registry?.subscribe ?? NO_SUBSCRIBE, registry?.getVersion ?? NEVER, NEVER);
+  const owners = useSyncExternalStore(registry?.subscribe ?? NO_SUBSCRIBE, registry?.snapshot ?? NONE, NONE);
   useEffect(() => {
     if (!registry || !key) return;
     registry.claim(key, id, rank);
     return () => registry.release(key, id);
   }, [registry, key, id, rank]);
   if (!registry || !key) return true;
-  return registry.owns(key, id);
+  return owns(owners, key, id);
 }

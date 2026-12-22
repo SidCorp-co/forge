@@ -152,6 +152,9 @@ export function IssueStuckBanner({ standing, developer = false, className }: { s
   // Now says it already, and the question and answered cards say it again: each fact once per page (REQ-43 BC-5)
   const effectOnce = useFactOnce(stuck ? effectText : null, 1);
   if (!stuck) return null;
+  const reason = said(stuck.says.reason, language);
+  const plain = (text: string | null | undefined) => (text ?? "").trim().replace(/\.$/, "").toLowerCase();
+  const reasonShown = developer && plain(reason) !== plain(w.rule);
   // a person's banner names whom the issue waits on and, where it survives the person-view guard, for what; one with
   // nobody to name is drawn no more (REQ-43 BC-9, BC-7)
   const whole = personRead(effectText, developer);
@@ -167,9 +170,9 @@ export function IssueStuckBanner({ standing, developer = false, className }: { s
       className={className}
       testId="issue-stuck-banner"
     >
-      {developer ? (
+      {reasonShown ? (
         <span className="block text-12 text-muted" data-testid="issue-stuck-detail">
-          {said(stuck.says.reason, language)}
+          {reason}
         </span>
       ) : null}
     </WaitBanner>

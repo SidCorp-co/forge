@@ -8,7 +8,8 @@ const LEGACY =
 describe('what a gate change says of a failed deploy', () => {
   it('is one line naming the target and carries no id, hash or URL', () => {
     const line = deployFailedReason('primary');
-    expect(line).toBe('The deploy of `primary` failed.');
+    expect(line).toBe('The deploy of primary failed.');
+    expect(line).not.toContain('`');
     expect(line).not.toMatch(/https?:|[0-9a-f]{12}/);
   });
 
