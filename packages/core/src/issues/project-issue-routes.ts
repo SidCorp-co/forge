@@ -32,6 +32,7 @@ import {
   buildsWorkflowOf,
   fireOfCaller,
   landedRecordOf,
+  lessonsForCase,
   proposesWorkflowsOf,
   releaseHoldsOf,
   requirementOfIssue,
@@ -77,6 +78,11 @@ export async function issueDetailOf(issue: IssueRow) {
     landedIn: await landedRecordOf(issue.id),
     carriage: await carriageOfIssue(issue),
     labels: await listIssueLabels(issue.id),
+    lessons: await lessonsForCase({
+      projectId: issue.projectId,
+      key: serialized.displayId,
+      text: [issue.title, issue.description, issue.acceptanceCriteria].filter(Boolean).join('\n'),
+    }),
     comments: [],
     activity: [],
   };

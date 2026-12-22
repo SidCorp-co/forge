@@ -362,3 +362,10 @@ export interface LessonsCorrectionsView {
 	}>;
 	truncated: boolean;
 }
+
+export interface CaseLessons {
+	handed: { key: string; slug: string; sentence: string; why: string[] }[];
+	reuseHits: number;
+	applied: string[];
+	say: string;
+}

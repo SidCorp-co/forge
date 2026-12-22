@@ -7,6 +7,7 @@ import type { verdictsRequiredOf } from '@forge/contracts/delivery-policy';
 import type { AdoptionReading } from '@forge/contracts/ecosystem';
 import type { FastLaneRefusalCode } from '@forge/contracts/fast-lane';
 import type { GatesConfig } from '@forge/contracts/gate-profiles';
+import type { CaseLessons } from '@forge/contracts/lessons';
 import type { MergeCheckReport } from '@forge/contracts/merge-check';
 import type { OutboxActor } from '@forge/contracts/outbox-events';
 import type { Approvals } from '@forge/contracts/person-gates';
@@ -404,6 +405,11 @@ interface IssuePorts {
       by: { userId: string | null; agency: 'human' | 'agent' };
     },
   ) => Promise<string | null>;
+  lessonsForCase: (input: {
+    projectId: string;
+    key: string;
+    text: string;
+  }) => Promise<CaseLessons>;
   /** Why a fast-lane merge check may not stand for this issue, or null (`fast-lane/index.ts`, REQ-39 BC-7). */
   fastLaneMergeRefusal: (
     args: MergeCheckOf,
@@ -494,4 +500,5 @@ export const handoffContextsOf = port('handoffContextsOf');
 export const closeOpenRunForIssue = port('closeOpenRunForIssue');
 export const triggerPipelineStepManual = port('triggerPipelineStepManual');
 export const fastLaneMergeRefusal = port('fastLaneMergeRefusal');
+export const lessonsForCase = port('lessonsForCase');
 export const recordMergeCheckCleanup = port('recordMergeCheckCleanup');

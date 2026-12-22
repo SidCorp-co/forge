@@ -92,7 +92,7 @@ import {
   requestJobKill,
 } from './jobs/index.js';
 import { landingMapOf, provideLabelPorts, refreshModuleKnowledgeForIssue } from './labels/index.js';
-import { recordCorrection } from './lessons/index.js';
+import { lessonsForCase, recordCorrection } from './lessons/index.js';
 import { masterAccountsOf } from './master-accounts.js';
 import { masterServingOf } from './masters/index.js';
 import { deleteMemory } from './memory/index.js';
@@ -325,6 +325,7 @@ export function provideWorkPorts(): void {
   provideIssuePorts({
     projectCreatorOf,
     keepCorrection: recordCorrection,
+    lessonsForCase,
     settleOpenQuestions,
     withdrawParkQuestions,
     voidStewardDecisionsOnMove,

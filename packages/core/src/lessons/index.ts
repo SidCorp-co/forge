@@ -92,3 +92,4 @@ export {
   teachingOf,
   withDelta,
 } from './scenario-replay.js';
+export { HANDED_LESSONS, lessonsForCase, rankLessons } from './for-case.js';
