@@ -5,6 +5,8 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
+import { roomAsksLine } from '../../src/masters/owed-room-asks.js';
+import { pushedContextOf } from '../../src/support/master-voice-push.js';
 import { api } from '../helpers/api.js';
 import { settleOutbox } from '../helpers/ecosystem-world.js';
 import { rows } from '../helpers/factories.js';
@@ -58,6 +60,27 @@ describe('a voiced room reaches the tree through its master', () => {
     const mine = before.posts.find((p) => p.by === 'member');
     expect(mine?.tree).toMatchObject({ placed: false });
     expect(before.treeDoor).toContain('/tree/place');
+  });
+
+  // ISS-2041: the push dropped tree and treeDoor at the port, so the master's text named no place door
+  it('puts the conversation, the message, the state and the place door into the text the master reads', async () => {
+    const pushed = await pushedContextOf(w.projectId, chat.rid, thread);
+    const tree = pushed.posts.find((p) => p.by === 'member')?.tree;
+    if (!tree) throw new Error('no tree ids');
+    const text = roomAsksLine([
+      {
+        id: 'a1',
+        rid: chat.rid,
+        thread,
+        question: 'Đơn 123 chưa thấy hàng.',
+        sinceMs: 60_000,
+        heard: { author: 'bob', messageId: thread, edit: false, pushed },
+      },
+    ]);
+    expect(text).toContain(
+      `[tree: conversation ${tree.conversation}, message ${tree.message}, NOT PLACED yet]`,
+    );
+    expect(text).toContain('POST /api/conversations/<tree.conversation>/tree/place');
   });
 
   it('places it through the door, and the read and the shadow report show it', async () => {

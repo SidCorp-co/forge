@@ -103,3 +103,43 @@ describe('the status and the overdue wait in the owed line (ISS-1885, BC-6, BC-1
     expect(line.match(/ALREADY ASKED is/g) ?? []).toHaveLength(1);
   });
 });
+
+describe('the tree and the attachments in the pushed text (ISS-2041, ISS-2081)', () => {
+  const pushed = (post: Record<string, unknown>, treeDoor?: string): RoomAskOwed[] => [
+    {
+      id: 'm1',
+      rid: 'r1',
+      thread: 't1',
+      question: 'q',
+      sinceMs: 60_000,
+      heard: {
+        author: 'bob',
+        messageId: 'x',
+        edit: false,
+        pushed: {
+          posts: [{ by: 'member', at: '2026-12-23T00:00:00Z', text: 'hello', ...post }],
+          linked: [],
+          decisions: [],
+          ...(treeDoor ? { treeDoor } : {}),
+        },
+      },
+    },
+  ];
+  it('names the conversation, the message, the placement state and the place door', () => {
+    const line = roomAsksLine(
+      pushed(
+        { tree: { conversation: 'conv-1', message: 'msg-1', placed: false } },
+        'place it with POST /api/conversations/<tree.conversation>/tree/place',
+      ),
+    );
+    expect(line).toContain('[tree: conversation conv-1, message msg-1, NOT PLACED yet]');
+    expect(line).toContain('POST /api/conversations/<tree.conversation>/tree/place');
+    expect(
+      roomAsksLine(pushed({ tree: { conversation: 'c', message: 'm', placed: true } })),
+    ).toContain('m, placed]');
+  });
+  it('says plainly that an attachment no door fetches was not shown', () => {
+    const line = roomAsksLine(pushed({ imagesOmitted: 2 }));
+    expect(line).toContain('2 more attachments not shown: no door fetches');
+  });
+});

@@ -24,9 +24,10 @@ export interface PushedContext {
     project?: string;
     at: string;
     text: string;
-    tree?: ThreadPost['tree'];
+    tree?: NonNullable<ThreadPost['tree']>;
     message?: string;
     images?: { name: string; mime: string; ref: string }[];
+    imagesOmitted?: number;
   }[];
   linked: {
     key: string;
@@ -79,6 +80,7 @@ export async function pushedContextOf(
       text: clip(p.text, TURN_CLIP),
       ...(p.tree ? { tree: p.tree } : {}),
       ...(p.images?.length && p.message ? { message: p.message, images: p.images } : {}),
+      ...(p.imagesOmitted ? { imagesOmitted: p.imagesOmitted } : {}),
     })),
     linked: linked.map((l) => ({
       key: l.key,

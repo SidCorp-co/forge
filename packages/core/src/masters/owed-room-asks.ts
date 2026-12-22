@@ -52,9 +52,19 @@ export const HEARD_LISTED_MAX = 10;
  * fetches it. The master reads a picture before it answers about what the person did or saw.
  */
 function attachmentsOf(rid: string, thread: string, p: PushedRoomContext['posts'][number]): string {
-  if (!p.images?.length || !p.message) return '';
+  const omitted = p.imagesOmitted
+    ? ` [${p.imagesOmitted} more attachment${agrees(p.imagesOmitted, '', 's')} not shown: no door fetches a file that is not a picture within the recording cap, so say so to the person rather than answer as if you had seen ${agrees(p.imagesOmitted, 'it', 'them')}]`
+    : '';
+  if (!p.images?.length || !p.message) return omitted;
   const each = p.images.map((i, k) => `${i.name} (${i.mime}, ref ${i.ref}, n=${k + 1})`).join('; ');
-  return ` [attachments: ${each}; fetch one with \`GET /api/projects/<projectId>/support/master-posts/threads/${thread}/images?rid=${rid}&message=${p.message}&n=<n>\`, which answers its bytes as base64 and refuses one past the size cap or the picture types by name]`;
+  return ` [attachments: ${each}; fetch one with \`GET /api/projects/<projectId>/support/master-posts/threads/${thread}/images?rid=${rid}&message=${p.message}&n=<n>\`, which answers its bytes as base64 and refuses one past the size cap or the picture types by name]${omitted}`;
+}
+
+/** Where a message sits in the conversation tree (ISS-2041): its conversation id, message id and whether the tree holds a placement of it. */
+function treeOf(p: PushedRoomContext['posts'][number]): string {
+  return p.tree
+    ? ` [tree: conversation ${p.tree.conversation}, message ${p.tree.message}, ${p.tree.placed ? 'placed' : 'NOT PLACED yet'}]`
+    : '';
 }
 
 /**
@@ -65,7 +75,7 @@ function pushedBlock(rid: string, thread: string, c: PushedRoomContext): string 
   const turns = c.posts
     .map(
       (p) =>
-        `[${p.at}] ${p.by}${p.name ? ` ${p.name}` : ''}${p.project ? ` (${p.project})` : ''}: ${p.text}${attachmentsOf(rid, thread, p)}`,
+        `[${p.at}] ${p.by}${p.name ? ` ${p.name}` : ''}${p.project ? ` (${p.project})` : ''}: ${p.text}${treeOf(p)}${attachmentsOf(rid, thread, p)}`,
     )
     .join('\n');
   const linked = c.linked.map(
@@ -74,6 +84,7 @@ function pushedBlock(rid: string, thread: string, c: PushedRoomContext): string 
   );
   const decided = c.decisions.map((d) => `${d.item} ${d.key} = ${d.value} (by ${d.by}, ${d.at})`);
   const parts = [
+    ...(c.treeDoor ? [`the tree: ${c.treeDoor}`] : []),
     `turns since your last post:\n${turns || '(none recorded)'}`,
     `records this thread is linked to: ${linked.length ? linked.join(' | ') : 'none'}`,
     `decisions recorded for it: ${decided.length ? decided.join(' | ') : 'none'}`,

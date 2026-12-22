@@ -56,6 +56,8 @@ export interface ThreadPost {
   message?: string;
   /** The pictures a member's message carries, as recorded: name, type and the chat server's ref (ISS-2081). */
   images?: RecordedImage[];
+  /** How many attachments the message carried that were not recorded as pictures: no door fetches them. */
+  imagesOmitted?: number;
 }
 
 export interface MasterThreadRead {
@@ -102,6 +104,7 @@ function postOf(row: Row): RawPost | null {
   if (row.kind === 'message_in' && row.actorKind === 'member') {
     const text = textOf(row.input);
     const images = imagesOfInput(row.input);
+    const omitted = (row.input as { imagesOmitted?: unknown } | null)?.imagesOmitted;
     return text === null
       ? null
       : {
@@ -113,6 +116,7 @@ function postOf(row: Row): RawPost | null {
             ? { treeAt: { conversation: row.conversationId, external: row.externalId } }
             : {}),
           ...(images.length && row.externalId ? { message: row.externalId, images } : {}),
+          ...(typeof omitted === 'number' && omitted > 0 ? { imagesOmitted: omitted } : {}),
         };
   }
   if (row.kind === 'reply' && row.actorKind === 'session') {

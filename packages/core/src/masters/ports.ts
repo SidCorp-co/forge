@@ -50,7 +50,13 @@ export interface PushedRoomContext {
     text: string;
     message?: string;
     images?: { name: string; mime: string; ref: string }[];
+    /** Attachments the message carried that no door fetches (not a picture, or past the recording cap). */
+    imagesOmitted?: number;
+    /** Where the message sits in the conversation tree (ISS-2041): the conversation and message the place door names. */
+    tree?: { conversation: string; message: string; placed: boolean };
   }[];
+  /** The line naming the place door, set where a post carries `tree`. */
+  treeDoor?: string;
   linked: {
     key: string;
     title: string;
