@@ -151,7 +151,6 @@ describe('no served text carries a shorter list of what a person is asked', () =
       'credentials',
       'a new expectation no requirement holds yet (never a screen or wording choice)',
       'their own account or device',
-      'a write in production',
     ])
       expect(skill, `forge-master-skill.md lacks "${case_}" in what a person is asked`).toContain(
         case_,

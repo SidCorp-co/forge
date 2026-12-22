@@ -102,9 +102,8 @@ describe('whether work is done is read from production before a person is asked'
     'the wait then drops out of what you ask, and a row already closed gets no further message',
     'a new expectation no requirement holds',
     'their own account or device',
-    'a write in production',
     'your read attached as the proposed answer',
-    'Never write, sign up, reset or pay in production to find out',
+    'a read that would need a write, a sign-up, a reset or a payment is a question',
   ];
   const note = reminderNote(
     'check:waits-shop:2026-11-19',

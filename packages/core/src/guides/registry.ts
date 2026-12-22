@@ -175,17 +175,20 @@ None of these returns an empty success. If you got rows back, they came from Goo
     slug: 'deploy-safety',
     audience: 'agent',
     title: 'Deploy safety',
-    index: { gives: 'confirm-before-deploy rules', when: 'you are about to deploy or poll one' },
+    index: {
+      gives: 'deploy tiers, once-only and polling rules',
+      when: 'you are about to deploy or poll one',
+    },
     summary:
-      'Confirm before an outward-facing deploy, a repeat answered with the deploy already sent, poll status in the foreground, and what a failed deployment means for status.',
+      'The target tier decides what you deploy alone, a repeat answered with the deploy already sent, poll status in the foreground, and what a failed deployment means for status.',
     version: 3,
     body: `## Deploy safety
 
-Deploys (\`POST /api/projects/:id/integrations/coolify/deploy\`) are hard to reverse and affect a shared, externally-visible environment — treat every call with the same care as a production push.
+A deploy (\`POST /api/projects/:id/integrations/coolify/deploy\`) changes a running environment, and what that costs is the target's tier: \`GET /api/projects/:id/tiers\` says what each tier lets you do alone, and you act freely inside it.
 
 ### Before you deploy
-- Name the target: an explicit integration/service scope is a hard filter, and a default can pick production mid-release instead of staging. \`GET /api/projects/:id/tiers\` says what the target's tier lets you do alone; act freely inside it.
-- Where the project's production does not deploy on land, a deploy reaching production parks on its run until a person confirms it. That confirm is the kernel's step for such a project, not a stall to route around: a production deploy made outside it is a bypass, however blocked you are.
+- Name the target: an explicit integration/service scope is a hard filter, and a default can pick production mid-release instead of staging.
+- Where the project's production does not deploy on land, a deploy reaching production parks on its run until a person confirms it. That confirm is the kernel's step for such a project, and a production deploy made outside it is a bypass, however blocked you are.
 
 ### A deploy is sent once
 A deploy of the same run, binding and commit is not sent again while one runs or after it finished. The answer is \`dispatched: false\`, \`reason: already-sent\`, and \`alreadySent\` names that deployment, its state, when and by whom. Poll that deployment; do not deploy again. Another commit, or a deploy after one failed, goes out. With no run, only a deploy of that commit still running answers it. To send it anyway, say so: \`{ "redeploy": true }\`, and the answer names what it went over in \`redeployedOver\`.

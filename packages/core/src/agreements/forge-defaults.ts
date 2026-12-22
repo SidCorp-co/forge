@@ -64,6 +64,14 @@ export const FORGE_AGREEMENTS: readonly ForgeAgreement[] = [
         reason:
           "ISS-1966 (REQ-133 BC-9): the org rule decision-authority was reworded to add a check on a person's own account or device and a production write; every text that lists what a person is asked now states that one list.",
         rule: 'An agent chooses how and completes the goal within its granted authority, calling a person only for a decision beyond it.',
+        detail: `A decision beyond an agent is one that is what cannot be undone, real money, credentials, a new expectation no requirement holds yet (never a screen or wording choice), a check that needs their own account or device, or a production write; it is asked once, in at most three plain lines, with a recommendation. Everything else the agent decides and records on the item it shapes: what was chosen, the options and why. A routine approval is a defect, not a safeguard.`,
+      },
+      {
+        revision: 3,
+        at: '2026-12-22',
+        reason:
+          'ISS-2036 (REQ-141 BC-4): a production write left the list of what a person is asked; the resource tier holds it, and core answers it TIER_ACT_EXCEEDS naming who grants the approval.',
+        rule: 'An agent chooses how and completes the goal within its granted authority, calling a person only for a decision beyond it.',
         detail: `A decision beyond an agent is one that is ${OWNER_ASK_LIST}; it is asked once, in at most three plain lines, with a recommendation. Everything else the agent decides and records on the item it shapes: what was chosen, the options and why. A routine approval is a defect, not a safeguard.`,
       },
     ],

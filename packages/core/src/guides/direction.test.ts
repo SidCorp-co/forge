@@ -62,7 +62,7 @@ describe('a decision inside the work is the agent’s, never parked on a person'
     const rules = flat(renderFact('pipeline-rules'));
     expect(rules).toContain('A tradeoff or a scope call inside the work is yours');
     expect(rules).toContain(
-      'or what cannot be undone, real money, credentials, a new expectation no requirement holds yet (never a screen or wording choice), a check that needs their own account or device, or a production write',
+      'or what cannot be undone, real money, credentials, a new expectation no requirement holds yet (never a screen or wording choice), or a check that needs their own account or device',
     );
     expect(rules).not.toContain('a decision between tradeoffs');
   });
