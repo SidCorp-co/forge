@@ -2,6 +2,7 @@
 // holding project (a project master or an admin, the existing grant rules); reading needs
 // `project.read` and lists the live holds on the boxes the project runs on.
 
+import { REASON_LINE_MAX } from '@forge/contracts/comments';
 import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
@@ -23,7 +24,7 @@ import {
 
 const placeSchema = z.object({
   deviceId: z.uuid(),
-  reason: z.string().trim().min(1).max(200),
+  reason: z.string().trim().min(1).max(REASON_LINE_MAX),
   until: z.iso.datetime({ offset: true }),
 });
 const deviceParamSchema = z.object({ id: z.uuid(), deviceId: z.uuid() });
