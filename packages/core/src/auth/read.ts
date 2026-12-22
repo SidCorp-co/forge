@@ -9,10 +9,7 @@ export async function userByEmail(email: string) {
   return user;
 }
 
-/**
- * The account a verified address names, or null: an address its owner has not verified names nobody,
- * since anyone may type one. Matched without case, as a sign-in matches it.
- */
+/** The account a verified address names, or null: an unverified address names nobody. Matched without case. */
 export async function verifiedUserIdByEmail(email: string): Promise<string | null> {
   const [user] = await db
     .select({ id: users.id })
