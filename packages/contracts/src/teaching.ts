@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { REASON_LINE_MAX } from "./reason-text.js";
 import type { RefusalStatuses } from "./refusal.js";
 
 export const TEACHING_REFUSAL_CODES = [
@@ -45,13 +46,13 @@ export const teachingWriteSchema = z.strictObject({
 		.refine((s) => s.trim().length > 0, "body must contain more than whitespace"),
 	doors: z.array(z.string().trim().min(1).max(300)).max(40).default([]),
 	locked: z.boolean().default(false),
-	reason: z.string().trim().min(1).max(500),
+	reason: z.string().trim().min(1).max(REASON_LINE_MAX),
 });
 export type TeachingWrite = z.infer<typeof teachingWriteSchema>;
 export const TEACHING_WRITE_SHAPE = `{ title: string (1-300), body: string (at most ${TEACHING_TEXT_MAX_BYTES} bytes), doors?: string[] (each a door Forge serves), locked?: boolean (a lower tier's entry the higher tiers may not override), reason: string (1-500, what the conversation or review learned) }`;
 
 export const teachingReasonSchema = z.strictObject({
-	reason: z.string().trim().min(1).max(500),
+	reason: z.string().trim().min(1).max(REASON_LINE_MAX),
 });
 export const TEACHING_REASON_SHAPE = "{ reason: string (1-500) }";
 

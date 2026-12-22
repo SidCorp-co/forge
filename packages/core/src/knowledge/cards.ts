@@ -6,6 +6,69 @@
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 
+function teachingCards(base: string, audience: CapabilityCardBody['audience']) {
+  const family = 'knowledge' as const;
+  const scenarios = ['a room corrected the same way until the text it followed was fixed'];
+  return {
+    [`PUT ${base}/teaching/:slug`]: {
+      purpose:
+        'Writes the corrected text an agent is taught from, as a candidate that changes nothing until it is activated.',
+      situations: [
+        {
+          when: 'a conversation or a review showed the text an agent followed is what led it wrong',
+          do: 'send the whole corrected text with the reason naming that conversation, then activate the snapshot it answers',
+        },
+      ],
+      practice: [
+        'Refused by name when the text passes the byte budget, names a door that does not exist or leaves a text core reads with none; the active set stays.',
+        'A slug a lower tier locked is refused TEACHING_LOCKED: ask for the lock to be lifted there.',
+      ],
+      example: {
+        title: 'Monitoring',
+        body: 'The corrected text.',
+        doors: [],
+        reason: 'two rooms read the old line as a promise',
+      },
+      redFlag: 'Fixing one reply when the text that led it wrong is what to change.',
+      family,
+      audience,
+      scenarios,
+    },
+    [`POST ${base}/teaching-snapshots/:snapshotId/activate`]: {
+      purpose: 'Makes a written candidate the text the next read gets, with no release.',
+      situations: [
+        {
+          when: 'a candidate you wrote is what you mean agents to read from now on',
+          do: 'activate its snapshot id; read the refusal when it was built on a set no longer active and write the text again',
+        },
+      ],
+      practice: ['Activation is one step: readers see the old set or the new one, never a mix.'],
+      example: {},
+      redFlag: 'Activating a candidate written long ago without reading what replaced its base.',
+      family,
+      audience,
+      scenarios,
+    },
+    [`POST ${base}/teaching-snapshots/rollback`]: {
+      purpose: 'Puts the previous set of taught texts back in one call.',
+      situations: [
+        {
+          when: 'the conversations after an activation went worse',
+          do: 'roll back with the reason, then read why before writing the text again',
+        },
+      ],
+      practice: [
+        'Goes back one step only; with no earlier set it is refused TEACHING_NO_PREVIOUS.',
+      ],
+      example: { reason: 'the new wording confused a room' },
+      redFlag: 'Rolling back without saying what the new text got wrong.',
+      family,
+      audience,
+      scenarios,
+    },
+  } as const;
+}
+
 export const KNOWLEDGE_REST_CARDS = {
   'POST /api/projects/:id/knowledge/search': {
     purpose: 'Finds the project’s knowledge, lessons and org rulings by topic, ranked.',
@@ -93,4 +156,7 @@ export const KNOWLEDGE_REST_CARDS = {
     audience: ['master'],
     scenarios: ['org ways of working seeded as rules on each project: prompt-is-a-map'],
   },
+  ...teachingCards('/api/projects/:id', ['master', 'run']),
+  ...teachingCards('/api/orgs/:orgId', ['master']),
+  ...teachingCards('/api/admin', ['master']),
 } satisfies Record<string, CapabilityCardBody>;

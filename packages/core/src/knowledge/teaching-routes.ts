@@ -3,6 +3,7 @@ import {
   TEACHING_SLUG,
   TEACHING_SLUG_MAX,
   TEACHING_WRITE_SHAPE,
+  type TeachingWrite,
   teachingReasonSchema,
   teachingWriteSchema,
 } from '@forge/contracts/teaching';
@@ -40,39 +41,36 @@ const snapshotParam = (shape: z.ZodRawShape) =>
   );
 
 type Params = { orgId?: string; id?: string; slug: string; snapshotId: string };
-const paramsOf = (c: Context) =>
-  (c.req as unknown as { valid: (k: 'param') => Params }).valid('param');
+type Env = { Variables: AuthVars };
+type Ctx<J = never> = Context<Env, string, { in: never; out: { param: Params; json: J } }>;
 
 function handlersFor(tiersFor: (p: Params) => Promise<Tier[]>) {
-  const tiers = (c: Context) => tiersFor(paramsOf(c));
+  const tiers = (c: Ctx<unknown>) => tiersFor(c.req.valid('param'));
   return {
-    list: async (c: Context) => {
+    list: async (c: Ctx) => {
       const held = await tiers(c);
       return c.json({
         effective: await effectiveTeachingOf(held),
         snapshots: await teachingHistory(held[held.length - 1] as Tier),
       });
     },
-    read: async (c: Context) => c.json(await resolveTeaching(await tiers(c), paramsOf(c).slug)),
-    write: async (c: Context) =>
+    read: async (c: Ctx) =>
+      c.json(await resolveTeaching(await tiers(c), c.req.valid('param').slug)),
+    write: async (c: Ctx<TeachingWrite>) =>
       c.json(
         await writeTeaching(
           await tiers(c),
-          paramsOf(c).slug,
-          (c.req as unknown as { valid: (k: 'json') => never }).valid('json'),
+          c.req.valid('param').slug,
+          c.req.valid('json'),
           c.get('userId'),
         ),
       ),
-    activate: async (c: Context) =>
-      c.json(await activateTeaching(await tiers(c), paramsOf(c).snapshotId, c.get('userId'))),
-    rollback: async (c: Context) =>
+    activate: async (c: Ctx) =>
       c.json(
-        await rollbackTeaching(
-          await tiers(c),
-          c.get('userId'),
-          (c.req as unknown as { valid: (k: 'json') => { reason: string } }).valid('json').reason,
-        ),
+        await activateTeaching(await tiers(c), c.req.valid('param').snapshotId, c.get('userId')),
       ),
+    rollback: async (c: Ctx<{ reason: string }>) =>
+      c.json(await rollbackTeaching(await tiers(c), c.get('userId'), c.req.valid('json').reason)),
   };
 }
 

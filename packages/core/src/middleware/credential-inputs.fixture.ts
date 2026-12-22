@@ -121,6 +121,8 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     header:sec-fetch-dest header:user-agent header:x-forwarded-for
     header:x-forwarded-host header:x-forwarded-proto header:x-next-page header:x-real-ip
     header:x-request-id header:etag header:x-ratelimit-remaining header:x-ratelimit-reset`,
+  'the doors a taught text names and the snapshot a person or agent activates, checked against the door catalog and the tier’s own rows; never a credential (ISS-2026)': words`
+    field:json:doors field:param:snapshotId`,
   'whether a sign-in page follows a sign-out (`session=ended`), so a demo core shows its form': words`
     query:session`,
   'a header core’s own clients send: what they render, the project an /mcp call names, the run a box read is recorded against, the plugin version a narrowing is weighed against, the job a job pane acts for': words`
