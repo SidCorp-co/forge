@@ -37,7 +37,6 @@ export interface ProviderModule {
     toConfig(target: Record<string, unknown>): Record<string, unknown>;
   };
   target(config: Record<string, unknown>): string | null;
-  /** A key the target stands for, shown on hover only: a provider whose target is a name, its key never a label. */
   targetKey?(config: Record<string, unknown>): string | null;
   /** The project-scoped detail section, or null where the provider has none. */
   section: (() => Promise<{ default: ProjectSection }>) | null;
@@ -106,7 +105,6 @@ export function connectionTargetFor(
   return byName.get(provider)?.target(config ?? {}) ?? null;
 }
 
-/** The key behind a connection's target name, for the hover; null where the target is its own label. */
 export function connectionTargetKeyFor(
   provider: string,
   config: Record<string, unknown> | null | undefined,

@@ -78,7 +78,6 @@ interface Row {
   sub: string | null;
   target: string | null;
   targetHref: string | null;
-  /** The key the target names, on hover. */
   targetKey?: string | null;
   health: string | null;
 }

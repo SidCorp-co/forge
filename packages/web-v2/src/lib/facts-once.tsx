@@ -15,7 +15,6 @@ interface Claim {
 type Owners = ReadonlyMap<string, readonly Claim[]>;
 
 class Registry {
-  /** Replaced, never mutated, on each change: a render that reads it re-computes when it changes, the React Compiler's memo included. */
   private owners: Owners = new Map();
   private listeners = new Set<() => void>();
 

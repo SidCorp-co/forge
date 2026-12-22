@@ -152,7 +152,6 @@ export function IssueStuckBanner({ standing, developer = false, className }: { s
   // Now says it already, and the question and answered cards say it again: each fact once per page (REQ-43 BC-5)
   const effectOnce = useFactOnce(stuck ? effectText : null, 1);
   if (!stuck) return null;
-  // the rule is on hover already: core's reason is drawn only where it says more than the rule does
   const reason = said(stuck.says.reason, language);
   const plain = (text: string | null | undefined) => (text ?? "").trim().replace(/\.$/, "").toLowerCase();
   const reasonShown = developer && plain(reason) !== plain(w.rule);
