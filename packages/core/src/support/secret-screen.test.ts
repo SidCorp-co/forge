@@ -194,3 +194,13 @@ describe('ISS-1740: a word after password or token is prose, not a value', () =>
     expect(kept.text).toBe(`password: đã đổi, mật khẩu: ${FILTERED}, token: ${FILTERED}`); // i18n-allow: prose beside real values
   });
 });
+
+// ISS-2078 (roto, 2026-12-22): a plain sentence naming a key and a secret reference had its tail kept
+// as a pending credential slot, `secret://kept/va-signinorigin-vao-secret-…`
+describe('prose naming a key name and a secret reference', () => {
+  const ref = ['secret:', 'production/qa'].join('//');
+  const sentence = `đã thêm loginRoute … và signInOrigin vào ${ref}`; // i18n-allow: the room's own sentence
+  it.each([sentence, `@forge-bot ${sentence}.`])('holds no credential: %s', (text) => {
+    expect(screenAlone(text)).toEqual({ text, secret: false, values: [] });
+  });
+});

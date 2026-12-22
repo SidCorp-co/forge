@@ -178,13 +178,15 @@ export const HEADER_RE = new RegExp(
 );
 // the key may close a JSON string (`"apiKey":`) or an escaped one inside JSON text
 // (`\\"apiKey\\":`); the value stops at whitespace, a quote, a backslash, a comma, a brace or `&`,
-// so `access_token=...&id=7` keeps its `&id=7`.
+// so `access_token=...&id=7` keeps its `&id=7`. A `:` straight into `//` is a URI scheme's colon
+// (`secret://production/qa` is a reference to a secret, ISS-2078), never a label's separator: no
+// value follows it.
 export const FIELD_VALUE = /^\s*\\?"?([^\s"\\,}&]+)/;
 
 export const BODY_RES = [...SCRUB_BODY_KEYS, ...PROSE_LABELS].map(
 	(k) =>
 		new RegExp(
-			`(\\b${escapeRegExp(k)}\\b\\\\?"?\\s*[:=][*\`]*\\s*\\\\?"?)([^\\s"\\\\,}&]+)`,
+			`(\\b${escapeRegExp(k)}\\b\\\\?"?\\s*(?::(?!//)|=)[*\`]*\\s*\\\\?"?)([^\\s"\\\\,}&]+)`,
 			"gi",
 		),
 );
