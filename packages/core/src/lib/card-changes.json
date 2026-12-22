@@ -910,9 +910,9 @@
     "by": "ISS-1388"
   },
   "POST /api/questions": {
-    "hash": "98a637623f5299d2",
-    "on": "2026-11-20",
-    "by": "ISS-1357"
+    "hash": "793b9e541ddef5f9",
+    "on": "2026-12-22",
+    "by": "ISS-1978"
   },
   "POST /api/questions/:id/product-decider": {
     "hash": "601ae0167fba0d50",
