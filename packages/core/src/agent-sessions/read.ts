@@ -16,6 +16,7 @@ import { sessionWorksIssue } from '../lib/issue-run-group.js';
 import { extractTurnPreview } from './chat-preview.js';
 import { conversationTurnListedTo, ownerPrivateChatSql } from './session-access.js';
 import { transcriptLength } from './turns-helpers.js';
+import { isModelPriced } from './usage-pricing.js';
 import {
   canonicalSessionId,
   EMPTY_USAGE_TOTALS,
@@ -194,7 +195,10 @@ export async function sessionCost(sessionId: string) {
     .where(sessionMatch)
     .groupBy(usageRecords.model)
     .orderBy(desc(sql`sum(${usageRecords.estimatedCost})`));
-  return { totals: totals ?? EMPTY_USAGE_TOTALS, models };
+  return {
+    totals: totals ?? EMPTY_USAGE_TOTALS,
+    models: models.map((m) => ({ ...m, unpriced: !isModelPriced(m.model) })),
+  };
 }
 
 /** Queued and running session counts per device in a project. */

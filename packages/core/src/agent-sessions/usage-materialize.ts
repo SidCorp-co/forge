@@ -2,13 +2,19 @@ import { db } from '../db/client.js';
 import { usageRecords } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
 import { extractUsageFromEvents } from './usage-from-job-events.js';
-import { estimateCost } from './usage-pricing.js';
+import { estimateCost, isModelPriced } from './usage-pricing.js';
 
 /** Just the fields needed to attribute a usage row. */
 interface MaterializeJobInput {
   id: string;
   agentSessionId: string | null;
   projectId: string;
+}
+
+function warnIfUnpriced(model: string, cost: number, ref: string): void {
+  if (cost === 0 && !isModelPriced(model)) {
+    logger.warn({ model, ref }, 'usage: model has no price in usage-pricing; cost recorded as 0');
+  }
 }
 
 /** Record a finished job's usage from the job events its owner, jobs, read and hands in. */
@@ -22,6 +28,7 @@ export async function materializeJobUsage(
 
     const extracted = extractUsageFromEvents(events);
     if (!extracted) return; // no result line — nothing reliable to record
+    warnIfUnpriced(extracted.model, extracted.estimatedCost, job.id);
 
     await db
       .insert(usageRecords)
@@ -65,6 +72,7 @@ export async function recordModelCallUsage(args: {
     outputTokens: args.outputTokens,
     cacheReadTokens: args.cacheReadTokens,
   };
+  warnIfUnpriced(args.model, estimateCost(args.model, tokens), args.projectId);
   await db.insert(usageRecords).values({
     projectId: args.projectId,
     source: 'api',

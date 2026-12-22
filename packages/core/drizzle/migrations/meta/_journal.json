@@ -4810,6 +4810,13 @@
       "when": 1848268800000,
       "tag": "0756_what_teaches_an_agent_is_a_validated_snapshot_and_five_guides_move_into_it",
       "breakpoints": true
+    },
+    {
+      "idx": 757,
+      "version": "7",
+      "when": 1848355200000,
+      "tag": "0757_five_x_model_usage_is_priced_and_the_zero_cost_rows_are_recomputed",
+      "breakpoints": true
     }
   ]
 }
