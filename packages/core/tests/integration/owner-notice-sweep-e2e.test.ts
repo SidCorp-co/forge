@@ -1,11 +1,5 @@
-/**
- * REQ-130 BC-2, BC-7 (ISS-1855, ISS-2042): an owner notice is one firing per item and threshold, however
- * its hours read; one the operations room had no session for is written once a session is woken; a
- * late-promise notice not yet written is handed again by the sweep; its bell goes to the binding's owner.
- *
- * @direct-test-of packages/core/src/support/owner-notice.ts
- * @direct-test-of packages/core/src/support/late-promise.ts
- */
+// @direct-test-of packages/core/src/support/owner-notice.ts
+// @direct-test-of packages/core/src/support/late-promise.ts
 
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';

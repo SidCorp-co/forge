@@ -29,11 +29,9 @@ export interface OwnerNotice {
   lines: readonly string[];
   /** What the agent is asked to do with them, one paragraph. */
   ask: string;
-  /** What one firing is, apart from its words: the item and the threshold it crossed, so a changed count of hours is not a new firing. */
   key?: string;
 }
 
-/** The account a bell for the project's owner goes to: the person who owns its room binding, else the project's creator. */
 export async function ownerBellOf(projectId: string): Promise<string | null> {
   for (const room of await roomsOfProject(projectId)) {
     const pair = await findBindingWithConnectionById(room.bindingId);

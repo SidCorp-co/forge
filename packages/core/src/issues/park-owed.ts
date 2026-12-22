@@ -33,7 +33,6 @@ export interface ParkWaitFacts {
   waitsOn?: { party: WaitsOnParty; who?: string | undefined } | undefined;
   /** The project's members other than its owner, by name: a name in `needs` is that person's wait (ISS-1936). */
   people?: readonly string[] | undefined;
-  /** The same members with their accounts: a member a park names is asked, never the master (ISS-1863). */
   members?: readonly { userId: string; name: string }[] | undefined;
 }
 
