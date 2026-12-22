@@ -135,10 +135,14 @@ describe("the gates section", () => {
 	});
 
 	it("says Forge raised the project after an incident, and that only a person lowers it", async () => {
-		core(view({ raised: { from: "yolo", cause: "deploy_failed", ref: "deploy d-1", at: "2026-10-27T09:30:00.000Z" } }));
+		const changes = view().changes.map((c) => ({ ...c, cause: "deploy_failed" as const, reason: "The deploy of `primary` failed." }));
+		core(view({ raised: { from: "yolo", cause: "deploy_failed", ref: "deploy d-1", at: "2026-10-27T09:30:00.000Z" }, changes }));
 		mount();
 		const banner = await screen.findByTestId("gates-raised");
-		expect(banner).toHaveTextContent(/^Forge raised this project from Yolo to Standard after a failed deploy \(deploy d-1, .+\)\. Only a person lowers it again\.$/);
+		expect(banner).toHaveTextContent(/^Raised from Yolo to Standard after a failed deploy, .+\. Only a person lowers it again\.$/);
+		expect(banner).not.toHaveTextContent("deploy d-1");
+		expect(banner.querySelector("[title='deploy d-1']")).not.toBeNull();
+		expect(await screen.findByText(/The deploy of primary failed\./)).toBeInTheDocument();
 	});
 
 	it("is editable by a project admin who is not an org admin, since PUT /gates asks project.admin", async () => {

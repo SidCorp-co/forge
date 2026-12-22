@@ -29,7 +29,7 @@ import type { Copy } from "@/lib/i18n/product-copy";
 import { said } from "@/lib/i18n/said";
 import { useIntegrationsList, useIntegrationsStatus } from "../hooks";
 import { cardProvider, deriveDirectoryStatus, isProviderCard } from "../derive";
-import { connectionTargetFor, providerIcon, providerLabel } from "../providers/registry";
+import { connectionTargetFor, connectionTargetKeyFor, providerIcon, providerLabel } from "../providers/registry";
 import type { BindingSummary, StatusCard } from "../types";
 import { ConnectionDetailDrawer } from "./connection-detail-drawer";
 import { McpServers } from "./mcp-servers-panel";
@@ -78,6 +78,8 @@ interface Row {
   sub: string | null;
   target: string | null;
   targetHref: string | null;
+  /** The key the target names, on hover. */
+  targetKey?: string | null;
   health: string | null;
 }
 
@@ -110,6 +112,7 @@ function rowsOf(cards: StatusCard[], bindings: Map<string, BindingSummary>, word
         name: providerName(card),
         sub: bindingName(card),
         target: binding ? connectionTargetFor(provider, binding.config) : null,
+        targetKey: binding ? connectionTargetKeyFor(provider, binding.config) : null,
         targetHref: null,
         health: healthText(card, words),
       };
@@ -263,7 +266,7 @@ function IntegrationItem({
         <SlashBreaks text={row.target} />
       </a>
     ) : (
-      <span className="font-mono text-muted">
+      <span className={row.targetKey ? "text-muted" : "font-mono text-muted"} title={row.targetKey ?? undefined}>
         <SlashBreaks text={row.target} />
       </span>
     )
