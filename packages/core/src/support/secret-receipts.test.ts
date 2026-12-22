@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.fixture.js';
+import { ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { filledNote } from './secret-receipts.js';
 
 const FP = '0123456789abcdef';

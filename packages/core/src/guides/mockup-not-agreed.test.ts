@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
-import { guideAsRead } from './room-agent-guide.fixture.js';
+import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { servedGuideBody } from './served.js';
 
 // at load: a describe reads its guide served while the suite is collected

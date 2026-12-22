@@ -14,7 +14,7 @@
 // sentence is held here, so deleting one turns a test red; none of it blocks a reply.
 
 import { describe, expect, it } from 'vitest';
-import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.fixture.js';
+import { ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { actCard } from './act-cards.js';
 import { earlierReadLine } from './dated-reads.js';
 import { type AuditedReply, codeFindings } from './reply-audit/judge.js';

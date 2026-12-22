@@ -18,7 +18,7 @@ import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { NOT_A_GO } from '../support/keep-moving.js';
 import { STALL_FIRST, STALL_KINDS } from '../support/stall.js';
 import { SYSTEM_ACT_CARDS } from '../support/system-cards.js';
-import { guideAsRead } from './room-agent-guide.fixture.js';
+import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });

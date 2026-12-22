@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.fixture.js';
+import { ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { agentOpening, supportBrief } from './prompt.js';
 
 // ISS-1251: the brief is a map naming the room agent's guide, where each line's detail now lives;

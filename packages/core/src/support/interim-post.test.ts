@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.fixture.js';
+import { ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { interimByJudge, interimPostIn } from './interim-post.js';
 import { INTERIM_JUDGE_SYSTEM, type JudgeModel } from './semantic-judge.js';
 import { SYSTEM_ACT_CARDS } from './system-cards.js';

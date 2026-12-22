@@ -15,7 +15,7 @@
 
 import { REPLY_RUBRIC } from '@forge/contracts/support-reply-audit';
 import { describe, expect, it } from 'vitest';
-import { ROOM_AGENT_GUIDE } from '../../guides/room-agent-guide.fixture.js';
+import { ROOM_AGENT_GUIDE } from '../../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../../lib/door-catalog.js';
 import { servedDoorCatalog } from '../../mcp/door-catalog.js';
 import { roomsLine } from '../prompt.js';

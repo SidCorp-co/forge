@@ -21,7 +21,7 @@ import { ROOM_ACT_CARDS } from '../support/room-cards.js';
 import { NEVER_NAME_THE_HAND } from '../support/room-voice.js';
 import { SYSTEM_ACT_CARDS } from '../support/system-cards.js';
 import { DISPATCH_GUIDE } from './dispatch-guide.js';
-import { guideAsRead } from './room-agent-guide.fixture.js';
+import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });

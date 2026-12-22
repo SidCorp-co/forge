@@ -3,10 +3,10 @@
 // serves them, under the doors core carries for it. A test pinning a sentence of the guide reads it here
 // rather than from a literal in core, so the sentence is a knowledge write away from changing.
 
-import { seededTeaching } from '../knowledge/teaching-seed.fixture.js';
-import { guideTeachingSlug, TAUGHT_GUIDE_PARTS } from '../knowledge/teaching-slugs.js';
-import { getCodeGuide, getGuideMeta } from './registry.js';
-import type { ForgeGuide } from './types.js';
+import { seededTeaching } from '../../src/knowledge/teaching-seed.fixture.js';
+import { guideTeachingSlug, TAUGHT_GUIDE_PARTS } from '../../src/knowledge/teaching-slugs.js';
+import { getCodeGuide, getGuideMeta } from '../../src/guides/registry.js';
+import type { ForgeGuide } from '../../src/guides/types.js';
 
 export function seededGuideBody(slug: string): string | undefined {
   const seeded = seededTeaching();

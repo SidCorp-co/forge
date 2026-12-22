@@ -1,6 +1,5 @@
 // @direct-test-of packages/core/src/guides/room-agent-guide.ts
-// ISS-2026 (REQ-140 BC-1): the room agent's guide is knowledge, not a literal in core, so a change to
-// it is a write that takes effect with no release. Each test here goes red if core reads it again.
+// ISS-2026 (REQ-140 BC-1): the room agent's guide is knowledge, so each test goes red if core reads it again.
 import { readFileSync } from 'node:fs';
 import { TEACHING_TEXT_MAX_BYTES, type TeachingEntry } from '@forge/contracts/teaching';
 import { afterEach, describe, expect, it } from 'vitest';

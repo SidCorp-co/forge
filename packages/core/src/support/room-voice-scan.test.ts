@@ -19,7 +19,7 @@ import {
   verbatim,
 } from '@forge/contracts/said';
 import { describe, expect, it } from 'vitest';
-import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.fixture.js';
+import { ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { notReadyOf } from './ops-release-holds.js';
 import { INTERNAL_RECORD, withoutReferences } from './room-read-words.js';
 import {

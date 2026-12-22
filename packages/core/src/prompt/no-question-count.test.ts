@@ -22,7 +22,7 @@ import { composeLayers } from '../assistant/prompt/layer.js';
 import { METHOD_LAYERS } from '../assistant/prompt/layers.js';
 import { provideAssistantMethod } from '../guides/assistant-method-guide.js';
 import { listGuides } from '../guides/registry.js';
-import { guideAsRead } from '../guides/room-agent-guide.fixture.js';
+import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 
 // what the composition root hands in at boot, so every guide is read as served
 provideAssistantMethod(composeLayers(METHOD_LAYERS));

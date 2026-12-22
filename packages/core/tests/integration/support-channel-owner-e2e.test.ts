@@ -7,7 +7,7 @@ vi.hoisted(() => {
 });
 
 import { servedGuideBody } from '../../src/guides/index.js';
-import { ROOM_AGENT_GUIDE } from '../../src/guides/room-agent-guide.fixture.js';
+import { ROOM_AGENT_GUIDE } from '../helpers/room-agent-guide.fixture.js';
 import { rows } from '../helpers/factories.js';
 import { AgentWorld, agentBlock, dave, OWNER_ID, zed } from '../helpers/support-agent-world.js';
 import { carol, code } from '../helpers/support-channel.js';
