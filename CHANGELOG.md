@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1130] - 2026-12-22
+
+One stale-issue notice per pass, and queued issues no longer hide from it
+
+### Fixed
+
+- **A master's own dated "queued" decision no longer hides an unblocked issue from the stale flag.** Only a decision naming a person or condition does (ISS-1855).
+- **The stale-issue sweep tells the owner once per pass.** One digest per project lists each item with its key and date, naming only what the record holds, never a build slot (ISS-2072).
+
 ## [0.4.0-dev.1129] - 2026-12-22
 
 Accounts are created by invitation or an organization admin, not by public sign-up
