@@ -12,16 +12,31 @@ export async function projectMembersOf(
   exec: DrizzleTx | typeof db = db,
 ): Promise<{ userId: string; name: string }[]> {
   const rows = await exec
-    .select({ userId: users.id, name: users.displayName })
+    .select({ userId: users.id, name: users.displayName, email: users.email })
     .from(projectMembers)
     .innerJoin(users, eq(users.id, projectMembers.userId))
     .innerJoin(projects, eq(projects.id, projectMembers.projectId))
     .where(
       and(eq(projectMembers.projectId, projectId), ne(projectMembers.userId, projects.createdBy)),
     );
+  // an account with no display name is named by its email's local part, as the chat names it
   return rows
-    .map((r) => ({ userId: r.userId, name: r.name?.trim() ?? '' }))
+    .map((r) => ({ userId: r.userId, name: r.name?.trim() || (r.email.split('@')[0] ?? '') }))
     .filter((m) => m.name.length >= 3);
+}
+
+/** The project's owner, the account it was created by, as a member a park can be asked of; null where it has none. */
+export async function projectOwnerOf(
+  projectId: string,
+  exec: DrizzleTx | typeof db = db,
+): Promise<{ userId: string; name: string } | null> {
+  const [row] = await exec
+    .select({ userId: users.id, name: users.displayName, email: users.email })
+    .from(projects)
+    .innerJoin(users, eq(users.id, projects.createdBy))
+    .where(eq(projects.id, projectId))
+    .limit(1);
+  return row ? { userId: row.userId, name: row.name?.trim() || row.email } : null;
 }
 
 export async function projectPeopleOf(

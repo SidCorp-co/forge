@@ -1,0 +1,1 @@
+**A parked question is asked only of the member who owes it.** The owner, a product decider or a member named by account is asked alone, and wording saying the owner is not to be asked is honoured (ISS-1936, ISS-1863).

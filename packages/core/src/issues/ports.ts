@@ -55,6 +55,8 @@ export interface IssueProjectDocument {
     | undefined;
   /** How tightly Forge gates the project's agents (REQ-76, `@forge/contracts/gate-profiles`). */
   gates?: GatesConfig | undefined;
+  /** The member who decides what the product should do where no requirement settles it (REQ-136). */
+  productDecider?: { userId: string } | undefined;
 }
 
 export type StorefrontDraftReading = (
