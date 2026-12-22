@@ -19,7 +19,7 @@ import { moduleLinesText } from '../lib/door-catalog.js';
 import { reportFailure } from '../lib/error-tracking.js';
 import { briefChannel } from './channel-read.js';
 import type { FollowedCheckout } from './dispatch.js';
-import { answersOfConfig, readersOfConfig, supportConfigOf } from './grants.js';
+import { answersOfConfig, type RoomPolicy, readersOfConfig, supportConfigOf } from './grants.js';
 import { operationsBrief } from './ops-prompt.js';
 import { roleOfRoom } from './ops-role.js';
 import { projectsInScope } from './ops-scope.js';
@@ -102,7 +102,7 @@ async function agentBriefOf(
   room: RoomRow,
   projectName: string,
   tools: readonly BoundSupportTool[],
-  config: SupportRoomConfig | null,
+  config: RoomPolicy | null,
   followed: readonly FollowedCheckout[],
   withChannel: boolean,
   capabilities: string | undefined,
@@ -124,7 +124,6 @@ async function agentBriefOf(
       product: config?.product ?? null,
       channels: rooms.map((r) => r.rid),
       ownerMode: Boolean(config?.grants?.abilities.includes('owner_mode')),
-      ownerRoom: config?.ownerRoom ?? null,
       followed,
       // each group's own readers and answers, where the binding sets them per group (ISS-874)
       rooms: config?.rooms

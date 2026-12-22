@@ -10,6 +10,7 @@ import {
   type SupportAnswers,
   type SupportGrants,
   type SupportReaders,
+  type MasterVoiceConfig,
   type SupportRoomConfig,
 } from '@forge/contracts/support';
 import { findBindingWithConnectionById } from '../integrations/index.js';
@@ -20,27 +21,31 @@ import type { RoomRow } from './store.js';
 
 /**
  * What a voiced binding says of its room (ISS-1885): the voice's own `grants`, `readers`, `answers` and `rooms`
- * in the shape of a room block, null where the binding names no `masterVoice`. An `agent` block beside
- * a `masterVoice` is refused on write and removed by migration 0740, so there is no second source.
+ * in the shape of a room block, null where the binding names no `masterVoice`. The `agent` block is
+ * retired (ISS-2027), so there is no second source.
  */
-function voicedRoomConfigOf(config: RocketChatBindingConfig | null): SupportRoomConfig | null {
+/** What a room's binding sets for it: a support block's keys, and a voiced binding's per-group `rooms` and `checks`. */
+export type RoomPolicy = SupportRoomConfig & Pick<MasterVoiceConfig, 'rooms' | 'checks'>;
+
+function voicedRoomConfigOf(config: RocketChatBindingConfig | null): RoomPolicy | null {
   const voice = config?.masterVoice;
   if (!voice) return null;
-  const { grants, readers, answers, rooms } = voice;
+  const { grants, readers, answers, rooms, limits, checks } = voice;
   return {
     ...(grants ? { grants } : {}),
     ...(readers ? { readers } : {}),
     ...(answers ? { answers } : {}),
     ...(rooms ? { rooms } : {}),
+    ...(limits ? { limits } : {}),
+    ...(checks ? { checks } : {}),
   };
 }
 
 /**
- * A room's `support` block as its binding holds it now, or a channel agent room's `agent` block (the
- * same shape, REQ-77), or a voiced binding's own `grants`, `readers` and `answers`; for an operations
+ * A room's `support` block as its binding holds it now, or a voiced binding's own `grants`, `readers` and `answers`; for an operations
  * room only the owner its block names (ISS-1951); null where there is none or the binding is gone.
  */
-export async function supportConfigOf(room: RoomRow): Promise<SupportRoomConfig | null> {
+export async function supportConfigOf(room: RoomRow): Promise<RoomPolicy | null> {
   const pair = await findBindingWithConnectionById(room.bindingId);
   const config = (pair?.binding.config ?? null) as RocketChatBindingConfig | null;
   // a voiced binding's room reads the voice's own grants, readers and answers, whatever kind it is
@@ -48,7 +53,7 @@ export async function supportConfigOf(room: RoomRow): Promise<SupportRoomConfig 
   const voiced = voicedRoomConfigOf(config);
   if (voiced) return voiced;
   if (room.kind === 'operations') return operationsOwnerConfig(config?.operations?.owner);
-  return (room.kind === 'agent' ? config?.agent : config?.support) ?? null;
+  return config?.support ?? null;
 }
 
 /**
@@ -62,27 +67,24 @@ export function operationsOwnerConfig(owner: string | null | undefined): Support
 }
 
 /**
- * Who reads a room (ISS-872): an operations room's team; a channel agent's owner room, its owner,
- * read here as the team; otherwise the group's own `rooms` entry (ISS-874), then the binding's
+ * Who reads a room (ISS-872): an operations room's team; otherwise the group's own `rooms` entry (ISS-874), then the binding's
  * `readers`, the product's users when it names none.
  */
 export function readersOfConfig(
   room: Pick<RoomRow, 'kind' | 'rid'>,
-  config: SupportRoomConfig | null,
+  config: RoomPolicy | null,
 ): SupportReaders {
   if (room.kind === 'operations') return 'team';
-  if (room.kind === 'agent' && config?.ownerRoom === room.rid) return 'team';
   return config?.rooms?.[room.rid]?.readers ?? config?.readers ?? 'users';
 }
 
 /**
  * Whether only the team reads the room whatever its binding's `readers` says (ISS-1466): an
- * operations room, or a channel agent's owner room. A support room whose binding says `readers: team`
+ * operations room. A support room whose binding says `readers: team`
  * is a room the product's people may still sit in, so a master's post there is read as theirs.
  */
 export async function teamOnlyRoom(room: RoomRow): Promise<boolean> {
-  if (room.kind === 'operations') return true;
-  return room.kind === 'agent' && (await supportConfigOf(room))?.ownerRoom === room.rid;
+  return room.kind === 'operations';
 }
 
 /**
@@ -91,7 +93,7 @@ export async function teamOnlyRoom(room: RoomRow): Promise<boolean> {
  */
 export function answersOfConfig(
   room: Pick<RoomRow, 'rid'>,
-  config: SupportRoomConfig | null,
+  config: RoomPolicy | null,
 ): SupportAnswers {
   return answersOfBlock(config, room.rid);
 }

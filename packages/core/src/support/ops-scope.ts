@@ -28,11 +28,12 @@ interface Reach {
   unknown: string[];
 }
 
-/** The sibling slugs a channel agent's binding names in `agent.projects`, as it holds them now. */
-export async function agentProjectSlugs(room: Pick<RoomRow, 'kind' | 'bindingId'>) {
-  if (room.kind !== 'agent') return [];
+/** The sibling slugs a voiced binding names in `masterVoice.projects`, as it holds them now. */
+export async function agentProjectSlugs(room: Pick<RoomRow, 'bindingId'>) {
   const pair = await findBindingWithConnectionById(room.bindingId);
-  return ((pair?.binding.config ?? null) as RocketChatBindingConfig | null)?.agent?.projects ?? [];
+  return (
+    ((pair?.binding.config ?? null) as RocketChatBindingConfig | null)?.masterVoice?.projects ?? []
+  );
 }
 
 async function reachOf(room: RoomRow): Promise<Reach> {

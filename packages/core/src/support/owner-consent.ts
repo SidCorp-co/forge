@@ -56,31 +56,16 @@ export async function whoSignsIn(room: RoomRow, at: OwnerRoom): Promise<string> 
 }
 
 /**
- * The owner and his room, where `room` is that room; otherwise the refusal naming why and who can
- * consent. Only a channel agent's binding names an owner's room (ISS-872), and the binding's grant
- * names the owner by the account the chat server signs.
+ * The owner-mode refusal: an owner's room was the retired `agent` block's (ISS-2027), and a voiced
+ * room names none, so nobody can consent in one and nothing is done. Refused by name, never taken as
+ * a consent in another room.
  */
 export async function ownerRoomOf(room: RoomRow, act: string): Promise<Outcome<OwnerRoom>> {
-  const config = room.kind === 'agent' ? await supportConfigOf(room) : null;
-  const owner = grantsOf(config).owner;
-  const ownerRoom = config?.ownerRoom;
-  if (!owner || !ownerRoom) {
-    return no(
-      'SUPPORT_OWNER_OTHER_ROOM',
-      '/action',
-      `${act} is taken only in the owner's own room, and this room's binding names ${
-        owner ? 'no owner’s room (`agent.ownerRoom`)' : 'no owner (`grants.owner`)'
-      }, so nobody can consent here and nothing was done. To name them, ${await granters(room.projectId)}.`,
-    );
-  }
-  if (room.rid !== ownerRoom) {
-    return no(
-      'SUPPORT_OWNER_OTHER_ROOM',
-      '/action',
-      `${act} is taken only in the owner's own room ${ownerRoom}, and this is ${room.rid}: no other room acts as him, so nothing was done; ${await whoCanConsent(room, { owner, ownerRoom })}.`,
-    );
-  }
-  return { ok: true, value: { owner, ownerRoom } };
+  return no(
+    'SUPPORT_OWNER_OTHER_ROOM',
+    '/action',
+    `${act} is taken only in an owner's own room, which the retired \`agent\` block named (\`agent.ownerRoom\`) and a voiced room (\`masterVoice\`) does not, so nobody can consent here and nothing was done. To change who may act, ${await granters(room.projectId)}.`,
+  );
 }
 
 /** A product the room may act in: one of the project's support-api bindings, by its name. */
