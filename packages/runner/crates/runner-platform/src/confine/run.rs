@@ -297,6 +297,11 @@ pub fn prefix(sandbox: &Sandbox) -> Vec<String> {
     words
 }
 
+#[cfg(not(target_os = "linux"))]
+pub fn prefix(_: &Sandbox) -> Vec<String> {
+    Vec::new()
+}
+
 /// The checkout's git directories, read with the runner's own view.
 pub async fn git_dirs(repo: &Path) -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = Vec::new();
