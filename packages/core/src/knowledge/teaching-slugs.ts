@@ -9,6 +9,7 @@ export const TAUGHT_GUIDES = [
   'conformance-and-verify',
   'link-chat-account',
   'monitoring',
+  'room-reply',
 ] as const;
 
 export const REQUIRED_TEACHING: readonly string[] = TAUGHT_GUIDES.map(guideTeachingSlug);
