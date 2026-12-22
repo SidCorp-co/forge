@@ -113,11 +113,7 @@ function buildRecoveryBody(
 ): string {
   const heading = `↩ **Handed back — moved from \`${from}\` to \`${to}\`**`;
   if (agency === 'human') return [heading, '', reason.trim()].join('\n');
-  return [
-    heading,
-    '',
-    `Forge made this move: ${reason.trim()}.`,
-  ].join('\n');
+  return [heading, '', `Forge made this move: ${reason.trim()}.`].join('\n');
 }
 
 /** Post why an issue was handed back (`announcesRecovery`), the kernel's or a person's, in the transition's own transaction. */

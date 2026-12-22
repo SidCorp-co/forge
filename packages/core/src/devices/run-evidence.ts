@@ -203,12 +203,8 @@ export function buildHeldWorktreeBody(args: {
   const held = scrubSecretsDeep(args.held);
   const count = held.commitsUnpushed ?? null;
   const directory = held.kept
-    ? [
-        "**The box's reading refuses the checkout's removal.**",
-      ]
-    : [
-        "**The box's reading does not refuse the checkout's removal.**",
-      ];
+    ? ["**The box's reading refuses the checkout's removal.**"]
+    : ["**The box's reading does not refuse the checkout's removal.**"];
   return [
     count === null
       ? '## A stopped run left a checkout on this issue'

@@ -5,6 +5,7 @@
 // @direct-test-of packages/web-v2/src/lib/use-person-text.ts
 // @direct-test-of packages/web-v2/src/features/issues/components/activity-feed.tsx
 // @direct-test-of packages/web-v2/src/features/issues/components/comment-thread.tsx
+// @direct-test-of packages/web-v2/src/design/patterns/body-view.tsx
 // @direct-test-of packages/web-v2/src/features/issues/state-line.ts
 
 import type { IssueStanding } from "@forge/contracts/issue-standing";
