@@ -13,9 +13,8 @@ import type {
   TreeDecisionView,
   TreeNodeView,
 } from '@forge/contracts/conversation-tree';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { conversationMessages } from '../db/schema-conversations.js';
 import {
   conversationAsks,
   conversationDecisions,
@@ -25,6 +24,14 @@ import { lockXact } from '../lib/advisory-lock.js';
 import { isUniqueViolation } from '../lib/db-errors.js';
 import { actorFor, can, projectResource } from '../permissions/index.js';
 import type { Executor } from './db-executor.js';
+import {
+  latestMessageId,
+  NO_POINT_HINT,
+  openAskPoint,
+  outstandingDetail,
+  outstandingInRoom,
+  when,
+} from './tree-ask-point.js';
 import {
   fingerprintOf,
   isEnded,
@@ -45,17 +52,6 @@ import {
   TreeAbort,
   type TreeOutcome,
 } from './tree-shared.js';
-
-const when = (d: Date | null) => (d ? d.toISOString() : 'unknown time');
-
-function outstandingDetail(
-  earlier: typeof conversationAsks.$inferSelect,
-  label: string | null,
-  conversationId: string,
-): string {
-  const here = earlier.conversationId === conversationId;
-  return `${label ?? 'this person'} holds an outstanding ask on "${earlier.subject}" in this project: ask ${earlier.id}, ${earlier.state === 'sent' ? `sent at ${when(earlier.sentAt)}` : `reserved at ${when(earlier.reservedAt)} and not yet sent`}, in ${here ? 'this room' : earlier.visibility === 'private' ? 'a one-to-one room' : 'another room of this project'}${here ? ` (${earlier.statement})` : ''}. Do not ask again: wait for the answer. If the earlier question is dead, settle it first with POST /api/conversations/${earlier.conversationId}/tree/asks/${earlier.id}/settle`;
-}
 
 async function nodeIn(tx: Executor, conversationId: string, nodeId: string, path: string) {
   const [row] = await tx
@@ -141,31 +137,15 @@ export async function reserveAsk(
       let nodeId = req.node ?? null;
       let bornOf: string | null = null;
       if (!nodeId) {
-        const [inRoom] = await tx
-          .select()
-          .from(conversationAsks)
-          .where(
-            and(
-              eq(conversationAsks.conversationId, conversationId),
-              eq(conversationAsks.personKey, who.person.key),
-              inArray(conversationAsks.state, ['reserved', 'sent']),
-            ),
-          )
-          .limit(1);
+        const inRoom = await outstandingInRoom(tx, conversationId, who.person.key);
         if (inRoom) {
           return refuse(
             'TREE_ASK_OUTSTANDING',
             '/person',
-            `${outstandingDetail(inRoom, who.person.label, conversationId)}. An ask naming no \`node\` is checked against every ask this person holds in this room; to ask something else of them now, name the point it belongs to in \`node\``,
+            `${outstandingDetail(inRoom, who.person.label, conversationId)}${NO_POINT_HINT}`,
           );
         }
-        const [latest] = await tx
-          .select({ id: conversationMessages.id })
-          .from(conversationMessages)
-          .where(eq(conversationMessages.conversationId, conversationId))
-          .orderBy(desc(conversationMessages.seq))
-          .limit(1);
-        bornOf = latest?.id ?? null;
+        bornOf = await latestMessageId(tx, conversationId);
       }
       const subjectKey = keyOf(req.subject);
       let row: typeof conversationAsks.$inferSelect | undefined;
@@ -173,19 +153,7 @@ export async function reserveAsk(
         // a savepoint: the unique index may refuse the insert, and that must not abort the transaction
         [row] = await tx.transaction(async (sp) => {
           if (!nodeId && bornOf) {
-            const [point] = await sp
-              .insert(conversationNodes)
-              .values({
-                conversationId,
-                projectId: project.project,
-                kind: 'wait',
-                statement: req.subject,
-                visibility: channel.visibility,
-                bornMessageId: bornOf,
-              })
-              .returning({ id: conversationNodes.id });
-            if (!point) throw new Error('conversations: opening the point of an ask returned no row');
-            nodeId = point.id;
+            nodeId = await openAskPoint(sp, channel, project.project, req.subject, bornOf);
           }
           return sp
             .insert(conversationAsks)
