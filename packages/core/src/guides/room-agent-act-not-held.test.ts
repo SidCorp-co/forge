@@ -7,11 +7,11 @@ import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { CASE_ACT_CARDS } from '../support/case-cards.js';
 import { roomConductLines, SHOW_HOW } from '../support/room-conduct.js';
-import { getCodeGuide } from './registry.js';
+import { guideAsRead } from './room-agent-guide.fixture.js';
 import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
-const guide = getCodeGuide('room-agent');
+const guide = guideAsRead('room-agent');
 const flat = (text: string) => text.split(/\s+/).join(' ');
 const prose = flat(guide ? servedGuideBody(guide) : '');
 

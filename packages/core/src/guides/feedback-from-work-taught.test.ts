@@ -16,14 +16,14 @@ import { describe, expect, it } from 'vitest';
 import { doorCatalog, provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { ROOM_ACT_CARDS } from '../support/room-cards.js';
-import { getCodeGuide } from './registry.js';
+import { guideAsRead } from './room-agent-guide.fixture.js';
 import { doorNamed, doorsPage, servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 
 const flat = (text: string) => text.split(/\s+/).join(' ');
 const served = (slug: 'room-agent' | 'forge-master') => {
-  const guide = getCodeGuide(slug);
+  const guide = guideAsRead(slug);
   if (!guide) throw new Error(`no guide ${slug}`);
   return flat(servedGuideBody(guide));
 };

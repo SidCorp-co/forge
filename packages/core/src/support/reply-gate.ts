@@ -25,9 +25,9 @@ export interface RoomAgentTexts {
 const flat = (s: string): string => s.split(/\s+/).join(' ');
 
 /** The texts as they stand now. */
-export function currentRoomAgentTexts(): RoomAgentTexts {
+export async function currentRoomAgentTexts(): Promise<RoomAgentTexts> {
   return {
-    guide: flat(shippedRoomGuideBody()),
+    guide: flat(await shippedRoomGuideBody()),
     brief: flat(supportBrief({ projectName: 'the project', product: null, tools: [] })),
   };
 }
@@ -124,8 +124,8 @@ export interface GateWorld {
   audit: (thread: string, fixture: ThreadFixture) => ReplayFinding[];
 }
 
-export const currentGateWorld = (): GateWorld => ({
-  texts: currentRoomAgentTexts(),
+export const currentGateWorld = async (): Promise<GateWorld> => ({
+  texts: await currentRoomAgentTexts(),
   audit: replayFindings,
 });
 

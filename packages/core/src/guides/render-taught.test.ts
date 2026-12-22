@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { RENDER_ACT_CARDS } from '../support/render-cards.js';
-import { getCodeGuide } from './registry.js';
+import { guideAsRead } from './room-agent-guide.fixture.js';
 import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
@@ -16,7 +16,7 @@ provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new 
 describe('the room agent is taught to show a process, numbers or a marked drawing as a picture', () => {
   let prose = '';
   beforeAll(() => {
-    const guide = getCodeGuide('room-agent');
+    const guide = guideAsRead('room-agent');
     prose = (guide ? servedGuideBody(guide) : '').split(/\s+/).join(' ');
   });
 

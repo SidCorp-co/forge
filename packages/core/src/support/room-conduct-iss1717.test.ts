@@ -9,7 +9,7 @@
 // fail is not held. The room agent is taught and audited here; no case refuses a reply.
 import { REPLY_RUBRIC } from '@forge/contracts/support-reply-audit';
 import { describe, expect, it } from 'vitest';
-import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.js';
+import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.fixture.js';
 import { editAddsAsk } from './edit-tool.js';
 import { HANDOFF_AFTER, HANDOFF_LINE, withHandoff } from './guard-teaching.js';
 import { processWordIn } from './process-words.js';

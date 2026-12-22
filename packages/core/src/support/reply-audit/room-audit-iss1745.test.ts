@@ -15,11 +15,11 @@
 
 import { REPLY_RUBRIC } from '@forge/contracts/support-reply-audit';
 import { describe, expect, it } from 'vitest';
+import { ROOM_AGENT_GUIDE } from '../../guides/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../../lib/door-catalog.js';
 import { servedDoorCatalog } from '../../mcp/door-catalog.js';
 import { roomsLine } from '../prompt.js';
 import { ROOM_ACT_CARDS } from '../room-cards.js';
-import { shippedRoomGuideBody } from '../room-guide.js';
 import { FOLLOW_UP_NEWS_JUDGE_SYSTEM } from '../semantic-judge.js';
 import { screenClaimIn } from './code-lines.js';
 import { codeFindings, judgeReply } from './judge.js';
@@ -40,7 +40,7 @@ describe('a decision about what will be built is no claim about what a screen sh
 });
 
 describe('the texts the technical asker reads and the agent follows (FB-1048)', () => {
-  const guide = flat(shippedRoomGuideBody());
+  const guide = flat(ROOM_AGENT_GUIDE.body);
   const card = flat(JSON.stringify(ROOM_ACT_CARDS.audit));
 
   it('the rubric line counts detail the asker asked for as needed, never surplus', () => {

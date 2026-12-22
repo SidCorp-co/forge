@@ -10,7 +10,7 @@ vi.hoisted(() => {
 import { db } from '../../src/db/client.js';
 import type { QuestionOption } from '../../src/db/schema-questions.js';
 import { servedGuideBody } from '../../src/guides/index.js';
-import { ROOM_AGENT_GUIDE } from '../../src/guides/room-agent-guide.js';
+import { ROOM_AGENT_GUIDE } from '../../src/guides/room-agent-guide.fixture.js';
 import {
   addProjectMember,
   createTestIssue,

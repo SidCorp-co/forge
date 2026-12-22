@@ -14,7 +14,7 @@ import {
 import { SUPPORT_PRECEDENT_PREFIX } from '@forge/contracts/support-master-tell';
 import { describe, expect, it, vi } from 'vitest';
 import { servedGuideBody } from '../guides/index.js';
-import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.js';
+import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { actCard } from './act-cards.js';

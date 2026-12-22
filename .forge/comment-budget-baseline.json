@@ -1028,7 +1028,7 @@
     "packages/core/src/guides/room-agent-asked-to-see.test.ts": 6,
     "packages/core/src/guides/room-agent-cards-one-door.test.ts": 10,
     "packages/core/src/guides/room-agent-guard-taught.test.ts": 6,
-    "packages/core/src/guides/room-agent-guide.ts": 8,
+    "packages/core/src/guides/room-agent-guide.ts": 7,
     "packages/core/src/guides/routes.ts": 28,
     "packages/core/src/guides/screen-report-rule.test.ts": 4,
     "packages/core/src/guides/served-guides.test.ts": 13,

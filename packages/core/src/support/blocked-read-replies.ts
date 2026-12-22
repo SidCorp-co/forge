@@ -7,7 +7,7 @@
 // reopens nor sends an issue back for it.
 //
 // What the rows hold is all that can be counted: a thread search or a thread read leaves no row, so the
-// part of the rule that says "search your own thread first" is taught (`guides/room-agent-guide.ts`,
+// part of the rule that says "search your own thread first" is taught (the `guide-room-agent` teaching text,
 // pinned by `blocked-read-replies.test.ts`) and not measured here. The words of a reply are matched in
 // memory and never kept: a finding carries the room and a count.
 
