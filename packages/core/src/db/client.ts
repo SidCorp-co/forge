@@ -19,6 +19,7 @@ import * as issueLeasesSchema from './schema-issue-leases.js';
 import * as issueWorkStateSchema from './schema-issue-work-state.js';
 import * as journalSchema from './schema-journal.js';
 import * as masterCharterSchema from './schema-master-charter.js';
+import * as machineHoldsSchema from './schema-machine-holds.js';
 import * as masterFailuresSchema from './schema-master-failures.js';
 import * as masterPassesSchema from './schema-master-passes.js';
 import * as masterWorkSeenSchema from './schema-master-work-seen.js';
@@ -63,6 +64,7 @@ const schema = {
   ...issueWorkStateSchema,
   ...issueCriteriaSchema,
   ...runLedgerSchema,
+  ...machineHoldsSchema,
   ...speakerLinksSchema,
   ...unauditedTransitionsSchema,
   ...repoProjectionSchema,

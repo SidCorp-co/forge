@@ -373,3 +373,4 @@ export { deviceOrgRoutes } from './org-routes.js';
 export { deviceOwnerRoutes } from './owner-routes.js';
 export { projectPluginConflictRoutes } from './plugin-conflict-routes.js';
 export { devicePoolRoutes } from './pool-routes.js';
+export { projectMachineHoldRoutes } from './machine-hold-routes.js';

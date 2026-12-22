@@ -47,6 +47,7 @@ import {
   devicePoolRoutes,
   installRoutes,
   PUBLIC_INSTALL_PATHS,
+  projectMachineHoldRoutes,
   projectPluginConflictRoutes,
 } from './devices/routes.js';
 import { ecosystemJsonSchemas } from './ecosystem/index.js';
@@ -298,6 +299,7 @@ function mountAccountRoutes(app: Hono<{ Variables: RequestIdVars }>): void {
   app.route('/api/projects', projectHealthRoutes);
   app.route('/api/projects', projectMetricsRoutes);
   app.route('/api/projects', projectPluginConflictRoutes);
+  app.route('/api/projects', projectMachineHoldRoutes);
   app.route('/api/projects', masterCharterRoutes);
 }
 
