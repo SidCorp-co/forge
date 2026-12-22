@@ -950,7 +950,7 @@ export interface ChannelView extends ChannelSummaryView {
  */
 export const supportCheckResultRequestSchema = z.strictObject({
 	check: supportCheckThreadSchema,
-	finding: z.string().trim().min(3).max(1500).nullable(),
+	finding: z.string().trim().min(3).max(4000).nullable(),
 	/**
 	 * A morning reminder only (ISS-1499): a direct message to an owner who is not in the thread the
 	 * reminder is posted in, by the chat name the note marked them with, where they read. Core opens the
