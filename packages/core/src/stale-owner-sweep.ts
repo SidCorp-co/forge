@@ -1,4 +1,4 @@
-// One digest per project per pass, naming only what the record holds (REQ-130 BC-2, ISS-2072).
+// One digest per project, again only for a newly stale item or a changed set an hour on (ISS-2072).
 
 import { createHash } from 'node:crypto';
 import { STALE_OWNER_HOURS, type StaleIssue, staleIssuesOf } from './issues/index.js';
@@ -10,6 +10,8 @@ import { handOwnerNotice } from './support/index.js';
 const holderOf = (stale: StaleIssue) =>
   stale.holder.kind === 'run' ? `leased to its run on ${stale.holder.label}` : 'no run holds it';
 
+const toldAt = new Map<string, { at: number; ids: Set<string> }>();
+
 export async function tellStaleIssues(now: Date = new Date()): Promise<number> {
   const byProject = new Map<string, StaleIssue[]>();
   for (const stale of await staleIssuesOf(null, now, STALE_OWNER_HOURS)) {
@@ -19,6 +21,11 @@ export async function tellStaleIssues(now: Date = new Date()): Promise<number> {
   for (const [projectId, items] of byProject) {
     const owner = await projectCreatorOf(projectId);
     if (!owner) continue;
+    const before = toldAt.get(projectId);
+    const fresh = !before || items.some((s) => !before.ids.has(s.issueId));
+    const changed = !before || items.length !== before.ids.size;
+    if (!fresh && !(changed && now.getTime() - before.at >= 3_600_000)) continue;
+    toldAt.set(projectId, { at: now.getTime(), ids: new Set(items.map((s) => s.issueId)) });
     const stretches = items.map((s) => `${s.issueId}:${s.lastActivityAt}`).sort();
     const digest = createHash('sha1').update(stretches.join('\n')).digest('hex').slice(0, 12);
     const lines = items.map(

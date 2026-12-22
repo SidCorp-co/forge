@@ -29,11 +29,12 @@ const firstBell = () => {
   return call[0];
 };
 
+let project = 'p0';
 const item = (
   n: number,
   holder: StaleIssue['holder'] = { kind: 'master', label: 'the project master' },
 ): StaleIssue => ({
-  projectId: 'p1',
+  projectId: project,
   issueId: `id-${n}`,
   key: `ISS-${n}`,
   title: `Title ${n}`,
@@ -45,6 +46,7 @@ const item = (
 });
 
 beforeEach(() => {
+  project = `p${Math.random()}`;
   handOwnerNotice.mockClear();
   emitNotification.mockClear();
 });
@@ -61,15 +63,32 @@ describe('tellStaleIssues', () => {
     expect(lines[7]).toContain('2026-12-20');
   });
 
-  it('keeps the digest key for the same stretches and changes it when the set changes', async () => {
-    stale.items = [item(1), item(2)];
-    await tellStaleIssues();
-    await tellStaleIssues();
+  it('posts once for two passes over the same set, and not again for the set minus one within the hour', async () => {
+    const t0 = new Date('2026-12-22T10:00:00Z');
+    const at = (min: number) => new Date(t0.getTime() + min * 60_000);
     stale.items = [item(1), item(2), item(3)];
-    await tellStaleIssues();
-    const keys = handOwnerNotice.mock.calls.map((c) => c[0].key);
-    expect(keys[0]).toBe(keys[1]);
-    expect(keys[2]).not.toBe(keys[0]);
+    await tellStaleIssues(t0);
+    await tellStaleIssues(at(10));
+    stale.items = [item(1), item(2)];
+    await tellStaleIssues(at(20));
+    expect(handOwnerNotice, `${handOwnerNotice.mock.calls.length} posts`).toHaveBeenCalledTimes(1);
+  });
+
+  it('posts at once for an item newly over the bracket, and for a changed set once the hour passed', async () => {
+    const t0 = new Date('2026-12-22T10:00:00Z');
+    const at = (min: number) => new Date(t0.getTime() + min * 60_000);
+    stale.items = [item(1), item(2)];
+    await tellStaleIssues(t0);
+    stale.items = [item(1), item(2), item(3)];
+    await tellStaleIssues(at(5));
+    expect(handOwnerNotice).toHaveBeenCalledTimes(2);
+    stale.items = [item(1), item(3)];
+    await tellStaleIssues(at(30));
+    expect(handOwnerNotice).toHaveBeenCalledTimes(2);
+    await tellStaleIssues(at(70));
+    expect(handOwnerNotice).toHaveBeenCalledTimes(3);
+    await tellStaleIssues(at(200));
+    expect(handOwnerNotice).toHaveBeenCalledTimes(3);
   });
 
   it('never words a build slot or a queue where no declare was refused', async () => {
