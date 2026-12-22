@@ -170,6 +170,26 @@ describe('a decision that waits on a person until its revisit date (ISS-1863, FB
     expect((await stale()).map((i) => i.key)).toContain(waiting.key);
   });
 
+  it("a master's own dated queue decision does not hide an unblocked issue (ISS-1855 c1)", async () => {
+    const queued = await createTestIssue(projectId, ownerId, 41, {
+      status: 'open',
+      createdAt: hoursAgo(40),
+    });
+    const future = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    await db.execute(sql`
+      INSERT INTO activity_log (issue_id, actor_type, actor_id, actor_agency, action, payload, created_at)
+      VALUES (${queued.id}, 'user', ${ownerId}, 'agent', 'record.decision',
+              ${JSON.stringify({
+                contract: 1,
+                fields: [
+                  { key: 'decision', value: 'queued, not dispatched' },
+                  { key: 'why', value: 'nothing blocks it, queue place 7' },
+                  { key: 'until', value: future },
+                ],
+              })}::jsonb, ${hoursAgo(2).toISOString()})`);
+    expect((await stale()).map((i) => i.key)).toContain(queued.key);
+  });
+
   it('names a park kept by stillWaits once a comment lands after that answer, unless a dated decision holds it', async () => {
     const { parksAnsweredByComment } = await import('../../src/issues/park-answer-landed.js');
     const { parkAnswersLine } = await import('../../src/masters/owed-parks.js');
