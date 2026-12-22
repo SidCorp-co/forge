@@ -728,7 +728,8 @@
         "knowledgeEntries",
         "knowledgeEntryRevisions",
         "knowledgeRelations",
-        "orgKnowledgeEntries"
+        "orgKnowledgeEntries",
+        "teachingSnapshots"
       ],
       "serves": [
         "REQ-13",

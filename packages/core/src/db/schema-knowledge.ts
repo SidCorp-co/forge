@@ -276,3 +276,42 @@ export const orgKnowledgeEntryRevisions = pgTable(
     ),
   }),
 );
+
+export const teachingStates = ['candidate', 'active', 'superseded', 'rolled_back'] as const;
+
+export const teachingSnapshots = pgTable(
+  'teaching_snapshots',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id').references(() => organizations.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+    state: text('state', { enum: teachingStates }).notNull(),
+    entries: jsonb('entries').notNull(),
+    baseId: uuid('base_id'),
+    previousId: uuid('previous_id'),
+    reason: text('reason').notNull(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    activatedAt: timestamp('activated_at', { withTimezone: true }),
+    activatedBy: uuid('activated_by').references(() => users.id, { onDelete: 'set null' }),
+    endedBy: uuid('ended_by').references(() => users.id, { onDelete: 'set null' }),
+    endedReason: text('ended_reason'),
+  },
+  (t) => ({
+    stateChk: check(
+      'teaching_snapshots_state_chk',
+      sql`${t.state} IN ('candidate', 'active', 'superseded', 'rolled_back')`,
+    ),
+    tierChk: check(
+      'teaching_snapshots_tier_chk',
+      sql`${t.projectId} IS NULL OR ${t.orgId} IS NOT NULL`,
+    ),
+    oneActiveUq: uniqueIndex('teaching_snapshots_one_active_uq')
+      .on(
+        sql`coalesce(${t.orgId}, '00000000-0000-0000-0000-000000000000'::uuid)`,
+        sql`coalesce(${t.projectId}, '00000000-0000-0000-0000-000000000000'::uuid)`,
+      )
+      .where(sql`${t.state} = 'active'`),
+    tierIdx: index('teaching_snapshots_tier_idx').on(t.orgId, t.projectId, t.createdAt),
+  }),
+);

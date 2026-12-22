@@ -20,9 +20,9 @@ without a release. How the code works is not shipped at all.
 - **A screen changes with the frontend**, so its page is bundled into the web build and changes in
   the same pull request. The backend never reads that folder.
 - **How a feature is used is taught, and what teaches an agent changes without a core release**
-  (REQ-140). A registry guide still ships with core today, and that is the amnesty
-  `.forge/teaching-literals.json` prices, not the rule: a guide moves to org or project knowledge,
-  and the registry keeps the index and the doors' cards it renders from the catalog. Runtime-editable,
+  (REQ-140). A registry guide that has not moved still ships with core, and that is the amnesty
+  `.forge/teaching-literals.json` prices, not the rule: a guide moves to the teaching snapshots
+  below, and the registry keeps its index line and the doors' cards it renders from the catalog. Runtime-editable,
   per-project guidance already exists one tier down, as project knowledge entries
   (`/api/projects/:id/knowledge`).
 - **An external service changes on someone else's schedule.** A guide about it is a row per
@@ -72,3 +72,25 @@ REQ-140 BC-2 writes the boundary down. `scripts/check-teaching-literals.mjs` enf
 
 A text that teaches is a knowledge write that takes effect on the next read. Until each one has
 moved, `.forge/teaching-literals.json` names it and only falls.
+
+## How a taught text changes
+
+A moved text is an entry of a snapshot at one of three tiers: the platform's, an org's or a
+project's (`teaching_snapshots`, `packages/core/src/knowledge/teaching.ts`). A reader gets the
+project's entry over its org's over the platform's; an entry written `locked` at a lower tier is
+the one every higher tier reads, and a higher tier's write of that slug is refused
+`TEACHING_LOCKED`.
+
+A write (`PUT .../teaching/<slug>`) builds a candidate from the tier's active set and changes
+nothing a reader sees. It is refused by name, and the active set stays, when it would leave a text
+core reads with no entry (`TEACHING_REQUIRED_MISSING`), when a text passes the 16,384-byte session
+budget (`TEACHING_TEXT_OVER_BUDGET`) or when it teaches a door this build serves no card or route
+for (`TEACHING_DOOR_UNKNOWN`). Activation (`POST .../teaching-snapshots/<id>/activate`) is one
+transaction that refuses a candidate built on a set that is no longer active
+(`TEACHING_CANDIDATE_STALE`), and `POST .../teaching-snapshots/rollback` puts the previous set back
+in one call. `GET .../teaching` lists what each tier holds and who changed what, when and why.
+
+The doors sit at `/api/admin` (an instance admin, the platform tier, which the public guide corpus
+reads), `/api/orgs/:orgId` (an org admin) and `/api/projects/:id` (a project admin). A text with no
+entry at any tier is refused `TEACHING_TEXT_MISSING`, never answered from a default in core; a
+migration seeds the platform tier (`teaching_seed` in its SQL) when a text moves out of code.

@@ -119,7 +119,7 @@ import {
   jobProjectRoutes,
   jobRoutes,
 } from './jobs/routes.js';
-import { knowledgeRoutes, orgKnowledgeRoutes } from './knowledge/routes.js';
+import { knowledgeRoutes, orgKnowledgeRoutes, teachingRoutes } from './knowledge/routes.js';
 import { labelProjectRoutes, labelRoutes } from './labels/routes.js';
 import { lessonRoutes } from './lessons/index.js';
 import { deviceMasterRoutes, masterStandingRoutes } from './masters/routes.js';
@@ -475,7 +475,6 @@ function mountAdminAndDeviceRoutes(app: Hono<{ Variables: RequestIdVars }>): voi
   app.route('/api/devices', deviceMasterRoutes);
   app.route('/api', deviceOwnerRoutes);
 }
-
 /** Pipeline analytics, release batches, schedules, knowledge and the remaining resources. */
 function mountRemainingRoutes(app: Hono<{ Variables: RequestIdVars }>): void {
   app.route('/api/pipeline', pipelineAnalyticsRoutes);
@@ -488,6 +487,7 @@ function mountRemainingRoutes(app: Hono<{ Variables: RequestIdVars }>): void {
   app.route('/api/agent-reports', agentReportsRetiredRoutes);
   app.route('/api/shares', shareOpenRoutes);
   app.route('/api/projects', knowledgeRoutes);
+  app.route('/api', teachingRoutes);
   app.route('/api/projects', findRoutes);
   app.route('/api/projects', runContextRoutes);
   app.route('/api/projects', agreementRoutes);

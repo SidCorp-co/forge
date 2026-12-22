@@ -4803,6 +4803,13 @@
       "when": 1848182400000,
       "tag": "0755_a_room_has_one_voice_and_the_room_session_block_is_gone",
       "breakpoints": true
+    },
+    {
+      "idx": 756,
+      "version": "7",
+      "when": 1848268800000,
+      "tag": "0756_what_teaches_an_agent_is_a_validated_snapshot_and_five_guides_move_into_it",
+      "breakpoints": true
     }
   ]
 }

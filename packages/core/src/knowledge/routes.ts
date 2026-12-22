@@ -74,6 +74,7 @@ const badSlug = (slug: string) =>
 const notFound = () => new HTTPException(404, { message: 'knowledge entry not found' });
 
 export { orgKnowledgeRoutes } from './org-knowledge-routes.js';
+export { teachingRoutes } from './teaching-routes.js';
 
 export const knowledgeRoutes = gatedRoutes<{ Variables: AuthVars }>(
   requireAuth(),
