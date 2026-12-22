@@ -10,6 +10,7 @@ import type { MastersPorts, RoomAskOwed } from './masters/index.js';
 import {
   askedOf,
   OVERDUE_AFTER_MS,
+  openAsksOutsideOwed,
   pushedContextOf,
   recordStatusDue,
   roomMessagesOwed,
@@ -49,6 +50,20 @@ async function heardWithContext(projectId: string) {
         ...(!asked && m.sinceMs >= OVERDUE_AFTER_MS ? { overdue: true as const } : {}),
         ...(m.core ? { core: true as const } : {}),
       },
+    });
+  }
+  // an ask whose waiting message is closed is still waiting on its person: listed, so no summary says nothing is owed (ISS-1985)
+  for (const a of await openAsksOutsideOwed(
+    projectId,
+    owed.map((m) => m.id),
+  )) {
+    out.push({
+      id: a.id,
+      rid: a.rid,
+      thread: a.thread,
+      question: a.text,
+      sinceMs: a.asked.sinceMs,
+      heard: { author: a.to, messageId: a.asked.messageId, edit: false, asked: a.asked },
     });
   }
   return out;

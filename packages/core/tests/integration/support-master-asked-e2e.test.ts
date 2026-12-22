@@ -7,6 +7,7 @@ vi.hoisted(() => {
 
 import { db } from '../../src/db/client.js';
 import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
+import { casesOwedPorts } from '../../src/execution-ports-cases.js';
 import { roomAsksLine } from '../../src/masters/owed-room-asks.js';
 import {
   ASKED_NO_ANSWER_AFTER_MS,
@@ -68,6 +69,41 @@ beforeAll(async () => {
 afterAll(() => w.stop());
 
 describe('an ask the master posted outside the waiting message thread', () => {
+  // ISS-1985 criteria 4 and 6, judged live on dev.1131: the waiting message was closed (a later post in its
+  // thread, here; a check result over a core note, there) before the person answered the ask, and the owed
+  // line then held no trace of it, so a summary said nothing waited on that person.
+  it('an open ask whose waiting message is closed is still listed as waiting on its person', async () => {
+    const m = await waiting('Ai giữ token Cloudflare vậy ạ?');
+    const asked = await post({
+      rid: chat.rid,
+      text: 'Anh ơi, token Cloudflare ai giữ ạ?',
+      asks: m.id,
+    });
+    expect(asked.status, JSON.stringify(asked.body)).toBe(201);
+    // a post in the waiting message's own thread closes it, the ask still unanswered
+    expect(
+      (await post({ rid: chat.rid, thread: m.thread, text: 'Mình đang hỏi người giữ token.' }))
+        .status,
+    ).toBe(201);
+    expect(
+      (await owed()).find((o) => o.id === m.id),
+      'closed',
+    ).toBeUndefined();
+    const line = async () => {
+      const listed = ((await casesOwedPorts.roomAsksOwed?.(w.projectId)) ?? []).find(
+        (a) => a.id === m.id,
+      );
+      return { listed, text: roomAsksLine(listed ? [listed] : []) };
+    };
+    const { listed, text } = await line();
+    expect(listed?.heard?.asked?.messageId).toBe((asked.body as { messageId: string }).messageId);
+    expect(text).toContain('ALREADY ASKED');
+    expect(text).toContain('waiting on');
+    expect(text).not.toContain('OVERDUE');
+    await chat.say(chat.bob, 'Anh Tùng giữ nhé.', m.thread);
+    await expect.poll(async () => (await line()).listed, { timeout: 15_000 }).toBeUndefined();
+  });
+
   it('planted: a top-level ask alone leaves the message listed and overdue, every pass', async () => {
     const m = await waiting('Mình cần chốt size áo nào, M hay L?');
     const opened = await post({ rid: chat.rid, text: 'Anh chị chốt giúp size áo M hay L nhé?' });
@@ -259,6 +295,32 @@ describe('an unanswered ask raised to the owner', () => {
     expect(digest?.note).toContain(`asked of ${who?.actor_label}`);
   });
 
+  it('a waiting message core wrote names no one: the person asked is the member last writing in the thread the ask went in', async () => {
+    const m = await waiting('Một ghi chú của hệ thống ạ?');
+    await db.execute(
+      sql`UPDATE support_actions SET actor_kind = 'core', actor_key = NULL, actor_label = NULL WHERE id = ${m.id}::uuid`,
+    );
+    const there = await chat.say(chat.bob, 'Mình ở đây nhé.');
+    await expect.poll(async () => (await recorded(there)).length, { timeout: 15_000 }).toBe(1);
+    const [bob] = await rows<{ actor_label: string }>(
+      sql`SELECT actor_label FROM support_actions WHERE external_id = ${there} AND kind = 'message_in'`,
+    );
+    const ask = 'Anh chị cho em xin giá trị này nhé?';
+    expect((await post({ rid: chat.rid, thread: there, text: ask, asks: m.id })).status).toBe(201);
+    const [mark] = await rows<{ id: string; to: string | null }>(
+      sql`SELECT id, input->>'to' AS to FROM support_actions WHERE tool = 'asked_waiting' AND input->>'of' = ${m.id}`,
+    );
+    expect(mark?.to).toBe(bob?.actor_label);
+    await aged(String(mark?.id), m.id);
+    // the member wrote in that thread before the ask, not after it
+    await db.execute(
+      sql`UPDATE support_actions SET created_at = ${sqlTimestamp(new Date(Date.now() - ASKED_NO_ANSWER_AFTER_MS - 7_200_000))} WHERE external_id = ${there} AND kind = 'message_in'`,
+    );
+    expect(await escalateUnansweredAsks()).toContain(String(mark?.id));
+    const [digest] = await digestsOf(String(mark?.id));
+    expect(digest?.note).toContain(`asked of ${bob?.actor_label}`);
+  });
+
   it('posts nothing to the owner where the record names no asked person, and says so on the ask', async () => {
     const m = await waiting('Một câu hỏi khác ạ?');
     await post({ rid: chat.rid, text: 'Anh chị trả lời giúp em câu này nhé?', asks: m.id });
@@ -268,7 +330,7 @@ describe('an unanswered ask raised to the owner', () => {
     const id = String(mark?.id);
     // the waiting message the ask names is gone from the record: nobody can be named
     await db.execute(
-      sql`UPDATE support_actions SET input = jsonb_set(input, '{of}', to_jsonb(${'00000000-0000-4000-8000-000000000001'}::text)) WHERE id = ${id}::uuid`,
+      sql`UPDATE support_actions SET input = jsonb_set(input, '{of}', to_jsonb(${'00000000-0000-4000-8000-000000000001'}::text)) - 'to' WHERE id = ${id}::uuid`,
     );
     await aged(id, m.id);
     expect(await escalateUnansweredAsks()).not.toContain(id);
