@@ -235,9 +235,9 @@ export function idleStay(facts: MasterJudged): Said | null {
 
 /**
  * What an outdated pane's replacement waits on: every reason that holds against it, named, and
- * whether it drains. A pane drains, taking no new run, wherever its successor could resume its
- * conversation, so that what it holds runs out and the replacement is reached; a pane whose
- * successor would start cold is not drained, since nothing would be placed in its stead.
+ * whether it drains. A pane drains, taking no new run, only where no work waits for a declaration
+ * (ISS-2083) and its successor could resume its conversation, so that what it holds runs out and
+ * the replacement is reached; a pane with work to declare keeps declaring until it is idle.
  */
 export interface OutdatedHold {
   why: Said;
@@ -290,7 +290,18 @@ export function outdatedHold(facts: MasterJudged): OutdatedHold | null {
   if (holding.kind === 'unknown') heldBy.push(verbatim(holding.why));
   if (turn.kind === 'in_turn') heldBy.push(verbatim(turn.what));
   if (turn.kind === 'unknown') heldBy.push(say('masters.verdict.heldTurnUnknown'));
-  return { why, heldBy, drain: true };
+  return { why, heldBy, drain: !declarableWaits(facts) };
+}
+
+/**
+ * Whether work waits that only a declared run can take (ISS-2083). A drain refuses the pane's
+ * declarations until its held runs end, which with builds of an hour freezes the project's dispatch
+ * for that hour on every plugin commit; so a pane with work to declare keeps declaring and is
+ * replaced once it is idle. The drain applies only where nothing is waiting to be declared.
+ */
+function declarableWaits(facts: MasterJudged): boolean {
+  const { admissible, poolWaits } = facts.work;
+  return admissible > 0 || poolWaits;
 }
 
 /** An outdated pane nothing holds is replaced, resuming its conversation; null where something holds it. */

@@ -229,10 +229,10 @@ describe('outdated: replace once nothing it holds is working', () => {
   it('keeps it where what it holds or its turn cannot be read', () => {
     expect(
       masterVerdict(alive({ ...outdated, holding: { kind: 'unknown', why: 'mid-carry' } }), online),
-    ).toMatchObject({ act: 'keep', drain: true });
+    ).toMatchObject({ act: 'keep', drain: false });
     expect(masterVerdict(alive({ ...outdated, turn: { kind: 'unknown' } }), online)).toMatchObject({
       act: 'keep',
-      drain: true,
+      drain: false,
     });
   });
 });
@@ -282,6 +282,20 @@ describe('outdated: kept and driven while it holds runs, draining toward its rep
       online,
     );
     expect(v).toMatchObject({ act: 'keep', nudge: true, drain: true });
+  });
+
+  // ISS-2083: every plugin commit on the box outdated the master and a drain refused its declares
+  // until all open runs ended, so a project with builds running dispatched nothing for an hour.
+  it('an outdated master holding a run declares while work waits, and drains only when none does', () => {
+    for (const work of [
+      { ...noWork, admissible: 1 },
+      { ...noWork, poolWaits: true },
+    ]) {
+      const v = masterVerdict(alive({ ...busy, work }), online);
+      expect(v).toMatchObject({ act: 'keep', drain: false });
+      expect(v.because).toContain('r7 (ISS-7)');
+    }
+    expect(masterVerdict(alive(busy), online)).toMatchObject({ act: 'keep', drain: true });
   });
 
   it('a current master is never drained', () => {
@@ -376,7 +390,7 @@ describe('deaf: a pane the box cannot hear', () => {
         }),
         online,
       ),
-    ).toMatchObject({ act: 'keep', drain: true });
+    ).toMatchObject({ act: 'keep', drain: false });
   });
 
   it('an unreadable capability map is no evidence about the pane: kept and driven', () => {

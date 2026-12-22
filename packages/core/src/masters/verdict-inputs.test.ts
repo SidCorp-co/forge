@@ -87,10 +87,10 @@ describe('outdated: by what the pane runs on, not by the runner build, and judge
     expect(v.because).not.toContain('outdated');
   });
 
-  it('a changed skill text is outdated, drains, and names the input', () => {
+  it('a changed skill text is outdated, keeps declaring while work waits, and names the input', () => {
     const now = { ...handed, skill: 'ffffffffffff' };
     const v = masterVerdict(alive({ ...busy, ...placement(handed, now) }), online);
-    expect(v).toMatchObject({ act: 'keep', drain: true });
+    expect(v).toMatchObject({ act: 'keep', drain: false });
     expect(v.because).toContain(
       'what it runs on changed since it was placed: skill (placed aaaaaaaaaaaa, now ffffffffffff)',
     );
@@ -120,7 +120,7 @@ describe('outdated: by what the pane runs on, not by the runner build, and judge
     expect(outdatedWhy(unreadable)).toContain('its placement record is unreadable here (not json)');
     expect(masterVerdict(alive({ ...busy, ...placement(null, handed) }), online)).toMatchObject({
       act: 'keep',
-      drain: true,
+      drain: false,
     });
   });
 
