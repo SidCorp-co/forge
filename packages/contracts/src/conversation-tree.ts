@@ -48,7 +48,6 @@ export const TREE_ASK_SETTLED_AS = [
 
 export const TREE_DECISION_STATES = ["effective", "superseded"] as const;
 
-/** Who made the choice: the person (`stated`), or the agent acting for them on a precedent or on an assumption. */
 export const TREE_DECISION_BASES = [
 	"stated",
 	"precedent",
@@ -105,9 +104,7 @@ export const TREE_REFUSAL_CODES = [
 	"TREE_DECISION_EVIDENCE_INVALID",
 	/** The standing decision was made by another person, and the new one is neither theirs nor an admin's. */
 	"TREE_DECISION_NOT_YOURS",
-	/** A decision stands on this subject and the new one does not name it as the one it replaces. */
 	"TREE_DECISION_REPLACES_MISSING",
-	/** The decision named as replaced is not the one that stands on this subject. */
 	"TREE_DECISION_REPLACES_MISMATCH",
 	/** Only a closed or dropped point takes an archive marker: an open one is still in play. */
 	"TREE_ARCHIVE_NOT_CLOSED",
@@ -271,10 +268,8 @@ export const recordDecisionRequestSchema = z
 		evidence: z.array(z.uuid()).min(1).max(TREE_LIMITS.evidenceMax),
 		/** Where it holds ("project" by default): a site, an order, a release. */
 		scope: z.string().trim().min(1).max(TREE_LIMITS.subjectMax).optional(),
-		/** `stated`: the person decided. `precedent` or `assumption`: the agent decided for them, and `conditions` says on what. */
-		basis: z.enum(TREE_DECISION_BASES).default("stated"),
-		/** The decision that stands on this subject, named where this one replaces it. */
-		replaces: z.uuid().optional(),
+			basis: z.enum(TREE_DECISION_BASES).default("stated"),
+			replaces: z.uuid().optional(),
 		project: z.uuid().optional(),
 		node: z.uuid().optional(),
 		conditions: statementSchema.optional(),

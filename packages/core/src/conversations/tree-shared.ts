@@ -274,7 +274,6 @@ export function decisionView(row: typeof conversationDecisions.$inferSelect): Tr
   };
 }
 
-/** Each evidence message is an inbound message of the room written by the person who decided, and the statement copies none. */
 export async function evidenceRefusal(
   tx: Executor,
   conversationId: string,

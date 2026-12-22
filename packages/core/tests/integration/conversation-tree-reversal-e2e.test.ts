@@ -1,7 +1,4 @@
 /**
- * ISS-2052 (REQ-143 BC-10): a person replacing a decision the agent made for them is a person-reversal; the
- * door records which decision a new one replaces, and the tree shadow counts the reversals.
- *
  * @direct-test-of packages/core/src/conversations/tree-ledgers.ts
  * @direct-test-of packages/core/src/conversations/tree-rules.ts
  * @direct-test-of packages/core/src/conversations/tree-shadow.ts
