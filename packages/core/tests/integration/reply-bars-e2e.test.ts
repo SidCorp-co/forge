@@ -2,7 +2,6 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
-  // the bot's token is sealed in the integration vault
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
@@ -13,10 +12,6 @@ import { bindSecondRoom, type SecondRoom } from '../helpers/support-second-room.
 
 // @direct-test-of packages/core/src/support/reply-metrics.ts
 //
-// ISS-1534 (owner 2026-12-03): the per-room reply figures are counted in the database from the reply
-// rows, and only numbers come back. Over the real support_actions table and the real regex, the planted
-// rows a room agent's bad day leaves: one person answered four times in four minutes, a reply opening on
-// the ledger, a hedge, a picture-less screen answer, a long reply, and a row outside the window.
 
 const w = new AgentWorld();
 let roomId = '';
@@ -45,7 +40,6 @@ beforeAll(async () => {
         ${actor.key ?? null}, ${tool}, ${JSON.stringify(input)}::jsonb,
         ${output ? JSON.stringify(output) : null}::jsonb, ${when.toISOString()}::timestamptz)`);
   await put('t1', 'message_in', at(0), { kind: 'member', key: 'person-1' }, { text: 'hi' });
-  // four replies to person-1 in four minutes
   await put(
     't1',
     'reply',
@@ -72,8 +66,6 @@ beforeAll(async () => {
   await put('t1', 'reply', at(4), { kind: 'session' }, { text: 'x'.repeat(700) });
   await put('t2', 'message_in', at(10), { kind: 'member', key: 'person-2' }, { text: 'hi' });
   await put('t2', 'reply', at(11), { kind: 'session' }, { text: 'Bản in đã lên.' }); // i18n-allow: planted outcome
-  // ISS-1535: a person writes, the agent asks four decisions, posts a correction as a new post 19
-  // minutes later (outside the budget), and a master's words land in the same room (planted)
   await put('t3', 'message_in', at(30), { kind: 'member', key: 'person-3' }, { text: 'hi' });
   await put(
     't3',
@@ -90,8 +82,6 @@ beforeAll(async () => {
     { text: 'Correction: the paper is fixed.' },
     { correction: 'Correction:' },
   );
-  // ISS-1534 (owner 2026-12-04): an escalation told to a person, a decision that carries its
-  // recommendation (within the rule), and a long compliant reply (length is no rule)
   await put('t4', 'message_in', at(40), { kind: 'member', key: 'person-4' }, { text: 'hi' });
   await put('t4', 'reply', at(41), { kind: 'session' }, { text: 'I escalated this to the team.' });
   await put('t5', 'message_in', at(42), { kind: 'member', key: 'person-5' }, { text: 'hi' });
@@ -110,8 +100,6 @@ beforeAll(async () => {
     { kind: 'session' },
     { text: `Done. ${'All is in place. '.repeat(60)}` },
   );
-  // ISS-1567: a reply naming a box path, a file link and a localhost link (each a place nobody in a
-  // room can open) and a reply with an ordinary web link, which is none
   const places: [string, string][] = [
     ['t7', 'The mock-ups are in /home/dev/forge-local-docs/ui-options/a.html now.'],
     ['t8', 'Open file:///home/dev/forge-local-docs/ui-options/a.html to see it.'],
@@ -128,13 +116,11 @@ beforeAll(async () => {
     );
     await put(thread, 'reply', at(51 + i * 2), { kind: 'session' }, { text });
   }
-  // the same post in a room the users read (a sibling project's second room) is the breach
   users = await bindSecondRoom(w, { support: { readers: 'users' } });
   await db.execute(sql`INSERT INTO support_actions
     (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
     VALUES (${users.roomId}::uuid, ${users.projectId}::uuid, 't9', 'routed', 'session', 'master_post',
       ${JSON.stringify({ text: 'status from the master', by: 'u-m' })}::jsonb, ${at(33).toISOString()}::timestamptz)`);
-  // ISS-1717: settled records handed into this room's turns are counted per room, in the window only
   for (const [min, record] of [
     [20, 'case-print-sizes'],
     [21, 'precedent-refunds'],
@@ -145,7 +131,6 @@ beforeAll(async () => {
       VALUES (${roomId}::uuid, ${w.projectId}::uuid, '', 'operation', 'core', 'case_reuse',
         ${JSON.stringify({ record, source: 'case' })}::jsonb, ${at(min).toISOString()}::timestamptz)`);
   }
-  // outside the window
   await put('t2', 'reply', at(24 * 60 * 3), { kind: 'session' }, { text: 'x'.repeat(900) });
 }, 120_000);
 
@@ -170,7 +155,6 @@ describe('the per-room reply figures are counted in the database (ISS-1534)', ()
       askOverLimit: 1,
       askWithoutRecommendation: 1,
       escalationPosts: 1,
-      // three replies name a place no one can open; the ordinary web link is no place
       placePosts: 3,
       coordinationPosts: 0,
     });
@@ -199,9 +183,7 @@ describe('the per-room reply figures are counted in the database (ISS-1534)', ()
       'unreachable_place',
       'post_per_message',
     ]);
-    // length is read and never a rule: two replies over 600 characters, and neither is named
     expect(barBreaches(rooms).map((b) => b.rule)).not.toContain('over_long');
-    // planted red: a master's post in the group the users read is named by that room and its rule
     const theirs = barBreaches(await readRoomReplyMetrics(at(-1), at(60), users.projectId)).filter(
       (b) => b.room === users.rid,
     );

@@ -24,10 +24,6 @@ import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 // @direct-test-of packages/core/src/support/case-threads.ts
 // @direct-test-of packages/core/src/support/case-act.ts
 //
-// ISS-1717 (ISS-1644, ISS-1686, ISS-1467; owner rulings 2026-12-09): the owner's plain message in the
-// project's technical thread settles an ask or a case by id, the master tells a result by the ask id,
-// a technical-thread say never takes the case's asking thread from the room that asked, and a case
-// reads back what members wrote in the threads linked to it.
 
 const w = new AgentWorld();
 let chat: StandInRocketChat;

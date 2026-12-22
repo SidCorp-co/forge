@@ -2,7 +2,6 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
-  // the bot's token is sealed in the integration vault
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
@@ -19,8 +18,6 @@ import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 // @direct-test-of packages/core/src/support/interim-post.ts
 // @direct-test-of packages/core/src/integrations/rocketchat/support-binding.ts
 //
-// ISS-872, ISS-1467: a users' group takes no master post in any thread, and a room agent's post holding an
-// issue key, MR or PR number, variable name, sha or credential word is refused by name (order codes stay).
 
 const w = new AgentWorld();
 let chat: StandInRocketChat;
@@ -38,7 +35,6 @@ const codeOf = (res: { body: unknown }) =>
 const topLines = (rid: string) => chat.linesIn(rid).filter((l) => !l.tmid);
 const allLines = () => chat.linesIn(chat.rid).length;
 
-// the four posts of the trial, in their shape
 const FOUR = [
   'Cần quyết định: ISS-89 nên merge hay mở lại?',
   'Cần quyết định: ISS-103 sửa nginx ConfigMap thế nào?',
@@ -88,8 +84,6 @@ describe("ISS-872, ISS-1467: a master's post reaches a users' room in no thread"
     expect(w.threadLines(chat.rid, asked)).toEqual([]);
   });
 
-  // ISS-969 c1 and c4 (FB-498): the rooms read names each room's threads, whose they are and when
-  // they moved, so a master takes the thread from it to hand its bot facts (master-tells)
   it("names the users room's threads, and refuses a post in a thread told a result, a follow-up too", async () => {
     const asked = (await w.hear(() => chat.say(chat.bob, 'Đơn PO001453760102902 bị lỗi'))).id;
     const read = await api(owner, 'GET', `/api/projects/${w.projectId}/support/rooms`);
@@ -198,8 +192,6 @@ describe("ISS-872: a post into a users' room holding an internal code is refused
   });
 });
 
-// ISS-1565 (owner 2026-12-04): a person in a users' room hears one reply, the outcome; an interim
-// post is refused by name, a fact only they hold is asked once, and nothing else changes.
 describe("ISS-1565: an interim post in a users' room is refused, the outcome and an ask post", () => {
   const INTERIM = [
     'Chưa xong, mình sẽ báo lại ạ.', // i18n-allow: the Vietnamese interim post being policed
@@ -244,7 +236,6 @@ describe("ISS-1565: an interim post in a users' room is refused, the outcome and
       sql`SELECT output FROM support_actions WHERE kind = 'refused' AND thread = ${asked.id} AND output->>'code' = 'SUPPORT_INTERIM_POST'`,
     );
     expect(refused).toHaveLength(INTERIM.length);
-    // the outcome after an ask is held by the one-result rule or posts: it is never an interim refusal
     expect(code(outcome)).not.toBe('SUPPORT_INTERIM_POST');
   });
 });

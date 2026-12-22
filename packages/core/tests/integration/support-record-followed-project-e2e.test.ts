@@ -3,7 +3,6 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
-  // the bot's token and the product API's credential are sealed in the integration vault
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
@@ -27,12 +26,6 @@ import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
  * @direct-test-of packages/core/src/support/prompt.ts
  */
 
-// ISS-1088, from FB-554: in adminhub-api's channel a record made for adminhub-fe was agreed to and
-// answered a raw "project <adminhub-api> holds no feedback 8866d9ce…". The item was filed in fe;
-// the thread's pictures were then attached under the channel's own project, which holds no such
-// item, and the claim had already consumed the proposal, so a retry answered
-// SUPPORT_PROPOSAL_UNKNOWN and the agent could not say whether anything was filed.
-
 const w = new SupportWorld();
 let chat: StandInRocketChat;
 const tag = randomUUID().slice(0, 6);
@@ -43,7 +36,6 @@ let feId = '';
 /** The followed project's record the first case files, read again by the third (ISS-1243). */
 let feRecord = { key: '', thread: '' };
 
-// a 1x1 PNG: a feedback attachment's bytes are sniffed, so it must be one
 const PNG_BYTES = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
@@ -99,7 +91,6 @@ async function proposeFrom(
       title,
       summary: `${title}, asked in the users' group.`,
       project,
-      // the message's picture, named as evidence (ISS-1327)
       pictures: [{ message: m.message }],
     });
     proposal = String(out.proposal ?? JSON.stringify(out));
@@ -161,7 +152,6 @@ describe('ISS-1088: agree resolves a record in the project it was made for', () 
     expect(feRecord.key).toMatch(/^FB-\d+$/);
     const roomId = String((await w.rooms())[0]?.id);
     const recorded = (await w.actions(roomId)).filter((a) => a.kind === 'feedback_recorded');
-    // read within the room's project alone, every cross-project record came back keyless
     expect(recorded.map((a) => [a.feedbackKey, a.feedbackProject])).toEqual([[feRecord.key, FE]]);
     const triage = `/api/projects/${feId}/feedback/${feRecord.key}/triage`;
     const declined = await api(w.owner, 'POST', triage, {
@@ -188,7 +178,6 @@ describe('ISS-1088: agree resolves a record in the project it was made for', () 
     await w.settleWarm();
   });
 
-  // ISS-1243 item 11: a binding saved between the proposal and the agreement leaves the filing in its project
   it('files a proposal in the project it names after the binding is saved again', async () => {
     const title = `Bulk mark orders valid ${tag}`;
     const { thread, proposal } = await proposeFrom(
@@ -209,7 +198,6 @@ describe('ISS-1088: agree resolves a record in the project it was made for', () 
   });
   it("hands each message the routing signals core holds: its sender, their history, its thread's records and the room's projects (ISS-1243)", async () => {
     await w.settleWarm();
-    // alice's chat account is linked to the owner, who reported an issue in fe
     const namespace = new URL(chat.serverUrl).host;
     await db.execute(sql`
       INSERT INTO assistant_speaker_links (source, external_namespace, external_id, user_id, confirmed_via)
@@ -243,9 +231,7 @@ describe('ISS-1088: agree resolves a record in the project it was made for', () 
     };
     const fresh = await chat.say(chat.alice, `Is the CSV export coming ${tag}?`);
     await expect.poll(() => heard.length, { timeout: 15_000 }).toBe(1);
-    // [ROUTING_UNSIGNALLED] before the fix: the head carried the words and roles alone
     expect(heard[0]?.routing).toEqual({
-      // every project of the organization the room reaches, its home first (item 11)
       roomProjects: [API, FE, DOCS],
       sender: {
         linked: true,

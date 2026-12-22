@@ -1,6 +1,5 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
@@ -9,9 +8,7 @@ vi.hoisted(() => {
 });
 
 import { api } from '../helpers/api.js';
-import { rows } from '../helpers/factories.js';
 import { AgentWorld } from '../helpers/support-agent-world.js';
-import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 
 // @direct-test-of packages/core/src/support/owner-approval.ts
 // @direct-test-of packages/core/src/support/owner-act.ts
@@ -22,7 +19,6 @@ import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 // nobody else's word, and no word of his written before he was asked, stands for it.
 
 const w = new AgentWorld();
-let chat: StandInRocketChat;
 
 /** The product: it approves a key code for whoever its credential is, and records every call. */
 class Product {
@@ -52,7 +48,6 @@ const product = new Product();
 
 beforeAll(async () => {
   await w.openAgent();
-  chat = w.stand;
   await product.start();
 }, 120_000);
 

@@ -214,7 +214,6 @@ describe("ISS-1271: the organization's shared operations room is the default tec
     expect(own).not.toBeNull();
     const shared = (await roomsOfProject(siblingId)).find((r) => r.rid === ops);
     if (!shared) throw new Error('the shared operations room was not declared');
-    // the owner's reply with a screenshot, recorded on the shared room's row as inbound records it
     const plant = async (externalId: string, thread: string) => {
       w.stand.uploads.set(externalId, { bytes: PNG, mime: 'image/png' });
       await insertAction({
@@ -248,7 +247,6 @@ describe("ISS-1271: the organization's shared operations room is the default tec
         reads.push(await act({ action: 'image', message: 'M-tech-own', n: 1 }));
         reads.push(await act({ action: 'image', message: 'M-tech-other', n: 1 }));
         reads.push(await act({ action: 'image', message: 'M-tech-other', n: 1, rid: w.stand.rid }));
-        // ISS-1361: the call epod's agent made at 09:05Z, following the refusal's own advice
         reads.push(await act({ action: 'image', message: 'M-tech-own', thread: String(own) }));
       },
     );
@@ -258,19 +256,15 @@ describe("ISS-1271: the organization's shared operations room is the default tec
       Record<string, unknown>,
       Record<string, unknown> & { content?: { type: string; data?: string; mimeType?: string }[] },
     ];
-    // read through Forge with the shared room's bot, bytes and type intact
     expect(mine.isError, JSON.stringify(mine)).toBe(false);
     const block = mine.content?.find((c) => c.type === 'image');
     expect(block?.mimeType).toBe('image/png');
     expect(Buffer.from(block?.data ?? '', 'base64')).toEqual(PNG);
-    // another thread of the shared room stays out of reach: no group of the session holds it, and
-    // named in the agent's own group it is refused by name, saying where it is
     expect(unnamed.isError).toBe(true);
     expect(JSON.stringify(unnamed)).toContain('SUPPORT_MESSAGE_UNKNOWN');
     expect(other.isError).toBe(true);
     expect(JSON.stringify(other)).toContain('SUPPORT_MESSAGE_UNKNOWN');
     expect(JSON.stringify(other)).toContain("outside this project's own thread");
-    // naming the thread it was handed reads it too, never a BAD_REQUEST on `thread` (ISS-1361)
     expect(withThread.isError, JSON.stringify(withThread)).toBe(false);
     expect(
       Buffer.from(withThread.content?.find((c) => c.type === 'image')?.data ?? '', 'base64'),

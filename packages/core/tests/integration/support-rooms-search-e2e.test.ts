@@ -12,8 +12,6 @@ import { code } from '../helpers/support-channel.js';
 // @direct-test-of packages/core/src/support/room-search.ts
 // @direct-test-of packages/core/src/support/service.ts
 //
-// ISS-1607: a room agent searches ITS project's rooms and cases: another project's room or case is refused by name, its own is answered, a credential in a
-// line never leaves, and the owner's operations room is not a users' agent's to read.
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 

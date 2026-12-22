@@ -28,12 +28,10 @@ import { SupportWorld, type Turn } from '../helpers/support-world.js';
 
 // FB-448 (ISS-844), ISS-999, ISS-1481, ISS-1483: the reads an operations room makes of a project's tracker
 // (issues with their notes and attachments, releases, requirements, projects), and that no free-text
-// field of any read hands the room an internal word or handle. The room is the organization's shared one.
 
 const w = new SupportWorld();
 let chat: StandInRocketChat;
 let slug = '';
-// ISS-1481: a page holding a credential, longer than the 6000 characters a read carries
 const SECRET_PAGE = `<p>token ghp_aB3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dE3fG5</p>${'y'.repeat(7000)}`;
 
 /** Run `model` on the next turn the operations room's asker starts, and wait until it ran. */
@@ -77,7 +75,6 @@ beforeAll(async () => {
       INSERT INTO comments (issue_id, author_id, body, created_at)
       VALUES (${seven.id}, ${w.ownerId}, ${body}, now() - make_interval(secs => ${ago}))`);
   }
-  // ISS-1481: that page and a picture, attached to the issue
   for (const [name, mime, bytes] of [
     ['Loai Nghi Phep.html', 'text/html', Buffer.from(SECRET_PAGE)],
     ['mock.png', 'image/png', Buffer.from([0x89, 0x50, 0x4e, 0x47])],
@@ -117,7 +114,6 @@ describe("an operations room reads a project's tracker (FB-448)", () => {
         expect.objectContaining({ key: expect.stringMatching(/-7$/), status: 'in_progress' }),
       ],
     });
-    // ISS-999: one issue named by its key carries its latest notes, newest first; a list carries none
     expect(out.one).toMatchObject({
       issues: [
         expect.objectContaining({
@@ -130,8 +126,6 @@ describe("an operations room reads a project's tracker (FB-448)", () => {
       ],
     });
     expect(JSON.stringify(out.issues)).not.toContain('Root cause found');
-    // ISS-1481: the one-issue read lists its attachments: a page with its text cut at 6000
-    // characters and the room's secret taken out, a picture by name alone; a list carries none
     const one = (out.one?.issues ?? []) as { attachments?: Record<string, unknown>[] }[];
     const files = one[0]?.attachments;
     expect(files).toEqual([
@@ -144,7 +138,6 @@ describe("an operations room reads a project's tracker (FB-448)", () => {
       },
       { name: 'mock.png', mime: 'image/png', size: 4 },
     ]);
-    // cut before it is scrubbed, so the secret's replacement can only shorten the text
     const pageText = String(files?.[0]?.text);
     expect(pageText.length).toBeGreaterThan(5900);
     expect(pageText.length).toBeLessThanOrEqual(6000);
@@ -160,10 +153,6 @@ describe("an operations room reads a project's tracker (FB-448)", () => {
     expect(JSON.stringify(out.projects)).toContain(slug);
   });
 
-  // ISS-1483 (dev.864, ninth round): a room is handed no master, team, judge or handle through a TITLE
-  // or a name either. The guard is derived from the read acts: it enumerates every read the operations
-  // grant declares, so a new read act with no poisoned call below turns the first assertion red, and
-  // each call runs over rows whose every free-text field is poisoned.
   it('hands no internal word or handle through any free-text field of any read act', async () => {
     const WORDS = /\b(?:master|orchestrator|judge|steward|qa run)\b/i;
     const HANDLES = /ISS-9999|9e174d4534ab|PAT_PROJECT_OUTSIDE_FENCE/;
@@ -201,7 +190,6 @@ describe("an operations room reads a project's tracker (FB-448)", () => {
       out.list = list;
       for (const [action, call] of Object.entries(calls)) out[action] = await act(call(key));
     });
-    // a note or an attachment's text is marked internal and stays in words, with its handles stripped
     const withoutRecords = (v: unknown): unknown =>
       Array.isArray(v)
         ? v.map(withoutRecords)

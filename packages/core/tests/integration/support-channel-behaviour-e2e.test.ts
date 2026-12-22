@@ -153,7 +153,6 @@ describe('REQ-77 BC-8: it posts results only, one per request, in the asker’s 
       'Three designs: D-11, D-12 and D-19.',
     ]);
     expect(w.threadLines(chat.rid, asked.id)).toEqual([]);
-    // the request reads answered where it was asked, by the post in the matter's thread
     const [answered] = await rows<{ at: string | null }>(sql`
       SELECT output->>'answeredAt' AS at FROM support_actions
        WHERE project_id = ${w.projectId}::uuid AND kind = 'message_in' AND external_id = ${asked.id}`);
@@ -168,7 +167,6 @@ describe('REQ-77 BC-8: it posts results only, one per request, in the asker’s 
     await w.hear(
       () => chat.say(chat.bob, 'is the shop down for everybody?'),
       async (_t, act) => {
-        // a reply with no thread is no shape the tool takes
         topLevel = await act({ action: 'reply', text: 'The shop is down for everybody.' });
         named = await act({ action: 'announce', rid: chat.rid, text: '@alice the shop is down' });
         out = await act({
@@ -238,7 +236,6 @@ describe('REQ-77 BC-9: routes never mix', () => {
           member: 'carol',
           text: 'please move the mail host',
         });
-        // a Product member is not a technical route, and a User is neither
         outs.mixed = await act({
           action: 'route',
           thread: m.thread,

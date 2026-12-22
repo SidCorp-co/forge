@@ -94,7 +94,6 @@ describe('ISS-1238: a master edits or deletes its own post within the window', (
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(lineOf(id)?.text).toBe(FIXED);
     expect(res.body).toMatchObject({ rid: chat.rid, messageId: id, text: FIXED });
-    // the thread's stored line reads as the room does, so a replay reads the edited words
     const stored = await rows<{ content: string }>(sql`
       SELECT content FROM conversation_messages WHERE external_id = ${id} AND role = 'assistant'`);
     expect(stored.map((r) => r.content)).toEqual([FIXED]);
@@ -110,7 +109,6 @@ describe('ISS-1238: a master edits or deletes its own post within the window', (
     expect(new Date(String((res.body as { editedAt: string }).editedAt)).getTime()).toBe(
       new Date(String(act?.created_at)).getTime(),
     );
-    // a second edit records the first edit's words as what it replaced
     expect((await edit(id, FIRST)).status).toBe(200);
     const [second] = await rows<{ before: string }>(sql`
       SELECT input->>'before' AS before FROM support_actions

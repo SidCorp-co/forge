@@ -284,7 +284,6 @@ describe('one voice per thread', () => {
     expect(w.threadLines(w.stand.rid, asked.id).map((l) => l.text)).toEqual([
       'Open Reports, then Export.',
     ]);
-    // a member writing again changes nothing: the next answer is still the agent's
     await w.hear(() => w.stand.say(w.stand.bob, 'and the credit notes?', asked.id));
     const second = await masterPost('Credit notes are under Billing, second tab.', asked.id);
     expect(code(second.body as Record<string, unknown>)).toBe('SUPPORT_MASTER_POST_USERS_ROOM');

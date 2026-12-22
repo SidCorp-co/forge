@@ -14,14 +14,6 @@ import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
  *  * @direct-test-of packages/core/src/runners/box-acts.ts
  */
 
-// ISS-871, REQ-77 BC-3: a channel agent uses only the ops tools its binding grants, and the
-// credential stays inside the tool. AdminHub's hand bot read production through two box scripts
-// (a log search and fixed data verbs) and a daily check; here each is declared as a named read on the
-// agent's grant, exactly as a project admin would set it on AdminHub-Support's binding, and driven as
-// the agent calls it: the box is asked to run the fixed argv with the arguments as their own items,
-// the answer is scrubbed before the agent reads it, and every wrong call is refused by name with
-// nothing asked of the box.
-
 const BIN = '/home/dev/forge/projects/eco-adminhub/bin';
 const hub = {
   name: 'hub',
@@ -226,11 +218,9 @@ describe('ISS-871: a declared read runs at once through the box, with no confirm
       ],
       timeoutMs: 120_000,
     });
-    // the room's own token and a credential the program printed never reach the agent
     expect(String(out.stdout)).toContain('PO 1453 send failed');
     expect(String(out.stdout)).not.toContain(chat.bot.authToken);
     expect(String(out.stdout)).not.toContain('sk_live_abc123');
-    // recorded as the agent's diagnosis by name and arguments, never by the argv
     const recorded = (await w.actions(roomId)).filter(
       (a) => a.kind === 'diagnose' && a.tool === 'read' && a.thread === thread,
     );

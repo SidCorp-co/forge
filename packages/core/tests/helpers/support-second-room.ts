@@ -5,7 +5,6 @@ import { addProjectMember, bindTestRunner, createTestProject, rows } from './fac
 import type { StandInRocketChat } from './support-chat-server.js';
 import type { SupportWorld } from './support-world.js';
 
-/** The second room of a world: its sibling project, the group it answers, its binding and its room. */
 export type SecondRoom = {
   projectId: string;
   rid: string;
@@ -14,11 +13,7 @@ export type SecondRoom = {
   slug: string;
 };
 
-/**
- * ISS-2027: a binding answers one group, so a test that needs two rooms binds the second from a sibling
- * project of the same organization, on the same box and the same stand-in chat server (its `rid2`
- * unless `rid` names another). The sibling's room is a `support` block of its own, which `support` overrides.
- */
+/** ISS-2027: a binding answers one group, so a second room is a sibling project bound over the stand-in `rid2`. */
 export async function bindSecondRoom(
   w: SupportWorld,
   opts: { rid?: string; support?: Record<string, unknown>; name?: string } = {},

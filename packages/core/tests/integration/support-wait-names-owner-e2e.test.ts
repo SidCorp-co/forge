@@ -29,9 +29,6 @@ import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 
 // @direct-test-of packages/core/src/support/question-task.ts
 //
-// ISS-1560 (FB-911): a room whose binding names no owner leaves the question's own wait to say who
-// owes it, the project's writers; a person it names answers by citing their own message, anyone else
-// is refused by name with the step that gives the room an owner.
 
 const w = new AgentWorld();
 let chat: StandInRocketChat;

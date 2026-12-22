@@ -29,11 +29,6 @@ import { refusalCodes, SupportWorld, type Turn } from '../helpers/support-world.
  */
 
 // ISS-877 (FB-472, agenfold owner group, 2026-11-02): asked what the owner owes, the channel agent
-// read support.issues, got key, title and status, and sent the owner to look the question up
-// himself. A parked issue now carries what it waits on, in plain words beside every id: the open
-// question as asked, its options, and who owes the answer, read from the issue's own standing and
-// the open person questions Needs you reads. The read spans the projects the agent follows (ISS-874)
-// and refuses one outside them.
 
 const w = new SupportWorld();
 let chat: StandInRocketChat;
@@ -108,12 +103,10 @@ beforeAll(async () => {
   const feId = (await createTestProject(w.ownerId, { orgId })).id;
   await db.execute(sql`UPDATE projects SET slug = ${FE} WHERE id = ${feId}::uuid`);
   await addProjectMember(feId, w.ownerId, 'owner');
-  // a project of another organization, which the agent does not follow
   const outsideId = (await createTestProject(w.ownerId)).id;
   await db.execute(sql`UPDATE projects SET slug = ${OUTSIDE} WHERE id = ${outsideId}::uuid`);
 
   const { askQuestion } = await import('../../src/questions/index.js');
-  // the followed project: one issue parked on a decision only the owner makes, one at work
   const parked = await createTestIssue(feId, w.ownerId, 21, {
     status: 'needs_info',
     waitingKind: 'needs_decision',
@@ -129,7 +122,6 @@ beforeAll(async () => {
     answer: { shape: 'choice', options: OPTIONS, recommendedOptionId: 'short' },
   });
   await createTestIssue(feId, w.ownerId, 22, { status: 'in_progress', createdAt: new Date() });
-  // the home project: an issue parked on a file the owner supplies, asked in words
   const file = await createTestIssue(w.projectId, w.ownerId, 31, {
     status: 'needs_info',
     waitingKind: 'needs_resource',
@@ -144,7 +136,6 @@ beforeAll(async () => {
     blockerKind: 'human',
     answer: { shape: 'free_text', needed: 'the logo file, as an SVG' },
   });
-  // an issue an agent parked: its question is minted from the park's own text, with no asking account
   const agentPark = await createTestIssue(w.projectId, w.ownerId, 32, {
     status: 'needs_info',
     waitingKind: 'needs_decision',
@@ -198,13 +189,11 @@ describe('ISS-877: an operations room reads what a parked issue waits on, and fr
         ],
       },
     });
-    // what people read carries no status or kind code: the agent says it in its own words
     const words = JSON.stringify(row?.waiting);
     for (const code of ['needs_info', 'needs_decision', 'blocker', 'human', 'writer']) {
       expect(words, code).not.toContain(code);
     }
 
-    // a file owed is named as the asker asked it, and what would settle it
     const owed = issuesOf(out.home).find((r) => r.key.endsWith('-31'));
     expect(owed?.waiting).toMatchObject({
       who: OWNER_NAME,
@@ -251,17 +240,13 @@ describe('ISS-877: an operations room reads what a parked issue waits on, and fr
     expect(refusalCodes(out.outside ?? {}), JSON.stringify(out.outside)).toContain(
       'OPS_OUT_OF_SCOPE',
     );
-    // ISS-1243: a room reaches its whole organization; a project outside it is refused, naming its projects
     expect(JSON.stringify(out.outside)).toContain(HOME);
   });
 
   it('names the read in the tool description and the brief', async () => {
     const { forgeSupportTool } = await import('../../src/support/tool.js');
     const tool = forgeSupportTool({} as Parameters<typeof forgeSupportTool>[0]);
-    // the act's entry is its card's purpose (ISS-1251), the one text that teaches it
     expect(tool.actionEntries?.issues).toContain('what a parked one waits for and from whom');
-    // the brief the session was opened with names the room agent's guide, which points at it, one
-    // clause and no more (ISS-1251: the brief is a map, its detail the guide)
     const opened = w.box.turns.map((t) => t.text).join('\n');
     expect(opened).toContain('support.guide {}');
     const briefed = `${opened}\n${servedGuideBody(ROOM_AGENT_GUIDE)}`;

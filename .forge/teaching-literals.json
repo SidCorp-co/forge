@@ -225,8 +225,8 @@
       "bytes": 293
     },
     "packages/core/src/support/prompt.ts": {
-      "literals": 16,
-      "bytes": 9014
+      "literals": 3,
+      "bytes": 1081
     }
   }
 }

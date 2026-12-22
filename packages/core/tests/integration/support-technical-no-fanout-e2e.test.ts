@@ -19,10 +19,6 @@ import { bindSecondRoom } from '../helpers/support-second-room.js';
 // @direct-test-of packages/core/src/support/service.ts
 //
 // ISS-1603: the owner's message in his project's technical thread of the shared operations room opens
-// ONE turn, in that thread, and its reply is posted there. It was recorded as a `message_in` into a
-// thread of every users' room holding an ask of his (`owner-answer.ts:tellSeveralWait`), each opening
-// a turn whose reply landed in a stale users' thread, so the thread he wrote in heard nothing. A
-// message written in a users' room still opens that room's own thread's turn alone.
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
@@ -174,7 +170,6 @@ describe('ISS-1623: the owner’s DM with the bot is no technical channel', () =
 
 describe('ISS-1603: a technical-channel message opens one turn, in the technical thread', () => {
   it('answers the owner’s mention in the technical thread there, once, and opens nothing in either bound room', async () => {
-    // two bound rooms each hold an ask of his in the technical thread, and he replies to neither
     let askerThreads = 0;
     for (const room of agentRooms) {
       await plantAsk(room, `T-old-${++askerThreads}`, `Is the release ready, ${room.rid}?`);
@@ -193,13 +188,10 @@ describe('ISS-1603: a technical-channel message opens one turn, in the technical
       },
     );
     expect(replied.isError, JSON.stringify(replied)).toBe(false);
-    // its turn is the technical thread's, and its reply is posted there
     expect(heard.message.thread).toBe(tech);
     await w.untilLine(ops, tech, (t) => t.includes('the checkout holds'));
-    // nothing was recorded in, nor posted to, any bound room by that mention
     expect(await reachedRooms(heard.id)).toEqual([]);
     expect([w.stand.rid, w.stand.rid2].map((r) => w.stand.linesIn(r).length)).toEqual(linesBefore);
-    // and no other turn opened over it
     await w.settleWarm();
     const opened = w.box.turns.slice(turnsBefore).filter((t) => t.messages.length > 0);
     expect(opened, JSON.stringify(opened.map((t) => t.messages))).toHaveLength(1);

@@ -4,10 +4,10 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
+import { api } from '../helpers/api.js';
 import { AgentWorld } from '../helpers/support-agent-world.js';
 import { bindSecondRoom, type SecondRoom } from '../helpers/support-second-room.js';
 import { refusalCodes } from '../helpers/support-world.js';
-import { api } from '../helpers/api.js';
 
 // ISS-2027 (REQ-140): a binding answers one group, so two rooms are two sibling projects' bindings, each
 // answered by the same one turn loop. The fixture a test needing a second room binds, and what it holds.

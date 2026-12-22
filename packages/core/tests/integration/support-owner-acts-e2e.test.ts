@@ -15,8 +15,6 @@ import { code } from '../helpers/support-channel.js';
 // @direct-test-of packages/core/src/support/owner-routes.ts
 //
 // ISS-1013, ISS-1047 on the one path (ISS-2027): a project admin keeps the owner's credential per
-// product at its own door and nothing reads it back; no room names an owner's own room any more, so
-// an owner consent is refused by name and the owner's own door (the credential) stays.
 
 const w = new AgentWorld();
 const OWNER_TOKEN = 'agf_owner_chuongld_0123456789abcdef';

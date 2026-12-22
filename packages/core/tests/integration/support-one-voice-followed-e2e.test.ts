@@ -3,7 +3,6 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
-  // the bot's token is sealed in the integration vault
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
@@ -16,10 +15,6 @@ import { SupportWorld, type Turn } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/one-voice.ts
 // @direct-test-of packages/core/src/support/master-post.ts
 //
-// ISS-1406, Forge-Feedback 2026-11-22 (a users' group): the room agent answered (03:21:48) and a followed project's master posted a
-// contradicting line ten seconds later, both standing under one bot name. The thread had been told
-// an item's result, so the master's post had to name that message as `followsUp` (ISS-969), and a
-// follow-up never replaced anything: it stood beside the agent's newer answer.
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
@@ -91,7 +86,6 @@ afterAll(() => w.stop());
 describe('ISS-1406: one voice in a users group', () => {
   it("a follow-up on a told result replaces the agent's newer answer, and the home master's replaces it", async () => {
     const thread = await answered('Biểu mẫu Pixelight gửi sang có đủ trường chưa?', TOLD);
-    // the item's result was told in that reply (`support/result.ts`), so a master names it to follow up
     const told = await replyOf(thread, TOLD);
     const [room] = await rows<{ id: string }>(
       sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid} AND project_id = ${w.projectId}::uuid`,
@@ -103,8 +97,6 @@ describe('ISS-1406: one voice in a users group', () => {
               ${told.at}::timestamptz)`);
     await answered('Mình gửi thử rồi mà phiếu vẫn thiếu trường.', ANSWER, thread);
     expect(lines(thread)).toEqual([TOLD, ANSWER]);
-    // ISS-1467: neither a sibling project's master nor the home's follows up in a users' group
-    // with its own words, and the agent's answer stands untouched
     const followed = await post(feId, FOLLOWED, thread, told.id);
     expect(followed.status, JSON.stringify(followed.body)).toBeGreaterThanOrEqual(400);
     const home = await post(w.projectId, HOME, thread, told.id);
@@ -131,7 +123,6 @@ describe('ISS-1406: a master reads the thread before it posts', () => {
 
   it('shows who posted what and when, the replaced answer as the post that stands, and no secret', async () => {
     const thread = await answered('Biểu mẫu báo lỗi đã gửi đi chưa?', TOLD);
-    // a member pastes the bot's own credential: the read never hands it back
     await chat.say(chat.bob, `mã của mình là ${chat.bot.authToken}`, thread);
     await expect
       .poll(

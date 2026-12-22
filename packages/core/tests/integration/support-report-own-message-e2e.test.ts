@@ -358,7 +358,6 @@ describe("ISS-1685: the owner's message in his project's technical thread of the
     if (!opened.ok) throw new Error(opened.why);
     const THREAD = opened.thread;
     const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
-    // his message names nobody (29 of his 35 in Forge-Communicate did not); the room's own binding names no owner
     await rows(sql`
       INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, input, output, external_id, delivered_at, created_at)
       VALUES (${room.id}::uuid, ${w.projectId}, ${THREAD}, 'message_in', 'member', ${chat.alice.userId},
@@ -369,16 +368,13 @@ describe("ISS-1685: the owner's message in his project's technical thread of the
       VALUES (${room.id}::uuid, ${w.projectId}, ${THREAD}, 'routing_decided', 'session',
               '{"decision": "gather", "message": "tech-msg-1685", "signals": ["thread"], "confidence": "high", "why": "one reply when results are in"}'::jsonb,
               ${ago(3_900_000)}::timestamptz)`);
-    // [GATHER_OWED_NOT_IN_OPERATIONS_ROOM] before the fix: owner was null here, so addressed nobody was no one's
     expect(await roomMessages(room, [])).toContain(OWED);
-    // a dropped message of his in the thread is listed for the master as well
     await rows(sql`
       INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, input, output, external_id, created_at)
       VALUES (${room.id}::uuid, ${w.projectId}, ${THREAD}, 'message_in', 'member', ${chat.alice.userId},
               '{"text": "Alo", "addressed": "nobody"}'::jsonb, '{"dropped": true}'::jsonb, 'tech-msg-dropped-1685', ${ago(3_000_000)}::timestamptz)`);
     const owed = (await mastersPorts().unhandledRoomMessagesOwed?.(w.projectId)) ?? [];
     expect(owed).toEqual([expect.objectContaining({ threads: expect.arrayContaining([THREAD]) })]);
-    // a reply in his thread answers both
     await rows(sql`
       INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, external_id)
       VALUES (${room.id}::uuid, ${w.projectId}, ${THREAD}, 'reply', 'session',

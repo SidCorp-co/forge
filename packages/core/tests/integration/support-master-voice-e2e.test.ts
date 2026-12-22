@@ -364,7 +364,6 @@ describe('a converted room reads as its binding says', () => {
       sql`SELECT waiting_on_role, last_seq FROM cases WHERE id = ${c?.id}::uuid`,
     );
     expect(after).toMatchObject({ waiting_on_role: 'room_agent', last_seq: 0 });
-    // the same case, said in by the voiced room last, is its master's
     await said(room?.id, '2026-12-17T14:02:00Z');
     await repointVoicedRoomCases();
     const [moved] = await rows<{ waiting_on_role: string }>(
@@ -451,7 +450,6 @@ describe('a converted room reads as its binding says', () => {
     const noted = await rows<{ kind: string }>(
       sql`SELECT kind FROM support_actions WHERE tool = 'case_answered' AND room_id = ${room?.id}::uuid AND input->>'case' = ${String(c?.id)}`,
     );
-    // no note reaches the room: the answer is only entered as taken by its master, so a rollback hands none
     expect(noted.map((n) => n.kind)).toEqual(['operation']);
   });
 });
