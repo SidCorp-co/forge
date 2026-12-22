@@ -273,19 +273,26 @@ export async function listThreadPictures(
 /** The session reads picture `n` of a member's message in its room or its technical thread (ISS-1010, ISS-1359). */
 export async function readImage(
   room: RoomRow,
-  input: { message: string; n?: number | undefined },
+  input: { message: string; n?: number | undefined; thread?: string | undefined },
 ): Promise<Outcome<ImageRead>> {
   const n = input.n ?? 1;
   const readable = await readableMessage(room, input.message);
   if (!readable.ok) return { ok: false, refusals: readable.refusals };
   const found = readable.value;
+  if (input.thread && found.thread !== input.thread) {
+    return no(
+      'SUPPORT_MESSAGE_UNKNOWN',
+      '/message',
+      `message ${input.message} is not in thread ${input.thread}; name a message of that thread`,
+    );
+  }
   const image = found.images[n - 1];
   if (!image) {
     return no(
       'SUPPORT_IMAGE_UNKNOWN',
       '/n',
       found.images.length === 0
-        ? `message ${input.message} carries no picture`
+        ? `message ${input.message} carries no picture: only png, jpeg, gif and webp pictures are recorded and read, any other attachment is not`
         : `message ${input.message} carries ${found.images.length} picture(s); n is 1..${found.images.length}`,
     );
   }

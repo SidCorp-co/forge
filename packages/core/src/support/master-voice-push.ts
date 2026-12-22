@@ -18,7 +18,15 @@ const PUSHED_WINDOW = 40;
 const TURN_CLIP = 600;
 
 export interface PushedContext {
-  posts: { by: string; name?: string; project?: string; at: string; text: string }[];
+  posts: {
+    by: string;
+    name?: string;
+    project?: string;
+    at: string;
+    text: string;
+    message?: string;
+    images?: { name: string; mime: string; ref: string }[];
+  }[];
   linked: {
     key: string;
     title: string;
@@ -66,6 +74,7 @@ export async function pushedContextOf(
       ...(p.project ? { project: p.project } : {}),
       at: p.at,
       text: clip(p.text, TURN_CLIP),
+      ...(p.images?.length && p.message ? { message: p.message, images: p.images } : {}),
     })),
     linked: linked.map((l) => ({
       key: l.key,

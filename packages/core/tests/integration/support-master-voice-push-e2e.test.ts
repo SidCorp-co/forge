@@ -6,8 +6,10 @@ vi.hoisted(() => {
 });
 
 import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
+import { ROCKETCHAT_IMAGE_CAPS } from '../../src/integrations/rocketchat/index.js';
 import { roomAsksLine } from '../../src/masters/owed-room-asks.js';
 import { PUSHED_FLOOR, pushedContextOf } from '../../src/support/master-voice-push.js';
+import { api } from '../helpers/api.js';
 import { createTestFeedback, rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
@@ -126,5 +128,71 @@ describe('the context handed to a voiced master with a message', () => {
     expect(pushed.posts.length).toBe(PUSHED_FLOOR);
     expect(pushed.posts.map((p) => p.text)).toContain('after two');
     expect(pushed.posts.map((p) => p.text)).not.toContain('turn 0');
+  });
+
+  // ISS-2081: a picture in a voiced thread reached the master as text only, and no door fetched it
+  it('names a message picture to the master, and a door fetches it under the room image caps', async () => {
+    const PNG = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    const posted = await chat.sayWithImages(chat.alice, 'màn hình lỗi', [
+      { name: 'loi.png', mime: 'image/png', bytes: PNG },
+      {
+        name: 'huge.png',
+        mime: 'image/png',
+        bytes: Buffer.alloc(ROCKETCHAT_IMAGE_CAPS.bytes + 1, 1),
+      },
+    ]);
+    const thread = posted.id;
+    await expect
+      .poll(async () => (await pushedContextOf(w.projectId, chat.rid, thread)).posts.length, {
+        timeout: 20_000,
+      })
+      .toBeGreaterThan(0);
+    const pushed = await pushedContextOf(w.projectId, chat.rid, thread);
+    expect(pushed.posts[0]?.message).toBe(posted.id);
+    expect(pushed.posts[0]?.images?.map((i) => [i.name, i.mime])).toEqual([
+      ['loi.png', 'image/png'],
+      ['huge.png', 'image/png'],
+    ]);
+    const line = roomAsksLine([
+      {
+        id: 'a2',
+        rid: chat.rid,
+        thread,
+        question: 'ảnh gì?',
+        sinceMs: MIN,
+        heard: { author: 'alice', messageId: posted.id, edit: false, pushed },
+      },
+    ]);
+    expect(line).toContain('loi.png');
+    expect(line).toContain('image/png');
+    expect(line).toContain(String(pushed.posts[0]?.images?.[0]?.ref));
+    expect(line).toContain(`threads/${thread}/images?rid=${chat.rid}&message=${posted.id}&n=<n>`);
+
+    const door = (q: string) =>
+      api(
+        w.owner,
+        'GET',
+        `/api/projects/${w.projectId}/support/master-posts/threads/${thread}/images?${q}`,
+      );
+    const ok = await door(`rid=${chat.rid}&message=${posted.id}&n=1`);
+    expect(ok.status).toBe(200);
+    expect(Buffer.from(String(ok.body.dataBase64), 'base64').equals(PNG)).toBe(true);
+    expect(ok.body).toMatchObject({ mime: 'image/png', name: 'loi.png', count: 2 });
+    // larger than the cap: refused by name; past the pictures it carries: refused by name
+    const big = await door(`rid=${chat.rid}&message=${posted.id}&n=2`);
+    expect(JSON.stringify(big.body)).toContain('SUPPORT_IMAGE_TOO_LARGE');
+    const past = await door(`rid=${chat.rid}&message=${posted.id}&n=3`);
+    expect(JSON.stringify(past.body)).toContain('SUPPORT_IMAGE_UNKNOWN');
+    // a message of another thread is not this thread's
+    const second = await chat.say(chat.alice, 'một chủ đề khác');
+    const wrong = await api(
+      w.owner,
+      'GET',
+      `/api/projects/${w.projectId}/support/master-posts/threads/${second}/images?rid=${chat.rid}&message=${posted.id}&n=1`,
+    );
+    expect(JSON.stringify(wrong.body)).toContain('SUPPORT_MESSAGE_UNKNOWN');
   });
 });
