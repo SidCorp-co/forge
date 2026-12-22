@@ -193,6 +193,14 @@ rather than run it unconfined. Core requires `confinedChatNetwork`, so a runner 
 the credential alone is refused the same way, naming the update.
 A schedule fire is a run, not a chat, and runs with the box's view as before.
 
+A dispatched run's pane is confined the same way when the box's owner sets `confine_runs = true`
+under `[runner]` (off by default; set it false and restart the daemon to roll back). It keeps the
+box's network and its checkout and git directory writable, sees the tools on its `PATH`, Claude's
+own config, the caches in `confine_runs_writes` and the files in `confine_runs_reads`, and holds
+only the environment it was placed with. The home, `/tmp`, the runtime directory and the runner's
+`credentials.json` are empty to it. A box that cannot confine reports `confinedRuns: false` and
+refuses the run `BOX_CANNOT_CONFINE_RUN`. Master panes are not yet confined.
+
 ### Skill delivery
 
 Skills reach a runner without a manual step: `[skills] auto_pull` is **on by

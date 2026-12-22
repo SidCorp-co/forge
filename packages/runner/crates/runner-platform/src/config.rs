@@ -251,6 +251,21 @@ pub struct RunnerSettings {
     /// room runs the session headless and says why.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub chat_panes: bool,
+    /// Whether a dispatched run's pane starts confined (ISS-2056): in a sandbox whose home, temp
+    /// and runtime trees are empty but for what the run was handed, with an environment built from
+    /// a list. Off unless the box's owner turns it on, so an upgrade changes no running pane; a box
+    /// that cannot confine refuses the run `BOX_CANNOT_CONFINE_RUN` while this is on, never runs it
+    /// bare. Turn it off and restart the daemon to roll back.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub confine_runs: bool,
+    /// Directories beyond the run's own that a confined run reads (`~/` allowed), each shown
+    /// read-only at its own path where it exists.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub confine_runs_reads: Vec<String>,
+    /// Directories beyond the run's own that a confined run writes (a package-manager store, a
+    /// build cache), shown writable at their own path where they exist.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub confine_runs_writes: Vec<String>,
     /// The Claude Code version this box runs its background sessions on (ISS-1268 C1): a
     /// different installed version refuses every start with `CLAUDE_VERSION_UNPINNED`, and only a
     /// passing `forge-runner claude canary <version>` moves it.
@@ -266,6 +281,9 @@ impl Default for RunnerSettings {
             max_subagents: None,
             chat_egress_allow: Vec::new(),
             chat_panes: false,
+            confine_runs: false,
+            confine_runs_reads: Vec::new(),
+            confine_runs_writes: Vec::new(),
             claude_version: None,
         }
     }

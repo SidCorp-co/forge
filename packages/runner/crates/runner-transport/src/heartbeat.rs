@@ -194,6 +194,9 @@ pub(crate) fn heartbeat_body(
         "agentVersion": version,
         "capabilities": capabilities(runner_platform::confine::availability()),
     });
+    body["capabilities"]["confineRuns"] = runner_platform::config::Config::load()
+        .is_ok_and(|c| c.runner.confine_runs)
+        .into();
     if let Some(commit) = commit {
         body["agentCommit"] = serde_json::Value::String(commit.to_string());
     }
@@ -234,7 +237,10 @@ pub(crate) fn heartbeat_body(
 /// named host over its own SSH (`host.command`), which needs no sandbox; `opsReads` (ISS-871) whether
 /// it runs a read a room's grant declares from its fixed argv with no shell (`ops.read`), nor needs one.
 /// `siblingCheckouts` (ISS-874) is whether it shows a channel agent the checkouts of the projects it
-/// follows read-only beside its own, a sandbox mount like the rest.
+/// follows read-only beside its own, a sandbox mount like the rest. `confinedRuns` (ISS-2056) is
+/// whether a dispatched run's pane can start in a sandbox; whether this box's policy says it must
+/// (`[runner] confine_runs`) rides beside it as `confineRuns`, and a box where the policy is on and
+/// the capability is not refuses its runs `BOX_CANNOT_CONFINE_RUN`.
 pub(crate) fn capabilities(confine: &runner_platform::confine::Availability) -> serde_json::Value {
     let mut out = serde_json::json!({
         "turnCredential": true,
@@ -249,6 +255,7 @@ pub(crate) fn capabilities(confine: &runner_platform::confine::Availability) -> 
     out["supportBuilds"] = confines.into();
     out["ownerCheckouts"] = confines.into();
     out["siblingCheckouts"] = confines.into();
+    out["confinedRuns"] = confines.into();
     if let runner_platform::confine::Availability::Unavailable(why) = confine {
         out["confinedChatUnavailable"] = why.clone().into();
     }
@@ -279,6 +286,9 @@ mod tests {
         assert!(caps.get("confinedChatUnavailable").is_none(), "{caps}");
         assert_eq!(caps["turnCredential"], true, "{caps}");
         assert_eq!(caps["followUpCredential"], true, "{caps}");
+        assert_eq!(caps["confinedRuns"], true, "{caps}");
+        let caps = capabilities(&Availability::Unavailable("no bwrap".into()));
+        assert_eq!(caps["confinedRuns"], false, "{caps}");
     }
 
     /// REQ-75 r5: a box that confines says it shows a session its checkout by view and keeps a

@@ -10,7 +10,7 @@ pub fn pane_argv(
     resume: Option<&str>,
     plugins: &PluginLaunch,
 ) -> Vec<String> {
-    job_argv(mcp_config, resume, None, &[], None, plugins)
+    job_argv(mcp_config, resume, None, &[], None, plugins, &[])
 }
 
 /// [`pane_argv`] for a job: the model and the tools its policy state names, and the brief at
@@ -27,6 +27,10 @@ pub fn pane_argv(
 ///
 /// Each denied pattern is its own argument: a pattern may hold a space (`Bash(git push:*)`), and a
 /// list joined into one argument would be split by the CLI where the policy wrote one entry.
+///
+/// `confine` is the sandbox the agent starts in (`runner_platform::confine::run::prefix`), empty
+/// where the box does not confine runs. The brief is read and removed before it, in the pane's
+/// own shell, so the file never has to be inside the sandbox.
 // contract -> packages/core/src/project-config/schema.ts:TOOL_PATTERN — every entry core
 // hands here passed that grammar, which is the one `--disallowed-tools` reads; `--disallowed-tools`
 // narrows the tool SET even under `bypassPermissions` (claude_code.rs says where that was verified).
@@ -37,11 +41,16 @@ pub fn job_argv(
     denied_tools: &[String],
     first_turn: Option<&std::path::Path>,
     plugins: &PluginLaunch,
+    confine: &[String],
 ) -> Vec<String> {
     let bin = shell_quote(runner_platform::process::resolve_claude_bin());
     let mut line = first_turn.map(first_turn_prelude).unwrap_or_default();
+    let sandbox: String = confine
+        .iter()
+        .map(|w| format!("{} ", shell_quote(w)))
+        .collect();
     line.push_str(&format!(
-        "unset CLAUDECODE; exec {bin} --permission-mode bypassPermissions"
+        "unset CLAUDECODE; exec {sandbox}{bin} --permission-mode bypassPermissions"
     ));
     for arg in plugins.args(false) {
         line.push_str(&format!(" {}", shell_quote(&arg)));
@@ -128,9 +137,34 @@ mod tests {
     }
 
     #[test]
+    fn a_confined_run_execs_the_agent_inside_the_sandbox_after_reading_its_brief() {
+        let sandbox = vec!["bwrap".to_string(), "--clearenv".into(), "--".into()];
+        let brief = std::path::Path::new("/box/brief");
+        let line = job_argv(
+            None,
+            None,
+            None,
+            &[],
+            Some(brief),
+            &PluginLaunch::default(),
+            &sandbox,
+        )
+        .pop()
+        .unwrap();
+        let read = line.find("cat --").expect("the brief is read");
+        let exec = line
+            .find("exec 'bwrap' '--clearenv' '--' ")
+            .expect("the agent execs in the sandbox");
+        assert!(
+            read < exec,
+            "the brief must be read outside the sandbox: {line}"
+        );
+    }
+
+    #[test]
     fn a_runner_with_a_plugin_checkout_hands_the_pane_its_directory_and_turns_the_registered_one_off(
     ) {
-        let line = job_argv(None, None, Some("opus"), &[], None, &checkout_launch())
+        let line = job_argv(None, None, Some("opus"), &[], None, &checkout_launch(), &[])
             .pop()
             .unwrap();
         assert_eq!(

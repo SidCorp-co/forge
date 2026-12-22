@@ -188,31 +188,12 @@ fn emptied(view: &BoxView) -> Vec<PathBuf> {
 /// scripts resolve into that `lib`, so the prefix is bound; `~/.local` is not, since it holds
 /// every application's data.
 fn tool_dirs(view: &BoxView, emptied: &[PathBuf]) -> Vec<PathBuf> {
-    let under_emptied = |p: &Path| emptied.iter().any(|e| p.starts_with(e));
-    let mut out: Vec<PathBuf> = Vec::new();
-    if let Some(path) = view.var("PATH") {
-        for dir in std::env::split_paths(path) {
-            if !dir.is_absolute() || !under_emptied(&dir) || !dir.is_dir() {
-                continue;
-            }
-            let prefix = dir
-                .parent()
-                .filter(|_| dir.file_name() == Some(OsStr::new("bin")))
-                .filter(|p| *p != view.home && *p != view.home.join(".local"))
-                .filter(|p| p.join("lib").is_dir());
-            out.push(prefix.map_or(dir.clone(), Path::to_path_buf));
-        }
-    }
-    if let Some(bin) = view.claude_bin.as_deref() {
-        if let Ok(real) = bin.canonicalize() {
-            if let Some(dir) = real.parent().filter(|d| under_emptied(d)) {
-                out.push(dir.to_path_buf());
-            }
-        }
-    }
-    out.sort();
-    out.dedup();
-    out
+    runner_platform::confine::run::tool_dirs(
+        view.var("PATH"),
+        &view.home,
+        emptied,
+        view.claude_bin.as_deref(),
+    )
 }
 
 /// The sandbox a confined chat session runs in. Refused by name where this runner cannot name

@@ -19,6 +19,7 @@
 //! the turn by name instead of running it unconfined.
 
 pub mod egress;
+pub mod run;
 
 /// What marks the `gh` shim an owner-mode channel agent runs (ISS-765), so `forge-runner
 /// session-gh` never runs the shim itself as the real `gh`.
@@ -162,7 +163,17 @@ pub fn availability() -> &'static Availability {
 /// Start an empty sandbox and read whether it ran.
 #[cfg(target_os = "linux")]
 fn probe() -> Availability {
-    let Ok(bwrap) = which::which("bwrap") else {
+    probe_in(std::env::var_os("PATH"))
+}
+
+/// [`probe`] looking for `bwrap` on `path`.
+#[cfg(target_os = "linux")]
+pub fn probe_in(path: Option<OsString>) -> Availability {
+    let found = match path {
+        Some(p) => which::which_in("bwrap", Some(p), "/"),
+        None => Err(which::Error::CannotFindBinaryPath),
+    };
+    let Ok(bwrap) = found else {
         return Availability::Unavailable(
             "bubblewrap (`bwrap`) is not installed on this box; install it (`apt install \
              bubblewrap`, `dnf install bubblewrap`)"
@@ -206,6 +217,18 @@ impl Sandbox {
     /// so the runner's kill of the process group still reaches every process inside.
     #[cfg(target_os = "linux")]
     pub fn bwrap_args(&self) -> Vec<OsString> {
+        self.bwrap_args_in(false)
+    }
+
+    /// [`Sandbox::bwrap_args`] with the environment carried as arguments, for a caller that cannot
+    /// set a child's: the inherited one cleared, then exactly [`Sandbox::env`].
+    #[cfg(target_os = "linux")]
+    pub fn bwrap_args_with_env(&self) -> Vec<OsString> {
+        self.bwrap_args_in(true)
+    }
+
+    #[cfg(target_os = "linux")]
+    fn bwrap_args_in(&self, carry_env: bool) -> Vec<OsString> {
         let mut args: Vec<OsString> = [
             "--die-with-parent",
             "--unshare-pid",
@@ -242,6 +265,14 @@ impl Sandbox {
                 args.push("--ro-bind".into());
                 args.push(path.as_os_str().to_os_string());
                 args.push(path.as_os_str().to_os_string());
+            }
+        }
+        if carry_env {
+            args.push("--clearenv".into());
+            for (k, v) in &self.env {
+                args.push("--setenv".into());
+                args.push(k.clone());
+                args.push(v.clone());
             }
         }
         args.push("--chdir".into());

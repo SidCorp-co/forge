@@ -402,6 +402,7 @@ pub(crate) fn job_pane_argv(
     name: &str,
     launch: &Launch<'_>,
     prompt: &str,
+    confine: Option<&RunConfine>,
 ) -> Result<Vec<String>> {
     let brief = runner_workspace::mcp::config::write_job_brief_in(dir, name, prompt)
         .map_err(|e| Error::Other(format!("the brief for {name} could not be written: {e}")))?;
@@ -414,6 +415,7 @@ pub(crate) fn job_pane_argv(
             ))
         })?;
     let plugins = runner_workspace::plugin_source::pane_launch().map_err(Error::Other)?;
+    let sandbox = confine.map_or_else(Vec::new, |c| c.prefix(config.as_deref()));
     Ok(terminal::job_argv(
         config.as_deref(),
         None,
@@ -421,7 +423,82 @@ pub(crate) fn job_pane_argv(
         &job_denied_tools(launch.denied_tools),
         Some(&brief),
         &plugins,
+        &sandbox,
     ))
+}
+
+/// What a confined run's sandbox is cut from, read once at `open` where the policy says confine.
+pub(crate) struct RunConfine {
+    view: runner_platform::confine::run::RunView,
+    git_dirs: Vec<std::path::PathBuf>,
+    cwd: std::path::PathBuf,
+    env: Vec<(String, String)>,
+    extra_reads: Vec<std::path::PathBuf>,
+    extra_writes: Vec<std::path::PathBuf>,
+}
+
+impl RunConfine {
+    /// `None` where this box's `[runner] confine_runs` is off; refused `BOX_CANNOT_CONFINE_RUN`
+    /// where it is on and the box cannot confine, so a run is never started bare once the policy
+    /// says confine.
+    pub(crate) async fn read(cwd: &Path, env: &[(String, String)]) -> Result<Option<Self>> {
+        use runner_platform::confine::run;
+        let cfg = runner_platform::config::Config::load().map_err(|e| {
+            Error::Other(format!(
+                "[{}] this box's config, which says whether a run is confined, cannot be read: {e}",
+                run::REFUSAL_CODE
+            ))
+        })?;
+        if !cfg.runner.confine_runs {
+            return Ok(None);
+        }
+        run::require(runner_platform::confine::availability()).map_err(Error::Other)?;
+        let view = run::RunView::current()?;
+        let expand = |entries: &[String]| -> Result<Vec<std::path::PathBuf>> {
+            entries
+                .iter()
+                .map(|e| {
+                    run::expand(&view.home, e).ok_or_else(|| {
+                        Error::Other(format!(
+                            "[{}] `[runner] confine_runs_reads/_writes` names `{e}`, which is not an absolute path or `~/…`",
+                            run::REFUSAL_CODE
+                        ))
+                    })
+                })
+                .collect()
+        };
+        Ok(Some(Self {
+            git_dirs: run::git_dirs(cwd).await,
+            cwd: cwd.to_path_buf(),
+            env: env.to_vec(),
+            extra_reads: expand(&cfg.runner.confine_runs_reads)?,
+            extra_writes: expand(&cfg.runner.confine_runs_writes)?,
+            view,
+        }))
+    }
+
+    fn prefix(&self, mcp_config: Option<&Path>) -> Vec<String> {
+        use runner_workspace::mcp::config::CLI_BORROW_VAR;
+        let mut reads: Vec<std::path::PathBuf> =
+            mcp_config.map(Path::to_path_buf).into_iter().collect();
+        reads.extend(
+            self.env
+                .iter()
+                .find(|(k, _)| k == CLI_BORROW_VAR)
+                .map(|(_, v)| std::path::PathBuf::from(v)),
+        );
+        let handed = runner_platform::confine::run::RunHanded {
+            cwd: &self.cwd,
+            git_dirs: &self.git_dirs,
+            reads: &reads,
+            extra_reads: &self.extra_reads,
+            extra_writes: &self.extra_writes,
+            env: &self.env,
+        };
+        runner_platform::confine::run::prefix(&runner_platform::confine::run::run_sandbox(
+            &self.view, &handed,
+        ))
+    }
 }
 
 #[async_trait::async_trait]
@@ -439,12 +516,14 @@ impl Panes for TmuxPanes {
                 "tmux is not installed on this box, and a job pane needs it".into(),
             ));
         }
+        let confine = RunConfine::read(cwd, env).await?;
         runner_workspace::connectors::place(launch.slug, &[cwd], launch.connectors);
         let argv = job_pane_argv(
             &runner_workspace::mcp::config::session_dir(),
             name,
             launch,
             prompt,
+            confine.as_ref(),
         )?;
         // The brief rides the launch, so a pane already holding this name was started with some
         // other brief, and this job's reaches nobody.

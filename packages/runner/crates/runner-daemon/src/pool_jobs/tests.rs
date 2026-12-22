@@ -195,6 +195,7 @@ fn a_job_pane_denies_every_tool_that_waits_on_a_person_and_a_master_pane_none() 
         &ports::job_denied_tools(&[]),
         None,
         &none(),
+        &[],
     )
     .join(" ");
     assert!(
@@ -217,6 +218,7 @@ fn a_job_brief_is_the_launch_prompt_after_the_variadic_tool_list_and_a_master_pa
         &ports::job_denied_tools(&[]),
         Some(brief),
         &none(),
+        &[],
     )
     .pop()
     .unwrap();
