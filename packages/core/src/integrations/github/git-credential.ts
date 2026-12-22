@@ -1,5 +1,5 @@
-import type { MintedGitCredential } from '../index.js';
 import { repositoryPathOf } from '../../lib/repository-path.js';
+import type { MintedGitCredential } from '../index.js';
 import { mintInstallationToken } from './octokit.js';
 import { githubHostOf } from './source-host.js';
 import { GITHUB_API_BASE, type GitHubConfig, type GitHubSecrets } from './types.js';

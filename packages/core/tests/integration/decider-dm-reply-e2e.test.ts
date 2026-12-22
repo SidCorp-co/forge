@@ -110,8 +110,12 @@ describe('a decider’s direct reply to an open product question', () => {
 
 describe('the receiver offers an unbound direct message to the decider path first', () => {
   const routed = async (m: ReturnType<typeof dm>) => {
-    const { rocketChatManager } = await import('../../src/integrations/rocketchat/connection-manager.js');
-    const { provideDeciderDmReply } = await import('../../src/integrations/rocketchat/room-handlers.js');
+    const { rocketChatManager } = await import(
+      '../../src/integrations/rocketchat/connection-manager.js'
+    );
+    const { provideDeciderDmReply } = await import(
+      '../../src/integrations/rocketchat/room-handlers.js'
+    );
     const { takeDeciderDmReply } = await import('../../src/support/decider-dm-reply.js');
     provideDeciderDmReply(takeDeciderDmReply);
     const held = rocketChatManager as unknown as {

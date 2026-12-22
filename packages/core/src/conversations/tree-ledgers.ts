@@ -41,6 +41,7 @@ import {
 } from './tree-rules.js';
 import {
   abort,
+  abortedRefusals,
   askView,
   channelOf,
   decisionView,
@@ -50,7 +51,6 @@ import {
   projectOf,
   refuse,
   resolvePerson,
-  abortedRefusals,
   type TreeOutcome,
 } from './tree-shared.js';
 

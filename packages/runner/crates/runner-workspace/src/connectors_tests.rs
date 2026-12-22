@@ -226,6 +226,7 @@ fn an_unknown_name_or_a_malformed_policy_is_refused_by_name_and_nothing_is_writt
     assert_eq!(std::fs::read(&home.json).unwrap(), before);
 }
 
+#[cfg(unix)]
 #[test]
 fn a_checkout_is_written_under_its_resolved_path_too() {
     let s = Scratch::new();
@@ -233,16 +234,12 @@ fn a_checkout_is_written_under_its_resolved_path_too() {
     let real = s.0.join("real");
     std::fs::create_dir_all(&real).unwrap();
     let link = s.0.join("link");
-    #[cfg(unix)]
     std::os::unix::fs::symlink(&real, &link).unwrap();
-    #[cfg(unix)]
-    {
-        let policy = json!({"deny": ["claude.ai Slack"]});
-        place_in(&home, None, "demo", &[&link], Some(&policy), None);
-        assert_eq!(read_disabled(&home, &link).unwrap(), ["claude.ai Slack"]);
-        let canon = std::fs::canonicalize(&real).unwrap();
-        assert_eq!(read_disabled(&home, &canon).unwrap(), ["claude.ai Slack"]);
-    }
+    let policy = json!({"deny": ["claude.ai Slack"]});
+    place_in(&home, None, "demo", &[&link], Some(&policy), None);
+    assert_eq!(read_disabled(&home, &link).unwrap(), ["claude.ai Slack"]);
+    let canon = std::fs::canonicalize(&real).unwrap();
+    assert_eq!(read_disabled(&home, &canon).unwrap(), ["claude.ai Slack"]);
 }
 
 #[test]

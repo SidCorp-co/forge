@@ -15,8 +15,8 @@ import {
   provideAgentProjectsGate,
   provideAgentSwitchGate,
   provideBriefGrantGate,
-  provideRoomDelegationGate,
   provideDeciderDmReply,
+  provideRoomDelegationGate,
   provideSupportRoomHandler,
 } from '../integrations/rocketchat/index.js';
 import { provideAccountGrants } from '../lib/authz.js';
@@ -29,6 +29,7 @@ import { registerSupportCaseAnswer } from './case-answer.js';
 import { sweepStrandedAnswers } from './case-answer-sweep.js';
 import { repointVoicedRoomCases } from './case-repoint.js';
 import { fireDueChecks } from './checks.js';
+import { takeDeciderDmReply } from './decider-dm-reply.js';
 import { sendDirectTurn } from './direct-turn.js';
 import { deliverWaiting, drainSupportRooms } from './dispatch.js';
 import { expireSupportFixes } from './fixes.js';
@@ -42,7 +43,6 @@ import { handOwnerNotice, ownerBellOf } from './owner-notice.js';
 import { ownerRoundPort } from './owner-round.js';
 import { sweepOwnerWaits } from './owner-wait-surface.js';
 import { tellAllPromises } from './promise-watch.js';
-import { takeDeciderDmReply } from './decider-dm-reply.js';
 import { handQuestionToChannelAgent } from './question-task.js';
 import {
   deliverReleaseNotes,

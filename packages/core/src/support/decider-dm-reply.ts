@@ -83,7 +83,10 @@ export async function takeDeciderDmReply(m: DirectMessage): Promise<boolean> {
       externalId: m.id,
     });
     await deliverWaiting(room.id).catch((err) =>
-      logger.error({ err, roomId: room.id, thread }, 'support: a direct reply was not delivered to the agent'),
+      logger.error(
+        { err, roomId: room.id, thread },
+        'support: a direct reply was not delivered to the agent',
+      ),
     );
     return true;
   }

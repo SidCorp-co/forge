@@ -9,7 +9,11 @@ import {
   changedSincePlan,
   type OtherProject,
 } from '@forge/contracts/requirements';
-import { baselineBehindHead, headNotCurrent, requirementRefusal } from '../lib/requirement-refusal.js';
+import {
+  baselineBehindHead,
+  headNotCurrent,
+  requirementRefusal,
+} from '../lib/requirement-refusal.js';
 import { estimateTokens } from '../lib/token-estimator.js';
 import { fetchLine, planLine } from './run-context-plan.js';
 

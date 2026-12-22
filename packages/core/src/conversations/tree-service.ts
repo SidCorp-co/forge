@@ -23,15 +23,15 @@ import type { Executor } from './db-executor.js';
 import { fieldsRefusal, fingerprintOf, statementCopiesRefusal } from './tree-rules.js';
 import {
   abort,
+  abortedRefusals,
   type Channel,
   channelOf,
   messageOf,
   nodeView,
   projectOf,
   refuse,
-  abortedRefusals,
-  treeAbort,
   type TreeOutcome,
+  treeAbort,
 } from './tree-shared.js';
 
 type NodeRow = typeof conversationNodes.$inferSelect;

@@ -1,5 +1,5 @@
-import type { RelayedGitCredential } from '../index.js';
 import { repositoryPathOf } from '../../lib/repository-path.js';
+import type { RelayedGitCredential } from '../index.js';
 import { GITLAB_DEFAULT_BASE_URL, gitlabHostOf } from './types.js';
 
 /** How long a pre-relay helper answer is good for before git asks again; the token is the connection's. */

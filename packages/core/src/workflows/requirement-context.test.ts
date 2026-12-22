@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { baselineBehindHead, headNotCurrent } from '../lib/requirement-refusal.js';
-import {
-  type RequirementContextRow,
-  requirementContext,
-} from './requirement-context.js';
+import { type RequirementContextRow, requirementContext } from './requirement-context.js';
 
 const ISSUE = '03b63684-76b4-4585-9a77-12b830223ce5';
 const API = {

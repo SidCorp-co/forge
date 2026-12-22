@@ -9,8 +9,8 @@
 import type { RunGiven, RunGivenIssue } from '@forge/contracts/run-standing';
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
-import { canonicalIssueKey } from '../lib/issue-ref.js';
 import { pinnedAnchorsOf } from '../issues/index.js';
+import { canonicalIssueKey } from '../lib/issue-ref.js';
 import { baselineBehindHead, headNotCurrent } from '../lib/requirement-refusal.js';
 import { restartsSteps } from './run-take.js';
 

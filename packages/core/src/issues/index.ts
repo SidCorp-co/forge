@@ -85,6 +85,7 @@ export {
   putCriteria,
 } from './criteria/store.js';
 export { type VerdictRefusal, verdictDraftFault } from './criteria/verdict-input.js';
+export { pinnedAnchorsOf } from './criteria-anchors.js';
 export {
   type IssueStandingCriteria,
   type StandingCriterion,
@@ -172,7 +173,6 @@ export {
   heldIssuePrefixes,
 } from './issue-prefix-read.js';
 export { claimIssuePrefix } from './issue-prefix-service.js';
-export { pinnedAnchorsOf } from './criteria-anchors.js';
 export { JUDGING_RUN_ROLES, judgesOnly } from './issue-resting.js';
 export {
   ISSUE_PROJECT,

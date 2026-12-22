@@ -22,6 +22,7 @@ import { integrationBindings, integrationConnections } from '../../db/schema.js'
 import { providerRefused } from '../../lib/provider-refusal.js';
 import { refuser } from '../../lib/refusal.js';
 import { PRE_RELAY_RUNNER_AMNESTY, relayCapableRunner } from '../../lib/relay-runner.js';
+import { REPOSITORY_PATH_SHAPES, repositoryPathOf } from '../../lib/repository-path.js';
 import {
   decryptConnectionSecrets,
   effectiveConfig,
@@ -38,7 +39,6 @@ import {
   relayedAskOf,
   signGitRelayTicket,
 } from './git-relay.js';
-import { REPOSITORY_PATH_SHAPES, repositoryPathOf } from '../../lib/repository-path.js';
 
 const refuse = refuser<GitRefusalCode>('GIT_REFUSED');
 
