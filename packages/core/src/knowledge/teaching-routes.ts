@@ -6,7 +6,7 @@ import {
   teachingReasonSchema,
   teachingWriteSchema,
 } from '@forge/contracts/teaching';
-import { type Context, Hono, type MiddlewareHandler } from 'hono';
+import { type Context, Hono } from 'hono';
 import { z } from 'zod';
 import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/auth.js';
 import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
@@ -24,6 +24,8 @@ import {
 } from './teaching.js';
 
 const slugSchema = z.string().min(1).max(TEACHING_SLUG_MAX).regex(TEACHING_SLUG);
+const param = (shape: z.ZodRawShape) =>
+  zValidator('param', z.object(shape), invalid('invalid path: the id is a uuid'));
 const slugParam = (shape: z.ZodRawShape) =>
   zValidator(
     'param',
@@ -36,102 +38,169 @@ const snapshotParam = (shape: z.ZodRawShape) =>
     z.object({ ...shape, snapshotId: z.uuid() }),
     invalid('invalid path: the snapshot id is a uuid'),
   );
-const baseParam = (shape: z.ZodRawShape) =>
-  zValidator('param', z.object(shape), invalid('invalid path: the id is a uuid'));
 
-type Param = { orgId?: string; id?: string };
-type Reach = {
-  prefix: string;
-  shape: z.ZodRawShape;
-  tiers: (p: Param) => Promise<Tier[]>;
-  guard: MiddlewareHandler;
-};
+type Params = { orgId?: string; id?: string; slug: string; snapshotId: string };
+const paramsOf = (c: Context) =>
+  (c.req as unknown as { valid: (k: 'param') => Params }).valid('param');
 
-function teachingRoutesFor(reach: Reach) {
-  const routes = new Hono<{ Variables: AuthVars }>();
-  const { prefix } = reach;
-  routes.use(`${prefix}/teaching`, requireAuth(), assertEmailVerified());
-  routes.use(`${prefix}/teaching/*`, requireAuth(), assertEmailVerified());
-  routes.use(`${prefix}/teaching-snapshots/*`, requireAuth(), assertEmailVerified());
-  const params = (c: Context) =>
-    (
-      c.req as unknown as { valid: (k: 'param') => Param & { slug: string; snapshotId: string } }
-    ).valid('param');
-  const tiersOf_ = (c: Context) => reach.tiers(params(c));
-
-  routes.get(`${prefix}/teaching`, baseParam(reach.shape), reach.guard, noQuery, async (c) => {
-    const tiers = await tiersOf_(c);
-    const tier = tiers[tiers.length - 1] as Tier;
-    return c.json({
-      effective: await effectiveTeachingOf(tiers),
-      snapshots: await teachingHistory(tier),
-    });
-  });
-
-  routes.get(`${prefix}/teaching/:slug`, slugParam(reach.shape), reach.guard, noQuery, async (c) =>
-    c.json(await resolveTeaching(await tiersOf_(c), params(c).slug)),
-  );
-
-  routes.put(
-    `${prefix}/teaching/:slug`,
-    slugParam(reach.shape),
-    reach.guard,
-    strictBody(teachingWriteSchema, TEACHING_WRITE_SHAPE),
-    async (c) =>
+function handlersFor(tiersFor: (p: Params) => Promise<Tier[]>) {
+  const tiers = (c: Context) => tiersFor(paramsOf(c));
+  return {
+    list: async (c: Context) => {
+      const held = await tiers(c);
+      return c.json({
+        effective: await effectiveTeachingOf(held),
+        snapshots: await teachingHistory(held[held.length - 1] as Tier),
+      });
+    },
+    read: async (c: Context) => c.json(await resolveTeaching(await tiers(c), paramsOf(c).slug)),
+    write: async (c: Context) =>
       c.json(
         await writeTeaching(
-          await tiersOf_(c),
-          params(c).slug,
-          c.req.valid('json'),
+          await tiers(c),
+          paramsOf(c).slug,
+          (c.req as unknown as { valid: (k: 'json') => never }).valid('json'),
           c.get('userId'),
         ),
       ),
-  );
-
-  routes.post(
-    `${prefix}/teaching-snapshots/:snapshotId/activate`,
-    snapshotParam(reach.shape),
-    reach.guard,
-    noQuery,
-    async (c) =>
-      c.json(await activateTeaching(await tiersOf_(c), params(c).snapshotId, c.get('userId'))),
-  );
-
-  routes.post(
-    `${prefix}/teaching-snapshots/rollback`,
-    baseParam(reach.shape),
-    reach.guard,
-    strictBody(teachingReasonSchema, TEACHING_REASON_SHAPE),
-    async (c) =>
+    activate: async (c: Context) =>
+      c.json(await activateTeaching(await tiers(c), paramsOf(c).snapshotId, c.get('userId'))),
+    rollback: async (c: Context) =>
       c.json(
-        await rollbackTeaching(await tiersOf_(c), c.get('userId'), c.req.valid('json').reason),
+        await rollbackTeaching(
+          await tiers(c),
+          c.get('userId'),
+          (c.req as unknown as { valid: (k: 'json') => { reason: string } }).valid('json').reason,
+        ),
       ),
-  );
-  return routes;
+  };
 }
 
-export const platformTeachingRoutes = teachingRoutesFor({
-  prefix: '',
-  shape: {},
-  tiers: async () => [PLATFORM_TIER],
-  guard: requiresInstanceAdmin(
-    'the texts every project of this instance is taught from, owned by no project',
-  ),
-});
+const writeBody = strictBody(teachingWriteSchema, TEACHING_WRITE_SHAPE);
+const reasonBody = strictBody(teachingReasonSchema, TEACHING_REASON_SHAPE);
 
-export const orgTeachingRoutes = teachingRoutesFor({
-  prefix: '/:orgId',
-  shape: { orgId: z.uuid() },
-  tiers: async (p) => [PLATFORM_TIER, { orgId: p.orgId as string, projectId: null }],
-  guard: requiresOnParam('org.admin', 'orgId'),
-});
+const onPlatform = handlersFor(async () => [PLATFORM_TIER]);
+const onOrg = handlersFor(async (p) => [
+  PLATFORM_TIER,
+  { orgId: p.orgId as string, projectId: null },
+]);
+const onProject = handlersFor((p) => tiersOf(p.id as string));
 
-export const projectTeachingRoutes = teachingRoutesFor({
-  prefix: '/:id',
-  shape: { id: z.uuid() },
-  tiers: (p) => tiersOf(p.id as string),
-  guard: requiresOnParam('project.admin', 'id'),
-});
+const INSTANCE_ADMIN = requiresInstanceAdmin(
+  'the texts every project of this instance is taught from, owned by no project',
+);
+const ORG_ADMIN = requiresOnParam('org.admin', 'orgId');
+const PROJECT_ADMIN = requiresOnParam('project.admin', 'id');
+const signedIn = [requireAuth(), assertEmailVerified()] as const;
+const orgShape = { orgId: z.uuid() };
+const projectShape = { id: z.uuid() };
+
+export const platformTeachingRoutes = new Hono<{ Variables: AuthVars }>();
+platformTeachingRoutes.use('/teaching', ...signedIn);
+platformTeachingRoutes.use('/teaching/*', ...signedIn);
+platformTeachingRoutes.use('/teaching-snapshots/*', ...signedIn);
+platformTeachingRoutes.get('/teaching', INSTANCE_ADMIN, noQuery, onPlatform.list);
+platformTeachingRoutes.get(
+  '/teaching/:slug',
+  slugParam({}),
+  INSTANCE_ADMIN,
+  noQuery,
+  onPlatform.read,
+);
+platformTeachingRoutes.put(
+  '/teaching/:slug',
+  slugParam({}),
+  INSTANCE_ADMIN,
+  writeBody,
+  onPlatform.write,
+);
+platformTeachingRoutes.post(
+  '/teaching-snapshots/:snapshotId/activate',
+  snapshotParam({}),
+  INSTANCE_ADMIN,
+  noQuery,
+  onPlatform.activate,
+);
+platformTeachingRoutes.post(
+  '/teaching-snapshots/rollback',
+  INSTANCE_ADMIN,
+  reasonBody,
+  onPlatform.rollback,
+);
+
+export const orgTeachingRoutes = new Hono<{ Variables: AuthVars }>();
+orgTeachingRoutes.use('/:orgId/teaching', ...signedIn);
+orgTeachingRoutes.use('/:orgId/teaching/*', ...signedIn);
+orgTeachingRoutes.use('/:orgId/teaching-snapshots/*', ...signedIn);
+orgTeachingRoutes.get('/:orgId/teaching', param(orgShape), ORG_ADMIN, noQuery, onOrg.list);
+orgTeachingRoutes.get(
+  '/:orgId/teaching/:slug',
+  slugParam(orgShape),
+  ORG_ADMIN,
+  noQuery,
+  onOrg.read,
+);
+orgTeachingRoutes.put(
+  '/:orgId/teaching/:slug',
+  slugParam(orgShape),
+  ORG_ADMIN,
+  writeBody,
+  onOrg.write,
+);
+orgTeachingRoutes.post(
+  '/:orgId/teaching-snapshots/:snapshotId/activate',
+  snapshotParam(orgShape),
+  ORG_ADMIN,
+  noQuery,
+  onOrg.activate,
+);
+orgTeachingRoutes.post(
+  '/:orgId/teaching-snapshots/rollback',
+  param(orgShape),
+  ORG_ADMIN,
+  reasonBody,
+  onOrg.rollback,
+);
+
+export const projectTeachingRoutes = new Hono<{ Variables: AuthVars }>();
+projectTeachingRoutes.use('/:id/teaching', ...signedIn);
+projectTeachingRoutes.use('/:id/teaching/*', ...signedIn);
+projectTeachingRoutes.use('/:id/teaching-snapshots/*', ...signedIn);
+projectTeachingRoutes.get(
+  '/:id/teaching',
+  param(projectShape),
+  PROJECT_ADMIN,
+  noQuery,
+  onProject.list,
+);
+projectTeachingRoutes.get(
+  '/:id/teaching/:slug',
+  slugParam(projectShape),
+  PROJECT_ADMIN,
+  noQuery,
+  onProject.read,
+);
+projectTeachingRoutes.put(
+  '/:id/teaching/:slug',
+  slugParam(projectShape),
+  PROJECT_ADMIN,
+  writeBody,
+  onProject.write,
+);
+projectTeachingRoutes.post(
+  '/:id/teaching-snapshots/:snapshotId/activate',
+  snapshotParam(projectShape),
+  PROJECT_ADMIN,
+  noQuery,
+  onProject.activate,
+);
+projectTeachingRoutes.post(
+  '/:id/teaching-snapshots/rollback',
+  param(projectShape),
+  PROJECT_ADMIN,
+  reasonBody,
+  onProject.rollback,
+);
 
 export const teachingRoutes = new Hono<{ Variables: AuthVars }>();
 teachingRoutes.route('/admin', platformTeachingRoutes);
