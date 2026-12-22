@@ -229,7 +229,6 @@ describe('a product question is asked of the named decider alone (REQ-136 BC-1, 
     expect(await needsYouOf('decider')).toContain(asked.id as string);
     expect(await needsYouOf('colleague')).not.toContain(asked.id as string);
     expect(await needsYouOf('owner')).not.toContain(asked.id as string);
-    // the issue waiting on it names the decider, not the project's writers (BC-6)
     expect(await standingOf()).toMatchObject({ kind: 'person', who: await deciderName() });
     const { waitingOf } = await import('../../src/support/ops-waiting.js');
     const read = await waitingOf(projectId, [{ id: issueId, status: 'in_progress' }]);
@@ -283,7 +282,6 @@ describe('an open question already asked is re-routed to the decider (REQ-136 BC
   it('the admin re-routes it: the decider owes it from then on, and the owner no longer does', async () => {
     const id = await plantOpen();
     expect(await needsYouOf('colleague')).toContain(id);
-    // asked of no one in particular beside the decider's own, the wait names nobody
     expect(await standingOf()).toMatchObject({ kind: 'answer', who: 'An answer' });
     const routed = ok(await say('owner', 'POST', `/api/questions/${id}/product-decider`)) as Doc;
     expect(routed).toMatchObject({ id, askedOf: decider, previouslyAskedOf: null });
