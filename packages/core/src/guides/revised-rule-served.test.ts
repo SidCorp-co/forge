@@ -11,13 +11,13 @@
 // the wording left behind or the requirement lost. Revising a rule again means adding its entry here.
 
 import { describe, expect, it } from 'vitest';
+import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { agentOpening } from '../support/prompt.js';
 import { REPLY_CARD } from '../support/reply-card.js';
 import { ROOM_ACT_CARDS } from '../support/room-cards.js';
 import { WORK_ACT_CARDS } from '../support/work-cards.js';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { servedGuideBody } from './served.js';
 
 const flat = (text: string) => text.split(/\s+/).join(' ');

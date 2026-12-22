@@ -13,10 +13,10 @@
 import { readFileSync } from 'node:fs';
 import { CARD_FAMILIES } from '@forge/contracts/card-families';
 import { describe, expect, it } from 'vitest';
+import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { doorCatalog, provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { ROOM_ACT_CARDS } from '../support/room-cards.js';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { doorNamed, doorsPage, servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });

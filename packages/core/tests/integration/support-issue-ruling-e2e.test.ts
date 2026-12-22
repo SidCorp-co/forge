@@ -7,10 +7,10 @@ vi.hoisted(() => {
 });
 
 import { db } from '../../src/db/client.js';
-import { ROOM_AGENT_GUIDE } from '../helpers/room-agent-guide.fixture.js';
 import { WORK_ACT_CARDS } from '../../src/support/work-cards.js';
 import { addProjectMember, createTestIssue, createTestUser, rows } from '../helpers/factories.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
+import { ROOM_AGENT_GUIDE } from '../helpers/room-agent-guide.fixture.js';
 import { AgentWorld } from '../helpers/support-agent-world.js';
 import { code } from '../helpers/support-channel.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';

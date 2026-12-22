@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { servedGuideBody } from '../guides/index.js';
 import { ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
+import { servedGuideBody } from '../guides/index.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { actionCatalog } from '../mcp/action-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';

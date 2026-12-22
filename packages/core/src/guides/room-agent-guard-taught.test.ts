@@ -1,11 +1,11 @@
 // @direct-test-of packages/core/src/guides/room-agent-guide.ts
 // @direct-test-of packages/core/src/messaging/internal-codes.ts
 import { describe, expect, it } from 'vitest';
+import { ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { internalCodesIn } from '../messaging/internal-codes.js';
 import { REPLY_CARD } from '../support/reply-card.js';
-import { ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });

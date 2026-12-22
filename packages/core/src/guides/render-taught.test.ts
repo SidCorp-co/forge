@@ -5,10 +5,10 @@
 // Each sentence is pinned: a card that loses one goes red here.
 
 import { beforeAll, describe, expect, it } from 'vitest';
+import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { RENDER_ACT_CARDS } from '../support/render-cards.js';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });

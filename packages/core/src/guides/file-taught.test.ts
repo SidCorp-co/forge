@@ -4,9 +4,9 @@
 // could open or attach them. The room guide and the attach_file card say what to do with a file the
 // agent cannot read or attach: say so, never that it was received, never fetch its link.
 import { describe, expect, it } from 'vitest';
+import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });

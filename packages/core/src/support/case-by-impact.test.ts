@@ -12,9 +12,9 @@ import {
   SUPPORT_PRECEDENT_PREFIX,
 } from '@forge/contracts/support-master-tell';
 import { describe, expect, it } from 'vitest';
+import { ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { DISPATCH_GUIDE } from '../guides/dispatch-guide.js';
 import { servedGuideBody } from '../guides/index.js';
-import { ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { actCard } from './act-cards.js';

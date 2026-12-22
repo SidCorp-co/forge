@@ -3,11 +3,11 @@
 // and the case_say card teach the same line: an act asked for and not held is said in that same
 // reply and handed on through support.case_say, never dropped.
 import { describe, expect, it } from 'vitest';
+import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { CASE_ACT_CARDS } from '../support/case-cards.js';
 import { roomConductLines, SHOW_HOW } from '../support/room-conduct.js';
-import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });

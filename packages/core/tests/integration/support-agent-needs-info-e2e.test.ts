@@ -10,13 +10,13 @@ vi.hoisted(() => {
 import { db } from '../../src/db/client.js';
 import type { QuestionOption } from '../../src/db/schema-questions.js';
 import { servedGuideBody } from '../../src/guides/index.js';
-import { ROOM_AGENT_GUIDE } from '../helpers/room-agent-guide.fixture.js';
 import {
   addProjectMember,
   createTestIssue,
   createTestProject,
   rows,
 } from '../helpers/factories.js';
+import { ROOM_AGENT_GUIDE } from '../helpers/room-agent-guide.fixture.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { refusalCodes, SupportWorld, type Turn } from '../helpers/support-world.js';
 

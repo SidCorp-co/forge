@@ -8,8 +8,8 @@ vi.hoisted(() => {
 
 import { db } from '../../src/db/client.js';
 import { servedGuideBody } from '../../src/guides/index.js';
-import { ROOM_AGENT_GUIDE } from '../helpers/room-agent-guide.fixture.js';
 import { rows } from '../helpers/factories.js';
+import { ROOM_AGENT_GUIDE } from '../helpers/room-agent-guide.fixture.js';
 import { AgentWorld } from '../helpers/support-agent-world.js';
 import { carol, code } from '../helpers/support-channel.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
