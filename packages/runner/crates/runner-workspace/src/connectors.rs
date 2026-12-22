@@ -64,7 +64,9 @@ fn strings_of(v: Option<&Value>) -> impl Iterator<Item = String> + '_ {
 
 /// The connectors this box knows: the claude.ai ones the account has exposed here (Claude Code
 /// records each it has connected or asked for authorisation), the user-level servers, and the
-/// servers of every installed plugin. Sorted.
+/// servers of every installed plugin and of every plugin the account synced into
+/// `plugins/synced`, and the claude.ai connectors the owner's lists name (the account's own list is
+/// served over the network, so one never connected here is not on disk). Sorted.
 pub fn known(home: &ClaudeHome) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     if let Some(cfg) = read_json(&home.json) {
@@ -80,9 +82,63 @@ pub fn known(home: &ClaudeHome) -> Vec<String> {
         }
     }
     out.extend(plugin_servers(&home.dir));
+    out.extend(synced_plugin_servers(&home.dir));
+    out.extend(connector_policy::owner_named());
     out.retain(|n| !RESERVED.contains(&n.as_str()) && !n.trim().is_empty());
     out.sort();
     out.dedup();
+    out
+}
+
+/// Servers declared by `<dir>/.mcp.json` and the `mcpServers` of `<dir>/.claude-plugin/plugin.json`.
+fn declared_servers(root: &Path) -> Vec<String> {
+    let mut declared: Vec<String> = Vec::new();
+    if let Some(mcp) = read_json(&root.join(".mcp.json")) {
+        let servers = mcp.get("mcpServers").unwrap_or(&mcp);
+        if let Some(map) = servers.as_object() {
+            declared.extend(
+                map.iter()
+                    .filter(|(_, v)| v.is_object())
+                    .map(|(k, _)| k.clone()),
+            );
+        }
+    }
+    if let Some(manifest) = read_json(&root.join(".claude-plugin").join("plugin.json")) {
+        if let Some(map) = manifest.get("mcpServers").and_then(Value::as_object) {
+            declared.extend(map.keys().cloned());
+        }
+    }
+    declared
+}
+
+/// Plugins the claude.ai account syncs to this box live at
+/// `plugins/synced/<org>_<bucket>/<plugin>[~gN]/`, outside `installed_plugins.json`, and Claude
+/// Code loads their servers as `plugin:<manifest name>:<server>`.
+fn synced_plugin_servers(claude_dir: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    let Ok(buckets) = std::fs::read_dir(claude_dir.join("plugins").join("synced")) else {
+        return out;
+    };
+    for bucket in buckets.flatten() {
+        if bucket.file_name().to_string_lossy().starts_with('.') || !bucket.path().is_dir() {
+            continue;
+        }
+        let Ok(plugins) = std::fs::read_dir(bucket.path()) else {
+            continue;
+        };
+        for root in plugins.flatten().map(|e| e.path()) {
+            let Some(name) = read_json(&root.join(".claude-plugin").join("plugin.json"))
+                .and_then(|m| m.get("name").and_then(Value::as_str).map(str::to_string))
+            else {
+                continue;
+            };
+            out.extend(
+                declared_servers(&root)
+                    .into_iter()
+                    .map(|s| format!("plugin:{name}:{s}")),
+            );
+        }
+    }
     out
 }
 
@@ -102,22 +158,7 @@ fn plugin_servers(claude_dir: &Path) -> Vec<String> {
                 continue;
             };
             let root = Path::new(root);
-            let mut declared: Vec<String> = Vec::new();
-            if let Some(mcp) = read_json(&root.join(".mcp.json")) {
-                let servers = mcp.get("mcpServers").unwrap_or(&mcp);
-                if let Some(map) = servers.as_object() {
-                    declared.extend(
-                        map.iter()
-                            .filter(|(_, v)| v.is_object())
-                            .map(|(k, _)| k.clone()),
-                    );
-                }
-            }
-            if let Some(manifest) = read_json(&root.join(".claude-plugin").join("plugin.json")) {
-                if let Some(map) = manifest.get("mcpServers").and_then(Value::as_object) {
-                    declared.extend(map.keys().cloned());
-                }
-            }
+            let declared = declared_servers(root);
             out.extend(declared.into_iter().map(|s| format!("plugin:{plugin}:{s}")));
         }
     }
