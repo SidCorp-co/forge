@@ -1,9 +1,4 @@
-// A database the app reaches over the network (ISS-1847, REQ-126 BC-9): its container holds no pg_dump,
-// so the dump runs from a pinned postgres client image on the app's own network, handed the app's
-// DATABASE_URL. The URL is read in place from the container's environment, travels only in the
-// environment of the docker client and of the client container, and is never in an argv, a result, a
-// log or a file. The client's major version is the server's, read from the server, because pg_dump
-// refuses a server newer than itself and a dump taken by a newer client may not restore on an older one.
+// The client image's major is the server's, read from it: pg_dump refuses a newer server and its dump may not restore on an older one.
 
 import { childEnv } from './exec.mjs';
 import { AgentRefusal } from './params.mjs';
@@ -11,7 +6,6 @@ import { scrub } from './scrub.mjs';
 
 const URL_VARIABLE = 'DATABASE_URL';
 
-/** The `{ dockerHost, images }` a machine declares for network dumps, or a refusal naming what to declare. */
 export function networkDumpOf(server) {
   const n = server.backupNetwork;
   if (!n) {
@@ -23,7 +17,6 @@ export function networkDumpOf(server) {
   return n;
 }
 
-/** The value of DATABASE_URL in the container's environment, read in place and returned to nobody but the caller. */
 async function databaseUrlOf(ctx, container, env) {
   const r = await ctx.run('docker', ['inspect', '--format', '{{range .Config.Env}}{{println .}}{{end}}', container], { env });
   if (r.code !== 0) throw new AgentRefusal('AGENT_TARGET_UNREADABLE', `docker could not inspect ${container}: ${scrub(r.stderr.trim())}`);
@@ -45,10 +38,6 @@ async function databaseUrlOf(ctx, container, env) {
 
 const clientArgs = (name, image) => ['run', '--rm', '--network', `container:${name}`, '-e', URL_VARIABLE, '--entrypoint', 'sh', image, '-c'];
 
-/**
- * The dump and read-back commands for `container`'s database, and the values to scrub from what a
- * failure says. `db` is the database the order names; it must be the one the app's URL names.
- */
 export async function networkDump(ctx, container, db, dockerEnv) {
   const net = networkDumpOf(ctx.server);
   const { url, db: urlDb, secrets } = await databaseUrlOf(ctx, container, dockerEnv);
