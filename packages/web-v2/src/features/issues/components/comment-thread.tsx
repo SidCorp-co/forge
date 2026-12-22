@@ -21,7 +21,7 @@ import { useIssueQuestions } from "@/features/questions";
 import { useCorrectIntent, useCreateComment, useRecordDecision } from "../detail-hooks";
 import type { CommentNode, ProjectMember } from "../types";
 import { AttachmentList } from "@/features/attachments";
-import { personText } from "@/lib/person-text";
+import { personRecord, personText } from "@/lib/person-text";
 import { personNotice } from "../notice-words";
 import { BodyEditor } from "./body-editor";
 import type { IssueViewer } from "./use-issue-project";
@@ -297,7 +297,7 @@ export function CommentItem({
   const author = node.author?.displayName ?? memberLabel(node.authorId, members);
   const ownerEmail = node.author?.ownerEmail;
   // what an agent wrote is the Developer view's: a person's page draws no stub of it, no author and no Reply over nothing (REQ-43 BC-7)
-  const hidden = isAgent && !developer && !personText(personNotice(node.body, t));
+  const hidden = isAgent && !developer && !personText(personNotice(node.body, t)) && !(node.record && personRecord(node.record).fields.length > 0);
   const repliesOnly = (
     <>
       {node.replies.map((child) => (
@@ -339,7 +339,8 @@ export function CommentItem({
 
           <div className="mt-1" lang={node.writtenLang ?? undefined}>
             <BodyView
-              body={developer ? node.body : (personText(personNotice(node.body, t)) ?? node.body)}
+              body={developer || node.record ? node.body : (personText(personNotice(node.body, t)) ?? node.body)}
+              plain={!developer}
               format={node.format}
               nodes={node.nodes}
               record={node.record}

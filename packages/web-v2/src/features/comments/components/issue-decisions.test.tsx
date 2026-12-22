@@ -3,7 +3,7 @@
 // a requirement's and a workflow's use. The issue records a decision in its own thread, so the tab
 // offers no second composer.
 
-import { screen, within } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeCore, renderWithQuery } from "@/test/render";
 import { Decisions } from "./decisions";
@@ -36,5 +36,17 @@ describe("an issue's Decisions tab", () => {
     expect(decision).toHaveTextContent("Dana");
     expect(calls.map((c) => c.path)).toEqual(["/projects/p1/issues/ISS-110/comments?intent=decision"]);
     expect(screen.queryByTestId("decision-composer")).toBeNull();
+  });
+
+  it("cites a decision's authority in the Developer view alone, one sentence not repeated down a person's rows (REQ-43 BC-5)", async () => {
+    const ruled = { ...row, decision: { ...row.decision, authority: "Orchestrator, under the owner's delegation" } };
+    fakeCore((c) => (c.path === "/projects/p1/issues/ISS-110/comments?intent=decision" ? { body: { comments: [ruled], returned: 1 } } : undefined));
+    renderWithQuery(<Decisions projectId="p1" scope="issue" targetRef="ISS-110" />);
+    expect(await screen.findByTestId("decision-row")).not.toHaveTextContent("delegation");
+    cleanup();
+    window.history.replaceState(null, "", "/?view=developer");
+    renderWithQuery(<Decisions projectId="p1" scope="issue" targetRef="ISS-110" />);
+    expect(await screen.findByTestId("decision-row")).toHaveTextContent("delegation");
+    window.history.replaceState(null, "", "/");
   });
 });

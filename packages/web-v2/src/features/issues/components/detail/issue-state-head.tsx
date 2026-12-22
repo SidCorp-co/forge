@@ -62,25 +62,26 @@ export function IssueStateHead({
   // the Developer view's Now is the first draw of what the issue waits on; later lines repeat it no more (REQ-43 BC-5)
   useNowFact(developer && !done, w);
   const eta = forecast && forecast.kind !== "landed" && forecast.kind !== "ended" ? etaOfForecast(forecast, clock) : null;
+  // Done by is a forecast time where there is one and the issue is not overdue; else one word saying why there is none,
+  // the same in both views and drawn for every issue, a closed or dropped one included (REQ-43 BC-9)
+  const stuck = standing.attentionGroup === "stuck" && standing.times.stuck;
+  const overdue = stuck && standing.times.stuck?.code === "overdue";
+  const timed = eta?.kind === "range" && !overdue ? eta : null;
+  const word = done
+    ? "issues.now.unknown"
+    : stuck ? stuckStateKey(standing) : standing.attentionGroup === "paused" ? "issues.stateLine.paused" : "issues.now.noForecast";
+  const doneBy = (
+    <Line label={t("issues.now.doneBy")} testId="issue-done-by">
+      {timed ? <EtaInline eta={timed} clock={clock} /> : <span className="text-muted">{t(word)}</span>}
+    </Line>
+  );
   if (!developer) {
-    // a person reads Now and Done by, each once: a stuck issue's reading and whom it waits on are its Now
-    // (the stuck banner is the Developer view's), and a forecast that is no time, or one for an issue
-    // nobody serves, reads as one word, never as the forecast's own sentence (REQ-43 BC-9, BC-5)
-    // Now is always drawn, and so is Done by: a forecast time where there is one (the Developer view reads
-    // the same one), else one word saying why there is none, never "None" beside an Overdue (REQ-43 BC-9)
-    const stuck = standing.attentionGroup === "stuck" && standing.times.stuck;
-    const timed = eta?.kind === "range" ? eta : null;
-    const noTime = stuck ? stuckStateKey(standing) : standing.attentionGroup === "paused" ? "issues.stateLine.paused" : "issues.now.noForecast";
     return (
       <div className="grid gap-1.5 border-b border-line-divider pb-4" data-testid="issue-state-head">
         <Line label={t("issues.now.now")} testId="issue-state-line">
           {t(stateLineKey(standing, design, hasFiles, failing))}
         </Line>
-        {done ? null : (
-          <Line label={t("issues.now.doneBy")} testId="issue-done-by">
-            {timed ? <EtaInline eta={timed} clock={clock} /> : <span className="text-muted">{t(noTime)}</span>}
-          </Line>
-        )}
+        {doneBy}
         {panels}
       </div>
     );
@@ -91,12 +92,7 @@ export function IssueStateHead({
         {done ? t("issues.attention.done") : nowText(w)}
       </Line>
       {panels}
-      {done ? null : (
-        <Line label={t("issues.now.doneBy")} testId="issue-done-by">
-          {/* a forecast that only says who it waits on repeats Now: one word instead (REQ-43 BC-5) */}
-          {eta && eta.kind !== "waits" ? <EtaInline eta={eta} clock={clock} /> : <span className="text-muted">{t(eta ? "issues.now.none" : "issues.now.unknown")}</span>}
-        </Line>
-      )}
+      {doneBy}
       <div className="pt-3">
         {/* the bar shows where the work stands; Now says it in words, so the bar names no step (REQ-43 BC-5);
             a person's view draws no bar at all (ISS-1569) */}

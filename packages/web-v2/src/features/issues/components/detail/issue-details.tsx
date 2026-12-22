@@ -21,6 +21,7 @@ import { IssueDescription } from "../issue-description";
 import { IssuePatternList } from "../issue-pattern-list";
 import { useIssueViewer } from "../use-issue-project";
 import { IssueDecisionsTab, IssueMemoryTab } from "./issue-record-tabs";
+import { IssuePastEdges } from "../issue-past-edges";
 import { ActivityTab, type ActivityThread, RunsTab, runsTabCount } from "./issue-sections";
 
 /** How many numbered steps a plan lists at its left edge; 0 for a plan written as prose. */
@@ -115,6 +116,7 @@ export function IssueDetails({
                 <IssueQuestions issueId={issue.id} show="past" slug={slug} />
                 <IssueDecisionsTab projectId={projectId} issueKey={issue.displayId} />
                 <IssueRetiredCriteria issueId={issue.id} />
+                {developer ? <IssuePastEdges issueId={issue.id} projectId={projectId} /> : null}
               </>
             }
           />,

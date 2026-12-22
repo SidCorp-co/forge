@@ -113,9 +113,6 @@ export function buildRunEvidenceBody(args: {
     '',
     `\`${runEvidenceMarker(args.sessionId)}\``,
     '',
-    'Two separate records, neither derived from the other. Nothing here decides whether the work',
-    'continues or restarts.',
-    '',
     reconstructionBlock(checkpoint),
     '',
     testimonyBlock(args.next),
@@ -173,18 +170,13 @@ export function buildResumeChoiceBody(args: { choice: ResumeChoice }): string {
     '',
     `\`${resumeChoiceMarker(choice.runId)}\``,
     '',
-    'The machine handing out work on this project was interrupted and has been resumed. It found',
-    'this issue still held by a run from before the interruption, and had to decide what happens to',
-    'that work before it could hand out anything new.',
+    'The resumed master found this issue held by an earlier run.',
     '',
     `It chose to ${said}.`,
     '',
     'In its own words:',
     '',
     `> ${choice.why.replace(/\n/g, '\n> ')}`,
-    '',
-    "That judgement is the resumed machine's own. It was handed the run's branch, checkout and",
-    'state as plain facts with no recommendation attached, and this is what it made of them.',
   ].join('\n');
 }
 
@@ -212,14 +204,10 @@ export function buildHeldWorktreeBody(args: {
   const count = held.commitsUnpushed ?? null;
   const directory = held.kept
     ? [
-        "**The reading this box took refuses the checkout's removal.** This report is that one",
-        'reading and says nothing about a later one; what the release does with the checkout is the',
-        "box's journal to record.",
+        "**The box's reading refuses the checkout's removal.**",
       ]
     : [
-        "**The reading this box took does not refuse the checkout's removal.** Whether it is then",
-        "removed is the release's to decide and the box's journal to record; this report is taken",
-        'before that and says nothing about it.',
+        "**The box's reading does not refuse the checkout's removal.**",
       ];
   return [
     count === null
@@ -229,8 +217,8 @@ export function buildHeldWorktreeBody(args: {
     `\`${heldWorktreeMarker(args.sessionId, held)}\``,
     '',
     count === null
-      ? 'A run that was working this issue has stopped. What the box read about its checkout is below.'
-      : 'A run that was working this issue has stopped, and commits in its checkout are on no remote.',
+      ? 'A run working this issue has stopped.'
+      : 'A run working this issue stopped with commits on no remote.',
     '',
     ...directory,
     '',
@@ -241,11 +229,6 @@ export function buildHeldWorktreeBody(args: {
     `- checkout: \`${held.worktree}\``,
     '',
     `What the box read: ${held.reason}`,
-    '',
-    'Nothing about this issue has been moved.',
-    count === null
-      ? "This records what the box read, so that work which may be on one machine only is somebody's to see rather than nobody's."
-      : "This records what the box read, so that work no remote holds is somebody's to see rather than nobody's.",
   ].join('\n');
 }
 
@@ -378,7 +361,7 @@ export async function writeRunEvidence(args: {
 }): Promise<RunEvidenceResult | null> {
   if (args.checkpoint.source !== RECONSTRUCTION_SOURCE) {
     throw new Error(
-      `writeRunEvidence: a checkpoint must declare itself as \`${RECONSTRUCTION_SOURCE}\`, got \`${args.checkpoint.source}\` — an undeclared payload cannot be printed as the box's half without this end guessing what it is`,
+      `writeRunEvidence: a checkpoint declares itself \`${RECONSTRUCTION_SOURCE}\`, got \`${args.checkpoint.source}\``,
     );
   }
   const held = await heldIssuesOf(args.deviceId, args.sessionId);

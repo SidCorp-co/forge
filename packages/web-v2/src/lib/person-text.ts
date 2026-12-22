@@ -36,3 +36,20 @@ export function personText(text: string | null | undefined): string | null {
   const kept = lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
   return kept === "" ? null : kept;
 }
+
+/** A record's fields a person never reads: the commit and the files it cites, and who judged it from where. */
+const RECORD_FIELDS_FOR_DEVELOPERS = new Set(["commit", "evidence", "covers", "judge", "judge-from", "without-clip", "probe"]);
+
+interface RecordFields {
+  readonly lead: string | null;
+  readonly fields: readonly { readonly key: string; readonly value: string; readonly over: number }[];
+}
+
+/** A `forge-record` as a person reads it: its lead and each field through `personText`, a field of the Developer's or with nothing readable left dropped, none folded. */
+export function personRecord<R extends RecordFields>(record: R): R {
+  const fields = record.fields.flatMap((f) => {
+    const value = RECORD_FIELDS_FOR_DEVELOPERS.has(f.key) ? null : personText(f.value);
+    return value === null ? [] : [{ ...f, value, over: 0 }];
+  });
+  return { ...record, lead: personText(record.lead), fields };
+}

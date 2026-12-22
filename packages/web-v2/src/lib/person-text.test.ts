@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { personText, refusedShape } from "./person-text";
+import { personRecord, personText, refusedShape } from "./person-text";
 
 describe("personText (REQ-43 BC-7)", () => {
   const planted: Record<string, string> = {
@@ -34,5 +34,24 @@ describe("personText (REQ-43 BC-7)", () => {
   it("returns null for nothing, never an empty stub", () => {
     expect(personText("")).toBeNull();
     expect(personText(null)).toBeNull();
+  });
+});
+
+describe("personRecord (REQ-43 BC-7)", () => {
+  it("drops the commit, the evidence files and who judged, and cuts a value to its readable sentences", () => {
+    const shown = personRecord({
+      lead: null,
+      fields: [
+        { key: "criterion", value: "A verdict shows as a mark.", over: 0 },
+        { key: "commit", value: "4e00e0bd5bff5ff873032eb581e71c7468ce310a", over: 0 },
+        { key: "evidence", value: "j859-bc10-account.txt", over: 0 },
+        { key: "why", value: "Counts moved. It reads CLASSIFICATION_BELOW_MEASURED.", over: 3 },
+        { key: "note", value: "PREVIEW_RUNNER_UNSUPPORTED", over: 0 },
+      ],
+    });
+    expect(shown.fields.map((f) => [f.key, f.value, f.over])).toEqual([
+      ["criterion", "A verdict shows as a mark.", 0],
+      ["why", "Counts moved.", 0],
+    ]);
   });
 });

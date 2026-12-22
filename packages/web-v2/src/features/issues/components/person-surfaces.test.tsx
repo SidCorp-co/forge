@@ -8,7 +8,8 @@
 // @direct-test-of packages/web-v2/src/features/issues/state-line.ts
 
 import type { IssueStanding } from "@forge/contracts/issue-standing";
-import { screen } from "@testing-library/react";
+import type { Forecast } from "@forge/contracts/forecast";
+import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithQuery } from "@/test/render";
 import type { ActivityItem, CommentNode } from "../types";
@@ -61,6 +62,18 @@ describe("an agent's comment on a person's page", () => {
     expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
   });
 
+  it("draws a verdict record without its commit and evidence files, and as written in the Developer view", () => {
+    const body = "```forge-record\nwhy: Counts moved.\ncommit: 4e00e0bd5bff5ff873032eb581e71c7468ce310a\nevidence: j859-bc10-account.txt\n```";
+    const record = { kind: "verdict", contract: 1, lead: null, absent: [], at: 0, to: body.length, fields: [{ key: "why", value: "Counts moved.", over: 0 }, { key: "commit", value: "4e00e0bd5bff5ff873032eb581e71c7468ce310a", over: 0 }, { key: "evidence", value: "j859-bc10-account.txt", over: 0 }] };
+    const nodes = [comment({ body, record } as unknown as Partial<CommentNode>)];
+    renderWithQuery(<CommentThread issueId="i1" comments={nodes} members={[]} />);
+    expect(screen.getByTestId("forge-record-card")).toHaveTextContent("Counts moved.");
+    expect(document.body.textContent).not.toMatch(/4e00e0bd|j859/);
+    cleanup();
+    renderWithQuery(<CommentThread issueId="i1" comments={nodes} members={[]} developer />);
+    expect(document.body.textContent).toContain("j859-bc10-account.txt");
+  });
+
   it("is read as written in the Developer view", () => {
     renderWithQuery(<CommentThread issueId="i1" comments={[comment({})]} members={[]} developer />);
     expect(document.body.textContent).toContain("steward");
@@ -90,10 +103,35 @@ describe("an issue's Now and Done by (REQ-43 BC-9)", () => {
     expect(screen.getByTestId("issue-done-by")).not.toHaveTextContent("None");
   });
 
-  it("a dropped issue reads Dropped, not Done", () => {
+  it("a dropped issue reads Dropped, not Done, and still draws its Done by row", () => {
     head(standing({ state: "dropped", attentionGroup: "done" }));
     expect(screen.getByTestId("issue-state-line")).toHaveTextContent("Dropped");
     expect(screen.getByTestId("issue-state-line")).not.toHaveTextContent("Done");
+    expect(screen.getByTestId("issue-done-by")).toHaveTextContent("—");
+  });
+
+  it("an overdue issue says Overdue in both views, a forecast time notwithstanding", () => {
+    const overdue = standing({ attentionGroup: "stuck", times: { actClass: "person_act", since: "2026-12-01T00:00:00Z", dueAt: null, stuck: { code: "overdue", since: "2026-12-01T00:00:00Z", reason: "", via: null, says: { reason: { key: "standing.stuck.blocked" } } }, carriedBy: null, basis: "b" } });
+    const forecast = {
+      kind: "forecast",
+      asOf: "2026-12-02T00:00:00Z",
+      anchoredAt: "2026-12-02T00:00:00Z",
+      confidence: { level: "medium", n: 12, spread: 0.5 },
+      p50At: "2099-01-01T00:00:00Z",
+      p85At: "2099-01-02T00:00:00Z",
+      p50Minutes: 60,
+      p85Minutes: 120,
+      ahead: 0,
+      aheadKeys: [],
+      waitsOn: [],
+      basis: { n: 12, spread: 0.5 },
+      late: null,
+    } as unknown as Forecast;
+    for (const developer of [false, true]) {
+      renderWithQuery(<IssueStateHead standing={overdue} forecast={forecast} developer={developer} design={false} hasFiles={false} />);
+      expect(screen.getByTestId("issue-done-by")).toHaveTextContent("Overdue");
+      cleanup();
+    }
   });
 
   it("a queued issue with no forecast says so in two words", () => {

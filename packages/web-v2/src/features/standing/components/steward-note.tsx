@@ -7,6 +7,7 @@
 import type { StewardCite, StewardCiteKind, StewardNote } from "@forge/contracts/steward";
 import { Link } from "@/lib/navigation/router";
 import { useCopy } from "@/lib/i18n/interface-language";
+import { personText } from "@/lib/person-text";
 import { feedbackHref } from "@/lib/routes/feedback";
 import { issueHref } from "@/lib/routes/issues";
 import { releaseHref } from "@/lib/routes/releases";
@@ -48,10 +49,12 @@ function NoteLine({ text, cites, slug }: { text: string; cites: readonly Steward
   return <p className="text-13">{parts}</p>;
 }
 
-export function StewardNoteLines({ note, slug, className }: { note: StewardNote | null; slug: string; className?: string }) {
+/** `plain` reads the note as a person does: a line is cut to what holds no code, path or id, and none left draws nothing (REQ-43 BC-9, BC-7). */
+export function StewardNoteLines({ note, slug, className, plain = false }: { note: StewardNote | null; slug: string; className?: string; plain?: boolean }) {
   const t = useCopy();
   if (!note || note.stale) return null;
-  const [first, second] = note.lines;
+  const [first, second] = plain ? note.lines.map((l) => personText(l) ?? "") : note.lines;
+  if (!first && !second) return null;
   return (
     <section aria-label={t("steward.note.label")} className={cn("flex flex-col gap-0.5 border-b border-line-divider py-2 text-fg", className)} data-testid="steward-note">
       {/* line 1 says what happened and what blocks; line 2, where written, what is next and by when */}

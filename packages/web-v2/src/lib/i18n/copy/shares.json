@@ -39,6 +39,7 @@
     "shares.list.error": "Couldn't list this project's share links",
     "shares.list.formerMember": "Former member",
     "shares.list.never": "Never",
+    "shares.list.past": "Past ({n})",
     "shares.list.revoke": "Revoke",
     "shares.list.revokeConfirm": "Revoke this share link?",
     "shares.list.revokeConfirm.body": "Anyone opening it is told it is unavailable. This cannot be undone.",

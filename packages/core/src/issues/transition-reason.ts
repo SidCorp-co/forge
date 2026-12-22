@@ -116,7 +116,7 @@ function buildRecoveryBody(
   return [
     heading,
     '',
-    `Forge made this move, not a person: ${reason.trim()}. Nothing holds the issue any more, so it is back at the status its run took it from.`,
+    `Forge made this move: ${reason.trim()}.`,
   ].join('\n');
 }
 

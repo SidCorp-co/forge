@@ -181,6 +181,8 @@ describe("a project's share links", () => {
     expect(badge("s-mine")).toHaveTextContent("Active");
     expect(badge("s-old")).toHaveTextContent("Expired");
     expect(badge("s-gone")).toHaveTextContent("Revoked");
+    const past = within(screen.getByTestId("share-past")).getAllByTestId("share-row").map((r) => r.getAttribute("data-share-id"));
+    expect(past.sort()).toEqual(["s-gone", "s-old"]);
     expect(within(state("s-theirs")).getByText("Anyone with the link")).toBeInTheDocument();
     expect(within(state("s-left")).getByText("Former member")).toBeInTheDocument();
     expect(screen.getAllByTestId("share-revoke").map((b) => b.closest("tr")?.getAttribute("data-share-id"))).toEqual(["s-mine"]);

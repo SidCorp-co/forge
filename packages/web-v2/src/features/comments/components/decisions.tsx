@@ -23,6 +23,7 @@ export function Decision({ c, onTarget }: { c: EntityCommentView; onTarget?: Rea
   const t = useCopy();
   const read = usePersonText();
   const time = useTimeFormat();
+  const [view] = useRecordView();
   return (
     <li className="grid gap-1.5 border-t border-line-subtle py-3.5 first:border-t-0 first:pt-0" data-testid="decision-row" lang={c.writtenLang ?? undefined}>
       {d ? (
@@ -30,7 +31,7 @@ export function Decision({ c, onTarget }: { c: EntityCommentView; onTarget?: Rea
           <p className="text-14 font-medium leading-snug text-fg">{read(d.decision)}</p>
           {read(d.reason) ? <Line label={t("common.decisions.why")}>{`${read(d.reason)}`}</Line> : null}
           {d.options?.length && read(d.options.join("; ")) ? <Line label={t("common.decisions.options")}>{`${read(d.options.join("; "))}`}</Line> : null}
-          {read(d.authority) ? <Line label={t("common.decisions.authority")}>{`${read(d.authority)}`}</Line> : null}
+          {view === "developer" && read(d.authority) ? <Line label={t("common.decisions.authority")}>{`${read(d.authority)}`}</Line> : null}
           {read(d.reversedWhen) ? <Line label={t("common.decisions.reversedWhen")}>{`${read(d.reversedWhen)}`}</Line> : null}
         </>
       ) : c.body ? (

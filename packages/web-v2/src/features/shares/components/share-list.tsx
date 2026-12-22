@@ -44,41 +44,52 @@ export function ShareList({ projectId, nameOf, isAdmin }: ShareListProps) {
       <EmptyState message={t("shares.list.empty")} mascot={false} />
     );
   }
+  const current = shares.filter((share) => shareStateOf(share) === "active");
+  const past = shares.filter((share) => shareStateOf(share) !== "active");
+  const rows = (list: ShareLinkView[], testId: string) => (
+    <Table aria-label={t("shares.list.title")} data-testid={testId}>
+      <THead>
+        <TR>
+          <TH>{t("shares.list.col.shared")}</TH>
+          <TH>{t("shares.list.col.audience")}</TH>
+          <TH>{t("shares.list.col.createdBy")}</TH>
+          <TH>{t("shares.list.col.expires")}</TH>
+          <TH className="text-right">{t("shares.list.col.views")}</TH>
+          <TH>{t("shares.list.col.lastViewed")}</TH>
+          <TH>{t("shares.list.col.state")}</TH>
+          <TH>
+            <span className="sr-only">{t("shares.list.col.actions")}</span>
+          </TH>
+        </TR>
+      </THead>
+      <TBody>
+        {list.map((share) => (
+          <ShareItem
+            key={share.id}
+            share={share}
+            creator={nameOf(share.createdBy)}
+            you={share.createdBy === me}
+            canRevoke={share.createdBy === me || isAdmin}
+            revoking={revoke.isPending && revoke.variables === share.id}
+            onRevoke={() => {
+              revoke.reset();
+              setPending(share);
+            }}
+          />
+        ))}
+      </TBody>
+    </Table>
+  );
   return (
     <>
       {revoke.isError && <ShareRefusal error={revoke.error} lead={t("shares.list.revokeRefused")} />}
-      <Table aria-label={t("shares.list.title")} data-testid="share-list">
-        <THead>
-          <TR>
-            <TH>{t("shares.list.col.shared")}</TH>
-            <TH>{t("shares.list.col.audience")}</TH>
-            <TH>{t("shares.list.col.createdBy")}</TH>
-            <TH>{t("shares.list.col.expires")}</TH>
-            <TH className="text-right">{t("shares.list.col.views")}</TH>
-            <TH>{t("shares.list.col.lastViewed")}</TH>
-            <TH>{t("shares.list.col.state")}</TH>
-            <TH>
-              <span className="sr-only">{t("shares.list.col.actions")}</span>
-            </TH>
-          </TR>
-        </THead>
-        <TBody>
-          {shares.map((share) => (
-            <ShareItem
-              key={share.id}
-              share={share}
-              creator={nameOf(share.createdBy)}
-              you={share.createdBy === me}
-              canRevoke={share.createdBy === me || isAdmin}
-              revoking={revoke.isPending && revoke.variables === share.id}
-              onRevoke={() => {
-                revoke.reset();
-                setPending(share);
-              }}
-            />
-          ))}
-        </TBody>
-      </Table>
+      {current.length > 0 ? rows(current, "share-list") : <EmptyState message={t("shares.list.empty")} mascot={false} />}
+      {past.length > 0 ? (
+        <details className="mt-3" data-testid="share-past">
+          <summary className="cursor-pointer text-13 text-muted">{t("shares.list.past", { n: past.length })}</summary>
+          <div className="mt-2">{rows(past, "share-past-list")}</div>
+        </details>
+      ) : null}
       <ConfirmDialog
         open={pending !== null}
         title={t("shares.list.revokeConfirm")}

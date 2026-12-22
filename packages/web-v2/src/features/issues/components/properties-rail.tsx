@@ -117,25 +117,21 @@ function AddBlocker({ edit }: { edit: BlockerEdit }) {
 /** Edges shown before "N more": the rail is a glance, and the issue's own page lists the rest. */
 const EDGES_SHOWN = 2;
 
-/** One kind of relation as rows of key and title; more than two show the first two and a count that opens the rest. A retracted edge is greyed and says so, never reading as in force. */
-function EdgeRows({ edges, self, slug, label, testId, edit, expired = false }: { edges: IssueDependencyEdge[]; self: string; slug: string; label: string; testId?: string; edit?: BlockerEdit; expired?: boolean }) {
+/** One kind of relation as rows of key and title; more than two show the first two and a count that opens the rest. */
+function EdgeRows({ edges, self, slug, label, testId, edit }: { edges: IssueDependencyEdge[]; self: string; slug: string; label: string; testId?: string; edit?: BlockerEdit }) {
   const t = useCopy();
   const [all, setAll] = useState(false);
   if (edges.length === 0 && !edit) return null;
   const shown = all ? edges : edges.slice(0, EDGES_SHOWN);
   return (
-    <section className={expired ? "pt-4 opacity-60" : "pt-4"} data-testid={testId} data-expired={expired || undefined}>
+    <section className="pt-4" data-testid={testId}>
       <h3 className="mb-1 text-13 font-semibold text-muted" data-facts-title>{label}</h3>
       <ul className="divide-y divide-line-divider">
         {shown.map((e) => {
           const other = otherEnd(e, self);
           return (
             <li key={e.id} className="min-w-0 py-1.5">
-              {expired ? (
-                <span className="fg-caption text-muted line-through decoration-1">
-                  {t(`issues.relation.${e.kind}`)} {other.displayId ?? other.id.slice(0, 8)} · {t("issues.relation.expired")}
-                </span>
-              ) : other.displayId ? (
+              {other.displayId ? (
                 <IssueRefBadge id={other.id} slug={slug} displayId={other.displayId} title={other.title} status={other.status} showTitle />
               ) : (
                 <MonoTag>{other.id.slice(0, 8)}</MonoTag>
@@ -185,7 +181,6 @@ export function PropertiesRail({
         error: blockers.add.error ? formatApiError(blockers.add.error) : blockers.remove.error ? formatApiError(blockers.remove.error) : null,
       };
   const { incoming, outgoing } = liveDependencies(deps);
-  const expired = [...(deps?.incoming ?? []), ...(deps?.outgoing ?? [])].filter((e) => e.expired);
   const isDecompose = (e: IssueDependencyEdge) => e.kind === "decomposes" || e.kind === "parent";
   const blockedBy = incoming.filter((e) => e.kind === "blocks");
   const blocks = outgoing.filter((e) => e.kind === "blocks");
@@ -257,7 +252,6 @@ export function PropertiesRail({
           <EdgeRows edges={subtasks} self={issue.id} slug={slug} label={t("issues.rail.subtasks")} />
           <EdgeRows edges={duplicates} self={issue.id} slug={slug} label={t("issues.rail.duplicates")} />
           <EdgeRows edges={related} self={issue.id} slug={slug} label={t("issues.rail.related")} />
-          <EdgeRows edges={expired} self={issue.id} slug={slug} label={t("issues.rail.expired")} expired />
         </>
       ) : null}
     </div>

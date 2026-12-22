@@ -782,6 +782,19 @@
         {
           "file": "packages/core/src/ecosystem/standing/standing.ts",
           "why": "the standing line of a contract on the ecosystem page (REQ-43 BC-11)"
+        },
+        {
+          "file": "packages/contracts/src/gate-profiles.ts",
+          "props": "^holds$",
+          "why": "the rules Settings > Gates prints under Kernel, one sentence each (REQ-43 BC-11)"
+        },
+        {
+          "file": "packages/core/src/issues/transition-reason.ts",
+          "why": "the reason a move Forge made writes into the issue's Activity (REQ-43 BC-11)"
+        },
+        {
+          "file": "packages/core/src/devices/run-evidence.ts",
+          "why": "the run-ended record an issue page lists in Activity (REQ-43 BC-11)"
         }
       ],
       "inline": {

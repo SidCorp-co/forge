@@ -146,14 +146,15 @@ export function IssueStuckBanner({ standing, developer = false, className }: { s
   // Now says it already, and the question and answered cards say it again: each fact once per page (REQ-43 BC-5)
   const effectOnce = useFactOnce(stuck ? effectText : null, 1);
   if (!stuck) return null;
-  const effect = effectOnce ? personRead(effectText, developer) : null;
-  // a person's banner with nothing to name beside "Stuck" is an empty stub: draw none (REQ-43 BC-5, BC-9)
+  // a person's banner names whom the issue waits on and, where it survives the person-view guard, for what; one with
+  // nobody to name is drawn no more (REQ-43 BC-9, BC-7)
+  const whole = personRead(effectText, developer);
+  const effect = !effectOnce ? null : (whole ?? (developer || !w.who ? null : [w.who, personText(w.act)].filter(Boolean).join(" · ")));
   if (!developer && !effect) return null;
   return (
     <WaitBanner
       tone="blocked"
       head={t("issues.banner.stuck")}
-      // a person's page says the state once, in Done by; here only whom it waits on and for what (REQ-43 BC-9, BC-5)
       body={developer ? t(stuckStateKey(standing)) : ""}
       effect={effect ?? undefined}
       rule={developer ? w.rule : undefined}

@@ -398,11 +398,9 @@ describe("an issue page draws no steward note the standing has moved past (ISS-6
     expect(root.textContent).not.toMatch(/must answer|Out of date/);
   });
 
-  it("a note the steward wrote on the standing as it stands is drawn in the developer view, never in a person's", async () => {
+  it("a note the steward wrote on the standing as it stands follows Now and Done by in both views, a person's cut to words with no code (REQ-43 BC-9)", async () => {
     const person = await page("", {}, serving(false));
-    await waitFor(() => expect(notes.length).toBeGreaterThan(0));
-    await new Promise((r) => setTimeout(r, 50));
-    expect(within(person).queryByTestId("steward-note")).toBeNull();
+    expect(await within(person).findByTestId("steward-note")).toHaveTextContent("review again once they respond");
     cleanup();
     const developer = await page("?view=developer", {}, serving(false));
     expect(await within(developer).findByTestId("steward-note")).toHaveTextContent("review again once they respond");

@@ -11,6 +11,7 @@ import type { BodyNode } from "@forge/contracts/body-components";
 import type { ForgeRecordView, RecordLens } from "@forge/contracts/forge-record";
 import { createElement, type ReactNode } from "react";
 import { useCopy } from "@/lib/i18n/interface-language";
+import { personRecord, personText } from "@/lib/person-text";
 import { cn } from "@/lib/utils/cn";
 import { BodyImage, BodyLink } from "./body-link";
 import { CODE_BLOCK_CLASS, CODE_INLINE_CLASS, COMPACT_TAG_CLASS } from "./body-tags";
@@ -64,6 +65,8 @@ interface BodyViewProps {
   record?: ForgeRecordView | null;
   /** Which reading this project is drawn under; `product` where unknown. */
   recordLens?: RecordLens;
+  /** A person's reading: the record and the prose around it go through `personText` (REQ-43 BC-7). */
+  plain?: boolean;
   /** The tree core parsed, from `descriptionNodes` or a comment's `nodes`. */
   nodes?: BodyNode[] | null;
   /**
@@ -191,22 +194,26 @@ function BodyWithRecord({
   body,
   record,
   lens,
+  plain,
   className,
 }: {
   body: string;
   record: ForgeRecordView;
   lens: RecordLens;
+  plain: boolean;
   className?: string;
 }): ReactNode {
+  const read = (text: string) => (plain ? (personText(text) ?? "") : text);
+  const shown = plain ? personRecord(record) : record;
   const before = carve(body.slice(0, record.at));
   const after = carve(body.slice(record.to));
   const declared = [...before.definitions, ...after.definitions];
   const table = declared.length > 0 ? `\n\n${declared.join("\n")}` : "";
   return (
     <div className={cn("min-w-0 max-w-full", className)}>
-      {before.prose.trim() ? <Markdown>{before.prose + table}</Markdown> : null}
-      <RecordCard record={record} lens={lens} />
-      {after.prose.trim() ? <Markdown>{after.prose + table}</Markdown> : null}
+      {read(before.prose).trim() ? <Markdown>{read(before.prose) + table}</Markdown> : null}
+      <RecordCard record={shown} lens={lens} />
+      {read(after.prose).trim() ? <Markdown>{read(after.prose) + table}</Markdown> : null}
     </div>
   );
 }
@@ -217,12 +224,13 @@ export function BodyView({
   nodes,
   record,
   recordLens = "product",
+  plain = false,
   renderArtifact,
   className,
 }: BodyViewProps): ReactNode {
   if (format !== "html" && record) {
     return (
-      <BodyWithRecord body={body} record={record} lens={recordLens} className={className} />
+      <BodyWithRecord body={body} record={record} lens={recordLens} plain={plain} className={className} />
     );
   }
   if (format !== "html") return <Markdown className={className}>{body}</Markdown>;
