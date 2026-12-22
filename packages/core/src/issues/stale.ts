@@ -1,9 +1,8 @@
 /**
  * Unblocked work that sat (REQ-130 BC-1): a live issue nothing blocks and no person owes an answer
  * on, with no status move and no comment for 12 hours, is stale on its project, with the hours and
- * who holds it. One read answers three callers: the project's stale list, the master's owed line at
- * 12 hours (`masters/owed-stale.ts`) and the owner's one line per issue at 24
- * (`stale-owner-sweep.ts`), so none computes its own clock.
+ * who holds it. One read answers the project's stale list, the master's owed line at 12 hours
+ * (`masters/owed-stale.ts`) and the owner's digest at 24 (`stale-owner-sweep.ts`).
  *
  * Beside the standing's due (`lib/standing-times.ts:withTimes`, working days per act class), not in
  * place of it: that due dates the NEXT ACT of a wait, and a run holding an issue has none; this
@@ -166,12 +165,7 @@ async function parksKeptWithAPerson(ids: readonly string[]): Promise<Set<string>
   );
 }
 
-/**
- * True where a dated decision names what the issue waits on (ISS-2072): it names a condition, or its
- * words name a person who supplies the wait. A master's own dated "queued, not dispatched" names
- * neither: the issue is unblocked and its silence is the very lapse this flag reads, so such a date
- * must not hide it from the stale flag. (The writer is no signal: a master writes as a user.)
- */
+// A master's own dated "queued" names no blocker, so it must not hide the issue (ISS-2072).
 export const namesWhatItWaitsOn = (d: {
   condition: string | null;
   decision: string | null;

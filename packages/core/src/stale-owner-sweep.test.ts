@@ -1,4 +1,4 @@
-// @direct-test-of ./stale-owner-sweep.ts
+// @direct-test-of packages/core/src/stale-owner-sweep.ts
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StaleIssue } from './issues/index.js';
 

@@ -1,10 +1,4 @@
-// The owner's line for work that sat a day (REQ-130 BC-2): unblocked issues silent for 24 hours are
-// told to their project's owner as ONE digest per project per pass (ISS-2072), each item with its key
-// and last-activity date, never one post per item. The 12-hour half is the master's owed line
-// (`masters/owed-stale.ts`); this half is for the person, so it asks nothing of an agent and moves no
-// issue. A digest carries the set of stretches it lists, so a repeat of the same silences is held
-// back, and any move or comment on an issue starts a new stretch. The facts name only what the record
-// holds: that nothing blocks the issue and who holds its lease, never a cause such as a build slot.
+// One digest per project per pass, naming only what the record holds (REQ-130 BC-2, ISS-2072).
 
 import { createHash } from 'node:crypto';
 import { STALE_OWNER_HOURS, type StaleIssue, staleIssuesOf } from './issues/index.js';
