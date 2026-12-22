@@ -1,10 +1,4 @@
 /**
- * ISS-2039 (REQ-143 BC-1, BC-3): a room's receiver session is its own, and a message needing no reply
- * completes only once it is placed. A runner-hosted session that declines with `(nothing to add)` is
- * completed through the session kernel and its bridge fires as it does in production: placed, the turn
- * is silent in the room and delivered; unplaced, the turn fails naming the unplaced messages and the
- * room is told the door's failed line. Placing the same (room, message, revision) again is one node.
- *
  * @direct-test-of packages/core/src/conversations/tree-completion.ts
  * @direct-test-of packages/core/src/conversations/decline.ts
  * @direct-test-of packages/core/src/conversations/conversation-agent-bridge.ts
@@ -40,7 +34,6 @@ let w: TreeWorld;
 let roomId: string;
 let externalId: string;
 
-/** A message of the room at the next seq (what the bridge's own rows leave), so a window's range holds exactly the messages a test names. */
 async function say(
   conversationId: string,
   by: { userId: string },
@@ -85,7 +78,6 @@ beforeAll(async () => {
 
 afterAll(closeWorld);
 
-/** A window over the room's messages `first..last`, and the Agent session that answered it. */
 async function turnOver(messageIds: string[]) {
   const seqs = (
     await Promise.all(
@@ -205,7 +197,6 @@ describe('a message needing no reply completes only once placed (BC-3)', () => {
     expect(turn?.state, JSON.stringify(turn)).toBe('delivered');
     const after = (await api(w.ownerTok, 'GET', `/api/conversations/${roomId}`)).body
       .messages as Body[];
-    // the silence is recorded as an assistant row with no text; nothing is said
     expect(
       after
         .slice(before)

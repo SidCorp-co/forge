@@ -34,13 +34,6 @@ export async function hasInFlightConversationAgentTurn(
   return rows.length > 0;
 }
 
-/**
- * A room's receiver session (REQ-143 BC-1): the Claude Code conversation its earlier turns kept, so
- * the next message of the room is answered from where that room left off and no other room's. It is
- * the room's latest turn session that ran to completion and holds a conversation to resume; one that
- * failed is never resumed, so a broken thread cannot be picked up again and again. Another room's
- * session is never returned: the lookup is by the room's own marker.
- */
 export async function channelReceiverOf(
   projectId: string,
   conversationId: string,

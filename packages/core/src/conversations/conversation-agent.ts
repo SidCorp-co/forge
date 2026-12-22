@@ -83,7 +83,6 @@ export function createAgentSession(input: {
   userId: string;
   title: string;
   parentSessionId?: string;
-  /** The Claude Code conversation the session resumes: the room's receiver thread (REQ-143 BC-1). */
   claudeSessionId?: string;
   marker: ConversationAgentMeta;
   lensOverride?: unknown;
@@ -196,10 +195,6 @@ export async function startConversationAgentTurn(
 
   const progress = await computeProjectProgress(projectId);
   const marker = markerOf(args, asker);
-  // the room's own receiver session: this room's earlier turns' Claude Code conversation, resumed
-  // where the box that kept it answers, so the room is answered from where it left off and tools
-  // and knowledge stay the one agent kind's, shared by every room. Another box cannot resume it:
-  // that turn starts the room's thread afresh from the transcript, chained to the receiver.
   const receiver = await channelReceiverOf(projectId, args.conversationId);
   const resumes = receiver !== null && receiver.deviceId === deviceId;
   if (receiver && !resumes) {
@@ -288,7 +283,6 @@ export async function startConversationAgentTurn(
  * The prompt a runner-hosted conversation turn runs.
  */
 function buildConversationAgentPrompt(args: {
-  /** The room's receiver thread is resumed: the persona and the earlier messages are already in it. */
   resumed: boolean;
   conversationId: string;
   persona: string;

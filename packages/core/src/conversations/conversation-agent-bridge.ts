@@ -48,9 +48,7 @@ type SessionRow = typeof agentSessions.$inferSelect;
  * What the venue is told: the screened reply with the blocks it releases, a notice that the screen
  * held the reply the session wrote (its blocks held with it), or — only where the session left no
  * reply at all — what its failure was: a crash, a timeout naming its limit, a box that cannot confine
- * a chat, and the door's own failure sentence only where its cause names none of them. `silent` is a
- * session that declined to reply (`decline.ts`) with every message of its window placed in the room's
- * tree (REQ-143 BC-3): nothing is posted, and the silence is recorded.
+ * a chat, and the door's own failure sentence only where its cause names none of them.
  */
 type Outcome =
   | { kind: 'silent' }
@@ -220,10 +218,6 @@ function heldNotice(meta: ConversationAgentMeta, held: HeldReply): string {
   return `The agent wrote a reply, but the reply check held it back. ${heldBecause(held.refusals)} ${HELD_REPLY_IS[meta.door]}`;
 }
 
-/**
- * A session that declined: complete as silence only once every message of its window is placed
- * (`tree-completion.ts`), else a failure naming the unplaced ones, shown as the door's failed line.
- */
 async function declinedOutcome(meta: ConversationAgentMeta): Promise<Outcome> {
   const refusal = unplacedRefusal(meta.windowId, await windowPlacement(meta.windowId));
   if (!refusal) return { kind: 'silent' };
@@ -439,7 +433,6 @@ async function deliverConversationAgentReplyOnce(session: SessionRow): Promise<v
     );
 }
 
-/** A declined, fully placed turn: the silence is the record, nothing is posted, and the turn is delivered. */
 async function settleSilently(
   session: SessionRow,
   meta: ConversationAgentMeta,

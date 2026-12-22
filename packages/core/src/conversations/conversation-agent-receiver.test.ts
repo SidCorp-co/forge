@@ -1,9 +1,4 @@
-// REQ-143 BC-1: a room's turn is answered from that room's own receiver session. Its earlier turn
-// session's Claude Code conversation is resumed where the same box answers (the new session row is
-// chained to it and carries its conversation id, and the turn's prompt leaves out what that
-// conversation already holds); on another box, or in a room with no receiver yet, the turn starts the
-// room's thread afresh. The session kernel and the lookup are fakes; the lookup itself is read in
-// `tests/integration/conversation-tree-receiver-e2e.test.ts` against a database.
+// REQ-143 BC-1: the lookup is a fake here; tests/integration/conversation-tree-receiver-e2e.test.ts reads it from a database.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 

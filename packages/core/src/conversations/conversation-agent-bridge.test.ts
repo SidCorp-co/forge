@@ -164,7 +164,6 @@ describe('a web reply whose transcript write fails', () => {
   });
 });
 
-// REQ-143 BC-3: a message needing no reply completes only once it is placed.
 describe('a session that declines to reply completes only once its window is placed', () => {
   it('posts nothing and records the silence when every message of the window is placed', async () => {
     transcript = said('(nothing to add) — thanks, noted.');

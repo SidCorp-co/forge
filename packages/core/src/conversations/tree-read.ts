@@ -91,7 +91,6 @@ export async function readNodes(
   },
 ): Promise<TreeNodeView[]> {
   const states = opts.states && opts.states.length > 0 ? [...opts.states] : ['open', 'waiting'];
-  // a point is its own room's alone: what another room's agent understood stays in that room
   const where = eq(conversationNodes.conversationId, viewer.id);
   const rows = await db
     .select()

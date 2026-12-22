@@ -1,7 +1,6 @@
 /**
  * ISS-2039 (REQ-143 BC-9): a row born in a one-to-one room is never selected for a group room, filtered in the
- * query before retrieval, for points, asks, decisions and a message's branch; and one group room never reads
- * another's points, nor a customer's asks and decisions: only a Forge account's are project-wide.
+ * query before retrieval, for points, asks, decisions and a message's branch.
  *
  * @direct-test-of packages/core/src/conversations/tree-read.ts
  */
@@ -108,7 +107,6 @@ describe('visibility is filtered before retrieval (BC-9)', () => {
       acts: [{ act: 'open', kind: 'fact', statement: 'Supplier payments run mid-month' }],
     });
     expect(placedB.status, detail(placedB)).toBe(201);
-    // a customer of room B: an outside person, known by the transport's key alone
     await db.insert(conversationParticipants).values({
       conversationId: w.groupB,
       kind: 'person',
@@ -138,7 +136,6 @@ describe('visibility is filtered before retrieval (BC-9)', () => {
       statement: 'Which address the invoices go to',
     });
     expect(custAsk.status, detail(custAsk)).toBe(201);
-    // a decision and an ask of a Forge account of the project are the team's, project-wide
     const teamSaid = await say(w.groupB, { userId: w.ownerId }, 'we keep the weekly release train');
     const teamDecision = await call(w.ownerTok, 'POST', room(w.groupB, '/decisions'), {
       decidedBy: w.ownerId,
@@ -154,7 +151,6 @@ describe('visibility is filtered before retrieval (BC-9)', () => {
     });
     expect(teamAsk.status, detail(teamAsk)).toBe(201);
 
-    // another group room of the same project: its own rows only, plus the team's project-wide ones
     const nodesA = detail(await call(w.ownerTok, 'GET', `${room(w.groupA, '/nodes')}?state=open`));
     expect(nodesA).not.toContain('Supplier payments run mid-month');
     const decisionsA = detail(await call(w.ownerTok, 'GET', room(w.groupA, '/decisions')));
@@ -168,13 +164,10 @@ describe('visibility is filtered before retrieval (BC-9)', () => {
       await call(w.ownerTok, 'GET', `${room(w.groupA, '/precedents')}?subject=payment%20terms`),
     );
     expect(precedentsA).not.toContain('net-45');
-    // the room that wrote them reads them all
     const decisionsB = detail(await call(w.ownerTok, 'GET', room(w.groupB, '/decisions')));
     expect(decisionsB).toContain('Customer payment terms');
-    // and the old `?scope=project` is refused by name rather than silently ignored
     const stale = await call(w.ownerTok, 'GET', `${room(w.groupA, '/nodes')}?scope=project`);
     expect([stale.status, detail(stale)]).toEqual([400, expect.stringContaining('scope')]);
-    // another project's room never reads either project-wide row
     const otherDecisions = detail(await call(w.ownerTok, 'GET', room(w.otherGroup, '/decisions')));
     expect(otherDecisions).not.toContain('Release cadence');
   });

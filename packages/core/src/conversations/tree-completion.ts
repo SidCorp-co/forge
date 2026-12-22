@@ -1,9 +1,4 @@
-// When a message needing no reply is complete (ISS-2039, REQ-143 BC-3): only once it is placed. A
-// receiver session that declines to reply (`decline.ts`) completes its window as silence iff every
-// inbound message of the window has a placement in the room's tree; otherwise the turn is a failure
-// that names the messages it left unplaced, so a handled-but-unrecorded message never reads as done.
-// Placing the same (room, message, revision) twice is one node (`tree-service.ts`, the placement
-// ledger's unique key), so a turn run again after a crash completes on the placement it already made.
+// A declined turn completes only once its window is placed (REQ-143 BC-3).
 
 import { and, asc, between, eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -13,7 +8,6 @@ export type WindowPlacement =
   | { found: false }
   | { found: true; checked: number; unplaced: { id: string; seq: number }[] };
 
-/** The inbound messages of a window, and which of them no placement covers yet, oldest first. */
 export async function windowPlacement(windowId: string): Promise<WindowPlacement> {
   const [window] = await db
     .select({
@@ -29,8 +23,6 @@ export async function windowPlacement(windowId: string): Promise<WindowPlacement
     .select({
       id: conversationMessages.id,
       seq: conversationMessages.seq,
-      // the outer column is spelled out: drizzle renders it unqualified, which inside the subquery names the
-      // placement row's own `id`
       placed: sql<boolean>`EXISTS (SELECT 1 FROM conversation_placements p WHERE p.message_id = "conversation_messages"."id")`,
     })
     .from(conversationMessages)
@@ -49,7 +41,6 @@ export async function windowPlacement(windowId: string): Promise<WindowPlacement
   };
 }
 
-/** The refusal sentence of a declined turn that left a window unplaced; null where it is complete. */
 export function unplacedRefusal(windowId: string, placement: WindowPlacement): string | null {
   if (!placement.found) {
     return `TREE_MESSAGE_NOT_PLACED: window ${windowId} is not in the room's record, so the messages it answered cannot be shown placed`;
