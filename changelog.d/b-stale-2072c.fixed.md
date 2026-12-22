@@ -1,1 +1,0 @@
-**The stale-issue digest no longer repeats for the same set.** It posts again only for a newly stale item, or for a changed set an hour after the last one; a wave digest stays the master's (ISS-2072).

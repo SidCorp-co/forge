@@ -9,6 +9,16 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1131] - 2026-12-22
+
+One stale-issue notice per pass, listing every silent issue nobody owes an answer on
+
+### Fixed
+
+- **The stale-issue digest no longer repeats for the same set.** It posts again only for a newly stale item, or for a changed set an hour after the last one; a wave digest stays the master's (ISS-2072).
+- **A dated hold hides an unblocked issue from the stale flag only where it says someone owes something.** A passing mention of the owner no longer does (ISS-1855, ISS-2072).
+- **The stale-issue digest lists every item or says how many more.** It hands the agent up to 40 lines plus "and K more", with the instruction to post every line by title (ISS-2072, ISS-1855).
+
 ## [0.4.0-dev.1130] - 2026-12-22
 
 One stale-issue notice per pass, and queued issues no longer hide from it
