@@ -148,7 +148,7 @@ function postOf(row: Row): RawPost | null {
  * bound room's messages are answered by a master that reads them here, and the ids are what its place
  * door takes. Read, never written: no row is made for the master.
  */
-async function treeFactsOf(
+export async function treeFactsOf(
   at: readonly { conversation: string; external: string }[],
 ): Promise<Map<string, NonNullable<ThreadPost['tree']>>> {
   const out = new Map<string, NonNullable<ThreadPost['tree']>>();

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { RefusalStatuses } from "./refusal.js";
+import { supportThreadIdSchema } from "./support.js";
 
 export const TREE_NODE_KINDS = [
 	"question",
@@ -461,3 +462,41 @@ export const CONVERSATION_TREE_ROUTES = {
 	/** POST: put the archive marker on a closed point, or take it off (`archiveRequestSchema`). */
 	archive: "/api/conversations/:id/tree/nodes/:node/archive",
 } as const;
+
+/** The tree doors a room agent reaches through `support.tree`, for its own thread's conversation (ISS-2041). */
+export const SUPPORT_TREE_DOORS = [
+	"place",
+	"ask",
+	"sent",
+	"settle",
+	"decision",
+	"branch",
+	"precedents",
+] as const;
+export type SupportTreeDoor = (typeof SUPPORT_TREE_DOORS)[number];
+
+export const SUPPORT_TREE_SHAPE =
+	"{ thread, door: place | ask | sent | settle | decision | branch | precedents, askId?: <ask id> (sent, settle), payload: the door's own request (read the guide channel-tree) }";
+
+/**
+ * `tree`: the room's tree doors, called by the room's own session under its turn token (REST callers
+ * reach them as people; a session holds no role). `payload` is the door's own request or, for a read, its
+ * query, judged by that door's schema once `door` is known; a refusal there names the door's own code.
+ */
+export const supportTreeRequestSchema = z.strictObject({
+	thread: supportThreadIdSchema.describe(
+		"the thread whose conversation holds the tree, as you were handed it",
+	),
+	door: z
+		.enum(SUPPORT_TREE_DOORS)
+		.describe(
+			"place a message you were handed, reserve an ask before you question a person, mark it sent or settled, record a decision, or read a branch or the precedents",
+		),
+	askId: z.uuid().optional().describe("the ask's id: sent and settle name it"),
+	payload: z
+		.record(z.string(), z.unknown())
+		.describe(
+			"the door's own request, or for branch and precedents its query: the fields guide `channel-tree` and the capability card of the door name; `tree.message` of a handed message is the `message` of a place",
+		),
+});
+export type SupportTreeRequest = z.infer<typeof supportTreeRequestSchema>;

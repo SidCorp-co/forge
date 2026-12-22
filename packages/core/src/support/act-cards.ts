@@ -16,6 +16,7 @@ import { DRAFT_ACT_CARDS } from './draft-cards.js';
 import { EDIT_ACT_CARDS } from './edit-cards.js';
 import { FILE_ACT_CARDS } from './file-cards.js';
 import { HOLDS_ACT_CARDS } from './holds-cards.js';
+import { TREE_ACT_CARDS } from './tree-cards.js';
 import { KEEP_ACT_CARDS } from './keep-cards.js';
 import { LOOK_ACT_CARDS } from './look-cards.js';
 import { OPS_ACT_CARDS } from './ops-cards.js';
@@ -50,6 +51,7 @@ export const SUPPORT_ACT_CARDS: Readonly<Partial<Record<SupportAction, Capabilit
   ...SHEET_ACT_CARDS,
   ...DRAFT_ACT_CARDS,
   ...HOLDS_ACT_CARDS,
+  ...TREE_ACT_CARDS,
   ...SYSTEM_ACT_CARDS,
   ...OPS_ACT_CARDS,
 };

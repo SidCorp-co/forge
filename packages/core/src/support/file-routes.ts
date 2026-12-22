@@ -13,6 +13,7 @@ import type { AuthVars } from '../middleware/auth.js';
 import { invalid, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { mountDraftSessionRoutes } from './draft-routes.js';
 import { mountHoldsSessionRoutes } from './holds-routes.js';
+import { mountTreeSessionRoutes } from './tree-routes.js';
 import { act, SESSION_ONLY } from './session-door.js';
 import { mountSheetSessionRoutes } from './sheet-routes.js';
 
@@ -23,6 +24,8 @@ export function mountFileSessionRoutes(app: Hono<{ Variables: AuthVars }>): void
   mountDraftSessionRoutes(app);
   // and the check of what Forge already holds, asked before a resource is said missing (ISS-1693)
   mountHoldsSessionRoutes(app);
+  // and the room's tree: place a message, reserve an ask, record a decision (ISS-2041)
+  mountTreeSessionRoutes(app);
   app.post(
     '/:id/support/session/file-attachments',
     zValidator(

@@ -3,6 +3,7 @@
 // only the room's own session, under the token its current turn was handed, is admitted.
 
 import { supportHoldsRequestSchema } from '@forge/contracts/capability-check';
+import { supportTreeRequestSchema } from '@forge/contracts/conversation-tree';
 import { ISSUE_STATUSES } from '@forge/contracts/issue-machine';
 import { REFERENCE_KINDS } from '@forge/contracts/references';
 import {
@@ -215,6 +216,7 @@ export const SUPPORT_ACT_REQUESTS = {
   file_text: supportFileTextRequestSchema,
   sheet: supportSheetRequestSchema,
   holds: supportHoldsRequestSchema,
+  tree: supportTreeRequestSchema,
   draft_check: supportDraftCheckRequestSchema,
   system: supportSystemRequestSchema,
   keep_moving: supportKeepMovingRequestSchema,
@@ -346,6 +348,10 @@ const inputSchema = z.strictObject({
     .partial().shape,
   // what Forge holds, asked before a resource is said missing (ISS-1693): the words of the lack
   want: supportHoldsRequestSchema.shape.want.optional(),
+  // the room's tree doors (ISS-2041): the fields the tree act takes beside the ones above
+  door: supportTreeRequestSchema.shape.door.optional(),
+  askId: supportTreeRequestSchema.shape.askId,
+  payload: supportTreeRequestSchema.shape.payload.optional(),
   // the reply checked before it posts (ISS-1732)
   draft: supportDraftCheckRequestSchema.shape.draft.optional(),
   // a diagram, chart or drawing rendered to a picture (ISS-1526): the fields its act takes beside the ones above

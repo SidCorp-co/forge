@@ -58,6 +58,8 @@ export const SHARED_ACTS = new Set<SupportActInput['action']>([
   'sheet',
   // and asks what Forge holds for its project before it says a resource is missing or asks for one (ISS-1693)
   'holds',
+  // and keeps the room's tree of points: places a message, reserves an ask, records a decision (ISS-2041)
+  'tree',
   // and checks a reply's lines and its thread's post budget before it posts (ISS-1732)
   'draft_check',
   // and reads the live state of its project's work, and keeps that work moving (ISS-1516)

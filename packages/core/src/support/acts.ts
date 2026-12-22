@@ -52,6 +52,7 @@ import type { AttachFileActInput } from './files.js';
 import { agreeTo } from './fixes.js';
 import { abilityRefusal, grantsOf, supportConfigOf } from './grants.js';
 import { type HoldsActInput, holdsAct } from './holds-act.js';
+import { type TreeActInput, treeAct } from './tree-act.js';
 import { readOrListImages } from './images.js';
 import type { KeepMovingActInput } from './keep-moving.js';
 import { endLastResortWait } from './last-resort.js';
@@ -226,6 +227,7 @@ export type SupportActInput =
   | FileTextActInput
   | SheetActInput
   | HoldsActInput
+  | TreeActInput
   | ({ action: 'draft_check' } & SupportDraftCheckRequest)
   | KeepMovingActInput
   | SystemActInput
@@ -484,6 +486,8 @@ async function act(
     }
     case 'holds':
       return holdsAct(room, input);
+    case 'tree':
+      return treeAct(room, input);
     case 'system':
     case 'keep_moving':
       return liveWorkAct(room, input);

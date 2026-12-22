@@ -26,6 +26,7 @@ import { screenedCard } from './reply-card-screen.js';
 import { decisionsIn } from './reply-metrics.js';
 import { postReplyShots, stageReplyShots } from './reply-shots.js';
 import { readableRoomOnRid } from './room-search.js';
+import { unplacedSilenceRefusal } from './room-tree.js';
 import { limitsOf } from './rules.js';
 import { type SessionDoor, screenForThread } from './screen.js';
 import { replyMarksOf } from './screen-claims.js';
@@ -365,6 +366,9 @@ export async function staySilent(
   // a notice thread Forge handed a task in is closed the same way (ISS-1347)
   const conversationId = await actingThread(room, input.thread);
   if (!conversationId) return threadUnknown(input.thread);
+  // a silence completes a message only once the room's tree holds its placement (ISS-2041, REQ-143 BC-3)
+  const unplaced = await unplacedSilenceRefusal(conversationId, input.message);
+  if (unplaced) return no('SUPPORT_REFUSED', '/message', unplaced);
   const reason = await scrubbedForRoom(room, input.reason);
   await insertAction({
     roomId: room.id,

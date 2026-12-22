@@ -20,6 +20,7 @@ import { imagesHeadOf } from './images.js';
 import { paramTakes } from './ops-read-args.js';
 import { gatherOwedNote, gatherOwedOf } from './owed-gather.js';
 import { roomConductLines } from './room-conduct.js';
+import { type UnplacedTree, unplacedTreeOf } from './room-tree.js';
 import { type MessageRouting, routingSignalsOf } from './routing-signals.js';
 import { stallNoteOf } from './stall.js';
 import type { ActionRow, RoomRow } from './store.js';
@@ -207,6 +208,7 @@ export function turnMessages(
   origin: MessagesOrigin | null = null,
   routing: ReadonlyMap<string, MessageRouting> = new Map(),
   addresses: ReadonlyMap<string, string> = new Map(),
+  tree: ReadonlyMap<string, UnplacedTree> = new Map(),
 ): string {
   const where = origin ? { channel: origin.channel } : {};
   // a thread handed several messages in one turn says so on each, so one result covers them all
@@ -250,6 +252,8 @@ export function turnMessages(
           ...handedAgainOf(r.output),
           // what core holds on who wrote it and where the thread went, to route it by (ISS-1243)
           ...(routing.has(r.id) ? { routing: routing.get(r.id) } : {}),
+          // the room's tree holds no placement of it: the ids its place door takes (ISS-2041)
+          ...(tree.has(r.id) ? { tree: tree.get(r.id) } : {}),
           ...(origin
             ? {
                 to: input.addressed ?? 'nobody',
@@ -316,10 +320,11 @@ async function roomMessagesOf(room: RoomRow, rows: readonly ActionRow[]): Promis
   const roles = await writerRoles(room.projectId, room.rid);
   const addresses = await writerAddresses(room.projectId, room.rid);
   const routing = await routingSignalsOf(room, rows);
+  const tree = await unplacedTreeOf(rows);
   return withStall(
     room,
     rows,
-    await withOwes(room, rows, turnMessages(rows, roles, null, routing, addresses)),
+    await withOwes(room, rows, turnMessages(rows, roles, null, routing, addresses, tree)),
   );
 }
 
