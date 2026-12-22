@@ -278,6 +278,9 @@ async function rowsHolding(value: string): Promise<string[]> {
 beforeAll(async () => {
   await startApp();
   await w.start();
+  await rows(
+    sql`UPDATE project_policies SET document = jsonb_set(document, '{tiers}', '{"declared":{"box:browser":"development"}}'::jsonb) WHERE project_id = ${w.projectId}`,
+  );
   await seedProfile();
   await w.bind();
   chat = w.chat as StandInRocketChat;

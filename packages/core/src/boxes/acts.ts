@@ -11,6 +11,7 @@ import { and, desc, eq, gt, lt, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { type BoxRow, boxActs, boxes } from '../db/schema-boxes.js';
 import { lockXact } from '../lib/advisory-lock.js';
+import { requireAgentTier } from '../project-config/index.js';
 import { accessFor, type BoxActor, pushBox, refuse, tellChanged } from './access.js';
 import { boxesPorts } from './ports.js';
 import { actById, actRecord, personName } from './read.js';
@@ -88,6 +89,16 @@ export async function agentAct(
   if (first.projectId === null) throw refuse('BOX_NOT_FOUND', `no box ${boxId} is any project's`);
   await accessFor(first.projectId, actor, 'boxes.drive', 'act on a box');
   const kind = actKindOf(first.mode, command);
+  if (kind === 'write') {
+    await requireAgentTier(
+      first.projectId,
+      actor.agency,
+      { kind: 'box', name: first.mode },
+      'write',
+      'a project admin who is a person',
+      `Declare \`box:${first.mode}\` as sandbox or development in \`tiers.declared\` to let an agent click or type.`,
+    );
+  }
   const holder = first.heldBy ? ((await personName(first.heldBy)) ?? first.heldBy) : null;
   const actorKey = `agent:${runId ?? first.runId ?? 'unnamed'}`;
   const unwritten = shown !== undefined && JSON.stringify(shown) !== JSON.stringify(command);
