@@ -377,7 +377,6 @@ export async function landedStandings(
   holdersOf?: JudgedReader<Holding>,
   /** Asks what each issue's landing holds of every other commit a verdict names (ISS-845); absent, nothing is asked. */
   descentOf?: JudgedReader<Carriage>,
-  /** The issues' standing where the caller read it beside what `buildOf` waits on. */
   read?: Awaited<ReturnType<typeof standingCriteriaOf>>,
 ): Promise<LandedStanding[]> {
   const standing = read ?? (await standingCriteriaOf(issueIds));

@@ -302,8 +302,6 @@ describe('ISS-1514: a chat upload is read as text by a room agent, and one besid
         ...(rest_ && rest === null ? ['rest'] : []),
         ...w.undelivered.map((u) => `undelivered: ${u.why}`),
       ];
-      // a message sent while the box still runs the turn before it is not handed over, and the room
-      // then backs off for 30 s: each waits for the acts of the one before it and for the box to idle
       await expect.poll(() => owed(['heldRead', 'heldAttach']), { timeout: 40_000 }).toEqual([]);
       await w.settleWarm();
       await chat.sayWithImages(w.chat.alice, 'Đọc giúp mình mấy file này, first', [

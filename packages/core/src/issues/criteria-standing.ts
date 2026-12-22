@@ -55,7 +55,6 @@ export async function standingCriteriaOf(
     projectId,
   }));
   const ids = [...new Set(rows.map((r) => r.projectId))];
-  // the release record waits on nothing below and nothing below waits on it: it is asked at once
   const releasedOf = new Map(
     ids.map((projectId) => [projectId, releasedLineOf(projectId)] as const),
   );
