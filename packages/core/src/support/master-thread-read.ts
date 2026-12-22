@@ -52,11 +52,8 @@ export interface ThreadPost {
   at: string;
   text: string;
   tree?: TreeFact;
-  /** A member's message id, named only where it carries pictures: what the picture door takes (ISS-2081). */
   message?: string;
-  /** The pictures a member's message carries, as recorded: name, type and the chat server's ref (ISS-2081). */
   images?: RecordedImage[];
-  /** How many attachments the message carried that were not recorded as pictures: no door fetches them. */
   imagesOmitted?: number;
 }
 
@@ -251,12 +248,7 @@ export async function readThreadAsMaster(
   };
 }
 
-/**
- * A picture of a member's message in a thread, fetched for the project's master (ISS-2081): the thread
- * is resolved as the thread read resolves it, then the room's own picture read fetches the bytes under
- * its caps; one the chat server will not hand over, one past the size cap and a message with no
- * picture are each refused by name.
- */
+// ISS-2081: one picture of a thread's message for the master, under the room's caps; refused by name past them
 export async function readThreadImageAsMaster(
   actor: { userId: string; projectId: string },
   input: { thread: string; message: string; n?: number | undefined; rid?: string | undefined },
@@ -326,7 +318,6 @@ const imageQuery = zValidator(
   ),
 );
 
-/** `GET /:id/support/master-posts/threads/:thread/images`: one picture of a thread's message, as base64 with its type. */
 export function mountMasterThreadImageRoute(routes: Hono<{ Variables: AuthVars }>): void {
   routes.get(
     '/:id/support/master-posts/threads/:thread/images',

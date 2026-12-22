@@ -47,10 +47,6 @@ function promisesLine(all: readonly RoomAskOwed[]): string {
 /** How many waiting messages one owed line names; the rest are counted, oldest first, and read from the context door. */
 export const HEARD_LISTED_MAX = 10;
 
-/**
- * The pictures a message carries (ISS-2081): each with its name, type and the chat server's ref, and the read that
- * fetches it. The master reads a picture before it answers about what the person did or saw.
- */
 function attachmentsOf(rid: string, thread: string, p: PushedRoomContext['posts'][number]): string {
   const omitted = p.imagesOmitted
     ? ` [${p.imagesOmitted} more attachment${agrees(p.imagesOmitted, '', 's')} not shown: no door fetches a file that is not a picture within the recording cap, so say so to the person rather than answer as if you had seen ${agrees(p.imagesOmitted, 'it', 'them')}]`
@@ -60,7 +56,6 @@ function attachmentsOf(rid: string, thread: string, p: PushedRoomContext['posts'
   return ` [attachments: ${each}; fetch one with \`GET /api/projects/<projectId>/support/master-posts/threads/${thread}/images?rid=${rid}&message=${p.message}&n=<n>\`, which answers its bytes as base64 and refuses one past the size cap or the picture types by name]${omitted}`;
 }
 
-/** Where a message sits in the conversation tree (ISS-2041): its conversation id, message id and whether the tree holds a placement of it. */
 function treeOf(p: PushedRoomContext['posts'][number]): string {
   return p.tree
     ? ` [tree: conversation ${p.tree.conversation}, message ${p.tree.message}, ${p.tree.placed ? 'placed' : 'NOT PLACED yet'}]`

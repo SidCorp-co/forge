@@ -130,7 +130,6 @@ describe('the context handed to a voiced master with a message', () => {
     expect(pushed.posts.map((p) => p.text)).not.toContain('turn 0');
   });
 
-  // ISS-2081: a picture in a voiced thread reached the master as text only, and no door fetched it
   it('names a message picture to the master, and a door fetches it under the room image caps', async () => {
     const PNG = Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
@@ -181,12 +180,10 @@ describe('the context handed to a voiced master with a message', () => {
     expect(ok.status).toBe(200);
     expect(Buffer.from(String(ok.body.dataBase64), 'base64').equals(PNG)).toBe(true);
     expect(ok.body).toMatchObject({ mime: 'image/png', name: 'loi.png', count: 2 });
-    // larger than the cap: refused by name; past the pictures it carries: refused by name
     const big = await door(`rid=${chat.rid}&message=${posted.id}&n=2`);
     expect(JSON.stringify(big.body)).toContain('SUPPORT_IMAGE_TOO_LARGE');
     const past = await door(`rid=${chat.rid}&message=${posted.id}&n=3`);
     expect(JSON.stringify(past.body)).toContain('SUPPORT_IMAGE_UNKNOWN');
-    // a message of another thread is not this thread's
     const second = await chat.say(chat.alice, 'một chủ đề khác');
     const wrong = await api(
       w.owner,
