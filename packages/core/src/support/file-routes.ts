@@ -13,9 +13,9 @@ import type { AuthVars } from '../middleware/auth.js';
 import { invalid, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { mountDraftSessionRoutes } from './draft-routes.js';
 import { mountHoldsSessionRoutes } from './holds-routes.js';
-import { mountTreeSessionRoutes } from './tree-routes.js';
 import { act, SESSION_ONLY } from './session-door.js';
 import { mountSheetSessionRoutes } from './sheet-routes.js';
+import { mountTreeSessionRoutes } from './tree-routes.js';
 
 export function mountFileSessionRoutes(app: Hono<{ Variables: AuthVars }>): void {
   // the other document a person hands a room: a Google Sheet's link, read (ISS-1575)

@@ -16,7 +16,6 @@ import { DRAFT_ACT_CARDS } from './draft-cards.js';
 import { EDIT_ACT_CARDS } from './edit-cards.js';
 import { FILE_ACT_CARDS } from './file-cards.js';
 import { HOLDS_ACT_CARDS } from './holds-cards.js';
-import { TREE_ACT_CARDS } from './tree-cards.js';
 import { KEEP_ACT_CARDS } from './keep-cards.js';
 import { LOOK_ACT_CARDS } from './look-cards.js';
 import { OPS_ACT_CARDS } from './ops-cards.js';
@@ -28,6 +27,7 @@ import { SECRET_ACT_CARDS } from './secret-cards.js';
 import { SHEET_ACT_CARDS } from './sheet-cards.js';
 import { SYSTEM_ACT_CARDS } from './system-cards.js';
 import { TERM_ACT_CARDS } from './term-cards.js';
+import { TREE_ACT_CARDS } from './tree-cards.js';
 import { WORK_ACT_CARDS } from './work-cards.js';
 import { WORKFLOW_ACT_CARDS } from './workflow-cards.js';
 
