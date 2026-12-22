@@ -32,7 +32,7 @@ beforeAll(async () => {
   chat = w.stand;
   const plain = agentBlock([w.devTarget], chat.rid);
   expect(plain.grants.abilities).not.toContain('owner_mode');
-  const set = await w.retarget({ agent: { ...plain, answers: 'every-message' } });
+  const set = await w.retarget({ support: { ...plain, answers: 'every-message' } });
   expect(set.status, JSON.stringify(set.body)).toBeLessThan(300);
   await w.settleWarm();
 }, 120_000);
@@ -217,7 +217,7 @@ describe('ISS-954: what the owner’s word without owner mode still does not set
 
   it('under owner mode settles any proposal on his word, and names his order where a User’s is refused', async () => {
     const granted = await w.retarget({
-      agent: {
+      support: {
         ...agentBlock([w.devTarget], chat.rid),
         answers: 'every-message',
         grants: {

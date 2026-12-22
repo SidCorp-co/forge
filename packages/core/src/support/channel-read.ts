@@ -275,10 +275,7 @@ export async function briefChannel(room: {
   rid: string;
   kind?: string;
 }) {
-  const block = channelBlock(
-    await sessionChannelView(room.projectId, room.rid),
-    room.kind === 'agent' ? room.rid : undefined,
-  );
+  const block = channelBlock(await sessionChannelView(room.projectId, room.rid), undefined);
   toldRecord.set(room.id, block);
   return block;
 }
@@ -290,11 +287,8 @@ export async function channelNews(room: {
   rid: string;
   kind?: string;
 }) {
-  const block = channelBlock(
-    await sessionChannelView(room.projectId, room.rid),
-    room.kind === 'agent' ? room.rid : undefined,
-  );
+  const block = channelBlock(await sessionChannelView(room.projectId, room.rid), undefined);
   if (toldRecord.get(room.id) === block) return null;
   toldRecord.set(room.id, block);
-  return `The channel record${room.kind === 'agent' ? ` of group ${room.rid}` : ''} changed; it now reads:\n\n${block}`;
+  return `The channel record changed; it now reads:\n\n${block}`;
 }

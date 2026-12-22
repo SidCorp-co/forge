@@ -6,7 +6,7 @@ import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { teamOnlyRoom } from './grants.js';
 
-const USER_ROOM_KINDS = ['support', 'agent'] as const;
+const USER_ROOM_KINDS = ['support'] as const;
 
 /**
  * The rooms the users read where a master's words were posted over `[since, until)`, and how many

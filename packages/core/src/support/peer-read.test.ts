@@ -61,7 +61,7 @@ vi.mock('./store.js', () => ({ insertAction: async () => undefined }));
 import { caseAct } from './case-act.js';
 import { peerProjectsOf, readableProject } from './ops-scope.js';
 
-const room = { id: 'r1', projectId: 'home', principalUserId: 'u1', kind: 'agent' } as RoomRow;
+const room = { id: 'r1', projectId: 'home', principalUserId: 'u1', kind: 'support' } as RoomRow;
 const sso = { id: 'sso', slug: 'sid-sso', name: 'SSO', issuePrefix: 'SSO' };
 const catalog = { id: 'cat', slug: 'catalog-api', name: 'Catalog', issuePrefix: 'CAT' };
 

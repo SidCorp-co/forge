@@ -15,6 +15,11 @@
 -- binding that changes takes a new revision; nothing else is written. An `agent` that is JSON null is
 -- only removed.
 --
+-- The rooms of kind `agent` (a channel agent's groups, which shared one account) become kind `support`:
+-- every room but the first of its binding is given an agent account of its own, so the principal is unique
+-- again for every room, and the kind check and the principal index drop the retired kind. A room keeps
+-- its session until core lets it go on its next declaration, as it does for any voiced room.
+--
 -- ROLLBACK: none for the data. To restore the shape, copy `masterVoice.grants`, `readers`, `answers`,
 -- `rooms`, `limits` and `checks` back under `agent` and `masterVoice.projects` (less the home slug)
 -- under `agent.projects`; `ownerRoom`, `announce`, `product` and `persona` were dropped by the ruling.
@@ -137,5 +142,23 @@ UPDATE integration_bindings
        revision = revision + 1,
        updated_at = now()
  WHERE provider = 'rocketchat' AND jsonb_typeof(config -> 'agent') = 'null';--> statement-breakpoint
+WITH ranked AS (
+  SELECT id, row_number() OVER (PARTITION BY binding_id ORDER BY created_at, id) AS rn
+    FROM support_rooms WHERE kind = 'agent'
+), minted AS (
+  SELECT id AS room_id, gen_random_uuid() AS uid FROM ranked WHERE rn > 1
+), made AS (
+  INSERT INTO users (id, email, kind, password_hash, email_verified_at, display_name)
+  SELECT uid, 'support-' || substr(uid::text, 1, 8) || '.' || substr(md5(uid::text), 1, 12) || '@agents.forge.invalid',
+         'agent', NULL, now(), 'Channel agent (Rocket.Chat)'
+    FROM minted
+  RETURNING id
+)
+UPDATE support_rooms s SET principal_user_id = m.uid FROM minted m WHERE s.id = m.room_id;--> statement-breakpoint
+ALTER TABLE "support_rooms" DROP CONSTRAINT IF EXISTS "support_rooms_kind_chk";--> statement-breakpoint
+UPDATE support_rooms SET kind = 'support' WHERE kind = 'agent';--> statement-breakpoint
+ALTER TABLE "support_rooms" ADD CONSTRAINT "support_rooms_kind_chk" CHECK ("support_rooms"."kind" IN ('support', 'operations'));--> statement-breakpoint
+DROP INDEX IF EXISTS "support_rooms_principal_uq";--> statement-breakpoint
+CREATE UNIQUE INDEX "support_rooms_principal_uq" ON "support_rooms" USING btree ("principal_user_id");--> statement-breakpoint
 DROP FUNCTION pg_temp.agent_voice_problem(jsonb);--> statement-breakpoint
 DROP FUNCTION pg_temp.agent_voice_of(jsonb, text);

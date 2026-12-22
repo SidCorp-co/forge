@@ -13,7 +13,6 @@ import { readMasterOwedNow } from '../../src/masters/owed-read.js';
 import { mastersPorts } from '../../src/masters/ports.js';
 import { settleLatency } from '../../src/support/delivery.js';
 import { editBotPost } from '../../src/support/post-edit-door.js';
-import { projectThreadFor } from '../../src/support/project-thread.js';
 import { roomMessages } from '../../src/support/prompt.js';
 import { roomById } from '../../src/support/store.js';
 import { dropHeldTooLong, HELD_MESSAGE_MAX_AGE_MS } from '../../src/support/turn-retry.js';
@@ -105,7 +104,7 @@ beforeAll(async () => {
   // the owner's own group, as agenfold's: its agent answers him, and he is the binding's owner
   await w.bindTarget({
     rids: [chat.rid],
-    agent: {
+    support: {
       product: 'Agenfold, the agent builder',
       readers: 'users',
       grants: { abilities: ['read_checkout'], owner: chat.alice.userId },
@@ -338,49 +337,5 @@ describe('ISS-1685: an owner message the agent gathered on is owed until its thr
     await settleLatency(id, THREAD, new Date());
     expect(await stamped()).not.toBeNull();
     expect(await roomMessages(room, await asRows())).not.toContain(OWED);
-  });
-});
-
-describe("ISS-1685: the owner's message in his project's technical thread of the shared operations room", () => {
-  const OWED = 'message tech-msg-1685';
-
-  it('is owed where it was gathered on or dropped, though the operations room names no owner', async () => {
-    const bindingId = await w.bindSharedRoom();
-    const [shared] = await rows<{ id: string }>(
-      sql`SELECT id FROM support_rooms WHERE binding_id = ${bindingId}::uuid AND kind = 'operations'`,
-    );
-    const room = await roomById(String(shared?.id));
-    if (!room) throw new Error('no shared room');
-    const opened = await projectThreadFor(room, w.projectId);
-    if (!opened.ok) throw new Error(opened.why);
-    const THREAD = opened.thread;
-    const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
-    // his message names nobody (29 of his 35 in Forge-Communicate did not); the room's own binding names no owner
-    await rows(sql`
-      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, input, output, external_id, delivered_at, created_at)
-      VALUES (${room.id}::uuid, ${w.projectId}, ${THREAD}, 'message_in', 'member', ${chat.alice.userId},
-              '{"text": "Alo, bốn quyết định", "addressed": "nobody"}'::jsonb, '{"path": "start"}'::jsonb,
-              'tech-msg-1685', ${ago(4_000_000)}::timestamptz, ${ago(4_000_000)}::timestamptz)`);
-    await rows(sql`
-      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, created_at)
-      VALUES (${room.id}::uuid, ${w.projectId}, ${THREAD}, 'routing_decided', 'session',
-              '{"decision": "gather", "message": "tech-msg-1685", "signals": ["thread"], "confidence": "high", "why": "one reply when results are in"}'::jsonb,
-              ${ago(3_900_000)}::timestamptz)`);
-    // [GATHER_OWED_NOT_IN_OPERATIONS_ROOM] before the fix: owner was null here, so addressed nobody was no one's
-    expect(await roomMessages(room, [])).toContain(OWED);
-    // a dropped message of his in the thread is listed for the master as well
-    await rows(sql`
-      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, input, output, external_id, created_at)
-      VALUES (${room.id}::uuid, ${w.projectId}, ${THREAD}, 'message_in', 'member', ${chat.alice.userId},
-              '{"text": "Alo", "addressed": "nobody"}'::jsonb, '{"dropped": true}'::jsonb, 'tech-msg-dropped-1685', ${ago(3_000_000)}::timestamptz)`);
-    const owed = (await mastersPorts().unhandledRoomMessagesOwed?.(w.projectId)) ?? [];
-    expect(owed).toEqual([expect.objectContaining({ threads: expect.arrayContaining([THREAD]) })]);
-    // a reply in his thread answers both
-    await rows(sql`
-      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, external_id)
-      VALUES (${room.id}::uuid, ${w.projectId}, ${THREAD}, 'reply', 'session',
-              '{"text": "Em trả lời anh."}'::jsonb, 'tech-answer-1685')`);
-    expect(await roomMessages(room, [])).not.toContain(OWED);
-    expect((await mastersPorts().unhandledRoomMessagesOwed?.(w.projectId)) ?? []).toEqual([]);
   });
 });

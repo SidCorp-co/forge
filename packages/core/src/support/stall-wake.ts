@@ -14,18 +14,12 @@ import { supportActions } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
 import { findProjectSlugs } from '../projects/index.js';
 import { deliverWaiting } from './dispatch.js';
-import { supportConfigOf } from './grants.js';
 import { NEVER_NAME_THE_HAND } from './room-voice.js';
 import { type Stall, stallsOf } from './stall.js';
 import { insertAction, type RoomRow, roomsHoldingSessions } from './store.js';
 import { roomAuth, threadConversationOf } from './thread.js';
 
 export const STALL_THREAD_PREFIX = 'stall-';
-
-/** The agent room a project's stalls are handed in: its first. */
-function agentRoomOf(rooms: RoomRow[]): RoomRow | null {
-  return rooms[0] ?? null;
-}
 
 /** How many stalls one wake lists: the longest standing first, the rest on a later sweep. */
 const PER_WAKE = 8;
@@ -93,14 +87,11 @@ export async function handStalls(room: RoomRow, now: Date = new Date()): Promise
 }
 
 /**
- * The room whose agent is woken: the project's own agent room (its owner's first), else an operations
- * room, else a support room, where the note's own rule holds: no running commentary on the work, a
+ * The room whose agent is woken: an operations room, else a support room, where the note's own rule holds: no running commentary on the work, a
  * person waiting on it hears once what blocks it and the next step, and what only a person can settle
  * goes to the decider.
  */
 async function wakeRoomOf(rooms: RoomRow[]): Promise<RoomRow | null> {
-  const agent = rooms.filter((r) => r.kind === 'agent');
-  if (agent.length > 0) return agentRoomOf(agent);
   return rooms.find((r) => r.kind === 'operations') ?? rooms[0] ?? null;
 }
 

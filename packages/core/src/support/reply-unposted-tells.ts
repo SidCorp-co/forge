@@ -17,7 +17,7 @@ export const TELL_UNPOSTED = 'tell_unposted';
  */
 export const TELL_ENDED = 'tell_ended';
 
-const USER_ROOM_KINDS = ['support', 'agent'] as const;
+const USER_ROOM_KINDS = ['support'] as const;
 
 /** The rooms the users read where a hand-over ended unposted over `[since, until)`, and how many. */
 export async function readUnpostedTells(

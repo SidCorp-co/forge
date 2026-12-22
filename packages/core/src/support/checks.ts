@@ -1,21 +1,9 @@
-// A check's result (`check_result`): the finding a firing's agent answers with, which core posts as one
-// message in the group's report thread (ISS-1227, `report-thread.ts`), never its top level, or none,
-// and nothing is posted. One result per firing, whoever sends it. A morning reminder of what waits on
-// a person fires in any room (ISS-1343, `wait-reminder.ts`), and its result posts in its project's
-// technical channel. A voiced binding's `masterVoice.checks` are config its master reads (ISS-2027):
-// core fires none.
-
-import type { SupportCheck, SupportGrants } from '@forge/contracts/support';
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { supportActions, supportRooms } from '../db/schema-support.js';
-import { logger } from '../lib/logger.js';
-import { deliverWaiting } from './dispatch.js';
-import { grantsOf, readersOfConfig, supportConfigOf } from './grants.js';
-import { projectsInScope } from './ops-scope.js';
+import { supportActions } from '../db/schema-support.js';
+import { readersOfConfig, supportConfigOf } from './grants.js';
 import { no, type Outcome } from './outcome.js';
 import { reportThreadFor } from './report-thread.js';
-import { checkThreadOf } from './rules.js';
 import { screenForThread } from './screen.js';
 import { insertAction, type RoomRow } from './store.js';
 import { postInThread, scrubbedForRoom, topLevelThreadOf } from './thread.js';
@@ -23,7 +11,7 @@ import type { ReminderFiring } from './wait-reminder.js';
 import { type ReminderDirect, reminderResult } from './wait-reminder-post.js';
 
 /** `YYYY-MM-DD` and `HH:MM` of `now` in UTC. */
-function utcParts(now: Date): { day: string; time: string } {
+function _utcParts(now: Date): { day: string; time: string } {
   const iso = now.toISOString();
   return { day: iso.slice(0, 10), time: iso.slice(11, 16) };
 }

@@ -17,7 +17,6 @@ import { askerOf, mentionRefusal, readerOf } from './channel.js';
 import { settleLatency } from './delivery.js';
 import { readersOf } from './grants.js';
 import { endLastResortWait } from './last-resort.js';
-import { unreadLiveClaim } from './live-claims.js';
 import { operationsThreadLines } from './operations-thread-read.js';
 import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
 import { lastPost, postedFacts } from './post-budget.js';
@@ -165,8 +164,7 @@ export async function runDiagnose(
 async function roomConfig(room: RoomRow) {
   const pair = await findBindingWithConnectionById(room.bindingId);
   const config = (pair?.binding.config ?? null) as RocketChatBindingConfig | null;
-  // a channel agent's rooms are read under its `agent` block, the same shape (REQ-77)
-  return (room.kind === 'agent' ? config?.agent : config?.support) ?? null;
+  return config?.support ?? null;
 }
 
 /**
@@ -192,14 +190,9 @@ export async function reply(
 ): Promise<Outcome<{ messageId: string | null; posting?: string[] }>> {
   const conversationId = await knownThread(room, input.thread);
   if (!conversationId) return threadUnknown(input.thread);
-  // a channel agent posts results only, one per request (REQ-77 BC-8): a second post with nothing
-  // new to answer is an acknowledgement or progress, and is refused by name; one naming the request
-  // it answers is admitted in the thread that keeps the matter (ISS-1314)
-  const owed =
-    room.kind === 'agent' || input.request
-      ? await resultOwed(room.id, input.thread, input.request)
-      : null;
-  if (owed && !owed.ok && (room.kind === 'agent' || owed.why === 'unknown')) {
+  // a post naming the request it answers is admitted in the thread that keeps the matter (ISS-1314)
+  const owed = input.request ? await resultOwed(room.id, input.thread, input.request) : null;
+  if (owed && !owed.ok && owed.why === 'unknown') {
     await insertAction({
       roomId: room.id,
       projectId: room.projectId,
@@ -219,15 +212,6 @@ export async function reply(
   }
   const elsewhere = owed?.ok ? owed.elsewhere : null;
   const text = await scrubbedForRoom(room, input.text);
-  // what is live is said from a release read of this turn, never from memory (ISS-1123)
-  const unread = await unreadLiveClaim<{ messageId: string | null }>(room, {
-    thread: input.thread,
-    conversationId,
-    text,
-    turn: input.turn,
-    tool: 'reply',
-  });
-  if (unread) return unread;
   const asker = await askerOf(room, input.thread);
   const mentions = await mentionRefusal<{ messageId: string | null }>(
     room,

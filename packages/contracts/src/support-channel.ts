@@ -8,8 +8,8 @@ import { z } from "zod";
 import { REASON_NOTE_MAX } from "./reason-text.js";
 import {
 	chatUsernameSchema,
-	ROOM_IMAGE_CAPS,
 	masterVoiceSchema,
+	ROOM_IMAGE_CAPS,
 	SUPPORT_PROPOSAL_KINDS,
 	supportCheckThreadSchema,
 	supportProjectSlugSchema,
@@ -102,7 +102,6 @@ export const rocketchatBindingTargetShape = {
 	rids: z.array(z.string().min(1).max(200)).min(1).max(20).optional(),
 	support: supportRoomConfigSchema.optional(),
 	operations: operationsRoomConfigSchema.optional(),
-	/** Retired (ISS-2027): refused by name, naming the block that replaces it. */
 	agent: z
 		.never({
 			error:
@@ -303,24 +302,27 @@ export const supportAskerRequestSchema = z.strictObject({
 export const supportGuideRequestSchema = z.strictObject({});
 
 export const supportRuleFieldsSchema = z.strictObject({
-		thread: supportThreadIdSchema,
-		message: supportThreadIdSchema,
-		text: channelRuleTextSchema,
-		entry: z
-			.enum(CHANNEL_NOTE_KINDS)
-			.optional()
-			.describe(
-				"rule (default): a standing instruction. decision: what the room's decider decided, so it is never asked again. wait: what is open and who owes it. The last two need recheck.",
-			),
-		recheck: channelRecheckSchema.optional(),
-		replaces: z
-			.string()
-			.trim()
-			.regex(/^[0-9a-f]{8}$/, "the 8-character mark an entry of the record is shown with")
-			.optional()
-			.describe(
-				"the mark of the entry this one corrects or settles, which it retires instead of standing beside it",
-			),
+	thread: supportThreadIdSchema,
+	message: supportThreadIdSchema,
+	text: channelRuleTextSchema,
+	entry: z
+		.enum(CHANNEL_NOTE_KINDS)
+		.optional()
+		.describe(
+			"rule (default): a standing instruction. decision: what the room's decider decided, so it is never asked again. wait: what is open and who owes it. The last two need recheck.",
+		),
+	recheck: channelRecheckSchema.optional(),
+	replaces: z
+		.string()
+		.trim()
+		.regex(
+			/^[0-9a-f]{8}$/,
+			"the 8-character mark an entry of the record is shown with",
+		)
+		.optional()
+		.describe(
+			"the mark of the entry this one corrects or settles, which it retires instead of standing beside it",
+		),
 });
 
 /** The request as the door takes it; `ruleFromMessage` refuses a decision or a wait with no `recheck`, and a rule with one, by name. */

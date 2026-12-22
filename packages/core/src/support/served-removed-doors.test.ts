@@ -10,7 +10,6 @@ import { getCodeGuide } from '../guides/registry.js';
 import { servedGuideBody } from '../guides/served.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
-import { agentOpening } from './prompt.js';
 import { ROOM_ACT_CARDS } from './room-cards.js';
 import { SYSTEM_ACT_CARDS } from './system-cards.js';
 
@@ -30,7 +29,7 @@ const sources = (dir: string) =>
     }));
 
 describe('no served text names a removed door (ISS-1536)', () => {
-  it('the room-agent and master guides, the cards and the opening name none', () => {
+  it('the room-agent and master guides, and the cards name none', () => {
     const served = [
       ...['room-agent', 'master'].map((g) => {
         const guide = getCodeGuide(g);
@@ -38,12 +37,6 @@ describe('no served text names a removed door (ISS-1536)', () => {
       }),
       JSON.stringify(ROOM_ACT_CARDS),
       JSON.stringify(SYSTEM_ACT_CARDS),
-      agentOpening({
-        projectName: 'P',
-        product: null,
-        channels: [],
-        ownerMode: false,
-      } as Parameters<typeof agentOpening>[0]),
     ].join('\n');
     expect(served.match(REMOVED)).toBeNull();
   });

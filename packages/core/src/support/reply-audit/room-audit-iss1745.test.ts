@@ -17,7 +17,6 @@ import { REPLY_RUBRIC } from '@forge/contracts/support-reply-audit';
 import { describe, expect, it } from 'vitest';
 import { provideDoorCatalog } from '../../lib/door-catalog.js';
 import { servedDoorCatalog } from '../../mcp/door-catalog.js';
-import { roomsLine } from '../prompt.js';
 import { ROOM_ACT_CARDS } from '../room-cards.js';
 import { shippedRoomGuideBody } from '../room-guide.js';
 import { FOLLOW_UP_NEWS_JUDGE_SYSTEM } from '../semantic-judge.js';
@@ -52,11 +51,6 @@ describe('the texts the technical asker reads and the agent follows (FB-1048)', 
   it('the guide gives a technical asker the detail at once, never promised for later', () => {
     expect(guide).toContain('a technical asker');
     expect(guide).toContain('the route, the contract, the field');
-  });
-  it('a users room line yields to the asker the channel reads as detail', () => {
-    const line = roomsLine([{ rid: 'g1', readers: 'users', answers: 'mentions' }]);
-    expect(line).toContain('detail');
-    expect(line).not.toContain('rules over any other');
   });
 });
 

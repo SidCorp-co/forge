@@ -10,12 +10,7 @@ import {
   type SupportCallArgs,
   supportApisOf,
 } from '../integrations/support-api/index.js';
-import {
-  changeWaitsOnRole,
-  type RequestConsent,
-  requestIsConsent,
-  whoConfirms,
-} from './confirm-role.js';
+import { type RequestConsent, requestIsConsent } from './confirm-role.js';
 import { actsWords } from './deciders.js';
 import { grantsOf, isNamedOwner, supportConfigOf } from './grants.js';
 import { namedProject } from './ops-scope.js';
@@ -233,16 +228,11 @@ export async function proposeFix(input: {
       refusals: [refusalOf(planned.refusal.code, '/tool', planned.refusal.detail)],
     };
   }
-  // in a channel agent's group a fix waits on a member whose role allows it, not on its asker (BC-10)
-  const confirmers = changeWaitsOnRole(room)
-    ? whoConfirms(room, grantsOf(await supportConfigOf(room)))
-    : undefined;
   return offerChange({
     room,
     thread: input.thread,
     asker: asked.asker,
     change: { kind: 'fix', tool: planned.plan.tool.name },
-    ...(confirmers ? { waitsOn: confirmers } : {}),
     args: input.args,
   });
 }

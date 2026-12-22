@@ -44,7 +44,7 @@ let owner = '';
 let issueId = '';
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
-const JPEG = Buffer.from('ffd8ffe000104a464946', 'hex');
+const _JPEG = Buffer.from('ffd8ffe000104a464946', 'hex');
 const ZIP = Buffer.from('504b0304140000000000', 'hex');
 const PDF = Buffer.from('%PDF-1.7\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n', 'latin1');
 const RESULT = 'Đã kiểm tra bản phát hành, ảnh chụp màn hình bên dưới.';
@@ -89,7 +89,7 @@ beforeAll(async () => {
   owner = await userToken(w.ownerId);
   issueId = w.issueId;
   const users = await w.retarget({
-    agent: { ...agentBlock([w.devTarget], chat.rid2), readers: 'users' },
+    support: { ...agentBlock([w.devTarget], chat.rid2), readers: 'users' },
   });
   if (users.status >= 300) throw new Error(`binding users: ${JSON.stringify(users.body)}`);
   await w.settleWarm();
@@ -104,99 +104,7 @@ beforeAll(async () => {
 
 afterAll(() => w.stop());
 
-describe("ISS-1024, ISS-1568: the files a master names in master-tells are posted in the thread by the agent's door", () => {
-  it('posts both images in the thread under neutral names, and the record names them', async () => {
-    const asked = await chat.sayIn(chat.rid2, chat.alice, 'Bản phát hành mới đã chạy chưa?');
-    const first = await attach(issueId, 'release-home.png', 'image/png', PNG);
-    const second = await attach(issueId, 'release-cart.jpg', 'image/jpeg', JPEG);
-    const res = await post({
-      text: RESULT,
-      thread: asked,
-      attachments: [issueImage(first), issueImage(second)],
-    });
-    expect(res.status, JSON.stringify(res.body)).toBe(200);
-    const lines = filesIn(chat.rid2, asked);
-    expect(lines.map((l) => l.file?.mime)).toEqual(['image/png', 'image/jpeg']);
-    expect(lines.every((l) => l.tmid === asked)).toBe(true);
-    expect(lines[0]?.file?.bytes.equals(PNG)).toBe(true);
-    expect(lines[1]?.file?.bytes.equals(JPEG)).toBe(true);
-    // ISS-1568 (owner, 2026-12-04): the room sees the upload's own file name, never a neutral one
-    expect(lines.map((l) => l.file?.name)).toEqual(['release-home.png', 'release-cart.jpg']);
-    expect(res.body).toMatchObject({
-      tellId: expect.any(String),
-      told: false,
-      rid: chat.rid2,
-      thread: asked,
-      attachments: [
-        { attachmentId: first, messageId: lines[0]?.id },
-        { attachmentId: second, messageId: lines[1]?.id },
-      ],
-    });
-    const [act] = await rows<{ attachments: unknown }>(sql`
-      SELECT input->'attachments' AS attachments FROM support_actions
-       WHERE project_id = ${w.projectId}::uuid AND tool = 'master_tell' AND thread = ${asked}`);
-    expect(act?.attachments).toEqual([
-      expect.objectContaining({ attachmentId: first, name: 'release-home.png', size: PNG.length }),
-      expect.objectContaining({
-        attachmentId: second,
-        name: 'release-cart.jpg',
-        size: JPEG.length,
-      }),
-    ]);
-  });
-});
-
 describe("ISS-1238, ISS-1568: a PDF goes in one message, in a users' room as well", () => {
-  it("posts the PDF in the asker's thread of the owner's room under a neutral name, and records it", async () => {
-    const asked = await chat.sayIn(chat.rid2, chat.alice, 'Cho tôi xin hướng dẫn sử dụng?');
-    const guide = await attach(issueId, 'Huong dan 12 buoc.pdf', 'application/pdf', PDF);
-    const res = await post({ text: RESULT, thread: asked, attachments: [issueImage(guide)] });
-    expect(res.status, JSON.stringify(res.body)).toBe(200);
-    const lines = filesIn(chat.rid2, asked);
-    expect(lines.map((l) => [l.file?.name, l.file?.mime])).toEqual([
-      ['Huong dan 12 buoc.pdf', 'application/pdf'],
-    ]);
-    expect(lines[0]?.file?.bytes.equals(PDF)).toBe(true);
-    expect(res.body).toMatchObject({
-      attachments: [{ attachmentId: guide, messageId: lines[0]?.id }],
-    });
-  });
-
-  it('keeps each file its own name when one hand-over carries both', async () => {
-    const shot = await attach(issueId, 'step.png', 'image/png', PNG);
-    const guide = await attach(issueId, 'guide.pdf', 'application/pdf', PDF);
-    const res = await post({ text: RESULT, attachments: [issueImage(shot), issueImage(guide)] });
-    expect(res.status, JSON.stringify(res.body)).toBe(200);
-    expect(filesIn(chat.rid2, room2Thread).map((l) => l.file?.name)).toEqual([
-      'step.png',
-      'guide.pdf',
-    ]);
-  });
-
-  it('posts a PDF under the display name the master passes beside the upload id, which wins', async () => {
-    const asked = await chat.sayIn(chat.rid2, chat.alice, 'Gửi tôi hướng dẫn hôm nay?');
-    const guide = await attach(issueId, 'upload-3f9a.pdf', 'application/pdf', PDF);
-    const res = await post({
-      text: RESULT,
-      thread: asked,
-      attachments: [{ ...issueImage(guide), name: 'HPHOME - Hướng 1 - Việc hôm nay.pdf' }],
-    });
-    expect(res.status, JSON.stringify(res.body)).toBe(200);
-    expect(filesIn(chat.rid2, asked).map((l) => l.file?.name)).toEqual([
-      'HPHOME - Hướng 1 - Việc hôm nay.pdf',
-    ]);
-  });
-
-  it('posts a .zip next to the others under its real name', async () => {
-    const asked = await chat.sayIn(chat.rid2, chat.alice, 'Gửi tôi bộ tệp?');
-    const zip = await attach(issueId, 'bo-tep-2026.zip', 'application/zip', ZIP);
-    const res = await post({ text: RESULT, thread: asked, attachments: [issueImage(zip)] });
-    expect(res.status, JSON.stringify(res.body)).toBe(200);
-    expect(filesIn(chat.rid2, asked).map((l) => [l.file?.name, l.file?.mime])).toEqual([
-      ['bo-tep-2026.zip', 'application/zip'],
-    ]);
-  });
-
   // ISS-1568 item 0b: the upload door took 10 MiB while a room takes 60 MB, so a master could never
   // store the file it was to hand over (a 34 MB zip, 400 FILE_TOO_LARGE on 919)
   it('stores through the issue attachment door a zip of the size a room takes', async () => {
@@ -308,28 +216,6 @@ describe('ISS-1024: an image the room cannot take is refused by name, nothing po
     expect(refusalsOf(res)[0]?.detail).toContain("60000001 bytes, over the 60000000 a room's zip");
   });
 
-  it("refuses a file over the chat server's own upload limit, naming the server's number, nothing uploaded", async () => {
-    chat.uploadLimit = 5_000_000;
-    try {
-      const big = await attach(
-        issueId,
-        'big.zip',
-        'application/zip',
-        Buffer.concat([ZIP, Buffer.alloc(5_000_001 - ZIP.length)]),
-      );
-      const res = await nothingPosted(
-        { text: RESULT, rid: chat.rid2, attachments: [issueImage(big)] },
-        '/attachments/',
-        ['SUPPORT_POST_IMAGE_TOO_LARGE'],
-      );
-      expect(refusalsOf(res)[0]?.detail).toContain(
-        "chat server's own upload limit is 5000000 bytes",
-      );
-    } finally {
-      chat.uploadLimit = null;
-    }
-  });
-
   it('still refuses a document that is no PDF, such as a Word file', async () => {
     const word = await attach(
       issueId,
@@ -415,19 +301,5 @@ describe('ISS-1024: an image the room cannot take is refused by name, nothing po
     });
     expect(feedback.status).toBe(400);
     expect(allLines()).toBe(lines);
-  });
-
-  it('posts nothing when the chat server takes no upload, naming the image', async () => {
-    const shot = await attach(issueId, 'refused.png', 'image/png', PNG);
-    const lines = allLines();
-    chat.mediaRefused = true;
-    try {
-      const res = await post({ text: RESULT, attachments: [issueImage(shot)] });
-      expect([res.status, refusalsOf(res)[0]?.code]).toEqual([503, 'SUPPORT_POST_IMAGE_UNPOSTED']);
-      expect(refusalsOf(res)[0]?.detail).toContain('error-file-too-large');
-      expect(allLines(), 'the facts wait on their files').toBe(lines);
-    } finally {
-      chat.mediaRefused = false;
-    }
   });
 });

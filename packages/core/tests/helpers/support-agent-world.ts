@@ -7,7 +7,7 @@ import type { StandInRocketChat } from './support-chat-server.js';
 import type { Member, Turn, TurnMessage } from './support-world.js';
 
 // REQ-77's channel agent as its behaviour tests drive it (ISS-764): the project's one rocketchat
-// binding carries `agent` over two groups of the stand-in chat server, each group's record seeded as
+// binding carries a `support` block over one group of the stand-in chat server (a project's rocketchat binding is one, and the `agent` block that named several groups is retired, ISS-2027), each group's record seeded as
 // a person sets it, a home project for Forge's own feedback, and one issue the owner's answers can
 // be written on. A member writes, the session runs what a test scripts, and the thread reads back.
 
@@ -16,13 +16,12 @@ export const zed: Member = { userId: 'u-zed', username: 'zed' };
 export const OWNER_ID = 'u-alice';
 
 /**
- * The agent's binding block; `deployTargets` is filled once the dev target exists, and `ownerRoom`
- * names the group the agent asks the owner in (ISS-872).
+ * The room's binding block (a `support` block, the channel agent's `agent` block being retired, ISS-2027);
+ * `deployTargets` is filled once the dev target exists.
  */
-export const agentBlock = (deployTargets: string[], ownerRoom: string) => ({
+export const agentBlock = (deployTargets: string[], _ownerRoom?: string) => ({
   product: 'Catalog, the shop back office',
   readers: 'team',
-  ownerRoom,
   grants: {
     abilities: ['file_items', 'deploy'],
     deployTargets,
@@ -60,10 +59,7 @@ export class AgentWorld extends ChannelWorld {
     await rows(
       sql`UPDATE projects SET name = ${this.projectName} WHERE id = ${this.projectId}::uuid`,
     );
-    await this.bindTarget({
-      rids: [this.stand.rid, this.stand.rid2],
-      agent: agentBlock([this.devTarget], this.stand.rid),
-    });
+    await this.bindTarget({ rids: [this.stand.rid], support: agentBlock([this.devTarget]) });
     // the record a person sets on each group's page: carol is Technical, alice Product, bob a User
     this.rid = this.stand.rid;
     for (const [u, body] of [
@@ -74,10 +70,6 @@ export class AgentWorld extends ChannelWorld {
       const put = await this.confirm(u, body);
       if (put.status !== 200) throw new Error(`seeding @${u}: ${JSON.stringify(put.body)}`);
     }
-    this.rid = this.stand.rid2;
-    const put = await this.confirm('erin', { roles: ['maintenance'], askFor: 'the nightly jobs' });
-    if (put.status !== 200) throw new Error(`seeding @erin: ${JSON.stringify(put.body)}`);
-    this.rid = this.stand.rid;
     // Forge's own home project, where a problem with Forge is filed
     this.home = (await createTestProject(this.ownerId)).id;
     await rows(sql`

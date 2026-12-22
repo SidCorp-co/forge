@@ -60,7 +60,7 @@ vi.mock('./thread.js', () => ({
 
 import { caseAct } from './case-act.js';
 
-const room = { id: 'r1', projectId: 'home', principalUserId: 'u1', kind: 'agent' } as RoomRow;
+const room = { id: 'r1', projectId: 'home', principalUserId: 'u1', kind: 'support' } as RoomRow;
 const QUESTION = 'question-4ff1c8d1-1';
 
 beforeEach(() => {

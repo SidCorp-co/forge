@@ -7,8 +7,7 @@ import { actCard, mapLine } from './act-cards.js';
 import { earlierReadLine } from './dated-reads.js';
 import { masterToldNote } from './master-tell.js';
 import { operationsBrief } from './ops-prompt.js';
-import { agentOpening, grantsLine, SUPPORT_MAP_ACTS, supportBrief, toolsLine } from './prompt.js';
-import { REPLY_CARD } from './reply-card.js';
+import { grantsLine, SUPPORT_MAP_ACTS, supportBrief, toolsLine } from './prompt.js';
 import { linksOnWeb, ROOM_MAP_ACTS, roomConductLines, SHOW_HOW } from './room-conduct.js';
 
 // ISS-1251: a map line is its act's card's lead situation, rendered; the card is the one text
@@ -94,33 +93,6 @@ describe('the room brief teaches an ask it cannot do to wait on the master', () 
     projectName: 'P',
     product: null,
     tools: [],
-    opening: agentOpening({
-      projectName: 'P',
-      product: null,
-      channels: ['#mail'],
-      ownerMode: false,
-    }),
-  });
-
-  it('routes it to the owning project’s master, holds once, and replies only with what was done', () => {
-    expect(taught(channel)).toContain(
-      'a request with support.record { kind: request, project } for the project that owns it',
-    );
-    expect(taught(channel)).toContain(
-      'acknowledge the asker’s message with support.react; the one message comes with the result, never that it was handed, passed or given to anyone',
-    );
-    // ISS-1465: a request is only recorded, and the agent tells the result itself in the same thread
-    expect(taught(channel)).toContain('never tell the asker it was handed, passed or given');
-    expect(taught(channel)).toContain(
-      'once told the result, tell the asker yourself in that thread: what was fixed, where it runs, check again',
-    );
-    expect(taught(channel)).toMatch(/restated in their language.*never posted as it stands/s); // ISS-1466
-    expect(taught(channel)).not.toContain('it went to the team');
-    expect(REPLY_CARD.redFlag).toContain('never that it was passed on');
-    expect(taught(channel)).toContain(
-      'reply again only with what was done or decided once you are told it, never done before then and never options or steps you were not given',
-    );
-    expect(taught(channel)).toContain('acknowledged by a reaction (support.react)'); // ISS-1475
   });
 
   it('tells a result as what the team said or shipped, never done before it', () => {
@@ -142,12 +114,6 @@ describe('the room brief states an item only from the record, either way', () =>
     projectName: 'P',
     product: null,
     tools: [],
-    opening: agentOpening({
-      projectName: 'P',
-      product: null,
-      channels: ['#mail'],
-      ownerMode: false,
-    }),
   });
 
   it('asserts neither done nor not done from what the record does not show', () => {
@@ -193,28 +159,22 @@ describe('the tools line names the binding each tool reads', () => {
 // alone; both briefs now tell it to read the routing signals first, gather before it asks, ask one
 // short question at most, stay silent where nothing needs saying, and record every decision.
 describe('every room brief decides each message from its meaning and records it', () => {
-  const opening = supportBrief({
-    projectName: 'P',
-    product: null,
-    tools: [],
-    opening: agentOpening({ projectName: 'P', product: null, channels: ['g1'], ownerMode: false }),
-  });
-  it.each([
-    ['the support brief', brief],
-    ['the channel agent brief', opening],
-  ])('%s routes by the signals, gathers before asking, and records the decision', (_, text) => {
-    expect(taught(text)).toContain('record that with support.decide, one per message');
-    expect(taught(text)).toContain("its head's `routing` before any guess");
-    expect(taught(text)).toContain(
-      'When a message is vague: gather on your own first (decision gather',
-    );
-    expect(taught(text)).toContain(
-      'ask the person what you still need (decision ask), each question with the answer you recommend, only once that is exhausted',
-    );
-    expect(taught(text)).toContain(
-      'asks no "ok?" of anyone whose own request already agrees to it',
-    );
-  });
+  it.each([['the support brief', brief]])(
+    '%s routes by the signals, gathers before asking, and records the decision',
+    (_, text) => {
+      expect(taught(text)).toContain('record that with support.decide, one per message');
+      expect(taught(text)).toContain("its head's `routing` before any guess");
+      expect(taught(text)).toContain(
+        'When a message is vague: gather on your own first (decision gather',
+      );
+      expect(taught(text)).toContain(
+        'ask the person what you still need (decision ask), each question with the answer you recommend, only once that is exhausted',
+      );
+      expect(taught(text)).toContain(
+        'asks no "ok?" of anyone whose own request already agrees to it',
+      );
+    },
+  );
 
   // ISS-1427: Forge-Communicate ran 135 turns and recorded no decision on any, its brief never naming
   // support.decide: the operations brief lists it among its acts and maps it with the support brief's line
@@ -259,7 +219,6 @@ describe('every room agent brief carries the room conduct', () => {
     projectName: 'P',
     product: null,
     tools: [],
-    opening: agentOpening({ projectName: 'P', product: null, channels: ['#c'], ownerMode: false }),
   });
   const operations = operationsBrief({
     role: { name: 'ops', persona: 'You are ops.', grants: ['read'] } as unknown as Parameters<
@@ -360,24 +319,6 @@ describe('every room agent brief carries the room conduct', () => {
   });
 
   // ISS-1440 (FB-837, L-185): the channel agent's opening says what the guide, the cards and the audit say
-  it('says a served version is read, behaviour looked at, a handed check as what was checked and never whose, else not confirmed now', () => {
-    const opening = agentOpening({
-      projectName: 'P',
-      product: null,
-      channels: ['g1'],
-      ownerMode: false,
-    }).join('\n');
-    expect(opening).toContain(
-      'or which version a site serves, you say only from a read of the same turn',
-    );
-    expect(opening).toContain(
-      'how the product behaves now, from a look, a read or a run of the same turn',
-    );
-    expect(opening).toContain(
-      'A check handed you this turn is said as what was checked, never as your own check',
-    );
-    expect(opening).toContain('What none of these reached, or an act only asked for');
-  });
 
   // ISS-1430 (FB-831, L-167): the turn's opening line offered no way but restating an earlier read of
   // the agent's own where it could not read again: it says read again, or not checked now (a check handed in the turn counts).

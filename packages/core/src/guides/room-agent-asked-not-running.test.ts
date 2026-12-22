@@ -11,7 +11,6 @@
 import { describe, expect, it } from 'vitest';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
-import { agentOpening } from '../support/prompt.js';
 import { REPLY_CARD } from '../support/reply-card.js';
 import { ROOM_ACT_CARDS } from '../support/room-cards.js';
 import { WORK_ACT_CARDS } from '../support/work-cards.js';
@@ -50,18 +49,6 @@ describe('the room agent never tells an act asked for as an act running (ISS-150
     expect(when?.do).toContain('is said as asked, never running');
     expect(when?.do).toContain('an act only asked for');
   });
-
-  it('opening line: an act only asked for is told as asked, never as running', () => {
-    const opening = agentOpening({
-      projectName: 'P',
-      product: null,
-      channels: ['g1'],
-      ownerMode: false,
-    }).join('\n');
-    expect(opening).toContain('or an act only asked for, is said plainly');
-    expect(opening).toContain('never “is deploying” or “is live”');
-    expect(opening).not.toContain('What none of these reached, say plainly is not confirmed now.');
-  });
 });
 
 // ISS-1513 (FB-895, L-9): a technical claim no read or test reached was said as fact; the guide and the
@@ -81,31 +68,11 @@ describe('the room agent tells an untested technical claim as expected, not as f
   });
 });
 
-const opening = agentOpening({
-  projectName: 'P',
-  product: null,
-  channels: ['g1'],
-  ownerMode: false,
-}).join('\n');
-
 // ISS-1608 (REQ-120): the speed rules (a message never waits, a reaction and one report, one post per
 // fifteen minutes) applied to every asker alike, so the owner's and the technical thread's direct
 // questions got a reaction or a quick line where an investigated answer was owed. The brief and the
 // guide now teach investigate in full, answer once with the outcome, the reaction only acknowledging.
 describe('the owner and the technical thread get an investigated answer, once (ISS-1608)', () => {
-  it('opening line: a direct question of either is investigated in full and answered once', () => {
-    expect(opening).toContain(
-      'a direct question from the owner or the technical thread is investigated in full first, then answered once with the outcome',
-    );
-  });
-
-  it('opening line: the reaction only acknowledges it and the post budget never leaves it unanswered', () => {
-    expect(opening).toContain(
-      'a reaction only acknowledges it, and the post budget never leaves it unanswered',
-    );
-    expect(opening).not.toContain('A message must never wait on you');
-  });
-
   it('guide: the same teaching in the one place the cadence is written, no second rule beside it', () => {
     expect(prose).toContain(
       'The owner and the technical thread get an investigated answer, never a quick one: a direct question from either is worked in full (the checkout, logs, data, tests) before you post, in a background subagent as long as it takes, then answered ONCE with the outcome; the reaction is only the acknowledgement, and the post budget never leaves it unanswered: an owner who asks is the person writing again.',
@@ -119,14 +86,8 @@ describe('the owner and the technical thread get an investigated answer, once (I
 // were stated from memory or an estimate. One teaching, merged into the read-this-turn lines and the
 // doubt line (ISS-1580 steps-unverified is the how-to half of the same class), names the class once.
 describe('a status, result, gap, count or time is stated only from a read of this turn (ISS-1611)', () => {
-  const CLASS =
+  const _CLASS =
     'the status and scope of an MR from its diff and base, each gap of a test review re-checked against the code, a completion time from `date -u` or the CI log, never an estimate, a count from the read that gave it';
-
-  it('opening line: the class is named once, with what was not read said as not read', () => {
-    expect(opening).toContain(CLASS);
-    expect(opening).toContain('what you did not read is said as not read');
-    expect(opening.split(CLASS).length).toBe(2);
-  });
 
   it('guide: the read-this-turn paragraph carries the rule once, none beside it in the doubt line', () => {
     const RULE =

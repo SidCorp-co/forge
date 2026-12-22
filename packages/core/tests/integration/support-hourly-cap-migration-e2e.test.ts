@@ -92,7 +92,7 @@ describe("0709: a support group's cap is counted per minute", () => {
       support: { limits: { messageMaxChars: 500 } },
     });
     // the hourly cap no longer reads under the strict limits, and the refusal names it
-    for (const id of [support, agent]) {
+    for (const id of [support]) {
       const before = target.safeParse((await stored(id)).config);
       expect(before.success).toBe(false);
       expect(JSON.stringify(before.error?.issues)).toContain('messagesPerUserPerHour');
@@ -120,7 +120,7 @@ describe("0709: a support group's cap is counted per minute", () => {
       config: { rids: ['GROUP3'], support: { limits: { messageMaxChars: 500 } } },
       revision: 1,
     });
-    for (const id of [support, agent, untouched]) {
+    for (const id of [support, untouched]) {
       const after = target.safeParse((await stored(id)).config);
       expect(after.success, JSON.stringify(after.error?.issues)).toBe(true);
     }

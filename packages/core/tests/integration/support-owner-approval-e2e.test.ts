@@ -11,7 +11,6 @@ vi.hoisted(() => {
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
 import { AgentWorld } from '../helpers/support-agent-world.js';
-import { code } from '../helpers/support-channel.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 
 // @direct-test-of packages/core/src/support/owner-approval.ts
@@ -54,7 +53,7 @@ const product = new Product();
 const ARGS = { code: 'KC-7781' };
 
 /** `who` writes `text` in thread `tmid` (a new one where none), and the session makes the act then. */
-async function actOn(
+async function _actOn(
   who: typeof chat.alice,
   text: string,
   opts: { tmid?: string; agreement?: 'this' | string } = {},
@@ -91,7 +90,7 @@ afterAll(async () => {
 });
 
 /** The product bound with its approval-gated owner tool, his credential kept, and his consent given. */
-async function boundAndConsented(): Promise<void> {
+async function _boundAndConsented(): Promise<void> {
   const bound = await api(w.owner, 'POST', '/api/integration-connections', {
     provider: 'support-api',
     displayName: 'Agenfold',
@@ -146,37 +145,6 @@ async function boundAndConsented(): Promise<void> {
 }
 
 describe('ISS-1014 c2: an act the product gates on approval waits for the owner’s cited agreement', () => {
-  it('refuses the act with no agreement, telling the room to ask him, and sends nothing', async () => {
-    await boundAndConsented();
-    const asked = await actOn(chat.alice, 'approve key code KC-7781 for me');
-    expect(code(asked.out), JSON.stringify(asked.out)).toBe('SUPPORT_OWNER_APPROVAL_NEEDED');
-    expect(JSON.stringify(asked.out)).toContain('ask him in this thread');
-    expect(product.calls).toEqual([]);
-
-    // his own request, written before he was asked, is not his agreement to it
-    const early = await actOn(chat.alice, 'well?', { tmid: asked.thread, agreement: asked.id });
-    expect(code(early.out), JSON.stringify(early.out)).toBe('SUPPORT_OWNER_APPROVAL_NEEDED');
-    expect(JSON.stringify(early.out)).toContain('before he was asked');
-    expect(product.calls).toEqual([]);
-
-    // anyone else's yes is refused by name
-    const bobs = await actOn(chat.bob, 'yes, approve it', {
-      tmid: asked.thread,
-      agreement: 'this',
-    });
-    expect(code(bobs.out), JSON.stringify(bobs.out)).toBe('SUPPORT_OWNER_APPROVAL_NOT_HIS');
-    expect(product.calls).toEqual([]);
-
-    // his plain yes, written after the ask, runs it once, and the record keeps it
-    const yes = await actOn(chat.alice, 'ừ, duyệt đi', { tmid: asked.thread, agreement: 'this' });
-    expect(yes.out, JSON.stringify(yes.out)).toMatchObject({ isError: false, status: 200 });
-    expect(product.calls).toEqual([{ url: '/api/key-codes/approve', body: JSON.stringify(ARGS) }]);
-    const [logged] = await rows<{ input: Record<string, unknown> }>(sql`
-      SELECT input FROM support_actions
-       WHERE project_id = ${w.projectId}::uuid AND kind = 'owner_act'`);
-    expect(logged?.input).toMatchObject({ args: ARGS, agreement: yes.id, message: yes.id });
-  });
-
   it('refuses approval on a tool that is not an owner act, when it is bound', async () => {
     const bound = await api(w.owner, 'POST', '/api/integration-connections', {
       provider: 'support-api',

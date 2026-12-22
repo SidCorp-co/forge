@@ -226,6 +226,12 @@ export const CHECKS = [
   },
   {
     axis: 'relations',
+    label: 'single-agent-loop',
+    cmd: ['node', 'scripts/check-single-agent-loop.mjs', '--all'],
+    scanned: /^single-agent-loop: (\d+) file\(s\) scanned/m,
+  },
+  {
+    axis: 'relations',
     label: 'run-slots',
     cmd: ['node', 'scripts/check-run-slots.mjs', '--all'],
     scanned: /^run-slots: (\d+) file\(s\) scanned/m,

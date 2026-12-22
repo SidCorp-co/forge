@@ -10,7 +10,6 @@ import { and, eq, gte, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { firstAssertedIn } from './not-checked.js';
-import { no, type Outcome } from './outcome.js';
 import { insertAction, type RoomRow, roomsOfSession } from './store.js';
 import { TOP_LEVEL } from './thread.js';
 
@@ -107,40 +106,4 @@ export async function releaseReadInTurn(room: RoomRow, turn: string): Promise<bo
     )
     .limit(1);
   return Boolean(note);
-}
-
-/**
- * A channel agent's post that says what is live with no release read this turn, refused and recorded
- * on the thread; null where the post makes no such claim, or the turn read a release.
- */
-export async function unreadLiveClaim<T>(
-  room: RoomRow,
-  post: {
-    thread: string;
-    conversationId: string | null;
-    text: string;
-    turn: string | null | undefined;
-    tool: string;
-  },
-): Promise<Outcome<T> | null> {
-  if (room.kind !== 'agent') return null;
-  const claim = liveClaimIn(post.text);
-  if (!claim) return null;
-  if (post.turn && (await releaseReadInTurn(room, post.turn))) return null;
-  await insertAction({
-    roomId: room.id,
-    projectId: room.projectId,
-    conversationId: post.conversationId,
-    thread: post.thread,
-    kind: 'refused',
-    actorKind: 'session',
-    tool: post.tool,
-    input: { text: post.text },
-    output: { code: 'SUPPORT_LIVE_CLAIM_UNREAD', claim },
-  });
-  return no(
-    'SUPPORT_LIVE_CLAIM_UNREAD',
-    '/text',
-    `nothing was posted: "${claim}" says what is live, and this turn read no release. Read it now with support.releases { project } (or support.deployment { target } on a target your grant names), and say the version it returns; never what is live from memory or an earlier turn.`,
-  );
 }
