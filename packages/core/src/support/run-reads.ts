@@ -46,7 +46,7 @@ async function declaredReadsOf(projectId: string): Promise<SupportRead[]> {
   const out = new Map<string, SupportRead>();
   for (const { binding } of await listActiveBindingsForProjectProvider(projectId, 'rocketchat')) {
     const config = binding.config as RocketChatBindingConfig | null;
-    for (const block of [config?.agent, config?.support]) {
+    for (const block of [config?.masterVoice, config?.support]) {
       for (const read of block?.grants?.reads ?? [])
         if (!out.has(read.name)) out.set(read.name, read);
     }

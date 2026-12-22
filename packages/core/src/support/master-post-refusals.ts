@@ -25,7 +25,7 @@ export function usersRoomRefusal(
 ): Outcome<never> {
   const where = team.length
     ? `post naming no thread goes in a room the team reads (${ridsOf(team)}), which takes it in its report thread`
-    : "post for the team needs a room only it reads: an operations room, or a channel agent's owner room, which a project admin names as the binding's `agent.ownerRoom` (a support room is never the team's, whatever its `readers` says)";
+    : "post for the team needs a room only it reads: an operations room (a support room is never the team's, whatever its `readers` says)";
   return no(
     'SUPPORT_MASTER_POST_USERS_ROOM',
     '/rid',

@@ -34,6 +34,34 @@ describe('the binding names one voice', () => {
   });
 });
 
+describe('the one room-voice model (ISS-2027)', () => {
+  const binding = z.strictObject(rocketchatBindingTargetShape);
+  it('refuses the retired agent block by name, naming masterVoice instead', () => {
+    const refused = binding.safeParse({ rids: ['G1'], agent: { readers: 'team' } });
+    expect(refused.success).toBe(false);
+    const issue = !refused.success && refused.error.issues[0];
+    expect(issue && issue.path).toEqual(['agent']);
+    expect(issue && issue.message).toMatch(/`agent` was retired.*name `masterVoice`/);
+  });
+  it('holds limits and checks as the voice\'s own config, and no ownerRoom or announce', () => {
+    const check = { name: 'morning-check', rid: 'G1', at: '01:30', ask: 'Read the dashboard.' };
+    expect(
+      masterVoiceSchema.safeParse({
+        projects: ['a'],
+        limits: { messagesPerUserPerMinute: 5 },
+        checks: [check],
+      }).success,
+    ).toBe(true);
+    expect(masterVoiceSchema.safeParse({ projects: ['a'], ownerRoom: 'G1' }).success).toBe(false);
+    expect(
+      masterVoiceSchema.safeParse({ projects: ['a'], announce: { releases: true } }).success,
+    ).toBe(false);
+    expect(masterVoiceSchema.safeParse({ projects: ['a'], checks: [check, check] }).success).toBe(
+      false,
+    );
+  });
+});
+
 describe('the masters a voiced message wakes', () => {
   beforeEach(() => vi.resetAllMocks());
   it('are the room home and every named project, once each, with none picked as owner', async () => {

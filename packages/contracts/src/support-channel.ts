@@ -102,7 +102,13 @@ export const rocketchatBindingTargetShape = {
 	rids: z.array(z.string().min(1).max(200)).min(1).max(20).optional(),
 	support: supportRoomConfigSchema.optional(),
 	operations: operationsRoomConfigSchema.optional(),
-	agent: supportRoomConfigSchema.optional(),
+	/** Retired (ISS-2027): refused by name, naming the block that replaces it. */
+	agent: z
+		.never({
+			error:
+				"`agent` was retired: a room is voiced by its project's master, so name `masterVoice` ({ projects: [<slug>, ...], grants, readers, answers, rooms, limits, checks }) instead",
+		})
+		.optional(),
 	outsideRids: outsideRidsSchema.optional(),
 	/** Retired (ISS-2027): refused by name, naming the block that replaces it. */
 	roomSession: z

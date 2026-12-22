@@ -253,16 +253,6 @@ const RAW_READS: { file: string; at: string; why: string }[] = [
     why: 'the column select; every use below goes through titleWords',
   },
   {
-    file: 'release-notes.ts',
-    at: 'notes.title',
-    why: "a release note's title is written for the people it is sent to, as a note, never as a record's title",
-  },
-  {
-    file: 'release-notes.ts',
-    at: 'n.title',
-    why: "a release note's title is written for the people it is sent to, as a note, never as a record's title",
-  },
-  {
     file: 'reply-audit/audit.ts',
     at: 'conversations.title',
     why: "the reply audit reads threads for the project's own review, and nothing it reads is said to a room",

@@ -78,14 +78,12 @@ export async function projectsWithUndeclaredRooms(): Promise<string[]> {
     if (projects.has(binding.projectId)) continue;
     const config = binding.config as RocketChatBindingConfig | null;
     const rids = config?.rids ?? [];
-    // the kind declareSupportRooms gives each room, in its order: agent, operations, then support
-    const kind = config?.agent
-      ? 'agent'
-      : config?.operations
-        ? 'operations'
-        : config?.support && rids.length === 1
-          ? 'support'
-          : null;
+    // the kind declareSupportRooms gives each room, in its order: operations, then support
+    const kind = config?.operations
+      ? 'operations'
+      : config?.support && rids.length === 1
+        ? 'support'
+        : null;
     if (!kind) continue;
     const scope = kind === 'operations' ? (config?.operations?.scope ?? null) : null;
     for (const rid of rids) {
@@ -171,8 +169,7 @@ export interface SupportBinding {
   /** A support group's block, or an operations room's scope: exactly one. */
   room:
     | { kind: 'support'; support: SupportRoomConfig }
-    | { kind: 'operations'; scope: OperationsScope }
-    | { kind: 'agent'; agent: SupportRoomConfig };
+    | { kind: 'operations'; scope: OperationsScope };
 }
 
 const ROOM_NAMES = {
@@ -202,13 +199,10 @@ export async function ensureSupportRoom(binding: SupportBinding): Promise<RoomRo
       await lockXact(tx, 'supportRoom', lockKey(binding.bindingId, binding.rid, kind));
       const raced = await roomOfBinding(binding.bindingId, binding.rid, tx);
       if (raced) return raced;
-      // a channel agent's rooms share its account and its session: a new group joins them
-      const sibling =
-        kind === 'agent' ? (await agentRoomsOfBinding(binding.bindingId, tx))[0] : undefined;
-      const principalUserId =
-        sibling?.principalUserId ??
-        (await insertAgentAccount(tx, `support-${binding.bindingId.slice(0, 8)}`)).id;
-      if (!sibling) minted = principalUserId;
+      const principalUserId = (
+        await insertAgentAccount(tx, `support-${binding.bindingId.slice(0, 8)}`)
+      ).id;
+      minted = principalUserId;
       return insertRoom(tx, {
         projectId: binding.projectId,
         bindingId: binding.bindingId,
@@ -217,7 +211,7 @@ export async function ensureSupportRoom(binding: SupportBinding): Promise<RoomRo
         kind,
         scope: binding.room.kind === 'operations' ? binding.room.scope : null,
         principalUserId,
-        sessionId: sibling?.sessionId ?? null,
+        sessionId: null,
       });
     });
   }
@@ -247,9 +241,7 @@ async function withSession(room: RoomRow, binding?: SupportBinding): Promise<Roo
       ? {
           [CHANNEL_AGENT_MARKER]: {
             bindingId: room.bindingId,
-            ownerMode: grantsOwnerMode(
-              binding?.room.kind === 'agent' ? binding.room.agent : await agentConfigOf(room),
-            ),
+            ownerMode: grantsOwnerMode(await agentConfigOf(room)),
           } satisfies ChannelAgentMarker,
         }
       : {};
@@ -397,10 +389,9 @@ async function redeclared(room: RoomRow, binding: SupportBinding): Promise<RoomR
     const others = (await agentRoomsOfBinding(binding.bindingId, tx)).filter(
       (r) => r.id !== room.id,
     );
-    // joining a channel agent: its account and session; leaving one: an account of its own
-    const sibling = want.kind === 'agent' ? others[0] : undefined;
-    let principalUserId = sibling?.principalUserId ?? room.principalUserId;
-    if (want.kind !== 'agent' && room.kind === 'agent' && others.length > 0) {
+    // a retired channel agent's rooms shared one account: leaving it, a room takes an account of its own
+    let principalUserId = room.principalUserId;
+    if (room.kind === 'agent' && others.length > 0) {
       principalUserId = (await insertAgentAccount(tx, `support-${binding.bindingId.slice(0, 8)}`))
         .id;
       minted = principalUserId;
@@ -408,7 +399,7 @@ async function redeclared(room: RoomRow, binding: SupportBinding): Promise<RoomR
     return setRoomPlacement(tx, room.id, {
       ...want,
       principalUserId,
-      sessionId: sibling?.sessionId ?? null,
+      sessionId: null,
     });
   });
   if (minted) await setUserDisplayName(minted, ROOM_NAMES[placed.kind].account);
@@ -430,21 +421,6 @@ export async function declareSupportRooms(projectId: string): Promise<RoomRow[]>
   const rooms: RoomRow[] = [];
   for (const { binding } of pairs) {
     const config = binding.config as RocketChatBindingConfig | null;
-    if (config?.agent) {
-      await replaceStaleAgentSession(binding.id, config.agent);
-      for (const rid of config.rids ?? []) {
-        rooms.push(
-          await ensureSupportRoom({
-            projectId,
-            bindingId: binding.id,
-            connectionId: binding.connectionId,
-            rid,
-            room: { kind: 'agent', agent: config.agent },
-          }),
-        );
-      }
-      continue;
-    }
     if (config?.operations) {
       for (const rid of config.rids ?? []) {
         rooms.push(

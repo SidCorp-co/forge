@@ -1,5 +1,5 @@
 // ISS-1885 (REQ-128, legacy deleted): a voiced binding carries its own grants, readers and answers, read
-// where a room reads its binding, and core refuses an `agent` block beside `masterVoice` by name.
+// where a room reads its binding; the `agent` block is retired (ISS-2027).
 // @direct-test-of packages/core/src/support/grants.ts
 // @direct-test-of packages/core/src/integrations/rocketchat/support-binding.ts
 
@@ -57,40 +57,63 @@ describe('a voiced binding holds its own grants', () => {
     },
   );
 
-  it('a voice naming none holds the default grant, and the voice wins over a leftover block', async () => {
+  it('a voice naming no grants holds the default grant', async () => {
     m.binding.mockResolvedValue({
-      binding: {
-        active: true,
-        config: { masterVoice: { projects: ['a'] }, agent: { grants } },
-      },
+      binding: { active: true, config: { masterVoice: { projects: ['a'] } } },
     });
     expect(grantsOf(await supportConfigOf(room('agent'))).owner).toBeUndefined();
   });
 
-  it('a binding with no voice reads its own block as before', async () => {
+  it('a binding with no voice reads its support block as before', async () => {
     m.binding.mockResolvedValue({
-      binding: { active: true, config: { agent: { grants }, support: { readers: 'team' } } },
+      binding: { active: true, config: { support: { readers: 'team', grants } } },
     });
-    expect((await supportConfigOf(room('agent')))?.grants).toEqual(grants);
+    expect((await supportConfigOf(room('support')))?.grants).toEqual(grants);
     expect((await supportConfigOf(room('support')))?.readers).toBe('team');
+  });
+
+  it('carries the voice limits, checks and per-room readers the master reads', async () => {
+    const checks = [{ name: 'morning', rid: 'g1', at: '01:30', ask: 'Read the dashboard now.' }];
+    const limits = { messagesPerUserPerMinute: 5 };
+    const rooms = { g1: { readers: 'users' } };
+    m.binding.mockResolvedValue({
+      binding: { active: true, config: { masterVoice: { projects: ['a'], checks, limits, rooms } } },
+    });
+    expect(await supportConfigOf(room('support'))).toEqual({ checks, limits, rooms });
   });
 });
 
-describe('masterVoice beside an agent block is refused by name', () => {
-  it('on write, whatever the block holds', async () => {
+describe('a voiced binding settles by its own rules (ISS-2027)', () => {
+  it('refuses a check or a per-room word naming a group the binding does not voice', async () => {
+    const check = { name: 'morning', rid: 'g9', at: '01:30', ask: 'Read the dashboard now.' };
     const out = await settleSupportRoom({
       bindingId: 'b-1',
       held: null,
-      config: { rids: ['g1'], masterVoice: { projects: ['a'] }, agent: { readers: 'users' } },
+      config: {
+        rids: ['g1'],
+        masterVoice: { projects: ['a'], checks: [check], rooms: { g8: { readers: 'team' } } },
+      },
     });
     expect(out.ok).toBe(false);
     if (!out.ok) {
-      expect(out.refusals[0]?.code).toBe('MASTER_VOICE_WITH_AGENT');
-      expect(out.refusals[0]?.path).toBe('/agent');
+      expect(out.refusals.map((r) => [r.code, r.path])).toEqual([
+        ['SUPPORT_ROOM_OVERRIDE_UNKNOWN', '/masterVoice/rooms/g8'],
+        ['SUPPORT_CHECK_ROOM_UNKNOWN', '/masterVoice/checks/0/rid'],
+      ]);
     }
   });
 
-  it('a voice with its own grants, and no agent block, settles', async () => {
+  it('refuses support beside masterVoice, a room having one voice', async () => {
+    const out = await settleSupportRoom({
+      bindingId: 'b-1',
+      held: null,
+      config: { rids: ['g1'], masterVoice: { projects: ['a'] }, support: { readers: 'users' } },
+    });
+    expect(out.ok).toBe(false);
+    if (!out.ok) expect(out.refusals[0]?.code).toBe('SUPPORT_ROOM_TWO_KINDS');
+  });
+
+  it('a voice with its own grants settles', async () => {
     const out = await settleSupportRoom({
       bindingId: 'b-1',
       held: null,
