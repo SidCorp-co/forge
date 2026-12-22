@@ -373,12 +373,15 @@ export type StartablePreviewSettings = PreviewSettings & { command: string };
 /**
  * Why `named` cannot be the environment a preview talks to (BC-13): the project does not declare
  * it, or its tier is production. `path` is the pointer of the setting that named it. One reading
- * for the project-document write and for the plan a preview starts from.
+ * for the project-document write and for the plan a preview starts from. `tierOf` is the one
+ * reading of an environment's tier (`tierOfResource`: the policy's declaration first, then the
+ * document's own); without it the document's own `tier` field is read.
  */
 export function previewEnvironmentProblem(
 	named: string,
 	environments: Record<string, { tier: string }>,
 	path: string,
+	tierOf?: (name: string) => string,
 ): {
 	code: "PREVIEW_SETTINGS_INVALID" | "PREVIEW_PRODUCTION_ENVIRONMENT";
 	detail: string;
@@ -391,7 +394,7 @@ export function previewEnvironmentProblem(
 			detail: `${where} names ${named}, which the project document does not declare; name one of: ${Object.keys(environments).join(", ") || "none is declared"}`,
 		};
 	}
-	if (environment.tier === "production") {
+	if ((tierOf ? tierOf(named) : environment.tier) === "production") {
 		return {
 			code: "PREVIEW_PRODUCTION_ENVIRONMENT",
 			detail: `${where} names ${named}, whose tier is production: a preview talks to a dev environment or demo data, never production (REQ-39 BC-13, REQ-41 BC-22)`,

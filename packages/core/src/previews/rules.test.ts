@@ -72,6 +72,32 @@ describe('previewPlan: which setting and environment a preview starts with (BC-1
   });
 });
 
+describe('previewPlan reads the tier the policy declares (ISS-2034)', () => {
+  const environments = {
+    live: { tier: 'production' as const, deployment: external },
+    trial: { tier: 'dev' as const, deployment: external },
+  };
+  it('a production-document environment the policy declares sandbox is accepted, and the reverse is refused', () => {
+    const ok = previewPlan(
+      { preview: { command: 'pnpm dev', port: 3000, environment: 'live' }, environments },
+      'issue',
+      false,
+      { 'environment:live': 'sandbox' },
+    );
+    expect(ok.ok).toBe(true);
+    const refused = previewPlan(
+      { preview: { command: 'pnpm dev', port: 3000, environment: 'trial' }, environments },
+      'issue',
+      false,
+      { 'environment:trial': 'production' },
+    );
+    expect(refused).toMatchObject({
+      ok: false,
+      refusal: { code: 'PREVIEW_PRODUCTION_ENVIRONMENT' },
+    });
+  });
+});
+
 describe('previewPlan for a reproduce: demo data where the project names it, else its environment (REQ-41 BC-22)', () => {
   const environments = {
     dev: { tier: 'dev' as const, deployment: external, url: 'https://dev.example.test' },

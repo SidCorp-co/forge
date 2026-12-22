@@ -122,6 +122,7 @@ export {
 export { seedProjectPolicy } from './store.js';
 export {
   readTierFacts,
+  requireAgentTier,
   type TierDecision,
   tierActExceeds,
   tierActRefusal,

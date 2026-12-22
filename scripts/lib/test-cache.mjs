@@ -68,6 +68,8 @@ export function readCacheManifest(root) {
     'trustedWriters',
   ])
     if (!Array.isArray(m[key])) throw new Error(`.forge/test-cache.json ${key} is not a list`);
+  if (m.localWriter !== undefined && typeof m.localWriter !== 'boolean')
+    throw new Error('.forge/test-cache.json localWriter is not true or false');
   for (const w of m.trustedWriters)
     if (!w?.id || !w?.publicKey)
       throw new Error(
@@ -261,12 +263,29 @@ function readJson(path) {
   }
 }
 
+export const LOCAL_WRITER_ID = 'local';
+
+// A developer's own machine is its own trust boundary (owner, 2026-12-22: the test cache, where it
+// pays, is a local-run rule). The key pair lives beside the entries, never in the repository, so a
+// pass is reusable only on the machine whose key signed it.
+function localWriterOf(dir) {
+  const path = join(dir, 'local-writer.json');
+  const held = readJson(path);
+  if (held?.publicKey && held?.privateKey) return held;
+  const { publicKey, privateKey } = generateWriterKey();
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path, `${JSON.stringify({ publicKey, privateKey })}\n`, { mode: 0o600 });
+  return { publicKey, privateKey };
+}
+
 export function openTestCache(
   root,
   env = process.env,
   { wholeSuite = false, head = null, now = () => Date.now() } = {},
 ) {
-  const manifest = readCacheManifest(root);
+  const declared = readCacheManifest(root);
+  const local = declared.localWriter === true && env.CI !== 'true';
+  const manifest = declared;
   const dir = join(root, manifest.dir);
   const cache = {
     enabled: false,
@@ -278,11 +297,19 @@ export function openTestCache(
     dir,
   };
   if (wholeSuite) return { ...cache, why: 'a whole-suite run bypasses the cache' };
-  if (manifest.trustedWriters.length === 0)
+  if (manifest.trustedWriters.length === 0 && !local)
     return {
       ...cache,
       why: 'no trusted writer is declared in .forge/test-cache.json, so no pass can be reused',
     };
+  let localWriter = null;
+  if (local) {
+    localWriter = localWriterOf(dir);
+    manifest.trustedWriters = [
+      ...manifest.trustedWriters,
+      { id: LOCAL_WRITER_ID, publicKey: localWriter.publicKey },
+    ];
+  }
   cache.enabled = true;
   const ctx = newContext(root, manifest, { env });
   const redNightly = readJson(join(dir, 'red-nightly.json'));
@@ -311,6 +338,7 @@ export function openTestCache(
       );
     if (env.CI === 'true') writer = { id, privateKey: signingKey };
   }
+  if (!writer && localWriter) writer = { id: LOCAL_WRITER_ID, privateKey: localWriter.privateKey };
   cache.writes = writer !== null;
 
   const keyed = (task) => inputsOf(root, task, ctx);

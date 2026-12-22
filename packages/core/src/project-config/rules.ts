@@ -6,7 +6,7 @@ import { MCP_LISTED_TOOLS, MCP_TOOL_NAMES } from '@forge/contracts/mcp-tools';
 import { previewEnvironmentProblem } from '@forge/contracts/preview';
 import type { ConfigRefusalCode } from '@forge/contracts/project-config';
 import { STEWARD_BUDGET_RETIRED_DETAIL } from '@forge/contracts/steward-runtime';
-import { tierAllowsProblems } from '@forge/contracts/tiers';
+import { tierAllowsProblems, tierOfResource } from '@forge/contracts/tiers';
 import { resolveProjectTemplates } from '@forge/contracts/workflow-templates';
 import { checkChangeRequestRelease } from './change-request-rule.js';
 import {
@@ -221,7 +221,12 @@ function checkStorefrontProvider(doc: ProjectDocument, ctx: ProjectConfigContext
 }
 
 /** A preview's environment is one the project declares and never production (REQ-39 BC-13). */
-function checkPreviewEnvironment(doc: ProjectDocument): ConfigRefusal[] {
+function checkPreviewEnvironment(doc: ProjectDocument, ctx: ProjectConfigContext): ConfigRefusal[] {
+  const facts = {
+    environments: Object.fromEntries(Object.entries(doc.environments).map(([n, e]) => [n, e.tier])),
+    declared: ctx.policy?.tiers?.declared ?? {},
+  };
+  const tierOf = (name: string) => tierOfResource({ kind: 'environment', name }, facts).tier;
   const named = [
     { name: doc.preview?.environment, path: pointer('preview', 'environment') },
     { name: doc.preview?.demo?.environment, path: pointer('preview', 'demo', 'environment') },
@@ -229,7 +234,7 @@ function checkPreviewEnvironment(doc: ProjectDocument): ConfigRefusal[] {
   const out: ConfigRefusal[] = [];
   for (const { name, path } of named) {
     if (name === undefined) continue;
-    const problem = previewEnvironmentProblem(name, doc.environments, path);
+    const problem = previewEnvironmentProblem(name, doc.environments, path, tierOf);
     if (problem) out.push({ code: problem.code, path, detail: problem.detail });
   }
   return out;
@@ -381,7 +386,7 @@ export function checkProjectConfig(
   }
   out.push(...checkStorefrontProvider(doc, ctx));
   out.push(...checkEnvironments(doc, ctx));
-  out.push(...checkPreviewEnvironment(doc));
+  out.push(...checkPreviewEnvironment(doc, ctx));
   out.push(...checkJudgedOn(doc));
   out.push(...checkGitlessBindings(doc, ctx));
   out.push(...checkWorkflowTemplates(doc, ctx));
