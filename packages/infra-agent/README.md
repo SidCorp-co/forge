@@ -247,9 +247,18 @@ already runs it) are refused before anything changes.
 ## A Coolify host
 
 On a Coolify machine with `shell`, `backup_db` runs `pg_dump` inside the declared resource's own container through the host
-docker (size, sha256 and entry count read back, file kept in `backupDir`), and `rollback` points the application at the newest
-kept image other than the running one (git commit, or the tag of a docker-image application) and deploys with `force=false`,
-so Coolify starts the kept image without a rebuild. `AGENT_NO_RETAINED_IMAGE` is refused when none is kept.
+docker (size, sha256 and entry count read back, file kept in `backupDir`). The dump is written beside its name and renamed only
+once it is a custom-format dump: a failure is refused `AGENT_BACKUP_DUMP_FAILED` with its exit code and what the tool said, and
+no file is kept. An application whose image has no `pg_dump` (its database is reached over the network) is dumped only where the
+machine declares `"backupNetwork": { "dockerHost": <an endpoint that may run containers>, "images": { "<server major>": "<postgres
+client image>@sha256:<digest>" } }`, else it is refused `AGENT_BACKUP_NETWORK_UNDECLARED`. The agent reads the app's own
+`DATABASE_URL` in place, asks the server its version, and runs the image pinned for that major (never another) on the app's
+network with `docker run --rm --network container:<app>`; the URL travels only in the environment of the docker client and the
+client container, never in an argv, a result, a log or a file. `dockerHost` is its own endpoint because the filtering proxy of the
+app's endpoint allows no container to be created. `rollback` runs the kept image through Coolify's own rollback door (`POST
+/applications/<uuid>/rollback { commit }`, no configuration change, so no rebuild), after checking Coolify's `rollback-images`
+lists it, and reads the image id of the container that runs afterwards: it reports done only when that is the kept image, else
+`AGENT_ROLLBACK_IMAGE_MISMATCH`. A docker-image application is pointed at the kept tag. `AGENT_NO_RETAINED_IMAGE` is refused when none is kept.
 
 A `coolify` machine is the Coolify host adapter: the agent holds the team API token (named by
 `tokenEnv`, an upper-case environment variable NAME; a value there is refused when the agent starts) and

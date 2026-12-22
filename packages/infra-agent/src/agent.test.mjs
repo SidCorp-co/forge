@@ -481,8 +481,9 @@ describe('a database backup answers its size and sha256 and is read back (BC-9)'
       };
       const agent = createAgent(configOf({ 'hub-dev': server({ backupDir: dir }) }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run, toFile });
       await agent.tick();
-      expect(calls[0]).toEqual(['docker', 'exec', 'hub-api', 'pg_dump', '-U', 'postgres', '-Fc', 'hub']);
-      expect(calls[1]).toContain('pg_restore');
+      expect(calls[0]).toEqual(['docker', 'exec', 'hub-api', 'pg_dump', '--version', 'stdin:none']);
+      expect(calls[1]).toEqual(['docker', 'exec', 'hub-api', 'pg_dump', '-U', 'postgres', '-Fc', 'hub']);
+      expect(calls[2]).toContain('pg_restore');
       const after = core.reports[0].after;
       expect(core.reports[0].ok).toBe(true);
       expect(after).toMatchObject({ bytes: 11, entries: 2 });
@@ -497,7 +498,7 @@ describe('a database backup answers its size and sha256 and is read back (BC-9)'
     const dir = mkdtempSync(join(tmpdir(), 'infra-agent-'));
     try {
       const core = fakeCore(cmd({ action: 'backup_db', params: { target: 'hub-api', db: 'hub' } }));
-      const toFile = async (_f, _a, path) => (writeFileSync(path, 'changed'), { code: 0, bytes: 11, sha256: 'a'.repeat(64), stderr: '' });
+      const toFile = async (_f, _a, path) => (writeFileSync(path, 'PGDMP-changed'), { code: 0, bytes: 11, sha256: 'a'.repeat(64), stderr: '' });
       const agent = createAgent(configOf({ 'hub-dev': server({ backupDir: dir }) }), { env: { T: 'tok-secret-value' }, fetch: core.fetch, run: async () => ({ code: 0, stdout: '1; x', stderr: '' }), toFile });
       await agent.tick();
       expect(core.reports[0].ok).toBe(false);

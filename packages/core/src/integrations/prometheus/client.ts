@@ -15,6 +15,7 @@ import {
   monitoringConnectionDoor,
 } from '@forge/contracts/monitoring';
 import { asProvider } from '../../lib/outbound-timing.js';
+import { PERMISSION_LOST_PREFIX } from './readiness.js';
 import type { RuleGroup } from './render.js';
 
 /** One alert as Prometheus' `/api/v1/alerts` reports it. */
@@ -278,7 +279,10 @@ export async function readReadiness(
     alertmanager: null,
   };
   const build = await statusRead(conn, '/api/v1/status/buildinfo');
-  if (!build.ok) return { ...unread, unreadable: build.why };
+  if (!build.ok) {
+    const refused = build.status === 401 || build.status === 403;
+    return { ...unread, unreadable: refused ? `${PERMISSION_LOST_PREFIX}${build.why}` : build.why };
+  }
   const [flags, config, alertmanagers] = await Promise.all([
     statusRead(conn, '/api/v1/status/flags'),
     statusRead(conn, '/api/v1/status/config'),

@@ -22,6 +22,17 @@ export function watchesAnything(watched: MonitoringConfig): boolean {
   );
 }
 
+export const PERMISSION_LOST_PREFIX = 'permission_lost: ';
+
+export const permissionLost = (r: MonitoringReadiness): boolean =>
+  r.unreadable?.startsWith(PERMISSION_LOST_PREFIX) === true;
+
+export const permissionLostFault = (detail: string): MonitoringFault => ({
+  code: 'MONITORING_PERMISSION_LOST',
+  path: '',
+  detail: `the connection's credential was refused (${detail}); mend the connection's user or password, nothing here is an incident or a missing Alertmanager`,
+});
+
 const unknownBecause = (r: MonitoringReadiness) =>
   r.unreadable ? `could not be read (${r.unreadable})` : 'could not be read';
 
@@ -30,6 +41,9 @@ export function readinessFaults(
   watched: MonitoringConfig,
   ruler: MonitoringRuler,
 ): MonitoringFault[] {
+  if (permissionLost(r)) {
+    return [permissionLostFault((r.unreadable ?? '').slice(PERMISSION_LOST_PREFIX.length))];
+  }
   const out: MonitoringFault[] = [];
   if (r.authenticated !== true) {
     out.push({

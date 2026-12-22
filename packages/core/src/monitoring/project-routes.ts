@@ -13,6 +13,8 @@ import {
   heldAlerts,
   loadedRuleGroups,
   noAlertmanager,
+  permissionLost,
+  permissionLostFault,
   queryThrough,
   readinessFaults,
   readReadiness,
@@ -98,6 +100,7 @@ projectMonitoringRoutes.get(
     if (
       readiness &&
       readiness.alertmanager !== true &&
+      !permissionLost(readiness) &&
       !faults.some((f) => f.code === 'MONITORING_NO_ALERTMANAGER')
     ) {
       faults.push(noAlertmanager(readiness));
@@ -179,6 +182,13 @@ projectMonitoringRoutes.get(
           },
         ],
         'MONITORING_QUERY_UPSTREAM',
+      );
+    }
+    if (answer.status === 401 || answer.status === 403) {
+      return refused(
+        c,
+        [permissionLostFault(`Prometheus answered ${answer.status}: ${answer.text.slice(0, 200)}`)],
+        'MONITORING_PERMISSION_LOST',
       );
     }
     if (answer.status >= 200 && answer.status < 300) {

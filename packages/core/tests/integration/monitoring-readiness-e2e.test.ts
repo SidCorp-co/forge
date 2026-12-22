@@ -218,6 +218,56 @@ describe('the binding read, and the server once set up', () => {
   });
 });
 
+describe('a connection whose credential the server refuses says permission_lost on every surface (BC-11)', () => {
+  const whileRevoked = async <T>(read: (slug: string) => Promise<T>): Promise<T> => {
+    owners.shape = WIRED([connectionId]);
+    const slug = (await api(w.ownerJwt, 'GET', `/api/projects/${w.projects.C.id}`)).body
+      .slug as string;
+    owners.revoked = true;
+    try {
+      return await read(slug);
+    } finally {
+      owners.revoked = false;
+    }
+  };
+
+  it('readiness names permission_lost beside its authenticated flag', async () => {
+    const ready = await whileRevoked(() =>
+      api(
+        w.ownerJwt,
+        'POST',
+        `/api/integration-connections/${connectionId}/monitoring/readiness`,
+        {},
+      ),
+    );
+    expect(ready.status, JSON.stringify(ready.body)).toBe(200);
+    expect((ready.body.readiness as { unreadable: string }).unreadable).toMatch(
+      /^permission_lost: /,
+    );
+  });
+
+  it('the project monitoring read names MONITORING_PERMISSION_LOST, never a missing Alertmanager', async () => {
+    const read = await whileRevoked(() =>
+      api(w.ownerJwt, 'GET', `/api/projects/${w.projects.C.id}/monitoring`),
+    );
+    expect((read.body.faults as { code: string }[]).map((f) => f.code)).toEqual([
+      'MONITORING_PERMISSION_LOST',
+    ]);
+  });
+
+  it('the metrics query is refused MONITORING_PERMISSION_LOST, never a passed-through 401', async () => {
+    const q = await whileRevoked((slug) =>
+      api(
+        w.ownerJwt,
+        'GET',
+        `/api/projects/${w.projects.C.id}/monitoring/query?query=${encodeURIComponent(`up{forge_project="${slug}"}`)}`,
+      ),
+    );
+    expect(q.status, JSON.stringify(q.body)).toBe(503);
+    expect(codeOf(q.body)).toBe('MONITORING_PERMISSION_LOST');
+  });
+});
+
 describe("the connection's tokens and setup list", () => {
   it('mints each token once, keeps its hash, and a new one replaces the old', async () => {
     owners.shape = WIRED([connectionId]);

@@ -2,6 +2,9 @@
 // @direct-test-of packages/infra-agent/src/coolify.mjs
 // @direct-test-of packages/infra-agent/src/backup.mjs
 
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { coolifyActions } from './coolify.mjs';
 import { k8sActions } from './k8s.mjs';
@@ -39,7 +42,7 @@ describe('an in_cluster k8s machine uses the pod service account, never a kubeco
 const MINE = 'mine1234abcd5678efgh9012';
 const machine = (over = {}) => ({ name: 'sso', kind: 'coolify', environment: 'prod', targets: [MINE], url: 'https://coolify.test', tokenEnv: 'CT', shell: {}, backupDir: '/tmp/forge-infra-test-unused', ...over });
 
-function coolify({ app = {}, images = '', running = `${MINE}-20261215T095954\t`, runningImage = 'sha256:aaa', params, server = machine(), apiFail } = {}) {
+function coolify({ app = {}, images = '', running = `${MINE}-20261215T095954\t`, runningImage = 'sha256:aaa', params, server = machine(), apiFail, noDatabase = false } = {}) {
   const calls = { fetch: [], run: [] };
   return {
     calls,
@@ -54,7 +57,7 @@ function coolify({ app = {}, images = '', running = `${MINE}-20261215T095954\t`,
       },
       run: async (file, args) => {
         calls.run.push([file, ...args]);
-        if (args[0] === 'ps') return { code: 0, stdout: running, stderr: '' };
+        if (args[0] === 'ps') return { code: 0, stdout: noDatabase && args.includes('label=coolify.type=database') ? '' : running, stderr: '' };
         if (args[0] === 'inspect') return { code: 0, stdout: `${runningImage}\n`, stderr: '' };
         if (args[0] === 'images') return { code: 0, stdout: images, stderr: '' };
         return { code: 0, stdout: '', stderr: '' };
@@ -83,24 +86,63 @@ describe('Coolify deploy is a POST', () => {
 
 describe('Coolify rollback runs the image Coolify kept', () => {
   const IMAGES = ['abc123\tsha256:aaa', 'latest\tsha256:aaa', 'def456\tsha256:bbb', 'def456-build\tsha256:ccc'].join('\n');
+  const LISTED = [{ tag: 'def456' }, { tag: 'abc123' }];
 
-  it('points a git application at the newest kept commit other than the running one and deploys without a rebuild', async () => {
-    const { ctx, calls } = coolify({ images: IMAGES, params: { target: MINE } });
+  // a Coolify double that rebuilds when the application's configuration is PATCHed, and otherwise runs the kept image
+  function rolling(over = {}) {
+    const c = coolify({ images: IMAGES, params: { target: MINE }, ...over });
+    const state = { running: 'sha256:aaa', rebuilt: false };
+    const fetch = c.ctx.fetch;
+    c.ctx.fetch = async (url, init) => {
+      const path = url.replace('https://coolify.test/api/v1', '');
+      if (init.method === 'GET' && path.endsWith('/rollback-images')) {
+        c.calls.fetch.push([init.method, path, init.body]);
+        return new Response(JSON.stringify(over.listed ?? LISTED), { status: 200 });
+      }
+      const res = await fetch(url, init);
+      if (init.method === 'PATCH' && String(init.body).includes('git_commit_sha')) state.rebuilt = true;
+      if (init.method === 'POST' && (path.endsWith('/rollback') || path.includes('/deploy?'))) state.running = state.rebuilt ? 'sha256:rebuilt' : over.landsOn ?? 'sha256:bbb';
+      return res;
+    };
+    const run = c.ctx.run;
+    c.ctx.run = async (file, args, opts) => (args[0] === 'inspect' ? { code: 0, stdout: `${state.running}\n`, stderr: '' } : run(file, args, opts));
+    c.ctx.sleep = async () => {};
+    return { ...c, state };
+  }
+
+  it('rolls a git application back through the rollback door, without a PATCH, and reads the image back', async () => {
+    const { ctx, calls } = rolling();
     const r = await coolifyActions.rollback(ctx);
     expect(r.ok).toBe(true);
-    expect(r.before.commit).toBe('old');
-    expect(r.after.commit).toBe('def456');
-    const patch = calls.fetch.find(([m]) => m === 'PATCH');
-    expect(JSON.parse(patch[2])).toEqual({ git_commit_sha: 'def456' });
-    expect(calls.fetch.at(-1).slice(0, 2)).toEqual(['POST', `/deploy?uuid=${MINE}&force=false`]);
-    expect(calls.run.find((a) => a[1] === 'images').slice(0, 3)).toEqual(['docker', 'images', MINE]);
+    expect(calls.fetch.some(([m]) => m === 'PATCH')).toBe(false);
+    const post = calls.fetch.find(([m]) => m === 'POST');
+    expect(post.slice(0, 2)).toEqual(['POST', `/applications/${MINE}/rollback`]);
+    expect(JSON.parse(post[2])).toEqual({ commit: 'def456' });
+    expect(r.before).toMatchObject({ commit: 'old', imageId: 'sha256:aaa' });
+    expect(r.after).toMatchObject({ commit: 'def456', imageId: 'sha256:bbb' });
   });
 
-  it('a docker-image application is pointed at the kept tag of its own image', async () => {
-    const { ctx, calls } = coolify({ images: IMAGES, app: { docker_registry_image_name: 'ghcr.io/x/app', docker_registry_image_tag: 'abc123' }, params: { target: MINE } });
-    await coolifyActions.rollback(ctx);
+  it('records the mismatch by name when the container runs another image than the kept one', async () => {
+    const { ctx } = rolling({ landsOn: 'sha256:c633febe' });
+    const r = await coolifyActions.rollback(ctx);
+    expect(r.ok).toBe(false);
+    expect(r.result).toMatch(/AGENT_ROLLBACK_IMAGE_MISMATCH/);
+    expect(r.result).toMatch(/sha256:bbb/);
+    expect(r.after.imageId).toBe('sha256:c633febe');
+  });
+
+  it('refuses before any change when Coolify does not list the kept image', async () => {
+    const { ctx, calls } = rolling({ listed: [{ tag: 'zzz' }] });
+    await expect(coolifyActions.rollback(ctx)).rejects.toThrow(/AGENT_ROLLBACK_IMAGE_NOT_LISTED/);
+    expect(calls.fetch.some(([m]) => m === 'PATCH' || m === 'POST')).toBe(false);
+  });
+
+  it('a docker-image application is pointed at the kept tag of its own image and read back', async () => {
+    const { ctx, calls } = rolling({ app: { docker_registry_image_name: 'ghcr.io/x/app', docker_registry_image_tag: 'abc123' } });
+    const r = await coolifyActions.rollback(ctx);
     expect(JSON.parse(calls.fetch.find(([m]) => m === 'PATCH')[2])).toEqual({ docker_registry_image_tag: 'def456' });
     expect(calls.run.find((a) => a[1] === 'images')[2]).toBe('ghcr.io/x/app');
+    expect(r.ok).toBe(true);
   });
 
   it('refuses by name when no other image is kept, and changes nothing', async () => {
@@ -120,7 +162,7 @@ describe('Coolify backup_db dumps through the host docker and proves the file', 
   const backup = (over = {}) => {
     const c = coolify({ params: { target: MINE, db: 'app' }, ...over });
     const toFileCalls = [];
-    c.ctx.toFile = async (file, args, path) => { toFileCalls.push([file, ...args, path]); return { code: 0, bytes: 42, sha256: 'f'.repeat(64), stderr: '' }; };
+    c.ctx.toFile = async (file, args, path) => { toFileCalls.push([file, ...args, path]); writeFileSync(path, `PGDMP${'x'.repeat(37)}`); return { code: 0, bytes: 42, sha256: 'f'.repeat(64), stderr: '' }; };
     c.ctx.digest = async () => ({ bytes: 42, sha256: 'f'.repeat(64) });
     const run = c.ctx.run;
     c.ctx.run = async (file, args, opts) => (args.includes('pg_restore') ? { code: 0, stdout: '1; table a\n2; table b\n', stderr: '' } : run(file, args, opts));
@@ -128,12 +170,36 @@ describe('Coolify backup_db dumps through the host docker and proves the file', 
   };
 
   it('returns size, sha256 and entries read back, with pg_dump run in the resource container', async () => {
-    const { ctx, toFileCalls } = backup({ server: machine({ backupDir: '/tmp' }) });
+    const { ctx, toFileCalls } = backup({ server: machine({ backupDir: mkdtempSync(join(tmpdir(), 'bk-')) }) });
     const r = await coolifyActions.backup_db(ctx);
     expect(r.ok).toBe(true);
     expect(r.after).toMatchObject({ bytes: 42, sha256: 'f'.repeat(64), entries: 2 });
     expect(toFileCalls[0].slice(0, 5)).toEqual(['docker', 'exec', `${MINE}-20261215T095954`, 'pg_dump', '-U']);
     expect(JSON.stringify(r)).not.toMatch(/PGPASSWORD|tok/);
+  });
+
+  it('refuses by name with the real cause, keeps no file, and never writes the message into a dump', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bk-'));
+    const { ctx } = backup({ server: machine({ backupDir: dir }) });
+    ctx.toFile = async (_f, _a, path) => { writeFileSync(path, 'OCI runtime exec failed: exec: "pg_dump": executable file not found in $PATH'); return { code: 126, bytes: 135, sha256: 'e'.repeat(64), stderr: '' }; };
+    await expect(coolifyActions.backup_db(ctx)).rejects.toThrow(/AGENT_BACKUP_DUMP_FAILED.*exit 126.*executable file not found/);
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('refuses a stderr failure with its exit code and stderr, keeping no file', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bk-'));
+    const { ctx } = backup({ server: machine({ backupDir: dir }) });
+    ctx.toFile = async (_f, _a, path) => { writeFileSync(path, ''); return { code: 1, bytes: 0, sha256: 'e'.repeat(64), stderr: 'pg_dump: error: connection refused' }; };
+    await expect(coolifyActions.backup_db(ctx)).rejects.toThrow(/exit 1.*connection refused/);
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('refuses an application with no pg_dump and no declared network route, naming why, running nothing', async () => {
+    const { ctx, toFileCalls } = backup({ noDatabase: true, server: machine({ backupDir: mkdtempSync(join(tmpdir(), 'bk-')) }) });
+    const run = ctx.run;
+    ctx.run = async (file, args, opts) => (args.includes('--version') ? { code: 126, stdout: '', stderr: 'executable file not found' } : run(file, args, opts));
+    await expect(coolifyActions.backup_db(ctx)).rejects.toThrow(/AGENT_BACKUP_NETWORK_UNDECLARED/);
+    expect(toFileCalls).toEqual([]);
   });
 
   it('refuses with no backupDir, no shell, an undeclared target and a missing container, by name', async () => {

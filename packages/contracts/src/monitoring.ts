@@ -310,6 +310,7 @@ export const MONITORING_CONFIG_REFUSAL_CODES = [
 	"MONITORING_RULES_NOT_WIRED",
 	/** Rules on a server with no Alertmanager attached: an alert could never reach Forge. */
 	"MONITORING_NO_ALERTMANAGER",
+	"MONITORING_PERMISSION_LOST",
 ] as const;
 export type MonitoringConfigRefusalCode =
 	(typeof MONITORING_CONFIG_REFUSAL_CODES)[number];
@@ -375,6 +376,7 @@ export const MONITORING_REFUSAL_STATUSES = {
 	MONITORING_QUERY_TOO_LARGE: 400,
 	MONITORING_QUERY_NOT_READ: 400,
 	MONITORING_QUERY_UPSTREAM: 503,
+	MONITORING_PERMISSION_LOST: 503,
 } as const satisfies RefusalStatuses<
 	MonitoringRefusalCode | MonitoringConfigRefusalCode
 >;

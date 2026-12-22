@@ -140,6 +140,17 @@ function serverOf(where, name, raw) {
       if (!raw.targets.every((t) => /^[A-Za-z0-9]{8,40}$/.test(t))) fail(`${where}.targets`, 'a Coolify host lists application uuids (letters and digits); a container name or a path is not one');
     }
   }
+  if (raw.backupNetwork !== undefined) {
+    const n = raw.backupNetwork;
+    const at = `${where}.backupNetwork`;
+    if (raw.kind !== 'coolify' || raw.shell === undefined) fail(at, 'only a Coolify host with a shell dumps a database over the network');
+    if (!isObject(n) || Object.keys(n).some((k) => k !== 'dockerHost' && k !== 'images')) fail(at, 'is { "dockerHost": <endpoint>, "images": { "<server major>": "<image>@sha256:<digest>" } }');
+    if (typeof n.dockerHost !== 'string' || !/^(unix|tcp|ssh):\/\//.test(n.dockerHost)) fail(`${at}.dockerHost`, 'names the docker endpoint that may run containers, unix://, tcp:// or ssh://');
+    const pinned = isObject(n.images) ? Object.entries(n.images) : [];
+    if (pinned.length === 0 || pinned.some(([major, ref]) => !/^[0-9]{2}$/.test(major) || typeof ref !== 'string' || !/^[a-z0-9][a-z0-9./_-]*(?::[A-Za-z0-9._-]+)?@sha256:[0-9a-f]{64}$/.test(ref))) {
+      fail(`${at}.images`, 'maps each server major (two digits) to a postgres client image pinned by digest, name@sha256:<64 hex>; a tag alone is not a pin');
+    }
+  }
   if (raw.services !== undefined) {
     if (!isObject(raw.services) || Object.keys(raw.services).length === 0) {
       fail(`${where}.services`, 'a machine shared by services lists each as { "<service>": { "targets": [...] } }');

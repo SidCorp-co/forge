@@ -78,6 +78,7 @@ export interface Backend {
   refusePush: boolean;
   /** While set, every instant query is answered with this status. */
   refuseQuery: number | null;
+  revoked: boolean;
   /** While set, every instant query finds no series. */
   noSeries: boolean;
   close(): Promise<void>;
@@ -93,6 +94,7 @@ export async function startBackend(): Promise<Backend> {
     queries: [],
     refusePush: false,
     refuseQuery: null,
+    revoked: false,
     noSeries: false,
   };
   const server: Server = createServer((req, res) => {
@@ -107,7 +109,10 @@ export async function startBackend(): Promise<Backend> {
         res.end(JSON.stringify(value));
       };
       const basic = `Basic ${Buffer.from(`${USER}:${PASSWORD}`).toString('base64')}`;
-      if (!backend.shape.open && req.headers.authorization !== basic) {
+      if (
+        (!backend.shape.open && req.headers.authorization !== basic) ||
+        (backend.revoked && req.headers.authorization)
+      ) {
         return json(401, { error: 'Unauthorized' });
       }
       const status = {

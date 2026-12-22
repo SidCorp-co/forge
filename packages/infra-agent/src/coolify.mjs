@@ -3,6 +3,7 @@
 // variable its config names; it is never sent to core and never appears in what the agent reports.
 
 import { childEnv, runFile } from './exec.mjs';
+import { networkDump } from './backup-network.mjs';
 import { backupDb, backupParamsOf as backupParamsOfKind } from './backup.mjs';
 import { AgentRefusal, envChangeOf, paramsOf, targetAllowed, unsupported } from './params.mjs';
 import { appContainers } from './coolify-containers.mjs';
@@ -64,6 +65,26 @@ async function keptImages(ctx, repo) {
     .map((l) => l.split('\t'))
     .map(([tag, id]) => ({ tag: (tag ?? '').trim(), id: (id ?? '').trim() }))
     .filter((i) => i.tag && i.id && i.tag !== '<none>' && i.tag !== 'latest' && !i.tag.endsWith('-build'));
+}
+
+async function containerImageId(ctx, name) {
+  const ins = await ctx.run('docker', ['inspect', '--format', '{{.Image}}', name], { env: dockerEnv(ctx) });
+  const id = ins.stdout.trim();
+  if (ins.code !== 0 || !id) throw new AgentRefusal('AGENT_TARGET_UNREADABLE', `docker could not read the image of ${name}: ${ins.stderr.trim()}`);
+  return id;
+}
+
+/** The image id the application's container runs once it differs from `was` (or the last one seen), polled for up to ~90 s. */
+async function imageAfter(ctx, uuid, was, wanted) {
+  const sleep = ctx.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+  let seen = null;
+  for (let i = 0; i < 18; i += 1) {
+    const [now] = await appContainers(ctx, uuid);
+    seen = now ? await containerImageId(ctx, now.name).catch(() => null) : null;
+    if (seen === wanted) return seen;
+    if (i < 17) await sleep(5000);
+  }
+  return seen;
 }
 
 const appOf = (a) => ({ status: a.status ?? null, name: a.name ?? null, image: a.docker_registry_image_name ?? null, tag: a.docker_registry_image_tag ?? null });
@@ -168,26 +189,29 @@ export const coolifyActions = {
   set_command: () => {
     throw unsupported('coolify', 'set_command');
   },
-  // The dump runs as a database user inside the declared resource's own container (a Coolify database
-  // resource, else an application's container) through the host docker the machine's shell names, so
-  // no password is read here and the file stays in the machine's backupDir (BC-8, BC-9).
+  // pg_dump runs inside the resource's own container; an app with none is dumped by backup-network.mjs.
   async backup_db(ctx) {
     if (!ctx.server.shell) throw unsupported('coolify', 'backup_db');
     const p = backupParamsOfKind('coolify', ctx.params);
     targetAllowed(ctx.server, p.target);
-    const found = [...(await appContainers(ctx, p.target, 'database')), ...(await appContainers(ctx, p.target, 'application'))];
+    const databases = await appContainers(ctx, p.target, 'database');
+    const applications = databases.length === 0 ? await appContainers(ctx, p.target, 'application') : [];
+    const found = [...databases, ...applications];
     if (found.length === 0) {
       throw new AgentRefusal('AGENT_NO_OWNED_POD', `resource ${p.target} has no running database or application container on this host, so there is nothing to dump from`);
     }
     const env = dockerEnv(ctx);
-    return backupDb(ctx, {
+    const inside = {
       exec: { file: 'docker', env, args: ['exec', found[0].name] },
       execStdin: { file: 'docker', env, args: ['exec', '-i', found[0].name] },
-    });
+    };
+    if (databases.length > 0) return backupDb(ctx, inside);
+    const tool = await ctx.run('docker', ['exec', found[0].name, 'pg_dump', '--version'], { env });
+    if (tool.code === 0) return backupDb(ctx, { ...inside, probed: true });
+    const via = await networkDump(ctx, found[0].name, p.db, env);
+    return backupDb(ctx, { ...inside, ...via, probed: true });
   },
-  // Runs the image Coolify kept: the application is pointed back at the tag or commit of the newest
-  // kept image other than the running one, and deployed without a rebuild (force=false), so Coolify
-  // finds that image on the host and starts it. Nothing changes if no other image is kept.
+  // Coolify's own rollback door, never a PATCH of git_commit_sha (it changes the build hash and rebuilds); done only when the container runs the kept image.
   async rollback(ctx) {
     if (!ctx.server.shell) throw unsupported('coolify', 'rollback');
     const p = paramsOf('rollback', ctx.params, A);
@@ -197,22 +221,34 @@ export const coolifyActions = {
     const image = typeof app.docker_registry_image_name === 'string' && app.docker_registry_image_name ? app.docker_registry_image_name : null;
     const [running] = await appContainers(ctx, p.target);
     if (!running) throw new AgentRefusal('AGENT_NO_OWNED_POD', `application ${p.target} has no running container on this host, so the image it runs cannot be told from the ones kept`);
-    const ins = await ctx.run('docker', ['inspect', '--format', '{{.Image}}', running.name], { env: dockerEnv(ctx) });
-    const runningId = ins.stdout.trim();
-    if (ins.code !== 0 || !runningId) throw new AgentRefusal('AGENT_TARGET_UNREADABLE', `docker could not read the image of ${running.name}: ${ins.stderr.trim()}`);
+    const runningId = await containerImageId(ctx, running.name);
     const kept = (await keptImages(ctx, image ?? p.target)).filter((i) => i.id !== runningId);
     if (kept.length === 0) {
       throw new AgentRefusal('AGENT_NO_RETAINED_IMAGE', `no image other than the running one is kept on this host for ${p.target}, so there is nothing to roll back to`);
     }
     const [back] = kept;
     before.commit = app.git_commit_sha ?? null;
-    await api(ctx, 'PATCH', `/applications/${p.target}`, image ? { docker_registry_image_tag: back.tag } : { git_commit_sha: back.tag });
-    const out = await api(ctx, 'POST', `/deploy?uuid=${encodeURIComponent(p.target)}&force=false`);
+    before.imageId = runningId;
+    if (image) {
+      await api(ctx, 'PATCH', `/applications/${p.target}`, { docker_registry_image_tag: back.tag });
+      await api(ctx, 'POST', `/deploy?uuid=${encodeURIComponent(p.target)}&force=false`);
+    } else {
+      const listed = await api(ctx, 'GET', `/applications/${p.target}/rollback-images`);
+      if (!JSON.stringify(listed).includes(back.tag)) {
+        throw new AgentRefusal('AGENT_ROLLBACK_IMAGE_NOT_LISTED', `image ${back.tag} is on this host but Coolify's rollback-images of ${p.target} does not list it, so Coolify would rebuild it; nothing was changed`);
+      }
+      await api(ctx, 'POST', `/applications/${p.target}/rollback`, { commit: back.tag });
+    }
+    const ran = await imageAfter(ctx, p.target, runningId, back.id);
+    const after = { ...before, [image ? 'tag' : 'commit']: back.tag, imageId: ran };
+    if (ran === back.id) {
+      return { ok: true, before, after, result: `${p.target} runs kept image ${back.tag} (${back.id.slice(0, 19)}), read back from its container` };
+    }
     return {
-      ok: true,
+      ok: false,
       before,
-      after: { ...before, [image ? 'tag' : 'commit']: back.tag, imageId: back.id.slice(0, 19) },
-      result: `${p.target} pointed back at kept image ${back.tag} and deployment queued without a rebuild: ${JSON.stringify(out).slice(0, 200)}`,
+      after,
+      result: `AGENT_ROLLBACK_IMAGE_MISMATCH: ${p.target} was asked to run kept image ${back.tag} (${back.id}) and its container runs ${ran ?? 'none that could be read'}${ran === runningId ? ', the image it ran before' : ''}; the rollback is not recorded as done`,
     };
   },
 };

@@ -145,7 +145,8 @@ connection, screen \`monitoring\`. A repeat of the same alert joins it, never a
 twin, and its resolution is recorded on it. Triage routes it to the project's master like any other
 feedback. What is registered, the rules as rendered, whether they loaded, what is firing, and what
 the server cannot do for the project (with no Alertmanager attached, \`MONITORING_NO_ALERTMANAGER\`:
-alerts cannot reach Forge): \`GET /api/projects/:id/monitoring\`.
+alerts cannot reach Forge): \`GET /api/projects/:id/monitoring\`. A server that refused the connection's credential (401, 403)
+reads \`MONITORING_PERMISSION_LOST\` here, in readiness and on the query door: mend the connection, nothing is down.
 
 **To read why, query it here.** A master handed a host-load or host-disk issue reads the series
 behind the alert before asking for a shell:

@@ -15,7 +15,12 @@ export {
   queryThrough,
   readReadiness,
 } from './client.js';
-export { noAlertmanager, readinessFaults } from './readiness.js';
+export {
+  noAlertmanager,
+  permissionLost,
+  permissionLostFault,
+  readinessFaults,
+} from './readiness.js';
 export {
   probeGroups,
   type RuleGroup,
