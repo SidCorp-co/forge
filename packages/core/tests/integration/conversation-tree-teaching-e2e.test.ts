@@ -1,9 +1,4 @@
 /**
- * ISS-2040 (REQ-143 BC-4, BC-7, BC-8): the doors the receiving agent is taught to call over HTTP. A branch is
- * read by message or by any point of the room; a precedent lookup finds what people decided by kind, subject and
- * person and never hands a group room a private decision; archive v1 (closed + marker + one idle interval) leaves
- * the default read, is fetched on request, never touches a decision and never takes a point an ask waits on.
- *
  * @direct-test-of packages/core/src/conversations/tree-read.ts
  * @direct-test-of packages/core/src/conversations/tree-ledgers.ts
  * @direct-test-of packages/core/src/conversations/tree-routes.ts

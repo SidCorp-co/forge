@@ -1,11 +1,3 @@
-// The capability cards of the channel receiver's write doors (ISS-2040, REQ-143 BC-4, BC-7, BC-8;
-// debt 5a797f63 of ISS-2039), beside their routes (`tree-routes.ts`), keyed by the door as the
-// published contract lists it and built into the door catalog by `mcp/rest-cards.ts`. The tree is
-// the agent's own: where a message belongs, whether to read another branch, whether a precedent
-// covers a case and when a closed point is archived are its reading, so each card teaches the call
-// and the habit and none of them is a rule core runs on its behalf. Written from the SidCRM
-// repeat-ask and flipped-decision incidents (ISS-1985, ISS-1977) the requirement was born of.
-
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 
 const MESSAGE = '5b8e3d10-4c72-4f9a-b1e6-7a2d9c0f3e44';
@@ -49,9 +41,6 @@ export const CONVERSATION_TREE_REST_CARDS = {
         },
       ],
     },
-    // forge: SidCRM, 2026-12-21: a decision made in one room was flipped in another, and a question
-    // already asked and unanswered was asked again two hours later, because nothing placed the new
-    // message against what was open (REQ-143)
     redFlag:
       'Answering a message without reading its branch first, or placing it with the message’s own words as the statement.',
     family: 'room.tree',
@@ -85,8 +74,6 @@ export const CONVERSATION_TREE_REST_CARDS = {
       project: PROJECT,
       node: NODE,
     },
-    // forge: SidCRM, 2026-12-21: the same unanswered question was sent to the same person twice, two
-    // hours apart (REQ-143)
     redFlag:
       'Sending a question to a person without a precedent lookup behind it, or again while one on the subject is outstanding.',
     family: 'room.tree',
@@ -164,8 +151,6 @@ export const CONVERSATION_TREE_REST_CARDS = {
       evidence: [EVIDENCE],
       project: PROJECT,
     },
-    // forge: SidCRM, 2026-12-21: a decision a person had made was flipped by the agent in another
-    // room although a flat note held it (ISS-1977, REQ-143)
     redFlag:
       'Acting against a decision that stands because a later message sounded different, or recording a decision with no kind.',
     family: 'room.tree',

@@ -1,10 +1,3 @@
-// The channel receiver's guide (ISS-2040, REQ-143 BC-4, BC-7, BC-8): how an agent answering a room
-// reads its message's branch of the room's tree, looks up a precedent before it asks a person
-// anything, and keeps closed points out of what it is handed. It is teaching, never a rule core
-// runs for the agent: each act it names is a door the agent calls when it judges it right
-// (`VISION: kernel-hard-policy-soft`; the kernel refuses only input that would lose or leak
-// something), and each door's card, rendered beneath this body, holds its one worked call.
-
 import type { CoreGuide } from './types.js';
 
 export const CHANNEL_TREE_GUIDE: CoreGuide = {

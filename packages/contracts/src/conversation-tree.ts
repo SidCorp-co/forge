@@ -1,16 +1,6 @@
-// The channel receiver's argument tree and its three ledgers (ISS-2039, REQ-143): the placement
-// ledger (every inbound message is placed as the agent's own wording, never its text), the
-// outstanding-asks ledger (a slot is reserved before a question is sent, and a repeat is refused),
-// and the effective-decisions ledger (a decision holds until a new decision of the right person).
-// This file is the vocabularies, the refusals, the doors and the request and view shapes both doors
-// share; the guards are `packages/core/src/conversations/tree-rules.ts`, the writes
-// `tree-service.ts`, the reads `tree-read.ts`. Where a message belongs in the tree is the agent's
-// analysis and is never decided here: the kernel keeps only what must not be lost or leaked.
-
 import { z } from "zod";
 import type { RefusalStatuses } from "./refusal.js";
 
-/** What a point is. Few on purpose: more kinds are the structure the agent would have to guess. */
 export const TREE_NODE_KINDS = [
 	"question",
 	"proposal",
@@ -20,7 +10,6 @@ export const TREE_NODE_KINDS = [
 ] as const;
 export type TreeNodeKind = (typeof TREE_NODE_KINDS)[number];
 
-/** A point's state. `waiting` and `decided` are written by the asks and decisions doors, never by a place. */
 export const TREE_NODE_STATES = [
 	"open",
 	"waiting",
@@ -30,7 +19,6 @@ export const TREE_NODE_STATES = [
 ] as const;
 export type TreeNodeState = (typeof TREE_NODE_STATES)[number];
 
-/** How a message is placed: it opens a point, attaches as a detail, or moves a point it names. */
 export const TREE_PLACE_ACTS = [
 	"open",
 	"attach",
@@ -40,11 +28,9 @@ export const TREE_PLACE_ACTS = [
 ] as const;
 export type TreePlaceAct = (typeof TREE_PLACE_ACTS)[number];
 
-/** `private`: born in a one-to-one room, read only there. `group`: born in a group room. Derived from the room, never sent. */
 export const TREE_VISIBILITIES = ["private", "group"] as const;
 export type TreeVisibility = (typeof TREE_VISIBILITIES)[number];
 
-/** An ask holds its person's slot on a subject while it is `reserved` or `sent`. */
 export const TREE_ASK_STATES = [
 	"reserved",
 	"sent",
@@ -70,21 +56,14 @@ export const TREE_LIMITS = {
 	subjectMax: 160,
 	fieldsMax: 20,
 	fieldKeyMax: 40,
-	/** A structured value is an identifier, an amount or a name: a value this long is a copied message. */
 	fieldValueMax: 200,
 	actsMax: 5,
 	evidenceMax: 10,
-	/** A message shorter than this may be repeated by a short statement without being a copy of it. */
 	copyMinChars: 12,
 	listMax: 100,
-	/**
-	 * A closed point carrying an archive marker leaves the default read once it has been idle this
-	 * long (REQ-143 BC-8, archive v1): a day count, never a message's age.
-	 */
 	archiveIdleDays: 7,
 	precedentsMax: 20,
 } as const;
-/** One idle interval of archive v1, in milliseconds. */
 export const TREE_ARCHIVE_IDLE_MS = TREE_LIMITS.archiveIdleDays * 86_400_000;
 
 export const TREE_REFUSAL_CODES = [
@@ -266,10 +245,6 @@ export const recordDecisionRequestSchema = z.strictObject({
 		.trim()
 		.min(TREE_LIMITS.subjectMin)
 		.max(TREE_LIMITS.subjectMax),
-	/**
-	 * The kind of choice this settles ("layout approval", "refund under 50"), in a few words and
-	 * the same words each time: a precedent lookup finds a later case of the same kind by it.
-	 */
 	kind: z
 		.string()
 		.trim()

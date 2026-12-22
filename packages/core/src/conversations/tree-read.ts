@@ -1,7 +1,6 @@
 // What the receiver reads of its room's tree (ISS-2039, REQ-143 BC-9): its points, one message's main
 // branch, the asks and decisions that stand, and the messages not yet placed. Every query is
 // filtered by who is reading BEFORE it runs: a row born in a one-to-one room is selected for that
-// room alone, so a group room's answer is never handed a private row to drop afterwards.
 
 import type {
   TreeAskView,
@@ -36,7 +35,12 @@ import {
   conversationPlacements,
 } from '../db/schema-conversation-tree.js';
 import { conversationMessages } from '../db/schema-conversations.js';
-import { ENDED_STATES, type PrecedentMatch, precedentMatchOf, precedentRank } from './tree-rules.js';
+import {
+  ENDED_STATES,
+  type PrecedentMatch,
+  precedentMatchOf,
+  precedentRank,
+} from './tree-rules.js';
 import {
   askView,
   type Channel,
@@ -48,11 +52,6 @@ import {
   type TreeOutcome,
 } from './tree-shared.js';
 
-/**
- * The rows a reader in `viewer` may be handed: its own room's, and a group room's to another group
- * room. Built into the WHERE of every read below; `tree-rules.ts:visibleTo` is the same rule over a
- * row already in hand, kept for the tests that hold the two together.
- */
 function visibleIn(
   viewer: Pick<Channel, 'id' | 'shape'>,
   cols: { conversationId: Parameters<typeof eq>[0]; visibility: Parameters<typeof eq>[0] },
@@ -172,15 +171,6 @@ export async function readUnplaced(viewer: Channel): Promise<UnplacedView> {
   };
 }
 
-/**
- * One branch of the room's tree, read by the message it was placed for (what the agent reads before
- * answering it) or by any point of the room (an earlier or a later branch the agent chose to dig
- * into): the path from the root to the point, that point's details, and what stands beside it (asks
- * still outstanding, decisions still effective). An unplaced message answers an empty path with
- * `placed: false`, which is the fact a caller needs. Archived details are left out and counted, and
- * come back with `archived: 'include'`. Which branch to read is the agent's: `readNodes` lists the
- * room's points, and nothing here picks one.
- */
 export async function readBranch(
   viewer: Channel,
   by: { message: string } | { node: string },

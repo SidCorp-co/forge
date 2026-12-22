@@ -1,8 +1,6 @@
 // The channel receiver's argument tree and its three ledgers (ISS-2039, REQ-143), owned by the
 // `conversations` module beside the transcript they refer to. A node is the agent's own wording of
 // what a message means with that message's transcript id and no message text; a placement is one act
-// of one message at one revision (the idempotency key); an ask holds a person's slot on a subject
-// from before it is sent; a decision stands until a new decision of the right person replaces it.
 
 import {
   TREE_ASK_STATES,

@@ -1,7 +1,4 @@
 // The scenarios of the channel receiver's tree doors (ISS-2040, REQ-143; `conversations/cards.ts`).
-// Each is the situation the requirement was born of (the SidCRM repeat-ask and the flipped decision,
-// ISS-1985 and ISS-1977, owner direction 2026-12-21) or the case its design draft names, with the
-// good use the card teaches. The doors are new, so no call to them is on record yet.
 
 import type { CardScenario } from '../lessons/index.js';
 

@@ -2,13 +2,6 @@
 //
 // Asks: a slot is reserved before a question is sent, so a crash between reserving and sending
 // leaves a slot a person can read and settle, never a question sent twice. One outstanding ask per
-// person, project and subject, whichever room it would be sent in (the partial unique index
-// `conversation_asks_outstanding_uq`): a second is refused naming the earlier ask and its time.
-//
-// Decisions: one effective decision per (project, scope, subject). It stands on messages the person
-// wrote, and is replaced only by a new decision of that person or a project administrator: a later
-// message or the agent's own reply contradicting it changes nothing here. Closing a point never
-// touches it.
 
 import type {
   ArchiveRequest,

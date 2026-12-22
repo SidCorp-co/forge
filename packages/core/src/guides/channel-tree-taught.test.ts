@@ -2,9 +2,6 @@
 // @direct-test-of packages/core/src/conversations/cards.ts
 // @direct-test-of packages/core/src/assistant/prompt/door-rocketchat.ts
 // ISS-2040 (REQ-143 BC-4, BC-7, BC-8): the receiving agent is taught, in the text it reads, to read its
-// message's branch and choose itself whether to read another, to look up a precedent before any
-// question to a person, and to keep closed points out of what it is handed. It is teaching only: no
-// text here makes core run a step for the agent or refuse it.
 import { describe, expect, it } from 'vitest';
 import { ROCKETCHAT_DOOR_LAYER } from '../assistant/prompt/door-rocketchat.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';

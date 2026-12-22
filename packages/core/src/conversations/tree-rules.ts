@@ -20,11 +20,6 @@ const fold = (text: string) =>
     .replace(/[\s\p{P}]+/gu, ' ')
     .trim();
 
-/**
- * The statement is the message's own words: equal to it, or holding all of it, once case, spacing
- * and punctuation are folded away. A message shorter than `copyMinChars` may be repeated by a
- * statement that says more than it, so "ok" never blocks a statement that contains the word.
- */
 export function statementCopies(statement: string, message: string): boolean {
   const s = fold(statement);
   const m = fold(message);
@@ -86,12 +81,6 @@ export function personKeyOf(person: {
 export const visibilityOfShape = (shape: string): TreeVisibility =>
   shape === 'direct' ? 'private' : 'group';
 
-/**
- * Whether a viewer in a room of `viewerShape` (id `viewerConversation`) may read a row born in
- * `rowConversation` with `visibility`: its own room's rows always, a group room's rows to other
- * group rooms, and a private row to nobody else. The same predicate is built into every retrieval
- * query (`tree-read.ts:visibleTo`), so a private row is never fetched to be dropped afterwards.
- */
 export function visibleTo(
   viewer: { id: string; shape: string },
   row: { conversationId: string; visibility: TreeVisibility },
@@ -106,8 +95,6 @@ export function fingerprintOf(value: unknown): string {
 }
 
 /**
- * Who may replace an effective decision: the person who made it, or an administrator of the
- * project. The kernel names the right person from the record and the grants, never from what a later
  * message says: a message that contradicts a decision does not replace it.
  */
 export function mayReplaceDecision(args: {
@@ -121,15 +108,9 @@ export function mayReplaceDecision(args: {
 /** The states a point can end in: only these take an archive marker. */
 // status-tuple: differs — these are the two states a conversation tree point ends in, not ISSUE_TERMINAL_STATUSES (issue statuses)
 export const ENDED_STATES = ['closed', 'dropped'] as const;
-export const isEnded = (state: string): boolean => (ENDED_STATES as readonly string[]).includes(state);
+export const isEnded = (state: string): boolean =>
+  (ENDED_STATES as readonly string[]).includes(state);
 
-/**
- * Archive v1 (REQ-143 BC-8): a point is archived once it has ended (closed or dropped), carries the
- * archive marker, and has been idle one interval. A marker alone does not archive it and an idle
- * open point never is: every part must hold, so an ask waiting on a person (its point stays
- * `waiting`) is never archived by the clock. Archiving only leaves the default read; it deletes
- * nothing and touches no decision.
- */
 export function isArchived(
   row: { state: string; archiveMarkedAt: Date | null; lastTouchedAt: Date },
   now: Date,
