@@ -30,7 +30,7 @@ const same = (since: string, heldSeconds: number) =>
       limit: quiet,
       nudge: {
         digest: 'd1',
-        last: { digest: 'd1', agoSeconds: 3600 },
+        last: { digest: 'd1', agoSeconds: 1800 },
         since,
         added: 0,
         heldSeconds,

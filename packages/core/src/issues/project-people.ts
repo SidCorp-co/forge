@@ -45,3 +45,13 @@ export async function projectPeopleOf(
 ): Promise<string[]> {
   return (await projectMembersOf(projectId, exec)).map((m) => m.name);
 }
+
+/** The name a person goes by here (display name, else the part of their address before the `@`). */
+export async function personNameOf(userId: string): Promise<string | undefined> {
+  const [row] = await db
+    .select({ name: users.displayName, email: users.email })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  return row ? row.name?.trim() || row.email.split('@')[0] : undefined;
+}

@@ -15,6 +15,20 @@ const dayOf = (d: Date) => new Date(d.getTime() + LOCAL_OFFSET_MS).toISOString()
 /** True where `dueAt` falls on a later local day than `now`. */
 export const namesALaterDay = (dueAt: Date, now: Date): boolean => dayOf(dueAt) > dayOf(now);
 
+/** The first later local day a promise's words name as day/month ("em lam 24/12"), else null. */
+export function laterDayInWords(text: string | null | undefined, now: Date): string | null {
+  const today = dayOf(now);
+  const year = Number(today.slice(0, 4));
+  for (const m of (text ?? '').matchAll(/(?<![\d/])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?![\d/])/g)) {
+    const [d, mo] = [Number(m[1]), Number(m[2])];
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) continue;
+    const iso = (y: number) => `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const day = iso(m[3] ? Number(m[3]) : year);
+    if (day > today) return day;
+  }
+  return null;
+}
+
 /** Statuses whose issue waits on a person or a resource, so a later day has a stated reason. */
 const WAITING = new Set(['needs_info', 'on_hold', 'waiting']);
 
@@ -30,8 +44,11 @@ export async function promiseFlagOf(args: {
   now: Date;
   waitsOn: string | null | undefined;
   issueId: string | null | undefined;
+  /** What the ask says: a later day written there counts as a promise of it. */
+  what?: string | null | undefined;
 }): Promise<PromiseFlag | null> {
-  if (!namesALaterDay(args.dueAt, args.now)) return null;
+  const wordsDay = laterDayInWords(args.what, args.now);
+  if (!namesALaterDay(args.dueAt, args.now) && !wordsDay) return null;
   if (args.waitsOn?.trim()) return null;
   if (args.issueId) {
     const [row] = (await db.execute(sql`
@@ -40,7 +57,9 @@ export async function promiseFlagOf(args: {
     `)) as unknown as Array<{ status: string; blocked: boolean }>;
     if (row && (row.blocked || WAITING.has(row.status))) return null;
   }
-  const day = dayOf(args.dueAt);
+  const day = namesALaterDay(args.dueAt, args.now)
+    ? dayOf(args.dueAt)
+    : (wordsDay ?? dayOf(args.dueAt));
   return {
     day,
     teaching: `You promised ${day}, a later day, and named nothing that blocks or waits${args.issueId ? ', and nothing blocks that issue' : ''}: the owner was told. A promised time comes from the queue: work nothing blocks is promised for today with its next concrete step. If something does hold it, say what in waitsOn (PATCH the ask); otherwise move the due to today.`,

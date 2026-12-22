@@ -90,3 +90,15 @@ describe('the newest decision speaks for the issue, and a denial is no wait (ISS
     expect(heldByDecision(newestFirst.slice(1), now, namesWhatItWaitsOn)).toEqual(new Set(['a']));
   });
 });
+
+describe('a dated hold ends the stale flag (ISS-1863 c3, ISS-1855)', () => {
+  const d = (decision: string) => ({ condition: null, decision, why: '' });
+  it('takes "Hold; do not build" for a wait, and a bare queue note for none', () => {
+    expect(
+      namesWhatItWaitsOn(d('Hold; do not build. The owner said not to start before he opens it')),
+    ).toBe(true);
+    expect(namesWhatItWaitsOn(d('queued for a free builder slot; no person owes an answer'))).toBe(
+      false,
+    );
+  });
+});

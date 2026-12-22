@@ -8,7 +8,14 @@
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+const wake = vi.hoisted(() => ({ delivered: 1 }));
+vi.mock('../../src/ws/index.js', async (orig) => ({
+  ...(await orig<typeof import('../../src/ws/index.js')>()),
+  wakeMastersForProject: async () => ({ boxes: 1, delivered: wake.delivered }),
+}));
+
 import { db } from '../../src/db/client.js';
 import { closeWorld, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import { createTestIssue, createTestProject, createTestUser } from '../helpers/factories.js';
@@ -66,6 +73,12 @@ describe('the idle-master sweep (REQ-130 BC-6)', () => {
     forgetNudgedStretches();
     const row = (await idleMasters(at(0))).find((m) => m.projectId === projectId);
     const since = new Date(row?.idleSince ?? 0).getTime();
+    wake.delivered = 0;
+    expect(await sweepIdleMasters(new Date(since + 60 * 60_000)), 'a wake no box got').toEqual({
+      nudged: 0,
+      ownersTold: 0,
+    });
+    wake.delivered = 1;
     const first = await sweepIdleMasters(new Date(since + 61 * 60_000));
     expect(first).toEqual({ nudged: 1, ownersTold: 0 });
     expect(await bells()).toBe(0);

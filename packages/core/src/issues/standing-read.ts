@@ -37,6 +37,7 @@ import {
   readJudge,
   releaseHoldsOf,
 } from './ports.js';
+import { projectMembersOf, projectOwnerOf } from './project-people.js';
 import { reasonedOf } from './record-events/decision-read.js';
 import { classifyLease } from './session-claim.js';
 import { deriveIssueStanding, type IssueStandingInput, type StandingEdge } from './standing.js';
@@ -98,6 +99,8 @@ type Facts = {
   people: Awaited<ReturnType<typeof peopleOf>>;
   releaseApproval: boolean;
   writers: string[];
+  ownerName: string | null;
+  memberNames: string[];
   admins: string[];
   withheld: Map<string, IssueWithheld>;
   releaseHolds: Map<string, ReleaseHoldView>;
@@ -223,6 +226,8 @@ function standingInputOf(r: IssueRowRaw, f: Facts): IssueStandingInput {
     releaseHold: f.releaseHolds.get(r.id) ?? null,
     owedMark: r.owed_mark,
     writers: f.writers,
+    ownerName: f.ownerName,
+    memberNames: f.memberNames,
     admins: f.admins,
     withheld: f.withheld.get(r.id) ?? null,
     decision: decisionOf(r),
@@ -272,6 +277,10 @@ async function standingRows(
 ): Promise<IssueStandingRow[]> {
   if (raws.length === 0) return [];
   const ids = raws.map((r) => r.id);
+  // the roster places a wait only on a park or a hold, so a read of none sends no statement for it
+  const needsRoster = raws.some(
+    (r) => r.answered_park?.hold || (r.status === 'on_hold' && r.park_entry?.reason),
+  );
   const [
     prefix,
     edges,
@@ -285,6 +294,8 @@ async function standingRows(
     master,
     judge,
     releaseHolds,
+    ownerAccount,
+    members,
   ] = await Promise.all([
     activeIssuePrefix(projectId),
     edgesPerIssue(projectId, ids),
@@ -298,6 +309,8 @@ async function standingRows(
     masterServingOf(projectId),
     readJudge(projectId),
     releaseHoldsOf(raws.filter((r) => r.status === 'awaiting_release').map((r) => r.id)),
+    needsRoster ? projectOwnerOf(projectId) : null,
+    needsRoster ? projectMembersOf(projectId) : [],
   ]);
   const [requirements, people, changedTraced] = await Promise.all([
     requirementsOf(
@@ -321,6 +334,8 @@ async function standingRows(
     people,
     releaseApproval,
     writers,
+    ownerName: ownerAccount?.name ?? null,
+    memberNames: members.map((m) => m.name),
     admins,
     withheld,
     releaseHolds,

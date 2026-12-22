@@ -96,13 +96,21 @@ export async function sweepIdleMasters(now: Date = new Date()): Promise<IdleSwee
     const key = issue.issueKey ?? issue.issueId;
     try {
       if (!nudged.has(stretch)) {
-        await wakeMastersForProject({
+        const wake = await wakeMastersForProject({
           projectId: m.projectId,
           issueId: issue.issueId,
           status: issue.status as never,
         });
-        nudged.add(stretch);
-        out.nudged += 1;
+        // a wake no box received is not a nudge: the stretch stays owed and the next tick wakes again
+        if (wake.delivered > 0) {
+          nudged.add(stretch);
+          out.nudged += 1;
+        } else {
+          logger.warn(
+            { projectId: m.projectId, boxes: wake.boxes },
+            'idle-master-sweep: the wake reached no box',
+          );
+        }
       }
       if (idleStageOf(m.minutes) !== 'owner') continue;
       const owner = await ownerBellOf(m.projectId);

@@ -17,6 +17,7 @@ import type { WorkflowHealth } from '@forge/contracts/workflow-health';
 import { automationViewerOf, readAutomationStanding } from '../automation/index.js';
 import { readContractStanding } from '../ecosystem/standing/read.js';
 import { listFeedbackAs } from '../feedback/list-page-read.js';
+import { personNameOf } from '../issues/project-people.js';
 import { listIssueStanding } from '../issues/standing-read.js';
 import { listReleases, listReleasesInPlay } from '../release-batch/release-list-read.js';
 import { listRequirementsAs } from '../requirements/read.js';
@@ -152,6 +153,11 @@ async function attentionOf<R extends Pick<ReleaseListResponse, 'releases'>>(
     timedArea('ny-repins', () => designRepinsOf(viewer, projectId)),
     timedArea('ny-design-settler', () => designSettlerOf(projectId)),
   ]);
+  // the viewer's name is read only where a kept hold names people, so a project with none sends no statement for it
+  const holdsNamePeople = issues.issues.some(
+    (i) => i.status === 'needs_info' && i.standing.waitingOn.kind === 'person',
+  );
+  const viewerName = holdsNamePeople ? await personNameOf(viewer.userId) : undefined;
   if (!feedback.ok) {
     throw new Error(
       `needs-you: the feedback list refused its own unfiltered read (${feedback.refusals.map((r) => r.code).join(', ')})`,
@@ -191,7 +197,7 @@ async function attentionOf<R extends Pick<ReleaseListResponse, 'releases'>>(
       standing: c,
       touchedAt: c.touchedAt,
     })),
-    questions: [...detached, ...answeredHoldRowsOf(issues.issues, viewer)],
+    questions: [...detached, ...answeredHoldRowsOf(issues.issues, { ...viewer, name: viewerName })],
     designs: designRowsOf(health, repins, designSettler),
     automation: [
       ...automation.schedules.map(

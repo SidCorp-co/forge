@@ -179,10 +179,13 @@ export const namesWhatItWaitsOn = (d: {
   why: string;
 }): boolean => d.condition !== null || claimsAWait(`${d.decision ?? ''} ${d.why}`);
 
+const HOLDS =
+  /(?:^|[.;]\s*)(?:hold|held)\b|\b(?:do not|don't) (?:build|start)\b|\bnot (?:to )?start\b/gim;
+
 /** A wait on a person the words claim: "no person owes an answer" is the master saying there is none. */
 function claimsAWait(text: string): boolean {
   const all = new RegExp(OWES.source, 'gi');
-  for (const m of text.matchAll(all)) {
+  for (const m of [...text.matchAll(all), ...text.matchAll(HOLDS)]) {
     if (!NEGATED.test(text.slice(0, m.index))) return true;
   }
   return false;

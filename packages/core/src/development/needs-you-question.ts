@@ -62,17 +62,21 @@ export function answeredHoldRowsOf(
     IssueStandingRow,
     'key' | 'title' | 'writtenLang' | 'status' | 'updatedAt' | 'standing'
   >[],
-  viewer: { mayWrite: boolean },
+  viewer: { mayWrite: boolean; name?: string | undefined },
 ): QuestionRow[] {
   if (!viewer.mayWrite) return [];
   return issues
     .filter((i) => {
       const w = i.standing.waitingOn;
+      if (i.status !== 'needs_info' || w.says.rule.key !== 'issues.rule.answered') return false;
+      if (w.kind === 'answer') return w.says.who.key === 'issues.standing.who.supply';
+      // a kept hold that names its answerers waits on them alone, never on every member
+      const named = w.says.who.vars?.name ?? w.says.who.vars?.names;
       return (
-        i.status === 'needs_info' &&
-        w.kind === 'answer' &&
-        w.says.who.key === 'issues.standing.who.supply' &&
-        w.says.rule.key === 'issues.rule.answered'
+        w.kind === 'person' &&
+        viewer.name !== undefined &&
+        typeof named === 'string' &&
+        named.split(', ').includes(viewer.name)
       );
     })
     .map((i) => ({

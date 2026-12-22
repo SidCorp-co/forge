@@ -65,6 +65,7 @@ export async function flagLatePromise(
     now,
     waitsOn: ask.waitsOn,
     issueId: ask.issueId,
+    what: ask.what,
   });
   if (!flag) return null;
   try {

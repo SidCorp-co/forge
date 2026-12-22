@@ -48,6 +48,7 @@ export async function retryLatePromises(now: Date = new Date()): Promise<number>
         now,
         waitsOn: ask.waitsOn,
         issueId: ask.issueId,
+        what: ask.what,
       });
       if (flag && (await tellLatePromise(ask.projectId, ask, flag))) told += 1;
     } catch (err) {

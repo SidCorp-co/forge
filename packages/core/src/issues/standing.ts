@@ -27,15 +27,15 @@ import { issueStatusToneOn, type WorkStep } from '@forge/contracts/issue-vocabul
 import type { ParkAnsweredView } from '@forge/contracts/park';
 import type { ReleaseHoldView } from '@forge/contracts/releases';
 import { type Said, say, verbatim } from '@forge/contracts/said';
-import { holdersWho, nobodyHoldsAct, type WaitingOn } from '@forge/contracts/standing';
+import type { WaitingOn } from '@forge/contracts/standing';
 import type { MasterServing } from '@forge/contracts/steward';
 import type { VerifiedJudge } from '@forge/contracts/verified-rule';
 import { withTimes } from '../lib/standing-times.js';
 import { answeredWait } from './answered-wait.js';
-import { otherPartyNamedBy } from './park-owed.js';
 import { releaseHoldWords } from './release-hold-words.js';
-import { answerTurn } from './standing-answer.js';
+import { answerTurn, forPerson } from './standing-answer.js';
 import { awaitsJudge, blockerAct, blockerTurn, heldTurn, withheldTurn } from './standing-held.js';
+import { keptOnNames, parkedOnNames } from './standing-party.js';
 import { releaseTurn } from './standing-release.js';
 import { wait } from './standing-wait.js';
 import { landedWait } from './strand-rules.js';
@@ -122,6 +122,9 @@ export interface IssueStandingInput {
   decision?: { at: Date; why: string; until: Date | null; condition: string | null } | null;
   /** The names of the people holding project.write, whom a person's turn names (FB-104). */
   writers: readonly string[];
+  /** The project owner's name and its other members' names: whom a park's words or a kept hold place a wait on. */
+  ownerName?: string | null;
+  memberNames?: readonly string[];
   /** The names of the people holding project.admin, whom an act only an admin takes names. */
   admins: readonly string[];
   /** The refusal the admissible list withholds it by (`devices/admissible.ts`), first that holds. */
@@ -145,32 +148,6 @@ const minutesSince = (from: Date | null, now: Date) =>
   from ? Math.max(0, Math.round((now.getTime() - from.getTime()) / 60_000)) : null;
 
 type People = Pick<IssueStandingInput, 'writers' | 'askedOf'>;
-
-/**
- * A person's act the release owes, by its holders' names, grouped `queued` as a wait on them, never on
- * the viewer; else nobody's, said with where the permission is granted, never "A project writer"
- * naming no one (FB-104). It asks project.write.
- */
-function forPerson(
-  people: People,
-  act: Said,
-  rule: Said,
-): { group: IssueAttentionGroup; waitingOn: IssueWaitingOn } {
-  const permission = 'project.write' as const;
-  const holders = people.writers;
-  if (holders.length === 0) {
-    return {
-      group: 'stuck',
-      waitingOn: wait(
-        'none',
-        NOBODY,
-        nobodyHoldsAct(act, permission),
-        say('issues.rule.noWriter', { rule, perm: permission }),
-      ),
-    };
-  }
-  return { group: 'queued', waitingOn: wait('person', holdersWho(holders), act, rule) };
-}
 
 const held = (lease: IssueLeaseView | null) =>
   lease !== null && (lease.verdict === 'live' || lease.verdict === 'shared');
@@ -214,8 +191,13 @@ function agentParkTurn(input: IssueStandingInput): Turn | null {
       ),
     };
   }
-  if (reason && otherPartyNamedBy(reason, input.writers)) {
-    return forPerson(input, say('standing.act.none'), say('issues.rule.parked', { why }));
+  const names = reason ? parkedOnNames(input, reason) : null;
+  if (names) {
+    return forPerson(
+      { writers: names },
+      say('standing.act.none'),
+      say('issues.rule.parked', { why }),
+    );
   }
   return {
     group: 'paused',
@@ -230,14 +212,19 @@ function agentParkTurn(input: IssueStandingInput): Turn | null {
 
 /** A park whose question was answered and that did not move: what it still waits on, never an answer
  *  owed, and never a person's resume (REQ-68: the master resumes it). */
-function answeredParkTurn(answered: Pick<ParkAnsweredView, 'hold' | 'resume'>, p: People): Turn {
+function answeredParkTurn(
+  answered: Pick<ParkAnsweredView, 'hold' | 'resume'>,
+  p: IssueStandingInput,
+): Turn {
   const w = answeredWait(answered);
   const rule = say('issues.rule.answered', { reason: w.reason, who: w.who });
   if (w.on === 'issue' && w.ref) {
     return { group: 'stuck', waitingOn: wait('issue', named(w.ref), w.act, rule, w.ref) };
   }
   if (w.on === 'person') {
-    if (w.otherParty && !p.askedOf) return forPerson(p, say('standing.act.none'), rule);
+    if (p.askedOf) return answerTurn(p, say('issues.standing.who.supply'), rule);
+    const holders = answered.hold ? keptOnNames(p, answered.hold) : null;
+    if (holders) return forPerson({ writers: holders }, say('standing.act.none'), rule);
     return answerTurn(p, say('issues.standing.who.supply'), rule);
   }
   if (w.on === 'run') {

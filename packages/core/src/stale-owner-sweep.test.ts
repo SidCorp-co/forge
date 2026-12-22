@@ -79,20 +79,23 @@ describe('tellStaleIssues', () => {
     expect(handOwnerNotice, `${handOwnerNotice.mock.calls.length} posts`).toHaveBeenCalledTimes(1);
   });
 
-  it('posts at once for an item newly over the bracket, and for a changed set once the hour passed', async () => {
+  it('hands one digest an hour: an item newly over the bracket inside it opens no second owed check', async () => {
     const t0 = new Date('2026-12-22T10:00:00Z');
     const at = (min: number) => new Date(t0.getTime() + min * 60_000);
     stale.items = [item(1), item(2)];
     await tellStaleIssues(t0);
     stale.items = [item(1), item(2), item(3)];
     await tellStaleIssues(at(5));
+    await tellStaleIssues(at(8));
+    expect(handOwnerNotice, 'two owed checks inside one hour').toHaveBeenCalledTimes(1);
+    await tellStaleIssues(at(65));
     expect(handOwnerNotice).toHaveBeenCalledTimes(2);
     stale.items = [item(1), item(3)];
-    await tellStaleIssues(at(30));
+    await tellStaleIssues(at(80));
     expect(handOwnerNotice).toHaveBeenCalledTimes(2);
-    await tellStaleIssues(at(70));
+    await tellStaleIssues(at(130));
     expect(handOwnerNotice).toHaveBeenCalledTimes(3);
-    await tellStaleIssues(at(200));
+    await tellStaleIssues(at(300));
     expect(handOwnerNotice).toHaveBeenCalledTimes(3);
   });
 
@@ -102,8 +105,8 @@ describe('tellStaleIssues', () => {
     const { lines, ask } = firstNotice();
     const items = lines.slice(0, -1);
     const more = lines.at(-1) ?? '';
-    expect(items.join('\n').length).toBeLessThanOrEqual(3000);
-    expect(items.length).toBeGreaterThan(10);
+    expect(items.join('\n').length).toBeLessThanOrEqual(3600);
+    expect(items.length).toBeGreaterThanOrEqual(40);
     expect(more).toMatch(new RegExp(`^and ${198 - items.length} more: the full list is `));
     expect(ask).toMatch(/every line/i);
     expect(ask).toMatch(/title/i);
@@ -115,7 +118,7 @@ describe('tellStaleIssues', () => {
     await tellStaleIssues();
     const facts = [...firstNotice().lines, firstBell().body].join('\n');
     expect(facts).not.toMatch(/slot|queue/i);
-    expect(facts).toContain('nothing blocks it');
+    expect(firstNotice().ask).toContain('nothing blocks');
   });
 });
 

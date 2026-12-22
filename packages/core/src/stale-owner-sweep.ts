@@ -8,10 +8,11 @@ import { emitNotification, lastStaleDigestAt } from './notifications/index.js';
 import { projectCreatorOf } from './projects/index.js';
 import { handOwnerNotice } from './support/index.js';
 
-const holderOf = (stale: StaleIssue) =>
-  stale.holder.kind === 'run' ? `leased to its run on ${stale.holder.label}` : 'no run holds it';
+const clip = (text: string, max: number) =>
+  text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
 
-const LINE_CHARS = 3000;
+// the finding is capped at 4000 characters: short lines are how as many issues as fit are carried
+const LINE_CHARS = 3600;
 // `ids` is null where the memory is the record's (after a restart): who is new is read from when each item crossed 24 h
 const toldAt = new Map<string, { at: number; ids: Set<string> | null }>();
 
@@ -45,13 +46,15 @@ export async function tellStaleIssues(now: Date = new Date()): Promise<number> {
       items.some((s) => (before.ids ? !before.ids.has(s.issueId) : crossedSince(s, before.at)));
     // a restart keeps the hour but not the set it was told: any digest after one is a change then
     const changed = !before?.ids || items.length !== before.ids.size;
-    if (!fresh && !(changed && now.getTime() - before.at >= 3_600_000)) continue;
+    // one digest an hour: a newly stale item in the same window opens no second owed check
+    if (before && now.getTime() - before.at < 3_600_000) continue;
+    if (!fresh && !changed) continue;
     toldAt.set(projectId, { at: now.getTime(), ids: new Set(items.map((s) => s.issueId)) });
     const stretches = items.map((s) => `${s.issueId}:${s.lastActivityAt}`).sort();
     const digest = createHash('sha1').update(stretches.join('\n')).digest('hex').slice(0, 12);
     const all = items.map(
       (s) =>
-        `${s.key} ${s.title}: silent ${s.hours} h since ${s.lastActivityAt.slice(0, 10)} at ${s.status}; nothing blocks it and nobody owes an answer; ${holderOf(s)}`,
+        `${s.key} ${clip(s.title, 60)}: ${s.hours} h since ${s.lastActivityAt.slice(0, 10)}, ${s.status}${s.holder.kind === 'run' ? `, run on ${s.holder.label}` : ''}`,
     );
     const lines = fitted(all, `${webBaseUrl() ?? ''}/api/projects/${projectId}/issues/stale`);
     await emitNotification({

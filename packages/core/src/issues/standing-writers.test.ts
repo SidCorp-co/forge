@@ -261,3 +261,54 @@ describe('a hold that waits on someone other than the master', () => {
     expect(plain.waitingOn.kind).toBe('master');
   });
 });
+
+// Live-judge fail at cc5b28536d (ISS-1936 c1, ISS-1863 c2): a hold kept on a person named the owner.
+describe('a park kept or held on a person names that person, never the owner', () => {
+  const roster = {
+    writers: ['Owner', 'Tuyen', 'Lan'],
+    ownerName: 'Owner',
+    memberNames: ['Tuyen', 'Lan'],
+  };
+  const kept = (hold: { reason: string; waitsOn?: 'owner' | 'ba' | 'person' }) =>
+    deriveIssueStanding(
+      {
+        ...parked(roster.writers, 'needs_answer'),
+        ...roster,
+        answered: { hold, resume: null },
+      },
+      new Map(),
+      null,
+    ).waitingOn;
+  const who = (w: ReturnType<typeof kept>) => JSON.stringify(w.says.who);
+
+  it('a hold on the BA or a named person leaves the owner out', () => {
+    expect(who(kept({ reason: 'the BA has not answered', waitsOn: 'ba' }))).not.toContain('Owner');
+    expect(who(kept({ reason: 'Tuyen has not confirmed', waitsOn: 'person' }))).toContain('Tuyen');
+    expect(who(kept({ reason: 'Tuyen has not confirmed', waitsOn: 'person' }))).not.toContain(
+      'Lan',
+    );
+  });
+
+  it('a hold on the owner names him alone', () => {
+    const w = who(kept({ reason: 'not signed', waitsOn: 'owner' }));
+    expect(w).toContain('Owner');
+    expect(w).not.toContain('Tuyen');
+  });
+
+  it('an on_hold park run named the BA Tuyen names Tuyen', () => {
+    const t = deriveIssueStanding(
+      {
+        ...input('on_hold', roster.writers),
+        ...roster,
+        park: {
+          reason: 'Held until BA Tuyen answers. The owner ruled that he must not be asked.',
+          byAgent: true,
+        },
+      },
+      new Map(),
+      null,
+    ).waitingOn;
+    expect(who(t)).toContain('Tuyen');
+    expect(who(t)).not.toContain('Owner');
+  });
+});

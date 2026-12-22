@@ -22,7 +22,14 @@ import { createTestProject, createTestUser } from '../helpers/factories.js';
 let projectId = '';
 let ownerId = '';
 let token = '';
-const inHours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+// a due time never past the owner's local midnight (UTC+7), so a run late in his evening files "today"
+const inHours = (h: number) => {
+  const local = Date.now() + 7 * 3_600_000;
+  const untilMidnight = 86_400_000 - (local % 86_400_000) - 60_000;
+  return new Date(
+    Date.now() + (h < 0 ? h * 3_600_000 : Math.min(h * 3_600_000, untilMidnight)),
+  ).toISOString();
+};
 const base = () => `/api/projects/${projectId}/support/owner-asks`;
 
 beforeAll(async () => {

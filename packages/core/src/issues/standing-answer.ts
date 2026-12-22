@@ -1,10 +1,11 @@
 import type { IssueAttentionGroup } from '@forge/contracts/issue-standing';
 import { type Said, say } from '@forge/contracts/said';
-import { holdersWho } from '@forge/contracts/standing';
+import { holdersWho, nobodyHoldsAct } from '@forge/contracts/standing';
 import type { IssueStandingInput, IssueWaitingOn } from './standing.js';
 import { wait } from './standing-wait.js';
 
 const NO_ACT = say('standing.act.none');
+const NOBODY = say('standing.who.nobody');
 
 /**
  * A question a person owes, as the issue reads it: it waits on the answer (or the decision, or what is
@@ -39,4 +40,30 @@ export function answerTurn(
     };
   }
   return { group: 'queued', waitingOn: wait('answer', owed, NO_ACT, rule) };
+}
+
+/**
+ * A person's act the release owes, by its holders' names, grouped `queued` as a wait on them, never on
+ * the viewer; else nobody's, said with where the permission is granted, never "A project writer"
+ * naming no one (FB-104). It asks project.write.
+ */
+export function forPerson(
+  people: Pick<IssueStandingInput, 'writers'>,
+  act: Said,
+  rule: Said,
+): { group: IssueAttentionGroup; waitingOn: IssueWaitingOn } {
+  const permission = 'project.write' as const;
+  const holders = people.writers;
+  if (holders.length === 0) {
+    return {
+      group: 'stuck',
+      waitingOn: wait(
+        'none',
+        NOBODY,
+        nobodyHoldsAct(act, permission),
+        say('issues.rule.noWriter', { rule, perm: permission }),
+      ),
+    };
+  }
+  return { group: 'queued', waitingOn: wait('person', holdersWho(holders), act, rule) };
 }

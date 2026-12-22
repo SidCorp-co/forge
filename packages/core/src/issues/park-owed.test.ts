@@ -1,6 +1,13 @@
 // @direct-test-of packages/core/src/issues/park-owed.ts
 import { describe, expect, it } from 'vitest';
-import { holdWaitsOnAPerson, issuesNamedBy, parkOwedBy, personNamedBy } from './park-owed.js';
+import {
+  holdHolders,
+  holdWaitsOnAPerson,
+  issuesNamedBy,
+  parkOwedBy,
+  partyOfWords,
+  personNamedBy,
+} from './park-owed.js';
 
 const base = {
   awaitsMerge: false,
@@ -431,5 +438,63 @@ describe('who is asked, named by account (ISS-1936, ISS-1863)', () => {
     expect(parkOwedBy({ ...parked, needs: 'the owner decides, not the BA' }).blockerKind).toBe(
       'human',
     );
+  });
+});
+
+// Live-judge fails at cc5b28536d (ISS-1863 c1 c2, ISS-1936 c1 c2).
+describe('a member beside the owner ruling, a request to the owner, a kept hold', () => {
+  const owner = { userId: 'u-owner', name: 'Owner' };
+  const members = [
+    { userId: 'u-tuyen', name: 'Tuyen' },
+    { userId: 'u-lan', name: 'Lan Pham' },
+  ];
+  const parked = { ...base, waitingKind: 'needs_answer' as const, owner, members };
+
+  it('a member named beside "the owner ruled so" is the one asked', () => {
+    for (const needs of [
+      'Tuyen decides the shift codes; the owner ruled so on 16 December.',
+      "Tuyen to choose the shift codes, per the owner's ruling",
+    ]) {
+      expect(parkOwedBy({ ...parked, needs }), needs).toMatchObject({ askedOfUserId: 'u-tuyen' });
+    }
+  });
+
+  it('a request put to the owner stays his, though "not needed" follows the word', () => {
+    for (const needs of [
+      'The BA asked the owner to confirm that no approval is needed below 500,000 VND.',
+      'Customer refunds: the owner decides whether a reason is not required.',
+    ]) {
+      expect(parkOwedBy({ ...parked, needs }), needs).toMatchObject({ askedOfUserId: 'u-owner' });
+    }
+  });
+
+  it('a recorded decider owes an answer as well as a decision', () => {
+    expect(parkOwedBy({ ...parked, needs: 'the shift codes', decider: members[0] })).toMatchObject({
+      askedOfUserId: 'u-tuyen',
+    });
+  });
+
+  it('reads the party of words one way for a park and a hold', () => {
+    expect(
+      partyOfWords('Held until BA Tuyen answers. The owner ruled that he must not be asked.', [
+        'Tuyen',
+      ]),
+    ).toEqual({ kind: 'member', name: 'Tuyen' });
+    expect(partyOfWords('The designer has not sent the final mockup', [])).toMatchObject({
+      kind: 'role',
+    });
+  });
+
+  it('a kept hold asks the stated owner alone, a named member alone, a role the members', () => {
+    const ctx = { owner: 'Owner', members: ['Tuyen', 'Lan Pham'] };
+    expect(holdHolders({ reason: 'x', waitsOn: 'owner' }, ctx)).toEqual(['Owner']);
+    expect(holdHolders({ reason: 'Tuyen has not confirmed', waitsOn: 'person' }, ctx)).toEqual([
+      'Tuyen',
+    ]);
+    expect(holdHolders({ reason: 'The designer has not sent it' }, ctx)).toEqual([
+      'Tuyen',
+      'Lan Pham',
+    ]);
+    expect(holdHolders({ reason: 'the orchestrator mints the role' }, ctx)).toBeNull();
   });
 });

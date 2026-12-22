@@ -3121,6 +3121,9 @@ export const SAID = {
 		en: "its last nudge read {since} and the refresh window has passed",
 		vars: { since: "code" },
 	},
+	"masters.verdict.nudgeIdle": {
+		en: "it holds work it may take and its last nudge was an hour ago, with no pass open",
+	},
 	"masters.verdict.nudgeRead": {
 		en: "its last nudge read {since}",
 		vars: { since: "code" },

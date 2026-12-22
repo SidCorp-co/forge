@@ -45,6 +45,8 @@ export type MasterJudged = Omit<MasterFacts, 'work' | 'nudge'> & {
   };
 };
 
+const IDLE_NUDGE_SECONDS = 60 * 60;
+
 /** The box's facts joined to the work core read for the project. */
 export function judged(
   facts: MasterFacts,
@@ -380,6 +382,9 @@ export function nudgeDue(facts: MasterJudged, passOpen: boolean): { due: boolean
     return passOpen
       ? due(false, say('masters.verdict.nudgeChangedOpen'))
       : due(true, say('masters.verdict.nudgeChanged'));
+  }
+  if (!passOpen && facts.work.admissible > 0 && last.agoSeconds >= IDLE_NUDGE_SECONDS) {
+    return due(true, say('masters.verdict.nudgeIdle'));
   }
   if (windowPassed && retryOwed(since, heldSeconds)) {
     return due(true, say('masters.verdict.nudgeRetry', { since }));

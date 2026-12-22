@@ -104,12 +104,24 @@ const NEGATED_ASK =
   /\bneed(?:n't| not)\b|(?:\b(?:not|never|no|without|nor)\b|n't)\W+(?:\w+\W+){0,3}?(?:ask\w*|need\w*|requir\w*|bother\w*|involv\w*|consult\w*|disturb\w*)\b/i;
 const NOT_THE_OWNER = /\b(?:not|no|never|without|except)\s+(?:the\s+)?owner\b/i;
 
+// a negation binds the owner only when it sits within a few words of the word (ISS-1936, L-364)
+const NEAR = 14;
+const RULING = /\b(?:ruled|said|decided|ordered|told)\b/i;
+
 const negatedFrom = (clause: string): number => {
   const owner = clause.search(/\bowner\b/i);
   if (owner < 0) return -1;
+  const ownerEnd = owner + 'owner'.length;
+  const at: number[] = [];
   const bare = clause.search(NOT_THE_OWNER);
-  const asked = clause.search(NEGATED_ASK);
-  const at = [bare, asked >= 0 ? Math.min(asked, owner) : -1].filter((i) => i >= 0);
+  if (bare >= 0) at.push(bare);
+  const before = new RegExp(NEGATED_ASK.source, 'gi');
+  for (const m of clause.slice(0, owner).matchAll(before)) {
+    if (owner - (m.index + m[0].length) <= NEAR) at.push(m.index);
+  }
+  const after = NEGATED_ASK.exec(clause.slice(ownerEnd));
+  const gap = after ? clause.slice(ownerEnd, ownerEnd + after.index) : '';
+  if (after && (after.index <= NEAR || (after.index <= 36 && RULING.test(gap)))) at.push(owner);
   return at.length > 0 ? Math.min(...at) : -1;
 };
 
@@ -157,10 +169,8 @@ export function otherPartyNamedBy(
   text: string | null | undefined,
   people?: readonly string[],
 ): string | null {
-  const words = withoutNegatedOwner(text ?? '');
-  if (NAMES_THE_OWNER.test(words)) return null;
-  const spelled = OTHER_PARTY_WORDS.exec(words) ?? OTHER_PARTY_ABBREVIATIONS.exec(words);
-  return spelled ? spelled[0] : personNamedBy(words, people);
+  const party = partyOfWords(text, people);
+  return party?.kind === 'member' ? party.name : party?.kind === 'role' ? party.label : null;
 }
 
 /**
@@ -181,10 +191,64 @@ export const holdWaitsOnAPerson = (
 export const namesAPersonWhoSupplies = (
   text: string | null | undefined,
   people?: readonly string[],
-): boolean =>
-  namesTheOrchestrator(text) ||
-  NAMES_THE_OWNER.test(withoutNegatedOwner(text ?? '')) ||
-  otherPartyNamedBy(text, people) !== null;
+): boolean => partyOfWords(text, people) !== null;
+
+/** A clause putting a question to the owner himself, as opposed to naming him as the source of a ruling. */
+const OWNER_ASKED =
+  /\b(?:ask(?:s|ed|ing)?|wait(?:s|ing)? (?:on|for)|tell|told)\s+(?:the\s+)?owner\b|\bowner\b[^.;,\n]{0,30}\b(?:decides?|confirms?|approves?|answers?|signs?|chooses?|must|should|needs? to|to (?:decide|confirm|answer|approve|sign|choose))\b/i;
+
+export type WordsParty =
+  | { kind: 'owner' }
+  | { kind: 'member'; name: string }
+  | { kind: 'role'; label: string }
+  | { kind: 'orchestrator' };
+
+/**
+ * Who a park's or a kept hold's words say supplies what it waits on, with the owner's own ruling
+ * set aside: a member or a role named beside "the owner ruled so" is that person's wait, while a
+ * clause that puts the question to the owner stays his (ISS-1863, ISS-1936). One reading for a new
+ * park, a kept hold and the standing, so they cannot disagree.
+ */
+export function partyOfWords(
+  text: string | null | undefined,
+  members: readonly string[] | undefined,
+): WordsParty | null {
+  const orchestrator = NAMES_THE_ORCHESTRATOR.test(text ?? '');
+  if (orchestrator) return { kind: 'orchestrator' };
+  const words = withoutNegatedOwner(text ?? '');
+  const named = personNamedBy(words, members);
+  const role = OTHER_PARTY_WORDS.exec(words) ?? OTHER_PARTY_ABBREVIATIONS.exec(words);
+  const other: WordsParty | null = named
+    ? { kind: 'member', name: named }
+    : role
+      ? { kind: 'role', label: role[0] }
+      : null;
+  const mentionsOwner = NAMES_THE_OWNER.test(words);
+  if (mentionsOwner && (!other || OWNER_ASKED.test(words))) return { kind: 'owner' };
+  return other;
+}
+
+/**
+ * Whom a kept hold asks, by name: the stated party where it stated one, else its words. Null where the
+ * hold names nobody it can place, so every writer who may supply it is asked as before.
+ */
+export function holdHolders(
+  hold: { reason: string; waitsOn?: WaitsOnParty | undefined },
+  ctx: { owner?: string | null | undefined; members?: readonly string[] | undefined },
+): string[] | null {
+  const members = ctx.members ?? [];
+  if (hold.waitsOn === 'master') return null;
+  if (hold.waitsOn === 'owner') return ctx.owner ? [ctx.owner] : null;
+  const party = partyOfWords(hold.reason, members);
+  if (hold.waitsOn) {
+    if (party?.kind === 'member') return [party.name];
+    return members.length > 0 ? [...members] : null;
+  }
+  if (!party || party.kind === 'orchestrator') return null;
+  if (party.kind === 'owner') return ctx.owner ? [ctx.owner] : null;
+  if (party.kind === 'member') return [party.name];
+  return members.length > 0 ? [...members] : null;
+}
 
 const memberNamed = (name: string | null | undefined, f: ParkWaitFacts) => {
   const hit = personNamedBy(
@@ -234,15 +298,18 @@ export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
       because: `guessed from "${orchestrator[0]}" in needs: the orchestrator supplies it`,
     };
   }
-  const asked = NAMES_THE_OWNER.test(withoutNegatedOwner(f.needs ?? ''))
-    ? undefined
-    : memberNamed(f.needs, f);
+  const party = partyOfWords(f.needs, f.members?.map((m) => m.name) ?? f.people);
+  const nameWords = party?.kind === 'member' ? party.name : f.needs;
+  const asked =
+    party?.kind === 'role' || (party?.kind === 'owner' && OWNER_ASKED.test(f.needs ?? ''))
+      ? undefined
+      : memberNamed(nameWords, f);
   if (asked) return askedOfMember(f, asked);
-  const party = otherPartyNamedBy(f.needs, f.people);
-  if (party) {
+  if (party?.kind === 'role' || party?.kind === 'member') {
+    const label = party.kind === 'role' ? party.label : party.name;
     return {
       blockerKind: 'master_or_peer',
-      because: `guessed from "${party}" in needs: it waits on the ${party}`,
+      because: `guessed from "${label}" in needs: it waits on the ${label}`,
     };
   }
   if (f.waitingKind === 'needs_resource') {
@@ -260,7 +327,7 @@ export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
     };
   }
   // nothing stated and nothing read: the decider, else the owner, is the safe default the question names
-  if (f.decider && f.waitingKind === 'needs_decision') {
+  if (f.decider) {
     return {
       ...askedOfMember(f, f.decider),
       because: `the product decider ${f.decider.name} is asked`,
