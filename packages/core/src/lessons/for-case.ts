@@ -25,11 +25,7 @@ function termsOf(text: string): Map<string, string> {
   return terms;
 }
 
-/**
- * The lessons that read nearest a case's words, nearest first: each term weighs by how few lessons
- * hold it, so a lesson shares the case's rare words before its common ones, and a lesson sharing
- * fewer than two terms is not handed. `why` is the terms shared.
- */
+/** Rarer shared words weigh more; fewer than two shared words hands nothing. */
 export function rankLessons(
   entries: readonly LessonEntry[],
   caseText: string,
@@ -61,7 +57,6 @@ export function rankLessons(
 const SAY =
   'Handed because their words match this case. Open the ones that fit by slug; end the comment that reports what you did with `Lessons applied: L-n` for each that changed it, which counts one reuse hit on this case.';
 
-/** What the read of one case hands its agent, and the reuse hits already counted on it. */
 export async function lessonsForCase(input: {
   projectId: string;
   key: string;
