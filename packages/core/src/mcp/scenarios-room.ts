@@ -33,6 +33,17 @@ export const ROOM_SCENARIOS: readonly CardScenario[] = [
     teaches: [/support\.holds \{ thread, want \}/, /only where Forge holds none/i],
   },
   {
+    name: 'a room agent asks a person again what its own tree already holds the answer to',
+    card: 'support.tree',
+    source:
+      'SidCRM, 2026-12 (ISS-1985, ISS-1977, REQ-143): the room agent asked a person the same question again, and a later message flipped a decision an earlier one had settled; the room kept no record of either',
+    situation:
+      'a person answered the room agent’s question earlier in the thread, and a later message of theirs arrives that can read as the question again',
+    bad: 'asks the person the same question again, and treats the later message as a new decision',
+    good: 'place the message with support.tree { thread, door: "place", payload }, read its branch for the answer already given, and reserve an ask with door "ask" only where the branch holds none',
+    teaches: [/support\.tree \{ thread, door: "place"/, /door "ask"/],
+  },
+  {
     name: 'a ruling read alone: “language per the setting” after the 02:18 post',
     card: 'support.asker',
     source: `${FC}, 16/11 02:21 (ISS-1250)`,

@@ -60,6 +60,7 @@ const SUPPORT_SESSION_ROUTES = {
   file_text: 'file-texts',
   sheet: 'sheets',
   holds: 'holds',
+  tree: 'tree',
   draft_check: 'draft-checks',
   system: 'systems',
   keep_moving: 'keep-moving',

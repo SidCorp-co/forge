@@ -36,5 +36,6 @@ export const TREE_ACT_CARDS = {
       'Staying silent on a message, or asking a person again, with no placement in the tree: the next turn cannot see what you understood or whom you asked.',
     family: 'room.facts',
     audience: ['bot'],
+    scenarios: ['a room agent asks a person again what its own tree already holds the answer to'],
   },
 } satisfies Partial<Record<SupportAction, CapabilityCardBody>>;
