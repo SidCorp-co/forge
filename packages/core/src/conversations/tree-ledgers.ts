@@ -47,6 +47,15 @@ import {
 
 const when = (d: Date | null) => (d ? d.toISOString() : 'unknown time');
 
+function outstandingDetail(
+  earlier: typeof conversationAsks.$inferSelect,
+  label: string | null,
+  conversationId: string,
+): string {
+  const here = earlier.conversationId === conversationId;
+  return `${label ?? 'this person'} holds an outstanding ask on "${earlier.subject}" in this project: ask ${earlier.id}, ${earlier.state === 'sent' ? `sent at ${when(earlier.sentAt)}` : `reserved at ${when(earlier.reservedAt)} and not yet sent`}, in ${here ? 'this room' : earlier.visibility === 'private' ? 'a one-to-one room' : 'another room of this project'}${here ? ` (${earlier.statement})` : ''}. Do not ask again: wait for the answer. If the earlier question is dead, settle it first with POST /api/conversations/${earlier.conversationId}/tree/asks/${earlier.id}/settle`;
+}
+
 async function nodeIn(tx: Executor, conversationId: string, nodeId: string, path: string) {
   const [row] = await tx
     .select()
@@ -107,7 +116,27 @@ export async function reserveAsk(
       if ('refusal' in project) return { ok: false as const, refusals: [project.refusal] };
       const who = await resolvePerson(tx, channel, req.person, '/person');
       if ('refusal' in who) return { ok: false as const, refusals: [who.refusal] };
-      if (req.node) await nodeIn(tx, conversationId, req.node, '/node');
+      if (req.node) {
+        await nodeIn(tx, conversationId, req.node, '/node');
+        const [onPoint] = await tx
+          .select()
+          .from(conversationAsks)
+          .where(
+            and(
+              eq(conversationAsks.nodeId, req.node),
+              eq(conversationAsks.personKey, who.person.key),
+              inArray(conversationAsks.state, ['reserved', 'sent']),
+            ),
+          )
+          .limit(1);
+        if (onPoint) {
+          return refuse(
+            'TREE_ASK_OUTSTANDING',
+            '/node',
+            outstandingDetail(onPoint, who.person.label, conversationId),
+          );
+        }
+      }
       const subjectKey = keyOf(req.subject);
       let row: typeof conversationAsks.$inferSelect | undefined;
       try {
@@ -144,11 +173,10 @@ export async function reserveAsk(
           )
           .limit(1);
         if (!earlier) throw err;
-        const here = earlier.conversationId === conversationId;
         return refuse(
           'TREE_ASK_OUTSTANDING',
           '/subject',
-          `${who.person.label ?? 'this person'} holds an outstanding ask on "${earlier.subject}" in this project: ask ${earlier.id}, ${earlier.state === 'sent' ? `sent at ${when(earlier.sentAt)}` : `reserved at ${when(earlier.reservedAt)} and not yet sent`}, in ${here ? 'this room' : earlier.visibility === 'private' ? 'a one-to-one room' : 'another room of this project'}${here ? ` (${earlier.statement})` : ''}. Do not ask again: wait for the answer. If the earlier question is dead, settle it first with POST /api/conversations/${earlier.conversationId}/tree/asks/${earlier.id}/settle`,
+          outstandingDetail(earlier, who.person.label, conversationId),
         );
       }
       if (!row) throw new Error('conversations: reserving an ask returned no row');

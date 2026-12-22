@@ -28,10 +28,11 @@ import {
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';
 import { db } from '../db/client.js';
+import { loadProjectAccess } from '../lib/authz.js';
 import { refused } from '../lib/refusal.js';
 import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/auth.js';
 import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
-import { requiresByRule } from '../permissions/index.js';
+import { requireDeclared, requiresByRule, requiresOnResolved } from '../permissions/index.js';
 import { readableConversation, writableConversation } from './access.js';
 import { markArchive, markAskSent, recordDecision, reserveAsk, settleAsk } from './tree-ledgers.js';
 import {
@@ -43,6 +44,7 @@ import {
   readUnplaced,
 } from './tree-read.js';
 import { placeMessage } from './tree-service.js';
+import { readTreeShadow } from './tree-shadow.js';
 import { channelOf, type TreeOutcome } from './tree-shared.js';
 
 const FALLBACK = TREE_REFUSAL_CODES[0];
@@ -86,6 +88,26 @@ async function viewerOf(id: string) {
 /** Mounted at `/api/conversations`: each path declares its own gate, never `use('*')`. */
 export const conversationTreeRoutes = new Hono<{ Variables: AuthVars }>();
 conversationTreeRoutes.use('/:id/tree/*', requireAuth(), assertEmailVerified());
+conversationTreeRoutes.use('/tree-shadow', requireAuth(), assertEmailVerified());
+
+const SHADOW_SHAPE = '?project=<project id>, ?days=1..90 (default 14)';
+conversationTreeRoutes.get(
+  '/tree-shadow',
+  requiresOnResolved('project.read', 'the project the query names'),
+  zValidator(
+    'query',
+    z.strictObject({
+      project: z.uuid(),
+      days: z.coerce.number().int().min(1).max(90).default(14),
+    }),
+    invalid(`invalid query: ${SHADOW_SHAPE}`),
+  ),
+  async (c) => {
+    const { project, days } = c.req.valid('query');
+    requireDeclared(await loadProjectAccess(project, c.get('userId')));
+    return c.json(await readTreeShadow(project, days));
+  },
+);
 
 conversationTreeRoutes.post(
   '/:id/tree/place',
