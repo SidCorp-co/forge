@@ -14,8 +14,8 @@ import { rateLimit } from '../middleware/rate-limit.js';
 import { invalid, zValidator } from '../middleware/zod-validator.js';
 import { orgInvitationByToken } from '../orgs/index.js';
 import { requiresPublic } from '../permissions/index.js';
-import { projectInvitationByToken } from '../projects/index.js';
 import { hashPassword } from './password.js';
+import { projectInvitationStanding } from './read.js';
 import { registerSchema } from './request-schemas.js';
 import { registerUser } from './service.js';
 import { issueVerificationToken } from './verification-token.js';
@@ -30,7 +30,7 @@ const closed = () =>
 
 async function invitationNamesEmail(token: string | undefined, email: string): Promise<boolean> {
   if (token === undefined) return false;
-  const row = (await orgInvitationByToken(token)) ?? (await projectInvitationByToken(token));
+  const row = (await orgInvitationByToken(token)) ?? (await projectInvitationStanding(token));
   return (
     row !== null &&
     row.email === email &&
