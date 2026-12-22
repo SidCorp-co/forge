@@ -1,5 +1,4 @@
-// What an ask naming no point resolves through (ISS-2051, REQ-143): the person's outstanding asks in
-// the room, and the point a new ask opens where there is none.
+// What an ask naming no point resolves through: the person's outstanding asks in the room, or a new point.
 
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { conversationAsks, conversationNodes } from '../db/schema-conversation-tree.js';
