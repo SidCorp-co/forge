@@ -88,6 +88,7 @@ export const CREDENTIAL_INPUTS: Readonly<Record<string, string>> = {
     'a preview ticket, spent once for the viewer cookie; a box ticket, spent once for one socket',
   'param:token': 'an invitation token, looked up by its digest',
   'field:json:password': 'a password: checked at sign-in and re-auth, hashed at sign-up',
+  'field:json:invitationToken': 'an invitation token that names the address, the credential for opening an account',
   'field:json:pairing_code': 'a device login’s pairing code, approved by a signed-in person',
   'field:query:pairing_code': 'the same code, polled with no session for the box credential',
   'field:json:signature':
