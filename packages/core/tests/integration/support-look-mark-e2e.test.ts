@@ -162,6 +162,9 @@ const device = {
 
 beforeAll(async () => {
   await w.start();
+  await rows(
+    sql`UPDATE project_policies SET document = jsonb_set(document, '{tiers}', '{"declared":{"box:browser":"development"}}'::jsonb) WHERE project_id = ${w.projectId}`,
+  );
   await seedProjectDocument(w.projectId, w.ownerId, {
     environments: {
       staging: {
