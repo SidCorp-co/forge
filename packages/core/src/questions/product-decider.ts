@@ -1,34 +1,18 @@
-// The project's product decider (REQ-136, ISS-1978): the one member who decides what the product should
-// do where no requirement settles it. A project names them in its document (`productDecider`); a
-// master's product question (`product: true`) is then asked of them alone (`askedOfUserId`), so
-// Needs you, the waits list, the reminders and the owner-wait hand-over name them as owing the answer
-// and no other member (`needs-you-read.ts`, ISS-1863). The owner's release approval is not theirs.
+// REQ-137 BC-6: a product question goes to the named decider, else the project owner, else an org owner.
 
 import { and, asc, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { organizationMembers, projects } from '../db/schema.js';
-import { projectOwnerOf } from '../issues/project-people.js';
 import { namedHolders } from '../permissions/index.js';
 import { readProjectDocument } from '../project-config/index.js';
 import { refuseQuestion } from './write.js';
 
-/** The account the project's document names as its product decider, or null where it names none. */
 export async function productDeciderOf(projectId: string): Promise<string | null> {
   return (await readProjectDocument(projectId))?.document.productDecider?.userId ?? null;
 }
 
-/** Who stands for a project's group where an owner question needs one person to answer it. */
 export type RepresentativeVia = 'productDecider' | 'projectOwner' | 'orgOwner';
 
-/**
- * The one person an owner question of this project goes through (REQ-137 BC-6, ISS-1993; owner
- * delegation 2026-12-22): the product decider the project document names; where it names none, the
- * project's owner (the account that created it); where that account is no longer a holder, the
- * org's longest-standing owner. Each must hold `project.write` there, so the question reaches someone
- * who can see it. A decider the document names who holds no `project.write` is refused by name, never
- * passed over for the next in the chain: that is a document the project owner has to correct.
- * Refused too where nobody in the chain can be asked. Nothing is written on a refusal.
- */
 export async function representativeOf(
   projectId: string,
 ): Promise<{ userId: string; via: RepresentativeVia }> {
@@ -44,8 +28,14 @@ export async function representativeOf(
     }
     return { userId: named, via: 'productDecider' };
   }
-  const owner = await projectOwnerOf(projectId);
-  if (owner && holders.has(owner.userId)) return { userId: owner.userId, via: 'projectOwner' };
+  const [owner] = await db
+    .select({ userId: projects.createdBy })
+    .from(projects)
+    .where(eq(projects.id, projectId))
+    .limit(1);
+  if (owner?.userId && holders.has(owner.userId)) {
+    return { userId: owner.userId, via: 'projectOwner' };
+  }
   const orgOwners = await db
     .select({ userId: organizationMembers.userId })
     .from(projects)

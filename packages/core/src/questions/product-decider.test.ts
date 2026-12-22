@@ -1,4 +1,3 @@
-// @direct-test-of ./product-decider.ts
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = {
@@ -12,6 +11,9 @@ vi.mock('../db/client.js', () => ({
   db: {
     select: () => ({
       from: () => ({
+        where: () => ({
+          limit: async () => [{ userId: state.owner }],
+        }),
         innerJoin: () => ({
           where: () => ({
             orderBy: async () => state.orgOwners.map((userId) => ({ userId })),
@@ -31,9 +33,6 @@ vi.mock('../project-config/index.js', () => ({
   readProjectDocument: async () => ({
     document: state.decider ? { productDecider: { userId: state.decider } } : {},
   }),
-}));
-vi.mock('../issues/project-people.js', () => ({
-  projectOwnerOf: async () => (state.owner ? { userId: state.owner, name: state.owner } : null),
 }));
 
 const { representativeOf } = await import('./product-decider.js');
