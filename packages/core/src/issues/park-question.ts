@@ -17,8 +17,13 @@ import type { DrizzleTx } from './dependency-executor.js';
 import { landedSql } from './host-landing.js';
 import { activeIssuePrefix, heldIssuePrefixes } from './issue-prefix-read.js';
 import { issuesNamedBy, type ParkBlockerKind, parkOwedBy, seqOfNamed } from './park-owed.js';
-import { askParkQuestion, pendingDesignOfPark, personOwesAnAnswer } from './ports.js';
-import { projectMembersOf } from './project-people.js';
+import {
+  askParkQuestion,
+  pendingDesignOfPark,
+  personOwesAnAnswer,
+  readProjectDocument,
+} from './ports.js';
+import { projectMembersOf, projectOwnerOf } from './project-people.js';
 
 const DECISION_KIND: WaitingKind = 'needs_decision';
 const refuseAskedOf = refuser<QuestionRefusalCode>('QUESTION_REFUSED');
@@ -144,7 +149,13 @@ async function parkOwedOf(input: MintParkQuestionInput, tx: DrizzleTx, needs: st
   const named = issuesNamedBy(needs ?? '', prefixes, ownSeq);
   const askedOf = await askedOfMember(input, tx);
   const members = await projectMembersOf(input.issue.projectId, tx);
+  const owner = await projectOwnerOf(input.issue.projectId, tx);
+  const deciderId = (await readProjectDocument(input.issue.projectId))?.document.productDecider
+    ?.userId;
+  const decider = members.find((m) => m.userId === deciderId);
   return parkOwedBy({
+    ...(owner ? { owner } : {}),
+    ...(decider ? { decider } : {}),
     askedOf,
     waitsOn: input.options.waitsOn
       ? { party: input.options.waitsOn, ...(input.options.who ? { who: input.options.who } : {}) }
