@@ -1,8 +1,9 @@
 /**
- * REQ-66 BC-1, BC-3, BC-7 (ISS-694): anyone reports from any page, as themselves, with one sentence and
- * a screenshot; the agent fills the kind and severity and names the open item a repeat joins as an
- * occurrence, never a new item; and on a sensitive project the agent reads the sentence scrubbed, the
- * screenshot only once its reporter marks it redacted, and at no_egress neither.
+ * REQ-66 BC-1, BC-3, BC-7 (ISS-694) and REQ-137 BC-7 (ISS-1994): anyone reports from any page, as
+ * themselves, with one sentence and a screenshot; the item is stored and answered first, a word-for-word
+ * repeat joins the open item as an occurrence, and the agent fills the kind and severity after the
+ * answer, no model call or vector search on the request path; on a sensitive project the agent reads the
+ * sentence scrubbed, the screenshot only once its reporter marks it redacted, and at no_egress neither.
  *
  * The model is a stand-in that answers what each test sets, behind the real egress gate, and keeps
  * the prompt it was sent; the embedder is a word bag, so the nearest item shares the sentence's words.
@@ -40,10 +41,13 @@ function wordBag(text: string): number[] {
 vi.mock('../../src/integrations/llm/embeddings.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   embeddingsConfigured: () => true,
-  embedWithModel: async (_scope: unknown, text: string) => ({
-    vector: wordBag(text),
-    model: 'word-bag',
-  }),
+  embedWithModel: async (_scope: unknown, text: string) => {
+    await new Promise((r) => setTimeout(r, model.delayMs));
+    return {
+      vector: wordBag(text),
+      model: 'word-bag',
+    };
+  },
 }));
 
 const model = vi.hoisted(() => ({
@@ -51,6 +55,8 @@ const model = vi.hoisted(() => ({
   sent: [] as string[],
   /** Set: the stand-in misses as the live model did at dev.319 (ISS-694). */
   miss: null as string | null,
+  /** Set: the embedder and the model take this long, as a slow provider does. */
+  delayMs: 0,
 }));
 
 vi.mock('../../src/integrations/llm/index.js', async (importOriginal) => {
@@ -64,6 +70,7 @@ vi.mock('../../src/integrations/llm/index.js', async (importOriginal) => {
       }
       const sent = await egressScoped(scope as never, prompt);
       if (!sent.ok) return { ok: false, miss: 'withheld', detail: sent.refusal.code };
+      await new Promise((r) => setTimeout(r, model.delayMs));
       model.sent.push(sent.text);
       if (model.miss) return { ok: false, miss: model.miss };
       return { ok: true, value: { ...model.answer }, modelId: 'test-fast' };
@@ -108,6 +115,24 @@ async function embedded(projectId: string, key: string): Promise<void> {
     await new Promise((r) => setTimeout(r, 100));
   }
   throw new Error(`${key} was never embedded`);
+}
+
+/** The agent's reading is written after the answer: read the item until `done` holds of it. */
+async function itemWhen(
+  projectId: string,
+  key: string,
+  done: (item: Doc) => boolean,
+): Promise<Doc> {
+  let item: Doc = {};
+  for (let i = 0; i < 80; i += 1) {
+    item = ok(await say('owner', 'GET', `/api/projects/${projectId}/feedback/${key}`))
+      .feedback as Doc;
+    if (done(item)) return item;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(
+    `${key} never read: ${JSON.stringify({ kind: item.kind, severity: item.severity })}`,
+  );
 }
 
 const itemCount = async (projectId: string) =>
@@ -158,7 +183,7 @@ afterAll(async () => {
 });
 
 describe('anyone files from any page as themselves, with one sentence and a screenshot (BC-1)', () => {
-  it('files a viewer’s sentence with the kind and severity the agent read, about the page, with its screenshot', async () => {
+  it('files a viewer’s sentence at once, then the agent writes the kind and severity it read, about the page, with its screenshot', async () => {
     model.answer = { kind: 'bug', severity: 'high', sameAs: null };
     const filed = ok(
       await report('viewer', p.open, {
@@ -173,7 +198,15 @@ describe('anyone files from any page as themselves, with one sentence and a scre
       filledBy: 'agent',
       screenshot: { state: 'kept' },
     });
-    const item = filed.feedback as Doc;
+    expect(filed.feedback, 'answered stored, before the reading').toMatchObject({
+      kind: 'idea',
+      severity: 'medium',
+    });
+    const item = await itemWhen(
+      p.open,
+      String((filed.feedback as Doc).key),
+      (i) => i.kind === 'bug',
+    );
     expect(item).toMatchObject({
       title: 'The board scrolls to the top by itself every few seconds',
       kind: 'bug',
@@ -185,6 +218,29 @@ describe('anyone files from any page as themselves, with one sentence and a scre
       expect.objectContaining({ mime: 'image/png', redacted: false }),
     ]);
     expect(model.sent.at(-1)).toContain('Page: /projects/demo/board');
+  });
+
+  // REQ-137 BC-7: plant a slow embedder and a slow model, and watch the answer not wait on them
+  it('answers within a second while the embedding and the reading take three, then the reading lands', async () => {
+    model.answer = { kind: 'change_request', severity: 'low', sameAs: null };
+    model.delayMs = 3000;
+    try {
+      const started = Date.now();
+      const filed = ok(
+        await report('viewer', p.open, {
+          said: 'Let the roster print on one page',
+          whereSeen: '/projects/demo/roster',
+        }),
+        201,
+      );
+      expect(Date.now() - started, 'the answer waited on a provider').toBeLessThan(1000);
+      const key = String((filed.feedback as Doc).key);
+      expect(filed.feedback).toMatchObject({ kind: 'idea', severity: 'medium' });
+      await itemWhen(p.open, key, (i) => i.kind === 'change_request' && i.severity === 'low');
+      await embedded(p.open, key);
+    } finally {
+      model.delayMs = 0;
+    }
   });
 
   it('is about the issue the page shows, where its path names one', async () => {
@@ -201,7 +257,8 @@ describe('anyone files from any page as themselves, with one sentence and a scre
       }),
       201,
     );
-    expect(filed.feedback).toMatchObject({ kind: 'question', target: { type: 'issue', key } });
+    expect(filed.feedback).toMatchObject({ target: { type: 'issue', key } });
+    await itemWhen(p.open, String((filed.feedback as Doc).key), (i) => i.kind === 'question');
     expect(filed.screenshot).toEqual({ state: 'none' });
   });
 
@@ -213,53 +270,6 @@ describe('anyone files from any page as themselves, with one sentence and a scre
 });
 
 describe('a repeat joins the open item as an occurrence, never a new item (BC-3)', () => {
-  it('joins the item the agent names, with what was said and the screenshot, and its reporter is told as one of its own', async () => {
-    model.answer = { kind: 'bug', severity: 'medium', sameAs: null };
-    const first = ok(
-      await report('owner', p.open, {
-        said: 'Saving the card drops the due date',
-        whereSeen: '/projects/demo/board',
-      }),
-      201,
-    ).feedback as Doc;
-    const key = String(first.key);
-    await embedded(p.open, key);
-    const before = await itemCount(p.open);
-
-    model.answer = { kind: 'bug', severity: 'medium', sameAs: key };
-    const joined = ok(
-      await report('other', p.open, {
-        said: 'The due date is gone after saving a card',
-        whereSeen: '/projects/demo/board?card=4',
-        screenshot: shot(true),
-      }),
-    );
-    expect(joined).toMatchObject({ created: false, screenshot: { state: 'kept' } });
-    const item = joined.feedback as Doc;
-    expect(item.key, 'the open item, not a new one').toBe(key);
-    expect(await itemCount(p.open), 'no row was filed for the repeat').toBe(before);
-    expect(
-      (
-        await rows<{ n: number }>(
-          sql`SELECT count(*)::int AS n FROM feedback WHERE project_id = ${p.open} AND duplicate_of IS NOT NULL`,
-        )
-      )[0]?.n,
-      'no duplicate row either',
-    ).toBe(0);
-    const occurrences = item.occurrences as Doc[];
-    expect(occurrences).toHaveLength(1);
-    const attachment = (item.attachments as Doc[]).find((a) => a.redacted === true);
-    expect(occurrences[0]).toMatchObject({
-      said: 'The due date is gone after saving a card',
-      attachmentId: attachment?.id,
-      reporter: { agency: 'human' },
-    });
-    expect((item.reporters as Doc[]).map((r) => r.id)).toContain(occurrences[0]?.reporter.id);
-    expect(model.sent.at(-1), 'the agent was shown the open item to judge against').toContain(
-      `${key}: Saving the card drops the due date`,
-    );
-  });
-
   // ISS-694, dev.319: the reading missed on every call, and an identical sentence 50 s later was a new item
   it('joins a word-for-word repeat to its open item where the agent cannot read it, and at no_egress', async () => {
     model.miss = 'failed';
@@ -316,19 +326,6 @@ describe('a repeat joins the open item as an occurrence, never a new item (BC-3)
     });
   });
 
-  it('files a new item where the agent names a key that is no open item near the sentence', async () => {
-    model.answer = { kind: 'idea', severity: 'low', sameAs: 'FB-999' };
-    const before = await itemCount(p.open);
-    const filed = ok(
-      await report('viewer', p.open, {
-        said: 'A dark theme for the timeline would help at night',
-        whereSeen: '/projects/demo/timeline',
-      }),
-      201,
-    );
-    expect(filed.created).toBe(true);
-    expect(await itemCount(p.open)).toBe((before ?? 0) + 1);
-  });
   it('carries the repeats a duplicate had joined to the root a triage later merged it into', async () => {
     model.answer = { kind: 'bug', severity: 'high', sameAs: null };
     const later = ok(
@@ -339,12 +336,12 @@ describe('a repeat joins the open item as an occurrence, never a new item (BC-3)
       201,
     ).feedback as Doc;
     await embedded(p.open, String(later.key));
-    model.answer = { kind: 'bug', severity: 'high', sameAs: String(later.key) };
     const joined = ok(
       await report('other', p.open, {
-        said: 'The roster export has no night shift',
+        said: 'Exporting the roster loses the night shift',
         whereSeen: '/projects/demo/roster',
       }),
+      200,
     ).feedback as Doc;
     const repeater = String((joined.occurrences as Doc[])[0]?.reporter.id);
     model.answer = { kind: 'bug', severity: 'high', sameAs: null };
@@ -378,7 +375,12 @@ describe('personal data is removed before a model reads feedback on a sensitive 
       }),
       201,
     );
-    expect(model.sent.at(-1)).not.toContain('ann.lee@example.com');
+    for (let i = 0; i < 50 && !model.sent.some((t) => t.includes('invite page')); i += 1) {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    const sent = model.sent.filter((t) => t.includes('invite page'));
+    expect(sent, 'the agent read the sentence after the answer').toHaveLength(1);
+    expect(sent[0]).not.toContain('ann.lee@example.com');
   });
 
   it('keeps an attachment filed through the item’s own door from an agent where the project redacts, until it is marked redacted', async () => {
@@ -445,14 +447,17 @@ describe('personal data is removed before a model reads feedback on a sensitive 
     expect((await bytesOf('agent', String(redacted?.id))).status).toBe(200);
   });
 
-  it('asks the reporter for the kind where the project keeps feedback from models, and keeps the screenshot from every agent', async () => {
+  it('files provisionally where the project keeps feedback from models, nothing reaching the model, and keeps the screenshot from every agent', async () => {
     const sent = model.sent.length;
-    const asked = await report('viewer', p.closed, {
-      said: 'The ward list will not load',
-      whereSeen: '/projects/demo/wards',
-    });
-    expect(asked.status, JSON.stringify(asked.json)).toBeGreaterThanOrEqual(400);
-    expect(JSON.stringify(asked.json)).toContain('FEEDBACK_KIND_NEEDED');
+    const asked = ok(
+      await report('viewer', p.closed, {
+        said: 'The ward list will not load at all',
+        whereSeen: '/projects/demo/wards',
+      }),
+      201,
+    );
+    expect(asked.feedback).toMatchObject({ kind: 'idea', severity: 'medium' });
+    await new Promise((r) => setTimeout(r, 500));
     expect(model.sent.length, 'nothing reached the model').toBe(sent);
 
     const filed = ok(

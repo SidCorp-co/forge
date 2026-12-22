@@ -1,11 +1,12 @@
 /**
  * A report made from any page (REQ-66 BC-1): one sentence and a screenshot, filed into the project as
- * the person who made it. The agent reads the sentence for its kind and severity and names the open
- * item it repeats; a repeat joins that item as an occurrence, with what was said and the screenshot,
- * and never becomes an item of its own (BC-3). The target is the page it was seen on: the requirement
+ * the person who made it. The item is stored and answered first (REQ-137 BC-7): a word-for-word repeat
+ * of an open item joins it as an occurrence, with what was said and the screenshot (BC-3), and the
+ * embedding and the agent's reading of kind and severity run after the answer, so no model call or
+ * vector search stands on the request path. The target is the page it was seen on: the requirement
  * or issue that page shows, else the page itself. On a project that redacts, the sentence reaches the
  * agent scrubbed and the screenshot not at all until the reporter marks it redacted (BC-7); at
- * no_egress the agent reads neither, so the reporter names the kind (`FEEDBACK_KIND_NEEDED`).
+ * no_egress the agent reads neither and the item stays as filed.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -16,14 +17,12 @@ import {
   type FeedbackReportRequest,
   type FeedbackReportResponse,
   type FeedbackStatus,
-  feedbackKey,
 } from '@forge/contracts/feedback';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, type Tx } from '../db/client.js';
 import { feedback } from '../db/schema-feedback.js';
 import { callFastModelObject } from '../integrations/llm/index.js';
-import { embedText, nearestItems } from '../knowledge/index.js';
 import { background } from '../lib/background.js';
 import { dataPolicyOf, storedText } from '../lib/data-egress.js';
 import { logger } from '../lib/logger.js';
@@ -44,7 +43,7 @@ import { answer, insertFeedbackIn, inTx, lockFeedback, preparedFeedback } from '
 
 /** The phases an item is closed at: a repeat of it is a new item, not an occurrence. */
 const CLOSED: readonly string[] = ['verified', 'declined'];
-/** The open items nearest the sentence the agent is shown to judge a repeat against. */
+/** How many of the newest items bearing the same title a word-for-word repeat is looked for among. */
 const CANDIDATES = 3;
 
 export type ReportOutcome =
@@ -58,8 +57,6 @@ const PROVISIONAL_KIND: Reading['kind'] = 'idea';
 const readingSchema = z.object({
   kind: z.enum(FEEDBACK_REPORT_KINDS),
   severity: z.enum(FEEDBACK_SEVERITIES),
-  /** The key of the open item this report repeats, or null where it repeats none. */
-  sameAs: z.string().nullable(),
 });
 type Reading = z.infer<typeof readingSchema>;
 
@@ -85,37 +82,6 @@ async function openRootIn(exec: Tx | typeof db, projectId: string, row: Row): Pr
   }
   if (item.redactedAt) return null;
   return CLOSED.includes(phaseIn(item, await linkedOf(projectId, [item]))) ? null : item;
-}
-
-/** The open items nearest the sentence by stored vector; none where the policy or provider embeds nothing. */
-async function candidatesOf(projectId: string, said: string): Promise<Row[]> {
-  const own = await embedText(projectId, 'feedback', said, 'the feedback report');
-  if (own.status !== 'embedded') return [];
-  const near = await nearestItems({
-    projectId,
-    kind: 'feedback',
-    vector: own.vector,
-    model: own.model,
-    limit: CANDIDATES * 2,
-  });
-  if (near.length === 0) return [];
-  const rows = await db
-    .select()
-    .from(feedback)
-    .where(
-      inArray(
-        feedback.id,
-        near.map((n) => n.itemId),
-      ),
-    );
-  const byId = new Map(rows.map((r) => [r.id, r]));
-  const open = new Map<string, Row>();
-  for (const n of near) {
-    const row = byId.get(n.itemId);
-    const root = row ? await openRootIn(db, projectId, row) : null;
-    if (root && !open.has(root.id)) open.set(root.id, root);
-  }
-  return [...open.values()].slice(0, CANDIDATES);
 }
 
 /**
@@ -147,20 +113,14 @@ async function exactRepeatOf(projectId: string, said: string): Promise<Row | nul
 const asReportKind = (kind: string): Reading['kind'] | null =>
   (FEEDBACK_REPORT_KINDS as readonly string[]).includes(kind) ? (kind as Reading['kind']) : null;
 
-function readingPrompt(said: string, whereSeen: string, candidates: readonly Row[]): string {
-  const open = candidates.length
-    ? candidates.map((c) => `- ${feedbackKey(c.fbSeq)}: ${c.title}`).join('\n')
-    : '(none)';
+function readingPrompt(said: string, whereSeen: string): string {
   return [
     'A person reported feedback about a product in one sentence, on the page named below.',
     `Kinds: bug (something is broken), change_request (something should work differently), question, idea.`,
     `Severities: low, medium, high, critical (critical: work stops or data is lost; high: a main task fails; low: cosmetic).`,
-    'Open items that may already say the same thing are listed. Name one as sameAs only where it is the same problem on the same thing, else null.',
     '',
     `Page: ${whereSeen}`,
     `Sentence: ${said}`,
-    'Open items:',
-    open,
   ].join('\n');
 }
 
@@ -175,11 +135,10 @@ async function readingOf(
   projectId: string,
   said: string,
   whereSeen: string,
-  candidates: readonly Row[],
 ): Promise<{ ok: true; reading: Reading } | { ok: false; why: string }> {
   const answered = await callFastModelObject(
     { surface: 'feedback', projectId, what: 'the feedback report' },
-    readingPrompt(said, whereSeen, candidates),
+    readingPrompt(said, whereSeen),
     readingSchema,
     { maxTokens: 200 },
   );
@@ -194,8 +153,6 @@ async function readingOf(
 async function placeOf(
   projectId: string,
   request: FeedbackReportRequest,
-  /** An intake key's report is stored first and read after its answer (ISS-1984): no model runs here. */
-  deferReading: boolean,
 ): Promise<
   | {
       ok: true;
@@ -217,37 +174,11 @@ async function placeOf(
       by: request.kind ? 'reporter' : 'agent',
     };
   }
-  if (deferReading) {
-    return {
-      ok: true,
-      join: null,
-      kind: request.kind ?? PROVISIONAL_KIND,
-      severity: 'medium',
-      by: request.kind ? 'reporter' : 'agent',
-    };
-  }
-  const candidates = await candidatesOf(projectId, request.said);
-  const read = await readingOf(projectId, request.said, request.whereSeen, candidates);
-  if (!read.ok) {
-    if (!request.kind) {
-      return {
-        ok: false,
-        refusal: {
-          code: 'FEEDBACK_KIND_NEEDED',
-          path: '/kind',
-          detail: `${read.why}; send the report again with kind: ${FEEDBACK_REPORT_KINDS.join(', ')}.`,
-        },
-      };
-    }
-    return { ok: true, join: null, kind: request.kind, severity: 'medium', by: 'reporter' };
-  }
-  const same = read.reading.sameAs?.trim().toUpperCase();
-  const join = same ? (candidates.find((c) => feedbackKey(c.fbSeq) === same) ?? null) : null;
   return {
     ok: true,
-    join,
-    kind: request.kind ?? read.reading.kind,
-    severity: read.reading.severity,
+    join: null,
+    kind: request.kind ?? PROVISIONAL_KIND,
+    severity: 'medium',
     by: request.kind ? 'reporter' : 'agent',
   };
 }
@@ -301,7 +232,7 @@ const readings = background();
 function readReportLater(projectId: string, id: string, request: FeedbackReportRequest): void {
   readings.start(
     async () => {
-      const read = await readingOf(projectId, request.said, request.whereSeen, []);
+      const read = await readingOf(projectId, request.said, request.whereSeen);
       if (!read.ok) {
         logger.warn(
           { code: 'FEEDBACK_READING_UNAVAILABLE', feedbackId: id, why: read.why },
@@ -342,7 +273,7 @@ async function fileReportRows(input: {
   const { projectId, actor, request } = input;
   const checked = request.screenshot ? checkedAttachment(request.screenshot, '/screenshot') : null;
   if (checked && !checked.ok) return { ok: false, refusals: [checked.refusal] };
-  const place = await placeOf(projectId, request, input.screenOnly);
+  const place = await placeOf(projectId, request);
   if (!place.ok) return { ok: false, refusals: [place.refusal] };
   const level = await dataPolicyOf(projectId);
   const target = input.screenOnly ? { screen: request.whereSeen } : targetOfPage(request.whereSeen);
@@ -419,7 +350,7 @@ async function fileReportRows(input: {
   if (shot && screenshot.state !== 'kept') await dropStored(shot.path);
   if (created) {
     embedFeedbackLater(id);
-    if (input.screenOnly) readReportLater(projectId, id, request);
+    readReportLater(projectId, id, request);
   }
   return { ok: true, id, created, filledBy: place.by, screenshot };
 }

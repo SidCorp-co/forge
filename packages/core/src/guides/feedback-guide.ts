@@ -52,16 +52,13 @@ Anywhere else it is \`FEEDBACK_SERVER_KEY_SCOPE\` (403). Unknown, revoked or exp
 \`POST …/feedback/report\` \`{ said, whereSeen, kind?, screenshot?: { name, mime, contentBase64, redacted } }\` is
 the top bar's Feedback: one sentence and the page's screenshot, filed as the caller, who needs only to read the
 project. The target is read off \`whereSeen\` (a requirement's or an issue's page names it, any other page is a
-\`screen\`), and the agent reads \`kind\` and \`severity\` from the sentence and decides whether it repeats one of
-the open items most like it. A repeat joins that item as an occurrence, its words and screenshot kept on it, and
-answers \`200\` with \`created: false\`; anything else is a new item, \`201\`. Where the agent cannot read the
-sentence (a \`no_egress\` project, no model configured) a member's report is \`FEEDBACK_KIND_NEEDED\` until it names
-\`kind\`. A screenshot the store refuses files the item without it and says why (\`screenshot.state: not_kept\`).
-An intake key's report (\`scope: report\`) is stored first: it answers \`201\` with its FB key at once, files under
+\`screen\`). The report is stored first: it answers \`201\` with its FB key at once, files under
 \`kind\` or, where none is named, a provisional \`idea\` at \`medium\`, and joins only a word-for-word repeat of an open
-item. The embedding and the agent's reading of kind and severity run after the answer and write onto the item; where
-no model is set the item stays so, the step logs \`FEEDBACK_READING_UNAVAILABLE\` or \`FEEDBACK_NOT_EMBEDDED\`, and
-the submit never fails for it (never \`FEEDBACK_KIND_NEEDED\`). A repeat the agent would have named is left to triage.
+item (\`200\`, \`created: false\`, its words and screenshot kept on it). The embedding and the agent's reading of kind
+and severity run after the answer and write onto the item; where no model is set the item stays so, the step logs
+\`FEEDBACK_READING_UNAVAILABLE\` or \`FEEDBACK_NOT_EMBEDDED\`, and the submit never fails for it. A repeat the agent
+would have named is left to triage. A screenshot the store refuses files the item without it and says why
+(\`screenshot.state: not_kept\`).
 A repeat caught at filing (here, or by the Forge door's signal) is an occurrence; a duplicate a triage finds later
 was already an item and keeps its row, following its root through \`duplicateOf\`. Both read as the item's reporters.
 
