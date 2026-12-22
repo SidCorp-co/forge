@@ -34,6 +34,10 @@ export interface ParkWaitFacts {
   /** The project's members other than its owner, by name: a name in `needs` is that person's wait (ISS-1936). */
   people?: readonly string[] | undefined;
   members?: readonly { userId: string; name: string }[] | undefined;
+  /** The project's owner: a park that waits on the owner is asked of that account, never every writer. */
+  owner?: { userId: string; name: string } | undefined;
+  /** The member the project's document names as its product decider: a decision no party was stated for is theirs. */
+  decider?: { userId: string; name: string } | undefined;
 }
 
 /** Who owes a park's question, and why: the transition's answer says both (ISS-1292). */
@@ -94,14 +98,34 @@ const OTHER_PARTY_WORDS =
 const OTHER_PARTY_ABBREVIATIONS = /\b(?:BA|PM)\b/;
 
 /**
- * Clauses where the owner is named only to say he is not asked ("the owner does not need to answer
- * this", "no owner needed", "not the owner"): a negated reference is no owner obligation, so it
- * neither vetoes the other party the words name nor reads as one (ISS-1936, L-364).
+ * The span of a clause that names the owner only to say he is not asked ("do not ask the owner",
+ * "the owner should not be asked", "without asking the owner", "no owner needed"): a negated
+ * reference is no owner obligation, so it neither vetoes the other party the words name nor reads as
+ * one (ISS-1936, ISS-1863, L-364). Clauses end at `;` `.` `,` or a line break, so "do not ask the BA,
+ * ask the owner" still asks the owner.
  */
-const NEGATED_OWNER_CLAUSE =
-  /(?:\bowner\b[^;.\n]*\b(?:need not|needn't|does not need|doesn't need|do not need|don't need|no need|not required|not needed|not asked|never asked)\b|\b(?:not|no|never|without|except)\s+(?:the\s+)?owner\b)[^;.\n]*/gi;
+const NEGATED_ASK =
+  /\bneed(?:n't| not)\b|(?:\b(?:not|never|no|without|nor)\b|n't)\W+(?:\w+\W+){0,3}?(?:ask\w*|need\w*|requir\w*|bother\w*|involv\w*|consult\w*|disturb\w*)\b/i;
+const NOT_THE_OWNER = /\b(?:not|no|never|without|except)\s+(?:the\s+)?owner\b/i;
 
-const withoutNegatedOwner = (words: string): string => words.replace(NEGATED_OWNER_CLAUSE, ' ');
+const negatedFrom = (clause: string): number => {
+  const owner = clause.search(/\bowner\b/i);
+  if (owner < 0) return -1;
+  const bare = clause.search(NOT_THE_OWNER);
+  const asked = clause.search(NEGATED_ASK);
+  const at = [bare, asked >= 0 ? Math.min(asked, owner) : -1].filter((i) => i >= 0);
+  return at.length > 0 ? Math.min(...at) : -1;
+};
+
+const withoutNegatedOwner = (words: string): string =>
+  words
+    .split(/([;.,\n]+)/)
+    .map((clause, i) => {
+      if (i % 2 === 1) return clause;
+      const from = negatedFrom(clause);
+      return from < 0 ? clause : `${clause.slice(0, from)} `;
+    })
+    .join('');
 
 const plain = (text: string): string =>
   text
@@ -166,12 +190,15 @@ export const namesAPersonWhoSupplies = (
   NAMES_THE_OWNER.test(withoutNegatedOwner(text ?? '')) ||
   otherPartyNamedBy(text, people) !== null;
 
+/** The member the words name: by display name, else by the account id or the email address they carry. */
 const memberNamed = (name: string | null | undefined, f: ParkWaitFacts) => {
   const hit = personNamedBy(
     name,
     f.members?.map((m) => m.name),
   );
-  return hit ? f.members?.find((m) => m.name === hit) : undefined;
+  if (hit) return f.members?.find((m) => m.name === hit);
+  const words = (name ?? '').toLowerCase();
+  return f.members?.find((m) => words.includes(m.userId.toLowerCase()));
 };
 
 const askedOfMember = (f: ParkWaitFacts, asked: { userId: string; name: string }): ParkOwed => {
@@ -193,7 +220,9 @@ export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
     // the agent stated whom it waits on: that is the answer, and `needs` is not read (ISS-1865)
     const name = f.waitsOn.who?.trim() || PARTY_LABEL[f.waitsOn.party];
     if (f.waitsOn.party === 'owner') {
-      return { blockerKind: 'human', because: `it waits on ${name}, who owes it` };
+      return f.owner
+        ? { ...askedOfMember(f, f.owner), because: `it waits on ${name}, who owes it` }
+        : { blockerKind: 'human', because: `it waits on ${name}, who owes it` };
     }
     const member = f.waitsOn.party === 'master' ? undefined : memberNamed(f.waitsOn.who, f);
     if (member) return askedOfMember(f, member);
@@ -235,10 +264,15 @@ export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
       because: `it waits on ${awaited.join(', ')} to land; the master follows`,
     };
   }
-  // nothing stated and nothing read: the owner is the safe default, and the question says it is a default
+  // nothing stated and nothing read: the project's recorded decider owns a decision, else the owner is the
+  // safe default, and the question says it is a default
+  if (f.decider && f.waitingKind === 'needs_decision') {
+    return {
+      ...askedOfMember(f, f.decider),
+      because: `the park gave no party, and ${f.decider.name} is the project's product decider, so no other member is asked`,
+    };
+  }
   const landed = named.length > 0 ? `; ${named.join(', ')} already landed, no wait` : '';
-  return {
-    blockerKind: 'human',
-    because: `the park gave no party, so the owner is asked${landed}`,
-  };
+  const because = `the park gave no party, so the owner is asked${landed}`;
+  return f.owner ? { ...askedOfMember(f, f.owner), because } : { blockerKind: 'human', because };
 }

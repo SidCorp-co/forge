@@ -32,6 +32,7 @@ import type { MasterServing } from '@forge/contracts/steward';
 import type { VerifiedJudge } from '@forge/contracts/verified-rule';
 import { withTimes } from '../lib/standing-times.js';
 import { answeredWait } from './answered-wait.js';
+import { otherPartyNamedBy } from './park-owed.js';
 import { releaseHoldWords } from './release-hold-words.js';
 import { answerTurn } from './standing-answer.js';
 import { awaitsJudge, blockerAct, blockerTurn, heldTurn, withheldTurn } from './standing-held.js';
@@ -213,6 +214,10 @@ function agentParkTurn(input: IssueStandingInput): Turn | null {
       ),
     };
   }
+  // the words name the BA or another person as who answers: the master cannot resume it (ISS-1863 c3)
+  if (reason && otherPartyNamedBy(reason, input.writers)) {
+    return forPerson(input, say('standing.act.none'), say('issues.rule.parked', { why }));
+  }
   return {
     group: 'paused',
     waitingOn: wait(
@@ -232,7 +237,11 @@ function answeredParkTurn(answered: Pick<ParkAnsweredView, 'hold' | 'resume'>, p
   if (w.on === 'issue' && w.ref) {
     return { group: 'stuck', waitingOn: wait('issue', named(w.ref), w.act, rule, w.ref) };
   }
-  if (w.on === 'person') return answerTurn(p, say('issues.standing.who.supply'), rule);
+  if (w.on === 'person') {
+    // a hold stated on someone other than the owner is that person's wait: nobody else reads "You"
+    if (w.otherParty && !p.askedOf) return forPerson(p, say('standing.act.none'), rule);
+    return answerTurn(p, say('issues.standing.who.supply'), rule);
+  }
   if (w.on === 'run') {
     return { group: 'moving', waitingOn: wait('run', say('issues.standing.who.run'), w.act, rule) };
   }

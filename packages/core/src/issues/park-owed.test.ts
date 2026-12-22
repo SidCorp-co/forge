@@ -370,3 +370,66 @@ describe('a park that names a member is that member’s, never the master’s (I
     });
   });
 });
+
+// Live-judge fails of dev.1131 (ISS-1936 c1 c2, ISS-1863 c1 c2): each plants what the judge planted.
+describe('who is asked, named by account (ISS-1936, ISS-1863)', () => {
+  const owner = { userId: 'u-owner', name: 'Owner' };
+  const members = [
+    { userId: 'u-tuyen', name: 'tuyendtb' },
+    { userId: 'u-lan', name: 'Lan Pham' },
+  ];
+  const parked = { ...base, waitingKind: 'needs_decision' as const, owner, members };
+
+  it('a stated owner is asked of the owner alone, never of every writer', () => {
+    expect(parkOwedBy({ ...parked, needs: 'x', waitsOn: { party: 'owner' } })).toMatchObject({
+      blockerKind: 'human',
+      askedOfUserId: 'u-owner',
+    });
+  });
+
+  it('a park that gave no party asks the owner by name, not every writer', () => {
+    expect(parkOwedBy({ ...parked, needs: 'a yes or no' })).toMatchObject({
+      blockerKind: 'human',
+      askedOfUserId: 'u-owner',
+    });
+  });
+
+  it('a recorded product decider owes a decision no party was stated for', () => {
+    const owed = parkOwedBy({ ...parked, needs: 'the shift codes', decider: members[0] });
+    expect(owed).toMatchObject({ blockerKind: 'human', askedOfUserId: 'u-tuyen' });
+    expect(owed.because).toContain('product decider');
+  });
+
+  it('a member with no display name is matched by the account that names them', () => {
+    for (const needs of ['tuyendtb decides this', 'ask tuyendtb@sidcorp.co', 'u-tuyen decides']) {
+      expect(parkOwedBy({ ...parked, needs }), needs).toMatchObject({ askedOfUserId: 'u-tuyen' });
+    }
+  });
+
+  it('any wording that says the owner is not to be asked puts nothing to the owner', () => {
+    for (const needs of [
+      'The customer to choose the size; do not ask the owner.',
+      'The BA to choose the export columns. The owner should not be asked.',
+      'The designer decides the shift codes. The owner must not be asked.',
+      'The customer picks the size, without asking the owner.',
+      'The BA to choose the size without asking the owner',
+      'BA Tuyen decides this. The owner has ruled that he must not be asked.',
+    ]) {
+      const owed = parkOwedBy({ ...parked, needs, members: [] });
+      expect(owed.blockerKind, needs).toBe('master_or_peer');
+    }
+    expect(
+      parkOwedBy({
+        ...parked,
+        needs: 'Tuyen decides the shift codes. The owner must not be asked.',
+        members: [{ userId: 'u-tuyen', name: 'Tuyen' }],
+      }),
+    ).toMatchObject({ blockerKind: 'human', askedOfUserId: 'u-tuyen' });
+    expect(parkOwedBy({ ...parked, needs: 'do not ask the BA, ask the owner' }).blockerKind).toBe(
+      'human',
+    );
+    expect(parkOwedBy({ ...parked, needs: 'the owner decides, not the BA' }).blockerKind).toBe(
+      'human',
+    );
+  });
+});

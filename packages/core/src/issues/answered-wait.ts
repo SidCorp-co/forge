@@ -16,6 +16,8 @@ export interface AnsweredWait {
   on: 'run' | 'issue' | 'master' | 'person';
   /** What is left is a resume where it stopped, rather than a run reading or another question. */
   resumes: boolean;
+  /** A person other than the owner the answer stated the hold waits on: no member's own turn (ISS-1936). */
+  otherParty?: boolean;
   /** The blocking issue's key, where it waits on one. */
   ref: string | null;
   /** The few words a list shows. */
@@ -46,6 +48,7 @@ export function answeredWait(answered: Pick<ParkAnsweredView, 'hold' | 'resume'>
     return {
       on: 'person',
       resumes: false,
+      ...(hold.waitsOn && hold.waitsOn !== 'owner' ? { otherParty: true } : {}),
       ref: null,
       act: say('issues.standing.act.resumeOnce', { why: verbatim(clip(hold.reason, 80)) }),
       reason: say('issues.blocker.stillWaits', { why: hold.reason }),
