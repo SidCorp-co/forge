@@ -4,7 +4,7 @@ import type { StaleIssue } from './issues/index.js';
 
 const stale = vi.hoisted(() => ({ items: [] as StaleIssue[] }));
 const handOwnerNotice = vi.hoisted(() =>
-  vi.fn(async (_n: { key: string; lines: string[] }) => true),
+  vi.fn(async (_n: { key: string; lines: string[]; ask: string }) => true),
 );
 const emitNotification = vi.hoisted(() => vi.fn(async (_n: { body: string }) => undefined));
 
@@ -89,6 +89,16 @@ describe('tellStaleIssues', () => {
     expect(handOwnerNotice).toHaveBeenCalledTimes(3);
     await tellStaleIssues(at(200));
     expect(handOwnerNotice).toHaveBeenCalledTimes(3);
+  });
+
+  it('hands at most 40 item lines and names how many more, and tells the agent to list every line by title', async () => {
+    stale.items = Array.from({ length: 198 }, (_, i) => item(i + 1));
+    await tellStaleIssues();
+    const { lines, ask } = firstNotice();
+    expect(lines).toHaveLength(41);
+    expect(lines[40]).toContain('158 more');
+    expect(ask).toMatch(/every line/i);
+    expect(ask).toMatch(/title/i);
   });
 
   it('never words a build slot or a queue where no declare was refused', async () => {

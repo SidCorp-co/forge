@@ -10,6 +10,7 @@ import { handOwnerNotice } from './support/index.js';
 const holderOf = (stale: StaleIssue) =>
   stale.holder.kind === 'run' ? `leased to its run on ${stale.holder.label}` : 'no run holds it';
 
+const LISTED = 40;
 const toldAt = new Map<string, { at: number; ids: Set<string> }>();
 
 export async function tellStaleIssues(now: Date = new Date()): Promise<number> {
@@ -28,10 +29,12 @@ export async function tellStaleIssues(now: Date = new Date()): Promise<number> {
     toldAt.set(projectId, { at: now.getTime(), ids: new Set(items.map((s) => s.issueId)) });
     const stretches = items.map((s) => `${s.issueId}:${s.lastActivityAt}`).sort();
     const digest = createHash('sha1').update(stretches.join('\n')).digest('hex').slice(0, 12);
-    const lines = items.map(
+    const all = items.map(
       (s) =>
         `${s.key} ${s.title}: silent ${s.hours} h since ${s.lastActivityAt.slice(0, 10)} at ${s.status}; nothing blocks it and nobody owes an answer; ${holderOf(s)}`,
     );
+    const lines =
+      all.length > LISTED ? [...all.slice(0, LISTED), `and ${all.length - LISTED} more`] : all;
     await emitNotification({
       userId: owner,
       projectId,
@@ -49,7 +52,7 @@ export async function tellStaleIssues(now: Date = new Date()): Promise<number> {
         kind: 'stale-issues',
         key: `stale:${projectId}:${STALE_OWNER_HOURS}:${digest}`,
         lines,
-        ask: 'Each line is an issue nothing blocks and nobody owes an answer on, silent 24 hours or more. Post ONE message for all lines, never one per issue: the issues by title (the room screens an issue key out of a post), how long each sat, who holds it. Say only what a line states; never give a reason the lines do not hold (no build slot, no queue, no capacity). Do not promise a time; the master is nudged separately.',
+        ask: "Each line is an issue nothing blocks and nobody owes an answer on, silent 24 hours or more. Post ONE message that carries every line, never one per issue and never a sample: each issue by its title (the room screens an issue key out of a post) with how long it sat and since when, and the last line as it stands ('and K more'). Say only what a line states; never give a reason the lines do not hold (no build slot, no queue, no capacity). Do not promise a time; the master is nudged separately.",
       });
     } catch (err) {
       logger.error({ err, projectId }, 'stale-owner-sweep: the chat notice failed');
