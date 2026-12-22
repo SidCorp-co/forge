@@ -364,7 +364,7 @@ export async function readRunStanding(
   };
 }
 
-/** What the run was given at its open (`issues/dispatch-given.ts`); null for a run opened before. */
+/** What the run was given at its open (`devices/dispatch-given.ts`); null for a run opened before. */
 function givenOf(metadata: unknown): RunGiven | null {
   const m = metadata && typeof metadata === 'object' ? (metadata as Record<string, unknown>) : {};
   const given = m[RUN_GIVEN_METADATA_KEY];

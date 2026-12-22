@@ -230,7 +230,7 @@ describe('a room agent reads and edits a workflow design, and the edit is in the
 describe("a room agent's edit is live, a person's is reviewed", () => {
   it("hands a build run the room agent's edit at once, and a person's edit still goes to review", async () => {
     const { linkBuild } = await import('../../src/workflows/store.js');
-    const { givenAtDispatch } = await import('../../src/issues/dispatch-given.js');
+    const { givenAtDispatch } = await import('../../src/devices/dispatch-given.js');
     const { updateWorkflow, readDesignForAgent } = await import('../../src/workflows/index.js');
     const { db } = await import('../../src/db/client.js');
     const wf = await approvedRevisionOf();

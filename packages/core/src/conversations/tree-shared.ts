@@ -39,15 +39,17 @@ export const refuse = (
   refusals: [{ code, path, detail }],
 });
 
+const ABORTED = Symbol('treeAbort');
+
 /** A refusal raised inside a transaction, to roll its writes back; the caller turns it into the outcome. */
-export class TreeAbort extends Error {
-  constructor(readonly refusals: TreeRefusal[]) {
-    super(refusals.map((r) => r.code).join(','));
-  }
-}
+export const treeAbort = (refusals: TreeRefusal[]): Error =>
+  Object.assign(new Error(refusals.map((r) => r.code).join(',')), { [ABORTED]: refusals });
+
+export const abortedRefusals = (err: unknown): TreeRefusal[] | null =>
+  err instanceof Error ? ((err as { [ABORTED]?: TreeRefusal[] })[ABORTED] ?? null) : null;
 
 export const abort = (code: TreeRefusal['code'], path: string, detail: string): never => {
-  throw new TreeAbort([{ code, path, detail }]);
+  throw treeAbort([{ code, path, detail }]);
 };
 
 export interface Channel {

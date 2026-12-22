@@ -112,7 +112,6 @@ export {
 } from './design-landing.js';
 export { criterionRoutesOf } from './design-record.js';
 export { isValidDetectorKey } from './detector-key.js';
-export { givenAtDispatch, givenForRun } from './dispatch-given.js';
 export {
   compareDispatchOrder,
   dispatchOrderSql,
@@ -173,6 +172,7 @@ export {
   heldIssuePrefixes,
 } from './issue-prefix-read.js';
 export { claimIssuePrefix } from './issue-prefix-service.js';
+export { pinnedAnchorsOf } from './criteria-anchors.js';
 export { JUDGING_RUN_ROLES, judgesOnly } from './issue-resting.js';
 export {
   ISSUE_PROJECT,

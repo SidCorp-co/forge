@@ -32,7 +32,6 @@ import {
 import { db, type Tx } from '../db/client.js';
 import { agentSessions, issues, pipelineRuns, terminalAgentSessionStatuses } from '../db/schema.js';
 import {
-  givenForRun,
   heldIssuePrefixes,
   type IssueLeaseRelease,
   refuseHeldTakeForSeqs,
@@ -53,6 +52,7 @@ import {
   type RunFailureCause,
   writeRunMetadata,
 } from '../pipeline/index.js';
+import { givenForRun } from './dispatch-given.js';
 import { type GateCondition, RUN_GATE_METADATA_KEY } from './gate-report.js';
 import { projectAdmission, runnerNotAdmitted } from './pool-admission.js';
 import { devicesPorts } from './ports.js';

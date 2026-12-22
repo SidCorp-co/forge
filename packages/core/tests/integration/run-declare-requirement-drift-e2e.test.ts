@@ -5,7 +5,7 @@
  * builder run and records what it was given; the head planted not current refuses the builder,
  * names the requirement, opens nothing; a judge on the same issue is not stopped.
  *
- * @direct-test-of packages/core/src/issues/dispatch-given.ts
+ * @direct-test-of packages/core/src/devices/dispatch-given.ts
  */
 
 import { randomUUID } from 'node:crypto';

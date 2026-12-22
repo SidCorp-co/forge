@@ -9,10 +9,10 @@
 import type { RunGiven, RunGivenIssue } from '@forge/contracts/run-standing';
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
-import { restartsSteps } from '../devices/run-take.js';
 import { canonicalIssueKey } from '../lib/issue-ref.js';
-import { baselineBehindHead, headNotCurrent } from '../workflows/requirement-context.js';
-import { pinnedAnchorsOf } from './criteria-anchors.js';
+import { pinnedAnchorsOf } from '../issues/index.js';
+import { baselineBehindHead, headNotCurrent } from '../lib/requirement-refusal.js';
+import { restartsSteps } from './run-take.js';
 
 type Reader = Pick<Tx, 'execute'>;
 type Rows = Array<Record<string, unknown>>;

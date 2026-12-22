@@ -1365,7 +1365,7 @@
     "packages/core/src/issues/design-record.ts": 27,
     "packages/core/src/issues/design-routes.ts": 10,
     "packages/core/src/issues/design-rules.ts": 20,
-    "packages/core/src/issues/dispatch-given.ts": 19,
+    "packages/core/src/devices/dispatch-given.ts": 19,
     "packages/core/src/issues/display-ids.ts": 13,
     "packages/core/src/issues/draft-release-notes.ts": 9,
     "packages/core/src/issues/drop-unblock.ts": 3,

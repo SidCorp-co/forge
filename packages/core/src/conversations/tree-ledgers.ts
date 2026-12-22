@@ -50,7 +50,7 @@ import {
   projectOf,
   refuse,
   resolvePerson,
-  TreeAbort,
+  abortedRefusals,
   type TreeOutcome,
 } from './tree-shared.js';
 
@@ -203,7 +203,8 @@ export async function reserveAsk(
       return { ok: true as const, value: askView(row) };
     });
   } catch (err) {
-    if (err instanceof TreeAbort) return { ok: false, refusals: err.refusals };
+    const aborted = abortedRefusals(err);
+    if (aborted) return { ok: false, refusals: aborted };
     throw err;
   }
 }
@@ -245,7 +246,8 @@ export async function markAskSent(
       return { ok: true as const, value: askView(row) };
     });
   } catch (err) {
-    if (err instanceof TreeAbort) return { ok: false, refusals: err.refusals };
+    const aborted = abortedRefusals(err);
+    if (aborted) return { ok: false, refusals: aborted };
     throw err;
   }
 }
@@ -293,7 +295,8 @@ export async function settleAsk(
       return { ok: true as const, value: askView(row) };
     });
   } catch (err) {
-    if (err instanceof TreeAbort) return { ok: false, refusals: err.refusals };
+    const aborted = abortedRefusals(err);
+    if (aborted) return { ok: false, refusals: aborted };
     throw err;
   }
 }
@@ -440,7 +443,8 @@ export async function recordDecision(
       };
     });
   } catch (err) {
-    if (err instanceof TreeAbort) return { ok: false, refusals: err.refusals };
+    const aborted = abortedRefusals(err);
+    if (aborted) return { ok: false, refusals: aborted };
     throw err;
   }
 }
@@ -500,7 +504,8 @@ export async function markArchive(
       return { ok: true as const, value: nodeView(row) };
     });
   } catch (err) {
-    if (err instanceof TreeAbort) return { ok: false, refusals: err.refusals };
+    const aborted = abortedRefusals(err);
+    if (aborted) return { ok: false, refusals: aborted };
     throw err;
   }
 }

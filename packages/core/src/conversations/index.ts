@@ -35,6 +35,7 @@ export {
   turnState,
 } from './conversation-agent-read.js';
 export { agentTurnOfSession, stageAgentTurnBlock } from './conversation-agent-stage.js';
+export { declinedTail, declinedTurn } from './decline.js';
 export { type RoomDocument, readRoomDocumentByName, readRoomDocumentByRef } from './documents.js';
 export { existingProjectHandle, type ProjectHandle, resolveProjectHandle } from './handles.js';
 export { runHeartbeatTick } from './heartbeat.js';

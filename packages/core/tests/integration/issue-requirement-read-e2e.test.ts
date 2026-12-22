@@ -13,7 +13,7 @@
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
-import { givenAtDispatch } from '../../src/issues/index.js';
+import { givenAtDispatch } from '../../src/devices/dispatch-given.js';
 import { api, patToken, userToken } from '../helpers/api.js';
 import {
   addProjectMember,

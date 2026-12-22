@@ -29,7 +29,8 @@ import {
   nodeView,
   projectOf,
   refuse,
-  TreeAbort,
+  abortedRefusals,
+  treeAbort,
   type TreeOutcome,
 } from './tree-shared.js';
 
@@ -113,7 +114,7 @@ async function applyAct(
   const now = new Date();
   const refusals = (...r: (ReturnType<typeof statementCopiesRefusal> | null)[]) => {
     const found = r.filter((x): x is NonNullable<typeof x> => x !== null);
-    if (found.length > 0) throw new TreeAbort(found);
+    if (found.length > 0) throw treeAbort(found);
   };
   switch (act.act) {
     case 'open': {
@@ -124,7 +125,7 @@ async function applyAct(
       let project: string | null = null;
       if (act.project) {
         const p = projectOf(channel, act.project, `${at}/project`);
-        if ('refusal' in p) throw new TreeAbort([p.refusal]);
+        if ('refusal' in p) throw treeAbort([p.refusal]);
         project = p.project;
       } else if (channel.scope.length === 1) {
         project = channel.scope[0] ?? null;
@@ -320,7 +321,8 @@ export async function placeMessage(
       };
     });
   } catch (err) {
-    if (err instanceof TreeAbort) return { ok: false, refusals: err.refusals };
+    const aborted = abortedRefusals(err);
+    if (aborted) return { ok: false, refusals: aborted };
     throw err;
   }
 }

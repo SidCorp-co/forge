@@ -5,10 +5,11 @@ import {
   heldPartNotice,
   heldPartSchema,
 } from '@forge/contracts/reply-check';
-import { declinedTail, declinedTurn } from '../conversations/decline.js';
 import {
   codeAuthored,
   confidentLanguageOf,
+  declinedTail,
+  declinedTurn,
   type ReplyLanguage,
   type ScreenedMessage,
   screened,

@@ -9,8 +9,7 @@ import {
   changedSincePlan,
   type OtherProject,
 } from '@forge/contracts/requirements';
-import type { ArtifactContextRefusalCode } from '@forge/contracts/workflows';
-import { RefusalError } from '../lib/refusal.js';
+import { baselineBehindHead, headNotCurrent, requirementRefusal } from '../lib/requirement-refusal.js';
 import { estimateTokens } from '../lib/token-estimator.js';
 import { fetchLine, planLine } from './run-context-plan.js';
 
@@ -105,39 +104,6 @@ export interface LoadedRequirement {
 
 // One requirement's revision, criteria and pins; a requirement past it is refused whole, never cut, since a criterion left out is one the run would not build to
 const REQUIREMENT_CONTEXT_CAP_CHARS = 12_000;
-
-/** A requirement the job cannot be given at its current revision, refused by name. */
-const requirementRefusal = (code: ArtifactContextRefusalCode, key: string, reason: string) =>
-  new RefusalError(
-    [{ code, path: '', detail: `requirement ${key}: ${reason}` }],
-    'ARTIFACT_CONTEXT_UNLOADABLE',
-  );
-
-/** The refusal for a head that is unset or not current (REQUIREMENT_REVISION_NOT_CURRENT). */
-export function headNotCurrent(row: {
-  key: string;
-  currentRevision: number | null;
-  headState: string | null;
-}): RefusalError {
-  return requirementRefusal(
-    'REQUIREMENT_REVISION_NOT_CURRENT',
-    row.key,
-    `its head is ${row.currentRevision === null ? 'not set' : `revision ${row.currentRevision} in state ${row.headState ?? 'unknown'}`}; a job is given only a current revision`,
-  );
-}
-
-/** The latest baseline must pin the current revision: otherwise refused REQUIREMENT_REVISION_NOT_CURRENT. */
-export function baselineBehindHead(
-  row: { key: string; currentRevision: number | null },
-  baselineRevision: number,
-): RefusalError | null {
-  if (baselineRevision === row.currentRevision) return null;
-  return requirementRefusal(
-    'REQUIREMENT_REVISION_NOT_CURRENT',
-    row.key,
-    `its latest baseline pins revision ${baselineRevision}, but the current revision is ${row.currentRevision}; the current revision is re-agreed before a job is given it`,
-  );
-}
 
 // A job loads only the current revision and the baseline agreed at it: a head that is not current, or a latest baseline pinning another revision, is refused REQUIREMENT_REVISION_NOT_CURRENT
 export function requirementContext(

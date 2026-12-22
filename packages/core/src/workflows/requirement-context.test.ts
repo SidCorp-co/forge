@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { baselineBehindHead, headNotCurrent } from '../lib/requirement-refusal.js';
 import {
-  baselineBehindHead,
-  headNotCurrent,
   type RequirementContextRow,
   requirementContext,
 } from './requirement-context.js';
