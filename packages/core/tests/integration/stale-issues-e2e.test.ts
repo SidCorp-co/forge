@@ -93,7 +93,7 @@ describe('stale unblocked work', () => {
                           WHERE issue_id = ${row?.id}`);
   });
 
-  it('tells the owner one line per issue at 24 hours, once per silence', async () => {
+  it('tells the owner one digest line per issue at 24 hours, once per silence', async () => {
     const { tellStaleIssues } = await import('../../src/stale-owner-sweep.js');
     expect((await stale())[0]).toMatchObject({ key: 'ISS-1', hours: 25, stage: 'owner' });
     expect(await tellStaleIssues()).toBe(1);

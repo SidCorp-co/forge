@@ -1,0 +1,1 @@
+**The stale-issue sweep tells the owner once per pass.** One digest per project lists each item with its key and date, and names only what the record holds (nothing blocks it, who holds it), never a build slot (ISS-2072).
