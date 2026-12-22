@@ -68,7 +68,6 @@ export const SCHEDULE_RUN_SKIP_REASONS = [
 	"project-not-found",
 	"nothing-to-do",
 	"gate-refused",
-	/** A schedule's own read (its script) found no change and no crossed threshold, so no session was started (ISS-2047, REQ-139). */
 	"no-change",
 ] as const;
 export type ScheduleRunSkipReason = (typeof SCHEDULE_RUN_SKIP_REASONS)[number];
@@ -78,37 +77,20 @@ export const SCHEDULE_RUN_STREAK_SKIP_REASONS = [
 	"project-not-found",
 ] as const satisfies readonly ScheduleRunSkipReason[];
 
-/**
- * ISS-2047 (REQ-139): a schedule that wakes an agent reads first. A `prompt` schedule that carries a
- * `script` runs it before anything else and starts its session only when the script returns
- * `{ wake: true, why? }`; `{ wake: false }` ends the fire `skipped` for `no-change`. A script that
- * returns anything else fails the fire `SCHEDULE_GATE_NO_VERDICT`, never a silent wake or a silent sleep.
- */
 export const SCHEDULE_GATE_REFUSALS = ["SCHEDULE_GATE_NO_VERDICT"] as const;
 
-/** Consecutive agent runs that took no action before core stretches the schedule's interval or ends it. */
 export const SCHEDULE_NO_ACTION_LIMIT = 3;
 
-/** Each stretch doubles the interval; a schedule already at this multiple is ended instead of stretched. */
 export const SCHEDULE_MAX_INTERVAL_FACTOR = 8;
 
-/** A run record's text fields stay one short line of prose each. */
 const RECORD_TEXT_MAX = 600;
 
-/**
- * The four-line record every scheduled agent run ends in (ISS-2047, REQ-139): what changed since the
- * last run, what it concluded, the action taken with its evidence (or why none and what would make
- * one due), and what comes next, by whom and when. The run posts it with
- * `POST /api/schedules/runs/:fire/record` before its turn ends.
- */
 export const scheduleRunRecordSchema = z.strictObject({
 	delta: z.string().trim().min(1).max(RECORD_TEXT_MAX),
 	conclusion: z.string().trim().min(1).max(RECORD_TEXT_MAX),
 	action: z.strictObject({
 		taken: z.boolean(),
-		/** What was done; or, where nothing was, why not and what would make action due. */
 		said: z.string().trim().min(1).max(RECORD_TEXT_MAX),
-		/** An id, a sha or a message that shows it. Required where `taken` is true. */
 		evidence: z.string().trim().min(1).max(RECORD_TEXT_MAX).optional(),
 	}),
 	next: z.strictObject({
@@ -128,11 +110,8 @@ export const SCHEDULE_REFUSAL_CODES = [
 	"SCHEDULE_REFUSED",
 	"SCHEDULE_DISPATCH_FAILED",
 	"SCHEDULE_RUN_FAILED",
-	/** A run record claims an action and names no evidence of it (ISS-2047). */
 	"SCHEDULE_RECORD_NO_EVIDENCE",
-	/** A run record posted against a fire that started no agent session (ISS-2047). */
 	"SCHEDULE_RECORD_NOT_AN_AGENT_RUN",
-	/** A run record posted after its fire ended, which no longer takes one (ISS-2047). */
 	"SCHEDULE_RECORD_RUN_ENDED",
 ] as const;
 export type ScheduleRefusalCode = (typeof SCHEDULE_REFUSAL_CODES)[number];

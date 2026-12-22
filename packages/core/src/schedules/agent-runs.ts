@@ -1,10 +1,3 @@
-// What core reads of a scheduled agent run once it has settled (ISS-2047, REQ-139), by the minute
-// sweep and never by a model: a run that ended with no four-line record is flagged to its schedule's
-// owner; three runs in a row that took no action stretch the schedule's interval or, at the longest
-// stretch, end it, recording why on the schedule; a run that acts brings a stretched schedule back to
-// its cron; and the share of the day's runs that acted is read for the owner's evening message. A
-// run is counted once (`judged_at`), so the sweep is the same on every minute it runs.
-
 import {
   SCHEDULE_MAX_INTERVAL_FACTOR,
   SCHEDULE_NO_ACTION_LIMIT,
@@ -17,7 +10,6 @@ import { logger } from '../lib/logger.js';
 import { nextRunFor } from './cron.js';
 import { schedulesPorts } from './ports.js';
 
-/** The most settled runs one sweep reads; the rest are read by the next minute's. */
 const SWEEP_BATCH = 500;
 
 const tookAction = (record: ScheduleRunRecord | null): boolean => record?.action.taken === true;
@@ -77,7 +69,6 @@ export async function sweepAgentRuns(now: Date = new Date()): Promise<AgentRunSw
   return out;
 }
 
-/** Tell the schedule's owner (else its project's creator) a settled run left no record; stamp it only once told. */
 async function flagMissingRecord(
   run: { id: string; projectId: string; name: string | null; ownerId: string | null },
   now: Date,
@@ -109,11 +100,6 @@ async function projectCreatorOf(projectId: string): Promise<string | null> {
   return row?.createdBy ?? null;
 }
 
-/**
- * Read one schedule's newest agent runs since core last adjusted it: an action brings a stretched
- * schedule back to its cron; `SCHEDULE_NO_ACTION_LIMIT` runs in a row without one double its interval,
- * or end it where it is already at the longest stretch. Each is recorded on the schedule.
- */
 async function judgeStreak(
   scheduleId: string,
   now: Date,
@@ -193,17 +179,12 @@ async function tellOwnerOfEnd(
 }
 
 export interface AgentRunShare {
-  /** Scheduled agent runs that settled `success` in the window. */
   runs: number;
-  /** Of those, the runs whose record says an action was taken. */
   acted: number;
-  /** Of those, the runs that left no record at all. */
   noRecord: number;
-  /** Fires whose gate script found no change and started no session. */
   unchanged: number;
 }
 
-/** The project's scheduled agent runs of the day before `now`, and how many of them acted. */
 export async function agentRunShareOf(
   projectId: string,
   now: Date,
@@ -236,7 +217,6 @@ export async function agentRunShareOf(
   };
 }
 
-/** The one line of the owner's evening message about scheduled agent runs; null where the day had none. */
 export function agentRunShareLine(share: AgentRunShare): string | null {
   if (share.runs === 0 && share.unchanged === 0) return null;
   const parts: string[] = [];
@@ -252,7 +232,6 @@ export function agentRunShareLine(share: AgentRunShare): string | null {
   return parts.join('; ');
 }
 
-/** The projects with a scheduled agent run or a read that woke none, in the day before `now`. */
 export async function projectsWithAgentRuns(
   now: Date,
   windowMs = 24 * 3_600_000,

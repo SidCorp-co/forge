@@ -57,11 +57,8 @@ export const scheduleRuns = pgTable(
     filings: jsonb('filings'),
     /** The state a script fire left where it changed it; null where it did not. */
     stateAfter: jsonb('state_after'),
-    /** The four-line record a scheduled agent run posted before its turn ended (ISS-2047); null where it posted none. */
     runRecord: jsonb('run_record').$type<ScheduleRunRecord>(),
-    /** When the schedule's owner was told this settled agent run left no record. */
     recordFlaggedAt: timestamp('record_flagged_at', { withTimezone: true }),
-    /** When the sweep counted this settled run toward its schedule's no-action streak. */
     judgedAt: timestamp('judged_at', { withTimezone: true }),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
     finishedAt: timestamp('finished_at', { withTimezone: true }),

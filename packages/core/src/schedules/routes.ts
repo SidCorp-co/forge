@@ -193,7 +193,6 @@ scheduleRoutes.post(
   },
 );
 
-// the four-line record a scheduled agent run ends in (ISS-2047, REQ-139); `/runs/...` never reads as a schedule id
 scheduleRoutes.post(
   '/runs/:fire/record',
   zValidator('param', z.object({ fire: z.uuid() }).strict()),

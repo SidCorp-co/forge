@@ -64,10 +64,6 @@ export function validateCron(
   return { ok: true };
 }
 
-/**
- * The next slot of `cron` after `fromDate`; a schedule stretched by `intervalFactor` (ISS-2047) takes
- * the factor-th slot, so a factor of 2 on an hourly cron runs every second hour.
- */
 export function nextRunFor(
   cron: string,
   fromDate: Date = new Date(),

@@ -110,11 +110,6 @@ function routeFire(input: DispatchScheduleInput, fireId: string): Promise<Routed
   }
 }
 
-/**
- * A prompt schedule that carries a script reads first (ISS-2047, REQ-139): the script is its gate and
- * the session starts only on a wake, carrying what woke it. One with no script starts on its cron, as
- * it always did.
- */
 async function routeGatedPromptFire(
   input: DispatchScheduleInput,
   fireId: string,

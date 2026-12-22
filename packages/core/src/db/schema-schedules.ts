@@ -48,9 +48,7 @@ export const schedules = pgTable(
      * is gone, which refuses the run by name until an admin saves it again.
      */
     ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'set null' }),
-    /** How many cron slots one run now spans (ISS-2047): 1 as written, doubled each time its runs took no action three times running. */
     intervalFactor: integer('interval_factor').notNull().default(1),
-    /** When core last stretched or ended this schedule on its own, and why; a person's save of the cron clears the factor, not the note. */
     adjustedAt: timestamp('adjusted_at', { withTimezone: true }),
     adjustedNote: text('adjusted_note'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

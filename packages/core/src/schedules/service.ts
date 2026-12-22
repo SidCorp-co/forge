@@ -29,7 +29,6 @@ function assertOps(
   hasScript = kind === 'script',
 ): void {
   if (ops == null) return;
-  // a prompt schedule's script is its gate (ISS-2047): it reads the business state through the same declared calls
   if (kind !== 'script' && !(kind === 'prompt' && hasScript))
     throw badRequest(
       `ops must be omitted when kind is "${kind}"${kind === 'prompt' ? ' and the schedule has no script' : ''}: only a script schedule, or a prompt schedule's gate script, calls its project's forge-ops target`,
@@ -256,8 +255,6 @@ export async function updateSchedule(id: string, patch: UpdateSchedulePatch, act
   // never end up kind='script' with no script (or kind='prompt' with no
   // prompt), which would make every future dispatch fail silently at runtime.
   const effectiveKind: ScheduleKind = patch.kind ?? row.kind;
-  // a script schedule turned into a prompt one does not keep its script as a gate it never asked for:
-  // the gate is a script the save names
   const effectiveScript =
     patch.script !== undefined
       ? patch.script
@@ -303,7 +300,6 @@ export async function updateSchedule(id: string, patch: UpdateSchedulePatch, act
   }
   if (patch.timeZone !== undefined) updates.timeZone = patch.timeZone;
   if (patch.ops !== undefined) updates.ops = patch.ops;
-  // a schedule that is no longer a script, nor a prompt schedule with a gate script, keeps no script state
   if (effectiveKind !== 'script' && !(effectiveKind === 'prompt' && effectiveScript != null)) {
     updates.scriptState = null;
   }
@@ -323,8 +319,6 @@ export async function updateSchedule(id: string, patch: UpdateSchedulePatch, act
     if (patch.cron !== undefined) updates.cron = patch.cron;
   }
   if (patch.enabled !== undefined) updates.enabled = patch.enabled;
-  // a person's save of the cron, or turning a schedule on, is a new decision about its interval: a
-  // stretch core made on its own runs (ISS-2047) is not carried into it
   const factor =
     patch.cron !== undefined || patch.enabled === true || patch.timeZone !== undefined
       ? 1

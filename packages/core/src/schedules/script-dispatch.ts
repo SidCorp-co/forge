@@ -50,7 +50,6 @@ async function doorsOf(
   return { ops: row?.ops ?? null, state: row?.state ?? null };
 }
 
-/** What a gate script read and said: the schedule's session starts on `wake`, never otherwise. */
 export interface GateWake {
   wake: { why: string | null; output: string; record: ScriptRecord };
 }
@@ -63,12 +62,6 @@ type ScriptRecord = {
   stateAfter: Record<string, unknown> | null;
 };
 
-/**
- * A `prompt` schedule's gate (ISS-2047, REQ-139): its script runs first, on the same sandbox, ops,
- * filings and state as a script schedule, and the session starts only where it returns
- * `{ wake: true, why? }`. `{ wake: false }` settles the fire `skipped` for `no-change`, and a
- * return that is neither fails it `SCHEDULE_GATE_NO_VERDICT`, naming what came back.
- */
 export function readScheduleGate(
   input: DispatchScheduleInput,
   fireId: string,
