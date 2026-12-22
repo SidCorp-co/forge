@@ -1,1 +1,0 @@
-**Each fact is drawn once, no raw id shows.** The Developer stuck banner stops repeating the Now line, the gates banner and widget rows keep run ids and site keys behind hover, and a failed deploy reads without ticks.

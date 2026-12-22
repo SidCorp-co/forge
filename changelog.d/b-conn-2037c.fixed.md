@@ -1,1 +1,0 @@
-**A connector policy now reaches synced plugins and connectors the owner named.** The known list reads plugin servers the account syncs and the owner's named connectors, so `connectors set --deny "claude.ai Asana"` is accepted and nonprofits servers go off.

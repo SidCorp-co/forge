@@ -1,1 +1,0 @@
-**A chat agent answering a room can now keep the room's message tree.** Placing a message, reserving or settling an ask and archiving a closed point are no longer refused from chat; decisions and sign-offs still are.

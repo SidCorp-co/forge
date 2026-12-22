@@ -9,6 +9,25 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1132] - 2026-12-22
+
+Merge checks before landing, project-set tier allowances, and outdated decision records removed
+
+### Changed
+
+- **Two superseded ADRs are gone.** ADRs 0003 and 0010, which cited code that no longer exists, are deleted along with every citation of them (ISS-2030).
+- **Each fact is drawn once, no raw id shows.** The Developer stuck banner stops repeating the Now line, the gates banner and widget rows keep run ids and site keys behind hover, and a failed deploy reads without ticks.
+
+### Fixed
+
+- **A connector policy now reaches synced plugins and connectors the owner named.** The known list reads plugin servers the account syncs and the owner's named connectors, so `connectors set --deny "claude.ai Asana"` is accepted and nonprofits servers go off.
+- **A parked question is asked only of the member who owes it.** The owner, a product decider or a member named by account is asked alone, and wording saying the owner is not to be asked is honoured (ISS-1936, ISS-1863).
+- **The owner's stale-issue digest names every issue that fits.** The agent's post was capped at 1500 characters, so 225 stale issues showed 13; it now takes 4000 and ends with "and K more" (ISS-1855).
+- **Agents are held to a secret's tier.** An agent writing a secret is refused TIER_ACT_EXCEEDS unless the project declared it open, and a preview refuses any environment the policy declares production.
+- **Passing unit tests are reused on your own machine.** Outside CI the merge check now trusts a key kept beside the cache, so a test whose inputs are unchanged is skipped; CI reuses nothing.
+- **The idle-master notice can fire.** The idle clock no longer restarts when the box replaces a master or a pass dispatches nothing (ISS-2042).
+- **A chat agent answering a room can now keep the room's message tree.** Placing a message, reserving or settling an ask and archiving a closed point are no longer refused from chat; decisions and sign-offs still are.
+
 ## [0.4.0-dev.1131] - 2026-12-22
 
 One stale-issue notice per pass, listing every silent issue nobody owes an answer on
