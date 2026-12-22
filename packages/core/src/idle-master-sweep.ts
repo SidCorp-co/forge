@@ -33,7 +33,7 @@ const TERMINAL = sql.join(
 
 export interface IdleMaster {
   projectId: string;
-  /** ISO 8601: when the project last had a run in flight (or its master started, where it never did). */
+  /** ISO 8601: when the project last had a run in flight, or its first master began where it never did. A master replaced or a pass that dispatched nothing does not restart it. */
   idleSince: string;
   minutes: number;
 }
@@ -43,13 +43,12 @@ export async function idleMasters(now: Date = new Date()): Promise<IdleMaster[]>
   const rows = (await db.execute(sql`
     SELECT m.project_id::text AS project_id,
            GREATEST(
-             COALESCE(m.started_at, m.created_at),
-             COALESCE((SELECT max(GREATEST(p.started_at, COALESCE(p.ended_at, p.started_at)))
-                         FROM master_passes p WHERE p.project_id = m.project_id), 'epoch'::timestamptz),
+             (SELECT min(COALESCE(f.started_at, f.created_at)) FROM agent_sessions f
+               WHERE f.project_id = m.project_id AND f.kind = ${MASTER_SESSION_KIND}),
              COALESCE((SELECT max(r.updated_at) FROM agent_sessions r
                         WHERE r.project_id = m.project_id AND r.kind <> ${MASTER_SESSION_KIND}), 'epoch'::timestamptz)
            ) AS last_at
-      FROM (SELECT DISTINCT ON (s.project_id) s.project_id, s.started_at, s.created_at
+      FROM (SELECT DISTINCT ON (s.project_id) s.project_id
               FROM agent_sessions s
               JOIN projects pr ON pr.id = s.project_id AND pr.archived_at IS NULL
              WHERE s.kind = ${MASTER_SESSION_KIND} AND s.status NOT IN (${TERMINAL})
