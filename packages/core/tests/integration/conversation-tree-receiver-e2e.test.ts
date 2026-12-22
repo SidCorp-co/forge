@@ -6,6 +6,7 @@
  * room is told the door's failed line. Placing the same (room, message, revision) again is one node.
  *
  * @direct-test-of packages/core/src/conversations/tree-completion.ts
+ * @direct-test-of packages/core/src/conversations/decline.ts
  * @direct-test-of packages/core/src/conversations/conversation-agent-bridge.ts
  * @direct-test-of packages/core/src/conversations/conversation-agent-read.ts
  */
