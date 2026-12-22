@@ -69,6 +69,35 @@ describe('the outstanding-asks ledger (BC-5)', () => {
     expect(n?.n).toBe(1);
   });
 
+  it('an ask naming no point creates its point, which waits on the person and holds the ask', async () => {
+    await say(w.groupA, { userId: w.ownerId }, 'which courier handles the returns');
+    const r = await call(w.ownerTok, 'POST', room(w.groupA, '/asks'), {
+      person: w.memberId,
+      subject: 'Which courier handles returns',
+      statement: 'Asking which courier handles the returns',
+    });
+    expect(r.status, detail(r)).toBe(201);
+    expect(r.body.node).toEqual(expect.any(String));
+    const nodes = await call(w.ownerTok, 'GET', `${room(w.groupA, '/nodes')}?state=waiting`);
+    expect((nodes.body.nodes as { id: string }[]).map((n) => n.id)).toContain(r.body.node);
+    const again = await call(w.ownerTok, 'POST', room(w.groupA, '/asks'), {
+      person: w.memberId,
+      subject: 'Courier for the returns, reworded',
+      statement: 'The same wait, worded again',
+    });
+    expect([again.status, code(again)]).toEqual([409, 'TREE_ASK_OUTSTANDING']);
+    expect(detail(again)).toContain(r.body.id as string);
+    await call(w.ownerTok, 'POST', room(w.groupA, `/asks/${r.body.id}/settle`), {
+      state: 'withdrawn',
+    });
+  });
+
+  it('a second pointless ask to the same person in the room is refused whatever its subject, naming the earlier ask', async () => {
+    const other = await ask(w.groupA, { subject: 'Which courier handles returns again' });
+    expect([other.status, code(other)]).toEqual([409, 'TREE_ASK_OUTSTANDING']);
+    expect(detail(other)).toContain(askId);
+  });
+
   it('takes one slot under two parallel reserves', async () => {
     const subject = 'Which carrier to use this week';
     const both = await Promise.all([ask(w.groupA, { subject }), ask(w.groupB, { subject })]);

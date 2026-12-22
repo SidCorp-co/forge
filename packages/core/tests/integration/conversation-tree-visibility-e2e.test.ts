@@ -24,6 +24,7 @@ import {
 import { closeWorld } from '../helpers/ecosystem-world.js';
 
 let w: TreeWorld;
+let teamAskId = '';
 
 beforeAll(async () => {
   w = await treeWorld();
@@ -150,6 +151,7 @@ describe('visibility is filtered before retrieval (BC-9)', () => {
       statement: 'Which dates the freeze covers',
     });
     expect(teamAsk.status, detail(teamAsk)).toBe(201);
+    teamAskId = teamAsk.body.id as string;
 
     const nodesA = detail(await call(w.ownerTok, 'GET', `${room(w.groupA, '/nodes')}?state=open`));
     expect(nodesA).not.toContain('Supplier payments run mid-month');
@@ -173,6 +175,9 @@ describe('visibility is filtered before retrieval (BC-9)', () => {
   });
 
   it('still refuses a repeat ask whose earlier ask is private, without showing its wording', async () => {
+    await call(w.ownerTok, 'POST', room(w.groupB, `/asks/${teamAskId}/settle`), {
+      state: 'withdrawn',
+    });
     const r = await call(w.ownerTok, 'POST', room(w.groupB, '/asks'), {
       person: w.ownerId,
       subject: 'Supplier price rise',

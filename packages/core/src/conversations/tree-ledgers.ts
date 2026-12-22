@@ -13,8 +13,9 @@ import type {
   TreeDecisionView,
   TreeNodeView,
 } from '@forge/contracts/conversation-tree';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { conversationMessages } from '../db/schema-conversations.js';
 import {
   conversationAsks,
   conversationDecisions,
@@ -94,7 +95,9 @@ async function askIn(tx: Executor, conversationId: string, askId: string) {
  * Reserve the slot a question to a person holds, before it is sent. Refused
  * `TREE_ASK_OUTSTANDING`, naming the earlier ask, its state and its time, where the person holds an
  * outstanding ask on the subject already: in this room or any other. The earlier ask's wording is
- * not shown outside the room it was asked in; the subject is the caller's own.
+ * not shown outside the room it was asked in; the subject is the caller's own. An ask naming no
+ * point is refused the same way where the person holds any outstanding ask in this room, and
+ * otherwise opens its own point, which waits on them.
  */
 export async function reserveAsk(
   actorUserId: string,
@@ -137,12 +140,56 @@ export async function reserveAsk(
           );
         }
       }
+      let nodeId = req.node ?? null;
+      let bornOf: string | null = null;
+      if (!nodeId) {
+        const [inRoom] = await tx
+          .select()
+          .from(conversationAsks)
+          .where(
+            and(
+              eq(conversationAsks.conversationId, conversationId),
+              eq(conversationAsks.personKey, who.person.key),
+              inArray(conversationAsks.state, ['reserved', 'sent']),
+            ),
+          )
+          .limit(1);
+        if (inRoom) {
+          return refuse(
+            'TREE_ASK_OUTSTANDING',
+            '/person',
+            `${outstandingDetail(inRoom, who.person.label, conversationId)}. An ask naming no \`node\` is checked against every ask this person holds in this room; to ask something else of them now, name the point it belongs to in \`node\``,
+          );
+        }
+        const [latest] = await tx
+          .select({ id: conversationMessages.id })
+          .from(conversationMessages)
+          .where(eq(conversationMessages.conversationId, conversationId))
+          .orderBy(desc(conversationMessages.seq))
+          .limit(1);
+        bornOf = latest?.id ?? null;
+      }
       const subjectKey = keyOf(req.subject);
       let row: typeof conversationAsks.$inferSelect | undefined;
       try {
         // a savepoint: the unique index may refuse the insert, and that must not abort the transaction
-        [row] = await tx.transaction((sp) =>
-          sp
+        [row] = await tx.transaction(async (sp) => {
+          if (!nodeId && bornOf) {
+            const [point] = await sp
+              .insert(conversationNodes)
+              .values({
+                conversationId,
+                projectId: project.project,
+                kind: 'wait',
+                statement: req.subject,
+                visibility: channel.visibility,
+                bornMessageId: bornOf,
+              })
+              .returning({ id: conversationNodes.id });
+            if (!point) throw new Error('conversations: opening the point of an ask returned no row');
+            nodeId = point.id;
+          }
+          return sp
             .insert(conversationAsks)
             .values({
               conversationId,
@@ -152,12 +199,12 @@ export async function reserveAsk(
               subject: req.subject,
               subjectKey,
               statement: req.statement,
-              nodeId: req.node ?? null,
+              nodeId,
               visibility: channel.visibility,
               reservedBy: actorUserId,
             })
-            .returning(),
-        );
+            .returning();
+        });
       } catch (err) {
         if (!isUniqueViolation(err)) throw err;
         const [earlier] = await tx
@@ -180,11 +227,11 @@ export async function reserveAsk(
         );
       }
       if (!row) throw new Error('conversations: reserving an ask returned no row');
-      if (req.node) {
+      if (nodeId) {
         await tx
           .update(conversationNodes)
           .set({ state: 'waiting', lastTouchedAt: new Date() })
-          .where(and(eq(conversationNodes.id, req.node), eq(conversationNodes.state, 'open')));
+          .where(and(eq(conversationNodes.id, nodeId), eq(conversationNodes.state, 'open')));
       }
       return { ok: true as const, value: askView(row) };
     });

@@ -64,7 +64,7 @@ export const CONVERSATION_TREE_REST_CARDS = {
     ],
     practice: [
       'A question remains only for money, credentials, an irreversible production act or direction; anything else is decided on a precedent or on your reading, with the assumption stated.',
-      'A person already holding an outstanding ask on the subject refuses TREE_ASK_OUTSTANDING naming the earlier ask and its time: wait for it, never ask again.',
+      'A person holding an outstanding ask on the subject, or any in this room when you name no `node`, refuses TREE_ASK_OUTSTANDING naming the earlier ask and its time: wait for it, or name the point in `node`. No node and none outstanding opens its own point.',
       'Reserve before you send: a crash between the two leaves a slot a person can read and settle, never a question sent twice.',
     ],
     example: {
@@ -80,6 +80,7 @@ export const CONVERSATION_TREE_REST_CARDS = {
     audience: ['bot'],
     scenarios: [
       'a person asked a second time while the first question was still open',
+      'a reworded question to a person already waiting, sent with no point named',
       'a question sent where a precedent or a low-impact reading would have decided it',
     ],
   },

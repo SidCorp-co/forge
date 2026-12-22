@@ -154,19 +154,19 @@ describe('the repeat ask (FB-1203, ISS-1977 shape), replayed in time order', () 
     expect(detail(reworded)).toContain(ask);
   });
 
-  it('a reworded subject naming no point is not seen by the kernel; both asks stand in the open-asks read', async () => {
+  it('a reworded subject naming no point is refused too: the person already waits in this room, and the refusal names the earlier ask', async () => {
+    const before = await countNodes(w.groupA);
     const reworded = await call(w.ownerTok, 'POST', room(w.groupA, '/asks'), {
       person: w.ownerId,
       subject: 'Which rule settles the sizing question on the builder task',
       statement: 'The same wait, worded with no point named',
     });
-    expect(reworded.status, detail(reworded)).toBe(201);
+    expect([reworded.status, code(reworded)]).toEqual([409, 'TREE_ASK_OUTSTANDING']);
+    expect(detail(reworded)).toContain(ask);
+    expect(detail(reworded)).toMatch(/sent at 2026-\d\d-\d\dT/);
+    expect(await countNodes(w.groupA)).toBe(before);
     const open = await call(w.memberTok, 'GET', room(w.groupA, '/asks'));
-    expect((open.body.asks as Doc[]).map((a) => a.id)).toContain(ask);
-    expect((open.body.asks as Doc[]).map((a) => a.id)).toContain(reworded.body.id);
-    await call(w.ownerTok, 'POST', room(w.groupA, `/asks/${reworded.body.id}/settle`), {
-      state: 'withdrawn',
-    });
+    expect((open.body.asks as Doc[]).map((a) => a.id)).toEqual([ask]);
   });
 
   it('the reply lands in another room: that room cannot settle the ask, so the slot stays held and a re-ask is still refused', async () => {
@@ -411,7 +411,7 @@ describe('what the whole replay measured', () => {
   it('counts the questions per case and the reversals on this replay', async () => {
     const report = await readTreeShadow(w.project, 90);
     expect(report.rooms.withTree).toBe(1);
-    expect(report.cases.asks).toBe(2);
+    expect(report.cases.asks).toBe(1);
     expect(report.cases.questionsPerAskedCase.max).toBe(1);
     expect(report.decisions).toMatchObject({
       recorded: 4,
