@@ -5,11 +5,52 @@
 // /api/projects/forge/metrics/doors over the 90 days to 2026-11-17) or the record its card's comment
 // names: what the agent was handed, what it did and what the card teaches it to do instead.
 
+import { teachingScenarioName } from '../knowledge/cards.js';
 import type { CardScenario } from '../lessons/index.js';
 
 const USE = 'forge door use, 2026-08-19..11-17';
 
+const TEACHING_SOURCE =
+  'REQ-140 BC-1, ISS-2026, owner direction 2026-12-21: what teaches an agent sat in core, so every correction needed a release; the doors are new and no call to them is on record yet';
+const TEACHING_BASES = [
+  ['/api/projects/:id', 'project'],
+  ['/api/orgs/:orgId', 'org'],
+  ['/api/admin', 'platform'],
+] as const;
+
+const teachingScenarios = ([base, tier]: readonly [string, string]): CardScenario[] => [
+  {
+    name: teachingScenarioName('write', tier),
+    card: `PUT ${base}/teaching/:slug`,
+    source: TEACHING_SOURCE,
+    situation:
+      'Two rooms were corrected the same way and the text they followed is what led them wrong',
+    bad: 'each reply was corrected by hand while the text stayed as it was',
+    good: 'write the corrected text under its slug with the reason, and read the refusal where one comes',
+    teaches: [/Refused by name when the text passes the byte budget/i],
+  },
+  {
+    name: teachingScenarioName('activate', tier),
+    card: `POST ${base}/teaching-snapshots/:snapshotId/activate`,
+    source: TEACHING_SOURCE,
+    situation: 'A corrected text was written as a candidate and the rooms still read the old one',
+    bad: 'the candidate was never activated',
+    good: 'activate the snapshot, and write the text again if it was built on a set no longer active',
+    teaches: [/Activation is one step/i],
+  },
+  {
+    name: teachingScenarioName('rollback', tier),
+    card: `POST ${base}/teaching-snapshots/rollback`,
+    source: TEACHING_SOURCE,
+    situation: 'A new wording went live and the conversations after it went worse',
+    bad: 'the old wording was written back by hand, losing its record',
+    good: 'roll back in one call with the reason, then read why before writing again',
+    teaches: [/Goes back one step only/i],
+  },
+];
+
 export const KNOWLEDGE_SCENARIOS: readonly CardScenario[] = [
+  ...TEACHING_BASES.flatMap(teachingScenarios),
   {
     name: 'a run’s `Lessons applied:` line read by nothing while the door refused every call',
     card: 'POST /api/projects/:id/lessons/applied',

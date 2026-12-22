@@ -129,6 +129,16 @@
     "on": "2026-12-18",
     "by": "ISS-1953"
   },
+  "POST /api/admin/teaching-snapshots/:snapshotId/activate": {
+    "hash": "dd81ca5b1898bb0d",
+    "on": "2026-12-22",
+    "by": "ISS-2026"
+  },
+  "POST /api/admin/teaching-snapshots/rollback": {
+    "hash": "11cbc539798c871c",
+    "on": "2026-12-22",
+    "by": "ISS-2026"
+  },
   "POST /api/body/preview": {
     "hash": "b2b3827592a2bdd9",
     "on": "2026-11-17",
@@ -373,6 +383,16 @@
     "hash": "82b41377ef795a5c",
     "on": "2026-11-17",
     "by": "ISS-1251"
+  },
+  "POST /api/orgs/:orgId/teaching-snapshots/:snapshotId/activate": {
+    "hash": "c62a97f0677035e4",
+    "on": "2026-12-22",
+    "by": "ISS-2026"
+  },
+  "POST /api/orgs/:orgId/teaching-snapshots/rollback": {
+    "hash": "903c8a10b5529fbb",
+    "on": "2026-12-22",
+    "by": "ISS-2026"
   },
   "POST /api/pipeline-runs/:id/phases": {
     "hash": "86fd24ba39d1e2e2",
@@ -734,6 +754,16 @@
     "on": "2026-12-05",
     "by": "ISS-1568"
   },
+  "POST /api/projects/:id/teaching-snapshots/:snapshotId/activate": {
+    "hash": "2f7151d29a8e1cad",
+    "on": "2026-12-22",
+    "by": "ISS-2026"
+  },
+  "POST /api/projects/:id/teaching-snapshots/rollback": {
+    "hash": "6750c6677dbfa904",
+    "on": "2026-12-22",
+    "by": "ISS-2026"
+  },
   "POST /api/projects/:id/unarchive": {
     "hash": "a53de8b88d1bb254",
     "on": "2026-11-17",
@@ -939,6 +969,11 @@
     "on": "2026-11-17",
     "by": "ISS-1251"
   },
+  "PUT /api/admin/teaching/:slug": {
+    "hash": "d65d9290be2f35cd",
+    "on": "2026-12-22",
+    "by": "ISS-2026"
+  },
   "PUT /api/issues/:id/criteria": {
     "hash": "361e406e491c0759",
     "on": "2026-11-16",
@@ -958,6 +993,11 @@
     "hash": "bcb1a99130bc2bfd",
     "on": "2026-11-17",
     "by": "ISS-1251"
+  },
+  "PUT /api/orgs/:orgId/teaching/:slug": {
+    "hash": "df07c7c70ad96232",
+    "on": "2026-12-22",
+    "by": "ISS-2026"
   },
   "PUT /api/projects/:id/config": {
     "hash": "7ba7d95762243c05",
@@ -993,6 +1033,11 @@
     "hash": "93c896f980bae6f8",
     "on": "2026-11-17",
     "by": "ISS-1251"
+  },
+  "PUT /api/projects/:id/teaching/:slug": {
+    "hash": "98d7bb980cdc3a89",
+    "on": "2026-12-22",
+    "by": "ISS-2026"
   },
   "PUT /api/projects/:id/testing-profiles/:profileId": {
     "hash": "d5124184cd8845f8",

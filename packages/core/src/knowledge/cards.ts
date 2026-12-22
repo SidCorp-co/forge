@@ -6,9 +6,17 @@
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 
-function teachingCards(base: string, audience: CapabilityCardBody['audience']) {
+const TEACHING_SCENARIO_TEXT = {
+  write: 'a room corrected the same way until the text it followed was fixed',
+  activate: 'a corrected text written and never activated, so rooms kept reading the old one',
+  rollback: 'a new wording confused a room and nothing put the old one back',
+} as const;
+
+export const teachingScenarioName = (kind: keyof typeof TEACHING_SCENARIO_TEXT, tier: string) =>
+  `${TEACHING_SCENARIO_TEXT[kind]} (${tier})`;
+
+function teachingCards(base: string, tier: string, audience: CapabilityCardBody['audience']) {
   const family = 'knowledge' as const;
-  const scenarios = ['a room corrected the same way until the text it followed was fixed'];
   return {
     [`PUT ${base}/teaching/:slug`]: {
       purpose:
@@ -32,7 +40,7 @@ function teachingCards(base: string, audience: CapabilityCardBody['audience']) {
       redFlag: 'Fixing one reply when the text that led it wrong is what to change.',
       family,
       audience,
-      scenarios,
+      scenarios: [teachingScenarioName('write', tier)],
     },
     [`POST ${base}/teaching-snapshots/:snapshotId/activate`]: {
       purpose: 'Makes a written candidate the text the next read gets, with no release.',
@@ -47,7 +55,7 @@ function teachingCards(base: string, audience: CapabilityCardBody['audience']) {
       redFlag: 'Activating a candidate written long ago without reading what replaced its base.',
       family,
       audience,
-      scenarios,
+      scenarios: [teachingScenarioName('activate', tier)],
     },
     [`POST ${base}/teaching-snapshots/rollback`]: {
       purpose: 'Puts the previous set of taught texts back in one call.',
@@ -64,7 +72,7 @@ function teachingCards(base: string, audience: CapabilityCardBody['audience']) {
       redFlag: 'Rolling back without saying what the new text got wrong.',
       family,
       audience,
-      scenarios,
+      scenarios: [teachingScenarioName('rollback', tier)],
     },
   } as const;
 }
@@ -156,7 +164,7 @@ export const KNOWLEDGE_REST_CARDS = {
     audience: ['master'],
     scenarios: ['org ways of working seeded as rules on each project: prompt-is-a-map'],
   },
-  ...teachingCards('/api/projects/:id', ['master', 'run']),
-  ...teachingCards('/api/orgs/:orgId', ['master']),
-  ...teachingCards('/api/admin', ['master']),
+  ...teachingCards('/api/projects/:id', 'project', ['master', 'run']),
+  ...teachingCards('/api/orgs/:orgId', 'org', ['master']),
+  ...teachingCards('/api/admin', 'platform', ['master']),
 } satisfies Record<string, CapabilityCardBody>;
