@@ -49,8 +49,17 @@ describe('which dated decision may hide an unblocked issue (ISS-2072)', () => {
     );
   });
 
+  it('does not take a mere mention of the owner for a wait on a person', () => {
+    expect(
+      namesWhatItWaitsOn(
+        d("nothing blocks it, no run declared: the owner's room-repeat deliverable"),
+      ),
+    ).toBe(false);
+  });
+
   it('takes a named person or a condition for one', () => {
     expect(namesWhatItWaitsOn(d('the owner decides on the production role'))).toBe(true);
+    expect(namesWhatItWaitsOn(d('waits on the orchestrator for the key'))).toBe(true);
     expect(namesWhatItWaitsOn(d('waits on the vendor release', 'vendor ships'))).toBe(true);
   });
 });

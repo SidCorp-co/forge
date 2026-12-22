@@ -15,7 +15,7 @@ import { db } from '../db/client.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { blockedByUnsettledSql } from './blocked-by.js';
 import { activeIssuePrefix } from './issue-prefix-read.js';
-import { holdWaitsOnAPerson, namesAPersonWhoSupplies } from './park-owed.js';
+import { holdWaitsOnAPerson } from './park-owed.js';
 import { holdsOpenHumanQuestion } from './ports.js';
 import { projectPeopleOf } from './project-people.js';
 import { reasonedDecisionsOn } from './record-events/decision-read.js';
@@ -166,11 +166,16 @@ async function parksKeptWithAPerson(ids: readonly string[]): Promise<Set<string>
 }
 
 // A master's own dated "queued" names no blocker, so it must not hide the issue (ISS-2072).
+const PERSON = `(?:owner|orchestrator|operator|BA|vendor|customer|person)`;
+const OWES = new RegExp(
+  `\\bwait(?:s|ing)? (?:on|for) (?:the |an? )?${PERSON}\\b|\\b${PERSON}\\b[^.;]{0,30}\\b(?:decides?|answers?|supplies|provides?|confirms?|approves?|rules?|owes?|must|to (?:decide|answer|supply|confirm))\\b`,
+  'i',
+);
 export const namesWhatItWaitsOn = (d: {
   condition: string | null;
   decision: string | null;
   why: string;
-}): boolean => d.condition !== null || namesAPersonWhoSupplies(`${d.decision ?? ''} ${d.why}`);
+}): boolean => d.condition !== null || OWES.test(`${d.decision ?? ''} ${d.why}`);
 
 /**
  * The issues whose newest reasoned decision still holds on a date: `until` names a day after `now`.
