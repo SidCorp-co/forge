@@ -10,8 +10,19 @@ import { handOwnerNotice } from './support/index.js';
 const holderOf = (stale: StaleIssue) =>
   stale.holder.kind === 'run' ? `leased to its run on ${stale.holder.label}` : 'no run holds it';
 
-const LISTED = 40;
+// the finding the agent posts is capped (`supportCheckResultRequestSchema`, 4000 characters): the lines
+// handed to it fill 3000 of them, so one post can carry every line it is handed and the pointer to the rest
+const LINE_CHARS = 3000;
 const toldAt = new Map<string, { at: number; ids: Set<string> }>();
+
+function fitted(all: readonly string[]): string[] {
+  let used = 0;
+  let n = 0;
+  while (n < all.length && used + (all[n]?.length ?? 0) + 1 <= LINE_CHARS)
+    used += (all[n++]?.length ?? 0) + 1;
+  n = Math.max(n, 1);
+  return n >= all.length ? [...all] : [...all.slice(0, n), `and ${all.length - n} more`];
+}
 
 export async function tellStaleIssues(now: Date = new Date()): Promise<number> {
   const byProject = new Map<string, StaleIssue[]>();
@@ -33,8 +44,7 @@ export async function tellStaleIssues(now: Date = new Date()): Promise<number> {
       (s) =>
         `${s.key} ${s.title}: silent ${s.hours} h since ${s.lastActivityAt.slice(0, 10)} at ${s.status}; nothing blocks it and nobody owes an answer; ${holderOf(s)}`,
     );
-    const lines =
-      all.length > LISTED ? [...all.slice(0, LISTED), `and ${all.length - LISTED} more`] : all;
+    const lines = fitted(all);
     await emitNotification({
       userId: owner,
       projectId,
@@ -52,7 +62,7 @@ export async function tellStaleIssues(now: Date = new Date()): Promise<number> {
         kind: 'stale-issues',
         key: `stale:${projectId}:${STALE_OWNER_HOURS}:${digest}`,
         lines,
-        ask: "Each line is an issue nothing blocks and nobody owes an answer on, silent 24 hours or more. Post ONE message that carries every line, never one per issue and never a sample: each issue by its title (the room screens an issue key out of a post) with how long it sat and since when, and the last line as it stands ('and K more'). Say only what a line states; never give a reason the lines do not hold (no build slot, no queue, no capacity). Do not promise a time; the master is nudged separately.",
+        ask: "Each line is an issue nothing blocks and nobody owes an answer on, silent 24 hours or more. Post ONE message of at most 4000 characters that carries every line, never one per issue and never a sample: each issue by its title (the room screens an issue key out of a post) with how long it sat and since when, and the last line as it stands ('and K more'). Say only what a line states; never give a reason the lines do not hold (no build slot, no queue, no capacity). Do not promise a time; the master is nudged separately.",
       });
     } catch (err) {
       logger.error({ err, projectId }, 'stale-owner-sweep: the chat notice failed');
