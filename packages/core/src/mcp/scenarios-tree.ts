@@ -32,7 +32,20 @@ export const TREE_SCENARIOS: readonly CardScenario[] = [
     teaches: [
       /looked up the precedents/i,
       /Reserve before you send/i,
-      /TREE_ASK_OUTSTANDING naming the earlier ask and its time: wait for it, never ask again/i,
+      /TREE_ASK_OUTSTANDING naming the earlier ask and its time: wait for it, or name the point in `node`/i,
+    ],
+  },
+  {
+    name: 'a reworded question to a person already waiting, sent with no point named',
+    card: 'POST /api/conversations/:id/tree/asks',
+    source: SIDCRM,
+    situation:
+      'The agent words the earlier question differently and reserves a slot for the same person with no node',
+    bad: 'the reworded question passed the check and reached the person a second time',
+    good: 'read the refusal naming the earlier ask, wait for that answer, and name a node only for a different question',
+    teaches: [
+      /any in this room when you name no `node`/i,
+      /No node and none outstanding opens its own point/i,
     ],
   },
   {
