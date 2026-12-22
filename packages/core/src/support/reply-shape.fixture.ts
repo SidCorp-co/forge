@@ -1,9 +1,6 @@
-// The replay set of the room-reply measure (ISS-2045, REQ-112): twenty replies written through the guide
-// `room-reply`, in the shapes the #SidCRM room asked for 2026-12-18..21 (a status, a how-to on a screen,
-// a flow, a choice put to the owner, a result with its picture). The room's transcripts are fenced from
-// the box that built this, so the shapes are taken from the issue and feedback records that quote them,
-// not from the room; a run over the room's own replies is `support:release-check` (the real model's
-// replies through the same reading). `PLANTED` is the set that breaks each rule once.
+// The 20-reply replay set of the room-reply measure (ISS-2045), written through the guide in the shapes of the
+// #SidCRM room, taken from issue and feedback records because its transcripts are fenced from this box.
+// `PLANTED` breaks each rule once.
 import type { ReplayReply } from './reply-shape.js';
 
 export const REPLAYED: ReplayReply[] = [

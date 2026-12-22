@@ -1,7 +1,4 @@
 // @direct-test-of packages/core/src/support/access.ts
-// ISS-2049: the room-session refusal names the door that works for the room's state: master-posts where
-// the binding carries `masterVoice` (master-tells is refused SUPPORT_RELAY_CLOSED there), master-tells
-// for any other room, and both where the room is not named and the project's rooms differ.
 
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 

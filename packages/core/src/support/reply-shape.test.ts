@@ -1,6 +1,4 @@
 // @direct-test-of packages/core/src/support/reply-shape.ts
-// ISS-2045 criteria 2, 3 and 5 (REQ-112): the shape of a room post, planted red for each rule and green on
-// the replay set through the guide `room-reply`; the measure is printed so the median is read, not claimed.
 
 import { describe, expect, it } from 'vitest';
 import { FORGE_MASTER_GUIDE } from '../guides/master-guide.js';
