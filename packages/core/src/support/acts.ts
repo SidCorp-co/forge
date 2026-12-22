@@ -29,6 +29,7 @@ import type {
 } from '@forge/contracts/support-reply-audit';
 import type { SupportTechnicalRequest } from '@forge/contracts/support-technical';
 import type { SupportCallArgs } from '../integrations/support-api/index.js';
+import { isRefusal } from '../lib/refusal.js';
 import {
   moveIssue,
   proposeBuild,
@@ -57,6 +58,7 @@ import { endLastResortWait } from './last-resort.js';
 import { noteReleaseRead, unreadLiveClaim } from './live-claims.js';
 import { liveWorkAct, type SystemActInput } from './live-work-act.js';
 import { type LookActInput, lookAct } from './look-act.js';
+import { masterCheckRoom } from './master-check.js';
 import { recordNotGranted } from './not-granted.js';
 import { type OperationsActInput, type OpsOutcome, operationsAct } from './ops-acts.js';
 import { runRead } from './ops-read.js';
@@ -245,7 +247,7 @@ export async function supportAct(
   input: SupportActInput,
   where: { rid?: string | undefined } = {},
 ): Promise<OpsOutcome<unknown>> {
-  const room = await sessionCaller(caller, hintOf(input, where.rid));
+  const room = await roomOfCaller(caller, input, where.rid);
   // any act, a read or a refused one included, shows the turn did something (ISS-1007)
   if (room.sessionId) noteSessionAct(room.sessionId);
   // the turn the act is in: its own row, since the session holds one token across turns (ISS-1202)
@@ -277,6 +279,22 @@ export async function supportAct(
     await endLastResortWait(room, input.thread);
   }
   return out;
+}
+
+async function roomOfCaller(
+  caller: SupportCaller,
+  input: SupportActInput,
+  rid: string | undefined,
+): Promise<RoomRow> {
+  try {
+    return await sessionCaller(caller, hintOf(input, rid));
+  } catch (err) {
+    if (input.action !== 'check_result' || !isRefusal(err, 'SUPPORT_NOT_THE_ROOM_SESSION'))
+      throw err;
+    const held = await masterCheckRoom(caller, input.check);
+    if (held) return held;
+    throw err;
+  }
 }
 
 /** The acts that post in the thread they name: each posts the session's own words. */

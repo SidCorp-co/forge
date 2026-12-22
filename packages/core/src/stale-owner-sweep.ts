@@ -39,7 +39,7 @@ export async function tellStaleIssues(now: Date = new Date()): Promise<number> {
         lines: [
           `${stale.key} ${stale.title}: silent ${stale.hours} h at ${stale.status}, held by ${holder}`,
         ],
-        ask: 'The line is an issue nothing blocks and nobody owes an answer on, silent 24 hours or more. Tell the owner in one line, in his language and your own words: the issue, how long it sat, who holds it. Do not promise a time; the master is nudged separately.',
+        ask: 'The line is an issue nothing blocks and nobody owes an answer on, silent 24 hours or more. Tell the owner in one line, in his language and your own words: the issue by its title (the room screens an issue key out of a post), how long it sat, who holds it. Do not promise a time; the master is nudged separately.',
       });
     } catch (err) {
       logger.error({ err, issue: stale.issueId }, 'stale-owner-sweep: the chat notice failed');

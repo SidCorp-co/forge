@@ -113,7 +113,7 @@ export async function firingOf(room: RoomRow, thread: string): Promise<boolean> 
 async function firingInput(
   room: RoomRow,
   thread: string,
-): Promise<{ reminder?: ReminderFiring } | null> {
+): Promise<{ reminder?: ReminderFiring; ownerNotice?: { projectId?: string } } | null> {
   const [row] = await db
     .select({ id: supportActions.id, input: supportActions.input })
     .from(supportActions)
@@ -126,16 +126,22 @@ async function firingInput(
       ),
     )
     .limit(1);
-  return row ? ((row.input ?? {}) as { reminder?: ReminderFiring }) : null;
+  return row
+    ? ((row.input ?? {}) as { reminder?: ReminderFiring; ownerNotice?: { projectId?: string } })
+    : null;
 }
 
 /**
  * The thread a finding goes in: the project's own of a shared operations room (ISS-933), else the
  * room's report thread, opened now where none stands (ISS-1227); never the top level. A room with
- * neither refuses by name.
+ * neither refuses by name. An owner notice's finding goes in the thread of the project it is for.
  */
-async function findingThreadOf(room: RoomRow, finding: string): Promise<Outcome<string>> {
-  const own = await topLevelThreadOf(room);
+async function findingThreadOf(
+  room: RoomRow,
+  finding: string,
+  forProject?: string,
+): Promise<Outcome<string>> {
+  const own = await topLevelThreadOf(room, forProject);
   if (!own.ok) return own;
   if (own.value) return { ok: true, value: own.value };
   return reportThreadFor(room, [finding], { named: false });
@@ -198,7 +204,9 @@ export async function checkResult(
   if (admitted && !admitted.ok) return admitted;
   // where the finding lands, read before the firing's one result is claimed: a room with no thread
   // to take it refuses, recorded on the check, and the check can still be answered (ISS-933, ISS-1227)
-  const to = admitted ? await findingThreadOf(room, admitted.value.text) : null;
+  const to = admitted
+    ? await findingThreadOf(room, admitted.value.text, firing.ownerNotice?.projectId)
+    : null;
   if (to && !to.ok) {
     await recordUnposted(room, input.check, to);
     return to;

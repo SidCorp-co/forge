@@ -1,0 +1,1 @@
+**A project's master answers an owner notice through the door the notice names.** `support.check_result` now admits the master for a firing its rooms hold, so the 24-hour stale-issue line reaches the owner's thread (ISS-1855).
