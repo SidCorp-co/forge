@@ -207,7 +207,7 @@ export const RULES = [
   {
     id: 'tag-mr-strategy',
     re: /(['"`])tag-mr\1/g,
-    why: "`tag-mr` was removed by ISS-1311 (ADR 0003): it had no behaviour, no document and no project that declared it, and the migration aborts on a row carrying it rather than rewriting it. A release crosses an edge by `merge-branch` or `cherry-pick`, declared as that entry's `from`.",
+    why: "`tag-mr` was removed by ISS-1311: it had no behaviour, no document and no project that declared it, and the migration aborts on a row carrying it rather than rewriting it. A release crosses an edge by `merge-branch` or `cherry-pick`, declared as that entry's `from`.",
   },
   {
     id: 'prod-binding-literal',

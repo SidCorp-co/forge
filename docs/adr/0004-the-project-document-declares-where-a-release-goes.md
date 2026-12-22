@@ -1,10 +1,10 @@
 # 0004 — The project document declares where a release goes
 
-**Status:** accepted · **Date:** 2026-10-01 · **Supersedes:** [0003](0003-a-release-chain-replaces-the-release-model-enum.md)
+**Status:** accepted · **Date:** 2026-10-01 · **Supersedes:** a decision since deleted (the release chain on one `projects` column)
 
 ## Context
 
-ADR 0003 put a project's release path on one column, `projects.release_chain`. Each deploy
+The release chain put a project's release path on one column, `projects.release_chain`. Each deploy
 binding declared the `stages` it served, `preview` or `live`. What an environment was and how it
 was tested lived in a third place, the `projects.environments` JSON. Whether production deployed
 without a person was a fourth, `agentConfig.pipelineConfig.autoProdDeploy`.
@@ -48,7 +48,7 @@ The release path is read from the project document and nowhere else
 `release_chain`, `live_branch`, `release_model`, `release_strategy`, `autoProdDeploy`,
 `projects.environments` and a binding's `stages` have no reader and no writer. Every door that
 used to take one refuses it by name and points at `PUT /api/projects/:id/config`. ISS-16 dropped
-the `projects` columns, `base_branch` among them: the default work branch 0003 kept as a column is
+the `projects` columns, `base_branch` among them: the default work branch the chain left as a column is
 `source.git.defaultBranch`, the one place both facts are now read from. It also dropped
 `webhook_secret` and `api_key`, which nothing consumed: the generic inbound webhook that read the
 secret verified a delivery and then did nothing, and answers 404 `WEBHOOK_ROUTE_REMOVED` now. `scripts/check-retired-model.mjs` (rules `release-path-keys` and

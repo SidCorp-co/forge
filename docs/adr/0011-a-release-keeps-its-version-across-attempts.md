@@ -1,10 +1,10 @@
 # 0011 — A release keeps its version across attempts; attempts are not versions
 
-**Status:** accepted · **Date:** 2026-10-08 · **Supersedes:** [0010](0010-a-release-number-is-spent-when-it-leaves-forge.md)
+**Status:** accepted · **Date:** 2026-10-08 · **Supersedes:** an earlier rule since deleted (a number handed back when an attempt proved nothing left Forge)
 
 ## Context
 
-[0010](0010-a-release-number-is-spent-when-it-leaves-forge.md) handed a cut number back only when
+The earlier rule handed a cut number back only when
 an ended attempt **proved** nothing left Forge, and counted it spent on anything else: a finish
 record, a silent abort. On 2026-10-08 the dev database showed what that reads as. On HOP one roster
 of 26 issues was cut three times on 2026-10-07. `0.3.0` aborted after its finish was refused
@@ -15,7 +15,7 @@ not release numbers. The releases list still read three releases, two of them "s
 delivery. The same reading on `forge` gave `0.4.0-dev.8` to `dev.26`, nineteen versions for one
 roster of seven issues, eighteen of them cut by a sweep no box ever took.
 
-0010 also handed an unspent number to whatever roster came next. On `forge`, `0.4.0-dev.72` was
+That rule also handed an unspent number to whatever roster came next. On `forge`, `0.4.0-dev.72` was
 worn twice by a one-issue roster that never shipped, then by a different roster that did. One
 version named two different deliveries.
 
@@ -63,7 +63,7 @@ artifact outside the system already carries it.
   artifact, or a notice sent to people. Then the next attempt takes a new version, and the cut
   records why on the run (`metadata.versionCut`), naming each carrier. The release page says so. A
   prerelease line that moved off the predecessor's version also takes a new one, and the page names
-  the line. So does a version another release already wears, as when 0010 handed it on, so no
+  the line. So does a version another release already wears, as when the earlier rule handed it on, so no
   version comes to name a second delivery. So does a version below the highest any attempt has
   claimed since: wearing it again would move the version backwards, as forge's `0.4.0-dev.211`
   re-cut did after `dev.226` had shipped (ISS-586). That re-cut takes the next above the highest,

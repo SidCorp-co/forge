@@ -5,8 +5,9 @@ One file per decision: what was decided, the context it was decided in, and what
 ## The convention
 
 - **An ADR is immutable.** A decision that changes gets a **new** ADR superseding the old one by
-  number; the old one keeps standing and says which ADR replaced it. Editing a past decision to
-  match the present destroys the only record of why the present was chosen.
+  number, and that ADR carries the why. The superseded one is deleted in the same change: it
+  describes code that no longer exists, and a document that cannot be verified is removed, not
+  kept as history. An accepted ADR is not edited to match the present.
 - **A decision replaced only in part** keeps its status and names the replacement in its header
   (`Superseded in part by`), and the new ADR names what it supersedes in its own `Supersedes`.
 - **Numbered `NNNN-kebab-title.md`**, allocated in order, never reused.

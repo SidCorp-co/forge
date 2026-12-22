@@ -92,7 +92,7 @@ branch it deploys from, and the promotions that reach it — see
 <!-- doc-citation: unchecked `docs/releases/` — named as a path that deliberately does NOT exist here; its absence is the rule, so a checker finding it would be the defect -->
 [`CHANGELOG.md`](CHANGELOG.md) **is** the release note. There is no second changelog, no
 `docs/releases/`, and no per-version file: the `record` axis owns that document and a second copy of
-the same fact is the defect ADR 0003 was written against.
+the same fact is the defect.
 
 An entry not yet released is a file of its own under `changelog.d/`, written when the work landed.
 Cutting a release folds every one of them into a new version heading carrying **the number the
