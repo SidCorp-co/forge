@@ -63,3 +63,30 @@ describe('which dated decision may hide an unblocked issue (ISS-2072)', () => {
     expect(namesWhatItWaitsOn(d('waits on the vendor release', 'vendor ships'))).toBe(true);
   });
 });
+
+describe('the newest decision speaks for the issue, and a denial is no wait (ISS-2072)', () => {
+  const now = new Date('2026-12-22T10:00:00Z');
+  const future = new Date('2026-12-30T00:00:00Z');
+  const dec = (issueId: string, why: string, until: Date | null) => ({
+    issueId,
+    until,
+    condition: null,
+    decision: null,
+    why,
+  });
+
+  it('takes "no person owes an answer" for no wait', () => {
+    expect(
+      namesWhatItWaitsOn(dec('a', 'nothing blocks it and no person owes an answer', future)),
+    ).toBe(false);
+  });
+
+  it('lets a newer decision that names no wait free an issue an older one held', () => {
+    const newestFirst = [
+      dec('a', 'queued, not dispatched', future),
+      dec('a', 'waits on the owner for the key', future),
+    ];
+    expect(heldByDecision(newestFirst, now, namesWhatItWaitsOn)).toEqual(new Set());
+    expect(heldByDecision(newestFirst.slice(1), now, namesWhatItWaitsOn)).toEqual(new Set(['a']));
+  });
+});
