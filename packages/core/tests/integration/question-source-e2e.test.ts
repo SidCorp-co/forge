@@ -80,7 +80,7 @@ async function personsQuestion(
 }
 
 const decide = async (
-  attachTo: string,
+  attachTo: string | undefined,
   key = 'default-required',
   extra: Json = {},
   token = tok.owner,
@@ -213,7 +213,7 @@ describe('a person’s question whose cited decision is not the person’s or no
     const res = await answer(tok.agent, q, { text: 'large', source: { decision: invented } });
     expect(res.status).toBe(422);
     expect(res.body.code).toBe('QUESTION_SOURCE_NOT_PERSON');
-    expect(JSON.stringify(res.body)).toContain('human owner');
+    expect(JSON.stringify(res.body)).toContain('human member');
     expect((await stored(q)).status).toBe('open');
     // the agent's own name is no person either
     await rows(sql`UPDATE users SET display_name = 'box-agent' WHERE id = ${agentId}`);
@@ -373,6 +373,19 @@ describe('a person’s question whose cited decision is not the person’s or no
     expect(res.status).toBe(422);
     expect(res.body.code).toBe('QUESTION_SOURCE_NOT_TAKEN');
     expect((await answer(tok.owner, q, { text: 'no' })).status).toBe(200);
+  });
+});
+
+describe('a member’s decision (ISS-2020 c1)', () => {
+  it('settles with a plain member’s decision recorded by id', async () => {
+    const memberId = (await createTestUser({ verified: true })).id;
+    await addProjectMember(projectId, memberId, 'member');
+    await rows(sql`UPDATE users SET display_name = NULL WHERE id = ${memberId}`);
+    const issue = await issueNew();
+    const q = await personsQuestion(issue.id);
+    const d = await decide(issue.key, 'size', { by: memberId, question: q });
+    const res = await answer(tok.agent, q, { text: 'large', source: { decision: d } });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
   });
 });
 

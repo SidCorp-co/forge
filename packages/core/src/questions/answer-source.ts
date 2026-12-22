@@ -60,7 +60,7 @@ export async function resolveAnswerSource(
   if (cited.why === 'not_person') {
     throw refuseQuestion(
       'QUESTION_SOURCE_NOT_PERSON',
-      `decision ${decisionId}${who} was not made by a person who owns this question: \`by\` must be the display name or email of a human owner of the project, or a decider its rulings declare; an agent, a token or a name no one of the project bears does not settle a person's question. Nothing was answered.`,
+      `decision ${decisionId}${who} was not made by a person who owns this question: \`by\` must be the id, display name, handle or email of a human member of the project or its organisation, or a decider its rulings declare; an agent, a service credential or a name no member bears does not settle a person's question. Nothing was answered.`,
       '/source/decision',
     );
   }

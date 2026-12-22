@@ -6,7 +6,7 @@
 // reconsideration names the row it supersedes and what changed, and until then the old value stands.
 // Core records and reads; it writes none of the words.
 
-import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { users } from '../db/schema-auth.js';
 import { feedbackRouteIssues } from '../db/schema-feedback.js';
@@ -355,49 +355,46 @@ export async function citedRoomDecision(
 }
 
 /**
- * Whether `name` is a person who owns questions of the project (ISS-1985): a human holding an owner or
- * admin role of the project's organisation or an admin role of the project under that display name, email
- * or the email's local part, or a decider a ruling of the project declares by that name. An agent
- * or token identity, and a name no one of the project bears, is no one.
+ * Whether `name` is a person of the project (ISS-1985, ISS-2020): a human account (`users.kind` human)
+ * that is a member of the project's organisation or of the project, in any role, found by its user id,
+ * its org handle, its display name, its email or the email's local part; or a decider a ruling of the
+ * project declares by that name. An agent or service account, and a name no member bears, is no one.
  */
 async function decidedByPerson(projectId: string, name: string): Promise<boolean> {
-  // a person's display name is null until they type one (ISS-1003): the name a room decision is recorded
-  // under is as often the account's own email, or the part of it before the `@`, as a typed label
+  // a display name is null until typed (ISS-1003): the name a decision is recorded under is as often the
+  // account's id, handle, email or the part of it before the `@`
   const who = name.trim().toLowerCase();
-  const named = sql`(lower(${users.displayName}) = ${who} OR lower(${users.email}) = ${who} OR lower(split_part(${users.email}, '@', 1)) = ${who})`;
+  const asId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(who);
   const [project] = await db
     .select({ orgId: projects.orgId })
     .from(projects)
     .where(eq(projects.id, projectId))
     .limit(1);
-  const [orgOwner] = project
-    ? await db
-        .select({ id: users.id })
-        .from(organizationMembers)
-        .innerJoin(users, eq(users.id, organizationMembers.userId))
-        .where(
-          and(
-            eq(organizationMembers.orgId, project.orgId),
-            inArray(organizationMembers.role, ['owner', 'admin']),
-            eq(users.kind, 'human'),
-            named,
-          ),
-        )
-        .limit(1)
-    : [];
-  if (orgOwner) return true;
-  const [projectAdmin] = await db
+  if (!project) return false;
+  const [member] = await db
     .select({ id: users.id })
-    .from(projectMembers)
-    .innerJoin(users, eq(users.id, projectMembers.userId))
+    .from(users)
+    .leftJoin(
+      organizationMembers,
+      and(eq(organizationMembers.userId, users.id), eq(organizationMembers.orgId, project.orgId)),
+    )
+    .leftJoin(
+      projectMembers,
+      and(eq(projectMembers.userId, users.id), eq(projectMembers.projectId, projectId)),
+    )
     .where(
       and(
-        eq(projectMembers.projectId, projectId),
-        eq(projectMembers.role, 'admin'),
         eq(users.kind, 'human'),
-        named,
+        or(isNotNull(organizationMembers.userId), isNotNull(projectMembers.userId)),
+        or(
+          asId ? eq(users.id, who) : undefined,
+          sql`lower(${users.displayName}) = ${who}`,
+          sql`lower(${users.email}) = ${who}`,
+          sql`lower(split_part(${users.email}, '@', 1)) = ${who}`,
+          sql`lower(${organizationMembers.handle}) = ${who}`,
+        ),
       ),
     )
     .limit(1);
-  return !!projectAdmin || (await isDeclaredDecider(projectId, { label: name }));
+  return !!member || (await isDeclaredDecider(projectId, { label: name }));
 }
