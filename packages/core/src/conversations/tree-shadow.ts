@@ -1,7 +1,6 @@
-// The shadow reading of the channel receiver's tree (ISS-2041, REQ-143 BC-10): over the real traffic of
-// a project's rooms that hold a tree, how many questions each case cost, which asks repeated, and which
-// decisions a person reversed. It counts rows the doors already wrote. It writes nothing, posts to no
-// room, replaces no notebook and no case, and shows no wording: counts and ids only.
+// The shadow reading of the receiver's tree (ISS-2041, REQ-143 BC-10): questions per case, repeated asks and
+// reversed decisions over a project's rooms that hold a tree. It counts rows the doors wrote, writes nothing,
+// posts to no room, replaces no notebook or case, and shows counts and ids, never wording.
 
 import { and, asc, eq, gte, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
