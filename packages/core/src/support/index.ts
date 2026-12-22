@@ -16,7 +16,6 @@ import {
   provideAgentSwitchGate,
   provideBriefGrantGate,
   provideDeciderDmReply,
-  provideRoomDelegationGate,
   provideSupportRoomHandler,
 } from '../integrations/rocketchat/index.js';
 import { provideAccountGrants } from '../lib/authz.js';
