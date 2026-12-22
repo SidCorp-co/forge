@@ -284,8 +284,7 @@ describe('outdated: kept and driven while it holds runs, draining toward its rep
     expect(v).toMatchObject({ act: 'keep', nudge: true, drain: true });
   });
 
-  // ISS-2083: every plugin commit on the box outdated the master and a drain refused its declares
-  // until all open runs ended, so a project with builds running dispatched nothing for an hour.
+  // ISS-2083: a drain refused declares for as long as the open runs lasted.
   it('an outdated master holding a run declares while work waits, and drains only when none does', () => {
     for (const work of [
       { ...noWork, admissible: 1 },

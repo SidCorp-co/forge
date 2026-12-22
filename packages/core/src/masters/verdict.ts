@@ -293,12 +293,6 @@ export function outdatedHold(facts: MasterJudged): OutdatedHold | null {
   return { why, heldBy, drain: !declarableWaits(facts) };
 }
 
-/**
- * Whether work waits that only a declared run can take (ISS-2083). A drain refuses the pane's
- * declarations until its held runs end, which with builds of an hour freezes the project's dispatch
- * for that hour on every plugin commit; so a pane with work to declare keeps declaring and is
- * replaced once it is idle. The drain applies only where nothing is waiting to be declared.
- */
 function declarableWaits(facts: MasterJudged): boolean {
   const { admissible, poolWaits } = facts.work;
   return admissible > 0 || poolWaits;
