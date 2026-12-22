@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { LessonEntry } from '../knowledge/index.js';
 import { type LessonAudience, lessonsMapText } from './block.js';
@@ -68,5 +69,46 @@ describe('the lesson that should apply is handed at the start of a case (REQ-111
   it('an unrelated case does not hand L-18 or L-293', () => {
     const keys = rankLessons(corpus, REPEAT_OF_L318).map((h) => h.key);
     expect(keys).not.toContain('L-293');
+  });
+});
+
+const realCorpus = (
+  JSON.parse(readFileSync(new URL('./fixtures/lesson-corpus.json', import.meta.url), 'utf8')) as {
+    number: number;
+    sentence: string;
+  }[]
+).map((l) => entry(l.number, l.sentence));
+
+const realCase = (name: string) => {
+  const c = JSON.parse(
+    readFileSync(new URL(`./fixtures/case-${name}.json`, import.meta.url), 'utf8'),
+  ) as { title: string; description: string; acceptanceCriteria: string };
+  return [c.title, c.description, c.acceptanceCriteria].join('\n');
+};
+
+const FILLER_ONLY = ['L-161', 'L-343', 'L-200', 'L-293'];
+
+describe('the repeats the judge found on forge-dev (ISS-2058, REQ-111 BC-1)', () => {
+  it('ISS-1508 repeats L-318: it is handed first, and no filler-only lesson rides with it', () => {
+    const handed = rankLessons(realCorpus, realCase('iss-1508'));
+    expect(handed[0]?.key).toBe('L-318');
+    expect(handed[0]?.why).toEqual(expect.arrayContaining(['card', 'guide']));
+    expect(handed.map((h) => h.key)).not.toEqual(expect.arrayContaining(FILLER_ONLY.slice(0, 1)));
+    for (const k of FILLER_ONLY) expect(handed.map((h) => h.key)).not.toContain(k);
+  });
+
+  it('ISS-2036 is handed no lesson that matches only on ordinary words', () => {
+    const handed = rankLessons(realCorpus, realCase('iss-2036'));
+    expect(handed.length).toBeGreaterThan(0);
+    for (const k of FILLER_ONLY) expect(handed.map((h) => h.key)).not.toContain(k);
+    const ordinary = new Set(['still', 'may', 'never', 'what', 'follow', 'longer', 'first']);
+    for (const h of handed) {
+      expect(h.why.filter((w) => !ordinary.has(w)).length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('ISS-2036 shares too few words with L-318 for a word match to hand it', () => {
+    const handed = rankLessons(realCorpus, realCase('iss-2036'));
+    expect(handed.map((h) => h.key)).not.toContain('L-318');
   });
 });

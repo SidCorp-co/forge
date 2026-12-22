@@ -1,0 +1,430 @@
+[
+  {
+    "number": 2,
+    "sentence": "On every decision surface, state once in at most three plain-language lines what changes for the user, why now, and what the agent recommends; name each choice’s outcome plainly, with technical detail collapsed."
+  },
+  {
+    "number": 3,
+    "sentence": "For each decision, test aging across decision types, item contexts, and current states, and offer only escalation actions valid for that decision and state."
+  },
+  {
+    "number": 4,
+    "sentence": "Do not mark a release shipped or complete while production is declared but the release is not serving it; name the next actor when action remains."
+  },
+  {
+    "number": 6,
+    "sentence": "Count work as landed only when the host merge targets the project's declared landing branch; never let a promotion or other-branch merge replace an issue's original landing."
+  },
+  {
+    "number": 11,
+    "sentence": "Make the Delivery view show each run in one consistent state, grouped by its issue or release, and show every stuck run’s cause and the agent that will act in both its summary and detail."
+  },
+  {
+    "number": 16,
+    "sentence": "Reconcile each standing record against the current state on every decision path, including records that predate the request; do not rely only on new-write events."
+  },
+  {
+    "number": 18,
+    "sentence": "Route each required action to an authorized actor whose credentials can perform it, and make that action reachable to them."
+  },
+  {
+    "number": 21,
+    "sentence": "Do not issue or expose a credential based on a version assertion the credential holder can self-report; verify the runner's trusted version first."
+  },
+  {
+    "number": 22,
+    "sentence": "For requirement goals, require labeled Problem, Value, and Measured by answers, and parse each by its label regardless of order."
+  },
+  {
+    "number": 25,
+    "sentence": "Use one authoritative list for each standing or decision, and make every surface show the same state, reasons, and counted items."
+  },
+  {
+    "number": 27,
+    "sentence": "Make every steward act and its undo discoverable from each record the act changed, including every record affected by a link."
+  },
+  {
+    "number": 41,
+    "sentence": "Make the declared run identifier available wherever run-scoped credentials or actions require it, and provide a documented way to release a closed run’s session lease."
+  },
+  {
+    "number": 59,
+    "sentence": "When refusing an act, return a named actionable reason that identifies the invalid field and the rule it violates."
+  },
+  {
+    "number": 62,
+    "sentence": "Use the same authoritative verdict and identity rules when calculating requirement coverage and writing standing or steward guidance; never ask for a judgment that the current authoritative standing already counts as earned."
+  },
+  {
+    "number": 65,
+    "sentence": "Parse issue-branch identifiers according to the declared branch format so a run suffix is not treated as another issue number, and never stamp a closed issue as landed."
+  },
+  {
+    "number": 66,
+    "sentence": "Apply the configured verdict and approval requirements consistently at release gates, and offer landing only after required approval; treat delivery as the project's declared delivery event, not landing by default."
+  },
+  {
+    "number": 69,
+    "sentence": "Ensure every gate-blocking question and check has a reachable resolution path, and report the specific remaining action when a check cannot be completed."
+  },
+  {
+    "number": 78,
+    "sentence": "Route a process-judgment lesson to the Forge step that makes that judgment (in the forge project, an issue that changes that step), not to an app-code check or a product project's backlog issue."
+  },
+  {
+    "number": 79,
+    "sentence": "Keep each release-roster issue open or awaiting release until every live-only criterion has a verdict for that release; hold the finish if needed, and do not close an issue if any verdict is missing or fails."
+  },
+  {
+    "number": 93,
+    "sentence": "Expose authorized, documented MCP actions to read the required room conversations and to link existing designs to requirements and trace criteria to design steps."
+  },
+  {
+    "number": 98,
+    "sentence": "Derive automatic lifecycle transitions only from an explicit authorized action or documented rule, and ensure displayed status and ship notices describe outcomes actually achieved, not intended outcomes."
+  },
+  {
+    "number": 99,
+    "sentence": "Use one authoritative count of items awaiting the viewer across page summaries, filters, badges, and lists, including designs awaiting the viewer whose waitingOn is the viewer, and ensure each surface includes the same eligible items."
+  },
+  {
+    "number": 110,
+    "sentence": "When generating a served module map or guide, preserve every entry beyond display limits through a reachable continuation, and verify that no entries are silently omitted."
+  },
+  {
+    "number": 114,
+    "sentence": "When generating a served map or guide, preserve every entry beyond display limits through a reachable continuation, and verify that no entries are silently omitted."
+  },
+  {
+    "number": 128,
+    "sentence": "For release records, attribute each verdict only to its named release and roster; stop asking for judgments when no eligible route or action remains, and retire drafts whose rosters have no eligible issues."
+  },
+  {
+    "number": 132,
+    "sentence": "After completing an audit, identify the applicable rubric and red flags, check the finished output against them, and name any gap the audit missed."
+  },
+  {
+    "number": 145,
+    "sentence": "For status and readiness questions, answer what was asked using authoritative current evidence; distinguish completed work from what remains, and verify a blocker’s source and scope before stating it."
+  },
+  {
+    "number": 149,
+    "sentence": "When a release criterion cannot be judged, let an authorized agent record a skipped verdict or move it out on the record; treat that judgment as answered without replacing any valid standing pass."
+  },
+  {
+    "number": 152,
+    "sentence": "For each user-visible failure, explain the relevant state or cause, and verify the message on every affected surface and viewport."
+  },
+  {
+    "number": 156,
+    "sentence": "Before merging an issue, put its acceptance criteria on the issue record and test each criterion; choose a run role compatible with the execution mode and verify the model is supported before dispatch."
+  },
+  {
+    "number": 161,
+    "sentence": "Before retrying or redispatching a run, ensure its prior session or pane is no longer active; never fail the job or revoke credentials while it may still act, and do not wake a completed subagent with SendMessage while a run is waiting."
+  },
+  {
+    "number": 167,
+    "sentence": "Before replying about progress, check the current authoritative record and relevant thread this turn; distinguish checked facts from earlier messages or unverified claims, and state unresolved decisions and who owes them."
+  },
+  {
+    "number": 168,
+    "sentence": "«chưa bật» — chỉ nói trạng thái hiện tại sau khi kiểm tra trong lượt này; nếu chưa kiểm tra, hãy nói rõ là chưa được kiểm tra."
+  },
+  {
+    "number": 177,
+    "sentence": "Before describing a proposed integration, verify its actual capabilities from authoritative evidence; distinguish supported MCP, CLI, or API access from browser or desktop work requiring a provisioned device."
+  },
+  {
+    "number": 178,
+    "sentence": "When a refusal says no attempt holds a release run, check whether a failed attempt remains the holder because no started retry superseded it, and report the live holder accurately."
+  },
+  {
+    "number": 179,
+    "sentence": "Apply the conversation’s language requirements to room replies; reserve the project’s content-language requirement for records. Accept truthful reports of raises made earlier in the conversation, including across turns."
+  },
+  {
+    "number": 180,
+    "sentence": "Do not advance lifecycle state until every required accompanying record has been successfully written."
+  },
+  {
+    "number": 181,
+    "sentence": "Use one authoritative definition of an answered request across all readers: reports do not answer requests, while replies elsewhere that identify the request do."
+  },
+  {
+    "number": 185,
+    "sentence": "When reporting a current deployment or product state, read the authoritative live state in this turn; otherwise say it is not currently confirmed."
+  },
+  {
+    "number": 189,
+    "sentence": "Before reporting a current deployment or product state in chat, check authoritative live state this turn; distinguish requested from completed actions, and say when it is unconfirmed."
+  },
+  {
+    "number": 191,
+    "sentence": "When an ecosystem member is authorized to read a provider’s published contract, allow that read for both the contract artifact and API page; accept YAML artifacts and verify their source digest against the published source."
+  },
+  {
+    "number": 192,
+    "sentence": "Before teaching or changing a door, trace its live behavior, permissions, defaults, and side effects; explain when and how to use it and provide a safe, supported path for the reported need."
+  },
+  {
+    "number": 193,
+    "sentence": "Before attributing a reply or verdict to text an agent followed, inspect the relevant turn's transcript and tool calls, quote the actual text, and correct or hold the attribution when the evidence is unavailable."
+  },
+  {
+    "number": 194,
+    "sentence": "For short Vietnamese messages, recognize Vietnamese-only letters and unmarked Vietnamese-only words when identifying the asker’s language and deciding whether a reply matches an untold asker."
+  },
+  {
+    "number": 195,
+    "sentence": "Do not infer a short message’s language from a Vietnamese-only letter or bare token that may be a name; test marked and unmarked Vietnamese names in English messages to ensure matching-language replies pass."
+  },
+  {
+    "number": 198,
+    "sentence": "When judging a reply’s language, treat ambiguous or mixed-language messages—including Vietnamese code-switching, unaccented Vietnamese, and capitalized Vietnamese particles—as Vietnamese or untold, not confidently as the opposing language."
+  },
+  {
+    "number": 200,
+    "sentence": "When inferring a room's language, preserve a capitalized first word that may be Vietnamese, and do not let Vietnamese names or place names outweigh English text."
+  },
+  {
+    "number": 201,
+    "sentence": "Before judging an implementation, compare each stated acceptance criterion with the observed behavior on every named surface and relevant viewport; verify the rendered application, not just source changes."
+  },
+  {
+    "number": 208,
+    "sentence": "For each explicitly reported production defect, verify the affected behavior against authoritative evidence; distinguish a confirmed defect from a check that was unavailable or not performed."
+  },
+  {
+    "number": 210,
+    "sentence": "Name only eligible team-only rooms as master-post destinations; a support room is never eligible even if its readers are listed as team."
+  },
+  {
+    "number": 211,
+    "sentence": "Before marking an issue merged, verify each new route with its intended caller; record unrun criteria through the proper verdict, decision, or unmet door, and check question options against the project's policy refusals."
+  },
+  {
+    "number": 212,
+    "sentence": "Before closing an issue whose criterion requires evidence from another project, read that project's authoritative records and attach the evidence, or move the criterion out on the issue record before closing."
+  },
+  {
+    "number": 213,
+    "sentence": "In ops-prompt.ts:operationsBrief, teach the ruling “no intermediate message, one report when done”; do not direct agents to post an in-hand or done line while work is underway, including when asking a master or raising a technical matter."
+  },
+  {
+    "number": 215,
+    "sentence": "Read every served act answer and decision-specific text when enforcing the ruling “no intermediate message, one report when done”; make the sweep inspect all such texts and test their meaning, not just known phrases."
+  },
+  {
+    "number": 216,
+    "sentence": "Make each project-language copy-budget gate detect and name over-budget user-facing strings wherever the application writes them, including returned error messages and code-keyed maps."
+  },
+  {
+    "number": 217,
+    "sentence": "For each user-facing version check, make implementation and tests enforce the same accepted version forms, including boundary and malformed inputs on the actual runtime path; keep SQL regex parsing aligned with the TypeScript version check."
+  },
+  {
+    "number": 218,
+    "sentence": "Make the copy-budget checker inspect code-keyed string-map entries whose Record type is expressed directly, through satisfies or an assertion, or via Partial, Readonly, Required, or a local type alias, regardless of key casing."
+  },
+  {
+    "number": 219,
+    "sentence": "When documenting a served action, state when and how to use it, ensure accepted inputs can achieve the documented outcome or are refused before acceptance, and name a supported path for exceptional cases."
+  },
+  {
+    "number": 221,
+    "sentence": "Sweep every user-facing room-note and release-hold variant, including keyed strings, so rooms are not told a team or independent judge is acting or awaited; cover release-view and delivery-work detection too."
+  },
+  {
+    "number": 222,
+    "sentence": "Preserve every point in the owner's ruling when revising a governing principle: work each case together with the project's master; grow project understanding through records and notes; and retain the specified autonomy boundaries."
+  },
+  {
+    "number": 223,
+    "sentence": "When presenting issue waits, notes, handoffs, or forecasts to a room agent, translate internal actor names into room-safe wording while preserving the actionable meaning."
+  },
+  {
+    "number": 224,
+    "sentence": "For every room-facing act that exposes issue titles, pass them through the room-safe title filter or mark them internal, and test each act with titles naming internal hands in English and Vietnamese."
+  },
+  {
+    "number": 228,
+    "sentence": "For each served action, ensure accepted inputs can achieve its documented outcome or are refused before acceptance, and test the complete served flow; do not add an approval step unless an authorized ruling or requirement requires it."
+  },
+  {
+    "number": 231,
+    "sentence": "Before accepting or routing feedback, reread its current item and check whether it is eligible for that route; avoid duplicate issues and record follow-up on the existing issue when routing is unavailable."
+  },
+  {
+    "number": 237,
+    "sentence": "Before marking a release criterion met, verify the exact deployed build against the criterion and its authoritative evidence; keep unbuilt phases, unavailable behavior, and unmet prerequisites explicitly unmet."
+  },
+  {
+    "number": 239,
+    "sentence": "Include organization-level rules as well as project rules in the authoritative rule ledger and its counts, and expose that complete ledger on an owner-readable screen."
+  },
+  {
+    "number": 240,
+    "sentence": "When workflow edits must take effect without approval, ensure the edited revision reaches builds and remove contradictory approval-gated dispatch paths and guidance."
+  },
+  {
+    "number": 241,
+    "sentence": "Include text-change revisions in each project rule's ledger audit log, or state plainly when that log does not hold them."
+  },
+  {
+    "number": 246,
+    "sentence": "When preparing a client-facing design file, organize the options for easy comparison and choice, reduce unnecessary explanatory text, and deliver it in the requested sharp quality."
+  },
+  {
+    "number": 248,
+    "sentence": "For client-facing design deliverables, produce exactly the requested variants, distinguish each file clearly, and package them as requested for easy comparison."
+  },
+  {
+    "number": 249,
+    "sentence": "When asked to inspect or change a design, review the referenced design and current thread, preserve approved elements, and address the requested change without treating an approved design as unapproved."
+  },
+  {
+    "number": 252,
+    "sentence": "When waking a driver for a case or owed act, ensure the run receives and acts on the actionable case, answers it or states what blocks each owed act, and does not count the nudge itself as an owed act."
+  },
+  {
+    "number": 255,
+    "sentence": "In unmigrated rooms, refuse direct master posts to rooms or asker threads and use only the authorized report path; in migrated rooms, the project master replies directly as Babo."
+  },
+  {
+    "number": 256,
+    "sentence": "In interimPostIn, refuse a status joined to a question unless it asks once for a fact only the recipient holds; keep every served progress-post instruction consistent with the one-report-when-done ruling, including stalls and keep_moving."
+  },
+  {
+    "number": 264,
+    "sentence": "For a served act, read its accepted input shape before writing; for lesson proposals, reread the current source item and thread immediately before proposing and accepting so intervening decisions are not overwritten."
+  },
+  {
+    "number": 265,
+    "sentence": "For each user-facing release diagnostic, expose all migrations in the release range, including backend Prisma migrations, so users can assess production impact."
+  },
+  {
+    "number": 266,
+    "sentence": "Make migration-change detection recognize schema migrations in Rails, Flyway, and Alembic layouts as well as migrations/ directories, and test each layout."
+  },
+  {
+    "number": 268,
+    "sentence": "Test option-image labels against their authoritative filenames or group metadata, not image dimensions, and verify the rendered labels for every option."
+  },
+  {
+    "number": 269,
+    "sentence": "Assert every served route and situation-to-door instruction positively against its authorized path, so reverting it or serving contradictory guidance fails."
+  },
+  {
+    "number": 273,
+    "sentence": "Before reporting an MR’s status, scope, readiness, or test review, independently inspect its current GitLab diff and base; verify each identified test gap and result against evidence, and account for relevant reviewer guidance."
+  },
+  {
+    "number": 275,
+    "sentence": "For the sidchat project's agents' judgment, follow Forge's current workflow and assignments: dispatch only work assigned to you, and check the latest relevant thread before reporting status or next steps."
+  },
+  {
+    "number": 278,
+    "sentence": "When assessing a vision document's length or intent constraints, verify served line and word counts and identify removable material without losing principles; distinguish principles from retained mechanisms and restated rules."
+  },
+  {
+    "number": 279,
+    "sentence": "For question destinations, route technical-channel messages to their technical thread without opening a turn in a user's room; test the served behavior."
+  },
+  {
+    "number": 283,
+    "sentence": "Before relying on core’s fresh-session or model-tier requests for a release pass, verify the deployed runner supports them; run each pass in a fresh session and record its selected model tier on the pass."
+  },
+  {
+    "number": 284,
+    "sentence": "Before acting on an item, reread its current record and relevant thread; before using a capability or door, read its description instead of probing it to discover its schema."
+  },
+  {
+    "number": 290,
+    "sentence": "Before declaring a live run complete, include the actual non-GET DDP and REST commands, including presence, read, and open calls, in the commit, or explicitly state that none were available."
+  },
+  {
+    "number": 293,
+    "sentence": "Keep room hand-over replies concise; claim what a screen shows only after checking it during this turn, and claim an issue or release status only after reading its current state."
+  },
+  {
+    "number": 295,
+    "sentence": "Before making factual claims or promising follow-up in a chat, verify the result and confirm the recipient can access the information or path you promise."
+  },
+  {
+    "number": 300,
+    "sentence": "Before posting a chat reply, verify factual claims and promises against current authoritative evidence; disclose failed or incomplete checks and unconfirmed actions, and keep replies concise and within posting limits."
+  },
+  {
+    "number": 308,
+    "sentence": "For each served behavior claimed by an acceptance criterion, test the complete authoritative path and plant integration-boundary regression tests that fail when the behavior or its conditions are removed."
+  },
+  {
+    "number": 312,
+    "sentence": "Allow authorized closure or supersession of a release record already covered by a later shipped release or verified production account, without requiring promotion of the obsolete release."
+  },
+  {
+    "number": 318,
+    "sentence": "When revising served guidance, update every applicable card, guide, and door behavior together, then verify the complete flow and its instructions agree."
+  },
+  {
+    "number": 320,
+    "sentence": "Keep stale or completed notes and plans out of the page overview; place historical material in Activity."
+  },
+  {
+    "number": 324,
+    "sentence": "After new information reaches a thread you have already answered, reread the intervening thread and give only one concise follow-up stating what changed, or stay silent; do not repeat or contradict your earlier answer."
+  },
+  {
+    "number": 326,
+    "sentence": "Keep stale, completed, or superseded notes and plans, and duplicated facts or statuses, out of page overviews; put historical material in Activity, and ensure rewritten notes invalidate stale cached views."
+  },
+  {
+    "number": 330,
+    "sentence": "Keep each fact and status consistent across the page, showing it only once; keep stale, completed, or superseded notes and plans out of the overview and place historical material in Activity."
+  },
+  {
+    "number": 332,
+    "sentence": "Before replying in a room, read the current thread and authoritative records; verify factual claims and promises, preserve settled choices, and give a concise update with the technical detail the recipient needs."
+  },
+  {
+    "number": 333,
+    "sentence": "Keep a parked issue parked when an answer does not satisfy the condition that caused it to be parked."
+  },
+  {
+    "number": 335,
+    "sentence": "Keep each Person-view string within its applicable word limit, including composed labels and messages from all served sources; test the rendered output."
+  },
+  {
+    "number": 336,
+    "sentence": "Keep technical details and internal actor names out of Person-view text, place necessary agent details behind Developer view, and verify rendered layouts."
+  },
+  {
+    "number": 337,
+    "sentence": "Keep expired or revoked records out of page overviews; show them in Activity with their state clearly visible."
+  },
+  {
+    "number": 338,
+    "sentence": "Before reporting a deploy or repository-read failure, verify the integration credential's validity and authorization; identify the failing service and the authorized actor who must renew or repair access, without exposing secrets."
+  },
+  {
+    "number": 340,
+    "sentence": "Trong capabilities/index-text.ts:guideLine, giữ đủ nội dung về lợi ích, thời điểm dùng và cửa; rút gọn holdings để chỉ mục đầy đủ luôn vừa ngân sách và xuất hiện trong mọi prompt."
+  },
+  {
+    "number": 341,
+    "sentence": "Before reporting an integration’s status or capabilities in chat, verify the relevant behavior in the authoritative environment; distinguish verified facts from assumptions and disclose when a check is unavailable."
+  },
+  {
+    "number": 343,
+    "sentence": "Edit your earlier room reply to fix a typo or wrong word; post a new question or change of state separately, and keep any follow-up to what changed, never repeating or contradicting your earlier answer."
+  },
+  {
+    "number": 344,
+    "sentence": "For owner-only actions in external systems, state the required outcome in the room reply by default; give grounded UI directions when the owner explicitly asks for them."
+  },
+  {
+    "number": 346,
+    "sentence": "Khi phân công đổi khoá liên quan đến SidSSO, hãy giao cho từng dự án chủ động đổi khoá mình sử dụng thay vì để SidSSO hoặc agent đổi tập trung."
+  }
+]
