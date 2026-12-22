@@ -8,6 +8,7 @@
 
 import { SCHEDULE_RUN_MACHINE } from '@forge/contracts/schedule-run-machine';
 import type {
+  ScheduleRunRecord,
   ScheduleRunSkipReason,
   ScheduleRunStatus,
   ScheduleRunTrigger,
@@ -38,12 +39,12 @@ export type FireSettlement =
       output?: string | null;
       pipelineRunId?: string | null;
     } & ScriptFireRecord)
-  | {
+  | ({
       status: 'skipped';
       reason: ScheduleRunSkipReason;
       refusal?: string | null;
       output?: string | null;
-    }
+    } & ScriptFireRecord)
   | ({
       status: 'failed';
       error: string;
@@ -95,15 +96,14 @@ export async function settleFire(fireId: string, settlement: FireSettlement): Pr
     error: settlement.status === 'failed' ? settlement.error : null,
   };
   if (settlement.output !== undefined) set.output = settlement.output;
-  if (settlement.status !== 'skipped' && settlement.reads !== undefined) {
+  // a skipped fire carries a record too: a gate script that found no change is a fire that read
+  if (settlement.reads !== undefined) {
     set.runAs = settlement.runAs ?? null;
     set.reads = settlement.reads;
   }
-  if (settlement.status !== 'skipped') {
-    if (settlement.opsCalls !== undefined) set.opsCalls = settlement.opsCalls;
-    if (settlement.filings !== undefined) set.filings = settlement.filings;
-    if (settlement.stateAfter !== undefined) set.stateAfter = settlement.stateAfter;
-  }
+  if (settlement.opsCalls !== undefined) set.opsCalls = settlement.opsCalls;
+  if (settlement.filings !== undefined) set.filings = settlement.filings;
+  if (settlement.stateAfter !== undefined) set.stateAfter = settlement.stateAfter;
   if (settlement.status === 'success' && settlement.pipelineRunId) {
     set.pipelineRunId = settlement.pipelineRunId;
   }
@@ -118,6 +118,54 @@ export async function settleFire(fireId: string, settlement: FireSettlement): Pr
     returning: ['id'],
   });
   return rows.length > 0;
+}
+
+/**
+ * What a gate script read before it woke its schedule's session (ISS-2047): kept on the fire the
+ * session then settles, so a woken run shows what woke it as a skipped one shows what it found.
+ */
+export async function recordGateRead(
+  fireId: string,
+  read: ScriptFireRecord & { output: string },
+): Promise<void> {
+  await db
+    .update(scheduleRuns)
+    .set({
+      output: read.output,
+      runAs: read.runAs ?? null,
+      reads: read.reads ?? null,
+      opsCalls: read.opsCalls ?? null,
+      filings: read.filings ?? null,
+      stateAfter: read.stateAfter ?? null,
+    })
+    .where(eq(scheduleRuns.id, fireId));
+}
+
+export type RecordRefusal = 'not-an-agent-run' | 'run-ended' | 'unknown-fire';
+
+/**
+ * The run record a scheduled agent run posts before its turn ends (ISS-2047): kept on its fire
+ * while the fire runs, a later one superseding an earlier. A fire that started no session, or has
+ * ended, takes none.
+ */
+export async function recordRunRecord(
+  fireId: string,
+  record: ScheduleRunRecord,
+): Promise<{ ok: true } | { ok: false; refusal: RecordRefusal }> {
+  const [fire] = await db
+    .select({ status: scheduleRuns.status, sessionId: scheduleRuns.sessionId })
+    .from(scheduleRuns)
+    .where(eq(scheduleRuns.id, fireId))
+    .limit(1);
+  if (!fire) return { ok: false, refusal: 'unknown-fire' };
+  if (!fire.sessionId) return { ok: false, refusal: 'not-an-agent-run' };
+  if (fire.status !== 'running') return { ok: false, refusal: 'run-ended' };
+  const rows = await db
+    .update(scheduleRuns)
+    .set({ runRecord: record })
+    .where(and(eq(scheduleRuns.id, fireId), eq(scheduleRuns.status, 'running')))
+    .returning({ id: scheduleRuns.id });
+  return rows.length > 0 ? { ok: true } : { ok: false, refusal: 'run-ended' };
 }
 
 export function scheduleRunIdOf(metadata: unknown): string | null {

@@ -64,13 +64,21 @@ export function validateCron(
   return { ok: true };
 }
 
+/**
+ * The next slot of `cron` after `fromDate`; a schedule stretched by `intervalFactor` (ISS-2047) takes
+ * the factor-th slot, so a factor of 2 on an hourly cron runs every second hour.
+ */
 export function nextRunFor(
   cron: string,
   fromDate: Date = new Date(),
   timeZone?: string | null,
+  intervalFactor = 1,
 ): Date | null {
   try {
-    return asDate(CronExpressionParser.parse(cron, readIn(timeZone, fromDate)).next());
+    const slots = CronExpressionParser.parse(cron, readIn(timeZone, fromDate));
+    let next = asDate(slots.next());
+    for (let i = 1; i < intervalFactor; i++) next = asDate(slots.next());
+    return next;
   } catch {
     return null;
   }

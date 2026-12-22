@@ -144,6 +144,7 @@
     "common.field.sessionKind": "kind",
     "common.field.step": "step",
     "common.fireSkipReason.gate-refused": "The gate refused it",
+    "common.fireSkipReason.no-change": "Nothing changed",
     "common.fireSkipReason.no-device": "No box",
     "common.fireSkipReason.nothing-to-do": "Nothing due",
     "common.fireSkipReason.project-not-found": "Its target project is gone",

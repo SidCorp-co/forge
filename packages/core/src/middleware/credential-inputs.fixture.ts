@@ -168,7 +168,7 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:param:calibrationId field:json:reply
     field:param:commentId field:param:contract field:param:did field:param:doc field:param:draftId field:param:edgeId
     field:param:eventId
-    field:param:executionId field:param:fb field:param:fireId field:param:id field:param:issue
+    field:param:executionId field:param:fb field:param:fire field:param:fireId field:param:id field:param:issue
     field:param:issueId field:param:issueKey field:param:itemId field:param:key field:param:link
     field:param:memoryId field:param:mk field:param:module field:param:name field:param:namingId
     field:param:number
@@ -230,6 +230,7 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:suggestion field:json:evidence field:json:emoji field:json:name field:json:role
     field:json:displayName field:json:shortName field:json:request field:json:account
     field:json:lines field:json:sides field:json:withoutClip field:json:rationale field:json:said
+    field:json:delta field:json:conclusion field:json:action field:json:next
     field:json:statement field:json:askFor field:json:question field:json:words field:json:finding field:json:direct
     field:json:learned field:json:confirmation
     field:json:misread field:json:means field:json:quote field:json:aliases

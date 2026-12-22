@@ -543,5 +543,6 @@ export const ENUM_LABELS = {
 		"project-not-found": "Its target project is gone",
 		"nothing-to-do": "Nothing due",
 		"gate-refused": "The gate refused it",
+		"no-change": "Nothing changed",
 	} satisfies Record<ScheduleRunSkipReason, string>,
 } as const satisfies Record<string, Record<string, string>>;

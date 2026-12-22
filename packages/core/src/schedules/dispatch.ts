@@ -16,8 +16,15 @@ import type {
   DispatchScheduleResult,
   RoutedFire,
 } from './dispatch-types.js';
-import { attachFireSession, type FireSettlement, openFire, settleFire } from './fires.js';
+import {
+  attachFireSession,
+  type FireSettlement,
+  openFire,
+  recordGateRead,
+  settleFire,
+} from './fires.js';
 import { routeScheduleReleaseBatchFire } from './release-batch-dispatch.js';
+import { runRecordBrief } from './run-record.js';
 import {
   authorizeScheduledRun,
   failUndeliveredRun,
@@ -25,7 +32,7 @@ import {
   refusalOfMint,
   scheduledAsker,
 } from './scheduled-session.js';
-import { routeScheduleScriptFire } from './script-dispatch.js';
+import { readScheduleGate, routeScheduleScriptFire } from './script-dispatch.js';
 import { routeScheduleSentryPullFire } from './sentry-pull-dispatch.js';
 import { routeScheduleStatusReportFire } from './status-report-dispatch.js';
 
@@ -99,9 +106,33 @@ function routeFire(input: DispatchScheduleInput, fireId: string): Promise<Routed
     case 'beta_port':
       return routeScheduleBetaPortFire(input, fireId);
     default:
-      return routePromptFire(input, fireId);
+      return routeGatedPromptFire(input, fireId);
   }
 }
+
+/**
+ * A prompt schedule that carries a script reads first (ISS-2047, REQ-139): the script is its gate and
+ * the session starts only on a wake, carrying what woke it. One with no script starts on its cron, as
+ * it always did.
+ */
+async function routeGatedPromptFire(
+  input: DispatchScheduleInput,
+  fireId: string,
+): Promise<RoutedFire> {
+  if (!input.schedule.script) return routePromptFire(input, fireId);
+  const read = await readScheduleGate(input, fireId);
+  if (!('wake' in read)) return read;
+  await recordGateRead(fireId, { output: read.wake.output, ...read.wake.record });
+  const prompt = input.schedule.prompt;
+  return routePromptFire(
+    input,
+    fireId,
+    prompt === null ? null : `${prompt}\n\n${wakeNote(read.wake.why)}`,
+  );
+}
+
+const wakeNote = (why: string | null): string =>
+  `You were woken by this schedule's own read, not by the clock alone: ${why ?? 'its script returned wake: true and said nothing more'}. The read is on this fire's record.`;
 
 const skip = (reason: 'project-not-found' | 'no-device'): RoutedFire => ({
   result: { ok: false, reason, status: 'skipped' },
@@ -192,7 +223,7 @@ export async function routePromptFire(
       project,
       client: { deviceId: authorised.authority.deviceId, migrated: false },
       authority: authorised.authority,
-      message: prompt,
+      message: schedule.kind === 'prompt' ? `${prompt}\n\n${runRecordBrief(fireId)}` : prompt,
       broadcastEvent: 'agent-session.created',
     });
   } catch (err) {

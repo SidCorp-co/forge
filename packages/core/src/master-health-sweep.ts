@@ -8,7 +8,7 @@ import { logger } from './lib/logger.js';
 import { tellTokenDays } from './master-token-days.js';
 import { ownerSummaryDue, tellOwnerSummaries } from './owner-summary-sweep.js';
 import { reapStoodDownEmptyRuns } from './pipeline/index.js';
-import type { Timer } from './schedules/index.js';
+import { sweepAgentRuns, type Timer } from './schedules/index.js';
 import { tellStaleIssues } from './stale-owner-sweep.js';
 import { retryLatePromises } from './support/index.js';
 
@@ -21,6 +21,7 @@ export async function runMasterHealthSweep(now: Date = new Date()): Promise<{
   summariesTold: number;
   idleNudged: number;
   idleOwnersTold: number;
+  agentRunsAdjusted: number;
 }> {
   const part = async <T>(name: string, run: () => Promise<T>, none: T): Promise<T> => {
     try {
@@ -34,7 +35,15 @@ export async function runMasterHealthSweep(now: Date = new Date()): Promise<{
     nudged: 0,
     ownersTold: 0,
   });
+  const agentRuns = await part('agent-runs', () => sweepAgentRuns(now), {
+    flagged: 0,
+    stretched: 0,
+    ended: 0,
+    restored: 0,
+  });
   return {
+    agentRunsAdjusted:
+      agentRuns.flagged + agentRuns.stretched + agentRuns.ended + agentRuns.restored,
     idleNudged: idle.nudged,
     idleOwnersTold: idle.ownersTold,
     failuresTold: await part('tell-failures', () => tellStandingMasterFailures(now), 0),
@@ -69,7 +78,8 @@ export const masterHealthTimer: Timer = {
         out.latePromisesTold +
         out.summariesTold +
         out.idleNudged +
-        out.idleOwnersTold >
+        out.idleOwnersTold +
+        out.agentRunsAdjusted >
       0
     )
       logger.info(out, 'master-health: sweep');

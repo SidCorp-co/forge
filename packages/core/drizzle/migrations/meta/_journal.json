@@ -4824,6 +4824,13 @@
       "when": 1848441600000,
       "tag": "0758_the_agent_block_becomes_the_master_voice_and_owner_room_and_announce_are_gone",
       "breakpoints": true
+    },
+    {
+      "idx": 761,
+      "version": "7",
+      "when": 1848700800000,
+      "tag": "0761_a_scheduled_agent_run_ends_in_a_record_and_a_quiet_schedule_stretches",
+      "breakpoints": true
     }
   ]
 }
