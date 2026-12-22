@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
-import { oauthAccounts, users } from '../db/schema.js';
+import { oauthAccounts, projectInvitations, users } from '../db/schema.js';
+import { digestToken } from '../lib/token-digest.js';
 
 /** The whole user row for a sign-in address, or undefined. */
 export async function userByEmail(email: string) {
@@ -76,4 +77,18 @@ export async function agentAccountsAmong(
     .from(users)
     .where(and(inArray(users.id, [...new Set(userIds)]), eq(users.kind, 'agent')));
   return new Set(rows.map((r) => r.id));
+}
+
+/** The address, expiry and acceptance of the project invitation a token names, or null. */
+export async function projectInvitationStanding(token: string) {
+  const [row] = await db
+    .select({
+      email: projectInvitations.email,
+      expiresAt: projectInvitations.expiresAt,
+      acceptedAt: projectInvitations.acceptedAt,
+    })
+    .from(projectInvitations)
+    .where(eq(projectInvitations.tokenHash, digestToken(token)))
+    .limit(1);
+  return row ?? null;
 }
