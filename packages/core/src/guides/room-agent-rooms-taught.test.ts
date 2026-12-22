@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
-import { ROOM_AGENT_GUIDE } from './room-agent-guide.fixture.js';
+import { ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });

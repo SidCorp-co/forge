@@ -12,7 +12,7 @@ import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { OPERATING_AFFORDANCES_TEXT } from '../prompt/facts/registry.js';
 import type { GuideSlug } from './guide-ref.js';
 import { getGuide, listGuides } from './registry.js';
-import { guideAsRead } from './room-agent-guide.fixture.js';
+import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { guideRoutes } from './routes.js';
 import { servedGuideBody } from './served.js';
 

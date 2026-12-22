@@ -16,7 +16,7 @@ import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { REPLY_CARD } from '../support/reply-card.js';
 import { ROOM_ACT_CARDS } from '../support/room-cards.js';
 import { WORK_ACT_CARDS } from '../support/work-cards.js';
-import { guideAsRead } from './room-agent-guide.fixture.js';
+import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { servedGuideBody } from './served.js';
 
 const flat = (text: string) => text.split(/\s+/).join(' ');

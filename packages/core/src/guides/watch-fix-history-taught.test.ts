@@ -4,7 +4,7 @@
 // the rule it read (confirm twice) never said to read the fix history first.
 import { describe, expect, it } from 'vitest';
 import { SCHEDULE_REST_CARDS } from '../schedules/cards.js';
-import { guideAsRead } from './room-agent-guide.fixture.js';
+import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { servedGuideBody } from './served.js';
 
 const flat = (s: string) => s.split(/\s+/).join(' ');

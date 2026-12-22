@@ -7,7 +7,7 @@
 // person's ask is kept and that it holds, and the how-to names the screen or command and its steps.
 
 import { describe, expect, it } from 'vitest';
-import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.fixture.js';
+import { ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { supportBrief } from './prompt.js';
 import { roomConductLines, SHOW_HOW } from './room-conduct.js';
 

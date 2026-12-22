@@ -12,7 +12,7 @@
 // and each new sentence is pinned: remove one and the test names the surface and the sentence.
 
 import { describe, expect, it } from 'vitest';
-import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.fixture.js';
+import { ROOM_AGENT_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { REPLY_CARD } from './reply-card.js';
 import { ROOM_ACT_CARDS } from './room-cards.js';
 import { SHOW_HOW } from './room-conduct.js';
