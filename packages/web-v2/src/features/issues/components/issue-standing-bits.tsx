@@ -141,7 +141,7 @@ export function personStuckEffect(standing: Pick<IssueStanding, "waitingOn">, la
 /**
  * The issue page's Stuck banner (REQ-48 BC-5; ISS-680): a person reads a short state and whom it
  * waits on for what. Core's own sentence (`times.stuck`) and the rule — a hold's code and reason,
- * a path — are agent text, drawn in the Developer view alone. An issue not stuck draws none.
+ * a path — are agent text, on hover in the Developer view alone. An issue not stuck draws none.
  */
 export function IssueStuckBanner({ standing, developer = false, className }: { standing: IssueStanding; developer?: boolean; className?: string }) {
   const t = useCopy();
@@ -166,16 +166,10 @@ export function IssueStuckBanner({ standing, developer = false, className }: { s
       head={t("issues.banner.stuck")}
       body={developer ? t(stuckStateKey(standing)) : ""}
       effect={effect ?? undefined}
-      rule={developer ? w.rule : undefined}
+      rule={developer ? [w.rule, reasonShown ? reason : null].filter(Boolean).join("\n") || undefined : undefined}
       className={className}
       testId="issue-stuck-banner"
-    >
-      {reasonShown ? (
-        <span className="block text-12 text-muted" data-testid="issue-stuck-detail">
-          {reason}
-        </span>
-      ) : null}
-    </WaitBanner>
+    />
   );
 }
 

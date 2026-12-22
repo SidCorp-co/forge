@@ -1,0 +1,1 @@
+**Settings and the issue page no longer explain who may act or print ids.** Connections, Gates, Delivery, Memory and the runner row read as state; paths, keys and shas sit on hover, and the copy check now reads the gates raise sentence.

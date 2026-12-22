@@ -123,7 +123,7 @@ function bindingOptions(bindings: { document: Obj }[], providerLabel: (p: string
 			.map((b) => {
 				const target = obj(b.document.target);
 				const id = String(b.document.id);
-				return { value: id, label: `${providerLabel(str(target.provider))}${target.label ? ` · ${str(target.label)}` : ` · ${id.slice(0, 8)}`}` };
+				return { value: id, label: `${providerLabel(str(target.provider))}${target.label ? ` · ${str(target.label)}` : ""}` };
 			}),
 		{ value: EXTERNAL, label: t("settings.project.delivery.deployExternal") },
 	];

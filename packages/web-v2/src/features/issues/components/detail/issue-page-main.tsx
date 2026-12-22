@@ -90,7 +90,7 @@ export function IssuePageMain(props: {
             </div>
             {/* a stuck issue says why (REQ-48 BC-5); the steward's note follows it, cut to plain words in a person's view (REQ-43 BC-9) */}
             {standing ? <IssueStuckBanner standing={standing} developer={developer} className="mt-3 rounded-md" /> : null}
-            <StewardNoteLines note={note} slug={slug} plain={!developer} lead={developer || !(standing?.attentionGroup === "stuck" && note?.claims.stuck && personStuckEffect(standing, language))} />
+            <StewardNoteLines note={note} slug={slug} plain={!developer} lead={!(standing?.attentionGroup === "stuck" && note?.claims.stuck && (developer || personStuckEffect(standing, language)))} />
             {developer && blocker ? (
               <div className="mt-3">
                 <BlockerBanner blocker={blocker} slug={slug} />

@@ -74,13 +74,12 @@ function ShareExisting({ projectId, canEdit }: { projectId: string; canEdit: boo
     [connectionsQ.data],
   );
   const t = useCopy();
+  if (!canEdit) return null;
   return (
     <PageSection data-tour="int-share">
       <PageSectionBody style={{ paddingTop: 0 }}>
         <PageSectionTitle className="mb-1 text-accent-text!">{t("integrations.share.title")}</PageSectionTitle>
-        {!canEdit ? (
-          <Banner tone="info">{t("integrations.share.ownerOnly")}</Banner>
-        ) : !connectionsQ.isLoading && eligible.length === 0 ? (
+        {!connectionsQ.isLoading && eligible.length === 0 ? (
           <Banner tone="info">{t("integrations.share.none")}</Banner>
         ) : (
           <ShareForm projectId={projectId} eligible={eligible} loading={connectionsQ.isLoading} />
