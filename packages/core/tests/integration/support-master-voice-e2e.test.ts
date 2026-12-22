@@ -339,53 +339,6 @@ describe('a converted room reads as its binding says', () => {
     );
     expect(after).toMatchObject({ waiting_on_role: 'room_agent', last_seq: 2 });
   });
-  it("leaves a case another room's agent spoke in last where it is, however often the sweep runs (ISS-1885 BC-14)", async () => {
-    const [room] = await rows<{ id: string }>(
-      sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid}`,
-    );
-    // the room whose agent still lives: its own binding, which names no masterVoice
-    const [agentBinding] = await rows<{ id: string }>(sql`
-      INSERT INTO integration_bindings (connection_id, project_id, provider, role, config, label)
-      SELECT b.connection_id, b.project_id, b.provider, b.role, '{}'::jsonb, 'agent-elsewhere'
-        FROM integration_bindings b JOIN support_rooms r ON r.binding_id = b.id
-       WHERE r.id = ${room?.id}::uuid
-      RETURNING id`);
-    await rows(sql`
-      INSERT INTO support_rooms (project_id, binding_id, connection_id, rid, kind, principal_user_id)
-      SELECT project_id, ${agentBinding?.id}::uuid, connection_id, 'OPSELSEWHERE', 'agent', principal_user_id
-        FROM support_rooms WHERE id = ${room?.id}::uuid`);
-    const [other] = await rows<{ id: string }>(
-      sql`SELECT id FROM support_rooms WHERE rid = 'OPSELSEWHERE'`,
-    );
-    const [c] = await rows<{ id: string }>(sql`
-      INSERT INTO cases (project_id, title, state, opened_by_role, waiting_on_role, waiting_on_project_id)
-      VALUES (${w.projectId}::uuid, 'the ops agent holds it', 'waiting', 'room_agent', 'room_agent', ${w.projectId}::uuid)
-      RETURNING id`);
-    const said = (roomId: string | undefined, at: string) =>
-      rows(sql`
-        INSERT INTO support_actions (room_id, project_id, kind, tool, thread, output, actor_kind, created_at)
-        VALUES (${roomId}::uuid, ${w.projectId}::uuid, 'operation', 'case_say', 't9',
-                ${JSON.stringify({ case: c?.id })}::jsonb, 'session', ${at}::timestamptz)`);
-    await said(room?.id, '2026-12-17T14:00:00Z');
-    await said(other?.id, '2026-12-17T14:01:20Z');
-    const { repointVoicedRoomCases } = await import('../../src/support/case-repoint.js');
-    await repointVoicedRoomCases();
-    await repointVoicedRoomCases();
-    const [after] = await rows<{ waiting_on_role: string; last_seq: number }>(
-      sql`SELECT waiting_on_role, last_seq FROM cases WHERE id = ${c?.id}::uuid`,
-    );
-    expect(after).toMatchObject({ waiting_on_role: 'room_agent', last_seq: 0 });
-    // the same case, said in by the voiced room last, is its master's
-    await said(room?.id, '2026-12-17T14:02:00Z');
-    await repointVoicedRoomCases();
-    const [moved] = await rows<{ waiting_on_role: string }>(
-      sql`SELECT waiting_on_role FROM cases WHERE id = ${c?.id}::uuid`,
-    );
-    expect(moved?.waiting_on_role).toBe('master');
-    await rows(sql`DELETE FROM support_actions WHERE room_id = ${other?.id}::uuid`);
-    await rows(sql`DELETE FROM support_rooms WHERE id = ${other?.id}::uuid`);
-    await rows(sql`DELETE FROM integration_bindings WHERE id = ${agentBinding?.id}::uuid`);
-  });
   it('drains the cases of a room switched after boot at the next sweep, not at its next message (ISS-1885 BC-14)', async () => {
     const [room] = await rows<{ id: string }>(
       sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid}`,

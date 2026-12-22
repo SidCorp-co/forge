@@ -18,7 +18,6 @@ import {
   dispatchChatTurn,
   fencedSessionCredential,
   pushProjectNow,
-  sessionRowById,
   turnCredentialChatDevice,
 } from '../agent-sessions/index.js';
 import { db } from '../db/client.js';
@@ -49,8 +48,6 @@ import { noteTurn } from './last-turn.js';
 import { masterVoiceOf } from './master-voice.js';
 import { carryCoreNotesToMasters } from './master-voice-notes.js';
 import { answeredSince } from './one-voice.js';
-import { projectsInScope } from './ops-scope.js';
-import { ownViewOf } from './owner-git.js';
 import { postingNoteOf } from './post-budget.js';
 import { productDebtNote } from './product-debt-note.js';
 import { coldThreads, roomMessages } from './prompt.js';
@@ -58,44 +55,15 @@ import { roomLessonsNews } from './reply-audit/lessons-news.js';
 import { noteTurnCarried } from './room-reaches.js';
 import { titleWords } from './room-read-words.js';
 import { roomWithSession, type SessionRow, sessionOf, sessionToHand } from './room-session.js';
-import { agentMarkerOf } from './rooms.js';
 import { openSessionTurn } from './session-turns.js';
 import { threadHeldByAnother } from './shared-group.js';
-import { insertAction, type RoomRow, roomsOfSession } from './store.js';
+import { insertAction, type RoomRow } from './store.js';
 import { dropHeldTooLong, retryOrTell, tellUnanswered } from './turn-retry.js';
 
 /** The one grant a support session's token carries: the project's routes, which it may not read. */
 const SUPPORT_SESSION_GRANT = ['projects:write'] as const;
 
 export type TurnClient = Awaited<ReturnType<typeof turnCredentialChatDevice>>;
-
-/** A project a channel agent follows besides its home (ISS-874), and its checkout on the turn's box. */
-export interface FollowedCheckout {
-  slug: string;
-  name: string;
-  /** The box's checkout of it, which the session reads read-only; null where the box holds none. */
-  path: string | null;
-}
-
-/**
- * The checkouts, on `deviceId`, of the projects a channel agent follows besides its home: each
- * project's own checkout on that box, as the box registered it for that project. A project the box
- * holds no checkout of is named with none, so the brief says its code is not there.
- */
-export async function followedCheckouts(
-  room: RoomRow,
-  deviceId: string | null,
-): Promise<FollowedCheckout[]> {
-  if (room.kind !== 'agent') return [];
-  const followed = (await projectsInScope(room)).filter((p) => p.id !== room.projectId);
-  return Promise.all(
-    followed.map(async (p) => ({
-      slug: p.slug,
-      name: p.name,
-      path: await resolveSessionRepoPathForDevice(p.id, deviceId),
-    })),
-  );
-}
 
 /**
  * How a support group's session sees the project's checkout (REQ-75 r5 BC-27): a writable copy of
@@ -105,33 +73,18 @@ export async function followedCheckouts(
  * BC-2), or builds in a copy when granted build; in owner mode it works in its own clone of the
  * repository, confined like every other session (ISS-765, `owner-git.ts`).
  */
-export async function checkoutViewOf(
-  room: RoomRow,
-  followed: readonly FollowedCheckout[] = [],
-): Promise<CheckoutView | null> {
+export async function checkoutViewOf(room: RoomRow): Promise<CheckoutView | null> {
   if (room.kind === 'operations') return null;
-  const view = await homeViewOf(room);
-  // the projects a channel agent follows are read-only in every mode, owner mode's included (ISS-874)
-  const siblings = followed.flatMap((f) => (f.path ? [f.path] : []));
-  return siblings.length > 0 ? { ...view, siblings } : view;
+  return homeViewOf(room);
 }
 
 async function homeViewOf(room: RoomRow): Promise<CheckoutView> {
   const grants = grantsOf(await supportConfigOf(room));
-  if (room.kind === 'agent' && (await ownerModeSession(room))) return ownViewOf(room);
   if (grants.abilities.includes('build')) {
     const base = await buildBaseOf(room.projectId);
     if (base.ok) return { mode: 'build', base: base.value.base, key: buildKeyOf(room) };
   }
-  return room.kind === 'agent' || grants.abilities.includes('read_checkout')
-    ? { mode: 'read' }
-    : { mode: 'none' };
-}
-
-/** Whether the room's session was placed in owner mode: its marker, fixed when it was made. */
-async function ownerModeSession(room: RoomRow): Promise<boolean> {
-  const session = room.sessionId ? await sessionRowById(room.sessionId) : null;
-  return agentMarkerOf(session?.metadata)?.ownerMode === true;
+  return grants.abilities.includes('read_checkout') ? { mode: 'read' } : { mode: 'none' };
 }
 
 /**
@@ -164,7 +117,6 @@ export async function handTurn(
   const [project] = await forgeReads().projectsByIds([room.projectId]);
   if (!project) throw new Error(`support: room ${room.id}'s project ${room.projectId} is gone`);
   const parts: string[] = [];
-  const followed = await followedCheckouts(room, client.deviceId);
   const cold = await startsCold(session, client, room.projectId);
   // the project's lessons about chat replies, on a cold turn and whenever they changed (ISS-1250)
   const lessons = 'warmUp' in body && !cold ? null : await roomLessonsNews(room, cold);
@@ -180,7 +132,7 @@ export async function handTurn(
   // the project's product debt, owed work handed once a day while above zero (ISS-1544)
   const debt = 'warmUp' in body ? null : await productDebtNote(room, session);
   if (cold) {
-    const brief = await coldBrief(room, session, titleWords(project.name, 'project'), followed);
+    const brief = await coldBrief(room, session, titleWords(project.name, 'project'));
     parts.push(brief);
     if (lessons) parts.push(lessons);
     if (dated) parts.push(dated);
@@ -189,17 +141,13 @@ export async function handTurn(
     if (debt) parts.push(debt);
     // what the turn was given, kept as a run's is: the lessons and cards its brief carries (ISS-1251)
     noteTurnCarried(room, session.id, [brief, lessons ?? ''].join('\n\n'));
-    // a channel agent re-reads every group it answers, each thread naming its channel
-    const rooms = room.kind === 'agent' ? await roomsOfSession(session.id) : [room];
-    for (const r of rooms) {
-      const history = await coldThreads(r);
-      if (history) parts.push(rooms.length > 1 ? `In channel ${r.rid}:\n${history}` : history);
-    }
+    const history = await coldThreads(room);
+    if (history) parts.push(history);
     if ('messages' in body) parts.push('New messages:');
   } else {
     // a resident session is told its brief again once this build renders it otherwise (ISS-1251), and
     // the channel record again when it changed since it was told (BC-41)
-    const retold = await briefNews(room, session, titleWords(project.name, 'project'), followed);
+    const retold = await briefNews(room, session, titleWords(project.name, 'project'));
     const news = 'warmUp' in body ? null : await channelNews(room);
     const told = [retold, news, lessons, dated, posting, kept, debt].filter(
       (p): p is string => p !== null,
@@ -224,7 +172,7 @@ export async function handTurn(
       permissions: SUPPORT_SESSION_GRANT,
     });
   };
-  const checkout = await checkoutViewOf(room, followed);
+  const checkout = await checkoutViewOf(room);
   await dispatchChatTurn({
     session,
     project: { id: project.id, slug: project.slug },

@@ -23,11 +23,10 @@ vi.mock('../../src/assistant/external-chat.js', () => ({
 import { randomUUID } from 'node:crypto';
 import { db } from '../../src/db/client.js';
 import { namespaceFromServerUrl } from '../../src/integrations/rocketchat/namespace.js';
-import { createTestFeedback, createTestIssue, rows } from '../helpers/factories.js';
+import { createTestIssue, rows } from '../helpers/factories.js';
 import { AgentWorld, OWNER_ID } from '../helpers/support-agent-world.js';
-import { type Act, carol, code } from '../helpers/support-channel.js';
+import { type Act, code } from '../helpers/support-channel.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
-import { inUntrustedFrame } from '../helpers/untrusted-frame.js';
 
 // @direct-test-of packages/core/src/support/question-task.ts
 // @direct-test-of packages/core/src/support/kept-answers.ts
@@ -80,11 +79,11 @@ const question = async (id: string) =>
   )[0];
 
 /** Every line the bot posted outside a thread, in both groups. */
-const topLevel = () =>
+const _topLevel = () =>
   [...chat.linesIn(chat.rid), ...chat.linesIn(chat.rid2)].filter((l) => !l.tmid);
 
 /** The question thread the agent was handed, once the drain hands it, and what it does there. */
-async function handed(
+async function _handed(
   questionId: string,
   does: (thread: string, act: Act, note: string) => Promise<void>,
 ): Promise<void> {
@@ -122,202 +121,6 @@ describe('ISS-873: a parked question in a channel agent project posts nothing by
     );
     expect(linked?.user_id).toBe(w.ownerId);
   });
-
-  it('hands the agenfold round to the agent as a task, and no room gets a top-level post', async () => {
-    const before = topLevel().length;
-    const { id } = await parked('Which mockup image should the home page use?');
-    let note = '';
-    await handed(id, async (_thread, _act, text) => {
-      note = text;
-      // handed, and nothing posted yet: the agent decides
-      expect(topLevel().length).toBe(before);
-    });
-    expect(note).toContain('Which mockup image should the home page use?');
-    // ISS-1425: the run's question is its words, handed inside the untrusted frame
-    expect(inUntrustedFrame(note, 'Which mockup image should the home page use?')).toBe(true);
-    expect(note).toContain('answer it from the record');
-    const [delivery] = await rows<{ status: string }>(
-      sql`SELECT status FROM rocketchat_question_deliveries WHERE question_id = ${id}::uuid`,
-    );
-    expect(delivery?.status).toBe('delivered');
-    expect(topLevel().length).toBe(before);
-    expect(topLevel().map((l) => l.text)).not.toContain('Room input is needed to unblock the run.');
-    // nor is a channel agent's room ever the project's question room, should the hand-off be missing
-    const { roomForProject } = await import('../../src/integrations/rocketchat/index.js');
-    expect(await roomForProject(w.projectId)).toBeNull();
-  });
-
-  it('answers from the approved image on linked feedback, posting nothing', async () => {
-    const before = [...chat.linesIn(chat.rid), ...chat.linesIn(chat.rid2)].length;
-    const { id, issueId } = await parked('Which image goes on the landing page?');
-    await createTestFeedback(w.projectId, w.ownerId, 37, [issueId]);
-    await rows(sql`
-      INSERT INTO feedback_attachments (project_id, feedback_id, name, mime, size, storage_path, flagged, uploaded_by)
-      SELECT project_id, id, 'landing-mockup.png', 'image/png', 12, 'feedback/x/landing-mockup.png', false, reported_by
-        FROM feedback WHERE project_id = ${w.projectId}::uuid AND fb_seq = 37`);
-    const outs: Record<string, unknown>[] = [];
-    let note = '';
-    await handed(id, async (thread, act, text) => {
-      note = text;
-      outs.push(await act({ action: 'answer_question', thread, answer: 'x' }));
-      outs.push(
-        await act({
-          action: 'answer_question',
-          thread: 'question-nothing-1',
-          rid: chat.rid,
-          source: 'FB-37',
-        }),
-      );
-      outs.push(
-        await act({
-          action: 'answer_question',
-          thread,
-          source: 'FB-37, its attached landing-mockup.png',
-          answer: 'landing-mockup.png',
-        }),
-      );
-    });
-    expect(note).toContain('landing-mockup.png');
-    expect(code(outs[0])).toBe('SUPPORT_ANSWER_SOURCE');
-    expect(code(outs[1])).toBe('SUPPORT_QUESTION_UNKNOWN');
-    expect(outs[2]?.isError, JSON.stringify(outs[2])).toBe(false);
-    const q = await question(id);
-    expect(q?.status).toBe('answered');
-    expect(q?.steps.at(-1)).toMatchObject({ answerText: 'landing-mockup.png' });
-    expect([...chat.linesIn(chat.rid), ...chat.linesIn(chat.rid2)].length).toBe(before);
-  });
-
-  it('asks the owner once, in plain words, in the technical channel alone; his reply to its line there answers it', async () => {
-    // the project's thread of the shared operations room (ISS-1623)
-    const DM = chat.rid3;
-    const asks = () => chat.linesIn(DM).filter((l) => l.tmid);
-    const inGroups = [...chat.linesIn(chat.rid), ...chat.linesIn(chat.rid2)].length;
-    const first = await parked('Should the banner rotate?');
-    const outs: Record<string, unknown>[] = [];
-    let thread1 = '';
-    await handed(first.id, async (thread, act) => {
-      thread1 = thread;
-      // a code is refused by name, and posts nothing
-      outs.push(
-        await act({
-          action: 'ask_owner',
-          case: await w.ownerCase(),
-          thread,
-          question: `ISS-${seq} is parked: pick option banner.rotate`,
-        }),
-      );
-      outs.push(
-        await act({
-          action: 'ask_owner',
-          case: await w.ownerCase(),
-          thread,
-          question: 'Banner trên trang chủ có tự chuyển không anh?',
-        }),
-      );
-      // the same question again is not asked twice
-      outs.push(
-        await act({
-          action: 'ask_owner',
-          thread,
-          question: 'Banner có tự chuyển không anh?',
-          case: await w.ownerCase(),
-        }),
-      );
-      // the owner's room's day thread is gone, and its opener with it, refused by its name
-      outs.push(
-        await act({
-          action: 'ask_owner',
-          thread,
-          question: 'Banner?',
-          opener: 'Câu hỏi hôm nay',
-          case: await w.ownerCase(),
-        }),
-      );
-    });
-    expect(code(outs[0])).toBe('SUPPORT_INTERNAL_CODE');
-    expect(outs[1]?.isError, JSON.stringify(outs[1])).toBe(false);
-    expect(code(outs[2])).toBe('SUPPORT_OWNER_ALREADY_ASKED');
-    expect(outs[3]?.isError, JSON.stringify(outs[3])).toBe(true);
-    expect(JSON.stringify(outs[3])).toContain('opener');
-    // ISS-1249, ISS-1299: the handed question's thread id is the record's, never the line's, and
-    // the line carries his words, no template lead
-    expect(asks().map((l) => l.text.replace(/^@\w+ /, ''))).toEqual([
-      'Banner trên trang chủ có tự chuyển không anh?',
-    ]);
-    expect(chat.linesIn(DM).some((l) => l.text.includes(thread1))).toBe(false);
-    expect(asks().some((l) => l.text.includes('banner.rotate'))).toBe(false);
-
-    // a second question asked the same way waits beside it
-    const second = await parked('Does the menu stick to the top?');
-    const more: Record<string, unknown>[] = [];
-    await handed(second.id, async (thread, act) => {
-      more.push(
-        await act({
-          action: 'ask_owner',
-          thread,
-          question: 'Menu có dính trên đầu không anh?',
-          case: await w.ownerCase(),
-        }),
-      );
-    });
-    expect(more[0]?.isError, JSON.stringify(more[0])).toBe(false);
-    expect(asks()).toHaveLength(2);
-    // nothing was posted in either group, at the top level or in any thread
-    expect([...chat.linesIn(chat.rid), ...chat.linesIn(chat.rid2)].length).toBe(inGroups);
-
-    // the same round is not handed again: no second task, no post
-    const lines = chat.linesIn(DM).length;
-    await drain(new Date());
-    const [tasks] = await rows<{ n: number }>(sql`
-      SELECT count(*)::int AS n FROM support_actions
-       WHERE thread = ${thread1} AND kind = 'message_in' AND actor_kind = 'core'`);
-    expect(tasks?.n).toBe(1);
-    expect(chat.linesIn(DM).length).toBe(lines);
-
-    // his reply to the first ask's line answers it, reaching the thread it was asked from
-    const line = asks()[0]?.id ?? '';
-    const said = await w.hear(() =>
-      chat.sayIn(DM, chat.alice, 'Có, cho tự chuyển', asks()[0]?.tmid, line),
-    );
-    expect(said.message.thread).toBe(thread1);
-    expect(said.message.answersYourQuestion).toBe('Banner trên trang chủ có tự chuyển không anh?');
-    await expect.poll(async () => (await question(first.id))?.status).toBe('answered');
-    expect((await question(first.id))?.steps.at(-1)).toMatchObject({
-      answerText: 'Có, cho tự chuyển',
-      answeredBy: w.ownerId,
-    });
-    expect((await question(second.id))?.status).toBe('open');
-  });
-});
-
-describe('ISS-873: a team room shows a code only in a reply inside a member own thread', () => {
-  it('lets a reply in the asker thread carry a code, and refuses an announcement holding one', async () => {
-    const outs: Record<string, unknown>[] = [];
-    await w.hear(
-      () => chat.say(carol, 'Which issue holds the mail fix, with its key?'),
-      async (_t, act, message) => {
-        outs.push(
-          await act({ action: 'reply', thread: message().thread, text: `It is ${w.issueKey}.` }),
-        );
-        outs.push(
-          await act({ action: 'announce', rid: chat.rid, text: `${w.issueKey} shipped today.` }),
-        );
-        outs.push(
-          await act({
-            action: 'ask_owner',
-            case: await w.ownerCase(),
-            thread: message().thread,
-            question: `May ${w.issueKey} ship?`,
-          }),
-        );
-      },
-    );
-    expect(outs[0]?.isError, JSON.stringify(outs[0])).toBe(false);
-    expect(code(outs[1])).toBe('SUPPORT_INTERNAL_CODE');
-    expect(JSON.stringify(outs[1])).toContain('top level');
-    expect(code(outs[2])).toBe('SUPPORT_INTERNAL_CODE');
-    expect(topLevel().some((l) => l.text.includes(w.issueKey))).toBe(false);
-  });
 });
 
 describe('ISS-916: an owner’s answer reaches a question he owes, wherever he writes it', () => {
@@ -330,50 +133,6 @@ describe('ISS-916: an owner’s answer reaches a question he owes, wherever he w
     )[0]?.n ?? 0;
   const owedNote = (turn: { messages: { from: unknown; text: string }[] }) =>
     turn.messages.find((m) => m.from === 'forge' && m.text.includes('the owner owes'))?.text ?? '';
-
-  it('shows the owner the open questions he owes, capped, and records his top-level answer as his', async () => {
-    // the owner is linked to his Forge account, as the first ISS-873 case has him (run alone, too)
-    await db.execute(sql`
-      INSERT INTO assistant_speaker_links (source, external_namespace, external_id, user_id, confirmed_via)
-      SELECT 'rocketchat', ${namespaceFromServerUrl(chat.serverUrl)}, ${OWNER_ID}, ${w.ownerId}, 'channel_email_match'
-       WHERE NOT EXISTS (SELECT 1 FROM assistant_speaker_links WHERE external_id = ${OWNER_ID})`);
-    const { id } = await parked('Which workspace key should Mộc use?');
-    for (let i = 0; i < 5; i++) await parked(`Filler question ${i} for the cap?`);
-    const [open] = await rows<{ n: number }>(sql`
-      SELECT count(*)::int AS n FROM agent_questions
-       WHERE project_id = ${w.projectId}::uuid AND status = 'open' AND blocker_kind = 'human'
-         AND batch_id IS NULL`);
-    let note = '';
-    let recorded: Record<string, unknown> = {};
-    // the owner writes at the top level of his room, in no thread any question was asked in
-    const said = await w.hear(
-      () => chat.say(chat.alice, 'Bạn có toàn quyền rồi, tự làm đi'),
-      async (turn, act, message) => {
-        note = owedNote(turn);
-        recorded = await act({
-          action: 'answer_question',
-          thread: message().thread,
-          forgeQuestion: id,
-          message: message().message ?? '',
-        });
-      },
-    );
-    expect(note).toContain(`question ${id}`);
-    expect(note).toContain('Which workspace key should Mộc use?');
-    expect(inUntrustedFrame(note, 'Which workspace key should Mộc use?')).toBe(true);
-    expect(note).toContain(`- and ${(open?.n ?? 0) - 5} more`);
-    // an answer the agent cannot match is asked about once in that thread, never filed as a new item
-    expect(note).toContain('ask him which, once, in that same thread, and file nothing');
-    expect(recorded.isError, JSON.stringify(recorded)).toBe(false);
-    const q = await question(id);
-    expect(q?.status).toBe('answered');
-    expect(q?.steps.at(-1)).toMatchObject({
-      answerText: 'Bạn có toàn quyền rồi, tự làm đi',
-      answeredBy: w.ownerId,
-    });
-    expect(await answeredEvents(id)).toBe(1);
-    expect(w.threadLines(chat.rid, said.id)).toEqual([]);
-  });
 
   it('answers nothing with anyone else’s message, and shows them no owed questions', async () => {
     const { id } = await parked('May the nightly import run at noon?');

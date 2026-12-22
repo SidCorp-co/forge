@@ -56,7 +56,7 @@ export function blockedReadFindings(
   }));
 }
 
-const USER_ROOM_KINDS = ['support', 'agent'] as const;
+const USER_ROOM_KINDS = ['support'] as const;
 
 /** The replies of the user rooms over `[since, until)` with their turn's tools, for `blockedReadFindings`. */
 export async function readBlockedReadTurns(

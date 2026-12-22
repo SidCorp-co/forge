@@ -140,12 +140,6 @@ export const ALLOWED: readonly Allowed[] = [
     reason: 'the rule itself, taught to the agent; it is an instruction, never a sentence to say',
   },
   {
-    file: 'support/prompt.ts',
-    phrase: 'team member',
-    reason:
-      "a person's role in the channel record (owner, team member, user), not a hand-off to anyone",
-  },
-  {
     file: 'support/screen.ts',
     phrase: 'team member',
     reason:

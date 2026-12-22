@@ -5,7 +5,7 @@ import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { actionCatalog } from '../mcp/action-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
-import { agentOpening, supportBrief } from './prompt.js';
+import { supportBrief } from './prompt.js';
 import { forgeSupportTool } from './tool.js';
 
 // ISS-1251: the brief is a map naming the room agent's guide, where each line's detail now lives;
@@ -30,15 +30,7 @@ const SET_WORD = /\b(type|write|say|reply)\b[^.]{0,40}["“'`](confirm|đồng �
 /** The agree card's line, the one text teaching the act to the room agent (ISS-1251). */
 const CARD_TEACHES = 'Any words of their own agree; never ask anyone to type a set word';
 
-const briefs = [
-  supportBrief({ projectName: 'P', product: null, tools: [] }),
-  supportBrief({
-    projectName: 'P',
-    product: null,
-    tools: [],
-    opening: agentOpening({ projectName: 'P', product: null, channels: ['#g'], ownerMode: true }),
-  }),
-];
+const briefs = [supportBrief({ projectName: 'P', product: null, tools: [] })];
 
 /** The support tool's description as the agent's client is shown it. */
 const described = (): string => {

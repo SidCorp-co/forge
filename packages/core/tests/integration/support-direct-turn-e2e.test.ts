@@ -39,7 +39,7 @@ beforeAll(async () => {
   const chat = w.chat as StandInRocketChat;
   await w.bindTarget({
     rids: [chat.rid],
-    agent: {
+    support: {
       product: 'AdminHub, the supplier and order back office',
       readers: 'team',
       grants: { abilities: ['ops_reads'], owner: 'u-alice', reads: READS },

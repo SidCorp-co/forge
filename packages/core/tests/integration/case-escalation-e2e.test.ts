@@ -1,17 +1,12 @@
-import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
-import { db } from '../../src/db/client.js';
-import { namespaceFromServerUrl } from '../../src/integrations/rocketchat/namespace.js';
-import { settleOwnerAnswer } from '../../src/support/owner-answer.js';
 import { api, userToken } from '../helpers/api.js';
-import { addProjectMember, createTestUser, rows } from '../helpers/factories.js';
-import { AgentWorld, OWNER_ID } from '../helpers/support-agent-world.js';
-import { code } from '../helpers/support-channel.js';
+import { addProjectMember, createTestUser } from '../helpers/factories.js';
+import { AgentWorld } from '../helpers/support-agent-world.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 
 // @direct-test-of packages/core/src/development/needs-you-cases.ts
@@ -139,92 +134,5 @@ describe('a clarify round is internal; an escalation is the owner’s decision i
     expect(after).toMatchObject({ state: 'open', waitingOn: null });
     expect(after.log.at(-1)).toMatchObject({ by: { role: 'owner' }, body: 'Only the new ones' });
     expect(await caseDecision(owner, id)).toBeUndefined();
-  });
-});
-
-describe('Babo asks him once in the technical channel, and his reply there lands in the case', () => {
-  it('puts an escalated case once per wait, refuses a case that waits on nobody he is, and never copies the case', async () => {
-    await db.execute(sql`
-      INSERT INTO assistant_speaker_links (source, external_namespace, external_id, user_id, confirmed_via)
-      VALUES ('rocketchat', ${namespaceFromServerUrl(chat.serverUrl)}, ${OWNER_ID}, ${w.ownerId}, 'channel_email_match')`);
-    const id = await openCase('Which files are re-exported', 'master');
-    const q = 'Re-export old files too, or only new ones? I recommend only the new ones.';
-    const outs: Record<string, Record<string, unknown>> = {};
-    let thread = '';
-    await w.hear(
-      () => chat.say(chat.bob, 'did the export get fixed for old files?'),
-      async (_t, act, message) => {
-        thread = message().thread;
-        // it waits on the master, not on him: refused by name, nothing posted
-        const before = chatLines();
-        outs.notYet = await act({ action: 'ask_owner', thread, question: q, case: id });
-        expect(chatLines()).toBe(before);
-        await escalate(id);
-        outs.first = await act({ action: 'ask_owner', thread, question: q, case: id });
-        const posted = chatLines();
-        outs.second = await act({ action: 'ask_owner', thread, question: q, case: id });
-        expect(chatLines()).toBe(posted);
-      },
-    );
-    expect(code(outs.notYet)).toBe('SUPPORT_OWNER_QUESTION_UNKNOWN');
-    expect(outs.first?.isError, JSON.stringify(outs.first)).toBe(false);
-    expect(code(outs.second)).toBe('SUPPORT_OWNER_ALREADY_ASKED');
-    const line = chat.linesIn(DM).find((l) => l.tmid && l.text.endsWith(q));
-    expect(line, 'the one ask is in the technical channel').toBeDefined();
-    expect(chat.linesIn(DM).filter((l) => l.text.includes(q))).toHaveLength(1);
-    // his reply there is his say in the case, the same as an answer on its page
-    await w.hear(() => chat.sayIn(DM, chat.alice, 'Only the new ones', line?.tmid, line?.id));
-    await expect.poll(async () => (await view(id)).state).toBe('open');
-    expect((await view(id)).log.at(-1)).toMatchObject({
-      by: { role: 'owner' },
-      body: expect.stringContaining('Only the new ones'),
-    });
-    expect(await caseDecision(owner, id)).toBeUndefined();
-  });
-
-  it('an answer given in Forge first leaves the ask answering nothing, and a new wait may be asked again', async () => {
-    const id = await openCase('Second escalation', 'master');
-    await escalate(id);
-    const q = 'Second: re-export everything or only new files?';
-    let thread = '';
-    await w.hear(
-      () => chat.say(chat.bob, 'any news on the second export?'),
-      async (_t, act, message) => {
-        thread = message().thread;
-        const out = await act({ action: 'ask_owner', thread, question: q, case: id });
-        expect(out.isError, JSON.stringify(out)).toBe(false);
-      },
-    );
-    const d = await caseDecision(owner, id);
-    const press = d?.answers[1];
-    expect((await api(owner, 'POST', press?.path ?? '', press?.body)).status).toBe(200);
-    // his later message in the channel answers none of the asks: the case is no longer waiting on him
-    const taken = await settleOwnerAnswer({
-      rid: DM,
-      thread: chat.linesIn(DM).find((l) => l.tmid)?.tmid ?? null,
-      message: { id: 'late-ok', text: 'ok', replyTo: null },
-      author: { key: OWNER_ID, label: 'alice' },
-    });
-    expect(taken).toBe(false);
-    expect((await view(id)).log.filter((m) => m.by.role === 'owner')).toHaveLength(1);
-    // a new escalation of the same case is a new wait: it may be put to him again
-    await escalate(id);
-    let again: Record<string, unknown> = {};
-    await w.hear(
-      () => chat.say(chat.bob, 'and the third?'),
-      async (_t, act, message) => {
-        again = await act({
-          action: 'ask_owner',
-          thread: message().thread,
-          question: 'Third: and what about the archived ones?',
-          case: id,
-        });
-      },
-    );
-    expect(again.isError, JSON.stringify(again)).toBe(false);
-    const asks = await rows<{ n: number }>(sql`
-      SELECT count(*)::int AS n FROM support_actions
-       WHERE kind = 'routed' AND tool = 'ask_owner' AND input ->> 'caseId' = ${id}`);
-    expect(asks[0]?.n).toBe(2);
   });
 });

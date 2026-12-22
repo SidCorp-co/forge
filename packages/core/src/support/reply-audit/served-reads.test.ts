@@ -17,7 +17,7 @@ describe('a served version, a deploy and a product’s behaviour are held to a r
     judgeReply(
       {
         ...reply(text),
-        roomKind: 'agent',
+        roomKind: 'support',
         reads: { thisTurn: false, earlierAt: null, looked: false, handedOn: false, ...reads },
       },
       [],
@@ -74,7 +74,7 @@ describe('a read and a master’s answer in one turn (ISS-1440)', () => {
       earlierAt: null,
     });
   const judged = (text: string, masterAnswered: boolean) =>
-    judgeReply({ ...reply(text), roomKind: 'agent', reads: reads(masterAnswered) }, []);
+    judgeReply({ ...reply(text), roomKind: 'support', reads: reads(masterAnswered) }, []);
   const DATED = 'Lúc 02:05 Force Update hoạt động tốt ạ.'; // i18n-allow: a check handed in the turn, said with when and no name
   const NAMED = 'Theo master lúc 02:05, Force Update hoạt động tốt ạ.'; // i18n-allow: the same check, naming the master
   const OWN_VOICE = 'Dạ Force Update hoạt động tốt ạ.'; // i18n-allow: the same claim with no read behind it
@@ -95,8 +95,8 @@ describe('a read and a master’s answer in one turn (ISS-1440)', () => {
       masterAnswered: false,
       earlierAt: null,
     });
-    expect(judgeReply({ ...reply(OWN_VOICE), roomKind: 'agent', reads: none }, []).failed).toEqual([
-      'accurate',
-    ]);
+    expect(
+      judgeReply({ ...reply(OWN_VOICE), roomKind: 'support', reads: none }, []).failed,
+    ).toEqual(['accurate']);
   });
 });

@@ -13,7 +13,6 @@
 import { describe, expect, it } from 'vitest';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
-import { agentOpening } from '../support/prompt.js';
 import { REPLY_CARD } from '../support/reply-card.js';
 import { ROOM_ACT_CARDS } from '../support/room-cards.js';
 import { WORK_ACT_CARDS } from '../support/work-cards.js';
@@ -69,15 +68,6 @@ const servedRoomSurfaces = (): Surface[] => [
     text: WORK_ACT_CARDS.releases.situations.map((s) => s.do).join(' '),
   },
   { name: 'card support.audit', text: ROOM_ACT_CARDS.audit.practice.join(' ') },
-  {
-    name: 'opening',
-    text: agentOpening({
-      projectName: 'P',
-      product: null,
-      channels: ['g1'],
-      ownerMode: false,
-    }).join(' '),
-  },
 ];
 
 // ISS-1502 (L-189): an act asked for is told as asked, never as running
@@ -115,15 +105,11 @@ const ASKED_NOT_RUNNING: RevisedRule = {
       ],
     },
     { surface: 'card support.audit', requirements: ['an act only asked for told as running'] },
-    {
-      surface: 'opening',
-      requirements: ['or an act only asked for', 'never “is deploying” or “is live”'],
-    },
   ],
 };
 
 describe('a revised rule is served whole on every applicable surface (ISS-1508, L-229)', () => {
-  it('ISS-1502: the served guide, cards and opening carry the revised rule and none of the old wording', () => {
+  it('ISS-1502: the served guide and cards carry the revised rule and none of the old wording', () => {
     expect(revisedRuleViolations(ASKED_NOT_RUNNING, servedRoomSurfaces())).toEqual([]);
   });
 
@@ -152,9 +138,9 @@ describe('a revised rule is served whole on every applicable surface (ISS-1508, 
   });
 
   it('goes red when an applicable surface is no longer served at all', () => {
-    const planted = servedRoomSurfaces().filter((s) => s.name !== 'opening');
+    const planted = servedRoomSurfaces().filter((s) => s.name !== 'card support.audit');
     expect(revisedRuleViolations(ASKED_NOT_RUNNING, planted)).toEqual([
-      'ISS-1502 asked-act-is-not-running: applicable surface opening is not served',
+      'ISS-1502 asked-act-is-not-running: applicable surface card support.audit is not served',
     ]);
   });
 });

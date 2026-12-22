@@ -7,22 +7,23 @@
 
 import { orgSiblingProjects } from '../projects/index.js';
 import { grantsOf, supportConfigOf } from './grants.js';
+import { masterVoiceOf } from './master-voice.js';
 import { heldRoomsOfProject } from './rooms.js';
 import type { RoomRow } from './store.js';
 import { projectsOfRecordedThreads } from './thread.js';
 
 /**
  * The chat account `room`'s agent reads as the owner for `projectId`: the owner its own binding
- * names; in an operations room, which names none, the owner the project's channel agent binding
- * names (ISS-1347). Null where nobody is named.
+ * names; in an operations room, which names none, the owner the project's voiced binding names (ISS-1347), then the operations binding's own (ISS-1951). Null where nobody is named.
  */
 export async function ownerForProject(room: RoomRow, projectId: string): Promise<string | null> {
   if (room.kind !== 'operations') return grantsOf(await supportConfigOf(room)).owner ?? null;
-  for (const agent of (await heldRoomsOfProject(projectId)).filter((r) => r.kind === 'agent')) {
-    const owner = grantsOf(await supportConfigOf(agent)).owner;
+  for (const voiced of await heldRoomsOfProject(projectId)) {
+    if (voiced.kind === 'operations' || !(await masterVoiceOf(voiced))) continue;
+    const owner = grantsOf(await supportConfigOf(voiced)).owner;
     if (owner) return owner;
   }
-  // no project channel agent names one: the owner the operations binding itself names (ISS-1951)
+  // no voiced room of the project names one: the owner the operations binding itself names (ISS-1951)
   return grantsOf(await supportConfigOf(room)).owner ?? null;
 }
 

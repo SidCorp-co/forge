@@ -1,10 +1,7 @@
-// The project document as a channel agent reads it (ISS-775, REQ-77 BC-22): what the project says it
-// is and runs — its source, environments and their deploy bindings — read through Forge, never off a
-// file of the box. A customer support group's session is not given it: environments and bindings are
-// the team's facts, not a product user's.
+// The project facts a room reads (ISS-775): an operations room is given where its project's work is
+// talked through; the project document was the retired channel agent's (ISS-2027), and a customer
+// support group's session is never given it: environments and bindings are the team's facts.
 
-import { scrubSecretsDeep } from '@forge/observability';
-import { readProjectDocument } from '../project-config/index.js';
 import { namedProject } from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
 import { no } from './outcome.js';
@@ -30,25 +27,9 @@ export async function readProjectFacts(
       },
     };
   }
-  if (room.kind !== 'agent') {
-    return no(
-      'SUPPORT_NOT_A_CHANNEL_AGENT',
-      '/action',
-      "project reads the project document, which only a channel agent's own people read and a support group's product users do not; answer from search instead",
-    );
-  }
-  const named = await namedProject(room, project);
-  if (!named.ok) return named;
-  const held = await readProjectDocument(named.value.id);
-  return {
-    ok: true,
-    value: held
-      ? scrubSecretsDeep({
-          project: named.value.slug,
-          declared: true,
-          revision: held.revision,
-          document: held.document,
-        })
-      : { project: named.value.slug, declared: false, revision: null, document: null },
-  };
+  return no(
+    'SUPPORT_NOT_A_CHANNEL_AGENT',
+    '/action',
+    "project reads the project document, which was the retired channel agent's (ISS-2027): a support group's product users never read environments and bindings; answer from search instead",
+  );
 }

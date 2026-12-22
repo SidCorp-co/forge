@@ -27,7 +27,7 @@ beforeAll(async () => {
   await w.openAgent();
   chat = w.stand;
   const users = await w.retarget({
-    agent: { ...agentBlock([w.devTarget], chat.rid2), readers: 'users' },
+    support: { ...agentBlock([w.devTarget], chat.rid2), readers: 'users' },
   });
   if (users.status >= 300) throw new Error(`binding users: ${JSON.stringify(users.body)}`);
   await w.settleWarm();
@@ -162,7 +162,7 @@ const bindAgent = (projectId: string, rid: string, readers?: string) =>
         target: {
           provider: 'rocketchat',
           rids: [rid],
-          agent: { product: 'Catalog, the shop back office', ...(readers ? { readers } : {}) },
+          support: { product: 'Catalog, the shop back office', ...(readers ? { readers } : {}) },
         },
       },
     ],

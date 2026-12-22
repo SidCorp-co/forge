@@ -8,7 +8,7 @@ vi.hoisted(() => {
 import { db } from '../../src/db/client.js';
 import { raiseLoginFailure } from '../../src/support/login-failed.js';
 import { tellTechnicalNeed } from '../../src/support/master-technical-tell.js';
-import { insertAction, roomsOfProject } from '../../src/support/store.js';
+import { roomsOfProject } from '../../src/support/store.js';
 import { postTechnical } from '../../src/support/technical-channel.js';
 import { api } from '../helpers/api.js';
 import { settleOutbox } from '../helpers/ecosystem-world.js';
@@ -50,9 +50,9 @@ const w = new AgentWorld();
 let ops = '';
 let opsBinding = '';
 let slug = '';
-let siblingId = '';
+let _siblingId = '';
 // a 1x1 PNG, as the owner's screenshot
-const PNG = Buffer.from(
+const _PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
 );
@@ -68,7 +68,7 @@ beforeAll(async () => {
   );
   const sibling = await createTestProject(w.ownerId, { orgId: String(home?.org_id) });
   await addProjectMember(sibling.id, w.ownerId, 'owner');
-  siblingId = sibling.id;
+  _siblingId = sibling.id;
   const rc = await api(w.owner, 'POST', '/api/integration-connections', {
     provider: 'rocketchat',
     displayName: 'Babo',
@@ -207,74 +207,6 @@ describe("ISS-1271: the organization's shared operations room is the default tec
     const out = await planted(NO_THREAD, async () => (await raise('may I flush the cache?')).out);
     expect(code(out), JSON.stringify(out)).toBe('SUPPORT_TECHNICAL_CHANNEL_UNNAMED');
     expect(w.stand.linesIn(DM).length).toBe(dmBefore);
-  });
-
-  it("ISS-1359: the room agent reads a picture its owner posted in the project's technical thread, and no other thread's", async () => {
-    const own = await recorded();
-    expect(own).not.toBeNull();
-    const shared = (await roomsOfProject(siblingId)).find((r) => r.rid === ops);
-    if (!shared) throw new Error('the shared operations room was not declared');
-    // the owner's reply with a screenshot, recorded on the shared room's row as inbound records it
-    const plant = async (externalId: string, thread: string) => {
-      w.stand.uploads.set(externalId, { bytes: PNG, mime: 'image/png' });
-      await insertAction({
-        roomId: shared.id,
-        projectId: shared.projectId,
-        conversationId: null,
-        kind: 'message_in',
-        actorKind: 'member',
-        actorKey: 'u-owner',
-        actorLabel: 'owner',
-        thread,
-        externalId,
-        input: {
-          text: 'Cái nào ?',
-          images: [
-            {
-              name: 'clip.png',
-              mime: 'image/png',
-              ref: `${w.stand.serverUrl}/file-upload/${externalId}/clip.png`,
-            },
-          ],
-        },
-      });
-    };
-    await plant('M-tech-own', String(own));
-    await plant('M-tech-other', 'T-another-project');
-    const reads: Record<string, unknown>[] = [];
-    await w.hear(
-      () => w.stand.say(w.stand.bob, 'what did the owner show?'),
-      async (_t, act) => {
-        reads.push(await act({ action: 'image', message: 'M-tech-own', n: 1 }));
-        reads.push(await act({ action: 'image', message: 'M-tech-other', n: 1 }));
-        reads.push(await act({ action: 'image', message: 'M-tech-other', n: 1, rid: w.stand.rid }));
-        // ISS-1361: the call epod's agent made at 09:05Z, following the refusal's own advice
-        reads.push(await act({ action: 'image', message: 'M-tech-own', thread: String(own) }));
-      },
-    );
-    const [mine, unnamed, other, withThread] = reads as [
-      Record<string, unknown> & { content?: { type: string; data?: string; mimeType?: string }[] },
-      Record<string, unknown>,
-      Record<string, unknown>,
-      Record<string, unknown> & { content?: { type: string; data?: string; mimeType?: string }[] },
-    ];
-    // read through Forge with the shared room's bot, bytes and type intact
-    expect(mine.isError, JSON.stringify(mine)).toBe(false);
-    const block = mine.content?.find((c) => c.type === 'image');
-    expect(block?.mimeType).toBe('image/png');
-    expect(Buffer.from(block?.data ?? '', 'base64')).toEqual(PNG);
-    // another thread of the shared room stays out of reach: no group of the session holds it, and
-    // named in the agent's own group it is refused by name, saying where it is
-    expect(unnamed.isError).toBe(true);
-    expect(JSON.stringify(unnamed)).toContain('SUPPORT_ROOM_AMBIGUOUS');
-    expect(other.isError).toBe(true);
-    expect(JSON.stringify(other)).toContain('SUPPORT_MESSAGE_UNKNOWN');
-    expect(JSON.stringify(other)).toContain("outside this project's own thread");
-    // naming the thread it was handed reads it too, never a BAD_REQUEST on `thread` (ISS-1361)
-    expect(withThread.isError, JSON.stringify(withThread)).toBe(false);
-    expect(
-      Buffer.from(withThread.content?.find((c) => c.type === 'image')?.data ?? '', 'base64'),
-    ).toEqual(PNG);
   });
 });
 

@@ -77,7 +77,10 @@ describe('a voiced binding holds its own grants', () => {
     const limits = { messagesPerUserPerMinute: 5 };
     const rooms = { g1: { readers: 'users' } };
     m.binding.mockResolvedValue({
-      binding: { active: true, config: { masterVoice: { projects: ['a'], checks, limits, rooms } } },
+      binding: {
+        active: true,
+        config: { masterVoice: { projects: ['a'], checks, limits, rooms } },
+      },
     });
     expect(await supportConfigOf(room('support'))).toEqual({ checks, limits, rooms });
   });
@@ -103,11 +106,11 @@ describe('a voiced binding settles by its own rules (ISS-2027)', () => {
     }
   });
 
-  it('refuses support beside masterVoice, a room having one voice', async () => {
+  it('refuses support beside operations, a room having one kind', async () => {
     const out = await settleSupportRoom({
       bindingId: 'b-1',
       held: null,
-      config: { rids: ['g1'], masterVoice: { projects: ['a'] }, support: { readers: 'users' } },
+      config: { rids: ['g1'], operations: { scope: 'project' }, support: { readers: 'users' } },
     });
     expect(out.ok).toBe(false);
     if (!out.ok) expect(out.refusals[0]?.code).toBe('SUPPORT_ROOM_TWO_KINDS');

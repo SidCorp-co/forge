@@ -232,36 +232,6 @@ describe('ISS-1347: a notice thread closes, and one Forge question is put to the
       JSON.stringify(outs),
     ).toEqual([false, false]);
   });
-
-  it('puts one Forge question to the owner once, naming the first ask', async () => {
-    const asked = await parked('AI description un-defer now?');
-    const outs: Record<string, unknown>[] = [];
-    await acting(async (act, thread) => {
-      outs.push(
-        await act({
-          action: 'ask_owner',
-          case: await w.ownerCase(),
-          thread,
-          question: 'Shall we bring the AI description back now?',
-          forgeQuestion: asked,
-        }),
-      );
-      outs.push(
-        await act({
-          action: 'ask_owner',
-          case: await w.ownerCase(),
-          thread,
-          question: 'Bring the AI description back?',
-          forgeQuestion: asked,
-        }),
-      );
-    });
-    const [ask, again] = outs;
-    expect(ask?.isError, JSON.stringify(ask)).toBe(false);
-    expect(code(again), JSON.stringify(again)).toBe('SUPPORT_OWNER_ALREADY_ASKED');
-    const posted = w.threadLines(ops, tech).map((l) => l.text);
-    expect(posted.filter((t) => t.includes('AI description'))).toHaveLength(1);
-  });
 });
 
 describe("ISS-1347: the owner's word in the project's technical channel settles what he owes", () => {

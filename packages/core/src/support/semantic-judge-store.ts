@@ -38,7 +38,7 @@ import {
 } from './semantic-judge.js';
 
 /** The rooms the users read: a support group and a channel agent's group, never an operations room. */
-const USER_ROOM_KINDS = ['support', 'agent'] as const;
+const USER_ROOM_KINDS = ['support'] as const;
 
 /** The replies one project's daily run reads, at most: the model's cost is bounded, and a rest waits for the next day. */
 export const JUDGE_DAILY_MAX = 40;

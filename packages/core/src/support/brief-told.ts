@@ -10,22 +10,20 @@
 // out of the key: its own news is told apart when it changes (REQ-75 r6 BC-41).
 
 import { createHash } from 'node:crypto';
-import type { SupportRoomConfig } from '@forge/contracts/support';
 import { mergeSessionMetadata } from '../agent-sessions/index.js';
 import { capabilityIndexFor, capabilityIndexUnavailable } from '../capabilities/index.js';
-import { type BoundSupportTool, supportApisOf } from '../integrations/support-api/index.js';
+import { supportApisOf } from '../integrations/support-api/index.js';
 import { moduleMapLines } from '../labels/index.js';
 import { moduleLinesText } from '../lib/door-catalog.js';
 import { reportFailure } from '../lib/error-tracking.js';
 import { briefChannel } from './channel-read.js';
-import type { FollowedCheckout } from './dispatch.js';
-import { answersOfConfig, type RoomPolicy, readersOfConfig, supportConfigOf } from './grants.js';
+import { supportConfigOf } from './grants.js';
 import { operationsBrief } from './ops-prompt.js';
 import { roleOfRoom } from './ops-role.js';
 import { projectsInScope } from './ops-scope.js';
-import { agentOpening, supportBrief } from './prompt.js';
+import { supportBrief } from './prompt.js';
 import type { SessionRow } from './room-session.js';
-import { type RoomRow, roomsOfSession } from './store.js';
+import type { RoomRow } from './store.js';
 
 /** The session metadata key holding the key of the brief the session was last told. */
 export const BRIEF_TOLD_KEY = 'briefTold';
@@ -54,7 +52,6 @@ export function briefToldOf(session: Pick<SessionRow, 'metadata'>): string | nul
 export async function briefOf(
   room: RoomRow,
   projectName: string,
-  followed: readonly FollowedCheckout[],
   withChannel = true,
 ): Promise<string> {
   if (room.kind === 'operations') {
@@ -70,9 +67,6 @@ export async function briefOf(
   const { tools } = await supportApisOf(room.projectId);
   const config = await supportConfigOf(room);
   const capabilities = await capabilityIndexOrNone(room.projectId);
-  if (room.kind === 'agent') {
-    return agentBriefOf(room, projectName, tools, config, followed, withChannel, capabilities);
-  }
   return supportBrief({
     projectName,
     product: config?.product ?? null,
@@ -97,58 +91,17 @@ async function capabilityIndexOrNone(projectId: string): Promise<string | undefi
   }
 }
 
-/** A channel agent's brief (REQ-77): one for every group its session answers, each group's channel record after it. */
-async function agentBriefOf(
-  room: RoomRow,
-  projectName: string,
-  tools: readonly BoundSupportTool[],
-  config: RoomPolicy | null,
-  followed: readonly FollowedCheckout[],
-  withChannel: boolean,
-  capabilities: string | undefined,
-): Promise<string> {
-  const rooms = room.sessionId ? await roomsOfSession(room.sessionId) : [room];
-  const records = withChannel
-    ? (await Promise.all(rooms.map((r) => briefChannel(r)))).filter(Boolean)
-    : [];
-  return supportBrief({
-    projectName,
-    product: config?.product ?? null,
-    tools,
-    config,
-    channel: records.join('\n\n') || null,
-    modules: moduleLinesText(await moduleMapLines(room.projectId), 'bot'),
-    ...(capabilities ? { capabilities } : {}),
-    opening: agentOpening({
-      projectName,
-      product: config?.product ?? null,
-      channels: rooms.map((r) => r.rid),
-      ownerMode: Boolean(config?.grants?.abilities.includes('owner_mode')),
-      followed,
-      // each group's own readers and answers, where the binding sets them per group (ISS-874)
-      rooms: config?.rooms
-        ? rooms.map((r) => ({
-            rid: r.rid,
-            readers: readersOfConfig(r, config),
-            answers: answersOfConfig(r, config),
-          }))
-        : [],
-    }),
-  });
-}
-
 /** The key of the brief this build renders for the room's session now, its channel record left out. */
-const keyNow = async (room: RoomRow, projectName: string, followed: readonly FollowedCheckout[]) =>
-  briefKeyOf(await briefOf(room, projectName, followed, false));
+const keyNow = async (room: RoomRow, projectName: string) =>
+  briefKeyOf(await briefOf(room, projectName, false));
 
 /** Whether the session was told some other brief than the one this build renders for it now. */
 export async function briefStale(
   room: RoomRow,
   session: Pick<SessionRow, 'metadata'>,
   projectName: string,
-  followed: readonly FollowedCheckout[],
 ): Promise<boolean> {
-  return briefToldOf(session) !== (await keyNow(room, projectName, followed));
+  return briefToldOf(session) !== (await keyNow(room, projectName));
 }
 
 /** A cold session's brief, whole, kept as told on its row. */
@@ -156,11 +109,10 @@ export async function coldBrief(
   room: RoomRow,
   session: Pick<SessionRow, 'id'>,
   projectName: string,
-  followed: readonly FollowedCheckout[],
 ): Promise<string> {
-  const brief = await briefOf(room, projectName, followed);
+  const brief = await briefOf(room, projectName);
   await mergeSessionMetadata(session.id, {
-    [BRIEF_TOLD_KEY]: await keyNow(room, projectName, followed),
+    [BRIEF_TOLD_KEY]: await keyNow(room, projectName),
   });
   return brief;
 }
@@ -173,11 +125,10 @@ export async function briefNews(
   room: RoomRow,
   session: Pick<SessionRow, 'id' | 'metadata'>,
   projectName: string,
-  followed: readonly FollowedCheckout[],
 ): Promise<string | null> {
-  const key = await keyNow(room, projectName, followed);
+  const key = await keyNow(room, projectName);
   if (briefToldOf(session) === key) return null;
-  const brief = await briefOf(room, projectName, followed);
+  const brief = await briefOf(room, projectName);
   await mergeSessionMetadata(session.id, { [BRIEF_TOLD_KEY]: key });
   return `${BRIEF_CHANGED_LEAD}\n\n${brief}`;
 }

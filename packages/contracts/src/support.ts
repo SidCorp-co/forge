@@ -429,7 +429,10 @@ export const supportProjectSlugSchema = z
 export const masterVoiceSchema = z.strictObject({
 	projects: z
 		.array(supportProjectSlugSchema)
-		.min(1, "name the projects whose masters voice this room: at least one slug")
+		.min(
+			1,
+			"name the projects whose masters voice this room: at least one slug",
+		)
 		.max(20)
 		.refine((p) => new Set(p).size === p.length, {
 			message: "a project is named once",
