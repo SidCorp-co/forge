@@ -2,12 +2,6 @@
 // @direct-test-of packages/core/src/integrations/binding-target-types.ts
 // @direct-test-of packages/core/src/integrations/rocketchat/schemas.ts
 // @direct-test-of packages/core/src/integrations/rocketchat/types.ts
-/**
- * Migration 0755, run by drizzle's own migrator over the bindings a deploy can find (ISS-2027,
- * REQ-140 BC-3). A binding still carrying the retired `roomSession` block becomes the voiced binding
- * it stands for; a binding the voice cannot represent aborts the deploy naming its row and why, and
- * the representable bindings beside it are left as they were.
- */
 
 import { randomUUID } from 'node:crypto';
 import { rocketchatBindingTargetShape } from '@forge/contracts/support-channel';

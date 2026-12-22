@@ -1,11 +1,5 @@
 // What teaches an agent lives outside core's source (REQ-140 BC-1, BC-2). This is the rule
 // `check-teaching-literals.mjs` reads the tree with: which string literals of core are teaching, and
-// how a count of them is judged against the baseline that only falls.
-//
-// A teaching literal is a string or template literal of at least `minChars` characters that either
-// sits in a file whose path is a teaching home (`teachingPaths`: the guides, the prompt layers) or is
-// the value of a declaration named like teaching (`teachingNames`: `*_GUIDE`, `*_PROMPT`, `PERSONA`).
-// Size is the floor, because a short refusal is a contract message and a long one is a lesson.
 
 import ts from 'typescript';
 
@@ -13,7 +7,6 @@ export const RULE_NEW = 'TEACHING_LITERAL_IN_CORE';
 export const RULE_GREW = 'TEACHING_LITERAL_GREW';
 export const RULE_STALE = 'TEACHING_BASELINE_STALE';
 
-/** The name a literal is the value of: its variable, property, or class field, or null. */
 function declaredName(node) {
   for (let up = node.parent; up; up = up.parent) {
     if (
@@ -40,13 +33,6 @@ function literalLength(node) {
   return -1;
 }
 
-/**
- * The teaching literals of one file: `{ literals, bytes }` where bytes is the UTF-8 size of their
- * text, or null when the file holds none.
- * @param {string} path repo-relative
- * @param {string} source
- * @param {{ minChars: number, teachingPaths: RegExp, teachingNames: RegExp }} rule
- */
 export function teachingLiteralsOf(path, source, rule) {
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
   const homed = rule.teachingPaths.test(path);
@@ -64,7 +50,6 @@ export function teachingLiteralsOf(path, source, rule) {
             : node.text,
         );
       }
-      // a template's own spans hold no further literal of this size worth counting twice
       if (ts.isTemplateExpression(node)) return;
     }
     ts.forEachChild(node, walk);
@@ -73,12 +58,6 @@ export function teachingLiteralsOf(path, source, rule) {
   return literals === 0 ? null : { literals, bytes };
 }
 
-/**
- * The faults of a measured tree against its baseline. `held` and `baseline` map a path to
- * `{ literals, bytes }`. A file the baseline does not name, or one whose bytes rose, is a fault; a
- * baseline entry that holds more than the file now does is stale and must be lowered, so the
- * baseline only falls and what leaves core is never counted as still there.
- */
 export function judge(held, baseline) {
   const faults = [];
   for (const [path, now] of Object.entries(held)) {
@@ -112,7 +91,6 @@ export function judge(held, baseline) {
   return faults;
 }
 
-/** The baseline after a `--lower`: every entry cut to what is held, entries held no more dropped. */
 export function lowered(held, baseline) {
   const next = {};
   for (const [path, was] of Object.entries(baseline)) {
@@ -127,7 +105,6 @@ export function lowered(held, baseline) {
   return next;
 }
 
-/** The first baseline: every file held, as it is now. Written once, by `--seed`, never by a check. */
 export function seeded(held) {
   return Object.fromEntries(Object.entries(held).map(([path, v]) => [path, { ...v }]));
 }

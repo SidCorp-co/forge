@@ -104,10 +104,7 @@ export const rocketchatBindingTargetShape = {
 	operations: operationsRoomConfigSchema.optional(),
 	agent: supportRoomConfigSchema.optional(),
 	outsideRids: outsideRidsSchema.optional(),
-	/**
-	 * Retired by ISS-2027: a room has one voice, the project's master. No value is valid, so a write
-	 * that still names the block is refused by name with the block that replaces it.
-	 */
+	/** Retired (ISS-2027): refused by name, naming the block that replaces it. */
 	roomSession: z
 		.never({
 			error:

@@ -1,15 +1,5 @@
 #!/usr/bin/env node
-// Knowledge axis (REQ-140 BC-1, BC-2; ISS-2026): what teaches an agent lives in knowledge or config a
-// conversation or a daily review changes with no core release, so core source holds no teaching
-// literal beyond the ones `.forge/teaching-literals.json` still names. The rule is
-// scripts/lib/teaching-literals.mjs; the declared homes, the size floor and the context budget are
-// `.forge/conformance.json` `checkers["teaching-literals"]`. This reads the tree, prints and exits.
-//
-//   (no flag)  judge the tree against the baseline
-//   --lower    cut every baseline entry to what is held (never adds one, never raises one)
-//   --seed     write the first baseline; refused while a baseline exists
-//
-// Exit 0 clean · 1 a new or grown teaching literal, or a baseline entry gone stale · 2 could not run.
+// Knowledge axis (REQ-140 BC-2): fails on a teaching literal in core source the baseline does not name; --lower, --seed.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

@@ -1,5 +1,3 @@
-// ISS-1885 (REQ-128): a voiced binding wakes the masters of the projects it names, names no owner, and
-// closes the relay acts by name; a binding names one voice, never two.
 // @direct-test-of packages/core/src/support/master-voice.ts
 
 import { masterVoiceSchema } from '@forge/contracts/support';
@@ -23,8 +21,6 @@ describe('the binding names one voice', () => {
     expect(masterVoiceSchema.safeParse({ projects: ['a'], delegation: {} }).success).toBe(false);
   });
 
-  // ISS-2027 (REQ-140 BC-3): the room-session voice is retired, so the block is refused by name and
-  // says which block replaces it, where it once passed
   it('refuses the retired roomSession block by name, naming masterVoice instead', () => {
     const binding = z.strictObject(rocketchatBindingTargetShape);
     const refused = binding.safeParse({ rids: ['G1'], roomSession: { projects: ['a'] } });

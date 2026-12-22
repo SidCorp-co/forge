@@ -56,6 +56,10 @@
       "literals": 2,
       "bytes": 9716
     },
+    "packages/core/src/guides/channel-tree-guide.ts": {
+      "literals": 1,
+      "bytes": 4721
+    },
     "packages/core/src/guides/cleanup-audit-guide.ts": {
       "literals": 2,
       "bytes": 5450
@@ -94,7 +98,7 @@
     },
     "packages/core/src/guides/master-guide.ts": {
       "literals": 2,
-      "bytes": 38603
+      "bytes": 39509
     },
     "packages/core/src/guides/mockups-guide.ts": {
       "literals": 2,
@@ -102,7 +106,7 @@
     },
     "packages/core/src/guides/monitoring-guide.ts": {
       "literals": 2,
-      "bytes": 8824
+      "bytes": 9000
     },
     "packages/core/src/guides/product-role-guide.ts": {
       "literals": 1,
@@ -130,7 +134,7 @@
     },
     "packages/core/src/guides/room-agent-guide.ts": {
       "literals": 1,
-      "bytes": 53475
+      "bytes": 53778
     },
     "packages/core/src/guides/runs-guide.ts": {
       "literals": 1,
@@ -227,6 +231,10 @@
     "packages/core/src/support/ops-prompt.ts": {
       "literals": 5,
       "bytes": 2737
+    },
+    "packages/core/src/support/promise-flag.ts": {
+      "literals": 1,
+      "bytes": 293
     },
     "packages/core/src/support/prompt.ts": {
       "literals": 16,
