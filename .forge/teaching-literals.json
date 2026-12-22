@@ -110,7 +110,7 @@
     },
     "packages/core/src/guides/registry.ts": {
       "literals": 9,
-      "bytes": 26199
+      "bytes": 26114
     },
     "packages/core/src/guides/release-tags-guide.ts": {
       "literals": 2,
@@ -225,8 +225,8 @@
       "bytes": 293
     },
     "packages/core/src/support/prompt.ts": {
-      "literals": 16,
-      "bytes": 9014
+      "literals": 3,
+      "bytes": 1081
     }
   }
 }

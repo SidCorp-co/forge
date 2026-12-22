@@ -1162,12 +1162,6 @@
       ],
       "allowed": [
         {
-          "file": "packages/core/src/guides/registry.test.ts",
-          "registry": "guides",
-          "why": "METHODS is a classification ISS-275 made, not a copy of the registry: the method guides a pane follows on its own dev core, which must name no plugin command. Other guides (ecosystem-inbox, feedback-triage) still name one.",
-          "endsWhen": "The guide registry says on each guide whether a pane follows it as its method, and the test reads that field."
-        },
-        {
           "file": "packages/core/src/ws/org-activity-frames.test.ts",
           "registry": "outbox events",
           "why": "The eight events are ISS-951's requirement, the moves the org room must hear; reading them from OUTBOX_CONSUMERS would assert the table against itself.",
