@@ -214,6 +214,32 @@ export const RULES = [
     re: /listActiveBindingsForEnvironment|resolveProductionDeclaration\b|\bresolveReleaseChannel\b(?!s)/g,
     why: 'this function was replaced by ISS-1046 and then by the project document (ISS-12): `resolveReleaseDeclaration` and `resolveReleaseChannels`, which read the production environment of `project-config/release-path.ts`.',
   },
+  {
+    id: 'room-session-block',
+    re: /\broomSession\b|\broomSessionSchema\b/g,
+    allow: [
+      /^packages\/contracts\/src\/support-channel\.ts$/,
+      /^packages\/core\/tests\//,
+      /^packages\/core\/src\/support\/master-voice\.test\.ts$/,
+    ],
+    exts: [...TS_EXT],
+    why: 'ISS-2027 (REQ-140 BC-3) retired the `roomSession` binding block: a room has one voice, its project master (`masterVoice`, `support/master-voice.ts`). The contract refuses the key by name and migration 0755 moved every binding that held it, so nothing reads or writes it. Name `masterVoice` instead.',
+  },
+  {
+    id: 'second-agent-loop',
+    re: /\bopenChat\(|\bstreamText\(|\bgenerateText\(|role: 'tool'/g,
+    allow: [
+      /^(?!packages\/core\/src\/)/,
+      /^packages\/core\/src\/integrations\/llm\//,
+      /^packages\/core\/src\/assistant\/run-turn-core\.ts$/,
+      /^packages\/core\/src\/assistant\/(external-chat|widget-turn)\.ts$/,
+      /^packages\/core\/src\/steward\/turn\.ts$/,
+      /\.test\.ts$/,
+      /^packages\/core\/tests\//,
+    ],
+    exts: [...TS_EXT],
+    why: 'ISS-2027 (REQ-140 BC-3): every agent turn core runs goes through the one loop, `assistant/run-turn-core.ts:runTurnEvents`; a file that opens a chat stream, calls a model for a tool round or feeds a tool result back is a second loop. Hand the turn to `runTurnEvents` (see `assistant/widget-turn.ts`), or for one answer with no tools call `completeOnce`.',
+  },
 ];
 
 function walk(dir, out) {
