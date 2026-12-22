@@ -26,8 +26,10 @@ describe('the binding names one voice', () => {
     const refused = binding.safeParse({ rids: ['G1'], roomSession: { projects: ['a'] } });
     expect(refused.success).toBe(false);
     const issue = !refused.success && refused.error.issues[0];
-    expect(issue && issue.path).toEqual(['roomSession']);
-    expect(issue && issue.message).toMatch(/`roomSession` was retired.*name `masterVoice`/);
+    expect(issue ? issue.path : undefined).toEqual(['roomSession']);
+    expect(issue ? issue.message : undefined).toMatch(
+      /`roomSession` was retired.*name `masterVoice`/,
+    );
     expect(binding.safeParse({ rids: ['G1'], masterVoice: { projects: ['a'] } }).success).toBe(
       true,
     );
@@ -40,10 +42,10 @@ describe('the one room-voice model (ISS-2027)', () => {
     const refused = binding.safeParse({ rids: ['G1'], agent: { readers: 'team' } });
     expect(refused.success).toBe(false);
     const issue = !refused.success && refused.error.issues[0];
-    expect(issue && issue.path).toEqual(['agent']);
-    expect(issue && issue.message).toMatch(/`agent` was retired.*name `masterVoice`/);
+    expect(issue ? issue.path : undefined).toEqual(['agent']);
+    expect(issue ? issue.message : undefined).toMatch(/`agent` was retired.*name `masterVoice`/);
   });
-  it('holds limits and checks as the voice\'s own config, and no ownerRoom or announce', () => {
+  it("holds limits and checks as the voice's own config, and no ownerRoom or announce", () => {
     const check = { name: 'morning-check', rid: 'G1', at: '01:30', ask: 'Read the dashboard.' };
     expect(
       masterVoiceSchema.safeParse({

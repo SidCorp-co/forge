@@ -15,10 +15,10 @@ type Settled =
 
 /**
  * A binding that carries `support` names exactly one room: one group, one session (REQ-75 BC-10).
- * One that carries `operations` names rooms each answered by a session of its own (BC-20). One that
- * carries `masterVoice` names any number of rooms, all voiced by their project's master (ISS-2027).
- * A binding carries at most one of the three, so no group is answered twice; one with none is the
- * team assistant's and keeps any number of rooms. Whatever it carries, the groups it names in `outsideRids` are
+ * One that carries `operations` names rooms each answered by a session of its own (BC-20). A binding
+ * that carries `masterVoice` has every room it names voiced by its project's master (ISS-2027), which
+ * a `support` block beside it does not change. A binding carries at most one of the two blocks, so no
+ * group is answered twice; one with none is the team assistant's and keeps any number of rooms. Whatever it carries, the groups it names in `outsideRids` are
  * answered by an agent outside Forge, so a group named in `rids` too would be answered twice:
  * refused (REQ-75 r6).
  */
@@ -42,18 +42,15 @@ export async function settleSupportRoom(args: {
       })),
     };
   }
-  const voiced = args.config.masterVoice !== undefined && args.config.masterVoice !== null;
-  const kinds = [support && 'support', operations && 'operations', voiced && 'masterVoice'].filter(
-    (k): k is string => Boolean(k),
-  );
-  if (kinds.length > 1) {
+  if (support && operations) {
     return {
       ok: false,
       refusals: [
         {
           code: 'SUPPORT_ROOM_TWO_KINDS',
-          path: `/${kinds[1]}`,
-          detail: `a binding's rooms are a support group (\`support\`), operations rooms (\`operations\`) or voiced by their project's master (\`masterVoice\`), never more than one; this one carries ${kinds.map((k) => `\`${k}\``).join(' and ')}`,
+          path: '/operations',
+          detail:
+            "a binding's rooms are a support group (`support`) or operations rooms (`operations`), never both; this one carries `support` and `operations`",
         },
       ],
     };
@@ -209,7 +206,7 @@ async function answeredTwiceRefusals(
  */
 function answersIn(config: unknown, rid: string): SupportAnswers {
   const c = (config ?? {}) as { masterVoice?: MasterVoiceConfig; support?: SupportRoomConfig };
-  return answersOfBlock(c.masterVoice ?? c.support ?? null, rid);
+  return answersOfBlock(c.support ?? c.masterVoice ?? null, rid);
 }
 
 const serverOf = (config: unknown): string | null => {
@@ -244,7 +241,9 @@ async function switchRefusals(args: VerifyBindingTargetArgs): Promise<BindingTar
   const rids = Array.isArray(args.config.rids) ? (args.config.rids as string[]) : [];
   const held = args.held ?? {};
   const heldAnswered =
-    held.masterVoice && Array.isArray(held.rids) ? new Set(held.rids as string[]) : new Set<string>();
+    held.masterVoice && Array.isArray(held.rids)
+      ? new Set(held.rids as string[])
+      : new Set<string>();
   const joining = rids.flatMap((rid, i) => (heldAnswered.has(rid) ? [] : [{ rid, i }]));
   if (joining.length === 0) return [];
   const heldOutside = Array.isArray(held.outsideRids) ? (held.outsideRids as string[]) : [];

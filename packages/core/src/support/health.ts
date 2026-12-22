@@ -103,11 +103,7 @@ async function unansweredTurnsOf(room: RoomRow, now: Date) {
 async function capabilitiesNeeded(room: RoomRow): Promise<string[]> {
   if (room.kind === 'operations') return ['confinedChatNetwork'];
   const grants = grantsOf(await supportConfigOf(room));
-  // a channel agent in owner mode runs confined in its own clone of the repository (ISS-765)
   const need = ['confinedChatNetwork', SUPPORT_BOX_CAPABILITIES.checkout];
-  if (room.kind === 'agent' && grants.abilities.includes('owner_mode')) {
-    need.push(SUPPORT_BOX_CAPABILITIES.owner);
-  }
   if (grants.abilities.includes('build')) need.push(SUPPORT_BOX_CAPABILITIES.build);
   if (grants.abilities.includes('run_commands')) need.push(SUPPORT_BOX_CAPABILITIES.commands);
   if (grants.abilities.includes('ops_reads')) need.push(SUPPORT_BOX_CAPABILITIES.reads);

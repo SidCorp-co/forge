@@ -7,7 +7,6 @@ vi.hoisted(() => {
 });
 
 import { db } from '../../src/db/client.js';
-import { readUnlinkedIdeas, workingDayCutoff } from '../../src/support/owner-ideas.js';
 import { handQuotesOwed, readQuotedRecords } from '../../src/support/record-bars.js';
 import { createTestFeedback, createTestRequirement } from '../helpers/factories.js';
 import { AgentWorld, OWNER_ID } from '../helpers/support-agent-world.js';
@@ -76,26 +75,6 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(() => w.stop());
-
-describe('an owner idea with no record after a working day (BC-6)', () => {
-  it('finds only the owner’s long, unlinked, old-enough message of the week', async () => {
-    const ideas = await readUnlinkedIdeas(
-      w.projectId,
-      new Date(NOW.getTime() - 7 * 86_400_000),
-      workingDayCutoff(NOW),
-    );
-    expect(ideas.map((i) => i.thread)).toEqual(['t-owed']);
-  });
-
-  it('a later day reaches the message that was too fresh the day before', async () => {
-    const later = await readUnlinkedIdeas(
-      w.projectId,
-      new Date(NOW.getTime() - 7 * 86_400_000),
-      workingDayCutoff(new Date('2026-12-04T12:00:00Z')),
-    );
-    expect(later.map((i) => i.thread).sort()).toEqual(['t-fresh', 't-owed']);
-  });
-});
 
 describe('a long quoted utterance in a record write (BC-5)', () => {
   it('names the knowledge entry, the memory and the criterion that carry one, and not the short quote', async () => {

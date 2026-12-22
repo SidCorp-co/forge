@@ -151,23 +151,4 @@ describe('a room is held by the bindings that answer it (ISS-933)', () => {
     expect(held.every((r) => r.session !== null)).toBe(true);
     expect(new Set(held.map((r) => r.session)).size).toBe(2);
   });
-
-  it('re-declares a room held as support that its binding now names as an agent room', async () => {
-    const [before] = (await heldOn(chat.rid3)).filter((r) => r.binding === binding.a);
-    expect(before?.kind).toBe('support');
-    await setBinding(binding.a, true, {
-      rids: [chat.rid3],
-      agent: { product: 'Catalog, the shop back office', readers: 'team' },
-    });
-    await sweep();
-    const [after] = (await heldOn(chat.rid3)).filter((r) => r.binding === binding.a);
-    expect(after?.id, 'the same room, re-declared').toBe(before?.id);
-    expect(after?.kind).toBe('agent');
-    expect(after?.session, 'its session re-placed').not.toBeNull();
-    expect(after?.session).not.toBe(before?.session);
-    const [marker] = await rows<{ agent: string | null }>(sql`
-      SELECT metadata->'channelAgent'->>'bindingId' AS agent FROM agent_sessions
-       WHERE id = ${String(after?.session)}::uuid`);
-    expect(marker?.agent, 'a channel agent session').toBe(binding.a);
-  });
 });

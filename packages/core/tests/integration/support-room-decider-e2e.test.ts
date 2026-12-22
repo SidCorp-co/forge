@@ -60,7 +60,7 @@ beforeAll(async () => {
   await w.openAgent();
   chat = w.stand;
   const set = await w.retarget({
-    agent: { ...agentBlock([w.devTarget], chat.rid), answers: 'every-message' },
+    support: { ...agentBlock([w.devTarget], chat.rid), answers: 'every-message' },
   });
   expect(set.status, JSON.stringify(set.body)).toBeLessThan(300);
   // tuyen is the room's Product member, as the live record holds her; dave a Product member too
@@ -355,24 +355,17 @@ describe('REQ-90 BC-11, BC-12: one rule for who agrees to an act, scoped by targ
       await rows<{ slug: string }>(sql`SELECT slug FROM projects WHERE id = ${w.projectId}::uuid`)
     )[0]?.slug as string;
 
-  it('refuses a persona saying anyone may have work recorded at once, naming the persona, the grants and the act', async () => {
-    const set = await w.retarget({
-      agent: { ...agentBlock([w.devTarget], chat.rid), answers: 'every-message', persona: FB_566 },
-    });
-    expect(set.status, JSON.stringify(set.body)).toBe(422);
-    const said = JSON.stringify(set.body);
-    expect(said).toContain('SUPPORT_BRIEF_CONTRADICTS_GRANT');
-    expect(said).toContain('/agent/persona');
-    expect(said).toContain('recording work (a filing)');
-  });
-
   it('records any member’s own request for a filing on the project a ruling scopes to any member, and the persona saying so saves', async () => {
     const scoped = await putRuling('anyone-files-here', {
       metadata: { deciders: [{ member: '*', acts: ['filing'], targets: [await home()] }] },
     });
     expect(scoped.status, JSON.stringify(scoped.body)).toBe(200);
     const set = await w.retarget({
-      agent: { ...agentBlock([w.devTarget], chat.rid), answers: 'every-message', persona: FB_566 },
+      support: {
+        ...agentBlock([w.devTarget], chat.rid),
+        answers: 'every-message',
+        persona: FB_566,
+      },
     });
     expect(set.status, JSON.stringify(set.body)).toBeLessThan(300);
     const before = await filings();

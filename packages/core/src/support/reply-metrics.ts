@@ -408,7 +408,7 @@ export const breachLine = (breaches: readonly BarBreach[]): string =>
   breaches.map((b) => `room ${b.room}, rule ${b.rule}: ${b.detail}`).join('; ');
 
 /** The rooms the users read: a support group and a channel agent's group, never an operations room. */
-const USER_ROOM_KINDS = ['support', 'agent'] as const;
+const USER_ROOM_KINDS = ['support'] as const;
 
 /**
  * Every user room's reply rows over `[since, until)`, counted in the database: the length, the pictures

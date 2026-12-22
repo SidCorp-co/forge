@@ -73,27 +73,6 @@ export async function roomsHoldingSessions(projectId?: string): Promise<RoomRow[
     .orderBy(asc(supportRooms.createdAt));
 }
 
-/** A channel agent binding's rooms, which share one account and one session (REQ-77), oldest first. */
-export async function agentRoomsOfBinding(bindingId: string, exec: Exec = db): Promise<RoomRow[]> {
-  return exec
-    .select()
-    .from(supportRooms)
-    .where(and(eq(supportRooms.bindingId, bindingId), eq(supportRooms.kind, 'agent')))
-    .orderBy(asc(supportRooms.createdAt));
-}
-
-/** Set (or clear) the one session every room of a channel agent binding shares. */
-export async function setRoomsSession(
-  tx: Exec,
-  bindingId: string,
-  sessionId: string | null,
-): Promise<void> {
-  await tx
-    .update(supportRooms)
-    .set({ sessionId })
-    .where(and(eq(supportRooms.bindingId, bindingId), eq(supportRooms.kind, 'agent')));
-}
-
 /** Every room holding session `sessionId` holds none (ISS-1101: the session ended). */
 export async function releaseSession(tx: Exec, sessionId: string): Promise<void> {
   await tx

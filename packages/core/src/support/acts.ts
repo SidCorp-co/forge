@@ -55,7 +55,7 @@ import { type HoldsActInput, holdsAct } from './holds-act.js';
 import { readOrListImages } from './images.js';
 import type { KeepMovingActInput } from './keep-moving.js';
 import { endLastResortWait } from './last-resort.js';
-import { noteReleaseRead, unreadLiveClaim } from './live-claims.js';
+import { noteReleaseRead } from './live-claims.js';
 import { liveWorkAct, type SystemActInput } from './live-work-act.js';
 import { type LookActInput, lookAct } from './look-act.js';
 import { masterCheckRoom } from './master-check.js';
@@ -91,7 +91,6 @@ import { type SheetActInput, sheetAct } from './sheet-act.js';
 import { linkMember } from './speaker-link.js';
 import type { RoomRow } from './store.js';
 import { raiseTechnical } from './technical-channel.js';
-import { TOP_LEVEL } from './thread.js';
 import { noteSessionAct } from './turn-acts.js';
 import { turnOfRequest } from './turn-of-act.js';
 
@@ -257,12 +256,12 @@ export async function supportAct(
   if (denied) return denied;
   const out = isOperation(input)
     ? await operationsAct(room, input)
-    : room.kind === 'support' || room.kind === 'agent' || SHARED_ACTS.has(input.action)
+    : room.kind === 'support' || SHARED_ACTS.has(input.action)
       ? await act(room, input, turnId)
       : no(
           'SUPPORT_NOT_A_SUPPORT_ROOM',
           '/action',
-          `${input.action} is a support group's and a channel agent's act, and this room is an operations room: its acts are ${OPERATION_ACTIONS.join(', ')}, reply and thread`,
+          `${input.action} is a support group's act, and this room is an operations room: its acts are ${OPERATION_ACTIONS.join(', ')}, reply and thread`,
         );
   // a release read is what a claim of what is live is held to, in this turn alone (ISS-1123)
   if (out.ok) await noteReleaseRead(room, turnId, input);
@@ -397,14 +396,7 @@ async function act(
       return routeNeed(room, request);
     }
     case 'announce': {
-      const unread = await unreadLiveClaim(room, {
-        thread: TOP_LEVEL,
-        conversationId: null,
-        text: input.text,
-        turn,
-        tool: 'announce',
-      });
-      return unread ?? announce(room, { text: input.text });
+      return announce(room, { text: input.text });
     }
     case 'ask_owner': {
       const { action: _, ...request } = input;

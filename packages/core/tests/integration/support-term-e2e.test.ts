@@ -100,8 +100,4 @@ describe('a person’s own word for a thing is written as a term by the agent th
     expect(code(out)).toBe('OPS_ASKER_UNMAPPED');
     expect((await glossary()).length).toBe(1);
   });
-
-  it('teaches the act on the map where the owner speaks', () => {
-    expect(w.brief()).toContain('a word no term holds, write with support.term');
-  });
 });

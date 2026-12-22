@@ -87,7 +87,7 @@ describe('0580: a support group counts no changes a day', () => {
       support: { limits: { messageMaxChars: 500 } },
     });
     // the stopgap the orchestrator stored no longer reads under the strict limits
-    for (const id of [support, agent]) {
+    for (const id of [support]) {
       const before = target.safeParse((await stored(id)).config);
       expect(before.success).toBe(false);
       expect(JSON.stringify(before.error?.issues)).toContain('fixesPerUserPerDay');
@@ -115,7 +115,7 @@ describe('0580: a support group counts no changes a day', () => {
       config: { rids: ['GROUP3'], support: { limits: { messageMaxChars: 500 } } },
       revision: 1,
     });
-    for (const id of [support, agent, untouched]) {
+    for (const id of [support, untouched]) {
       const after = target.safeParse((await stored(id)).config);
       expect(after.success, JSON.stringify(after.error?.issues)).toBe(true);
     }

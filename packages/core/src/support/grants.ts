@@ -5,12 +5,12 @@
 
 import {
   answersOfBlock,
+  type MasterVoiceConfig,
   SUPPORT_ABILITY_MEANING,
   type SupportAbility,
   type SupportAnswers,
   type SupportGrants,
   type SupportReaders,
-  type MasterVoiceConfig,
   type SupportRoomConfig,
 } from '@forge/contracts/support';
 import { findBindingWithConnectionById } from '../integrations/index.js';

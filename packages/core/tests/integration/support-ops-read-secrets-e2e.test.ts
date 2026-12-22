@@ -65,7 +65,7 @@ beforeAll(async () => {
   await w.start();
   await w.bindTarget({
     rids: [w.chat.rid],
-    agent: {
+    support: {
       product: 'ePOD, proof of delivery',
       readers: 'team',
       grants: { abilities: ['ops_reads'], reads: [EPOD_LOGS] },

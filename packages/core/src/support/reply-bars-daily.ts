@@ -271,7 +271,7 @@ async function projectsOf(since: Date, until: Date): Promise<string[]> {
   const rooms = await db
     .selectDistinct({ projectId: supportRooms.projectId })
     .from(supportRooms)
-    .where(sql`${supportRooms.kind} in ('support', 'agent')`);
+    .where(sql`${supportRooms.kind} = 'support'`);
   return [
     ...new Set([...rooms.map((r) => r.projectId), ...(await projectsWithCases(since, until))]),
   ];

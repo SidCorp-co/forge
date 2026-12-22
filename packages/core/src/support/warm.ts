@@ -12,7 +12,7 @@ import { RefusalError } from '../lib/refusal.js';
 import { deviceProjectIds } from '../runners/index.js';
 import { briefStale } from './brief-told.js';
 import { hasReady, roomsOfProjects, roomsToWarm } from './delivery.js';
-import { deliverWaiting, followedCheckouts, handTurn } from './dispatch.js';
+import { deliverWaiting, handTurn } from './dispatch.js';
 import { noteTurn } from './last-turn.js';
 import { masterVoiceOf } from './master-voice.js';
 import { replayPlacedRooms } from './replay.js';
@@ -95,11 +95,7 @@ async function warmOnce(roomId: string, why: WarmReason): Promise<WarmOutcome> {
   if (resident && why === 'bindings') {
     // the warm-up carries the brief again, since a binding change may have changed it (`brief-told.ts`)
     const [project] = await forgeReads().projectsByIds([room.projectId]);
-    const followed = await followedCheckouts(room, box.deviceId);
-    if (
-      !project ||
-      !(await briefStale(room, session, titleWords(project.name, 'project'), followed))
-    )
+    if (!project || !(await briefStale(room, session, titleWords(project.name, 'project'))))
       return 'resident';
     noteTurn(room.id, new Date());
     if (await startedBeside(handTurn(room, session, box, { warmUp: WARM_UP_LINE }))) return 'busy';

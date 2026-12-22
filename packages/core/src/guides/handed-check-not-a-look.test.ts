@@ -16,7 +16,6 @@ import { describe, expect, it } from 'vitest';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { earlierReadLine } from '../support/dated-reads.js';
-import { agentOpening } from '../support/prompt.js';
 import { ROOM_ACT_CARDS } from '../support/room-cards.js';
 import { NEVER_NAME_THE_HAND } from '../support/room-voice.js';
 import { SYSTEM_ACT_CARDS } from '../support/system-cards.js';
@@ -60,19 +59,6 @@ describe('a handed check is no look, and is never the agent’s own check (ISS-1
     expect(line).not.toContain('yours to state');
   });
 
-  it('persona: says the same of a handed check', () => {
-    const opening = agentOpening({
-      projectName: 'P',
-      product: null,
-      channels: ['g1'],
-      ownerMode: false,
-    }).join('\n');
-    expect(opening).toContain(
-      'A check handed you this turn is said as what was checked, never as your own check, and it tells what its reader read',
-    );
-    expect(opening).not.toContain('is the case’s fact');
-  });
-
   it('accurate card: fails a screen claim from a handed read with no look, and a handed check told as the agent’s own', () => {
     const audit = JSON.stringify(ROOM_ACT_CARDS.audit.practice);
     expect(audit).toContain('a screen claim from a handed row or code read');
@@ -104,18 +90,6 @@ describe('the one-team rule is said once, and the persona names the live-work ac
     expect(src('../support/stall.ts')).not.toContain('blame no one');
     expect(JSON.stringify(SYSTEM_ACT_CARDS)).not.toContain(TAIL);
     expect(JSON.stringify(SYSTEM_ACT_CARDS.system)).toContain(NEVER_NAME_THE_HAND);
-  });
-
-  it('persona names support.system, support.keep_moving, stalls and the decider’s short choice', () => {
-    const opening = agentOpening({
-      projectName: 'P',
-      product: null,
-      channels: ['g1'],
-      ownerMode: false,
-    }).join('\n');
-    expect(opening).toContain(
-      'read support.system (also on `stalls`), act first with support.keep_moving, and put what only a person can settle to the decider as a short choice, in the case waiting on the owner (support.case_say',
-    );
   });
 
   it('the keep_moving card names every refusal the act returns', () => {

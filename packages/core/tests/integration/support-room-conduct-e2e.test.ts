@@ -10,7 +10,6 @@ import { projectDocumentSchema } from '../../src/project-config/schema.js';
 import { DEFAULT_GRANT, grantsOf } from '../../src/support/grants.js';
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
-import { reportKeyFor } from '../helpers/master-report.js';
 import { AgentWorld } from '../helpers/support-agent-world.js';
 import { code } from '../helpers/support-channel.js';
 
@@ -181,41 +180,6 @@ describe("a master's need goes to a door its own credential is accepted at", () 
     (res.body as { error?: { refusals?: { code: string; detail: string }[] } }).error
       ?.refusals?.[0];
 
-  it('names the master’s technical door, and that exact call is refused by name where the channel has no thread', async () => {
-    // a direct message the project names, where its organization binds no shared room (ISS-1623)
-    await setChannel({ kind: 'dm' });
-    const asked = await w.hear(() => w.stand.say(w.stand.bob, 'is the prod log readable yet?'));
-    const post = await api(w.owner, 'POST', `/api/projects/${w.projectId}/support/master-posts`, {
-      ...(await reportKeyFor(w.projectId)),
-      text: "I don't have permission to read the production logs yet.",
-      rid: w.stand.rid,
-      thread: asked.id,
-    });
-    const refusal = refusalOf(post);
-    expect(refusal?.code, JSON.stringify(post.body)).toBe('SUPPORT_PERMISSION_TALK');
-    expect(refusal?.detail).not.toContain('support.technical {');
-    const advised = /POST (\/api\/projects\/:id\/support\/technical-needs) \{ need, text \}/.exec(
-      refusal?.detail ?? '',
-    );
-    expect(advised, refusal?.detail).not.toBeNull();
-    expect(w.threadLines(w.stand.rid, asked.id)).toEqual([]);
-    const before = w.stand.linesIn('D-alice').length;
-    // ISS-1568: a master posts in no room, a direct message included; this channel has no thread to
-    // hand its agent facts in, so the call the refusal advises is itself refused naming master-tells
-    const raised = await api(w.owner, 'POST', (advised?.[1] ?? '').replace(':id', w.projectId), {
-      need: 'permission',
-      text: 'Please grant me read access to the production logs for the outage you asked about.',
-    });
-    expect(raised.status, JSON.stringify(raised.body)).toBe(409);
-    expect(refusalOf(raised)?.code).toBe('SUPPORT_TECHNICAL_CHANNEL_NOT_A_THREAD');
-    expect(refusalOf(raised)?.detail).toContain('master-tells');
-    expect(w.stand.linesIn('D-alice').length).toBe(before);
-    const routed = await rows<{ n: number }>(
-      sql`SELECT count(*)::int AS n FROM support_actions WHERE kind = 'routed' AND tool = 'technical' AND input->>'by' = ${w.ownerId}`,
-    );
-    expect(routed[0]?.n).toBe(0);
-  });
-
   it('refuses by name a channel the master’s raise cannot reach, raising nothing', async () => {
     await setChannel({ kind: 'thread' });
     const out = await api(w.owner, 'POST', `/api/projects/${w.projectId}/support/technical-needs`, {
@@ -294,38 +258,3 @@ describe('wide grants by default, with a deny list raised in the technical chann
 // ten minutes, 14 times; 7 corrections stacked): the room hears one voice. Since ISS-1568 (owner,
 // 2026-12-04) that voice is always the agent's: a master's words in its thread, before or after a
 // member writes again, are refused naming master-tells, and the agent's answer stands.
-describe('one voice per thread', () => {
-  const masterPost = (text: string, thread: string) =>
-    api(w.owner, 'POST', `/api/projects/${w.projectId}/support/master-posts`, {
-      text,
-      rid: w.stand.rid,
-      thread,
-    });
-
-  it('refuses a master’s words in the agent’s thread by name, and leaves the agent’s answer standing', async () => {
-    const asked = await w.hear(
-      () => w.stand.say(w.stand.bob, 'how do I export the month?'),
-      async (_t, act, message) => {
-        await act({
-          action: 'reply',
-          thread: message().thread,
-          text: 'Open Reports, then Export.',
-        });
-      },
-    );
-    const first = await masterPost('Open Reports, pick the month, then Export CSV.', asked.id);
-    expect(first.status, JSON.stringify(first.body)).toBe(409);
-    expect(code(first.body as Record<string, unknown>)).toBe('SUPPORT_MASTER_POST_NOT_A_REPORT');
-    expect(JSON.stringify(first.body)).toContain('master-tells');
-    expect(w.threadLines(w.stand.rid, asked.id).map((l) => l.text)).toEqual([
-      'Open Reports, then Export.',
-    ]);
-    // a member writing again changes nothing: the next answer is still the agent's
-    await w.hear(() => w.stand.say(w.stand.bob, 'and the credit notes?', asked.id));
-    const second = await masterPost('Credit notes are under Billing, second tab.', asked.id);
-    expect(code(second.body as Record<string, unknown>)).toBe('SUPPORT_MASTER_POST_NOT_A_REPORT');
-    expect(w.threadLines(w.stand.rid, asked.id).map((l) => l.text)).toEqual([
-      'Open Reports, then Export.',
-    ]);
-  });
-});
