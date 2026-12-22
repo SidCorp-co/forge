@@ -38,6 +38,7 @@ import {
   relayedAskOf,
   signGitRelayTicket,
 } from './git-relay.js';
+import { REPOSITORY_PATH_SHAPES, repositoryPathOf } from './repository-path.js';
 
 const refuse = refuser<GitRefusalCode>('GIT_REFUSED');
 
@@ -134,8 +135,6 @@ async function pairReaching(
   return { pair, cred, config };
 }
 
-const repoPathOf = (raw: string): string => raw.trim().replace(/^\/+/, '').replace(/\/+$/, '');
-
 /**
  * Hand out a git credential for one device and one repository, or refuse saying which thing is
  * missing: a path git did not send, a binding on no project this device runs, a switched-off
@@ -152,12 +151,12 @@ export async function mintGitCredentialForDevice(args: {
   /** Reach only this project's repository, whatever else the device runs (ISS-765). */
   onlyProject?: string;
 }): Promise<GitCredentialGrant & { preRelay?: true }> {
-  const path = repoPathOf(args.path);
-  if (!path.includes('/')) {
-    throw new HTTPException(400, {
-      message: `"${args.path}" is not a repository path — git must be configured with credential.useHttpPath=true for this helper to resolve a repository`,
-      cause: { code: 'BAD_REQUEST' },
-    });
+  const path = repositoryPathOf(args.path);
+  if (!path) {
+    throw refuse(
+      'GIT_PATH_SHAPE',
+      `"${args.path}" is not a repository path git can be asked a credential for; the path git sends is ${REPOSITORY_PATH_SHAPES}. The remote URL names none of them; correct it.`,
+    );
   }
   const byProvider = mints();
   const relayed = relayedAskOf(args.host, path);

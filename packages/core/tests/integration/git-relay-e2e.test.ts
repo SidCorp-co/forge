@@ -120,6 +120,21 @@ describe('REQ-73 BC-5: the GitLab connection token never leaves Forge', () => {
     expect(JSON.stringify(res.body)).not.toContain(TOKEN);
   });
 
+  it('a path with no namespace is refused GIT_PATH_SHAPE naming the valid shapes, never blaming useHttpPath', async () => {
+    for (const path of ['canawan-api.git', 'acme//canawan-api.git', 'acme/../x']) {
+      const res = await ask(HOST, path);
+      expect([res.status, res.body.code], path).toEqual([400, 'GIT_PATH_SHAPE']);
+      expect(String(res.body.detail)).toContain('group/sub/repo');
+      expect(String(res.body.detail)).not.toContain('useHttpPath');
+    }
+  });
+
+  it('a nested-group relay path resolves to its host and repository, and is refused as an unbound repository, not as a bad path', async () => {
+    const res = await ask('forge.example', `api/git/${HOST}/acme/team/sub/other.git`);
+    expect([res.status, res.body.code]).toEqual([404, 'NOT_FOUND']);
+    expect(String(res.body.detail)).toContain(`${HOST}/acme/team/sub/other`);
+  });
+
   it('an ask for the relay URL is handed an hour-long ticket that is not the token', async () => {
     const res = await ask('forge.example', `api/git/${HOST}/${REPO}.git`);
     expect(res.status, JSON.stringify(res.body)).toBe(200);

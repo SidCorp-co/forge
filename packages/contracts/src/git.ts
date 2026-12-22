@@ -4,6 +4,8 @@ import type { RefusalStatuses } from "./refusal.js";
 export const GIT_REFUSAL_CODES = [
 	"GIT_REFUSED",
 	"GIT_CONNECTION_INACTIVE",
+	// a credential ask whose path is no owner/repo (GitHub) or namespace/subgroups/repo (GitLab)
+	"GIT_PATH_SHAPE",
 	// a host whose git goes through Forge's relay, asked for directly: its token is never handed out
 	"GIT_THROUGH_FORGE",
 	// the relay opened without a live ticket: answered as git's own 401 challenge, so git asks its
@@ -21,6 +23,7 @@ export const GIT_REFUSAL_CODES = [
 export type GitRefusalCode = (typeof GIT_REFUSAL_CODES)[number];
 
 export const GIT_REFUSAL_STATUSES = {
+	GIT_PATH_SHAPE: 400,
 	GIT_THROUGH_FORGE: 409,
 	GIT_RELAY_FORBIDDEN: 403,
 	GIT_RELAY_PATH_UNKNOWN: 404,

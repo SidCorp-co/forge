@@ -1,4 +1,5 @@
 import type { RelayedGitCredential } from '../index.js';
+import { repositoryPathOf } from '../source-host/repository-path.js';
 import { GITLAB_DEFAULT_BASE_URL, gitlabHostOf } from './types.js';
 
 /** How long a pre-relay helper answer is good for before git asks again; the token is the connection's. */
@@ -10,14 +11,7 @@ function tokenOf(secrets: Record<string, unknown>, repository: string): string {
   return token;
 }
 
-function pathOf(raw: string): string {
-  return raw
-    .trim()
-    .replace(/^\/+/, '')
-    .replace(/\/+$/, '')
-    .replace(/\.git$/i, '')
-    .toLowerCase();
-}
+const pathOf = (raw: string): string => repositoryPathOf(raw)?.toLowerCase() ?? '';
 
 /**
  * GitLab mints nothing short-lived a box may hold for one repository: a project access token lives a

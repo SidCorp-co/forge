@@ -8,6 +8,7 @@
 import { jwtVerify, SignJWT } from 'jose';
 import { env } from '../../lib/env.js';
 import { resolveApiBaseUrl } from '../index.js';
+import { repositoryPathOf } from './repository-path.js';
 
 const ALG = 'HS256';
 const ISSUER = 'forge.git.relay';
@@ -61,11 +62,8 @@ const relayBase = (): string | null => resolveApiBaseUrl();
 /** The Forge URL a relayed repository is cloned, fetched and pushed through; null without a public origin. */
 export function gitRelayUrlFor(host: string, repositoryPath: string): string | null {
   const base = relayBase();
-  const path = repositoryPath
-    .replace(/^\/+/, '')
-    .replace(/\/+$/, '')
-    .replace(/\.git$/i, '');
-  return base ? `${base}/${GIT_RELAY_PREFIX}/${host.toLowerCase()}/${path}.git` : null;
+  const path = repositoryPathOf(repositoryPath);
+  return base && path ? `${base}/${GIT_RELAY_PREFIX}/${host.toLowerCase()}/${path}.git` : null;
 }
 
 /**
@@ -80,8 +78,8 @@ export function relayedAskOf(host: string, path: string): { host: string; path: 
   const trimmed = path.trim().replace(/^\/+/, '').replace(/\/+$/, '');
   if (!trimmed.startsWith(`${prefix}/`)) return null;
   const [upstreamHost, ...rest] = trimmed.slice(prefix.length + 1).split('/');
-  const repo = rest.join('/').replace(/\.git$/i, '');
-  return upstreamHost && repo.includes('/') ? { host: upstreamHost, path: repo } : null;
+  const repo = repositoryPathOf(rest.join('/'));
+  return upstreamHost && repo ? { host: upstreamHost, path: repo } : null;
 }
 
 /** git's smart-HTTP requests, the only ones the relay passes: discovery, fetch and push. */
@@ -109,14 +107,13 @@ export function gitRelayRequestOf(
   service: string | undefined,
 ): GitRelayRequest | null {
   const m = /^(.+?)\.git\/(info\/refs|git-upload-pack|git-receive-pack)$/i.exec(rest);
-  if (!m?.[1] || !m[2] || !m[1].includes('/')) return null;
+  const repository = m?.[1] ? repositoryPathOf(m[1]) : null;
+  if (!m?.[2] || !repository) return null;
   const suffix = m[2].toLowerCase();
   if (suffix === 'info/refs') {
     return method === 'GET' && isService(service)
-      ? { repository: m[1], suffix: 'info/refs', service }
+      ? { repository, suffix: 'info/refs', service }
       : null;
   }
-  return method === 'POST' && isService(suffix)
-    ? { repository: m[1], suffix, service: suffix }
-    : null;
+  return method === 'POST' && isService(suffix) ? { repository, suffix, service: suffix } : null;
 }

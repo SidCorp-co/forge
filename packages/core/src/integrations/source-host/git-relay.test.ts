@@ -53,6 +53,20 @@ describe("REQ-73 BC-5: a credential ask is the relay's only when it names core's
     });
   });
 
+  it('a GitLab namespace of any depth is read whole, and the relay request names the same repository', () => {
+    for (const repo of ['thanhnguyen21/sidchat', 'group/sub/deeper/api']) {
+      expect(relayedAskOf('forge.example', `api/git/gitlab.com/${repo}.git`)).toEqual({
+        host: 'gitlab.com',
+        path: repo,
+      });
+      expect(gitRelayRequestOf('GET', `${repo}.git/info/refs`, 'git-upload-pack')?.repository).toBe(
+        repo,
+      );
+    }
+    expect(relayedAskOf('forge.example', 'api/git/gitlab.com/a/../b.git')).toBeNull();
+    expect(gitRelayRequestOf('GET', 'a/../b.git/info/refs', 'git-upload-pack')).toBeNull();
+  });
+
   it('another host, another prefix, no repository, or no public origin is a direct ask', () => {
     expect(relayedAskOf('gitlab.com', 'api/git/gitlab.com/acme/api.git')).toBeNull();
     expect(relayedAskOf('forge.example', 'acme/api.git')).toBeNull();

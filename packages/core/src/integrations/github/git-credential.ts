@@ -1,20 +1,13 @@
 import type { MintedGitCredential } from '../index.js';
+import { repositoryPathOf } from '../source-host/repository-path.js';
 import { mintInstallationToken } from './octokit.js';
 import { githubHostOf } from './source-host.js';
 import { GITHUB_API_BASE, type GitHubConfig, type GitHubSecrets } from './types.js';
 
 /** `owner/repo` out of git's helper path, or null for anything that is not exactly two segments. */
 function parseRepoPath(raw: string): { owner: string; repo: string } | null {
-  const parts = raw
-    .trim()
-    .replace(/^\/+/, '')
-    .replace(/\/+$/, '')
-    .replace(/\.git$/i, '')
-    .split('/');
-  if (parts.length !== 2) return null;
-  const [owner, repo] = parts;
-  if (!owner || !repo) return null;
-  return { owner, repo };
+  const [owner, repo, ...more] = repositoryPathOf(raw)?.split('/') ?? [];
+  return owner && repo && more.length === 0 ? { owner, repo } : null;
 }
 
 /**
