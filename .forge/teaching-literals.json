@@ -110,7 +110,7 @@
     },
     "packages/core/src/guides/registry.ts": {
       "literals": 9,
-      "bytes": 26199
+      "bytes": 26114
     },
     "packages/core/src/guides/release-tags-guide.ts": {
       "literals": 2,
@@ -119,10 +119,6 @@
     "packages/core/src/guides/requirements-guide.ts": {
       "literals": 2,
       "bytes": 29335
-    },
-    "packages/core/src/guides/room-agent-guide.ts": {
-      "literals": 1,
-      "bytes": 53778
     },
     "packages/core/src/guides/runs-guide.ts": {
       "literals": 1,

@@ -7,7 +7,7 @@ vi.hoisted(() => {
 });
 
 import { db } from '../../src/db/client.js';
-import { ROOM_AGENT_GUIDE } from '../../src/guides/room-agent-guide.js';
+import { ROOM_AGENT_GUIDE } from '../../src/guides/room-agent-guide.fixture.js';
 import { WORK_ACT_CARDS } from '../../src/support/work-cards.js';
 import { addProjectMember, createTestIssue, createTestUser, rows } from '../helpers/factories.js';
 import { seedProjectDocument } from '../helpers/release-world.js';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.fixture.js';
 import { interimByJudge, interimPostIn } from './interim-post.js';
-import { shippedRoomGuideBody } from './room-guide.js';
 import { INTERIM_JUDGE_SYSTEM, type JudgeModel } from './semantic-judge.js';
 import { SYSTEM_ACT_CARDS } from './system-cards.js';
 
@@ -57,7 +57,7 @@ describe('interimPostIn', () => {
 
 // the guide the room agent reads says what the door enforces, in the one place it said it before
 describe('the room-agent guide teaches the interim-post door', () => {
-  const guide = shippedRoomGuideBody().split(/\s+/).join(' ');
+  const guide = ROOM_AGENT_GUIDE.body.split(/\s+/).join(' ');
 
   it('names the refusal and its one exception, and keeps no progress exception beside it', () => {
     expect(guide).toContain(
@@ -162,7 +162,7 @@ describe('interimByJudge: the behaviour, not a phrase list', () => {
 
 // ISS-1565 c2 (judge k923): the one-voice paragraph said to report the state and the next result
 describe('the one-voice paragraph teaches the one outcome post', () => {
-  const guide = shippedRoomGuideBody().split(/\s+/).join(' ');
+  const guide = ROOM_AGENT_GUIDE.body.split(/\s+/).join(' ');
 
   it('says a reaction, then ONE outcome, never a midway state or a promised date', () => {
     expect(guide).toContain(

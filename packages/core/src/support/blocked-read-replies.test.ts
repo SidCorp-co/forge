@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { ruleLedgerCheck } from '@forge/contracts/rule-card';
 import { describe, expect, it } from 'vitest';
 import { servedGuideBody } from '../guides/index.js';
-import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.js';
+import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { actCard } from './act-cards.js';

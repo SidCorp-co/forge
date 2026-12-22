@@ -9,7 +9,7 @@
 // is a paraphrase of one audited reply; the test goes red on the text and audit served before.
 
 import { describe, expect, it } from 'vitest';
-import { getCodeGuide } from '../guides/registry.js';
+import { guideAsRead } from '../guides/room-agent-guide.fixture.js';
 import { servedGuideBody } from '../guides/served.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
@@ -17,7 +17,7 @@ import { type AuditedReply, codeFindings } from './reply-audit/judge.js';
 import { INFERENCE_JUDGE_SYSTEM, type JudgeModel, judgeInferenceAsFact } from './semantic-judge.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
-const guide = getCodeGuide('room-agent');
+const guide = guideAsRead('room-agent');
 const prose = (guide ? servedGuideBody(guide) : '').split(/\s+/).join(' ');
 const reads = { thisTurn: true, earlierAt: null, looked: true, handedOn: true };
 

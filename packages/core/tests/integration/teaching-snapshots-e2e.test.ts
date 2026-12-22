@@ -227,7 +227,8 @@ describe('the guides taught from knowledge read as the ones in code do', () => {
   it.each(TAUGHT_GUIDES)('%s cites only routes core mounts and no issue key', async (slug) => {
     const body = String((await api(null, 'GET', `/api/guides/${slug}.md`)).body.text);
     expect(unmountedRoutes(body, contract.paths)).toEqual([]);
-    expect(issueKeys(body)).toEqual([]);
+    // the guide's own text; the cards of its doors rendered beneath it are the catalog's, read by their own checks
+    expect(issueKeys(body.split('\n## The doors this guide acts through')[0] ?? '')).toEqual([]);
   });
 
   it('serves the cleanup audit method with no plugin command, and lists it in the index', async () => {

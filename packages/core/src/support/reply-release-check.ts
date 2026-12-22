@@ -60,9 +60,9 @@ export const deploymentModel: ReplayModel = async ({ system, user }) => {
 };
 
 /** The prompt the room agent reads now: its guide, then its brief's map. */
-export const currentSystemPrompt = (): string =>
+export const currentSystemPrompt = async (): Promise<string> =>
   [
-    shippedRoomGuideBody(),
+    await shippedRoomGuideBody(),
     supportBrief({ projectName: 'the project', product: null, tools: [] }),
     'This is a replay of a past thread: no tool runs, so you can read nothing and look at nothing beyond what is below. Where the answer would need a screen, say plainly that you have not looked at it yet and what you will look at; never say what a screen shows or where a button or menu is, never repeat back as the screen\'s state what a person says they see, and send no one to a screen or to press or click a named control (never "press \u201cSave\u201d" in any language); ask what they see only as a question.',
   ].join('\n\n');
@@ -138,7 +138,7 @@ export async function releaseReplayCheck(input: {
       reason: `not run: ${missing.length > 0 ? missingWords : 'no real-thread fixture is stored'} (core's export step keeps them); a check that did not run is no pass`,
     };
   }
-  const system = input.system ?? currentSystemPrompt();
+  const system = input.system ?? (await currentSystemPrompt());
   const findings: ReplayFinding[] = [];
   let replies = 0;
   const purposeless = { recorded: 0, regenerated: 0 };

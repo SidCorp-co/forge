@@ -10,7 +10,7 @@
 // for the agent. Each sentence is held here; the audit names a second answer, never refuses it.
 
 import { describe, expect, it } from 'vitest';
-import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.js';
+import { ROOM_AGENT_GUIDE } from '../guides/room-agent-guide.fixture.js';
 import { actCard } from './act-cards.js';
 import { masterToldNote } from './master-tell.js';
 import { type AuditedReply, codeFindings, judgeReply } from './reply-audit/judge.js';

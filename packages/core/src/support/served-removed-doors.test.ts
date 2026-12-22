@@ -6,7 +6,7 @@
 // opening) may name a removed door but the one refusal that tells a caller of it where it went.
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { getCodeGuide } from '../guides/registry.js';
+import { guideAsRead } from '../guides/room-agent-guide.fixture.js';
 import { servedGuideBody } from '../guides/served.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
@@ -33,7 +33,7 @@ describe('no served text names a removed door (ISS-1536)', () => {
   it('the room-agent and master guides, the cards and the opening name none', () => {
     const served = [
       ...['room-agent', 'master'].map((g) => {
-        const guide = getCodeGuide(g);
+        const guide = guideAsRead(g);
         return guide ? servedGuideBody(guide) : '';
       }),
       JSON.stringify(ROOM_ACT_CARDS),

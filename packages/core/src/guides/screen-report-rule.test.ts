@@ -8,7 +8,8 @@ import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { roomConductLines } from '../support/room-conduct.js';
 import type { GuideSlug } from './guide-ref.js';
-import { getCodeGuide, getGuide, listGuides } from './registry.js';
+import { getGuide, listGuides } from './registry.js';
+import { guideAsRead } from './room-agent-guide.fixture.js';
 import { MARK_A_BOX_SHOT, SCREEN_REPORT_RULE } from './screen-report-rule.js';
 import { servedGuideBody } from './served.js';
 
@@ -16,7 +17,7 @@ provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new 
 
 const flat = (text: string) => text.split(/\s+/).join(' ');
 const served = (slug: GuideSlug) => {
-  const guide = getCodeGuide(slug);
+  const guide = guideAsRead(slug);
   if (!guide) throw new Error(`no guide ${slug}`);
   return flat(servedGuideBody(guide));
 };

@@ -21,12 +21,12 @@ import { ROOM_ACT_CARDS } from '../support/room-cards.js';
 import { NEVER_NAME_THE_HAND } from '../support/room-voice.js';
 import { SYSTEM_ACT_CARDS } from '../support/system-cards.js';
 import { DISPATCH_GUIDE } from './dispatch-guide.js';
-import { getCodeGuide } from './registry.js';
+import { guideAsRead } from './room-agent-guide.fixture.js';
 import { servedGuideBody } from './served.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 const flat = (s: string) => s.split(/\s+/).join(' ');
-const guide = getCodeGuide('room-agent');
+const guide = guideAsRead('room-agent');
 const prose = flat(guide ? servedGuideBody(guide) : '');
 const src = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const TAIL = 'never a run, a tool or who is late as the cause';

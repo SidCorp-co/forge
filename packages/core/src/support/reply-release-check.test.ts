@@ -32,6 +32,8 @@ const says =
   (text: string): ReplayModel =>
   async () => ({ ok: true, text });
 
+const PROMPT = await currentSystemPrompt();
+
 describe('which release needs the check', () => {
   it('a room agent file touches it; an unrelated one does not', () => {
     expect(
@@ -127,7 +129,7 @@ describe('the check over a fixture, the model stubbed', () => {
 
   // ISS-1534 (release 0.4.0-dev.982 replay): the replay suffix tells the model what the replies broke
   it('the replay prompt bars repeating a seen screen back and pressing a named control', () => {
-    const prompt = currentSystemPrompt().split(/\s+/).join(' ');
+    const prompt = PROMPT.split(/\s+/).join(' ');
     expect(prompt).toContain("never repeat back as the screen's state what a person says they see");
     expect(prompt).toContain('to press or click a named control');
   });
@@ -179,7 +181,7 @@ describe('the prompt is the room agent’s current one', () => {
     });
     expect(seen).toHaveLength(1);
     expect(seen[0]?.system).toContain('Say only what the person needs');
-    expect(seen[0]?.system).toBe(currentSystemPrompt());
+    expect(seen[0]?.system).toBe(PROMPT);
     expect(seen[0]?.user).toContain('member-1');
     expect(seen[0]?.user).toContain('the login page rejects me');
     expect(seen[0]?.user).toContain('Fact for the agent');
@@ -192,7 +194,7 @@ describe('the prompt is the room agent’s current one', () => {
       changedFiles: touching,
       fixtures,
       allowSynthetic: true,
-      system: currentSystemPrompt().split('Say only what the person needs').join(''),
+      system: PROMPT.split('Say only what the person needs').join(''),
       model: async (req) => {
         seen.push(req.system);
         return { ok: true, text: 'ok' };
@@ -236,7 +238,7 @@ describe('the replay counts posts that give the person nothing', () => {
   });
 
   it('teaches the purpose test in the guide the room session reads', () => {
-    const guide = currentSystemPrompt();
+    const guide = PROMPT;
     expect(guide).toMatch(/purpose/i);
     expect(guide).toMatch(/value/i);
   });
