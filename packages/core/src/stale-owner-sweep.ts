@@ -6,13 +6,12 @@ import { logger } from './lib/logger.js';
 import { webBaseUrl } from './lib/web-base-url.js';
 import { emitNotification, lastStaleDigestAt } from './notifications/index.js';
 import { projectCreatorOf } from './projects/index.js';
-import { handOwnerNotice } from './support/index.js';
+import { handOwnerNotice, ownerNoticeInWindow } from './support/index.js';
 
 const holderOf = (stale: StaleIssue) =>
   stale.holder.kind === 'run' ? `leased to its run on ${stale.holder.label}` : 'no run holds it';
 
 const LINE_CHARS = 3000;
-// `ids` is null where the memory is the record's (after a restart): who is new is read from when each item crossed 24 h
 const toldAt = new Map<string, { at: number; ids: Set<string> | null }>();
 
 function fitted(all: readonly string[], fullList: string): string[] {
@@ -34,7 +33,7 @@ export async function tellStaleIssues(now: Date = new Date()): Promise<number> {
   let told = 0;
   for (const [projectId, items] of byProject) {
     const owner = await projectCreatorOf(projectId);
-    if (!owner) continue;
+    if (!owner || (await ownerNoticeInWindow(projectId, 'stale-issues', now))) continue;
     const last = toldAt.has(projectId) ? null : await lastStaleDigestAt(projectId);
     const before: { at: number; ids: Set<string> | null } | undefined =
       toldAt.get(projectId) ?? (last ? { at: last.getTime(), ids: null } : undefined);
@@ -43,7 +42,6 @@ export async function tellStaleIssues(now: Date = new Date()): Promise<number> {
     const fresh =
       !before ||
       items.some((s) => (before.ids ? !before.ids.has(s.issueId) : crossedSince(s, before.at)));
-    // a restart keeps the hour but not the set it was told: any digest after one is a change then
     const changed = !before?.ids || items.length !== before.ids.size;
     if (!fresh && !(changed && now.getTime() - before.at >= 3_600_000)) continue;
     toldAt.set(projectId, { at: now.getTime(), ids: new Set(items.map((s) => s.issueId)) });

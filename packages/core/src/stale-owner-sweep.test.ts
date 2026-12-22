@@ -18,7 +18,7 @@ vi.mock('./notifications/index.js', () => ({
   emitNotification,
   lastStaleDigestAt: async () => lastDigest.at,
 }));
-vi.mock('./support/index.js', () => ({ handOwnerNotice }));
+vi.mock('./support/index.js', () => ({ handOwnerNotice, ownerNoticeInWindow: async () => false }));
 
 import { tellStaleIssues } from './stale-owner-sweep.js';
 

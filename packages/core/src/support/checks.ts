@@ -3,6 +3,12 @@ import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { readersOfConfig, supportConfigOf } from './grants.js';
 import { no, type Outcome } from './outcome.js';
+import {
+  checkNameOf,
+  isWindowedNotice,
+  noticeInWindow,
+  STALE_DIGEST_WINDOW_MS,
+} from './owner-notice-window.js';
 import { reportThreadFor } from './report-thread.js';
 import { screenForThread } from './screen.js';
 import { insertAction, type RoomRow } from './store.js';
@@ -25,7 +31,10 @@ export async function firingOf(room: RoomRow, thread: string): Promise<boolean> 
 async function firingInput(
   room: RoomRow,
   thread: string,
-): Promise<{ reminder?: ReminderFiring; ownerNotice?: { projectId?: string } } | null> {
+): Promise<{
+  reminder?: ReminderFiring;
+  ownerNotice?: { projectId?: string; kind?: string };
+} | null> {
   const [row] = await db
     .select({ id: supportActions.id, input: supportActions.input })
     .from(supportActions)
@@ -39,7 +48,10 @@ async function firingInput(
     )
     .limit(1);
   return row
-    ? ((row.input ?? {}) as { reminder?: ReminderFiring; ownerNotice?: { projectId?: string } })
+    ? ((row.input ?? {}) as {
+        reminder?: ReminderFiring;
+        ownerNotice?: { projectId?: string; kind?: string };
+      })
     : null;
 }
 
@@ -106,7 +118,16 @@ export async function checkResult(
     );
   }
   const config = await supportConfigOf(room);
-  const finding = input.finding === null ? null : await scrubbedForRoom(room, input.finding);
+  const heldBack =
+    input.finding !== null &&
+    firing.ownerNotice?.kind !== undefined &&
+    isWindowedNotice(firing.ownerNotice.kind) &&
+    (await noticeInWindow(checkNameOf(input.check), STALE_DIGEST_WINDOW_MS, new Date(), {
+      posted: true,
+      except: input.check,
+    }));
+  const finding =
+    input.finding === null || heldBack ? null : await scrubbedForRoom(room, input.finding);
   // screened before the firing's one result is taken, so a finding the screen refuses can be rewritten
   const door = readersOfConfig(room, config) === 'team' ? 'operations-reply' : 'support-reply';
   const admitted =
