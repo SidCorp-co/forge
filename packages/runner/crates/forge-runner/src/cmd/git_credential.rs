@@ -73,6 +73,10 @@ pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
         eprintln!("forge-runner git-credential: no core URL configured; run `forge-runner login`");
         return Ok(());
     };
+    if let Some(refusal) = relay_host_mismatch(&core_url, &host, &path) {
+        eprintln!("forge-runner git-credential: {refusal}");
+        return Ok(());
+    }
     let Some(token) = cred_store::load_device_token()? else {
         eprintln!(
             "forge-runner git-credential: this box holds no device token; run `forge-runner login`"
@@ -172,8 +176,52 @@ pub async fn session_grant(
     let core_url = ctx
         .resolve_core_url(&cfg)
         .ok_or_else(|| anyhow::anyhow!("no core URL configured for this session"))?;
+    if let Some(refusal) = relay_host_mismatch(&core_url, host, path) {
+        anyhow::bail!("{refusal}");
+    }
     let client = CoreClient::new(core_url, session_token()?);
     Ok(git_credential::ask_session(&client, &project, host, path).await?)
+}
+
+/// The authority of a URL or git `host` value, lowercased, with a default HTTPS port dropped.
+fn authority_of(url: &str) -> String {
+    let rest = url.trim().split_once("://").map_or(url.trim(), |(_, r)| r);
+    let authority = rest.split('/').next().unwrap_or("");
+    let authority = authority.rsplit('@').next().unwrap_or(authority);
+    let lower = authority.to_ascii_lowercase();
+    lower
+        .strip_suffix(":443")
+        .map(str::to_string)
+        .unwrap_or(lower)
+}
+
+/// Whether git's `path` is a request through a Forge relay (`.../api/git/<host>/<owner>/<repo>`).
+fn is_relay_path(path: &str) -> bool {
+    let p = path.trim_start_matches('/').to_ascii_lowercase();
+    p.starts_with("api/git/") || p.contains("/api/git/")
+}
+
+/// A relay request (`api/git/` path) for a host other than the one this helper's core answers on
+/// is refused by name before anything is sent: the device credential belongs to `core_url`'s core
+/// alone, and another core would answer with a refusal naming the wrong cause (ISS-2055). A
+/// request that is not a relay request (git asking about a forge host directly) is not judged here.
+fn relay_host_mismatch(core_url: &str, host: &str, path: &str) -> Option<String> {
+    if !is_relay_path(path) {
+        return None;
+    }
+    let core_host = authority_of(core_url);
+    let asked = authority_of(host);
+    if core_host == asked {
+        return None;
+    }
+    let config = Config::path()
+        .map(|p| p.display().to_string())
+        .unwrap_or_else(|_| "config.toml".into());
+    Some(format!(
+        "REFUSED git asked about the Forge relay on {asked} (path {path}), but this helper's core_url is {core_url} (host {core_host}), read from {config}; \
+         nothing was sent, so no device credential left this box. Run git with the config of the box whose core serves {asked}: \
+         point XDG_CONFIG_HOME (or FORGE_RUNNER_CONFIG_DIR) at that runner's config directory, or set core_url in {config} to https://{asked}"
+    ))
 }
 
 /// Read git's `key=value` request until the terminating blank line or EOF.
@@ -195,4 +243,49 @@ fn read_request() -> anyhow::Result<Vec<(String, String)>> {
 /// `2026-09-08T16:04:05Z` → unix seconds.
 fn parse_rfc3339_unix(s: &str) -> Option<i64> {
     rfc3339_ms(s).map(|ms| ms.div_euclid(1000))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const RELAY: &str = "api/git/gitlab.com/thanhnguyen21/sidchat.git";
+
+    #[test]
+    fn a_relay_request_for_another_core_is_refused_naming_both_hosts() {
+        let m = relay_host_mismatch(
+            "https://forge-beta-api.sidcorp.co",
+            "forge-dev-api.sidcorp.co",
+            RELAY,
+        )
+        .expect("refused");
+        assert!(m.contains("forge-dev-api.sidcorp.co") && m.contains("forge-beta-api.sidcorp.co"));
+        assert!(m.contains("XDG_CONFIG_HOME") && m.contains("config.toml"));
+    }
+
+    #[test]
+    fn a_relay_request_for_its_own_core_goes_on() {
+        for core in [
+            "https://Forge-Dev-API.sidcorp.co",
+            "https://forge-dev-api.sidcorp.co:443/",
+        ] {
+            assert!(relay_host_mismatch(core, "forge-dev-api.sidcorp.co", RELAY).is_none());
+        }
+        assert!(relay_host_mismatch(
+            "https://forge-dev-api.sidcorp.co/base",
+            "forge-dev-api.sidcorp.co",
+            &format!("base/{RELAY}")
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn a_direct_host_request_is_not_judged() {
+        assert!(relay_host_mismatch(
+            "https://forge-beta-api.sidcorp.co",
+            "github.com",
+            "acme/api.git"
+        )
+        .is_none());
+    }
 }
