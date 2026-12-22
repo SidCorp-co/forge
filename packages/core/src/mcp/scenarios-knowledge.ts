@@ -5,7 +5,7 @@
 // /api/projects/forge/metrics/doors over the 90 days to 2026-11-17) or the record its card's comment
 // names: what the agent was handed, what it did and what the card teaches it to do instead.
 
-import { teachingScenarioName } from '../knowledge/cards.js';
+import { teachingScenarioName } from '../knowledge/index.js';
 import type { CardScenario } from '../lessons/index.js';
 
 const USE = 'forge door use, 2026-08-19..11-17';

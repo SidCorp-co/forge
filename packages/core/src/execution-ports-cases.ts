@@ -5,8 +5,7 @@
 import { casesOwedMaster } from './cases/index.js';
 import { parksAnsweredByComment, staleIssuesOf } from './issues/index.js';
 import { readRuleLedgerCheck } from './knowledge/index.js';
-import type { MastersPorts } from './masters/index.js';
-import type { RoomAskOwed } from './masters/ports.js';
+import type { MastersPorts, RoomAskOwed } from './masters/index.js';
 import {
   askedOf,
   OVERDUE_AFTER_MS,
