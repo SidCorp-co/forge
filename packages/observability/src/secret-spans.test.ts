@@ -126,3 +126,17 @@ describe('the detector names the span it read', () => {
     expect(secretSpans(text).length > 0).toBe(scrubLogText(text) !== text);
   });
 });
+
+// ISS-2078: prose naming a secret reference is no credential; the `secret:` of `secret://…` is a URI
+// scheme's colon, not a label's.
+describe("a secret reference named in prose", () => {
+	const said = "đã thêm loginRoute … và signInOrigin vào secret://production/qa";
+	it("is left as written by the scrubber", () => {
+		expect(scrubLogText(said)).toBe(said);
+		expect(scrubLogText(`${said}.`)).toBe(`${said}.`);
+	});
+	it("still filters a value written under the label", () => {
+		expect(scrubLogText("secret: //production/qa1")).toContain("[Filtered]");
+		expect(scrubLogText("token=abc123def456")).toContain("[Filtered]");
+	});
+});

@@ -16,6 +16,7 @@ import { deliverWaiting } from './dispatch.js';
 import { grantsOf, readersOfConfig, supportConfigOf } from './grants.js';
 import { projectsInScope } from './ops-scope.js';
 import { no, type Outcome } from './outcome.js';
+import { placeholderRefusal } from './placeholder-text.js';
 import { reportThreadFor } from './report-thread.js';
 import { checkThreadOf } from './rules.js';
 import { screenForThread } from './screen.js';
@@ -47,7 +48,7 @@ export function checkNote(
   return [
     `Scheduled check \`${check.name}\` for channel ${check.rid}:`,
     check.ask,
-    `Answer it with support.check_result { check: "${thread}", finding }: the one finding to post in the channel when something is wrong, or finding null when nothing is, and nothing is posted. Write the finding as the persona speaks, its language and its length. Read the tracker with support.issues, support.releases and support.requirements { project }, for each project you follow: ${projects.join(', ')}.${production} Post nothing else for this check.`,
+    `Answer it with support.check_result { check: "${thread}", finding }: the one finding to post in the channel when something is wrong, or finding null when nothing is, and nothing is posted. Write the finding as the persona speaks, its language and its length. Read the tracker with support.issues, support.releases and support.requirements { project }, for each project you follow: ${projects.join(', ')}.${production} Post it once, with its content, never a placeholder to be replaced later (a text such as "x x x" is refused, and the room reads whatever is posted). Post nothing else for this check.`,
   ].join('\n\n');
 }
 
@@ -175,6 +176,8 @@ export async function checkResult(
   room: RoomRow,
   input: { check: string; finding: string | null; direct?: ReminderDirect[] },
 ): Promise<Outcome<{ posted: string | null; told?: string[]; untold?: string[] }>> {
+  const placeholder = input.finding === null ? null : placeholderRefusal(input.finding, '/finding');
+  if (placeholder) return placeholder;
   const firing = await firingInput(room, input.check);
   if (!firing) {
     return no(

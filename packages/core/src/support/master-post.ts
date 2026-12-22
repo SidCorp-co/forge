@@ -45,6 +45,7 @@ import { isVoiced, openVoicedThread, postInVoicedThread } from './master-voice-p
 import { placedAs, postInOneVoice } from './one-voice.js';
 import { agentProjectSlugs } from './ops-scope.js';
 import { no, type Outcome } from './outcome.js';
+import { placeholderRefusal } from './placeholder-text.js';
 import { roomHandedQuestion } from './question-task.js';
 import { reportThreadFor } from './report-thread.js';
 import { boundButUndeclared, declareSupportRooms, heldElsewhere, roomIsBound } from './rooms.js';
@@ -462,6 +463,8 @@ export async function masterReach(
  * room it names or the project's one team room, never at a top level; recorded as the master's.
  */
 export async function postAsMaster(actor: Actor, input: SupportMasterPostRequest): Promise<Posted> {
+  const placeholder = placeholderRefusal(input.text, '/text');
+  if (placeholder) return placeholder;
   if (input.asks) {
     const unknown = await asksRefusal(actor.projectId, input.asks);
     if (unknown) return no('SUPPORT_ASKS_UNKNOWN', '/asks', unknown);

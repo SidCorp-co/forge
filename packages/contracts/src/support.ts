@@ -2143,6 +2143,8 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_ASKS_UNKNOWN",
 	/** A master post whose words are exactly an ask its project holds open and unanswered (ISS-1985). */
 	"SUPPORT_POST_REPEATS_OPEN_ASK",
+	/** A master's post or a check's finding whose words are a placeholder: empty, or one short token repeated, such as `x x x` (ISS-2078). */
+	"SUPPORT_POST_PLACEHOLDER",
 	/** A master's post closing a promise its project's record holds none of, or one made in another thread (ISS-1885). */
 	"SUPPORT_PROMISE_UNKNOWN",
 	/** A master's post closing a promise a delivered post already closed (ISS-1885). */
@@ -2585,6 +2587,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_PROMISE_NOT_VOICED: 409,
 	SUPPORT_ASKS_UNKNOWN: 404,
 	SUPPORT_POST_REPEATS_OPEN_ASK: 409,
+	SUPPORT_POST_PLACEHOLDER: 400,
 	SUPPORT_PROMISE_UNKNOWN: 404,
 	SUPPORT_PROMISE_CLOSED: 409,
 	SUPPORT_DECISION_KEY_HELD: 409,
