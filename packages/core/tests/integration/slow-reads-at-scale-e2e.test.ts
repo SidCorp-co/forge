@@ -1,3 +1,4 @@
+// @direct-test-of packages/core/src/permission-ports.ts
 // ISS-1070 r2 and r3: the reads the shell and the Dashboard wait on, timed at forge-dev's size. On forge-dev
 // (2026-11-07, 532d8d6cd) `/needs-you/decisions` took 8.4 s over 313 queries, `/needs-you` 7 s over
 // 313, and the requirement, feedback and release lists the attention read is built from 5 to 8 s each.
