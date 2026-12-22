@@ -26,7 +26,7 @@ import {
 import { formatApiError } from "@/lib/api/error";
 import { useCopy, useInterfaceLanguage, useTimeFormat } from "@/lib/i18n/interface-language";
 import type { Copy } from "@/lib/i18n/product-copy";
-import { said } from "@/lib/i18n/said";
+import { said, saysKey } from "@/lib/i18n/said";
 import { useIntegrationsList, useIntegrationsStatus } from "../hooks";
 import { cardProvider, deriveDirectoryStatus, isProviderCard } from "../derive";
 import { connectionTargetFor, connectionTargetKeyFor, providerIcon, providerLabel } from "../providers/registry";
@@ -60,9 +60,10 @@ function bindingName(card: StatusCard): string | null {
 /** Core's sentence on the binding's health in the reader's words, then when it last synced. */
 function healthText(card: StatusCard, words: RowWords): string | null {
   if (!card.configured && !isRepositoryCard(card)) return null;
-  const detail = said(card.says.detail, words.language);
+  // the status pill already reads Disabled: the detail would say it again
+  const detail = saysKey(card.says.detail, "integrations.detail.disabled") ? null : said(card.says.detail, words.language);
   const synced = words.relative(card.lastSyncAt);
-  return synced ? `${detail} · ${synced}` : detail;
+  return detail && synced ? `${detail} · ${synced}` : (detail ?? synced);
 }
 
 interface RowWords {

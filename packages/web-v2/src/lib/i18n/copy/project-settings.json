@@ -375,7 +375,6 @@
     "settings.project.gates.cause.release_reverted": "a rolled-back release",
     "settings.project.gates.raisedAfter": "Raised after {cause}",
     "settings.project.gates.raised": "Raised from {from} to {to} after {cause}, {at}.",
-    "settings.project.gates.raisedLower": "Only a person lowers it again.",
     "settings.project.gates.saved": "Gates saved",
     "settings.project.section.variables": "Variables",
     "settings.project.variables.title": "Variables",

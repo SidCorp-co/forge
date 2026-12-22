@@ -139,7 +139,7 @@ describe("the gates section", () => {
 		core(view({ raised: { from: "yolo", cause: "deploy_failed", ref: "deploy d-1", at: "2026-10-27T09:30:00.000Z" }, changes }));
 		mount();
 		const banner = await screen.findByTestId("gates-raised");
-		expect(banner).toHaveTextContent(/^Raised from Yolo to Standard after a failed deploy, .+\. Only a person lowers it again\.$/);
+		expect(banner).toHaveTextContent(/^Raised from Yolo to Standard after a failed deploy, .+\.$/);
 		expect(banner).not.toHaveTextContent("deploy d-1");
 		expect(banner.querySelector("[title='deploy d-1']")).not.toBeNull();
 		expect(await screen.findByText(/The deploy of primary failed\./)).toBeInTheDocument();

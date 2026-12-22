@@ -71,7 +71,7 @@ export function RunnerAssignment({
 
 			<div className="flex items-center justify-between gap-2 text-subtle">
 				<span className="fg-caption truncate">
-					{runner.repoPath ? <code>{runner.repoPath}</code> : t("runners.row.noRepoPath")}
+					<span title={runner.repoPath || undefined}>{runner.repoPath ? t("runners.row.checkout") : t("runners.row.noRepoPath")}</span>
 				</span>
 				<span className="fg-caption flex-none">
 					{time.relative(runner.lastSeenAt) || t("runners.row.neverSeen")}
