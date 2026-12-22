@@ -17,6 +17,7 @@ import {
   reproduceDataOf,
 } from '@forge/contracts/preview';
 import { TERMINAL_AGENT_SESSION_STATUSES } from '@forge/contracts/session-machine';
+import { type TierFacts, tierOfResource } from '@forge/contracts/tiers';
 import type { Refusal } from '../lib/refusal.js';
 import type { ProjectDocument } from '../project-config/index.js';
 
@@ -62,9 +63,10 @@ function environmentOf(
   environments: Environments,
   named: string | undefined,
   path: string,
+  tierOf?: (name: string) => string,
 ): { ok: true; env: Record<string, string> } | { ok: false; refusal: Refusal } {
   if (named !== undefined) {
-    const problem = previewEnvironmentProblem(named, environments, path);
+    const problem = previewEnvironmentProblem(named, environments, path, tierOf);
     if (problem) return { ok: false, refusal: refusal(problem.code, problem.detail, path) };
     const environment = environments[named] as EnvironmentDeclaration;
     return { ok: true, env: variablesOf(named, environment) };
@@ -90,14 +92,21 @@ export function previewPlan(
   subject: PreviewSubjectKind = 'issue',
   /** A POC room's idea (REQ-44 BC-12) takes the reproduce's data: the demo data where declared. */
   throwaway = false,
+  /** The policy's tier declarations: the one reading of an environment's tier (ISS-2034). */
+  declared: TierFacts['declared'] = {},
 ): { ok: true; plan: PreviewPlan } | { ok: false; refusal: Refusal } {
   const settings = document?.preview ?? null;
   const environments = document?.environments ?? {};
+  const facts = {
+    environments: Object.fromEntries(Object.entries(environments).map(([n, e]) => [n, e.tier])),
+    declared,
+  };
+  const tierOf = (name: string) => tierOfResource({ kind: 'environment', name }, facts).tier;
   if (subject === 'reproduce' || throwaway) {
     const data = reproduceDataOf(settings ?? {});
     const demoNamed = data.kind === 'demo' && settings?.demo?.environment !== undefined;
     const path = demoNamed ? '/preview/demo/environment' : '/preview/environment';
-    const env = environmentOf(environments, data.environment ?? undefined, path);
+    const env = environmentOf(environments, data.environment ?? undefined, path, tierOf);
     if (!env.ok) return env;
     return {
       ok: true,
@@ -109,7 +118,7 @@ export function previewPlan(
       },
     };
   }
-  const env = environmentOf(environments, settings?.environment, '/preview/environment');
+  const env = environmentOf(environments, settings?.environment, '/preview/environment', tierOf);
   if (!env.ok) return env;
   return { ok: true, plan: { settings, env: env.env, seed: null, data: 'environment' } };
 }

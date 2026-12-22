@@ -61,6 +61,7 @@ const put = (rel, text) => {
 };
 const manifest = () => ({
   ...JSON.parse(readFileSync(join(REPO, '.forge/test-cache.json'), 'utf8')),
+  localWriter: false,
   trustedWriters: [{ id: 'ci', publicKey: trusted.publicKey }],
 });
 const keyOf = (over = {}, task = { collection: CORE, file: TEST }) => {
@@ -181,8 +182,8 @@ describe('what is never reused', () => {
     expect(cache.why).toContain('whole-suite');
   });
 
-  it('with no trusted writer declared nothing is read: the shipped manifest reuses no pass', () => {
-    const shipped = openTestCache(REPO, {}, { head: HEAD });
+  it('with no trusted writer declared nothing is read in CI: the shipped manifest reuses no pass', () => {
+    const shipped = openTestCache(REPO, { CI: 'true' }, { head: HEAD });
     expect(shipped.enabled).toBe(false);
     expect(shipped.why).toContain('no trusted writer is declared');
   });
@@ -264,6 +265,50 @@ describe('the cache around a direct-tests run', () => {
     expect(local.writes).toBe(false);
     go(local, okExec([]));
     expect(local.recorded).toEqual([]);
+  });
+});
+
+describe('a local run reuses the passes of its own machine', () => {
+  const localManifest = () => {
+    put(
+      '.forge/test-cache.json',
+      JSON.stringify({ ...manifest(), localWriter: true, trustedWriters: [] }),
+    );
+  };
+  const task = () => ({ collection: CORE, file: TEST });
+
+  it('an unchanged task hits after it passed once, and a changed input misses', () => {
+    localManifest();
+    const first = openTestCache(root, {}, { head: HEAD });
+    expect(first.enabled).toBe(true);
+    expect(first.writes).toBe(true);
+    expect(first.lookup(task()).hit).toBe(false);
+    first.record(task(), first.key(task()).key);
+    const again = openTestCache(root, {}, { head: HEAD });
+    expect(again.lookup(task())).toMatchObject({ hit: true });
+    put('packages/core/src/x/a.ts', 'export const a = 9;\n');
+    expect(openTestCache(root, {}, { head: HEAD }).lookup(task()).hit).toBe(false);
+  });
+
+  it('CI never reads or writes the local writer: with none declared it is off', () => {
+    localManifest();
+    const ci = openTestCache(root, { CI: 'true' }, { head: HEAD });
+    expect(ci.enabled).toBe(false);
+    expect(ci.why).toContain('no trusted writer is declared');
+  });
+
+  it('a pass signed by another key is refused even locally', () => {
+    localManifest();
+    const first = openTestCache(root, {}, { head: HEAD });
+    const { key } = first.key(task());
+    first.record(task(), key);
+    const path = join(first.dir, `${key}.json`);
+    const entry = JSON.parse(readFileSync(path, 'utf8'));
+    writeFileSync(path, JSON.stringify({ ...entry, keyId: 'mallory' }));
+    expect(openTestCache(root, {}, { head: HEAD }).lookup(task())).toMatchObject({
+      hit: false,
+      why: expect.stringContaining('not signed by a trusted writer'),
+    });
   });
 });
 

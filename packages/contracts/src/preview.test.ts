@@ -355,6 +355,21 @@ describe("a host under the preview domain, whatever its label (BC-9)", () => {
 	});
 });
 
+describe("a preview's environment reads the one tier (ISS-2034)", () => {
+	const environments = { live: { tier: "dev" }, trial: { tier: "production" } };
+	it("follows the reading handed in, not the document's own tier field", () => {
+		const tierOf = (name: string) => (name === "live" ? "sandbox" : "production");
+		expect(previewEnvironmentProblem("live", environments, "/preview/environment", tierOf)).toBeNull();
+		expect(
+			previewEnvironmentProblem("trial", environments, "/preview/environment", tierOf)?.code,
+		).toBe("PREVIEW_PRODUCTION_ENVIRONMENT");
+		const asProduction = () => "production";
+		expect(
+			previewEnvironmentProblem("live", environments, "/preview/environment", asProduction)?.code,
+		).toBe("PREVIEW_PRODUCTION_ENVIRONMENT");
+	});
+});
+
 describe("the environment a preview names (BC-13)", () => {
 	const environments = { dev: { tier: "dev" }, live: { tier: "production" } };
 	it("is refused by name when production or undeclared, and passes a dev one", () => {

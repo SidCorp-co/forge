@@ -78,6 +78,26 @@ export function tierActExceeds(
   return new RefusalError([tierActRefusal(decision, grantors, instead)], 'TIER_ACT_EXCEEDS');
 }
 
+/**
+ * An agent's act on a secret or a box is held at that resource's tier like every other: an agent
+ * credential whose project's policy does not let it `act` there is refused TIER_ACT_EXCEEDS naming
+ * the resource, its tier, the act and who may grant it. A person's act is not held here; an
+ * undeclared resource reads as the strictest tier (ISS-2034, REQ-141 BC-1, BC-3).
+ */
+export async function requireAgentTier(
+  projectId: string,
+  agency: 'human' | 'agent' | string,
+  resource: TierResource,
+  act: TierAct,
+  grantors: string,
+  instead?: string,
+): Promise<void> {
+  if (agency !== 'agent') return;
+  const decision = await tierDecisionOf(projectId, resource, act);
+  if (decision.reach === 'allow') return;
+  throw tierActExceeds(decision, grantors, instead);
+}
+
 /** What an agent reads of its project's tiers: each declared environment's tier, what each tier allows, and the boundary. */
 export async function readTierView(projectId: string) {
   const facts = await readTierFacts(projectId);

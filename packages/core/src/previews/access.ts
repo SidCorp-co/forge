@@ -16,7 +16,7 @@ import { type Refusal, RefusalError, refuser } from '../lib/refusal.js';
 import type { KernelActor } from '../lifecycle/index.js';
 import { emitEvent } from '../outbox/index.js';
 import { requireDeclaredHeld } from '../permissions/index.js';
-import { readProjectDocument } from '../project-config/index.js';
+import { readProjectDocument, readTierFacts } from '../project-config/index.js';
 import { type PreviewSite, previewSite } from './domain.js';
 import { previewById, previewView } from './read.js';
 import { type PreviewPlan, previewPlan } from './rules.js';
@@ -117,8 +117,11 @@ export async function planOf(
   subject: PreviewRow['subjectKind'] = 'issue',
   throwaway = false,
 ): Promise<PreviewPlan> {
-  const held = await readProjectDocument(projectId);
-  const planned = previewPlan(held?.document ?? null, subject, throwaway);
+  const [held, facts] = await Promise.all([
+    readProjectDocument(projectId),
+    readTierFacts(projectId),
+  ]);
+  const planned = previewPlan(held?.document ?? null, subject, throwaway, facts.declared);
   if (!planned.ok) throw new RefusalError([planned.refusal], planned.refusal.code);
   return planned.plan;
 }

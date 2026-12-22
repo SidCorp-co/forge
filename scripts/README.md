@@ -1632,8 +1632,10 @@ node scripts/check-outside-reads.mjs   # 0 every outside read declared and filte
 ## test-cache.mjs — a passing unit test is not run again on inputs it already passed on
 
 REQ-140 BC-7 (ISS-2033). `pnpm merge-check` reads a pass a trusted writer recorded and skips the
-test, naming it `inherited-pass`. **It ships off**: `.forge/test-cache.json` declares no
-`trustedWriters`, so nothing is read and nothing is reused until a person runs `node
+test, naming it `inherited-pass`. **On a developer's machine it is on** (`localWriter` in
+`.forge/test-cache.json`): a run outside CI signs each pass with a key kept in the cache directory,
+never committed, and reads back only passes that key signed, so an unchanged task hits. **In CI it
+ships off**: no `trustedWriters` is declared, so nothing is read and nothing is reused until a person runs `node
 scripts/test-cache.mjs keygen`, commits the public key under `trustedWriters` and holds the private
 key as the CI secret `FORGE_TEST_CACHE_SIGNING_KEY` (with `FORGE_TEST_CACHE_KEY_ID`) on the
 self-hosted runner. Turbo's remote cache was weighed first and does not fit: it keys a package task
@@ -1670,7 +1672,7 @@ holds something, so a report of fresh passes is the shape an older core still ta
 
 **What the key cannot see.** A test that reads a file by a path it computes, inside its own package
 and undeclared, reaches no import and no fixture the key names; declare it (`@direct-test-of`), as
-the selection already asks. Unsigned runs by a developer never write, so a local green is never
+the selection already asks. A developer's local pass is signed by a key that machine alone holds, so it is never
 another person's inherited pass.
 
 `node scripts/test-cache.mjs explain <test file>` prints each digest and the key;

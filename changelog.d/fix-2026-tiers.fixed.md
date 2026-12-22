@@ -1,0 +1,1 @@
+**Agents are held to a secret's tier.** An agent writing a secret is refused TIER_ACT_EXCEEDS unless the project declared it open, and a preview refuses any environment the policy declares production.

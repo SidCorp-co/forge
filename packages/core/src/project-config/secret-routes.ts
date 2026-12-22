@@ -33,6 +33,7 @@ import {
   writeSecret,
 } from './secret-write.js';
 import { deleteSecret, listSecretNames, listTestingProfiles, SECRET_VALUE_MAX } from './service.js';
+import { requireAgentTier } from './tiers.js';
 
 export const projectSecretRoutes = new Hono<{ Variables: AuthVars }>();
 
@@ -191,6 +192,14 @@ projectSecretRoutes.put(
     const { id, scope, name } = c.req.valid('param');
     const reservedAnswer = reservedScope(c, id, scope) ?? keptByAgent(c, id, scope, name);
     if (reservedAnswer) return reservedAnswer;
+    await requireAgentTier(
+      id,
+      restActor(c).agency,
+      { kind: 'secret', name },
+      'configure',
+      'a project admin who is a person',
+      'A person writes this secret, or declares it in a tier the project lets an agent configure (`tiers.declared` in the policy document).',
+    );
     const actor = restActor(c);
     const outcome = await writeSecret({
       projectId: id,
@@ -227,6 +236,14 @@ projectSecretRoutes.patch(
     const { id, scope, name } = c.req.valid('param');
     const reservedAnswer = reservedScope(c, id, scope) ?? keptByAgent(c, id, scope, name);
     if (reservedAnswer) return reservedAnswer;
+    await requireAgentTier(
+      id,
+      restActor(c).agency,
+      { kind: 'secret', name },
+      'configure',
+      'a project admin who is a person',
+      'A person writes this secret, or declares it in a tier the project lets an agent configure (`tiers.declared` in the policy document).',
+    );
     const { set } = c.req.valid('json');
     const bad = mergeSetRefusals(set);
     if (bad.length > 0) return refused(c, bad, 'CONFIG_REFUSED');
@@ -275,6 +292,14 @@ projectSecretRoutes.delete(
     }
     const keptAnswer = keptByAgent(c, id, scope, name);
     if (keptAnswer) return keptAnswer;
+    await requireAgentTier(
+      id,
+      restActor(c).agency,
+      { kind: 'secret', name },
+      'configure',
+      'a project admin who is a person',
+      'A person writes this secret, or declares it in a tier the project lets an agent configure (`tiers.declared` in the policy document).',
+    );
     const actor = restActor(c);
     const outcome = await deleteSecret({
       projectId: id,
