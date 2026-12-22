@@ -5,6 +5,7 @@
  * (ISS-1018). Moved out of `standing-facts.ts`, which reads the requirement's own facts.
  */
 
+import { readsAcrossProjects } from '../db/read-memo.js';
 import { issueCoresOf } from '../issues/index.js';
 import { requirementDependents } from './dependents.js';
 import { recordedLandingsOf } from './recorded-landings.js';
@@ -231,6 +232,12 @@ async function commitBuildsOf(
     for (const a of weighed)
       out.set(a.key, (named.get(a.key)?.asked.length ?? 0) > 0 ? { ...landed, ...extra } : landed);
     return out;
+  }
+  // the landings an unheld verdict is weighed at are asked beside the live build, never after it
+  if (readsAcrossProjects()) {
+    requirementDependents()
+      .servedLandings(projectId, issuesOf(rows), new Map())
+      .catch(() => undefined);
   }
   const live = await requirementDependents().liveBuildHolds(projectId, {
     commits: [...new Set(weighed.flatMap((a) => named.get(a.key)?.commits ?? []))],

@@ -39,7 +39,7 @@ import { judgedOnOf } from '@forge/contracts/delivery-policy';
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { memoizedPerItem } from '../db/read-memo.js';
-import { waitingForReleaseSql } from '../issues/index.js';
+import { standingCriteriaOf, waitingForReleaseSql } from '../issues/index.js';
 import { sameIdentity } from '../messaging/verdict-identity.js';
 import { type ReleasePath, readReleasePath } from '../project-config/index.js';
 import { type LandedCriterion, landedBuildsOf, landedStandings } from './landed-build.js';
@@ -290,9 +290,11 @@ export async function coverageLandingHolds(
   issueIds: readonly string[],
   judged: ReadonlyMap<string, readonly JudgedAgainst[]> = new Map(),
 ): Promise<LandingHoldsRead | null> {
-  const delivered = await landedBuildHolds(projectId, issueIds, judged);
+  const [delivered, basis] = await Promise.all([
+    landedBuildHolds(projectId, issueIds, judged),
+    criteriaBasisOf(projectId),
+  ]);
   if (delivered) return delivered;
-  const basis = await criteriaBasisOf(projectId);
   if (basis.kind !== 'landing') return null;
   const builds = await landedBuildsOf(issueIds);
   return {
@@ -345,7 +347,10 @@ export async function landingCriteriaReports(
   issueIds: readonly string[],
 ): Promise<LandingCriteriaReport[]> {
   if (issueIds.length === 0) return [];
-  const builds = await landedBuildsOf(issueIds);
+  const [builds, standing] = await Promise.all([
+    landedBuildsOf(issueIds),
+    standingCriteriaOf(issueIds),
+  ]);
   const buildOf = (id: string) => builds.get(id.toLowerCase());
   const standings = await landedStandings(
     issueIds,
@@ -360,6 +365,7 @@ export async function landingCriteriaReports(
     },
     (judged, judgedOnFor) => laterHoldersOf(projectId, builds, judged, judgedOnFor),
     (judged, judgedOnFor) => earlierCarriageOf(projectId, builds, judged, judgedOnFor),
+    standing,
   );
   const byId = new Map(standings.map((s) => [s.issueId, s]));
   return issueIds.map((issueId) => {

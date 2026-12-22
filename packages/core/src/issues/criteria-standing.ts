@@ -54,28 +54,32 @@ export async function standingCriteriaOf(
     id,
     projectId,
   }));
-  const projects = new Map<
-    string,
-    {
-      owes: boolean;
-      judgedOn: string | null;
-      production: boolean;
-      released: ReleasedLine | null;
-      judge: Awaited<ReturnType<typeof readJudge>>;
-    }
-  >();
-  for (const { projectId } of rows) {
-    if (projects.has(projectId)) continue;
-    const document = (await readProjectDocument(projectId))?.document;
-    const delivery = document?.delivery;
-    projects.set(projectId, {
-      owes: projectGate(document, null, 'release_criteria').mode !== 'off',
-      judgedOn: judgedOnOf(delivery),
-      production: declaresProduction(document),
-      released: await releasedLineOf(projectId),
-      judge: await readJudge(projectId),
-    });
-  }
+  const ids = [...new Set(rows.map((r) => r.projectId))];
+  // the release record waits on nothing below and nothing below waits on it: it is asked at once
+  const releasedOf = new Map(
+    ids.map((projectId) => [projectId, releasedLineOf(projectId)] as const),
+  );
+  for (const read of releasedOf.values()) read.catch(() => undefined);
+  const projects = new Map(
+    await Promise.all(
+      ids.map(async (projectId) => {
+        const [read, judge] = await Promise.all([
+          readProjectDocument(projectId),
+          readJudge(projectId),
+        ]);
+        const document = read?.document;
+        return [
+          projectId,
+          {
+            owes: projectGate(document, null, 'release_criteria').mode !== 'off',
+            judgedOn: judgedOnOf(document?.delivery),
+            production: declaresProduction(document),
+            judge,
+          },
+        ] as const;
+      }),
+    ),
+  );
   const projectOf = (id: string) => projects.get(rows.find((r) => r.id === id)?.projectId ?? '');
   const standings = await standingsOn(
     rows.map((r) => r.id),
@@ -85,6 +89,9 @@ export async function standingCriteriaOf(
   const routes = await criterionRoutesOf(
     [...standings.values()].flatMap((s) => s.criteria.map((c) => c.id)),
   );
+  const released = new Map(
+    await Promise.all(ids.map(async (id) => [id, await releasedOf.get(id)] as const)),
+  );
   for (const row of rows) {
     const project = projects.get(row.projectId);
     const stands = standings.get(row.id) ?? { criteria: [], unverified: new Map() };
@@ -92,7 +99,7 @@ export async function standingCriteriaOf(
     out.set(row.id, {
       owes: project?.owes ?? true,
       judgedOn: project?.judgedOn ?? null,
-      released: project?.released ?? null,
+      released: released.get(row.projectId) ?? null,
       criteria: stands.criteria.map((c) => ({
         criterion: c.n,
         verdict: latest.get(c.n) ?? null,
