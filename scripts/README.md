@@ -1309,7 +1309,7 @@ vitest `retry` and no skip. A file red in a nightly is `flaky` only where a host
 commit (`gh workflow run CI --ref <branch> -f base=dev -f suite=whole`) reads it green and nothing it
 imports changed between the two runs; any other red is a defect with its owner. A flaky file is a
 `red` debt on the Audit carrying both runs, and its wait names what it never saw instead of answering
-`false` (`support-file-attach-e2e.test.ts` lists the acts owed), so the next hosted red names its cause.
+`false` (`packages/core/tests/integration/support-file-attach-e2e.test.ts` lists the acts owed), so the next hosted red names its cause.
 It ends when two hosted reruns read it green or its cause is repaired; a raised timeout is neither.
 
 **A main cut ends green or red, not "come back later".** For `main`'s lines `cut-release.sh` runs the gate with
