@@ -200,7 +200,11 @@ export async function readOpenPersonQuestions(projectId: string): Promise<OpenPe
           ? {
               requirement:
                 r.requirementKey && r.requirementStatus
-                  ? { key: r.requirementKey, status: r.requirementStatus, links: r.requirementLinks }
+                  ? {
+                      key: r.requirementKey,
+                      status: r.requirementStatus,
+                      links: r.requirementLinks,
+                    }
                   : null,
             }
           : null,

@@ -128,14 +128,16 @@ export async function agedRounds(stamp: DecisionAgeStamp, cutoff: Date): Promise
       ),
     )
     .orderBy(roundAskedAt);
-  return rows.map(({ requirementKey, requirementStatus, requirementLinks: links, askedAt, ...r }) => ({
-    ...r,
-    askedAt: new Date(askedAt).toISOString(),
-    requirement:
-      requirementKey && requirementStatus
-        ? { key: requirementKey, status: requirementStatus, links }
-        : null,
-  }));
+  return rows.map(
+    ({ requirementKey, requirementStatus, requirementLinks: links, askedAt, ...r }) => ({
+      ...r,
+      askedAt: new Date(askedAt).toISOString(),
+      requirement:
+        requirementKey && requirementStatus
+          ? { key: requirementKey, status: requirementStatus, links }
+          : null,
+    }),
+  );
 }
 
 /**

@@ -187,7 +187,7 @@ const KINDS: [string, () => Built, boolean][] = [
     () =>
       withEscalation(
         questionDecision(reqRow, 'requirements', question({}), opens),
-        { requirement: { key: KEY, status: 'agreed' } },
+        { requirement: { key: KEY, status: 'agreed', links: 'none' } },
         P,
       ),
     true,
