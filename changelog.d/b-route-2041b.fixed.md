@@ -1,1 +1,1 @@
-**A room answered by its own session reaches the tree through that session.** Each member message it is handed names the ids the place door takes while the tree does not hold it, the room-agent guide teaches placing, asking and deciding there, and a silence on an unplaced message is refused `TREE_MESSAGE_NOT_PLACED` until it is placed.
+**A room answered by its own session now reaches the tree.** Its messages carry the place-door ids, `support.tree` places, asks and decides, and a silence on an unplaced message is refused `TREE_MESSAGE_NOT_PLACED`.

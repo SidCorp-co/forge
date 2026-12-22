@@ -1,8 +1,3 @@
-// A room agent's tree doors (ISS-2041, REQ-143): the room's own session places the messages it is handed,
-// reserves an ask before it questions a person and records a decision, in the tree of the thread's
-// conversation, the same rows and refusals the receiver's doors write. A session holds no role in the
-// project, so the REST doors refuse its token; this act runs them as the room's principal and records
-// nothing of its own. Every `TREE_*` refusal comes back by its own code.
 
 import {
   placeRequestSchema,

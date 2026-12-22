@@ -13,10 +13,6 @@ import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/master-thread-read.ts
 // @direct-test-of packages/core/src/support/master-voice-push.ts
-//
-// ISS-2041 (REQ-143 BC-10): a bound Rocket.Chat room is answered by its project's master, not by a receiver
-// session, so the tree shadow report read nothing for it. The master's thread read now hands the ids the
-// tree's place door takes, and what it places there is what the shadow report counts.
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
 

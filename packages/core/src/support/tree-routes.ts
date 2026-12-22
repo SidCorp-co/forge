@@ -1,5 +1,3 @@
-// The session's REST twin of forge_support's tree act (ISS-2041): it runs the act its MCP action runs
-// (`acts.ts`), and admits only the room's own session under its current turn's token.
 
 import { SUPPORT_TREE_SHAPE, supportTreeRequestSchema } from '@forge/contracts/conversation-tree';
 import type { Hono } from 'hono';

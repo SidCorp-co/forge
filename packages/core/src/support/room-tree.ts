@@ -1,7 +1,3 @@
-// A room answered by its own session reaches the tree through that session (ISS-2041, REQ-143 BC-3,
-// BC-10): each member message it is handed names the ids the tree's place door takes, and the session's
-// stated silence for a message completes it only once the tree holds a placement of it. The session's
-// placements, asks and decisions are the same rows the receiver's are, so the shadow report counts them.
 
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -9,18 +5,12 @@ import { conversationMessages } from '../db/schema-conversations.js';
 import { treeFactsOf } from './master-thread-read.js';
 import type { ActionRow } from './store.js';
 
-/** What the head of a handed member message carries while the tree holds no placement of it. */
 export interface UnplacedTree {
   room: string;
   message: string;
   placed: false;
 }
 
-/**
- * The member messages of a turn the room's tree does not yet hold, by record id, each with the room
- * and tree-message ids the place door takes. A fact the message's head carries, never an instruction
- * to place any one way: the guide `room-agent` teaches what to do with it.
- */
 export async function unplacedTreeOf(
   rows: readonly ActionRow[],
 ): Promise<ReadonlyMap<string, UnplacedTree>> {
@@ -42,11 +32,6 @@ export async function unplacedTreeOf(
 const isContext = (r: ActionRow): boolean =>
   Boolean((r.input as { context?: unknown } | null)?.context);
 
-/**
- * A silence naming a member's message completes it only once the tree holds a placement of it, as a
- * declined turn of a receiver does (`tree-completion.ts`): the refusal names the message and the door.
- * Null where the message is placed, or is not a message of this thread's transcript.
- */
 export async function unplacedSilenceRefusal(
   conversationId: string,
   message: string | undefined,

@@ -348,7 +348,6 @@ const inputSchema = z.strictObject({
     .partial().shape,
   // what Forge holds, asked before a resource is said missing (ISS-1693): the words of the lack
   want: supportHoldsRequestSchema.shape.want.optional(),
-  // the room's tree doors (ISS-2041): the fields the tree act takes beside the ones above
   door: supportTreeRequestSchema.shape.door.optional(),
   askId: supportTreeRequestSchema.shape.askId,
   payload: supportTreeRequestSchema.shape.payload.optional(),

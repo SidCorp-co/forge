@@ -1,5 +1,3 @@
-// The capability card of a room agent's tree act (ISS-2041, REQ-143): the room's own session reaches the
-// tree its thread's conversation holds, because a session holds no role the REST doors would admit.
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 import type { SupportAction } from './act-cards.js';

@@ -10,11 +10,6 @@ import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/room-tree.ts
 // @direct-test-of packages/core/src/support/service.ts
 // @direct-test-of packages/core/src/support/prompt.ts
-//
-// ISS-2041 (REQ-143 BC-3, BC-10): a room answered by its own session reaches the tree through that
-// session. The message's head carries the ids the place door takes, the session places under its own
-// turn token, a silence on an unplaced message is refused by name, and the shadow report counts the
-// placement through the room's own conversation.
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
 

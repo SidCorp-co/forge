@@ -51,11 +51,6 @@ export interface ThreadPost {
   project?: string;
   at: string;
   text: string;
-  /**
-   * A member's post: the room's conversation and the transcript id of the message, which the room's
-   * tree doors take (`POST /api/conversations/<conversation>/tree/place`, guide `channel-tree`), and
-   * whether the tree already holds a placement of it. Ids and a fact, never a verdict.
-   */
   tree?: { conversation: string; message: string; placed: boolean };
 }
 
@@ -66,11 +61,9 @@ export interface MasterThreadRead {
   readers: 'users' | 'team';
   /** Oldest first; a bot post a later one replaced in place shows as the one that stands. */
   posts: ThreadPost[];
-  /** Present where a member post carries `tree`: the door that places it, and the guide that teaches it. */
   treeDoor?: string;
 }
 
-/** What a read that shows tree ids says about them, so the door is named where its ids are read. */
 export const TREE_DOOR =
   'a member post with `tree` is placed with POST /api/conversations/<tree.conversation>/tree/place naming tree.message (guide channel-tree); placed: false means the tree holds no placement of it yet';
 
@@ -97,7 +90,6 @@ const textOf = (v: unknown): string | null => {
 /** What one record says was posted in the thread, or null where it posted nothing there. */
 type RawPost = Omit<ThreadPost, 'project' | 'tree'> & {
   projectId?: string;
-  /** Where the member's message sits in the transcript, resolved to its id once the posts shown are known. */
   treeAt?: { conversation: string; external: string };
 };
 
@@ -143,11 +135,6 @@ function postOf(row: Row): RawPost | null {
   return null;
 }
 
-/**
- * Each member message's transcript id and whether the tree holds a placement of it (ISS-2041): a
- * bound room's messages are answered by a master that reads them here, and the ids are what its place
- * door takes. Read, never written: no row is made for the master.
- */
 export async function treeFactsOf(
   at: readonly { conversation: string; external: string }[],
 ): Promise<Map<string, NonNullable<ThreadPost['tree']>>> {
@@ -255,7 +242,6 @@ export async function threadPosts(
         ...p,
         ...(tree ? { tree } : {}),
         ...(projectId ? { project: slugOf(projectId) } : {}),
-        // screened as a master's post is: the room's secrets and every pattern the scrubber knows; a voiced room's is as written
         text: await scrubUnlessVoiced(room, p.text),
       };
     }),

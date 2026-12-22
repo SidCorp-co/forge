@@ -463,7 +463,6 @@ export const CONVERSATION_TREE_ROUTES = {
 	archive: "/api/conversations/:id/tree/nodes/:node/archive",
 } as const;
 
-/** The tree doors a room agent reaches through `support.tree`, for its own thread's conversation (ISS-2041). */
 export const SUPPORT_TREE_DOORS = [
 	"place",
 	"ask",
@@ -478,11 +477,6 @@ export type SupportTreeDoor = (typeof SUPPORT_TREE_DOORS)[number];
 export const SUPPORT_TREE_SHAPE =
 	"{ thread, door: place | ask | sent | settle | decision | branch | precedents, askId?: <ask id> (sent, settle), payload: the door's own request (read the guide channel-tree) }";
 
-/**
- * `tree`: the room's tree doors, called by the room's own session under its turn token (REST callers
- * reach them as people; a session holds no role). `payload` is the door's own request or, for a read, its
- * query, judged by that door's schema once `door` is known; a refusal there names the door's own code.
- */
 export const supportTreeRequestSchema = z.strictObject({
 	thread: supportThreadIdSchema.describe(
 		"the thread whose conversation holds the tree, as you were handed it",

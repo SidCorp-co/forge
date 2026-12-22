@@ -252,7 +252,6 @@ export function turnMessages(
           ...handedAgainOf(r.output),
           // what core holds on who wrote it and where the thread went, to route it by (ISS-1243)
           ...(routing.has(r.id) ? { routing: routing.get(r.id) } : {}),
-          // the room's tree holds no placement of it: the ids its place door takes (ISS-2041)
           ...(tree.has(r.id) ? { tree: tree.get(r.id) } : {}),
           ...(origin
             ? {
