@@ -75,7 +75,7 @@ describe('a person replaces a decision the agent made for them (ISS-2052)', () =
       evidence: [said],
       basis: 'assumption',
     });
-    expect([bare.status, code(bare)]).toEqual([400, 'VALIDATION_ERROR']);
+    expect([bare.status, code(bare)]).toEqual([400, 'BAD_REQUEST']);
     expect(detail(bare)).toContain('conditions');
     const r = await call(w.ownerTok, 'POST', room(w.groupA, '/decisions'), {
       decidedBy: w.ownerId,
@@ -123,6 +123,7 @@ describe('a person replaces a decision the agent made for them (ISS-2052)', () =
     await expectEffective(agentOverPerson.body.id as string);
     const stated = await call(w.ownerTok, 'POST', room(w.groupA, '/decisions'), {
       ...body,
+      statement: 'The express carrier ships the March orders, said the owner',
       replaces: agentOverPerson.body.id,
     });
     expect(stated.status, detail(stated)).toBe(201);
