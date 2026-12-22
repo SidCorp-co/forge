@@ -20,7 +20,7 @@
 // A master edits or deletes its own post within a window (ISS-1238, `master-post-edit.ts`).
 
 import type { SupportMasterPostRequest } from '@forge/contracts/support-channel';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { findBindingWithConnectionById } from '../integrations/index.js';
@@ -64,6 +64,9 @@ import { threadConversation } from './thread-conversation.js';
 
 /** The tool a master's post is recorded under; its edit and delete read it back (ISS-1238). */
 export const TOOL = 'master_post';
+
+const TOOK_ASK_NOTE =
+  'Marked as taking an owner ask. Record it now: POST /api/projects/<projectId>/support/owner-asks { askedBy, what, carriedBy, dueAt }; with none within ten minutes the evening message lists it.';
 
 export interface Postable {
   room: RoomRow;
@@ -472,6 +475,20 @@ export async function postAsMaster(actor: Actor, input: SupportMasterPostRequest
   const resend = await resendRefusal(actor.projectId, input.text);
   if (resend) return no('SUPPORT_POST_REPEATS_OPEN_ASK', '/text', resend);
   const posted = await postAsMasterIn(actor, input);
+  if (posted.ok && input.tookAsk && posted.value.messageId) {
+    await db
+      .update(supportActions)
+      .set({
+        input: sql`${supportActions.input} || ${JSON.stringify({ tookAsk: true, for: actor.projectId })}::jsonb`,
+      })
+      .where(
+        and(
+          eq(supportActions.externalId, posted.value.messageId),
+          eq(supportActions.tool, TOOL),
+        ),
+      );
+    posted.value.note = [posted.value.note, TOOK_ASK_NOTE].filter(Boolean).join(' ');
+  }
   const note = await askedNote(actor.projectId, input, posted);
   return note && posted.ok ? { ok: true, value: { ...posted.value, note } } : posted;
 }

@@ -305,12 +305,13 @@ that exits leaves the record, and the next one reads the open ones (\`GET\` the 
 concrete step; a promise naming a later day names what blocks or waits (\`waitsOn\` on the ask, or an
 open \`blocks\` edge on its issue). Forge flags one that names nothing to the owner and hands the flag
 back in the response (\`flag\`); it rewrites nothing. When your reply takes an ask, say so on it
-(\`tookAsk: true\` on \`support.reply\`): a reply that took one with no record beside it within ten
+(\`"tookAsk":true\` on your \`support/master-posts\` call; a room agent's \`support.reply\` takes the same): a post that took one with no record beside it within ten
 minutes is listed in the evening message.
 
 **A park answered only by a comment is lifted by you, not by Forge.** Forge never reads a comment for
 an answer: the parked issue's owed line names each park with a comment since, and you return it by
-answering its question with the reason naming that comment (\`questions/<id>/answer\`). That act is the
+answering its question with the reason naming that comment (\`questions/<id>/answer\`); a park kept on a
+condition has no open question, so a move ends it (\`issues/<id>/transition\`, reason naming the comment). The owed line names which. That act is the
 recorded fact that ends the park; until it is made the park stands.
 
 **A change request refused \`SOURCE_HOST_UNAVAILABLE (not_granted)\` is a grant a person owes.** The

@@ -3,7 +3,7 @@
 // slipped is one line. Composed from the records alone, in plain words, and told by the sweep
 // (`owner-summary-sweep.ts`). It asks nothing of an agent and moves no ask.
 
-import { and, eq, gte, or, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { supportOwnerAsks } from '../db/schema-support-owner-asks.js';
@@ -11,6 +11,8 @@ import { type OwnerAskRow, slippedAsk } from './owner-ask-store.js';
 
 /** The day an evening message covers. */
 const DAY_MS = 86_400_000;
+
+const TOOK_KINDS: ('reply' | 'routed')[] = ['reply', 'routed'];
 
 export interface OwnerAskSummary {
   projectId: string;
@@ -35,11 +37,13 @@ export async function projectsWithOwnerAsks(now: Date): Promise<string[]> {
       ),
     );
   const taken = await db
-    .selectDistinct({ projectId: supportActions.projectId })
+    .selectDistinct({
+      projectId: sql<string>`coalesce(${supportActions.input} ->> 'for', ${supportActions.projectId}::text)`,
+    })
     .from(supportActions)
     .where(
       and(
-        eq(supportActions.kind, 'reply'),
+        inArray(supportActions.kind, TOOK_KINDS),
         gte(supportActions.createdAt, since),
         sql`${supportActions.input} ->> 'tookAsk' = 'true'`,
       ),
@@ -76,8 +80,8 @@ async function unrecordedTakes(projectId: string, now: Date): Promise<Date[]> {
     .from(supportActions)
     .where(
       and(
-        eq(supportActions.projectId, projectId),
-        eq(supportActions.kind, 'reply'),
+        sql`coalesce(${supportActions.input} ->> 'for', ${supportActions.projectId}::text) = ${projectId}`,
+        inArray(supportActions.kind, TOOK_KINDS),
         gte(supportActions.createdAt, since),
         sql`${supportActions.input} ->> 'tookAsk' = 'true'`,
         sql`NOT EXISTS (SELECT 1 FROM support_owner_asks a

@@ -187,4 +187,20 @@ describe('a promise is derived from the queue (REQ-130 BC-7, ISS-2042)', () => {
     const recorded = await ownerAskSummaryOf(projectId, new Date());
     expect(recorded?.body ?? '').not.toContain('has no record');
   });
+
+  it('lists a master post that took an ask with no record beside it (ISS-1871)', async () => {
+    const { ownerAskSummaryOf } = await import('../../src/support/index.js');
+    const [room] = [
+      ...((await db.execute(
+        sql`SELECT id FROM support_rooms WHERE project_id = ${projectId} LIMIT 1`,
+      )) as unknown as { id: string }[]),
+    ];
+    const before = (await ownerAskSummaryOf(projectId, new Date()))?.asks ?? 0;
+    await db.execute(sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
+      VALUES (${String(room?.id)}, ${projectId}, 't-master', 'routed', 'session', 'master_post',
+              ${JSON.stringify({ text: 'I will', voice: 'master', tookAsk: true, for: projectId })}::jsonb, now() - interval '9 hours')`);
+    const after = await ownerAskSummaryOf(projectId, new Date());
+    expect(after?.asks).toBe(before + 1);
+    expect(after?.body).toContain('has no record');
+  });
 });

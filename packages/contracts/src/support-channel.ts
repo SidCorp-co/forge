@@ -685,6 +685,12 @@ export const supportMasterPostRequestSchema = z.strictObject({
 	 * listing it overdue until the person answers or the reminder time passes. It refuses no post.
 	 */
 	asks: z.uuid().optional(),
+	tookAsk: z
+		.literal(true)
+		.optional()
+		.describe(
+			"true where this post takes an ask the owner made of you; record it too at support/owner-asks, else his evening message lists it",
+		),
 });
 export type SupportMasterPostRequest = z.infer<
 	typeof supportMasterPostRequestSchema
