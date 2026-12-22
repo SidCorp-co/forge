@@ -1,9 +1,8 @@
-
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { conversationMessages } from '../db/schema-conversations.js';
-import { treeFactsOf } from './master-thread-read.js';
 import type { ActionRow } from './store.js';
+import { treeFactsOf } from './tree-facts.js';
 
 export interface UnplacedTree {
   room: string;

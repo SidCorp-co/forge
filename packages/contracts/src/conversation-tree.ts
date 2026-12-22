@@ -269,8 +269,8 @@ export const recordDecisionRequestSchema = z
 		evidence: z.array(z.uuid()).min(1).max(TREE_LIMITS.evidenceMax),
 		/** Where it holds ("project" by default): a site, an order, a release. */
 		scope: z.string().trim().min(1).max(TREE_LIMITS.subjectMax).optional(),
-			basis: z.enum(TREE_DECISION_BASES).default("stated"),
-			replaces: z.uuid().optional(),
+		basis: z.enum(TREE_DECISION_BASES).default("stated"),
+		replaces: z.uuid().optional(),
 		project: z.uuid().optional(),
 		node: z.uuid().optional(),
 		conditions: statementSchema.optional(),

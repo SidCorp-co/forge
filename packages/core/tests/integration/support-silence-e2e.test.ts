@@ -8,6 +8,7 @@ vi.hoisted(() => {
 
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
+import { placeHandedMessages } from '../helpers/support-tree-place.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/service.ts
@@ -45,6 +46,7 @@ describe('ISS-942: a silence and a reply each keep their reason on the room', ()
     await w.settleWarm();
     const done: Record<string, unknown>[] = [];
     w.box.model = async (turn, act) => {
+      await placeHandedMessages(turn, act);
       for (const m of turn.messages) {
         if (m.from === 'forge') continue;
         done.push(

@@ -1,4 +1,3 @@
-
 import { SUPPORT_TREE_SHAPE, supportTreeRequestSchema } from '@forge/contracts/conversation-tree';
 import type { Hono } from 'hono';
 import { z } from 'zod';

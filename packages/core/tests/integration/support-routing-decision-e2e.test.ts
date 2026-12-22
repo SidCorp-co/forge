@@ -40,6 +40,7 @@ describe('ISS-1243: every turn records its routing decision, read on the turn an
     const slug = String(home?.slug);
     const done: Record<string, unknown>[] = [];
     w.box.model = async (turn, act) => {
+      await placeHandedMessages(turn, act);
       for (const m of turn.messages) {
         if (m.from === 'forge') continue;
         if (m.text.includes('cheers')) {
@@ -161,6 +162,7 @@ describe('ISS-1243: every turn records its routing decision, read on the turn an
     await w.settleWarm();
     const done: Record<string, unknown>[] = [];
     w.box.model = async (turn, act) => {
+      await placeHandedMessages(turn, act);
       const m = turn.messages.find((x) => x.from !== 'forge');
       if (!m) return;
       done.push(

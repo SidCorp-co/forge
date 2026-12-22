@@ -1,21 +1,25 @@
-
 import {
   placeRequestSchema,
   recordDecisionRequestSchema,
   reserveAskRequestSchema,
+  type SupportTreeRequest,
   sentAskRequestSchema,
   settleAskRequestSchema,
-  type SupportTreeRequest,
   treeBranchQuerySchema,
   treePrecedentsQuerySchema,
 } from '@forge/contracts/conversation-tree';
 import type { z } from 'zod';
-import { recordDecision, reserveAsk, settleAsk, markAskSent } from '../conversations/tree-ledgers.js';
+import {
+  markAskSent,
+  recordDecision,
+  reserveAsk,
+  settleAsk,
+} from '../conversations/tree-ledgers.js';
 import { readBranch, readPrecedents } from '../conversations/tree-read.js';
 import { placeMessage } from '../conversations/tree-service.js';
 import { channelOf, type TreeOutcome } from '../conversations/tree-shared.js';
 import { db } from '../db/client.js';
-import { no, knownThread, type Outcome, threadUnknown } from './outcome.js';
+import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
 import { refusalOf } from './refusals.js';
 import type { RoomRow } from './store.js';
 
@@ -55,7 +59,11 @@ export async function treeAct(room: RoomRow, input: TreeActInput): Promise<Outco
   const by = room.principalUserId;
   const askId = (): string | null => input.askId ?? null;
   const needsAsk = () =>
-    no<never>('SUPPORT_REFUSED', '/ask', `the ${input.door} door names the ask it is about: send \`ask\``);
+    no<never>(
+      'SUPPORT_REFUSED',
+      '/ask',
+      `the ${input.door} door names the ask it is about: send \`ask\``,
+    );
   switch (input.door) {
     case 'place': {
       const r = judged(placeRequestSchema, input.payload, 'place');
@@ -99,4 +107,3 @@ export async function treeAct(room: RoomRow, input: TreeActInput): Promise<Outco
     }
   }
 }
-

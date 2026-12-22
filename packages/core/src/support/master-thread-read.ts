@@ -10,8 +10,6 @@ import type { Hono } from 'hono';
 import { z } from 'zod';
 import { LAST_RESORT_LINES, STILL_QUEUED_LINE } from '../conversations/index.js';
 import { db } from '../db/client.js';
-import { conversationPlacements } from '../db/schema-conversation-tree.js';
-import { conversationMessages } from '../db/schema-conversations.js';
 import { supportActions } from '../db/schema-support.js';
 import { forgeReads } from '../integrations/index.js';
 import { refused } from '../lib/refusal.js';
@@ -29,6 +27,7 @@ import {
 import { scrubUnlessVoiced } from './master-voice.js';
 import type { Outcome } from './outcome.js';
 import { type RoomRow, roomsOnRid } from './store.js';
+import { type TreeFact, treeFactsOf } from './tree-facts.js';
 
 /** How many of the thread's newest posts are shown. */
 const POSTS_SHOWN = 20;
@@ -51,7 +50,7 @@ export interface ThreadPost {
   project?: string;
   at: string;
   text: string;
-  tree?: { conversation: string; message: string; placed: boolean };
+  tree?: TreeFact;
 }
 
 export interface MasterThreadRead {
@@ -133,51 +132,6 @@ function postOf(row: Row): RawPost | null {
     return field(row.output, 'posted') === true ? { by: 'core', at, text: line } : null;
   }
   return null;
-}
-
-export async function treeFactsOf(
-  at: readonly { conversation: string; external: string }[],
-): Promise<Map<string, NonNullable<ThreadPost['tree']>>> {
-  const out = new Map<string, NonNullable<ThreadPost['tree']>>();
-  if (at.length === 0) return out;
-  const messages = await db
-    .select({
-      id: conversationMessages.id,
-      conversation: conversationMessages.conversationId,
-      external: conversationMessages.externalId,
-    })
-    .from(conversationMessages)
-    .where(
-      and(
-        inArray(conversationMessages.conversationId, [...new Set(at.map((a) => a.conversation))]),
-        inArray(conversationMessages.externalId, [...new Set(at.map((a) => a.external))]),
-        eq(conversationMessages.role, 'user'),
-      ),
-    );
-  const placed = messages.length
-    ? new Set(
-        (
-          await db
-            .select({ id: conversationPlacements.messageId })
-            .from(conversationPlacements)
-            .where(
-              inArray(
-                conversationPlacements.messageId,
-                messages.map((m) => m.id),
-              ),
-            )
-        ).map((r) => r.id),
-      )
-    : new Set<string>();
-  for (const m of messages) {
-    if (!m.external) continue;
-    out.set(`${m.conversation}|${m.external}`, {
-      conversation: m.conversation,
-      message: m.id,
-      placed: placed.has(m.id),
-    });
-  }
-  return out;
 }
 
 /** The thread's newest posts on every binding's record of the group, oldest first. */

@@ -2094,6 +2094,11 @@
     "on": "2026-11-16",
     "by": "ISS-1251"
   },
+  "support.tree": {
+    "hash": "36b36bd5e94fca33",
+    "on": "2026-12-22",
+    "by": "ISS-2041"
+  },
   "support.workflow": {
     "hash": "c92363bc5b7fc839",
     "on": "2026-12-03",

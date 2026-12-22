@@ -1,14 +1,13 @@
-
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 import type { SupportAction } from './act-cards.js';
 
 export const TREE_ACT_CARDS = {
   tree: {
     purpose:
-      'Places the messages you were handed in the thread’s tree, reserves an ask before you question a person, and records a decision.',
+      'Places the messages you read in the thread’s tree, reserves an ask before you question a person, and records a decision.',
     situations: [
       {
-        when: 'a message you were handed carries `tree: { room, message, placed: false }`',
+        when: 'a message you read carries `tree: { room, message, placed: false }`',
         do: 'place it with support.tree { thread, door: "place", payload: { message: <tree.message>, acts: [...] } }, in your own words, before you answer it or stay silent on it',
         watch:
           'a silence on a message the tree does not hold is refused TREE_MESSAGE_NOT_PLACED; a reply is never held back',
@@ -18,7 +17,7 @@ export const TREE_ACT_CARDS = {
         do: 'reserve it first with door "ask"; a point already waiting on that person refuses a second ask of them by name',
       },
       {
-        when: 'a person decides, or you decide an action the room handed you',
+        when: 'a person decides, or you settle an action the room asked for',
         do: 'record it with door "decision", so a later message does not reverse it unseen; read a branch or the precedents with doors "branch" and "precedents"',
       },
     ],
