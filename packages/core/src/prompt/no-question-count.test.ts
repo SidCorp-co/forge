@@ -21,7 +21,8 @@ import { describe, expect, it } from 'vitest';
 import { composeLayers } from '../assistant/prompt/layer.js';
 import { METHOD_LAYERS } from '../assistant/prompt/layers.js';
 import { provideAssistantMethod } from '../guides/assistant-method-guide.js';
-import { getCodeGuide, listGuides } from '../guides/registry.js';
+import { listGuides } from '../guides/registry.js';
+import { guideAsRead } from '../guides/room-agent-guide.fixture.js';
 
 // what the composition root hands in at boot, so every guide is read as served
 provideAssistantMethod(composeLayers(METHOD_LAYERS));
@@ -224,7 +225,7 @@ describe('no question count returns to what asks a person (ISS-904, ISS-1262)', 
 
   it('no served guide names a count of questions', () => {
     const found = listGuides().flatMap(({ slug }) =>
-      countsIn(`guide ${slug}`, getCodeGuide(slug)?.body ?? ''),
+      countsIn(`guide ${slug}`, guideAsRead(slug)?.body ?? ''),
     );
     expect(found).toEqual([]);
   });

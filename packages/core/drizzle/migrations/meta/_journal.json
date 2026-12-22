@@ -4831,6 +4831,13 @@
       "when": 1848787200000,
       "tag": "0762_the_room_reply_guide_moves_into_the_platform_teaching_snapshot",
       "breakpoints": true
+    },
+    {
+      "idx": 759,
+      "version": "7",
+      "when": 1848528000000,
+      "tag": "0759_the_room_agent_guide_moves_into_the_teaching_snapshots_as_four_entries",
+      "breakpoints": true
     }
   ]
 }

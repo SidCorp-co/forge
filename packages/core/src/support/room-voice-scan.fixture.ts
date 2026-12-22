@@ -9,13 +9,8 @@ import type { SaidEntry } from '@forge/contracts/said';
 import ts from 'typescript';
 import { INTERNAL_WORDS, NAMES_THE_HAND, ROOM_SAID, ROOM_VARS } from './room-voice.js';
 
-/** Where a sentence a room reads is worded: the support module, the chat-room assistant, the room agent's guide. */
-const SCOPE = [
-  /^support\//,
-  /^assistant\/chat-room\//,
-  /^conversations\//,
-  /^guides\/room-agent-guide\.ts$/,
-];
+/** Where a sentence a room reads is worded: the support module, the chat-room assistant. */
+const SCOPE = [/^support\//, /^assistant\/chat-room\//, /^conversations\//];
 
 /** A file elsewhere that imports the room-voice rule says by that import that its text reaches a room. */
 const IMPORTS_THE_RULE = /from '(?:\.\.\/support|\.)\/room-voice\.js'/;
@@ -129,12 +124,6 @@ export const ALLOWED: readonly Allowed[] = [
       'the rule itself, taught to the agent: a file it did not attach is never said to be received',
   },
   {
-    file: 'guides/room-agent-guide.ts',
-    phrase: 'and never that it was handed on',
-    reason:
-      'the rule itself, taught to the agent: a file it did not attach is never said to be passed on',
-  },
-  {
     phrase:
       'speak as one team: never name a master, a run, a tool or a hand-off as the cause or as who is late, never blame, apologise once at most',
     reason: 'the rule itself, taught to the agent; it is an instruction, never a sentence to say',
@@ -150,28 +139,6 @@ export const ALLOWED: readonly Allowed[] = [
     phrase: 'team member',
     reason:
       "a person's role in the channel record (owner, team member, user), not a hand-off to anyone",
-  },
-  {
-    file: 'guides/room-agent-guide.ts',
-    phrase: 'name the master as who can do it',
-    reason:
-      'the rule itself, taught to the agent: only in the owner room does it say who holds an act it cannot make',
-  },
-  {
-    file: 'guides/room-agent-guide.ts',
-    phrase: 'hand it to the orchestrator and say so, never back to the owner',
-    reason:
-      'the rule itself, taught to the agent (ISS-1799): work that needs access it cannot get goes to the orchestrator, never back to the owner',
-  },
-  {
-    file: 'guides/room-agent-guide.ts',
-    phrase: 'never "the AdminHub side"',
-    reason: 'the rule as the guide teaches it, naming the phrase the agent must not say',
-  },
-  {
-    file: 'guides/room-agent-guide.ts',
-    phrase: 'the AdminHub side is fixing it',
-    reason: 'a sentence the guide quotes to teach the agent never to say it',
   },
   {
     file: 'support/case-cards.ts',
@@ -234,13 +201,6 @@ export const ALLOWED: readonly Allowed[] = [
     phrase: "end the room's session so it restarts on the new login",
     reason:
       "the health cause's detail, read by the project's team in Forge to renew the box's login; no room reads it",
-  },
-  {
-    file: 'guides/room-agent-guide.ts',
-    phrase:
-      'our own working has words that are not theirs (a master, a team, a builder, a judge, a restart, a hand-off), and you never say them back, not even when the facts you are handed or the person\'s own message use them, nor as a question ("was it restarted?")',
-    reason:
-      'the rule itself, taught to the agent: it lists the words of our own working it never says back to a person, even when the facts handed to it use them (ISS-1784)',
   },
   {
     file: 'support/reply-gate.ts',

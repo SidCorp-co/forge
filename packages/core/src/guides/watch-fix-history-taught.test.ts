@@ -4,11 +4,11 @@
 // the rule it read (confirm twice) never said to read the fix history first.
 import { describe, expect, it } from 'vitest';
 import { SCHEDULE_REST_CARDS } from '../schedules/cards.js';
-import { getCodeGuide } from './registry.js';
+import { guideAsRead } from './room-agent-guide.fixture.js';
 import { servedGuideBody } from './served.js';
 
 const flat = (s: string) => s.split(/\s+/).join(' ');
-const guide = getCodeGuide('script-schedules');
+const guide = guideAsRead('script-schedules');
 const prose = flat(guide ? servedGuideBody(guide) : '');
 
 describe('a watch reads the fix history before it proposes (ISS-1870)', () => {

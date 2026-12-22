@@ -11,7 +11,8 @@ import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { OPERATING_AFFORDANCES_TEXT } from '../prompt/facts/registry.js';
 import type { GuideSlug } from './guide-ref.js';
-import { getCodeGuide, getGuide, listGuides } from './registry.js';
+import { getGuide, listGuides } from './registry.js';
+import { guideAsRead } from './room-agent-guide.fixture.js';
 import { guideRoutes } from './routes.js';
 import { servedGuideBody } from './served.js';
 
@@ -23,7 +24,7 @@ const SKILL = readFileSync(
   'utf8',
 );
 const served = (slug: GuideSlug) => {
-  const guide = getCodeGuide(slug);
+  const guide = guideAsRead(slug);
   if (!guide) throw new Error(`no guide ${slug}`);
   return flat(servedGuideBody(guide));
 };

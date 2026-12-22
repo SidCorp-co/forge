@@ -16,7 +16,7 @@ import {
   ALWAYS_INJECT_ENFORCEMENT_NOTE,
   ALWAYS_INJECT_GUARANTEE_NOTE,
 } from '@forge/contracts/knowledge';
-import { guideTeachingSlug, taughtText } from '../knowledge/index.js';
+import { guideTeachingSlug, TAUGHT_GUIDE_PARTS, taughtText } from '../knowledge/index.js';
 import { ASSISTANT_METHOD_GUIDE } from './assistant-method-guide.js';
 import { BOXES_GUIDE } from './boxes-guide.js';
 import { CHANNEL_TREE_GUIDE } from './channel-tree-guide.js';
@@ -471,6 +471,13 @@ export async function getGuide(slug: string, projectId?: string): Promise<ForgeG
   if (!guide) return undefined;
   if (!isTaught(guide)) return guide;
   const text = await taughtText(guideTeachingSlug(slug), projectId);
+  const more = await Promise.all(
+    (TAUGHT_GUIDE_PARTS[slug] ?? []).map((part) => taughtText(guideTeachingSlug(part), projectId)),
+  );
   const { taught: _taught, ...meta } = guide;
-  return { ...meta, body: text.body, version: text.version };
+  return {
+    ...meta,
+    body: more.length === 0 ? text.body : [text, ...more].map((t) => t.body.trim()).join('\n\n'),
+    version: text.version,
+  };
 }

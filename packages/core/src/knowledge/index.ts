@@ -82,5 +82,10 @@ export {
   updateKnowledgeLinks,
 } from './service.js';
 export { forgetTeaching, taughtText } from './teaching.js';
-export { guideTeachingSlug, REQUIRED_TEACHING, TAUGHT_GUIDES } from './teaching-slugs.js';
+export {
+  guideTeachingSlug,
+  REQUIRED_TEACHING,
+  TAUGHT_GUIDE_PARTS,
+  TAUGHT_GUIDES,
+} from './teaching-slugs.js';
 export { upsertKnowledgeEntry } from './upsert.js';

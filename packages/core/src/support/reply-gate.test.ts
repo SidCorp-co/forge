@@ -22,6 +22,8 @@ import {
   RULE_CASES,
 } from './reply-gate.js';
 
+const WORLD = await currentGateWorld();
+
 describe('the gate is green on the current texts and audit', () => {
   it('names every rule once', () => {
     expect(RULE_CASES.map((c) => c.rule)).toEqual([
@@ -36,7 +38,7 @@ describe('the gate is green on the current texts and audit', () => {
   it.each(RULE_CASES.map((c) => [c.rule, c] as const))(
     '%s: bad is named, good passes, rule is taught',
     (_r, c) => {
-      const world = currentGateWorld();
+      const world = WORLD;
       expect(gateFailures(world, [c]).map(gateLine)).toEqual([]);
       expect(world.audit('t', caseFixture(c, c.bad)).map((f) => f.rule)).toContain(c.rule);
       expect(world.audit('t', caseFixture(c, c.good))).toEqual([]);
@@ -45,7 +47,7 @@ describe('the gate is green on the current texts and audit', () => {
 });
 
 describe('a change to a rule text goes red naming the rule', () => {
-  const world = currentGateWorld();
+  const world = WORLD;
   const without = (words: string) => ({
     ...world,
     texts: {
@@ -64,8 +66,8 @@ describe('a change to a rule text goes red naming the rule', () => {
     expect(failures.map(gateLine).join('\n')).toContain(`rule ${rule} not_taught`);
   });
 
-  it('the texts the gate reads are the guide and the brief as they stand', () => {
-    const t = currentRoomAgentTexts();
+  it('the texts the gate reads are the guide and the brief as they stand', async () => {
+    const t = await currentRoomAgentTexts();
     expect(t.guide).toContain('Say only what the person needs');
     expect(t.brief).toContain('Rules:');
   });
@@ -73,7 +75,7 @@ describe('a change to a rule text goes red naming the rule', () => {
 
 describe('a change to the audit goes red naming the rule', () => {
   it('an audit that stops naming a rule', () => {
-    const world = currentGateWorld();
+    const world = WORLD;
     const blind = {
       ...world,
       audit: (thread: string, f: Parameters<typeof world.audit>[1]) =>
@@ -84,7 +86,7 @@ describe('a change to the audit goes red naming the rule', () => {
   });
 
   it('an audit that fails a good reply', () => {
-    const world = currentGateWorld();
+    const world = WORLD;
     const strict = {
       ...world,
       audit: (thread: string, f: Parameters<typeof world.audit>[1]) => [
@@ -102,8 +104,12 @@ describe('a change to the audit goes red naming the rule', () => {
       ...(await orig<typeof import('./reply-audit/code-lines.js')>()),
       grantTalkIn: () => null,
     }));
+    const teaching = await import('../knowledge/teaching.js');
+    teaching.provideTeachingReader(
+      (await import('../knowledge/teaching-seed.fixture.js')).seededReader,
+    );
     const gate = await import('./reply-gate.js');
-    const failures = gate.gateFailures(gate.currentGateWorld());
+    const failures = gate.gateFailures(await gate.currentGateWorld());
     vi.doUnmock('./reply-audit/code-lines.js');
     expect(failures.map((f) => `${f.rule}:${f.what}`)).toEqual(['no_grant_talk:bad_not_named']);
   });
@@ -117,9 +123,9 @@ const SCREEN_CASE = RULE_CASES.find(
 
 describe('the screen-claim rule reads a claim about a screen, not a word that spells one', () => {
   const claimed = (text: string) =>
-    currentGateWorld()
-      .audit('t', { ...caseFixture(SCREEN_CASE, text) })
-      .some((f) => f.rule === 'look_before_screen_claim');
+    WORLD.audit('t', { ...caseFixture(SCREEN_CASE, text) }).some(
+      (f) => f.rule === 'look_before_screen_claim',
+    );
 
   it.each([
     'Chị vào trang cài đặt rồi thực hiện từng bước ạ.', // i18n-allow: planted false positive "thực hiện"

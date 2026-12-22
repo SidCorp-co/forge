@@ -14,7 +14,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { memorySources } from '../db/schema-vocabulary.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
-import { getCodeGuide } from './registry.js';
+import { guideAsRead } from './room-agent-guide.fixture.js';
 import { servedGuideBody } from './served.js';
 
 const CODES = new Set<string>([...QUESTION_REFUSAL_CODES, ...MERGE_REFUSAL_CODES]);
@@ -27,7 +27,7 @@ const bareRequirementKeys = (text: string) =>
 // at load: a describe reads its guide served while the suite is collected
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 const body = (slug: string) => {
-  const guide = getCodeGuide(slug);
+  const guide = guideAsRead(slug);
   return guide ? servedGuideBody(guide) : '';
 };
 
@@ -199,7 +199,7 @@ describe('the workflow-design guide clears pin-only dependents in one act', () =
 describe('a judge records a clip of each observable criterion it judges (REQ-40 BC-4)', () => {
   // J7 on 0.4.0-dev.223: none of 30 observable QA verdicts carried a clip, and nothing in the
   // method a judge reads asked for one
-  const flow = getCodeGuide('issue-flow')?.body ?? '';
+  const flow = guideAsRead('issue-flow')?.body ?? '';
   const verdicts = flow.slice(flow.indexOf('### 5.'), flow.indexOf('### 6.'));
 
   it('asks for the clip in the verdict section, cited in the verdict evidence', () => {

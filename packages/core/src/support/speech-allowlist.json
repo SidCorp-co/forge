@@ -455,16 +455,6 @@
     "why": "teaches the agent the rule that a file it did not attach is never said to be received; speaks to no one"
   },
   {
-    "file": "support/room-voice-scan.fixture.ts",
-    "text": "and never that it was handed on",
-    "why": "teaches the agent the rule that a file it did not attach is never said to be received; speaks to no one"
-  },
-  {
-    "file": "support/room-voice-scan.fixture.ts",
-    "text": "a file it did not attach is never said to be passed on",
-    "why": "teaches the agent the rule that a file it did not attach is never said to be received; speaks to no one"
-  },
-  {
     "file": "mcp/scenarios-room.ts",
     "text": "told it was received and passed on to nobody",
     "why": "teaches the agent the rule that a file it did not attach is never said to be received; speaks to no one"
@@ -658,16 +648,6 @@
     "file": "support/reply-gate.ts",
     "text": "you never say them back, not even when the facts you are handed",
     "why": "the rule taught to the agent: the words of our own working it never says back (ISS-1784); speaks to no one"
-  },
-  {
-    "file": "support/room-voice-scan.fixture.ts",
-    "text": "our own working has words that are not theirs",
-    "why": "a fixture of the rule taught to the agent (ISS-1784); speaks to no one"
-  },
-  {
-    "file": "support/room-voice-scan.fixture.ts",
-    "text": "the rule itself, taught to the agent: it lists the words of our own working",
-    "why": "a fixture describing the rule taught to the agent (ISS-1784); speaks to no one"
   },
   {
     "file": "support/semantic-judge.ts",
