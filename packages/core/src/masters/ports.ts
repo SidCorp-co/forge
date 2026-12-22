@@ -42,7 +42,15 @@ export interface CaseOwed {
 
 /** What a voiced master is handed with a room message (`support/master-voice-push.ts`): its thread's turns, linked records with files, and recorded decisions. */
 export interface PushedRoomContext {
-  posts: { by: string; name?: string; project?: string; at: string; text: string }[];
+  posts: {
+    by: string;
+    name?: string;
+    project?: string;
+    at: string;
+    text: string;
+    message?: string;
+    images?: { name: string; mime: string; ref: string }[];
+  }[];
   linked: {
     key: string;
     title: string;

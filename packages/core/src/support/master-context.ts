@@ -45,7 +45,11 @@ import {
   roomRefusal,
 } from './master-post.js';
 import { mountMasterRecordRoutes } from './master-record-route.js';
-import { mountMasterThreadRoute, threadPosts } from './master-thread-read.js';
+import {
+  mountMasterThreadImageRoute,
+  mountMasterThreadRoute,
+  threadPosts,
+} from './master-thread-read.js';
 import { scrubUnlessVoiced } from './master-voice.js';
 import type { Outcome } from './outcome.js';
 import { mountRoomDecisionRoutes } from './room-decision-route.js';
@@ -366,6 +370,7 @@ const CHAT_ID = z
 /** `GET /:id/support/context`: what the master reads before it answers (BC-8, BC-9). */
 export function mountMasterReadRoutes(routes: Hono<{ Variables: AuthVars }>): void {
   mountMasterThreadRoute(routes);
+  mountMasterThreadImageRoute(routes);
   mountCarryRoute(routes);
   mountMasterRecordRoutes(routes);
   mountRoomDecisionRoutes(routes);

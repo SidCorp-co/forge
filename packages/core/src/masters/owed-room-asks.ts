@@ -48,6 +48,16 @@ function promisesLine(all: readonly RoomAskOwed[]): string {
 export const HEARD_LISTED_MAX = 10;
 
 /**
+ * The pictures a message carries (ISS-2081): each with its name, type and the chat server's ref, and the read that
+ * fetches it. The master reads a picture before it answers about what the person did or saw.
+ */
+function attachmentsOf(rid: string, thread: string, p: PushedRoomContext['posts'][number]): string {
+  if (!p.images?.length || !p.message) return '';
+  const each = p.images.map((i, k) => `${i.name} (${i.mime}, ref ${i.ref}, n=${k + 1})`).join('; ');
+  return ` [attachments: ${each}; fetch one with \`GET /api/projects/<projectId>/support/master-posts/threads/${thread}/images?rid=${rid}&message=${p.message}&n=<n>\`, which answers its bytes as base64 and refuses one past the size cap or the picture types by name]`;
+}
+
+/**
  * The context pushed with a thread's messages (ISS-1885): its turns since the master's last post, the records it is
  * linked to with each file and when it was attached, and the decisions recorded for them. Read before the post; it gates nothing.
  */
@@ -55,7 +65,7 @@ function pushedBlock(rid: string, thread: string, c: PushedRoomContext): string 
   const turns = c.posts
     .map(
       (p) =>
-        `[${p.at}] ${p.by}${p.name ? ` ${p.name}` : ''}${p.project ? ` (${p.project})` : ''}: ${p.text}`,
+        `[${p.at}] ${p.by}${p.name ? ` ${p.name}` : ''}${p.project ? ` (${p.project})` : ''}: ${p.text}${attachmentsOf(rid, thread, p)}`,
     )
     .join('\n');
   const linked = c.linked.map(

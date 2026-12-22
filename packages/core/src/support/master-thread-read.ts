@@ -16,6 +16,7 @@ import { refused } from '../lib/refusal.js';
 import type { AuthVars } from '../middleware/auth.js';
 import { invalid, zValidator } from '../middleware/zod-validator.js';
 import { actorFor, projectResource, requireCan, requiresOnParam } from '../permissions/index.js';
+import { type ImageRead, imagesOfInput, type RecordedImage, readImage } from './images.js';
 import {
   isShared,
   masterReach,
@@ -51,6 +52,10 @@ export interface ThreadPost {
   at: string;
   text: string;
   tree?: TreeFact;
+  /** A member's message id, named only where it carries pictures: what the picture door takes (ISS-2081). */
+  message?: string;
+  /** The pictures a member's message carries, as recorded: name, type and the chat server's ref (ISS-2081). */
+  images?: RecordedImage[];
 }
 
 export interface MasterThreadRead {
@@ -96,6 +101,7 @@ function postOf(row: Row): RawPost | null {
   const at = row.at.toISOString();
   if (row.kind === 'message_in' && row.actorKind === 'member') {
     const text = textOf(row.input);
+    const images = imagesOfInput(row.input);
     return text === null
       ? null
       : {
@@ -106,6 +112,7 @@ function postOf(row: Row): RawPost | null {
           ...(row.conversationId && row.externalId
             ? { treeAt: { conversation: row.conversationId, external: row.externalId } }
             : {}),
+          ...(images.length && row.externalId ? { message: row.externalId, images } : {}),
         };
   }
   if (row.kind === 'reply' && row.actorKind === 'session') {
@@ -240,6 +247,32 @@ export async function readThreadAsMaster(
   };
 }
 
+/**
+ * A picture of a member's message in a thread, fetched for the project's master (ISS-2081): the thread
+ * is resolved as the thread read resolves it, then the room's own picture read fetches the bytes under
+ * its caps; one the chat server will not hand over, one past the size cap and a message with no
+ * picture are each refused by name.
+ */
+export async function readThreadImageAsMaster(
+  actor: { userId: string; projectId: string },
+  input: { thread: string; message: string; n?: number | undefined; rid?: string | undefined },
+): Promise<Outcome<ImageRead>> {
+  await requireCan(actorFor(actor.userId), 'project.write', projectResource(actor.projectId));
+  const { rooms, followed } = await masterReach(actor.projectId, input.rid);
+  const nothing = 'Nothing was read.';
+  if (input.rid && !rooms.some((r) => r.room.rid === input.rid)) {
+    return roomRefusal(actor.projectId, input.rid, rooms, nothing);
+  }
+  let at = await roomRecording(actor.projectId, rooms, input.rid, input.thread);
+  if (!at) {
+    const open = rooms.filter((r) => !(followed.includes(r) && isShared(r.room)));
+    const found = await roomOfThread(open, input.rid, input.thread, nothing);
+    if (!found.ok) return found;
+    at = found.value.at;
+  }
+  return readImage(at.room, { message: input.message, n: input.n, thread: input.thread });
+}
+
 const CHAT_ID = z
   .string()
   .min(1)
@@ -270,6 +303,38 @@ export function mountMasterThreadRoute(routes: Hono<{ Variables: AuthVars }>): v
       const out = await readThreadAsMaster(
         { userId: c.get('userId'), projectId: id },
         { thread, rid: c.req.valid('query').rid },
+      );
+      if (!out.ok) return refused(c, out.refusals, 'SUPPORT_REFUSED');
+      return c.json(out.value);
+    },
+  );
+}
+
+const imageQuery = zValidator(
+  'query',
+  z.strictObject({
+    rid: CHAT_ID.optional(),
+    message: CHAT_ID,
+    n: z.coerce.number().int().min(1).max(20).optional(),
+  }),
+  invalid(
+    'invalid query: { message: the chat message id that carries the picture, n?: which of its pictures (1..), rid?: the room the thread is in }',
+  ),
+);
+
+/** `GET /:id/support/master-posts/threads/:thread/images`: one picture of a thread's message, as base64 with its type. */
+export function mountMasterThreadImageRoute(routes: Hono<{ Variables: AuthVars }>): void {
+  routes.get(
+    '/:id/support/master-posts/threads/:thread/images',
+    threadParam,
+    requiresOnParam('project.write', 'id'),
+    imageQuery,
+    async (c) => {
+      const { id, thread } = c.req.valid('param');
+      const q = c.req.valid('query');
+      const out = await readThreadImageAsMaster(
+        { userId: c.get('userId'), projectId: id },
+        { thread, message: q.message, n: q.n, rid: q.rid },
       );
       if (!out.ok) return refused(c, out.refusals, 'SUPPORT_REFUSED');
       return c.json(out.value);
