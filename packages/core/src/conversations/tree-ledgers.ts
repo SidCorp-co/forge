@@ -95,9 +95,7 @@ async function askIn(tx: Executor, conversationId: string, askId: string) {
  * Reserve the slot a question to a person holds, before it is sent. Refused
  * `TREE_ASK_OUTSTANDING`, naming the earlier ask, its state and its time, where the person holds an
  * outstanding ask on the subject already: in this room or any other. The earlier ask's wording is
- * not shown outside the room it was asked in; the subject is the caller's own. An ask naming no
- * point is refused the same way where the person holds any outstanding ask in this room, and
- * otherwise opens its own point, which waits on them.
+ * not shown outside the room it was asked in; the subject is the caller's own.
  */
 export async function reserveAsk(
   actorUserId: string,
