@@ -12,6 +12,7 @@ import {
 	masterVoiceSchema,
 	roomSessionSchema,
 	SUPPORT_PROPOSAL_KINDS,
+	supportCheckThreadSchema,
 	supportProjectSlugSchema,
 	supportRoomConfigSchema,
 	supportThreadIdSchema,
@@ -940,16 +941,11 @@ export interface ChannelView extends ChannelSummaryView {
 
 /**
  * A channel agent's one result for one firing of a scheduled check (REQ-77 BC-13): `check` is the
- * firing's thread as it was handed (`check:<name>:<date>`); a finding is posted in the group, none
+ * firing's thread as it was handed (`check:<name>:<date>`, or an owner notice's `check:<name>:<12 hex>`); a finding is posted in the group, none
  * posts nothing.
  */
 export const supportCheckResultRequestSchema = z.strictObject({
-	check: z
-		.string()
-		.regex(
-			/^check:[a-z0-9][a-z0-9-]{1,39}:\d{4}-\d{2}-\d{2}$/,
-			"the check as it was handed: check:<name>:<YYYY-MM-DD>",
-		),
+	check: supportCheckThreadSchema,
 	finding: z.string().trim().min(3).max(1500).nullable(),
 	/**
 	 * A morning reminder only (ISS-1499): a direct message to an owner who is not in the thread the

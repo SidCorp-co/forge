@@ -1733,6 +1733,13 @@ export const supportCommandRequestSchema = z.strictObject({
 	command: z.string().trim().min(1).max(SUPPORT_COMMAND_MAX_CHARS),
 });
 
+export const supportCheckThreadSchema = z
+	.string()
+	.regex(
+		/^check:[a-z0-9][a-z0-9-]{1,79}:(?:\d{4}-\d{2}-\d{2}(?:-[0-9a-f]{8})?|[0-9a-f]{12})$/,
+		"the check as it was handed: check:<name>:<YYYY-MM-DD>, <YYYY-MM-DD>-<8 hex> or <12 hex> (an owner notice)",
+	);
+
 /**
  * A declared read, run by name (ISS-871): `args` by parameter name; `thread` the member thread it
  * answers, or `check` the scheduled check it serves, either recorded with it.
@@ -1746,13 +1753,7 @@ export const supportReadRequestSchema = z.strictObject({
 		.optional()
 		.describe("the read's parameters by name, as your brief lists them"),
 	thread: threadId.optional(),
-	check: z
-		.string()
-		.regex(
-			/^check:[a-z0-9][a-z0-9-]{1,39}:\d{4}-\d{2}-\d{2}$/,
-			"the check as it was handed: check:<name>:<YYYY-MM-DD>",
-		)
-		.optional(),
+	check: supportCheckThreadSchema.optional(),
 });
 
 /** A Rocket.Chat message id, as the session was handed it. */

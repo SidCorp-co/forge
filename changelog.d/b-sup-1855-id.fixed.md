@@ -1,0 +1,1 @@
+**A stale-issue owner notice can be answered by the check id it states.** The check-results door took only a date, and refused the notice's own id; it now takes the day, day-and-digest and item-digest ids (ISS-1855).

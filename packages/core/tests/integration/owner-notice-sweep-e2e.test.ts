@@ -65,6 +65,31 @@ describe('an owner notice is one firing per key', () => {
   });
 });
 
+describe('the check id the notice states is the one the door takes (ISS-1855)', () => {
+  it('answers the notice by the id it was handed, and records its one result', async () => {
+    await w.settleWarm();
+    const outs: { thread: string; out: Record<string, unknown> }[] = [];
+    w.box.model = async (turn, act) => {
+      for (const m of turn.messages) {
+        if (m.from !== 'forge' || !m.thread.startsWith('check:stale-issues-')) continue;
+        const out = await act({
+          action: 'check_result',
+          check: m.thread,
+          finding: null,
+        });
+        outs.push({ thread: m.thread, out });
+      }
+    };
+    expect(await handOwnerNotice(notice('stale:e:24', 25))).toBe(true);
+    await expect.poll(() => outs.length, { timeout: 20_000 }).toBe(1);
+    const said = outs[0];
+    expect(
+      said?.out.isError,
+      `${said?.thread} ${String(said?.out.message).slice(0, 200)}`,
+    ).not.toBe(true);
+  });
+});
+
 describe('a late promise', () => {
   const inDays = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString();
 
