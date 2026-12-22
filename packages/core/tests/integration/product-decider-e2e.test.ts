@@ -197,10 +197,19 @@ const deciderName = async (): Promise<string> => {
 };
 
 describe('a product question is asked of the named decider alone (REQ-136 BC-1, BC-2, BC-6)', () => {
-  it('refuses a product question by name where the project names no decider, writing nothing', async () => {
+  it('asks a product question of the project owner or org owner where no decider is named (REQ-137 BC-6)', async () => {
     const res = await say('master', 'POST', '/api/questions', askBody({ product: true }));
-    expect(res.status).toBeGreaterThanOrEqual(400);
-    expect(JSON.stringify(res.json)).toContain('QUESTION_PRODUCT_DECIDER_UNNAMED');
+    const asked = ok(res, 201) as Doc;
+    const [row] = await rows<{ asked_of_user_id: string | null }>(
+      sql`SELECT asked_of_user_id FROM agent_questions WHERE id = ${asked.id as string}`,
+    );
+    expect(row?.asked_of_user_id).toBeTruthy();
+    expect(row?.asked_of_user_id).not.toBe(decider);
+    ok(
+      await say('master', 'POST', `/api/questions/${asked.id as string}/void`, {
+        reason: 'planted',
+      }),
+    );
   });
 
   it('names the decider on this project alone and reads it back', async () => {

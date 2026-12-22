@@ -11,7 +11,7 @@ import { agentQuestions } from '../db/schema-questions.js';
 import { notFound } from '../middleware/route-errors.js';
 import { permissionFactsOf, requireHeld } from '../permissions/index.js';
 import { type DeciderDelivery, deliverToDecider } from './ports.js';
-import { requireProductDecider } from './product-decider.js';
+import { representativeOf } from './product-decider.js';
 import { refuseQuestion } from './write.js';
 
 export async function routeToProductDeciderAs(args: {
@@ -45,7 +45,7 @@ export async function routeToProductDeciderAs(args: {
       '/blockerKind',
     );
   }
-  const decider = await requireProductDecider(row.projectId);
+  const decider = (await representativeOf(row.projectId)).userId;
   await db
     .update(agentQuestions)
     .set({ askedOfUserId: decider, updatedAt: new Date() })

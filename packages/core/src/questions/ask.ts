@@ -12,7 +12,7 @@ import type { QuestionBlockerKind } from '../db/schema-questions.js';
 import { RefusalError } from '../lib/refusal.js';
 import { requireHeld } from '../permissions/index.js';
 import { deliverToDecider } from './ports.js';
-import { requireProductDecider } from './product-decider.js';
+import { representativeOf } from './product-decider.js';
 import { accessOn } from './read.js';
 import { refuseStewardOptions } from './steward-options.js';
 import { type AskAnswer, type AskInput, askQuestion } from './write.js';
@@ -89,7 +89,7 @@ export async function askAs(args: AskAsInput) {
   const access = await accessOn(projectId, args.userId);
   if (!access) return null;
   requireHeld(access, 'project.write', 'asking a question');
-  const decider = args.product ? await requireProductDecider(projectId) : null;
+  const decider = args.product ? (await representativeOf(projectId)).userId : null;
   const ask: AskInput = {
     id: randomUUID(),
     // an issue's own project; a projectId sent beside it that disagrees is refused QUESTION_ISSUE_ELSEWHERE

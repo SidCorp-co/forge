@@ -105,7 +105,7 @@ const askSchema = z
       .boolean()
       .optional()
       .describe(
-        "a product question: a new expectation no requirement settles. It is asked of the project's named product decider alone (`productDecider` of the project document), delivered in a room they read or a direct message, and the wait names them; refused by name where none is named (ISS-1978)",
+        "a product question: a new expectation no requirement settles. It is asked of the project's named product decider alone (`productDecider` of the project document), delivered in a room they read or a direct message, and the wait names them; where the document names none, it goes to the project's owner, then its org owner, and is refused by name only where neither holds project.write (ISS-1978, ISS-1993)",
       ),
     assumed: z.record(z.string(), z.unknown()).optional(),
     maxRounds: z.number().int().min(1).max(10).optional(),

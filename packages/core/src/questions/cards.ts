@@ -13,8 +13,8 @@ export const QUESTION_REST_CARDS = {
     situations: [
       {
         when: 'your issue cannot go on without a business rule or a contract shape only a person decides',
-        do: 'ask it about the requirement, feedback item or contract it belongs to, then park the issue on it; a new product expectation no requirement settles is asked with `product: true`, of the project’s named product decider alone, put to them in the project room or a direct message',
-        watch: `\`plain\` is what the person decides from: ${PLAIN_DECISION_RULE}; \`product\` with no decider named is refused QUESTION_PRODUCT_DECIDER_UNNAMED`,
+        do: 'ask it about the requirement, feedback item or contract it belongs to, then park the issue on it; a new product expectation no requirement settles is asked with `product: true`, of the project’s named product decider alone (where it names none, of its owner, then its org owner), put to them in the project room or a direct message',
+        watch: `\`plain\` is what the person decides from: ${PLAIN_DECISION_RULE}; \`product\` with nobody to ask is refused QUESTION_PRODUCT_DECIDER_UNNAMED`,
       },
       {
         when: 'the owner already ruled on it in his room: an act the room recorded as his linked account’s, or his message quoted',
@@ -89,7 +89,7 @@ export const QUESTION_REST_CARDS = {
         when: 'an open question waits on a member who is not the project’s product decider and the answer is a product choice',
         do: 'route it as a project admin: it is then owed by the decider, Needs you and the reminders name them, and it is put to them where they read it',
         watch:
-          'a question already answered or voided is refused QUESTION_NOT_OPEN, one owed by an agent QUESTION_SHAPE_INVALID, and a project that names no decider QUESTION_PRODUCT_DECIDER_UNNAMED',
+          'a question already answered or voided is refused QUESTION_NOT_OPEN, one owed by an agent QUESTION_SHAPE_INVALID, and a project with nobody to stand for it QUESTION_PRODUCT_DECIDER_UNNAMED',
       },
     ],
     practice: [
