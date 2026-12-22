@@ -10,6 +10,8 @@
 // @direct-test-of packages/core/src/questions/ask.ts
 // @direct-test-of packages/core/src/questions/owed.ts
 // @direct-test-of packages/core/src/support/product-decider-delivery.ts
+// @direct-test-of packages/core/src/support/ops-waiting.ts
+// @direct-test-of packages/core/src/issues/standing-answer.ts
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -177,6 +179,23 @@ const askBody = (extra: Doc = {}): Doc => ({
 const needsYouOf = async (who: 'owner' | 'decider' | 'colleague') =>
   JSON.stringify(ok(await say(who, 'GET', `/api/projects/${projectId}/needs-you/decisions`)));
 
+const standingOf = async (): Promise<{ kind: string; who: string }> => {
+  const res = ok(
+    await say('owner', 'GET', `/api/projects/${projectId}/issues/standing?scope=all`),
+  ) as { issues: Array<{ title: string; standing: { waitingOn: { kind: string; who: string } } }> };
+  return res.issues.find((r) => r.title === 'planted')?.standing.waitingOn as {
+    kind: string;
+    who: string;
+  };
+};
+
+const deciderName = async (): Promise<string> => {
+  const [u] = await rows<{ display_name: string | null; email: string }>(
+    sql`SELECT display_name, email FROM users WHERE id = ${decider}`,
+  );
+  return u?.display_name?.trim() || (u?.email.split('@')[0] as string);
+};
+
 describe('a product question is asked of the named decider alone (REQ-136 BC-1, BC-2, BC-6)', () => {
   it('refuses a product question by name where the project names no decider, writing nothing', async () => {
     const res = await say('master', 'POST', '/api/questions', askBody({ product: true }));
@@ -210,6 +229,14 @@ describe('a product question is asked of the named decider alone (REQ-136 BC-1, 
     expect(await needsYouOf('decider')).toContain(asked.id as string);
     expect(await needsYouOf('colleague')).not.toContain(asked.id as string);
     expect(await needsYouOf('owner')).not.toContain(asked.id as string);
+    // the issue waiting on it names the decider, not the project's writers (BC-6)
+    expect(await standingOf()).toMatchObject({ kind: 'person', who: await deciderName() });
+    const { waitingOf } = await import('../../src/support/ops-waiting.js');
+    const read = await waitingOf(projectId, [{ id: issueId, status: 'in_progress' }]);
+    expect(read.get(issueId)).toMatchObject({
+      who: await deciderName(),
+      owes: 'answer a question',
+    });
     // no chat is bound in this world: nothing is claimed delivered, and the cause and who can restore it are named
     expect(asked.delivery).toMatchObject({ reached: false });
     expect((asked.delivery as Doc).cause).toBeTruthy();
@@ -256,10 +283,13 @@ describe('an open question already asked is re-routed to the decider (REQ-136 BC
   it('the admin re-routes it: the decider owes it from then on, and the owner no longer does', async () => {
     const id = await plantOpen();
     expect(await needsYouOf('colleague')).toContain(id);
+    // asked of no one in particular beside the decider's own, the wait names nobody
+    expect(await standingOf()).toMatchObject({ kind: 'answer', who: 'An answer' });
     const routed = ok(await say('owner', 'POST', `/api/questions/${id}/product-decider`)) as Doc;
     expect(routed).toMatchObject({ id, askedOf: decider, previouslyAskedOf: null });
     expect(await needsYouOf('decider')).toContain(id);
     expect(await needsYouOf('colleague')).not.toContain(id);
+    expect(await standingOf()).toMatchObject({ kind: 'person', who: await deciderName() });
   });
 
   it('is the project admin’s act: a colleague holding write is refused', async () => {
