@@ -1,0 +1,1 @@
+**The owner's 24-hour stale notice reaches the operations room even when it holds no session.** A master-voiced room carries it to its master; a room awaiting a session keeps it waiting, instead of the notice reaching nowhere.

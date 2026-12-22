@@ -95,3 +95,26 @@ describe('a late promise', () => {
     expect(await ownerBellOf(w.projectId)).toBe(other.id);
   });
 });
+
+describe('an operations room its master voices', () => {
+  it('holds no session, and the notice is recorded for the master and woken, never dropped', async () => {
+    await db.execute(sql`UPDATE support_rooms SET session_id = NULL WHERE rid = ${rw.state.ops}`);
+    await db.execute(sql`
+      UPDATE integration_bindings
+         SET config = config || ${JSON.stringify({ masterVoice: { projects: [] } })}::jsonb
+       WHERE id IN (SELECT binding_id FROM support_rooms WHERE rid = ${rw.state.ops})`);
+    expect(await handOwnerNotice(notice('stale:d:24', 25))).toBe(true);
+    const [row] = await rows<{ voiced: unknown }>(sql`
+      SELECT output -> 'voiced' AS voiced FROM support_actions
+       WHERE room_id IN (SELECT id FROM support_rooms WHERE rid = ${rw.state.ops})
+         AND input -> 'ownerNotice' ->> 'kind' = 'stale-issues' AND external_id LIKE 'check:%'
+         AND input ->> 'note' LIKE '%silent 25 h%' AND output ? 'voiced'`);
+    expect(row?.voiced).not.toBeNull();
+  });
+
+  it('restores the binding', async () => {
+    await db.execute(sql`
+      UPDATE integration_bindings SET config = config - 'masterVoice'
+       WHERE id IN (SELECT binding_id FROM support_rooms WHERE rid = ${rw.state.ops})`);
+  });
+});

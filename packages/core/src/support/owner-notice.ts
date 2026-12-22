@@ -73,6 +73,13 @@ export async function handOwnerNotice(
       );
       route = await reminderRouteOf(project.id);
     }
+    if (
+      !route.ok &&
+      shared &&
+      route.refusals[0]?.code === 'SUPPORT_TECHNICAL_CHANNEL_UNREACHABLE'
+    ) {
+      route = { ok: true, value: { kind: 'thread', room: shared } };
+    }
   }
   if (!route.ok) {
     const owed = `${project.id}:${notice.kind}:${notice.key ?? ''}`;
