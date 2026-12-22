@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { db } from '../../src/db/client.js';
 
 vi.hoisted(() => {
   // the bot's token and the product API's credential are sealed in the integration vault
@@ -8,10 +9,12 @@ vi.hoisted(() => {
 
 import { servedGuideBody } from '../../src/guides/index.js';
 import { ROOM_AGENT_GUIDE } from '../../src/guides/room-agent-guide.js';
+import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
 import { AgentWorld } from '../helpers/support-agent-world.js';
-import { code } from '../helpers/support-channel.js';
+import { carol, code } from '../helpers/support-channel.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
+import { bindSecondRoom } from '../helpers/support-second-room.js';
 
 // @direct-test-of packages/core/src/guides/room-agent-guide.ts
 // @direct-test-of packages/core/tests/helpers/support-session-box.ts
@@ -40,6 +43,71 @@ beforeAll(async () => {
 
 afterAll(() => w.stop());
 
+describe('REQ-77 BC-5: its members, roles, rules and routes come from its group’s channel record', () => {
+  it('briefs the room’s own record, and a second room’s record is its own sibling’s alone', async () => {
+    await w.hear(
+      () => chat.say(carol, 'From now on answer shop users in Vietnamese'),
+      async (_t, act, message) => {
+        const m = message();
+        await act({
+          action: 'rule',
+          thread: m.thread,
+          message: m.message,
+          text: 'Answer shop users in Vietnamese.',
+        });
+      },
+    );
+    const second = await bindSecondRoom(w);
+    const put = await api(
+      w.owner,
+      'PUT',
+      `/api/projects/${second.projectId}/support/channels/${second.rid}/members/erin`,
+      { roles: ['maintenance'], askFor: 'the nightly jobs' },
+    );
+    expect(put.status, JSON.stringify(put.body)).toBe(200);
+    const cold = await w.hear(async () => {
+      await db.execute(
+        sql`UPDATE agent_sessions SET claude_session_id = NULL, runtime_state = 'closed'
+             WHERE id IN (SELECT session_id FROM support_rooms WHERE project_id = ${w.projectId}::uuid)`,
+      );
+      return chat.say(chat.bob, 'are the records read?');
+    });
+    const text = cold.turn.text;
+    expect(text).toContain('Answer shop users in Vietnamese.');
+    expect(text).toContain('@carol: Technical');
+    expect(text).not.toContain('@erin');
+    const turn2 = await w.hear(() => chat.sayIn(second.rid, chat.bob, 'is the export done?'));
+    expect(turn2.turn.text).toContain('@erin: Maintenance');
+    expect(turn2.turn.text).not.toContain('@carol');
+    expect(turn2.turn.text).not.toContain('Answer shop users in Vietnamese.');
+  });
+
+  it('is told the record again on its next turn once it changed', async () => {
+    expect((await w.confirm('frank', { roles: ['product'], askFor: 'priorities' })).status).toBe(
+      200,
+    );
+    const next = await w.hear(() => chat.say(chat.bob, 'is the export done?'));
+    expect(next.turn.text).toContain('The channel record changed');
+    expect(next.turn.text).toContain('@frank');
+  });
+});
+
+describe('REQ-77 BC-6: it replies when asked or told of a problem, and is silent otherwise', () => {
+  it('is briefed to stay silent on chatter, on messages for others, and where Technical answered', () => {
+    // ISS-1251: the brief is a map naming the room agent's guide, which carries this detail
+    expect(w.brief()).toContain('support.guide {}');
+    const text = `${w.brief()}\n\n${servedGuideBody(ROOM_AGENT_GUIDE)}`;
+    expect(text).toContain(
+      'When a message asks you something or reports a problem: post one result',
+    );
+    expect(text).toContain(
+      'When a message is chatter or thanks, is for someone else (`to` others)',
+    );
+    expect(text).toContain('`to` "others" marks one written for someone else');
+    expect(text).toContain('`technicalAnswered` true one a Technical member already answered');
+  });
+});
+
 describe('REQ-77 BC-7: it finds the cause before it replies to a problem', () => {
   it('is briefed to read the logs, the code and the data, and to say only what it confirmed', () => {
     // ISS-1251: the brief is a map naming the room agent's guide, which carries this detail
@@ -54,6 +122,44 @@ describe('REQ-77 BC-7: it finds the cause before it replies to a problem', () =>
 });
 
 describe('REQ-77 BC-8: it posts results only, one per request, in the asker’s thread', () => {
+  it('answers a request from another thread in the thread that keeps the matter, and refuses a request it never had', async () => {
+    const matter = await w.hear(
+      () => chat.say(chat.bob, 'the CTV design permission is broken'),
+      async (_t, act, message) => {
+        const m = message();
+        await act({ action: 'reply', thread: m.thread, text: 'Fixed: CTVs design again.' });
+      },
+    );
+    const out: Record<string, Record<string, unknown>> = {};
+    const asked = await w.hear(
+      () => chat.say(chat.bob, 'which designs did it hit in the last 24 hours?'),
+      async (_t, act, message) => {
+        const request = { thread: message().thread, message: message().message };
+        const answer = { action: 'reply', thread: matter.id, request };
+        out.first = await act({ ...answer, text: 'Three designs: D-11, D-12 and D-19.' });
+        out.none = await act({
+          ...answer,
+          request: { thread: request.thread, message: 'NoSuchMessage1' },
+          text: 'D-11 again.',
+        });
+      },
+    );
+    // [REQUEST_FIELD_REFUSED] before the fix: a reply could not name the request it answered
+    expect(out.first?.isError, JSON.stringify(out.first)).toBe(false);
+    expect(code(out.none as Record<string, unknown>)).toBe('SUPPORT_ONE_RESULT_PER_REQUEST');
+    await expect.poll(() => w.threadLines(chat.rid, matter.id).length, { timeout: 10_000 }).toBe(2);
+    expect(w.threadLines(chat.rid, matter.id).map((l) => l.text)).toEqual([
+      'Fixed: CTVs design again.',
+      'Three designs: D-11, D-12 and D-19.',
+    ]);
+    expect(w.threadLines(chat.rid, asked.id)).toEqual([]);
+    // the request reads answered where it was asked, by the post in the matter's thread
+    const [answered] = await rows<{ at: string | null }>(sql`
+      SELECT output->>'answeredAt' AS at FROM support_actions
+       WHERE project_id = ${w.projectId}::uuid AND kind = 'message_in' AND external_id = ${asked.id}`);
+    expect(answered?.at).toEqual(expect.any(String));
+  });
+
   it('posts at the top level only by announcement, one an hour, naming nobody', async () => {
     let out: Record<string, unknown> = {};
     let again: Record<string, unknown> = {};

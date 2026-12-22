@@ -8,6 +8,7 @@ vi.hoisted(() => {
 import { api } from '../helpers/api.js';
 import { createTestFeedback, rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
+import { bindSecondRoom } from '../helpers/support-second-room.js';
 import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/cases/repoint.ts
@@ -338,6 +339,38 @@ describe('a converted room reads as its binding says', () => {
       sql`SELECT waiting_on_role, last_seq FROM cases WHERE id = ${c?.id}::uuid`,
     );
     expect(after).toMatchObject({ waiting_on_role: 'room_agent', last_seq: 2 });
+  });
+  it("leaves a case another room's agent spoke in last where it is, however often the sweep runs (ISS-1885 BC-14)", async () => {
+    const [room] = await rows<{ id: string }>(
+      sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid}`,
+    );
+    // the room whose agent still lives: a sibling project's support room, whose binding names no masterVoice
+    const other = await bindSecondRoom(w);
+    const [c] = await rows<{ id: string }>(sql`
+      INSERT INTO cases (project_id, title, state, opened_by_role, waiting_on_role, waiting_on_project_id)
+      VALUES (${w.projectId}::uuid, 'the ops agent holds it', 'waiting', 'room_agent', 'room_agent', ${w.projectId}::uuid)
+      RETURNING id`);
+    const said = (roomId: string | undefined, at: string) =>
+      rows(sql`
+        INSERT INTO support_actions (room_id, project_id, kind, tool, thread, output, actor_kind, created_at)
+        VALUES (${roomId}::uuid, ${w.projectId}::uuid, 'operation', 'case_say', 't9',
+                ${JSON.stringify({ case: c?.id })}::jsonb, 'session', ${at}::timestamptz)`);
+    await said(room?.id, '2026-12-17T14:00:00Z');
+    await said(other.roomId, '2026-12-17T14:01:20Z');
+    const { repointVoicedRoomCases } = await import('../../src/support/case-repoint.js');
+    await repointVoicedRoomCases();
+    await repointVoicedRoomCases();
+    const [after] = await rows<{ waiting_on_role: string; last_seq: number }>(
+      sql`SELECT waiting_on_role, last_seq FROM cases WHERE id = ${c?.id}::uuid`,
+    );
+    expect(after).toMatchObject({ waiting_on_role: 'room_agent', last_seq: 0 });
+    // the same case, said in by the voiced room last, is its master's
+    await said(room?.id, '2026-12-17T14:02:00Z');
+    await repointVoicedRoomCases();
+    const [moved] = await rows<{ waiting_on_role: string }>(
+      sql`SELECT waiting_on_role FROM cases WHERE id = ${c?.id}::uuid`,
+    );
+    expect(moved?.waiting_on_role).toBe('master');
   });
   it('drains the cases of a room switched after boot at the next sweep, not at its next message (ISS-1885 BC-14)', async () => {
     const [room] = await rows<{ id: string }>(

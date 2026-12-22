@@ -258,3 +258,38 @@ describe('wide grants by default, with a deny list raised in the technical chann
 // ten minutes, 14 times; 7 corrections stacked): the room hears one voice. Since ISS-1568 (owner,
 // 2026-12-04) that voice is always the agent's: a master's words in its thread, before or after a
 // member writes again, are refused naming master-tells, and the agent's answer stands.
+describe('one voice per thread', () => {
+  const masterPost = (text: string, thread: string) =>
+    api(w.owner, 'POST', `/api/projects/${w.projectId}/support/master-posts`, {
+      text,
+      rid: w.stand.rid,
+      thread,
+    });
+
+  it('refuses a master’s words in the agent’s thread by name, and leaves the agent’s answer standing', async () => {
+    const asked = await w.hear(
+      () => w.stand.say(w.stand.bob, 'how do I export the month?'),
+      async (_t, act, message) => {
+        await act({
+          action: 'reply',
+          thread: message().thread,
+          text: 'Open Reports, then Export.',
+        });
+      },
+    );
+    const first = await masterPost('Open Reports, pick the month, then Export CSV.', asked.id);
+    expect(first.status, JSON.stringify(first.body)).toBe(409);
+    expect(code(first.body as Record<string, unknown>)).toBe('SUPPORT_MASTER_POST_USERS_ROOM');
+    expect(JSON.stringify(first.body)).toContain('master-tells');
+    expect(w.threadLines(w.stand.rid, asked.id).map((l) => l.text)).toEqual([
+      'Open Reports, then Export.',
+    ]);
+    // a member writing again changes nothing: the next answer is still the agent's
+    await w.hear(() => w.stand.say(w.stand.bob, 'and the credit notes?', asked.id));
+    const second = await masterPost('Credit notes are under Billing, second tab.', asked.id);
+    expect(code(second.body as Record<string, unknown>)).toBe('SUPPORT_MASTER_POST_USERS_ROOM');
+    expect(w.threadLines(w.stand.rid, asked.id).map((l) => l.text)).toEqual([
+      'Open Reports, then Export.',
+    ]);
+  });
+});

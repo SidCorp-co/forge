@@ -25,7 +25,7 @@ import { db } from '../../src/db/client.js';
 import { namespaceFromServerUrl } from '../../src/integrations/rocketchat/namespace.js';
 import { createTestIssue, rows } from '../helpers/factories.js';
 import { AgentWorld, OWNER_ID } from '../helpers/support-agent-world.js';
-import { type Act, code } from '../helpers/support-channel.js';
+import { carol, code } from '../helpers/support-channel.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 
 // @direct-test-of packages/core/src/support/question-task.ts
@@ -49,7 +49,7 @@ import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 const w = new AgentWorld();
 let chat: StandInRocketChat;
 let seq = 8500;
-let drain: typeof import('../../src/assistant/chat-room/question-delivery.js').drainQuestionDeliveries;
+let _drain: typeof import('../../src/assistant/chat-room/question-delivery.js').drainQuestionDeliveries;
 
 /** A run parked on a new issue of the project, asking in words. */
 async function parked(prompt: string): Promise<{ id: string; issueId: string }> {
@@ -79,37 +79,20 @@ const question = async (id: string) =>
   )[0];
 
 /** Every line the bot posted outside a thread, in both groups. */
-const _topLevel = () =>
+const topLevel = () =>
   [...chat.linesIn(chat.rid), ...chat.linesIn(chat.rid2)].filter((l) => !l.tmid);
-
-/** The question thread the agent was handed, once the drain hands it, and what it does there. */
-async function _handed(
-  questionId: string,
-  does: (thread: string, act: Act, note: string) => Promise<void>,
-): Promise<void> {
-  await w.settleWarm();
-  let done = false;
-  w.box.model = async (turn, act) => {
-    const task = turn.messages.find((m) => m.thread.startsWith(`question-${questionId}`));
-    if (!task || done) return;
-    await does(task.thread, act as Act, task.text);
-    done = true;
-  };
-  await drain(new Date());
-  await expect.poll(() => done, { timeout: 20_000 }).toBe(true);
-}
 
 beforeAll(async () => {
   await w.openAgent({ sharedRoom: true });
   chat = w.stand;
-  ({ drainQuestionDeliveries: drain } = await import(
+  ({ drainQuestionDeliveries: _drain } = await import(
     '../../src/assistant/chat-room/question-delivery.js'
   ));
 }, 120_000);
 
 afterAll(() => w.stop());
 
-describe('ISS-873: a parked question in a channel agent project posts nothing by itself', () => {
+describe('ISS-873: the owner is linked to their Forge account', () => {
   it('has the owner written in the owner room, linked to their Forge account', async () => {
     // the owner has written in the owner's room, and is linked to their Forge account
     await w.hear(() => chat.say(chat.alice, 'Chào cả nhà'));
@@ -120,6 +103,27 @@ describe('ISS-873: a parked question in a channel agent project posts nothing by
       sql`SELECT user_id FROM assistant_speaker_links WHERE external_id = ${OWNER_ID}`,
     );
     expect(linked?.user_id).toBe(w.ownerId);
+  });
+});
+
+describe('ISS-873: a team room shows a code only in a reply inside a member own thread', () => {
+  it('lets a reply in the asker thread carry a code, and refuses an announcement holding one', async () => {
+    const outs: Record<string, unknown>[] = [];
+    await w.hear(
+      () => chat.say(carol, 'Which issue holds the mail fix, with its key?'),
+      async (_t, act, message) => {
+        outs.push(
+          await act({ action: 'reply', thread: message().thread, text: `It is ${w.issueKey}.` }),
+        );
+        outs.push(
+          await act({ action: 'announce', rid: chat.rid, text: `${w.issueKey} shipped today.` }),
+        );
+      },
+    );
+    expect(outs[0]?.isError, JSON.stringify(outs[0])).toBe(false);
+    expect(code(outs[1])).toBe('SUPPORT_INTERNAL_CODE');
+    expect(JSON.stringify(outs[1])).toContain('top level');
+    expect(topLevel().some((l) => l.text.includes(w.issueKey))).toBe(false);
   });
 });
 

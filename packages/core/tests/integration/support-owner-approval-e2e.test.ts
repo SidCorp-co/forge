@@ -48,35 +48,7 @@ class Product {
   }
 }
 
-const OWNER_TOKEN = 'agf_owner_chuongld_approval_0123456789';
 const product = new Product();
-const ARGS = { code: 'KC-7781' };
-
-/** `who` writes `text` in thread `tmid` (a new one where none), and the session makes the act then. */
-async function _actOn(
-  who: typeof chat.alice,
-  text: string,
-  opts: { tmid?: string; agreement?: 'this' | string } = {},
-) {
-  let out: Record<string, unknown> = {};
-  let thread = '';
-  const heard = await w.hear(
-    () => chat.say(who, text, opts.tmid),
-    async (_t, act, message) => {
-      thread = message().thread;
-      const agreement = opts.agreement === 'this' ? message().message : opts.agreement;
-      out = await act({
-        action: 'owner_act',
-        thread,
-        message: message().message,
-        tool: 'approve_key_code',
-        args: ARGS,
-        ...(agreement ? { agreement } : {}),
-      });
-    },
-  );
-  return { out, thread, id: heard.id };
-}
 
 beforeAll(async () => {
   await w.openAgent();
@@ -88,61 +60,6 @@ afterAll(async () => {
   await product.close();
   await w.stop();
 });
-
-/** The product bound with its approval-gated owner tool, his credential kept, and his consent given. */
-async function _boundAndConsented(): Promise<void> {
-  const bound = await api(w.owner, 'POST', '/api/integration-connections', {
-    provider: 'support-api',
-    displayName: 'Agenfold',
-    config: { baseUrl: product.base },
-    secrets: { headers: { 'X-Api-Key': 'agf_scoped_read_key' } },
-    bindings: [
-      {
-        projectId: w.projectId,
-        role: 'service',
-        target: {
-          provider: 'support-api',
-          label: 'agenfold',
-          tools: [
-            {
-              name: 'approve_key_code',
-              kind: 'owner',
-              approval: true,
-              method: 'POST',
-              path: '/key-codes/approve',
-              summary: 'approve a key code, as the owner',
-              params: { code: { in: 'body', description: 'the key code', required: true } },
-            },
-          ],
-        },
-      },
-    ],
-  });
-  expect(bound.status, JSON.stringify(bound.body)).toBe(201);
-  const [b] = await rows<{ id: string }>(sql`
-    SELECT id FROM integration_bindings
-     WHERE project_id = ${w.projectId}::uuid AND provider = 'support-api' AND label = 'agenfold'`);
-  const kept = await api(
-    w.owner,
-    'PUT',
-    `/api/projects/${w.projectId}/support/owner-credentials/${b?.id}`,
-    { headers: { Authorization: `Bearer ${OWNER_TOKEN}` } },
-  );
-  expect(kept.status, JSON.stringify(kept.body)).toBe(200);
-  await w.settleWarm();
-  await w.hear(
-    () => chat.say(chat.alice, 'được, cứ dùng tài khoản tôi trên Agenfold'),
-    async (_t, act, message) => {
-      await act({
-        action: 'owner_consent',
-        thread: message().thread,
-        message: message().message,
-        decision: 'give',
-        product: 'agenfold',
-      });
-    },
-  );
-}
 
 describe('ISS-1014 c2: an act the product gates on approval waits for the owner’s cited agreement', () => {
   it('refuses approval on a tool that is not an owner act, when it is bound', async () => {

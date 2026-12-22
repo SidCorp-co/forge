@@ -162,4 +162,8 @@ describe('the agent reads the sources first, cites a use, and proposes one it ke
       added_agency: 'agent',
     });
   });
+
+  it('teaches reading the sources first on every brief', () => {
+    expect(w.brief()).toContain('support.references { project, area or q }');
+  });
 });
