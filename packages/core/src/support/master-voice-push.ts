@@ -7,7 +7,7 @@
 
 import { targetOf } from './carry-files.js';
 import { clip, linkedTo } from './master-context-thread.js';
-import { type ThreadPost, threadPosts } from './master-thread-read.js';
+import { type ThreadPost, TREE_DOOR, threadPosts } from './master-thread-read.js';
 import { decisionsOfTarget, type RoomDecision } from './room-decisions.js';
 import { roomsOnRid } from './store.js';
 
@@ -18,7 +18,14 @@ const PUSHED_WINDOW = 40;
 const TURN_CLIP = 600;
 
 export interface PushedContext {
-  posts: { by: string; name?: string; project?: string; at: string; text: string }[];
+  posts: {
+    by: string;
+    name?: string;
+    project?: string;
+    at: string;
+    text: string;
+    tree?: ThreadPost['tree'];
+  }[];
   linked: {
     key: string;
     title: string;
@@ -27,6 +34,7 @@ export interface PushedContext {
     files: { id: string; name: string; attachedAt: string }[];
   }[];
   decisions: { item: string; key: string; value: string; by: string; at: string }[];
+  treeDoor?: string;
 }
 
 /** The thread's turns since the master's last post, floored at `PUSHED_FLOOR`, oldest first. */
@@ -60,12 +68,14 @@ export async function pushedContextOf(
     }
   }
   return {
+    ...(posts.some((p) => p.tree) ? { treeDoor: TREE_DOOR } : {}),
     posts: posts.map((p) => ({
       by: p.by,
       ...(p.name ? { name: p.name } : {}),
       ...(p.project ? { project: p.project } : {}),
       at: p.at,
       text: clip(p.text, TURN_CLIP),
+      ...(p.tree ? { tree: p.tree } : {}),
     })),
     linked: linked.map((l) => ({
       key: l.key,
