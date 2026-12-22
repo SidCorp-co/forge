@@ -4824,6 +4824,13 @@
       "when": 1848441600000,
       "tag": "0758_the_agent_block_becomes_the_master_voice_and_owner_room_and_announce_are_gone",
       "breakpoints": true
+    },
+    {
+      "idx": 759,
+      "version": "7",
+      "when": 1848528000000,
+      "tag": "0759_the_room_reply_guide_moves_into_the_platform_teaching_snapshot",
+      "breakpoints": true
     }
   ]
 }
