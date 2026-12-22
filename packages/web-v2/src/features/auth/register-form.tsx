@@ -12,12 +12,12 @@ import { validateRegister, type RegisterFieldErrors } from './validation';
 // The server only validates email + password; confirmPassword is client-only.
 const SERVER_FIELD_KEYS = ['email', 'password'] as const;
 
-export function RegisterForm() {
+export function RegisterForm({ invitationToken, presetEmail }: { invitationToken: string; presetEmail: string }) {
   const t = useCopy();
   const { register } = useAuth();
   const router = useRouter();
 
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(presetEmail);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<RegisterFieldErrors>({});
@@ -35,7 +35,7 @@ export function RegisterForm() {
     setFieldErrors({});
     setLoading(true);
     try {
-      await register({ email: email.trim(), password });
+      await register({ email: email.trim(), password, invitationToken });
       // Registration does not sign the user in — hand the email forward so
       // /login can prefill + show the success banner. `replace` keeps the back
       // button useful.

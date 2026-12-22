@@ -87,7 +87,7 @@ function AcceptInvite() {
           <>
             {t("auth.login.newHere")}{" "}
             <Link
-              href={`/register${info ? `?email=${encodeURIComponent(info.email)}` : ""}`}
+              href={`/register?token=${encodeURIComponent(token)}${info ? `&email=${encodeURIComponent(info.email)}` : ""}`}
               className="text-link font-semibold"
             >
               {t("auth.login.createAccount")}

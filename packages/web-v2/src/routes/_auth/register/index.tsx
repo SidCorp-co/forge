@@ -1,14 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Link } from "@/lib/navigation/router";
+import { Banner } from '@/design';
 import { AuthShell } from '@/features/auth/components/auth-shell';
-import { SocialLogin } from '@/features/auth/components/social-login';
 import { RegisterForm } from '@/features/auth/register-form';
 import { productCopy } from '@/lib/i18n/product-copy';
+import { Link, useSearchParams } from "@/lib/navigation/router";
 
-// a server page reads copy without a hook; the copy is English only
 const t = productCopy();
 
 function RegisterPage() {
+  const params = useSearchParams();
+  const invitationToken = params.get('token') ?? '';
+
   return (
     <AuthShell
       title={t('auth.register.title')}
@@ -21,10 +23,11 @@ function RegisterPage() {
         </>
       }
     >
-      {/* Social sign-up uses the same OAuth flow as sign-in — renders only when
-          providers are configured server-side. */}
-      <SocialLogin redirectTo="/" />
-      <RegisterForm />
+      {invitationToken ? (
+        <RegisterForm invitationToken={invitationToken} presetEmail={params.get('email') ?? ''} />
+      ) : (
+        <Banner tone="info">{t('auth.register.byInvitation')}</Banner>
+      )}
     </AuthShell>
   );
 }

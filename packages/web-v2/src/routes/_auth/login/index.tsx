@@ -5,7 +5,7 @@ import { SocialLogin } from '@/features/auth/components/social-login';
 import { returnPathFrom } from '@/features/auth';
 import { LoginForm } from '@/features/auth/login-form';
 import { type Copy, productCopy } from '@/lib/i18n/product-copy';
-import { Link, useSearchParams } from "@/lib/navigation/router";
+import { useSearchParams } from "@/lib/navigation/router";
 
 // Stable codes set by core's OAuth callback redirect. Anything else falls back
 // to a generic message so a stray query param can't break the banner.
@@ -34,14 +34,6 @@ function LoginPage() {
   return (
     <AuthShell
       title={t('auth.login.title')}
-      footer={
-        <>
-          {t('auth.login.newHere')}{' '}
-          <Link href="/register" className="text-link font-semibold">
-            {t('auth.login.createAccount')}
-          </Link>
-        </>
-      }
     >
       {justRegistered && (
         <div className="mb-4">

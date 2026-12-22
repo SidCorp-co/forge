@@ -12,13 +12,33 @@ import { RULES } from '../lib/rate-limits.js';
 import { refuser } from '../lib/refusal.js';
 import { rateLimit } from '../middleware/rate-limit.js';
 import { invalid, zValidator } from '../middleware/zod-validator.js';
+import { orgInvitationByToken } from '../orgs/index.js';
 import { requiresPublic } from '../permissions/index.js';
+import { projectInvitationByToken } from '../projects/index.js';
 import { hashPassword } from './password.js';
 import { registerSchema } from './request-schemas.js';
 import { registerUser } from './service.js';
 import { issueVerificationToken } from './verification-token.js';
 
 const refuse = refuser<AuthRefusalCode>('AUTH_REFUSED');
+
+const closed = () =>
+  refuse(
+    'REGISTRATION_CLOSED',
+    'accounts are not opened to the public; one comes by an invitation to this address or from an org admin',
+  );
+
+/** True when `token` is an open org or project invitation sent to `email`. */
+async function invitationNamesEmail(token: string | undefined, email: string): Promise<boolean> {
+  if (token === undefined) return false;
+  const row = (await orgInvitationByToken(token)) ?? (await projectInvitationByToken(token));
+  return (
+    row !== null &&
+    row.email === email &&
+    row.acceptedAt === null &&
+    new Date(row.expiresAt).getTime() >= Date.now()
+  );
+}
 
 export const authRoutes = new Hono();
 
@@ -29,10 +49,14 @@ authRoutes.use(
 
 authRoutes.post(
   '/register',
-  requiresPublic('a person with no account yet creates one; rate limited per address'),
+  requiresPublic(
+    'an invitation token mailed to the address is the credential; a call without one is refused REGISTRATION_CLOSED, the same for any address; rate limited per address',
+  ),
   zValidator('json', registerSchema, invalid('Invalid registration input')),
   async (c) => {
-    const { email, password } = c.req.valid('json');
+    const { email, password, invitationToken } = c.req.valid('json');
+
+    if (!(await invitationNamesEmail(invitationToken, email))) throw closed();
 
     // Strength check uses email as a personal input so `alex@studio.com`
     // refusing a password of "alex123" is automatic. Length floor stays in
@@ -75,11 +99,7 @@ authRoutes.post(
       return c.json(row, 201);
     } catch (err: unknown) {
       if (isUniqueViolation(err)) {
-        throw refuse(
-          'EMAIL_ALREADY_REGISTERED',
-          'this email is already registered; sign in instead',
-          '/email',
-        );
+        throw closed();
       }
       throw err;
     }
