@@ -91,14 +91,18 @@ describe('tellStaleIssues', () => {
     expect(handOwnerNotice).toHaveBeenCalledTimes(3);
   });
 
-  it('hands at most 40 item lines and names how many more, and tells the agent to list every line by title', async () => {
+  it('hands as many item lines as fit the 4000-character finding the agent posts, and names how many more', async () => {
     stale.items = Array.from({ length: 198 }, (_, i) => item(i + 1));
     await tellStaleIssues();
     const { lines, ask } = firstNotice();
-    expect(lines).toHaveLength(41);
-    expect(lines[40]).toContain('158 more');
+    const items = lines.slice(0, -1);
+    const more = lines.at(-1) ?? '';
+    expect(items.join('\n').length).toBeLessThanOrEqual(3000);
+    expect(items.length).toBeGreaterThan(10);
+    expect(more).toBe(`and ${198 - items.length} more`);
     expect(ask).toMatch(/every line/i);
     expect(ask).toMatch(/title/i);
+    expect(ask).toMatch(/4000/);
   });
 
   it('never words a build slot or a queue where no declare was refused', async () => {
