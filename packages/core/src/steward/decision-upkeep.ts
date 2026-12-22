@@ -87,7 +87,7 @@ export async function sweepDecisionUpkeep(now: Date = new Date()) {
   ).filter(proposable);
   const escalated = await tell('escalatedAt', due, now, (r) => ({
     title:
-      r.requirement && escalationActs(r.requirement.status).length > 0
+      r.requirement && escalationActs(r.requirement.status, r.requirement.links).length > 0
         ? `${r.requirement.key}: defer or drop proposed after ${ESCALATE_AFTER_DAYS} days`
         : `${about(r)}: dropping it is proposed after ${ESCALATE_AFTER_DAYS} days`,
     body: clipped(`No answer to: ${r.prompt}`, 500),

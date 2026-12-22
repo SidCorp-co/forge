@@ -10,7 +10,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { rowsPerProject } from '../db/read-memo.js';
 import { agentQuestions, type QuestionStep } from '../db/schema-questions.js';
-import { requirementOf } from './decision-age.js';
+import { type RequirementLinks, requirementLinks, requirementOf } from './decision-age.js';
 import { itemLastMovedAt, movedSinceAsked } from './moved-decisions.js';
 import { subjectsOf } from './subject.js';
 
@@ -103,7 +103,9 @@ export interface OpenPersonQuestion {
    * requirement it holds up, whose status decides whether a defer or a drop applies, or with none,
    * where the round's own drop is the proposal; null before that.
    */
-  escalated: { requirement: { key: string; status: string } | null } | null;
+  escalated: {
+    requirement: { key: string; status: string; links: RequirementLinks } | null;
+  } | null;
 }
 
 /** Every open `human` question of these projects outside a questionnaire, oldest first. */
@@ -140,6 +142,7 @@ function openPersonRowsOf(projectIds: readonly string[]) {
       requirementStatus: sql<
         string | null
       >`(select r.status from requirements r where r.id = ${requirementOf})`,
+      requirementLinks,
     })
     .from(agentQuestions)
     .where(
@@ -197,7 +200,7 @@ export async function readOpenPersonQuestions(projectId: string): Promise<OpenPe
           ? {
               requirement:
                 r.requirementKey && r.requirementStatus
-                  ? { key: r.requirementKey, status: r.requirementStatus }
+                  ? { key: r.requirementKey, status: r.requirementStatus, links: r.requirementLinks }
                   : null,
             }
           : null,

@@ -38,6 +38,20 @@ export const requirementOf = sql`coalesce(${agentQuestions.requirementId},
     then (${agentQuestions.about} ->> 'requirementId')::uuid end,
   (select i.requirement_id from issues i where i.id = ${agentQuestions.issueId}))`;
 
+export type RequirementLinks = 'none' | 'idle' | 'working';
+
+/**
+ * What the issues linked to the requirement a round holds up leave a defer or a drop: `working` (one
+ * past draft and not closed) refuses both, `idle` (only drafts or closed ones) refuses the drop,
+ * `none` refuses neither (`requirements/deferral-rules.ts`, `acceptance-rules.ts:dropRefusals`).
+ */
+export const requirementLinks = sql<RequirementLinks>`(select case
+  when exists (select 1 from issues i where i.requirement_id = ${requirementOf}
+    and i.status not in ('draft', 'closed', 'dropped')) then 'working'
+  when exists (select 1 from issues i where i.requirement_id = ${requirementOf}
+    and i.status <> 'dropped') then 'idle'
+  else 'none' end)`;
+
 /** The option ids that drop or withdraw the item a steward decision is about: its own decline. */
 export const DECLINE_OPTION_IDS = [
   STEWARD_DECISION_OPTION_IDS.drop,
@@ -66,7 +80,7 @@ export interface AgedRound {
   requirementId: string | null;
   feedbackId: string | null;
   /** The requirement it holds up, with the status deciding which proposals apply; null where none. */
-  requirement: { key: string; status: string } | null;
+  requirement: { key: string; status: string; links: RequirementLinks } | null;
   /** Its round offers its item's own drop or withdraw: what day 14 proposes where no requirement applies. */
   declinable: boolean;
 }
@@ -100,6 +114,7 @@ export async function agedRounds(stamp: DecisionAgeStamp, cutoff: Date): Promise
       requirementStatus: sql<
         string | null
       >`(select r.status from requirements r where r.id = ${requirementOf})`,
+      requirementLinks,
       declinable: sql<boolean>`${offersDecline}`,
     })
     .from(agentQuestions)
@@ -113,12 +128,12 @@ export async function agedRounds(stamp: DecisionAgeStamp, cutoff: Date): Promise
       ),
     )
     .orderBy(roundAskedAt);
-  return rows.map(({ requirementKey, requirementStatus, askedAt, ...r }) => ({
+  return rows.map(({ requirementKey, requirementStatus, requirementLinks: links, askedAt, ...r }) => ({
     ...r,
     askedAt: new Date(askedAt).toISOString(),
     requirement:
       requirementKey && requirementStatus
-        ? { key: requirementKey, status: requirementStatus }
+        ? { key: requirementKey, status: requirementStatus, links }
         : null,
   }));
 }
@@ -150,17 +165,23 @@ export async function stampAgedRounds(
 
 /** Whether day 14 has a proposal for a round: a defer or drop of its requirement, or its own drop. */
 export const proposable = (r: Pick<AgedRound, 'requirement' | 'declinable'>): boolean =>
-  (r.requirement !== null && escalationActs(r.requirement.status).length > 0) || r.declinable;
+  (r.requirement !== null &&
+    escalationActs(r.requirement.status, r.requirement.links).length > 0) ||
+  r.declinable;
 
 /**
  * What the agent may propose for a requirement a round has held up 14 days: a defer and a drop, each
- * only where the requirement machine has that edge from its status. Empty means nothing to propose.
+ * only where the requirement machine has that edge from its status and its linked issues leave the
+ * act standing, so a proposal pressed as offered is never refused. Empty means nothing to propose.
  */
-export function escalationActs(status: string): Array<'requirement.defer' | 'requirement.drop'> {
+export function escalationActs(
+  status: string,
+  links: RequirementLinks,
+): Array<'requirement.defer' | 'requirement.drop'> {
   const to = (target: string) =>
     REQUIREMENT_MACHINE.edges.some((e) => e.from === status && e.to === target);
   return [
-    ...(to('deferred') ? (['requirement.defer'] as const) : []),
-    ...(to('dropped') ? (['requirement.drop'] as const) : []),
+    ...(to('deferred') && links !== 'working' ? (['requirement.defer'] as const) : []),
+    ...(to('dropped') && links === 'none' ? (['requirement.drop'] as const) : []),
   ];
 }

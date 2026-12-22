@@ -302,7 +302,7 @@ describe('an unanswered decision is reminded, then escalated (REQ-68 BC-8)', () 
     expect((await questionRow(q))?.escalated_at).not.toBeNull();
     expect(await remindersFor('REQ-712: defer or drop proposed')).toHaveLength(1);
     expect((await readOpen(projectId)).find((r) => r.id === q)?.escalated).toEqual({
-      requirement: { key: 'REQ-712', status: 'draft' },
+      requirement: { key: 'REQ-712', status: 'draft', links: 'none' },
     });
     const read = await decisionsNow();
     // the requirement's own question is a decision on it, listed in Needs you (REQ-68 BC-9)

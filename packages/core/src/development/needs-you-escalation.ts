@@ -62,7 +62,7 @@ export function withEscalation(
   projectId: string,
 ): Built {
   if (!escalated) return built;
-  const acts = escalated.requirement ? escalationActs(escalated.requirement.status) : [];
+  const acts = escalated.requirement ? escalationActs(escalated.requirement.status, escalated.requirement.links) : [];
   if (!escalated.requirement || acts.length === 0) {
     return { ...built, decision: declineProposed(built.decision) };
   }

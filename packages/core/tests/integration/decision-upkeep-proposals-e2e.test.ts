@@ -124,10 +124,10 @@ beforeAll(async () => {
 afterAll(closeWorld);
 
 describe('on day 14 the agent proposes a defer or a decline for every decision (REQ-68 BC-8)', () => {
-  it('a steward decision on an issue planned against a requirement proposes deferring the requirement (ISS-933)', async () => {
+  it('a steward decision on a draft issue planned against a requirement proposes deferring the requirement (ISS-933)', async () => {
     const req = await createTestRequirement(projectId, 933, 'Exports keep every column');
     const issue = await createTestIssue(projectId, ownerId, 933, {
-      status: 'open',
+      status: 'draft',
       createdAt: new Date(),
     });
     await rows(
@@ -146,6 +146,24 @@ describe('on day 14 the agent proposes a defer or a decline for every decision (
       act: 'requirement.defer',
       path: expect.stringContaining(`/requirements/${req.key}/defer`),
     });
+  });
+
+  it('a decision on an issue in work proposes no defer core would refuse, only its own drop (ISS-686 c5, REQUIREMENT_HAS_LIVE_ISSUES)', async () => {
+    const req = await createTestRequirement(projectId, 938, 'Exports carry a header');
+    const issue = await createTestIssue(projectId, ownerId, 938, {
+      status: 'in_progress',
+      createdAt: new Date(),
+    });
+    await rows(
+      sql`UPDATE issues SET requirement_id = ${req.id} WHERE id = ${issue.id} RETURNING id`,
+    );
+    const q = await stewardDecision({ issueId: issue.id }, 15);
+    await upkeep();
+    expect(await escalatedAt(q)).not.toBeNull();
+    expect(await told(`${req.key}: defer or drop proposed`)).toHaveLength(0);
+    const d = (await decisionsNow()).decisions.find((x) => x.id === `question:${q}`);
+    expect(d?.recommended).toMatchObject({ answerId: 'steward.drop', by: 'rule' });
+    expect(d?.answers.map((a) => a.act)).not.toContain('requirement.defer');
   });
 
   it.each([
