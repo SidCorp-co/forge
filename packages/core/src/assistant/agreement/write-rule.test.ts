@@ -22,7 +22,6 @@ const CONTRACT = JSON.parse(
   readFileSync(resolve(CONTRACTS_DIR, 'forge-api.openapi.json'), 'utf8'),
 ) as { paths: Record<string, Record<string, unknown>> };
 
-/** The room tree's POST routes from the registry, but the one that records a decision. */
 const TREE_BOOKKEEPING = Object.entries(CONTRACT.paths)
   .filter(([p, ops]) => p.startsWith('/api/conversations/{id}/tree/') && ops.post)
   .map(([p]) => p.replace(/\{(\w+)\}/g, ':$1'))
