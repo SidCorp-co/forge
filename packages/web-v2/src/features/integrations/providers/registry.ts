@@ -37,6 +37,7 @@ export interface ProviderModule {
     toConfig(target: Record<string, unknown>): Record<string, unknown>;
   };
   target(config: Record<string, unknown>): string | null;
+  targetKey?(config: Record<string, unknown>): string | null;
   /** The project-scoped detail section, or null where the provider has none. */
   section: (() => Promise<{ default: ProjectSection }>) | null;
   /** The connection-tier config form, or null where this provider has nothing to edit there. */
@@ -102,4 +103,11 @@ export function connectionTargetFor(
   config: Record<string, unknown> | null | undefined,
 ): string | null {
   return byName.get(provider)?.target(config ?? {}) ?? null;
+}
+
+export function connectionTargetKeyFor(
+  provider: string,
+  config: Record<string, unknown> | null | undefined,
+): string | null {
+  return byName.get(provider)?.targetKey?.(config ?? {}) ?? null;
 }

@@ -7,7 +7,7 @@
  * the change's `ref` names, which holds the full account.
  */
 export function deployFailedReason(targetLabel: string): string {
-  return `The deploy of \`${targetLabel}\` failed.`;
+  return `The deploy of ${targetLabel} failed.`;
 }
 
 /** A raise recorded before the reason was a line (ISS-496) carries the run's whole account; it reads as the line. */
